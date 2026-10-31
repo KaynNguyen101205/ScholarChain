@@ -34,3 +34,15 @@ Result: PASS for agent_type presence in this observed subagent Write event.
   schema and guard code. This is an untested design risk.
 - SubagentStop remains NOT VERIFIED.
 - Temporary diagnostic files were retained outside the repository.
+
+## 2026-10-31 cross-reference
+
+Added after the record above, which remains as written. "SubagentStop remains
+NOT VERIFIED" was accurate for this diagnostic and is preserved as history.
+
+A later, separate probe is recorded in `subagentstop-probe/report.md`. Its
+PASS covers one observed live SubagentStop sequence for a temporary subagent
+in a disposable environment, with background-like behavior, on the
+missing-marker path. It does not change the result of this diagnostic.
+Foreground completion behavior remains untested, and that probe does not
+verify the complete ScholarChain configuration.

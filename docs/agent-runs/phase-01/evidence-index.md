@@ -38,3 +38,18 @@ The original manifest and gate remain historical records.
 Later evidence is not fully covered by either 40-entry manifest.
 The Repair 3 verification summary is retrospective, not an original
 agent report or reviewer transcript.
+
+## 2026-10-31: SubagentStop live probe cross-reference
+
+Added after the statements above, which remain as history.
+
+subagentstop-probe/ holds a LIVE probe record from a disposable environment.
+Start with subagentstop-probe/report.md. Its PASS covers one observed
+SubagentStop sequence with background-like behavior on the missing-marker
+path. Foreground completion behavior remains untested, and the probe does
+not verify the complete ScholarChain configuration.
+
+This entry is not a ratification and does not change any human gate or
+manifest. The subagentstop-probe/ files are not covered by either 40-entry
+manifest. The human-supplied terminal output in the report is archived
+retrospectively and is not an original console log.
