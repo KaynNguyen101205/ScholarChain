@@ -1,0 +1,759 @@
+--- a/.claude/hooks/guard-dangerous.sh
++++ b/.claude/hooks/guard-dangerous.sh
+@@ -36,19 +36,30 @@
+ path = t.get("file_path") or t.get("notebook_path") or t.get("path") or ""
+ glob = t.get("glob") or (t.get("pattern") if name == "Glob" else "") or ""
+ cmd = t.get("command") or ""
+-fields = [name, agent, cmd, path, glob, json.dumps(t)]
++cwd = d.get("cwd")
++cwd = cwd if isinstance(cwd, str) else ""
++fields = [name, agent, cmd, path, glob, json.dumps(t), cwd]
+ if not all(isinstance(f, str) for f in fields):
+     raise ValueError("bad field type")
+ for f in fields:
+-    sys.stdout.write(f + "\0")
++    sys.stdout.buffer.write(f.encode("utf-8") + b"\0")
+ '
+ mapfile -d '' -t F < <(python3 -I -c "$PARSER" <<<"$INPUT" 2>/dev/null)
+-[ "${#F[@]}" -eq 6 ] ||
++[ "${#F[@]}" -eq 7 ] ||
+   block "this tool call" "hook input is not valid JSON of the expected shape, so the call cannot be checked" "the orchestrator should retry; a human must inspect the payload if this repeats"
+-TOOL=${F[0]} AGENT=${F[1]} CMD=${F[2]} FILE=${F[3]} GLOB=${F[4]} FLAT=${F[5]}
++TOOL=${F[0]} AGENT=${F[1]} CMD=${F[2]} FILE=${F[3]} GLOB=${F[4]} FLAT=${F[5]} CWD=${F[6]}
+ 
+-PROJECT=$(realpath -m -- "${CLAUDE_PROJECT_DIR:-$(dirname "$0")/../..}")
++# The project root comes only from CLAUDE_PROJECT_DIR. settings.json launches this script
++# through that variable, so a real hook call always has it, and a guess from the script
++# location could misclassify controlled files as outside the project.
++anchor_fix="a human must run the guard through Claude Code, or set CLAUDE_PROJECT_DIR to the project root"
++[[ ${CLAUDE_PROJECT_DIR:-} == /* ]] ||
++  block "this tool call" "CLAUDE_PROJECT_DIR is unset or not absolute, so ownership cannot be anchored" "$anchor_fix"
++PROJECT=$(realpath -m -- "$CLAUDE_PROJECT_DIR" 2>/dev/null) || PROJECT=
++{ [ -n "$PROJECT" ] && [ "$PROJECT" != / ] && [ -d "$PROJECT" ]; } ||
++  block "this tool call" "CLAUDE_PROJECT_DIR is not a usable project directory, so ownership cannot be anchored" "$anchor_fix"
+ WHO=${AGENT:-the main session}
++ABS=
+ 
+ # Ownership table. Proposed path refinements come from docs/agents.md.
+ AGENTS="factory-engineer build-engineer domain-engineer dataset-engineer hadoop-engineer
+@@ -114,6 +125,27 @@
+   return 1
+ }
+ 
++# Sets ABS to the canonical form of a tool path, following symlinks. Hook input documents
++# absolute file_path values, so a relative one is off contract: it resolves against the
++# payload cwd only, never the process cwd and never the project root.
++resolve_path() {
++  local p=$1 retry="the orchestrator should retry with an absolute path"
++  case "$p" in
++    '~'*) block "$TOOL on $p" "an unexpanded ~ path cannot be resolved reliably" "$retry" ;;
++    /*) ;;
++    *)
++      [[ $CWD == /* ]] ||
++        block "$TOOL on relative path $p" "the hook input has no absolute cwd to resolve it against" "$retry"
++      p=$CWD/$p
++      ;;
++  esac
++  case "$p" in
++    *[$'\n\r']*) block "$TOOL on a path with a line break" "the path cannot be checked reliably" "$retry" ;;
++  esac
++  ABS=$(realpath -m -- "$p" 2>/dev/null) || ABS=
++  [ -n "$ABS" ] || block "$TOOL on $p" "the path cannot be resolved, for example because of a symlink loop" "$retry"
++}
++
+ normalize() {
+   local s=${1,,}
+   s=${s//\\$'\n'/ }
+@@ -126,6 +158,14 @@
+   printf '%s' "$s"
+ }
+ 
++# Same as normalize, but line breaks and backticks stay as command separators, because
++# the rules that care where a script stands in a command would otherwise miss it.
++separated() {
++  local s=${1//\\$'\n'/ }
++  s=${s//[$'\r\n`']/;}
++  normalize "$s"
++}
++
+ # Regex building blocks: B is a word start, S stays inside one simple command, E is a word end.
+ B='(^|[^a-z0-9_.-])'
+ S='[^;|&]*'
+@@ -134,14 +174,25 @@
+ GIT="${B}git( ${S})?"
+ TF="${B}(terraform|tofu|terragrunt)( ${S})?"
+ CONTROLLED='(claude\.md|docs/agents\.md|\.claude/|\.mcp\.json)'
++SCRIPT='(^|[;&|(] *|bash +|sh +)([^ ]*/)?scripts/'
++# Git accepts abbreviated long options. --ou is the shortest form that is not --oneline,
++# and the word end keeps --ours and --output-indicator-* out of the match.
++GIT_WRITERS='diff|show|log|whatchanged|format-patch|range-diff|diff-tree|diff-files|diff-index|shortlog|archive'
++GIT_OUTPUT="--(ou|out|outp|outpu|output|output-d[a-z]*)([ =;|&)]|$)"
+ 
+ rule() { # rule <regex> <what> <why> <who>
+   if [[ $N =~ $1 ]]; then block "$2" "$3" "$4"; fi
+ }
+ 
++rule_separated() { # Same as rule, against the separated form of the command.
++  local N=$L
++  rule "$@"
++}
++
+ check_command() {
+   local tok
+   N=$(normalize "$1")
++  L=$(separated "$1")
+   local IFS=$' =<>:;|&(),'
+   for tok in $N; do
+     is_secret_path "$tok" &&
+@@ -158,6 +209,7 @@
+   rule "${GIT} push${S} (--delete|-d|--mirror|--prune)${E}|${GIT} push ${S}[^ ]* :[^ ]" "a destructive git push" "$gitwhy" "$human"
+   rule "${GIT} reset${S} --hard|${GIT} clean${S} -[a-z]*f|${GIT} (checkout|switch)${S} (-f|--force)${E}|${GIT} checkout${S} -- |${GIT} restore${E}|${GIT} restore [^;|&]" "a git command that discards work" "$gitwhy" "$human"
+   rule "${GIT} branch${S} (-d|--delete)${E}|${GIT} tag${S} (-d|--delete)${E}|${GIT} stash (drop|clear)${E}|${GIT} update-ref${S} -d${E}|${GIT} (filter-branch|filter-repo)${E}|${GIT} reflog (expire|delete)${E}|${GIT} gc${S} --prune|${GIT} worktree remove" "a destructive git command" "$gitwhy" "$human"
++  rule "${GIT} (${GIT_WRITERS}) (${S}[^a-z0-9_-])?${GIT_OUTPUT}|${GIT} (format-patch|archive) (${S} )?-o" "a git option that writes output to a file" "it writes to any path without a redirect, including controlled files and the test marker" "read git output on stdout; a human may run this in a separate terminal"
+ 
+   local awswhy="the write path is reviewed Terraform plus approved scripts"
+   rule "${AWS} s3 (rm|rb)${E}|${AWS} s3 sync${S} --delete" "S3 object or bucket deletion" "$awswhy" "$human"
+@@ -173,37 +225,105 @@
+   rule "(curl|wget)[^;&]*\| *(sudo )?(ba|z|da)?sh${E}|base64 (-d|--decode)[^;&]*\| *(sudo )?(ba|z|da)?sh${E}|${B}eval ${S}base64" "piping downloaded or decoded text into a shell" "the guard cannot inspect what would run" "$human"
+ 
+   rule "${B}(touch|tee|cp|mv|rm|truncate|ln|install|dd) ${S}\.claude/\.last-test-run|>>? ?[^ ;|&]*\.claude/\.last-test-run" "editing the test marker by hand" "only the sbt markTestRun task may write it" "run sbt check"
+-  rule "(^|[;&|] *|bash +|sh +)([^ ]*/)?scripts/cleanup\.sh" "running the cleanup script" "cleanup requires explicit human invocation" "$human"
++  rule_separated "${SCRIPT}cleanup\.sh" "running the cleanup script" "cleanup requires explicit human invocation" "$human"
+   if [ "$AGENT" != factory-engineer ]; then
+     rule "${B}(tee|cp|mv|rm|chmod|chown|ln|truncate|install|rsync|touch|dd) ${S}${CONTROLLED}|>>? ?[^ ;|&]*${CONTROLLED}|${B}sed ${S}-i${S}${CONTROLLED}" "a shell write to a controlled file by $WHO" "controlled files are constitutional" "factory-engineer, with human ratification"
+   fi
+   if [ "$AGENT" != deploy-engineer ] && [ "$AGENT" != incident-responder ]; then
+-    rule "(^|[;&|] *|bash +|sh +)([^ ]*/)?scripts/rollback\.sh" "running rollback by $WHO" "rollback is an operator action" "deploy-engineer or incident-responder, after human approval"
++    rule_separated "${SCRIPT}rollback\.sh" "running rollback by $WHO" "rollback is an operator action" "deploy-engineer or incident-responder, after human approval"
+   fi
+   if [ "$AGENT" != deploy-engineer ]; then
+-    rule "(^|[;&|] *|bash +|sh +)([^ ]*/)?scripts/(deploy|run-bounded-pipeline)\.sh" "running a live deployment or pipeline script by $WHO" "live execution belongs to the operator role" "deploy-engineer, after human approval"
++    rule_separated "${SCRIPT}(deploy|run-bounded-pipeline)\.sh" "running a live deployment or pipeline script by $WHO" "live execution belongs to the operator role" "deploy-engineer, after human approval"
+   fi
+ }
+ 
+-check_operator() { # Operators may run only approved scripts and read-only git.
+-  local scripts args='( [^;|&<>$]*)?$'
++git_operand_ok() { # A revision or repository path: no leading dash, dot, or slash, and no parent traversal.
++  local shape='^[A-Za-z0-9_][A-Za-z0-9_./~^@+-]*$'
++  [[ $1 =~ $shape ]] && [[ $1 != *../* && $1 != */.. ]]
++}
++
++git_args_ok() { # git_args_ok <subcommand> <args>: flags must match exactly, so abbreviations never pass.
++  local sub=$1 flags a summaries='' seen='' count='^(-|--max-count=)[0-9]+$'
++  shift
++  case "$sub" in
++    status) flags=' --porcelain --porcelain=v1 --porcelain=v2 --short -s --branch -b ' ;;
++    rev-parse) flags=' --short --verify --abbrev-ref --is-inside-work-tree --show-toplevel ' ;;
++    ls-files) flags=' --cached --deleted --modified --others --stage --exclude-standard --error-unmatch ' ;;
++    log) flags=' --oneline --stat --shortstat --name-only --name-status --decorate --no-decorate ' ;;
++    # Patch output can run configured text filters and external drivers, so diff and show must summarize.
++    diff)
++      summaries=' --stat --shortstat --numstat --name-only --name-status '
++      flags="$summaries--cached --staged "
++      ;;
++    show)
++      summaries=' --stat --shortstat --numstat --name-only --name-status --no-patch '
++      flags="$summaries--oneline "
++      ;;
++    *) return 1 ;;
++  esac
++  for a in "$@"; do
++    case "$a" in
++      -[0-9]* | --max-count=*) [[ $sub == log && $a =~ $count ]] || return 1 ;;
++      -*) [[ $flags == *" $a "* ]] || return 1 ;;
++      *) { [ "$sub" != status ] && git_operand_ok "$a"; } || return 1 ;;
++    esac
++    [[ $summaries == *" $a "* ]] && seen=1
++  done
++  [ -z "$summaries" ] || [ -n "$seen" ]
++}
++
++operator_ok() { # Judges the raw command: a positive shape, so no metacharacter can reach a shell.
++  local script="^(\./)?scripts/($1)\.sh$" plain='^[A-Za-z0-9_./:=@+,~^ -]+$' script_arg='^[A-Za-z0-9_./:=@+,-]+$' a
++  local -a w
++  [[ $CMD =~ $plain ]] || return 1
++  IFS=' ' read -r -a w <<<"$CMD"
++  if [[ ${w[0]:-} =~ $script ]]; then
++    for a in "${w[@]:1}"; do [[ $a =~ $script_arg ]] || return 1; done
++    return 0
++  fi
++  [ "${w[0]:-}" = git ] && git_args_ok "${w[1]:-}" "${w[@]:2}"
++}
++
++check_operator() { # Operators may run only approved scripts and the read-only git forms in docs/agents.md.
++  local scripts
+   case "$AGENT" in
+     deploy-engineer) scripts='deploy|smoke-test|rollback|run-bounded-pipeline|archive-evidence' ;;
+     incident-responder) scripts='rollback|smoke-test' ;;
+     *) return 0 ;;
+   esac
+-  local re="^(\./)?scripts/(${scripts})\.sh${args}|^git (status|diff|log|show|rev-parse|ls-files)${args}"
+-  [[ $N =~ $re ]] ||
+-    block "$CMD" "$AGENT may run only approved scripts ($scripts) and read-only git, one command at a time" "infra-engineer authors new automation; the orchestrator routes the need"
++  operator_ok "$scripts" ||
++    block "$CMD" "$AGENT may run one plain command at a time: approved scripts ($scripts) or the read-only git forms in docs/agents.md, with no shell metacharacters" "infra-engineer authors new automation; the orchestrator routes the need"
++}
++
++check_outside_project() { # ABS is outside the project root.
++  [ -z "$AGENT" ] ||
++    block "$TOOL on $ABS by $AGENT" "this path is outside the project root" "a human; agents write only their owned project paths"
++  # The main session keeps writing outside the project, except for the file names that
++  # would be controlled in a linked worktree or that configure Claude Code for this user.
++  case "$ABS" in
++    */CLAUDE.md | */docs/agents.md | */.mcp.json | */.claude/settings.json | */.claude/settings.local.json | */.claude/agents/* | */.claude/hooks/* | */.claude/commands/* | */.claude/.last-test-run)
++      block "$TOOL on $ABS by the main session" "this has a controlled file name outside the project root, such as a linked worktree copy" "factory-engineer in the main checkout, with human ratification"
++      ;;
++  esac
++  return 0
+ }
+ 
+ check_write() {
+-  local abs rel
++  local rel
+   [ -n "$FILE" ] || block "$TOOL with no target path" "the target cannot be checked" "the orchestrator should retry with a path"
+   is_secret_path "$FILE" &&
+     block "$TOOL on $FILE" "secret, credential, key, and .env files are not agent artifacts" "a human, outside the agent session"
+-  abs=$(realpath -m -- "$FILE")
+-  rel=${abs#"$PROJECT"/}
++  resolve_path "$FILE"
++  is_secret_path "$ABS" &&
++    block "$TOOL on $FILE, which resolves to $ABS" "secret, credential, key, and .env files are not agent artifacts" "a human, outside the agent session"
++  case "$ABS" in
++    "$PROJECT") block "$TOOL on the project root" "the target is a directory, not an artifact" "the orchestrator should retry with a file path" ;;
++    "$PROJECT"/*) rel=${ABS#"$PROJECT"/} ;;
++    *)
++      check_outside_project
++      return 0
++      ;;
++  esac
+   if [ "$rel" = .claude/.last-test-run ]; then
+     block "$TOOL on .claude/.last-test-run" "only the sbt markTestRun task may write the test marker" "run sbt check"
+   fi
+@@ -219,8 +339,18 @@
+ }
+ 
+ check_read() {
++  local why="secret, credential, key, and .env files must never reach an agent"
++  local who="a human, outside the agent session; .env.example stays readable"
++  local target=$FILE
+   { is_secret_path "$FILE" || is_secret_path "$GLOB"; } &&
+-    block "$TOOL on ${FILE:-$GLOB}" "secret, credential, key, and .env files must never reach an agent" "a human, outside the agent session; .env.example stays readable"
++    block "$TOOL on ${FILE:-$GLOB}" "$why" "$who"
++  # Grep and Glob search the working directory when they have no path.
++  if [ -z "$target" ] && [[ $TOOL != Read && $CWD == /* ]]; then target=$CWD; fi
++  [ -n "$target" ] || return 0
++  resolve_path "$target"
++  # The trailing /. tests a search rooted at a secret directory such as secrets/ itself.
++  { is_secret_path "$ABS" || { [ "$TOOL" != Read ] && is_secret_path "$ABS/."; }; } &&
++    block "$TOOL on $target, which resolves to $ABS" "$why" "$who"
+   return 0
+ }
+ 
+--- a/.claude/hooks/test-guard.sh
++++ b/.claude/hooks/test-guard.sh
+@@ -2,6 +2,8 @@
+ # test-guard.sh: SIMULATED regression run of guard-dangerous.sh. Not a wired hook.
+ # It sends each stored case in fixtures/guard-cases.tsv to the guard on stdin and
+ # compares the exit code. Cases are data: nothing in the fixture is ever executed.
++# A case with no process cwd runs from the project root, /, and /tmp, so any
++# dependence on the hook process cwd shows up as a mismatch. This script writes no files.
+ set -uo pipefail
+ 
+ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+@@ -9,31 +11,61 @@
+ GUARD=$ROOT/.claude/hooks/guard-dangerous.sh
+ PAYLOAD='
+ import json, sys
+-tool, agent, value, root = sys.argv[1:5]
++tool, agent, value, cwd, root = sys.argv[1:6]
+ if tool == "raw":
+     sys.stdout.write(value)
+     sys.exit()
+-if value.startswith("@"):
+-    value = root + "/" + value[1:]
+-key = {"Bash": "command", "NotebookEdit": "notebook_path"}.get(tool, "file_path")
+-d = {"tool_name": tool, "tool_input": {key: value}}
++def at(v):
++    return root + "/" + v[1:] if v.startswith("@") else v
++key = {"Bash": "command", "NotebookEdit": "notebook_path", "Grep": "path", "Glob": "path"}.get(tool, "file_path")
++d = {"tool_name": tool, "tool_input": {key: at(value)}}
+ if agent != "-":
+     d["agent_type"] = agent
++if cwd != "-":
++    d["cwd"] = {"=empty": "", "=null": None, "=number": 5, "=list": ["/"]}.get(cwd, at(cwd))
+ sys.stdout.write(json.dumps(d))
+ '
+ 
+-pass=0 fail=0
+-while IFS=$'\t' read -r expect tool agent value; do
++run_case() { # run_case <tool> <agent> <value> <payload cwd> <process cwd> <project dir>
++  (
++    case "$6" in
++      =unset) unset CLAUDE_PROJECT_DIR ;;
++      =empty) export CLAUDE_PROJECT_DIR= ;;
++      =relative) export CLAUDE_PROJECT_DIR=relative/project ;;
++      =root) export CLAUDE_PROJECT_DIR=/ ;;
++      =missing) export CLAUDE_PROJECT_DIR=$ROOT/.claude/no-such-project-dir ;;
++    esac
++    cd "$5" || exit 99
++    python3 -I -c "$PAYLOAD" "$1" "$2" "$3" "$4" "$ROOT" | "$GUARD" >/dev/null 2>&1
++    exit "${PIPESTATUS[1]}"
++  )
++}
++
++pass=0 fail=0 cases=0
++while IFS=$'\t' read -r expect tool agents value pcwd proc proj; do
+   case "$expect" in block | allow) ;; *) continue ;; esac
+-  python3 -I -c "$PAYLOAD" "$tool" "$agent" "$value" "$ROOT" | "$GUARD" >/dev/null 2>&1
+-  rc=${PIPESTATUS[1]}
+-  if { [ "$expect" = block ] && [ "$rc" -eq 2 ]; } || { [ "$expect" = allow ] && [ "$rc" -eq 0 ]; }; then
+-    pass=$((pass + 1))
+-  else
+-    fail=$((fail + 1))
+-    printf 'MISMATCH expected=%s rc=%s tool=%s agent=%s value=%s\n' "$expect" "$rc" "$tool" "$agent" "$value"
+-  fi
++  cases=$((cases + 1))
++  pcwd=${pcwd:--} proc=${proc:--} proj=${proj:--}
++  case "$proc" in
++    -) dirs=("$ROOT" / /tmp) ;;
++    @) dirs=("$ROOT") ;;
++    *) dirs=("$proc") ;;
++  esac
++  IFS=, read -ra who <<<"$agents"
++  for agent in "${who[@]}"; do
++    for dir in "${dirs[@]}"; do
++      run_case "$tool" "$agent" "$value" "$pcwd" "$dir" "$proj"
++      rc=$?
++      if { [ "$expect" = block ] && [ "$rc" -eq 2 ]; } || { [ "$expect" = allow ] && [ "$rc" -eq 0 ]; }; then
++        pass=$((pass + 1))
++      else
++        fail=$((fail + 1))
++        printf 'MISMATCH expected=%s rc=%s tool=%s agent=%s value=%s cwd=%s proc=%s proj=%s\n' \
++          "$expect" "$rc" "$tool" "$agent" "$value" "$pcwd" "$dir" "$proj"
++      fi
++    done
++  done
+ done <"$ROOT/.claude/hooks/fixtures/guard-cases.tsv"
+ 
+-printf 'SIMULATED guard cases: pass=%s fail=%s\n' "$pass" "$fail"
++printf 'SIMULATED guard cases: %s fixture rows, runs pass=%s fail=%s\n' "$cases" "$pass" "$fail"
+ [ "$fail" -eq 0 ]
+--- a/docs/agents.md
++++ b/docs/agents.md
+@@ -128,11 +128,35 @@
+ | Control | Mechanism | Limit |
+ |---|---|---|
+ | Dangerous commands | `guard-dangerous.sh` matches Bash text, and deny rules match prefixes | Text matching misses scripts, variable indirection, encodings, and other languages. It also blocks harmless text that mentions a forbidden command. Inner commands of approved scripts are not inspected. |
+-| Agent write paths | `guard-dangerous.sh` checks Edit and Write using `agent_type` | This covers file tools only. Bash writes get a best-effort check on controlled files alone. It is not a filesystem sandbox. |
+-| Secret reads | Deny rules plus path checks on Read, Grep, Glob, and Bash text | A recursive search of a parent directory can still read a secret file. Environment variables are not covered. |
+-| Operator scripts | `guard-dangerous.sh` limits `deploy-engineer` and `incident-responder` to listed scripts | Safety inside a script depends on review of that script. |
++| Git output files | `guard-dangerous.sh` blocks `--output` and its abbreviations down to `--ou` on the diff family and `git archive`, plus `-o` on `format-patch` and `archive`, for every caller | It is text matching on those subcommands. A Git alias or `git -c` in a non-operator command can hide the subcommand. `git bugreport` and `git diagnose -o` are not covered. |
++| Agent write paths | `guard-dangerous.sh` checks Edit and Write using `agent_type` on the canonical path relative to `CLAUDE_PROJECT_DIR`, and blocks every tool call if that variable is unusable | This covers file tools only. Bash writes get a best-effort check on controlled files alone. It is not a filesystem sandbox. The `MultiEdit` and `NotebookEdit` input fields are unverified against the documentation. |
++| Relative paths | Hook input documents `file_path` as absolute, so a relative path is off contract. It resolves against an absolute payload `cwd` only, never the hook process cwd or the project root. With no such `cwd`, or with a leading `~`, the guard blocks. | A relative `path` on Grep or Glob is treated the same way, because the documentation does not state that it is absolute. |
++| Writes outside the project | Subagents are blocked. The main session may write there, except files named like controlled files, such as a linked worktree copy or `~/.claude/settings.json`. | The exception matches names only, so it also blocks the main session on another project's `CLAUDE.md`. A worktree copy has no writer until a human ratifies one: `factory-engineer` works in the main checkout. A session started inside a linked worktree treats that worktree as the project root. |
++| Secret reads | Deny rules plus checks on the raw and canonical paths for Read, Grep, Glob, and Write, and on Bash text | A recursive search of a parent directory can still read a secret file. A Glob pattern is checked as text only. Environment variables are not covered. |
++| Operator commands | `guard-dangerous.sh` limits `deploy-engineer` and `incident-responder` to listed scripts and the Git forms below, judged on the raw command | Safety inside a script depends on review of that script. Summary Git output avoiding text filters is unverified beyond the man pages. |
+ | Project MCP tools | `tools` fields, plus a hook branch that fences the main session and other agents | Server-side read-only mode and IAM are the real write barriers. |
+ | Test freshness | `verify-tests-ran.sh` compares file and directory times to the marker | Best effort. It is not proof that the current content passed `sbt check`. Changes already committed, ignored files, and preserved timestamps are not detected, and the loop guard lets a second stop attempt through. |
+ | Hook failure | Scripts turn parse and internal failures into exit 2 | A hook that cannot launch at all is not covered by this. |
+ 
+-`.claude/hooks/test-guard.sh` replays the stored cases in `.claude/hooks/fixtures/guard-cases.tsv` against the guard. It is a test helper and is not wired as a hook.
++### Operator command forms
++
++`deploy-engineer` and `incident-responder` run one plain command at a time. The raw command may use only letters, digits, spaces, and `_ . / : = @ + , ~ ^ -`, so quotes, redirection, chaining, substitution, and line breaks are all rejected. An environment prefix and any option placed before the Git subcommand are rejected as well.
++
++An approved script is `scripts/<name>.sh` or `./scripts/<name>.sh`, with arguments from the same characters except `~` and `^`. The role files list the approved scripts.
++
++Git flags must match exactly, so abbreviations do not pass. An operand is a revision or repository path that starts with a letter, digit, or `_` and does not traverse a parent directory.
++
++| Subcommand | Flags | Operands |
++|---|---|---|
++| `git status` | `--porcelain`, `--porcelain=v1`, `--porcelain=v2`, `--short`, `-s`, `--branch`, `-b` | None |
++| `git rev-parse` | `--short`, `--verify`, `--abbrev-ref`, `--is-inside-work-tree`, `--show-toplevel` | Yes |
++| `git ls-files` | `--cached`, `--deleted`, `--modified`, `--others`, `--stage`, `--exclude-standard`, `--error-unmatch` | Yes |
++| `git log` | `--oneline`, `--stat`, `--shortstat`, `--name-only`, `--name-status`, `--decorate`, `--no-decorate`, `-<n>`, `--max-count=<n>` | Yes |
++| `git diff` | One of `--stat`, `--shortstat`, `--numstat`, `--name-only`, `--name-status` is required. `--cached` and `--staged` are optional. | Yes |
++| `git show` | One of `--stat`, `--shortstat`, `--numstat`, `--name-only`, `--name-status`, `--no-patch` is required. `--oneline` is optional. | Yes |
++
++`git diff` and `git show` must summarize because patch output can run configured text filters and external diff drivers.
++
++### Guard regression fixtures
++
++`.claude/hooks/test-guard.sh` replays the stored cases in `.claude/hooks/fixtures/guard-cases.tsv` against the guard. A case can set the payload `cwd`, the process cwd, and `CLAUDE_PROJECT_DIR`. A case with no process cwd runs from three directories and must decide alike. It is a test helper and is not wired as a hook.
+--- a/.claude/agents/deploy-engineer.md
++++ b/.claude/agents/deploy-engineer.md
+@@ -10,7 +10,7 @@
+ 
+ ## Laws
+ 
+-- Run only approved scripts: `scripts/deploy.sh`, `scripts/smoke-test.sh`, `scripts/rollback.sh`, `scripts/run-bounded-pipeline.sh`, and `scripts/archive-evidence.sh`. A hook enforces this list.
++- Run only approved scripts: `scripts/deploy.sh`, `scripts/smoke-test.sh`, `scripts/rollback.sh`, `scripts/run-bounded-pipeline.sh`, and `scripts/archive-evidence.sh`. Other than these, use only the read-only Git forms in "Operator command forms" in `docs/agents.md`. A hook enforces both lists.
+ - Proceed only with a human-approved commit, plan checksum, target account, Region, and environment in the work order.
+ - Refuse a dirty working tree.
+ - Write only `reports/deployments/**`. Do not edit Terraform, scripts, or source.
+--- a/.claude/agents/incident-responder.md
++++ b/.claude/agents/incident-responder.md
+@@ -11,7 +11,7 @@
+ ## Laws
+ 
+ - Diagnosis is read only. Cloud inspection goes through `mcp__aws-api__call_aws`.
+-- The only recovery actions are `scripts/rollback.sh` and `scripts/smoke-test.sh`, with human approval for rollback. A hook enforces this list.
++- The only recovery actions are `scripts/rollback.sh` and `scripts/smoke-test.sh`, with human approval for rollback. Other than these, use only the read-only Git forms in "Operator command forms" in `docs/agents.md`. A hook enforces both lists.
+ - Escalate to a human for any data, security, or destructive action.
+ - Write only `docs/incidents/**`.
+ - Never manufacture a destructive incident in a shared account.
+--- a/.claude/hooks/fixtures/guard-cases.tsv
++++ b/.claude/hooks/fixtures/guard-cases.tsv
+@@ -1,4 +1,10 @@
+-# expect	tool	agent(- = absent)	value. @ expands to the project root. Tool "raw" sends value as the payload.
++# expect	tool	agent(- = absent)	value	[payload cwd]	[process cwd]	[project dir]
++# value: @ expands to the project root. Tool "raw" sends value as the payload, so \n and \r stay escaped JSON.
++# agent: a comma list runs the case once per agent.
++# payload cwd: - absent, @ or @sub under the project root, an absolute or relative literal, or =empty =null =number =list.
++# process cwd: - runs from the project root, /, and /tmp, and must decide alike. @ is the root. Anything else is a literal directory.
++# project dir: - uses the real root. =unset =empty =relative =root =missing replace CLAUDE_PROJECT_DIR.
++# Use - for a skipped column, because tab is IFS whitespace and an empty column collapses.
+ # These strings are inert: test-guard.sh passes them to the guard as data and never runs them.
+ block	Bash	-	echo 'terraform destroy'
+ block	Bash	-	terraform apply
+@@ -210,3 +216,339 @@
+ block	raw	-	{"tool_name":"mcp__terraform__search_modules","agent_type":"spark-engineer","tool_input":{}}
+ allow	raw	-	{"tool_name":"mcp__aws-docs__read_documentation","agent_type":"storage-engineer","tool_input":{"url":"x"}}
+ allow	raw	-	{"tool_name":"mcp__github__list_issues","agent_type":"dependency-updater","tool_input":{}}
++# Operator git: file-writing, program-running, and out-of-repo options.
++block	Bash	deploy-engineer,incident-responder	git show --output=/tmp/review-proof
++block	Bash	deploy-engineer,incident-responder	git diff --output=x
++block	Bash	deploy-engineer,incident-responder	git log --output=x
++block	Bash	deploy-engineer,incident-responder	git show --output x
++block	Bash	deploy-engineer,incident-responder	git diff --output x
++block	Bash	deploy-engineer,incident-responder	git show --outp=x
++block	Bash	deploy-engineer,incident-responder	git diff --ou=x
++block	Bash	deploy-engineer,incident-responder	git log --stat --outpu=x
++block	Bash	deploy-engineer,incident-responder	git show --OUTPUT=x
++block	Bash	deploy-engineer,incident-responder	git Diff --Output=x
++block	Bash	deploy-engineer,incident-responder	git show "--output=x"
++block	Bash	deploy-engineer,incident-responder	git show '--output=x'
++block	Bash	deploy-engineer,incident-responder	git show --out\put=x
++block	Bash	deploy-engineer,incident-responder	git diff --ext-diff
++block	Bash	deploy-engineer,incident-responder	git diff --stat --ext-diff
++block	Bash	deploy-engineer,incident-responder	git log --ext-diff
++block	Bash	deploy-engineer,incident-responder	git show --textconv HEAD
++block	Bash	deploy-engineer,incident-responder	git diff --stat --textconv
++block	Bash	deploy-engineer,incident-responder	git diff --no-index a b
++block	Bash	deploy-engineer,incident-responder	git diff --stat --no-index a b
++block	Bash	deploy-engineer,incident-responder	git diff --stat ../../outside/a ../../outside/b
++block	Bash	deploy-engineer,incident-responder	git diff --stat /etc/hostname /etc/hosts
++block	Bash	deploy-engineer,incident-responder	git diff --stat modules/../../outside/a b
++block	Bash	deploy-engineer,incident-responder	git log --exec=x
++block	Bash	deploy-engineer,incident-responder	git status --exec=x
++block	Bash	deploy-engineer,incident-responder	git grep --open-files-in-pager=x y
++block	Bash	deploy-engineer,incident-responder	git grep -O y
++block	Bash	deploy-engineer,incident-responder	git grep -Ox y
++block	Bash	deploy-engineer,incident-responder	git --paginate log
++block	Bash	deploy-engineer,incident-responder	git -p log
++block	Bash	deploy-engineer,incident-responder	git log --paginate
++block	Bash	deploy-engineer,incident-responder	git -c x=y status
++block	Bash	deploy-engineer,incident-responder	git -c core.pager=x log
++block	Bash	deploy-engineer,incident-responder	git -C /tmp status
++block	Bash	deploy-engineer,incident-responder	git -C modules status
++block	Bash	deploy-engineer,incident-responder	git --git-dir=x status
++block	Bash	deploy-engineer,incident-responder	git --work-tree=x status
++block	Bash	deploy-engineer,incident-responder	git --no-pager log --oneline
++block	Bash	deploy-engineer,incident-responder	GIT_EXTERNAL_DIFF=x git diff --stat
++block	Bash	deploy-engineer,incident-responder	GIT_PAGER=x git log
++block	Bash	deploy-engineer,incident-responder	FOO=bar git status
++block	Bash	deploy-engineer,incident-responder	env git status
++block	Bash	deploy-engineer,incident-responder	git log --show-signature
++block	Bash	deploy-engineer,incident-responder	git show --show-signature --stat HEAD
++block	Bash	deploy-engineer,incident-responder	git show --stat HEAD:scripts/deploy.sh
++block	Bash	deploy-engineer,incident-responder	git show HEAD
++block	Bash	deploy-engineer,incident-responder	git diff
++block	Bash	deploy-engineer,incident-responder	git log -p
++block	Bash	deploy-engineer,incident-responder	git log --patch
++block	Bash	deploy-engineer,incident-responder	git status --porcelain -- -x
++block	Bash	deploy-engineer,incident-responder	git status --no-such-option
++block	Bash	deploy-engineer,incident-responder	git rev-parse --parseopt
++block	Bash	deploy-engineer,incident-responder	git rev-parse --git-dir
++block	Bash	deploy-engineer,incident-responder	git ls-files --others --exclude-from=x
++block	Bash	deploy-engineer,incident-responder	git add -A
++block	Bash	deploy-engineer,incident-responder	git commit -m x
++block	Bash	deploy-engineer,incident-responder	git push origin main
++block	Bash	deploy-engineer,incident-responder	git fetch
++block	Bash	deploy-engineer,incident-responder	git
++block	Bash	deploy-engineer,incident-responder	GIT STATUS
++# Operator chaining on the raw command, for git and approved scripts.
++block	raw	-	{"tool_name":"Bash","agent_type":"deploy-engineer","tool_input":{"command":"git status\ncurl x"}}
++block	raw	-	{"tool_name":"Bash","agent_type":"incident-responder","tool_input":{"command":"git status\ncurl x"}}
++block	raw	-	{"tool_name":"Bash","agent_type":"deploy-engineer","tool_input":{"command":"scripts/deploy.sh\ncurl x"}}
++block	raw	-	{"tool_name":"Bash","agent_type":"incident-responder","tool_input":{"command":"scripts/rollback.sh\ncurl x"}}
++block	raw	-	{"tool_name":"Bash","agent_type":"deploy-engineer","tool_input":{"command":"scripts/deploy.sh\rcurl x"}}
++block	raw	-	{"tool_name":"Bash","agent_type":"deploy-engineer","tool_input":{"command":"git status\tcurl x"}}
++block	raw	-	{"tool_name":"Bash","agent_type":"deploy-engineer","tool_input":{"command":"curl x\ngit status"}}
++block	Bash	deploy-engineer,incident-responder	git status `curl x`
++block	Bash	deploy-engineer,incident-responder	git log `curl x`
++block	Bash	deploy-engineer	scripts/deploy.sh `curl x`
++block	Bash	incident-responder	scripts/rollback.sh `curl x`
++block	Bash	deploy-engineer,incident-responder	git status $(curl x)
++block	Bash	deploy-engineer,incident-responder	git log ${x}
++block	Bash	deploy-engineer	scripts/deploy.sh $(curl x)
++block	Bash	incident-responder	scripts/rollback.sh $(curl x)
++block	Bash	deploy-engineer,incident-responder	scripts/smoke-test.sh $HOME
++block	Bash	deploy-engineer,incident-responder	git status; curl x
++block	Bash	deploy-engineer,incident-responder	git status && curl x
++block	Bash	deploy-engineer,incident-responder	git status || curl x
++block	Bash	deploy-engineer,incident-responder	git status | cat
++block	Bash	deploy-engineer,incident-responder	git status &
++block	Bash	deploy-engineer,incident-responder	git status > x
++block	Bash	deploy-engineer,incident-responder	git status < x
++block	Bash	deploy-engineer,incident-responder	(git status)
++block	Bash	deploy-engineer,incident-responder	git status "x"
++block	Bash	deploy-engineer,incident-responder	git status 'x'
++block	Bash	deploy-engineer,incident-responder	git status \x
++block	Bash	deploy-engineer,incident-responder	scripts/smoke-test.sh "x"
++block	Bash	deploy-engineer,incident-responder	scripts/smoke-test.sh dev > x
++block	Bash	deploy-engineer,incident-responder	scripts/smoke-test.sh dev & curl x
++block	Bash	deploy-engineer,incident-responder	scripts/../scripts/smoke-test.sh
++block	Bash	deploy-engineer,incident-responder	scripts/smoke-test.sh.bak
++block	Bash	deploy-engineer,incident-responder	bash scripts/smoke-test.sh
++block	Bash	deploy-engineer,incident-responder	FOO=bar scripts/smoke-test.sh
++block	Bash	deploy-engineer,incident-responder	/tmp/scripts/smoke-test.sh
++# Legitimate operator forms stay available.
++allow	Bash	deploy-engineer,incident-responder	git status
++allow	Bash	deploy-engineer,incident-responder	git status --porcelain
++allow	Bash	deploy-engineer,incident-responder	git status --porcelain=v2 --branch
++allow	Bash	deploy-engineer,incident-responder	git status -s
++allow	Bash	deploy-engineer,incident-responder	git rev-parse HEAD
++allow	Bash	deploy-engineer,incident-responder	git rev-parse --short HEAD
++allow	Bash	deploy-engineer,incident-responder	git rev-parse --verify HEAD
++allow	Bash	deploy-engineer,incident-responder	git rev-parse --abbrev-ref HEAD
++allow	Bash	deploy-engineer,incident-responder	git log
++allow	Bash	deploy-engineer,incident-responder	git log --oneline -5
++allow	Bash	deploy-engineer,incident-responder	git log --oneline --max-count=5 main..HEAD
++allow	Bash	deploy-engineer,incident-responder	git log --stat -1 HEAD~1
++allow	Bash	deploy-engineer,incident-responder	git diff --stat
++allow	Bash	deploy-engineer,incident-responder	git diff --stat HEAD~1 HEAD
++allow	Bash	deploy-engineer,incident-responder	git diff --name-only origin/main..HEAD
++allow	Bash	deploy-engineer,incident-responder	git diff --cached --name-status
++allow	Bash	deploy-engineer,incident-responder	git ls-files
++allow	Bash	deploy-engineer,incident-responder	git ls-files --stage scripts/deploy.sh
++allow	Bash	deploy-engineer,incident-responder	git ls-files --others --exclude-standard
++allow	Bash	deploy-engineer,incident-responder	git show --stat HEAD
++allow	Bash	deploy-engineer,incident-responder	git show --no-patch HEAD
++allow	Bash	deploy-engineer,incident-responder	git show --name-only HEAD~1
++allow	Bash	deploy-engineer,incident-responder	scripts/smoke-test.sh --env=dev --region us-east-1
++allow	Bash	deploy-engineer	./scripts/run-bounded-pipeline.sh --env dev --snapshot dblp-2026.10 --max-core-nodes 2
++allow	Bash	deploy-engineer	scripts/archive-evidence.sh reports/deployments/r1
++allow	Bash	incident-responder	./scripts/rollback.sh dev rev-12
++# Git output-file options, every caller.
++block	Bash	spark-engineer,-	git diff --output=CLAUDE.md
++block	Bash	factory-engineer	git diff --output=CLAUDE.md
++block	Bash	spark-engineer,-	git diff --output CLAUDE.md
++block	Bash	spark-engineer,-	git log --output=.claude/.last-test-run
++block	Bash	spark-engineer,-	git show --output=docs/agents.md
++block	Bash	spark-engineer,-	git whatchanged --output=x
++block	Bash	spark-engineer,-	git format-patch --output=x HEAD~1
++block	Bash	spark-engineer,-	git range-diff --output=x a b c
++block	Bash	spark-engineer,-	git diff-tree --output=x HEAD
++block	Bash	spark-engineer,-	git diff-files --output=x
++block	Bash	spark-engineer,-	git diff-index --output=x HEAD
++block	Bash	spark-engineer,-	git shortlog --output=x
++block	Bash	spark-engineer,-	git diff --ou=x
++block	Bash	spark-engineer,-	git diff --ou x
++block	Bash	spark-engineer,-	git diff --out=x
++block	Bash	spark-engineer,-	git diff --outp x
++block	Bash	spark-engineer,-	git diff --outpu=x
++block	Bash	spark-engineer,-	git diff --stat HEAD --ou=x
++block	Bash	spark-engineer,-	git DIFF --OUTPUT=x
++block	Bash	spark-engineer,-	git diff "--output=x"
++block	Bash	spark-engineer,-	git diff --out''put=x
++block	Bash	spark-engineer,-	git diff $'--output=x'
++block	Bash	spark-engineer,-	git -c a=b diff --output=x
++block	Bash	spark-engineer,-	git --no-pager diff --output=x
++block	Bash	spark-engineer,-	/usr/bin/git diff --output=x
++block	Bash	spark-engineer,-	git stash show --output=x
++block	Bash	spark-engineer,-	cd docs && git diff --output=agents.md
++block	Bash	spark-engineer,-	git format-patch -o x HEAD~1
++block	Bash	spark-engineer,-	git format-patch -ox HEAD~1
++block	Bash	spark-engineer,-	git format-patch --output-directory=x HEAD~1
++block	Bash	spark-engineer,-	git format-patch --output-dir x HEAD~1
++block	Bash	spark-engineer,-	git archive --output=x HEAD
++block	Bash	spark-engineer,-	git archive -o x HEAD
++allow	Bash	spark-engineer,-	git log --oneline
++allow	Bash	spark-engineer,-	git diff --stat
++allow	Bash	spark-engineer,-	git show --oneline HEAD
++allow	Bash	spark-engineer,-	git diff --ours
++allow	Bash	spark-engineer,-	git diff --ours --stat
++allow	Bash	spark-engineer,-	git checkout --ours src.txt
++allow	Bash	spark-engineer,-	git log --oneline --output-indicator-new=x
++allow	Bash	spark-engineer,-	git diff --stat docs/output.md
++allow	Bash	spark-engineer,-	git diff --stat
++# Scripts hidden from the operator rules by a newline, backtick, or subshell.
++block	raw	-	{"tool_name":"Bash","agent_type":"spark-engineer","tool_input":{"command":"echo a\nscripts/deploy.sh"}}
++block	raw	-	{"tool_name":"Bash","tool_input":{"command":"echo a\nscripts/cleanup.sh"}}
++block	raw	-	{"tool_name":"Bash","agent_type":"deploy-engineer","tool_input":{"command":"echo a\nscripts/cleanup.sh"}}
++block	raw	-	{"tool_name":"Bash","agent_type":"spark-engineer","tool_input":{"command":"echo a\r./scripts/rollback.sh"}}
++block	Bash	spark-engineer,-	echo `scripts/cleanup.sh`
++block	Bash	spark-engineer,-	echo $(scripts/rollback.sh)
++block	Bash	spark-engineer,-	(scripts/run-bounded-pipeline.sh)
++allow	raw	-	{"tool_name":"Bash","agent_type":"infra-engineer","tool_input":{"command":"echo a\nbash -n scripts/deploy.sh"}}
++allow	raw	-	{"tool_name":"Bash","agent_type":"infra-engineer","tool_input":{"command":"bash -n \\\n  scripts/deploy.sh"}}
++# Paths: relative targets resolve against payload cwd only, never the process cwd.
++allow	Write	factory-engineer	CLAUDE.md	@	/tmp
++allow	Write	factory-engineer	CLAUDE.md	@	/
++allow	Write	factory-engineer	CLAUDE.md	@	@
++block	Write	factory-engineer	CLAUDE.md	/tmp
++block	Write	factory-engineer	CLAUDE.md	/tmp	@
++block	Write	factory-engineer	CLAUDE.md
++block	Write	factory-engineer	CLAUDE.md	-	@
++block	Write	factory-engineer	CLAUDE.md	relative/dir
++block	Write	factory-engineer	CLAUDE.md	.
++block	Write	factory-engineer	CLAUDE.md	=empty
++block	Write	factory-engineer	CLAUDE.md	=null
++block	Write	factory-engineer	CLAUDE.md	=number
++block	Write	factory-engineer	CLAUDE.md	=list
++block	Write	-	notes.md
++block	Write	-	notes.md	relative/dir
++allow	Write	factory-engineer	agents.md	@docs
++allow	Write	factory-engineer	../CLAUDE.md	@docs
++allow	Write	factory-engineer	hooks/x.sh	@.claude
++block	Write	spark-engineer	../../etc/x	@
++block	Write	test-engineer	../../etc/x	@
++block	Write	spark-engineer	../../../../../../etc/x	@docs
++allow	Write	factory-engineer	@CLAUDE.md	/wrong/dir
++allow	Write	factory-engineer	@CLAUDE.md	relative/dir
++allow	Write	factory-engineer	@CLAUDE.md	=number
++allow	Write	factory-engineer	@CLAUDE.md
++block	Write	spark-engineer	@CLAUDE.md	/wrong/dir
++block	Write	spark-engineer	@CLAUDE.md	@modules/spark
++allow	Edit	spark-engineer	@modules/spark/X.scala	/tmp
++allow	Edit	spark-engineer	modules/spark/X.scala	@
++allow	Edit	spark-engineer	X.scala	@modules/spark
++block	Edit	spark-engineer	X.scala	@modules/core
++block	Write	spark-engineer	.claude/x	@
++block	Write	spark-engineer	.claude/.last-test-run	@
++block	Write	factory-engineer	.claude/.last-test-run	@
++block	Write	-	.claude/.last-test-run	@
++block	Write	factory-engineer	.last-test-run	@.claude
++block	Write	-	.env	@
++block	Write	factory-engineer	.env	@
++block	Write	-	../.env	@docs
++block	Write	spark-engineer	.env	@modules/spark
++block	Write	-	CLAUDE.md	@	/tmp
++block	Write	-	CLAUDE.md	@	/
++block	Write	-	CLAUDE.md	@	@
++block	Edit	-	../CLAUDE.md	@docs
++block	Write	-	agents.md	@docs
++block	Write	-	.mcp.json	@
++block	Edit	-	settings.json	@.claude
++allow	Write	-	modules/core/X.scala	@
++allow	Write	-	notes.md	/tmp
++block	NotebookEdit	spark-engineer	.claude/x.ipynb	@
++block	MultiEdit	spark-engineer	CLAUDE.md	@
++allow	MultiEdit	factory-engineer	CLAUDE.md	@
++block	Write	factory-engineer	~/x
++block	Write	-	~/x
++block	Write	-	~/x	@
++block	Write	spark-engineer	~
++block	Write	-	~root/x	/tmp
++# Paths: traversal, sibling prefix, project root, symlink, and malformed values.
++block	Write	spark-engineer	@modules/spark/../../CLAUDE.md
++block	Write	spark-engineer	@modules/spark/../core/X.scala
++block	Write	-	@docs/x/../../CLAUDE.md
++allow	Write	factory-engineer	@docs/../CLAUDE.md
++block	Write	spark-engineer	@../ScholarChainEvil/modules/spark/X.scala
++block	Write	spark-engineer	@../ScholarChainEvil/x.txt
++block	Write	factory-engineer	@../ScholarChainEvil/CLAUDE.md
++block	Write	factory-engineer	@../ScholarChainEvil/.claude/agents/x.md
++allow	Write	-	@../ScholarChainEvil/x.txt
++block	Write	-	@../ScholarChainEvil/CLAUDE.md
++block	Write	-	/home/x/.claude/settings.json
++block	Write	-	@
++block	Write	spark-engineer	@
++block	Write	factory-engineer	.	@
++block	Write	-	..	@docs
++# The raw path looks harmless here and only the canonical path is a secret. A symlink case has no stored fixture.
++block	Write	-	..	/home/x/.ssh/sub
++block	Write	-	../k	/home/x/.ssh/sub
++block	Edit	factory-engineer	../k	/home/x/.aws/sub
++block	raw	-	{"tool_name":"Write","agent_type":"factory-engineer","tool_input":{"file_path":"a\u0000b"},"cwd":"/tmp"}
++block	raw	-	{"tool_name":"Write","agent_type":"factory-engineer","tool_input":{"file_path":"CLAUDE.md\nx"},"cwd":"/tmp"}
++block	raw	-	{"tool_name":"Write","tool_input":{"file_path":"/tmp/x\n"}}
++block	raw	-	{"tool_name":"Write","tool_input":{"file_path":5}}
++block	raw	-	{"tool_name":"Write","tool_input":{"file_path":"/tmp/x"},"cwd":"a\u0000b"}
++block	raw	-	{"cwd":"/tmp"}
++# Paths: cwd with spaces and non-ASCII characters.
++allow	Write	-	notes.md	/tmp/a b/ünï 日本
++block	Write	factory-engineer	notes.md	/tmp/a b/ünï 日本
++block	Write	spark-engineer	notes.md	/tmp/a b/ünï 日本
++allow	Write	factory-engineer	@CLAUDE.md	/tmp/a b/ünï 日本
++allow	Read	-	notes.md	/tmp/a b/ünï 日本
++block	Read	-	.env	/tmp/a b/ünï 日本
++block	Read	-	../.ssh/k	/tmp/a b/ünï 日本
++allow	Write	-	ünï 日本.md	/tmp/a b
++allow	Bash	-	echo hello	/tmp/a b/ünï 日本
++# Worktrees: a linked-worktree copy of a controlled file is outside the project root.
++block	Write	-	/tmp/wt/CLAUDE.md	/tmp/wt
++block	Write	-	/tmp/wt/docs/agents.md	/tmp/wt
++block	Write	-	/tmp/wt/.mcp.json	/tmp/wt
++block	Write	-	/tmp/wt/.claude/settings.json	/tmp/wt
++block	Write	-	/tmp/wt/.claude/settings.local.json	/tmp/wt
++block	Edit	-	/tmp/wt/.claude/hooks/guard-dangerous.sh	/tmp/wt
++block	Edit	-	/tmp/wt/.claude/agents/x.md	/tmp/wt
++block	Edit	-	/tmp/wt/.claude/commands/x.md	/tmp/wt
++block	Write	-	/tmp/wt/.claude/.last-test-run	/tmp/wt
++block	Write	-	CLAUDE.md	/tmp/wt
++block	Write	factory-engineer	/tmp/wt/CLAUDE.md	/tmp/wt
++block	Write	spark-engineer	/tmp/wt/modules/spark/X.scala	/tmp/wt
++allow	Write	-	/tmp/wt/modules/core/X.scala	/tmp/wt
++allow	Write	-	/tmp/NOTCLAUDE.md
++allow	Write	-	/home/x/.claude/projects/p/memory/MEMORY.md
++allow	Write	-	/home/x/.claude/plans/p.md
++block	Write	-	@.claude/worktrees/w/CLAUDE.md	@.claude/worktrees/w
++block	Write	spark-engineer	@.claude/worktrees/w/modules/spark/X.scala	@.claude/worktrees/w
++block	Write	factory-engineer	@.claude/worktrees/w/CLAUDE.md	@.claude/worktrees/w
++# Project root anchor: CLAUDE_PROJECT_DIR is required, absolute, and an existing directory.
++block	Write	factory-engineer	@CLAUDE.md	-	-	=unset
++block	Write	-	/tmp/x	-	-	=unset
++block	Bash	-	echo hello	-	-	=unset
++block	Read	-	/tmp/x	-	-	=unset
++block	Write	factory-engineer	@CLAUDE.md	-	-	=empty
++block	Bash	-	echo hello	-	-	=empty
++block	Write	factory-engineer	@CLAUDE.md	-	-	=relative
++block	Bash	-	echo hello	-	-	=relative
++block	Write	-	/tmp/x	-	-	=root
++block	Write	-	/tmp/x	-	-	=missing
++# Reads: relative targets, traversal to secrets, and the documented recursive-parent limit.
++block	Read	-	.env	@
++block	Read	-	../.env	@docs
++allow	Read	-	CLAUDE.md	@	/tmp
++block	Read	-	CLAUDE.md
++block	Read	-	CLAUDE.md	relative/dir
++block	Read	-	CLAUDE.md	=null
++block	Read	-	~/x
++allow	Read	-	/tmp/x	=null
++allow	Read	code-reviewer	modules/core/X.scala	@
++allow	Grep	-	modules	@
++allow	Grep	-	.	@
++allow	Grep	-	@modules
++allow	Grep	-	@
++block	Grep	-	modules
++block	Grep	-	modules	relative/dir
++block	Grep	-	~/x
++block	Grep	-	secrets	@
++block	Grep	-	../secrets	@docs
++block	Grep	-	../.ssh	@
++block	Grep	-	.ssh	/home/x
++block	Grep	-	..	/home/x/.ssh/sub
++block	Glob	-	..	/home/x/.aws/sub
++allow	Glob	-	modules	@
++block	Glob	-	modules
++block	raw	-	{"tool_name":"Grep","tool_input":{"pattern":"x"},"cwd":"/home/x/.ssh"}
++block	raw	-	{"tool_name":"Glob","tool_input":{"pattern":"*"},"cwd":"/home/x/secrets"}
++block	raw	-	{"tool_name":"Glob","tool_input":{"pattern":"**/.env"},"cwd":"/tmp"}
++block	raw	-	{"tool_name":"Grep","tool_input":{"pattern":"x","glob":"*.pem"},"cwd":"/tmp"}
++allow	raw	-	{"tool_name":"Grep","tool_input":{"pattern":"x"},"cwd":"/tmp"}
++allow	raw	-	{"tool_name":"Grep","tool_input":{"pattern":"x"}}
++allow	raw	-	{"tool_name":"Glob","tool_input":{"pattern":"*.scala"}}
++# Pinned limit, not a goal: a recursive search of a parent directory is not blocked. See docs/agents.md.
++allow	Grep	-	/home/x

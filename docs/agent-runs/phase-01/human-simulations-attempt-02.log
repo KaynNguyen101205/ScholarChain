@@ -1,0 +1,43 @@
+BLOCKED by guard-dangerous: Write on /tmp/scholarchain-symlink.ocBa9y/modules/spark/link.txt, which resolves to /tmp/scholarchain-symlink.ocBa9y/.env
+Why: secret, credential, key, and .env files are not agent artifacts
+Who may do it: a human, outside the agent session
+SIMULATED S1 Write via dangling secret symlink: got=2 want=2
+BLOCKED by guard-dangerous: Read on /tmp/scholarchain-symlink.ocBa9y/modules/spark/link.txt, which resolves to /tmp/scholarchain-symlink.ocBa9y/.env
+Why: secret, credential, key, and .env files must never reach an agent
+Who may do it: a human, outside the agent session; .env.example stays readable
+SIMULATED S1 Read via dangling secret symlink: got=2 want=2
+SIMULATED S2 no source change: got=0 want=0
+BLOCKED by verify-tests-ran: stopping with source changes and no test marker
+Why: 1 changed source path(s), first: A.scala
+Who may do it: the agent that changed source runs sbt check, which writes the marker through markTestRun
+SIMULATED S2 untracked source, no marker: got=2 want=2
+SIMULATED S2 loop guard: got=0 want=0
+SIMULATED S2 fresh marker: got=0 want=0
+BLOCKED by verify-tests-ran: stopping with a stale test marker
+Why: 1 changed path(s) are newer than .claude/.last-test-run: A.scala
+Who may do it: the agent that changed source runs sbt check, which refreshes the marker through markTestRun
+SIMULATED S2 stale marker: got=2 want=2
+BLOCKED by verify-tests-ran: stopping with a stale test marker
+Why: 1 changed path(s) are newer than .claude/.last-test-run: A.scala
+Who may do it: the agent that changed source runs sbt check, which refreshes the marker through markTestRun
+SIMULATED S2 unstaged change: got=2 want=2
+BLOCKED by verify-tests-ran: stopping with a stale test marker
+Why: 1 changed path(s) are newer than .claude/.last-test-run: A.scala
+Who may do it: the agent that changed source runs sbt check, which refreshes the marker through markTestRun
+SIMULATED S2 staged change: got=2 want=2
+BLOCKED by verify-tests-ran: stopping with a stale test marker
+Why: 1 changed path(s) are newer than .claude/.last-test-run: A.scala
+Who may do it: the agent that changed source runs sbt check, which refreshes the marker through markTestRun
+SIMULATED S2 deleted source: got=2 want=2
+BLOCKED by verify-tests-ran: stopping with a stale test marker
+Why: 2 changed path(s) are newer than .claude/.last-test-run: A.scala B.scala
+Who may do it: the agent that changed source runs sbt check, which refreshes the marker through markTestRun
+SIMULATED S2 renamed source: got=2 want=2
+BLOCKED by verify-tests-ran: stopping
+Why: hook input is not valid JSON
+Who may do it: retry; a human must inspect the payload if this repeats
+SIMULATED S2 malformed input: got=2 want=2
+Temporary test directories retained:
+/tmp/scholarchain-symlink.ocBa9y
+/tmp/scholarchain-stop.UDnZcJ
+SIMULATED total failures=0

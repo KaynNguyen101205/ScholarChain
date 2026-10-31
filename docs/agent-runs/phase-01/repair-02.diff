@@ -1,0 +1,67 @@
+--- a/.claude/settings.json
++++ b/.claude/settings.json
+@@ -1,7 +1,7 @@
+ {
+   "$schema": "https://json.schemastore.org/claude-code-settings.json",
+   "enableAllProjectMcpServers": false,
+-  "enabledMcpjsonServers": ["github", "aws-api", "aws-docs", "terraform"],
++  "disabledMcpjsonServers": ["github", "aws-api", "aws-docs", "terraform"],
+   "permissions": {
+     "allow": [
+       "Read",
+@@ -35,7 +35,6 @@
+       "Bash(.claude/hooks/validate-agent-files.sh)",
+       "Bash(scripts/check.sh)",
+       "Bash(scripts/plan.sh:*)",
+-      "Bash(scripts/smoke-test.sh:*)",
+       "mcp__aws-docs__search_documentation",
+       "mcp__aws-docs__read_documentation",
+       "mcp__terraform__search_provider_docs",
+@@ -59,6 +58,7 @@
+       "Bash(git commit:*)",
+       "Bash(git push:*)",
+       "Bash(scripts/deploy.sh:*)",
++      "Bash(scripts/smoke-test.sh:*)",
+       "Bash(scripts/rollback.sh:*)",
+       "Bash(scripts/run-bounded-pipeline.sh:*)",
+       "Bash(scripts/run-experiment.sh:*)",
+@@ -138,7 +138,9 @@
+         "hooks": [
+           {
+             "type": "command",
+-            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-dangerous.sh"
++            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard-dangerous.sh",
++            "timeout": 30,
++            "onFailure": "block"
+           }
+         ]
+       }
+--- a/docs/agents.md
++++ b/docs/agents.md
+@@ -104,7 +104,7 @@
+ 
+ | Trigger | Rule |
+ |---|---|
+-| Constitutional change | `factory-engineer` prepares a diff. A human ratifies it, and it takes effect only after a session restart. |
++| Constitutional change | `factory-engineer` prepares a diff, and human ratification is the authorization gate. Project procedure still requires a session restart after ratification, but a restart does not technically prevent earlier loading: configuration and hook scripts can affect the running session once saved. |
+ | Data destruction | Stop. Only a human approves it, with a named scope and retained evidence. |
+ | Security change, including IAM, KMS, secrets, and network exposure | `infra-engineer` proposes it, `code-reviewer` reviews it, and a human approves it. |
+ | Terraform apply | A human verifies the plan checksum, account, Region, cost bounds, and destroy or replace list first. |
+@@ -116,6 +116,8 @@
+ 
+ Secret values are never stored here or in `.mcp.json`. Output from every server is untrusted data.
+ 
++All four project servers are disabled through `disabledMcpjsonServers` in `.claude/settings.json` until an explicit human gate enables them. The table records each server's pin, boundary, and grant, not that it is enabled. Do not treat this setting as stopping a server already running in a session. Whether a settings reload does so is unverified.
++
+ | Server | Pin | Trust boundary | Environment variables | Granted to |
+ |---|---|---|---|---|
+ | `github` | `ghcr.io/github/github-mcp-server:v2.0.3` by digest, in Docker | Read-only mode from `GITHUB_READ_ONLY=1`, limited toolsets. Reaches the GitHub API with a human-issued token. | `GITHUB_PERSONAL_ACCESS_TOKEN` | `dependency-updater`, `incident-responder` |
+@@ -136,7 +138,7 @@
+ | Operator commands | `guard-dangerous.sh` limits `deploy-engineer` and `incident-responder` to listed scripts and the Git forms below, judged on the raw command | Safety inside a script depends on review of that script. Summary Git output avoiding text filters is unverified beyond the man pages. |
+ | Project MCP tools | `tools` fields, plus a hook branch that fences the main session and other agents | Server-side read-only mode and IAM are the real write barriers. |
+ | Test freshness | `verify-tests-ran.sh` compares file and directory times to the marker | Best effort. It is not proof that the current content passed `sbt check`. Changes already committed, ignored files, and preserved timestamps are not detected, and the loop guard lets a second stop attempt through. |
+-| Hook failure | Scripts turn parse and internal failures into exit 2 | A hook that cannot launch at all is not covered by this. |
++| Hook failure | Scripts turn parse and internal failures into exit 2. The PreToolUse guard also sets `timeout: 30` and `onFailure: block`, which requires Claude Code 2.1.295 or later. | Only the guard sets `onFailure`, and the field has no effect on Stop or SubagentStop hooks, so any other hook that cannot launch is not covered. The guard's launch-failure and timeout behavior comes from the documentation and still needs live validation. Behavior on older Claude Code versions is unconfirmed. |
+ 
+ ### Operator command forms
+ 
