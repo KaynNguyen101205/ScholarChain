@@ -1,0 +1,52 @@
+$ git diff --check (whitespace errors in added lines)
+exit=0
+$ baseline fixture rows at base
+640
+$ current fixture rows
+653
+$ added fixture lines with exact tab counts
+3 tabs: +allow Edit dependency-updater @project/versions.properties
+3 tabs: +allow Edit dependency-updater @project/sub/../versions.properties
+7 tabs: +block Edit dependency-updater @project/plugins.sbt
+7 tabs: +block Edit dependency-updater @project/build.properties
+7 tabs: +block Edit dependency-updater @build.sbt
+7 tabs: +block Edit dependency-updater @.scalafmt.conf
+7 tabs: +block Edit dependency-updater @project/versions.properties.bak
+7 tabs: +block Edit dependency-updater @project/sub/versions.properties
+7 tabs: +block Edit dependency-updater @project/Versions.properties
+7 tabs: +block Edit dependency-updater @project/sub/../plugins.sbt
+3 tabs: +allow Edit build-engineer @project/versions.properties
+7 tabs: +block Edit domain-engineer,spark-engineer @project/versions.properties
+7 tabs: +block Edit build-engineer,domain-engineer,spark-engineer @.variants/core212/X.scala
+$ CR bytes in the 8 files, current / base
+.claude/agents/build-engineer.md 0/0
+.claude/agents/dependency-updater.md 0/0
+.claude/agents/domain-engineer.md 0/0
+.claude/agents/spark-engineer.md 0/0
+.claude/hooks/fixtures/guard-cases.tsv 0/0
+.claude/hooks/guard-dangerous.sh 0/0
+CLAUDE.md 0/0
+docs/agents.md 0/0
+$ trailing whitespace lines, current / base
+.claude/agents/build-engineer.md 0/0
+.claude/agents/dependency-updater.md 0/0
+.claude/agents/domain-engineer.md 0/0
+.claude/agents/spark-engineer.md 0/0
+.claude/hooks/fixtures/guard-cases.tsv 0/0
+.claude/hooks/guard-dangerous.sh 0/0
+CLAUDE.md 0/0
+docs/agents.md 0/0
+$ final newline present, current / base
+.claude/agents/build-engineer.md 0a/0a
+.claude/agents/dependency-updater.md 0a/0a
+.claude/agents/domain-engineer.md 0a/0a
+.claude/agents/spark-engineer.md 0a/0a
+.claude/hooks/fixtures/guard-cases.tsv 0a/0a
+.claude/hooks/guard-dangerous.sh 0a/0a
+CLAUDE.md 0a/0a
+docs/agents.md 0a/0a
+$ guard diff
+-    dependency-updater) case "$2" in reports/dependencies/*) return 0 ;; esac ;;
++    dependency-updater) case "$2" in reports/dependencies/* | project/versions.properties) return 0 ;; esac ;;
+$ settings and other hooks unchanged
+exit=0

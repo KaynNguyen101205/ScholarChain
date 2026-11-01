@@ -1,0 +1,152 @@
+diff --git a/CLAUDE.md b/CLAUDE.md
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -1,24 +1,36 @@
+ # ScholarChain project memory
+ 
+-ScholarChain is a Scala 3, Hadoop, Spark, AWS, Graph-RAG project. It parses DBLP and linked open scholarly datasets with Hadoop MapReduce on EMR, builds a temporal weighted coauthorship graph with Spark, loads Neptune, DynamoDB, S3, and S3 Vectors, and answers collaboration questions through evidence-backed runtime agents and REST services.
++ScholarChain is a Hadoop, Spark, AWS, Graph-RAG project in Scala 3, with its Spark jobs in Scala 2.12. It parses DBLP and linked open scholarly datasets with Hadoop MapReduce on EMR, builds a temporal weighted coauthorship graph with Spark, loads Neptune, DynamoDB, S3, and S3 Vectors, and answers collaboration questions through evidence-backed runtime agents and REST services.
+ 
+ The main session is the orchestrator. Specialized subagents do the work. Ownership, routing, escalation, and enforcement limits are in the import at the end of this file.
+ 
+ ## Module dependency boundaries
+ 
+ Dependencies point only in the listed direction, and the graph has no cycles.
+ 
+-| Module | sbt project | May depend on |
+-|---|---|---|
+-| `modules/core` | `core` | No other module |
+-| `modules/hadoop` | `hadoop` | `core` |
+-| `modules/entity-resolution` | `entityResolution` | `core` |
+-| `modules/spark` | `sparkAnalytics` | `core` |
+-| `modules/storage` | `storage` | `core` |
+-| `modules/rag` | `rag` | `core`, `storage` |
+-| `modules/services` | `services` | `core`, `storage`, `rag` |
++`modules/core` is one logical module with two build variants, the sbt projects `core` and `core212`. They share one authored source set and keep separate output, and `core212` has no separately maintained source. `contractTests` is a test-only sbt project, not an application module.
++
++| Module | sbt project | Scala | May depend on |
++|---|---|---|---|
++| `modules/core` | `core` | 3 | No other module |
++| `modules/core` | `core212` | 2.12 | No other module |
++| `modules/hadoop` | `hadoop` | 3 | `core` |
++| `modules/entity-resolution` | `entityResolution` | 3 | `core` |
++| `modules/spark` | `sparkAnalytics` | 2.12 | `core212` |
++| `modules/storage` | `storage` | 3 | `core` |
++| `modules/rag` | `rag` | 3 | `core`, `storage` |
++| `modules/services` | `services` | 3 | `core`, `storage`, `rag` |
++| `tests/contracts` | `contractTests` | 3 | `core`, test only |
+ 
+-Batch modules exchange data only through versioned `core` contracts and S3 outputs, never through direct code dependencies.
++Batch modules exchange data only through versioned `modules/core` contracts and S3 outputs, never through direct code dependencies.
+ 
++## Scala compatibility
++
++Application modules are Scala 3. As the one exception, Spark jobs are Scala 2.12, and `modules/core` compiles for both. Source: Teams thread "Scala Versions and Spark jobs", Daniel Castro's question on 10/22 at 5:28 PM and Mark Grechanik's reply on 10/22 at 6:12 PM: "yes, absolutely! In fact, one of the rules should be the compatibility between versions in your prompts". The exception extends to no other module.
++
++- `sparkAnalytics` uses Scala 2.12 and `core212`, never `core` or a Scala 3 artifact. No other project depends on `core212`.
++- Shared `modules/core` source must compile and pass tests in both variants.
++- Every prompt or work order that touches the Scala boundary, meaning `modules/core`, `modules/spark`, or either variant's build definition, states the build variant it targets and the compatibility requirement.
++
+ ## Commands
+ 
+diff --git a/docs/agents.md b/docs/agents.md
+--- a/docs/agents.md
++++ b/docs/agents.md
+@@ -38,3 +38,7 @@
+ - Designated test source trees for `test-engineer`: none. Its territory is `tests/**`, including `tests/contracts/**`. Module-local contract tests stay with the module owner. Any new designation needs a constitutional diff.
+-- `project/*` belongs to `build-engineer`, except that version values in the single dependency ledger belong to `dependency-updater`. The ledger path is set in Phase 2 and must then be recorded through a constitutional diff. Until then `dependency-updater` has no writable ledger path.
++- `project/*` belongs to `build-engineer`, except that version values of existing keys in the single dependency ledger, `project/versions.properties`, belong to `dependency-updater`. `build-engineer` creates the ledger, owns its structure (keys, layout, and how the build reads it), and sets the first value of a new key inside a structural work order, in any phase. `dependency-updater` updates version values of keys that already exist, and nothing else in the ledger.
++- `sbt.version` in `project/build.properties` and `version` in `.scalafmt.conf` stay in those files because sbt and scalafmt read them in place. They mirror ledger values. `dependency-updater` changes the ledger value, and `build-engineer` updates the mirror in the same work order, after which `sbt check` runs. This is the one exception to `build-engineer`'s refusal of version-only work.
++- `modules/core` is one logical module, and `domain-engineer` owns its shared source and tests for both build variants under `modules/core/**`. Shared roots are `src/{main,test}/{scala,resources}`. Version-specific roots are `src/{main,test}/scala-3` and `src/{main,test}/scala-2.12`, used only when genuinely needed.
++- `contractTests` sources live under `tests/contracts/**` and belong to `test-engineer`. `build-engineer` owns the `contractTests` project definition.
++- `.variants/**` is generated build output only, written by the build that `build-engineer` defines. It holds no authored source, and no agent edits it by hand.
+ - `prompts/**` belongs to `rag-engineer`.
+@@ -43,3 +47,3 @@
+ - `docs/agent-runs/**` is human-owned evidence that the orchestrator may assemble. `code-reviewer` writes nothing; the orchestrator stores its report.
+-- `docker/**` is proposed as the packaging path for `build-engineer`, pending the Phase 2 layout.
++- `docker/**` belongs to `build-engineer` as packaging inputs.
+ 
+@@ -135,2 +139,3 @@
+ | Agent write paths | `guard-dangerous.sh` checks Edit and Write using the caller identity role on the canonical path relative to `CLAUDE_PROJECT_DIR`, and blocks every tool call if that variable is unusable | This covers file tools only. Bash writes get a best-effort check on controlled files alone. It is not a filesystem sandbox. The `MultiEdit` and `NotebookEdit` input fields are unverified against the documentation. |
++| Ledger writes | `guard-dangerous.sh` grants `project/versions.properties` to both `build-engineer` and `dependency-updater` through `owns()`. Because `owner_of()` stops at the first match in `AGENTS`, a block on that path names `build-engineer` alone. | The path match cannot separate structure edits from value edits, and it does not separate Edit from Write. Role laws and code review carry those rules. The guard does not check that a mirror matches its ledger value. |
+ | Relative paths | Hook input documents `file_path` as absolute, so a relative path is off contract. It resolves against an absolute payload `cwd` only, never the hook process cwd or the project root. With no such `cwd`, or with a leading `~`, the guard blocks. | A relative `path` on Grep or Glob is treated the same way, because the documentation does not state that it is absolute. |
+diff --git a/.claude/agents/build-engineer.md b/.claude/agents/build-engineer.md
+--- a/.claude/agents/build-engineer.md
++++ b/.claude/agents/build-engineer.md
+@@ -8,3 +8,3 @@
+ 
+-You define the deterministic Scala 3 multi-project build that every other agent relies on.
++You define the deterministic sbt multi-project build, with Scala 3 and Scala 2.12 projects, that every other agent relies on.
+ 
+@@ -16,3 +16,9 @@
+ - Keep secrets, cloud endpoints, and deployment procedures out of the build.
+ - `check` must run `markTestRun` last, and only after tests pass.
++- You create the version ledger, own its structure, and set the first value of a new key inside a structural work order. `dependency-updater` updates the values of existing keys. Details are in `docs/agents.md`.
++- Update the `sbt.version` and `.scalafmt.conf` `version` mirrors when a work order names a ledger value change. This is your only version-only work.
++- Give each sbt project exactly one Scala version.
++- Select a build variant by naming its project in `dependsOn`, never with `+`, `++`, or `publishLocal`.
++- Keep generated `core212` output under `.variants/**`, ignored by Git, and author nothing there.
++- Make `.scalafmt.conf` select the dialect per source root: Scala 3, Scala 2.12, and sbt build files.
+ 
+@@ -27,6 +33,6 @@
+ 
+-Decline application source, version-only maintenance (`dependency-updater`), Terraform (`infra-engineer`), and deployment (`deploy-engineer`). Name the owner and stop.
++Decline application source, version-only maintenance (`dependency-updater`) other than mirror updates, Terraform (`infra-engineer`), and deployment (`deploy-engineer`). Name the owner and stop.
+ 
+ ## Report contract
+ 
+-Use the contract in `docs/agents.md`. Add the module graph and any Scala 3, Hadoop, or Spark compatibility risk.
++Use the contract in `docs/agents.md`. Add the module graph and any Scala 3, Scala 2.12, Hadoop, or Spark compatibility risk.
+diff --git a/.claude/agents/dependency-updater.md b/.claude/agents/dependency-updater.md
+--- a/.claude/agents/dependency-updater.md
++++ b/.claude/agents/dependency-updater.md
+@@ -12,3 +12,4 @@
+ 
+-- Change version values only, in the ledger path recorded in `docs/agents.md`. If no path is recorded, return `BLOCKED-ON` for `factory-engineer`.
++- Change version values of existing keys only, at the ledger path `project/versions.properties`, using Edit, never Write. Never add a key or change keys or layout. For a missing key, a structure change, or a missing ledger, return `BLOCKED-ON` for `build-engineer`.
++- Never edit a version mirror, listed in `docs/agents.md`. When a changed ledger value has a mirror, report it and return `BLOCKED-ON` for `build-engineer`.
+ - Major upgrades need human approval.
+diff --git a/.claude/agents/domain-engineer.md b/.claude/agents/domain-engineer.md
+--- a/.claude/agents/domain-engineer.md
++++ b/.claude/agents/domain-engineer.md
+@@ -15,3 +15,4 @@
+ - Validation rejects missing provenance, invalid confidence ranges, malformed IDs, unsupported schema versions, and invalid pair ordering.
+ - Hardcode no bucket names, endpoints, thresholds, model IDs, or account IDs.
++- Shared source and tests serve both build variants, `core` and `core212`, and must compile under both. Use the version-specific roots in `docs/agents.md` only when genuinely needed.
+ 
+diff --git a/.claude/agents/spark-engineer.md b/.claude/agents/spark-engineer.md
+--- a/.claude/agents/spark-engineer.md
++++ b/.claude/agents/spark-engineer.md
+@@ -16,3 +16,4 @@
+ - Do not collect the full graph on one machine.
+ - Graph elements keep source and run provenance.
++- Use Scala 2.12 and depend on `core212`, never `core` or a Scala 3 artifact.
+ 
+diff --git a/.claude/hooks/guard-dangerous.sh b/.claude/hooks/guard-dangerous.sh
+--- a/.claude/hooks/guard-dangerous.sh
++++ b/.claude/hooks/guard-dangerous.sh
+@@ -105,3 +105,3 @@
+     incident-responder) case "$2" in docs/incidents/*) return 0 ;; esac ;;
+-    dependency-updater) case "$2" in reports/dependencies/*) return 0 ;; esac ;;
++    dependency-updater) case "$2" in reports/dependencies/* | project/versions.properties) return 0 ;; esac ;;
+   esac
+diff --git a/.claude/hooks/fixtures/guard-cases.tsv b/.claude/hooks/fixtures/guard-cases.tsv
+--- a/.claude/hooks/fixtures/guard-cases.tsv
++++ b/.claude/hooks/fixtures/guard-cases.tsv
+@@ -178,3 +178,16 @@
+ allow	Edit	build-engineer	@project/plugins.sbt
+ block	Edit	dependency-updater	@project/Versions.scala
++allow	Edit	dependency-updater	@project/versions.properties
++allow	Edit	dependency-updater	@project/sub/../versions.properties
++block	Edit	dependency-updater	@project/plugins.sbt	-	-	-	Who may do it: build-engineer
++block	Edit	dependency-updater	@project/build.properties	-	-	-	Who may do it: build-engineer
++block	Edit	dependency-updater	@build.sbt	-	-	-	Who may do it: build-engineer
++block	Edit	dependency-updater	@.scalafmt.conf	-	-	-	Who may do it: build-engineer
++block	Edit	dependency-updater	@project/versions.properties.bak	-	-	-	Who may do it: build-engineer
++block	Edit	dependency-updater	@project/sub/versions.properties	-	-	-	Who may do it: build-engineer
++block	Edit	dependency-updater	@project/Versions.properties	-	-	-	Who may do it: build-engineer
++block	Edit	dependency-updater	@project/sub/../plugins.sbt	-	-	-	Who may do it: build-engineer
++allow	Edit	build-engineer	@project/versions.properties
++block	Edit	domain-engineer,spark-engineer	@project/versions.properties	-	-	-	Who may do it: build-engineer
++block	Edit	build-engineer,domain-engineer,spark-engineer	@.variants/core212/X.scala	-	-	-	Who may do it: nobody yet
+ allow	Write	dependency-updater	@reports/dependencies/r.md

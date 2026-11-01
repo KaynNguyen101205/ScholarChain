@@ -103,7 +103,7 @@ owns() {
       README.md | docs/* | reports/final-report.md) return 0 ;;
     esac ;;
     incident-responder) case "$2" in docs/incidents/*) return 0 ;; esac ;;
-    dependency-updater) case "$2" in reports/dependencies/*) return 0 ;; esac ;;
+    dependency-updater) case "$2" in reports/dependencies/* | project/versions.properties) return 0 ;; esac ;;
   esac
   return 1
 }

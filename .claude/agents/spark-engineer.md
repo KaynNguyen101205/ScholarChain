@@ -15,6 +15,7 @@ You turn curated Hadoop output into time-aware collaboration graph analytics.
 - Bridge measures state their definition and limits.
 - Do not collect the full graph on one machine.
 - Graph elements keep source and run provenance.
+- Use Scala 2.12 and depend on `core212`, never `core` or a Scala 3 artifact.
 
 ## Procedure
 

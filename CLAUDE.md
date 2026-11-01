@@ -1,6 +1,6 @@
 # ScholarChain project memory
 
-ScholarChain is a Scala 3, Hadoop, Spark, AWS, Graph-RAG project. It parses DBLP and linked open scholarly datasets with Hadoop MapReduce on EMR, builds a temporal weighted coauthorship graph with Spark, loads Neptune, DynamoDB, S3, and S3 Vectors, and answers collaboration questions through evidence-backed runtime agents and REST services.
+ScholarChain is a Hadoop, Spark, AWS, Graph-RAG project in Scala 3, with its Spark jobs in Scala 2.12. It parses DBLP and linked open scholarly datasets with Hadoop MapReduce on EMR, builds a temporal weighted coauthorship graph with Spark, loads Neptune, DynamoDB, S3, and S3 Vectors, and answers collaboration questions through evidence-backed runtime agents and REST services.
 
 The main session is the orchestrator. Specialized subagents do the work. Ownership, routing, escalation, and enforcement limits are in the import at the end of this file.
 
@@ -8,17 +8,29 @@ The main session is the orchestrator. Specialized subagents do the work. Ownersh
 
 Dependencies point only in the listed direction, and the graph has no cycles.
 
-| Module | sbt project | May depend on |
-|---|---|---|
-| `modules/core` | `core` | No other module |
-| `modules/hadoop` | `hadoop` | `core` |
-| `modules/entity-resolution` | `entityResolution` | `core` |
-| `modules/spark` | `sparkAnalytics` | `core` |
-| `modules/storage` | `storage` | `core` |
-| `modules/rag` | `rag` | `core`, `storage` |
-| `modules/services` | `services` | `core`, `storage`, `rag` |
+`modules/core` is one logical module with two build variants, the sbt projects `core` and `core212`. They share one authored source set and keep separate output, and `core212` has no separately maintained source. `contractTests` is a test-only sbt project, not an application module.
 
-Batch modules exchange data only through versioned `core` contracts and S3 outputs, never through direct code dependencies.
+| Module | sbt project | Scala | May depend on |
+|---|---|---|---|
+| `modules/core` | `core` | 3 | No other module |
+| `modules/core` | `core212` | 2.12 | No other module |
+| `modules/hadoop` | `hadoop` | 3 | `core` |
+| `modules/entity-resolution` | `entityResolution` | 3 | `core` |
+| `modules/spark` | `sparkAnalytics` | 2.12 | `core212` |
+| `modules/storage` | `storage` | 3 | `core` |
+| `modules/rag` | `rag` | 3 | `core`, `storage` |
+| `modules/services` | `services` | 3 | `core`, `storage`, `rag` |
+| `tests/contracts` | `contractTests` | 3 | `core`, test only |
+
+Batch modules exchange data only through versioned `modules/core` contracts and S3 outputs, never through direct code dependencies.
+
+## Scala compatibility
+
+Application modules are Scala 3. As the one exception, Spark jobs are Scala 2.12, and `modules/core` compiles for both. Source: Teams thread "Scala Versions and Spark jobs", Daniel Castro's question on 10/22 at 5:28 PM and Mark Grechanik's reply on 10/22 at 6:12 PM: "yes, absolutely! In fact, one of the rules should be the compatibility between versions in your prompts". The exception extends to no other module.
+
+- `sparkAnalytics` uses Scala 2.12 and `core212`, never `core` or a Scala 3 artifact. No other project depends on `core212`.
+- Shared `modules/core` source must compile and pass tests in both variants.
+- Every prompt or work order that touches the Scala boundary, meaning `modules/core`, `modules/spark`, or either variant's build definition, states the build variant it targets and the compatibility requirement.
 
 ## Commands
 

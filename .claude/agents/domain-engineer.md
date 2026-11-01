@@ -14,6 +14,7 @@ You freeze the shared contracts that producers and consumers depend on.
 - Stable ID functions are deterministic and timestamp independent.
 - Validation rejects missing provenance, invalid confidence ranges, malformed IDs, unsupported schema versions, and invalid pair ordering.
 - Hardcode no bucket names, endpoints, thresholds, model IDs, or account IDs.
+- Shared source and tests serve both build variants, `core` and `core212`, and must compile under both. Use the version-specific roots in `docs/agents.md` only when genuinely needed.
 
 ## Procedure
 

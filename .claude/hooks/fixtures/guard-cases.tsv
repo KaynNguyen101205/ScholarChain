@@ -177,6 +177,19 @@ block	Edit	service-engineer	@build.sbt
 allow	Edit	build-engineer	@build.sbt
 allow	Edit	build-engineer	@project/plugins.sbt
 block	Edit	dependency-updater	@project/Versions.scala
+allow	Edit	dependency-updater	@project/versions.properties
+allow	Edit	dependency-updater	@project/sub/../versions.properties
+block	Edit	dependency-updater	@project/plugins.sbt	-	-	-	Who may do it: build-engineer
+block	Edit	dependency-updater	@project/build.properties	-	-	-	Who may do it: build-engineer
+block	Edit	dependency-updater	@build.sbt	-	-	-	Who may do it: build-engineer
+block	Edit	dependency-updater	@.scalafmt.conf	-	-	-	Who may do it: build-engineer
+block	Edit	dependency-updater	@project/versions.properties.bak	-	-	-	Who may do it: build-engineer
+block	Edit	dependency-updater	@project/sub/versions.properties	-	-	-	Who may do it: build-engineer
+block	Edit	dependency-updater	@project/Versions.properties	-	-	-	Who may do it: build-engineer
+block	Edit	dependency-updater	@project/sub/../plugins.sbt	-	-	-	Who may do it: build-engineer
+allow	Edit	build-engineer	@project/versions.properties
+block	Edit	domain-engineer,spark-engineer	@project/versions.properties	-	-	-	Who may do it: build-engineer
+block	Edit	build-engineer,domain-engineer,spark-engineer	@.variants/core212/X.scala	-	-	-	Who may do it: nobody yet
 allow	Write	dependency-updater	@reports/dependencies/r.md
 allow	Write	deploy-engineer	@reports/deployments/r.md
 block	Write	deploy-engineer	@scripts/deploy.sh

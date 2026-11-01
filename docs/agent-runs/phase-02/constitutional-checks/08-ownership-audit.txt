@@ -1,0 +1,41 @@
+$ ledger references
+docs/agents.md:39:- `project/*` belongs to `build-engineer`, except that version values of existing keys in the single dependency ledger, `project/versions.properties`, b
+docs/agents.md:140:| Ledger writes | `guard-dangerous.sh` grants `project/versions.properties` to both `build-engineer` and `dependency-updater` through `owns()`. Because
+.claude/agents/build-engineer.md:18:- You create the version ledger, own its structure, and set the first value of a new key inside a structural work order. `dependency-u
+.claude/agents/dependency-updater.md:13:- Change version values of existing keys only, at the ledger path `project/versions.properties`, using Edit, never Write. Never ad
+.claude/agents/dependency-updater.md:14:- Never edit a version mirror, listed in `docs/agents.md`. When a changed ledger value has a mirror, report it and return `BLOCKED
+.claude/hooks/guard-dangerous.sh:106:    dependency-updater) case "$2" in reports/dependencies/* | project/versions.properties) return 0 ;; esac ;;
+$ stale ledger text (expect none)
+exit=1
+$ core variants
+.claude/agents/build-engineer.md:22:- Keep generated `core212` output under `.variants/**`, ignored by Git, and author nothing there.
+CLAUDE.md:11:`modules/core` is one logical module with two build variants, the sbt projects `core` and `core212`. They share one authored source set and keep separate out
+CLAUDE.md:16:| `modules/core` | `core212` | 2.12 | No other module |
+CLAUDE.md:19:| `modules/spark` | `sparkAnalytics` | 2.12 | `core212` |
+CLAUDE.md:31:- `sparkAnalytics` uses Scala 2.12 and `core212`, never `core` or a Scala 3 artifact. No other project depends on `core212`.
+.claude/agents/spark-engineer.md:18:- Use Scala 2.12 and depend on `core212`, never `core` or a Scala 3 artifact.
+.claude/agents/domain-engineer.md:17:- Shared source and tests serve both build variants, `core` and `core212`, and must compile under both. Use the version-specific root
+$ contractTests
+docs/agents.md:38:- Designated test source trees for `test-engineer`: none. Its territory is `tests/**`, including `tests/contracts/**`. Module-local contract tests stay 
+docs/agents.md:42:- `contractTests` sources live under `tests/contracts/**` and belong to `test-engineer`. `build-engineer` owns the `contractTests` project definition.
+CLAUDE.md:11:`modules/core` is one logical module with two build variants, the sbt projects `core` and `core212`. They share one authored source set and keep separate out
+CLAUDE.md:23:| `tests/contracts` | `contractTests` | 3 | `core`, test only |
+$ docker
+docs/agents.md:48:- `docker/**` belongs to `build-engineer` as packaging inputs.
+.claude/hooks/guard-dangerous.sh:88:    build-engineer) case "$2" in build.sbt | project/* | .scalafmt.conf | .gitignore | compose*.y*ml | docker-compose*.y*ml | docker/*
+.claude/hooks/guard-dangerous.sh:138:    */credentials | */.docker/config.json | */.kube/config) return 0 ;;
+$ variants
+docs/agents.md:43:- `.variants/**` is generated build output only, written by the build that `build-engineer` defines. It holds no authored source, and no agent edits it 
+.claude/agents/build-engineer.md:22:- Keep generated `core212` output under `.variants/**`, ignored by Git, and author nothing there.
+$ retained sentence
+41:These sbt commands do not exist until the Phase 2 build is ratified.
+$ F1 line, deferred and expected unchanged
+Do not use for version-only bumps
+$ paths that do not exist yet
+absent project
+absent modules
+absent tests
+absent build.sbt
+absent .variants
+absent docker
+absent .gitignore

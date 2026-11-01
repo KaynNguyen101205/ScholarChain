@@ -1,0 +1,81 @@
+$ git apply --numstat <approved patch> (reports the patch as written)
+23	11	CLAUDE.md
+7	2	docs/agents.md
+9	3	.claude/agents/build-engineer.md
+2	1	.claude/agents/dependency-updater.md
+1	0	.claude/agents/domain-engineer.md
+1	0	.claude/agents/spark-engineer.md
+1	1	.claude/hooks/guard-dangerous.sh
+13	0	.claude/hooks/fixtures/guard-cases.tsv
+total +57 -18
+$ git diff  --shortstat; CLAUDE.md numstat
+ 8 files changed, 58 insertions(+), 19 deletions(-)
+24	12	CLAUDE.md
+$ git diff --diff-algorithm=myers --shortstat; CLAUDE.md numstat
+ 8 files changed, 58 insertions(+), 19 deletions(-)
+24	12	CLAUDE.md
+$ git diff --diff-algorithm=minimal --shortstat; CLAUDE.md numstat
+ 8 files changed, 58 insertions(+), 19 deletions(-)
+24	12	CLAUDE.md
+$ git diff --diff-algorithm=patience --shortstat; CLAUDE.md numstat
+ 8 files changed, 58 insertions(+), 19 deletions(-)
+24	12	CLAUDE.md
+$ git diff --diff-algorithm=histogram --shortstat; CLAUDE.md numstat
+ 8 files changed, 57 insertions(+), 18 deletions(-)
+23	11	CLAUDE.md
+$ git config diff.algorithm
+exit=1
+$ git diff --word-diff=none -U0 CLAUDE.md, removed/added line prefixes only
+@@ -3 +3 @@
+@@ -11,11 +11,23 @@ Dependencies point only in the listed direction, and the gra
+-
++
++
++
++
++
+$ git diff -U1 CLAUDE.md around Commands, truncated
+diff --git a/CLAUDE.md b/CLAUDE.md
+index 9169ad8..fcd0afa 100644
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -3 +3 @@
+-ScholarChain is a Scala 3, Hadoop, Spark, AWS, Graph-RAG project. It 
++ScholarChain is a Hadoop, Spark, AWS, Graph-RAG project in Scala 3, w
+@@ -11,11 +11,23 @@ Dependencies point only in the listed direction, a
+-| Module | sbt project | May depend on |
+-|---|---|---|
+-| `modules/core` | `core` | No other module |
+-| `modules/hadoop` | `hadoop` | `core` |
+-| `modules/entity-resolution` | `entityResolution` | `core` |
+-| `modules/spark` | `sparkAnalytics` | `core` |
+-| `modules/storage` | `storage` | `core` |
+-| `modules/rag` | `rag` | `core`, `storage` |
+-| `modules/services` | `services` | `core`, `storage`, `rag` |
+-
+-Batch modules exchange data only through versioned `core` contracts a
++`modules/core` is one logical module with two build variants, the sbt
++
++| Module | sbt project | Scala | May depend on |
++|---|---|---|---|
++| `modules/core` | `core` | 3 | No other module |
++| `modules/core` | `core212` | 2.12 | No other module |
++| `modules/hadoop` | `hadoop` | 3 | `core` |
++| `modules/entity-resolution` | `entityResolution` | 3 | `core` |
++| `modules/spark` | `sparkAnalytics` | 2.12 | `core212` |
++| `modules/storage` | `storage` | 3 | `core` |
++| `modules/rag` | `rag` | 3 | `core`, `storage` |
++| `modules/services` | `services` | 3 | `core`, `storage`, `rag` |
++| `tests/contracts` | `contractTests` | 3 | `core`, test only |
++
++Batch modules exchange data only through versioned `modules/core` con
++
++## Scala compatibility
++
++Application modules are Scala 3. As the one exception, Spark jobs are
++
++- `sparkAnalytics` uses Scala 2.12 and `core212`, never `core` or a S
++- Shared `modules/core` source must compile and pass tests in both va
++- Every prompt or work order that touches the Scala boundary, meaning
+$ git apply --check <approved patch>, exit without a pipe
+exit=1
