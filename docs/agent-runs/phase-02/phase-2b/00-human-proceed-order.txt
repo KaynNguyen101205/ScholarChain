@@ -1,0 +1,36 @@
+Proceed with the existing authorized Phase 2B work order.
+
+First resolve the missing Hadoop test through the orchestrator:
+
+1. Inspect whether the Hadoop compatibility test already exists.
+   - If absent, delegate its implementation to hadoop-engineer.
+   - If present but undiscovered, route test-source issues to
+     hadoop-engineer and build-wiring issues to build-engineer.
+
+2. The test must exercise Hadoop Configuration initialization and a
+   local set/get operation using the approved client API/runtime pair.
+   No network, AWS, MapReduce application logic, dummy assertion,
+   or swallowed initialization error.
+
+3. Run the focused Hadoop test. Once it passes and outstanding source
+   edits have settled, run the canonical JDK-17 sbt check.
+   Report actual test counts, exit status, and marker behavior.
+
+The current zero-test failure is an expected incomplete-build state.
+Do not remove hadoop from the required-test set or weaken the gate.
+Do not manually create, touch, copy, restore, or refresh the marker.
+Do not modify hooks or controlled files.
+
+Treat the parent-directory timestamp explanation as unverified.
+Investigate it only if a false stale block remains after a successful
+check on unchanged source.
+
+Preserve the earlier failed run and avoid repeating unrelated checks.
+If a hook or permission denial prevents the authorized test creation,
+report the exact blocked action without trying an alternate write path.
+
+After the Hadoop test and canonical check succeed, continue only the
+unfinished items from the existing Phase 2B work order.
+Do not restart completed harnesses unless the relevant source changed.
+Stop with the Phase 2B report and remaining gates.
+No commit, push, cloud operations, or Docker image build.

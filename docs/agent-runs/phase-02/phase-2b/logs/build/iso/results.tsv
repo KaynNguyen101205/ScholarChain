@@ -1,0 +1,23 @@
+00-baseline-check	check	exit=0	marker=changed	before=[absent]	after=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	mutation=none: unmodified snapshot
+01-repro-api-only-hadoop-test	hadoop/test	exit=1	marker=unchanged	before=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	after=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	mutation=deleted the hadoop-client-runtime dependency line from build.sbt
+restore-01	restored
+02-compile-failure	check	exit=1	marker=unchanged	before=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	after=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	mutation=added modules/storage/src/main/scala/BrokenCompile.scala with a type error
+restore-02	restored
+03-required-test-failure	check	exit=1	marker=unchanged	before=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	after=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	mutation=added tests/contracts/src/test/scala/scholarchain/contracts/ProbeFailingSpec.scala with one failing test
+04-direct-marktestrun-failing	markTestRun	exit=1	marker=unchanged	before=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	after=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	mutation=same failing test, direct markTestRun
+restore-03-04	restored
+05-aborted-suite	check	exit=1	marker=unchanged	before=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	after=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	mutation=added modules/spark/src/test/scala/scholarchain/compat/ProbeAbortedSpec.scala, whose constructor throws
+restore-05	restored
+06-required-zero-tests	check	exit=1	marker=unchanged	before=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	after=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	mutation=removed the only hadoop test
+restore-06	restored
+07-format-failure	check	exit=1	marker=unchanged	before=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	after=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	mutation=added misformatted modules/storage/src/main/scala/ProbeBad.scala
+restore-07	restored
+08-boundary-hadoop-on-core212	check	exit=1	marker=unchanged	before=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	after=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	mutation=hadoop dependsOn(core212) instead of core
+restore-08	restored
+09-boundary-spark-on-core	check	exit=1	marker=unchanged	before=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	after=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	mutation=sparkAnalytics dependsOn(core) instead of core212
+restore-09	restored
+10-boundary-212-artifact-on-scala3	check	exit=1	marker=unchanged	before=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	after=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	mutation=storage gained org.typelevel:cats-kernel_2.12:2.12.0
+restore-10	restored
+11-boundary-provided-leak	check	exit=1	marker=unchanged	before=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	after=[present sha256=5875f13487f028d905932fc764873b637729a95ceec3bd63f155a4848532ddac mtime=2026-10-31 22:29:10.121065527 -0500]	mutation=hadoop-client-runtime moved from Provided to Compile scope
+restore-11	restored
+done

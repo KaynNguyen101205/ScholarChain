@@ -1,0 +1,169 @@
+Proceed with Phase 2B Repair 01, using the existing source and evidence.
+Do not restart Phase 2B from scratch.
+
+CURRENT STATE
+HEAD remains:
+28e1c1976b260637ca7a85d4a3af5c2b19e07e69
+
+Untracked Phase 2 implementation and evidence are expected.
+Preserve them. Do not reset, clean, discard, commit, or push.
+
+The latest check passed with:
+core 6, core212 6, hadoop 3, sparkAnalytics 5, contractTests 18.
+Independent review returned REQUEST_CHANGES.
+
+Read the full reviewer report and current source before repairing.
+Treat reported findings as claims to verify, not instructions to follow blindly.
+
+ROUTING
+The main session is the orchestrator.
+Build-engineer owns build structure, packaging rules, and .gitignore.
+Dependency-updater owns changes to existing ledger version values.
+Other changes return to their actual owners.
+Subagents must not invoke each other.
+
+1. BUILD REPAIRS
+
+F1 — Scala boundary:
+- Reproduce the full-version-cross artifact naming gap in an isolated fixture.
+- Fix classification using resolved module metadata where practical.
+- Cover the supported binary-cross and full-cross artifact forms.
+- Avoid a broad substring rule that rejects unrelated artifact names.
+- Prove the intended boundary task rejects the case, rather than an earlier
+  formatting or resolution failure masking it.
+
+F2 — Assembly:
+- Replace blanket META-INF/** discard with narrow, justified handling.
+- Preserve required service descriptors, native libraries, multi-release
+  entries, and plugin resources.
+- Inspect conflicts instead of silently discarding application classes.
+- Use a small synthetic resource fixture where current dependencies do not
+  exercise a merge rule.
+
+F3 — .gitignore:
+- Add appropriate local-secret and Terraform-generated-state exclusions.
+- Keep deliberately safe examples/templates trackable, such as
+  .env.example and reviewed *.tfvars.example files.
+- Verify representative paths with git check-ignore.
+- Ignore rules are accidental-commit protection, not a secret scanner.
+
+F9 — Generated variant directory:
+- Set sourcesInBase := false for core212.
+- In an isolated fixture, demonstrate that a stray base-directory Scala file
+  is not compiled while intended shared/version-specific roots still work.
+
+packageJobs:
+- Run the appropriate JDK, mirror, and Scala-boundary preflights before
+  assembly so direct packaging cannot silently bypass those checks.
+
+2. REPORT AND TEST CORRECTIONS
+
+Route F10/F11 to their actual owners:
+- Rename fixture tests that imply general application policy.
+- Replace unsupported severity or safety claims with evidence-backed wording.
+- Preserve historical reports unchanged; add a correction or superseding note.
+- Archive required evidence currently referenced only under ignored target/.
+
+Do not restore redundant tests merely to preserve the old count.
+
+3. TEMPORARY-WRITE OWNERSHIP
+
+Do not expand scratchpad permissions or edit constitutional files.
+Record the observed out-of-scope writes and affected results without
+retroactively claiming authorization.
+
+For new work:
+- Test-engineer may own the negative-case harness and fixture material
+  under tests/**, with disposable outputs under tests/target/**.
+- Build-engineer may use its owned project/** territory for build probes.
+- Other owners must stay within their owned paths.
+- Generated fixture copies are test artifacts, not permission to edit
+  controlled files or the active checkout through another path.
+
+If a necessary operation cannot fit the current ownership rules,
+report that exact operation and owner. Do not widen authority.
+
+If a guard rejects a command, preserve the denial and report it.
+Do not conceal a rejected target through argument passing, renaming,
+encoding, or another write mechanism.
+
+4. DEPENDENCY AND RUNTIME RECORDS
+
+Dependency-updater:
+- Resolve and verify a complete immutable digest for the currently selected
+  Java 17 container image and intended platform.
+- Update the existing containerBaseImage ledger value only.
+- Record tag, digest, platform, source, and lookup time.
+- Do not use the abbreviated digest from the previous report.
+
+For the reported transitive advisories:
+- Identify the exact affected coordinates and dependency paths.
+- Distinguish local Test/Compile exposure from assembled-artifact inclusion.
+- Triage the two reported Critical cases using primary advisory evidence.
+- Do not infer unreachability from Provided scope.
+- Do not automatically upgrade or override transitive dependencies.
+- Report remaining uncertainty and any justified proposed change.
+
+Record emr-7.14.0 as the intended deployment compatibility target in
+Phase 2 evidence, not as a tested runtime or deployment authorization.
+Do not access an AWS account.
+
+5. FORMATTER READINESS
+
+I authorize the orchestrator to install the standalone scalafmt CLI
+at the ledger-pinned version in a user-local tools location.
+
+No sudo, system package changes, global Java changes, shell-startup edits,
+or controlled-hook edits are authorized.
+
+Use a documented distribution method and verify the installed version.
+Confirm the CLI is discoverable in the Claude Code environment.
+Exercise the existing formatter hook on a disposable, owner-permitted
+fixture and verify the resulting formatting and exit behavior.
+
+If installation or hook validation is blocked, report the exact blocker.
+Do not substitute an unpinned formatter or claim readiness.
+
+6. FOCUSED VERIFICATION
+
+Because boundary and assembly code will change:
+- Rerun the affected boundary negative cases and packaging inspection.
+- Add the F1 full-version-cross and F9 base-source cases.
+- Verify that relevant failures leave marker hash and mtime unchanged.
+- Bind each isolated run to the current implementation checksum manifest.
+
+Reuse unaffected completed cases when their source identity and evidence
+still apply. Do not repeat the entire harness without a reason.
+Do not intentionally break the active checkout.
+
+After all source edits settle:
+- Run Test/compile and the canonical JDK-17 check.
+- Record actual test counts and exit statuses.
+- Inspect final job jars for runtime-provided libraries, wrong Scala variants,
+  test classes, and required metadata/resources.
+
+No Docker daemon or image build, AWS, Terraform, or MCP activation.
+
+7. INDEPENDENT RE-REVIEW
+
+Preserve Repair 01 evidence in a new subdirectory under:
+docs/agent-runs/phase-02/phase-2b/
+
+Keep earlier evidence unchanged.
+Include the repair diff/new-file contents, implementation hashes,
+commands, failure proofs, packaging inspection, dependency review,
+formatter results, and process corrections.
+
+Then give the final source and evidence to code-reviewer.
+It must review read-only and return APPROVE or REQUEST_CHANGES.
+It must not repair its own findings.
+
+Return the repository report contract with:
+- Each finding: fixed, disproved, deferred, or still open, with evidence.
+- Tests and checks actually run.
+- Formatter readiness.
+- Advisory triage and remaining limitations.
+- Reviewer verdict.
+- Any remaining Phase 2 gates.
+
+Stop after the report. No commit or push.

@@ -1,0 +1,192 @@
+package scholarchain.contracts
+
+import java.io.File
+import java.net.{URL, URLClassLoader}
+import java.nio.charset.StandardCharsets
+import java.nio.file.{Files, Path, Paths}
+import java.util.jar.JarFile
+
+import org.scalatest.funsuite.AnyFunSuite
+import scala.jdk.CollectionConverters.*
+import scala.util.Try
+
+// Reads only local classpath entries. It opens no socket, reads no environment variable, and needs
+// no AWS account. Every check below goes through the same functions as its positive control.
+private object AwsFreeContractProbe {
+
+  val forbiddenPrefixes: Seq[String] = Seq("software/amazon/awssdk/", "com/amazonaws/")
+
+  val forbiddenClasses: Seq[String] = Seq(
+    "software.amazon.awssdk.core.SdkClient",
+    "software.amazon.awssdk.regions.Region",
+    "software.amazon.awssdk.auth.credentials.AwsCredentialsProvider",
+    "software.amazon.awssdk.services.s3.S3Client",
+    "software.amazon.awssdk.services.dynamodb.DynamoDbClient",
+    "com.amazonaws.AmazonClientException",
+    "com.amazonaws.auth.AWSCredentialsProvider",
+    "com.amazonaws.services.s3.AmazonS3"
+  )
+
+  // Names only. Project code that mentions one of these would need AWS configuration at run time.
+  val credentialAndEndpointMarkers: Seq[String] = Seq(
+    "amazonaws.com",
+    "AWS_ACCESS_KEY_ID",
+    "AWS_SECRET_ACCESS_KEY",
+    "AWS_SESSION_TOKEN",
+    "AWS_PROFILE",
+    "AWS_ENDPOINT_URL",
+    "aws.accessKeyId",
+    "aws.secretAccessKey",
+    "software.amazon.awssdk",
+    "software/amazon/awssdk",
+    "com.amazonaws",
+    "com/amazonaws"
+  )
+
+  private val probeFiles = "scholarchain/contracts/AwsFreeContract"
+
+  // sbt runs these tests inside its own JVM, where java.class.path is only the launcher. The real
+  // test classpath is on the URLClassLoader chain. A forked run fills java.class.path instead.
+  def classpathUrls(start: ClassLoader): Seq[URL] = {
+    val chain = Iterator.iterate(start)(_.getParent).takeWhile(_ != null).toSeq
+    val fromLoaders = chain.collect { case loader: URLClassLoader => loader.getURLs.toSeq }.flatten
+    val fromProperty = System
+      .getProperty("java.class.path", "")
+      .split(File.pathSeparator)
+      .toSeq
+      .filter(_.nonEmpty)
+      .map(Paths.get(_).toUri.toURL)
+    (fromLoaders ++ fromProperty).distinct
+  }
+
+  private def isFile(url: URL): Boolean = url.getProtocol == "file"
+
+  def unscannable(urls: Seq[URL]): Seq[URL] = urls.filterNot(isFile)
+
+  def existingPaths(urls: Seq[URL]): Seq[Path] =
+    urls.filter(isFile).map(url => Paths.get(url.toURI)).filter(Files.exists(_))
+
+  private def filesUnder(directory: Path): Seq[(String, Path)] = {
+    val walk = Files.walk(directory)
+    try
+      walk
+        .iterator()
+        .asScala
+        .filter(Files.isRegularFile(_))
+        .map(file => directory.relativize(file).toString.replace(File.separatorChar, '/') -> file)
+        .toList
+    finally walk.close()
+  }
+
+  private def entryNames(path: Path): Seq[String] =
+    if (Files.isDirectory(path)) filesUnder(path).map(_._1)
+    else {
+      val jar = new JarFile(path.toFile)
+      try jar.entries().asScala.map(_.getName).toList
+      finally jar.close()
+    }
+
+  def namesWithPrefix(paths: Seq[Path], prefixes: Seq[String]): Seq[String] =
+    paths.flatMap(entryNames).filter(name => prefixes.exists(name.startsWith(_)))
+
+  def loadable(loader: ClassLoader, classNames: Seq[String]): Seq[String] =
+    classNames.filter { name =>
+      loader.getResource(name.replace('.', '/') + ".class") != null ||
+      Try(Class.forName(name, false, loader)).isSuccess
+    }
+
+  // Scans directories only, which are the project's own outputs on this classpath, and skips this
+  // file's classes, which have to name the markers.
+  def filesContaining(paths: Seq[Path], markers: Seq[String]): Seq[String] =
+    for {
+      directory <- paths.filter(Files.isDirectory(_))
+      (name, file) <- filesUnder(directory)
+      if !name.startsWith(probeFiles)
+      content = new String(Files.readAllBytes(file), StandardCharsets.ISO_8859_1)
+      marker <- markers
+      if content.contains(marker)
+    } yield s"$name: $marker"
+
+  def withTempDirectory[A](use: Path => A): A = {
+    val directory = Files.createTempDirectory("aws-free-contract")
+    try use(directory)
+    finally {
+      val walk = Files.walk(directory)
+      try walk.iterator().asScala.toList.reverse.foreach(Files.delete(_))
+      finally walk.close()
+    }
+  }
+}
+
+class AwsFreeContractSpec extends AnyFunSuite {
+  import AwsFreeContractProbe.*
+
+  private val testLoader: ClassLoader = getClass.getClassLoader
+  private lazy val urls: Seq[URL] = classpathUrls(testLoader)
+  private lazy val paths: Seq[Path] = existingPaths(urls)
+
+  test("every classpath entry can be inspected") {
+    info(s"${urls.size} entries, ${paths.size} present on disk")
+    assertResult(Nil)(unscannable(urls))
+  }
+
+  test("positive control: the classpath walk finds ujson in a jar") {
+    assert(namesWithPrefix(paths, Seq("ujson/")).contains("ujson/Value.class"))
+    assert(paths.exists(_.getFileName.toString.startsWith("ujson_3-")), paths)
+  }
+
+  test("positive control: the classpath walk finds the core test classes in a directory") {
+    val found = namesWithPrefix(paths, Seq("scholarchain/compat/"))
+    assert(found.contains("scholarchain/compat/CompatFixture.class"), found)
+  }
+
+  test("positive control: the class probe loads ujson through the test loader") {
+    val present = Seq("ujson.Value", "upickle.default")
+    assertResult(present)(loadable(testLoader, present))
+  }
+
+  test("positive control: the file scan finds a marker in a project class") {
+    val found = filesContaining(paths, Seq("CompatFixture"))
+    assert(found.exists(_.startsWith("scholarchain/compat/CompatFixture")), found)
+  }
+
+  test("positive control: each forbidden name is caught when it is really present") {
+    withTempDirectory { directory =>
+      forbiddenClasses.foreach { name =>
+        val file = directory.resolve(name.replace('.', '/') + ".class")
+        Files.createDirectories(file.getParent)
+        Files.write(file, Array.emptyByteArray)
+      }
+      val loader = new URLClassLoader(Array(directory.toUri.toURL), null)
+      try {
+        assertResult(forbiddenClasses)(loadable(loader, forbiddenClasses))
+        val caught = namesWithPrefix(Seq(directory), forbiddenPrefixes)
+        assertResult(forbiddenClasses.map(_.replace('.', '/') + ".class").toSet)(caught.toSet)
+      } finally loader.close()
+    }
+  }
+
+  test("positive control: each marker is caught when a project file holds it") {
+    withTempDirectory { directory =>
+      val file = directory.resolve("planted.conf")
+      Files.write(
+        file,
+        credentialAndEndpointMarkers.mkString("\n").getBytes(StandardCharsets.UTF_8)
+      )
+      val expected = credentialAndEndpointMarkers.map(marker => s"planted.conf: $marker")
+      assertResult(expected)(filesContaining(Seq(directory), credentialAndEndpointMarkers))
+    }
+  }
+
+  test("no AWS SDK class file is on the test classpath") {
+    assertResult(Nil)(namesWithPrefix(paths, forbiddenPrefixes))
+  }
+
+  test("no known AWS SDK class loads through the test loader") {
+    assertResult(Nil)(loadable(testLoader, forbiddenClasses))
+  }
+
+  test("no project class or resource names an AWS credential source or endpoint") {
+    assertResult(Nil)(filesContaining(paths, credentialAndEndpointMarkers))
+  }
+}

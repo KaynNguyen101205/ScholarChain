@@ -1,0 +1,186 @@
+Begin ScholarChain Phase 2B: address the reviewed build gaps,
+complete the skeleton, and verify packaging and failure behavior.
+
+BASELINE
+HEAD remains:
+28e1c1976b260637ca7a85d4a3af5c2b19e07e69
+
+Phase 2A files are intentionally untracked. Preserve them.
+Do not require a clean working tree or discard existing work.
+
+The externally reviewed ZIP has SHA-256:
+66847549fc16964dafdc90b0320056f462357437b67ca48fffa81fd0277336b5
+
+Read the current files and compare them with Phase 2A evidence.
+If relevant source has changed since that snapshot, report the delta.
+
+SCOPE AND ROUTING
+The main session is the orchestrator.
+Use build-engineer for build structure and dependencies,
+hadoop-engineer for Hadoop-local tests,
+test-engineer for tests/contracts/**,
+and the corresponding owners for skeleton placeholders.
+
+Subagents must not invoke each other or bypass ownership through Bash.
+The orchestrator assembles docs/agent-runs/** evidence.
+
+Keep Scala 3 application projects, Scala 2.12 Spark, and the two
+shared-core build variants exactly as ratified.
+
+No application/domain logic, real schemas, stable IDs, datasets,
+AWS operations, Terraform, MCP activation, controlled-file edits,
+commit, or push.
+
+Local sbt runs and necessary public dependency downloads are authorized.
+Use the existing JDK 17 explicitly. Keep execution bounded.
+Do not change global Java settings.
+
+1. FIX THE HADOOP CLIENT CLASSPATH
+
+Build-engineer:
+- Add hadoop-client-runtime to the hadoop project in Provided scope,
+  using the existing hadoop ledger key.
+- Do not globally override Spark's Hadoop dependencies.
+
+Hadoop-engineer:
+- Add a small test-only reproduction that initializes Configuration
+  and performs a local configuration operation.
+- It must expose the previously observed missing-class failure.
+- Do not swallow Throwable or convert loading failures into passing tests.
+- No AWS, S3, cluster, or MapReduce application implementation.
+
+Verify the affected Test classpath and confirm that the Hadoop
+runtime artifact is excluded from the assembled job jar.
+Include hadoop in the non-empty-test requirement now that its
+compatibility test is part of the required build gate.
+
+2. MAKE THE SCALA BOUNDARY AN EXECUTABLE CHECK
+
+The existing Phase 2A classpath-analysis.py prints a violation count
+but does not exit nonzero when violations are found.
+Preserve that evidence file unchanged.
+
+Build-engineer:
+- Add a focused build-owned boundary validation task.
+- Wire it into check before the final marker update.
+- Validate the ratified project dependencies and relevant application
+  classpaths, including the correct core variant.
+- Keep sbt/plugin classpaths separate.
+- Allow the normal Scala 2.13 standard library used by Scala 3.
+- Report the offending project/configuration/artifact precisely.
+
+In an isolated copy, demonstrate that a wrong core variant or
+incompatible application dependency causes check to fail and leaves
+the marker unchanged. Do not mutate the active checkout for this proof.
+
+3. CORRECT THE AWS-FREE CONTRACT TEST SCOPE
+
+Test-engineer:
+- Remove or narrow the policy that rejects SDK presence or credential/
+  endpoint names as proof that tests require AWS.
+- Contract tests must run without an AWS account, credentials, or live
+  network calls. Static strings alone do not violate that requirement.
+- Keep useful wire-format and compatibility tests.
+- Consolidate redundant assertions where they add no distinct coverage.
+- Do not add a custom security scanner merely to increase test count.
+- Do not freeze Phase 3 domain policy from these test-only fixtures.
+
+Report the resulting coverage and actual counts, even if counts decrease.
+
+4. COMPLETE THE REQUIRED SKELETON
+
+Read the pinned Phase 2 specification and approved ownership map.
+Create missing required module source roots and top-level directories,
+using tracked placeholders through their actual owners.
+
+Do not interpret every future report path as a reason to invoke
+deploy-engineer or widen its authority.
+Do not create separately maintained source under .variants/**.
+No production implementation belongs in the placeholders.
+
+5. VERIFY PACKAGING
+
+Run packageJobs and inspect the actual assembled jars:
+- Hadoop uses the Scala 3 core variant and needed Scala runtime.
+- Spark uses the Scala 2.12 variant.
+- Neither jar bundles runtime-provided Hadoop or Spark classes.
+- Test fixtures/classes and test frameworks are absent.
+- Inspect merge conflicts and retained service metadata.
+- Do not silently discard conflicting application classes.
+
+No Docker daemon or image build is authorized in this work order.
+Inspect the native-packager settings and staged artifacts only if
+staging can be performed without invoking Docker.
+Do not create a production main class to manufacture a passing image.
+Record dockerLocal's intentional no-entrypoint limitation honestly.
+
+6. VERIFY MARKER FAILURE BEHAVIOR ON AN ISOLATED SNAPSHOT
+
+Use a copy of the current complete source, including untracked files,
+with an implementation checksum manifest.
+
+Run only missing or invalidated cases:
+- Compile failure.
+- Required-test failure.
+- Aborted suite.
+- Required project with zero executed tests.
+- Formatting failure.
+- Scala-boundary failure.
+- Direct markTestRun with failing tests.
+
+Reuse prior cases only when their exact source identity and observations
+are sufficient. Do not rerun them merely because they were outside the
+active checkout.
+
+For each new case, preserve:
+- The precise mutation.
+- Command and exit status.
+- Marker presence, bytes/hash, and mtime before and after.
+- Confirmation that the marker was not manually refreshed.
+- Restoration or isolation evidence.
+
+A disposable-copy run is valid evidence; intentionally breaking the
+active repository is not required.
+
+7. REMAINING READINESS ITEMS
+
+Formatter:
+- Verify the final scalafmt configuration for shared Scala 2.12 syntax,
+  Scala 3 roots, Spark roots, and sbt build files.
+- Keep formatter-hook readiness explicitly open if standalone scalafmt
+  is unavailable. Do not install software or edit the hook in this order.
+
+Dependencies:
+- Route a read-only review of the initial direct dependency/plugin pins
+  to dependency-updater.
+- Do not enable its MCP server or automatically upgrade versions.
+- Record applicable advisories, limitations, and unresolved findings.
+
+8. FINAL VERIFICATION AND INDEPENDENT REVIEW
+
+After repairs, run Test/compile and check once on the final source.
+Repeat broader checks only if a new change or failure justifies them.
+
+Preserve new evidence under:
+docs/agent-runs/phase-02/phase-2b/
+
+Keep Phase 2A evidence unchanged.
+Record implementation checksums as well as log checksums.
+
+Then route the final source, diff/new-file contents, packaging evidence,
+and observed outputs to code-reviewer.
+The reviewer is read-only and must not repair its own findings.
+
+Return:
+- Owner reports and exact files changed.
+- Actual tests and classpath results.
+- Packaging contents and exclusions.
+- Marker negative-case evidence.
+- Dependency review results.
+- Independent reviewer verdict.
+- Remaining Phase 2 gates, including formatter readiness.
+- Confirmation that no commit, push, AWS, Terraform, MCP activation,
+  or Docker image build occurred.
+
+Do not claim Phase 2 completion while a required gate remains open.
+Stop after the report.

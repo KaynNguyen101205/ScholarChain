@@ -1,0 +1,196 @@
+Begin ScholarChain Phase 2A: implement the local build foundation
+and verify the Scala compatibility boundary.
+
+BASELINE
+28e1c1976b260637ca7a85d4a3af5c2b19e07e69
+
+The constitutional patch has been ratified, applied, checked,
+and committed. This is a fresh Claude Code session.
+
+Completed constitutional checks:
+- SIMULATED guard regression: 653 fixture rows, 2406 passes, 0 failures.
+- Agent validator: 18 agents, 0 findings.
+- Guard syntax and executable/mode checks passed.
+- F1 about the build-engineer frontmatter description is accepted
+  and deferred.
+
+Do not repeat these checks unless a relevant file changes or a
+specific new integration issue justifies doing so.
+
+AUTHORITATIVE SOURCES
+- ~/cs441-reference/course-project/README.md at a139f4a:
+  Phase 2, Required technology stack, Detailed Hadoop requirements,
+  and Detailed Spark requirements.
+- Current CLAUDE.md, docs/agents.md, and relevant agent definitions.
+- docs/agent-runs/phase-02/evidence-index.md and ratified patch.
+- The confirmed instructor exception: application code in Scala 3,
+  Spark jobs in Scala 2.12, shared core compiled for both.
+- The tutorial at 4372cf0 is a workflow reference, not an application
+  solution or an authoritative dependency lock.
+
+AUTHORIZED ACTIONS
+You may:
+- Create owned build and skeleton artifacts.
+- Download required public Maven/sbt dependencies.
+- Run local sbt commands using an explicitly selected JDK 17.
+- Create meaningful test-only compatibility fixtures through their owners.
+- Preserve actual work orders, reports, failures, and command outputs.
+
+Do not:
+- Access AWS accounts, create cloud resources, run Terraform or Docker,
+  enable project MCP servers, or install system-wide software.
+- Change global Java defaults.
+- Modify constitutional files or resolve deferred F1.
+- Add application/domain logic, stable IDs, real schemas, data pipelines,
+  storage clients, APIs, or dataset downloads.
+- Commit or push.
+
+ORCHESTRATION AND OWNERSHIP
+The main session is the orchestrator.
+Delegate build implementation to build-engineer.
+Route module-local test fixtures to the corresponding module owner.
+Route tests/contracts/** to test-engineer.
+Subagents must not invoke other subagents or write outside their territory.
+The orchestrator assembles docs/agent-runs/** evidence.
+
+Do not bypass ownership through Bash.
+Create tracked placeholders only through the appropriate owner when needed.
+Do not invoke deploy-engineer merely to create a placeholder.
+
+STEP 1 — ESTABLISH THE CURRENT STATE
+Read the authoritative files and confirm:
+- HEAD matches the baseline.
+- The working tree is clean.
+- This session has the updated roles and graph.
+- A suitable JDK 17 already exists.
+
+If the baseline differs or Java 17 is unavailable, report the actual
+difference before dependent work. Do not silently substitute a JDK.
+
+Do not redo the broad architecture analysis.
+
+STEP 2 — BUILD FOUNDATION
+Implement the seven required logical projects:
+core, hadoop, entityResolution, sparkAnalytics, storage, rag, services.
+
+Also implement the ratified build projects:
+- core212: Scala 2.12 variant of the shared core.
+- contractTests: Scala 3, test-only project.
+
+Follow the exact dependency graph in CLAUDE.md.
+
+Requirements:
+- Each sbt project has one Scala version.
+- Explicit project dependencies select the correct core variant.
+- Shared core source and resources live under modules/core.
+- Both variants include the appropriate shared and version-specific
+  main/test source roots and resources.
+- Outputs are separate. core212 generated output belongs under
+  .variants/**, ignored before generation.
+- Do not rely on publishLocal, ++, +, or hidden local artifacts.
+- Distinguish root aggregation from code dependencies.
+
+Create the owned build files:
+build.sbt, project/build.properties, project/plugins.sbt,
+project/versions.properties, .scalafmt.conf, and .gitignore.
+
+Candidate versions from the analysis:
+- JDK 17.
+- sbt 1.13.1.
+- Scala 3.3.9 and Scala 2.12.18.
+- Spark 3.5.8, _2.12 artifacts.
+- Hadoop 3.4.2.
+- uPickle 4.4.1.
+- ScalaTest 3.2.20.
+- scalafmt engine 3.11.5 and sbt-scalafmt 2.6.2.
+- sbt-assembly 2.5.0.
+- sbt-native-packager 1.13.0, if needed for the required aliases.
+
+These are candidates, not tested facts.
+Verify missing publication or compatibility evidence from primary sources.
+If a candidate cannot resolve or produces a concrete incompatibility,
+report the evidence and the smallest proposed adjustment.
+Do not silently change a major version or architecture.
+
+Keep versions in the ledger, with the already-ratified sbt/scalafmt
+mirrors and a consistency check. Verify the actual bootstrap behavior
+of plugins.sbt reading the ledger.
+
+Use one JSON library and one test framework across both Scala variants.
+Respect Provided, Test, and Runtime scopes.
+Avoid introducing unused runtime dependencies.
+
+Configure scalafmt for Scala 3, Scala 2.12 shared/Spark sources,
+and sbt build files. Do not rewrite shared core fixtures into syntax
+that Scala 2.12 cannot compile.
+
+Define fmt, check, packageJobs, and dockerLocal with meaningful behavior.
+Do not use success-returning placeholders.
+Do not execute dockerLocal in this work order.
+Report packaging execution that remains deferred.
+Do not embed an untracked image version outside the ledger.
+
+STEP 3 — MINIMAL, MEANINGFUL LOCAL COMPATIBILITY TESTS
+Through the appropriate owners:
+- Compile the same test-only core fixture under Scala 3 and Scala 2.12.
+- Verify both variants use the intended resources and source roots.
+- Test representative JSON serialization against the same golden fixture.
+- Run a tiny local Spark DataFrame or Dataset computation and a
+  serialization-sensitive operation through Spark tasks.
+- Add an AWS-free contract fixture under tests/contracts/**.
+
+These fixtures must stay in test sources/resources.
+They must not introduce production domain records or algorithms.
+Do not inflate test counts with assert(true) or non-null assertions.
+
+STEP 4 — CHECK AND MARKER
+Implement markTestRun so direct invocation cannot refresh the marker
+without the required tests succeeding.
+check must perform formatting checks, compilation, all required tests,
+AWS-free contract tests, and update the marker last.
+
+Use explicit sequencing where ordering matters.
+Do not assume task dependency declarations guarantee the desired order.
+Do not manually create or refresh the marker.
+
+If tests are not yet available, report BLOCKED-ON and route their owner;
+do not claim that an empty test run satisfies the gate.
+
+STEP 5 — OBSERVED VERIFICATION
+Run:
+- sbt Test/compile.
+- Focused core, core212, Spark, and contract tests.
+- Resolved classpath/version inspection for the relevant projects.
+- sbt check once meaningful tests exist.
+
+Inspect application configurations separately from the sbt meta-build.
+Do not ban every _2.12 artifact across the whole build.
+Confirm the Spark branch uses core212 and no Scala 3 runtime artifacts,
+and Scala 3 projects use the correct core variant.
+
+Document the upstream-versus-AWS-patched runtime distinction.
+Local success does not prove EMR runtime compatibility.
+
+Keep downloads and execution bounded. If a process stalls, preserve
+its output and report the issue instead of repeatedly rerunning it.
+
+EVIDENCE AND STOP POINT
+Preserve the work order, owner reports, commands, actual test counts,
+version decisions, classpath evidence, failures, and repairs under a
+new Phase 2A evidence subdirectory. Preserve existing evidence unchanged.
+
+Do not claim Phase 2 is complete.
+Packaging inspection, marker failure cases, formatter-hook readiness,
+and final independent review remain separate gates.
+
+Return the repository report contract, including:
+- Files created/modified and their owners.
+- Actual Java and sbt versions used.
+- Final candidate ledger and any justified changes.
+- Module graph and source/resource wiring.
+- Commands, exit statuses, and real test counts.
+- Marker behavior actually observed.
+- Remaining gates and blockers.
+
+Stop after the Phase 2A report.
+Do not commit, push, deploy, or modify controlled files.

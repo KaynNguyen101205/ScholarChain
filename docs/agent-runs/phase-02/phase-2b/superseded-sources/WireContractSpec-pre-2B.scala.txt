@@ -1,0 +1,199 @@
+package scholarchain.contracts
+
+import java.nio.charset.StandardCharsets
+
+import org.scalatest.funsuite.AnyFunSuite
+import scholarchain.compat.CompatFixture
+import upickle.core.{AbortException, TraceVisitor}
+import upickle.default.{read, write}
+
+// Holds the wire form of CompatFixture independently of modules/core. The contract copy is a
+// separate file on purpose: a change to core's golden or to the encoder has to be matched here by a
+// deliberate edit. CompatFixture is a test fixture and models nothing in the project domain.
+class WireContractSpec extends AnyFunSuite {
+
+  private val contractResource = "contracts/compat-wire-contract.json"
+
+  private lazy val contractFile: String = {
+    val stream = getClass.getClassLoader.getResourceAsStream(contractResource)
+    if (stream == null) throw new IllegalStateException(s"missing resource $contractResource")
+    try new String(stream.readAllBytes(), StandardCharsets.UTF_8)
+    finally stream.close()
+  }
+
+  private def contractJson: String = contractFile.stripSuffix("\n")
+
+  private def contractWith(edit: ujson.Value => Unit): String = {
+    val json = ujson.read(contractJson)
+    edit(json)
+    ujson.write(json)
+  }
+
+  private def resourceLocations(name: String): Seq[String] = {
+    val urls = getClass.getClassLoader.getResources(name)
+    Iterator.continually(urls).takeWhile(_.hasMoreElements).map(_.nextElement.toString).toSeq
+  }
+
+  // Part 1: the shared golden stays equal to the contract copy.
+
+  test("the contract copy and the golden are one resource each, in different files") {
+    val contract = resourceLocations(contractResource)
+    val golden = resourceLocations(CompatFixture.goldenResource)
+    assertResult(1, contract)(contract.size)
+    assertResult(1, golden)(golden.size)
+    assert(contract.head.contains("/tests/contracts/"), contract.head)
+    assert(golden.head.contains("/modules/core/"), golden.head)
+  }
+
+  test("the golden from core is semantically equal to the contract copy") {
+    assertResult(ujson.read(contractJson))(ujson.read(CompatFixture.goldenText()))
+  }
+
+  test("the golden from core equals the contract copy as exact text") {
+    assertResult(contractFile)(CompatFixture.goldenText())
+  }
+
+  test("the contract copy is one line with one final newline") {
+    assert(contractFile.endsWith("}\n"))
+    assertResult(1)(contractFile.count(_ == '\n'))
+  }
+
+  test("the current encoder writes the contract copy exactly") {
+    assertResult(contractJson)(write(CompatFixture.sample))
+  }
+
+  // Part 2: field-level pins, parsed with ujson. Each runs on the stored contract and on the live
+  // encoder, so a uPickle or Scala change fails here even if the stored files are left alone.
+
+  private val wireForms: Seq[(String, () => String)] = Seq(
+    "contract copy" -> (() => contractJson),
+    "live encoder" -> (() => write(CompatFixture.sample))
+  )
+
+  private def pin(name: String)(check: (ujson.Value, String) => Unit): Unit =
+    wireForms.foreach { case (form, text) =>
+      test(s"$form: $name") {
+        val raw = text()
+        check(ujson.read(raw), raw)
+      }
+    }
+
+  pin("fields appear in declaration order") { (json, _) =>
+    assertResult(
+      Seq(
+        "text",
+        "count",
+        "big",
+        "ratios",
+        "flag",
+        "present",
+        "absent",
+        "table",
+        "inner"
+      )
+    )(json.obj.keys.toSeq)
+    assertResult(Seq("kinds", "limit"))(json("inner").obj.keys.toSeq)
+  }
+
+  pin("a Long above 2^53 is a JSON string") { (json, raw) =>
+    assertResult(ujson.Str("9007199254740993"))(json("big"))
+    assert(BigInt(json("big").str) > BigInt(2).pow(53))
+    assert(raw.contains(""""big":"9007199254740993""""))
+  }
+
+  pin("an Int at Int.MaxValue is a bare JSON number") { (json, raw) =>
+    assertResult(ujson.Num(2147483647.0))(json("count"))
+    assert(raw.contains(""""count":2147483647,"""))
+  }
+
+  pin("a whole Double is written as 2, and small Doubles use the JVM form") { (json, raw) =>
+    assertResult(ujson.Arr(ujson.Num(0.1), ujson.Num(2.0), ujson.Num(1.0e-7)))(json("ratios"))
+    assert(raw.contains(""""ratios":[0.1,2,1.0E-7]"""))
+  }
+
+  pin("None is null and its key stays present") { (json, raw) =>
+    assert(json.obj.contains("absent"))
+    assertResult(ujson.Null)(json("absent"))
+    assert(raw.contains(""""absent":null"""))
+  }
+
+  pin("Some(x) is bare x") { (json, raw) =>
+    assertResult(ujson.Str("présent"))(json("present"))
+    assertResult(ujson.Str("9007199254740995"))(json("inner")("limit"))
+    assert(raw.contains(""""present":"présent""""))
+  }
+
+  pin("a case object is its bare short name") { (json, _) =>
+    assertResult(ujson.Str("CompatPlain"))(json("inner")("kinds")(0))
+  }
+
+  pin("a case-class subtype carries $type first, with the short name") { (json, raw) =>
+    val labelled = json("inner")("kinds")(1)
+    assertResult(Seq("$type", "label"))(labelled.obj.keys.toSeq)
+    assertResult(ujson.Str("CompatLabelled"))(labelled("$type"))
+    assertResult(ujson.Str("étiquette"))(labelled("label"))
+    assert(raw.contains("""{"$type":"CompatLabelled","label":"étiquette"}"""))
+  }
+
+  pin("a String-keyed Map is a JSON object") { (json, raw) =>
+    assertResult(ujson.Obj("alpha" -> ujson.Num(1), "βήτα" -> ujson.Num(2)))(json("table"))
+    assert(raw.contains(""""table":{"alpha":1,"βήτα":2}"""))
+  }
+
+  pin("control characters are escaped and other Unicode stays literal") { (json, raw) =>
+    assertResult("Nguyễn 学者 𝛼 \"quoted\" back\\slash\ttab\nline\u0001end")(json("text").str)
+    assert(raw.contains("""Nguyễn 学者 𝛼 \"quoted\" back\\slash\ttab\nline\u0001end"""))
+  }
+
+  // Part 3: compatibility direction.
+
+  test("reading the contract copy gives the sample") {
+    assertResult(CompatFixture.sample)(read[CompatFixture](contractJson))
+  }
+
+  test("reading the unedited contract file, final newline included, gives the sample") {
+    assertResult(CompatFixture.sample)(read[CompatFixture](contractFile))
+  }
+
+  private val unknownFieldEdits: Seq[(String, ujson.Value => ujson.Value)] = Seq(
+    ("the top level", json => json),
+    ("a nested case class", json => json("inner")),
+    ("a case-class subtype", json => json("inner")("kinds")(1))
+  )
+
+  unknownFieldEdits.foreach { case (place, target) =>
+    test(s"an unknown field at $place is tolerated and dropped") {
+      val edited = contractWith(json => target(json).obj("unknownField") = ujson.Str("ignored"))
+      assert(target(ujson.read(edited)).obj.contains("unknownField"))
+      assertResult(CompatFixture.sample)(read[CompatFixture](edited))
+    }
+  }
+
+  // uPickle 4 reports the JSON path through TraceException and keeps the Abort as its cause. An
+  // Option field is required like any other, because CompatFixture declares no default values.
+  private def assertMissing(edited: String, jsonPath: String, field: String) = {
+    val rejected = intercept[TraceVisitor.TraceException](read[CompatFixture](edited))
+    assertResult(jsonPath)(rejected.jsonPath)
+    val cause = rejected.getCause
+    assert(cause.isInstanceOf[AbortException], cause)
+    assert(cause.getMessage.startsWith(s"missing keys in dictionary: $field at index"), cause)
+  }
+
+  Seq("text", "count", "big", "ratios", "flag", "present", "absent", "table", "inner").foreach {
+    field =>
+      test(s"a missing top-level field is rejected: $field") {
+        assertMissing(contractWith(_.obj.remove(field)), "$", field)
+      }
+  }
+
+  Seq("kinds", "limit").foreach { field =>
+    test(s"a missing nested field is rejected: $field") {
+      assertMissing(contractWith(_("inner").obj.remove(field)), "$['inner']", field)
+    }
+  }
+
+  test("a missing field of a case-class subtype is rejected: label") {
+    val edited = contractWith(_("inner")("kinds")(1).obj.remove("label"))
+    assertMissing(edited, "$['inner']['kinds'][1]", "label")
+  }
+}

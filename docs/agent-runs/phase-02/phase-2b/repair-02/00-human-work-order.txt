@@ -1,0 +1,81 @@
+Proceed with Phase 2B Repair 02, limited to N1 and the N6 evidence explanation.
+
+Preserve the current uncommitted implementation, previous reports,
+and all existing evidence. No commit or push.
+
+SCOPE
+1. Route N1 to build-engineer:
+   - Read the current .gitignore and the exact reviewer finding.
+   - Cover the reported local secret/state/plan paths, including
+     prod.env, credentials.json, .aws/credentials, .netrc, and tfplan.
+   - Include relevant variants justified by the project's tooling.
+   - Keep safe examples/templates trackable.
+   - Keep .terraform.lock.hcl trackable.
+   - Do not blanket-ignore directories named secrets:
+     infra/terraform/modules/secrets/main.tf is legitimate source.
+   - Do not claim ignore rules are a secret scanner or security sandbox.
+
+2. Have the orchestrator explain the provenance of ok-c.jar:
+   - Locate and archive the actual generator or exact generation steps.
+   - Record its inputs and checksum.
+   - If provenance cannot be established, label that fixture evidence
+     unverified. Do not invent a historical generator.
+
+DECISIONS
+- N3–N5 are acknowledged and deferred for Phase 2 unless the reviewer
+  establishes a concrete supported-path regression.
+- Keep the current Spark-provided Hadoop client dependency.
+- Record a runtime jar inventory as a prerequisite before future EMR
+  pipeline execution, without creating or accessing any cluster now.
+- Keep the existing outside-project write restriction.
+- Use only owner-permitted locations for authored temporary work.
+- Do not modify constitutional files or hooks.
+- Keep docs/incidents placeholder deferred.
+- Record the formatter warning-delivery limitation without changing the hook.
+
+VERIFICATION
+Do not rerun sbt, assembly, the Scala-boundary harness, or formatter tests
+for an ignore-rule-only change.
+
+Reuse the existing successful checks for unchanged implementation files.
+Record which file hashes remain unchanged.
+
+Run permitted git check-ignore checks.
+If the guard rejects a secret-named path, preserve the denial and list
+the exact human-terminal check needed. Do not obscure the path or retry
+through another mechanism.
+
+Prepare one human verification matrix with expected ignored and tracked
+paths, including safe examples, .terraform.lock.hcl, and
+infra/terraform/modules/secrets/main.tf.
+
+REVIEW
+Request a limited read-only code-reviewer re-review of:
+- N1 rules and their verification evidence.
+- N6 provenance explanation.
+- The explicitly deferred Low findings.
+
+Acknowledge unavailable human verification rather than reporting PASS.
+Do not manufacture APPROVE if required evidence remains missing.
+
+DELIVERY
+Save new evidence in a Repair 02 subdirectory, preserving earlier files.
+
+Create /tmp/ScholarChain-phase2-final-review.zip containing:
+- Current authored build/configuration files.
+- Module and contract test sources/resources.
+- Skeleton placeholders.
+- Current ownership/control references.
+- Phase 2 evidence and dependency reports.
+- HEAD and working-tree status.
+
+Include tracked and untracked non-ignored files in those areas.
+Exclude targets, caches, assembled application jars, test marker,
+credentials, and user-local tool installations.
+
+Report the ZIP path, SHA-256, actual checks, reviewer verdict,
+and any exact human verification still needed.
+
+No AWS, Terraform, MCP activation, Docker image build, dependency upgrade,
+software installation, or broader repair round.
+Stop after the report.

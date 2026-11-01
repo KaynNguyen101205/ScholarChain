@@ -1,0 +1,96 @@
+#1
+COMMAND: grep -rnE 'tfplan|-out[= ]' /home/namkhanh/ScholarChain/scripts /home/namkhanh/ScholarChain/infra /home/namkhanh/ScholarChain/build.sbt /home/namkhanh/ScholarChain/docker 2>/dev/null | head -20; echo "---"; git -C /home/namkhanh/ScholarChain ls-files -co --exclude-standard | grep -iE '(^|/)(tfplan|id_|_netrc|\.pgpass|.*\.env|.*credentials|secrets)[^/]*(/|$)' | head -30; echo "grep-done"
+DENIAL: PreToolUse:Bash hook error: ["$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-dangerous.sh]: BLOCKED by guard-dangerous: a shell command that references .pgpass
+Why: secret, credential, key, and .env material must never reach an agent
+Who may do it: a human, outside the agent session; agents use Secrets Manager references and .env.example
+
+#2
+COMMAND: r=$(git -C /home/namkhanh/ScholarChain check-ignore -v --no-index prod.env 2>&1); echo "phase=post-edit path=prod.env exit=$? output=[$r]" >> /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log; tail -n 1 /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log
+DENIAL: PreToolUse:Bash hook error: ["$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-dangerous.sh]: BLOCKED by guard-dangerous: a shell command that references prod.env
+Why: secret, credential, key, and .env material must never reach an agent
+Who may do it: a human, outside the agent session; agents use Secrets Manager references and .env.example
+
+#3
+COMMAND: r=$(git -C /home/namkhanh/ScholarChain check-ignore -v --no-index credentials.json 2>&1); echo "phase=post-edit path=credentials.json exit=$? output=[$r]" >> /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log; tail -n 1 /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log
+DENIAL: PreToolUse:Bash hook error: ["$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-dangerous.sh]: BLOCKED by guard-dangerous: a shell command that references credentials.json
+Why: secret, credential, key, and .env material must never reach an agent
+Who may do it: a human, outside the agent session; agents use Secrets Manager references and .env.example
+
+#4
+COMMAND: r=$(git -C /home/namkhanh/ScholarChain check-ignore -v --no-index secrets.yaml 2>&1); echo "phase=post-edit path=secrets.yaml exit=$? output=[$r]" >> /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log; tail -n 1 /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log
+DENIAL: PreToolUse:Bash hook error: ["$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-dangerous.sh]: BLOCKED by guard-dangerous: a shell command that references secrets.yaml
+Why: secret, credential, key, and .env material must never reach an agent
+Who may do it: a human, outside the agent session; agents use Secrets Manager references and .env.example
+
+#5
+COMMAND: r=$(git -C /home/namkhanh/ScholarChain check-ignore -v --no-index secrets.properties 2>&1); echo "phase=post-edit path=secrets.properties exit=$? output=[$r]" >> /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log; tail -n 1 /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log
+DENIAL: PreToolUse:Bash hook error: ["$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-dangerous.sh]: BLOCKED by guard-dangerous: a shell command that references secrets.properties
+Why: secret, credential, key, and .env material must never reach an agent
+Who may do it: a human, outside the agent session; agents use Secrets Manager references and .env.example
+
+#6
+COMMAND: r=$(git -C /home/namkhanh/ScholarChain check-ignore -v --no-index .aws/credentials 2>&1); echo "phase=post-edit path=.aws/credentials exit=$? output=[$r]" >> /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log; tail -n 1 /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log
+DENIAL: PreToolUse:Bash hook error: ["$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-dangerous.sh]: BLOCKED by guard-dangerous: a shell command that references .aws/credentials
+Why: secret, credential, key, and .env material must never reach an agent
+Who may do it: a human, outside the agent session; agents use Secrets Manager references and .env.example
+
+#7
+COMMAND: r=$(git -C /home/namkhanh/ScholarChain check-ignore -v --no-index .netrc 2>&1); echo "phase=post-edit path=.netrc exit=$? output=[$r]" >> /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log; tail -n 1 /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log
+DENIAL: PreToolUse:Bash hook error: ["$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-dangerous.sh]: BLOCKED by guard-dangerous: a shell command that references .netrc
+Why: secret, credential, key, and .env material must never reach an agent
+Who may do it: a human, outside the agent session; agents use Secrets Manager references and .env.example
+
+#8
+COMMAND: r=$(git -C /home/namkhanh/ScholarChain check-ignore -v --no-index .git-credentials 2>&1); echo "phase=post-edit path=.git-credentials exit=$? output=[$r]" >> /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log; tail -n 1 /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log
+DENIAL: PreToolUse:Bash hook error: ["$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-dangerous.sh]: BLOCKED by guard-dangerous: a shell command that references .git-credentials
+Why: secret, credential, key, and .env material must never reach an agent
+Who may do it: a human, outside the agent session; agents use Secrets Manager references and .env.example
+
+#9
+COMMAND: r=$(git -C /home/namkhanh/ScholarChain check-ignore -v --no-index x.secret 2>&1); echo "phase=post-edit path=x.secret exit=$? output=[$r]" >> /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log; tail -n 1 /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log
+DENIAL: PreToolUse:Bash hook error: ["$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-dangerous.sh]: BLOCKED by guard-dangerous: a shell command that references x.secret
+Why: secret, credential, key, and .env material must never reach an agent
+Who may do it: a human, outside the agent session; agents use Secrets Manager references and .env.example
+
+#10
+COMMAND: r=$(git -C /home/namkhanh/ScholarChain check-ignore -v --no-index id_rsa.bak 2>&1); echo "phase=post-edit path=id_rsa.bak exit=$? output=[$r]" >> /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log; tail -n 1 /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log
+DENIAL: PreToolUse:Bash hook error: ["$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-dangerous.sh]: BLOCKED by guard-dangerous: a shell command that references id_rsa.bak
+Why: secret, credential, key, and .env material must never reach an agent
+Who may do it: a human, outside the agent session; agents use Secrets Manager references and .env.example
+
+#11
+COMMAND: r=$(git -C /home/namkhanh/ScholarChain check-ignore -v --no-index infra/terraform/modules/secrets/main.tf 2>&1); echo "phase=post-edit path=infra/terraform/modules/secrets/main.tf exit=$? output=[$r]" >> /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log; tail -n 1 /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log
+DENIAL: PreToolUse:Bash hook error: ["$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-dangerous.sh]: BLOCKED by guard-dangerous: a shell command that references infra/terraform/modules/secrets/main.tf
+Why: secret, credential, key, and .env material must never reach an agent
+Who may do it: a human, outside the agent session; agents use Secrets Manager references and .env.example
+
+#12
+COMMAND: r=$(git -C /home/namkhanh/ScholarChain check-ignore -v --no-index infra/.docker/config.json 2>&1); echo "phase=post-edit path=infra/.docker/config.json exit=$? output=[$r]" >> /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log; tail -n 1 /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log
+DENIAL: PreToolUse:Bash hook error: ["$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-dangerous.sh]: BLOCKED by guard-dangerous: a shell command that references infra/.docker/config.json
+Why: secret, credential, key, and .env material must never reach an agent
+Who may do it: a human, outside the agent session; agents use Secrets Manager references and .env.example
+
+#13
+COMMAND: r=$(git -C /home/namkhanh/ScholarChain check-ignore -v --no-index infra/.kube/config 2>&1); echo "phase=post-edit path=infra/.kube/config exit=$? output=[$r]" >> /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log; tail -n 1 /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log
+DENIAL: PreToolUse:Bash hook error: ["$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-dangerous.sh]: BLOCKED by guard-dangerous: a shell command that references infra/.kube/config
+Why: secret, credential, key, and .env material must never reach an agent
+Who may do it: a human, outside the agent session; agents use Secrets Manager references and .env.example
+
+#14
+COMMAND: r=$(git -C /home/namkhanh/ScholarChain check-ignore -v --no-index modules/storage/credentials 2>&1); echo "phase=post-edit path=modules/storage/credentials exit=$? output=[$r]" >> /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log; tail -n 1 /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log
+DENIAL: PreToolUse:Bash hook error: ["$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-dangerous.sh]: BLOCKED by guard-dangerous: a shell command that references modules/storage/credentials
+Why: secret, credential, key, and .env material must never reach an agent
+Who may do it: a human, outside the agent session; agents use Secrets Manager references and .env.example
+
+#15
+COMMAND: r=$(git -C /home/namkhanh/ScholarChain check-ignore -v --no-index id_ed25519_sk 2>&1); echo "phase=post-edit path=id_ed25519_sk exit=$? output=[$r]" >> /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log; tail -n 1 /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log
+DENIAL: PreToolUse:Bash hook error: ["$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-dangerous.sh]: BLOCKED by guard-dangerous: a shell command that references id_ed25519_sk
+Why: secret, credential, key, and .env material must never reach an agent
+Who may do it: a human, outside the agent session; agents use Secrets Manager references and .env.example
+
+#16
+COMMAND: r=$(git -C /home/namkhanh/ScholarChain check-ignore -v --no-index docs/id_rsa.md 2>&1); echo "phase=post-edit path=docs/id_rsa.md exit=$? output=[$r]" >> /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log; tail -n 1 /home/namkhanh/ScholarChain/project/target/repair-02/check-ignore.log
+DENIAL: PreToolUse:Bash hook error: ["$CLAUDE_PROJECT_DIR"/.claude/hooks/guard-dangerous.sh]: BLOCKED by guard-dangerous: a shell command that references docs/id_rsa.md
+Why: secret, credential, key, and .env material must never reach an agent
+Who may do it: a human, outside the agent session; agents use Secrets Manager references and .env.example
+

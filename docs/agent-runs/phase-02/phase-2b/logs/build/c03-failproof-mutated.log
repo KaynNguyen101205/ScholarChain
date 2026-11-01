@@ -1,0 +1,40 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] WireContractSpec:
+[info] - the contract copy and the golden are one resource each, in different files
+[info] - the golden from core is semantically equal to the contract copy *** FAILED ***
+[info]   Expected {"text":"Nguyễn 学者 𝛼 \"quoted\" back\\slash\ttab\nline\u0001end","count":2147483647,"big":9007199254740992,"ratios":[0.1,2,1.0E-7],"flag":true,"present":"présent","absent":null,"table":{"alpha":1,"βήτα":2},"inner":{"kinds":["CompatPlain",{"$type":"CompatLabelled","label":"étiquette"}],"limit":"9007199254740995"}}, but got {"text":"Nguyễn 学者 𝛼 \"quoted\" back\\slash\ttab\nline\u0001end","count":2147483647,"big":"9007199254740993","ratios":[0.1,2,1.0E-7],"flag":true,"present":"présent","absent":null,"table":{"alpha":1,"βήτα":2},"inner":{"kinds":["CompatPlain",{"$type":"CompatLabelled","label":"étiquette"}],"limit":"9007199254740995"}} (WireContractSpec.scala:48)
+[info] - the golden from core equals the contract copy as exact text *** FAILED ***
+[info]   Expected "...t":2147483647,"big":[9007199254740993],"ratios":[0.1,2,1.0...", but got "...t":2147483647,"big":["9007199254740993"],"ratios":[0.1,2,1.0..." (WireContractSpec.scala:52)
+[info] - the current encoder writes the contract copy exactly, plus one final newline *** FAILED ***
+[info]   Expected "...t":2147483647,"big":[9007199254740993],"ratios":[0.1,2,1.0...", but got "...t":2147483647,"big":["9007199254740993"],"ratios":[0.1,2,1.0..." (WireContractSpec.scala:56)
+[info] - reading the contract copy gives the sample
+[info] - encoding rule: a Long above 2^53 is a JSON string *** FAILED ***
+[info]   Expected List(), but got List("contract copy lacks "big":"9007199254740993"") (WireContractSpec.scala:92)
+[info] - encoding rule: an Int at Int.MaxValue is a bare JSON number
+[info] - encoding rule: a whole Double is written as 2, and a small Double uses the JVM form
+[info] - encoding rule: this fixture's None is null with its key present
+[info] - encoding rule: Some(x) is bare x
+[info] - encoding rule: a case object is its bare short name
+[info] - encoding rule: a case-class subtype carries a $type tag with its short name
+[info] - encoding rule: a String-keyed Map is a JSON object
+[info] - encoding rule: control characters are escaped and other Unicode stays literal
+[info] - control: the rewrite used by the rejection tests changes nothing the decoder reads *** FAILED ***
+[info]   Expected CompatFixture("Nguyễn 学者 𝛼 "quoted" back\slash	tab
+[info]   lineend", 2147483647, 9007199254740993, List(0.1, 2.0, 1.0E-7), true, Some("présent"), None, Map("alpha" -> 1, "βήτα" -> 2), CompatInner(List(CompatPlain, CompatLabelled("étiquette")), Some(9007199254740995))), but got CompatFixture("Nguyễn 学者 𝛼 "quoted" back\slash	tab
+[info]   lineend", 2147483647, 9007199254740992, List(0.1, 2.0, 1.0E-7), true, Some("présent"), None, Map("alpha" -> 1, "βήτα" -> 2), CompatInner(List(CompatPlain, CompatLabelled("étiquette")), Some(9007199254740995))) (WireContractSpec.scala:101)
+[info] - this fixture rejects a document missing a top-level field
+[info] - this fixture rejects a document missing a nested case-class field
+[info] - this fixture rejects a document missing a field of a tagged subtype
+[info] Run completed in 563 milliseconds.
+[info] Total number of tests run: 18
+[info] Suites: completed 1, aborted 0
+[info] Tests: succeeded 13, failed 5, canceled 0, ignored 0, pending 0
+[info] *** 5 TESTS FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.contracts.WireContractSpec
+[error] (contractTests / Test / test) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 2 s, completed Oct 31, 2026, 10:52:27 PM

@@ -1,0 +1,28 @@
+# Exact Bash tool call by build-engineer, work order R01-BUILD.
+# Transcript timestamp 2026-11-01T04:48:59.020Z. Calls that write ok-c.jar: 1.
+# cwd when run: project/target/repair-01 (inferred from its relative paths).
+
+cd /home/namkhanh/ScholarChain/project/target/repair-01 && python3 - <<'EOF'
+import zipfile
+with zipfile.ZipFile('fixtures-f2/jars/ok-c.jar','w') as z:
+    z.writestr('org/synth/notice.json','{"single":"source"}\n')
+    z.writestr('org/synth/License.tasty','single')
+    z.writestr('META-INF/foo-notice.properties','k=v\n')
+    z.writestr('META-INF/DEPENDENCIES','listing\n')
+EOF
+sed -i 's/\["ok-a.jar","ok-b.jar"\]//' inputs/f2-ok.txt
+sed -i "s/\"ok-a.jar\",\"ok-b.jar\"/\"ok-a.jar\",\"ok-b.jar\",\"ok-c.jar\"/g" inputs/f2-ok.txt; grep -c ok-c inputs/f2-ok.txt
+tools/mkprobe.sh final f2-final >/dev/null; tools/mkprobe.sh final f9-post >/dev/null; tools/mkprobe.sh final pkg-post >/dev/null; tools/mkprobe.sh final docker-post >/dev/null
+cd probes/f2-final
+S="timeout 480 sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64"
+$S < ../../inputs/f2-ok.txt > ../../logs/f2-final-ok.log 2>&1; echo "exit $?" | tee ../../logs/f2-final-ok.exit
+cp modules/hadoop/target/scala-3.3.9/hadoop-assembly-0.1.0-SNAPSHOT.jar ../../inspected/f2-final-ok-hadoop.jar
+cp modules/spark/target/scala-2.12/sparkAnalytics-assembly-0.1.0-SNAPSHOT.jar ../../inspected/f2-final-ok-spark.jar
+$S < ../../inputs/f2-conflict.txt > ../../logs/f2-final-conflict.log 2>&1; echo "exit $?" | tee ../../logs/f2-final-conflict.exit
+$S < ../../inputs/f2-names.txt > ../../logs/f2-final-names.log 2>&1; echo "exit $?" | tee ../../logs/f2-final-names.exit
+cd ../..
+{ for j in hadoop spark; do echo "##### $j"; unzip -l inspected/f2-final-ok-$j.jar | awk '{print $4}' | grep -E '^(META-INF|LICENSE|NOTICE|module-info|reference|shared|org/synth)' | grep -v '/$' | sort
+echo "--- service"; unzip -p inspected/f2-final-ok-$j.jar META-INF/services/org.synth.Service; echo
+echo "--- MR attr: $(unzip -p inspected/f2-final-ok-$j.jar META-INF/MANIFEST.MF | grep Multi-Release)"; echo "--- run: $(/usr/lib/jvm/java-17-openjdk-amd64/bin/java -cp inspected/f2-final-ok-$j.jar org.synth.mr.Versioned)"
+done; } | tee logs/f2-final-inspection.txt
+for l in ok conflict names; do echo "== $l"; sed -E 's/\x1b\[[0-9;?]*[a-zA-Z]//g' logs/f2-final-$l.log | grep -E 'CASE|Jar name|\[success\]|merged using' | cut -c1-150; done

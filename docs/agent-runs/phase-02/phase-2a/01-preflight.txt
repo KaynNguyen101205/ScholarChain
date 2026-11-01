@@ -1,0 +1,42 @@
+Phase 2A preflight, observed by the orchestrator on 2026-10-31.
+
+Label: LIVE local checks. No AWS, Docker, or Terraform.
+
+HEAD: 28e1c1976b260637ca7a85d4a3af5c2b19e07e69 (matches the baseline)
+git status --porcelain: empty
+Agent role files: 18. docs/agents.md and CLAUDE.md carry the core212/contractTests graph.
+Course reference: ~/cs441-reference/course-project at a139f4a
+
+Java
+- Default `java` on PATH: OpenJDK 21.0.12.1. Global default left unchanged.
+- Selected for this work order: /usr/lib/jvm/java-17-openjdk-amd64
+  openjdk 17.0.20.1, javac 17.0.20.1
+sbt runner on PATH: /usr/bin/sbt, runner version 2.0.12
+
+Candidate publication, HTTP HEAD against repo1.maven.org (all 200):
+- org.scala-sbt:sbt:1.13.1
+- org.scala-lang:scala3-library_3:3.3.9
+- org.scala-lang:scala-library:2.12.18
+- org.apache.spark:spark-sql_2.12:3.5.8
+- org.apache.hadoop:hadoop-client-api:3.4.2
+- com.lihaoyi:upickle_3:4.4.1
+- com.lihaoyi:upickle_2.12:4.4.1
+- org.scalatest:scalatest_3:3.2.20
+- org.scalatest:scalatest_2.12:3.2.20
+- org.scalameta:scalafmt-core_2.13:3.11.5
+- org.scalameta:sbt-scalafmt_2.12_1.0:2.6.2
+- com.eed3si9n:sbt-assembly_2.12_1.0:2.5.0
+- com.github.sbt:sbt-native-packager_2.12_1.0:1.13.0
+
+POM evidence:
+- spark-parent_2.12:3.5.8 declares scala.version 2.12.18, java.version 1.8 (source level),
+  hadoop.version 3.3.4.
+- upickle_2.12:4.4.1 requires scala-library 2.12.18.
+- upickle_3:4.4.1 requires scala3-library_3 3.3.6, so it is readable by Scala 3.3.9.
+Publication alone is not proof of compatibility. Resolution and test evidence follows.
+
+Hook interactions noted before dispatch:
+- verify-tests-ran.sh blocks a Stop or SubagentStop once project/*, *.scala, or *.sbt changed
+  without a fresh marker. Its loop guard lets the second stop attempt through.
+- format-scala.sh warns and never blocks. `scalafmt` as a standalone binary readiness is a
+  separate gate in this work order.

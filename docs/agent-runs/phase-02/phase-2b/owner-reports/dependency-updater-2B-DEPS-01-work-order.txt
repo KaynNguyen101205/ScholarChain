@@ -1,0 +1,13 @@
+WORK ORDER 2B-DEPS-01 (dependency-updater). Repository /home/namkhanh/ScholarChain, HEAD 28e1c19. READ-ONLY review of the initial direct pins. This touches the Scala boundary by inspection only: the ledger feeds `core` (Scala 3.3.9), `core212` and `sparkAnalytics` (Scala 2.12.18). Any future recommendation must preserve Scala 2.12 Spark artifacts and the 2.12.18 Spark pin compatibility.
+
+CHANGE NOTHING in project/versions.properties, build files, or anything else. No upgrade. Do not enable or use any MCP server. Do not run sbt (another agent is using the workspace). WRITE ONLY one file: reports/dependencies/phase-2b-initial-pin-review.md. If that write is denied, report the exact blocked action and stop.
+
+Scope: every value in project/versions.properties: sbt, Scala 3 and 2.12, scalafmt, Hadoop (hadoop-client-api and hadoop-client-runtime), ScalaTest, Spark (spark-sql_2.12), uPickle, sbt-assembly, sbt-native-packager, sbt-scalafmt, and the container base image tag eclipse-temurin:17.0.20.1_1-jre.
+
+Method: public read-only lookups with curl, each bounded by `-m 20`: OSV.dev `POST https://api.osv.dev/v1/query` by Maven package and version, and Maven Central metadata for newer versions in the same line. Send only public package coordinates. Keep raw responses you rely on under target/phase-2b-logs/deps/ (ignored). If a source is unreachable or empty, record it as a limitation; an empty result is not proof of no vulnerability. Docker Hub tag or image vulnerability data may be unavailable; say so if so. Do not run Docker.
+
+For each pin record: coordinates, version, scope in this build (Provided, Test, Compile, build-only), applicable advisories with ID, severity, fixed version, and whether it plausibly applies to how this project uses the artifact (for example Provided on EMR versus bundled in a jar); newer versions in the same line, and any major upgrade noted only as requiring human approval. Be explicit that transitive dependencies (Spark's and Hadoop's) are not fully covered, and that EMR supplies its own patched Spark and Hadoop, so upstream advisories may not map onto the EMR runtime. List unresolved findings. Do not assert anything you did not observe.
+
+Do not read or reference .claude/.last-test-run. The SubagentStop hook may block your first stop; do not act on it, state it and stop again.
+
+REPORT per docs/agents.md with the same findings summarized, commands, and limitations.

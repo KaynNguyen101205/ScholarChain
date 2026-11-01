@@ -1,0 +1,36 @@
+## expected ignored, exit 0 with one line per path
+.gitignore:40:*.tfvars	terraform.tfvars
+.gitignore:40:*.tfvars	infra/terraform/terraform.tfvars
+.gitignore:41:*.tfvars.json	infra/terraform/envs/dev/dev.tfvars.json
+.gitignore:40:*.tfvars	infra/terraform/prod.auto.tfvars
+.gitignore:41:*.tfvars.json	infra/terraform/prod.auto.tfvars.json
+.gitignore:42:.terraform/	infra/terraform/.terraform/providers/x
+.gitignore:45:crash.log	crash.log
+.gitignore:45:crash.log	infra/terraform/crash.log
+.gitignore:46:crash.*.log	infra/terraform/crash.123.log
+.gitignore:39:*.tfplan	infra/terraform/plan.tfplan
+.gitignore:43:.terraformrc	.terraformrc
+.gitignore:44:terraform.rc	infra/terraform/terraform.rc
+exit 0
+## expected trackable: exit 1, or a negation line
+.gitignore:21:!.env.example	.env.example
+.gitignore:21:!.env.example	infra/.env.example
+exit 0
+## tracked and ignored
+exit 0
+## untracked now ignored
+.bsp/
+.claude/.last-test-run
+.variants/
+modules/core/target/
+modules/entity-resolution/target/
+modules/hadoop/target/
+modules/rag/target/
+modules/services/target/
+modules/spark/target/
+modules/storage/target/
+project/project/
+project/target/
+target/
+tests/contracts/target/
+exit 0

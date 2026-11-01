@@ -1,0 +1,36 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] compiling 4 Scala sources to /home/namkhanh/ScholarChain/.variants/core212/target/scala-2.12/test-classes ...
+[info] done compiling
+[info] VariantWiringSpec:
+[info] - the marker root agrees with the Scala library on the runtime classpath
+[info] - the golden file is on the classpath exactly once
+[info] - test classes and the golden copy come from this variant's own output
+[info] CompatFixtureSpec:
+[info] - write of the sample equals the golden text exactly
+[info] - read of the golden text equals the sample
+[info] - the sample and a decoded golden survive Java serialization *** FAILED ***
+[info]   java.lang.ClassCastException: cannot assign instance of scala.collection.immutable.List$SerializationProxy to field scholarchain.compat.CompatInner.kinds of type scala.collection.Seq in instance of scholarchain.compat.CompatInner
+[info]   at java.base/java.io.ObjectStreamClass$FieldReflector.setObjFieldValues(ObjectStreamClass.java:2096)
+[info]   at java.base/java.io.ObjectStreamClass$FieldReflector.checkObjectFieldValueTypes(ObjectStreamClass.java:2060)
+[info]   at java.base/java.io.ObjectStreamClass.checkObjFieldValueTypes(ObjectStreamClass.java:1347)
+[info]   at java.base/java.io.ObjectInputStream$FieldValues.defaultCheckFieldValues(ObjectInputStream.java:2679)
+[info]   at java.base/java.io.ObjectInputStream.readSerialData(ObjectInputStream.java:2486)
+[info]   at java.base/java.io.ObjectInputStream.readOrdinaryObject(ObjectInputStream.java:2257)
+[info]   at java.base/java.io.ObjectInputStream.readObject0(ObjectInputStream.java:1733)
+[info]   at java.base/java.io.ObjectInputStream$FieldValues.<init>(ObjectInputStream.java:2606)
+[info]   at java.base/java.io.ObjectInputStream.readSerialData(ObjectInputStream.java:2457)
+[info]   at java.base/java.io.ObjectInputStream.readOrdinaryObject(ObjectInputStream.java:2257)
+[info]   ...
+[info] Run completed in 273 milliseconds.
+[info] Total number of tests run: 6
+[info] Suites: completed 2, aborted 0
+[info] Tests: succeeded 5, failed 1, canceled 0, ignored 0, pending 0
+[info] *** 1 TEST FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.compat.CompatFixtureSpec
+[error] (core212 / Test / test) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 6 s, completed Oct 31, 2026, 9:19:55 PM

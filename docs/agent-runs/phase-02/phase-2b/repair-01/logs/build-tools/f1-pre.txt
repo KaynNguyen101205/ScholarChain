@@ -1,0 +1,28 @@
+case baseline
+checkScalaBoundary
+case spark-foo_3.3.9
+set sparkAnalytics / libraryDependencies += "org.synth" % "foo_3.3.9" % "1.0"
+export sparkAnalytics/Compile/fullClasspath
+export sparkAnalytics/Runtime/fullClasspath
+checkScalaBoundary
+session clear-all
+case hadoop-foo_2.12_1.0
+set hadoop / libraryDependencies += "org.synth" % "foo_2.12_1.0" % "1.0"
+export hadoop/Compile/fullClasspath
+checkScalaBoundary
+session clear-all
+case hadoop-foo_sjs1_3
+set hadoop / libraryDependencies += "org.synth" % "foo_sjs1_3" % "1.0"
+export hadoop/Compile/fullClasspath
+checkScalaBoundary
+session clear-all
+case spark-transitive-plain-wrapper
+set sparkAnalytics / libraryDependencies += "org.synth" % "plain-wrapper" % "1.0"
+export sparkAnalytics/Compile/fullClasspath
+checkScalaBoundary
+session clear-all
+case control-spark-foo_3
+set sparkAnalytics / libraryDependencies += "org.synth" % "foo_3" % "1.0"
+checkScalaBoundary
+session clear-all
+exit

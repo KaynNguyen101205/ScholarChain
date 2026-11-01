@@ -1,0 +1,66 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] Defining hadoop / libraryDependencies
+[info] The new value will be used by hadoop / allDependencies, hadoop / dependencyPositions
+[info] Reapplying settings...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] HadoopClientCompatSpec:
+[info] scholarchain.compat.HadoopClientCompatSpec *** ABORTED ***
+[info]   java.lang.NoClassDefFoundError: org/apache/hadoop/shaded/com/ctc/wstx/io/InputBootstrapper
+[info]   at scholarchain.compat.HadoopClientCompatSpec.testFun$proxy1$1(HadoopClientCompatSpec.scala:18)
+[info]   at scholarchain.compat.HadoopClientCompatSpec.$init$$$anonfun$1(HadoopClientCompatSpec.scala:16)
+[info]   at org.scalatest.Transformer.apply$$anonfun$1(Transformer.scala:22)
+[info]   at org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85)
+[info]   at org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:31)
+[info]   at org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104)
+[info]   at org.scalatest.Transformer.apply(Transformer.scala:22)
+[info]   at org.scalatest.Transformer.apply(Transformer.scala:21)
+[info]   at org.scalatest.funsuite.AnyFunSuiteLike$$anon$1.apply(AnyFunSuiteLike.scala:206)
+[info]   at org.scalatest.TestSuite.withFixture(TestSuite.scala:196)
+[info]   ...
+[info]   Cause: java.lang.ClassNotFoundException: org.apache.hadoop.shaded.com.ctc.wstx.io.InputBootstrapper
+[info]   at java.base/java.net.URLClassLoader.findClass(URLClassLoader.java:445)
+[info]   at sbt.internal.ManagedClassLoader.findClass(ManagedClassLoader.java:103)
+[info]   at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:592)
+[info]   at java.base/java.lang.ClassLoader.loadClass(ClassLoader.java:525)
+[info]   at scholarchain.compat.HadoopClientCompatSpec.testFun$proxy1$1(HadoopClientCompatSpec.scala:18)
+[info]   at scholarchain.compat.HadoopClientCompatSpec.$init$$$anonfun$1(HadoopClientCompatSpec.scala:16)
+[info]   at org.scalatest.Transformer.apply$$anonfun$1(Transformer.scala:22)
+[info]   at org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85)
+[info]   at org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:31)
+[info]   at org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104)
+[info]   ...
+[error] Test suite scholarchain.compat.HadoopClientCompatSpec failed with java.lang.NoClassDefFoundError: org/apache/hadoop/shaded/com/ctc/wstx/io/InputBootstrapper.
+[error] This may be due to the ClassLoaderLayeringStrategy (ScalaLibrary) used by your task.
+[error] To improve performance and reduce memory, sbt attempts to cache the class loaders used to load the project dependencies.
+[error] The project class files are loaded in a separate class loader that is created for each test run.
+[error] The test class loader accesses the project dependency classes using the cached project dependency classloader.
+[error] With this approach, class loading may fail under the following conditions:
+[error] 
+[error]  * Dependencies use reflection to access classes in your project's classpath.
+[error]    Java serialization/deserialization may cause this.
+[error]  * An open package is accessed across layers. If the project's classes access or extend
+[error]    jvm package private classes defined in a project dependency, it may cause an IllegalAccessError
+[error]    because the jvm enforces package private at the classloader level.
+[error] 
+[error] These issues, along with others that were not enumerated above, may be resolved by changing the class loader layering strategy.
+[error] The Flat and ScalaLibrary strategies bundle the full project classpath in the same class loader.
+[error] To use one of these strategies, set the ClassLoaderLayeringStrategy key
+[error] in your configuration, for example:
+[error] 
+[error] set hadoop / Test / classLoaderLayeringStrategy := ClassLoaderLayeringStrategy.ScalaLibrary
+[error] set hadoop / Test / classLoaderLayeringStrategy := ClassLoaderLayeringStrategy.Flat
+[error] 
+[error] See ClassLoaderLayeringStrategy.scala for the full list of options.
+[info] Run completed in 616 milliseconds.
+[info] Total number of tests run: 0
+[info] Suites: completed 0, aborted 1
+[info] Tests: succeeded 0, failed 0, canceled 0, ignored 0, pending 0
+[info] *** 1 SUITE ABORTED ***
+[error] Error during tests:
+[error] 	scholarchain.compat.HadoopClientCompatSpec
+[error] (hadoop / Test / test) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 5 s, completed Oct 31, 2026, 10:47:08 PM

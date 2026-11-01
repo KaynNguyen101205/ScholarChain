@@ -1,0 +1,62 @@
+WORK ORDER 2A-BUILD-01 (build-engineer). Repository /home/namkhanh/ScholarChain, HEAD 28e1c19, clean tree. Build variants touched: BOTH `core` (Scala 3) and `core212` (Scala 2.12), plus `sparkAnalytics` (Scala 2.12). Compatibility requirement: shared modules/core source must compile and pass tests in both variants; `sparkAnalytics` uses Scala 2.12 and `core212`, never `core` or a Scala 3 artifact; nothing else depends on `core212`.
+
+Read first: CLAUDE.md, docs/agents.md, ~/cs441-reference/course-project/README.md lines 986-1050 (Phase 2). Do not redo architecture analysis.
+
+JDK: run every sbt command with the explicit flag `sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 ...` (the PATH default is Java 21; do not change global defaults, do not install anything, do not switch JDK). Keep each run bounded with `timeout 480` and send output to `target/phase-2a-logs/<name>.log` (for example with a plain `> file 2>&1`), recording the exit status. If a process stalls, keep its log and report; do not loop on reruns. No AWS, Docker, Terraform, publishLocal, `+`, or `++`. No commit or push. Do not run `dockerLocal` or `packageJobs`; packaging execution is a later gate.
+
+WRITE ONLY: build.sbt, project/build.properties, project/plugins.sbt, project/versions.properties, other project/* if needed (for example project/Versions.scala), .scalafmt.conf, .gitignore. You write NO Scala source or tests under modules/** or tests/**. Do not create `.jvmopts`, `.sbtopts`, `.java-version`, or `.sbt-version`: those paths have no owner. Do not create or touch .claude/.last-test-run by hand; do not write anything in .variants/** by hand.
+
+PROJECTS AND GRAPH (exact)
+| sbt id | dir | Scala | code deps |
+| core | modules/core | 3.3.9 | none |
+| core212 | .variants/core212 (base; sources from modules/core) | 2.12.18 | none |
+| hadoop | modules/hadoop | 3 | core |
+| entityResolution | modules/entity-resolution | 3 | core |
+| sparkAnalytics | modules/spark | 2.12.18 | core212 % "compile->compile;test->test" |
+| storage | modules/storage | 3 | core |
+| rag | modules/rag | 3 | core, storage |
+| services | modules/services | 3 | core, storage, rag |
+| contractTests | tests/contracts | 3 | core % "test->compile;test->test", test scope only; publish and packaging skipped |
+Root aggregates all nine and has no code dependency on any. Aggregation is not a code dependency; say so in a build.sbt comment. Every project sets scalaVersion explicitly and crossScalaVersions to that single value; do not leave any project to inherit a multi-version setting.
+
+core212 wiring: unmanagedSourceDirectories in Compile = modules/core/src/main/scala and modules/core/src/main/scala-2.12; in Test = modules/core/src/test/scala and modules/core/src/test/scala-2.12; unmanagedResourceDirectories in Compile and Test = modules/core/src/{main,test}/resources. `core` must see scala + scala-3 roots plus the shared resources and must not see scala-2.12 roots; core212 must not see scala-3 roots. All core212 output (target) under .variants/**, which .gitignore ignores before first generation. core and core212 share the same library dependency list by a shared settings value, with only the Scala suffix differing.
+
+DEPENDENCIES AND SCOPES
+- uPickle 4.4.1 in core and core212 (Compile). ScalaTest 3.2.20 Test scope on every project that has tests, via a shared setting, on all nine except root.
+- sparkAnalytics: spark-sql_2.12 (and spark-core if needed explicitly) 3.5.8 % Provided. sbt's Provided is on the test classpath; confirm by test compile. Do not add a direct Hadoop dependency to sparkAnalytics unless a concrete failure requires it.
+- hadoop: hadoop-client-api 3.4.2 % Provided, Java API. No Scala-suffixed Hadoop artifact exists.
+- No unused runtime dependency. Do not add a logging implementation now; report it as deferred (Runtime scope when a service first needs it). No AWS SDK.
+- sparkAnalytics tests fork, serially, with the --add-opens set Spark 3.5 needs on Java 17 and envVars SPARK_LOCAL_IP=127.0.0.1 only if required.
+- Compiler flags: minimal, deprecation/feature level; target Java 17 bytecode only if the option is valid for that Scala version and proven by compile.
+
+LEDGER
+project/versions.properties is the single ledger: every dependency, plugin, and Scala version, sbt.version value, scalafmt value, and the container base-image version. No version literal anywhere else, apart from the two ratified mirrors: `sbt.version` in project/build.properties and `version` in .scalafmt.conf.
+Candidates: sbt 1.13.1; Scala 3.3.9 and 2.12.18; Spark 3.5.8; Hadoop 3.4.2; uPickle 4.4.1; ScalaTest 3.2.20; scalafmt 3.11.5; sbt-scalafmt 2.6.2; sbt-assembly 2.5.0; sbt-native-packager 1.13.0. All are published on Maven Central (checked), but resolution is not yet tested. If one cannot resolve or fails concretely, STOP that item, report evidence and the smallest adjustment. Do not change a major version or the architecture.
+Base image for dockerLocal: pick a pinned java 17 JRE tag (for example eclipse-temurin:17.x.y_z-jre) and put the tag in the ledger; confirm it exists from Docker Hub's public HTTP tags API with curl, never by running Docker. If unreachable, report that.
+project/plugins.sbt must read the ledger, with no plugin version literal. plugins.sbt is compiled in the meta-build before project/*.scala is usable, so read the properties in plugins.sbt itself with java.util.Properties, resolving the path independent of the JVM working directory. VERIFY the actual bootstrap, not just load: run sbt from a different cwd using `sbt -java-home ... --project-dir`-style or `cd` if supported, and show a plugin task resolved at the ledger value (for example `show libraryDependencies` in `reload plugins`, or a temporary run with a bad value in a throwaway copy under target/ showing it is really read, never leaving the bad value in the ledger). Report what you saw.
+Mirror consistency: a task `checkVersionMirrors` fails, naming the key and both values, when project/build.properties or .scalafmt.conf differs from the ledger. Fail on a missing key too. Parse values; do not substring match.
+
+JDK GUARD: `check` must fail, with a clear message, unless sbt runs on Java 17 (java.specification.version == 17), so nothing silently passes on the default 21. Document the only build environment inputs in a build.sbt comment. Build behaviour may depend only on documented environment variables; prefer none.
+
+SCALAFMT (.scalafmt.conf)
+Default runner.dialect scala3. fileOverride with verified glob ordering: modules/core/src/{main,test}/scala/** and scala-2.12/** and modules/spark/** use a Scala 2.12 dialect, modules/core/src/*/scala-3/** uses scala3, *.sbt and project/*.scala use sbt1. No rewrite rule that could produce Scala 3-only syntax in shared core (no RedundantBraces-to-indent, no `rewrite.scala3.*` applied to those roots). Do not use a rule that changes semantics. Verify using the scalafmt plugin against throwaway probes placed only in target/ or via `scalafmtOnly`-equivalent, or report what you could not check until fixtures exist.
+
+COMMANDS (no success-returning placeholders)
+- `fmt`: alias formatting all sources and sbt files.
+- `markTestRun`: a root task. It must itself execute Test/executeTests (not `test` caching, not a read of prior results) of the aggregated projects, fail if any test failed, fail with the project name if any REQUIRED project ran zero tests (required set: core, core212, sparkAnalytics, contractTests, defined in one val), and only then atomically write .claude/.last-test-run (write temp, move) with a fresh mtime. So direct `sbt markTestRun` cannot refresh the marker without those tests succeeding and an empty run cannot satisfy it. The hook .claude/hooks/verify-tests-ran.sh compares mtimes on that file. Add .claude/.last-test-run to .gitignore.
+- `check`: a command alias, sequential, stops at first failure: JDK guard; checkVersionMirrors; scalafmtCheckAll and scalafmtSbtCheck for the aggregate; Test/compile; markTestRun as the LAST step. markTestRun runs the tests once so they are not run twice. Sequencing must be by the alias's command order or Def.sequential, not task dependency hope. Contract tests must run inside it, as contractTests is a required project.
+- `packageJobs`: real assembly of job artifacts: hadoop (Scala 3 library included) and sparkAnalytics (Scala library excluded, Spark Provided excluded, built for the EMR-supplied Spark runtime), with a deterministic merge strategy. State in your report why any other project was or was not included.
+- `dockerLocal`: builds the local services image through sbt-native-packager, base image from the ledger, non-root user, percentage-based JVM memory flags, no secrets or endpoints. Since `services` has no main class yet, dockerLocal must FAIL with a clear message rather than make an image with no entrypoint. Prove the message-path logic without running Docker only if you can do so safely; otherwise say it was not run.
+
+GITIGNORE: target/, .variants/, .bsp/, project/project/, project/target/, .metals/, .bloop/, .idea/, .vscode/, spark-warehouse/, metastore_db/, derby.log, .claude/.last-test-run. Must not ignore anything tracked; verify with `git ls-files -ci --exclude-standard`.
+
+GATE
+1. `sbt -java-home ... Test/compile` must pass (all nine projects, no source yet except what exists).
+2. `sbt -java-home ... check`: tests do not exist yet, so expect markTestRun to FAIL naming a required project with zero tests, and the marker must stay absent. That failure is the correct result; capture it. Do not write tests to get past it.
+3. `sbt -java-home ... markTestRun` directly: same failure, marker absent.
+4. Prove JDK guard: run the guard step under the default JDK (plain `sbt <guardTask>`) expecting failure. Only this one command may use the default JDK.
+5. Show core and core212 source and resource directories with `show`, and that `core212/target` resolves under .variants.
+
+The SubagentStop hook may block your first stop with "no test marker" because project/* changed and no tests exist yet. That is expected in this work order and has no bypass: do not create the marker, simply state it in your report and stop again.
+
+REPORT using the contract in docs/agents.md, plus: module graph; ledger contents verbatim; bootstrap verification result; environment inputs; every command with exit status and log path; any Scala 3, Scala 2.12, Hadoop, or Spark compatibility risk (including eviction warnings); and anything the next owners (domain-engineer, spark-engineer, test-engineer) must know about where test sources go. Keep logs in target/phase-2a-logs/.

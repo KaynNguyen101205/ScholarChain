@@ -1,0 +1,35 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project copy-1-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/tests/target/repair-01/copy-1/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/tests/target/repair-01/copy-1/)
+[info] compiling 1 Scala source to /home/namkhanh/ScholarChain/tests/target/repair-01/copy-1/modules/core/target/scala-3.3.9/test-classes ...
+[info] done compiling
+[info] WireContractSpec:
+[info] - the contract copy and the golden are one resource each, in different files
+[info] - the golden from core equals the contract copy as data, then as exact text
+[info] - the current encoder writes the contract copy exactly, plus one final newline
+[info] - reading the contract copy gives the sample
+[info] - this fixture writes its Long above 2^53 as a JSON string
+[info] - this fixture writes its Int at Int.MaxValue as a bare JSON number *** FAILED ***
+[info]   Expected List(), but got List("contract copy lacks "count":2147483647,", "live encoder lacks "count":2147483647,") (WireContractSpec.scala:100)
+[info] - this fixture writes its whole Double as 2 and its small Double in the JVM form
+[info] - this fixture writes its None as null with the key present
+[info] - this fixture writes its Some values as the bare value
+[info] - this fixture writes its case object as a bare short name
+[info] - this fixture writes its case-class subtype with a $type tag and a short name
+[info] - this fixture writes its String-keyed Map as a JSON object
+[info] - this fixture escapes control characters and keeps other Unicode literal in its text
+[info] - control: the rewrite used by the rejection tests changes nothing the decoder reads
+[info] - this fixture rejects a document missing a top-level field
+[info] - this fixture rejects a document missing a nested case-class field
+[info] - this fixture rejects a document missing a field of a tagged subtype
+[info] Run completed in 399 milliseconds.
+[info] Total number of tests run: 17
+[info] Suites: completed 1, aborted 0
+[info] Tests: succeeded 16, failed 1, canceled 0, ignored 0, pending 0
+[info] *** 1 TEST FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.contracts.WireContractSpec
+[error] (contractTests / Test / test) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 9 s, completed Nov 1, 2026, 12:15:05 AM

@@ -1,0 +1,22 @@
+WORK ORDER 2B-CONTRACT-02 (test-engineer). Repository /home/namkhanh/ScholarChain, HEAD 28e1c19; Phase 2A/2B files are intentionally untracked, preserve them. Project `contractTests` (Scala 3.3.9), test-only, depending on `core` with "test->compile;test->test". No core212 or Scala 2.12 artifact.
+
+WRITE ONLY under tests/**: tests/contracts/src/test/** plus the three placeholders below. Read CLAUDE.md, docs/agents.md and your two existing specs first (WireContractSpec.scala, 42 tests; AwsFreeContractSpec.scala, 10 tests). If a write is denied by a hook or permission, report the exact blocked action and stop; do not use another write path.
+
+A. Correct the AWS-free scope. Remove or narrow the policy that treats SDK presence, or credential or endpoint names, as proof that tests need AWS.
+- The real requirement: contract tests run without an AWS account, credentials, or live network calls. Static strings alone do not violate it, and an SDK jar on a classpath alone does not either (a later adapter may have one).
+- Remove the forbidden-class list, the marker scan, the planted-name controls, and classpath-walking machinery. AwsFreeContractSpec.scala may be deleted entirely if nothing of distinct value is left. Do not add any custom security scanner. Do not add a substitute just to retain a count.
+- Absence of an AWS dependency is a property of how the suite runs: state that in your report, do not manufacture a test for it.
+
+B. Consolidate WireContractSpec. Keep useful wire-format and compatibility tests; merge assertions that add no distinct coverage. Examples: the 12 per-field missing-key cases could be a smaller representative set (a top-level field, a nested field, a tagged subtype) if that loses nothing distinct; pins duplicated across stored contract and live output can become one table-driven test only if a failure still names the rule.
+Do not freeze Phase 3 domain policy from test-only fixtures: remove or reword anything that reads as policy for future records, such as asserting that unknown fields MUST be tolerated, Option fields MUST be required, or a specific field declaration order is mandated. It is fine to pin that THIS fixture's wire text is unchanged. Tests pinning exact uPickle exception class and message text are brittle; keep only what is needed to prove rejection unless the exact text has distinct value, and say which you chose. Count may go down; report the real number. Keep: core golden equals contract copy (semantic and exact), read of contract gives sample, write(sample) equals contract, the encoding rules for large Long, whole Double, None and Some, case object, and $type tag.
+
+C. Create empty tracked placeholders, using the Write tool with empty content, and nothing else in those directories:
+  tests/integration/.gitkeep
+  tests/end-to-end/.gitkeep
+  tests/adversarial/.gitkeep
+
+Execution. `timeout 480 sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 <args> > target/phase-2b-logs/<name>.log 2>&1; echo $?` with log names starting `c`. Default JDK unchanged. Keep a stalled log and report it. Do NOT run `clean`, root `fmt`, `check`, `packageJobs`, `dockerLocal`. Run `contractTests/scalafmtAll`, `contractTests/test`, `contractTests/scalafmtCheckAll`. Fail proof: once mutate the contract copy, confirm failure, restore, rerun, show sha256 equal to before.
+
+Never reference, read through Bash, or touch .claude/.last-test-run. The orchestrator runs `check` afterward. The SubagentStop hook may block your first stop on a stale marker; do not act on it, state it and stop again.
+
+REPORT per docs/agents.md: files created, modified, deleted; before and after counts per spec; what coverage was removed and why it lost nothing or what was deliberately given up; each command with exit status and log path; fail proof result.

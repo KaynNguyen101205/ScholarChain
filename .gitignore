@@ -1,0 +1,102 @@
+target/
+.variants/
+.bsp/
+project/project/
+project/target/
+.metals/
+.bloop/
+.idea/
+.vscode/
+spark-warehouse/
+metastore_db/
+derby.log
+.claude/.last-test-run
+
+# Accidental-commit protection only. These rules are not a secret scanner or a security sandbox:
+# they match file names case-sensitively, they do not read file content, they do not apply to a
+# file that is already tracked, and `git add -f` passes them.
+
+# Local secrets. Real values come from AWS Secrets Manager, and .env.example holds placeholders.
+# prod.env.example and other *.env.example templates match no rule here, so they stay trackable.
+.env
+.env.*
+*.env
+!.env.example
+.envrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.ppk
+*.secret
+*.secrets
+
+# OpenSSH private keys and backups of them. A .pub file holds no secret and stays trackable.
+id_rsa
+id_dsa
+id_ecdsa
+id_ecdsa_sk
+id_ed25519
+id_ed25519_sk
+id_rsa.*
+id_dsa.*
+id_ecdsa.*
+id_ecdsa_sk.*
+id_ed25519.*
+id_ed25519_sk.*
+!id_*.pub
+
+# Home-directory credential stores, if a copy lands in the tree. A pattern with a slash anchors
+# to this directory, so the **/ prefix applies these two at any depth.
+.aws/
+.ssh/
+.gnupg/
+.netrc
+_netrc
+.pgpass
+.git-credentials
+**/.docker/config.json
+**/.kube/config
+
+# Credential files by exact name, including sbt's .credentials. The bare name covers a file only:
+# a directory or Scala package named credentials stays trackable, as does Credentials.scala.
+.credentials
+credentials
+!credentials/
+credentials.csv
+credentials.json
+credentials.properties
+credentials.toml
+credentials.yaml
+credentials.yml
+
+# Secret files by exact name, so credentials.example.json and secrets.example.yaml stay trackable.
+# Do not ignore a directory named secrets: infra/terraform/modules/secrets/ is legitimate source.
+secrets.json
+secrets.properties
+secrets.toml
+secrets.yaml
+secrets.yml
+
+# Terraform state and plans hold resource attributes in plain text, including secrets. Variable
+# files hold environment values. *.tfvars.example and .terraform.lock.hcl stay trackable.
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfplan.json
+tfplan
+tfplan.*
+!tfplan.sh
+!tfplan.tf
+*.tfvars
+*.tfvars.json
+.terraform/
+.terraformrc
+terraform.rc
+crash.log
+crash.*.log
+
+# Keep last. Documentation may be named after a tool, such as docs/tfplan.md or docs/id_rsa.md.
+!docs/**/*.md

@@ -1,0 +1,25 @@
+WORK ORDER 2B-HADOOP-01 (hadoop-engineer). Repository /home/namkhanh/ScholarChain, HEAD 28e1c19 with intentionally untracked Phase 2A/2B files; preserve them. Project: `hadoop` (Scala 3.3.9), depends on `core`. This project does not touch `core212`, modules/spark, or any Scala 2.12 artifact.
+
+Context: `hadoop` now has hadoop-client-api and hadoop-client-runtime 3.4.2 in Provided scope (both on the Test classpath), and it is in the required non-empty test set, so `sbt check` currently fails with `hadoop: required project ran zero tests`. That failure is expected. No test exists in modules/hadoop. With only the API jar, a test loading Configuration failed with `NoClassDefFoundError: org/apache/hadoop/shaded/com/ctc/wstx/io/InputBootstrapper`. This test must be the real regression guard for that.
+
+WRITE ONLY:
+- modules/hadoop/src/test/scala/scholarchain/compat/HadoopClientCompatSpec.scala (ScalaTest, already on the classpath)
+- modules/hadoop/src/main/scala/.gitkeep (empty placeholder, no source, so the main root is tracked)
+Do not write src/main source, no job, mapper, reducer, parser, or counters. Do not edit build.sbt, project/**, hooks, or any controlled file. If a write is denied by a hook or permission, report the exact blocked action and stop; do not try another write path.
+
+Test requirements. No network, AWS, S3, cluster, FileSystem, or MapReduce logic. No swallowing of Throwable: no try/catch, Try, intercept, or `Throwable` handling around initialization, so a load failure surfaces as a test failure. No dummy or non-null-only assertion.
+- Use `new org.apache.hadoop.conf.Configuration()` (defaults ON) so resource parsing really runs. Note `new Configuration(false)` or a plain set/get may never parse XML and would not exercise the missing class. Verify this rather than assume it.
+- Assert a real value parsed from Hadoop's bundled core-default.xml, for example `fs.defaultFS` equals `file:///`, exact.
+- Local set/get: set a string and an int key under a clearly test-only name, read them with typed getters, assert exact values, and assert an unset key returns the supplied default.
+- Keep it small: 2 or 3 tests that can each fail.
+
+Execution. Every sbt command: `timeout 480 sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 <args> > target/phase-2b-logs/<name>.log 2>&1; echo $?` with names starting `h`. Do not change the default JDK. If a process stalls, keep the log and report it. Do NOT run `clean`, root `fmt`, `check`, `packageJobs`, or `dockerLocal`.
+1. `hadoop/scalafmtAll`, then `hadoop/test`, then `hadoop/scalafmtCheckAll`.
+2. Exposure proof without editing any file: in one sbt invocation, use a session-only setting to take the runtime jar off the classpath, for example
+   `"set hadoop / libraryDependencies ~= (_.filterNot(_.name == \"hadoop-client-runtime\"))" hadoop/test`
+   Expect failure, and quote the actual error. It must be the missing-class error (or a clearly related NoClassDefFoundError) from your test, not a resolve or compile error. Run it once. If it fails for another reason, report that.
+3. Rerun plain `hadoop/test` after step 2 and report counts. Show sha256 of your spec.
+
+Do not touch .claude/.last-test-run. The SubagentStop hook may block your first stop on the stale marker; the orchestrator runs `check` after you. Do not act on it; state it and stop again.
+
+REPORT per docs/agents.md: files created, each command with exit status and log path, exact test counts, the quoted exposure error, and sha256.

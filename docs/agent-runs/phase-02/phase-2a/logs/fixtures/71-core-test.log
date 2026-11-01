@@ -1,0 +1,55 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] compiling 4 Scala sources to /home/namkhanh/ScholarChain/modules/core/target/scala-3.3.9/test-classes ...
+[error] -- [E172] Type Error: /home/namkhanh/ScholarChain/modules/core/src/test/scala/scholarchain/compat/CompatFixture.scala:22:44 
+[error]  22 |  implicit val rw: ReadWriter[CompatKind] = macroRW
+[error]     |                                            ^^^^^^^
+[error]     |No given instance of type ReadersVersionSpecific_this.Reader[scholarchain.compat.CompatPlain.type] was found.
+[error]     |I found:
+[error]     |
+[error]     |    upickle.default.superTypeReader[scholarchain.compat.CompatPlain.type, V](
+[error]     |      scholarchain.compat.CompatPlain.$asInstanceOf[
+[error]     |        
+[error]     |          scala.deriving.Mirror.Singleton{
+[error]     |            type MirroredMonoType = scholarchain.compat.CompatPlain.type;
+[error]     |              type MirroredType = scholarchain.compat.CompatPlain.type;
+[error]     |              type MirroredLabel = ("CompatPlain" : String)
+[error]     |          }
+[error]     |        
+[error]     |      ],
+[error]     |    scholarchain.compat.CompatKind.rw,
+[error]     |      scholarchain.compat.CompatKind.$asInstanceOf[
+[error]     |        
+[error]     |          scala.deriving.Mirror.Sum{
+[error]     |            type MirroredMonoType² = scholarchain.compat.CompatKind;
+[error]     |              type MirroredType = scholarchain.compat.CompatKind;
+[error]     |              type MirroredLabel = ("CompatKind" : String);
+[error]     |              type MirroredElemTypes = (scholarchain.compat.CompatPlain.type,
+[error]     |                scholarchain.compat.CompatLabelled);
+[error]     |              type MirroredElemLabels = (("CompatPlain" : String),
+[error]     |                ("CompatLabelled" : String))
+[error]     |          }
+[error]     |        
+[error]     |      ],
+[error]     |    /* missing */summon[scala.util.NotGiven[upickle.core.CurrentlyDeriving[V]]])
+[error]     |
+[error]     |But no implicit values were found that match type scala.util.NotGiven[upickle.core.CurrentlyDeriving[V]]
+[error]     |
+[error]     |where:    MirroredMonoType  is a type in trait Singleton which is an alias of (Singleton.this : scala.deriving.Mirror.Singleton)
+[error]     |          MirroredMonoType² is a type in trait Mirror
+[error]     |.
+[error]     |---------------------------------------------------------------------------
+[error]     |Inline stack trace
+[error]     |- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+[error]     |This location contains code that was inlined from package.scala:174
+[error]     |- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+[error]     |This location contains code that was inlined from package.scala:174
+[error]     |- - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
+[error]     |This location contains code that was inlined from package.scala:174
+[error]      ---------------------------------------------------------------------------
+[error] one error found
+[error] (core / Test / compileIncremental) Compilation failed
+[error] Total time: 7 s, completed Oct 31, 2026, 9:19:09 PM
