@@ -1,0 +1,127 @@
+{
+  "bounds": {
+    "address_space_bytes": 536870912,
+    "max_bundle_bytes": 2621440,
+    "max_compressed_bytes": 67108864,
+    "max_decompressed_bytes": 536870912,
+    "max_eligible_records_considered": 20000,
+    "max_selected_records": 200,
+    "read_chunk_bytes": 65536,
+    "tracked_subset_max_bytes": 65536,
+    "tracked_subset_max_records": 20,
+    "tracked_subset_sidecar_max_bytes": 16384,
+    "wall_clock_seconds": 120
+  },
+  "dtd": {
+    "accepted_doctype_system_ids": [
+      "dblp.dtd",
+      "dblp-2023-06-28.dtd"
+    ],
+    "byte_size_recorded_in_manifest": 13134,
+    "local_path": "datasets/cache/dblp/2026-10-03/dblp-2023-06-28.dtd",
+    "manifest_artifact_id": "dblp-dtd-2023-06-28",
+    "max_read_bytes": 1048576,
+    "sha256_recorded_in_manifest": "03ec35cb34a4227572a0e89da407b06b6e44a6cc23e19cabc3b49b702a5f897d",
+    "validation": "none: expat is non-validating and the DTD only supplies character entities"
+  },
+  "export": {
+    "order": "round-robin by rank position across strata, a record is added only if it fits the count and byte caps",
+    "per_stratum": 5
+  },
+  "kind": "bounded source-order prefix sample, NOT a representative estimate of the full corpus",
+  "metric_scopes": {
+    "zero_denominator_ratio": "N/A (never 0.0)",
+    "zero_eligible_note": "zero eligible records do not establish absence of DOI URLs or authors in ineligible records"
+  },
+  "outputs": {
+    "bundle": "dblp-prefix-sample-v2.sample.jsonl",
+    "default_output_dir": "datasets/cache/derived/dblp/2026-10-03-policy-v2",
+    "export_refuses_empty_selection": true,
+    "failure": "dblp-prefix-sample-v2.failure.json",
+    "measurement": "dblp-prefix-sample-v2.measurement.json",
+    "outcome_labels": [
+      "EMPTY_SELECTION",
+      "UNDERFILLED",
+      "FULL",
+      "FAILED_NO_SAMPLE"
+    ]
+  },
+  "policy_version": "dblp-prefix-sample-v2",
+  "rank_note": "the rank framing hashes the policy version string, so v2 ranks intentionally differ from v1 ranks",
+  "record_bounds": {
+    "max_authors": 200,
+    "max_record_bytes": 65536,
+    "max_record_elements": 2000,
+    "max_xml_depth": 16
+  },
+  "release": "2026-10-03",
+  "selection": {
+    "byline_rule": "all <author> elements in order with exact text and orcid attribute; never truncated",
+    "doi_url_prefix": "https://doi.org/",
+    "doi_url_rule": "a direct <ee> child whose text starts with the case-sensitive prefix and has at least one more character; no trimming, no lookup",
+    "eligible_kinds": [
+      "article",
+      "inproceedings"
+    ],
+    "per_stratum_quota": 50,
+    "rank_framing": "sha256(be32(len(u8(policy_version))) + u8(policy_version) + be32(len(u8(release))) + u8(release) + be32(len(u8(key))) + u8(key)); ascending by digest bytes",
+    "redistribution": "none: an underfilled stratum stays underfilled and is reported",
+    "skip_reasons": [
+      "RECORD_BYTES_LIMIT",
+      "TOO_MANY_ELEMENTS",
+      "DEPTH_LIMIT",
+      "NO_KEY",
+      "TOO_MANY_AUTHORS",
+      "NO_AUTHORS",
+      "EMPTY_AUTHOR_NAME",
+      "DUPLICATE_KEY"
+    ],
+    "strata": [
+      "article/doi_url_present",
+      "article/doi_url_absent",
+      "inproceedings/doi_url_present",
+      "inproceedings/doi_url_absent"
+    ],
+    "tie_break": "ascending UTF-8 bytes of the DBLP key",
+    "title_rule": "all character data inside <title> concatenated in document order; inline markup stripped, nothing added"
+  },
+  "source": {
+    "byte_size_recorded_in_manifest": 1107081001,
+    "local_path": "datasets/cache/dblp/2026-10-03/dblp-2026-10-03.xml.gz",
+    "manifest_artifact_id": "dblp-gzip",
+    "sha256_recorded_in_manifest": "20e45961bec5610dc07b8e932ccd27a2387534cfa12c92a24289fe873aebe969",
+    "sha256_reverified_by_sampling": false
+  },
+  "stopping_rule": {
+    "bounded_stops": [
+      "ELIGIBLE_RECORD_LIMIT",
+      "COMPRESSED_BYTES_LIMIT",
+      "DECOMPRESSED_BYTES_LIMIT",
+      "EOF"
+    ],
+    "counters": [
+      "completed top-level records scanned by tag",
+      "eligible records considered",
+      "selected records"
+    ],
+    "eligible_record_considered": "a completed top-level article or inproceedings record, counted once when its end tag is processed, whether selected, displaced after ranking, or skipped for a documented reason; incomplete trailing records and ineligible kinds are not counted",
+    "failure_stops": [
+      "PARSE_ERROR",
+      "DECODE_ERROR",
+      "WALL_CLOCK_ABORT",
+      "MEMORY_ABORT",
+      "EXTERNAL_RESOURCE_REJECTED",
+      "OUTPUT_LIMIT",
+      "INPUT_REFUSED",
+      "INTERNAL_ERROR"
+    ],
+    "ineligible_kinds_consume_byte_and_time_budgets": true,
+    "ineligible_kinds_consume_eligible_allowance": false
+  },
+  "supersedes_note": "Attempt 1, policy dblp-prefix-sample-v1, produced an EMPTY_SELECTION outcome (stop RECORD_LIMIT after 20,000 records: incollection 19,907, book 91, proceedings 2; zero eligible). Its record bound counted ineligible kinds. That outcome is preserved and valid; it was not a parser failure. v2 changes only the stopping rule.",
+  "xml": {
+    "external_resources": "only the held DTD file; everything else is rejected; no network",
+    "internal_subset_allowed": false,
+    "root_element": "dblp"
+  }
+}

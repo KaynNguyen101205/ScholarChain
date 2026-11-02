@@ -1,0 +1,53 @@
+Orchestrator stage record, Phase 3E supplement and the ONE authorized acquisition (2026-11-01/02 UTC).
+
+OUTCOME: acquisition COMPLETE. Run ID dblp-run-f3c69bf9d717179dd8ab1cbe0b1b634f (scheme random-128bit-hex-v1).
+Phase 3 remains incomplete. The code-reviewer's APPROVE (02-code-reviewer-report-approve.md) was obtained
+before execution. No human acceptance record exists for this stage.
+
+Sequence
+1. Preflight: branch main; HEAD c7270331d0036144fdc1c041a2ad003277799d5d; staged none; modified .gitignore;
+   untracked Phase 3 work; no controlled-file diffs vs c727033; 3E prep snapshot hashes matched.
+2. Two authorized HEAD requests (orchestrator, curl 8.5.0): head-check/ (commands, UTC times, exit 0, headers
+   with Set-Cookie values redacted by the orchestrator, empty stderr). DTD 200, Content-Length 13134;
+   .md5 200 text/plain with no Content-Length/ETag. HEAD verified no bodies or checksums.
+3. Delegated schema/readiness patch to dataset-engineer (03-...); final suite 415 OK once; hashes
+   recorded; reviewer verdict APPROVE (02-...).
+4. Pre-run verification (2026-11-02T01:46:47Z): 28/28 hashes OK; datasets/cache absent; git check-ignore
+   matched .gitignore:104:/datasets/cache/; 947,648,479,232 bytes free; HEAD unchanged; nothing staged;
+   no controlled-file diffs; dry run "Route readiness: READY ... All gates are clear."
+5. The ONE attempt, exactly: python3 -B datasets/scripts/acquire_dblp.py --execute --work-order
+   datasets/acquisition-orders/dblp-2026-10-03.yaml
+   UTC_START 2026-11-02T01:46:57Z, UTC_END 2026-11-02T01:58:10Z, EXIT 0 (execution/run.meta),
+   stdout "acquisition COMPLETE: run dblp-run-f3c69bf9d717179dd8ab1cbe0b1b634f, evidence class
+   ACQUIRED_BYTES", stderr empty. No retry was made.
+
+Observed facts (result record execution/acquisition-result-...json; the file sizes, SHA-256 and MD5 values
+below were also recomputed independently by the orchestrator, execution/independent-verification.txt)
+  gzip  dblp-2026-10-03.xml.gz      1107081001 bytes  sha256 20e45961bec5610dc07b8e932ccd27a2387534cfa12c92a24289fe873aebe969  md5 cbd329100ea1bbb2873fa2f6d414ea00  ETag "41fcb729-65d1396c59225"
+  gzip sidecar .xml.gz.md5          57 bytes          sha256 734efca78cc97b974c8414ce7a0f4d93209d16c20e006504b053c8b413334254  text "cbd329100ea1bbb2873fa2f6d414ea00  dblp-2026-10-03.xml.gz"  ETag "39-65d1396c6c6bd"
+  DTD   dblp-2023-06-28.dtd         13134 bytes       sha256 03ec35cb34a4227572a0e89da407b06b6e44a6cc23e19cabc3b49b702a5f897d  md5 96e4283e71886dec2173718957293648  ETag "334e-5ff31445d5140"
+  DTD sidecar .dtd.md5              32 bytes          sha256 d0627bfe2aff5f688d2eb3924b79522ea7642eff1dc52ef361318ffa997bbf53  text "96e4283e71886dec2173718957293648" (no newline, no filename; GET had no Content-Length)
+  Requests: 4 HEAD + 4 GET (8 total), all HTTP 200, no redirects. Body bytes received: 1,107,094,224
+  of the 1,107,094,320 cap (96 bytes unused). Recorded started_at 2026-11-02T01:46:58Z, finished_at
+  2026-11-02T01:58:10Z. Downloaded-byte MD5 values match the published values the run was pinned to.
+  The published MD5s the files were compared against came from the supplied research and the sidecars
+  fetched in this run; the sidecar bodies fetched in this run also agree with them.
+  Cache: five files (the four above plus the result JSON), 0 .part files, 0 .xml files, ignored by
+  git (`!! datasets/cache/`). No decompression was performed and no XML exists.
+
+Observation to disclose: in the result record, request seq 3 (gzip sidecar GET) has attempted_at
+01:47:00Z while seq 4 (DTD sidecar GET) has 01:46:59Z, so the second-resolution timestamps are not
+monotonic with the sequence numbers. The sequence numbers and counts are consistent with the documented
+request order; the budget shows exactly 4 HEAD and 4 GET. Not investigated further; cosmetic unless a
+later review says otherwise.
+
+Not done in this stage (per the orders): no manifest update recording the observed facts, no change of
+authorized limits or order status after use, no sampling, no gunzip, no sbt, no AWS/Terraform, no
+installs, no staging, commit or push; relocated baseline and replay.py not accessed.
+The execution authorization in the manifest/order was not closed after use. The manifest still shows
+observed_downloaded_size and local_sha256 as PENDING_ACQUISITION and stage limits unchanged.
+
+Remaining (next stage, needs a work order): record the observed facts in the manifest under a
+validator-accepted LOCALLY_ACQUIRED_BYTES status; close or consume the one-attempt authorization so a rerun
+cannot be mistaken for authorized; decide the sampler semantics and cleanup of the cache; the three other
+sources stay blocked.

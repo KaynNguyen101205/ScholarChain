@@ -1,0 +1,34 @@
+Orchestrator inspection, Phase 3D (2026-11-01). Run from /home/namkhanh/ScholarChain.
+The orchestrator did NOT re-run the full dataset suite; it inspected the owner's hash-tied evidence.
+
+Preflight (before delegation):
+  branch main; HEAD c7270331d0036144fdc1c041a2ad003277799d5d; staged none;
+  modified: .gitignore (3C rule); untracked: Phase 3 datasets/** and docs/agent-runs/phase-03/;
+  `git diff c727033 -- CLAUDE.md docs/agents.md .claude .mcp.json`: empty.
+
+Commit-requirement check ("must the ignore rule be committed?"):
+  grep -i commit CLAUDE.md docs/agents.md near ignore/gitignore/cache: only docs/agents.md:146
+  (test-freshness row, unrelated). Manifest next_step said only "adds an ignore rule ... before any
+  download". Conclusion: no authoritative commit requirement found; delegated removal of any such
+  prerequisite and recording of working-tree check-ignore evidence instead.
+
+After delegation:
+  $ sha256sum -c phase-3d/05-pre-final-run.sha256 | grep -v ': OK$'   -> no output (all 23 files match
+    the snapshot hashed immediately before the owner's final full-suite run; grep exit 1)
+  HEAD unchanged c7270331...; nothing staged; only .gitignore modified outside untracked paths;
+  no controlled-file diffs vs c727033; .gitignore sha256 unchanged from the pre-delegation value
+  e114c9e7303550c3732e9dce32e1840fc0d261bfe1463e5e09cd06cee21545c8
+  datasets/cache: absent. datasets/acquisition-orders: absent. no __pycache__/.pyc under datasets/.
+  Static import check: acquire_dblp.py imports no network module (argparse, hashlib, json, os, re,
+  sys, dataclasses, datetime, pathlib, typing, validate_manifest; lazy `import dblp_http_transport`
+  at line 793 only); dblp_http_transport.py imports http.client, re, ssl, typing.
+
+Owner-observed (not repeated by orchestrator): affected tests Ran 108 OK; final full suite
+  `Ran 329 tests in 27.523s` OK exit 0; plan_acquisition.py --execute exit 4; validate_manifest exit 3;
+  acquire_dblp.py dry run exit 0.
+
+Disclosure: one owner Bash call was blocked by guard-dangerous (output redirect toward a path under
+.claude/); it did not run and no controlled file differs from c727033.
+
+Not run (per work order): network of any kind, installs, sbt, MCP, AWS, Terraform, staging, commit,
+push; relocated baseline and replay.py not accessed; hooks and markers not edited.

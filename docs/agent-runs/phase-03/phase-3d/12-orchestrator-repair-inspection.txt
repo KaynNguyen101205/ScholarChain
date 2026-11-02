@@ -1,0 +1,35 @@
+Orchestrator inspection, Phase 3D targeted repair (2026-11-01). Run from /home/namkhanh/ScholarChain.
+The orchestrator did NOT re-run the full dataset suite; it inspected the owner's hash-tied evidence.
+
+Verification of the external findings before delegation (current files, HEAD c7270331):
+  R1 confirmed: dblp_http_transport.py read(READ_CHUNK_BYTES) fixed chunk (iter(lambda: read(...), b""));
+     acquire_dblp.py read_body computed `room` after receiving each chunk; test_acquire_dblp.py
+     test_the_cumulative_cap_counts_and_aborts asserted body_bytes_received > 4000.
+  R2 confirmed: acquire_dblp.py:749 run_id = "dblp-2026-10-03-" + strftime("%Y%m%dT%H%M%SZ").
+  Note: the earlier Phase 3D reviewer APPROVE (02-...) had not identified R1.
+
+After the repair:
+  Owner raw files archived byte-for-byte from the session scratchpad:
+    07-repair-pre-final-run.sha256   (before.txt, 25 entries)
+    08-repair-post-final-run.sha256  (after.txt)
+    09-repair-final-suite.stdout.txt (out.txt, 0 bytes)
+    10-repair-final-suite.stderr.txt (err.txt; dots, "Ran 355 tests in 28.383s", "OK")
+  diff before.txt after.txt -> identical.
+  sha256sum -c 07-repair-pre-final-run.sha256 (run by orchestrator against the current tree) ->
+    no non-OK lines (grep exit 1): all 25 files match the snapshot hashed before the owner's final run.
+  The exit status 0 of the final run is the owner's report; it is not a file the orchestrator can
+  re-derive without rerunning. The suite result lines in 10 are the actual captured output.
+  Disclosed by owner: first full run exited 1 (355 tests, 1 failure) before a test-only fix; the
+  final run is the green one on the archived snapshot.
+  HEAD c7270331 unchanged; only .gitignore modified outside untracked paths; nothing staged; no
+  controlled-file diffs vs c727033; .gitignore sha256
+  e114c9e7303550c3732e9dce32e1840fc0d261bfe1463e5e09cd06cee21545c8 unchanged.
+  datasets/cache and datasets/acquisition-orders absent; no __pycache__/.pyc under datasets/.
+  dblp_http_transport.py imports: http.client, re, ssl only.
+
+Historical note: the supplied 3D bundle contained test-result summaries, not a raw pre-repair
+full-suite transcript. Nothing was reconstructed; 05-pre-final-run.sha256 and the summaries in 01
+remain as issued.
+
+Not run (per work order): network, downloads, installs, MCP, AWS, Terraform, sbt, staging, commit,
+push; relocated baseline and replay.py not accessed; hooks and markers not edited.

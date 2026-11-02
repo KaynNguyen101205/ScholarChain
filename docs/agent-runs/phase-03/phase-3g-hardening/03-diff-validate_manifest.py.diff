@@ -1,0 +1,12 @@
+--- docs/agent-runs/phase-03/phase-3g-hardening/pre/validate_manifest.py	2026-11-02 08:14:30.331629690 -0600
++++ datasets/scripts/validate_manifest.py	2026-11-02 08:15:04.882704586 -0600
+@@ -1485,6 +1485,9 @@
+                 self.add("WRONG_TYPE", path, "an artifact must be a mapping")
+                 continue
+             if _nonblank(artifact.get("artifact_id")):
++                if isinstance(artifact["artifact_id"], str) and artifact["artifact_id"] in ids:
++                    # References resolve within this dataset's list, so a repeated id here is ambiguous.
++                    self.add("DUPLICATE_ARTIFACT_ID", f"{path}.artifact_id", "artifact_id repeats within this dataset's artifacts")
+                 ids.add(artifact["artifact_id"])
+             for name in ("artifact_id", "acquisition_mode", "byte_size", "retrieved_at", "retrieval_evidence"):
+                 if name not in artifact:

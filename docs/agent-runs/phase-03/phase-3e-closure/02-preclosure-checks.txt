@@ -1,0 +1,18 @@
+Orchestrator pre-closure checks (2026-11-02, local only, no network).
+branch main; HEAD c7270331d0036144fdc1c041a2ad003277799d5d; staged none; modified .gitignore only outside
+untracked paths; no controlled-file diffs vs c727033.
+`sha256sum -c` of the 28-entry snapshot (supplement raw/hashes-after.txt, taken before the run) against the
+tree: all OK. The live execution order sha256 now ca7305f2bedb679321b9c08d9fe15da8bbb09552a7019662357d591831868aed,
+identical to the digest listed in that pre-run snapshot, so the order was unchanged by the run.
+Exact current order bytes preserved as 01-pre-closure-execution-order.yaml (same digest).
+Cache files and sizes (stat): result JSON 5264; dtd 13134; dtd.md5 32; gz 1107081001; gz.md5 57.
+The gzip was NOT rehashed. Its mtime (2026-11-01 19:58:10.945 -0600 = 2026-11-02T01:58:10Z) equals the run end time
+and its size equals the recorded size; the recorded SHA-256 comes from the run record and the post-run independent
+check (supplement execution/). Small files re-hashed: dtd 03ec35cb..., dtd.md5 d0627bfe..., gz.md5 734efca7...;
+all match the recorded values. The archived result JSON is byte-identical to the cache copy (cmp).
+The fifth cache file is acquisition-result-dblp-run-f3c69bf9d717179dd8ab1cbe0b1b634f.json (local metadata written by
+the downloader, not a source object).
+Aggregate network activity across both authorizations: 6 HEAD (2 metadata checks + 4 in the run) and 4 GET.
+Open disclosures preserved unchanged: the request-timestamp reversal in the result record (seq 3 at 01:47:00Z
+after seq 4 at 01:46:59Z; unexplained, raw timestamps not rewritten) and the stray `rm -f /dev/null` command
+(failed harmlessly; /dev/null intact). Neither authorizes a rerun.

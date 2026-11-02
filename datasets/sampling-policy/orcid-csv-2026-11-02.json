@@ -1,0 +1,126 @@
+{
+  "policy_version": "orcid-csv-policy-v1",
+  "kind": "ONE public ORCID CSV-search lookup for a single iD re-derived from the registered DBLP subset; a live API request, NOT a bulk release, NOT DBLP-derived, NOT an authenticated identity and NOT a researcher-match verdict",
+  "batch_id": "orcid-csv-2026-11-02-b1",
+  "order_id": "orcid-csv-2026-11-02",
+  "work_order": {
+    "path": "docs/agent-runs/phase-03/phase-3i-closure/00-work-order.txt",
+    "sha256": "39d1808065c8d8ec8f1f8f5123a60b8c3b67bf6bbe08df62a7bb5e56c95ace7d"
+  },
+  "input": {
+    "manifest_sample_id": "dblp-real-prefix-subset-v2",
+    "source_path": "datasets/samples/dblp-real/dblp-real-sample.xml",
+    "source_sha256_must_equal_manifest": "93917f5d48e8355e7e6448ccaf649a227d14e0a7630dffb0053d4466094bc2a4",
+    "derivation": "every orcid attribute of every <author> element of the registered subset, each required to match ^\\d{4}-\\d{4}-\\d{4}-\\d{3}[\\dX]$ and the ISO 7064 mod 11-2 checksum; execution is REFUSED unless the result is exactly one distinct iD and it is the iD below",
+    "orcid_id": "0000-0002-3950-3209",
+    "origin": "orcid attribute on the author Zhuohui Duan in conf/dac/DuanWLL0ZM22 in the registered subset",
+    "not_used": "any iD from OpenAlex or Crossref, any name or affiliation search, any other source"
+  },
+  "request": {
+    "method": "GET",
+    "scheme": "https",
+    "host": "pub.orcid.org",
+    "port": 443,
+    "path": "/v3.0/csv-search/",
+    "parameters": [
+      {"name": "q", "value": "orcid:0000-0002-3950-3209"},
+      {"name": "rows", "value": "1"},
+      {"name": "fl", "value": "orcid,given-names,family-name"}
+    ],
+    "url": "https://pub.orcid.org/v3.0/csv-search/?q=orcid:0000-0002-3950-3209&rows=1&fl=orcid,given-names,family-name",
+    "request_target": "/v3.0/csv-search/?q=orcid:0000-0002-3950-3209&rows=1&fl=orcid,given-names,family-name",
+    "encoding_choice": "The query is sent with the literal ':' and ',' exactly as in the official ORCID example (fl=orcid,given-names,family-name). Both are legal in a query component (RFC 3986), the hyphen and the digits are unreserved, so percent-encoding would change no byte and the encoded form equals the literal form. No reason to encode ':' or ',' was found.",
+    "headers": {
+      "Accept": "text/csv",
+      "Accept-Encoding": "identity",
+      "User-Agent": "ScholarChain-course-project-metadata-pilot/1 (non-commercial university course project)"
+    },
+    "transport_adds_only": "Host: pub.orcid.org and Connection: close",
+    "no_authorization": true,
+    "no_cookies": true,
+    "no_token": true,
+    "no_contact_address": true,
+    "no_name_or_affiliation_query": true
+  },
+  "documentation": {
+    "record": "docs/agent-runs/phase-03/phase-3i-closure/03-orcid-csv-documentation.md",
+    "provenance": "summarizing-tool read by the orchestrator of URLs supplied by ChatGPT in the work order; not a verbatim capture, no HTTP headers, not a human read",
+    "gaps_carried": [
+      "rows=1 is ordered by the human but rows is NOT documented for csv-search (the CSV section of the tutorial does not mention rows or start)",
+      "q=orcid:<iD> is INFERRED from the list of indexed fields in the ORCID-Source search tutorial; no csv-search example uses an orcid query",
+      "whether the CSV answer carries a header row is UNDOCUMENTED (the sample output shows data rows without one); the parser accepts the header orcid,given-names,family-name if present and rejects any other header"
+    ],
+    "documented": "csv-search replaces search and fl selects output fields; Accept: text/csv is the documented header; the public search needs no API credentials"
+  },
+  "terms": {
+    "page": "https://info.orcid.org/public-client-terms-of-service/",
+    "covers": "the Anonymous API and the Public API (together the Public APIs): a limited royalty-free licence to make non-commercial use; ORCID may rate-limit or throttle; the Public APIs may not be used to continuously poll the Registry",
+    "caching_or_storage_clause_found": false,
+    "caching_statement": "NO caching or storage clause was found, and none is claimed."
+  },
+  "bounds": {
+    "max_get_attempts": 1,
+    "planned_get_attempts": 1,
+    "max_body_bytes": 262144,
+    "connect_timeout_seconds": 15.0,
+    "read_timeout_seconds": 30.0,
+    "request_deadline_seconds": 60.0,
+    "read_chunk_bytes": 65536,
+    "follow_redirects": false,
+    "retries": 0,
+    "pagination": false,
+    "credentials": false,
+    "cookies": false,
+    "account_registration": false,
+    "unit": "application-level HTTP body bytes returned by read(n) calls; the remaining allowance is computed BEFORE each read; not TCP or TLS wire traffic, not headers"
+  },
+  "outcomes": {
+    "recorded": "OK_RECORDED",
+    "ok_condition": "HTTP 200, content type text/csv, UTF-8, exactly one data row with three columns whose orcid equals the requested iD; an optional header row orcid,given-names,family-name is accepted, any other header is UNSUPPORTED_FORMAT",
+    "no_match": "NO_MATCH: HTTP 200 with zero data rows",
+    "ambiguous_or_unexpected": "AMBIGUOUS_OR_UNEXPECTED_ID: more than one data row, or a data row whose orcid differs from the requested iD",
+    "unsupported": "UNSUPPORTED_FORMAT: a content type other than text/csv, a body that is not UTF-8 CSV, a row that does not have exactly three columns, or a first cell that is not an iD",
+    "stop": [
+      "HTTP_400",
+      "HTTP_401",
+      "HTTP_403",
+      "HTTP_429",
+      "HTTP_5XX",
+      "HTTP_REDIRECT_NOT_FOLLOWED",
+      "HTTP_UNEXPECTED_STATUS",
+      "TIMEOUT",
+      "NETWORK_ERROR",
+      "BODY_LIMIT",
+      "NO_MATCH",
+      "AMBIGUOUS_OR_UNEXPECTED_ID",
+      "UNSUPPORTED_FORMAT"
+    ],
+    "no_endpoint_switching": true,
+    "no_browser": true,
+    "no_credential": true,
+    "error_status_bodies_are_not_read": true,
+    "storage": "A complete HTTP 200 body within the bound is stored in the ignored cache for every 200 outcome (OK_RECORDED, NO_MATCH, AMBIGUOUS_OR_UNEXPECTED_ID, UNSUPPORTED_FORMAT). Nothing is stored for any non-200 status, for BODY_LIMIT, or for a failed read."
+  },
+  "storage": {
+    "root": "datasets/cache/orcid-csv/",
+    "batch_dir": "datasets/cache/orcid-csv/orcid-csv-2026-11-02-b1/",
+    "files": ["01-orcid-csv.body (only for a stored 200 body)", "requests.jsonl", "batch-record.json"],
+    "ignored_cache_only": true,
+    "consumed_state_rule": "the order record is never edited after issuance. The lookup is consumed once the batch directory exists; a readable batch-record.json states the final result."
+  },
+  "header_whitelist": {
+    "exact": ["content-type", "content-length", "etag", "last-modified", "date", "retry-after"],
+    "pattern": "^x-rate-?limit(-|$)",
+    "never": ["set-cookie", "authorization", "any other header"]
+  },
+  "statements": [
+    "LIVE_API: one public CSV-search lookup, not a bulk release",
+    "no release or snapshot attribution, because no provider snapshot was observed",
+    "not DBLP-derived: only the single input iD comes from the registered DBLP subset",
+    "public-registry fields from a CSV search (orcid, given-names, family-name)",
+    "NOT an authenticated identity and NOT a researcher-match verdict",
+    "application-level body-byte accounting, not TCP or TLS traffic accounting",
+    "ORCID terms covered: Anonymous and Public APIs, limited non-commercial use; NO caching or storage clause was found, and none is claimed",
+    "separate from the consumed Phase 3H batch: its unused requests are not reusable permission, and no Crossref or OpenAlex request path exists here"
+  ]
+}

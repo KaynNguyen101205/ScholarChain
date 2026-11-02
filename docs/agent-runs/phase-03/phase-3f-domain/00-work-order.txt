@@ -1,0 +1,158 @@
+Start the next substantive Phase 3 stage: shared domain contracts, stable IDs,
+versioned wire formats and configuration. First repair default dataset-test
+portability. Do not start sampling or reopen acquisition.
+
+A. Preflight and ownership
+
+Verify branch, full HEAD, staged/unstaged/untracked files and controlled-file
+differences. Preserve all current work, acquired files and historical evidence.
+
+Read the pinned assignment's complete Phase 3, Core data model and Configuration
+sections, then current CLAUDE.md, docs/agents.md and relevant agent definitions.
+Treat tutorial examples as examples, not ScholarChain requirements.
+
+Keep Claude Code as orchestrator. Delegate through separate ownership-scoped
+work orders:
+- dataset-engineer: datasets/** portability repair;
+- domain-engineer: modules/core/** implementation and module-local tests;
+- build-engineer: only necessary build/dependency changes;
+- test-engineer: tests/contracts/** if cross-module contract fixtures are added.
+The orchestrator owns docs/agent-runs/** evidence.
+
+No agent may write another owner's paths. Cursor remains read-only advisory.
+
+B. Repair default dataset-test portability
+
+Inspect the closure tests that require the git-ignored downloaded cache.
+
+Default automated tests must use small synthetic temporary fixtures for
+validation, artifact bookkeeping and consumed-order refusal. They must run
+without the real dump.
+
+Separate actual-cache auditing into an explicitly requested integration check.
+If that check is requested without its prerequisites, report an actionable
+failure. Do not make all meaningful coverage disappear through blanket skips.
+
+Test cache absence through fixtures. Do not move, rename, delete or modify the
+real cache. Do not alter truthful historical manifest observations merely
+because a clean clone lacks the downloaded files.
+
+Run the final default dataset suite once to demonstrate portability, with
+snapshot evidence. Do not rerun it after unrelated Scala-only changes.
+
+Keep the consumed order consumed. Do not implement a new consumed-ID ledger
+or other downloader hardening in this work order.
+
+C. Implement the shared domain contracts
+
+Implement all 20 required immutable records:
+WorkRecord, AuthorMention, CanonicalResearcher, AuthorshipRecord,
+PublicationTeam, CoauthorPairCandidate, CoauthorEdge, ResearcherMetrics,
+Venue, Institution, Topic, Provenance, MatchDecision, GraphNode, GraphEdge,
+EvidenceItem, EvidenceBundle, QueryPlan, AnswerClaim and AnswerResponse.
+
+Use the assignment's field meanings while choosing practical typed fields.
+Every required record must have a supported schema version and meaningful
+provenance. Provenance itself must be a non-recursive leaf describing origin.
+
+Represent uncertainty, source identifiers, policy versions and time windows
+where relevant. Distinguish author mentions from canonical researchers.
+Do not implement entity matching, graph analytics, storage or runtime agents.
+
+Define the required source, match-outcome, evidence, collaboration-metric,
+query-operation and verification-status enums with stable wire values.
+
+D. Stable IDs and pair semantics
+
+Implement and document the assignment's stable-ID principles:
+- work IDs use a namespace and authoritative source ID when available;
+- researcher IDs use a validated canonical external identifier or a versioned
+  ScholarChain identity ID;
+- coauthor edge IDs include canonical ordered researcher IDs, graph window
+  and policy version;
+- graph edge IDs include edge type, canonical endpoints, policy version and
+  source evidence;
+- chunk/profile and evidence IDs have explicit reproducible inputs;
+- run IDs are timestamp-independent and unique per execution.
+
+Use unambiguous, versioned hash-input framing and documented encoding.
+Do not identify a researcher solely by a normalized display name.
+
+Separate deterministic ID formatting from allocation of fresh run entropy.
+Allocate a run identity once and retain it; serialization must not regenerate
+it. Do not change the completed downloader's local run-ID scheme.
+
+Define one canonical undirected ordering rule, reject self-pairs and reversed
+pairs where canonical input is required, and test endpoint-swap behavior.
+
+E. Serialization and validation
+
+Reuse the existing pinned uPickle dependency where appropriate.
+Freeze representative synthetic JSON examples and test them under both
+core build variants. Label examples as fixtures, not actual source records.
+
+Test round trips, wire field/enum names, optional-field behavior and unsupported
+schema versions.
+
+Reject missing provenance, malformed IDs, invalid confidence ranges including
+non-finite values, invalid pair ordering and startYear > endYear.
+Make invalid decoded values pass through the same validation as constructed
+values.
+
+Do not add placeholder records that merely wrap unvalidated maps.
+
+F. Versioned configuration
+
+Use versioned HOCON with an explicit, tested precedence:
+environment overrides > selected versioned file > documented safe defaults.
+
+Use injectable environment maps in tests. Do not require real AWS credentials,
+buckets, endpoints or model accounts to run tests.
+
+Externalize environment-specific storage, endpoint, model, matching-policy,
+graph-window and bridge-parameter settings. Do not copy assignment example
+thresholds as evaluated production defaults.
+
+Prefer an established Java HOCON library compatible with both core variants.
+If a dependency is missing, route its introduction to build-engineer:
+pin an exact version, cite its primary source and follow the dependency-ledger
+ownership rules. Do not write a custom HOCON parser.
+
+Network access is permitted only for necessary primary dependency documentation
+and normal sbt resolution of the pinned build dependencies. No dataset traffic,
+tool installation, project MCP activation or cloud operations are authorized.
+
+G. Compatibility and gates
+
+Mandatory compatibility rule:
+Scala 3 application modules, Scala 2.12 Spark jobs, and shared core source/tests
+compiled for both versions. Avoid Scala-3-only syntax or APIs in shared roots.
+Do not change the accepted build architecture.
+
+Run targeted checks during development. Coordinate owners so the final
+assembled snapshot receives the required gate without duplicate green runs:
+
+sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 check
+
+This validates new Phase 3 implementation; it is not a Phase 2 rerun.
+Do not change the global Java default, hooks or test marker. Preserve the known
+mtime false-block limitation; do not rerun sbt just to silence it.
+
+Have the repository code-reviewer review the final snapshot through its
+permitted tools. Supply diffs and actual command output. Route verified
+findings to their proper owners.
+
+H. Evidence and stopping point
+
+Report the record inventory, ID formulas, pair ordering, representative JSON,
+configuration precedence, schema versions, actual commands/results and remaining
+dataset questions. Attribute actual tools/models honestly when known.
+
+Preserve historical approvals, failed runs and acquisition limitations.
+Keep the raw cache and consumed authorization unchanged.
+
+No real-dump parsing/decompression, gzip -t, sampling, new acquisition, AWS,
+Terraform, controlled-file changes, staging, commit or push.
+Do not create human acceptance on my behalf or declare Phase 3 complete.
+
+Finish with the reviewer verdict and a concise remaining Phase 3 checklist.

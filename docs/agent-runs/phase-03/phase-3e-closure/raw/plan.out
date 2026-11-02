@@ -1,0 +1,65 @@
+DRY RUN. No network request is made and nothing is downloaded.
+Stage acquisition_execution: IMPLEMENTED
+Authorized limits this stage: network_requests=8 payload_bytes=1107094320
+These stage values are HISTORICAL ceilings of the consumed Phase 3E authorization, kept so the retained artifacts stay valid. They are not reusable permission, make no route READY, and run nothing. Readiness is computed per route below.
+Structural validity: PASS
+
+=== dblp: acquisition readiness BLOCKED ===
+Missing prerequisites for every mode of this source:
+  - SHARED_PREREQUISITE SP-ACQUISITION-WORK-ORDER: REOPENED at the Phase 3E closure: no CURRENT, unconsumed execution work order exists. The ONE authorization recorded here earlier was used by run dblp-run-f3c69bf9d717179dd8ab1cbe0b1b634f (order dblp-2026-10-03-phase-3e, status COMPLETE) and the order record datasets/acquisition-orders/dblp-2026-10-03.yaml is CONSUMED. New human authorization is required before any future transfer, scoped to DBLP bulk_extract into the local cache. This record authorizes nothing, and it does not authorize OpenAlex, Crossref, ORCID, AWS, or sampling. HISTORICAL TEXT, kept as recorded and no longer current: SCOPE (machine-readable, see scope): ONE bounded local DBLP acquisition. The Phase 3E work order authorizes it (4 HEAD, 4 GET, 1,107,094,320 body bytes, drops.dagstuhl.de only), conditional on the repository gates and an APPROVE verdict from the code-reviewer, which this manifest cannot check. It authorizes no OpenAlex, Crossref, ORCID, AWS, or sampling work and is not retrospective acceptance of Phase 3D or Phase 3. The execution record is datasets/acquisition-orders/dblp-2026-10-03.yaml. Next step: A human issues a new execution work order, and a new order record with order_status ISSUED is recorded, before any future transfer. Only then may a human-authorized change set this prerequisite back to SATISFIED. The consumed order and the historical stage ceilings are not reusable permission. Owner: human.
+SOURCE dblp / MODE bulk_extract
+  acquisition mode: BULK_EXTRACT
+  route status: APPROVED
+  mode readiness: BLOCKED
+  release identity: 10.4230/dblp.xml.2026-10-03
+  proposed source:
+    - dblp-drops-pinned-gzip: drops.dagstuhl.de/storage/artifacts/dblp/xml/2026/dblp-2026-10-03.xml.gz [OBSERVED_INHERITED]
+    - dblp-drops-md5-sidecar: drops.dagstuhl.de/storage/artifacts/dblp/xml/2026/dblp-2026-10-03.xml.gz.md5 [OBSERVED_INHERITED]
+    - dblp-dtd: https://drops.dagstuhl.de/storage/artifacts/dblp/xml/2023/dblp-2023-06-28.dtd [OBSERVED_HTTP_METADATA]
+    - dblp-dtd-md5-sidecar: https://drops.dagstuhl.de/storage/artifacts/dblp/xml/2023/dblp-2023-06-28.dtd.md5 [OBSERVED_HTTP_METADATA]
+  proposed destination: LOCAL_CACHE datasets/cache/dblp/2026-10-03/ (DECIDED; this planner creates nothing here)
+  future cloud destination, not selected: s3://${RAW_BUCKET}/dblp/snapshot=2026-10-03/ (unresolved placeholder)
+  proposed first-execution profile, not authorization [PROPOSED]:
+    - advisory source: HUMAN_SUPPLIED_CURSOR_ADVISORY, not verified by Claude
+    - allowed_host: drops.dagstuhl.de
+    - max_head_requests: 4
+    - max_get_requests: 4
+    - automatic_retries: 0
+    - resume: False
+    - http_response_body_cap_bytes: 1107094320
+    - decompressed_xml_materialization: NONE
+    - streaming_memory_bound_bytes: 1073741824
+  expected transfer: 1107081001 bytes, OBSERVED_INHERITED (Pinned dump only. The MD5 sidecar and the 13,134-byte DTD are additional.)
+  observed service limits, inherited from Phase 3A and not re-checked:
+    - No authentication seen for HEAD or the listing [2026-11-01]
+  recorded limits [DECIDED], not an execution:
+    - Ceiling for this ONE acquisition: 8 requests (4 HEAD plus 4 GET) and 1,107,094,320 application-level body bytes, host drops.dagstuhl.de only, as authorized by the human's Phase 3E work order. HISTORICAL since the Phase 3E closure: that authorization was used and is CONSUMED, so this ceiling is not reusable permission.
+    - Rate handling: no independently verified numeric DROPS limit exists. Requests are sequential, with no retries, and the run stops on HTTP 429. No dblp.org crawling limit is applied to DROPS. The provider limit stays UNKNOWN_UNVERIFIED. Proceeding is the scoped project risk decision recorded under required_acquisition_evidence item download_rate_limits, not a verified limit.
+    - Network bytes: exactly 1,107,081,001 for the dump, plus the MD5 sidecar and 13,134 for the DTD.
+    - Requests: superseded by proposed_first_execution_profile, at most 4 HEAD and 4 GET requests, no automatic retries or resume. No API calls and no mirror fallback.
+    - Abort on Content-Length or ETag mismatch, MD5 mismatch, or a redirect to an unlisted host.
+    - Retained compressed cache: one copy, outside version control.
+    - Decompressed disk: 0 by default, stream only. If materialized, abort above 10 GiB.
+    - Sample output: repository at most 2.5 MiB, private at most 50 MiB.
+    - Memory: streaming parser, 1 GiB cap, no DOM.
+  missing prerequisites for this mode:
+    - none specific to this mode
+  deferred to later stages, not prerequisites of retrieval:
+    - jdk17_entity_expansion_property [UNVERIFIED] (later Hadoop parser work)
+  retrieval status: IMPLEMENTED
+  downloader code: PRESENT at datasets/scripts/acquire_dblp.py. Code present is not authorization
+  computed route readiness: BLOCKED
+  execution order record: order_status CONSUMED. ISSUED is the only execution-eligible state, and CONSUMED is a terminal record state that the downloader refuses
+  current-order prerequisite SP-ACQUISITION-WORK-ORDER: OPEN (SATISFIED means a current, unconsumed execution work order exists; OPEN means new human authorization is required before any transfer)
+  acquired artifacts recorded: 4. Records of bytes held locally, not authorization:
+    - dblp-gzip: 1107081001 bytes, sha256 20e45961bec5610dc07b8e932ccd27a2387534cfa12c92a24289fe873aebe969, run dblp-run-f3c69bf9d717179dd8ab1cbe0b1b634f
+    - dblp-gzip-md5-sidecar: 57 bytes, sha256 734efca78cc97b974c8414ce7a0f4d93209d16c20e006504b053c8b413334254, run dblp-run-f3c69bf9d717179dd8ab1cbe0b1b634f
+    - dblp-dtd-2023-06-28: 13134 bytes, sha256 03ec35cb34a4227572a0e89da407b06b6e44a6cc23e19cabc3b49b702a5f897d, run dblp-run-f3c69bf9d717179dd8ab1cbe0b1b634f
+    - dblp-dtd-md5-sidecar: 32 bytes, sha256 d0627bfe2aff5f688d2eb3924b79522ea7642eff1dc52ef361318ffa997bbf53, run dblp-run-f3c69bf9d717179dd8ab1cbe0b1b634f
+  execution work order: NONE VALID
+  downloader execution gates: 2 unmet, execution would be REFUSED before any network use:
+    - the dblp bulk_extract route is BLOCKED, not READY (1 distinct blockers: SP-ACQUISITION-WORK-ORDER)
+    - work order: order_status must be 'ISSUED'
+  any future execution needs a new human work order, a new order record with order_status ISSUED, a route that computes READY, and an official code-reviewer APPROVE. This planner never executes and refuses --execute
+  downloader dry run: python3 -B datasets/scripts/acquire_dblp.py
+

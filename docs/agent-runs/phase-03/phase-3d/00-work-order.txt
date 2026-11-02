@@ -1,0 +1,81 @@
+Phase 3D — implement the bounded local DBLP downloader, offline only.
+
+Use current project instructions and the accepted 3B scope. Phase 3C's
+reported reviewer verdict is APPROVE; preserve its reports and remaining
+observations. Do not invent confirmation of subagent model identities.
+
+Verify branch, HEAD and existing changes before editing. Preserve all
+untracked Phase 3 work. Expected HEAD:
+c7270331d0036144fdc1c041a2ad003277799d5d.
+
+Delegate datasets/** implementation to dataset-engineer.
+The orchestrator may archive evidence under docs/agent-runs/phase-03/**.
+Use code-reviewer for the final diff and supplied verification output.
+No constitutional, build, hook or marker edits are authorized.
+
+Implement a downloader for the four fixed DBLP objects in the proposed
+local profile: pinned gzip, its MD5 sidecar, versioned DTD, its sidecar.
+Use existing tools/libraries only.
+
+Requirements:
+- Default is a local dry run with no network.
+- Execution must refuse before network unless the selected local route
+  has satisfied prerequisites and a separate execution work order is
+  recorded with explicit request and body-byte bounds.
+- This work order supplies NO execution authorization.
+- Keep current authorized network/payload limits at zero.
+- Preserve the existing planner's execution/download refusals.
+- Distinguish implemented downloader code from authorization to execute;
+  do not claim READY merely because the script now exists.
+- HTTPS verification stays enabled.
+- First version rejects all redirects and has no automatic retry/resume.
+- Maximum proposed execution profile: 4 HEAD + 4 GET requests.
+- Count every attempted request and every received response-body byte,
+  including failed or incomplete responses.
+- Stream the gzip into one .part allocation under the ignored cache.
+  Enforce per-object and cumulative byte bounds while reading.
+- Validate expected lengths and published MD5 values; treat ETags as
+  change tokens, not cryptographic checksums.
+- Rename without duplicating the gzip only after verification succeeds.
+- Reuse existing files only after integrity verification; never silently
+  overwrite an unknown file or discard partial evidence.
+- Record actual SHA-256, sizes and retrieval metadata only from acquired
+  bytes. Offline tests must never manufacture real acquisition evidence.
+- No decompressed XML materialization, sampler, Hadoop parser or core
+  domain implementation in this stage.
+
+Align the planned DTD distribution route with the versioned profile.
+Attribute Cursor metadata honestly as advisory where not independently
+verified. Do not clear outstanding source/terms questions by assumption.
+
+Fix the stale cache-prerequisite wording noted by the 3C reviewer.
+Check the alleged requirement to commit the ignore rule against the
+authoritative instructions. If unsupported, remove that added prerequisite
+and record the working-tree ignore verification instead. Do not commit.
+
+Keep local/S3 destination rules separate and preserve future cloud gates.
+
+Tests must use an injected fake transport, with no real HTTP server or
+network. Cover:
+- default and unauthorized execution refusal;
+- fixed URL/host restrictions, redirects and request budgets;
+- actual body-byte accounting and oversized/incomplete responses;
+- size/MD5 mismatch;
+- .part handling, successful finalization and verified-file reuse;
+- truthful acquisition-result metadata.
+
+Add focused tests. Run affected tests, then the dataset suite once for the
+final code snapshot. Preserve command output and exit statuses, tied to
+file hashes. The orchestrator should inspect that evidence rather than
+automatically repeat a green full-suite run.
+
+Reviewer remains read-only. Route verified blockers to their owner.
+Do not expand into unrelated hardening or reopen accepted Phase 2 findings.
+
+No network, downloads, installations, MCP activation, AWS, Terraform,
+sbt, staging, commits or pushes. Do not access the relocated baseline or
+rerun its replay.py. Do not create human acceptance on my behalf.
+
+Return changed paths, test results, reviewer verdict, remaining execution
+prerequisites and the exact proposed execution command. Stop before any
+network action. Phase 3 remains incomplete.

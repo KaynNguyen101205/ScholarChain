@@ -1,0 +1,99 @@
+# Machine-readable sidecar for the synthetic fixtures. validate_manifest.py reads it.
+# Size and record limits are project bounds for this stage, not instructor requirements.
+# Every iD listed below is a format-only example, never an authenticated identity. None was
+# checked against ORCID, and neither its check character nor its issued status is known.
+sidecar_schema_version: fixture-sidecar-v1
+fixtures:
+  - id: dblp-seed-works
+    path: datasets/samples/fixtures/dblp-seed-works.synthetic.xml
+    source: dblp
+    classification: SYNTHETIC_FIXTURE
+    synthetic: true
+    fictional_people: true
+    counts_as_real_linkage: false
+    real_snapshot_claim: false
+    records_by_source: {dblp: 6}
+    byte_size: 2436
+    sha256: 147d3b5f3570e522e148646fe0711b46a96cc3a87669e7fe9ad0704b6a5d9bcf
+    schema_fidelity: DTD_FIELD_NAMES_ONLY
+    fixture_namespaces: ["DBLP key fixture/synthetic/*", "DOI 10.0000/sc-fixture.*", "host fixture.invalid", "iD 9999-*"]
+    purpose: "Parser cases: several ee values, no ee, no year, a shared name, and two DOIs on one work."
+    not_covered: "Symbolic DTD entities, rel, title markup, and homonym suffixes are absent because their real shapes are unverified or need the DTD."
+    format_only_external_ids:
+      - {value: 9999-9999-9999-0001, id_type: ORCID_FORMAT_ONLY, authenticated_identity: false}
+      - {value: 9999-9999-9999-0002, id_type: ORCID_FORMAT_ONLY, authenticated_identity: false}
+      - {value: 9999-9999-9999-0003, id_type: ORCID_FORMAT_ONLY, authenticated_identity: false}
+      - {value: 9999-9999-9999-000X, id_type: ORCID_FORMAT_ONLY, authenticated_identity: false}
+  - id: openalex-works
+    path: datasets/samples/fixtures/openalex-works.synthetic.jsonl
+    source: openalex
+    classification: SYNTHETIC_FIXTURE
+    synthetic: true
+    fictional_people: true
+    counts_as_real_linkage: false
+    real_snapshot_claim: false
+    records_by_source: {openalex: 4}
+    byte_size: 3431
+    sha256: 8023a0d42f29132286f6df3ffac1f8315fdf5cf544b51fb55b3dd8860ac8fad0
+    schema_fidelity: REPORTED_FIELD_NAMES_ONLY
+    fixture_namespaces: ["OpenAlex ID fixture-openalex:*", "DOI 10.0000/sc-fixture.*", "host fixture.invalid", "iD 9999-*"]
+    purpose: "Parser cases: no DBLP key, algorithmic author candidate, several observed iDs, and a chosen DOI that differs from DBLP's first."
+    not_covered: "Nesting of raw_orcid and institutions is an open schema question. The ID and URL forms are fixture forms."
+    format_only_external_ids:
+      - {value: 9999-9999-9999-0001, id_type: ORCID_FORMAT_ONLY, authenticated_identity: false}
+      - {value: 9999-9999-9999-0004, id_type: ORCID_FORMAT_ONLY, authenticated_identity: false}
+      - {value: 9999-9999-9999-000X, id_type: ORCID_FORMAT_ONLY, authenticated_identity: false}
+  - id: crossref-works
+    path: datasets/samples/fixtures/crossref-works.synthetic.jsonl
+    source: crossref
+    classification: SYNTHETIC_FIXTURE
+    synthetic: true
+    fictional_people: true
+    counts_as_real_linkage: false
+    real_snapshot_claim: false
+    records_by_source: {crossref: 4}
+    byte_size: 1927
+    sha256: 3285f69e66d2f4ff4fe1f05e7ecdef9d44aa267dc9d055936554c57d8a49b7f5
+    schema_fidelity: NOT_UPSTREAM_SHAPE
+    fixture_namespaces: ["DOI 10.0000/sc-fixture.*", "host fixture.invalid", "iD 9999-*"]
+    purpose: "Scenario data for lookup outcomes: found, missing deposit fields, a 404, and a shorter byline."
+    not_covered: "Crossref field names are unverified, so this neutral shape must not be used to test a Crossref parser."
+    format_only_external_ids:
+      - {value: 9999-9999-9999-0001, id_type: ORCID_FORMAT_ONLY, authenticated_identity: false}
+  - id: orcid-records
+    path: datasets/samples/fixtures/orcid-records.synthetic.jsonl
+    source: orcid
+    classification: SYNTHETIC_FIXTURE
+    synthetic: true
+    fictional_people: true
+    counts_as_real_linkage: false
+    real_snapshot_claim: false
+    records_by_source: {orcid: 4}
+    byte_size: 2072
+    sha256: 8fcffb2f2f7bc8657509f73e0c5e364893d07ed25279b70993ab916d1eb4cfbc
+    schema_fidelity: NOT_UPSTREAM_SHAPE
+    fixture_namespaces: ["DOI 10.0000/sc-fixture.*", "host fixture.invalid", "iD 9999-*"]
+    purpose: "One scenario per proposed ORCID evidence level. The levels are proposals, and these records set no match policy."
+    not_covered: "ORCID's per-record XML and exact field names are unverified, so this neutral shape must not be used to test an ORCID parser."
+    format_only_external_ids:
+      - {value: 9999-9999-9999-0001, id_type: ORCID_FORMAT_ONLY, authenticated_identity: false}
+      - {value: 9999-9999-9999-0002, id_type: ORCID_FORMAT_ONLY, authenticated_identity: false}
+      - {value: 9999-9999-9999-0003, id_type: ORCID_FORMAT_ONLY, authenticated_identity: false}
+      - {value: 9999-9999-9999-000X, id_type: ORCID_FORMAT_ONLY, authenticated_identity: false}
+  - id: capture-provenance
+    path: datasets/samples/fixtures/capture-provenance.synthetic.jsonl
+    source: multiple
+    classification: SYNTHETIC_FIXTURE
+    synthetic: true
+    fictional_people: true
+    counts_as_real_linkage: false
+    real_snapshot_claim: false
+    records_by_source: {crossref: 2, openalex: 1, orcid: 1, dblp: 1}
+    byte_size: 3849
+    sha256: 0ed058338ebf477e8662f9191f11ab3bfefbbc8012e50bc98949739300f2cba4
+    schema_fidelity: PROPOSED_ENVELOPE_FIELDS
+    fixture_namespaces: ["capture fixture-capture-*", "release fixture-release-*", "DOI 10.0000/sc-fixture.*", "iD 9999-*"]
+    purpose: "Proposed provenance envelopes, LIVE_API with no release and BULK_EXTRACT with a fixture release. Digests are real SHA-256 values of fixture bytes."
+    not_covered: "No request was made. Endpoint templates, timestamps, and commits are fixture values."
+    format_only_external_ids:
+      - {value: 9999-9999-9999-0002, id_type: ORCID_FORMAT_ONLY, authenticated_identity: false}

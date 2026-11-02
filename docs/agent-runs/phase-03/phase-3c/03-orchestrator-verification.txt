@@ -1,0 +1,40 @@
+Orchestrator-observed verification, Phase 3C (2026-11-01). Run from /home/namkhanh/ScholarChain.
+Preflight (before delegation): branch main; HEAD c7270331d0036144fdc1c041a2ad003277799d5d;
+staged: none; unstaged: none; untracked: expected Phase 3 datasets/** and docs/agent-runs/phase-03/;
+`git diff c727033 -- CLAUDE.md docs/agents.md .claude .mcp.json`: empty (no controlled-file differences).
+
+After delegation:
+
+$ git check-ignore -v datasets/cache/dblp/2026-10-03/dblp-2026-10-03.xml.gz
+.gitignore:104:/datasets/cache/	datasets/cache/dblp/2026-10-03/dblp-2026-10-03.xml.gz
+exit=0
+
+$ git check-ignore -v datasets/dataset-manifest.yaml datasets/scripts/plan_acquisition.py datasets/samples/README.md datasets/schemas/dblp.md datasets/tests/test_local_destination.py
+(no output) exit=1  -> none ignored
+
+$ git diff -- .gitignore
++# Local, untracked acquisition cache for large dataset payloads (planned DBLP cache at
++# datasets/cache/dblp/2026-10-03/). Real samples taken from it stay ignored. Authored dataset
++# files elsewhere under datasets/ stay trackable.
++/datasets/cache/
+(inserted before the final "Keep last" block; `!docs/**/*.md` remains last)
+
+$ git status --porcelain
+ M .gitignore
+?? datasets/ (same untracked set as preflight, plus new test file inside datasets/tests/)
+?? docs/agent-runs/phase-03/
+(nothing staged)
+
+$ python3 -B -m unittest discover -s datasets/tests
+Ran 270 tests in 18.840s
+OK
+suite exit=0
+
+$ python3 -B datasets/scripts/plan_acquisition.py --execute   -> REFUSED: acquisition execution is NOT IMPLEMENTED in this stage. No network request was made and nothing was downloaded. exit=4
+$ python3 -B datasets/scripts/plan_acquisition.py --download        -> exit=4
+$ python3 -B datasets/scripts/plan_acquisition.py --allow-download  -> exit=4
+
+$ ls datasets/cache -> No such file or directory (no cache created)
+
+Not run (per work order): sbt, network, installs, MCP, AWS, Terraform, staging, commit, push;
+relocated baseline and replay.py not accessed; hooks and markers not edited.

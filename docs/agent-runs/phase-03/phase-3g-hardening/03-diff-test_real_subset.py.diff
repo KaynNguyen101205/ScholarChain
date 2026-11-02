@@ -1,0 +1,85 @@
+--- docs/agent-runs/phase-03/phase-3g-hardening/pre/test_real_subset.py	2026-11-02 08:14:30.331771698 -0600
++++ datasets/tests/test_real_subset.py	2026-11-02 08:15:11.662683600 -0600
+@@ -2,7 +2,12 @@
+ import copy
+ import hashlib
+ import json
++import importlib.util
++import shutil
++import sys
++import tempfile
+ import unittest
++from pathlib import Path
+ 
+ from dataset_test_support import real_manifest, samples, validate
+ 
+@@ -174,10 +179,6 @@
+         self.assertTrue(all(item["counts_as_real_linkage"] is False for item in before))
+ 
+ 
+-if __name__ == "__main__":
+-    unittest.main()
+-
+-
+ def _artifact(doc):
+     return doc["datasets"]["dblp"]["locally_acquired_artifacts"][0]
+ 
+@@ -226,3 +227,58 @@
+         doc["datasets"]["dblp"]["locally_acquired_artifacts"] = []
+         doc["stage"]["acquisition_execution"] = "NOT_IMPLEMENTED"
+         self.assertIn("REAL_SAMPLE_BEFORE_EXECUTION", _codes(doc))
++
++
++def _production_validator():
++    """A fresh copy of the validator, so the test-support wrapper that hides dblp-real files is not in play."""
++    path = Path(__file__).resolve().parents[1] / "scripts" / "validate_manifest.py"
++    spec = importlib.util.spec_from_file_location("vm_production_copy", path)
++    module = importlib.util.module_from_spec(spec)
++    sys.modules[spec.name] = module
++    spec.loader.exec_module(module)
++    return module
++
++
++class DuplicateArtifactIds(unittest.TestCase):
++    def test_a_duplicate_artifact_id_in_one_dataset_is_rejected(self):
++        doc = _doc()
++        artifacts = doc["datasets"]["dblp"]["locally_acquired_artifacts"]
++        artifacts.append(copy.deepcopy(artifacts[0]))
++        self.assertIn("DUPLICATE_ARTIFACT_ID", _codes(doc))
++
++    def test_the_tracked_registry_has_unique_ids_and_no_duplicate_issue(self):
++        doc = _doc()
++        for entry in doc["datasets"].values():
++            ids = [a["artifact_id"] for a in entry["locally_acquired_artifacts"]]
++            self.assertEqual(len(ids), len(set(ids)))
++        self.assertNotIn("DUPLICATE_ARTIFACT_ID", _codes(doc))
++
++
++class UnregisteredRealSampleThroughProductionPath(unittest.TestCase):
++    def setUp(self):
++        self.vm = _production_validator()
++        self.tmp = tempfile.mkdtemp()
++        self.addCleanup(shutil.rmtree, self.tmp, True)
++        root = Path(self.tmp)
++        repo = self.vm.REPO_ROOT
++        for name in ("fixtures", "dblp-real"):
++            shutil.copytree(repo / "datasets" / "samples" / name, root / "datasets" / "samples" / name)
++        self.discovered = self.vm.load_sample_tree(root)
++
++    def test_the_registered_file_has_no_unregistered_problem(self):
++        self.assertIn(SUBSET, self.discovered)
++        self.assertTrue((Path(self.tmp) / SUBSET).is_file())
++        result = self.vm.validate_document(_doc(), self.discovered)
++        self.assertNotIn("UNREGISTERED_SAMPLE_FILE", result.codes)
++
++    def test_the_same_file_without_its_registration_is_unregistered(self):
++        self.assertIn(SUBSET, self.discovered)
++        self.assertTrue((Path(self.tmp) / SUBSET).is_file())
++        doc = _doc()
++        doc["real_samples"] = []
++        result = self.vm.validate_document(doc, self.discovered)
++        self.assertIn("UNREGISTERED_SAMPLE_FILE", result.codes)
++
++
++if __name__ == "__main__":
++    unittest.main()

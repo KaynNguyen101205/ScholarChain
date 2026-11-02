@@ -1,0 +1,56 @@
+DRY RUN. No network request is made and nothing is downloaded.
+Stage acquisition_execution: IMPLEMENTED
+Authorized limits this stage: network_requests=8 payload_bytes=1107094320
+These stage values record a limited authorization. They make no route READY and run nothing. Readiness is computed per route below.
+Structural validity: PASS
+
+=== dblp: acquisition readiness READY ===
+Missing prerequisites for every mode of this source:
+  - none
+SOURCE dblp / MODE bulk_extract
+  acquisition mode: BULK_EXTRACT
+  route status: APPROVED
+  mode readiness: READY
+  release identity: 10.4230/dblp.xml.2026-10-03
+  proposed source:
+    - dblp-drops-pinned-gzip: drops.dagstuhl.de/storage/artifacts/dblp/xml/2026/dblp-2026-10-03.xml.gz [OBSERVED_INHERITED]
+    - dblp-drops-md5-sidecar: drops.dagstuhl.de/storage/artifacts/dblp/xml/2026/dblp-2026-10-03.xml.gz.md5 [OBSERVED_INHERITED]
+    - dblp-dtd: https://drops.dagstuhl.de/storage/artifacts/dblp/xml/2023/dblp-2023-06-28.dtd [OBSERVED_HTTP_METADATA]
+    - dblp-dtd-md5-sidecar: https://drops.dagstuhl.de/storage/artifacts/dblp/xml/2023/dblp-2023-06-28.dtd.md5 [OBSERVED_HTTP_METADATA]
+  proposed destination: LOCAL_CACHE datasets/cache/dblp/2026-10-03/ (DECIDED; this planner creates nothing here)
+  future cloud destination, not selected: s3://${RAW_BUCKET}/dblp/snapshot=2026-10-03/ (unresolved placeholder)
+  proposed first-execution profile, not authorization [PROPOSED]:
+    - advisory source: HUMAN_SUPPLIED_CURSOR_ADVISORY, not verified by Claude
+    - allowed_host: drops.dagstuhl.de
+    - max_head_requests: 4
+    - max_get_requests: 4
+    - automatic_retries: 0
+    - resume: False
+    - http_response_body_cap_bytes: 1107094320
+    - decompressed_xml_materialization: NONE
+    - streaming_memory_bound_bytes: 1073741824
+  expected transfer: 1107081001 bytes, OBSERVED_INHERITED (Pinned dump only. The MD5 sidecar and the 13,134-byte DTD are additional.)
+  observed service limits, inherited from Phase 3A and not re-checked:
+    - No authentication seen for HEAD or the listing [2026-11-01]
+  recorded limits [DECIDED], not an execution:
+    - Ceiling for this ONE acquisition: 8 requests (4 HEAD plus 4 GET) and 1,107,094,320 application-level body bytes, host drops.dagstuhl.de only, as authorized by the human's Phase 3E work order.
+    - Rate handling: no independently verified numeric DROPS limit exists. Requests are sequential, with no retries, and the run stops on HTTP 429. No dblp.org crawling limit is applied to DROPS. The provider limit stays UNKNOWN_UNVERIFIED. Proceeding is the scoped project risk decision recorded under required_acquisition_evidence item download_rate_limits, not a verified limit.
+    - Network bytes: exactly 1,107,081,001 for the dump, plus the MD5 sidecar and 13,134 for the DTD.
+    - Requests: superseded by proposed_first_execution_profile, at most 4 HEAD and 4 GET requests, no automatic retries or resume. No API calls and no mirror fallback.
+    - Abort on Content-Length or ETag mismatch, MD5 mismatch, or a redirect to an unlisted host.
+    - Retained compressed cache: one copy, outside version control.
+    - Decompressed disk: 0 by default, stream only. If materialized, abort above 10 GiB.
+    - Sample output: repository at most 2.5 MiB, private at most 50 MiB.
+    - Memory: streaming parser, 1 GiB cap, no DOM.
+  missing prerequisites for this mode:
+    - none specific to this mode
+  deferred to later stages, not prerequisites of retrieval:
+    - jdk17_entity_expansion_property [UNVERIFIED] (later Hadoop parser work)
+  retrieval status: IMPLEMENTED
+  downloader code: PRESENT at datasets/scripts/acquire_dblp.py. Code present is not authorization
+  computed route readiness: READY
+  execution work order: VALID (dblp-2026-10-03-phase-3e), bounds 4 HEAD, 4 GET, 1107094320 body bytes. A valid record is not a readiness result
+  downloader execution gates: all CLEAR for the downloader's own checks
+  still required before the ONE execution, not checked here: an official code-reviewer APPROVE of this configuration, and the explicit --execute command, which this planner refuses
+  downloader dry run: python3 -B datasets/scripts/acquire_dblp.py
+

@@ -1,0 +1,47 @@
+Continue Phase 3G with one revised bounded sampling attempt.
+
+Preserve the first execution as a correct bounded EMPTY_SELECTION outcome. Do not overwrite its policy, measurement record or outputs, and do not retroactively describe it as a parser failure.
+This order authorizes the narrow policy/code adjustment below and ONE new real-input execution after official code-reviewer APPROVE.
+
+1. Preflight and existing evidence
+Verify repository state and preserve all work. Read the actual sampler, policy, tests and Phase 3G evidence.
+Delegate datasets/** changes to dataset-engineer. The orchestrator records docs/agent-runs/** evidence.
+Compare the FULL digests in the already archived post-run sha256sum output with the corresponding expected digests. Do not rehash the gzip or invent an expected digest for any file lacking one.
+Preserve the disclosure of that earlier unrequested whole-file read.
+
+2. Revised policy
+Create a distinct versioned policy and fresh output location for this attempt.
+Keep eligibility, four strata, hash ranking, quotas, output limits and export rules unchanged. Do not broaden eligibility merely to obtain a sample.
+Change the stopping rule to:
+- at most 20,000 completed ELIGIBLE records considered;
+- at most 64 MiB compressed bytes delivered by wrapped input reads;
+- at most 512 MiB decompressed XML bytes delivered to the parser;
+- the existing 120-second wall-clock and 512 MiB address-space limits.
+Keep separate counters for: all completed top-level records scanned, by kind; eligible records considered; selected records.
+Ineligible kinds must not consume the eligible-record allowance. They still consume byte/time budgets.
+Retain strict pre-read allowances, parser safety and output enforcement. Do not add retries, resume, offset seeking or a new authorization framework. Default invocation must remain non-executing.
+
+3. Focused checks and pre-execution review
+Add focused regressions proving:
+- a prefix of ineligible records does not exhaust the eligible-record count;
+- an all-ineligible stream still stops within byte/time bounds;
+- the eligible limit stops selection at the correct boundary;
+- the revised byte ceilings retain strict bounded-read behavior;
+- an empty selection cannot be exported as a representative real sample.
+Use small synthetic fixtures and fail-hard network mocks. Run relevant focused tests and obtain official code-reviewer APPROVE before the real-input execution.
+Do not rerun Scala checks: core and build inputs are unchanged.
+
+4. One revised execution
+Execute the reviewed sampler once with the revised policy. Do not silently increase bounds if the selection remains empty or underfilled.
+Record the exact command, policy/code identities, stop reason, scanned counts, eligible counts, strata, bytes, duration and output hashes.
+Keep metric scopes explicit. A ratio with zero eligible denominator is N/A; zero eligible records do not establish absence of DOI URLs or authors in ineligible records.
+Do not report full-corpus statistics or actual cross-source linkage yield. Preserve the known parser/EMR and full-gzip-validation limitations.
+
+5. Complete the remaining original Phase 3G work only if nonempty
+Use the existing approved export limits and legal/provenance requirements: at most 200 distinct selected records, the existing 2.5 MiB bundle cap, and a tracked subset of at most 20 records and 64 KiB.
+Register only actual nonempty samples. Preserve complete bylines. Keep original acquisition files and the consumed transfer order unchanged.
+After final sample/manifest changes, run the final default dataset suite once with raw output and snapshot evidence. Obtain the final reviewer delta review.
+If no usable sample is produced, preserve the measurements and stop without another attempt or a meaningless empty export.
+
+No network, acquisition, gzip -t, whole-file rehash, installation, MCP, AWS, Terraform, cleanup, controlled-file changes, staging, commit or push. Do not run sbt merely to silence the known Stop-hook false block.
+Do not create human acceptance or declare Phase 3 complete.

@@ -1,0 +1,33 @@
+PROPOSED ONLY. Nothing is staged and nothing has been committed. A human decides whether and when to commit. Stage exactly the files in 05-candidate-inventory.sha256 plus this package directory; do not stage datasets/cache, target directories, .variants, .bsp or .claude/.last-test-run.
+
+phase-03: add domain contracts, config loader, dataset layer and samples
+
+Domain (modules/core, built as core and core212):
+- 20 immutable domain records with validated create methods and strict
+  uPickle wire codecs
+- framed SHA-256 stable IDs, unsigned UTF-8 coauthor pair ordering,
+  OpenAlex anchor and ORCID value types
+- scholarchain-config-v1 HOCON loader (env > file > defaults,
+  component-scoped)
+- contract tests with independent ID vectors and frozen JSON wire
+  examples under tests/contracts
+
+Datasets (datasets/):
+- manifest for dblp, openalex, crossref, orcid (all routes BLOCKED) with
+  validator, schema notes and license records
+- order-gated bounded acquisition, sampling, capture and export scripts
+  with their policies and orders
+- registered samples: DBLP real subset (10), OpenAlex (5), Crossref (1),
+  ORCID CSV lookup (1 row), plus labelled synthetic fixtures; not
+  representative, no linkage yield claimed
+- ORCID strings are provider assertions; the generated inventory is the
+  current complete record
+
+Build: .gitignore, build.sbt and project/versions.properties adjustments
+from the Phase 2 follow-up.
+
+Evidence: docs/agent-runs/phase-03 (work orders, reports, reviews,
+snapshots, gate outputs). Not a Phase 3 acceptance; human acceptance
+is pending.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>

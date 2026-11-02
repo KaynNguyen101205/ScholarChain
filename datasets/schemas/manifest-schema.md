@@ -1,0 +1,390 @@
+# Dataset manifest contract
+
+This describes `datasets/dataset-manifest.yaml`, schema `dataset-manifest-v1`. `datasets/scripts/validate_manifest.py` enforces it.
+
+## Four separate sections
+
+| Section | Manifest location | Holds |
+|---|---|---|
+| Documented upstream release metadata | `datasets.<source>.documented_upstream_release`, `integrity.published_source_metadata` | What Phase 3A saw published. No local bytes |
+| Planned acquisition routes | `datasets.<source>.planned_acquisition_routes.{bulk_extract,live_api}` | Proposed routes, destinations, and limits |
+| Locally acquired artifacts | `datasets.<source>.locally_acquired_artifacts` | DBLP: four source objects from the Phase 3E run. OpenAlex, Crossref, ORCID: empty. The Phase 3H API responses are not artifacts: the executed batch is recorded in `api_capture_batches` and its bodies stay in the ignored cache |
+| Synthetic fixtures | `synthetic_fixtures`, plus the sidecar | Synthetic test data |
+
+Real samples use a fifth section, `real_samples`. It holds one derived DBLP prefix subset (`sample_kind: BOUNDED_SOURCE_ORDER_PREFIX_SAMPLE`) and, since Phase 3H stage B, two minimized live-API samples (`sample_kind: LIVE_API_MINIMIZED_RECORDS_SAMPLE`), all kept apart from synthetic fixtures. A live API batch has its own record class, `api_capture_batches`, described below.
+
+## Assignment field map
+
+Each entry covers spec lines 471-489.
+
+| Assignment field | Location under `datasets.<source>` |
+|---|---|
+| Name and purpose | `name`, `purpose` |
+| Official source and documentation links | `official_links.source`, `official_links.documentation` |
+| License or reuse terms | `license_or_reuse_terms` |
+| Snapshot or retrieval date | `documented_upstream_release.snapshot_date`, and `retrieval_date` on each active route |
+| Retrieval command or script | `retrieval` on each active route. Status is `NOT_IMPLEMENTED`, or `CODE_PRESENT_NOT_AUTHORIZED` when downloader code exists without authorization. It names the dry-run command |
+| File format and compression | `documented_upstream_release.file_format_and_compression` |
+| Expected size | `documented_upstream_release.expected_source_size`, and `expected_transfer_size` on each active route |
+| Observed size | `observed_downloaded_size` |
+| S3 raw prefix | `s3_raw_prefix` on each active route |
+| SHA-256, ETag policy, or equivalent | `integrity` |
+| Schema version | `schema_version` |
+| Selected subset rule | `selected_subset_rule`, and the same field on each active route |
+| Incremental update strategy | `incremental_update_strategy` |
+| Linkage fields | `linkage_fields` |
+| Personal data and privacy | `privacy` |
+| Known omissions or limitations | `known_limitations` |
+| Validation commands | `validation_commands` |
+| Owning agent | `owning_agent` |
+
+## Status vocabulary
+
+| Status | Meaning | Must carry |
+|---|---|---|
+| `OBSERVED_INHERITED` | Seen in Phase 3A and not re-checked in 3B | Observed content and `evidence` |
+| `OBSERVED_DOCUMENTED` | Read by an identified human or agent/tool reader after Phase 3A and recorded in a later evidence file | Observed content, and `evidence` with `verification: RECORDED_DOCUMENTATION_READ`, an `observed_at` date, a path outside `phase-3a/` and `phase-3b/`, an `evidence_kind` of `SUPPLIED_SUMMARY` or `EXTRACTED_PAGE_TEXT`, and a `reader` (see Provenance below) |
+| `RESOLVED_AT_ACQUISITION` | Can only be learned during acquisition. Not known, and not blocking | `next_step`, no value |
+| `UNVERIFIED` | Unknown | `next_step`, no value |
+| `UNRESOLVED` | An open question that needs a human reading | `next_step`, no value |
+| `PENDING_ACQUISITION` | Knowable only after an approved acquisition | `next_step`, no value |
+| `PENDING_DECISION`, `PENDING` | Awaiting a human decision | `next_step`, no value |
+| `NONE_OBSERVED` | Looked for and not seen | `next_step`, no value |
+| `NOT_IMPLEMENTED` | No implementation exists | `next_step`, no value |
+| `OPEN` | An unsatisfied prerequisite | `next_step`, no value |
+| `PROPOSED`, `PROPOSED_PENDING_DECISION` | A proposal, not accepted | `next_step` |
+| `NOT_APPLICABLE`, `NOT_PLANNED` | Deliberately absent | `reason` |
+| `SATISFIED`, `DECIDED`, `APPROVED` | Cleared | `evidence` |
+| `APPROVED_CANDIDATE_SCOPE_ONLY` | Approved as candidate scope, and nothing more | `evidence` |
+| `OBSERVED_LOCALLY`, `COMPUTED_LOCALLY` | Measured on a local artifact | `artifact_id` of a listed artifact |
+| `CODE_PRESENT_NOT_AUTHORIZED` | Downloader code exists, and nothing authorizes running it. The route stays BLOCKED (blocker kind `NOT_AUTHORIZED`). A human changes it to `IMPLEMENTED` only together with an execution authorization | `next_step` and `script`, a regular `.py` file under `datasets/scripts/` that is not the planner or validator |
+| `IMPLEMENTED` | A route's retrieval exists | `script`: a regular `.py` file under `datasets/scripts/` that is not the planner or validator |
+| `SPEC_STATEMENT` | Text from the course spec | `spec_ref` |
+| `PROJECT_RISK_DECISION` | A delegated project decision to proceed although no numeric provider limit was found in the reviewed sources. It is not an observation and not a verified provider limit. Valid at exactly one place: item `download_rate_limits` of the DBLP `bulk_extract` route with the `LOCAL_CACHE` destination. Not in any cleared set | The fields listed under Unknown provider rate limit below |
+| `OBSERVED_HTTP_METADATA` | HTTP HEAD response metadata for a fixed distribution URL. Not a body, a checksum, or downloaded bytes. Valid only for the DBLP distribution routes `dblp-dtd` and `dblp-dtd-md5-sidecar`. Not in `EVIDENCE_CLEARED`, and cleared only through its own check | `value` (the pinned URL), `evidence` with `verification: RECORDED_HTTP_HEAD_OBSERVATION` and `evidence_kind: HTTP_METADATA`, and `http_metadata` (see HTTP metadata below) |
+
+Empty values fail, as do placeholder words such as `TBD` in a value field.
+
+A `PROPOSED` field may not hold an observation. Rates, prices, and "observed at" text go in a route's `observed_service_limits`, as `OBSERVED_INHERITED` entries with evidence. The validator detects this by text pattern, so it finds the common forms and not every possible wording.
+
+## Types
+
+Every required section has a declared type, in `TOP_LEVEL_TYPES`, `DATASET_TYPES`, and `ROUTE_TYPES` in `validate_manifest.py`. A wrong type is a structural failure (`WRONG_TYPE`), never a skipped check.
+
+Status-bearing fields must be mappings with an allowed status, never scalars. They are listed in `DATASET_STATUS_FIELDS` and `ROUTE_STATUS_FIELDS`. `published_source_metadata` is a list of records or a `NONE_OBSERVED` mapping.
+
+The validator reports PASS only when all four sources were evaluated. Any other source key under `datasets` fails. So does any key that is not a known dataset or route field (`UNKNOWN_KEY`). A `NOT_PLANNED` route may hold only `mode`, `status`, and `reason`.
+
+## Paths
+
+Every repository path the validator compares must be canonical: relative, with no `.`, `..`, empty segment, or backslash. Anything else is `BAD_PATH`, before any allowlist or denylist comparison. This covers evidence paths, `retrieval_evidence`, retrieval scripts, fixture paths, and real sample paths. A path only counts as existing if it is a regular file whose resolved location is inside the repository.
+
+## Required records
+
+These must exist, so deleting one is a structural failure and blocks readiness:
+
+- the five `SP-*` shared prerequisites, each applying to all four sources
+- `DEC-1-PORTFOLIO`, `DEC-2-DBLP-FULL-DUMP-PLAN`, and `DEC-3-ORCID-SAMPLE-ROUTE`, each with the sources it must apply to
+- a non-empty `unresolved_questions` list for each source
+
+`applies_to` values must be among the four sources. A decided question stays in its list with status `DECIDED`.
+
+## Evidence
+
+An evidence record has `path`, `section`, `observed_at`, and `verification`. An inherited observation uses `verification: INHERITED_PHASE_3A_NOT_REVERIFIED_IN_3B`, and its path must be under `docs/agent-runs/phase-03/phase-3a/`. Any claim of fresh verification fails. A value resting on two evidence files adds `additional_evidence`, a list of the same records.
+
+### Provenance: reader and evidence kind
+
+`evidence_kind` separates four things that must not blur. `SUPPLIED_SUMMARY` is a summary or reported excerpt supplied by someone else. `EXTRACTED_PAGE_TEXT` is page text a reader extracted and recorded. `HTTP_METADATA` is a header-only HTTP observation. `LOCALLY_ACQUIRED_BYTES` is for a fact computed from local file bytes, and is accepted only on a `OBSERVED_LOCALLY` or `COMPUTED_LOCALLY` fact. Local bytes exist today only for the four DBLP source objects.
+
+Evidence with `verification: RECORDED_DOCUMENTATION_READ` must carry `evidence_kind` (`SUPPLIED_SUMMARY` or `EXTRACTED_PAGE_TEXT`) and a `reader` mapping with exactly:
+
+| Field | Meaning |
+|---|---|
+| `kind` | `human` or `agent_tool` |
+| `identity` | Who or what read it, for example `ChatGPT web reader (supplied by the human)` |
+| `read_by_claude` | Boolean |
+| `read_by_human` | Boolean. `true` for a `human` reader, `false` for an `agent_tool`, so an agent is never recorded as a human read |
+
+Every existing documentation read in the manifest is a ChatGPT summary supplied by the human: `kind: agent_tool`, `read_by_human: false`, `read_by_claude: false`, `evidence_kind: SUPPLIED_SUMMARY`. A `reader` on any other verification is rejected (`BAD_READER`). The vocabulary values are in `EVIDENCE_KINDS` and `READER_KINDS` in `validate_manifest.py`.
+
+An observation whose cited section is labelled a proposal fails. `SATISFIED`, `DECIDED`, `APPROVED`, and `OBSERVED_DOCUMENTED` may not cite anything under `phase-3a/` or `phase-3b/`, because those stages authorize no acquisition and hold no later observation.
+
+## Integrity
+
+- Published MD5 and ETag metadata live in `integrity.published_source_metadata`.
+- A locally computed SHA-256 lives in `integrity.local_sha256`. It is `COMPUTED_LOCALLY` for the DBLP gzip (tied by `artifact_id: dblp-gzip`) and `PENDING_ACQUISITION` for the other three sources. Each artifact also carries its own `file_sha256`. A publisher MD5 is never stored as a SHA-256 and stays under `published_source_metadata` or in a separate `publisher_md5` artifact field.
+- Each ETag entry must say `is_cryptographic_content_checksum: false`. An ETag is an opaque change token.
+
+## Bulk and API modes
+
+- A `bulk_extract` route needs `release_binding.release_id`, and it must equal the documented release. Its prefix holds `snapshot=<partition_label>`.
+- A `live_api` route needs `capture_identity`. Its prefix holds `capture_batch_id=${CAPTURE_BATCH_ID}`.
+- A `live_api` route may not name a release by key or by value. It may hold no key containing `release` or `snapshot`, no value holding `snapshot=`, no value containing a bulk release identifier recorded in this manifest, and no value equal to a partition label. One exception: a date on a source time field such as `source_updated_at` or `updated_date` says when a record changed, so it may equal a partition label that is a date. Its `record_provenance_fields` may not name a release field or a bulk-only field.
+- The same key and value rules apply to API-captured artifacts, API real samples, and `LIVE_API` capture fixtures. They cannot catch a release written in a form this manifest does not record.
+
+Fixture records follow `api-capture.md`.
+
+`${RAW_BUCKET}` and `${CAPTURE_BATCH_ID}` are the only placeholders allowed in a prefix. Prefix shapes are proposals. The spec example uses `snapshot_date=`, and the addendum's rule uses `snapshot=<release>`. This manifest uses `snapshot=` because Crossref's release has no single date.
+
+## Readiness
+
+Readiness is separate from structural validity. The validator computes it from the facts recorded in the manifest and ignores the declared value when computing. It fails closed: anything absent, malformed, pending, or unknown blocks.
+
+A source is BLOCKED by any of these:
+
+- the stage has `acquisition_execution` other than `IMPLEMENTED`
+- either `authorized_limits` value is not a positive integer
+- an applicable shared or source prerequisite is not `SATISFIED`
+- a decision applying to the source is not `DECIDED`. The validator scans `human_decisions` directly, so removing a route's `decision_refs` clears nothing. `DEC-1-PORTFOLIO` may also stay `APPROVED_CANDIDATE_SCOPE_ONLY`
+- a license question is not `DECIDED`, or the list is absent or empty
+- `schema_version` is not observed or `RESOLVED_AT_ACQUISITION`, or an upstream release fact is not observed
+- `selected_subset_rule` or `incremental_update_strategy` is not `DECIDED`
+- no planned route is READY
+
+A route is blocked by any of these:
+
+- route status is not `APPROVED`
+- a route prerequisite is not `SATISFIED`
+- a required acquisition evidence item is not observed or `RESOLVED_AT_ACQUISITION`
+- a distribution route's location is unverified
+- `expected_transfer_size` is not observed or `RESOLVED_AT_ACQUISITION`
+- `selected_subset_rule` or `proposed_limits` is not `DECIDED`
+- retrieval is not `IMPLEMENTED`, or names the planner or validator
+
+"Observed" means `OBSERVED_INHERITED`, `OBSERVED_DOCUMENTED`, or `OBSERVED_LOCALLY`.
+
+A BLOCKED route is reported even when another mode of the same source is READY. Only one READY mode is needed for a READY source.
+
+`acquisition_readiness.declared` must equal the computed state, or structural validation fails. A value on an `UNVERIFIED` item is a structural failure, and it does not clear the item.
+
+### The path to READY
+
+Facts fall into two groups, and each has its own way to clear:
+
+- **Learnable before acquisition,** for example a rate limit in documentation. A person reads the source, records it in a later evidence file under `docs/agent-runs/`, and sets `OBSERVED_DOCUMENTED`. This fact may not be deferred.
+- **Learnable only during acquisition,** for example whether an anonymous GET works, or the schema of a real record. These use `RESOLVED_AT_ACQUISITION`, which does not block READY and cannot hold a value, so nothing can claim the fact is known. For `required_acquisition_evidence` it is accepted only for the items in `ACQUISITION_RESOLVED_ITEMS` in `validate_manifest.py`. It is also allowed on `schema_version` and `expected_transfer_size`. After acquisition these become `OBSERVED_LOCALLY`, tied to an artifact.
+
+A source then also needs its decisions and policy fields `DECIDED`, its prerequisites and license questions cleared, an `APPROVED` route, an implemented script, and positive authorized limits. After the Phase 3E supplement DBLP computes READY and the other three real sources are BLOCKED. READY is not authorization.
+
+### What readiness does not prove
+
+Offline validation checks the shape and consistency of what the manifest says. It cannot prove any of it is true, and **READY is not evidence of authorization.**
+
+- A cited file only has to be canonical, exist, and sit outside `phase-3a/` and `phase-3b/`. The validator does not read it, so it cannot tell whether it authorizes anything or records what is claimed. An unrelated older file, such as a Phase 2 record, passes these checks.
+- A value marked observed is taken at its word.
+- A route prerequisite, evidence item, or license question outside the required records can be deleted outright and nothing here will notice. Human review of the diff is the control for that.
+- A retrieval script only has to exist. The validator does not inspect what it does.
+- A symlink inside the repository that points at a `phase-3a/` or `phase-3b/` file passes the denylist, because that check compares the canonical path string. The resolved location is checked only to confirm it is inside the repository.
+
+Acquisition still needs a human work order, and the Phase 3E order is consumed (see the closure section below). Tests reach READY only with stubbed inputs and stubbed paths. They follow the path above, which shows the path works and nothing more.
+
+## Unknown provider rate limit (Phase 3E supplement)
+
+Two things are kept apart. An **observed provider limit** is a number found in a source, recorded as an observation. A **project decision to proceed** is a human risk decision made when no numeric limit was found in the specifically reviewed sources. The second is `PROJECT_RISK_DECISION`, and it is a project risk decision, **not a verified provider limit**. It does not mean no limit exists, does not mean the provider is unlimited, and does not override any known upstream restriction.
+
+The validator accepts it only for item `download_rate_limits` of the DBLP `bulk_extract` route when the destination is `LOCAL_CACHE` at `datasets/cache/dblp/2026-10-03/`. It checks all of these (`rate_decision_problems` in `validate_manifest.py`), and any miss both fails validation (`BAD_SPECIAL_STATUS`) and leaves the item a readiness blocker:
+
+- `provider_limit_state: UNKNOWN_UNVERIFIED` exactly, never `none` or `unlimited`, and `provider_limit_statement` saying what is unknown;
+- `reviewed_sources` holding the three kinds `DBLP_ORG_PAGES_NOT_READ`, `DROPS_RESPONSE_HEADERS` and `SUPPLIED_PAGES_REPORT`, each with `reference`, `finding`, `limitation`, `evidence_path`, and `numeric_limit_found: false` (a found limit is an observation, not this decision). The headers entry carries `evidence_sha256`, checked against the file;
+- `decision` (`kind`, `made_by`, `statement`) and `evidence` citing the human supplementary work order `docs/agent-runs/phase-03/phase-3e-supplement/00-work-order.txt` with `verification: HUMAN_WORK_ORDER` and a `sha256` equal to the pinned digest and to the file's actual hash;
+- `risk_flags` with `verified_provider_limit`, `means_no_limit_exists`, `means_unlimited` and `overrides_known_upstream_restriction`, all `false`, and a `risk_statement`;
+- `mitigations` equal to the validator constants (fixed URLs only, host `drops.dagstuhl.de`, 4 HEAD, 4 GET, body cap 1,107,094,320, sequential, redirects rejected, 0 retries, no resume, run fails on HTTP 429), and the route profile and stage limits matching those caps and the four pinned URLs.
+
+The status is in no cleared set, so `UNVERIFIED` and `DECIDED` stay as they were: an `UNVERIFIED` item blocks, and `DECIDED` is not a factual clearance for evidence. The status is rejected on any other source, route, item name, destination, or location (`MISPLACED_STATUS`). The downloader's mitigations are real: the run fails on any non-200 status, HTTP 429 included, without a retry (`exchange` in `acquire_dblp.py`), and a regression test covers it.
+
+## Licensing review (Phase 3E supplement)
+
+The earlier requirement for the DBLP copyright page text is now `dblp_licensing_review`. A complete page capture is not required. The item is `OBSERVED_DOCUMENTED` and holds `page_url` (`https://dblp.org/db/about/copyright.html`), `quote` (the short exact excerpt "is released under the CC0 1.0 Public Domain Dedication license."), `statement` (an accurate summary), `limitations`, and `evidence` with `evidence_kind: SUPPLIED_SUMMARY` and an `agent_tool` reader. It never claims a full page capture, a local fetch, a human read, or a legal conclusion. The privacy page is a separate statement, an abridged and legally non-binding English summary, and its handling is unchanged.
+
+## HTTP metadata observations (Phase 3E supplement)
+
+`OBSERVED_HTTP_METADATA` records that a fixed URL answered an HTTP HEAD request. Its `http_metadata` mapping must hold `method: HEAD`, the pinned `url`, `http_status: 200`, `observed_at_utc`, `exit_code: 0`, `tool`, `redirects_followed: false`, `observed_headers`, `absent_headers`, `artifacts` (archived files with `sha256`, checked against the files under `docs/agent-runs/phase-03/phase-3e-supplement/head-check/`), `body_verified: false`, `checksum_verified: false`, `establishes`, and `does_not_establish`. An observed `content-length` that conflicts with the pinned expected size fails validation. HEAD verifies no body content and no checksum, and the downloader's own size and MD5 checks stay the integrity authority. `observed_downloaded_size` and `local_sha256` stay `PENDING_ACQUISITION`.
+
+## Machine-readable scope on delegated approvals (Phase 3E supplement)
+
+`SP-EXECUTION-PATH`, `SP-ACQUISITION-WORK-ORDER` and `SP-PERSONAL-DATA-POSITION` carry `scope: {sources, routes, destination_kinds}`, today `{sources: [dblp], routes: [bulk_extract], destination_kinds: [LOCAL_CACHE]}`. They still list all four sources in `applies_to` because the schema requires that, but readiness treats a `SATISFIED` record as an open blocker for any source, route mode, or destination kind outside its scope. A `SATISFIED` authorization record with no scope is rejected (`MISSING_SCOPE`) and covers nothing. A malformed scope (`BAD_SCOPE`, `UNKNOWN_KEY`) fails validation and covers nothing. OpenAlex, Crossref and ORCID are therefore not authorized by these records and list them as blockers. `SP-LOCAL-CACHE-IGNORE-RULE` is a working-tree verification note, not an approval, and stays unscoped.
+
+## Planner output
+
+`plan_acquisition.py` prints the stage `acquisition_execution` value, the authorized limits, each route's `retrieval` status, whether the downloader found a valid execution work-order record (read from the recorded downloader command and validated by the downloader's own code), and the computed readiness. It separates "downloader code implemented" from "execution authorized", and it never executes. The `--execute`, `--download` and `--allow-download` refusals are unchanged and happen before the manifest is read. `validate_manifest.py` prints the same stage record instead of a fixed "NOT IMPLEMENTED" line.
+
+## Exit codes
+
+| Script | Code | Meaning |
+|---|---|---|
+| `validate_manifest.py` | 0 | Structural PASS, and all four sources evaluated READY |
+| | 1 | Structural FAIL |
+| | 2 | Usage error, or the manifest cannot be read |
+| | 3 | Structural PASS, and at least one source BLOCKED. Not a validation failure |
+| `acquire_dblp.py` | 0 | Dry-run plan printed, or acquisition complete |
+| | 1 | The manifest or the DBLP profile is invalid |
+| | 2 | Usage error, or the manifest cannot be read |
+| | 4 | Execution refused before any network use |
+| | 5 | Acquisition failed after the first request, partial evidence kept |
+| `plan_acquisition.py` | 0 | Plan printed, including a plan with blocked sources |
+| | 1 | The manifest is structurally invalid, so no plan is printed |
+| | 2 | Usage error, or the manifest cannot be read |
+| | 4 | Execution or download refused |
+
+## Future artifact and real sample records
+
+`locally_acquired_artifacts` and `real_samples` must both be empty while `stage.acquisition_execution` is not `IMPLEMENTED`, because neither can exist without an acquisition. Any entry is a structural failure. This is a stage gate only: real samples are not forbidden, and the schema below stays available.
+
+An artifact's `byte_size` may not exceed `stage.authorized_limits.payload_bytes`, and neither may the total across all artifacts. Real samples are not counted against that limit, because a sample is cut from an artifact already counted.
+
+After that, an artifact needs `artifact_id`, `acquisition_mode`, a positive integer `byte_size`, `retrieved_at` as a UTC `YYYY-MM-DDTHH:MM:SSZ` string, and a `retrieval_evidence` path that exists under `docs/agent-runs/` and outside `phase-3a/` and `phase-3b/`, plus:
+
+- `BULK_EXTRACT`: `release_id`, `file_sha256`
+- `LIVE_API`: `capture_batch_id`, `raw_body_sha256`, and no release field
+
+A real sample needs `sample_id`, `path`, `source`, `classification: REAL_SOURCE_SAMPLE`, `counts_as_real_linkage`, `acquisition_mode`, `provenance`, and a `redistribution_review` with status `DECIDED`. Its `provenance` carries the same mode-specific fields, and its path stays outside `datasets/samples/fixtures/`.
+
+Prefix-subset rules (`sample_kind: BOUNDED_SOURCE_ORDER_PREFIX_SAMPLE`, Phase 3G attempt 2). The entry is a derived sample, not acquisition traffic: `synthetic`, `representative`, `counts_as_real_linkage`, and `counts_as_acquisition_traffic` must all be boolean false. `sidecar_path` names the export `.meta.json`, which must agree with the provenance on subset and bundle hashes, record counts, policy version, release, source artifact, license SPDX, and attribution (`PROVENANCE_DISAGREES_WITH_SIDECAR`). Provenance also carries the full sampler and imported v1 sampler SHA-256, the measurement SHA-256, the scan and selection counters, `underfilled_strata` (required when the outcome is UNDERFILLED), and `not_measured`. Any real sample, whatever its kind, is rejected when its file is empty (`EMPTY_REAL_SAMPLE`) or carries a synthetic marker or `fixture/synthetic/` key (`SYNTHETIC_LABELLED_REAL`). The prefix subset is also rejected when it parses to zero records, a record has no author, a count is not positive, or a hash drifts. A missing file is `MISSING_FILE`. Fixtures stay under `datasets/samples/fixtures/` with classification `SYNTHETIC_FIXTURE` and `counts_as_real_linkage: false`; a real label or a true linkage flag on a fixture is `FIXTURE_MISLABELLED`. Tests: `datasets/tests/test_real_subset.py`.
+
+API-sample rules (`sample_kind: LIVE_API_MINIMIZED_RECORDS_SAMPLE`, Phase 3H stage B; function `check_api_sample` and helpers in `validate_manifest.py`; tests `datasets/tests/test_api_samples.py`). The entry is a minimized sample of live API records, not a bulk release, not DBLP-derived, and not acquisition traffic. It is judged against its own capture batch, never the DBLP stage flag: `provenance.capture_batch_id` must name an `api_capture_batches` entry that is `EXECUTED` with a `batch_record` and an `execution` block, else `REAL_SAMPLE_BEFORE_EXECUTION`. Dropping the kind does not hide an API sample (`API_SAMPLE_MISLABELLED` for a `LIVE_API` entry or a path under `datasets/samples/api-pilot/` with another kind).
+
+| Rule | Code |
+|---|---|
+| `synthetic`, `representative`, `counts_as_real_linkage`, `counts_as_acquisition_traffic` and `dblp_derived` all boolean false; `label` `REAL_API_PILOT_MINIMIZED_SAMPLE`; `acquisition_mode` `LIVE_API`; `source` `openalex` or `crossref` | `API_SAMPLE_MISLABELLED`, `API_SAMPLE_DBLP_DERIVED` (also for a `dblp` source or any DBLP sampling key such as `source_artifact_id` or `bundle_sha256` in provenance) |
+| `path` and `sidecar_path` under `datasets/samples/api-pilot/<source>/` | `API_SAMPLE_BAD_PATH` |
+| No key containing `release` or `snapshot` and no value naming a recorded release, partition label or `snapshot=` in the entry, the sidecar, or any sample record key | `API_RELEASE_ATTRIBUTION`, `API_SAMPLE_RELEASE_ATTRIBUTION` |
+| Provenance digests (`batch_record_sha256`, `order_sha256`, `policy_sha256`, `script_sha256`, `transport_sha256`, `sample_sha256`, `sidecar_sha256`) are 64 lowercase hex, and each per-record `raw_body_sha256` too | `MALFORMED_INTEGRITY` |
+| `sample_sha256`, `sample_bytes` and `sidecar_sha256` equal the files | `API_SAMPLE_HASH_MISMATCH` |
+| Batch hashes and the endpoint template equal the `api_capture_batches` entry; `sample_records` at most the batch's `ok_recorded` for the provider | `API_SAMPLE_BATCH_DISAGREES` |
+| At most 5 records, and sample plus sidecar at most 128 KiB per provider | `API_SAMPLE_LIMIT` |
+| Nonempty file, one JSON object per line, no blank line; positive counts | `EMPTY_REAL_SAMPLE`, `API_SAMPLE_BAD_RECORD` |
+| Records hold only fields of the batch's `select` list and no forbidden field (`abstract`, `abstract_inverted_index`, `referenced_works`, `related_works`, `reference`, `embedding(s)`, `full_text`, `fulltext`, `content_urls` anywhere; also `locations`, `link`, `funder`, `license` at the top level) | `API_SAMPLE_UNEXPECTED_FIELD`, `API_SAMPLE_FORBIDDEN_FIELD` |
+| A fixture namespace marker in the content | `SYNTHETIC_LABELLED_REAL` |
+| `provenance.records` has one entry per line (request DOI on the batch allowlist, UTC `retrieved_at`, HTTP 200, positive `raw_body_byte_length`, `raw_body_sha256`); the returned DOI equals the request DOI | `API_SAMPLE_DISAGREES` |
+| The sidecar (JSON, `sidecar_schema` `api-pilot-sample-sidecar-v1`) agrees with the manifest on sample id, provider, batch, sample path, hash, bytes and records, the batch hashes, endpoint template, license SPDX, attribution and the per-record fields, and has a non-empty `statements` list | `PROVENANCE_DISAGREES_WITH_SIDECAR`, `BAD_SIDECAR`, `MISSING_FIELD` |
+| The sample and its sidecar exist and are registered; any other file under `datasets/samples/` is unregistered | `MISSING_FILE`, `UNREGISTERED_SAMPLE_FILE` |
+
+Each per-record `retrieved_at` and `raw_body_sha256` live in `provenance.records` because one sample holds several responses. `check_provenance` applies this per-record form only to this kind and keeps the single-value form for every other `LIVE_API` record. The rules check recorded keys and known values, so a release written in a form the manifest does not record is not detectable. The default validation never reads the ignored cache: the raw body hashes are recorded for traceability, and verifying them needs the cache.
+
+## Acquisition destination (Phase 3C preparation)
+
+- A route may carry `acquisition_destination` with `kind` `LOCAL_CACHE` or `S3`. No declaration means `S3`. Any other kind is `BAD_DESTINATION_KIND`.
+- `LOCAL_CACHE` needs a canonical `path` of the form `datasets/cache/<source>/<partition_label>/`. Absolute, `~`, backslash, empty, `.`, `..`, odd-character, and outside-cache paths are `BAD_LOCAL_PATH`. An `S3` destination carries no `path`, and `s3_raw_prefix` stays the separate future cloud destination.
+- `required_for_destination: S3` on `SP-RAW-BUCKET` means the bucket and Region block a source only when one of its active routes selects S3. No other shared prerequisite may carry the field. Local data keeps `SP-PERSONAL-DATA-POSITION` and the other prerequisites.
+- A destination not yet `DECIDED` is a route blocker.
+- `proposed_first_execution_profile` must be `PROPOSED`. `deferred_downstream_requirements` lists facts for later stages that are not prerequisites of retrieval, such as the JDK entity-expansion property. `observed_downloaded_size` and `integrity.local_sha256` stay `PENDING_ACQUISITION` and never block.
+
+## DBLP downloader, code present and not authorized (Phase 3D)
+
+`datasets/scripts/acquire_dblp.py` is downloader code for exactly one route, DBLP `bulk_extract` into the ignored local cache. **Code present is not authorization.** Phase 3D kept `stage.acquisition_execution: NOT_IMPLEMENTED` with zero authorized limits and `retrieval.status: CODE_PRESENT_NOT_AUTHORIZED`. Phase 3E records the human's work order as the limited authorization for ONE acquisition: the stage is `IMPLEMENTED` with `network_requests: 8` and `payload_bytes: 1107094320`, while `retrieval.status` stays `CODE_PRESENT_NOT_AUTHORIZED` until every readiness gate truthfully clears. The validator accepts that status, still rejects an `APPROVED` profile (the profile stays `PROPOSED`, and acceptance is recorded under `proposed_limits` and the work-order record), and still rejects nonzero stage limits while execution is `NOT_IMPLEMENTED`. Stage limits alone make no route `READY`. In the Phase 3E supplement the DBLP route's `retrieval.status` moved to `IMPLEMENTED` because every other gate then computed clear, and the route computes `READY`. That is still not an official code-reviewer APPROVE, which the human work order requires before the single execution.
+
+- The default is a local dry run that prints the destination, the four fixed objects, the bounds, and every reason execution would be refused. It makes no request and writes nothing.
+- Objects come from `proposed_first_execution_profile.fixed_objects` in the manifest. No command-line URL exists. Their sizes, MD5 values, and ETag are HUMAN-SUPPLIED CURSOR ADVISORY values. They are expectations compared against received bytes and are never recorded as observations.
+- `--execute --work-order datasets/acquisition-orders/<name>.yaml` refuses before building any transport unless the DBLP `bulk_extract` route computes `READY` through the same readiness logic as the validator, the stage limits are positive, the work-order record is valid, and the working-tree `.gitignore` carries `/datasets/cache/`.
+- Bounds in code: host `drops.dagstuhl.de` over HTTPS with certificate verification, no redirect followed, no retry, no resume, at most 4 HEAD and 4 GET attempts (every attempt counts, failed ones included), every received body byte counted against a per-object cap and the cumulative cap 1107094320, no decompression. A refused response body is read for at most 4096 bytes and counted.
+- **What a body byte is.** The limits count application-level HTTP body bytes returned by read calls. They do not count TCP or TLS wire traffic, request or response headers, chunked-encoding framing, or any transport-layer overhead.
+- **Read sizes.** Before every body read the downloader computes the allowance as the smaller of the object's remaining cap and the remaining cumulative cap, and asks for at most the smaller of that allowance and 65536 bytes. It never asks for more than the allowance, so received bytes never exceed either cap, and it makes no read once the allowance is 0. A HEAD response is never read.
+- **Boundary rule.** At allowance 0 the end of the body cannot be confirmed by a read, and no probe read is made. The object is accepted only if the response declared a `Content-Length` and the received bytes equal it exactly, so that HTTP framing fixes the end. Otherwise the run fails with `OBJECT_CAP_REACHED` or `CUMULATIVE_CAP_REACHED`, keeps the `.part`, and is never `COMPLETE`. A response with no declared length therefore completes only if its end arrives before the allowance is used up.
+- **Read failures.** Bytes carried by a failing read (for example `http.client.IncompleteRead.partial`) are counted against the budget and written to the `.part` within the allowance, then the run fails as `INCOMPLETE_BODY` or `TRANSPORT_ERROR_MID_BODY`.
+- **Run ID.** Each execution draws one 128-bit random value from the operating system and names the run `dblp-run-<32 lowercase hex>`. The record states `run_id_scheme: random-128bit-hex-v1`. The ID holds no timestamp, so independent runs in the same second differ. `started_at` and `finished_at` are separate metadata. The same ID names the result file and the final stdout line. It is local to this downloader and is not a core contract or a shared ID system.
+- The gzip streams in reads of at most 64 KiB into one `.part` file and is renamed, not copied, after the size, the published MD5, and the sidecar MD5 agree. A failure keeps the `.part`. An existing `.part`, an unverified final file, a link, or a non-file refuses the run before the network. A verified final file is reused without a request.
+- The ETag is a change token only. SHA-256, sizes, timestamps, status codes, request counts, and the ETag seen are written to `acquisition-result-<run_id>.json` beside the cache, only from bytes actually held. A record from a non-real transport carries `evidence_class: FAKE_TRANSPORT_TEST_NOT_ACQUISITION_EVIDENCE`.
+- Network access goes through an injectable transport object. The only real one is `datasets/scripts/dblp_http_transport.py`, imported by `acquire_dblp.build_real_transport()` after every gate passes. Its response exposes `read(n)` only. Tests exercise it only with `http.client` and `ssl` mocked and socket creation patched to raise, and never open a connection.
+
+### Execution work-order record
+
+A human records this YAML file, after which the downloader may run once the route is `READY`. Phase 3E records `datasets/acquisition-orders/dblp-2026-10-03.yaml`, issued through the human's submitted work order, citing `docs/agent-runs/phase-03/phase-3e/00-work-order.txt` by sha256. The record does not make the route `READY`, and the downloader still refuses until every gate clears.
+
+```yaml
+order_schema_version: dblp-acquisition-order-v1
+order_id: <3 to 64 characters of letters, digits, and _ . ->
+source: dblp
+mode: bulk_extract
+release_id: "10.4230/dblp.xml.2026-10-03"
+destination: datasets/cache/dblp/2026-10-03/
+issued_by: human
+order_status: ISSUED
+authorized:
+  max_head_requests: <1 to 4>
+  max_get_requests: <1 to 4>
+  max_body_bytes: <1 to 1107094320>
+authorization_evidence:
+  path: docs/agent-runs/<a record of the human order, not under phase-3a, 3b, 3c, or 3d>
+  sha256: <sha256 of that file>
+```
+
+Every bound must be within the profile and within `stage.authorized_limits` (requests, and `payload_bytes` for the body bytes). The check is structural: it cannot prove a human wrote the record, so review of the diff stays the control.
+
+## Phase 3E closure: recorded acquisition and the consumed order
+
+The Phase 3E closure (offline, `docs/agent-runs/phase-03/phase-3e-closure/00-work-order.txt`) records the completed DBLP run and retires its authorization.
+
+- **Artifacts.** `datasets.dblp.locally_acquired_artifacts` lists four source objects: the gzip, its MD5 sidecar, the versioned DTD, and the DTD's MD5 sidecar. Each carries `artifact_id`, `local_path` under the ignored cache, `byte_size`, `file_sha256` (a locally computed SHA-256), `retrieved_at` (the recorded GET `attempted_at`), `upstream_url`, `upstream_version`, `order_id`, `run_id`, `evidence_kind: LOCALLY_ACQUIRED_BYTES`, `retrieval_evidence` (the archived result record) and `retrieval_evidence_sha256`. The gzip and the DTD also carry `publisher_md5`, `local_md5_computed_in_run` and `md5_agreement`, kept apart from the SHA-256. `release_id` is the pinned acquisition, a field the provenance rule requires, and `release_id_meaning` says so. The DTD keeps its own `upstream_version` (2023-06-28) and is not labelled as the 2026-10-03 release.
+- **Result file.** `acquisition-result-<run_id>.json` in the cache is local result metadata written by the downloader. Its archived byte-identical copy is the retrieval evidence. It is not a source artifact and is not listed as one, and its bytes do not count toward the artifact total the validator compares with `stage.authorized_limits.payload_bytes`.
+- **Sizes.** The gzip is 1107081001 bytes. The aggregate body bytes received (1107094224) also cover both sidecars and the DTD, and are a different number. `observed_downloaded_size` and `retrieval_date` are `OBSERVED_LOCALLY`, and `integrity.local_sha256` is `COMPUTED_LOCALLY`, all tied to the gzip artifact. The gzip SHA-256 comes from the downloader result record and the independent post-run check. The closure did not recompute it.
+- **Not measured.** Schema content, record count, DOI coverage, linkage yield and parser compatibility remain unverified. `real_samples` holds the derived DBLP prefix subset and, since Phase 3H stage B, two minimized API samples (see the real-sample rules and the API capture batches section), none of which measures these, and `validation_commands` stay `NOT_YET_RUN`.
+- **Order states.** `order_status: ISSUED` is the only execution-eligible state. `CONSUMED` is a terminal record state for an order whose run completed. The downloader's `load_work_order` requires exactly `ISSUED`, so it refuses `CONSUMED` (and any other value) before a transport is built. `validate_manifest.py` does not read order records. The closed order keeps its original text, ceilings and `authorization_evidence`, and gains a `closure` block linking the order id, run id, result evidence and the pre-closure order bytes.
+- **Reopened prerequisite.** `SP-ACQUISITION-WORK-ORDER` is `OPEN`, scope kept. A SATISFIED value means a current, unconsumed execution work order exists. Open, it blocks the DBLP route (and, as a shared prerequisite, every other source), so `acquisition_readiness.declared` for DBLP is `BLOCKED`. `SP-EXECUTION-PATH`, `SP-PERSONAL-DATA-POSITION`, `DEC-2` and the licensing records are unchanged.
+- **Historical ceilings.** `stage.acquisition_execution: IMPLEMENTED` and the limits 8 requests and 1107094320 bytes are kept only because the validator compares the retained artifact bytes with `payload_bytes`, and zeroing it would invalidate them. They are not reusable permission. A future transfer needs a new human work order, a new order record with `order_status: ISSUED`, the prerequisite set back to `SATISFIED` by a human-authorized change, a READY route, and an official code-reviewer APPROVE.
+- **Disclosure, preserved.** In the result record, request seq 3 has `attempted_at` 2026-11-02T01:47:00Z while seq 4 has 2026-11-02T01:46:59Z. The cause is not established, and raw timestamps are not rewritten.
+- **Activity, separate by authorization.** The Phase 3E downloader run made 4 HEAD and 4 GET requests. The orchestrator separately made 2 metadata HEAD requests under the supplementary order, so aggregate activity was 6 HEAD and 4 GET.
+
+## API capture batches
+
+Added for the Phase 3H pilot. The optional top-level list `api_capture_batches` records a live-API batch as its own record class. It is separate from `real_samples`, from bulk releases, from the DBLP acquisition order and from `stage.authorized_limits`. If the key is absent nothing is checked. If present it must be a list of mappings, and `check_api_capture_batches` in `validate_manifest.py` applies these rules to each one. All are structural: none grants authorization, none changes readiness.
+
+| Field | Rule |
+|---|---|
+| `id` | `api-pilot-YYYY-MM-DD-bN`, unique |
+| `mode` | exactly `LIVE_API` |
+| `batch_state` | `PLANNED` or `EXECUTED`. This key is deliberately not `status`, so the status vocabulary above does not apply. `EXECUTED` needs `batch_record` (`path` under `datasets/cache/api-pilot/` and a 64-hex `sha256`), and `PLANNED` must not have one |
+| `dblp_derived`, `bulk_extract_batch`, `counts_as_dblp_acquisition_traffic`, `counts_against_stage_authorized_limits`, `counts_as_real_linkage_yield` | all required and all exactly `false` |
+| `order`, `policy`, `work_order` | `path` plus `sha256`. The order lives under `datasets/acquisition-orders/` and is not the DBLP order. The policy lives under `datasets/sampling-policy/`. The work order is under `docs/agent-runs/`. Each sha256 must equal the file on disk |
+| `input` | `sample_id` of a registered real sample, and `max_dois` from 1 to 10 |
+| `providers` | only `openalex` (host `api.openalex.org`) and `crossref` (host `api.crossref.org`). Each has `host`, an https `endpoint_template` on that host, a non-empty `select` list that names no forbidden field, and `planned_requests`. A provider named `orcid`, or any other name, is rejected |
+| `bounds` | positive integers within the work-order ceilings: `max_get_attempts` at most 22, `max_body_bytes_per_request` at most 1,048,576, `max_cumulative_body_bytes` at most 23,068,672, and `planned_get_attempts` equal to the providers' planned requests. `min_seconds_between_request_starts` at least 1.0, finite `connect_timeout_seconds` and `read_timeout_seconds` up to 300, `sequential` true, `follow_redirects` false, `pagination` false, `retries` 0, and a `unit` statement |
+| `execution` | REQUIRED on every `EXECUTED` batch (Phase 3I, reviewer finding F1: `API_BATCH_EXECUTION_MISSING` when absent, and nothing is invented for a batch that lacks it), forbidden on a `PLANNED` one (`API_BATCH_BAD_STATE`), and also required by any real sample that names the batch. Holds `started_at` and `finished_at` (UTC), `consumed_state` `CONSUMED`, `get_attempts` (at most 22), `cumulative_body_bytes` (at most 23,068,672), the `script_sha256`, `transport_sha256` and `requests_jsonl_sha256` of the run, a `body_bytes_unit`, and `providers`: for `openalex` and `crossref` a `state` (`COMPLETE` or `STOPPED`) with `planned` (equal to the provider's `planned_requests`), `attempted`, `ok_recorded`, `no_match`, `skipped` (attempted equals recorded plus no-match plus one stopping attempt when `STOPPED`, and attempted plus skipped equals planned), and `stopped_by` (`outcome`, `seq`) only when `STOPPED`; for `orcid`, `state: BLOCKED` and `attempted: 0`. The provider attempts must add up to `get_attempts`. Errors: `API_BATCH_EXECUTION_INCONSISTENT` and the other `API_BATCH_*` codes |
+| `orcid` | `state` must be `BLOCKED` with a `reason`, and no requests |
+| Release attribution | no key containing `release` or `snapshot` and no value naming a recorded bulk release identifier, a partition label, or `snapshot=`, at any depth |
+| `statements` | a non-empty list of distinctness statements |
+
+Error codes are `API_BATCH_*`: `RELEASE_ATTRIBUTION`, `BOUND_MISSING`, `BOUND_OVER_CEILING`, `BOUND_MISMATCH`, `ORCID_REQUESTED`, `ORCID_NOT_BLOCKED`, `BAD_HOST`, `BAD_PROVIDER`, `FORBIDDEN_FIELD`, `DBLP_DERIVED`, `BAD_LABEL`, `BAD_MODE`, `BAD_STATE`, `BAD_ID`, `HASH_MISMATCH`, `UNREGISTERED_INPUT`, `UNKNOWN_KEY`, `DUPLICATE_ID`, `EXECUTION_INCONSISTENT`, `EXECUTION_MISSING`. The rules check recorded keys and known values, so a release written in a form the manifest does not record is not detectable.
+
+Recorded state of `api-pilot-2026-11-02-b1`: `batch_state: EXECUTED`, `consumed_state: CONSUMED`, 7 GET attempts, 33,993 application-level body bytes. OpenAlex `COMPLETE` (5 of 5). Crossref `STOPPED` at `HTTP_429` (seq 7) after 1 of 5. ORCID `BLOCKED`, 0 attempts. The `batch_record.sha256` is the hash of `datasets/cache/api-pilot/api-pilot-2026-11-02-b1/batch-record.json`, which lives in the git-ignored cache and is also listed in `docs/agent-runs/phase-03/phase-3h-enrichment/07-batch-hashes.sha256`. The validator checks that value's form only (`verify=False`) and never opens the cache, and the default tests do not read the record either. An `EXECUTED` batch records a consumed one-off run. It is not reusable permission: a second batch needs a new human work order and a new order record, `stage.authorized_limits` and every route's readiness are unchanged, and `SP-ACQUISITION-WORK-ORDER` stays open.
+
+`human_decisions.DEC-3-ORCID-SAMPLE-ROUTE` keeps the status `PENDING` and gains a `scoped_choice` record: a small anonymous or public-API ORCID pilot for this non-commercial course project, not the annual public-file route, not blanket approval of every ORCID operation, and `access_state: BLOCKED` until the exact anonymous endpoint and terms are confirmed from an official ORCID page. No new status is added, and no readiness blocker is cleared.
+
+## ORCID CSV lookups (Phase 3I)
+
+The optional top-level list `orcid_csv_lookups` records the ONE authorized public ORCID CSV-search lookup (human work order `docs/agent-runs/phase-03/phase-3i-closure/00-work-order.txt`, section 5) as its own record class. It is NOT an `api_capture_batches` entry, because those keep ORCID `BLOCKED` with 0 attempts, and it is separate from `real_samples`, bulk releases, the consumed DBLP order, the consumed Phase 3H batch (its unused requests are not reusable permission) and `stage.authorized_limits`. If the key is absent nothing is checked. If present it must be a list of at most ONE mapping, and `check_orcid_csv_lookups` applies these structural rules, none of which grants authorization or changes readiness:
+
+| Field | Rule |
+|---|---|
+| `id` | `orcid-csv-YYYY-MM-DD-bN`, unique; a second record is `ORCID_LOOKUP_SECOND_REQUEST` |
+| `mode`, `source` | exactly `LIVE_API` and `orcid` |
+| `lookup_state` | `PLANNED` or `EXECUTED` (deliberately not `status`). `EXECUTED` needs a `batch_record` (`path` under `datasets/cache/orcid-csv/`, 64-hex `sha256`) and an `execution` outcome; `PLANNED` has neither |
+| `orcid_id` | exactly `0000-0002-3950-3209` (`ORCID_LOOKUP_OTHER_ID` otherwise) |
+| `dblp_derived`, `bulk_extract_batch`, `counts_as_dblp_acquisition_traffic`, `counts_against_stage_authorized_limits`, `counts_as_real_linkage_yield`, `is_authenticated_identity`, `is_researcher_match_verdict` | all required and exactly `false` |
+| `order`, `policy`, `work_order` | `path` plus `sha256`, each equal to the file on disk (`ORCID_LOOKUP_HASH_MISMATCH`); missing hash is `MALFORMED_INTEGRITY`; the order cannot be the DBLP or Phase 3H order (`ORCID_LOOKUP_BAD_ORDER`) |
+| `input` | `sample_id` `dblp-real-prefix-subset-v2` (a registered sample) and a `role` |
+| `request` | `GET`, host `pub.orcid.org` (`ORCID_LOOKUP_BAD_HOST`), port 443, path `/v3.0/csv-search/`, `params` exactly `q` = `orcid:0000-0002-3950-3209` (`ORCID_LOOKUP_BAD_QUERY` for a name or affiliation query, `ORCID_LOOKUP_OTHER_ID` for another iD), `rows` = `"1"` (`ORCID_LOOKUP_ROWS`), `fl` = `orcid,given-names,family-name` (`ORCID_LOOKUP_EXTRA_FIELDS`), `url` equal to the one documented URL, `headers` exactly `Accept: text/csv`, `Accept-Encoding: identity` and the generic User-Agent; any Authorization, Cookie, token or key header or field is `ORCID_LOOKUP_CREDENTIALS`; `encoding_choice` states the literal `:` and `,` decision |
+| `bounds` | `max_get_attempts` exactly 1 (`ORCID_LOOKUP_SECOND_REQUEST`), `max_body_bytes` at most 262,144 (`ORCID_LOOKUP_OVER_CEILING`), finite timeouts up to 300 s, `follow_redirects`, `pagination`, `credentials` and `cookies` false, `retries` 0, a `unit` stating application-level body bytes |
+| `terms` | `caching_clause_found: false`, with `covered` and `note` stating the terms and that NO caching or storage clause was found |
+| `documentation_gaps`, `statements` | non-empty lists. The gaps carry the three undocumented points of the request |
+| Release attribution | no key containing `release` or `snapshot` and no value naming a bulk release identifier or `snapshot=` (`ORCID_LOOKUP_RELEASE_ATTRIBUTION`) |
+| `execution` (EXECUTED only) | UTC `started_at`/`finished_at`, `consumed_state: CONSUMED`, `get_attempts` exactly 1, `body_bytes` within the ceiling, an `outcome` from the fixed list, three 64-hex hashes, a `body_bytes_unit`; absence is `ORCID_LOOKUP_EXECUTION_MISSING`. Optional observed keys (3I-DATASET-2): `raw_body_sha256` (64-hex), `raw_body_byte_length` (equal to `body_bytes`), `http_status` (integer), `content_type`, and `format_observed` (`header_row_present` bool, `column_count` and `data_rows` ints); wrong forms are `ORCID_LOOKUP_BAD_STATE` or `MALFORMED_INTEGRITY` |
+
+Recorded state of `orcid-csv-2026-11-02-b1`: `lookup_state: EXECUTED`, `consumed_state: CONSUMED`, 1 GET attempt, 63 body bytes, `OK_RECORDED`, HTTP 200, `text/csv;charset=UTF-8`, header row present, 1 data row, 3 columns. `batch_record.sha256` is `e983428fd489c496dad9f52aecb46731faac47bafa2943a6930374761af417a4`, the hash of `datasets/cache/orcid-csv/orcid-csv-2026-11-02-b1/batch-record.json` in the git-ignored cache (listed in `docs/agent-runs/phase-03/phase-3i-closure/09-batch-hashes.sha256`); the validator checks its form only. `DEC-3-ORCID-SAMPLE-ROUTE` keeps status `PENDING`; its statement and `scoped_choice.single_lookup` record that one public-CSV lookup was run for the single iD, and its `access_state` stays `BLOCKED` for every other ORCID request (one observation does not confirm ORCID access). No route is READY and no prerequisite is cleared.
+
+### ORCID CSV lookup sample (`sample_kind: LIVE_API_ORCID_CSV_LOOKUP_SAMPLE`)
+
+The exact response bytes of the one lookup are a `real_samples` entry. `check_orcid_sample` applies these structural rules (none grants authorization):
+
+| Field | Rule |
+|---|---|
+| `sample_kind`, `label` | `LIVE_API_ORCID_CSV_LOOKUP_SAMPLE` and `REAL_ORCID_CSV_LOOKUP_SAMPLE`. A file under `datasets/samples/orcid-csv/`, or that label, with another kind is `ORCID_SAMPLE_MISLABELLED`; an unregistered file there is `UNREGISTERED_SAMPLE_FILE` |
+| flags | `synthetic`, `representative`, `counts_as_real_linkage`, `counts_as_acquisition_traffic`, `is_authenticated_identity`, `is_researcher_match_verdict` and `dblp_derived` all exactly `false` (`ORCID_SAMPLE_MISLABELLED`, `ORCID_SAMPLE_DBLP_DERIVED`); `source` `orcid`, `acquisition_mode` `LIVE_API`, `classification` `REAL_SOURCE_SAMPLE` |
+| lookup | `provenance.lookup_id` names an `orcid_csv_lookups` record that is `EXECUTED` with outcome `OK_RECORDED` (`REAL_SAMPLE_BEFORE_EXECUTION` otherwise); batch-record, order, policy, script, transport, requests-record and body hashes, body length, status, content type and URL must equal that record (`ORCID_SAMPLE_DISAGREES_WITH_LOOKUP`) |
+| bytes | `sample_sha256` equals `raw_body_sha256` equals the file hash, `sample_bytes` equals `raw_body_byte_length` equals the file size (`ORCID_SAMPLE_HASH_MISMATCH`); an empty file is `EMPTY_REAL_SAMPLE` |
+| content | header exactly `orcid,given-names,family-name` and exactly one data row of three cells for `0000-0002-3950-3209`: more or different fields is `ORCID_SAMPLE_EXTRA_FIELDS`, more rows `ORCID_SAMPLE_ROWS`, another iD `ORCID_SAMPLE_OTHER_ID`, other defects `ORCID_SAMPLE_BAD_CSV` |
+| release attribution | no key containing `release` or `snapshot` and no value naming a recorded release, in the entry or the sidecar (`ORCID_SAMPLE_RELEASE_ATTRIBUTION`) |
+| sidecar | JSON, `sidecar_schema` `orcid-csv-lookup-sidecar-v1`, the labels and false flags above, a `HUMAN_WORK_ORDER` `authorization`, non-empty `statements`, and every provenance value in agreement (`PROVENANCE_DISAGREES_WITH_SIDECAR`) |
+| `redistribution_review` | `DECIDED`, with evidence citing the human work order section 5 |
+
+Its terms basis is descriptive (`license_spdx: NOASSERTION`): the ORCID public client terms, with no caching or storage clause found.

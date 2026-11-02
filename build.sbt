@@ -52,7 +52,9 @@ lazy val testedProject = commonSettings ++ Seq(
 // modules/core is one logical module with two build variants. Both use this dependency list, and
 // only the Scala suffix differs.
 lazy val coreDependencies = Seq(
-  libraryDependencies += "com.lihaoyi" %% "upickle" % ledger.value("upickle")
+  libraryDependencies += "com.lihaoyi" %% "upickle" % ledger.value("upickle"),
+  // A Java artifact with no Scala suffix, so both variants resolve the same jar.
+  libraryDependencies += "com.typesafe" % "config" % ledger.value("typesafeConfig")
 )
 
 // Both variants read the shared roots plus their own version-specific root, and nothing else. A

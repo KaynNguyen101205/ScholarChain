@@ -1,0 +1,49 @@
+...................................................................................................F............................................................................................................................................................................................................................................................................................................................F...............................................................................................................................................................F..........................................................
+======================================================================
+FAIL: test_the_scripts_directory_holds_only_python (test_cli_and_offline.NetworkInspection.test_the_scripts_directory_holds_only_python)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_cli_and_offline.py", line 131, in test_the_scripts_directory_holds_only_python
+    self.assertEqual([], extras)
+AssertionError: Lists differ: [] != ['__pycache__']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'__pycache__'
+
+- []
++ ['__pycache__']
+
+======================================================================
+FAIL: test_a_symlink_into_the_acquisition_cache_is_refused (test_sample_dblp.OutputsAndLimits.test_a_symlink_into_the_acquisition_cache_is_refused)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/lib/python3.12/tempfile.py", line 1089, in cleanup
+    self._rmtree(self.name, ignore_errors=self._ignore_cleanup_errors)
+  File "/usr/lib/python3.12/tempfile.py", line 1069, in _rmtree
+    _rmtree(name, onexc=onexc)
+  File "/usr/lib/python3.12/shutil.py", line 785, in rmtree
+    _rmtree_safe_fd(fd, path, onexc)
+  File "/usr/lib/python3.12/shutil.py", line 686, in _rmtree_safe_fd
+    _rmtree_safe_fd(dirfd, fullname, onexc)
+  File "/usr/lib/python3.12/shutil.py", line 679, in _rmtree_safe_fd
+    dirfd = os.open(entry.name, os.O_RDONLY | os.O_NONBLOCK, dir_fd=topfd)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_sample_dblp.py", line 40, in guarded
+    raise AssertionError(f"the default suite must not touch the real cache: {text}")
+AssertionError: the default suite must not touch the real cache: cache
+
+======================================================================
+FAIL: test_a_stage_that_is_not_implemented_is_printed_as_such (test_supplement_regressions.PlannerStates.test_a_stage_that_is_not_implemented_is_printed_as_such)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_supplement_regressions.py", line 712, in test_a_stage_that_is_not_implemented_is_printed_as_such
+    self.assertEqual(0, code, err)
+AssertionError: 0 != 1 : ERROR: the manifest is structurally invalid, so no plan is printed.
+  [REAL_SAMPLE_BEFORE_EXECUTION] real_samples[0]: a real sample needs an acquisition that can have made it
+
+
+----------------------------------------------------------------------
+Ran 635 tests in 65.648s
+
+FAILED (failures=3)

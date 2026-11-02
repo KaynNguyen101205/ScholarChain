@@ -1,0 +1,146 @@
+{
+  "attribution": "Metadata from dblp computer science bibliography (https://dblp.org), release 2026-10-03, DOI 10.4230/dblp.xml.2026-10-03. Attribution is not required by the license; a link is requested.",
+  "derived_bundle": {
+    "bytes": 75736,
+    "records_in_bundle": 100,
+    "sha256": "1acdb2718739299e7a2ae00395564e751c568cac6a76b2f442f572b871e02ac8"
+  },
+  "distinct_from": "datasets/samples/fixtures (synthetic)",
+  "handling": {
+    "dropped_fields": "all other DBLP fields and attributes, for example pages, volume, number, mdate, crossref",
+    "dtd_validation": "not performed: expat is non-validating and the DTD was used only to resolve entities",
+    "entities": "Character entities were expanded by expat using the held DTD (for example &eacute; became the character) and are written as UTF-8 text or the five XML escapes.",
+    "kept_fields": [
+      "key attribute",
+      "author (with orcid attribute when present)",
+      "title",
+      "year",
+      "journal",
+      "booktitle",
+      "ee"
+    ],
+    "reserialization": "Each record is rebuilt from parsed values and serialized by xml.etree.ElementTree as UTF-8 with indentation whitespace between elements. It is NOT a byte-identical extraction from the dump.",
+    "root_element": "dblp-real-sample is a wrapper chosen here; it is not a DBLP element",
+    "titles": "Title text is the concatenation of all character data inside <title>; inline markup (<i>, <sub>, <sup>, <tt>) is stripped."
+  },
+  "label": "REAL_DBLP_SUBSET",
+  "license": {
+    "basis": "datasets/LICENSES.md (DBLP section)",
+    "name": "CC0 1.0 Universal Public Domain Dedication",
+    "spdx": "CC0-1.0"
+  },
+  "sample": {
+    "bytes": 3513,
+    "path": "datasets/samples/dblp-real/dblp-real-sample.xml",
+    "record_index": [
+      {
+        "key": "conf/dac/DuanWLL0ZM22",
+        "rank": "0002e76d9efdddd729ac817e3cb94865a60275b74312db78aad625aff7cd23ba",
+        "rank_position": 1,
+        "stratum": "inproceedings/doi_url_present"
+      },
+      {
+        "key": "conf/dac/ChiangV83",
+        "rank": "002d154684e5e8fa5fd9b902711b44b127ce06297987b3a42d78884cfd43ca5c",
+        "rank_position": 1,
+        "stratum": "inproceedings/doi_url_absent"
+      },
+      {
+        "key": "conf/igarss/ChenHW17",
+        "rank": "0003b330b257b1feef80c7edb9b61651cede58ad5b479f40112c5caf7b9665f2",
+        "rank_position": 2,
+        "stratum": "inproceedings/doi_url_present"
+      },
+      {
+        "key": "conf/dac/Pangre88",
+        "rank": "00e79edc850f171f79188300b759e594fc54949a80d39a818e577e764c92be00",
+        "rank_position": 2,
+        "stratum": "inproceedings/doi_url_absent"
+      },
+      {
+        "key": "conf/igarss/MatsudaAS02",
+        "rank": "00044b2090fb2f9e7fd53de867c3d38dae6d3a3bb57a012a773526d36e4467ba",
+        "rank_position": 3,
+        "stratum": "inproceedings/doi_url_present"
+      },
+      {
+        "key": "conf/dac/Ruehli81",
+        "rank": "010883db024c5b0472fb0541174d6b011f36bab056f9e485d8c39d70664692c6",
+        "rank_position": 3,
+        "stratum": "inproceedings/doi_url_absent"
+      },
+      {
+        "key": "conf/igarss/TangYZLY07",
+        "rank": "0005f83f9d8bf71dfd803f8c4f3fd749ce1f6dc170b46fd7311e3f2ca4968c9a",
+        "rank_position": 4,
+        "stratum": "inproceedings/doi_url_present"
+      },
+      {
+        "key": "conf/dac/Shenkman73",
+        "rank": "015b799957ebd97048de088f865f69a10ea4f2762d0502bb14b6315bfdaeab09",
+        "rank_position": 4,
+        "stratum": "inproceedings/doi_url_absent"
+      },
+      {
+        "key": "conf/dac/Vasudevan05",
+        "rank": "000a8236b2e0e56322587a3d7537380656515052cd374eeeb85d14905d2996ae",
+        "rank_position": 5,
+        "stratum": "inproceedings/doi_url_present"
+      },
+      {
+        "key": "conf/dac/Gianfagna78",
+        "rank": "0169b4ea9d6b31574f6df30e3f6a19a6400663e69fc02ae402d9106b31221b04",
+        "rank_position": 5,
+        "stratum": "inproceedings/doi_url_absent"
+      }
+    ],
+    "records": 10,
+    "sha256": "93917f5d48e8355e7e6448ccaf649a227d14e0a7630dffb0053d4466094bc2a4"
+  },
+  "schema": "dblp-real-sample-meta-v1",
+  "selection_policy": {
+    "export": {
+      "order": "round-robin by rank position across strata, a record is added only if it fits the count and byte caps",
+      "per_stratum": 5
+    },
+    "policy_version": "dblp-prefix-sample-v2",
+    "prefix_statement": "Records come from a bounded source-order prefix of the dump. They are not a representative statistical estimate of the corpus.",
+    "selection": {
+      "byline_rule": "all <author> elements in order with exact text and orcid attribute; never truncated",
+      "doi_url_prefix": "https://doi.org/",
+      "doi_url_rule": "a direct <ee> child whose text starts with the case-sensitive prefix and has at least one more character; no trimming, no lookup",
+      "eligible_kinds": [
+        "article",
+        "inproceedings"
+      ],
+      "per_stratum_quota": 50,
+      "rank_framing": "sha256(be32(len(u8(policy_version))) + u8(policy_version) + be32(len(u8(release))) + u8(release) + be32(len(u8(key))) + u8(key)); ascending by digest bytes",
+      "redistribution": "none: an underfilled stratum stays underfilled and is reported",
+      "skip_reasons": [
+        "RECORD_BYTES_LIMIT",
+        "TOO_MANY_ELEMENTS",
+        "DEPTH_LIMIT",
+        "NO_KEY",
+        "TOO_MANY_AUTHORS",
+        "NO_AUTHORS",
+        "EMPTY_AUTHOR_NAME",
+        "DUPLICATE_KEY"
+      ],
+      "strata": [
+        "article/doi_url_present",
+        "article/doi_url_absent",
+        "inproceedings/doi_url_present",
+        "inproceedings/doi_url_absent"
+      ],
+      "tie_break": "ascending UTF-8 bytes of the DBLP key",
+      "title_rule": "all character data inside <title> concatenated in document order; inline markup stripped, nothing added"
+    }
+  },
+  "source": {
+    "local_path": "datasets/cache/dblp/2026-10-03/dblp-2026-10-03.xml.gz",
+    "manifest_artifact_id": "dblp-gzip",
+    "release": "2026-10-03",
+    "sha256_recorded_in_manifest": "20e45961bec5610dc07b8e932ccd27a2387534cfa12c92a24289fe873aebe969"
+  },
+  "synthetic": false
+}

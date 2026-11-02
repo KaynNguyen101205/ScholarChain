@@ -1,0 +1,175 @@
+Perform a bounded Phase 3F stabilization follow-up. Preserve the original
+APPROVE verdict and historical gate evidence. This is not Phase 3 acceptance.
+
+A final gate already having passed does not prohibit repairing a verified
+finding. A changed snapshot requires appropriate new validation and review.
+
+1. Preflight and all findings
+
+Verify branch, full HEAD, staged/unstaged/untracked state and controlled-file
+differences. Preserve all existing work.
+
+Read the complete 13-code-reviewer-report-approve.md and relevant source.
+Create a concise disposition table for ALL 11 findings, with paths, evidence,
+decision and owner. Do not silently waive the eight findings omitted from the
+summary. Do not fix cosmetic findings merely to reach zero findings.
+
+Use existing repository ownership and delegate implementation accordingly.
+The orchestrator assembles docs/agent-runs/** evidence.
+Do not modify controlled files.
+
+2. Authorized configuration corrections — domain-engineer
+
+F1:
+Reject quoted literal dotted keys that are not supported schema keys.
+Distinguish actual nested paths from literal key segments; do not validate by
+naively flattening both into the same dotted string.
+
+Add a regression for:
+"neptune.iamAuthEnabled" = false
+
+It must produce an actionable configuration error rather than being ignored.
+Test the legitimate nested form as well.
+
+F3:
+Accept integer -0 as numeric zero and serialize it canonically as 0.
+Document this value-based rule. Preserve the existing rejection of double
+negative zero unless a separate demonstrated defect requires reconsideration.
+Do not claim that lexical integer normalization is itself a correctness bug.
+
+Component-scoped configuration:
+Keep a versioned HOCON configuration format, but provide typed loading for
+the component being started. A Hadoop configuration must not require Neptune,
+LLM or retrieval settings.
+
+Retain a full application loader where useful. Validate required values for
+the selected component and preserve meaningful unknown-key detection.
+Do not implement jobs, services or cloud clients.
+
+Environment conventions:
+- Prefer documented SCHOLARCHAIN_* names.
+- Preserve explicitly supported existing aliases as compatibility fallbacks.
+- Unset means absent.
+- An explicitly supplied empty/whitespace-only relevant value is an error.
+- Conflicting canonical and alias values are an error.
+- Do not log secret or sensitive values in error messages.
+
+Add meaningful precedence, blank-value, conflict and component-isolation tests.
+Do not invent production defaults for real buckets, endpoints or model IDs.
+
+3. Ownership decision
+
+Module-owned configuration examples/default resources remain under
+modules/core/**.
+
+Future deployment-level .conf files may live under
+infra/terraform/environments/<environment>/**, already owned by infra-engineer.
+Do not create those deployment profiles now.
+
+Do not create a new unowned config/ tree or invoke factory-engineer merely
+to record a path that is already covered. Report any actual existing ownership
+gap separately; no constitution change is authorized.
+
+4. Source-backed identifier and naming verification
+
+These sources were read externally by ChatGPT. Attribute them accordingly;
+do not invent local HTTP captures or claim a human personally read them.
+
+OpenAlex:
+https://help.openalex.org/data/authors/
+https://help.openalex.org/data/authors/disambiguation/
+
+Keep AnchorKey(OPENALEX, authorId) as a source anchor.
+Document and test author-specific normalization separately from work IDs.
+Do not invent a fixed numeric length unsupported by the source.
+Treat NULL/deleted author anchors as unresolved/non-person cases, not validated
+canonical researchers. Source-ID syntax alone does not establish identity.
+Do not add a new openalex: canonical-researcher wire scheme unnecessarily.
+
+ORCID:
+https://support.orcid.org/hc/en-us/articles/360006897674-Structure-of-the-ORCID-Identifier
+
+Compare the implementation with the documented MOD 11-2 algorithm.
+Use the official examples, including a check digit X, plus invalid-checksum
+cases. Distinguish syntactic/checksum validity from registry existence and
+identity verification. Repair only demonstrated mismatches.
+
+S3 Vectors:
+https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-buckets-naming.html
+https://docs.aws.amazon.com/AmazonS3/latest/userguide/s3-vectors-indexes.html
+
+Bucket names: 3–63 characters, lowercase letters/digits/hyphens, alphanumeric
+start/end.
+Index names: 3–63 characters, lowercase letters/digits/hyphens/dots,
+alphanumeric start/end.
+
+Use the distinct documented rules. Do not infer bucket rules solely from an
+ARN regex. Check existing validation; change it only where it disagrees.
+Add relevant boundary tests without making AWS requests.
+
+5. Assignment pin verification
+
+ChatGPT verified the upstream commit through the GitHub connector:
+a139f4a5bbd1a4b434bc017454526fd2482836a4
+
+README.md at that commit has Git blob SHA:
+d90b6665bda34378843fc689a60359a92d04a5c4
+
+Compare the existing local README bytes with:
+git hash-object --no-filters -- ~/cs441-reference/course-project/README.md
+
+This read-only operation does not require that directory to be a Git repository.
+Record a match or mismatch honestly. Do not initialize a repository, overwrite
+the reference file, clone, or claim that the local bytes match without checking.
+
+6. F9 and reproducibility
+
+Inspect the exact three docs/agent-runs dependencies and their purpose.
+Prepare the candidate Phase 3 file inventory, including required source,
+fixtures, manifests and evidence. Do not stage anything.
+
+A clone of current HEAD contains Phase 2, so do not confuse that with testing
+the complete candidate Phase 3 snapshot.
+
+If the required evidence files are included and the complete candidate snapshot
+is reproducible, document that dependency. Do not rewrite valid tests just
+because the files are currently untracked.
+
+If the complete snapshot still has an unintended local-only dependency,
+route the narrow repair to dataset-engineer and capture affected-test output.
+
+Keep the 484-test results labeled agent-reported with no archived transcript.
+Do not reconstruct output or rerun the suite solely to improve that label.
+
+7. Spark boundary decision
+
+Keep the core records immutable and independent of Spark dependencies.
+Record the plan for spark-engineer to use explicit Spark-compatible product
+DTOs/adapters in modules/spark/** when Phase 6 begins.
+
+Encoder compatibility remains untested. Do not implement that adapter layer
+or claim Spark/EMR compatibility in this follow-up.
+
+8. Final gate and review
+
+Preserve Scala 3 application code, Scala 2.12 Spark jobs and shared core source
+compiled/tested for both variants.
+
+Run targeted checks as needed during repair. Once the final changed snapshot
+is ready, run the required gate once:
+
+sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 check
+
+Capture raw output and before/after source hashes. Preserve failed runs if any.
+Do not repeat a green gate for report-only edits or to silence the known
+mtime false block. Do not edit hooks or the generated marker.
+
+Obtain official code-reviewer review of the final snapshot. Report the
+disposition of all 11 original findings and any new material findings.
+
+No dataset traffic, real-cache audit, dump reading/decompression, sampling,
+installation, MCP activation, AWS, Terraform, staging, commit or push.
+Keep the raw cache and consumed order unchanged.
+
+Do not create human acceptance or declare Phase 3 complete.
+Finish with the remaining Phase 3 requirements and the next bounded stage.

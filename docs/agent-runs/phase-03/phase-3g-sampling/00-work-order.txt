@@ -1,0 +1,61 @@
+Start Phase 3G: bounded offline DBLP sampling and representative legal samples.
+
+This submitted work order authorizes implementing the sampler and ONE bounded real-input execution after official code-reviewer approval. No acquisition or network access is authorized.
+
+1. Preflight and scope
+Verify branch, full HEAD, working-tree state and controlled-file differences. Preserve all existing evidence, source-cache bytes and the consumed order.
+Read current instructions, dataset-engineer ownership, the current sampling notes, manifest, acquired-artifact records and relevant frozen core contracts.
+Delegate datasets/** implementation to dataset-engineer. The orchestrator records docs/agent-runs/** evidence.
+Keep the current core snapshot unchanged. Carry the remaining cosmetic scaladoc note forward. Do not reopen accepted/deferred core findings.
+
+2. Ratified sampling policy
+Create a versioned prefix-sampling policy with these project bounds:
+- at most 20,000 completed top-level source records;
+- at most 16 MiB compressed bytes delivered by wrapped input reads;
+- at most 64 MiB decompressed XML bytes delivered to the parser;
+- 120 seconds wall-clock execution;
+- 512 MiB process address-space limit;
+- at most 200 distinct selected publication records;
+- at most 2.5 MiB for the generated sample/provenance bundle, including any duplicate payload retained in the tracked subset;
+- tracked real subset: at most 20 records and 64 KiB.
+Enforce read allowances before reads and output limits before writes. Do not describe these limits as physical disk-I/O limits.
+Eligible publication kinds are article and inproceedings. Preserve actual DBLP keys and complete author bylines. Do not invent missing source identifiers.
+Use four strata: publication kind x presence/absence of a DOI URL. Select at most 50 per stratum using a documented deterministic hash rank of the policy version, pinned release and DBLP key, with an explicit tie-break. This ranking is a sampling mechanism, not a replacement domain-ID formula.
+No automatic quota redistribution or budget increase. Underfilled strata are valid observations and must be reported. Skip oversized records explicitly; never truncate a byline to make a record fit.
+Document that the selection is from a bounded source-order prefix and is not a representative statistical estimate of the full corpus.
+
+3. Safe local implementation
+Use an available streaming XML parser. Do not install libraries or implement XML parsing with regular expressions.
+Read the held versioned DTD. Resolve the expected DTD reference only to that local file; reject other external resources and network resolution. Preserve character entities and mixed-content titles correctly.
+Bound record buffering and XML depth explicitly. Drop an incomplete final record when an input bound is reached. Distinguish a deliberate bounded stop from a genuine parse error.
+A wall-clock or memory abort must not publish a deterministic successful sample.
+Default invocation must not scan the dump or write sample output. Require an explicit sampling execution flag. Do not reuse or reopen the consumed acquisition authorization, and do not make network readiness READY.
+Put private derived output under: datasets/cache/derived/dblp/2026-10-03/
+Keep it separate from the original five-file acquisition cache. Never overwrite an existing different result silently. Do not build another general authorization framework.
+
+4. Fixtures, tests and pre-execution review
+Use small synthetic fixtures for: deterministic selection and quotas; missing fields and oversized records; character entities and mixed titles; input/output bounds and incomplete trailing records; attempted external resolution, with fail-hard network mocks.
+Run focused tests and give code-reviewer the sampler, policy, relevant diff and actual test output. Obtain APPROVE before the real-input execution.
+Do not start a broad mutation campaign or rerun unrelated Scala checks.
+
+5. One bounded execution and honest measurements
+Execute once against the held gzip after the required review passes. Do not run gzip -t, scan to EOF intentionally, retain decompressed full XML, retry automatically or enlarge the approved bounds.
+Record actual stop reason, completed records scanned by kind, eligible counts, selected counts by stratum, skipped-record reasons, bytes, duration and output hashes. Record the implementation/runtime versions needed for reproducibility.
+Measure DOI-URL availability separately for the scanned prefix and the selected sample. Document the exact DOI-URL recognition rule; do not perform DOI lookups.
+Report author-mention counts and candidate pair counts n*(n-1)/2 without materializing all pairs. These are not canonical-researcher graph edges.
+Keep these unmeasured: full-corpus record count and DOI coverage; actual cross-source linkage yield; Hadoop, Spark and EMR parser compatibility; full gzip integrity validation by this sampling run.
+Do not paste raw prefix contents into agent chat. Return compact measurements.
+
+6. Representative repository sample
+This order additionally authorizes preparing a small real CC0-derived DBLP subset under datasets/samples/** for review, within the limits above. It supersedes the earlier stages' synthetic-only restriction only for this small DBLP subset. It does not authorize staging, committing or publishing.
+Preserve existing synthetic fixtures and label the real sample distinctly. Include license attribution, source release, source artifact reference, selection policy and sample checksum.
+Use standalone well-formed XML where practical. Document any reserialization or entity expansion; do not claim byte-identical extraction or DTD validation unless actually established.
+Register real sample files through the existing manifest schema. Do not register derived samples as newly downloaded source artifacts or count them as additional acquisition traffic.
+Update only observed manifest/schema facts. Preserve historical acquisition limits and BLOCKED transfer authorization.
+
+7. Final verification and stopping point
+After sample registration, run the affected dataset checks and the final default dataset suite once, capturing raw output and snapshot evidence. Keep the suite independent of the real cache.
+Have code-reviewer review the new sample/provenance and final delta. If implementation changes after execution, preserve the exact code identity that produced the output; do not silently attribute it to newer code.
+Reuse the last Scala gate for unchanged Scala/build inputs. Preserve Java 17 and Scala compatibility requirements and the known Stop-hook mtime limitation. Do not run sbt merely to silence that block.
+No network, installation, MCP, AWS, Terraform, acquisition retries, cleanup, controlled-file changes, staging, commit or push.
+Report the bounded result, reviewer verdict, limitations and remaining Phase 3 requirements. Do not create human acceptance or declare Phase 3 complete.

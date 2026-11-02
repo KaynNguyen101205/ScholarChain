@@ -1,0 +1,115 @@
+Phase 3A addendum — targeted corrections and a minimal next-stage proposal.
+
+Continue the current session. This is still read-only assessment.
+Do not implement, modify or create files, download dataset payloads,
+install tools, enable project MCP servers, run sbt, commit, push,
+or perform AWS/Terraform operations.
+
+Preserve the original Phase 3A report as historical output. Return an
+addendum in the terminal; do not silently rewrite prior findings.
+
+Do not repeat completed preflight or successful Phase 2 checks unless
+a specific new discrepancy requires it.
+
+1. Surface the missing evidence.
+
+Return the complete existing domain-engineer report, including the
+20-record coverage matrix, enum inventory, ID definitions, configuration
+decisions and unresolved questions.
+
+Return the relevant dataset-engineer evidence for acquisition routes,
+licenses, snapshot pins and sample redistribution. Clearly distinguish
+official source observations from proposals and untested assumptions.
+If a report is unavailable, state that rather than reconstructing it
+as an original report.
+
+2. Correct snapshot and API provenance.
+
+For each selected source, distinguish:
+- extraction from an identified bulk snapshot;
+- a live API response captured at retrieval time;
+- metadata describing a bulk release.
+
+Do not label live API records as belonging to a bulk snapshot without
+evidence. Propose the minimum provenance fields needed to retain API
+responses reproducibly, including request parameters, retrieval time,
+source-provided version/update information when available, and checksums.
+
+No API payload retrieval is authorized in this addendum.
+
+3. Correct the DBLP acquisition claim.
+
+Evaluate official bounded XML export routes versus a full pinned dump.
+Explain differences in record structure, snapshot reproducibility,
+sampling bias and suitability for future dump-parser tests.
+
+Do not claim bounded samples are impossible merely because the
+compressed snapshot is one large file.
+
+Separate:
+- download/network bytes;
+- retained compressed cache;
+- decompressed disk requirements;
+- sample output size;
+- memory and request limits.
+
+If a full pinned dump remains preferable, explain why and propose its
+explicit limits for a later work order. Do not download it.
+
+4. Clarify the ORCID plan.
+
+Separate Public Data File CC0 terms from Public API service terms.
+Do not infer that synthetic records satisfy real-dataset linkage.
+
+Propose a small, independently sourced real ORCID sample with minimum
+necessary public fields and traceable linkage. Mark acquisition and
+redistribution questions that remain unresolved. Distinguish an ORCID
+identifier copied from another dataset from an ORCID record obtained
+from ORCID itself.
+
+5. Revisit technical decisions without prematurely approving them.
+
+Compatibility requirement:
+Application modules use Scala 3; Spark uses Scala 2.12. Shared core source
+and tests must support both core and core212. Preserve the accepted
+Phase 2 boundaries.
+
+- Do not constrain Long counts to 2^53 solely to accommodate the default
+  JSON codec. Compare stable explicit wire representations and tests.
+- Separate logical job fingerprints from unique execution run IDs.
+  Define independent executions versus retry/resume semantics.
+- Explain researcher identity conflict handling; external-ID precedence
+  must not silently merge conflicting identities.
+- State whether Spark SQL typed encoders are actually required by the
+  proposed design. Propose a bounded encoder/Parquet spike only where
+  it resolves a concrete new contract risk.
+- Treat strict unknown-field rejection, Option handling, enum encoding,
+  HOCON dependencies and hash truncation as proposals until justified
+  and tested, not already accepted contracts.
+
+6. Minimize ownership and constitutional changes.
+
+Cite exact existing ownership clauses for each alleged conflict.
+Config files within modules/core/** already have a path owner.
+Distinguish shared record definitions from module-specific policies,
+execution logic and transport adapters.
+
+For a genuine ambiguity, propose the smallest clarification for human
+review. Do not edit controlled files or treat a restart as automatically
+necessary for ordinary application work.
+
+7. Return a concrete next-stage proposal.
+
+Provide:
+- corrections to the original report;
+- the missing record/decision matrices;
+- a minimal 3B scope with owners and acceptance criteria;
+- proposed commands and network/download limits, not executed;
+- no more than three immediate human decisions, each with a recommended
+  option and a practical tradeoff.
+
+Do not ask the human to approve unresolved technical formulas wholesale.
+Preserve all accepted Phase 2 evidence limitations.
+No hook or marker edits, and no sbt run to silence the known Stop issue.
+
+Use the repository report fields. Phase 3 remains incomplete.

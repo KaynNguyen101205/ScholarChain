@@ -1,0 +1,22 @@
+# Orchestrator stage record: Phase 3F stabilization follow-up
+
+OUTCOME: all authorized repairs and verifications done; one required gate passed on the changed snapshot; code-reviewer APPROVE with 6 non-blocking findings. NOT Phase 3 acceptance; no human acceptance created; Phase 3 not declared complete. The original APPROVE and original gate evidence are preserved unchanged.
+
+Authority: `../15-followup-work-order.txt` (sha256 7d8656453b11aa6081eed4c6f79fd562de2a5029cd5d6c116a2a364240e81fce).
+
+Preflight (orchestrator-observed): branch main; HEAD c7270331d0036144fdc1c041a2ad003277799d5d (unchanged at the end); nothing staged; tracked modifications .gitignore, build.sbt, project/versions.properties only; controlled-file diff vs HEAD empty; no agent edited hooks, `.claude/**`, CLAUDE.md, docs/agents.md or the marker. Raw cache and consumed order untouched; no dataset traffic, real-cache audit, dump read/decompression, sampling, install, MCP activation, AWS, Terraform, staging, commit or push.
+
+Work and owners (all output is model output, not human acceptance): domain-engineer 3F-DOMAIN-4 (F1, F3, components, env conventions, S3 Vectors, OpenAlex, ORCID; report `18-`; its first two hand-backs were truncated at a hash line and were not used, the third delivery is archived); test-engineer 3F-TEST-2 (`21-`); code-reviewer 3F-REVIEW-2 (`24-`). Orchestrator: pin check, ownership and Spark decisions, F9 analysis and candidate-copy reproducibility run, inventory, delta, disposition table, gate.
+Tool/model attribution: orchestrator Claude Sonnet 5.5; subagent models unknown; external facts (OpenAlex, ORCID, AWS pages, upstream commit/blob) were read by ChatGPT and are quoted as ChatGPT-reported with no local capture.
+
+Assignment pin: `git hash-object --no-filters -- ~/cs441-reference/course-project/README.md` = d90b6665bda34378843fc689a60359a92d04a5c4, equal to the supplied blob SHA for commit a139f4a5bbd1a4b434bc017454526fd2482836a4. Commit identity rests on ChatGPT's connector reading. The directory is not a Git repository; nothing was initialised, cloned or overwritten.
+
+Gate: `sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 check` run ONCE on the changed snapshot, EXIT=0 (`20-followup-final-sbt-check.out.txt`, 2541 lines, sha256 1908acbe2d4682be6c7413f2aec9821c9d64e3d2cb04b12f5a6c84bd0e7a4d20): checkScalaBoundary "9 projects, 27 classpaths, clean"; markTestRun contractTests 456, core 852, core212 852, hadoop 3, sparkAnalytics 5, others 0, all Passed; 0 [warn]/[error] lines. Before/after: `19-snapshot-before-final-gate.sha256` (150 files, taken before the gate) verified with NO difference after it; delta against the original gate snapshot (`../10-final-snapshot-pre-check.sha256`): 16 modified + 12 added files, all under modules/core, tests/contracts or the follow-up work order (`23-`). No failed gate run occurred in this follow-up. The gate refreshed `.claude/.last-test-run` (mtime 2026-11-01 23:54:31 -0600); the stop hook blocked stops while the marker was stale and sbt was not rerun to silence it. Not rerun for report-only edits.
+
+Dataset results: the earlier 484-test results REMAIN agent-reported with no archived transcript (not reconstructed, not rerun for relabelling). Separately, an orchestrator-observed run of the dataset suite in a copy of HEAD's tracked files plus the untracked candidate datasets/ and docs/agent-runs/phase-03/ files (1259 files, no cache) ran 484 tests OK, exit 0 (`f9-candidate-suite.*`). That run is of the candidate snapshot, not of HEAD alone.
+
+Disposition of all 11 original findings: `22-finding-disposition-table.md` (reviewer agrees with all 11).
+
+New non-blocking items (reviewer N1-N6): N1 literal dotted keys inside bridge.parameters / graph.windows items are not walked for Hadoop/Rag/Services (claim "rejected in all positions" overstated; domain-engineer); N2 stale "no OpenAlex author ID grammar is documented" messages and permissive ExternalId("openalex", ...) (domain-engineer); N3 OpenAlex anchors now require A<digits> on decode (PROPOSAL; human to confirm before any producer emits OPENALEX anchors); N4-N6 informational. Domain-engineer's own notes also stand: hand-built WireValue trees accept "007"/"-00" and duplicate keys (F4); component table, blank-as-error reversal, stricter vector-bucket grammar and OpenAlex PROPOSALs need human confirmation.
+
+Remaining Phase 3 requirements and the next bounded stage are given in the final chat report.

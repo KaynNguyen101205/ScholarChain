@@ -1,0 +1,51 @@
+$ diff -u <pre-repair-03 dataset-manifest.yaml> datasets/dataset-manifest.yaml
+--- /tmp/claude-1000/-home-namkhanh-ScholarChain/13136fe0-a9f5-4040-a2f7-24fa83b9e203/scratchpad/pre-r3/dataset-manifest.yaml	2026-11-01 13:35:50.376148417 -0600
++++ datasets/dataset-manifest.yaml	2026-11-01 16:24:44.763372384 -0600
+@@ -540,8 +540,8 @@
+         prerequisites:
+           - {id: CR-BULK-ROUTE-CHOICE, status: OPEN, statement: "Torrent versus Requester Pays is undecided, and Requester Pays needs an AWS account.", owner: human, next_step: "Human chooses a route, if the file route is needed at all."}
+         required_acquisition_evidence:
+-          - {item: requester_pays_2026_object_key, status: RESOLVED_AT_ACQUISITION, next_step: "Human-approved aws s3 ls with --request-payer requester."}
+-          - {item: requester_pays_current_cost, status: RESOLVED_AT_ACQUISITION, next_step: "Estimate from the 2026 object once its key is known."}
++          - {item: requester_pays_2026_object_key, status: UNVERIFIED, next_step: "Human-approved aws s3 ls with --request-payer requester."}
++          - {item: requester_pays_current_cost, status: UNVERIFIED, next_step: "Estimate from the 2026 object once its key is known."}
+           - {item: published_integrity_record, status: UNVERIFIED, next_step: "Check for one if the file route is approved. 3A observed none."}
+       live_api:
+         mode: LIVE_API
+@@ -739,7 +739,7 @@
+           - {id: OR-BULK-IDENTIFIER-COHORT, status: OPEN, statement: "No cohort of iDs exists because no source has been acquired.", owner: dataset-engineer, next_step: "Derive it from DBLP orcid attributes in the private tier."}
+         required_acquisition_evidence:
+           - {item: anonymous_figshare_download, status: RESOLVED_AT_ACQUISITION, next_step: "HEAD one figshare file URL under an approved order."}
+-          - {item: individual_file_urls, status: RESOLVED_AT_ACQUISITION, next_step: "Record them from the figshare record under an approved order."}
++          - {item: individual_file_urls, status: UNVERIFIED, next_step: "Record them from the figshare record under an approved order."}
+           - {item: summaries_md5, status: OBSERVED_INHERITED, value: a55a16fe0b292bda03cc6016546c8984, evidence: {path: docs/agent-runs/phase-03/phase-3a/03-dataset-engineer-report.md, section: "ORCID 2026 MD5 values", observed_at: "2026-11-01", verification: INHERITED_PHASE_3A_NOT_REVERIFIED_IN_3B}}
+       live_api:
+         mode: LIVE_API
+[exit 1]
+$ diff -u <pre-repair-03 validate_manifest.py> datasets/scripts/validate_manifest.py
+--- /tmp/claude-1000/-home-namkhanh-ScholarChain/13136fe0-a9f5-4040-a2f7-24fa83b9e203/scratchpad/pre-r3/validate_manifest.py	2026-11-01 13:38:29.419928476 -0600
++++ datasets/scripts/validate_manifest.py	2026-11-01 16:24:44.764701470 -0600
+@@ -112,10 +112,7 @@
+     "release_identifiable_after_replacement",
+     "keyless_daily_budget",
+     "single_get_separate_limit",
+-    "requester_pays_2026_object_key",
+-    "requester_pays_current_cost",
+     "anonymous_figshare_download",
+-    "individual_file_urls",
+ }
+ # Statuses that clear a required policy choice, such as a subset rule or limits.
+ POLICY_CLEARED = {"DECIDED"}
+[exit 1]
+$ diff -u <pre-repair-03 manifest-schema.md> datasets/schemas/manifest-schema.md
+--- /tmp/claude-1000/-home-namkhanh-ScholarChain/13136fe0-a9f5-4040-a2f7-24fa83b9e203/scratchpad/pre-r3/manifest-schema.md	2026-11-01 13:37:37.340453006 -0600
++++ datasets/schemas/manifest-schema.md	2026-11-01 16:24:44.765625685 -0600
+@@ -157,6 +157,7 @@
+ - A value marked observed is taken at its word.
+ - A route prerequisite, evidence item, or license question outside the required records can be deleted outright and nothing here will notice. Human review of the diff is the control for that.
+ - A retrieval script only has to exist. The validator does not inspect what it does.
++- A symlink inside the repository that points at a `phase-3a/` or `phase-3b/` file passes the denylist, because that check compares the canonical path string. The resolved location is checked only to confirm it is inside the repository.
+ 
+ Acquisition still needs a human work order. Tests reach READY only with stubbed inputs and stubbed paths. They follow the path above, which shows the path works and nothing more.
+ 
+[exit 1]

@@ -1,0 +1,38 @@
+Perform a narrowly scoped Phase 3F correction using the supplied Cursor advisory.
+Cursor findings remain advisory; obtain the repository reviewer's official
+verdict after the correction.
+
+Do not reopen unrelated accepted or deferred findings.
+
+1. Preflight
+Verify branch, full HEAD and working-tree state. Preserve current work, historical reports, raw cache and consumed acquisition order. Read the cited source and tests to confirm the advisory's anchor-to-researcher path before changing it. Delegate modules/core/** changes to domain-engineer. Route tests/contracts/** changes to test-engineer only if necessary. The orchestrator records docs/agent-runs/** evidence.
+
+2. Record the delegated technical decisions
+- Accept the current six-component loading table as the v1 assembly profiles.
+- Keep relevant blank env values as errors, HOCON null as unset, and irrelevant env values ignored.
+- Accept N1's behavior: uninterpreted open-map contents do not have to satisfy another component's value grammar.
+- Keep ExternalId generic; it does not itself establish canonical identity.
+- Accept A<digits> as ScholarChain's documented OpenAlex author-anchor syntax, not as proof that an ID exists or identifies a resolved person.
+- Defer F4's hand-built WireValue limitations.
+- Retain N4-N6 and the historical evidence limitations.
+These decisions are not phase-wide human acceptance.
+
+3. Correct OpenAlex sentinel handling
+Official source read by ChatGPT during this advisory session: https://help.openalex.org/data/authors/disambiguation/
+Documented special author IDs: A9999999999 - NULL author; A5317838346 - deleted authors.
+Confirm that these currently pass the author-anchor validation. If confirmed, reject them before a validated author AnchorKey can be created and consequently before researcherIdFromAnchor can mint a researcher ID from them. Reject them in every input form the parser already supports. Preserve rejection of the textual null/deleted aliases.
+Raw source records and generic ExternalId values may retain these tokens for provenance and unresolved-data handling. Do not discard source evidence or globally restrict generic OpenAlex external/work IDs to the author grammar.
+Keep valid author anchors working. Do not add API lookups, entity matching, a new ID scheme or a broad identifier rewrite.
+Add small focused regressions for both numeric sentinels, their currently supported URI forms, and an ordinary valid author anchor.
+Attribute the source facts to ChatGPT's external documentation read. Do not invent local HTTP captures or claim a human independently read the page.
+
+4. Correct descriptions only
+Qualify the overstated sentence about dotted-key rejection to match interpreted versus uninterpreted open-map behavior. Do not change that behavior.
+Replace the two stale messages claiming no OpenAlex author grammar is documented. Explain the actual distinction: source author anchors are supported, while direct OpenAlex canonical researcher IDs remain unsupported by the current identity policy. Preserve the Left/refusal behavior and update affected tests.
+
+5. Gate and review
+Preserve Scala 3 / Scala 2.12 shared-core compatibility and existing wire shapes. Run focused tests as needed, then the required final gate once on the completed changed snapshot: sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 check
+Capture raw output and before/after source hashes. Obtain official code-reviewer review. Preserve previous verdicts and outputs unchanged.
+Do not add unrelated hardening, mutation campaigns or another repository audit. Do not modify controlled files or manually edit the generated test marker. Do not rerun sbt merely to silence the known mtime false block.
+No network, dataset changes, raw-cache audit, decompression, sampling, installation, MCP activation, AWS, Terraform, staging, commit or push.
+Report the verified defect, minimal correction, actual checks and reviewer verdict. Phase 3 remains incomplete; no human acceptance is authorized.

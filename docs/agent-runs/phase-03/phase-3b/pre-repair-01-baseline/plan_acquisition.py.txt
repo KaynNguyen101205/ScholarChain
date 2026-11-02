@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Dry-run acquisition planner for datasets/dataset-manifest.yaml.
+
+This script prints what a future acquisition would involve. It makes no network calls,
+writes no files, and downloads nothing. Acquisition execution is NOT IMPLEMENTED, and
+any execution or download flag is refused.
+
+Exit codes:
+  0  plan printed
+  1  the manifest is structurally invalid, so no plan is printed
+  2  usage error, or the manifest file cannot be read
+  4  execution or download refused
+
+A plan with blocked sources still exits 0, because printing a plan is not acquisition.
+
+Run with Python's -B flag so that no bytecode is written:
+  python3 -B datasets/scripts/plan_acquisition.py [--source NAME] [--mode NAME]
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+from typing import Any, Optional
+
+from validate_manifest import (
+    DEFAULT_MANIFEST,
+    MODES,
+    Blocker,
+    ValidationResult,
+    load_yaml_strict,
+    validate_text,
+)
+
+EXIT_PLANNED = 0
+EXIT_INVALID_MANIFEST = 1
+EXIT_USAGE = 2
+EXIT_REFUSED = 4
+
+REFUSAL = (
+    "REFUSED: acquisition execution is NOT IMPLEMENTED in this stage. "
+    "No network request was made and nothing was downloaded. "
+    "A future work order must authorize bounded acquisition and its execution path."
+)
+
+
+def _describe(item: Any) -> str:
+    """Render a status mapping without inventing a value for an unknown one."""
+    if not isinstance(item, dict):
+        return str(item)
+    status = item.get("status")
+    scope = f" ({item['scope']})" if "scope" in item else ""
+    if "value_bytes" in item:
+        return f"{item['value_bytes']} bytes, {status}{scope}"
+    if "publisher_figure" in item:
+        return f"{item['publisher_figure']}, publisher figure, {status}{scope}"
+    if "value" in item:
+        return f"{item['value']}, {status}{scope}"
+    return f"{status}. Next step: {item.get('next_step')}"
+
+
+def _route_lines(source: str, entry: dict, mode: str, route: dict, blockers: list[Blocker], state: str) -> list[str]:
+    lines = [f"SOURCE {source} / MODE {mode}"]
+    if route.get("status") == "NOT_PLANNED":
+        lines.append(f"  route status: NOT_PLANNED. {route.get('reason')}")
+        return lines
+    lines.append(f"  acquisition mode: {route.get('mode')}")
+    lines.append(f"  route status: {route.get('status')}")
+    lines.append(f"  mode readiness: {state}")
+    if mode == "bulk_extract":
+        lines.append(f"  release identity: {route['release_binding']['release_id']}")
+    else:
+        lines.append(f"  capture identity: {route['capture_identity']['capture_id_field']}, no release identifier")
+    lines.append("  proposed source:")
+    for item in route.get("distribution_routes", []):
+        lines.append(f"    - {item.get('route_id')}: {item.get('value', '(no location recorded)')} [{item.get('status')}]")
+    lines.append(f"  proposed destination: {route.get('s3_raw_prefix')} (unresolved placeholder)")
+    lines.append(f"  expected transfer: {_describe(route.get('expected_transfer_size'))}")
+    limits = route.get("proposed_limits", {})
+    lines.append(f"  proposed limits, not authorized [{limits.get('status')}]:")
+    for limit in limits.get("limits", []):
+        lines.append(f"    - {limit}")
+    lines.append("  missing prerequisites for this mode:")
+    prefix = f"{mode}/"
+    mine = [item for item in blockers if item.identifier.startswith(prefix)]
+    for item in mine:
+        lines.append(f"    - {item.kind} {item.identifier[len(prefix):]}: {item.detail} Next step: {item.next_step}")
+    if not mine:
+        lines.append("    - none specific to this mode")
+    lines.append("  execution: NOT IMPLEMENTED")
+    return lines
+
+
+def render_plan(doc: dict, result: ValidationResult, source: str, mode: str) -> list[str]:
+    limits = doc["stage"]["authorized_limits"]
+    lines = [
+        "DRY RUN. No network request is made and nothing is downloaded.",
+        f"Authorized this stage: network_requests={limits['network_requests']} payload_bytes={limits['payload_bytes']}",
+        "Acquisition execution: NOT IMPLEMENTED",
+        f"Structural validity: {'PASS' if result.structural_pass else 'FAIL'}",
+        "",
+    ]
+    names = list(doc["datasets"]) if source == "all" else [source]
+    for name in names:
+        entry = doc["datasets"][name]
+        readiness = result.readiness[name]
+        lines.append(f"=== {name}: acquisition readiness {readiness.state} ===")
+        general = [item for item in readiness.blockers if "/" not in item.identifier]
+        lines.append("Missing prerequisites for every mode of this source:")
+        for item in general:
+            lines.append(f"  - {item.kind} {item.identifier}: {item.detail} Next step: {item.next_step}")
+        if not general:
+            lines.append("  - none")
+        for route_mode in MODES if mode == "all" else [mode]:
+            route = entry["planned_acquisition_routes"][route_mode]
+            state = readiness.modes[route_mode]
+            lines.extend(_route_lines(name, entry, route_mode, route, readiness.blockers, state))
+        lines.append("")
+    return lines
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Print a dry-run acquisition plan. Execution is NOT IMPLEMENTED.",
+        epilog="Exit codes: 0 plan printed; 1 invalid manifest; 2 usage or unreadable manifest; "
+        "4 execution or download refused.",
+        allow_abbrev=False,
+    )
+    parser.add_argument("--manifest", type=Path, default=DEFAULT_MANIFEST)
+    parser.add_argument("--source", default="all", help="dblp, openalex, crossref, orcid, or all")
+    parser.add_argument("--mode", default="all", help="bulk_extract, live_api, or all")
+    parser.add_argument("--dry-run", action="store_true", help="the default and only supported behaviour")
+    parser.add_argument("--execute", action="store_true", help="refused in this stage")
+    parser.add_argument("--download", action="store_true", help="refused in this stage")
+    parser.add_argument("--allow-download", action="store_true", help="refused in this stage")
+    args = parser.parse_args(argv)
+
+    if args.execute or args.download or args.allow_download:
+        print(REFUSAL, file=sys.stderr)
+        return EXIT_REFUSED
+
+    if args.mode != "all" and args.mode not in MODES:
+        print(f"ERROR: unknown mode {args.mode}", file=sys.stderr)
+        return EXIT_USAGE
+    try:
+        text = args.manifest.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"ERROR: cannot read manifest: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    result = validate_text(text)
+    if not result.structural_pass:
+        print("ERROR: the manifest is structurally invalid, so no plan is printed.", file=sys.stderr)
+        for issue in result.issues:
+            print(f"  {issue}", file=sys.stderr)
+        return EXIT_INVALID_MANIFEST
+
+    doc = load_yaml_strict(text)
+    if args.source != "all" and args.source not in doc["datasets"]:
+        print(f"ERROR: unknown source {args.source}", file=sys.stderr)
+        return EXIT_USAGE
+    print("\n".join(render_plan(doc, result, args.source, args.mode)))
+    return EXIT_PLANNED
+
+
+if __name__ == "__main__":
+    sys.exit(main())

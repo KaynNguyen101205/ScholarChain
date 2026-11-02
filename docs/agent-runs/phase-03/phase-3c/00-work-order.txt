@@ -1,0 +1,108 @@
+Phase 3C preparation — local DBLP acquisition contract.
+
+Use Sonnet with Medium effort if available. Report the actual model only
+if known. This work order authorizes preparation edits, not acquisition.
+
+Read the current project instructions and only the relevant Phase 3B gate,
+DBLP manifest/schema sections, validator/planner code and affected tests.
+Phase 3B is accepted for its offline scope; do not reopen it.
+
+Preflight:
+Report branch, HEAD, staged/unstaged/untracked changes and controlled-file
+differences from c7270331d0036144fdc1c041a2ad003277799d5d.
+Expected existing Phase 3 untracked work must be preserved.
+
+Delegate:
+- build-engineer: .gitignore only.
+- dataset-engineer: datasets/** only.
+- orchestrator: docs/agent-runs/phase-03/** evidence only.
+Subagents must not invoke one another. No constitutional changes.
+
+Preparation decisions:
+- Plan around DBLP release DOI 10.4230/dblp.xml.2026-10-03.
+- Proposed local cache: datasets/cache/dblp/2026-10-03/.
+- Add the narrowly anchored ignore rule /datasets/cache/.
+- Retain one compressed dump, matching versioned DTD and integrity sidecars.
+- Do not retain decompressed XML.
+- Future real samples remain in the ignored cache, at most 200 records
+  and 2.5 MiB. Tracked samples remain synthetic.
+- These decisions authorize planning and contract edits only.
+
+Candidate metadata reported by Cursor advisory:
+- gzip URL:
+  https://drops.dagstuhl.de/storage/artifacts/dblp/xml/2026/dblp-2026-10-03.xml.gz
+- expected gzip size: 1107081001 bytes
+- expected gzip MD5: cbd329100ea1bbb2873fa2f6d414ea00
+- expected gzip ETag: "41fcb729-65d1396c59225"
+- gzip MD5 sidecar: the gzip URL plus .md5
+- versioned DTD:
+  https://drops.dagstuhl.de/storage/artifacts/dblp/xml/2023/dblp-2023-06-28.dtd
+- expected DTD size: 13134 bytes
+- reported DTD MD5: 96e4283e71886dec2173718957293648
+- DTD MD5 sidecar: the DTD URL plus .md5
+
+Attribute these as human-supplied Cursor advisory observations.
+Do not claim Claude independently verified them or invent raw captures.
+Leave any unsupported fact explicitly pending verification.
+No network verification is authorized in this preparation stage.
+
+Implement the minimum contract changes:
+
+1. Make readiness prerequisites destination-aware.
+   Local acquisition must not require an S3 bucket or Region.
+   Preserve S3 prerequisites for future cloud acquisition, including DBLP.
+   Keep privacy considerations for local data; do not silently clear
+   unresolved questions or invent a legal basis/retention decision.
+   Keep unrelated sources and routes unchanged.
+
+2. Represent LOCAL_CACHE and its canonical repository-relative path.
+   Reject traversal and invalid destinations. Keep the S3 prefix separately
+   as the future cloud destination.
+   The planner prints the selected local destination accurately.
+
+3. Keep observed size and local SHA-256 PENDING_ACQUISITION.
+   They must not be prerequisites for starting an approved acquisition.
+   Move the JDK-specific parser setting out of Python/local retrieval
+   prerequisites; preserve it for the later Hadoop parser work.
+
+4. Document a proposed first-execution profile:
+   - drops.dagstuhl.de only, HTTPS, four fixed objects;
+   - at most 4 HEAD and 4 GET requests, redirects counted;
+   - no automatic retries or resume;
+   - HTTP response-body cap 1107094320 bytes;
+   - one gzip/.part allocation, renamed without duplicating the file;
+   - no decompressed XML materialization;
+   - sample output at most 2.5 MiB;
+   - streaming memory bound proposed at 1 GiB;
+   - exact sampling quotas/selection semantics must be specified before
+     a future sampler is implemented.
+   These are proposed execution bounds, not authorization.
+
+5. Keep the stage's network authorization at zero.
+   Do not implement or execute a live downloader in this order.
+   Preserve planner refusal of --execute, --download and --allow-download.
+
+Verification:
+- Check the cache is ignored while authored dataset files remain trackable.
+- Add focused tests for destination-aware readiness, preserving cloud
+  blockers, local path validation, pending post-download observations,
+  correct planner output and continued execution refusal.
+- Run affected tests, then the dataset suite once for the final snapshot.
+- Do not rerun unchanged checks without a concrete reason.
+- No sbt for this ignore/dataset-only stage.
+
+Invoke code-reviewer on the final diff and actual verification output.
+It remains read-only with Read/Grep/Glob. Route verified blockers to their
+owner without unrelated hardening or scope expansion.
+
+Archive this work order, actual owner reports, verification and verdict.
+Distinguish Cursor advisory input from repository-agent findings.
+Do not create a human acceptance record on my behalf.
+
+No payload/documentation downloads, installs, MCP activation, AWS,
+Terraform, staging, commit or push. Do not access the relocated baseline,
+rerun its replay.py, or edit hooks/markers.
+
+Return a concise report: changed paths, tests and exit statuses, verdict,
+remaining execution prerequisites and the proposed download order.
+Phase 3 remains incomplete.

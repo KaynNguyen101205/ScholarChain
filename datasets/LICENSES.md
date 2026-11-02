@@ -1,0 +1,131 @@
+# Dataset license and reuse notes
+
+These notes record what Phase 3A observed. They are not legal advice and make no legal conclusion. The quotes in the "Observed" lists and the ORCID sections below are inherited from Phase 3A, observed 2026-11-01, and were not re-checked in 3B. Evidence: `docs/agent-runs/phase-03/phase-3a/03-dataset-engineer-report.md` and `07-addendum.md` section 4. The Phase 3E, 3H and 3I paragraphs carry their own provenance in place (supplied external research, tool summaries, or ChatGPT external documentation reads), and the later sections "Current source evidence (Phase 3I)" and "ORCID CSV lookup (Phase 3I)" supersede the earlier uncertainty only where they say so. Earlier failed reads and earlier wording are kept as historical observations.
+
+Unresolved questions stay unresolved here. Each question recorded in a source's `unresolved_questions` in the manifest blocks acquisition readiness until decided. The sections below say where a question is recorded somewhere else.
+
+## DBLP
+
+Observed:
+- `dblp.org/xml/README.txt`: "is released under the CC0 1.0 Public Domain Dedication license."
+- The README adds ODC-BY 1.0 as a secondary license for compatibility.
+- DROPS lists "Creative Commons Zero v1.0 Universal".
+- Attribution is not required: "we are always happy if you provide a link". The DROPS page gives a citation form for the release.
+
+Phase 3A could not read `dblp.org/db/about/copyright.html` or the DBLP privacy page because Anubis blocked them, and that failure stands. Phase 3E records SUPPLIED EXTERNAL RESEARCH reported by ChatGPT (`docs/agent-runs/phase-03/phase-3e/01-supplied-external-research.md`): DBLP releases its bibliographic metadata, including XML exports, under CC0, and the privacy page describes public person-related metadata available through full downloads, in an abridged, legally non-binding English summary. Neither Claude nor the human read those pages, and no verbatim text was supplied. The human delegated the decision to proceed on that research through the Phase 3E work order. The Phase 3E supplement adds a source-linked licensing review (manifest item `dblp_licensing_review`, which replaced the earlier requirement for the page text itself), recorded as a SUPPLIED SUMMARY plus a reported short excerpt, not a full page capture. Page: `https://dblp.org/db/about/copyright.html`. Reported exact excerpt: "is released under the CC0 1.0 Public Domain Dedication license." Reported summary: the section covers DBLP metadata and its XML and other export formats; it names ODC-BY as a secondary license; its disclaimer notes possible errors and omissions; links to third-party resources grant no rights to their content. Reader: ChatGPT's web reader, supplied by the human (`docs/agent-runs/phase-03/phase-3e-supplement/01-supplied-external-research-addendum.md`). No local fetch, raw capture, human read of the page, or legal conclusion is recorded, and the excerpt and summary were not verified by Claude or the human. The privacy page is a separate statement, an abridged and legally non-binding English summary, and its handling is unchanged.
+
+Derived real subset (Phase 3G attempt 2): `datasets/samples/dblp-real/dblp-real-sample.xml` redistributes 10 DBLP records under the CC0-1.0 grant above. The export sidecar emits the attribution: "Metadata from dblp computer science bibliography (https://dblp.org), release 2026-10-03, DOI 10.4230/dblp.xml.2026-10-03. Attribution is not required by the license; a link is requested." The unresolved DBLP copyright-page questions above still stand. This is a license record, not a legal conclusion.
+
+## API terms observations (Phase 3H)
+
+Provenance, stated exactly: the provider URLs below were supplied by ChatGPT in the Phase 3H work order (section 3). The orchestrator (Claude) fetched them with a WebFetch tool that returns a SUMMARY written by a small model, not a verbatim page, so any quote is as that tool returned it and may be paraphrased. The human is not recorded as having read these pages, no documentation page was saved locally (there are no local captures of any documentation page), and none of this is a legal conclusion. Record: `docs/agent-runs/phase-03/phase-3h-enrichment/02-documentation-research.md`. Separately, the orchestrator ran ONE API capture batch (`api-pilot-2026-11-02-b1`, 2026-11-02, OpenAlex and Crossref only) and recorded what the providers actually returned in `08-capture-observations.md`; those observations are labelled as such below and were not extracted from a documentation page.
+
+- OpenAlex: basic queries need no key, and a free key raises the budget tenfold (the keyless limit is reported as 10 requests per second; the batch observed keyless access working for 5 of 5 requests, with `x-ratelimit-limit: 1000` and `x-ratelimit-remaining: 1000` plus USD-credit headers, whose meaning is not interpreted here and which do not match the documentation summary's per-second figure). The how-it's-built page is reported to say "everything is released under a CC0 public-domain license". No caching or reuse statement was reported on the authentication page, and the privacy policy PDF could not be read.
+- Crossref: the public pool needs no authentication or identification, and the polite pool (a `mailto` parameter or agent header) is strongly recommended but not required. The pilot uses the public pool with no contact address, because the project has none and none is invented. Observed in the batch (not from a page): the one answered response carried `x-rate-limit-limit: 1` and `x-rate-limit-interval: 1s`, and the next request, about one second later, received HTTP 429. The documentation summary had shown a rate of "5" with no unit, so the public pool was stricter in practice than that summary suggested, and a 1.0 s spacing between request starts was not enough. The access page contained no specific license statement for the metadata. The deprecated `rest-api-doc` README is reported, as summarized by the tool, to say that Crossref asserts no claims of ownership to individual items of bibliographic metadata and that individual items may be cached and incorporated into user content and systems. That wording comes from a deprecated document through a summarizing tool and is not verified against the current page.
+- ORCID: the public client terms are reported to grant credentials to individuals and not organizations, to limit use to non-commercial purposes, and to exclude linked materials such as full text articles and datasets from the license. **No caching or storage clause was found, and none is claimed.** No official page located confirms an anonymous, token-free read or the terms that would apply to it, so ORCID stays BLOCKED for the pilot.
+
+## Current source evidence (Phase 3I)
+
+Provenance, stated exactly: the human work order `docs/agent-runs/phase-03/phase-3i-closure/00-work-order.txt`, section 3, lists four pages that ChatGPT read during an advisory session. They are ChatGPT EXTERNAL DOCUMENTATION READS as reported in that order. There is no local verbatim capture, no HTTP header record and no human page read, and none of this is a legal conclusion. The earlier failed reads (the OpenAlex privacy PDF could not be decoded in Phase 3H; `openalex.org/privacy` returned 403 in Phase 3A) remain historical observations and are not rewritten.
+
+- Crossref retrieve-metadata page, section Licensing: bibliographic metadata is reusable, with abstracts excepted. This is the MAIN reuse reference for Crossref and replaces the deprecated-README wording above as the primary basis. The Crossref licence stays a descriptive reuse basis, `NOASSERTION`, and no SPDX identifier is forced.
+- Crossref privacy page, section "Using our metadata services": covers the use of Crossref metadata services, including applicable third-party restrictions.
+- OpenAlex how-its-built page, section Share: the data is CC0.
+- OpenAlex privacy policy PDF, readable version "Last Revised: October 3, 2026", section "Personal Data in the OpenAlex Dataset".
+
+Scoped redistribution decision: the same order, section 2, authorizes retaining the SIX retained sample records (5 OpenAlex, 1 Crossref) in this PRIVATE course-project repository: public bibliographic metadata, author names, published affiliations and provider-asserted ORCID strings, including candidate iDs the sidecars did not inventory. Full response bodies stay in the ignored cache and their Git redistribution is NOT authorized. No abstracts, full text, contact details or account data are authorized. The human is not recorded as having personally read the provider policies, and no universal legal determination or Phase 3 acceptance is claimed. Record: `01-scoped-data-decision.md` in the same directory.
+
+Check of the retained records for identified third-party restriction fields (tracked files, searched on 2026-11-02 for keys named like license, link, funder, abstract, rights, terms, copyright, grant, award, restriction, url):
+- Crossref sample (1 record): no license, link, funder or abstract key and no other rights or restriction key exists. The privacy-page clause on third-party restrictions therefore cannot be evaluated from the retained record, and no identified restriction is present in it.
+- OpenAlex sample (5 records): no abstract, abstract_inverted_index, referenced_works, locations, link or funder key. The license-named fields `primary_location.license` and `primary_location.license_id` are null in all five records, `primary_location.is_oa` is false in all five, and `primary_location.landing_page_url` holds a doi.org link. No identified third-party restriction is present.
+
+ORCID strings: `datasets/schemas/orcid-sample-inventory.md` lists every ORCID string in the retained records with its JSON path and author association. They are provider assertions, not ORCID evidence and not verified identities. The sidecar field `author_orcid_strings_asserted_by_source` under-reports (it lists the 13 `author.orcid` strings only), and the records also hold 6 further iD strings under `author.observed_orcids`. The sidecars are hash-pinned and were not regenerated; the sidecar wording stays as history.
+
+## OpenAlex
+
+Observed:
+- `pricing.md`: "released under a CC0 public-domain license with no 'personal use only' carve-out and no permission to ask."
+- `sync.md`: "All OpenAlex metadata is CC0 and free".
+- `s3://openalex/LICENSE.txt` is the CC0 1.0 legal code.
+- Citation is requested, not required.
+
+Phase 3H (documentation read, summary only): the how-its-built page is reported to say "everything is released under a CC0 public-domain license".
+
+Repository sample (Phase 3H stage B): `datasets/samples/api-pilot/openalex/` redistributes 5 OpenAlex work objects, minimized to the requested bibliographic, authorship, identifier, institution and topic fields, under the CC0 statements above. The sidecar and the manifest emit this attribution: "Metadata from OpenAlex (https://openalex.org), live API responses retrieved on 2026-11-02 UTC under capture batch api-pilot-2026-11-02-b1. OpenAlex data is CC0; citation is requested, not required." This is a license record, not a legal conclusion.
+
+Unresolved (items marked SUPERSEDED are answered for the six retained sample records by the Phase 3I scoped decision above; the original wording is kept as history):
+- Does OpenAlex's CC0 validly cover abstract reconstructions from third-party text? The proposal excludes `abstract_inverted_index` from every repository sample, and the Phase 3H samples never requested it.
+- HISTORICAL, partly superseded: `https://openalex.org/privacy` returned 403, and the privacy policy PDF fetched in Phase 3H could not be decoded, so the privacy policy was unread by Claude. ChatGPT's external read of the readable PDF version ("Last Revised: October 3, 2026", section Personal Data in the OpenAlex Dataset) is now cited in the Phase 3I section above; it is not a local capture.
+- Author names and the ORCID strings OpenAlex asserts sit in the repository sample. They are treated as a source assertion inside CC0, factual bibliographic metadata, not as ORCID evidence. SUPERSEDED for the retained records: the Phase 3I work order, section 2, authorizes retaining them (including the candidate iDs under `author.observed_orcids`) in this private repository as source assertions. It is not a universal determination.
+
+## Crossref
+
+Observed:
+- `crossref.org/documentation/retrieve-metadata/`: "Almost all of the metadata we hold is reusable without restriction, with the exception of abstracts which are subject to publisher or author copyright."
+- Its summary table calls bibliographic metadata including references "Facts, not subject to copyright", and lists Crossref-generated data, Open Funder Registry, and Retraction Watch as CC0.
+- No attribution duty was found on the pages 3A read.
+
+Phase 3H (documentation read, summaries only): the access page contained no specific license statement for the metadata. The deprecated `rest-api-doc` README is reported, as summarized by the tool, to say that Crossref asserts no claims of ownership to individual items of bibliographic metadata and that individual items may be cached and incorporated into user content and systems. That wording is not verified against a current page.
+
+Repository sample (Phase 3H stage B): `datasets/samples/api-pilot/crossref/` redistributes 1 Crossref work item, minimized to the requested bibliographic fields and WITHOUT abstracts, on the strength of the observed statements above (metadata "reusable without restriction" except abstracts, bibliographic metadata "Facts, not subject to copyright", and the tool-summarized no-ownership statement). No SPDX license is asserted (`NOASSERTION`), because Crossref states reuse terms rather than an SPDX license. Emitted attribution: "Bibliographic metadata from Crossref (https://www.crossref.org) via its public REST API, retrieved on 2026-11-02 UTC under capture batch api-pilot-2026-11-02-b1. Abstracts are not included. No attribution duty was found on the pages read." This is a license record, not a legal conclusion. Crossref covers only 1 of 5 allowlisted DOIs because of the HTTP 429 described above.
+
+Phase 3I: the current Crossref retrieve-metadata page (Licensing section, as read by ChatGPT) is the main reuse reference, and the deprecated-README wording above is no longer the primary basis; it is kept as history.
+
+Unresolved: which contact address, if any, may be used for the polite pool. None is stored here, and the Phase 3H pilot did not use the polite pool. The deprecated-README reuse statement for the REST API came from a deprecated document through a summarizing tool (historical; see the Phase 3I section for the current main reference). Author ORCID strings that Crossref might assert were absent from the one record captured.
+
+## ORCID
+
+The Public Data File and the API have separate terms. Neither set extends to the other. A record obtained through the API does not inherit the file's CC0 grant.
+
+### Public Data File terms
+
+Governing text: https://info.orcid.org/public-data-file-use-policy/
+
+Observed:
+- "The Public Data File is available under a Creative Commons CC0 1.0 Universal public domain dedication."
+- "the underlying data elements remain subject to any rights of the individuals featured, including rights of privacy and publicity."
+- Community norms request attribution and a link back to the policy page, and ask users to "Respect the rights of privacy and publicity".
+- ORCID marks are excluded from the waiver.
+- ORCID's privacy policy says data published in the file "is retained permanently and cannot be deleted".
+
+Caching, storing, and redistributing: permitted by CC0 as observed, subject to the individual rights above.
+
+### Public and Anonymous API service terms
+
+Governing text: https://info.orcid.org/public-client-terms-of-service/
+
+Observed:
+- "limited license to use any Registry data marked 'public' subject to these Terms"
+- The Public API is free for "non-commercial use".
+- "You may not use the Public APIs to continuously poll the ORCID Registry."
+- Posted rate limits apply, and linked materials are excluded.
+
+Caching, storing, and redistributing: **no clause was found. UNRESOLVED.**
+
+Phase 3H: the caching clause is still not found, and ORCID stayed BLOCKED. (Phase 3I changes this narrowly: see "ORCID CSV lookup (Phase 3I)" below.) The DEC-3 scoped choice (a small anonymous or public-API pilot, not the annual file) is recorded in the manifest, but it authorized no request: the exact anonymous endpoint and the anonymous-access terms were not confirmed from an official ORCID page, and no ORCID request was made in the executed batch. Access is not confirmed.
+
+### ORCID CSV lookup (Phase 3I)
+
+The human work order `docs/agent-runs/phase-03/phase-3i-closure/00-work-order.txt`, section 5, authorizes ONE public CSV-search GET for EXACTLY the iD `0000-0002-3950-3209` (an `orcid` attribute in the registered DBLP subset), after an official code-reviewer APPROVE. Documentation record (a summarizing-tool read by the orchestrator of URLs ChatGPT supplied, not a verbatim capture): `docs/agent-runs/phase-03/phase-3i-closure/03-orcid-csv-documentation.md`. The public client terms cover the Anonymous API and Public API and grant a limited royalty-free licence for non-commercial use of the Public APIs; the terms say ORCID may rate-limit, and prohibit continuously polling the Registry. **NO caching or storage clause was found, and none is claimed.** The lookup is a public-registry CSV search returning only `orcid,given-names,family-name`. It is not an authenticated identity and not a researcher-match verdict. Three documentation gaps are carried (rows is undocumented for csv-search, the `q=orcid:<iD>` form is inferred, a header row is undocumented); see `datasets/schemas/orcid.md`. **Result (2026-11-02):** the lookup ran once (HTTP 200, 63 body bytes, `OK_RECORDED`) and is consumed. Its 63 response bytes are retained as the repository sample `datasets/samples/orcid-csv/orcid-csv-lookup.csv`, limited to the three selected public fields, in this PRIVATE course-project repository, on the authority of the same human work order, section 5 ("Any repository sample must be limited to the selected public fields and registered honestly"). Reuse basis is descriptive only (ORCID public client terms, Anonymous and Public APIs, a limited non-commercial licence to use public Registry data; `license_spdx` `NOASSERTION`). **No caching or storage clause was found, and none is claimed**: the sample rests on the human order, not on a provider grant to store. Attribution: credit ORCID (https://pub.orcid.org) as the source of the registry fields, retrieved on 2026-11-02 UTC; no further attribution duty was found. Not claimed: a universal legal determination, that the human read ORCID's terms, an authenticated identity, a researcher-match verdict, or any access beyond this one iD. Terms questions for any other ORCID request stay unresolved.
+
+### Unresolved ORCID questions
+
+1. May API data be cached, stored, or redistributed? No clause was found. (The Phase 3I CSV lookup stores one bounded body in the ignored cache only.)
+2. "Non-commercial" is defined as not charging re-use fees. Does the course project fit, including for anonymous use?
+3. Is a token required? The limits page lists an Anonymous tier, but the read tutorial says an access token is needed.
+4. Does the human accept the position on surviving privacy and publicity rights?
+
+## All sources
+
+- What legal basis and retention period cover personal data in S3 and the graph? This is a human or instructor decision. It is recorded as shared prerequisite `SP-PERSONAL-DATA-POSITION`, which blocks readiness.
+- May real samples with real names live in the repository? The human work orders authorized two bounded cases: the 10-record DBLP subset (Phase 3G) and, in Phase 3H section 7, minimized API samples of at most five records and 128 KiB per provider "only where the recorded reuse terms support them". Both are registered with a `DECIDED` `redistribution_review`. For the API samples the Phase 3I work order, section 2, is now the cited authorization for the six retained records in this PRIVATE repository (the earlier dataset-engineer reading is kept as history in the review's `earlier_basis`). It concerns repository redistribution rather than acquisition, so it is not a readiness blocker. `SP-PERSONAL-DATA-POSITION` covers the DBLP local cache only. Any further real sample needs its own `DECIDED` `redistribution_review`.
+- Redistribution of the stored API response bodies beyond the minimized samples is undecided. The bodies stay in the git-ignored cache.
+- Whether ORCID iD strings that a provider asserts may be tracked in the repository is treated as a source assertion inside CC0 or factual bibliographic metadata. For the six retained sample records this is covered by the Phase 3I scoped decision (private repository only). It says nothing about ORCID's own records or terms.
+
+## Repository samples
+
+`datasets/samples/` holds three kinds of file, and only one is synthetic:
+
+- `fixtures/` is synthetic and copies no source record, so these source terms do not license it. The fixtures make no claim about any real person or record.
+- `dblp-real/` redistributes 10 real DBLP records under the CC0-1.0 grant described in the DBLP section.
+- `api-pilot/` redistributes 5 OpenAlex works and 1 Crossref work, minimized, under the OpenAlex and Crossref sections above. These are live API captures, not a bulk release, with no release or snapshot attribution, and they are not DBLP-derived.

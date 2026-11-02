@@ -1,0 +1,128 @@
+Phase 3A — read-only preflight and dataset feasibility assessment.
+
+This work order authorizes inspection and planning only. Do not implement
+Phase 3, create or modify files, stage, commit, push, install tools, enable
+project MCP servers, download dataset payloads, invoke model APIs, create
+AWS resources, or run Terraform apply. Do not run sbt.
+
+1. Verify the local checkpoint before relying on it.
+
+From ~/ScholarChain, report:
+- repository root;
+- current branch;
+- full HEAD;
+- git status --porcelain=v1 --branch;
+- locally recorded origin/main;
+- configured origin URL, with any embedded credentials redacted.
+
+Expected branch: main.
+Expected HEAD: c7270331d0036144fdc1c041a2ad003277799d5d.
+
+Compare the remote main SHA using a read-only remote query if available.
+Do not fetch or update local refs. Distinguish the local tracking ref from
+the observed remote SHA. If the branch, HEAD, or working tree differs from
+the expected checkpoint, report the exact discrepancy without repairing it.
+
+2. Read the authoritative sources completely where relevant.
+
+- ~/cs441-reference/course-project/README.md at a139f4a:
+  all of Phase 3; Inputs; Dataset portfolio; Required dataset scope;
+  Dataset manifest; Entity linkage policy; Core data model; Research graph
+  model; repository layout; Configuration; required tests; minimum
+  acceptance criteria; and phase evidence requirements.
+- ~/cs441-reference/agent-tutorial/AgenticScalaAppTutorial.md at 4372cf0:
+  Phase 3, as a workflow example only.
+- Current CLAUDE.md and docs/agents.md.
+- dataset-engineer, domain-engineer, test-engineer, and code-reviewer
+  definitions.
+- Phase 2 closure/human-gate records and relevant existing compatibility
+  and wire-contract fixtures.
+- build.sbt and project/versions.properties for existing capabilities.
+
+Verify that the reference commits resolve. Do not silently substitute a
+different revision or modify either reference checkout.
+
+3. Delegate separate read-only assessments through the orchestrator.
+
+Use dataset-engineer for dataset feasibility and domain-engineer for the
+contract/configuration decision inventory. Their work orders must forbid
+all writes, downloads of dataset payloads, installations, and sbt runs.
+Subagents must not invoke one another.
+
+Compatibility rule:
+Application modules use Scala 3; Spark uses Scala 2.12. Shared modules/core
+sources and tests serve both core and core212. Any proposed contract,
+codec, configuration dependency, or source syntax must support both
+variants. Preserve the accepted Phase 2 dependency boundaries.
+
+4. Dataset assessment.
+
+Start from mandatory DBLP and the instructor's recommended enrichment
+portfolio: OpenAlex, ORCID, and either Crossref or Semantic Scholar.
+Compare alternatives only when a concrete feasibility issue justifies it.
+
+For each candidate, report:
+- analytical contribution;
+- official source and documentation URLs;
+- current license/reuse terms, with supporting official URLs;
+- whether redistribution of the intended sample is supported;
+- snapshot/version identification method;
+- bounded acquisition method and native format;
+- authentication, payment, rate-limit, download-size, and storage issues;
+- expected linkage fields and how overlap with DBLP could be verified;
+- omissions, privacy considerations, and unresolved questions.
+
+Public documentation reads are allowed through already available tools.
+Do not enable project MCP servers or install a browsing/download tool.
+If access is unavailable, report UNVERIFIED and the exact next verification
+step. Do not guess licenses, IDs, dates, checksums, sizes, or overlap.
+
+Recommend a portfolio of DBLP plus at least three enrichment datasets,
+or explain precisely why the evidence does not yet support a selection.
+Propose sample bounds before any future payload download. Distinguish
+synthetic test fixtures from real source samples.
+
+5. Domain/configuration assessment.
+
+Do not write code. Produce:
+- a coverage matrix for all 20 Phase 3 record types and required enums;
+- proposed field responsibilities, provenance, versions, nullability,
+  uncertainty, time-window and partition-key semantics;
+- stable ID and pair-ordering decisions requiring explicit approval;
+- handling of unresolved author mentions versus canonical researchers;
+- configuration format/dependency options and precedence;
+- decisions for JSON missing/null fields, unknown fields, enums, large
+  integers, schema versions, validation, and deterministic hashing;
+- tests needed in both core variants and independent tests/contracts.
+
+Phase 2 CompatFixture is test-only. Its encoding choices do not define
+the new domain wire format.
+
+Do not invent matching thresholds, model IDs, bucket names, account IDs,
+or bridge-algorithm parameters. Separate schema/configuration design from
+future matching-policy implementation.
+
+6. Preserve Phase 2 acceptance.
+
+Do not reopen accepted findings without a specific new Phase 3 reason.
+Do not edit hooks or .claude/.last-test-run.
+Do not run sbt merely to silence the known directory-mtime Stop-hook block.
+Local Spark evidence is not EMR compatibility proof. Runtime jar inventory
+remains required before future EMR execution.
+
+7. Return an evidence-based report in the terminal only.
+
+Include:
+- observed local and remote Git state;
+- sources read and exact revisions;
+- instructor requirements versus tutorial examples and project controls;
+- dataset feasibility matrix with VERIFIED/UNVERIFIED labels;
+- recommended portfolio and rationale;
+- contract/configuration decisions and unresolved questions;
+- proposed stages 3B–3F, artifact owners, validation commands, and gates;
+- network, download, installation, and cost implications;
+- only the human decisions needed before implementation.
+
+Use the repository's structured report fields. Mark implementation,
+downloads, validation runs, and file changes as NOT PERFORMED.
+Do not report the entire Phase 3 as complete.

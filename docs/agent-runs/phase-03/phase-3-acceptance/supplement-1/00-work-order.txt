@@ -1,0 +1,63 @@
+Prepare a documentation-only correction supplement to the Phase 3
+acceptance-review package. Do not accept Phase 3, stage, commit, or push.
+
+External advisory review checked the archive with SHA-256
+58aa6407fa5ae3ff0d2a15d6817d238b864cab3912196de2cdce2b8c70714262.
+All 482 candidate hashes, 14 package hashes, 108 non-dataset Scala/build
+snapshot entries, and 71 dataset snapshot entries matched.
+
+Start with a read-only branch/HEAD/status check. Preserve current work.
+
+1. Orchestrator-owned acceptance evidence:
+   - Correct the claim that no source has an acquired bulk release,
+     observed size, or checksum. DBLP has the acquired pinned gzip and
+     registered integrity evidence. The other three sources have no
+     acquired bulk artifact.
+   - Explain that BLOCKED readiness prevents future transfers; it does
+     not invalidate completed acquisition.
+   - Describe the DBLP transfer as the full pinned compressed object
+     under explicit bounds, not a Range or partial-object download.
+   - Correct the proposed commit description. Do not name a specific
+     contributing model without observed evidence.
+
+2. Assess the assignment's "representative legal sample files" wording:
+   - Build a compact coverage table from existing registered samples
+     only, citing paths and observed fields/cases.
+   - Separate examples of source/schema variation from statistical
+     representativeness and population coverage.
+   - The assignment specifies no Phase 3 sample count or statistical
+     sampling criterion. Do not invent either.
+   - State the engineering interpretation explicitly. If coverage still
+     leaves a requirement unresolved, identify that narrow gap instead
+     of declaring it waived by human acceptance.
+   - Do not relabel pinned samples, rewrite sidecars, collect data,
+     resample the dump, or introduce coverage claims.
+
+3. Delegate only the current ORCID schema-note correction to
+   dataset-engineer:
+   - Update the current overview from PLANNED/not-run to the completed,
+     consumed single lookup.
+   - Link the current ORCID inventory and distinguish 32 occurrences,
+     19 unique IDs, and the historical sidecar list of 13.
+   - Preserve clearly labelled historical observations.
+
+Keep the original archive, verdicts, raw outputs, and snapshot hash lists
+unchanged. Record the documentation delta in a correction supplement;
+refresh current candidate/package inventories without rewriting old
+test evidence.
+
+Inspect any tests that assert the edited documentation. Run only an
+affected focused check if necessary. Do not repeat the 941-test suite
+or sbt for these documentation changes.
+
+Give the repository code-reviewer the exact documentation delta and
+coverage assessment for a focused read-only review. Do not reopen
+previously reviewed implementation or carried hardening findings.
+
+Return corrected current drafts, the focused verdict, changed paths,
+and the remaining human acceptance decision. Create no human-gate.md
+or commit.txt.
+
+No network, acquisition, sampling, cache reads, installation, MCP, AWS,
+Terraform, stash, hook/marker changes, staging, commit, or push.
+The known mtime-only hook block requires no further action.

@@ -1,0 +1,22 @@
+# test-engineer report (Phase 3F, order 3F-TEST-1): COMPLETE with 4 deliberately FAILING findings tests
+
+Archived by the orchestrator, condensed from the subagent hand-back (model output, not a human acceptance record; model unknown). Orchestrator checks: tests/contracts source (excluding target/) holds 22 files, listed with sha256 in `08-test-engineer-files.sha256` (20 new + the 2 pre-existing); `WireContractSpec.scala` hash 2ec0acda...dce618 matches the agent's statement that it is unchanged; no ProbeScratchSpec source remains (a scratch spec appears only in ignored target/ output). The orchestrator did NOT rerun sbt or the Python generator.
+
+```text
+TARGET: sbt project contractTests (Scala 3.3.9; depends on core Scala 3 only). LIMITATION: contractTests CANNOT test core212; 2.12 parity rests only on core's own shared tests against the shared golden files.
+ contractTests sees core's test resources (core % "test->compile;test->test"), so the shared golden files are read in place.
+FILES CREATED (tests/contracts): tools/gen_id_vectors.py; src/test/resources/contracts/id-vectors.independent.json; records/*.independent.json x12 (answer-response, answer-response-abstained, authorship-accepted, authorship-unresolved, coauthor-edge, evidence-item, graph-edge, graph-edge-authored, match-decision, provenance, researcher-metrics, researcher-metrics-bridge);
+  Scala: ContractSupport, IndependentIdVectorSpec, PublicApiContractSpec, AdversarialContractSpec, ConfigContractSpec, RuleContractSpec. No existing file modified.
+RESULTS (agent-observed): `python3 -I tests/contracts/tools/gen_id_vectors.py --check` -> identical (13 files). `sbt contractTests/test`: total 392, passed 388, failed 4, canceled 0, ignored 0 (IndependentIdVectorSpec 27, PublicApiContractSpec 265, AdversarialContractSpec 31 (1 failing), ConfigContractSpec 31, RuleContractSpec 21 (3 failing), WireContractSpec 17 pre-existing passing). scalafmtCheck passed. `sbt check` and core212 NOT run.
+VECTORS: 28 Python-computed ID vectors (inputs distinct from the domain-engineer's), 28/28 agree with Scala through the public API; ORCID MOD 11-2: 5 valid and 9 rejected cases agree; U+FF5E vs U+1F600 ordering agrees in both orders; run-ID format and text hashes agree.
+ Independence caveat: formulas derived from the 05 report and the framing snippet in core's test-resource README (read before writing the script); the answerHash vector follows the Scala doc comment and is less independent; a framing change in both Python and Scala together would not be caught. Mutation testing of the new tests was NOT done.
+FINDINGS (failing tests kept in place, named "FINDING ...", no ignore/skip; owner domain-engineer):
+ F1 PairOrder.canonicalize(null, "a") / ("a", null) / (null, null) throws NullPointerException instead of returning Left. (RuleContractSpec)
+ F2 StableIds.graphEdgeId(COAUTHORED_WITH, ...) with a null endpoint (NPE) or an unpaired-surrogate endpoint (IllegalArgumentException) throws instead of returning Left, because the undirected-order check runs after an endpoint failed the ID grammar. Reading a GraphEdge from JSON is safe. (RuleContractSpec)
+ F3 PairOrder.problem and isCanonical throw IllegalArgumentException for text that is not well-formed ("\ud800", "a\udc00", "\ude00\ud83d") while canonicalize returns Left; low severity, public API inconsistent. (RuleContractSpec)
+ F4 type-safety gap: PairOrder.canonicalizeIds[A <: StableIdValue](x, y) infers the common supertype so a ResearcherId and a MentionId compile as one pair; not reachable through any record. Repair: stricter signature. (AdversarialContractSpec)
+OBSERVATIONS (no failing test): blank configVersion message does not name the supported version; integer fields accept the spelling `-0` (decodes to 0, re-encodes as 0) while doubles reject -0.0, behavior unspecified and not pinned; work-fallback ID hashes authors in given order.
+RISKS: golden-file tests depend on core test resources staying on the contractTests classpath; deep-nesting test (depth 200000) relies on core catching StackOverflowError on the default test thread stack; assertDoesNotCompile tests could pass for unrelated compile errors (paired with assertCompiles); hard-coded schema counts (46 fields, 7 defaulted, 1 optional, 38 required) must change with the schema.
+PROCESS NOTE: guard-dangerous.sh blocked one Bash heredoc on secret-related words (false positive); Write tool used; no policy bypassed.
+NEXT GATE: domain-engineer repairs of F1-F4, rerun contractTests/test, final sbt check, code-reviewer.
+```

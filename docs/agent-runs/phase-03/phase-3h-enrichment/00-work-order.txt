@@ -1,0 +1,170 @@
+Start a bounded Phase 3 enrichment pilot using the registered 10-record DBLP
+subset. Close genuine assignment gaps without reopening accepted core work.
+
+This submitted work order authorizes necessary documentation research,
+implementation, and ONE bounded capture batch after official code-reviewer
+APPROVE and all applicable gates pass.
+
+1. Preflight and ownership
+
+Verify branch, full HEAD, working-tree state and controlled-file differences.
+Read current instructions, dataset-engineer ownership, the manifest, relevant
+schema/license notes and the registered DBLP subset.
+
+Reuse accepted core and dataset evidence. Do not re-review core without a
+specific new reason. Preserve the known Stop-hook mtime false block.
+
+Delegate datasets/** changes to dataset-engineer.
+The orchestrator records docs/agent-runs/** evidence.
+Cursor findings remain advisory.
+
+2. Inputs and bounded scope
+
+Extract and validate the unique DOIs actually present in the registered
+10-record DBLP subset, at most 10 DOIs. Archive the exact input allowlist.
+
+Do not use documentation-example DOIs, invented identifiers, name searches,
+another gzip scan or records from unrelated files.
+
+For ORCID, permit at most two distinct checksum-valid IDs actually present
+in that subset or in the related captured OpenAlex/Crossref metadata.
+
+Capture limits:
+- at most 22 API GET attempts in total;
+- at most 1 MiB response-body bytes per request and 22 MiB cumulatively;
+- sequential requests, at most one request per second;
+- finite request timeouts;
+- HTTPS verification, fixed provider hosts and endpoint patterns;
+- no automatic redirects, retries, pagination, snapshots or annual files.
+
+Enforce remaining body allowances before reading.
+These are application-level body-byte bounds, not TCP/TLS traffic bounds.
+
+Default invocation must perform no network requests or capture writes.
+
+3. Verify documentation and record the technical decisions
+
+Documentation research is permitted on the relevant official provider pages.
+Keep documentation reads separate from API-capture request accounting.
+
+Fresh external research supplied by ChatGPT:
+https://help.openalex.org/api/authentication/
+https://help.openalex.org/api/get-single-entities/
+https://help.openalex.org/api/selecting-fields/
+https://help.openalex.org/data/how-its-built/
+https://openalex.org/OpenAlex_privacy_policy.pdf
+https://www.crossref.org/documentation/retrieve-metadata/rest-api/access-and-authentication/
+https://www.crossref.org/documentation/retrieve-metadata/rest-api/tips-for-using-the-crossref-rest-api/
+https://github.com/CrossRef/rest-api-doc/blob/master/README.md
+https://github.com/CrossRef/rest-api-doc/blob/master/api_format.md
+https://info.orcid.org/ufaqs/what-are-the-api-limits/
+https://info.orcid.org/public-client-terms-of-service/
+
+Attribute supplied research correctly. Do not invent local captures or claim
+that the human personally read these pages.
+
+Record the scoped choice for DEC-3: a small anonymous/public-API ORCID pilot
+for this non-commercial course project, not the annual public-file route.
+This is not blanket approval of every ORCID operation.
+
+Confirm the exact anonymous endpoint and applicable terms before any ORCID
+request. If access or reuse remains unresolved, keep ORCID BLOCKED and continue
+only the independently authorized portions of the pilot.
+
+Do not register accounts, request credentials, send emails, invent a contact
+address, or claim an explicit caching clause was found when it was not.
+
+4. Provider requests and fields
+
+OpenAlex:
+Use the documented work lookup by DOI with a top-level select whitelist.
+Collect only relevant bibliographic, authorship, identifier, institution and
+topic fields. Exclude abstract_inverted_index, full text and embeddings.
+
+Crossref:
+Use the documented exact-DOI filter with rows=1 and a select whitelist so
+abstracts are not requested. Confirm actual field names from official docs.
+Retain only the bibliographic fields needed for schema and linkage samples.
+
+ORCID:
+Use only a documented anonymous read of public metadata for an allowed ID.
+Prefer the public works metadata needed to examine DOI links.
+Do not fetch contact details, biographies or linked documents.
+
+A DOI match is a source-record linkage observation. It is not an evaluated
+researcher-identity decision or a corpus-wide linkage-yield result.
+
+On 404 or an empty exact lookup, record the outcome and continue the fixed list.
+On authentication/rate-limit/server failures, stop the affected provider.
+Do not bypass restrictions or switch access routes automatically.
+
+5. Implementation, provenance and budget accounting
+
+Use the existing capture/sample mechanisms where they honestly support this
+pilot. Do not create a general-purpose downloader framework.
+
+Preserve the original DBLP order, consumed state and historical ceilings.
+Do not silently reuse that authorization, raise its original ceiling, or
+classify new API responses as DBLP-derived samples.
+
+If the current schema cannot account for a separate LIVE_API batch, make only
+the necessary scoped extension under datasets/**, with regression coverage.
+Preserve the distinction between historical acquisitions and current permission.
+
+Store bounded response bodies in ignored cache. Record:
+provider, request DOI/ORCID, actual endpoint and parameters, UTC retrieval time,
+HTTP status, body length/hash, observed API/schema information, capture batch,
+script/policy identity and returned source-update fields when present.
+
+Keep live API captures distinct from pinned bulk releases.
+Do not attribute these responses to the DBLP release or an unobserved provider
+snapshot.
+
+Retain only useful response headers; exclude cookies and credentials.
+Do not follow links or retain forbidden abstract/full-text fields.
+
+6. Tests, review and one capture batch
+
+Test request construction, input allowlists, safe defaults, field selection,
+bounds, refusal behavior, provenance and no-match cases with fake transports
+and fail-hard network mocks.
+
+Obtain official code-reviewer APPROVE on the final capture configuration
+before executing the one batch.
+
+Do not force READY by clearing unrelated bulk/cloud prerequisites or weakening
+unverified-evidence rules.
+
+If no eligible DOI or ORCID input exists, report that fact without inventing
+inputs or broadening the scope.
+
+7. Small legal samples and final verification
+
+Prepare minimized real repository samples only where the recorded reuse terms
+support them: at most five records and 128 KiB per provider.
+Otherwise retain that provider's capture in ignored cache and report the gap.
+
+Register real samples and source provenance accurately. Preserve existing
+synthetic fixtures. Keep default tests independent of ignored cache and retain
+production detection of unregistered real files.
+
+Correct stale documentation such as the claim that no real repository sample
+exists. Do not rewrite historical reports.
+
+After the final dataset changes, run the default dataset suite once with raw
+output and authored-source hashes:
+PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s datasets/tests
+
+Obtain official final delta review.
+
+Report the outcome first, then explain implementation choices, actual
+observations, test evidence, unresolved rights/access questions and limitations.
+Give enough detail for human review; no artificial report word limit.
+Do not repeat the entire project history.
+
+No raw-dump reads, sampling retries, whole-cache hashing, sbt, installation,
+MCP activation, AWS, Terraform, controlled-file changes, stash, staging,
+commit or push.
+
+Do not create human acceptance or declare Phase 3 complete.
+End with an assignment-based checklist of what genuinely remains.

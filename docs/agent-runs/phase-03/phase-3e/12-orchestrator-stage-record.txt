@@ -1,0 +1,41 @@
+Orchestrator stage record, Phase 3E (2026-11-01). Run from /home/namkhanh/ScholarChain.
+
+OUTCOME: preparation complete; NO acquisition performed. The DBLP bulk_extract route computes BLOCKED
+(5 blockers), the downloader refuses before any transport, and the code-reviewer verdict for execution
+is REQUEST_CHANGES. No network request was made by any agent in this stage. datasets/cache does not
+exist. The single permitted attempt has NOT been used.
+
+Preflight (before delegation): branch main; HEAD c7270331d0036144fdc1c041a2ad003277799d5d; staged none;
+modified .gitignore; untracked Phase 3 datasets/** and docs/agent-runs/phase-03/; controlled-file diff vs
+c727033 empty. `sha256sum -c phase-3d/07-repair-pre-final-run.sha256` against the tree: all 25 OK before
+Phase 3E edits, so the 3D 355-test evidence matched the files it was recorded for and was reused (suite
+not rerun for that purpose).
+Effective ignore: `git check-ignore -v datasets/cache/dblp/2026-10-03/dblp-2026-10-03.xml.gz` ->
+.gitignore:104:/datasets/cache/ exit 0; .part, .md5 and acquisition-result paths also ignored.
+Disk: 883G available on /. Cache and acquisition-orders directories were absent before delegation.
+No commit prerequisite for .gitignore was introduced.
+
+Authorization evidence (orchestrator-owned): phase-3e/00-work-order.txt sha256
+bc337652dd0b915faa33677f4b10e36751b49ae63ccc75893bc315a6318defcf; phase-3e/01-supplied-external-research.md
+sha256 2344386768975083d7e8c86e156504f35844125b5b161609d96a2c5c38e82b51. The work order file must not
+be edited, because the execution order cites its digest. Both files re-hashed after the owner's work and
+still match.
+
+Owner evidence (inspected, not repeated): 03/04 sha256 lists identical (25 entries); `sha256sum -c` of
+04 against the tree: all OK (orchestrator-run); 05 stderr "Ran 355 tests in 48.129s / OK" (owner reports
+exit 0). 06-10 raw validator, dry-run and planner outputs copied from the session scratchpad.
+Orchestrator re-ran only the offline dry run with --work-order: "Work order: valid ... Route
+readiness: BLOCKED ... 5 distinct blockers" exit 0.
+
+Note: the supplied external research is attributed to ChatGPT. It is not a human read, not a Claude read,
+and carries no local capture. The historical 3A Anubis failures are unchanged.
+
+Remaining blockers (all human evidence decisions; see 02 and 11):
+ 1 download_rate_limits (no verified numeric DROPS limit; validator has no honest clearing state)
+ 2 dblp_copyright_page_text (page text vs the supplied one-sentence summary)
+ 3 dblp-dtd route PROPOSED (no observation of the storage URL)
+ 4 dblp-dtd-md5-sidecar route PROPOSED (no observation of the sidecar URL)
+ 5 retrieval CODE_PRESENT_NOT_AUTHORIZED (moves only after 1-4)
+
+Not run: network, downloads, installs, sbt, MCP, AWS, Terraform, staging, commit, push, sampling;
+relocated baseline and replay.py not accessed; hooks and markers not edited; Phase 2 not rerun.

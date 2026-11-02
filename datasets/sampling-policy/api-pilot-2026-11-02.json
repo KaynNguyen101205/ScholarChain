@@ -1,0 +1,179 @@
+{
+  "policy_version": "api-pilot-policy-v1",
+  "kind": "bounded LIVE_API enrichment pilot over the DOIs of the registered 10-record DBLP subset; live API captures, NOT a bulk release, NOT DBLP-derived, NOT a corpus-wide or representative measurement",
+  "batch_id": "api-pilot-2026-11-02-b1",
+  "order_id": "api-pilot-2026-11-02",
+  "work_order": {
+    "path": "docs/agent-runs/phase-03/phase-3h-enrichment/00-work-order.txt",
+    "sha256": "16998bc9bdeeb537490add5ef4d97a3dc36b64988cd41e0fd0944d83a7c9d5fd"
+  },
+  "input": {
+    "manifest_sample_id": "dblp-real-prefix-subset-v2",
+    "source_path": "datasets/samples/dblp-real/dblp-real-sample.xml",
+    "source_sha256_must_equal_manifest": "93917f5d48e8355e7e6448ccaf649a227d14e0a7630dffb0053d4466094bc2a4",
+    "derivation": "direct <ee> children of the records, text matching ^https://doi.org/(10\\.\\d{4,9}/\\S+)$ exactly (no trimming), first-seen order, deduplicated, no other source",
+    "max_dois": 10,
+    "allowlist": [
+      "10.1145/3489517.3530546",
+      "10.1109/IGARSS.2017.8127922",
+      "10.1109/IGARSS.2002.1026518",
+      "10.1109/IGARSS.2007.4422913",
+      "10.1145/1065579.1065685"
+    ],
+    "excluded_non_doi_ee": 5,
+    "not_used": "documentation-example DOIs, invented identifiers, name searches, another gzip scan, records from unrelated files"
+  },
+  "providers": {
+    "openalex": {
+      "host": "api.openalex.org",
+      "endpoint_template": "https://api.openalex.org/works/doi:{doi}?select={select}",
+      "select": [
+        "id",
+        "doi",
+        "title",
+        "display_name",
+        "type",
+        "publication_year",
+        "publication_date",
+        "ids",
+        "authorships",
+        "primary_location",
+        "primary_topic",
+        "topics",
+        "biblio",
+        "created_date",
+        "updated_date"
+      ],
+      "never_requested": [
+        "abstract_inverted_index",
+        "referenced_works",
+        "related_works",
+        "locations",
+        "content_urls",
+        "embeddings"
+      ],
+      "planned_requests": 5,
+      "access": "keyless basic use; no API key, no polite-pool address, no credential",
+      "no_match_rule": "HTTP 404 for the exact DOI is recorded NO_MATCH and the fixed list continues"
+    },
+    "crossref": {
+      "host": "api.crossref.org",
+      "endpoint_template": "https://api.crossref.org/works?filter=doi:{doi}&rows=1&select={select}",
+      "select": [
+        "DOI",
+        "title",
+        "container-title",
+        "author",
+        "issued",
+        "type",
+        "published-print",
+        "published-online",
+        "created",
+        "deposited",
+        "indexed",
+        "member",
+        "prefix",
+        "publisher",
+        "ISSN",
+        "ISBN",
+        "is-referenced-by-count"
+      ],
+      "never_requested": [
+        "abstract",
+        "reference",
+        "link",
+        "funder",
+        "license"
+      ],
+      "planned_requests": 5,
+      "access": "public pool; no mailto parameter, no contact address, no token. The polite pool was NOT used because no project contact address exists and none is invented.",
+      "no_match_rule": "HTTP 200 with zero items for the exact DOI is recorded NO_MATCH and the fixed list continues"
+    },
+    "orcid": {
+      "state": "BLOCKED",
+      "reason": "The documentation read for the work order did not confirm an exact anonymous, token-free public read endpoint or the applicable anonymous-access terms. Obtaining a token needs credentials, which are forbidden here, and no caching or storage clause was found. See docs/agent-runs/phase-03/phase-3h-enrichment/02-documentation-research.md, section ORCID.",
+      "implemented_request_path": false,
+      "planned_requests": 0,
+      "blocked_candidates": [
+        {
+          "id": "0000-0002-3950-3209",
+          "origin": "orcid attribute on author in conf/dac/DuanWLL0ZM22 in the registered subset",
+          "checksum_valid": true,
+          "note": "a blocked candidate, not a request"
+        }
+      ]
+    }
+  },
+  "request": {
+    "method": "GET",
+    "headers": {
+      "Accept": "application/json",
+      "Accept-Encoding": "identity",
+      "User-Agent": "ScholarChain-course-project-metadata-pilot/1 (non-commercial university course project)"
+    },
+    "no_cookies": true,
+    "no_credentials": true,
+    "no_contact_address": true,
+    "transport_adds_only": "Host and Connection: close"
+  },
+  "bounds": {
+    "max_get_attempts": 22,
+    "planned_get_attempts": 10,
+    "max_body_bytes_per_request": 1048576,
+    "max_cumulative_body_bytes": 23068672,
+    "min_seconds_between_request_starts": 1.0,
+    "connect_timeout_seconds": 15.0,
+    "read_timeout_seconds": 30.0,
+    "request_deadline_seconds": 120.0,
+    "read_chunk_bytes": 65536,
+    "sequential": true,
+    "follow_redirects": false,
+    "retries": 0,
+    "pagination": false,
+    "unit": "application-level HTTP body bytes returned by read(n) calls; not TCP or TLS wire traffic, not headers"
+  },
+  "outcomes": {
+    "recorded": "OK_RECORDED",
+    "continue_after": ["OK_RECORDED", "NO_MATCH"],
+    "stop_provider": [
+      "HTTP_400",
+      "HTTP_401",
+      "HTTP_403",
+      "HTTP_429",
+      "HTTP_5XX",
+      "HTTP_REDIRECT_NOT_FOLLOWED",
+      "HTTP_UNEXPECTED_STATUS",
+      "TIMEOUT",
+      "NETWORK_ERROR",
+      "BODY_LIMIT",
+      "UNPARSEABLE_JSON",
+      "FORBIDDEN_OR_UNEXPECTED_FIELD"
+    ],
+    "skipped": ["SKIPPED_PROVIDER_STOPPED", "SKIPPED_ATTEMPT_CAP", "SKIPPED_BODY_ALLOWANCE_EXHAUSTED", "SKIPPED_BATCH_ABORTED"],
+    "no_automatic_route_switching": true,
+    "forbidden_or_unexpected_field_rule": "FORBIDDEN_OR_UNEXPECTED_FIELD is recorded, the body is NOT stored and the provider stops ONLY when a forbidden response key (abstract, abstract_inverted_index, referenced_works, related_works, reference, embedding, embeddings, full_text, fulltext, content_urls) appears anywhere in the document, or a top-level work key is one of those or locations, link, funder, license. A top-level key merely outside the select list and not forbidden does not stop the provider: the body is stored and the key is recorded as unexpectedTopLevelKeys in the request observation and in the batch-record notes."
+  },
+  "storage": {
+    "root": "datasets/cache/api-pilot/",
+    "batch_dir": "datasets/cache/api-pilot/<batch_id>/",
+    "files": ["<seq>-<provider>.body (one per stored response)", "requests.jsonl", "batch-record.json"],
+    "ignored_cache_only": true,
+    "consumed_state_rule": "the order record is never edited after issuance. The batch is consumed once the batch directory exists. A readable batch-record.json states the final result."
+  },
+  "header_whitelist": {
+    "exact": ["content-type", "content-length", "etag", "last-modified", "date", "retry-after"],
+    "pattern": "^x-rate-?limit(-|$)",
+    "never": ["set-cookie", "authorization", "any other header"]
+  },
+  "linkage_observation": {
+    "records": "normalized-DOI equality of the returned DOI with the requested DOI, and the author ORCID strings present in the returned metadata, verbatim",
+    "claims_nothing_about": "researcher identity, match decisions, or corpus-wide linkage yield"
+  },
+  "statements": [
+    "live API captures, not a bulk release",
+    "no release or snapshot attribution, because no provider snapshot was observed",
+    "not DBLP-derived: only the DOI allowlist comes from the registered DBLP subset",
+    "not corpus-wide yield and not representative of any provider",
+    "application-level body-byte accounting, not TCP or TLS traffic accounting"
+  ]
+}

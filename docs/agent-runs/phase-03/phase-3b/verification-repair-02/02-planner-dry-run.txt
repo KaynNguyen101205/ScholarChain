@@ -1,0 +1,255 @@
+$ python3 -B datasets/scripts/plan_acquisition.py --dry-run
+DRY RUN. No network request is made and nothing is downloaded.
+Authorized this stage: network_requests=0 payload_bytes=0
+Acquisition execution: NOT IMPLEMENTED
+Structural validity: PASS
+
+=== dblp: acquisition readiness BLOCKED ===
+Missing prerequisites for every mode of this source:
+  - STAGE_GATE acquisition_execution: Stage execution is NOT IMPLEMENTED. Next step: Await a work order.
+  - STAGE_GATE network_requests: Authorized limit is 0. Next step: Await an authorized limit.
+  - STAGE_GATE payload_bytes: Authorized limit is 0. Next step: Await an authorized limit.
+  - SHARED_PREREQUISITE SP-RAW-BUCKET: ${RAW_BUCKET} and its Region are unresolved. No application bucket exists in this manifest. Next step: infra-engineer defines the raw bucket and Region through reviewed Terraform, then a human approves it. Owner: infra-engineer.
+  - SHARED_PREREQUISITE SP-EXECUTION-PATH: Acquisition execution is NOT IMPLEMENTED. Only a dry-run planner exists. Next step: A future work order authorizes and specifies a bounded execution path per source and mode. Owner: dataset-engineer.
+  - SHARED_PREREQUISITE SP-ACQUISITION-WORK-ORDER: No work order authorizes any payload or API retrieval. Next step: Human issues a bounded acquisition work order naming sources, modes, and caps. Owner: human.
+  - SHARED_PREREQUISITE SP-PERSONAL-DATA-POSITION: Legal basis and retention period for personal data in S3 and the graph are undecided. Each source contains real names. Next step: Human or instructor decides the legal basis and retention period. Owner: human.
+  - SHARED_PREREQUISITE SP-LOCAL-CACHE-IGNORE-RULE: .gitignore has no entry matching datasets, raw, sample, or .gz, so a local raw cache path is unprotected. Next step: build-engineer adds an ignore rule for the raw cache path before any download. Owner: build-engineer.
+  - PENDING_DECISION DEC-2-DBLP-FULL-DUMP-PLAN: Decision status is PENDING. Next step: Human accepts or rejects addendum section 7 decision 2 in a future bounded acquisition work order.
+  - LICENSE_QUESTION UNVERIFIED: dblp.org/db/about/copyright.html and the DBLP privacy page are unread because Anubis gates them. Next step: A human opens both pages in a browser and records the text.
+  - UNCLEARED_FIELD selected_subset_rule: Status is PROPOSED. Next step: A future work order accepts tiers and rules.
+  - UNCLEARED_FIELD incremental_update_strategy: Status is PROPOSED. Next step: Human accepts the strategy in a future work order.
+SOURCE dblp / MODE bulk_extract
+  acquisition mode: BULK_EXTRACT
+  route status: PROPOSED_PENDING_DECISION
+  mode readiness: BLOCKED
+  release identity: 10.4230/dblp.xml.2026-10-03
+  proposed source:
+    - dblp-drops-pinned-gzip: drops.dagstuhl.de/storage/artifacts/dblp/xml/2026/dblp-2026-10-03.xml.gz [OBSERVED_INHERITED]
+    - dblp-drops-md5-sidecar: drops.dagstuhl.de/storage/artifacts/dblp/xml/2026/dblp-2026-10-03.xml.gz.md5 [OBSERVED_INHERITED]
+    - dblp-dtd: https://dblp.org/xml/dblp.dtd [OBSERVED_INHERITED]
+  proposed destination: s3://${RAW_BUCKET}/dblp/snapshot=2026-10-03/ (unresolved placeholder)
+  expected transfer: 1107081001 bytes, OBSERVED_INHERITED (Pinned dump only. The MD5 sidecar and the 13,134-byte DTD are additional.)
+  observed service limits, inherited from Phase 3A and not re-checked:
+    - No authentication seen for HEAD or the listing [2026-11-01]
+  proposed limits, not authorized [PROPOSED]:
+    - Network bytes: exactly 1,107,081,001 for the dump, plus the MD5 sidecar and 13,134 for the DTD.
+    - Requests: three GETs, one resume at most. No API calls and no mirror fallback.
+    - Abort on Content-Length or ETag mismatch, MD5 mismatch, or a redirect to an unlisted host.
+    - Retained compressed cache: one copy, outside version control.
+    - Decompressed disk: 0 by default, stream only. If materialized, abort above 10 GiB.
+    - Sample output: repository at most 2.5 MiB, private at most 50 MiB.
+    - Memory: streaming parser, 1 GiB cap, no DOM.
+  missing prerequisites for this mode:
+    - ROUTE_NOT_APPROVED status: Route status is PROPOSED_PENDING_DECISION. Next step: Human decides DEC-2-DBLP-FULL-DUMP-PLAN.
+    - UNVERIFIED_EVIDENCE download_rate_limits: Status is UNVERIFIED. Next step: A human reads the DBLP FAQ in a browser.
+    - UNVERIFIED_EVIDENCE dblp_copyright_page_text: Status is UNVERIFIED. Next step: A human reads dblp.org/db/about/copyright.html in a browser.
+    - UNVERIFIED_EVIDENCE jdk17_entity_expansion_property: Status is UNVERIFIED. Next step: hadoop-engineer confirms the exact JDK 17 property before parsing.
+    - UNCLEARED_FIELD selected_subset_rule: Status is PROPOSED. Next step: A future work order accepts tiers and rules.
+    - UNCLEARED_FIELD proposed_limits: Status is PROPOSED. Next step: A later work order accepts or changes these limits. They are not authorized.
+    - NOT_IMPLEMENTED retrieval: Acquisition execution is not implemented. Next step: A future work order authorizes a bounded execution path.
+  execution: NOT IMPLEMENTED
+SOURCE dblp / MODE live_api
+  route status: NOT_PLANNED. Addendum section 2 lists no planned DBLP API capture. The full pinned dump is the only route under consideration.
+
+=== openalex: acquisition readiness BLOCKED ===
+Missing prerequisites for every mode of this source:
+  - STAGE_GATE acquisition_execution: Stage execution is NOT IMPLEMENTED. Next step: Await a work order.
+  - STAGE_GATE network_requests: Authorized limit is 0. Next step: Await an authorized limit.
+  - STAGE_GATE payload_bytes: Authorized limit is 0. Next step: Await an authorized limit.
+  - SHARED_PREREQUISITE SP-RAW-BUCKET: ${RAW_BUCKET} and its Region are unresolved. No application bucket exists in this manifest. Next step: infra-engineer defines the raw bucket and Region through reviewed Terraform, then a human approves it. Owner: infra-engineer.
+  - SHARED_PREREQUISITE SP-EXECUTION-PATH: Acquisition execution is NOT IMPLEMENTED. Only a dry-run planner exists. Next step: A future work order authorizes and specifies a bounded execution path per source and mode. Owner: dataset-engineer.
+  - SHARED_PREREQUISITE SP-ACQUISITION-WORK-ORDER: No work order authorizes any payload or API retrieval. Next step: Human issues a bounded acquisition work order naming sources, modes, and caps. Owner: human.
+  - SHARED_PREREQUISITE SP-PERSONAL-DATA-POSITION: Legal basis and retention period for personal data in S3 and the graph are undecided. Each source contains real names. Next step: Human or instructor decides the legal basis and retention period. Owner: human.
+  - SHARED_PREREQUISITE SP-LOCAL-CACHE-IGNORE-RULE: .gitignore has no entry matching datasets, raw, sample, or .gz, so a local raw cache path is unprotected. Next step: build-engineer adds an ignore rule for the raw cache path before any download. Owner: build-engineer.
+  - LICENSE_QUESTION UNRESOLVED: Does OpenAlex's CC0 validly cover abstract reconstructions from third-party text? Next step: Human reviews. The 3A proposal excludes abstract_inverted_index from all repository samples.
+  - LICENSE_QUESTION UNVERIFIED: The OpenAlex privacy policy is unread because https://openalex.org/privacy returned 403. Next step: A human reads the page in a browser and records the text.
+  - UNCLEARED_FIELD selected_subset_rule: Status is PROPOSED. Next step: A future work order accepts the route and caps.
+  - UNCLEARED_FIELD incremental_update_strategy: Status is PROPOSED. Next step: Human accepts the strategy in a future work order.
+SOURCE openalex / MODE bulk_extract
+  acquisition mode: BULK_EXTRACT
+  route status: PROPOSED
+  mode readiness: BLOCKED
+  release identity: manifest.date=2026-10-14
+  proposed source:
+    - openalex-public-bucket: s3://openalex [OBSERVED_INHERITED]
+    - openalex-combined-manifest: openalex.s3.amazonaws.com/data/jsonl/manifest.json [OBSERVED_INHERITED]
+  proposed destination: s3://${RAW_BUCKET}/openalex/snapshot=2026-10-14/ (unresolved placeholder)
+  expected transfer: RESOLVED_AT_ACQUISITION. Next step: Measure the matched subset size. Cost was not estimated.
+  observed service limits, inherited from Phase 3A and not re-checked:
+    - This scans 700+ GiB and needs human approval [2026-11-01]
+  proposed limits, not authorized [PROPOSED]:
+    - A human-set scan budget before any in-place read.
+    - Copy the matched subset only.
+    - Retain the manifest and matched subset before the next documented replacement.
+  missing prerequisites for this mode:
+    - ROUTE_PREREQUISITE OA-BULK-SCAN-BUDGET: No human-set scan budget exists. Next step: Human sets the bound for the in-place scan. Owner: human.
+    - ROUTE_PREREQUISITE OA-BULK-DBLP-DOI-COHORT: The DBLP DOI list does not exist because DBLP has not been acquired. Next step: Acquire DBLP under an approved order and derive the DOI list. Owner: dataset-engineer.
+    - ROUTE_NOT_APPROVED status: Route status is PROPOSED. Next step: Human sets a scan budget. This route is proposed for scale, not for small samples.
+    - UNCLEARED_FIELD selected_subset_rule: Status is PROPOSED. Next step: Human approves the scan and its budget.
+    - UNCLEARED_FIELD proposed_limits: Status is PROPOSED. Next step: A later work order accepts or changes these limits. They are not authorized.
+    - NOT_IMPLEMENTED retrieval: Acquisition execution is not implemented. Next step: A future work order authorizes it. The in-place job belongs to hadoop-engineer or spark-engineer.
+  execution: NOT IMPLEMENTED
+SOURCE openalex / MODE live_api
+  acquisition mode: LIVE_API
+  route status: PROPOSED
+  mode readiness: BLOCKED
+  capture identity: captureBatchId, no release identifier
+  proposed source:
+    - openalex-rest-doi-lookup: (no location recorded) [UNVERIFIED]
+  proposed destination: s3://${RAW_BUCKET}/openalex/api_capture/capture_batch_id=${CAPTURE_BATCH_ID}/ (unresolved placeholder)
+  expected transfer: RESOLVED_AT_ACQUISITION. Next step: Measure on the proposed pilot. Response sizes are unknown.
+  observed service limits, inherited from Phase 3A and not re-checked:
+    - maximum 100 OR values per filter [2026-11-01]
+    - API works without a key at 10 req/s [2026-11-01]
+    - A free key gives 30 req/s and is required for cursor paging [2026-11-01]
+    - 100,000 DOIs = 1,000 list calls = $0.10 at the published rate [2026-11-01]
+    - Single-entity GETs are free and return all authorships, up to 5,000 [2026-11-01]
+    - Inferred from "10×" a $1 key, not stated [2026-11-01]
+  proposed limits, not authorized [PROPOSED]:
+    - Pilot: stratified 1,000 DOIs, 10 list calls.
+    - Run the pilot before any larger tier.
+  missing prerequisites for this mode:
+    - ROUTE_PREREQUISITE OA-API-DBLP-DOI-COHORT: The DBLP DOI list does not exist because DBLP has not been acquired. Next step: Acquire DBLP under an approved order and derive the DOI list. Owner: dataset-engineer.
+    - ROUTE_PREREQUISITE OA-API-KEY-DECISION: Whether to use a free OpenAlex key is undecided. Next step: Human decides. Any key is stored in Secrets Manager, never here. Owner: human.
+    - ROUTE_NOT_APPROVED status: Route status is PROPOSED. Next step: A future work order chooses list or single-entity lookups and sets call caps.
+    - UNVERIFIED_EVIDENCE exact_endpoint: Status is UNVERIFIED. Next step: Record it from the OpenAlex documentation.
+    - UNVERIFIED_EVIDENCE xpac_default_exclusion_handling: Status is UNVERIFIED. Next step: Decide and record how the capture handles the default exclusion.
+    - UNRESOLVED_ROUTE openalex-rest-doi-lookup: Status is UNVERIFIED. Next step: Record the exact endpoint from the OpenAlex documentation. The 3A evidence does not state a base URL.
+    - UNCLEARED_FIELD selected_subset_rule: Status is PROPOSED. Next step: A future work order accepts the rule.
+    - UNCLEARED_FIELD proposed_limits: Status is PROPOSED. Next step: A later work order accepts call caps. They are not authorized.
+    - NOT_IMPLEMENTED retrieval: Acquisition execution is not implemented. Next step: A future work order authorizes a bounded execution path.
+  execution: NOT IMPLEMENTED
+
+=== crossref: acquisition readiness BLOCKED ===
+Missing prerequisites for every mode of this source:
+  - STAGE_GATE acquisition_execution: Stage execution is NOT IMPLEMENTED. Next step: Await a work order.
+  - STAGE_GATE network_requests: Authorized limit is 0. Next step: Await an authorized limit.
+  - STAGE_GATE payload_bytes: Authorized limit is 0. Next step: Await an authorized limit.
+  - SHARED_PREREQUISITE SP-RAW-BUCKET: ${RAW_BUCKET} and its Region are unresolved. No application bucket exists in this manifest. Next step: infra-engineer defines the raw bucket and Region through reviewed Terraform, then a human approves it. Owner: infra-engineer.
+  - SHARED_PREREQUISITE SP-EXECUTION-PATH: Acquisition execution is NOT IMPLEMENTED. Only a dry-run planner exists. Next step: A future work order authorizes and specifies a bounded execution path per source and mode. Owner: dataset-engineer.
+  - SHARED_PREREQUISITE SP-ACQUISITION-WORK-ORDER: No work order authorizes any payload or API retrieval. Next step: Human issues a bounded acquisition work order naming sources, modes, and caps. Owner: human.
+  - SHARED_PREREQUISITE SP-PERSONAL-DATA-POSITION: Legal basis and retention period for personal data in S3 and the graph are undecided. Each source contains real names. Next step: Human or instructor decides the legal basis and retention period. Owner: human.
+  - SHARED_PREREQUISITE SP-LOCAL-CACHE-IGNORE-RULE: .gitignore has no entry matching datasets, raw, sample, or .gz, so a local raw cache path is unprotected. Next step: build-engineer adds an ignore rule for the raw cache path before any download. Owner: build-engineer.
+  - LICENSE_QUESTION UNRESOLVED: Which contact address, if any, may be used for the polite pool? Next step: Human decides. No address is stored here.
+  - UNCLEARED_FIELD schema_version: Status is UNVERIFIED. Next step: Read the REST API schema or the 24 MB sample. Exact field names are unverified.
+  - UNCLEARED_FIELD selected_subset_rule: Status is PROPOSED. Next step: A future work order accepts the route and caps.
+  - UNCLEARED_FIELD incremental_update_strategy: Status is PROPOSED. Next step: Human accepts the strategy in a future work order.
+SOURCE crossref / MODE bulk_extract
+  acquisition mode: BULK_EXTRACT
+  route status: PROPOSED
+  mode readiness: BLOCKED
+  release identity: 10.13003/nggf-vt1j
+  proposed source:
+    - crossref-academic-torrents: academictorrents.com/details/b5ee0e102689b3e67023dd024694c0f5f124646f [OBSERVED_INHERITED]
+    - crossref-requester-pays: api-snapshots-reqpays-crossref [OBSERVED_INHERITED]
+  proposed destination: s3://${RAW_BUCKET}/crossref/snapshot=2026-annual/ (unresolved placeholder)
+  expected transfer: 208 GB, publisher figure, OBSERVED_INHERITED (Whole file, compressed. Publisher figure.)
+  observed service limits, inherited from Phase 3A and not re-checked:
+    - Crossref estimates about $18 for the 2025 file [2026-11-01]
+  proposed limits, not authorized [PROPOSED]:
+    - A human sets the bound. Phase 3A proposed no other cap for this route.
+  missing prerequisites for this mode:
+    - ROUTE_PREREQUISITE CR-BULK-ROUTE-CHOICE: Torrent versus Requester Pays is undecided, and Requester Pays needs an AWS account. Next step: Human chooses a route, if the file route is needed at all. Owner: human.
+    - ROUTE_NOT_APPROVED status: Route status is PROPOSED. Next step: Only if a small-sample REST route proves insufficient.
+    - UNVERIFIED_EVIDENCE published_integrity_record: Status is UNVERIFIED. Next step: Check for one if the file route is approved. 3A observed none.
+    - UNCLEARED_FIELD selected_subset_rule: Status is PROPOSED. Next step: Human approves a file route, if needed.
+    - UNCLEARED_FIELD proposed_limits: Status is PROPOSED. Next step: A later work order sets caps. They are not authorized.
+    - NOT_IMPLEMENTED retrieval: Acquisition execution is not implemented. Next step: A future work order authorizes it, if this route is needed.
+  execution: NOT IMPLEMENTED
+SOURCE crossref / MODE live_api
+  acquisition mode: LIVE_API
+  route status: PROPOSED
+  mode readiness: BLOCKED
+  capture identity: captureBatchId, no release identifier
+  proposed source:
+    - crossref-rest-doi-lookup: (no location recorded) [UNVERIFIED]
+  proposed destination: s3://${RAW_BUCKET}/crossref/api_capture/capture_batch_id=${CAPTURE_BATCH_ID}/ (unresolved placeholder)
+  expected transfer: RESOLVED_AT_ACQUISITION. Next step: Measure on the proposed pilot. Response sizes are unknown.
+  observed service limits, inherited from Phase 3A and not re-checked:
+    - Public 5 req/s with concurrency 1; Polite 10 with concurrency 3; Plus 150 with no concurrency limit [2026-11-01]
+    - At 5 req/s, 100,000 lookups take about 5.6 hours; at 10 req/s about 2.8 hours [2026-11-01]
+  proposed limits, not authorized [PROPOSED]:
+    - Stay within the published rate of the chosen access tier.
+  missing prerequisites for this mode:
+    - ROUTE_PREREQUISITE CR-API-DBLP-DOI-COHORT: The DBLP DOI list does not exist because DBLP has not been acquired. Next step: Acquire DBLP under an approved order and derive the DOI list. Owner: dataset-engineer.
+    - ROUTE_PREREQUISITE CR-API-CONTACT-DECISION: Whether any contact address may be used for the polite pool is undecided. Next step: Human decides. No address is stored here. Owner: human.
+    - ROUTE_NOT_APPROVED status: Route status is PROPOSED. Next step: A future work order chooses the access tier and sets call caps.
+    - UNVERIFIED_EVIDENCE exact_endpoint: Status is UNVERIFIED. Next step: Record it from Crossref's REST documentation.
+    - UNVERIFIED_EVIDENCE exact_field_names: Status is UNVERIFIED. Next step: Read the REST API schema or the 24 MB sample.
+    - UNVERIFIED_EVIDENCE batch_doi_filter_limits: Status is UNVERIFIED. Next step: Read the REST API filter documentation.
+    - UNVERIFIED_EVIDENCE polite_pool_mechanics: Status is UNVERIFIED. Next step: Read Crossref's polite-pool documentation.
+    - UNRESOLVED_ROUTE crossref-rest-doi-lookup: Status is UNVERIFIED. Next step: Record the exact endpoint from Crossref's REST documentation. The 3A evidence does not state a base URL.
+    - UNCLEARED_FIELD selected_subset_rule: Status is PROPOSED. Next step: A future work order accepts the rule.
+    - UNCLEARED_FIELD proposed_limits: Status is PROPOSED. Next step: A later work order accepts call caps. They are not authorized.
+    - NOT_IMPLEMENTED retrieval: Acquisition execution is not implemented. Next step: A future work order authorizes a bounded execution path.
+  execution: NOT IMPLEMENTED
+
+=== orcid: acquisition readiness BLOCKED ===
+Missing prerequisites for every mode of this source:
+  - STAGE_GATE acquisition_execution: Stage execution is NOT IMPLEMENTED. Next step: Await a work order.
+  - STAGE_GATE network_requests: Authorized limit is 0. Next step: Await an authorized limit.
+  - STAGE_GATE payload_bytes: Authorized limit is 0. Next step: Await an authorized limit.
+  - SHARED_PREREQUISITE SP-RAW-BUCKET: ${RAW_BUCKET} and its Region are unresolved. No application bucket exists in this manifest. Next step: infra-engineer defines the raw bucket and Region through reviewed Terraform, then a human approves it. Owner: infra-engineer.
+  - SHARED_PREREQUISITE SP-EXECUTION-PATH: Acquisition execution is NOT IMPLEMENTED. Only a dry-run planner exists. Next step: A future work order authorizes and specifies a bounded execution path per source and mode. Owner: dataset-engineer.
+  - SHARED_PREREQUISITE SP-ACQUISITION-WORK-ORDER: No work order authorizes any payload or API retrieval. Next step: Human issues a bounded acquisition work order naming sources, modes, and caps. Owner: human.
+  - SHARED_PREREQUISITE SP-PERSONAL-DATA-POSITION: Legal basis and retention period for personal data in S3 and the graph are undecided. Each source contains real names. Next step: Human or instructor decides the legal basis and retention period. Owner: human.
+  - SHARED_PREREQUISITE SP-LOCAL-CACHE-IGNORE-RULE: .gitignore has no entry matching datasets, raw, sample, or .gz, so a local raw cache path is unprotected. Next step: build-engineer adds an ignore rule for the raw cache path before any download. Owner: build-engineer.
+  - PENDING_DECISION DEC-3-ORCID-SAMPLE-ROUTE: Decision status is PENDING. Next step: Human decides addendum section 7 decision 3 after the token and terms questions are read.
+  - LICENSE_QUESTION UNRESOLVED: Caching, storing, and redistributing API data: no clause found. Next step: Human reads the terms of service. Until then API data stays private, if captured at all.
+  - LICENSE_QUESTION UNRESOLVED: "Non-commercial" is defined as not charging re-use fees. Does the course project fit, including for anonymous use? Next step: Human reads the terms and decides.
+  - LICENSE_QUESTION UNRESOLVED: Is a token required? The limits page lists an Anonymous tier, but the read tutorial says an access token is needed. Next step: Human reads both pages and decides the access path.
+  - LICENSE_QUESTION UNRESOLVED: Does the human accept the position on surviving privacy and publicity rights, and what legal basis and retention period apply? Next step: Human or instructor decides.
+  - UNCLEARED_FIELD schema_version: Status is UNVERIFIED. Next step: Confirm the XSD version from an approved read of the documentation or a real record.
+  - UNCLEARED_FIELD selected_subset_rule: Status is PENDING_DECISION. Next step: Decided with DEC-3-ORCID-SAMPLE-ROUTE. The route-level rules below are proposals.
+  - UNCLEARED_FIELD incremental_update_strategy: Status is PROPOSED. Next step: Human accepts the strategy in a future work order.
+SOURCE orcid / MODE bulk_extract
+  acquisition mode: BULK_EXTRACT
+  route status: PROPOSED_PENDING_DECISION
+  mode readiness: BLOCKED
+  release identity: 10.23640/07243.34697766.v1
+  proposed source:
+    - orcid-figshare-file: https://doi.org/10.23640/07243.34697766.v1 [OBSERVED_INHERITED]
+  proposed destination: s3://${RAW_BUCKET}/orcid/snapshot=2026-10-13/ (unresolved placeholder)
+  expected transfer: 57290954546 bytes, OBSERVED_INHERITED (Summaries file only, for one approved filter stream.)
+  proposed limits, not authorized [PROPOSED]:
+    - One stream of the summaries file only, sized in expected_transfer_size.
+    - Cohort of at most 1,000 iDs.
+    - Keep the proposed fields only. Private storage, never the repository.
+  missing prerequisites for this mode:
+    - ROUTE_PREREQUISITE OR-BULK-IDENTIFIER-COHORT: No cohort of iDs exists because no source has been acquired. Next step: Derive it from DBLP orcid attributes in the private tier. Owner: dataset-engineer.
+    - ROUTE_NOT_APPROVED status: Route status is PROPOSED_PENDING_DECISION. Next step: Human decides DEC-3-ORCID-SAMPLE-ROUTE. Unresolved.
+    - UNCLEARED_FIELD selected_subset_rule: Status is PROPOSED. Next step: Human decides DEC-3.
+    - UNCLEARED_FIELD proposed_limits: Status is PROPOSED. Next step: A later work order accepts or changes these limits. They are not authorized.
+    - NOT_IMPLEMENTED retrieval: Acquisition execution is not implemented. Next step: A future work order authorizes it, if DEC-3 selects this route.
+  execution: NOT IMPLEMENTED
+SOURCE orcid / MODE live_api
+  acquisition mode: LIVE_API
+  route status: PROPOSED_PENDING_DECISION
+  mode readiness: BLOCKED
+  capture identity: captureBatchId, no release identifier
+  proposed source:
+    - orcid-public-api-lookup: (no location recorded) [UNVERIFIED]
+  proposed destination: s3://${RAW_BUCKET}/orcid/api_capture/capture_batch_id=${CAPTURE_BATCH_ID}/ (unresolved placeholder)
+  expected transfer: RESOLVED_AT_ACQUISITION. Next step: Measure on an approved small capture. Response sizes are unknown.
+  observed service limits, inherited from Phase 3A and not re-checked:
+    - Anonymous API: 12 req/s, 40 burst, 25,000 reads/day per IP [2026-11-01]
+    - Registered public API: 100,000 reads/day per client ID [2026-11-01]
+  proposed limits, not authorized [PROPOSED]:
+    - At most 1,000 iDs, once. No continuous polling.
+    - Keep the proposed fields only. Private storage, never the repository.
+  missing prerequisites for this mode:
+    - ROUTE_PREREQUISITE OR-API-IDENTIFIER-COHORT: No cohort of iDs exists because no source has been acquired. Next step: Derive it from DBLP orcid attributes in the private tier. Owner: dataset-engineer.
+    - ROUTE_PREREQUISITE OR-API-TERMS-READING: The non-commercial reading, token requirement, and API-data storage question are unresolved. Next step: Human reads the terms and the read tutorial, and records a decision. Owner: human.
+    - ROUTE_PREREQUISITE OR-API-RETENTION: Keeping raw bodies conflicts with minimization, and no retention period exists. Next step: Human sets a retention period. Owner: human.
+    - ROUTE_NOT_APPROVED status: Route status is PROPOSED_PENDING_DECISION. Next step: Human decides DEC-3-ORCID-SAMPLE-ROUTE. Unresolved.
+    - UNVERIFIED_EVIDENCE narrowest_name_endpoint: Status is UNVERIFIED. Next step: Read ORCID's API documentation.
+    - UNVERIFIED_EVIDENCE exact_field_names: Status is UNVERIFIED. Next step: Read ORCID's schema documentation.
+    - UNVERIFIED_EVIDENCE token_requirement: Status is UNVERIFIED. Next step: Resolve the conflict between the limits page and the read tutorial.
+    - UNVERIFIED_EVIDENCE api_data_redistribution_terms: Status is UNVERIFIED. Next step: A human reads the terms. No clause was found.
+    - UNRESOLVED_ROUTE orcid-public-api-lookup: Status is UNVERIFIED. Next step: Record the narrowest endpoint from ORCID's documentation. The 3A evidence does not state one.
+    - UNCLEARED_FIELD selected_subset_rule: Status is PROPOSED. Next step: Human decides DEC-3.
+    - UNCLEARED_FIELD proposed_limits: Status is PROPOSED. Next step: A later work order accepts or changes these limits. They are not authorized.
+    - NOT_IMPLEMENTED retrieval: Acquisition execution is not implemented. Next step: A future work order authorizes it, if DEC-3 selects this route.
+  execution: NOT IMPLEMENTED
+
+[exit 0]

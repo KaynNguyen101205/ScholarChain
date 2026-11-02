@@ -1,0 +1,211 @@
+Phase 3B — implement the offline dataset manifest and acquisition contract.
+
+This work order authorizes the bounded implementation described below.
+It does not authorize completing all of Phase 3.
+
+Baseline:
+- Repository: ~/ScholarChain
+- Branch: main
+- Expected HEAD: c7270331d0036144fdc1c041a2ad003277799d5d
+- Phase 3A original report and addendum are historical evidence.
+- The addendum's corrections supersede withdrawn proposals in Appendix A.
+
+Approved manifest scope:
+DBLP, OpenAlex, Crossref, and ORCID.
+This is the candidate portfolio for implementation planning. ORCID
+acquisition remains unresolved and must be represented honestly.
+
+No payload or documentation downloads, network requests, installations,
+project MCP activation, AWS operations, Terraform operations, staging,
+commits, or pushes are authorized.
+
+Do not run sbt. This stage changes no Scala or build artifacts.
+
+1. Preflight and delegation
+
+Observe branch, full HEAD, and working-tree status.
+If they differ from the expected clean baseline, report the discrepancy
+before making changes. Do not repair unrelated state.
+
+Delegate implementation to dataset-engineer:
+- It may write datasets/** only.
+- It must not invoke another subagent.
+- Use existing local tools only. If a required tool is unavailable,
+  report BLOCKED-ON rather than installing it.
+
+The orchestrator may archive evidence under docs/agent-runs/phase-03/**,
+which is human-owned evidence under the current ownership map.
+No other writing paths are authorized.
+
+Do not edit CLAUDE.md, docs/agents.md, .claude/**, .gitignore,
+build.sbt, project/**, modules/**, or tests/**.
+
+2. Dataset manifest
+
+Create datasets/dataset-manifest.yaml with every field required by the
+assignment for all four sources.
+
+Use the source observations already available in the Phase 3A evidence.
+Do not perform new network verification in this stage.
+
+Distinguish:
+- documented upstream release metadata;
+- planned acquisition routes;
+- locally acquired artifacts, of which there are currently none;
+- synthetic fixtures.
+
+For each observation, retain its evidence source and observation date.
+Do not label an inherited observation as freshly verified in 3B.
+
+Use explicit statuses for unknown or pending values, with a next step.
+Do not fabricate observed sizes, retrieval dates, local checksums,
+overlap measurements, licenses, source IDs, or successful validations.
+
+Keep expected source size separate from observed downloaded size.
+Keep published MD5/ETag metadata separate from a locally computed SHA-256.
+Do not describe an ETag as a cryptographic content checksum.
+
+Represent bulk extraction and live API capture separately.
+For the planned live APIs, do not attribute captured records to a bulk
+release without evidence. Use capture identity and retrieval provenance.
+
+Use ${RAW_BUCKET} as an unresolved application bucket placeholder.
+Upstream public source URLs are source facts, not application buckets.
+
+Structural validation may pass while acquisition readiness is BLOCKED.
+Report those outcomes separately. Unknown required acquisition evidence
+must prevent a readiness claim, not be disguised by a non-empty string.
+
+3. Notes and synthetic samples
+
+Under datasets/schemas/**, document:
+- relevant source structures and linkage fields;
+- bulk versus API-capture provenance;
+- source-specific limitations and outstanding schema questions;
+- asserted ORCID IDs versus independently retrieved ORCID evidence;
+- the intended future sampling and resource limits.
+
+Keep source facts separate from proposed normalized contracts.
+Do not freeze modules/core record definitions or entity-matching policy.
+
+Store license/reuse notes under datasets/**.
+Keep ORCID Public Data File terms separate from API service terms.
+Unresolved questions remain unresolved; do not make legal assertions
+that are unsupported by the available evidence.
+
+Create a few useful synthetic fixtures under datasets/samples/**:
+- fictional people and explicitly synthetic identifiers;
+- no copied real personal records or full abstracts;
+- no real-snapshot or real-linkage claims;
+- at most 20 synthetic records per source;
+- at most 64 KiB per sample file and 512 KiB total.
+
+These are project bounds for this stage, not instructor requirements.
+Use distinguishable fixture namespaces and document any format-only
+external-ID examples as synthetic, never authenticated identities.
+
+Mark fixtures as synthetic and counts_as_real_linkage: false.
+Validation must reject a fixture mislabelled as real.
+Future real samples must have a separate classification and provenance;
+do not globally forbid real samples in the manifest schema.
+
+4. Offline tools and tests
+
+Create a manifest validator and a dry-run acquisition planner under
+datasets/scripts/**.
+
+The planner must:
+- make no network calls;
+- show the proposed source, destination, acquisition mode and limits;
+- identify missing prerequisites;
+- refuse execution/download mode in this stage.
+
+Do not implement a generic live downloader with guessed source schemas.
+A future work order will authorize bounded acquisition and its execution
+path. Report acquisition execution as NOT IMPLEMENTED.
+
+Add meaningful local tests under datasets/tests/**, owned by
+dataset-engineer as part of datasets/**.
+
+Cover at least:
+- missing required manifest fields;
+- duplicate YAML keys;
+- malformed integrity values versus explicitly pending integrity;
+- synthetic fixtures falsely labelled as real;
+- live API records falsely attributed to a bulk snapshot;
+- blocked acquisition readiness;
+- planner execution/download refusal;
+- sample byte limits.
+
+Use existing PyYAML if available. Do not add dependencies.
+Prefer in-memory negative fixtures and suppress Python bytecode output.
+
+Run the manifest validator, local tests, sample-size checks, and syntax
+checks for every script actually created.
+Observe exact exit statuses and report actual test counts.
+Do not invent a fixed test count before implementation.
+
+5. Evidence
+
+The orchestrator may preserve, under docs/agent-runs/phase-03/**:
+- the exact available Phase 3A work orders, reports, and addendum;
+- this exact 3B work order;
+- dataset-engineer's final report;
+- actual verification output;
+- reviewer verdict and any repair records.
+
+Preserve the original reports and their supersession relationships.
+Retain the disclosed outside-repository documentation/scratch writes.
+Do not reconstruct missing original transcripts or pretend summaries
+are raw command captures. Label unavailable evidence explicitly.
+
+Do not create an accepted human gate or commit.txt: Phase 3 has not been
+ratified or committed.
+
+6. Review
+
+After implementation and verification, invoke code-reviewer read-only.
+Supply the changed files/diff and actual command output.
+
+Review:
+- assignment coverage;
+- ownership;
+- invented or overstated source facts;
+- snapshot/API separation;
+- structural validity versus acquisition readiness;
+- synthetic/real classification;
+- script execution refusal and size bounds;
+- accuracy of reports.
+
+The reviewer must not edit files or run commands.
+Route verified defects back to dataset-engineer within this scope.
+Do not expand into domain, build, constitutional, or acquisition work.
+
+7. Preserve Phase 2
+
+Do not reopen accepted Phase 2 findings without specific new evidence.
+Do not edit hooks or .claude/.last-test-run.
+Do not rerun sbt to silence the known directory-mtime Stop-hook issue.
+If that false block appears, report it without changing the marker.
+
+For later Scala work, retain the standing compatibility requirement:
+Scala 3 application modules, Scala 2.12 Spark, shared core/core212
+sources and tests. No Scala boundary is modified in this stage.
+
+8. Final report
+
+Use the repository report contract and include:
+- observed baseline and final Git status;
+- files created/modified;
+- exact commands, exit statuses, test counts and reviewer verdict;
+- manifest structural-validation status;
+- acquisition readiness for each source;
+- synthetic sample counts and byte sizes;
+- remaining source/license/schema questions;
+- confirmation that network, downloads, sbt, AWS, commits and pushes
+  were not performed;
+- the proposed next bounded acquisition stage and its prerequisites.
+
+Report 3B complete only if its own gates pass.
+Do not report the entire Phase 3 complete.
+Stop after the report.

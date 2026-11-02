@@ -1,0 +1,7 @@
+# code-reviewer 3G-REVIEW-4 (hardening delta): APPROVE, no blocking findings
+
+Archived by the orchestrator, condensed from the read-only reviewer's hand-back (Read/Grep/Glob; ran nothing; did not read datasets/cache/**). Model output, not human acceptance. The earlier APPROVE (`../phase-3g-attempt2/09-code-reviewer-final-delta-approve.md`) is historical and unchanged.
+
+Verified by reading: (a) lookup scope is per dataset (check_artifacts validate_manifest.py:1388-1389, check_local_claims :1588-1594, derived_source_problem :2179-2189), so per-dataset duplicate rejection (:1488-1490) is the right scope, cannot trigger across datasets, and skips non-string/blank ids; (b) duplicate regression fails without the fix, real-registry test is a no-false-positive guard; (c) production-path tests load a fresh module `vm_production_copy` (test_real_subset.py:232-239) so the file-hiding wrapper does not apply, use load_sample_tree on an isolated mkdtemp copy with cleanup, assert the file is in the discovered map and on disk first, registered case has no UNREGISTERED_SAMPLE_FILE, registration-removed case has it; sys.dont_write_bytecode honored, no leak found; (d) __main__ moved to :283, all tests discoverable; (e) no bypass flag, no cache hashing, dataset_test_support.py unchanged.
+Info nit: ids differing only by whitespace are not treated as duplicates (within order).
+Could not verify: byte-identity of .gitignore, build.sbt, project/versions.properties after the owner's stray git stash/pop; the 646-test result (relied on orchestrator evidence).

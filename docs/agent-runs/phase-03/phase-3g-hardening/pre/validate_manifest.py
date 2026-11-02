@@ -1,0 +1,2701 @@
+#!/usr/bin/env python3
+"""Offline validator for datasets/dataset-manifest.yaml and datasets/samples/**.
+
+This script reads local files only. It makes no network calls and writes nothing.
+
+It reports two separate outcomes:
+
+  Structural validity    Does the manifest obey its contract?
+  Acquisition readiness  Do the facts in the manifest allow acquisition, per source?
+
+Readiness is computed from the facts recorded in the manifest. It fails closed: a
+malformed, absent, or unlinked fact blocks. A declared value that disagrees with the
+computed value is a structural error, so a hand-written READY cannot pass while a
+recorded prerequisite is open.
+
+This is offline validation. It checks the shape and consistency of what the manifest
+says. It cannot prove that what the manifest says is true, and it cannot detect a
+fact deleted outright unless a constant here requires it. READY is therefore not
+evidence of authorization. See datasets/schemas/manifest-schema.md.
+
+Exit codes:
+  0  structural PASS, and all four sources evaluated READY
+  1  structural FAIL
+  2  usage error, or the manifest file cannot be read
+  3  structural PASS, and at least one source BLOCKED
+
+Exit 3 is an expected outcome and is not a validation failure.
+
+Run with Python's -B flag so that no bytecode is written:
+  python3 -B datasets/scripts/validate_manifest.py [manifest-path]
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import posixpath
+import re
+import sys
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
+from functools import lru_cache
+from pathlib import Path
+from typing import Any, Callable, Iterable, Optional
+
+import yaml
+
+EXIT_ALL_READY = 0
+EXIT_STRUCTURAL_FAIL = 1
+EXIT_USAGE = 2
+EXIT_READINESS_BLOCKED = 3
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_MANIFEST = REPO_ROOT / "datasets" / "dataset-manifest.yaml"
+SAMPLES_PREFIX = "datasets/samples/"
+FIXTURES_PREFIX = "datasets/samples/fixtures/"
+SIDECAR_SCHEMA = "fixture-sidecar-v1"
+
+REQUIRED_SOURCES = ("dblp", "openalex", "crossref", "orcid")
+MODES = ("bulk_extract", "live_api")
+
+# Project bounds for this stage, not instructor requirements. They are constants so
+# that editing the manifest cannot relax them.
+MAX_SYNTHETIC_RECORDS_PER_SOURCE = 20
+MAX_BYTES_PER_SAMPLE_FILE = 64 * 1024
+MAX_TOTAL_SAMPLE_BYTES = 512 * 1024
+SAMPLE_LIMIT_AUTHORITY = "PROJECT_STAGE_BOUND_NOT_INSTRUCTOR_REQUIREMENT"
+
+INHERITED = "INHERITED_PHASE_3A_NOT_REVERIFIED_IN_3B"
+INHERITED_PATH_PREFIX = "docs/agent-runs/phase-03/phase-3a/"
+EVIDENCE_PATH_PREFIX = "docs/agent-runs/"
+# Phase 3A and 3B authorize no acquisition, so they cannot clear anything.
+NON_AUTHORIZING_PREFIXES = (INHERITED_PATH_PREFIX, "docs/agent-runs/phase-03/phase-3b/")
+DOCUMENTED_VERIFICATION = "RECORDED_DOCUMENTATION_READ"
+# HTTP response metadata observed locally (headers only, no body). Narrow: see HTTP_METADATA_STATUS.
+HTTP_METADATA_VERIFICATION = "RECORDED_HTTP_HEAD_OBSERVATION"
+VERIFICATIONS = {
+    INHERITED,
+    "HUMAN_WORK_ORDER",
+    "RECORDED_GATE_EVIDENCE",
+    DOCUMENTED_VERIFICATION,
+    HTTP_METADATA_VERIFICATION,
+}
+# What kind of thing an evidence record rests on. Kept apart on purpose: a supplied summary is
+# not extracted page text, HTTP metadata is not a body, and none of them is a local file's bytes.
+EVIDENCE_KINDS = {"SUPPLIED_SUMMARY", "EXTRACTED_PAGE_TEXT", "HTTP_METADATA", "LOCALLY_ACQUIRED_BYTES"}
+DOCUMENTED_EVIDENCE_KINDS = {"SUPPLIED_SUMMARY", "EXTRACTED_PAGE_TEXT"}
+# Who read a documentation source. An agent or tool is never recorded as a human.
+READER_KEYS = {"kind", "identity", "read_by_claude", "read_by_human"}
+READER_KINDS = {"human", "agent_tool"}
+
+VALUE_KEYS = ("value", "value_bytes", "publisher_figure")
+OBSERVED_CONTENT_KEYS = VALUE_KEYS + ("quote", "statement", "field")
+UNKNOWN_STATUSES = {
+    "UNVERIFIED",
+    "UNRESOLVED",
+    "PENDING_ACQUISITION",
+    "PENDING_DECISION",
+    "PENDING",
+    "NONE_OBSERVED",
+    "NOT_IMPLEMENTED",
+    "OPEN",
+    "RESOLVED_AT_ACQUISITION",
+}
+PLANNED_STATUSES = {"PROPOSED", "PROPOSED_PENDING_DECISION"}
+# Downloader code exists, but nothing authorizes running it. Distinct from IMPLEMENTED,
+# which a human sets only together with an execution authorization.
+CODE_PRESENT_STATUS = "CODE_PRESENT_NOT_AUTHORIZED"
+REASON_STATUSES = {"NOT_APPLICABLE", "NOT_PLANNED"}
+# Two narrow statuses, each valid at exactly one place and cleared only through its own
+# structural check. Neither is in EVIDENCE_CLEARED, ACQUISITION_CLEARED, or POLICY_CLEARED.
+#   PROJECT_RISK_DECISION: a delegated project decision to proceed although no numeric provider
+#     limit was found. Only item download_rate_limits of the DBLP bulk_extract route, LOCAL_CACHE.
+#     It is not an observation and not a verified provider limit.
+#   OBSERVED_HTTP_METADATA: HTTP HEAD response metadata for a fixed distribution URL. It is not
+#     a body, a checksum, or downloaded bytes. Only the two DBLP DTD distribution routes.
+PROJECT_RISK_STATUS = "PROJECT_RISK_DECISION"
+HTTP_METADATA_STATUS = "OBSERVED_HTTP_METADATA"
+RATE_ITEM = "download_rate_limits"
+# The licensing-review requirement. It replaced the earlier requirement for the page text itself:
+# a complete page capture is not required, a source-linked review with a short excerpt is.
+LICENSING_ITEM = "dblp_licensing_review"
+LICENSING_URL = "https://dblp.org/db/about/copyright.html"
+LICENSING_EXCERPT = "is released under the CC0 1.0 Public Domain Dedication license."
+RATE_PATH_RE = re.compile(r"^datasets\.dblp\.planned_acquisition_routes\.bulk_extract\.required_acquisition_evidence\[\d+\]$")
+HTTP_PATH_RE = re.compile(r"^datasets\.dblp\.planned_acquisition_routes\.bulk_extract\.distribution_routes\[\d+\]$")
+SPECIAL_STATUS_PATHS = {PROJECT_RISK_STATUS: RATE_PATH_RE, HTTP_METADATA_STATUS: HTTP_PATH_RE}
+# The delegated decision cites this human supplementary work order by digest.
+RATE_DECISION_EVIDENCE_PATH = "docs/agent-runs/phase-03/phase-3e-supplement/00-work-order.txt"
+RATE_DECISION_EVIDENCE_SHA256 = "b6e893175b4361e22f78d7a136101b953ffdf49212ce889984dadbd6f4b896e7"
+RATE_PROVIDER_STATE = "UNKNOWN_UNVERIFIED"
+RATE_DESTINATION_PATH = "datasets/cache/dblp/2026-10-03/"
+RATE_FIXED_URLS = (
+    "https://drops.dagstuhl.de/storage/artifacts/dblp/xml/2026/dblp-2026-10-03.xml.gz",
+    "https://drops.dagstuhl.de/storage/artifacts/dblp/xml/2026/dblp-2026-10-03.xml.gz.md5",
+    "https://drops.dagstuhl.de/storage/artifacts/dblp/xml/2023/dblp-2023-06-28.dtd",
+    "https://drops.dagstuhl.de/storage/artifacts/dblp/xml/2023/dblp-2023-06-28.dtd.md5",
+)
+# Caps as constants here, mirrored from the downloader's HARD_* constants (a test compares them).
+RATE_MAX_HEAD = 4
+RATE_MAX_GET = 4
+RATE_BODY_CAP_BYTES = 1107094320
+RATE_STAGE_MAX_REQUESTS = 8
+RATE_MITIGATIONS = {
+    "fixed_urls_only": True,
+    "allowed_host": "drops.dagstuhl.de",
+    "max_head_requests": RATE_MAX_HEAD,
+    "max_get_requests": RATE_MAX_GET,
+    "http_response_body_cap_bytes": RATE_BODY_CAP_BYTES,
+    "sequential_requests": True,
+    "redirects": "REJECTED_NEVER_FOLLOWED",
+    "automatic_retries": 0,
+    "resume": False,
+    "http_429": "RUN_FAILS_NO_RETRY_PARTIAL_EVIDENCE_KEPT",
+}
+RATE_RISK_FLAGS = (
+    "verified_provider_limit",
+    "means_no_limit_exists",
+    "means_unlimited",
+    "overrides_known_upstream_restriction",
+)
+RATE_SOURCE_KINDS = ("DBLP_ORG_PAGES_NOT_READ", "DROPS_RESPONSE_HEADERS", "SUPPLIED_PAGES_REPORT")
+RATE_ITEM_KEYS = {
+    "item",
+    "status",
+    "evidence",
+    "provider_limit_state",
+    "provider_limit_statement",
+    "reviewed_sources",
+    "decision",
+    "risk_flags",
+    "risk_statement",
+    "mitigations",
+}
+HTTP_EVIDENCE_DIR = "docs/agent-runs/phase-03/phase-3e-supplement/head-check/"
+HTTP_ROUTE_URLS = {
+    "dblp-dtd": "https://drops.dagstuhl.de/storage/artifacts/dblp/xml/2023/dblp-2023-06-28.dtd",
+    "dblp-dtd-md5-sidecar": "https://drops.dagstuhl.de/storage/artifacts/dblp/xml/2023/dblp-2023-06-28.dtd.md5",
+}
+HTTP_ROUTE_KEYS = {
+    "route_id",
+    "description",
+    "status",
+    "value",
+    "proposed_url",
+    "advisory_source",
+    "prior_status",
+    "evidence",
+    "http_metadata",
+}
+HTTP_METADATA_KEYS = {
+    "method",
+    "url",
+    "http_status",
+    "observed_at_utc",
+    "exit_code",
+    "tool",
+    "redirects_followed",
+    "observed_headers",
+    "absent_headers",
+    "artifacts",
+    "body_verified",
+    "checksum_verified",
+    "establishes",
+    "does_not_establish",
+}
+# Delegated approvals must carry a machine-readable scope, and are cleared only inside it.
+AUTHORIZATION_PREREQUISITES = ("SP-EXECUTION-PATH", "SP-ACQUISITION-WORK-ORDER", "SP-PERSONAL-DATA-POSITION")
+SCOPE_KEYS = ("sources", "routes", "destination_kinds")
+CLEARANCE_STATUSES = {"SATISFIED", "DECIDED", "APPROVED"}
+EVIDENCED_STATUSES = CLEARANCE_STATUSES | {"APPROVED_CANDIDATE_SCOPE_ONLY"}
+LOCAL_STATUSES = {"OBSERVED_LOCALLY", "COMPUTED_LOCALLY"}
+KNOWN_STATUSES = (
+    UNKNOWN_STATUSES
+    | PLANNED_STATUSES
+    | REASON_STATUSES
+    | EVIDENCED_STATUSES
+    | LOCAL_STATUSES
+    | {
+        "OBSERVED_INHERITED",
+        "OBSERVED_DOCUMENTED",
+        "IMPLEMENTED",
+        "SPEC_STATEMENT",
+        CODE_PRESENT_STATUS,
+        PROJECT_RISK_STATUS,
+        HTTP_METADATA_STATUS,
+    }
+)
+# Statuses that clear a required fact.
+EVIDENCE_CLEARED = {"OBSERVED_INHERITED", "OBSERVED_DOCUMENTED", "OBSERVED_LOCALLY"}
+# A fact that can only be learned during acquisition does not block READY, but it
+# stays unknown: RESOLVED_AT_ACQUISITION cannot carry a value.
+ACQUISITION_CLEARED = EVIDENCE_CLEARED | {"RESOLVED_AT_ACQUISITION"}
+ACQUISITION_RESOLVED_ITEMS = {
+    "anonymous_payload_get",
+    "anonymous_emr_access_to_bucket",
+    "old_object_version_reader_access",
+    "release_identifiable_after_replacement",
+    "keyless_daily_budget",
+    "single_get_separate_limit",
+    "anonymous_figshare_download",
+}
+# Statuses that clear a required policy choice, such as a subset rule or limits.
+POLICY_CLEARED = {"DECIDED"}
+DRY_RUN_SCRIPTS = {"datasets/scripts/plan_acquisition.py", "datasets/scripts/validate_manifest.py"}
+RETRIEVAL_SCRIPT_PREFIX = "datasets/scripts/"
+RETRIEVAL_SCRIPT_SUFFIXES = (".py",)
+
+PLACEHOLDER = re.compile(r"^\s*(unknown|tbd|todo|n/?a|none|null|pending|unverified|\?+|-+)\s*$", re.I)
+EMPTY_LIST_OK = {"locally_acquired_artifacts", "real_samples", "prerequisites", "decision_refs", "absent_headers"}
+RELEASE_KEY = re.compile(r"release|snapshot", re.I)
+# A date on one of these is when a record changed, not which release holds it.
+SOURCE_TIME_KEYS = {
+    "source_updated_at",
+    "sourceUpdatedAt",
+    "updated_date",
+    "retrieved_at",
+    "retrievedAt",
+    "last_modified",
+    "lastModified",
+}
+BULK_ONLY_FIELD_NAMES = {"fileUri", "fileSha256", "recordLocator"}
+# An observation inside a proposal string has no evidence or date of its own.
+PROPOSAL_OBSERVATION_RE = re.compile(r"\bobserved at\b|req/s|reads/day|\$\d", re.I)
+
+MD5_RE = re.compile(r"^[0-9a-f]{32}$")
+PREFIX_SAMPLE_KIND = "BOUNDED_SOURCE_ORDER_PREFIX_SAMPLE"
+SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+ETAG_RE = re.compile(r'^(W/)?"[^"]+"$')
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+UTC_TIME_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$")
+RAW_PREFIX_RE = re.compile(r"^s3://\$\{RAW_BUCKET\}/[A-Za-z0-9_.=/${}-]+/$")
+PLACEHOLDER_TOKEN_RE = re.compile(r"\$\{([^}]*)\}")
+ALLOWED_PREFIX_TOKENS = {"RAW_BUCKET", "CAPTURE_BATCH_ID"}
+
+ORCID_SHAPE_RE = re.compile(r"(?<![0-9A-Za-z-])\d{4}-\d{4}-\d{4}-\d{3}[\dX](?![0-9A-Za-z])")
+DOI_RE = re.compile(r"10\.\d{4,9}/[^\s\"<>]+")
+URL_HOST_RE = re.compile(r"https?://([^/\s\"<>]+)")
+FIXTURE_ORCID_PREFIX = "9999-"
+FIXTURE_DOI_PREFIX = "10.0000/sc-fixture."
+FIXTURE_HOST_SUFFIX = ".invalid"
+FIXTURE_NAME_PREFIX = "Fixture "
+FIXTURE_RELEASE_RE = re.compile(r"^fixture-release-[a-z0-9-]+$")
+FIXTURE_CAPTURE_PREFIX = "fixture-capture-"
+FIXTURE_OPENALEX_PREFIX = "fixture-openalex:"
+FIXTURE_DBLP_KEY_RE = re.compile(r"^fixture/synthetic/[a-z0-9-]+$")
+BARE_OPENALEX_ID_RE = re.compile(r"(?<![:\w])[WAISVPCF]\d{4,}(?!\w)")
+XML_SYNTHETIC_MARK = "classification=SYNTHETIC_FIXTURE counts_as_real_linkage=false"
+# Any key containing "name" is treated as a name, so a new key cannot slip past.
+NAME_KEY_RE = re.compile(r"name", re.I)
+PERSON_STRING_KEYS = {"author", "authors", "editor", "family", "given"}
+CAPTURE_ONLY_KEYS = {
+    "captureBatchId",
+    "endpointTemplate",
+    "requestParams",
+    "apiVersion",
+    "retrievedAt",
+    "httpStatus",
+    "rawBodySha256",
+    "rawBodyByteLength",
+    "rawObjectUri",
+}
+ENVELOPE_KEYS = CAPTURE_ONLY_KEYS | {"sourceType", "fileUri", "fileSha256", "recordLocator"}
+BANNED_FIXTURE_KEYS = {
+    "abstract",
+    "abstract_inverted_index",
+    "address",
+    "addresses",
+    "biography",
+    "email",
+    "emails",
+    "keywords",
+    "researcher_urls",
+}
+
+# Each assignment field (spec lines 473-489) and where the manifest records it.
+SPEC_FIELD_PATHS = {
+    "name and purpose": ("name", "purpose"),
+    "official source and documentation links": ("official_links.source", "official_links.documentation"),
+    "license or reuse terms": ("license_or_reuse_terms.bulk_data_terms", "license_or_reuse_terms.api_service_terms"),
+    "snapshot or retrieval date": ("documented_upstream_release.snapshot_date",),
+    "retrieval command or script": ("planned_acquisition_routes",),
+    "file format and compression": ("documented_upstream_release.file_format_and_compression",),
+    "expected and observed size": ("documented_upstream_release.expected_source_size", "observed_downloaded_size"),
+    "S3 raw prefix": ("planned_acquisition_routes",),
+    "integrity record": (
+        "integrity.published_source_metadata",
+        "integrity.local_sha256",
+        "integrity.etag_policy",
+    ),
+    "schema version": ("schema_version",),
+    "selected subset rule": ("selected_subset_rule",),
+    "incremental update strategy": ("incremental_update_strategy",),
+    "linkage fields": ("linkage_fields",),
+    "personal data and privacy": ("privacy",),
+    "known omissions or limitations": ("known_limitations",),
+    "validation commands": ("validation_commands",),
+    "owning agent": ("owning_agent",),
+}
+OTHER_DATASET_PATHS = (
+    "documented_upstream_release.release_id",
+    "documented_upstream_release.partition_label",
+    "license_or_reuse_terms.unresolved_questions",
+    "locally_acquired_artifacts",
+    "prerequisites",
+    "acquisition_readiness.declared",
+)
+DESTINATION_KINDS = ("LOCAL_CACHE", "S3")
+DEFAULT_DESTINATION_KIND = "S3"
+LOCAL_CACHE_ROOT = "datasets/cache/"
+LOCAL_SEGMENT_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.=-]*$")
+# Optional route fields. None is needed for readiness, so a source without one is unchanged.
+OPTIONAL_ROUTE_FIELDS = (
+    "acquisition_destination",
+    "proposed_first_execution_profile",
+    "deferred_downstream_requirements",
+)
+DESTINATION_KEYS = {"kind", "path", "status", "next_step", "evidence"}
+ACTIVE_ROUTE_FIELDS = (
+    "mode",
+    "status",
+    "next_step",
+    "decision_refs",
+    "distribution_routes",
+    "retrieval",
+    "retrieval_date",
+    "expected_transfer_size",
+    "s3_raw_prefix",
+    "selected_subset_rule",
+    "proposed_limits",
+    "prerequisites",
+    "required_acquisition_evidence",
+)
+# Required type of every required section. A wrong type is a structural failure.
+TOP_LEVEL_TYPES = {
+    "manifest_schema_version": str,
+    "manifest_scope": str,
+    "stage": dict,
+    "candidate_scope": dict,
+    "human_decisions": dict,
+    "shared_prerequisites": list,
+    "sample_limits": dict,
+    "synthetic_fixture_sidecar": str,
+    "synthetic_fixtures": list,
+    "real_samples": list,
+    "datasets": dict,
+}
+TOP_LEVEL_FIELDS = tuple(TOP_LEVEL_TYPES)
+NESTED_TOP_LEVEL_TYPES = {
+    "stage.id": str,
+    "stage.acquisition_execution": str,
+    "stage.authorized_limits": dict,
+    "candidate_scope.sources": list,
+}
+DATASET_TYPES = {
+    "name": str,
+    "purpose": str,
+    "required": bool,
+    "owning_agent": str,
+    "official_links": dict,
+    "official_links.source": list,
+    "official_links.documentation": list,
+    "license_or_reuse_terms": dict,
+    "license_or_reuse_terms.notes_path": str,
+    "license_or_reuse_terms.bulk_data_terms": list,
+    "license_or_reuse_terms.api_service_terms": (list, dict),
+    "license_or_reuse_terms.unresolved_questions": list,
+    "documented_upstream_release": dict,
+    "documented_upstream_release.release_label": str,
+    "documented_upstream_release.partition_label": str,
+    "integrity": dict,
+    "integrity.etag_policy": str,
+    "linkage_fields": list,
+    "privacy": list,
+    "known_limitations": list,
+    "planned_acquisition_routes": dict,
+    "locally_acquired_artifacts": list,
+    "prerequisites": list,
+    "acquisition_readiness": dict,
+    "acquisition_readiness.declared": str,
+    "validation_commands": list,
+}
+# Fields that must be status mappings, with the statuses each one allows.
+FACT_STATUSES = EVIDENCE_CLEARED | {"UNVERIFIED"}
+ACQUISITION_FACT_STATUSES = FACT_STATUSES | {"RESOLVED_AT_ACQUISITION"}
+POLICY_STATUSES = {"PROPOSED", "PENDING_DECISION", "DECIDED"}
+DATASET_STATUS_FIELDS = {
+    "observed_downloaded_size": {"PENDING_ACQUISITION", "OBSERVED_LOCALLY"},
+    "schema_version": ACQUISITION_FACT_STATUSES,
+    "selected_subset_rule": POLICY_STATUSES,
+    "incremental_update_strategy": POLICY_STATUSES,
+    "documented_upstream_release.release_id": FACT_STATUSES,
+    "documented_upstream_release.snapshot_date": FACT_STATUSES,
+    "documented_upstream_release.file_format_and_compression": FACT_STATUSES,
+    "documented_upstream_release.expected_source_size": FACT_STATUSES,
+    "documented_upstream_release.record_count": FACT_STATUSES,
+    "documented_upstream_release.cadence": FACT_STATUSES,
+}
+DATASET_KEYS = {
+    "alternative_routes",
+    "documented_upstream_release",
+    "integrity",
+    "known_limitations",
+    "license_or_reuse_terms",
+    "linkage_fields",
+    "name",
+    "observed_downloaded_size",
+    "official_links",
+    "owning_agent",
+    "planned_acquisition_routes",
+    "prerequisites",
+    "privacy",
+    "purpose",
+    "required",
+    "schema_version",
+    "selected_subset_rule",
+    "incremental_update_strategy",
+    "acquisition_readiness",
+    "locally_acquired_artifacts",
+    "validation_commands",
+}
+NOT_PLANNED_ROUTE_KEYS = {"mode", "status", "reason"}
+ROUTE_TYPES = {
+    "mode": str,
+    "status": str,
+    "next_step": str,
+    "decision_refs": list,
+    "distribution_routes": list,
+    "s3_raw_prefix": str,
+    "prerequisites": list,
+    "required_acquisition_evidence": list,
+}
+ROUTE_STATUS_FIELDS = {
+    "retrieval": {"NOT_IMPLEMENTED", "IMPLEMENTED", CODE_PRESENT_STATUS},
+    "retrieval_date": {"PENDING_ACQUISITION", "OBSERVED_LOCALLY"},
+    "expected_transfer_size": ACQUISITION_FACT_STATUSES,
+    "selected_subset_rule": POLICY_STATUSES,
+    "proposed_limits": POLICY_STATUSES,
+}
+# Fields that must be cleared before readiness, and how each one clears.
+DATASET_READINESS_FIELDS = {
+    "schema_version": ACQUISITION_CLEARED,
+    "selected_subset_rule": POLICY_CLEARED,
+    "incremental_update_strategy": POLICY_CLEARED,
+    "documented_upstream_release.release_id": EVIDENCE_CLEARED,
+    "documented_upstream_release.snapshot_date": EVIDENCE_CLEARED,
+    "documented_upstream_release.file_format_and_compression": EVIDENCE_CLEARED,
+    "documented_upstream_release.expected_source_size": EVIDENCE_CLEARED,
+}
+ROUTE_READINESS_FIELDS = {
+    "expected_transfer_size": ACQUISITION_CLEARED,
+    "selected_subset_rule": POLICY_CLEARED,
+    "proposed_limits": POLICY_CLEARED,
+}
+# Required records. Deleting one is a structural failure, so it cannot clear a blocker.
+BUCKET_PREREQUISITE = "SP-RAW-BUCKET"
+REQUIRED_SHARED_PREREQUISITES = (
+    "SP-RAW-BUCKET",
+    "SP-EXECUTION-PATH",
+    "SP-ACQUISITION-WORK-ORDER",
+    "SP-PERSONAL-DATA-POSITION",
+    "SP-LOCAL-CACHE-IGNORE-RULE",
+)
+REQUIRED_DECISIONS = {
+    "DEC-1-PORTFOLIO": REQUIRED_SOURCES,
+    "DEC-2-DBLP-FULL-DUMP-PLAN": ("dblp",),
+    "DEC-3-ORCID-SAMPLE-ROUTE": ("orcid",),
+}
+SCOPE_DECISION = "DEC-1-PORTFOLIO"
+SCOPE_STATUS = "APPROVED_CANDIDATE_SCOPE_ONLY"
+# The two exact sample paths that need no manifest entry.
+EXEMPT_SAMPLE_PATHS = {"datasets/samples/.gitkeep", "datasets/samples/README.md"}
+
+
+class DuplicateKeyError(yaml.YAMLError):
+    """Raised when a YAML mapping repeats a key."""
+
+
+class StrictLoader(yaml.SafeLoader):
+    """SafeLoader that rejects duplicate keys and merge keys.
+
+    PyYAML keeps the last value of a repeated key by default, which silently hides
+    a value. Merge keys are refused because a merge can hide an override the same way.
+    """
+
+
+def _construct_strict_mapping(loader: StrictLoader, node: yaml.MappingNode) -> dict:
+    seen = set()
+    for key_node, _ in node.value:
+        if key_node.tag == "tag:yaml.org,2002:merge":
+            raise DuplicateKeyError(f"merge key is not allowed at line {key_node.start_mark.line + 1}")
+        key = loader.construct_object(key_node, deep=True)
+        try:
+            repeated = key in seen
+        except TypeError as exc:
+            raise DuplicateKeyError(f"unhashable key at line {key_node.start_mark.line + 1}") from exc
+        if repeated:
+            raise DuplicateKeyError(f"duplicate key {key!r} at line {key_node.start_mark.line + 1}")
+        seen.add(key)
+    return loader.construct_mapping(node, deep=True)
+
+
+StrictLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _construct_strict_mapping)
+
+
+def load_yaml_strict(text: str) -> Any:
+    """Parse YAML text, raising yaml.YAMLError on a syntax error or a duplicate key."""
+    return yaml.load(text, Loader=StrictLoader)  # noqa: S506 - StrictLoader derives from SafeLoader
+
+
+@lru_cache(maxsize=8)
+def _parse_sidecar(content: bytes) -> Any:
+    return load_yaml_strict(content.decode("utf-8"))
+
+
+@dataclass(frozen=True)
+class Issue:
+    code: str
+    path: str
+    message: str
+
+    def __str__(self) -> str:
+        return f"[{self.code}] {self.path}: {self.message}"
+
+
+@dataclass(frozen=True)
+class Blocker:
+    kind: str
+    identifier: str
+    detail: str
+    next_step: str
+
+    def __str__(self) -> str:
+        return f"{self.kind} {self.identifier}: {self.detail} Next step: {self.next_step}"
+
+
+@dataclass
+class SourceReadiness:
+    state: str
+    blockers: list[Blocker] = field(default_factory=list)
+    modes: dict[str, str] = field(default_factory=dict)
+    # Every blocker of every mode, kept visible even when another mode is READY.
+    route_blockers: list[Blocker] = field(default_factory=list)
+
+
+@dataclass
+class ValidationResult:
+    issues: list[Issue]
+    readiness: dict[str, SourceReadiness]
+    # The stage's recorded execution state, for honest reporting. Empty when it cannot be read.
+    stage_summary: str = ""
+
+    @property
+    def all_sources_evaluated(self) -> bool:
+        return all(source in self.readiness for source in REQUIRED_SOURCES)
+
+    @property
+    def structural_pass(self) -> bool:
+        return not self.issues and self.all_sources_evaluated
+
+    @property
+    def codes(self) -> set[str]:
+        return {issue.code for issue in self.issues}
+
+    @property
+    def exit_code(self) -> int:
+        if not self.structural_pass:
+            return EXIT_STRUCTURAL_FAIL
+        if all(self.readiness[source].state == "READY" for source in REQUIRED_SOURCES):
+            return EXIT_ALL_READY
+        return EXIT_READINESS_BLOCKED
+
+
+@lru_cache(maxsize=512)
+def default_path_exists(path: str) -> bool:
+    """True only for a regular file that really sits inside the repository."""
+    target = (REPO_ROOT / path).resolve()
+    return target.is_file() and target.is_relative_to(REPO_ROOT)
+
+
+def is_canonical_repo_path(path: str) -> bool:
+    """True for a relative, normalized path with no ".", "..", "//", or backslash.
+
+    Allowlist and denylist checks compare strings, so they are only sound on this form.
+    """
+    return (
+        "\\" not in path
+        and not path.startswith(("/", "~"))
+        and path.split("/")[0] != ".."
+        and path != "."
+        and posixpath.normpath(path) == path
+    )
+
+
+def local_cache_path_problem(path: Any) -> Optional[str]:
+    """Return why a LOCAL_CACHE path is not canonical, or None when it is.
+
+    The form is datasets/cache/<segment>/.../ with a trailing slash. Absolute paths,
+    backslashes, empty, "." and ".." segments, odd characters, and anything outside
+    datasets/cache/ are rejected.
+    """
+    if not isinstance(path, str) or not path:
+        return "must be a non-empty string"
+    if "\\" in path:
+        return "must not contain a backslash"
+    if path.startswith(("/", "~")):
+        return "must be repository-relative, not absolute"
+    if not path.endswith("/"):
+        return "must end with /"
+    segments = path[:-1].split("/")
+    if any(segment == "" for segment in segments):
+        return "must not contain an empty segment"
+    if any(segment in (".", "..") for segment in segments):
+        return "must not contain a . or .. segment"
+    if not all(LOCAL_SEGMENT_RE.match(segment) for segment in segments):
+        return "has a segment with characters outside letters, digits, and _ . = -"
+    if not path.startswith(LOCAL_CACHE_ROOT) or len(segments) < 3:
+        return "must be inside datasets/cache/ and name a source directory"
+    return None
+
+
+def destination_kind(route: Any) -> str:
+    """The selected destination kind of a route. No declaration means the S3 default."""
+    node = route.get("acquisition_destination") if isinstance(route, dict) else None
+    kind = node.get("kind") if isinstance(node, dict) else None
+    return kind if kind == "LOCAL_CACHE" else DEFAULT_DESTINATION_KIND
+
+
+def is_retrieval_script_name(path: str) -> bool:
+    name = posixpath.basename(path)
+    return path.startswith(RETRIEVAL_SCRIPT_PREFIX) and name.endswith(RETRIEVAL_SCRIPT_SUFFIXES) and not name.startswith(".")
+
+
+def repo_file_sha256(path: Any) -> Optional[str]:
+    """SHA-256 of a regular, non-link repository file, or None when it cannot be read."""
+    if not (isinstance(path, str) and is_canonical_repo_path(path)):
+        return None
+    target = REPO_ROOT / path
+    try:
+        if target.is_symlink() or not target.is_file():
+            return None
+        return hashlib.sha256(target.read_bytes()).hexdigest()
+    except OSError:
+        return None
+
+
+def _same(left: Any, right: Any) -> bool:
+    """Equality that does not let True equal 1 or 0 equal False."""
+    return type(left) is type(right) and left == right
+
+
+def scope_problem(item: Any, source: str, mode: Optional[str] = None, kind: Optional[str] = None) -> Optional[str]:
+    """Why a scoped shared prerequisite does not cover this source, route mode, or destination kind.
+
+    None means it covers them, or that the record is not an authorization-type record and has no
+    scope. A SATISFIED authorization-type record with no scope, or a malformed scope, covers nothing.
+    """
+    if not isinstance(item, dict):
+        return "the record is not a mapping"
+    scope = item.get("scope")
+    if scope is None:
+        if item.get("id") in AUTHORIZATION_PREREQUISITES:
+            return "an authorization record has no machine-readable scope, so it covers nothing"
+        return None
+    if not isinstance(scope, dict) or set(map(str, scope)) != set(SCOPE_KEYS):
+        return f"scope must be a mapping with exactly {list(SCOPE_KEYS)}"
+    for key in SCOPE_KEYS:
+        values = scope[key]
+        if not (isinstance(values, list) and values and all(isinstance(entry, str) for entry in values)):
+            return f"scope.{key} must be a non-empty list of strings"
+    if source not in scope["sources"]:
+        return f"its scope covers sources {sorted(scope['sources'])}, not {source}"
+    if mode is not None and mode not in scope["routes"]:
+        return f"its scope covers routes {sorted(scope['routes'])}, not {mode}"
+    if kind is not None and kind not in scope["destination_kinds"]:
+        return f"its scope covers destinations {sorted(scope['destination_kinds'])}, not {kind}"
+    return None
+
+
+def _reader_problems(reader: Any) -> list[str]:
+    if not isinstance(reader, dict):
+        return ["reader must be a mapping with kind, identity, read_by_claude, read_by_human"]
+    problems = []
+    for key in sorted(set(map(str, reader)) - READER_KEYS):
+        problems.append(f"unknown reader field {key}")
+    kind = reader.get("kind")
+    if not (isinstance(kind, str) and kind in READER_KINDS):
+        problems.append(f"reader.kind must be one of {sorted(READER_KINDS)}")
+    if not _nonblank(reader.get("identity")):
+        problems.append("reader.identity must name the reader")
+    for key in ("read_by_claude", "read_by_human"):
+        if type(reader.get(key)) is not bool:
+            problems.append(f"reader.{key} must be a boolean")
+    if kind == "human" and reader.get("read_by_human") is not True:
+        problems.append("a human reader must have read_by_human true")
+    if kind == "agent_tool" and reader.get("read_by_human") is not False:
+        problems.append("an agent or tool reader is never recorded as a human read")
+    return problems
+
+
+def rate_decision_problems(doc: Any, source: Any, mode: Any, route: Any, item: Any) -> list[str]:
+    """Every reason a PROJECT_RISK_DECISION on download_rate_limits is not acceptable. [] means valid.
+
+    The decision is a project risk decision to proceed when no numeric provider limit was found in
+    the reviewed sources. It is accepted only for the pinned DBLP bulk_extract route with the
+    LOCAL_CACHE destination, and only when every field below holds. It is not a provider limit.
+    """
+    if not isinstance(item, dict):
+        return ["the item is not a mapping"]
+    problems: list[str] = []
+    if source != "dblp" or mode != "bulk_extract":
+        problems.append(f"the project risk decision is limited to the DBLP bulk_extract route, not {source}/{mode}")
+    if item.get("item") != RATE_ITEM:
+        problems.append(f"the project risk decision is limited to the {RATE_ITEM} item")
+    for key in sorted(set(map(str, item)) - RATE_ITEM_KEYS):
+        problems.append(f"unknown field {key}")
+    for key in VALUE_KEYS:
+        if key in item:
+            problems.append("a project risk decision records no limit value")
+    route = route if isinstance(route, dict) else {}
+    destination = _mapping(route.get("acquisition_destination"))
+    if destination_kind(route) != "LOCAL_CACHE" or destination.get("path") != RATE_DESTINATION_PATH:
+        problems.append(f"the destination must be LOCAL_CACHE {RATE_DESTINATION_PATH}")
+    if item.get("provider_limit_state") != RATE_PROVIDER_STATE:
+        problems.append(f"provider_limit_state must be exactly {RATE_PROVIDER_STATE}, never none or unlimited")
+    if not _nonblank(item.get("provider_limit_statement")):
+        problems.append("provider_limit_statement must say what is unknown")
+    reviewed = item.get("reviewed_sources")
+    if not (isinstance(reviewed, list) and reviewed):
+        problems.append("reviewed_sources must list the sources that were reviewed")
+        reviewed = []
+    kinds_seen = set()
+    for index, entry in enumerate(reviewed):
+        if not isinstance(entry, dict):
+            problems.append(f"reviewed_sources[{index}] is not a mapping")
+            continue
+        kind = entry.get("kind")
+        kinds_seen.add(kind)
+        if kind not in RATE_SOURCE_KINDS:
+            problems.append(f"reviewed_sources[{index}].kind must be one of {list(RATE_SOURCE_KINDS)}")
+        for key in ("reference", "finding", "limitation"):
+            if not _nonblank(entry.get(key)):
+                problems.append(f"reviewed_sources[{index}].{key} is required")
+        if entry.get("numeric_limit_found") is not False:
+            problems.append(f"reviewed_sources[{index}].numeric_limit_found must be false; a found limit is an observation, not this decision")
+        path = entry.get("evidence_path")
+        if not (isinstance(path, str) and is_canonical_repo_path(path) and path.startswith(EVIDENCE_PATH_PREFIX)):
+            problems.append(f"reviewed_sources[{index}].evidence_path must be a canonical path under {EVIDENCE_PATH_PREFIX}")
+        sha = entry.get("evidence_sha256")
+        if sha is not None and (not isinstance(sha, str) or repo_file_sha256(path) != sha):
+            problems.append(f"reviewed_sources[{index}].evidence_sha256 does not match the cited file")
+        if kind == "DROPS_RESPONSE_HEADERS" and sha is None:
+            problems.append(f"reviewed_sources[{index}] needs evidence_sha256 of the observed headers")
+    for kind in RATE_SOURCE_KINDS:
+        if kind not in kinds_seen:
+            problems.append(f"reviewed_sources must include a {kind} entry")
+    decision = item.get("decision")
+    if not isinstance(decision, dict):
+        problems.append("decision must be a mapping")
+    else:
+        if decision.get("kind") != PROJECT_RISK_STATUS:
+            problems.append(f"decision.kind must be {PROJECT_RISK_STATUS}")
+        for key in ("made_by", "statement"):
+            if not _nonblank(decision.get(key)):
+                problems.append(f"decision.{key} is required")
+    evidence = item.get("evidence")
+    if not isinstance(evidence, dict):
+        problems.append("evidence must cite the delegated decision")
+    else:
+        if evidence.get("path") != RATE_DECISION_EVIDENCE_PATH:
+            problems.append(f"evidence.path must be {RATE_DECISION_EVIDENCE_PATH}")
+        if evidence.get("verification") != "HUMAN_WORK_ORDER":
+            problems.append("evidence.verification must be HUMAN_WORK_ORDER")
+        if evidence.get("sha256") != RATE_DECISION_EVIDENCE_SHA256:
+            problems.append("evidence.sha256 is missing or is not the pinned digest of the decision record")
+        elif repo_file_sha256(RATE_DECISION_EVIDENCE_PATH) != RATE_DECISION_EVIDENCE_SHA256:
+            problems.append("the cited decision record does not hash to the recorded digest")
+    flags = item.get("risk_flags")
+    if not isinstance(flags, dict) or set(map(str, flags)) != set(RATE_RISK_FLAGS):
+        problems.append(f"risk_flags must hold exactly {list(RATE_RISK_FLAGS)}")
+    else:
+        for key in RATE_RISK_FLAGS:
+            if flags[key] is not False:
+                problems.append(f"risk_flags.{key} must be false")
+    if not _nonblank(item.get("risk_statement")):
+        problems.append("risk_statement is required")
+    mitigations = item.get("mitigations")
+    if not isinstance(mitigations, dict) or set(map(str, mitigations)) != set(RATE_MITIGATIONS):
+        problems.append(f"mitigations must hold exactly {sorted(RATE_MITIGATIONS)}")
+    else:
+        for key, expected in RATE_MITIGATIONS.items():
+            if not _same(mitigations[key], expected):
+                problems.append(f"mitigations.{key} must be {expected!r}")
+    profile = _mapping(route.get("proposed_first_execution_profile"))
+    checks = (
+        ("max_head_requests", RATE_MAX_HEAD),
+        ("max_get_requests", RATE_MAX_GET),
+        ("http_response_body_cap_bytes", RATE_BODY_CAP_BYTES),
+        ("automatic_retries", 0),
+        ("resume", False),
+        ("allowed_host", "drops.dagstuhl.de"),
+        ("scheme", "https"),
+    )
+    for key, expected in checks:
+        if not _same(profile.get(key), expected):
+            problems.append(f"the execution profile {key} must be {expected!r}")
+    objects = profile.get("fixed_objects")
+    urls = tuple(obj.get("url") for obj in objects if isinstance(obj, dict)) if isinstance(objects, list) else ()
+    if urls != RATE_FIXED_URLS:
+        problems.append("the profile fixed_objects urls are not exactly the four pinned DROPS urls")
+    limits = _mapping(_mapping(doc).get("stage")).get("authorized_limits")
+    limits = _mapping(limits)
+    requests, payload = limits.get("network_requests"), limits.get("payload_bytes")
+    # Zero is allowed here: a stage with no authorization is blocked by its own gate. Raising a cap is not.
+    if type(requests) is not int or not 0 <= requests <= RATE_STAGE_MAX_REQUESTS:
+        problems.append(f"stage network_requests must be an integer from 0 to {RATE_STAGE_MAX_REQUESTS}")
+    if type(payload) is not int or not 0 <= payload <= RATE_BODY_CAP_BYTES:
+        problems.append(f"stage payload_bytes must be an integer from 0 to {RATE_BODY_CAP_BYTES}")
+    return problems
+
+
+def http_metadata_problems(doc: Any, source: Any, mode: Any, route: Any, item: Any) -> list[str]:
+    """Every reason an OBSERVED_HTTP_METADATA distribution route is not acceptable. [] means valid.
+
+    It records that a fixed URL answered a HEAD request. It never records a body, a checksum, or
+    downloaded bytes, and the downloader's own body checks stay the integrity authority.
+    """
+    if not isinstance(item, dict):
+        return ["the distribution route is not a mapping"]
+    problems: list[str] = []
+    if source != "dblp" or mode != "bulk_extract":
+        problems.append(f"HTTP metadata is accepted only for the DBLP bulk_extract route, not {source}/{mode}")
+    for key in sorted(set(map(str, item)) - HTTP_ROUTE_KEYS):
+        problems.append(f"unknown field {key}")
+    route_id = item.get("route_id")
+    url = HTTP_ROUTE_URLS.get(route_id) if isinstance(route_id, str) else None
+    if url is None:
+        problems.append(f"HTTP metadata is accepted only for {sorted(HTTP_ROUTE_URLS)}")
+    elif item.get("value") != url:
+        problems.append("value must be the pinned url of this distribution route")
+    evidence = item.get("evidence")
+    if not isinstance(evidence, dict):
+        problems.append("evidence is required")
+    else:
+        if evidence.get("verification") != HTTP_METADATA_VERIFICATION:
+            problems.append(f"evidence.verification must be {HTTP_METADATA_VERIFICATION}")
+        if evidence.get("evidence_kind") != "HTTP_METADATA":
+            problems.append("evidence.evidence_kind must be HTTP_METADATA")
+    meta = item.get("http_metadata")
+    if not isinstance(meta, dict):
+        return problems + ["http_metadata must be a mapping"]
+    for key in sorted(set(map(str, meta)) - HTTP_METADATA_KEYS):
+        problems.append(f"http_metadata has unknown field {key}")
+    if meta.get("method") != "HEAD":
+        problems.append("http_metadata.method must be HEAD")
+    if url is not None and meta.get("url") != url:
+        problems.append("http_metadata.url must be the pinned url")
+    if not _same(meta.get("http_status"), 200):
+        problems.append("http_metadata.http_status must be the integer 200")
+    stamp = meta.get("observed_at_utc")
+    if not (isinstance(stamp, str) and UTC_TIME_RE.match(stamp)):
+        problems.append("http_metadata.observed_at_utc must be a UTC YYYY-MM-DDTHH:MM:SSZ string")
+    if not _same(meta.get("exit_code"), 0):
+        problems.append("http_metadata.exit_code must be the integer 0")
+    if not _nonblank(meta.get("tool")):
+        problems.append("http_metadata.tool is required")
+    for key in ("redirects_followed", "body_verified", "checksum_verified"):
+        if meta.get(key) is not False:
+            problems.append(f"http_metadata.{key} must be false")
+    for key in ("establishes", "does_not_establish"):
+        if not _nonblank(meta.get(key)):
+            problems.append(f"http_metadata.{key} is required")
+    headers = meta.get("observed_headers")
+    if not isinstance(headers, dict) or not headers:
+        problems.append("http_metadata.observed_headers must be a non-empty mapping")
+        headers = {}
+    absent = meta.get("absent_headers")
+    if not (isinstance(absent, list) and all(isinstance(entry, str) for entry in absent)):
+        problems.append("http_metadata.absent_headers must be a list of header names, possibly empty")
+    elif "content-length" in headers and "content-length" in [entry.lower() for entry in absent]:
+        problems.append("content-length cannot be both observed and absent")
+    profile = _mapping(route.get("proposed_first_execution_profile")) if isinstance(route, dict) else {}
+    objects = profile.get("fixed_objects")
+    pinned = next((obj for obj in objects if isinstance(obj, dict) and obj.get("url") == url), None) if isinstance(objects, list) else None
+    if pinned is None:
+        problems.append("the url is not a fixed object of the execution profile")
+    length = headers.get("content-length")
+    if "content-length" in headers:
+        if type(length) is not int:
+            problems.append("observed content-length must be an integer")
+        elif isinstance(pinned, dict) and type(pinned.get("expected_size_bytes")) is int and length != pinned["expected_size_bytes"]:
+            problems.append(f"observed content-length {length} conflicts with the pinned expected size {pinned['expected_size_bytes']}")
+        elif isinstance(pinned, dict) and "expected_size_bytes" not in pinned and length > 128:
+            problems.append("a sidecar content-length above 128 bytes exceeds the downloader's sidecar cap")
+    artifacts = meta.get("artifacts")
+    if not (isinstance(artifacts, list) and artifacts):
+        problems.append("http_metadata.artifacts must list the archived observation files")
+        artifacts = []
+    for index, artifact in enumerate(artifacts):
+        path = artifact.get("path") if isinstance(artifact, dict) else None
+        sha = artifact.get("sha256") if isinstance(artifact, dict) else None
+        if not (isinstance(path, str) and is_canonical_repo_path(path) and path.startswith(HTTP_EVIDENCE_DIR)):
+            problems.append(f"http_metadata.artifacts[{index}].path must be under {HTTP_EVIDENCE_DIR}")
+        elif not (isinstance(sha, str) and SHA256_RE.match(sha)) or repo_file_sha256(path) != sha:
+            problems.append(f"http_metadata.artifacts[{index}].sha256 does not match the archived file")
+    return problems
+
+
+def _status(node: Any) -> Optional[str]:
+    """Return a node's status only when it is a mapping with a string status."""
+    if isinstance(node, dict) and isinstance(node.get("status"), str):
+        return node["status"]
+    return None
+
+
+def _strings(value: Any) -> list[str]:
+    return [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+
+
+def _mapping(value: Any) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def load_sample_tree(root: Path = REPO_ROOT) -> dict[str, bytes]:
+    """Read every file under datasets/samples into a {repo-relative path: bytes} map."""
+    base = root / SAMPLES_PREFIX
+    if not base.is_dir():
+        return {}
+    return {
+        path.relative_to(root).as_posix(): path.read_bytes() for path in sorted(base.rglob("*")) if path.is_file()
+    }
+
+
+def _get(mapping: Any, dotted: str) -> Any:
+    node = mapping
+    for part in dotted.split("."):
+        if not isinstance(node, dict) or part not in node:
+            return None
+        node = node[part]
+    return node
+
+
+def _has(mapping: Any, dotted: str) -> bool:
+    node = mapping
+    for part in dotted.split("."):
+        if not isinstance(node, dict) or part not in node:
+            return False
+        node = node[part]
+    return True
+
+
+class _Checker:
+    def __init__(self, doc: dict, samples: dict[str, bytes], path_exists: Callable[[str], bool]):
+        self.doc = doc
+        self.samples = samples
+        self.path_exists = path_exists
+        self.issues: list[Issue] = []
+        self._release_identifiers: Optional[tuple[set[str], set[str]]] = None
+        self._artifact_bytes = 0
+
+    def add(self, code: str, path: str, message: str) -> None:
+        self.issues.append(Issue(code, path, message))
+
+    def run(self) -> None:
+        self.check_types(self.doc, TOP_LEVEL_TYPES, "")
+        self.check_types(self.doc, NESTED_TOP_LEVEL_TYPES, "")
+        self.walk(self.doc, "", "")
+        self.check_stage()
+        self.check_scope()
+        self.check_shared_prerequisites()
+        self.check_decisions()
+        datasets = self.doc.get("datasets")
+        if isinstance(datasets, dict):
+            for source in REQUIRED_SOURCES:
+                if source not in datasets:
+                    self.add("MISSING_SOURCE", f"datasets.{source}", "required source is absent")
+            for source, entry in datasets.items():
+                if source not in REQUIRED_SOURCES:
+                    self.add("UNKNOWN_SOURCE", f"datasets.{source}", "not one of the four candidate sources")
+                self.check_dataset(str(source), entry)
+        if self._artifact_bytes > self.authorized_payload():
+            self.add("ARTIFACT_EXCEEDS_LIMIT", "datasets", f"{self._artifact_bytes} artifact bytes exceed the limit")
+        self.check_samples()
+        self.check_readiness_declarations()
+
+    def authorized_payload(self) -> int:
+        value = _get(self.doc, "stage.authorized_limits.payload_bytes")
+        return value if type(value) is int and value > 0 else 0
+
+    def check_path_form(self, path: Any, where: str) -> bool:
+        if isinstance(path, str) and is_canonical_repo_path(path):
+            return True
+        self.add("BAD_PATH", where, f"{path!r} is not a canonical repository path")
+        return False
+
+    # Types.
+
+    def check_types(self, owner: Any, table: dict, base: str) -> None:
+        for dotted, expected in table.items():
+            path = f"{base}.{dotted}" if base else dotted
+            if not _has(owner, dotted):
+                self.add("MISSING_FIELD", path, "required field is absent")
+            elif not isinstance(_get(owner, dotted), expected):
+                self.add("WRONG_TYPE", path, f"has type {type(_get(owner, dotted)).__name__}")
+
+    def check_status_field(self, owner: Any, dotted: str, allowed: set[str], path: str) -> None:
+        """A status-bearing field is a mapping with an allowed status, never a scalar."""
+        if not _has(owner, dotted):
+            self.add("MISSING_FIELD", path, "required status field is absent")
+            return
+        node = _get(owner, dotted)
+        if not isinstance(node, dict):
+            self.add("WRONG_TYPE", path, "must be a status mapping, not a bare value")
+        elif "status" not in node:
+            self.add("MISSING_FIELD", f"{path}.status", "a status field needs a status")
+        elif _status(node) not in allowed:
+            self.add("BAD_STATUS", f"{path}.status", f"{node['status']!r} is not allowed here")
+
+    def check_status_list(self, items: Any, path: str) -> None:
+        if not isinstance(items, list):
+            return
+        for index, item in enumerate(items):
+            if not isinstance(item, dict):
+                self.add("WRONG_TYPE", f"{path}[{index}]", "must be a status mapping")
+            elif "status" not in item:
+                self.add("MISSING_FIELD", f"{path}[{index}].status", "a list item needs a status")
+
+    # Generic rules for every node.
+
+    def walk(self, node: Any, path: str, key: str) -> None:
+        if node is None:
+            self.add("EMPTY_FIELD", path, "null is not a value; use an explicit status and next step")
+        elif isinstance(node, str):
+            if not node.strip():
+                self.add("EMPTY_FIELD", path, "blank string; use an explicit status and next step")
+            elif key in VALUE_KEYS + ("quote", "statement") and PLACEHOLDER.match(node):
+                self.add("PLACEHOLDER_VALUE", path, f"{node!r} is not a value; use an explicit status")
+        elif isinstance(node, list):
+            if not node and key not in EMPTY_LIST_OK:
+                self.add("EMPTY_FIELD", path, "empty list; use an explicit status and next step")
+            for index, item in enumerate(node):
+                self.walk(item, f"{path}[{index}]", key)
+        elif isinstance(node, dict):
+            if not node:
+                self.add("EMPTY_FIELD", path, "empty mapping; use an explicit status and next step")
+            if "status" in node:
+                self.check_status(node, path)
+            elif any(name in node for name in VALUE_KEYS):
+                self.add("UNLABELLED_VALUE", path, "a recorded value needs a status")
+            if "evidence" in node:
+                self.check_evidence(node["evidence"], f"{path}.evidence", _status(node))
+            if "additional_evidence" in node:
+                extra = node["additional_evidence"]
+                if not isinstance(extra, list):
+                    self.add("WRONG_TYPE", f"{path}.additional_evidence", "must be a list")
+                else:
+                    for index, item in enumerate(extra):
+                        self.check_evidence(item, f"{path}.additional_evidence[{index}]", _status(node))
+            for child_key, child in node.items():
+                self.walk(child, f"{path}.{child_key}" if path else str(child_key), str(child_key))
+
+    def check_status(self, node: dict, path: str) -> None:
+        status = node["status"]
+        if not isinstance(status, str) or status not in KNOWN_STATUSES:
+            self.add("UNKNOWN_STATUS", path, f"{status!r} is not in the status vocabulary")
+            return
+        has_value = any(name in node for name in VALUE_KEYS)
+        if status in UNKNOWN_STATUSES or status in PLANNED_STATUSES:
+            if not _nonblank(node.get("next_step")):
+                self.add("MISSING_NEXT_STEP", path, f"status {status} needs a next_step")
+            if has_value:
+                self.add("VALUE_WITH_UNKNOWN_STATUS", path, f"status {status} cannot carry a recorded value")
+            if status in PLANNED_STATUSES and "mode" not in node:
+                self.check_proposal_text(node, path)
+        elif status in REASON_STATUSES:
+            if not _nonblank(node.get("reason")):
+                self.add("MISSING_REASON", path, f"status {status} needs a reason")
+        elif status == "OBSERVED_INHERITED":
+            if "evidence" not in node:
+                self.add("MISSING_EVIDENCE", path, "an observation needs its evidence source and date")
+            elif _get(node, "evidence.verification") != INHERITED:
+                self.add("FRESH_VERIFICATION_CLAIM", path, "an inherited observation must say it is inherited")
+            elif "proposal" in str(_get(node, "evidence.section")).lower():
+                self.add("PROPOSAL_AS_OBSERVATION", path, "its cited evidence section is a proposal")
+            if not any(name in node for name in OBSERVED_CONTENT_KEYS):
+                self.add("MISSING_VALUE", path, "an observation needs the observed content")
+        elif status == "OBSERVED_DOCUMENTED":
+            if "evidence" not in node:
+                self.add("MISSING_EVIDENCE", path, "a documented observation needs its evidence source and date")
+            elif _get(node, "evidence.verification") != DOCUMENTED_VERIFICATION:
+                self.add("BAD_DOCUMENTED_OBSERVATION", path, f"evidence must say {DOCUMENTED_VERIFICATION}")
+            if not any(name in node for name in OBSERVED_CONTENT_KEYS):
+                self.add("MISSING_VALUE", path, "an observation needs the observed content")
+        elif status in EVIDENCED_STATUSES:
+            if "evidence" not in node:
+                self.add("MISSING_EVIDENCE", path, f"status {status} needs evidence")
+        elif status in SPECIAL_STATUS_PATHS:
+            if not SPECIAL_STATUS_PATHS[status].match(path):
+                self.add("MISPLACED_STATUS", path, f"status {status} is valid only at its one narrow location")
+            if "evidence" not in node:
+                self.add("MISSING_EVIDENCE", path, f"status {status} needs evidence")
+        elif status == "SPEC_STATEMENT":
+            if not _nonblank(node.get("spec_ref")):
+                self.add("MISSING_EVIDENCE", path, "a spec statement needs a spec_ref")
+        elif status == "IMPLEMENTED":
+            self.check_retrieval_script(node, path)
+        elif status == CODE_PRESENT_STATUS:
+            if not _nonblank(node.get("next_step")):
+                self.add("MISSING_NEXT_STEP", path, f"status {status} needs a next_step")
+            self.check_retrieval_script(node, path)
+
+    def check_retrieval_script(self, node: dict, path: str) -> None:
+        script = node.get("script")
+        if not _nonblank(script):
+            self.add("MISSING_FIELD", f"{path}.script", "IMPLEMENTED needs the script path")
+        elif not self.check_path_form(script, f"{path}.script"):
+            return
+        elif script in DRY_RUN_SCRIPTS:
+            self.add("RETRIEVAL_IS_DRY_RUN", f"{path}.script", "a dry-run or validation script retrieves nothing")
+        elif not is_retrieval_script_name(script):
+            self.add("BAD_RETRIEVAL_SCRIPT", f"{path}.script", f"must be a .py script under {RETRIEVAL_SCRIPT_PREFIX}")
+        elif not self.path_exists(script):
+            self.add("MISSING_FILE", f"{path}.script", f"{script} does not exist")
+
+    def check_proposal_text(self, node: Any, path: str) -> None:
+        """A proposal may not hold an observation, which needs its own evidence and date."""
+        if isinstance(node, dict):
+            for key, child in node.items():
+                self.check_proposal_text(child, f"{path}.{key}")
+        elif isinstance(node, list):
+            for index, child in enumerate(node):
+                self.check_proposal_text(child, f"{path}[{index}]")
+        elif isinstance(node, str) and PROPOSAL_OBSERVATION_RE.search(node):
+            self.add("UNATTRIBUTED_OBSERVATION", path, "move this into an observation with evidence")
+
+    def check_evidence(self, evidence: Any, path: str, status: Optional[str] = None) -> None:
+        if not isinstance(evidence, dict):
+            self.add("BAD_EVIDENCE", path, "evidence must be a mapping")
+            return
+        for name in ("path", "section", "observed_at", "verification"):
+            if not _nonblank(evidence.get(name)):
+                self.add("BAD_EVIDENCE", f"{path}.{name}", "required evidence field is absent or blank")
+        verification = evidence.get("verification")
+        if verification is not None and not (isinstance(verification, str) and verification in VERIFICATIONS):
+            self.add("FRESH_VERIFICATION_CLAIM", f"{path}.verification", f"{verification!r} is not allowed")
+        self.check_evidence_kind(evidence, path, status)
+        observed_at = evidence.get("observed_at")
+        if observed_at is not None and not (isinstance(observed_at, str) and DATE_RE.match(observed_at)):
+            self.add("BAD_EVIDENCE", f"{path}.observed_at", "must be a quoted YYYY-MM-DD string")
+        source = evidence.get("path")
+        if isinstance(source, str) and source.strip() and self.check_path_form(source, f"{path}.path"):
+            prefix = INHERITED_PATH_PREFIX if verification == INHERITED else EVIDENCE_PATH_PREFIX
+            if not source.startswith(prefix):
+                self.add("BAD_EVIDENCE", f"{path}.path", f"must be a repository path under {prefix}")
+            elif not self.path_exists(source):
+                self.add("BAD_EVIDENCE", f"{path}.path", f"{source} does not exist")
+            cited_for_clearance = status in CLEARANCE_STATUSES or status in (
+                "OBSERVED_DOCUMENTED",
+                PROJECT_RISK_STATUS,
+                HTTP_METADATA_STATUS,
+            )
+            if cited_for_clearance and source.startswith(NON_AUTHORIZING_PREFIXES):
+                self.add("NON_AUTHORIZING_EVIDENCE", f"{path}.path", f"{source} cannot clear a fact or a gate")
+
+    def check_evidence_kind(self, evidence: dict, path: str, status: Optional[str]) -> None:
+        """Keep a supplied summary, extracted page text, HTTP metadata, and local bytes apart."""
+        verification = evidence.get("verification")
+        kind = evidence.get("evidence_kind")
+        if "evidence_kind" in evidence and not (isinstance(kind, str) and kind in EVIDENCE_KINDS):
+            self.add("BAD_EVIDENCE_KIND", f"{path}.evidence_kind", f"must be one of {sorted(EVIDENCE_KINDS)}")
+            kind = None
+        if verification == DOCUMENTED_VERIFICATION:
+            if kind not in DOCUMENTED_EVIDENCE_KINDS:
+                self.add("BAD_EVIDENCE_KIND", f"{path}.evidence_kind", f"a documentation read must be one of {sorted(DOCUMENTED_EVIDENCE_KINDS)}")
+            for problem in _reader_problems(evidence.get("reader")):
+                self.add("BAD_READER", f"{path}.reader", problem)
+        elif "reader" in evidence:
+            self.add("BAD_READER", f"{path}.reader", f"a reader is recorded only with {DOCUMENTED_VERIFICATION}")
+        if kind in DOCUMENTED_EVIDENCE_KINDS and verification != DOCUMENTED_VERIFICATION:
+            self.add("BAD_EVIDENCE_KIND", f"{path}.evidence_kind", f"{kind} needs verification {DOCUMENTED_VERIFICATION}")
+        if verification == HTTP_METADATA_VERIFICATION and (kind != "HTTP_METADATA" or status != HTTP_METADATA_STATUS):
+            self.add("BAD_EVIDENCE_KIND", f"{path}.verification", f"{HTTP_METADATA_VERIFICATION} needs evidence_kind HTTP_METADATA and status {HTTP_METADATA_STATUS}")
+        if kind == "HTTP_METADATA" and verification != HTTP_METADATA_VERIFICATION:
+            self.add("BAD_EVIDENCE_KIND", f"{path}.evidence_kind", f"HTTP_METADATA needs verification {HTTP_METADATA_VERIFICATION}")
+        if kind == "LOCALLY_ACQUIRED_BYTES" and status not in LOCAL_STATUSES:
+            self.add("BAD_EVIDENCE_KIND", f"{path}.evidence_kind", "LOCALLY_ACQUIRED_BYTES is for a locally observed or computed fact of a listed artifact")
+
+    # Top-level sections.
+
+    def check_stage(self) -> None:
+        stage = self.doc.get("stage")
+        if not isinstance(stage, dict):
+            return
+        execution = stage.get("acquisition_execution")
+        if execution not in ("NOT_IMPLEMENTED", "IMPLEMENTED"):
+            self.add("BAD_STATUS", "stage.acquisition_execution", "must be NOT_IMPLEMENTED or IMPLEMENTED")
+        limits = stage.get("authorized_limits")
+        if not isinstance(limits, dict):
+            return
+        for name in ("network_requests", "payload_bytes"):
+            if name not in limits:
+                self.add("MISSING_FIELD", f"stage.authorized_limits.{name}", "required limit is absent")
+            elif type(limits[name]) is not int or limits[name] < 0:
+                self.add("WRONG_TYPE", f"stage.authorized_limits.{name}", "must be a non-negative integer")
+            elif execution != "IMPLEMENTED" and limits[name] != 0:
+                self.add("STAGE_LIMIT_BREACH", "stage.authorized_limits", "must be 0 while execution is NOT_IMPLEMENTED")
+
+    def check_scope(self) -> None:
+        sources = _get(self.doc, "candidate_scope.sources")
+        if isinstance(sources, list) and sorted(_strings(sources)) != sorted(REQUIRED_SOURCES):
+            self.add("SCOPE_MISMATCH", "candidate_scope.sources", "must be exactly the four candidate sources")
+        elif isinstance(sources, list) and len(sources) != len(REQUIRED_SOURCES):
+            self.add("SCOPE_MISMATCH", "candidate_scope.sources", "must be exactly the four candidate sources")
+
+    def check_applies_to(self, value: Any, path: str, required: tuple[str, ...]) -> None:
+        if not isinstance(value, list):
+            self.add("WRONG_TYPE", path, "must list sources")
+            return
+        for item in value:
+            if not (isinstance(item, str) and item in REQUIRED_SOURCES):
+                self.add("BAD_APPLIES_TO", path, f"{item!r} is not one of the four sources")
+        for source in required:
+            if source not in value:
+                self.add("BAD_APPLIES_TO", path, f"must include {source}")
+
+    def check_shared_prerequisites(self) -> None:
+        shared = self.doc.get("shared_prerequisites")
+        if not isinstance(shared, list):
+            return
+        seen = set()
+        for index, item in enumerate(shared):
+            path = f"shared_prerequisites[{index}]"
+            self.check_prerequisite(item, path)
+            if isinstance(item, dict):
+                identifier = item.get("id")
+                seen.add(identifier if isinstance(identifier, str) else None)
+                required = REQUIRED_SOURCES if identifier in REQUIRED_SHARED_PREREQUISITES else ()
+                if "applies_to" not in item:
+                    self.add("MISSING_FIELD", f"{path}.applies_to", "must list sources")
+                else:
+                    self.check_applies_to(item["applies_to"], f"{path}.applies_to", required)
+                self.check_prerequisite_scope(item, path)
+        for identifier in REQUIRED_SHARED_PREREQUISITES:
+            if identifier not in seen:
+                self.add("MISSING_REQUIRED_RECORD", "shared_prerequisites", f"{identifier} is required")
+
+    def check_prerequisite_scope(self, item: dict, path: str) -> None:
+        """A delegated approval names the sources, routes, and destinations it covers, in data."""
+        identifier = item.get("id")
+        if "scope" not in item:
+            if identifier in AUTHORIZATION_PREREQUISITES and item.get("status") == "SATISFIED":
+                self.add("MISSING_SCOPE", f"{path}.scope", f"a SATISFIED {identifier} must carry a machine-readable scope")
+            return
+        scope = item["scope"]
+        if not isinstance(scope, dict):
+            self.add("WRONG_TYPE", f"{path}.scope", "must be a mapping")
+            return
+        for key in sorted(set(map(str, scope)) - set(SCOPE_KEYS)):
+            self.add("UNKNOWN_KEY", f"{path}.scope.{key}", "not a scope field")
+        vocabularies = {"sources": REQUIRED_SOURCES, "routes": MODES, "destination_kinds": DESTINATION_KINDS}
+        for key in SCOPE_KEYS:
+            values = scope.get(key)
+            if not (isinstance(values, list) and values):
+                self.add("BAD_SCOPE", f"{path}.scope.{key}", "must be a non-empty list")
+                continue
+            for value in values:
+                if not (isinstance(value, str) and value in vocabularies[key]):
+                    self.add("BAD_SCOPE", f"{path}.scope.{key}", f"{value!r} is not one of {list(vocabularies[key])}")
+        applies = _strings(item.get("applies_to"))
+        for value in _strings(scope.get("sources")):
+            if value not in applies:
+                self.add("BAD_SCOPE", f"{path}.scope.sources", f"{value} is outside applies_to")
+
+    def check_decisions(self) -> None:
+        decisions = self.doc.get("human_decisions")
+        if not isinstance(decisions, dict):
+            return
+        for identifier in REQUIRED_DECISIONS:
+            if identifier not in decisions:
+                self.add("MISSING_REQUIRED_RECORD", "human_decisions", f"{identifier} is required")
+        for identifier, decision in decisions.items():
+            path = f"human_decisions.{identifier}"
+            if not isinstance(decision, dict):
+                self.add("WRONG_TYPE", path, "must be a decision mapping")
+                continue
+            status = _status(decision)
+            allowed = ("PENDING", "DECIDED", SCOPE_STATUS) if identifier == SCOPE_DECISION else ("PENDING", "DECIDED")
+            if status not in allowed:
+                self.add("BAD_STATUS", f"{path}.status", f"{decision.get('status')!r} is not allowed here")
+            if "applies_to" not in decision:
+                self.add("MISSING_FIELD", f"{path}.applies_to", "a decision names the sources it affects")
+            else:
+                self.check_applies_to(decision["applies_to"], f"{path}.applies_to", REQUIRED_DECISIONS.get(identifier, ()))
+
+    def check_prerequisite(self, item: Any, path: str) -> None:
+        if not isinstance(item, dict):
+            self.add("WRONG_TYPE", path, "a prerequisite must be a mapping")
+            return
+        for name in ("id", "status", "statement", "owner"):
+            if name not in item:
+                self.add("MISSING_FIELD", f"{path}.{name}", "required prerequisite field is absent")
+            elif not isinstance(item[name], str):
+                self.add("WRONG_TYPE", f"{path}.{name}", "must be a string")
+        if "status" in item and item["status"] not in ("OPEN", "SATISFIED"):
+            self.add("BAD_STATUS", f"{path}.status", "a prerequisite is OPEN or SATISFIED")
+        if "required_for_destination" in item:
+            kind = item["required_for_destination"]
+            if not (isinstance(kind, str) and kind in DESTINATION_KINDS):
+                self.add("BAD_DESTINATION_KIND", f"{path}.required_for_destination", f"must be one of {list(DESTINATION_KINDS)}")
+            elif item.get("id") != BUCKET_PREREQUISITE or kind != "S3":
+                self.add("BAD_DESTINATION_KIND", f"{path}.required_for_destination", "only the raw bucket prerequisite narrows, and only to S3")
+        elif item.get("id") == BUCKET_PREREQUISITE:
+            self.add("MISSING_FIELD", f"{path}.required_for_destination", "the raw bucket prerequisite must say S3")
+
+    # One dataset.
+
+    def check_dataset(self, source: str, entry: Any) -> None:
+        base = f"datasets.{source}"
+        if not isinstance(entry, dict):
+            self.add("WRONG_TYPE", base, "a dataset entry must be a mapping")
+            return
+        for label, paths in SPEC_FIELD_PATHS.items():
+            for dotted in paths:
+                if not _has(entry, dotted):
+                    self.add("MISSING_FIELD", f"{base}.{dotted}", f"assignment field: {label}")
+        for dotted in OTHER_DATASET_PATHS:
+            if not _has(entry, dotted):
+                self.add("MISSING_FIELD", f"{base}.{dotted}", "required field is absent")
+        self.check_types(entry, DATASET_TYPES, base)
+        for dotted, allowed in DATASET_STATUS_FIELDS.items():
+            self.check_status_field(entry, dotted, allowed, f"{base}.{dotted}")
+        for dotted in (
+            "linkage_fields",
+            "privacy",
+            "known_limitations",
+            "license_or_reuse_terms.bulk_data_terms",
+            "license_or_reuse_terms.unresolved_questions",
+        ):
+            self.check_status_list(_get(entry, dotted), f"{base}.{dotted}")
+        self.check_api_terms(_get(entry, "license_or_reuse_terms.api_service_terms"), base)
+        for key in sorted(set(map(str, entry)) - DATASET_KEYS):
+            self.add("UNKNOWN_KEY", f"{base}.{key}", "not a dataset field, so nothing validates it")
+        if entry.get("owning_agent") != "dataset-engineer":
+            self.add("BAD_OWNER", f"{base}.owning_agent", "must be dataset-engineer")
+        self.check_links(entry, base)
+        self.check_size(entry, base)
+        self.check_integrity(entry, base)
+        artifacts = self.check_artifacts(source, entry, base)
+        self.check_local_claims(entry, base, artifacts)
+        self.check_validation_commands(entry, base, artifacts)
+        prerequisites = entry.get("prerequisites")
+        if isinstance(prerequisites, list):
+            for index, item in enumerate(prerequisites):
+                self.check_prerequisite(item, f"{base}.prerequisites[{index}]")
+        routes = entry.get("planned_acquisition_routes")
+        if isinstance(routes, dict):
+            for extra in set(map(str, routes)) - set(MODES):
+                self.add("BAD_MODE", f"{base}.planned_acquisition_routes.{extra}", "unknown acquisition mode")
+            for mode in MODES:
+                if mode not in routes:
+                    self.add("MISSING_FIELD", f"{base}.planned_acquisition_routes.{mode}", "each mode is declared")
+                else:
+                    self.check_route(source, entry, mode, routes[mode], f"{base}.planned_acquisition_routes.{mode}")
+
+    def check_api_terms(self, terms: Any, base: str) -> None:
+        path = f"{base}.license_or_reuse_terms.api_service_terms"
+        if isinstance(terms, list):
+            self.check_status_list(terms, path)
+        elif isinstance(terms, dict) and "status" not in terms:
+            self.add("MISSING_FIELD", f"{path}.status", "must be a status mapping or a list of them")
+
+    def check_links(self, entry: dict, base: str) -> None:
+        for group in ("source", "documentation"):
+            links = _get(entry, f"official_links.{group}")
+            if isinstance(links, list):
+                for index, link in enumerate(links):
+                    if not (isinstance(link, str) and link.startswith("https://")):
+                        self.add("BAD_LINK", f"{base}.official_links.{group}[{index}]", "must be an https URL")
+
+    def check_size(self, entry: dict, base: str) -> None:
+        expected = _get(entry, "documented_upstream_release.expected_source_size")
+        if isinstance(expected, dict) and expected.get("status") == "OBSERVED_INHERITED":
+            bytes_value = expected.get("value_bytes")
+            if "value_bytes" in expected and (type(bytes_value) is not int or bytes_value <= 0):
+                self.add("BAD_SIZE", f"{base}.documented_upstream_release.expected_source_size", "must be positive")
+            elif "value_bytes" not in expected and not _nonblank(expected.get("publisher_figure")):
+                self.add("BAD_SIZE", f"{base}.documented_upstream_release.expected_source_size", "needs a size")
+
+    def check_integrity(self, entry: dict, base: str) -> None:
+        integrity = entry.get("integrity")
+        if not isinstance(integrity, dict):
+            return
+        published = integrity.get("published_source_metadata")
+        path = f"{base}.integrity.published_source_metadata"
+        if isinstance(published, list):
+            for index, item in enumerate(published):
+                self.check_published_integrity(item, f"{path}[{index}]")
+        elif isinstance(published, dict):
+            if published.get("status") != "NONE_OBSERVED":
+                self.add("MALFORMED_INTEGRITY", path, "a mapping here must have status NONE_OBSERVED")
+        elif "published_source_metadata" in integrity:
+            self.add("MALFORMED_INTEGRITY", path, "must be a list of records, or a NONE_OBSERVED status mapping")
+        local = integrity.get("local_sha256")
+        path = f"{base}.integrity.local_sha256"
+        if isinstance(local, dict):
+            status = local.get("status")
+            if status == "COMPUTED_LOCALLY":
+                if not (isinstance(local.get("value"), str) and SHA256_RE.match(local["value"])):
+                    self.add("MALFORMED_INTEGRITY", path, "a local SHA-256 needs 64 lowercase hex characters")
+            elif status != "PENDING_ACQUISITION":
+                self.add("MALFORMED_INTEGRITY", path, "must be PENDING_ACQUISITION or COMPUTED_LOCALLY")
+        elif "local_sha256" in integrity:
+            self.add("MALFORMED_INTEGRITY", path, "must be a status mapping, kept apart from published metadata")
+
+    def check_published_integrity(self, item: Any, path: str) -> None:
+        if not isinstance(item, dict):
+            self.add("MALFORMED_INTEGRITY", path, "must be a mapping")
+            return
+        kind, value = item.get("kind"), item.get("value")
+        if kind == "MD5":
+            if not (isinstance(value, str) and MD5_RE.match(value)):
+                self.add("MALFORMED_INTEGRITY", path, "MD5 needs 32 lowercase hex characters")
+        elif kind == "SHA256":
+            if not (isinstance(value, str) and SHA256_RE.match(value)):
+                self.add("MALFORMED_INTEGRITY", path, "SHA-256 needs 64 lowercase hex characters")
+        elif kind == "ETAG":
+            if not (isinstance(value, str) and ETAG_RE.match(value)):
+                self.add("MALFORMED_INTEGRITY", path, "ETag needs its quoted header form")
+            if item.get("is_cryptographic_content_checksum") is not False:
+                self.add("ETAG_AS_CHECKSUM", path, "an ETag is never a cryptographic content checksum")
+        else:
+            self.add("MALFORMED_INTEGRITY", path, f"unknown integrity kind {kind!r}")
+
+    def check_artifacts(self, source: str, entry: dict, base: str) -> set[str]:
+        artifacts = entry.get("locally_acquired_artifacts")
+        ids: set[str] = set()
+        if not isinstance(artifacts, list):
+            return ids
+        implemented = _get(self.doc, "stage.acquisition_execution") == "IMPLEMENTED"
+        for index, artifact in enumerate(artifacts):
+            path = f"{base}.locally_acquired_artifacts[{index}]"
+            if not implemented:
+                self.add("ARTIFACT_BEFORE_EXECUTION", path, "acquisition execution is NOT_IMPLEMENTED")
+            if not isinstance(artifact, dict):
+                self.add("WRONG_TYPE", path, "an artifact must be a mapping")
+                continue
+            if _nonblank(artifact.get("artifact_id")):
+                ids.add(artifact["artifact_id"])
+            for name in ("artifact_id", "acquisition_mode", "byte_size", "retrieved_at", "retrieval_evidence"):
+                if name not in artifact:
+                    self.add("MISSING_FIELD", f"{path}.{name}", "required artifact field is absent")
+            size = artifact.get("byte_size")
+            if "byte_size" in artifact and (type(size) is not int or size <= 0):
+                self.add("WRONG_TYPE", f"{path}.byte_size", "must be a positive integer")
+            elif "byte_size" in artifact:
+                self._artifact_bytes += size
+            retrieved = artifact.get("retrieved_at")
+            if "retrieved_at" in artifact and not (isinstance(retrieved, str) and UTC_TIME_RE.match(retrieved)):
+                self.add("WRONG_TYPE", f"{path}.retrieved_at", "must be a UTC YYYY-MM-DDTHH:MM:SSZ string")
+            evidence = artifact.get("retrieval_evidence")
+            if "retrieval_evidence" in artifact:
+                if not self.check_path_form(evidence, f"{path}.retrieval_evidence"):
+                    pass
+                elif not evidence.startswith(EVIDENCE_PATH_PREFIX):
+                    self.add("BAD_EVIDENCE", f"{path}.retrieval_evidence", f"must be a path under {EVIDENCE_PATH_PREFIX}")
+                elif evidence.startswith(NON_AUTHORIZING_PREFIXES):
+                    self.add("NON_AUTHORIZING_EVIDENCE", f"{path}.retrieval_evidence", "records no acquisition")
+                elif not self.path_exists(evidence):
+                    self.add("BAD_EVIDENCE", f"{path}.retrieval_evidence", f"{evidence} does not exist")
+            self.check_provenance(artifact, path, _get(entry, "documented_upstream_release.release_id.value"))
+        return ids
+
+    def check_provenance(self, record: dict, path: str, release_id: Any) -> None:
+        """Apply the bulk and API attribution rule to an artifact or real sample."""
+        mode = record.get("acquisition_mode")
+        provenance = _mapping(record.get("provenance"))
+        if "provenance" in record and not isinstance(record["provenance"], dict):
+            self.add("WRONG_TYPE", f"{path}.provenance", "must be a mapping")
+        if mode == "LIVE_API":
+            self.reject_release_attribution(record, path)
+            for name in ("capture_batch_id", "retrieved_at", "raw_body_sha256"):
+                if name not in record and name not in provenance:
+                    self.add("MISSING_FIELD", f"{path}.{name}", "API capture provenance needs this field")
+            self.check_digest(record, "raw_body_sha256", path)
+        elif mode == "BULK_EXTRACT":
+            for name in ("release_id", "file_sha256"):
+                if name not in record and name not in provenance:
+                    self.add("MISSING_FIELD", f"{path}.{name}", "bulk provenance needs this field")
+            actual = record.get("release_id", provenance.get("release_id"))
+            if actual is not None and actual != release_id:
+                self.add("BULK_RELEASE_MISMATCH", f"{path}.release_id", "must equal the documented release")
+            self.check_digest(record, "file_sha256", path)
+        else:
+            self.add("BAD_MODE", f"{path}.acquisition_mode", "must be BULK_EXTRACT or LIVE_API")
+
+    def check_digest(self, record: dict, name: str, path: str) -> None:
+        value = record.get(name, _mapping(record.get("provenance")).get(name))
+        if value is not None and not (isinstance(value, str) and SHA256_RE.match(value)):
+            self.add("MALFORMED_INTEGRITY", f"{path}.{name}", "needs 64 lowercase hex characters")
+
+    def bulk_release_identifiers(self) -> tuple[set[str], set[str]]:
+        """Return release identifiers, matched as substrings, and labels, matched exactly."""
+        if self._release_identifiers is not None:
+            return self._release_identifiers
+        identifiers: set[str] = set()
+        labels: set[str] = set()
+        datasets = self.doc.get("datasets")
+        for entry in datasets.values() if isinstance(datasets, dict) else ():
+            value = _get(entry, "documented_upstream_release.release_id.value")
+            if _nonblank(value):
+                identifiers.add(value)
+            binding = _get(entry, "planned_acquisition_routes.bulk_extract.release_binding.release_id")
+            if _nonblank(binding):
+                identifiers.add(binding)
+            label = _get(entry, "documented_upstream_release.partition_label")
+            if _nonblank(label):
+                labels.add(label)
+        self._release_identifiers = (identifiers, labels)
+        return self._release_identifiers
+
+    def names_a_release(self, value: str, key: str = "") -> bool:
+        identifiers, labels = self.bulk_release_identifiers()
+        if "snapshot=" in value or any(item in value for item in identifiers):
+            return True
+        if key in SOURCE_TIME_KEYS and (DATE_RE.match(value) or UTC_TIME_RE.match(value)):
+            return False
+        return value in labels
+
+    def reject_release_attribution(
+        self, node: Any, path: str, code: str = "API_RELEASE_ATTRIBUTION", key: str = ""
+    ) -> None:
+        """Reject a release named by key or by value, at any depth."""
+        if isinstance(node, dict):
+            for key, child in node.items():
+                child_path = f"{path}.{key}"
+                if RELEASE_KEY.search(str(key)):
+                    self.add(code, child_path, "this record cannot carry a release")
+                self.reject_release_attribution(child, child_path, code, str(key))
+        elif isinstance(node, list):
+            for index, child in enumerate(node):
+                self.reject_release_attribution(child, f"{path}[{index}]", code, key)
+        elif isinstance(node, str) and self.names_a_release(node, key):
+            self.add(code, path, "this value names a bulk release or snapshot partition")
+
+    def check_local_claims(self, entry: dict, base: str, artifacts: set[str]) -> None:
+        """A locally observed value must point at an artifact that exists in the manifest."""
+
+        def visit(node: Any, path: str) -> None:
+            if isinstance(node, dict):
+                artifact_id = node.get("artifact_id")
+                if _status(node) in LOCAL_STATUSES and not (isinstance(artifact_id, str) and artifact_id in artifacts):
+                    self.add("FABRICATED_LOCAL_CLAIM", path, "no matching locally acquired artifact exists")
+                for key, child in node.items():
+                    visit(child, f"{path}.{key}")
+            elif isinstance(node, list):
+                for index, child in enumerate(node):
+                    visit(child, f"{path}[{index}]")
+
+        visit(entry, base)
+
+    def check_validation_commands(self, entry: dict, base: str, artifacts: set[str]) -> None:
+        commands = entry.get("validation_commands")
+        if not isinstance(commands, list):
+            return
+        for index, item in enumerate(commands):
+            path = f"{base}.validation_commands[{index}]"
+            if not isinstance(item, dict):
+                self.add("WRONG_TYPE", path, "a validation command must be a mapping")
+                continue
+            for name in ("command", "applies_to", "run_status"):
+                if name not in item:
+                    self.add("MISSING_FIELD", f"{path}.{name}", "required field is absent")
+            run_status = item.get("run_status")
+            if run_status == "NOT_YET_RUN":
+                if not _nonblank(item.get("next_step")):
+                    self.add("MISSING_NEXT_STEP", path, "a pending command needs a next_step")
+            elif not artifacts or "evidence" not in item:
+                self.add("UNRUN_COMMAND_CLAIMED", path, "a pending artifact's command must be NOT_YET_RUN")
+
+    def check_route(self, source: str, entry: dict, mode: str, route: Any, path: str) -> None:
+        if not isinstance(route, dict):
+            self.add("WRONG_TYPE", path, "a route must be a mapping")
+            return
+        expected_mode = {"bulk_extract": "BULK_EXTRACT", "live_api": "LIVE_API"}[mode]
+        if route.get("mode") != expected_mode:
+            self.add("BAD_MODE", f"{path}.mode", f"must be {expected_mode}")
+        if mode == "live_api":
+            self.reject_release_attribution(route, path)
+        status = _status(route)
+        identity_key = "release_binding" if mode == "bulk_extract" else "capture_identity"
+        allowed = set(ACTIVE_ROUTE_FIELDS) | set(OPTIONAL_ROUTE_FIELDS) | {"evidence", "observed_service_limits", identity_key}
+        for key in sorted(set(map(str, route)) - (NOT_PLANNED_ROUTE_KEYS if status == "NOT_PLANNED" else allowed)):
+            self.add("UNKNOWN_KEY", f"{path}.{key}", "not a field of this route, so nothing validates it")
+        if status == "NOT_PLANNED":
+            return
+        if status not in PLANNED_STATUSES and status != "APPROVED":
+            self.add("BAD_STATUS", f"{path}.status", "route status is not in the route vocabulary")
+        for name in ACTIVE_ROUTE_FIELDS:
+            if name not in route:
+                self.add("MISSING_FIELD", f"{path}.{name}", "required route field is absent")
+        for name, expected in ROUTE_TYPES.items():
+            if name in route and not isinstance(route[name], expected):
+                self.add("WRONG_TYPE", f"{path}.{name}", f"has type {type(route[name]).__name__}")
+        for name, allowed in ROUTE_STATUS_FIELDS.items():
+            if name in route:
+                self.check_status_field(route, name, allowed, f"{path}.{name}")
+        for name in ("distribution_routes", "required_acquisition_evidence", "observed_service_limits"):
+            self.check_status_list(route.get(name), f"{path}.{name}")
+        if "deferred_downstream_requirements" in route:
+            if not isinstance(route["deferred_downstream_requirements"], list):
+                self.add("WRONG_TYPE", f"{path}.deferred_downstream_requirements", "must be a list")
+            self.check_status_list(route["deferred_downstream_requirements"], f"{path}.deferred_downstream_requirements")
+        if "acquisition_destination" in route:
+            self.check_destination(entry, mode, route["acquisition_destination"], f"{path}.acquisition_destination")
+        if "proposed_first_execution_profile" in route:
+            profile = route["proposed_first_execution_profile"]
+            if not isinstance(profile, dict):
+                self.add("WRONG_TYPE", f"{path}.proposed_first_execution_profile", "must be a mapping")
+            elif profile.get("status") != "PROPOSED":
+                self.add("BAD_STATUS", f"{path}.proposed_first_execution_profile", "a profile is PROPOSED, never an authorization")
+        if "observed_service_limits" in route and not isinstance(route["observed_service_limits"], list):
+            self.add("WRONG_TYPE", f"{path}.observed_service_limits", "must be a list")
+        for index, item in enumerate(route.get("observed_service_limits") or []):
+            if _status(item) not in ("OBSERVED_INHERITED", "OBSERVED_DOCUMENTED") and isinstance(item, dict) and "status" in item:
+                self.add("BAD_STATUS", f"{path}.observed_service_limits[{index}]", "must be an observation")
+        self.check_decision_refs(source, route, path)
+        if isinstance(route.get("prerequisites"), list):
+            for index, item in enumerate(route["prerequisites"]):
+                self.check_prerequisite(item, f"{path}.prerequisites[{index}]")
+        for name, problems_for in (
+            ("required_acquisition_evidence", rate_decision_problems),
+            ("distribution_routes", http_metadata_problems),
+        ):
+            special = PROJECT_RISK_STATUS if name == "required_acquisition_evidence" else HTTP_METADATA_STATUS
+            for index, item in enumerate(route.get(name) if isinstance(route.get(name), list) else []):
+                if _status(item) == special:
+                    for problem in problems_for(self.doc, source, mode, route, item):
+                        self.add("BAD_SPECIAL_STATUS", f"{path}.{name}[{index}]", problem)
+        for index, item in enumerate(route.get("required_acquisition_evidence") if isinstance(route.get("required_acquisition_evidence"), list) else []):
+            if _status(item) == PROJECT_RISK_STATUS and isinstance(item, dict):
+                for number, reviewed in enumerate(item.get("reviewed_sources") if isinstance(item.get("reviewed_sources"), list) else []):
+                    evidence_path = reviewed.get("evidence_path") if isinstance(reviewed, dict) else None
+                    where = f"{path}.required_acquisition_evidence[{index}].reviewed_sources[{number}].evidence_path"
+                    if isinstance(evidence_path, str) and self.check_path_form(evidence_path, where) and not self.path_exists(evidence_path):
+                        self.add("BAD_EVIDENCE", where, f"{evidence_path} does not exist")
+        for index, item in enumerate(route.get("required_acquisition_evidence") if isinstance(route.get("required_acquisition_evidence"), list) else []):
+            if isinstance(item, dict) and item.get("item") == LICENSING_ITEM and _status(item) not in UNKNOWN_STATUSES:
+                self.check_licensing_review(item, f"{path}.required_acquisition_evidence[{index}]")
+        if isinstance(route.get("required_acquisition_evidence"), list):
+            for index, item in enumerate(route["required_acquisition_evidence"]):
+                if isinstance(item, dict) and not _nonblank(item.get("item")):
+                    self.add("MISSING_FIELD", f"{path}.required_acquisition_evidence[{index}]", "needs an item name")
+                elif _status(item) == "RESOLVED_AT_ACQUISITION" and item["item"] not in ACQUISITION_RESOLVED_ITEMS:
+                    self.add(
+                        "BAD_STATUS",
+                        f"{path}.required_acquisition_evidence[{index}]",
+                        "this fact can be learned before acquisition, so it cannot be deferred",
+                    )
+        if "s3_raw_prefix" in route:
+            self.check_raw_prefix(entry, mode, route["s3_raw_prefix"], f"{path}.s3_raw_prefix")
+        if mode == "bulk_extract":
+            self.check_bulk_binding(entry, route, path)
+        else:
+            self.check_capture_identity(route, path)
+
+    def check_licensing_review(self, item: dict, path: str) -> None:
+        """A licensing review is source-linked and states its excerpt, summary, reader, kind, and limits.
+
+        It does not claim a full page capture, a local fetch, a human read, or a legal conclusion.
+        """
+        if item.get("page_url") != LICENSING_URL:
+            self.add("BAD_LICENSING_REVIEW", f"{path}.page_url", f"must be {LICENSING_URL}")
+        if item.get("quote") != LICENSING_EXCERPT:
+            self.add("BAD_LICENSING_REVIEW", f"{path}.quote", "must be the short exact excerpt, not a paraphrase")
+        for key in ("statement", "limitations"):
+            if not _nonblank(item.get(key)):
+                self.add("BAD_LICENSING_REVIEW", f"{path}.{key}", "a licensing review needs an accurate summary and explicit limitations")
+        evidence = item.get("evidence")
+        if _status(item) != "OBSERVED_DOCUMENTED":
+            self.add("BAD_LICENSING_REVIEW", f"{path}.status", "a recorded licensing review is OBSERVED_DOCUMENTED")
+        elif isinstance(evidence, dict) and evidence.get("evidence_kind") not in DOCUMENTED_EVIDENCE_KINDS:
+            self.add("BAD_LICENSING_REVIEW", f"{path}.evidence.evidence_kind", "must say whether this is a supplied summary or extracted page text")
+
+    def check_destination(self, entry: dict, mode: str, node: Any, path: str) -> None:
+        if not isinstance(node, dict):
+            self.add("WRONG_TYPE", path, "must be a mapping")
+            return
+        for key in sorted(set(map(str, node)) - DESTINATION_KEYS):
+            self.add("UNKNOWN_KEY", f"{path}.{key}", "not a field of a destination")
+        if node.get("status") not in POLICY_STATUSES:
+            self.add("BAD_STATUS", f"{path}.status", "a destination is PROPOSED, PENDING_DECISION, or DECIDED")
+        kind = node.get("kind")
+        if not (isinstance(kind, str) and kind in DESTINATION_KINDS):
+            self.add("BAD_DESTINATION_KIND", f"{path}.kind", f"must be one of {list(DESTINATION_KINDS)}")
+            return
+        if kind == "S3":
+            if "path" in node:
+                self.add("BAD_DESTINATION", f"{path}.path", "an S3 destination uses s3_raw_prefix, not a path")
+            return
+        problem = local_cache_path_problem(node.get("path"))
+        if problem:
+            self.add("BAD_LOCAL_PATH", f"{path}.path", problem)
+            return
+        source = str(next((k for k, v in _mapping(self.doc.get("datasets")).items() if v is entry), ""))
+        if source and not node["path"].startswith(f"{LOCAL_CACHE_ROOT}{source}/"):
+            self.add("BAD_LOCAL_PATH", f"{path}.path", f"must be under {LOCAL_CACHE_ROOT}{source}/")
+        label = _get(entry, "documented_upstream_release.partition_label")
+        if mode == "bulk_extract" and source and node["path"] != f"{LOCAL_CACHE_ROOT}{source}/{label}/":
+            self.add("BAD_LOCAL_PATH", f"{path}.path", "a bulk destination is datasets/cache/<source>/<partition_label>/")
+
+    def check_decision_refs(self, source: str, route: dict, path: str) -> None:
+        references = route.get("decision_refs")
+        if not isinstance(references, list):
+            return
+        if _status(route) == "PROPOSED_PENDING_DECISION" and not references:
+            self.add("MISSING_FIELD", f"{path}.decision_refs", "a pending route must name its decision")
+        decisions = _mapping(self.doc.get("human_decisions"))
+        for reference in references:
+            if not (isinstance(reference, str) and reference in decisions):
+                self.add("UNKNOWN_DECISION", f"{path}.decision_refs", f"{reference!r} is not a human decision")
+            elif source not in _strings(_get(decisions[reference], "applies_to")):
+                self.add("DECISION_LINK_MISMATCH", f"{path}.decision_refs", f"{reference} does not apply to {source}")
+
+    def check_capture_identity(self, route: dict, path: str) -> None:
+        identity = route.get("capture_identity")
+        if "capture_identity" not in route:
+            self.add("MISSING_FIELD", f"{path}.capture_identity", "an API mode uses capture identity")
+            return
+        if not isinstance(identity, dict):
+            self.add("WRONG_TYPE", f"{path}.capture_identity", "must be a mapping")
+            return
+        if identity.get("capture_id_field") != "captureBatchId":
+            self.add("MISSING_FIELD", f"{path}.capture_identity.capture_id_field", "must be captureBatchId")
+        fields = identity.get("record_provenance_fields")
+        if not isinstance(fields, list):
+            self.add("WRONG_TYPE", f"{path}.capture_identity.record_provenance_fields", "must be a list")
+            return
+        for item in fields:
+            if RELEASE_KEY.search(str(item)) or str(item) in BULK_ONLY_FIELD_NAMES:
+                self.add("API_RELEASE_ATTRIBUTION", f"{path}.capture_identity", f"{item!r} is a release field")
+
+    def check_raw_prefix(self, entry: dict, mode: str, prefix: Any, path: str) -> None:
+        if not (isinstance(prefix, str) and RAW_PREFIX_RE.match(prefix)):
+            self.add("BAD_RAW_PREFIX", path, "must start s3://${RAW_BUCKET}/ and end with /")
+            return
+        unknown = set(PLACEHOLDER_TOKEN_RE.findall(prefix)) - ALLOWED_PREFIX_TOKENS
+        if unknown:
+            self.add("BAD_RAW_PREFIX", path, f"unknown placeholder {sorted(unknown)}")
+        if mode == "bulk_extract":
+            label = _get(entry, "documented_upstream_release.partition_label")
+            if f"/snapshot={label}/" not in prefix:
+                self.add("BAD_RAW_PREFIX", path, "a bulk prefix needs its snapshot partition")
+        elif "capture_batch_id=${CAPTURE_BATCH_ID}" not in prefix:
+            self.add("BAD_RAW_PREFIX", path, "an API prefix needs capture_batch_id=${CAPTURE_BATCH_ID}")
+
+    def check_bulk_binding(self, entry: dict, route: dict, path: str) -> None:
+        if "release_binding" in route and not isinstance(route["release_binding"], dict):
+            self.add("WRONG_TYPE", f"{path}.release_binding", "must be a mapping")
+        release = _get(route, "release_binding.release_id")
+        if not _nonblank(release):
+            self.add("BULK_WITHOUT_RELEASE", f"{path}.release_binding.release_id", "a bulk mode needs its release")
+            return
+        documented = _get(entry, "documented_upstream_release.release_id.value")
+        if release != documented:
+            self.add("BULK_RELEASE_MISMATCH", f"{path}.release_binding.release_id", "must equal the documented release")
+        if "releaseId" not in _strings(_get(route, "release_binding.record_provenance_fields")):
+            self.add("MISSING_FIELD", f"{path}.release_binding.record_provenance_fields", "must name releaseId")
+
+    # Samples.
+
+    def check_samples(self) -> None:
+        self.check_limit_declaration()
+        self.check_sample_sizes()
+        sidecar = self.load_sidecar()
+        registered: set[str] = set()
+        counts: dict[str, int] = {}
+        listing = self.doc.get("synthetic_fixtures")
+        if isinstance(listing, list):
+            by_id: dict[str, dict] = {}
+            for index, item in enumerate(sidecar):
+                if isinstance(item, dict) and isinstance(item.get("id"), str):
+                    by_id[item["id"]] = item
+                else:
+                    self.add("BAD_SIDECAR", f"sidecar fixtures[{index}]", "needs a mapping with a string id")
+            listed_ids = set()
+            for index, item in enumerate(listing):
+                path = f"synthetic_fixtures[{index}]"
+                if not isinstance(item, dict):
+                    self.add("WRONG_TYPE", path, "a fixture entry must be a mapping")
+                    continue
+                identifier = item.get("id")
+                if not isinstance(identifier, str):
+                    self.add("WRONG_TYPE", f"{path}.id", "must be a string")
+                    continue
+                listed_ids.add(identifier)
+                self.check_fixture_labels(item, path)
+                if isinstance(item.get("path"), str):
+                    registered.add(item["path"])
+                detail = by_id.get(identifier)
+                if detail is None:
+                    self.add("FIXTURE_NOT_IN_SIDECAR", path, f"{identifier} has no sidecar entry")
+                    continue
+                self.check_fixture_detail(item, detail, path, counts)
+            for extra in set(by_id) - listed_ids:
+                self.add("FIXTURE_NOT_IN_MANIFEST", "synthetic_fixtures", f"sidecar entry {extra} is not listed")
+        for source, count in sorted(counts.items()):
+            if count > MAX_SYNTHETIC_RECORDS_PER_SOURCE:
+                self.add(
+                    "SAMPLE_RECORD_LIMIT",
+                    f"synthetic records for {source}",
+                    f"{count} exceeds {MAX_SYNTHETIC_RECORDS_PER_SOURCE}",
+                )
+        registered |= self.check_real_samples()
+        self.check_unregistered(registered)
+
+    def check_limit_declaration(self) -> None:
+        limits = self.doc.get("sample_limits")
+        if not isinstance(limits, dict):
+            return
+        expected = {
+            "max_synthetic_records_per_source": MAX_SYNTHETIC_RECORDS_PER_SOURCE,
+            "max_bytes_per_sample_file": MAX_BYTES_PER_SAMPLE_FILE,
+            "max_total_sample_bytes": MAX_TOTAL_SAMPLE_BYTES,
+            "authority": SAMPLE_LIMIT_AUTHORITY,
+        }
+        for name, value in expected.items():
+            if limits.get(name) != value:
+                self.add("SAMPLE_LIMIT_CHANGED", f"sample_limits.{name}", f"must equal {value!r} at this stage")
+
+    def check_sample_sizes(self) -> None:
+        total = 0
+        for path, content in sorted(self.samples.items()):
+            total += len(content)
+            if len(content) > MAX_BYTES_PER_SAMPLE_FILE:
+                self.add("SAMPLE_FILE_TOO_LARGE", path, f"{len(content)} bytes exceeds {MAX_BYTES_PER_SAMPLE_FILE}")
+        if total > MAX_TOTAL_SAMPLE_BYTES:
+            self.add("SAMPLE_TOTAL_TOO_LARGE", SAMPLES_PREFIX, f"{total} bytes exceeds {MAX_TOTAL_SAMPLE_BYTES}")
+
+    def load_sidecar(self) -> list:
+        path = self.doc.get("synthetic_fixture_sidecar")
+        if not isinstance(path, str):
+            return []
+        content = self.samples.get(path)
+        if content is None:
+            self.add("MISSING_SIDECAR", "synthetic_fixture_sidecar", f"{path} is absent")
+            return []
+        try:
+            sidecar = _parse_sidecar(content)
+        except (yaml.YAMLError, UnicodeDecodeError) as exc:
+            code = "DUPLICATE_KEY" if isinstance(exc, DuplicateKeyError) else "BAD_SIDECAR"
+            self.add(code, path, str(exc))
+            return []
+        if not isinstance(sidecar, dict) or sidecar.get("sidecar_schema_version") != SIDECAR_SCHEMA:
+            self.add("BAD_SIDECAR", path, f"needs sidecar_schema_version {SIDECAR_SCHEMA}")
+            return []
+        fixtures = sidecar.get("fixtures")
+        if not isinstance(fixtures, list):
+            self.add("BAD_SIDECAR", path, "needs a fixtures list")
+            return []
+        return fixtures
+
+    def check_fixture_labels(self, item: dict, path: str) -> None:
+        if item.get("classification") != "SYNTHETIC_FIXTURE":
+            self.add("FIXTURE_MISLABELLED", f"{path}.classification", "must be SYNTHETIC_FIXTURE")
+        if item.get("counts_as_real_linkage") is not False:
+            self.add("FIXTURE_MISLABELLED", f"{path}.counts_as_real_linkage", "must be boolean false")
+        fixture_path = item.get("path")
+        if not (isinstance(fixture_path, str) and fixture_path.startswith(FIXTURES_PREFIX)):
+            self.add("FIXTURE_MISLABELLED", f"{path}.path", f"must be under {FIXTURES_PREFIX}")
+        else:
+            self.check_path_form(fixture_path, f"{path}.path")
+        source = item.get("source")
+        if not (isinstance(source, str) and (source in REQUIRED_SOURCES or source == "multiple")):
+            self.add("UNKNOWN_SOURCE", f"{path}.source", f"{source!r} is not a candidate source or multiple")
+
+    def check_fixture_detail(self, item: dict, detail: dict, path: str, counts: dict[str, int]) -> None:
+        side = f"sidecar:{item.get('id')}"
+        self.check_fixture_labels(detail, side)
+        for name, expected in (("synthetic", True), ("fictional_people", True), ("real_snapshot_claim", False)):
+            if detail.get(name) is not expected:
+                self.add("FIXTURE_MISLABELLED", f"{side}.{name}", f"must be boolean {expected}")
+        for name in ("path", "source", "classification", "counts_as_real_linkage"):
+            if detail.get(name) != item.get(name):
+                self.add("FIXTURE_MISLABELLED", f"{side}.{name}", "disagrees with the manifest entry")
+        fixture_path = detail.get("path")
+        content = self.samples.get(fixture_path) if isinstance(fixture_path, str) else None
+        if content is None:
+            self.add("MISSING_FILE", path, f"{fixture_path} is absent")
+            return
+        if detail.get("byte_size") != len(content):
+            self.add("FIXTURE_DRIFT", f"{side}.byte_size", f"actual size is {len(content)}")
+        if detail.get("sha256") != hashlib.sha256(content).hexdigest():
+            self.add("FIXTURE_DRIFT", f"{side}.sha256", "does not match the file bytes")
+        actual = self.count_and_check_records(detail, content, side)
+        if actual is None:
+            return
+        for source, count in actual.items():
+            counts[source] = counts.get(source, 0) + count
+        if detail.get("records_by_source") != actual:
+            self.add("FIXTURE_DRIFT", f"{side}.records_by_source", f"actual counts are {actual}")
+        self.check_fixture_namespaces(detail, content, side)
+
+    def count_and_check_records(self, detail: dict, content: bytes, side: str) -> Optional[dict[str, int]]:
+        fixture_path = str(detail.get("path"))
+        try:
+            text = content.decode("utf-8")
+        except UnicodeDecodeError as exc:
+            self.add("FIXTURE_PARSE_ERROR", side, str(exc))
+            return None
+        if fixture_path.endswith(".xml"):
+            return self.check_xml_fixture(text, side)
+        if fixture_path.endswith(".jsonl"):
+            source = str(detail.get("source"))
+            return self.check_jsonl_fixture(text, source, side, source == "multiple")
+        self.add("FIXTURE_PARSE_ERROR", side, "unsupported fixture format")
+        return None
+
+    def check_xml_fixture(self, text: str, side: str) -> Optional[dict[str, int]]:
+        if "<!DOCTYPE" in text or "<!ENTITY" in text:
+            self.add("FIXTURE_PARSE_ERROR", side, "a fixture may not declare a DOCTYPE or entity")
+            return None
+        if XML_SYNTHETIC_MARK not in text:
+            self.add("FIXTURE_MISLABELLED", side, "the XML header lacks the synthetic marker")
+        try:
+            root = ET.fromstring(text)
+        except ET.ParseError as exc:
+            self.add("FIXTURE_PARSE_ERROR", side, str(exc))
+            return None
+        for element in root.iter():
+            if element.tag in ("author", "editor") and not (element.text or "").startswith(FIXTURE_NAME_PREFIX):
+                self.add("FIXTURE_NOT_FICTIONAL", side, f"person name lacks the {FIXTURE_NAME_PREFIX!r} prefix")
+            self.check_xml_release(element, side)
+        for record in root:
+            if "key" not in record.attrib:
+                self.add("FIXTURE_PARSE_ERROR", side, "each child of the root must be a keyed record")
+            elif not FIXTURE_DBLP_KEY_RE.match(record.attrib["key"]):
+                self.add("FIXTURE_REAL_IDENTIFIER", side, f"{record.attrib['key']} is outside the fixture key namespace")
+            for child in record:
+                # Only a title may hold markup, and no keyed record may sit inside it.
+                nested = any("key" in inner.attrib for inner in child.iter())
+                if nested or (len(child) and child.tag != "title"):
+                    self.add("FIXTURE_PARSE_ERROR", side, "records are flat, so a wrapper cannot hide records")
+        return {"dblp": len(list(root))}
+
+    def check_xml_release(self, element: ET.Element, side: str) -> None:
+        """Apply the release rule to XML: names by key, values by content."""
+        labels = self.bulk_release_identifiers()[1]
+        for name in (element.tag, *element.attrib):
+            if RELEASE_KEY.search(name):
+                self.add("FIXTURE_REAL_SNAPSHOT_CLAIM", side, f"{name} names a release")
+        for value in (element.text, element.tail, *element.attrib.values()):
+            if value and (self.names_a_release(value) or any(label in value for label in labels)):
+                self.add("FIXTURE_REAL_SNAPSHOT_CLAIM", side, f"{value.strip()!r} names a release")
+
+    def check_jsonl_fixture(self, text: str, source: str, side: str, capture: bool) -> Optional[dict[str, int]]:
+        counts: dict[str, int] = {}
+        for number, line in enumerate(text.splitlines(), start=1):
+            if not line.strip():
+                continue
+            where = f"{side}#{number}"
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError as exc:
+                self.add("FIXTURE_PARSE_ERROR", where, str(exc))
+                return None
+            if not isinstance(record, dict):
+                self.add("FIXTURE_PARSE_ERROR", where, "a record must be a JSON object")
+                return None
+            if record.get("synthetic") is not True or record.get("counts_as_real_linkage") is not False:
+                self.add("FIXTURE_MISLABELLED", where, "needs synthetic true and counts_as_real_linkage false")
+            self.check_record_content(record, where, source)
+            self.check_envelope(record, where, capture)
+            owner = source
+            if capture:
+                source_type = record.get("sourceType")
+                owner = source_type.lower() if isinstance(source_type, str) else "(none)"
+                if owner not in REQUIRED_SOURCES:
+                    self.add("UNKNOWN_SOURCE", f"{where}.sourceType", f"{source_type!r} is not a candidate source")
+            counts[owner] = counts.get(owner, 0) + 1
+        return counts
+
+    def check_record_content(self, node: Any, where: str, source: str) -> None:
+        if isinstance(node, dict):
+            for key, child in node.items():
+                if key in BANNED_FIXTURE_KEYS:
+                    self.add("FIXTURE_BANNED_FIELD", f"{where}.{key}", "this field may not appear in a sample")
+                self.check_person_name(str(key), child, where)
+                if source == "openalex" and key in ("id", "openalex"):
+                    if not (isinstance(child, str) and child.startswith(FIXTURE_OPENALEX_PREFIX)):
+                        self.add("FIXTURE_REAL_IDENTIFIER", f"{where}.{key}", "outside the fixture OpenAlex namespace")
+                self.check_record_content(child, where, source)
+        elif isinstance(node, list):
+            for child in node:
+                self.check_record_content(child, where, source)
+
+    def check_person_name(self, key: str, value: Any, where: str) -> None:
+        if value is None:
+            return
+        named = NAME_KEY_RE.search(key) is not None
+        strings = [value] if isinstance(value, str) else [item for item in value if isinstance(item, str)] if isinstance(value, list) else []
+        if key in PERSON_STRING_KEYS and any(not item.startswith(FIXTURE_NAME_PREFIX) for item in strings):
+            self.add("FIXTURE_NOT_FICTIONAL", f"{where}.{key}", "a name lacks the fixture prefix")
+        elif named and not (isinstance(value, str) and value.startswith(FIXTURE_NAME_PREFIX)):
+            self.add("FIXTURE_NOT_FICTIONAL", f"{where}.{key}", "a name lacks the fixture prefix")
+
+    def check_envelope(self, record: dict, where: str, capture: bool) -> None:
+        mode = record.get("acquisitionMode")
+        if mode == "LIVE_API":
+            self.reject_release_attribution(record, where)
+            self.check_live_envelope(record, where)
+        elif mode == "BULK_EXTRACT":
+            rest = {key: value for key, value in record.items() if key not in ("releaseId", "fileUri")}
+            self.reject_release_attribution(rest, where, "FIXTURE_REAL_SNAPSHOT_CLAIM")
+            self.check_bulk_envelope(record, where)
+        else:
+            self.reject_release_attribution(record, where, "FIXTURE_REAL_SNAPSHOT_CLAIM")
+            if "acquisitionMode" in record:
+                self.add("BAD_MODE", f"{where}.acquisitionMode", "must be BULK_EXTRACT or LIVE_API")
+            elif capture or ENVELOPE_KEYS & set(map(str, record)):
+                self.add("MISSING_MODE", f"{where}.acquisitionMode", "a capture record must state its mode")
+
+    def check_live_envelope(self, record: dict, where: str) -> None:
+        for name in ("captureBatchId", "retrievedAt", "rawBodySha256", "rawObjectUri"):
+            if not _nonblank(record.get(name)):
+                self.add("MISSING_FIELD", f"{where}.{name}", "API capture provenance needs this field")
+        self.check_digest(record, "rawBodySha256", where)
+        batch = record.get("captureBatchId")
+        if _nonblank(batch):
+            if not batch.startswith(FIXTURE_CAPTURE_PREFIX):
+                self.add("FIXTURE_REAL_IDENTIFIER", f"{where}.captureBatchId", "outside the fixture capture namespace")
+            if f"capture_batch_id={batch}/" not in str(record.get("rawObjectUri")):
+                self.add("FIXTURE_REAL_IDENTIFIER", f"{where}.rawObjectUri", "must use the fixture capture partition")
+
+    def check_bulk_envelope(self, record: dict, where: str) -> None:
+        release = record.get("releaseId")
+        if not _nonblank(release):
+            self.add("BULK_WITHOUT_RELEASE", f"{where}.releaseId", "a bulk record needs its release")
+        elif not FIXTURE_RELEASE_RE.match(release):
+            self.add("FIXTURE_REAL_SNAPSHOT_CLAIM", f"{where}.releaseId", "a fixture may not name a real release")
+        prefix = f"s3://${{RAW_BUCKET}}/{str(record.get('sourceType')).lower()}/snapshot={release}/"
+        uri = record.get("fileUri")
+        name = uri[len(prefix) :] if isinstance(uri, str) and uri.startswith(prefix) else ""
+        if not name or "/" in name:
+            self.add("FIXTURE_REAL_SNAPSHOT_CLAIM", f"{where}.fileUri", f"must be a file directly under {prefix}")
+        for name in sorted(CAPTURE_ONLY_KEYS & set(map(str, record))):
+            self.add("BULK_WITH_CAPTURE_IDENTITY", f"{where}.{name}", "a bulk record cannot carry capture identity")
+        locator = record.get("recordLocator")
+        if not (isinstance(locator, str) and FIXTURE_DBLP_KEY_RE.match(locator)):
+            self.add("FIXTURE_REAL_IDENTIFIER", f"{where}.recordLocator", "outside the fixture key namespace")
+        self.check_digest(record, "fileSha256", where)
+
+    def check_fixture_namespaces(self, detail: dict, content: bytes, side: str) -> None:
+        text = content.decode("utf-8")
+        declared: dict[str, dict] = {}
+        identifiers = detail.get("format_only_external_ids")
+        if "format_only_external_ids" in detail and not isinstance(identifiers, list):
+            self.add("BAD_SIDECAR", f"{side}.format_only_external_ids", "must be a list")
+        for item in identifiers if isinstance(identifiers, list) else ():
+            if isinstance(item, dict) and isinstance(item.get("value"), str):
+                declared[item["value"]] = item
+            else:
+                self.add("BAD_SIDECAR", f"{side}.format_only_external_ids", "each entry needs a string value")
+        for value, item in declared.items():
+            if item.get("id_type") != "ORCID_FORMAT_ONLY" or item.get("authenticated_identity") is not False:
+                self.add("FIXTURE_REAL_IDENTIFIER", f"{side}.{value}", "must be format-only and unauthenticated")
+        for match in sorted(set(ORCID_SHAPE_RE.findall(text))):
+            if not match.startswith(FIXTURE_ORCID_PREFIX):
+                self.add("FIXTURE_REAL_IDENTIFIER", side, f"{match} is outside the fixture iD namespace")
+            elif match not in declared:
+                self.add("FIXTURE_REAL_IDENTIFIER", side, f"{match} is not declared format-only in the sidecar")
+        for match in sorted(set(DOI_RE.findall(text))):
+            if not match.startswith(FIXTURE_DOI_PREFIX):
+                self.add("FIXTURE_REAL_IDENTIFIER", side, f"{match} is outside the fixture DOI namespace")
+        for host in sorted(set(URL_HOST_RE.findall(text))):
+            if not host.endswith(FIXTURE_HOST_SUFFIX):
+                self.add("FIXTURE_REAL_IDENTIFIER", side, f"URL host {host} is outside {FIXTURE_HOST_SUFFIX}")
+        for match in sorted(set(BARE_OPENALEX_ID_RE.findall(text))):
+            self.add("FIXTURE_REAL_IDENTIFIER", side, f"{match} is a bare OpenAlex-form ID")
+        for identifier in sorted(self.bulk_release_identifiers()[0]):
+            if identifier in text:
+                self.add("FIXTURE_REAL_SNAPSHOT_CLAIM", side, f"{identifier} is a real release identifier")
+
+    def check_real_samples(self) -> set[str]:
+        """Real samples are allowed, under their own classification and provenance."""
+        registered: set[str] = set()
+        samples = self.doc.get("real_samples")
+        if not isinstance(samples, list):
+            return registered
+        datasets = self.doc.get("datasets") if isinstance(self.doc.get("datasets"), dict) else {}
+        for index, item in enumerate(samples):
+            path = f"real_samples[{index}]"
+            if isinstance(item, dict) and item.get("sample_kind") == PREFIX_SAMPLE_KIND:
+                # A derived sample is judged against the executed acquisition of its source artifact, not the stage flag.
+                reason = self.derived_source_problem(item, datasets)
+                if reason:
+                    self.add("REAL_SAMPLE_BEFORE_EXECUTION", path, reason)
+            elif _get(self.doc, "stage.acquisition_execution") != "IMPLEMENTED":
+                self.add("REAL_SAMPLE_BEFORE_EXECUTION", path, "a real sample needs an acquisition that can have made it")
+            if not isinstance(item, dict):
+                self.add("WRONG_TYPE", path, "a real sample must be a mapping")
+                continue
+            for name in (
+                "sample_id",
+                "path",
+                "source",
+                "classification",
+                "counts_as_real_linkage",
+                "acquisition_mode",
+                "provenance",
+                "redistribution_review",
+            ):
+                if name not in item:
+                    self.add("MISSING_FIELD", f"{path}.{name}", "required real-sample field is absent")
+            if item.get("classification") != "REAL_SOURCE_SAMPLE":
+                self.add("REAL_SAMPLE_MISLABELLED", f"{path}.classification", "must be REAL_SOURCE_SAMPLE")
+            sample_path = item.get("path")
+            if isinstance(sample_path, str):
+                registered.add(sample_path)
+                self.check_path_form(sample_path, f"{path}.path")
+                if sample_path.startswith(FIXTURES_PREFIX):
+                    self.add("REAL_SAMPLE_MISLABELLED", f"{path}.path", "real samples stay outside the fixture path")
+                elif sample_path not in self.samples:
+                    self.add("MISSING_FILE", f"{path}.path", f"{sample_path} is absent")
+            if _get(item, "redistribution_review.status") != "DECIDED":
+                self.add("MISSING_EVIDENCE", f"{path}.redistribution_review", "needs a DECIDED review with evidence")
+            source = item.get("source")
+            if not (isinstance(source, str) and source in REQUIRED_SOURCES):
+                self.add("UNKNOWN_SOURCE", f"{path}.source", f"{source!r} is not a candidate source")
+            entry = datasets.get(source, {}) if isinstance(source, str) else {}
+            self.check_provenance(item, path, _get(entry, "documented_upstream_release.release_id.value"))
+            self.check_real_sample_content(item, path)
+            if item.get("sample_kind") == PREFIX_SAMPLE_KIND:
+                registered |= self.check_prefix_sample(item, path)
+        return registered
+
+    def derived_source_problem(self, item: dict, datasets: dict) -> str | None:
+        """None when the derived sample's source artifact was acquired by an executed run, else the reason it was not."""
+        provenance = _mapping(item.get("provenance"))
+        artifact_id = provenance.get("source_artifact_id")
+        source = item.get("source")
+        entry = datasets.get(source) if isinstance(source, str) else None
+        artifacts = entry.get("locally_acquired_artifacts") if isinstance(entry, dict) else None
+        found = None
+        for artifact in artifacts if isinstance(artifacts, list) else ():
+            if isinstance(artifact, dict) and _nonblank(artifact_id) and artifact.get("artifact_id") == artifact_id:
+                found = artifact
+        if found is None:
+            return "a derived sample needs its source artifact recorded as acquired in the manifest"
+        if _get(self.doc, "stage.acquisition_execution") != "IMPLEMENTED":
+            return "the source artifact is recorded, but the stage does not record an executed acquisition"
+        if not (_nonblank(found.get("run_id")) and _nonblank(found.get("order_id"))):
+            return "the source artifact has no executed run and order recorded"
+        if found.get("evidence_kind") != "LOCALLY_ACQUIRED_BYTES":
+            return "the source artifact is not evidenced as locally acquired bytes"
+        if found.get("file_sha256") != provenance.get("file_sha256"):
+            return "the source artifact digest differs from the one the sample was derived from"
+        return None
+
+    def check_real_sample_content(self, item: dict, path: str) -> None:
+        """A real sample is nonempty and carries no synthetic marker or fixture identifier."""
+        if item.get("synthetic") is True:
+            self.add("SYNTHETIC_LABELLED_REAL", f"{path}.synthetic", "a real sample cannot be synthetic")
+        sample_path = item.get("path")
+        content = self.samples.get(sample_path) if isinstance(sample_path, str) else None
+        if content is None:
+            return
+        if not content.strip():
+            self.add("EMPTY_REAL_SAMPLE", f"{path}.path", "a real sample file may not be empty")
+            return
+        text = content.decode("utf-8", errors="replace")
+        if XML_SYNTHETIC_MARK in text or "SYNTHETIC_FIXTURE" in text or "fixture/synthetic/" in text:
+            self.add("SYNTHETIC_LABELLED_REAL", f"{path}.path", "the content carries a synthetic fixture marker or key")
+
+    def check_prefix_sample(self, item: dict, path: str) -> set[str]:
+        """Rules for the real DBLP bounded source-order prefix subset and its export sidecar."""
+        registered: set[str] = set()
+        for name, expected in (
+            ("counts_as_real_linkage", False),
+            ("counts_as_acquisition_traffic", False),
+            ("representative", False),
+            ("synthetic", False),
+        ):
+            if item.get(name) is not expected:
+                self.add("PREFIX_SAMPLE_MISLABELLED", f"{path}.{name}", f"must be boolean {expected}")
+        if item.get("source") != "dblp":
+            self.add("PREFIX_SAMPLE_MISLABELLED", f"{path}.source", "the prefix subset is a DBLP sample")
+        provenance = _mapping(item.get("provenance"))
+        for name in ("sampler_sha256", "imported_v1_sampler_sha256", "bundle_sha256", "subset_sha256", "measurement_sha256", "file_sha256"):
+            value = provenance.get(name)
+            if not (isinstance(value, str) and SHA256_RE.match(value)):
+                self.add("MALFORMED_INTEGRITY", f"{path}.provenance.{name}", "needs 64 lowercase hex characters")
+        for name in ("policy_version", "source_artifact_id", "outcome", "stop_reason", "release", "license_spdx", "attribution"):
+            if not _nonblank(provenance.get(name)):
+                self.add("MISSING_FIELD", f"{path}.provenance.{name}", "prefix-sample provenance needs this field")
+        for name in ("subset_records", "subset_bytes", "bundle_records", "records_scanned", "selected_records"):
+            value = provenance.get(name)
+            if type(value) is not int or value < 1:
+                self.add("EMPTY_REAL_SAMPLE", f"{path}.provenance.{name}", "must be a positive integer for a nonempty sample")
+        if provenance.get("outcome") == "UNDERFILLED" and not _strings(provenance.get("underfilled_strata")):
+            self.add("MISSING_FIELD", f"{path}.provenance.underfilled_strata", "an UNDERFILLED outcome must name its empty strata")
+        if not _nonblank(provenance.get("not_measured")) and not _strings(provenance.get("not_measured")):
+            self.add("MISSING_FIELD", f"{path}.provenance.not_measured", "the unmeasured limits must be stated")
+        sample_path = item.get("path")
+        content = self.samples.get(sample_path) if isinstance(sample_path, str) else None
+        if content is not None:
+            if hashlib.sha256(content).hexdigest() != provenance.get("subset_sha256"):
+                self.add("FIXTURE_DRIFT", f"{path}.provenance.subset_sha256", "does not match the subset bytes")
+            if len(content) != provenance.get("subset_bytes"):
+                self.add("FIXTURE_DRIFT", f"{path}.provenance.subset_bytes", f"actual size is {len(content)}")
+            self.check_prefix_xml(content, provenance, path)
+        sidecar_path = item.get("sidecar_path")
+        sidecar_bytes = self.samples.get(sidecar_path) if isinstance(sidecar_path, str) else None
+        if not isinstance(sidecar_path, str):
+            self.add("MISSING_FIELD", f"{path}.sidecar_path", "the export sidecar must be registered")
+        else:
+            registered.add(sidecar_path)
+            if sidecar_bytes is None:
+                self.add("MISSING_FILE", f"{path}.sidecar_path", f"{sidecar_path} is absent")
+            else:
+                self.check_prefix_sidecar(sidecar_bytes, item, provenance, path)
+        return registered
+
+    def check_prefix_xml(self, content: bytes, provenance: dict, path: str) -> None:
+        text = content.decode("utf-8", errors="replace")
+        if "<!DOCTYPE" in text or "<!ENTITY" in text:
+            self.add("FIXTURE_PARSE_ERROR", path, "the subset may not declare a DOCTYPE or entity")
+            return
+        try:
+            root = ET.fromstring(content)
+        except ET.ParseError as exc:
+            self.add("FIXTURE_PARSE_ERROR", path, str(exc))
+            return
+        records = list(root)
+        if not records:
+            self.add("EMPTY_REAL_SAMPLE", f"{path}.path", "the subset holds no records")
+        if len(records) != provenance.get("subset_records"):
+            self.add("FIXTURE_DRIFT", f"{path}.provenance.subset_records", f"actual count is {len(records)}")
+        for record in records:
+            key = record.attrib.get("key", "")
+            if record.tag not in ("article", "inproceedings") or not key or FIXTURE_DBLP_KEY_RE.match(key):
+                self.add("SYNTHETIC_LABELLED_REAL", path, f"record {key!r} is not a real article or inproceedings key")
+            if not any((a.text or "").strip() for a in record.findall("author")):
+                self.add("EMPTY_REAL_SAMPLE", path, f"record {key!r} has no author")
+
+    def check_prefix_sidecar(self, raw: bytes, item: dict, provenance: dict, path: str) -> None:
+        try:
+            sidecar = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as exc:
+            self.add("BAD_SIDECAR", f"{path}.sidecar_path", f"not JSON: {exc}")
+            return
+        if not isinstance(sidecar, dict):
+            self.add("BAD_SIDECAR", f"{path}.sidecar_path", "must be a JSON object")
+            return
+        if sidecar.get("label") != "REAL_DBLP_SUBSET" or sidecar.get("synthetic") is not False:
+            self.add("PREFIX_SAMPLE_MISLABELLED", f"{path}.sidecar_path", "needs label REAL_DBLP_SUBSET and synthetic false")
+        checks = (
+            ("sample.sha256", provenance.get("subset_sha256")),
+            ("sample.records", provenance.get("subset_records")),
+            ("sample.bytes", provenance.get("subset_bytes")),
+            ("sample.path", item.get("path")),
+            ("derived_bundle.sha256", provenance.get("bundle_sha256")),
+            ("derived_bundle.records_in_bundle", provenance.get("bundle_records")),
+            ("selection_policy.policy_version", provenance.get("policy_version")),
+            ("source.release", provenance.get("release")),
+            ("source.manifest_artifact_id", provenance.get("source_artifact_id")),
+            ("source.sha256_recorded_in_manifest", provenance.get("file_sha256")),
+            ("license.spdx", provenance.get("license_spdx")),
+            ("attribution", provenance.get("attribution")),
+        )
+        for dotted, expected in checks:
+            if _get(sidecar, dotted) != expected:
+                self.add("PROVENANCE_DISAGREES_WITH_SIDECAR", f"{path}.provenance", f"{dotted} disagrees with the manifest")
+
+    def check_unregistered(self, registered: set[str]) -> None:
+        exempt = EXEMPT_SAMPLE_PATHS | {str(self.doc.get("synthetic_fixture_sidecar"))}
+        for path in self.samples:
+            if path not in registered and path not in exempt:
+                self.add("UNREGISTERED_SAMPLE_FILE", path, "every sample file needs a manifest entry")
+
+    # Readiness.
+
+    def check_readiness_declarations(self) -> None:
+        computed = compute_readiness(self.doc)
+        datasets = self.doc.get("datasets")
+        if not isinstance(datasets, dict):
+            return
+        for source, entry in datasets.items():
+            declared = _get(entry, "acquisition_readiness.declared")
+            if declared is None or source not in computed:
+                continue
+            if declared not in ("READY", "BLOCKED"):
+                self.add("BAD_STATUS", f"datasets.{source}.acquisition_readiness.declared", "READY or BLOCKED")
+            elif declared != computed[source].state:
+                self.add(
+                    "READINESS_CONTRADICTION",
+                    f"datasets.{source}.acquisition_readiness.declared",
+                    f"declared {declared}, but the manifest facts compute {computed[source].state}",
+                )
+
+
+def _nonblank(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _malformed(identifier: str, detail: str) -> Blocker:
+    return Blocker("MALFORMED", identifier, detail, "Repair the manifest.")
+
+
+def _prerequisite_blockers(items: Iterable[Any], kind: str) -> list[Blocker]:
+    blockers = []
+    for item in items:
+        if not isinstance(item, dict):
+            blockers.append(_malformed(kind, "A prerequisite is not a mapping."))
+        elif item.get("status") != "SATISFIED":
+            detail = str(item.get("statement", "open prerequisite"))
+            step = str(item.get("next_step", "No next step recorded."))
+            blockers.append(Blocker(kind, str(item.get("id", "(no id)")), detail, f"{step} Owner: {item.get('owner')}."))
+    return blockers
+
+
+def _field_blockers(owner: dict, table: dict) -> list[Blocker]:
+    """A required field blocks unless its own status clears it."""
+    blockers = []
+    for dotted, cleared in table.items():
+        node = _get(owner, dotted)
+        status = _status(node)
+        if status not in cleared:
+            step = str(node.get("next_step", "Record it.")) if isinstance(node, dict) else "Record it."
+            blockers.append(Blocker("UNCLEARED_FIELD", dotted, f"Status is {status}.", step))
+    return blockers
+
+
+def _item_blockers(
+    items: Any,
+    kind: str,
+    name_key: str,
+    listing: str,
+    cleared: set[str],
+    special: Optional[tuple[str, Callable[[Any], list[str]]]] = None,
+) -> list[Blocker]:
+    """Blockers for a list of status items. `special` is one narrow status and its own checker.
+
+    An item carrying the special status is cleared only when its checker finds no problem, so the
+    status can never clear anything by being listed in `cleared`.
+    """
+    if not isinstance(items, list) or not items:
+        return [Blocker(kind, listing, "Nothing is listed.", "List it.")]
+    blockers = []
+    for item in items:
+        status = _status(item)
+        if special is not None and status == special[0]:
+            problems = special[1](item)
+            if problems:
+                name = str(item.get(name_key)) if isinstance(item, dict) else "(malformed)"
+                blockers.append(Blocker(kind, name, f"Status {status} is not acceptable here: " + "; ".join(problems[:4]), "Repair the record or leave the item blocked."))
+            continue
+        if status not in cleared:
+            name = str(item.get(name_key)) if isinstance(item, dict) else "(malformed)"
+            step = str(item.get("next_step", "Record evidence.")) if isinstance(item, dict) else "Repair it."
+            blockers.append(Blocker(kind, name, f"Status is {status}.", step))
+    return blockers
+
+
+def _route_blockers(route: dict, doc: Any = None, source: Any = None, mode: Any = None) -> list[Blocker]:
+    """Route blockers. Without doc, source, and mode the two narrow statuses cannot be checked, so they block."""
+    prerequisites = route.get("prerequisites")
+    if isinstance(prerequisites, list):
+        blockers = _prerequisite_blockers(prerequisites, "ROUTE_PREREQUISITE")
+    else:
+        blockers = [_malformed("prerequisites", "Route prerequisites are not a list.")]
+    if "acquisition_destination" in route and _status(route["acquisition_destination"]) != "DECIDED":
+        node = route["acquisition_destination"]
+        step = str(node.get("next_step", "Decide it.")) if isinstance(node, dict) else "Repair it."
+        blockers.append(Blocker("UNCLEARED_FIELD", "acquisition_destination", f"Status is {_status(node)}.", step))
+    if route.get("status") != "APPROVED":
+        step = str(route.get("next_step", "Record an approval."))
+        blockers.append(Blocker("ROUTE_NOT_APPROVED", "status", f"Route status is {route.get('status')}.", step))
+    blockers += _item_blockers(
+        route.get("required_acquisition_evidence"),
+        "UNVERIFIED_EVIDENCE",
+        "item",
+        "required_acquisition_evidence",
+        ACQUISITION_CLEARED,
+        (PROJECT_RISK_STATUS, lambda item: rate_decision_problems(doc, source, mode, route, item)),
+    )
+    blockers += _item_blockers(
+        route.get("distribution_routes"),
+        "UNRESOLVED_ROUTE",
+        "route_id",
+        "distribution_routes",
+        EVIDENCE_CLEARED,
+        (HTTP_METADATA_STATUS, lambda item: http_metadata_problems(doc, source, mode, route, item)),
+    )
+    blockers += _field_blockers(route, ROUTE_READINESS_FIELDS)
+    retrieval = _mapping(route.get("retrieval"))
+    script = retrieval.get("script")
+    if _status(retrieval) == CODE_PRESENT_STATUS:
+        step = str(retrieval.get("next_step", "Record an execution authorization."))
+        blockers.append(Blocker("NOT_AUTHORIZED", "retrieval", "Downloader code exists, but execution is not authorized.", step))
+    elif _status(retrieval) != "IMPLEMENTED":
+        step = str(retrieval.get("next_step", "Implement it."))
+        blockers.append(Blocker("NOT_IMPLEMENTED", "retrieval", "Acquisition execution is not implemented.", step))
+    elif not (
+        isinstance(script, str)
+        and is_canonical_repo_path(script)
+        and script not in DRY_RUN_SCRIPTS
+        and is_retrieval_script_name(script)
+    ):
+        blockers.append(Blocker("NOT_IMPLEMENTED", "retrieval", "The script retrieves nothing.", "Name a real script."))
+    return blockers
+
+
+def _stage_blockers(doc: dict) -> list[Blocker]:
+    stage = _mapping(doc.get("stage"))
+    blockers = []
+    if stage.get("acquisition_execution") != "IMPLEMENTED":
+        blockers.append(
+            Blocker("STAGE_GATE", "acquisition_execution", "Stage execution is NOT IMPLEMENTED.", "Await a work order.")
+        )
+    limits = _mapping(stage.get("authorized_limits"))
+    for name in ("network_requests", "payload_bytes"):
+        value = limits.get(name)
+        if type(value) is not int or value <= 0:
+            blockers.append(Blocker("STAGE_GATE", name, f"Authorized limit is {value!r}.", "Await an authorized limit."))
+    return blockers
+
+
+def _source_destination_kinds(entry: Any) -> set[str]:
+    """Destination kinds of a source's planned routes. A route with none declared uses S3."""
+    routes = _mapping(entry.get("planned_acquisition_routes")) if isinstance(entry, dict) else {}
+    kinds = {
+        destination_kind(route)
+        for route in routes.values()
+        if isinstance(route, dict) and route.get("status") != "NOT_PLANNED"
+    }
+    return kinds or {DEFAULT_DESTINATION_KIND}
+
+
+def _scope_blocker(item: dict, problem: str) -> Blocker:
+    step = "Record a separate, scoped approval for this source and route. This record is not one."
+    return Blocker("SHARED_PREREQUISITE", str(item.get("id", "(no id)")), f"SATISFIED, but outside its scope: {problem}.", step)
+
+
+def _route_scope_blockers(doc: dict, source: str, mode: str, route: dict) -> list[Blocker]:
+    """Scoped shared records that do not cover this route mode or its destination kind."""
+    shared = doc.get("shared_prerequisites")
+    if not isinstance(shared, list):
+        return []
+    kind = destination_kind(route)
+    blockers = []
+    for item in shared:
+        if not (isinstance(item, dict) and item.get("status") == "SATISFIED" and source in _strings(item.get("applies_to"))):
+            continue
+        problem = scope_problem(item, source, mode, kind)
+        if problem and scope_problem(item, source) is None:
+            blockers.append(_scope_blocker(item, problem))
+    return blockers
+
+
+def _shared_blockers(doc: dict, source: str, kinds: Optional[set[str]] = None) -> list[Blocker]:
+    shared = doc.get("shared_prerequisites")
+    if not isinstance(shared, list) or not shared:
+        return [_malformed("shared_prerequisites", "Shared prerequisites are not a populated list.")]
+    applicable = [item for item in shared if not isinstance(item, dict) or source in _strings(item.get("applies_to"))]
+    needed = [
+        item
+        for item in applicable
+        if not isinstance(item, dict)
+        or kinds is None
+        or "required_for_destination" not in item
+        or item["required_for_destination"] in kinds
+        or item["required_for_destination"] not in DESTINATION_KINDS
+    ]
+    blockers = _prerequisite_blockers(needed, "SHARED_PREREQUISITE")
+    for item in needed:
+        # A SATISFIED record covers only what its scope says. Outside it, the record is an open blocker.
+        if isinstance(item, dict) and item.get("status") == "SATISFIED":
+            problem = scope_problem(item, source)
+            if problem:
+                blockers.append(_scope_blocker(item, problem))
+    seen = {item.get("id") for item in applicable if isinstance(item, dict) and isinstance(item.get("id"), str)}
+    for identifier in REQUIRED_SHARED_PREREQUISITES:
+        if identifier not in seen:
+            blockers.append(_malformed(identifier, "This required prerequisite does not apply here."))
+    return blockers
+
+
+def _decision_blockers(doc: dict, source: str) -> list[Blocker]:
+    """Scan the decision records directly, so removing a route link cannot clear one."""
+    decisions = doc.get("human_decisions")
+    if not isinstance(decisions, dict):
+        return [_malformed("human_decisions", "Decisions are not a mapping.")]
+    blockers = []
+    for identifier, needed in REQUIRED_DECISIONS.items():
+        if source in needed and identifier not in decisions:
+            blockers.append(_malformed(identifier, "This required decision is absent."))
+    for identifier, decision in decisions.items():
+        if not isinstance(decision, dict):
+            blockers.append(_malformed(str(identifier), "A decision is not a mapping."))
+            continue
+        status = _status(decision)
+        cleared = status == "DECIDED" or (identifier == SCOPE_DECISION and status == SCOPE_STATUS)
+        affected = source in _strings(decision.get("applies_to")) or source in REQUIRED_DECISIONS.get(identifier, ())
+        if affected and not cleared:
+            step = str(decision.get("next_step", "Record the decision."))
+            blockers.append(Blocker("PENDING_DECISION", str(identifier), f"Decision status is {status}.", step))
+    return blockers
+
+
+def _question_blockers(entry: dict) -> list[Blocker]:
+    questions = _get(entry, "license_or_reuse_terms.unresolved_questions")
+    if not isinstance(questions, list) or not questions:
+        return [_malformed("unresolved_questions", "The required question list is absent or empty.")]
+    blockers = []
+    for question in questions:
+        status = _status(question)
+        if status != "DECIDED":
+            text = str(question.get("question")) if isinstance(question, dict) else "(malformed)"
+            step = str(question.get("next_step", "Resolve it.")) if isinstance(question, dict) else "Repair it."
+            blockers.append(Blocker("LICENSE_QUESTION", str(status), text, step))
+    return blockers
+
+
+def _evaluate_source(doc: dict, source: str, entry: Any) -> SourceReadiness:
+    if not isinstance(entry, dict):
+        return SourceReadiness("BLOCKED", [_malformed(source, "The dataset entry is not a mapping.")])
+    blockers = _stage_blockers(doc) + _shared_blockers(doc, source, _source_destination_kinds(entry)) + _decision_blockers(doc, source)
+    prerequisites = entry.get("prerequisites")
+    if isinstance(prerequisites, list):
+        blockers += _prerequisite_blockers(prerequisites, "SOURCE_PREREQUISITE")
+    else:
+        blockers.append(_malformed("prerequisites", "Source prerequisites are not a list."))
+    blockers += _question_blockers(entry) + _field_blockers(entry, DATASET_READINESS_FIELDS)
+    routes = _mapping(entry.get("planned_acquisition_routes"))
+    modes: dict[str, str] = {}
+    route_blockers: list[Blocker] = []
+    for mode in MODES:
+        route = routes.get(mode)
+        if not isinstance(route, dict):
+            modes[mode] = "BLOCKED"
+            route_blockers.append(_malformed(f"{mode}/route", "The route is missing or not a mapping."))
+        elif route.get("status") == "NOT_PLANNED":
+            modes[mode] = "NOT_PLANNED"
+        else:
+            found = _route_blockers(route, doc, source, mode) + _route_scope_blockers(doc, source, mode, route)
+            modes[mode] = "BLOCKED" if found or blockers else "READY"
+            route_blockers += [
+                Blocker(item.kind, f"{mode}/{item.identifier}", item.detail, item.next_step) for item in found
+            ]
+    if "READY" not in modes.values():
+        blockers = blockers + route_blockers
+    if all(state == "NOT_PLANNED" for state in modes.values()):
+        blockers.append(Blocker("NO_ACTIVE_ROUTE", source, "No route is planned.", "Plan a route."))
+    return SourceReadiness("READY" if not blockers else "BLOCKED", blockers, modes, route_blockers)
+
+
+def compute_readiness(doc: Any) -> dict[str, SourceReadiness]:
+    """Compute readiness per source from manifest facts. Declared values are ignored.
+
+    A source is READY only when no stage, shared, decision, license, or field blocker
+    exists and at least one planned route has no blockers. Anything unknown, pending,
+    absent, or malformed blocks. Decisions are scanned directly, not through links.
+    """
+    datasets = doc.get("datasets") if isinstance(doc, dict) else None
+    if not isinstance(datasets, dict):
+        return {}
+    return {str(source): _evaluate_source(doc, str(source), entry) for source, entry in datasets.items()}
+
+
+def validate_document(
+    doc: Any,
+    samples: Optional[dict[str, bytes]] = None,
+    path_exists: Optional[Callable[[str], bool]] = None,
+) -> ValidationResult:
+    """Validate a parsed manifest. Tests pass in-memory samples and path checks."""
+    if not isinstance(doc, dict):
+        return ValidationResult([Issue("MISSING_FIELD", "", "the manifest must be a mapping")], {})
+    checker = _Checker(
+        doc,
+        load_sample_tree() if samples is None else samples,
+        path_exists or default_path_exists,
+    )
+    try:
+        checker.run()
+        readiness = compute_readiness(doc)
+    except (AttributeError, IndexError, KeyError, RecursionError, TypeError, ValueError) as exc:
+        # A safety net only. Typed checks above are the real rules.
+        checker.add("INTERNAL_VALIDATION_ERROR", "manifest", f"{type(exc).__name__}: {exc}")
+        readiness = {}
+    return ValidationResult(checker.issues, readiness, _stage_summary(doc))
+
+
+def _stage_summary(doc: dict) -> str:
+    stage = _mapping(doc.get("stage"))
+    limits = _mapping(stage.get("authorized_limits"))
+    return (
+        f"stage.acquisition_execution={stage.get('acquisition_execution')} "
+        f"authorized network_requests={limits.get('network_requests')} payload_bytes={limits.get('payload_bytes')}"
+    )
+
+
+def validate_text(
+    text: str,
+    samples: Optional[dict[str, bytes]] = None,
+    path_exists: Optional[Callable[[str], bool]] = None,
+) -> ValidationResult:
+    """Parse and validate manifest text. A duplicate key is a structural failure."""
+    try:
+        doc = load_yaml_strict(text)
+    except DuplicateKeyError as exc:
+        return ValidationResult([Issue("DUPLICATE_KEY", "manifest", str(exc))], {})
+    except yaml.YAMLError as exc:
+        return ValidationResult([Issue("YAML_ERROR", "manifest", str(exc))], {})
+    return validate_document(doc, samples, path_exists)
+
+
+def report(result: ValidationResult, stream: Any = None) -> None:
+    out = stream or sys.stdout
+    print(f"STRUCTURAL VALIDITY: {'PASS' if result.structural_pass else 'FAIL'}", file=out)
+    for issue in result.issues:
+        print(f"  {issue}", file=out)
+    if result.structural_pass:
+        print(f"ASSIGNMENT FIELDS: {len(SPEC_FIELD_PATHS)} of {len(SPEC_FIELD_PATHS)} present per source", file=out)
+    else:
+        print("ASSIGNMENT FIELDS: NOT CONFIRMED, structural validation failed", file=out)
+    print("ACQUISITION READINESS (computed, separate from structural validity):", file=out)
+    if not result.readiness:
+        print("  NOT EVALUATED", file=out)
+    for source, item in result.readiness.items():
+        modes = ", ".join(f"{mode}={state}" for mode, state in item.modes.items())
+        print(f"  {source}: {item.state} ({len(item.blockers)} blockers; {modes})", file=out)
+        for blocker in item.blockers:
+            print(f"    - {blocker}", file=out)
+        for blocker in item.route_blockers:
+            if blocker not in item.blockers:
+                print(f"    - (other mode, does not gate this source) {blocker}", file=out)
+    summary = result.stage_summary or "stage state not readable"
+    print(f"STAGE RECORD: {summary}. This validator never executes or downloads anything, and READY is not authorization.", file=out)
+    print(f"EXIT CODE: {result.exit_code}", file=out)
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Validate the dataset manifest offline.",
+        epilog="Exit codes: 0 structural PASS and all four sources READY; 1 structural FAIL; 2 usage or unreadable manifest; "
+        "3 structural PASS and at least one source BLOCKED, which is not a validation failure.",
+    )
+    parser.add_argument("manifest", nargs="?", type=Path, default=DEFAULT_MANIFEST)
+    args = parser.parse_args(argv)
+    try:
+        text = args.manifest.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        print(f"ERROR: cannot read manifest: {exc}", file=sys.stderr)
+        return EXIT_USAGE
+    result = validate_text(text)
+    report(result)
+    return result.exit_code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

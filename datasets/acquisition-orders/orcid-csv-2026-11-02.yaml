@@ -1,0 +1,36 @@
+# Execution record for ONE public ORCID CSV-search lookup (Phase 3I). It is SEPARATE from the consumed DBLP order
+# datasets/acquisition-orders/dblp-2026-10-03.yaml and from the consumed Phase 3H API pilot order
+# datasets/acquisition-orders/api-pilot-2026-11-02.yaml: it does not reuse, raise or extend either authorization, and the unused
+# requests of the Phase 3H batch are NOT reusable permission. Its response is not DBLP-derived and not bulk-release data.
+# Issued by the human through the Phase 3I work order (docs/agent-runs/phase-03/phase-3i-closure/00-work-order.txt, section 5),
+# which authorizes ONE GET attempt for EXACTLY the iD 0000-0002-3950-3209 only after an official code-reviewer APPROVE and all
+# applicable gates. THIS RECORD CANNOT VERIFY THAT APPROVE: reviewer_approve_verified_by_this_record is false and stays false.
+# The orchestrator runs the lookup (python3 -B datasets/scripts/capture_orcid_csv.py --execute-lookup) only AFTER the official
+# code-reviewer APPROVE.
+# CONSUMED STATE IS DERIVED, NOT EDITED: this file stays order_status ISSUED after issuance. The script treats the order as
+# consumed once the batch directory below exists, and the result is the batch-record.json inside it. The script refuses to run
+# a second lookup.
+# Request, bounds and outcomes: datasets/sampling-policy/orcid-csv-2026-11-02.json and datasets/schemas/orcid.md.
+order_schema_version: orcid-csv-order-v1
+order_id: orcid-csv-2026-11-02
+mode: live_api
+issued_by: human
+order_status: ISSUED
+batch_id: orcid-csv-2026-11-02-b1
+orcid_id: 0000-0002-3950-3209
+authorization_evidence:
+  path: docs/agent-runs/phase-03/phase-3i-closure/00-work-order.txt
+  sha256: 39d1808065c8d8ec8f1f8f5123a60b8c3b67bf6bbe08df62a7bb5e56c95ace7d
+policy:
+  path: datasets/sampling-policy/orcid-csv-2026-11-02.json
+  sha256: cee365f7dbc4c60ad82be80cc59cc5474579ef1f407f387bf14c725bece746d4
+authorized:
+  max_get_attempts: 1
+  planned_get_attempts: 1
+  max_body_bytes: 262144
+host: pub.orcid.org
+request: "GET https://pub.orcid.org/v3.0/csv-search/?q=orcid:0000-0002-3950-3209&rows=1&fl=orcid,given-names,family-name"
+reviewer_approve_verified_by_this_record: false
+destination: datasets/cache/orcid-csv/orcid-csv-2026-11-02-b1/
+consumed_state_rule: "Consumed once datasets/cache/orcid-csv/orcid-csv-2026-11-02-b1/ exists. The result record is batch-record.json in that directory."
+note: "Application-level body-byte bounds, not TCP or TLS traffic bounds. Another lookup needs a new human work order and a new order record. A repository sample of the result, if ever allowed, is a later order and is limited to the three selected public fields."
