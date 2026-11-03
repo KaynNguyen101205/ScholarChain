@@ -1,0 +1,736 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[info] DblpRecordParserSpec:
+[info] - each child reaches its own field, in document order
+[info] - nested elements, comments, PIs and CDATA all feed one value
+[info] - text is exact: leading, trailing and internal whitespace stay
+[info] - a namespaced child or attribute is not mistaken for the plain name
+[info] - character data directly in the record is counted as runs, and whitespace is not
+[info] - malformed bytes are a failure, never an exception
+[info] - a DOCTYPE reaching the parser is a failure of its own
+[info] - a high byte under US-ASCII is rejected, not replaced with U+FFFD
+[info] - invalid UTF-8 is rejected
+[info] - the same high byte is a character under ISO-8859-1
+[info] - a key is read from a prefix that is cut off mid-record
+[info] - a whole ISO-8859-1 document gives the same work as the UTF-8 one
+[info] - a US-ASCII document is read, and a high byte in one record rejects only that record
+java.version=17.0.20.1
+java.home=/usr/lib/jvm/java-17-openjdk-amd64
+job.id=job_local1503115566_0029
+job.finalState=SUCCEEDED
+job.succeeded=true
+job.timedOut=false
+job.failure=none
+output.bytes=62
+output._SUCCESS=true
+counter Shuffle Errors BAD_ID=0
+counter Shuffle Errors CONNECTION=0
+counter Shuffle Errors IO_ERROR=0
+counter Shuffle Errors WRONG_LENGTH=0
+counter Shuffle Errors WRONG_MAP=0
+counter Shuffle Errors WRONG_REDUCE=0
+counter org.apache.hadoop.mapreduce.FileSystemCounter FILE_BYTES_READ=5396548
+counter org.apache.hadoop.mapreduce.FileSystemCounter FILE_BYTES_WRITTEN=63196250
+counter org.apache.hadoop.mapreduce.FileSystemCounter FILE_LARGE_READ_OPS=0
+counter org.apache.hadoop.mapreduce.FileSystemCounter FILE_READ_OPS=0
+counter org.apache.hadoop.mapreduce.FileSystemCounter FILE_WRITE_OPS=0
+counter org.apache.hadoop.mapreduce.TaskCounter COMBINE_INPUT_RECORDS=0
+counter org.apache.hadoop.mapreduce.TaskCounter COMBINE_OUTPUT_RECORDS=0
+counter org.apache.hadoop.mapreduce.TaskCounter COMMITTED_HEAP_BYTES=3221225472
+counter org.apache.hadoop.mapreduce.TaskCounter FAILED_SHUFFLE=0
+counter org.apache.hadoop.mapreduce.TaskCounter GC_TIME_MILLIS=28
+counter org.apache.hadoop.mapreduce.TaskCounter MAP_INPUT_RECORDS=3
+counter org.apache.hadoop.mapreduce.TaskCounter MAP_OUTPUT_BYTES=67
+counter org.apache.hadoop.mapreduce.TaskCounter MAP_OUTPUT_MATERIALIZED_BYTES=93
+counter org.apache.hadoop.mapreduce.TaskCounter MAP_OUTPUT_RECORDS=7
+counter org.apache.hadoop.mapreduce.TaskCounter MERGED_MAP_OUTPUTS=2
+counter org.apache.hadoop.mapreduce.TaskCounter REDUCE_INPUT_GROUPS=4
+counter org.apache.hadoop.mapreduce.TaskCounter REDUCE_INPUT_RECORDS=7
+counter org.apache.hadoop.mapreduce.TaskCounter REDUCE_OUTPUT_RECORDS=4
+counter org.apache.hadoop.mapreduce.TaskCounter REDUCE_SHUFFLE_BYTES=93
+counter org.apache.hadoop.mapreduce.TaskCounter SHUFFLED_MAPS=2
+counter org.apache.hadoop.mapreduce.TaskCounter SPILLED_RECORDS=14
+counter org.apache.hadoop.mapreduce.TaskCounter SPLIT_RAW_BYTES=203
+counter org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter BYTES_READ=78
+counter org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter BYTES_WRITTEN=444064
+counter scholarchain.hadoop.spike REDUCE_TASKS_FINISHED=2
+part-file part-r-00000 (2 lines)
+alpha	3
+beta	2
+part-file part-r-00001 (2 lines)
+omega	1
+zeta	1
+check match final state expected=SUCCEEDED observed=SUCCEEDED
+check match success flag expected=true observed=true
+check match timed-out flag expected=false observed=false
+check match _SUCCESS present expected=true observed=true
+check match part file names expected=part-r-00000, part-r-00001 observed=part-r-00000, part-r-00001
+check match org.apache.hadoop.mapreduce.TaskCounter MAP_INPUT_RECORDS expected=3 observed=3
+check match org.apache.hadoop.mapreduce.TaskCounter MAP_OUTPUT_RECORDS expected=7 observed=7
+check match org.apache.hadoop.mapreduce.TaskCounter REDUCE_INPUT_GROUPS expected=4 observed=4
+check match org.apache.hadoop.mapreduce.TaskCounter REDUCE_INPUT_RECORDS expected=7 observed=7
+check match org.apache.hadoop.mapreduce.TaskCounter REDUCE_OUTPUT_RECORDS expected=4 observed=4
+check match scholarchain.hadoop.spike REDUCE_TASKS_FINISHED expected=2 observed=2
+check match part-r-00000 expected=alpha<TAB>3 | beta<TAB>2 observed=alpha<TAB>3 | beta<TAB>2
+check match part-r-00001 expected=omega<TAB>1 | zeta<TAB>1 observed=omega<TAB>1 | zeta<TAB>1
+verification mismatches=0
+[info] RunPathSafetySpec:
+[info] - a comma in the run root is refused before any write, naming the character
+[info] - a space in the run root is refused before any write, naming the character
+[info] - an input or a declarations file with an unsafe character is refused before any write
+[info] - each other unsafe character in a run root is refused too
+[info] - the rule itself: absolute, and only ASCII letters, digits and / . _ - =
+[info] - a safe run path still runs, and every scratch path lies under the run directory
+[info] PairBudgetSpec:
+[info] - n(n-1)/2 for small teams, including 0 and 1
+[info] - the largest team whose product fits is exact, and the next overflows
+[info] - a negative size is not a team
+[info] - a sum includes zero-author and solo teams as 0
+[info] - a product overflow is a breach, never a wrapped value
+[info] - a sum overflow is a breach, never a wrapped value
+[info] - a sum at the limit passes, and one above it is a breach with its total
+[info] - an accumulator keeps the largest team and the count, and stops adding after overflow
+[info] - the stable partitioner is a fixed function of the key's bytes
+[info] - a value does not change a partition
+[info] - the J08 partitioner uses the work ID alone, even when the work ID holds a bar
+[info] - a J08 key with no pair is an error, not a guess
+[info] - group values sort by unsigned UTF-8 bytes, not by UTF-16 code units
+[info] - repeats count without buffering, and only distinct values reach the bound
+[info] - a value is copied, because Hadoop reuses its Text
+[info] - named outputs keep their directory, and give Hadoop letters and digits only
+[info] BoundedFramingSpec:
+[info] - oversize with a proven close gives one flagged record, and the run continues
+[info] - a record of exactly maxRecordBytes is not oversize, and one more byte is
+[info] - oversize without a proven close fails the run, in the planner and in the reader
+[info] - no buffer grows past its limit on a record far larger than the limit
+[info] - the planner's state machine holds no record bytes on an input far above every limit
+[info] - the name stack is bounded even when names and nesting are as long as allowed
+[info] - the prolog buffer stops at maxPrologBytes on a larger prolog
+[info] - across a split-size matrix every record is read exactly once, by one range
+[info] - every range starts at a proven record start, and the ranges are contiguous
+[info] - a target position inside a record moves forward to the next record start
+[info] - a target position on an exact record start splits there
+[info] - the planner and the reader agree on the record count, and the planner counts no reject
+[info] - a reader stops at its range's end, and the next record is left to the next range
+[info] - a reader given a stream that ends early reports truncation
+[info] - a reader given a stream shorter than its range's start reports truncation
+[info] - framing limits refuse nonsense values
+[info] - the design's bounds are the values the frozen design states
+java.version=17.0.20.1
+java.home=/usr/lib/jvm/java-17-openjdk-amd64
+ADVERSARIAL-MEASURE gzip case=control bytes=208 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE gzip case=trailing one byte bytes=209 outcome=REFUSED exit=2 refusal=TRAILING_COMPRESSED_BYTES@208 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=trailing eight bytes bytes=216 outcome=REFUSED exit=2 refusal=TRAILING_COMPRESSED_BYTES@208 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=trailing 64 ASCII bytes bytes=272 outcome=REFUSED exit=2 refusal=TRAILING_COMPRESSED_BYTES@208 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=trailing 512 zero bytes bytes=720 outcome=REFUSED exit=2 refusal=TRAILING_COMPRESSED_BYTES@208 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=trailing gzip magic then junk bytes=240 outcome=REFUSED exit=2 refusal=TRAILING_COMPRESSED_BYTES@208 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=member after root bytes=340 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/CONTENT_AFTER_ROOT@441 works=- jobs=0
+[info] SpikeScratchContainmentSpec:
+[info] - a real job leaves its local and staging scratch in hadoop-tmp, in its work directory
+[info] - the attempt material below hadoop-tmp/local is this job's map and two reduce attempts
+[info] - the check reports a work directory that holds no scratch
+[info] - the check reports scratch that belongs to a different job
+[info] - the check reports a different job even when the real ID ends in that job's digits
+[info] - the check rejects staging whose name only ends in this job's ID
+[info] - the check reports scratch reached through a link, as if it had left the work directory
+[info] ExternalReferenceSpec:
+[info] - control: an unhardened factory asks for the sentinel on both paths
+[info] - control: an unhardened factory with no resolver fails loudly on the entity path
+[info] - the parser's factory asks for nothing, on either path
+[info] - the parser opens nothing for a DOCTYPE SYSTEM identifier
+[info] - the parser opens nothing for a declared external entity
+[info] - a document DOCTYPE identifier is recorded and never opened
+[info] - a document DOCTYPE PUBLIC identifier is recorded and never opened
+[info] - an external entity in the internal subset refuses the run and is never opened
+[info] - a record-level DOCTYPE is a counted reject, and its identifier is never opened
+[info] - a record-level DOCTYPE on an unsupported type is still FORBIDDEN_DOCTYPE
+[info] - a run continues past a record-level DOCTYPE
+[info] - an undeclared name never reaches an external lookup
+[info] DblpSampleInputsSpec:
+[info] - the real sample gives 10 accepted, 25 mentions, 5 DOIs
+[info] - the real sample's root and encoding are read as declared
+[info] - the real sample's DOIs are the shaped ee values, lower-cased, and all URLs stay
+[info] - the real sample keeps trailing digits in names, with no suffix
+[info] - the fixture gives 4 accepted, 2 UNSUPPORTED_RECORD_TYPE, 8 mentions, no DOI
+[info] - the fixture's rejects name their record, offset and type
+[info] - an unmapped child is counted on the fixture, not lost
+[info] - each input gives the same bytes on a second pass, and on any split size
+[info] - each input's plan agrees with its records
+[info] - a gzip of the real sample gives the same works as the plain file
+[info] GzipMemberStreamSpec:
+[info] - one member gives its bytes, and every compressed byte is consumed
+[info] - concatenated members, an empty one and a whitespace one included, are one stream
+[info] - a member read one byte at a time, across every buffer boundary, gives the same bytes
+[info] - each optional header field, and a correct header CRC, are read
+[info] - trailing bytes after a complete member are refused at their compressed offset
+[info] - the offset counts every earlier member
+[info] - a later member whose header breaks a rule is trailing bytes, not a member
+[info] - a later member with a valid header and cut data is DOCUMENT_TRUNCATED, not trailing
+[info] - a CRC or size mismatch in any member is a corrupt stream
+[info] - a first member that is not gzip, or is cut in its header, is typed at open
+[info] - a failure repeats on every later read
+[info] - the planning scan refuses trailing bytes, typed, with the compressed offset
+[info] - the map-side reader refuses the same trailing bytes the planner refuses
+[info] - a run is refused before any job, with the typed reason in its outcome file
+[info] RejectRecordSpec:
+[info] - a line holds exactly the contract's fields, in order, with reject-v1 first
+[info] - a reject survives its own codec
+[info] - an unknown version, reason, basis or field is refused
+[info] - validation refuses a bad hash, count or excerpt
+[info] - each reject reason has one wire value, and the values are distinct
+[info] - a reject is deterministic: two runs of the same input write the same bytes
+[info] - a reject differs across runs only in its run ID
+[info] - a reject's fields come from the record
+[info] - an excerpt is bounded, and a key too long to keep is left out
+[info] - an excerpt cut inside a character stays well formed and deterministic
+[info] - an excerpt is decoded in the document's encoding
+[info] - record limits refuse an excerpt above the format's bound
+ADVERSARIAL-MEASURE process mode=succeed termination=CLEAN_EXIT exit=Some(0) recorded=0 survivors=0 elapsed=5994ms outcome=SUCCEEDED kill.states=
+ADVERSARIAL-MEASURE gzip case=two members bytes=289 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE publication case=missing _SUCCESS gate=Left(MISSING_SUCCESS)
+ADVERSARIAL-MEASURE publication case=missing manifest gate=Left(MISSING_MANIFEST)
+ADVERSARIAL-MEASURE publication case=malformed manifest gate=Left(MALFORMED_MANIFEST)
+ADVERSARIAL-MEASURE publication case=truncated part gate=Left(WRONG_SIZE)
+ADVERSARIAL-MEASURE publication case=same-size change gate=Left(WRONG_HASH)
+ADVERSARIAL-MEASURE publication case=listed part missing gate=Left(MISSING_FILE)
+ADVERSARIAL-MEASURE publication case=extra part gate=Left(UNLISTED_FILE)
+ADVERSARIAL-MEASURE publication case=leftover attempt part gate=Left(UNLISTED_FILE)
+ADVERSARIAL-MEASURE publication case=wrong run ID gate=Left(WRONG_RUN_ID)
+ADVERSARIAL-MEASURE publication case=wrong snapshot gate=Left(WRONG_SNAPSHOT)
+ADVERSARIAL-MEASURE publication case=another job's output gate=Left(WRONG_JOB)
+ADVERSARIAL-MEASURE publication case=another run's manifest gate=Left(WRONG_RUN_ID)
+ADVERSARIAL-MEASURE publication case=hidden non-crc file gate=Left(UNLISTED_FILE)
+ADVERSARIAL-MEASURE process mode=refuse termination=CLEAN_EXIT exit=Some(2) recorded=0 survivors=0 elapsed=1511ms outcome=REFUSED kill.states=
+ADVERSARIAL-MEASURE publication pairs case=pair files and _SUCCESS, no run completion gate=Left(MISSING_RUN_COMPLETION)
+ADVERSARIAL-MEASURE publication pairs case=run completion only under a temporary name gate=Left(MISSING_RUN_COMPLETION)
+ADVERSARIAL-MEASURE publication pairs case=malformed run completion gate=Left(MALFORMED_RUN_COMPLETION)
+ADVERSARIAL-MEASURE publication pairs case=another run's completion gate=Left(WRONG_RUN_ID)
+ADVERSARIAL-MEASURE publication pairs case=J08 changed with a matching job completion gate=Left(COMPLETION_MISMATCH)
+ADVERSARIAL-MEASURE publication pairs case=J08 part changed gate=Left(WRONG_SIZE)
+ADVERSARIAL-MEASURE publication pairs case=J08 _SUCCESS missing gate=Left(MISSING_SUCCESS)
+ADVERSARIAL-MEASURE publication pairs case=asked for another run ID gate=Left(WRONG_RUN_ID)
+[info] CompressedInputSpec:
+[info] - a plain input uses file offsets
+[info] - a .gz input gives one range whatever the split size, on decompressed offsets
+[info] - a reader on a .gz stream starts at 0 and discards up to the range, without seeking
+[info] - the offset basis reaches a reject
+[info] - a suffix is matched without regard to case
+[info] - UNSUPPORTED_COMPRESSION: any other codec
+[info] - UNSUPPORTED_COMPRESSION: a .gz name on bytes that are not gzip
+[info] - DOCUMENT_TRUNCATED: a truncated gzip stream, at several cut points
+[info] - DOCUMENT_TRUNCATED: an incomplete gzip header and an empty .gz file
+[info] - DOCUMENT_TRUNCATED: a corrupt gzip stream is not silently accepted
+[info] - a failing stream is a typed result, not an exception
+[info] - DECOMPRESSED_LIMIT_EXCEEDED: a stream above the limit, stopped at the limit
+[info] - a stream of exactly the limit passes
+[info] - maxDecompressedBytes does not apply to plain input
+[info] - a reader applies the decompressed limit as well
+ADVERSARIAL-MEASURE pairs-bound outcome=BOUND_EXCEEDED detail=the pair budget 1124251 passes maxPairsTotal 1000000, so J08 was not submitted physicalPairFiles=0 physicalPairLines=0 budget=Some(1124251)
+[info] HadoopClientCompatSpec:
+[info] - default resources parse and yield fs.defaultFS from core-default.xml
+[info] - typed getters return exactly what was set
+[info] - an unset key returns the supplied default
+[info] SpikeResultSpec:
+[info] - the spike's input is the stated input
+[info] - the job really ran to success in the local runner
+[info] - map counters: 3 input records and 7 output records
+[info] - reduce counters: 4 groups, 7 input records, 4 output records
+[info] - 2 reduce tasks finished, and each fetched the one map output
+[info] - the outcome reports the hand-derived part files
+[info] - the files on disk hold the hand-derived bytes, not only the outcome
+[info] - the work directory is below modules/hadoop/target
+[info] - verify finds nothing on the real result, and comparison has real checks
+[info] - runVerified returns a verified outcome and prints the evidence
+[info] - main completes on a fresh directory and leaves the hand-derived output
+[info] - a different run gives the same part files and its own job
+[info] - four concurrent jobs in this JVM do not interfere
+ADVERSARIAL-MEASURE gzip case=whitespace member bytes=231 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE process mode=fail termination=CLEAN_EXIT exit=Some(3) recorded=0 survivors=0 elapsed=3050ms outcome=FAILED kill.states=
+ADVERSARIAL-MEASURE publication failed-run detail=EMITTED_PAIR 3 is not the pair budget 4 physicalPairLines=4 success=true j08Gate=Left(MISSING_MANIFEST) pairsGate=Left(MISSING_RUN_COMPLETION)
+ADVERSARIAL-MEASURE pairs-bound outcome=BOUND_EXCEEDED detail=the pair budget 1226 passes maxPairsTotal 1225, so J08 was not submitted physicalPairFiles=0 physicalPairLines=0 budget=Some(1226)
+[info] PublicationGateSpec:
+[info] - an untouched copy passes, for each job and for pairs
+[info] - a published output lists its files by named output
+[info] - refused: a missing _SUCCESS
+[info] - refused: a missing manifest
+[info] - refused: an unreadable manifest
+[info] - refused: a truncated part
+[info] - refused: an extra part
+[info] - refused: an extra file of any name, because nothing unlisted is trusted
+[info] - refused: a wrong hash, with the size unchanged
+[info] - refused: a missing listed file
+[info] - refused: a wrong run ID
+[info] - refused: a wrong snapshot and a wrong job
+[info] - refused: pairs with no run completion, though every job's own output is complete
+[info] - refused: an unreadable run completion, a wrong run ID, and a wrong snapshot
+[info] - refused: a run completion that names different job manifests
+[info] - refused: a tampered pair part is refused by the pair gate too
+[info] - a J08 task failure leaves nothing that the gate accepts
+[info] - a failed run keeps its physical pair files, and the gate refuses them
+[info] - a completion file cannot replace an earlier one
+[info] - a job completion renders and reads back
+ADVERSARIAL-MEASURE gzip case=empty member bytes=228 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE publication failed-run detail=CoauthorPairExpansionJob ended in state FAILED physicalPairLines=4 success=true j08Gate=Left(MISSING_MANIFEST) pairsGate=Left(MISSING_RUN_COMPLETION)
+[info] DblpFieldAssemblySpec:
+[info] - a full record fills every field of WorkRecord and AuthorMention
+[info] - an accepted work survives its own wire codec
+[info] - missing optional fields are valid: only a title is required
+[info] - a multiline title stays exact, and only its normalized form collapses
+[info] - a nested element's text is part of the title
+[info] - Unicode survives exactly, and only folding changes it
+[info] - repeated authors stay two mentions, at two positions, with two IDs
+[info] - authors keep document order, even around other children
+[info] - MISSING_KEY: no key attribute, on both counters
+[info] - INVALID_KEY: a key that is not a token
+[info] - MISSING_TITLE: absent, empty or blank
+[info] - MULTIPLE_TITLES: different titles are rejected, and nothing picks one
+[info] - an exact repeat of a title or a year is one value
+[info] - INVALID_YEAR: anything but four ASCII digits within contract bounds
+[info] - INVALID_YEAR: two different years, because nothing picks one
+[info] - the year bounds are the contract's
+[info] - sourceUrls hold ee and url in document order, with exact duplicates removed and counted
+[info] - two values that differ only in case stay two source URLs
+[info] - SOURCE_URL_NOT_TOKEN: the value is never trimmed, and the reject keeps the evidence
+[info] - a url value breaks the token rule as an ee value does
+[info] - BLANK_AUTHOR: empty, blank, or nothing after normalization
+[info] - an orcid attribute is kept verbatim, not validated, and counted per mention
+[info] - SOURCE_AUTHOR_ID_NOT_TOKEN: an orcid that is not a token
+[info] - MULTIPLE_VENUES: several distinct booktitle values, compared exactly
+[info] - an exact repeat of a booktitle is one venue
+[info] - venue identity follows the folded name, so case variants share an ID
+[info] - SCHEMA_FAILURE: a blank booktitle, on both counters
+[info] - other children are counted per element, and are not preserved
+[info] - a record that breaks several rules gets the first reason, in table order
+[info] - R1: inproceedings is the only accepted type
+[info] - R1: each named type is UNSUPPORTED_RECORD_TYPE, counted by tag, with its key
+[info] - R1: an unknown element is UNKNOWN_TOP_LEVEL_ELEMENT, with its tag in the reject
+[info] - R1: an unknown tag gets no counter of its own, so input cannot mint counter names
+[info] - R1: a tag is matched exactly, so a case variant is unknown
+[info] - R1: an unsupported type is reported as that, even with a body that would fail
+[info] - R1: a record element name too long to keep is unknown, and its tag is not known
+[info] - a frame mismatch is MALFORMED_XML, with the tag and key still known
+[info] - a parse failure the scanner cannot see is MALFORMED_XML
+[info] - a bare less-than sign in a quoted attribute is framed once, then rejected
+[info] - RECORD_TOO_LARGE: the reject keeps offset, full length, hash and a bounded excerpt
+[info] - R2: no suffix logic: digits stay in rawName and normalizedName, and the suffix is None
+[info] - R3 populated: exactly one distinct shaped value
+[info] - R3 populated: one shaped value among landing pages
+[info] - R3: a shaped value in a url child counts the same as in an ee child
+[info] - R3: equivalent values under different wrappers deduplicate to one
+[info] - R3 multiple: two distinct shaped values leave doi absent, and neither is chosen
+[info] - R3 multiple: order does not matter, and equal values count once
+[info] - R3 above limit: one shaped value whose normalized form outgrows the token limit
+[info] - R3 contract invalid: one shaped value within the length that is not a token
+[info] - R3 none: no shaped value
+[info] - R3 decide: each outcome, directly
+[info] - R3: a wrapper with nothing after it is a counted Left and not a DOI, on an accepted work
+[info] - R3: a Left on a value that is not a token is counted, and the record is rejected
+[info] - R3: a surrounded shaped value is not a token, so it is rejected and no DOI is made
+[info] - the five R3 counters partition accepted works, and rejected works count in none
+[info] - provenance names the job, one source, the run and the policy, on every record
+[info] - a venue's provenance is a pointer to the join on venueId, with no source list
+[info] - a venue line does not depend on which work it came from
+[info] - attributes are counted on the record and inside it, and key and orcid are not
+[info] - orcid is mapped only on an author, and key only on the record
+[info] - no record holds a path, a host, or the input's location
+[info] - nothing here decides an identity: a shared ORCID and a shared name stay two mentions
+[info] - an extraction context refuses a bad job or snapshot before any record
+[info] DblpFieldRulesAdversarialSpec:
+[info] - run A succeeds with every record accepted and the R3 partition holding
+[info] - R2: rawName is exact, normalizedName is the folded rawName with its digits, no suffix
+[info] - R3: each work outcome, with deduplication across wrappers and letter case
+[info] - Unicode and confusables stay distinct; only NFC and lower-casing apply
+[info] - provenance: job name, one SourceRef by key, run ID and dblp-slice-v1; venues use the pointer
+[info] - run B: each field rule gives its reject, found by its own record's excerpt
+[info] - run B: accepted shapes keep their values, and the unmapped counters count what was dropped
+[info] - duplicate keys: equal content is one work and a DUPLICATE; differing content is a conflict only
+[info] IndependentJobSpec:
+[info] - the job succeeds in the local runner with 2 reduce tasks
+[info] - the counters match the hand derivation
+[info] - the output files match the hand derivation byte for byte
+[info] - everything the job wrote is below a fresh directory in modules/hadoop/target
+[info] - the job left nothing in the shared temporary directories or the working directory
+[info] DblpTrackedInputsAdversarialSpec:
+[info] - real sample: design section 13 row and this test's own counts
+[info] - fixture: design section 13 row and this test's own counts
+[info] - the fixture through the local harness: a supervised child exits 0 with a clean exit
+ADVERSARIAL-MEASURE gzip case=trailer removed bytes=200 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DOCUMENT_TRUNCATED@441 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=last byte removed bytes=207 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DOCUMENT_TRUNCATED@441 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=cut in half bytes=104 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DOCUMENT_TRUNCATED@71 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=header only bytes=10 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DOCUMENT_TRUNCATED@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=crc corrupted bytes=208 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DOCUMENT_TRUNCATED@441 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=isize corrupted bytes=208 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DOCUMENT_TRUNCATED@441 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.gz bytes=441 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.bz2 bytes=441 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.deflate bytes=441 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+java.version=17.0.20.1
+java.home=/usr/lib/jvm/java-17-openjdk-amd64
+[info] LocalJobSpikeSpec:
+[info] - the real job passes verification with the hand-checked result
+[info] - a second run in another directory gives the same output and record counters
+[info] - runVerified prints the evidence and returns only a verified outcome
+[info] - an existing output path is refused, untouched, with no job submitted
+[info] - the probe mapper does run when nothing is refused
+[info] - a work directory that is not empty is refused and left alone
+[info] - a mapper that throws gives a failing outcome
+[info] - a first letter outside a to z fails the job in the partitioner
+[info] - an empty token is not dropped: it fails the job in the partitioner
+[info] - a mapper with wrong output completes and fails verification
+[info] - verify returns every mismatch, including absent evidence
+[info] - a mapper that hangs hits the deadline and the job is killed
+[info] - input of exactly the bound runs, and one byte more is refused before any write
+[info] - output above the bound is a failing outcome and is not read
+[info] - a work directory outside modules/hadoop/target is refused
+[info] - the target directory is found from either class location, and from no other
+[info] - a symbolic link that leaves modules/hadoop/target is refused
+[info] - a dangling symbolic link that points inside the target is refused with no write
+[info] - a symbolic link loop is refused with no write
+[info] - a work directory below a regular file is refused with no write
+[info] - a deadline that is not positive is refused before any write
+[info] - main refuses a bad argument list instead of finishing
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.lz4 bytes=441 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.snappy bytes=441 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.zst bytes=441 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=gzip bytes named input.xml bytes=208 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/NO_ROOT@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.xz bytes=441 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+[info] DblpPublicationAdversarialSpec:
+[info] - an intact copy is published, so each refusal below is caused by its one change
+[info] - job output: each partial or tampered state is refused with its own reason
+[info] - measured only: an extra hidden file that is not a checksum sidecar
+[info] - pairs: without a finalized run completion naming these completions, no pair is accepted
+[info] - a run that fails its pair invariant after J08 wrote its files: pairs refused
+[info] - a J08 that wrote its files and then reported failure: pairs refused
+[info] - a J07 that wrote its files and then reported failure: J07 and pairs refused, J08 never runs
+ADVERSARIAL-MEASURE process mode=bound termination=CLEAN_EXIT exit=Some(4) recorded=0 survivors=0 elapsed=5067ms outcome=BOUND_EXCEEDED kill.states=
+[info] HadoopTestWiringSpec:
+[info] - this source file exists in tests/adversarial/hadoop and declares this class
+[info] - this class was loaded from the hadoop project's Test output
+[info] - this class shares its Test output with the module's own spike classes
+[info] - the compiled TASTy of every class here names a source under tests/adversarial/hadoop
+[info] - every source file in this tree has a compiled class beside the others
+[info] - the sources are discovered once: this package has no copy under modules/hadoop/src
+[info] - no adversarial class reaches the hadoop project's main output
+[info] - the target derived here equals the one the spike derives
+ADVERSARIAL-MEASURE pairs-bound outcome=BOUND_EXCEEDED detail=MAX_PAIRS_PER_TASK: work dblp:pt/task with team size 50 passes maxPairsPerTask 1224 physicalPairFiles=0 physicalPairLines=0 budget=Some(1225)
+ADVERSARIAL-MEASURE entity-canary atime before=2000-01-01T00:00:00Z afterRuns=2000-01-01T00:00:00Z afterControlRead=2026-11-03T08:27:39.368568991Z
+ADVERSARIAL-MEASURE gzip case=gzip named input.xml.GZ bytes=208 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+[info] DblpPairTeamAdversarialSpec:
+[info] - hand counts: teams, solo and zero-author teams, oversize report, mentions and pairs
+[info] - every pair is canonical, distinct, and carries its mentions' positions and its team size
+[info] - authorships: one per mention, in position order, with no identity asserted
+[info] - a giant team beyond the design's maxPairsTotal: BOUND_EXCEEDED and J08 never submitted
+[info] - maxPairsTotal: one pair above refuses J08, exactly at the budget passes
+[info] - maxPairsPerTask: one team above the per-task bound fails J08 with nothing published
+[info] - PairBudget: n(n-1)/2 by hand, exact Long arithmetic, overflow is a breach
+ADVERSARIAL-MEASURE gzip case=padded, design bounds bytes=241 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE process mode=timeout termination=CLEAN_EXIT exit=Some(5) recorded=0 survivors=0 elapsed=3338ms outcome=TIMED_OUT kill.states=KILL_REQUESTED,KILL_ACKNOWLEDGED
+[info] PipelineBoundsSpec:
+[info] - each outcome has the design's exit code
+[info] - REFUSED: an input above maxInputBytes, before planning, with no job
+[info] - REFUSED: a framing failure, typed, with its offset, and no job exists
+[info] - REFUSED: each planning bound, and an unsupported encoding, compression and entity table
+[info] - REFUSED: an unsupported compression
+[info] - REFUSED: DECOMPRESSED_LIMIT_EXCEEDED on a .gz input
+[info] - REFUSED: existing output, with nothing written, and a new attempt needs a new run ID
+[info] - REFUSED: a snapshot label that is not safe, a missing input, and bad numbers
+[info] - FAILED: a job failure, exit 3, and nothing downstream runs
+[info] - BOUND_EXCEEDED: maxGroupValues, from the J01 reducer, naming the key
+[info] - maxGroupValues itself passes
+[info] - BOUND_EXCEEDED: maxPairsTotal from J07 stats, and J08 is never submitted
+[info] - maxPairsTotal itself passes
+[info] - BOUND_EXCEEDED: maxPairsPerTask, from the J08 mapper, naming the work and team size
+[info] - maxPairsPerTask itself passes
+[info] - BOUND_EXCEEDED: the watchdog requests a kill, with peak and overshoot recorded
+[info] - BOUND_EXCEEDED: a job that ends between polls is caught after it, and not published
+[info] - TIMED_OUT: the deadline passes and the job acknowledges the kill, which is not confirmed
+[info] - TIMED_OUT_KILL_UNCONFIRMED: no acknowledgement within killGrace
+[info] - a kill request that itself fails is unconfirmed, not a crash
+[info] - submission is bounded on its own thread, and the clock started before it
+[info] - a submission that returns after its bound kills the job it started
+[info] - a client failure is FAILED, typed, and not a stack trace
+[info] - a reader that sees the input change after planning fails the run through a signal
+[info] - the planning scan runs once: a second getSplits finds the stored plan
+[info] - a refusal from getSplits is typed
+[info] - a plan survives the job configuration, down to a root key with unusual bytes
+[info] DblpEntityAdversarialSpec:
+[info] - allowlisted internal entities resolve in text and attributes; predefined and numeric pass
+[info] - each refused declaration refuses the run before any job
+[info] - a repeated declaration with the same value is not a redefinition
+[info] - table bounds: maxEntityCount and maxEntityValueCodePoints, counted in code points
+[info] - an external DTD named by the DOCTYPE is recorded and never opened
+[info] - an external entity declaration is refused and its target is never read
+[info] - an explicit local declarations file is read; an external declaration in it is refused
+[info] - record level: DOCTYPE, unresolved names and the reference bound are rejects; the run continues
+[info] EntityTableSpec:
+[info] - a literal value and numeric references are accepted, in both quote forms
+[info] - a supplementary character counts as one code point
+[info] - an empty value, comments, PIs and other declarations are accepted
+[info] - an equal redeclaration is accepted once
+[info] - refused: SYSTEM, PUBLIC and NDATA
+[info] - refused: parameter entities, as a declaration, a reference, or in a value
+[info] - refused: a value holding a reference, so nesting depth is exactly 0
+[info] - refused: a value holding markup, literally or through a reference
+[info] - refused: a redefinition with a different value, in one source or across two
+[info] - refused: any declaration of a predefined name
+[info] - refused: more entities than maxEntityCount, and the bound itself passes
+[info] - refused: a value above maxEntityValueCodePoints, counted after resolving references
+[info] - refused: a canonical table above maxEntityTableBytes
+[info] - refused: whatever cannot be classified, rather than skipped
+[info] - a refusal carries the byte offset of its declaration
+[info] - a bad internal subset refuses the run before any record is read
+[info] - two DOCTYPEs refuse the run
+[info] - a DOCTYPE this reader cannot read refuses the run
+[info] - bytes the document's encoding cannot decode refuse the run
+[info] - the canonical form is sorted by unsigned UTF-8, whatever the declaration order
+[info] - the canonical form reads back to the same table
+[info] - a canonical table is checked as strictly as a document
+[info] - the planner carries the table, and the synthetic declarations file joins it
+[info] - the declarations resource is labelled test-only
+[info] - a declarations file above the bound is refused without reading all of it
+[info] - a declarations file that is not UTF-8 is refused
+[info] - each allowlisted reference becomes numeric references, one per code point
+[info] - a reference in an attribute value is replaced too
+[info] - predefined and numeric references pass through
+[info] - comments, CDATA and PIs are not rewritten, and an unknown name there is no problem
+[info] - an unterminated comment does not read past the record
+[info] - a & that forms no reference passes through for the parser to reject
+[info] - an unknown name is refused
+[info] - the reference count stops at the bound, and the bound itself passes
+[info] - predefined and numeric references do not count against the bound
+[info] - a record with nothing to replace is returned as it came
+[info] - an ISO-8859-1 entity name is decoded in the document's encoding
+[info] - through the pipeline, an allowlisted entity reaches the title as its character
+[info] - through the pipeline, the synthetic declarations file supplies an entity
+[info] - through the pipeline, an unknown name and too many references are counted rejects
+ADVERSARIAL-MEASURE gzip case=input bound equal, design stream bound bytes=241 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE split-matrix size=1 splits=9
+ADVERSARIAL-MEASURE gzip case=design input bound, stream bound equal bytes=241 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+[info] SpikeFailurePathSpec:
+[info] - a throwing mapper fails the job, and the failure does not verify
+[info] - runVerified throws for a throwing mapper
+[info] - wrong values with right record counts produce mismatches
+[info] - runVerified throws for wrong values, reporting the same mismatches
+[info] - a lost key produces mismatches and makes runVerified throw
+[info] - the correct mapper on a different input does not verify
+[info] - output above the bound is a failing outcome and is not read
+[info] - a hanging mapper hits a short deadline and the result does not verify
+[info] - a mapper that ignores interruption still ends in a bounded, failing outcome
+[info] - the unmutated outcome verifies, so each mutation below is the only change
+[info] - verify detects every mutation of the output files
+[info] - verify detects every mutation of the job status
+[info] - verify detects every counter moved up, moved down, zeroed or removed
+[info] - verify detects a whole counter group going missing
+[info] - a mismatch names both the expected and the observed value
+ADVERSARIAL-MEASURE split-matrix size=2 splits=9
+ADVERSARIAL-MEASURE deadline-includes-submission killAfterRunStart=5065ms killAfterSubmitReturned=1902ms
+ADVERSARIAL-MEASURE gzip case=design input bound, stream bound plus one bytes=241 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE process mode=unconfirmed termination=CLEAN_EXIT exit=Some(6) recorded=0 survivors=0 elapsed=4086ms outcome=TIMED_OUT_KILL_UNCONFIRMED kill.states=KILL_REQUESTED,KILL_UNCONFIRMED
+[info] SpikeRefusalSpec:
+[info] - an existing output directory is refused and left untouched
+[info] - an existing empty output directory is refused
+[info] - a plain file at the output path is refused
+[info] - a dangling symbolic link at the output path is refused
+[info] - runVerified and main refuse an existing output path too
+[info] - running twice on one work directory is refused the second time
+[info] - a work directory in the system temporary directory is refused
+[info] - a sibling that only shares the target directory's name as a prefix is refused
+[info] - a path that leaves the target through .. is refused
+[info] - the target directory itself is refused
+[info] - a relative work directory is refused, even one that names the target
+[info] - a symbolic link inside the target that leaves it is refused
+[info] - a fresh path below a link that leaves the target is refused
+[info] - a dangling symbolic link that points outside the target is refused
+[info] - a dangling symbolic link fails closed: no mapper starts and nothing is written
+[info] - a deadline that is not positive is refused
+[info] - input above the bound is refused before anything is written
+[info] - main refuses a wrong argument count
+ADVERSARIAL-MEASURE split-matrix size=17 splits=9
+ADVERSARIAL-MEASURE gzip case=input bound equal, stream bound equal bytes=241 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE gzip case=input bound minus one bytes=241 outcome=REFUSED exit=2 refusal=none works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=stream bound minus one bytes=241 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DECOMPRESSED_LIMIT_EXCEEDED@20368 works=- jobs=0
+ADVERSARIAL-MEASURE blocked-submission elapsed=2015ms interrupted=1 kill=Vector(KILL_UNCONFIRMED)
+ADVERSARIAL-MEASURE gzip-diagnose case=trailing one byte outcome=REFUSED exit=2 refusal=TRAILING_COMPRESSED_BYTES@208 works=- jobs=0 task=no task-side exception recorded
+ADVERSARIAL-MEASURE watchdog limit=8388608 peak=17827454 overshoot=9438846 kill=Vector(KILL_REQUESTED, KILL_ACKNOWLEDGED) elapsed=685ms outcome=BOUND_EXCEEDED
+[info] FramingScannerSpec:
+[info] - offsets and lengths are exact, and a record's bytes run from < to the last >
+[info] - a comment between records hides a record tag
+[info] - a comment holding dashes and a tag still ends at its own close
+[info] - a PI between records hides a record tag
+[info] - a PI with question marks still ends at its own close
+[info] - a comment inside a record hides the close tag
+[info] - CDATA inside a record hides the close tag
+[info] - a PI inside a record hides the close tag
+[info] - a double-quoted attribute hides a close tag and a greater-than sign
+[info] - a single-quoted attribute hides a close tag and a greater-than sign
+[info] - a quoted attribute on the record tag itself hides its close tag
+[info] - a DOCTYPE hides a tag in its literal, comment, PI and declaration
+[info] - a DOCTYPE with no internal subset ends at its own close
+[info] - a comment and a PI in the prolog do not open the root
+[info] - an end tag that does not match the stack top marks the record
+[info] - the record's own end tag closes it whatever the stack holds, and marks it
+[info] - a less-than sign that opens nothing marks the record, and framing continues
+[info] - markup in a record that opens nothing marks the record
+[info] - self-closing tags open nothing, on a child and on a record
+[info] - a self-closing root is a document with no records
+[info] - an empty root is a document with no records
+[info] - whitespace, comments and PIs may follow the root
+[info] - a record-level DOCTYPE is marked by the scanner and framing continues
+[info] - every chunk boundary gives the same records
+[info] - DOCUMENT_TRUNCATED: EOF inside a record
+[info] - DOCUMENT_TRUNCATED: EOF inside a comment, CDATA, a PI and a tag
+[info] - DOCUMENT_TRUNCATED: EOF inside the prolog
+[info] - DOCUMENT_TRUNCATED: EOF with the root open between records
+[info] - TOP_LEVEL_TEXT: text directly in the root, with its offset
+[info] - TOP_LEVEL_TEXT: CDATA, a DOCTYPE, junk markup and a stray end tag directly in the root
+[info] - a well-formed child with the record's own name fails the run, never a guess
+[info] - CONTENT_AFTER_ROOT: an element, text, or other markup after the root closes
+[info] - NO_ROOT: an input with no root element
+[info] - NO_ROOT: something that cannot start a root
+[info] - RESYNC_LIMIT_EXCEEDED: no close tag within maxRecordBytes + maxResyncBytes
+[info] - a close tag on the last byte of the window is proven, and one byte more is not
+[info] - DEPTH_LIMIT_EXCEEDED: a stack above maxXmlDepth, counting the record element
+[info] - PROLOG_LIMIT_EXCEEDED: a prolog above maxPrologBytes, root start tag included
+[info] - a scanner stays failed, and its first refusal stands
+[info] - an absent declaration, or one with no encoding, means UTF-8
+[info] - each allowed encoding is read, without regard to ASCII case
+[info] - a UTF-8 byte order mark is skipped, and offsets still count it
+[info] - UNSUPPORTED_ENCODING: any other declared encoding, and any alias
+[info] - UNSUPPORTED_ENCODING: UTF-16 and UTF-32 input, with and without a byte order mark
+[info] - UNSUPPORTED_ENCODING: a declaration that is late, unreadable, or against the mark
+[info] - a PI whose target only starts with xml is not a declaration
+[info] - a partial byte order mark is not a root, and one cut short is truncation
+[info] - an ISO-8859-1 tag name and an unusual root name are read in the document's encoding
+[info] - two long names that differ only past the kept head still mismatch
+[info] - a record name too long to keep has no tag, and still closes on its own name
+[info] DblpScratchContainmentAdversarialSpec:
+[info] - the three real jobs succeed and the run directory lies below modules/hadoop/target
+[info] - each job's staging and attempt material is inside the run directory's scratch
+[info] - no job ID of this run appears anywhere in /tmp/hadoop or the shared temporary directories
+[info] - /tmp/hadoop, the shared temporary names and the working directory are unchanged
+ADVERSARIAL-MEASURE split-matrix size=64 splits=9
+[info] DblpOutcomeAdversarialSpec:
+[info] - the outcome table and exit codes are exactly those of design section 8
+[info] - REFUSED: maxInputBytes is a bound on the file, refused before any job; equal passes
+[info] - REFUSED: existing output is refused and left byte for byte as it was
+[info] - REFUSED: a missing input and an invalid reducer count are refused before any job
+[info] - FAILED: a failing J01 mapper fails the run and publishes nothing
+[info] - BOUND_EXCEEDED: more distinct values than maxGroupValues in one reducer group
+[info] - TIMED_OUT: past the deadline the kill is requested, then acknowledged
+[info] - TIMED_OUT_KILL_UNCONFIRMED: no acknowledgement within killGrace
+[info] - the deadline clock includes submission: a slow submission plus a short job times out
+[info] - a submission that never returns is bounded by the deadline and reported unconfirmed
+[info] - the watchdog records the peak and the overshoot it actually saw, and ends the run
+[info] - a run under its work-directory limit records a positive peak and zero overshoot
+[info] - no in-process result of this suite ever claims KILL_CONFIRMED
+ADVERSARIAL-MEASURE gzip-diagnose case=two members outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3 task=no task-side exception recorded
+ADVERSARIAL-MEASURE split-matrix size=100 splits=9
+ADVERSARIAL-MEASURE gzip-diagnose case=empty member outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3 task=no task-side exception recorded
+ADVERSARIAL-MEASURE process mode=stubborn termination=CLEAN_EXIT exit=Some(5) recorded=0 survivors=0 elapsed=5581ms outcome=TIMED_OUT kill.states=KILL_REQUESTED,KILL_ACKNOWLEDGED heartbeat.atDriverReturn=24 heartbeat.later=39
+ADVERSARIAL-MEASURE gzip-diagnose case=padded single member outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3 task=no task-side exception recorded
+ADVERSARIAL-MEASURE split-matrix size=257 splits=6
+ADVERSARIAL-MEASURE gzip-diagnose case=gzip named .GZ outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3 task=no task-side exception recorded
+[info] DblpGzipAdversarialSpec:
+[info] - a complete gzip member is one split with DECOMPRESSED_STREAM offsets
+[info] - trailing bytes after a complete gzip member do not pass unnoticed
+[info] - a second gzip member holding content after the root is not skipped
+[info] - concatenated members are read as one stream or refused, never cut short silently
+[info] - a truncated or corrupt gzip stream is DOCUMENT_TRUNCATED
+[info] - a .gz name on plain bytes, and any other codec suffix, is UNSUPPORTED_COMPRESSION
+[info] - measured only: gzip bytes under a plain name, and other suffixes
+[info] - maxInputBytes applies to the compressed file, maxDecompressedBytes to the stream
+[info] - measured only: the J01 reader's own exceptions for the gzip edge cases
+ADVERSARIAL-MEASURE split-matrix size=1000 splits=2
+[info] LocalRunSupervisorSpec:
+[info] - the child class path needs no build change, and holds no sbt jar
+[info] - a clean exit keeps its exit code, and the parent saw the process stop
+[info] - past the limit, SIGTERM ends a child, with no force
+[info] - a child that ignores SIGTERM ends by force, after killGrace
+[info] - a descendant recorded before signalling is confirmed gone, not assumed gone
+[info] - a process that survives SIGKILL is TERMINATION_UNCONFIRMED, after both signals
+[info] - KILL_CONFIRMED needs a kill request and an observed exit, and nothing else gives it
+[info] - a real pipeline runs in a child JVM, and its temporary directory is in the run directory
+[info] - a stubborn mapper: the job's acknowledgement is not confirmation, the parent's exit is
+[info] - a child past the process limit is ended by the parent, and the run stays unpublished
+[info] - arguments: the evidence class, snapshot and base commit have no default
+[info] - a child's JVM writes no performance file to the shared temporary directory
+[info] - run IDs in a child are fixed by the parent
+ADVERSARIAL-MEASURE split-matrix size=277 splits=6
+ADVERSARIAL-MEASURE process mode=hang termination=TERMINATED_AFTER_TERM exit=Some(143) recorded=0 survivors=0 elapsed=3015ms 
+ADVERSARIAL-MEASURE split-matrix size=278 splits=6
+ADVERSARIAL-MEASURE split-matrix size=279 splits=6
+ADVERSARIAL-MEASURE split-matrix size=1783 splits=1
+ADVERSARIAL-MEASURE process mode=ignore-term termination=TERMINATED_AFTER_KILL exit=Some(137) recorded=0 survivors=0 elapsed=5014ms 
+ADVERSARIAL-MEASURE split-matrix size=1784 splits=1
+ADVERSARIAL-MEASURE path case=input with a space exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+ADVERSARIAL-MEASURE path case=input with a comma exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+ADVERSARIAL-MEASURE path case=run root with a space exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+ADVERSARIAL-MEASURE path case=run root with a comma exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+[info] DblpProcessAdversarialSpec:
+[info] - a parent observes each outcome's exit code from a real child JVM
+[info] - KILL_CONFIRMED comes only from the parent's observed exit, after tasks outlived the driver
+[info] - the process limit: SIGTERM ends a plain hang, SIGKILL ends a child that blocks SIGTERM
+[info] - a process that cannot be seen to end gives TERMINATION_UNCONFIRMED and KILL_UNCONFIRMED
+[info] - a space or a comma in a run path: run or refused, and nothing outside the run directory
+[info] - an exit with no kill request adds no kill state
+ADVERSARIAL-MEASURE split-matrix size=1073741824 splits=1
+[info] DblpFramingAdversarialSpec:
+[info] - a document cut inside any construct is refused as DOCUMENT_TRUNCATED, before any job
+[info] - input that never opens a root is refused as NO_ROOT
+[info] - non-whitespace content directly in the root is refused as TOP_LEVEL_TEXT
+[info] - an element or text after the root closes is refused as CONTENT_AFTER_ROOT
+[info] - XML white space between and after records is accepted
+[info] - a malformed record is a counted MALFORMED_XML reject at its own offset; the run continues
+[info] - look-alike record tags in comments, CDATA, PIs, quoted attributes and the DOCTYPE are not records
+[info] - unknown top-level elements are counted UNKNOWN_TOP_LEVEL_ELEMENT rejects with their tags
+[info] - every R1 unsupported record type is rejected and counted under its own tag
+[info] - depth: maxXmlDepth open elements pass, one more refuses the run; self-closing is never open
+[info] - oversize: above maxRecordBytes with a proven close is a reject; past the span refuses the run
+[info] - a prolog above maxPrologBytes refuses the run
+[info] - records near and across split boundaries are each framed exactly once, over a split-size matrix
+[info] DblpRepeatabilityAdversarialSpec:
+[info] - the reference run has every output class non-empty, so equality below is not vacuous
+[info] - same RunId, new directory: byte-identical part files
+[info] - split size: equal line multisets on every output
+[info] - reducer count 1 and 4 against 2: equal line multisets on every output
+[info] - a new RunId: equal after masking only the run ID
+[info] - the same document gzipped: equal record lines, rejects differing only in offset basis
+[info] PipelineJobsSpec:
+[info] - the real sample runs to the design's expected values
+[info] - the fixture runs to the design's expected values
+[info] - every output line reads back through its contract, and holds no path
+[info] - provenance names each job, its run and the policy
+[info] - a venue has one line per distinct name, and a pointer in place of sources
+[info] - a venue used by many works buffers one value, far below maxGroupValues
+[info] - attributes are counted, except key on the record and orcid on an author
+[info] - a split-size matrix reads every record exactly once on real jobs
+[info] - a record that straddles a split target is read once, by the split with its first byte
+[info] - a .gz input is one split and gives the plain input's works
+[info] - rejects reach the rejects output, sorted by their key, and count once
+[info] - a duplicate key with equal content keeps one work and counts the repeats
+[info] - a duplicate key with differing content goes to conflicts only, with no winner
+[info] - pair counts are 0, 1, 3 and 10 for teams of 1, 2, 3 and 5, and 0 for no authors
+[info] - zero-author and solo teams are counted, and all sizes sum to the budget
+[info] - a pair holds canonical IDs, with positions following their mentions
+[info] - a team above the report threshold is reported, and never truncated
+[info] - a document with no works publishes empty outputs through every job
+[info] - a document with no records at all succeeds with nothing published but markers
+[info] - map output compression with DefaultCodec is active, shown by its counters
+[info] - repeatability: the same run ID in a new directory gives byte-identical part files
+[info] - repeatability: a different split size gives an equal line multiset
+[info] - repeatability: reducer counts 1, 2 and 4 give an equal line multiset
+[info] - repeatability: a new run ID changes only the run ID fields
+[info] - the real jobs keep their scratch in the run directory, and add nothing to /tmp/hadoop
+[info] - the run manifest holds what the design lists, and the outcome file its result
+[info] - job-completion and run-completion exist only after a good run, and name their files
+[info] Run completed in 1 minute, 3 seconds.
+[info] Total number of tests run: 530
+[info] Suites: completed 35, aborted 0
+[info] Tests: succeeded 530, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 65 s (0:01:05.0), completed Nov 3, 2026, 2:28:20 AM

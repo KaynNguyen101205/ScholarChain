@@ -1,0 +1,112 @@
+PHASE 4B1 — REVIEW HANDOFF AND SCOPED CLEANUP INVENTORY
+
+Act as the Claude Code orchestrator.
+Explain the result in Vietnamese.
+
+Prepare the existing 4B1 implementation and evidence for external review.
+This order does not accept 4B1, authorize a commit, or issue 4B2.
+
+Read docs/agent-runs/phase-04/phase-4b1/22-orchestrator-stage-record.md
+and the final reviewer verdict first.
+
+1. VERIFY AND FREEZE THE CURRENT STATE
+
+Report branch, full HEAD, staged, unstaged and individual untracked files.
+Expected HEAD: fcdd3cfd5c7707cbef32b6f2dc4324430a4d194d.
+
+Compare the current implementation bytes against:
+raw/integrated/08-changed-files-final-2.sha256
+and the snapshot associated with the final successful integrated gate.
+
+Identify exactly what each inventory covers.
+Report any implementation drift. Do not silently update old snapshots,
+repair code, or rerun tests to conceal drift.
+
+2. INSPECT THE REPORTED SIDE EFFECTS
+
+Read the existing incident listing before inspecting /tmp/hadoop.
+
+Use bounded, read-only metadata inspection without following symlinks.
+Determine:
+- Whether /tmp/hadoop is a real directory or a symlink.
+- Whether it currently contains files, symlinks or nonempty directories.
+- Which exact directories can be attributed to the recorded mutation runs.
+- Whether attribution rests on direct evidence or an assumption.
+- The exact stray .pyc path, size and hash.
+- Whether tests/contracts/tools/__pycache__ contains anything else.
+
+Do not traverse or read unrelated temporary locations.
+Do not delete /tmp/hadoop, __pycache__, ~/.java/.userPrefs or any content.
+
+Prepare a human cleanup proposal restricted to proven incident artifacts.
+Prefer exact empty-directory removals that fail if directories are nonempty
+and removal of the exact identified .pyc file. Do not propose recursive
+deletion of a shared parent directory.
+
+If attribution is incomplete, say so. Cleanup must not be treated as proof
+that the containment tests are now valid.
+
+Identify which test currently relies on absence of /tmp/hadoop and explain
+the resulting coverage limitation. Do not modify that test in this order.
+
+3. RECONCILE CLAIMS
+
+Separate:
+A. Results backed by retained raw output and matching source hashes.
+B. Reviewer conclusions based on code inspection.
+C. Owner-reported results without retained raw output.
+D. Unmeasured behavior.
+
+Keep the reported 8 mutations, initial jar check and positive control in
+category C unless existing evidence actually supports them.
+
+Do not rerun mutations or manufacture historical logs.
+Preserve the accepted Phase 3 whitespace history and all existing reports.
+
+Explicitly retain:
+- G1 and G2.
+- Independent normalization tests currently run only against Scala 3.
+- The lexicalDoi post-normalization length limitation.
+- Spike containment gaps and timeout-test sensitivity.
+- No proof of DBLP parsing, the Phase 4 two-job gate, or EMR behavior.
+
+4. CREATE A REVIEW PACKAGE
+
+The orchestrator may write new handoff evidence under:
+docs/agent-runs/phase-04/phase-4b1/handoff/
+
+Do not modify existing evidence, implementation, build configuration,
+hooks or the generated test marker.
+
+Create a uniquely named archive outside the checkout containing:
+- The 19 changed implementation/build/test files, verified against the
+  actual changed-file inventory.
+- The complete existing 4B1 evidence directory and new handoff notes.
+- A text diff of tracked changes against the base, generated with external
+  diff drivers and text conversion disabled.
+- A list of all included untracked implementation files.
+- Relevant unchanged context: CLAUDE.md, docs/agents.md, participating role
+  files, build configuration and core contracts used by the change.
+- STATE.txt recording the base HEAD, observed working-tree state,
+  provenance of test results and the absence of human acceptance.
+- A SHA-256 inventory of included files.
+
+Use an explicit allowlist.
+Exclude .git, datasets/cache/**, target directories, .pyc/__pycache__,
+credentials, ~/.claude content and unrelated scratch files.
+Do not include the output archive inside itself.
+
+Reopen the completed archive and verify member paths, absence of excluded
+content and file hashes. Report the absolute archive path and SHA-256.
+
+No network, AWS, Terraform, MCP activation, dependency installation,
+test execution, staging, commit, push or cleanup is authorized.
+
+Finish with:
+- State/hash reconciliation.
+- Scoped incident inventory and cleanup proposal.
+- Evidence classification.
+- Archive path and checksum.
+- Outstanding decisions before 4B2.
+
+Do not start 4B2.

@@ -1,0 +1,103 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] compiling 1 Scala source to /home/namkhanh/ScholarChain/tests/contracts/target/scala-3.3.9/test-classes ...
+[info] done compiling
+[info] TextNormalizationContractSpec:
+[info] - the version label is text-normalization-v1
+[info] - DoiWrapper.values holds exactly the five stated wrappers
+[info] - rule 9: the only DOI entry point takes one String, so no API can pick among several *** FAILED ***
+[info]   Expected Vector("lexicalDoi"), but got Vector("lexicalDoi", "scholarchain$domain$TextNormalization$$$hasDoiShape") (TextNormalizationContractSpec.scala:110)
+[info] - the stated whitespace list has 25 code points and each one is whitespace
+[info] - isWhitespace is false for every other code point, over the whole Unicode range
+[info] - isWhitespace is false for the explicitly listed lookalikes
+[info] - isWhitespace is false, and does not throw, for integers that are not code points
+[info] - null is a Left in all three functions and does not throw
+[info] - an unpaired surrogate is a Left in all three functions, in every position
+[info] - a surrogate pair is well formed and is preserved
+[info] - composed and decomposed forms become equal
+[info] - reordered combining marks become equal
+[info] - NFC singletons apply, and only because NFC requires them
+[info] - NFC is not a fixed recomposition: composition exclusions come out decomposed
+[info] - every whitespace code point is removed at the start and at the end
+[info] - every whitespace code point in the middle becomes one U+0020
+[info] - every ordered pair of whitespace code points collapses as one run
+[info] - U+2000 and U+2001 are NFC singletons of U+2002 and U+2003 and still act as whitespace
+[info] - mixed whitespace runs collapse, and separate runs stay separate
+[info] - the listed non-whitespace code points stay in place at the start, middle and end
+[info] - canonical removes no control or format character
+[info] - blank-only inputs are Left in canonical and folded, including U+001C alone
+[info] - code points that Text.isBlank does not treat as blank are not blank here
+[info] - an information separator beside a letter keeps the value non-blank and stays put
+[info] - canonical leaves case unchanged
+[info] - folded applies the Locale.ROOT mapping to the locale-sensitive letters
+[info] - folded handles final and non-final Greek sigma
+[info] - folded maps U+1E9E to U+00DF and leaves U+00DF alone, never to ss
+[info] - folded runs NFC after lowercasing, where only the lowercase form has a composite
+[info] - folded applies the canonical trimming, collapsing and NFC first
+[info] - folded fails exactly where canonical fails
+[info] - accents stay: an accented value never equals its base-letter value
+[info] - Latin, Cyrillic and Greek look-alikes stay distinct
+[info] - punctuation look-alikes stay distinct and punctuation is not removed
+[info] - full-width letters stay distinct from ASCII
+[info] - ligatures stay ligatures
+[info] - compatibility characters are untouched: nothing here is NFKC or NFKD
+[info] - nothing is transliterated
+[info] - results under a Turkish default locale equal the hand-derived ROOT results
+[info] - results under an Azeri default locale equal the hand-derived ROOT results
+[info] - results under a Lithuanian default locale equal the hand-derived ROOT results
+[info] - the same cases hold in this JVM
+[info] - repeated calls return equal results
+[info] - folded is idempotent on the sampled set
+[info] - folded is idempotent on every single scalar value
+[info] - canonical is idempotent on the sampled set
+[info] - every canonical Right has no outer whitespace, single U+0020 runs, and is NFC
+[info] - every single scalar value matches the JDK reference for canonical and folded
+[info] - no UTF-16 code unit or scalar value alone makes any function throw
+[info] - very long inputs are handled without an exception
+[info] - an error message does not echo the raw input
+[info] - an error message does not echo blank, surrogate or empty-after-wrapper input
+[info] - rule 4: each wrapper is removed and named
+[info] - rule 4: wrappers match with ASCII letters in any case
+[info] - a bare value has no wrapper
+[info] - rule 4: at most one wrapper is removed
+[info] - rule 4: doi: inside a URL stays, and a URL inside doi: stays
+[info] - rule 4: non-ASCII look-alike letters do not match a wrapper
+[info] - rule 4: only the exact wrappers count, from the start of the value
+[info] - rule 6: an empty value after a wrapper is a Left
+[info] - rule 2: original keeps the exact input, untrimmed and not composed
+[info] - rule 2: every whitespace code point is trimmed at both ends, with original intact
+[info] - rule 2: a listed non-whitespace code point is not trimmed
+[info] - rule 3: internal whitespace is a Left for every whitespace code point
+[info] - rule 3: a control character is a Left, in the middle and at the ends
+[info] - rule 3: empty and blank values are a Left
+[info] - rule 3: the token limit is 512 UTF-16 code units, checked on the trimmed value
+[info] - rule 3: the limit applies before the wrapper is removed
+[info] - rule 3: the limit applies after NFC, whichever way NFC moves the length
+[info] - rule 3: the limit counts UTF-16 code units, not code points
+[info] - rule 3: the limit does not apply to the lowercased result, which may grow
+[info] - rule 5: lowercasing is Locale.ROOT, and NFC follows it
+[info] - rule 7: percent escapes are not decoded
+[info] - rule 7: trailing punctuation, query and fragment stay
+[info] - rule 8: hasDoiShape at its boundaries
+[info] - rule 8: the shape is judged on the normalized value
+[info] - rule 8: a landing-page URL is a Right with no wrapper and no shape
+[info] - rule 9: two DOIs separated by whitespace are a Left
+[info] - rule 9: nothing splits a single token, so a comma-joined pair stays one value
+[info] - a decomposed wrapper letter is composed first, so it is no longer a wrapper
+[info] - the vector file is present once, synthetic, of this version, and of the expected size
+[info] - canonical agrees with every independent vector
+[info] - folded agrees with every independent vector
+[info] - lexicalDoi agrees with every independent vector
+[info] - the vector set exercises each kind of outcome
+[info] Run completed in 3 seconds, 391 milliseconds.
+[info] Total number of tests run: 85
+[info] Suites: completed 1, aborted 0
+[info] Tests: succeeded 84, failed 1, canceled 0, ignored 0, pending 0
+[info] *** 1 TEST FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.contracts.TextNormalizationContractSpec
+[error] (contractTests / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 14 s, completed Nov 2, 2026, 5:05:23 PM

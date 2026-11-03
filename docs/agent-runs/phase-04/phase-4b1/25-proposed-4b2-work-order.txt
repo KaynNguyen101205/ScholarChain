@@ -1,0 +1,144 @@
+PHASE 4B2 — DBLP LOCAL VERTICAL SLICE (DRAFT FOR HUMAN REVIEW)
+
+STATUS: NOT ISSUED. Nothing here authorizes execution. Bracketed rulings need a human decision.
+
+PRECONDITIONS FOR ISSUE
+P1. Base: a human-named commit holding 4B1, or the uncommitted tree that matches
+    raw/integrated/08-changed-files-final-2.sha256 (inventory SHA-256 4c424684...e729a). Verify before any edit.
+P2. Rulings R1 to R4 recorded in the issuing order. An absent ruling means the stated default, never an agent's
+    choice.
+P3. /tmp/hadoop recorded as removed or as still present. Cleanup is not a precondition. If it is present, every
+    Hadoop gate needs the listing rule in step 6.
+
+RULINGS
+R1 DBLP record types. Default: accept inproceedings only. Recommended: also accept article, labelled as below.
+R2 Homonym suffix. Default: no extraction. homonymSuffix stays null, rawName stays exact, and normalizedName is the
+   folded rawName including any digits. No suffix rule enters code without a ruling that names its owner.
+R3 DOI selection. Default: WorkRecord.doi stays null on every work, and every ee and url stays in sourceUrls.
+   Option offered: fill it only when exactly one distinct lexical DOI exists. No first-found rule.
+R4 Bound values below. All are unevaluated test values until a human sets others.
+
+RECORD-TYPE POLICY
+| Element | Treatment | Evidence class |
+|---|---|---|
+| inproceedings | Accept | OBSERVED: 10 real records, re-serialized. No raw entities, title markup or journal seen |
+| article | Per R1 | SYNTHETIC ONLY: fixture of class DTD_FIELD_NAMES_ONLY. No real record exists here |
+| proceedings, book, incollection, phdthesis, mastersthesis, www | Reject UNSUPPORTED_RECORD_TYPE, counted per tag | NONE |
+| Any other top-level element | Reject UNKNOWN_TOP_LEVEL_ELEMENT. Never skipped silently | NONE |
+Every run manifest and report states the evidence class of each input and record type. Passing a synthetic case is
+never reported as support for an upstream shape. G1 stays open.
+
+OWNERS AND SCOPE (repository-defined, unchanged)
+hadoop-engineer: modules/hadoop/**. XML extraction, character data, source-field assembly, jobs, rejects, counters.
+domain-engineer: modules/core/**. Shared normalization. No change is planned; a defect goes back to this owner.
+  Build variants if touched: core (Scala 3) and core212 (Scala 2.12), both must compile and pass.
+build-engineer: build.sbt, project/*. Only for a concrete failure with evidence. No new project, dependency, ledger
+  key or ScalaBoundary change.
+test-engineer: tests/adversarial/hadoop/** and tests/contracts/**.
+code-reviewer: read-only. Orchestrator: docs/agent-runs/phase-04/phase-4b2/**.
+Target: hadoop (Scala 3, core). No Hadoop-to-entityResolution dependency. Core stays free of XML and DBLP logic.
+
+ENVIRONMENT
+Java 17 through docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh. No network, install, dependency, ledger key,
+datasets/cache/** read, acquisition, AWS, Terraform, MCP, staging, commit, push or cleanup. Inputs are tracked samples
+and test-owned synthetic data. The real DTD lives in the cache and is not read; tests use a tiny synthetic DTD.
+
+STEP 1 — ORCHESTRATOR: freeze files, parameters and the hash protocol below before delegation.
+
+HASH PROTOCOL, FOR EVERY CITED GATE
+1. Build the implementation path set from git: changed and untracked files, minus evidence.
+2. Write sha256sum output to <gate>.pre.sha256 immediately before the gate.
+3. Run the gate. Keep raw output and exit status.
+4. Rebuild the path set, write <gate>.post.sha256, and compare both path set and hashes.
+5. Any difference invalidates the gate. Do not replace the snapshot. Report it and rerun only after a stated change.
+The orchestrator runs the final integrated check under this protocol. A gate without both snapshots is not cited as
+final evidence.
+
+STEP 2 — HADOOP-ENGINEER
+Deliver in modules/hadoop/src/main unless noted:
+- DblpRecordInputFormat and reader. A record belongs to the split holding the first byte of its start tag. The reader
+  reads past the split end to the close tag. Compressed input that cannot split gives one split, with a test.
+- Per-record parser using the JDK StAX default factory, with DOCTYPE and external entities handled by a local allowlist
+  only. A record-level DOCTYPE is rejected. Nothing is fetched.
+- Title text as concatenated character data, in Hadoop. normalizedTitle and normalizedName through
+  TextNormalization.folded. Every Left is a counted reject.
+- venueId from booktitle. From journal only if R1 accepts article, labelled SYNTHETIC ONLY.
+- lexicalDoi may be used only for counters unless R3 says otherwise: EE_WITH_DOI_SHAPE, MULTI_DOI_WORK,
+  DOI_ABOVE_TOKEN_LIMIT. It selects nothing.
+- J01 DblpExtractJob, J07 PublicationTeamJob, J08 CoauthorPairExpansionJob, with a SHA-256 StableKeyPartitioner.
+- Duplicates: byte-identical keeps one and counts DUPLICATE. Differing records go to conflicts only, with no winner.
+- Authorship resolution, confidence and researcherId stay null. No CanonicalResearcher, MatchDecision or identity.
+- reject-v1, the required counters, stats output, a run manifest, and map-output compression with DefaultCodec, shown
+  active from the counters.
+- modules/hadoop/JOBS.md with every field in "Detailed Hadoop requirements". S3 prefixes are recorded as not set.
+- Provenance on every record: SourceRef, run ID, and a version label. Fixture and real inputs never share a run.
+
+ENFORCEABLE BOUNDS AND FAILURE BEHAVIOR
+| Bound | Value | Enforced at | On breach |
+|---|---|---|---|
+| maxInputBytes | 32 MiB | Driver, before submit | REFUSED. No job |
+| maxRecordBytes | 1 MiB | Reader | Counted reject, resynchronize |
+| teamReportThreshold | 100 | J07 | Reports only. Truncates nothing |
+| maxPairsTotal | 1,000,000 | Driver, from the J07 sum of n(n-1)/2, before J08 is submitted | BOUND_EXCEEDED. J08 is not submitted, so no pair file exists |
+| maxPairsPerTask | 1,000,000 | J08 mapper, as each pair is emitted | Mapper throws. Job fails, no _SUCCESS |
+| maxWorkDirBytes | 256 MiB | Polling watchdog during the job, and again after it | killJob, BOUND_EXCEEDED |
+| deadline | 180 s per job | Clock starts BEFORE job.submit() and includes a bounded submission | TIMED_OUT |
+| killGrace | 10 s | After killJob | TIMED_OUT_KILL_UNCONFIRMED if tasks are not confirmed stopped |
+| Outer process limit | SBT_TIMEOUT=600 | Wrapper | Process ends, exit non-zero |
+
+Rules:
+- Pair output is all or nothing for a run. A team is never partly expanded, and no pair is dropped to fit a bound.
+  A breach is a failed run, reported with the offending work and team size.
+- The watchdog is polled, so overshoot is possible. State that it is not a disk quota. Do not describe it as one.
+- A record-level problem is a counted reject and the run continues. A bound, infrastructure or job failure ends the run.
+- Each outcome is typed: SUCCEEDED, FAILED, REFUSED, BOUND_EXCEEDED, TIMED_OUT, TIMED_OUT_KILL_UNCONFIRMED. Only
+  SUCCEEDED exits 0. Exit status comes from verified results.
+- A timed-out outcome never claims that tasks stopped. Only the outer process limit is claimed to end them.
+- J07 and J08 start only on a predecessor with _SUCCESS and a matching manifest digest.
+- Output paths hold snapshot and run ID. Existing output is refused. A partial run stays in place, a new run needs a
+  new RunId, and nothing is deleted.
+- All Hadoop scratch paths lie under the run directory in modules/hadoop/target/.
+
+Module tests: split boundaries across a split-size matrix with exactly-once records, multiline titles, Unicode, repeated
+authors, missing optional fields, entity declarations with the synthetic DTD, single split for gzip, pair counts of
+0, 1, 3 and 10 for teams of 1, 2, 3 and 5, each bound breach, each outcome and its exit status.
+
+STEP 3 — BUILD-ENGINEER, only if step 2 returns a concrete failure with its evidence.
+
+STEP 4 — TEST-ENGINEER, independent of the implementation
+Malformed and truncated XML, DOCTYPE and external entity attempts, comments and text resembling record tags, unknown
+top-level elements, every unsupported type counted, Unicode and confusables, missing fields, duplicate keys with equal
+and differing content, giant teams at and beyond each bound with proof that no partial pair output exists, oversize
+records, real-job containment, and deadline and watchdog behavior. Fix finding L1.
+
+Repeatability, on the job outputs:
+| Change | Expected |
+|---|---|
+| Nothing, same RunId, new directory | Byte-identical part files |
+| Split size | Equal line multiset |
+| Reducer count 1, 2, 4 | Equal line multiset |
+| RunId | Equal after masking only the run ID fields |
+
+Mutation is optional and needs the orchestrator's prior approval. Any mutation run must first prove that the shared
+/tmp cannot be reached, and must retain all of its inputs.
+
+STEP 5 — LOCAL RUNS
+Run separately, with a new RunId each: datasets/samples/dblp-real/dblp-real-sample.xml, labelled REAL_RESERIALIZED, and
+datasets/samples/fixtures/dblp-seed-works.synthetic.xml, labelled SYNTHETIC. A generated synthetic stress file of at
+most 20 MiB stays under modules/hadoop/target/ and is not tracked.
+Report the job graph, contracts, partition counts, counters, rejects, paths, max team size and largest pair expansion.
+The largest blocking group is not applicable.
+
+STEP 6 — REPAIR, REVIEW, EVIDENCE
+Route each defect to its owner. If /tmp/hadoop exists, list it before and after each Hadoop gate and compare, and also
+compare the shared-temp names. Run the final integrated check under the hash protocol. code-reviewer returns APPROVE or
+REQUEST_CHANGES on the full delta. Evidence goes to docs/agent-runs/phase-04/phase-4b2/. Keep raw logs byte-exact, and
+report any whitespace check exactly as it fell.
+
+CLAIM BOUNDARY
+Local mode only. These runs may supply evidence for the "at least two real MapReduce jobs" gate item. They do not
+complete the Phase 4 gate. G1 stays open for unrepresented raw DBLP shapes, and G2 for ORCID. Nothing is established
+about the full corpus, EMR, linkage yield or identity quality. All bounds stay unevaluated. J02 to J06 and J09 are out
+of scope.
+
+STOP before any cache read, cleanup, commit, deployment or cloud action. Do not claim Phase 4 completion.

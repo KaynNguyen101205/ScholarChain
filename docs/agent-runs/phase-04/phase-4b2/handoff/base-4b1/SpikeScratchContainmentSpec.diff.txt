@@ -1,0 +1,12 @@
+--- 4b1/SpikeScratchContainmentSpec.scala
++++ 4b2/SpikeScratchContainmentSpec.scala
+@@ -11,7 +11,8 @@
+ import AdversarialHadoopSupport._
+ 
+ // Finding F1: a real spike job must keep its Hadoop scratch files in its own work directory. Every
+-// check reads the filesystem after a real job. None reads a configuration value.
++// check reads the filesystem, and none reads a configuration value: the real-job tests read it
++// after a real job, and the two fabricated-layout tests read a layout built by fabricatedScratch.
+ //
+ // Hand derivation of the attempts: one input file gives one split, so one map attempt, and the job
+ // has two reducers. Each task runs once, so a job job_local<n>_<s> leaves exactly

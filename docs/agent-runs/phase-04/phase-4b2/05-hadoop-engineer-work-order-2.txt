@@ -1,0 +1,72 @@
+WORK ORDER 4B2-HADOOP-2 — J01, J07, J08, driver, publication gate and local harness
+
+Owner: hadoop-engineer.
+Base: the tree after 4B2-HADOOP-1, whose hashes are in gates/h1/ of this evidence directory.
+
+READ FIRST, IN FULL
+01-frozen-design.md, sections 2 and 6 to 13, then 04-design-addendum-1.md, which takes precedence. Also 00-work-order.txt
+amendments 4, 5, 6 and 7, and your report 03.
+
+BUILD VARIANT AND COMPATIBILITY
+Targets `hadoop`: Scala 3, depending on `core`. No entityResolution dependency. No change to core or to a versioned
+record. If an association cannot be expressed in the existing schemas, report the exact gap.
+
+SCOPE
+modules/hadoop/** only. Jobs, driver and gate go in src/main. The child-JVM harness goes on the Test classpath. Do not touch
+build.sbt, project/*, tests/**, hooks, the marker, the 4B1 wrapper, the spike, or any script directory.
+If the child JVM cannot get a working classpath without a build change, stop and return BLOCKED-ON build-engineer with
+the exact failure and the smallest setting needed.
+
+DELIVER
+1. An InputFormat whose getSplits runs FramingPlanner once, and whose reader yields framed records from physical splits.
+   Key: offset on the recorded offset basis. Refusals surface as typed run outcomes, not stack traces.
+2. J01 DblpExtractJob, J07 PublicationTeamJob and J08 CoauthorPairExpansionJob, as in design section 6: stable SHA-256
+   partitioner, deterministic value ordering inside every reducer, MultipleOutputs with LazyOutputFormat, no combiner,
+   map-output compression with DefaultCodec. Venue provenance and UNMAPPED_ATTRIBUTE as in the addendum.
+3. The driver: the deadline clock starts before submission, job.submit() is bounded on its own thread, the polled
+   watchdog records peak bytes, and the outcome types, exit codes and four kill states of design section 8.
+   KILL_CONFIRMED is never claimed by the driver alone.
+4. Pair budget from accepted teams with Math.multiplyExact and Math.addExact, including zero-author and solo teams, in
+   Long, before J08 is submitted. maxPairsPerTask in the J08 mapper. No team or pair is ever truncated.
+5. Publication: job-completion.json, run-completion.json finalized by atomic rename, PublicationGate as the only reader
+   of predecessor output. A failed run may keep physical files. Never claim they are absent. Delete nothing.
+6. run-manifest.json as in design section 9. The evidence class and snapshot label are required, with no default.
+   All physical paths stay in the manifests. Output records hold none.
+7. LocalRunSupervisor and a LocalPipelineRunner main on the Test classpath, with a child JVM through ProcessBuilder and
+   existing dependencies. TERM, killGrace, then force, confirmed with isAlive and recorded ProcessHandle descendants.
+   Its result separates clean exit, TERMINATED_AFTER_TERM, TERMINATED_AFTER_KILL and TERMINATION_UNCONFIRMED. The child's
+   java.io.tmpdir and every Hadoop path lie under the run directory, in modules/hadoop/target/.
+8. modules/hadoop/JOBS.md with every field in Detailed Hadoop requirements for each job, the counter table with units,
+   reject reasons, run refusals with their fail-closed mappings, bounds, outcomes and the publication rule. S3 prefixes are
+   recorded as not set. State the planning scan cost. Keep every statement true of what exists.
+
+MODULE TESTS
+Exactly-once records across a split-size matrix on real MapReduce runs. Reject and conflict outputs. Duplicate keys with equal
+and differing content. Pair counts 0, 1, 3 and 10 for teams of 1, 2, 3 and 5, and zero-author teams. Overflow-safe budget
+arithmetic near Long limits, as a pure test. Each bound breach and its outcome and exit code. Submission bound using a
+blocking seam. Watchdog with an observed peak and overshoot recorded, not asserted to be zero. Stubborn mapper in a child
+JVM: job kill acknowledged is not confirmation, and the parent's exit observation is. PublicationGate refusing a missing
+_SUCCESS, a missing manifest, a truncated part, an extra part, a wrong hash, a wrong run ID, and a failed run with physical
+pair files. Repeatability classes from the draft. Scratch containment for the real jobs. Keep hang tests bounded.
+
+GATES (repository root, one sbt at a time, Java 17, through the offline wrapper, SBT_TIMEOUT as needed)
+Develop with focused hadoop/testOnly. Then:
+  G=docs/agent-runs/phase-04/phase-4b2/tools/gate-hash.sh; O=modules/hadoop/target/gate-hashes-4b2
+  bash $G $O h2-check pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > modules/hadoop/target/h2-check.out.txt 2>&1
+  bash $G $O h2-check post
+Then run LocalPipelineRunner once on each tracked input, separately, with a fresh run directory:
+  datasets/samples/dblp-real/dblp-real-sample.xml, REAL_RESERIALIZED, snapshot 2026-10-03
+  datasets/samples/fixtures/dblp-seed-works.synthetic.xml, SYNTHETIC, snapshot fixture-synthetic
+Expected values are in design section 13. Keep raw output under modules/hadoop/target/h2-runs/. Give the exact commands.
+List /tmp/hadoop before and after your gates and compare.
+
+RESTRICTIONS
+No network, installation, dependency, ledger key, datasets/cache/** read, AWS, Terraform, MCP, staging, commit, push or cleanup.
+No write outside modules/hadoop/target/ at run time. Delete nothing that exists. No mutation run. Do not claim Phase 4
+completion. J02 to J06 and J09 are out of scope. G1 and G2 stay open.
+
+REPORT
+docs/agents.md contract, plus job contracts, public API for independent tests, exact commands, exit statuses, markTestRun
+lines, hash results, all counters with values for both local runs, reject and conflict totals, maximum team size, largest pair
+expansion, bound and kill evidence, and every gap. Largest blocking group: not applicable.

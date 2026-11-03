@@ -1,0 +1,602 @@
+package scholarchain.hadoop
+
+import java.io.{BufferedReader, FileNotFoundException, IOException, InputStreamReader}
+import java.nio.charset.StandardCharsets
+import java.security.MessageDigest
+
+import org.apache.hadoop.fs.{FileSystem, LocalFileSystem, Path}
+
+import scholarchain.domain.{Enc, IdHash, RunId, WireJson, WireValue}
+
+// Publication semantics, design section 7. A failed run may leave temporary or partial physical
+// files. Nothing here deletes them, and nothing claims they are absent. A reader decides what to
+// trust by asking PublicationGate, which is the only way to read a predecessor's output.
+
+/** Why a job's output is not published. */
+enum PublicationRefusal(val wire: String) {
+  case MissingSuccess extends PublicationRefusal("MISSING_SUCCESS")
+  case MissingManifest extends PublicationRefusal("MISSING_MANIFEST")
+  case MalformedManifest extends PublicationRefusal("MALFORMED_MANIFEST")
+  case WrongJob extends PublicationRefusal("WRONG_JOB")
+  case WrongRunId extends PublicationRefusal("WRONG_RUN_ID")
+  case WrongSnapshot extends PublicationRefusal("WRONG_SNAPSHOT")
+  case MissingFile extends PublicationRefusal("MISSING_FILE")
+  case WrongSize extends PublicationRefusal("WRONG_SIZE")
+  case WrongHash extends PublicationRefusal("WRONG_HASH")
+  case UnlistedFile extends PublicationRefusal("UNLISTED_FILE")
+  case MissingRunCompletion extends PublicationRefusal("MISSING_RUN_COMPLETION")
+  case MalformedRunCompletion extends PublicationRefusal("MALFORMED_RUN_COMPLETION")
+  case CompletionMismatch extends PublicationRefusal("COMPLETION_MISMATCH")
+  case ReadFailed extends PublicationRefusal("READ_FAILED")
+
+  /** J08 output asked for at a path that is not `<runDir>/CoauthorPairExpansionJob/output`, so no
+    * run completion can be found for it.
+    */
+  case NotInRunLayout extends PublicationRefusal("NOT_IN_RUN_LAYOUT")
+}
+
+final case class PublicationRefused(reason: PublicationRefusal, detail: String)
+
+/** One listed output file. `path` is relative to the job's output directory. */
+final case class PublishedFile(path: String, bytes: Long, sha256: String)
+
+/** One input a job read. */
+final case class InputDigest(path: String, bytes: Long, sha256: String)
+
+/** The content of a `job-completion.json`. */
+final case class JobCompletion(
+    job: String,
+    runId: String,
+    snapshot: String,
+    inputs: Vector[InputDigest],
+    files: Vector[PublishedFile]
+)
+
+/** Output that passed the gate. It is the only value a job may read a predecessor from. */
+final class PublishedOutput private[hadoop] (
+    val root: Path,
+    val completion: JobCompletion,
+    val completionSha256: String
+) {
+
+  /** The files of one named output, sorted, as paths for a job's input. */
+  def paths(output: NamedOutput): Vector[Path] =
+    completion.files
+      .filter(_.path.startsWith(output.directory + "/"))
+      .map(file => new Path(root, file.path))
+}
+
+/** The physical layout of one job's output and of a run's completion. */
+object PublicationLayout {
+  val SuccessMarker = "_SUCCESS"
+  val JobCompletionFile = "job-completion.json"
+  val RunCompletionFile = "run-completion.json"
+  val OutputDirName = "output"
+  val SignalsDirName = "signals"
+
+  /** A job's output directory under a run directory. */
+  def outputOf(runDir: Path, job: String): Path =
+    new Path(new Path(runDir, job), OutputDirName)
+}
+
+private[hadoop] object PublicationIo {
+
+  /** The raw form of a local file system. Its checksummed form fails on a changed byte with an
+    * exception of its own, which would hide the reason from the gate, and it would write a `.crc`
+    * beside each completion file.
+    */
+  def raw(fs: FileSystem): FileSystem =
+    fs match {
+      case local: LocalFileSystem => local.getRaw
+      case other                  => other
+    }
+
+  def sha256(fs: FileSystem, path: Path): (Long, String) = {
+    val digest = MessageDigest.getInstance("SHA-256")
+    val stream = fs.open(path)
+    try {
+      val buffer = new Array[Byte](64 * 1024)
+      var total = 0L
+      var n = stream.read(buffer)
+      while (n >= 0) {
+        digest.update(buffer, 0, n)
+        total += n.toLong
+        n = stream.read(buffer)
+      }
+      (total, "sha256:" + IdHash.hex(digest.digest()))
+    } finally stream.close()
+  }
+
+  def readText(fs: FileSystem, path: Path): String = {
+    val stream = fs.open(path)
+    try new String(stream.readAllBytes(), StandardCharsets.UTF_8)
+    finally stream.close()
+  }
+
+  /** Lines of a file, one at a time. The reader holds one line. */
+  def forEachLine(fs: FileSystem, path: Path)(handle: String => Unit): Unit = {
+    val reader = new BufferedReader(new InputStreamReader(fs.open(path), StandardCharsets.UTF_8))
+    try {
+      var line = reader.readLine()
+      while (line != null) {
+        handle(line)
+        line = reader.readLine()
+      }
+    } finally reader.close()
+  }
+
+  /** Writes under a temporary name, then renames, so the final name never holds a partial file. */
+  def writeAtomically(fs: FileSystem, target: Path, text: String): Unit = {
+    // Checked before anything is written, so a refusal leaves no temporary file behind. It is
+    // checked again before the rename.
+    if (fs.exists(target)) throw new IOException("refusing to replace " + target)
+    val temporary = new Path(target.getParent, "_" + target.getName + ".tmp")
+    val stream = fs.create(temporary, false)
+    try stream.write(text.getBytes(StandardCharsets.UTF_8))
+    finally stream.close()
+    if (fs.exists(target)) throw new IOException("refusing to replace " + target)
+    if (!fs.rename(temporary, target)) throw new IOException("could not finalize " + target)
+  }
+
+  /** Every regular file below a directory, relative to it, sorted, without checksum sidecars. */
+  def filesBelow(fs: FileSystem, root: Path): Vector[String] = {
+    val prefix = root.toUri.getPath.stripSuffix("/") + "/"
+    val iterator = fs.listFiles(root, true)
+    val out = Vector.newBuilder[String]
+    while (iterator.hasNext) {
+      val name = iterator.next().getPath.toUri.getPath.stripPrefix(prefix)
+      val last = name.substring(name.lastIndexOf('/') + 1)
+      if (!(last.startsWith(".") && last.endsWith(".crc"))) out += name
+    }
+    out.result().sorted
+  }
+}
+
+/** The JSON of `job-completion.json`. Its `path` values are physical facts and appear only here. */
+object JobCompletionCodec {
+  val SchemaVersion = "job-completion-v1"
+
+  def render(completion: JobCompletion): String =
+    WireJson.render(
+      Enc.obj(
+        "schemaVersion" -> Enc.str(SchemaVersion),
+        "job" -> Enc.str(completion.job),
+        "runId" -> Enc.str(completion.runId),
+        "snapshot" -> Enc.str(completion.snapshot),
+        "inputs" -> Enc.array(completion.inputs)(input =>
+          Enc.obj(
+            "path" -> Enc.str(input.path),
+            "bytes" -> Enc.long(input.bytes),
+            "sha256" -> Enc.str(input.sha256)
+          )
+        ),
+        "files" -> Enc.array(completion.files)(file =>
+          Enc.obj(
+            "path" -> Enc.str(file.path),
+            "bytes" -> Enc.long(file.bytes),
+            "sha256" -> Enc.str(file.sha256)
+          )
+        )
+      )
+    )
+
+  private def digest(
+      member: WireValue,
+      validPath: String => Boolean
+  ): Option[(String, Long, String)] =
+    for {
+      fields <- StrictJson.exactly(member, Set("path", "bytes", "sha256"))
+      path <- StrictJson.string(fields("path")).filter(validPath)
+      bytes <- StrictJson.count(fields("bytes"))
+      sha <- StrictJson.textHash(fields("sha256"))
+    } yield (path, bytes, sha)
+
+  /** A listed output file's path: relative to the output directory, with no empty, `.` or `..`
+    * segment, so it can only name a file inside that directory.
+    */
+  private def outputRelative(path: String): Boolean =
+    !path.startsWith("/") && path
+      .split("/", -1)
+      .forall(seg => seg.nonEmpty && seg != "." && seg != "..")
+
+  /** The strict reading. Every rule must hold, or the whole manifest is malformed:
+    *   - a JSON object with exactly the fields `schemaVersion`, `job`, `runId`, `snapshot`,
+    *     `inputs`, `files`, and `schemaVersion` equal to `job-completion-v1`;
+    *   - `job`, `runId` and `snapshot` non-empty strings;
+    *   - `inputs` and `files` arrays, either of which may be empty;
+    *   - every member of either an object with exactly `path`, `bytes`, `sha256`: `path` a
+    *     non-empty string, `bytes` a non-negative integer, `sha256` of the form
+    *     `sha256:<64 lowercase hex>`;
+    *   - a `files` path relative to the output directory, with no `.` or `..` segment, and no path
+    *     listed twice.
+    * No member is ever skipped: one invalid member refuses the manifest.
+    */
+  def parse(text: String): Option[JobCompletion] =
+    for {
+      tree <- WireJson.parse(text).toOption
+      fields <- StrictJson.exactly(
+        tree,
+        Set("schemaVersion", "job", "runId", "snapshot", "inputs", "files")
+      )
+      version <- StrictJson.string(fields("schemaVersion")) if version == SchemaVersion
+      job <- StrictJson.string(fields("job"))
+      runId <- StrictJson.string(fields("runId"))
+      snapshot <- StrictJson.string(fields("snapshot"))
+      inputs <- StrictJson.array(fields("inputs"))(digest(_, _ => true))
+      files <- StrictJson.array(fields("files"))(digest(_, outputRelative))
+      if files.map(_._1).distinct.size == files.size
+    } yield JobCompletion(
+      job,
+      runId,
+      snapshot,
+      inputs.map { case (path, bytes, sha) => InputDigest(path, bytes, sha) },
+      files.map { case (path, bytes, sha) => PublishedFile(path, bytes, sha) }
+    )
+}
+
+/** Structural reading of completion manifests. Each function returns None for any value that is not
+  * exactly what it reads, and nothing here filters, skips or defaults a value.
+  */
+private[hadoop] object StrictJson {
+
+  /** An object with exactly these field names. Duplicate keys never reach here: the parser refuses
+    * them.
+    */
+  def exactly(value: WireValue, names: Set[String]): Option[Map[String, WireValue]] =
+    value match {
+      case WireValue.WObject(fields)
+          if fields.map(_._1).toSet == names && fields.size == names.size =>
+        Some(fields.toMap)
+      case _ => None
+    }
+
+  def string(value: WireValue): Option[String] =
+    value match {
+      case WireValue.WString(text) if text.nonEmpty => Some(text)
+      case _                                        => None
+    }
+
+  /** A non-negative integer written as digits only, within a Long. */
+  def count(value: WireValue): Option[Long] =
+    value match {
+      case WireValue.WNumber(text)
+          if text.nonEmpty && text.length <= 19 && text.forall(c => c >= '0' && c <= '9') =>
+        val number = BigInt(text)
+        if (number.isValidLong) Some(number.toLong) else None
+      case _ => None
+    }
+
+  def textHash(value: WireValue): Option[String] =
+    string(value).filter(scholarchain.domain.Text.isTextHash)
+
+  /** Every member read by `member`, or None if any one of them fails. An empty array is valid. */
+  def array[A](value: WireValue)(member: WireValue => Option[A]): Option[Vector[A]] =
+    value match {
+      case WireValue.WArray(items) =>
+        val read = items.map(member)
+        if (read.forall(_.isDefined)) Some(read.flatten) else None
+      case _ => None
+    }
+}
+
+/** The content of a `run-completion.json`. */
+final case class RunCompletion(
+    runId: String,
+    snapshot: String,
+    jobs: Vector[(String, String)],
+    pairBudget: Long,
+    emittedPairs: Long
+)
+
+object RunCompletionCodec {
+  val SchemaVersion = "run-completion-v1"
+
+  def render(completion: RunCompletion): String =
+    WireJson.render(
+      Enc.obj(
+        "schemaVersion" -> Enc.str(SchemaVersion),
+        "runId" -> Enc.str(completion.runId),
+        "snapshot" -> Enc.str(completion.snapshot),
+        "jobs" -> Enc.array(completion.jobs) { case (job, sha) =>
+          Enc.obj("job" -> Enc.str(job), "completionSha256" -> Enc.str(sha))
+        },
+        "pairBudget" -> Enc.long(completion.pairBudget),
+        "emittedPairs" -> Enc.long(completion.emittedPairs)
+      )
+    )
+
+  private def job(member: WireValue): Option[(String, String)] =
+    for {
+      fields <- StrictJson.exactly(member, Set("job", "completionSha256"))
+      name <- StrictJson.string(fields("job"))
+      sha <- StrictJson.textHash(fields("completionSha256"))
+    } yield (name, sha)
+
+  /** The strict reading:
+    *   - a JSON object with exactly `schemaVersion`, `runId`, `snapshot`, `jobs`, `pairBudget`,
+    *     `emittedPairs`, and `schemaVersion` equal to `run-completion-v1`;
+    *   - `runId` and `snapshot` non-empty strings; `pairBudget` and `emittedPairs` non-negative
+    *     integers;
+    *   - `jobs` an array whose every member is an object with exactly `job`, a non-empty string,
+    *     and `completionSha256`, of the form `sha256:<64 lowercase hex>`, with no job named twice.
+    *     An empty `jobs` array is structurally valid, and the gate then refuses it for naming no
+    *     completion.
+    */
+  def parse(text: String): Option[RunCompletion] =
+    for {
+      tree <- WireJson.parse(text).toOption
+      fields <- StrictJson.exactly(
+        tree,
+        Set("schemaVersion", "runId", "snapshot", "jobs", "pairBudget", "emittedPairs")
+      )
+      version <- StrictJson.string(fields("schemaVersion")) if version == SchemaVersion
+      runId <- StrictJson.string(fields("runId"))
+      snapshot <- StrictJson.string(fields("snapshot"))
+      jobs <- StrictJson.array(fields("jobs"))(job)
+      if jobs.map(_._1).distinct.size == jobs.size
+      budget <- StrictJson.count(fields("pairBudget"))
+      emitted <- StrictJson.count(fields("emittedPairs"))
+    } yield RunCompletion(runId, snapshot, jobs, budget, emitted)
+}
+
+object PublicationWriter {
+
+  /** Lists every file of a succeeded job with its size and hash, then writes the manifest. Hidden
+    * and marker files are not listed. An unexpected file is listed, so nothing goes unnoticed.
+    */
+  def writeJobCompletion(
+      fs: FileSystem,
+      output: Path,
+      job: String,
+      runId: RunId,
+      snapshot: String,
+      inputs: Vector[InputDigest]
+  ): JobCompletion = {
+    val rawFs = PublicationIo.raw(fs)
+    val files = PublicationIo
+      .filesBelow(rawFs, output)
+      .filterNot(_ == PublicationLayout.SuccessMarker)
+      .map { name =>
+        val (bytes, sha) = PublicationIo.sha256(rawFs, new Path(output, name))
+        PublishedFile(name, bytes, sha)
+      }
+    val completion = JobCompletion(job, runId.value, snapshot, inputs, files)
+    PublicationIo.writeAtomically(
+      rawFs,
+      new Path(output, PublicationLayout.JobCompletionFile),
+      JobCompletionCodec.render(completion)
+    )
+    completion
+  }
+
+  /** Finalizes a run by an atomic rename from a temporary name, after J08 is verified. */
+  /** The temporary name a run completion is staged under before its commit. */
+  def stagedRunCompletion(runDir: Path): Path =
+    new Path(runDir, "_" + PublicationLayout.RunCompletionFile + ".tmp")
+
+  /** Writes the run completion under its temporary name. Nothing reads that name: until the commit
+    * the run is not finalized, and the gate refuses its pairs. Refuses to replace a staged file.
+    */
+  def stageRunCompletion(fs: FileSystem, runDir: Path, completion: RunCompletion): Path = {
+    val raw = PublicationIo.raw(fs)
+    val staged = stagedRunCompletion(runDir)
+    val stream = raw.create(staged, false)
+    try stream.write(RunCompletionCodec.render(completion).getBytes(StandardCharsets.UTF_8))
+    finally stream.close()
+    staged
+  }
+
+  /** The publication commit point: the atomic rename of the staged run completion to its final
+    * name. Before this rename no pair is accepted, and after it the gate may accept them.
+    */
+  def commitRunCompletion(fs: FileSystem, runDir: Path): Unit = {
+    val raw = PublicationIo.raw(fs)
+    val target = new Path(runDir, PublicationLayout.RunCompletionFile)
+    if (raw.exists(target)) throw new IOException("refusing to replace " + target)
+    if (!raw.rename(stagedRunCompletion(runDir), target))
+      throw new IOException("could not commit " + target)
+  }
+
+  /** Withdraws a commit by renaming the run completion aside. The bytes are kept, and the gate,
+    * which reads only the final name, refuses the run's pairs again. Returns the new name.
+    */
+  def revokeRunCompletion(fs: FileSystem, runDir: Path): Option[Path] = {
+    val raw = PublicationIo.raw(fs)
+    val target = new Path(runDir, PublicationLayout.RunCompletionFile)
+    val revoked = new Path(runDir, "_" + PublicationLayout.RunCompletionFile + ".revoked")
+    if (raw.exists(target) && !raw.exists(revoked) && raw.rename(target, revoked)) Some(revoked)
+    else None
+  }
+
+  /** Stages and commits in one step. */
+  def finalizeRun(
+      fs: FileSystem,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String,
+      jobDigests: Vector[(String, String)],
+      pairBudget: Long,
+      emittedPairs: Long
+  ): Unit = {
+    val target = new Path(runDir, PublicationLayout.RunCompletionFile)
+    if (PublicationIo.raw(fs).exists(target)) throw new IOException("refusing to replace " + target)
+    stageRunCompletion(
+      fs,
+      runDir,
+      RunCompletion(runId.value, snapshot, jobDigests, pairBudget, emittedPairs)
+    )
+    commitRunCompletion(fs, runDir)
+  }
+}
+
+/** The only way to read a predecessor's output. It refuses unless all of these hold:
+  *   1. `_SUCCESS` exists.
+  *   1. `job-completion.json` exists and names this job, run and snapshot.
+  *   1. Every listed file exists with its size and hash, and no unlisted file exists.
+  *   1. For pair output, `run-completion.json` is also finalized and names these completions.
+  *
+  * A failed run may hold physical pair files. Their presence means nothing here. Spark cannot use
+  * this class: that gap is reported for Phase 6, and no core contract was added for it.
+  */
+object PublicationGate {
+  val RunCompletionVersion: String = RunCompletionCodec.SchemaVersion
+
+  private type Gate[A] = Either[PublicationRefused, A]
+
+  private def refuse[A](reason: PublicationRefusal, detail: String): Gate[A] =
+    Left(PublicationRefused(reason, detail))
+
+  private def check(ok: Boolean, reason: PublicationRefusal, detail: => String): Gate[Unit] =
+    if (ok) Right(()) else refuse(reason, detail)
+
+  private def guarded[A](body: => Gate[A]): Gate[A] =
+    try body
+    catch {
+      case e: FileNotFoundException =>
+        refuse(PublicationRefusal.ReadFailed, "a file vanished: " + e.getClass.getSimpleName)
+      case e: IOException =>
+        refuse(PublicationRefusal.ReadFailed, "a read failed: " + e.getClass.getSimpleName)
+    }
+
+  private def checkFile(fs: FileSystem, root: Path, file: PublishedFile): Gate[Unit] = {
+    val path = new Path(root, file.path)
+    if (!fs.exists(path)) refuse(PublicationRefusal.MissingFile, file.path)
+    else {
+      val size = fs.getFileStatus(path).getLen
+      if (size != file.bytes)
+        refuse(
+          PublicationRefusal.WrongSize,
+          file.path + " holds " + size + " bytes, listed " + file.bytes
+        )
+      else {
+        val (_, sha) = PublicationIo.sha256(fs, path)
+        check(sha == file.sha256, PublicationRefusal.WrongHash, file.path)
+      }
+    }
+  }
+
+  private def checkFiles(fs: FileSystem, root: Path, listed: Vector[PublishedFile]): Gate[Unit] = {
+    val failure = listed.iterator.map(checkFile(fs, root, _)).collectFirst { case Left(r) => r }
+    failure.fold[Gate[Unit]] {
+      val names = listed.map(_.path).toSet + PublicationLayout.SuccessMarker +
+        PublicationLayout.JobCompletionFile
+      PublicationIo.filesBelow(fs, root).find(!names(_)) match {
+        case Some(extra) => refuse(PublicationRefusal.UnlistedFile, extra)
+        case None        => Right(())
+      }
+    }(Left(_))
+  }
+
+  /** Opens one job's output, or says exactly why it is not published.
+    *
+    * J08 output is pairs, and pairs are accepted only from a finalized run: for J08 this applies
+    * every rule of [[openPairs]], on the run directory that holds `output`. A J08 output whose own
+    * files are complete, in a run whose `run-completion.json` is missing or names other
+    * completions, is refused.
+    */
+  def open(
+      fileSystem: FileSystem,
+      output: Path,
+      job: String,
+      runId: RunId,
+      snapshot: String
+  ): Gate[PublishedOutput] =
+    if (job != JobNames.Pairs) openJob(fileSystem, output, job, runId, snapshot)
+    else {
+      // A directory path built from a URI may end in '/', and then its last name is empty.
+      val plain = new Path(output.toString.stripSuffix("/"))
+      val jobDir = plain.getParent
+      val runDir = if (jobDir == null) null else jobDir.getParent
+      val inLayout = runDir != null && plain.getName == PublicationLayout.OutputDirName &&
+        jobDir.getName == JobNames.Pairs
+      if (!inLayout) refuse(PublicationRefusal.NotInRunLayout, output.toString)
+      else openPairs(fileSystem, runDir, runId, snapshot)
+    }
+
+  /** One job's own rules 1 to 3, with no run-level rule. Only the driver, verifying a job it just
+    * ran, and [[openPairs]] call this, so it is not a way to accept pairs.
+    */
+  private[hadoop] def openJob(
+      fileSystem: FileSystem,
+      output: Path,
+      job: String,
+      runId: RunId,
+      snapshot: String
+  ): Gate[PublishedOutput] = guarded {
+    val fs = PublicationIo.raw(fileSystem)
+    val manifest = new Path(output, PublicationLayout.JobCompletionFile)
+    for {
+      _ <- check(
+        fs.exists(new Path(output, PublicationLayout.SuccessMarker)),
+        PublicationRefusal.MissingSuccess,
+        job
+      )
+      _ <- check(fs.exists(manifest), PublicationRefusal.MissingManifest, job)
+      text = PublicationIo.readText(fs, manifest)
+      completion <- JobCompletionCodec
+        .parse(text)
+        .toRight(PublicationRefused(PublicationRefusal.MalformedManifest, job))
+      _ <- check(completion.job == job, PublicationRefusal.WrongJob, completion.job)
+      _ <- check(completion.runId == runId.value, PublicationRefusal.WrongRunId, completion.runId)
+      _ <- check(
+        completion.snapshot == snapshot,
+        PublicationRefusal.WrongSnapshot,
+        completion.snapshot
+      )
+      _ <- checkFiles(fs, output, completion.files)
+    } yield new PublishedOutput(output, completion, IdHash.textHash(text))
+  }
+
+  /** Opens a run's pair output. This is the one call a downstream reader of pairs may make. Pairs
+    * are all or nothing at the level of publication: without a finalized `run-completion.json` that
+    * names this run and these completions, no pair is accepted.
+    */
+  def openPairs(
+      fileSystem: FileSystem,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String
+  ): Gate[PublishedOutput] = guarded {
+    val fs = PublicationIo.raw(fileSystem)
+    val completion = new Path(runDir, PublicationLayout.RunCompletionFile)
+    for {
+      _ <- check(fs.exists(completion), PublicationRefusal.MissingRunCompletion, runId.value)
+      parsed <- RunCompletionCodec
+        .parse(PublicationIo.readText(fs, completion))
+        .toRight(
+          PublicationRefused(
+            PublicationRefusal.MalformedRunCompletion,
+            "not a valid run-completion-v1 record"
+          )
+        )
+      _ <- check(parsed.runId == runId.value, PublicationRefusal.WrongRunId, parsed.runId)
+      _ <- check(parsed.snapshot == snapshot, PublicationRefusal.WrongSnapshot, parsed.snapshot)
+      pairs <- openJob(
+        fs,
+        PublicationLayout.outputOf(runDir, JobNames.Pairs),
+        JobNames.Pairs,
+        runId,
+        snapshot
+      )
+      digests = parsed.jobs.toMap
+      _ <- check(
+        digests.get(JobNames.Pairs).contains(pairs.completionSha256),
+        PublicationRefusal.CompletionMismatch,
+        JobNames.Pairs
+      )
+      _ <- Vector(JobNames.Extract, JobNames.Team).foldLeft[Gate[Unit]](Right(())) {
+        (earlier, job) =>
+          earlier.flatMap { _ =>
+            val manifest = new Path(
+              PublicationLayout.outputOf(runDir, job),
+              PublicationLayout.JobCompletionFile
+            )
+            val named = digests.get(job)
+            val matches = fs.exists(manifest) &&
+              named.contains(IdHash.textHash(PublicationIo.readText(fs, manifest)))
+            check(matches, PublicationRefusal.CompletionMismatch, job)
+          }
+      }
+    } yield pairs
+  }
+}

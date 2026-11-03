@@ -1,0 +1,78 @@
+PHASE 4B2 — TARGETED REPAIR OF EXTERNAL REVIEW FINDINGS
+
+Model: Claude Opus
+Effort: High
+
+Act as the ScholarChain orchestrator.
+Explain progress in Vietnamese; write delegated orders in English.
+
+I authorize targeted repairs for EXT-1 and EXT-2 below, followed by relevant
+verification and read-only review. This is not human acceptance of 4B2.
+
+BASE
+Verify main at fcdd3cfd5c7707cbef32b6f2dc4324430a4d194d.
+Reconcile implementation against the final t2 190-path snapshot:
+3162ccef223c04ee2ee67201a5276e8ab3df1c7adaa4cbf8ff53363cc8c50f80
+Report unexpected drift before editing. Preserve accepted 4B1 changes.
+
+EXT-1: FINAL WORK-DIRECTORY BREACH CAN BE IGNORED
+PipelineDriver.runJob checks the watchdog after job execution.
+Completion writing, verification and run finalization occur afterwards.
+execute takes a final sample but derives published solely from stop.isEmpty.
+A breach observed after J08's last check can therefore coexist with success
+and published pairs.
+
+Have test-engineer create a deterministic regression exposing a breach after
+the final job check, during finalization. Do not rely on a sleep race.
+Require BOUND_EXCEEDED, a nonzero result, and refusal through the public pair
+publication gate. Keep a successful control.
+
+Have hadoop-engineer repair the finalization protocol.
+Specify the publication commit point and account for completion/outcome
+metadata within the documented size policy.
+Do not merely change the exit code after leaving an accepted completion.
+Preserve failed physical output; no cleanup is authorized.
+Polling may overshoot, but an observed breach must not be reported as success.
+
+EXT-2: MALFORMED MANIFEST ARRAY MEMBERS ARE SILENTLY DROPPED
+JobCompletionCodec.entries uses collect, silently ignoring non-object items.
+Examples: replace a valid J01 manifest's inputs with [null], or append null
+to its files array while retaining every valid file entry.
+These are schema-invalid manifests, not malformed JSON syntax.
+
+Have test-engineer add independent regression cases for null, primitive and
+mixed array members. Preserve valid empty arrays where the format allows them.
+Have hadoop-engineer reject any invalid member rather than filter it away.
+Review jobDigests for the same filtering pattern and apply consistent
+structural validation to the touched completion formats.
+Do not broaden this into signatures, authentication or a new core contract.
+
+OWNERSHIP
+- hadoop-engineer: modules/hadoop/**.
+- test-engineer: tests/adversarial/hadoop/**.
+- code-reviewer: read-only review.
+- Orchestrator: new evidence under phase-4b2.
+No core/build/ledger/constitution change is planned.
+
+Also correct the stale JOBS.md statement about three input passes to four,
+with accurate deadline coverage. Keep historical reports unchanged.
+F5 remains carried unless a repair makes touching those tests necessary.
+
+VALIDATION
+First retain the exposing test results, then route fixes to the owner.
+Run focused tests, the relevant publication/bounds regressions, the final
+Java 17 offline integrated check, and both bounded sample runs after source
+stabilizes. Use fresh run directories.
+Capture pre/post source snapshots, raw logs and explicit exit files.
+Do not rerun unrelated historical gates or mutation campaigns.
+
+Require read-only code-reviewer verification of both fixes and regressions.
+Retain the earlier APPROVE report; append the new review and dispositions.
+
+No acquisition, cache reads, network, installation, new dependencies, MCP,
+AWS, Terraform, cleanup, staging, commit or push.
+Do not edit hooks or the generated marker by hand.
+G1 and G2 remain open. Do not begin J02–J06 or J09.
+
+Return exact results, finding dispositions and a refreshed bounded review
+archive with its SHA-256. Stop for human review.

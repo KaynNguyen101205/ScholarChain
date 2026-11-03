@@ -1,0 +1,136 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] compiling 1 Scala source to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/classes ...
+[info] done compiling
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+ADVERSARIAL-MEASURE process mode=succeed termination=CLEAN_EXIT exit=Some(0) recorded=0 survivors=0 elapsed=3722ms outcome=SUCCEEDED kill.states=
+ADVERSARIAL-MEASURE process mode=refuse termination=CLEAN_EXIT exit=Some(2) recorded=0 survivors=0 elapsed=1014ms outcome=REFUSED kill.states=
+ADVERSARIAL-MEASURE publication case=missing _SUCCESS gate=Left(MISSING_SUCCESS)
+ADVERSARIAL-MEASURE publication case=missing manifest gate=Left(MISSING_MANIFEST)
+ADVERSARIAL-MEASURE publication case=malformed manifest gate=Left(MALFORMED_MANIFEST)
+ADVERSARIAL-MEASURE publication case=truncated part gate=Left(WRONG_SIZE)
+ADVERSARIAL-MEASURE publication case=same-size change gate=Left(WRONG_HASH)
+ADVERSARIAL-MEASURE publication case=listed part missing gate=Left(MISSING_FILE)
+ADVERSARIAL-MEASURE publication case=extra part gate=Left(UNLISTED_FILE)
+ADVERSARIAL-MEASURE publication case=leftover attempt part gate=Left(UNLISTED_FILE)
+ADVERSARIAL-MEASURE publication case=wrong run ID gate=Left(WRONG_RUN_ID)
+ADVERSARIAL-MEASURE publication case=wrong snapshot gate=Left(WRONG_SNAPSHOT)
+ADVERSARIAL-MEASURE publication case=another job's output gate=Left(WRONG_JOB)
+ADVERSARIAL-MEASURE publication case=another run's manifest gate=Left(WRONG_RUN_ID)
+ADVERSARIAL-MEASURE publication case=hidden non-crc file gate=Left(UNLISTED_FILE)
+ADVERSARIAL-MEASURE process mode=fail termination=CLEAN_EXIT exit=Some(3) recorded=0 survivors=0 elapsed=1892ms outcome=FAILED kill.states=
+ADVERSARIAL-MEASURE publication failed-run detail=EMITTED_PAIR 3 is not the pair budget 4 physicalPairLines=4 success=true j08Gate=Left(MISSING_RUN_COMPLETION) pairsGate=Left(MISSING_RUN_COMPLETION)
+[info] PublicationGateSpec:
+[info] - an untouched copy passes, for each job and for pairs
+[info] - a published output lists its files by named output
+[info] - refused: a missing _SUCCESS
+[info] - refused: a missing manifest
+[info] - refused: an unreadable manifest
+[info] - refused: a truncated part
+[info] - refused: an extra part
+[info] - refused: an extra file of any name, because nothing unlisted is trusted
+[info] - refused: a wrong hash, with the size unchanged
+[info] - refused: a missing listed file
+[info] - refused: a wrong run ID
+[info] - refused: a wrong snapshot and a wrong job
+[info] - refused: pairs with no run completion, though every job's own output is complete
+[info] - refused: J08 output whose job completion is consistent but not the one the run named
+[info] - refused: J08 output asked for outside a run directory's layout
+[info] - refused: an unreadable run completion, a wrong run ID, and a wrong snapshot
+[info] - refused: a run completion that names different job manifests
+[info] - refused: a tampered pair part is refused by the pair gate too
+[info] - a J08 task failure leaves nothing that the gate accepts
+[info] - a failed run keeps its physical pair files, and the gate refuses them
+[info] - a completion file cannot replace an earlier one
+[info] - a job completion renders and reads back
+ADVERSARIAL-MEASURE publication failed-run detail=CoauthorPairExpansionJob ended in state FAILED physicalPairLines=4 success=true j08Gate=Left(MISSING_RUN_COMPLETION) pairsGate=Left(MISSING_RUN_COMPLETION)
+[info] DblpPublicationAdversarialSpec:
+[info] - an intact copy is published, so each refusal below is caused by its one change
+[info] - job output: each partial or tampered state is refused with its own reason
+[info] - measured only: an extra hidden file that is not a checksum sidecar
+[info] - pairs: without a finalized run completion naming these completions, no pair is accepted *** FAILED ***
+[info]   DblpPublicationAdversarialSpec.this.open(consistent, DblpPublicationAdversarialSpec.this.j08, DblpPublicationAdversarialSpec.this.open$default$3, DblpPublicationAdversarialSpec.this.open$default$4).isRight was false the rewritten J08 completion should pass on its own (DblpPublicationAdversarialSpec.scala:251)
+[info] - a run that fails its pair invariant after J08 wrote its files: pairs refused
+[info] - a J08 that wrote its files and then reported failure: pairs refused
+[info] - a J07 that wrote its files and then reported failure: J07 and pairs refused, J08 never runs
+ADVERSARIAL-MEASURE process mode=bound termination=CLEAN_EXIT exit=Some(4) recorded=0 survivors=0 elapsed=2720ms outcome=BOUND_EXCEEDED kill.states=
+ADVERSARIAL-MEASURE process mode=timeout termination=CLEAN_EXIT exit=Some(5) recorded=0 survivors=0 elapsed=2810ms outcome=TIMED_OUT kill.states=KILL_REQUESTED,KILL_ACKNOWLEDGED
+ADVERSARIAL-MEASURE process mode=unconfirmed termination=CLEAN_EXIT exit=Some(6) recorded=0 survivors=0 elapsed=3891ms outcome=TIMED_OUT_KILL_UNCONFIRMED kill.states=KILL_REQUESTED,KILL_UNCONFIRMED
+ADVERSARIAL-MEASURE process mode=stubborn termination=CLEAN_EXIT exit=Some(5) recorded=0 survivors=0 elapsed=5262ms outcome=TIMED_OUT kill.states=KILL_REQUESTED,KILL_ACKNOWLEDGED heartbeat.atDriverReturn=26 heartbeat.later=41
+[info] PipelineBoundsSpec:
+[info] - each outcome has the design's exit code
+[info] - REFUSED: an input above maxInputBytes, before planning, with no job
+[info] - REFUSED: a framing failure, typed, with its offset, and no job exists
+[info] - REFUSED: each planning bound, and an unsupported encoding, compression and entity table
+[info] - REFUSED: an unsupported compression
+[info] - REFUSED: DECOMPRESSED_LIMIT_EXCEEDED on a .gz input
+[info] - REFUSED: existing output, with nothing written, and a new attempt needs a new run ID
+[info] - REFUSED: a snapshot label that is not safe, a missing input, and bad numbers
+[info] - FAILED: a job failure, exit 3, and nothing downstream runs
+[info] - BOUND_EXCEEDED: maxGroupValues, from the J01 reducer, naming the key
+[info] - maxGroupValues itself passes
+[info] - BOUND_EXCEEDED: maxPairsTotal from J07 stats, and J08 is never submitted
+[info] - maxPairsTotal itself passes
+[info] - BOUND_EXCEEDED: maxPairsPerTask, from the J08 mapper, naming the work and team size
+[info] - maxPairsPerTask itself passes
+[info] - BOUND_EXCEEDED: the watchdog requests a kill, with peak and overshoot recorded
+[info] - BOUND_EXCEEDED: a job that ends between polls is caught after it, and not published
+[info] - TIMED_OUT: the deadline passes and the job acknowledges the kill, which is not confirmed
+[info] - TIMED_OUT_KILL_UNCONFIRMED: no acknowledgement within killGrace
+[info] - a kill request that itself fails is unconfirmed, not a crash
+[info] - submission is bounded on its own thread, and the clock started before it
+[info] - a submission that returns after its bound kills the job it started
+[info] - a client failure is FAILED, typed, and not a stack trace
+[info] - a reader that sees the input change after planning fails the run through a signal
+[info] - what a refusal writes: nothing before the run directory, then run-outcome.json alone
+[info] - F2: a record added after planning is a plan mismatch, and nothing is published
+[info] - F2: a same-length change after hashing is caught by the second hash, before publishing
+[info] - F2: a change after J01 has read the input is caught too
+[info] - the submission guard gives the kill to exactly one side, in either order
+[info] - the planning scan runs once: a second getSplits finds the stored plan
+[info] - a refusal from getSplits is typed
+[info] - a plan survives the job configuration, down to a root key with unusual bytes
+ADVERSARIAL-MEASURE process mode=hang termination=TERMINATED_AFTER_TERM exit=Some(143) recorded=0 survivors=0 elapsed=3014ms 
+[info] LocalRunSupervisorSpec:
+[info] - the child class path needs no build change, and holds no sbt jar
+[info] - a clean exit keeps its exit code, and the parent saw the process stop
+[info] - past the limit, SIGTERM ends a child, with no force
+[info] - a child that ignores SIGTERM ends by force, after killGrace
+[info] - a descendant recorded before signalling is confirmed gone, not assumed gone
+[info] - a process that survives SIGKILL is TERMINATION_UNCONFIRMED, after both signals
+[info] - KILL_CONFIRMED needs a kill request and an observed exit, and nothing else gives it
+[info] - a real pipeline runs in a child JVM, and its temporary directory is in the run directory
+[info] - a stubborn mapper: the job's acknowledgement is not confirmation, the parent's exit is
+[info] - a child past the process limit is ended by the parent, and the run stays unpublished
+[info] - arguments: the evidence class, snapshot and base commit have no default
+[info] - a child's JVM writes no performance file to the shared temporary directory
+[info] - F3: a snapshot label that is not path-safe is refused by the harness, with nothing written
+[info] - F3: the supervisor creates no jvm-tmp or log directory outside the target
+[info] - F3: a link inside the target that leads outside it is refused, by its real path
+[info] - run IDs in a child are fixed by the parent
+ADVERSARIAL-MEASURE process mode=ignore-term termination=TERMINATED_AFTER_KILL exit=Some(137) recorded=0 survivors=0 elapsed=5012ms 
+ADVERSARIAL-MEASURE path case=input with a space exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+ADVERSARIAL-MEASURE path case=input with a comma exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+ADVERSARIAL-MEASURE path case=run root with a space exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+ADVERSARIAL-MEASURE path case=run root with a comma exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+[info] DblpProcessAdversarialSpec:
+[info] - a parent observes each outcome's exit code from a real child JVM
+[info] - KILL_CONFIRMED comes only from the parent's observed exit, after tasks outlived the driver
+[info] - the process limit: SIGTERM ends a plain hang, SIGKILL ends a child that blocks SIGTERM
+[info] - a process that cannot be seen to end gives TERMINATION_UNCONFIRMED and KILL_UNCONFIRMED
+[info] - a space or a comma in a run path: run or refused, and nothing outside the run directory
+[info] - an exit with no kill request adds no kill state
+[info] Run completed in 34 seconds, 182 milliseconds.
+[info] Total number of tests run: 83
+[info] Suites: completed 5, aborted 0
+[info] Tests: succeeded 82, failed 1, canceled 0, ignored 0, pending 0
+[info] *** 1 TEST FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.adversarial.hadoop.DblpPublicationAdversarialSpec
+[error] (hadoop / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 42 s, completed Nov 3, 2026, 6:27:43 AM

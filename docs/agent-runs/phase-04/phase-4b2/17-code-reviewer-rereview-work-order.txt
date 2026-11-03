@@ -1,0 +1,37 @@
+WORK ORDER 4B2-REVIEW-2 — re-review of the repairs after review 1
+
+Owner: code-reviewer. You write nothing and run nothing. Return VERDICT: APPROVE or REQUEST_CHANGES.
+Build variant: hadoop (Scala 3, against core). Evidence directory E = docs/agent-runs/phase-04/phase-4b2/.
+
+SCOPE
+The paths that differ between E/gates/r1/r1-check.post.sha256, which you reviewed, and E/gates/t2/t2-check.post.sha256:
+- modules/hadoop/src/main/scala/scholarchain/hadoop/PipelineDriver.scala and PublicationGate.scala
+- modules/hadoop/src/test/scala/scholarchain/hadoop/LocalPipelineRunner.scala, LocalRunSupervisor.scala,
+  LocalRunSupervisorSpec.scala, PipelineBoundsSpec.scala and PublicationGateSpec.scala
+- modules/hadoop/JOBS.md
+- tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/AdversarialPipelineChild.scala and
+  DblpPublicationAdversarialSpec.scala
+Confirm that set from the two snapshot files. Every other path is hash-identical to what you reviewed.
+
+READ
+Your report E/12, the orders E/13 and E/15, reports E/14 and E/16, gates E/gates/{r2,t2,final-runs-2}, raw logs
+E/raw/{r2,t2,final-runs-2}.
+
+DECIDE
+1. F1: does any public entry point still accept pair output without a finalized, matching run completion? Is the change to
+   DblpPublicationAdversarialSpec.scala:251 a correction required by amendment 4, or a weakened test?
+2. F2: are the plan-count and input re-hash checks correct, and do failures publish nothing further?
+3. F3: can the harness still write outside modules/hadoop/target/ before refusing?
+4. F4: are both changed tests deterministic without losing what they prove?
+5. The SubmissionGuard change and the JOBS.md:200 statement: is the race closed or stated exactly?
+6. JOBS.md claims against the code.
+7. t2 as the final integrated check, with its recorded exit status, and the cited runs in final-runs-2.
+8. Across both review rounds, does any blocking finding remain open for the complete 4B2 delta? If none, return APPROVE.
+
+KNOWN, DO NOT REPORT AS NEW
+The residues for the human, the stray .pyc, DOI_CONTRACT_INVALID reachability, the extra planning read, the Spark gap, and
+test-engineer's note that other 2 s to 5 s deadline tests remain in the same timing class but passed.
+
+REPORT
+docs/agents.md contract with VERDICT, and verified findings only: severity, file and line, concrete failure input, expected
+impact and owning agent.

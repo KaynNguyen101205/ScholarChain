@@ -11,6 +11,11 @@ by the generator below, and was not re-verified against ORCID's website.
   unknown keys; this README and the filename carry the label instead.
 - `id-vectors.synthetic.json`: the preimage (as text and as hex), the SHA-256, and the resulting ID
   for each stable-ID formula, plus the framing rules in `scholarchain.domain.IdHash`.
+- `text-normalization-v1.synthetic.golden.json`: input and output pairs for
+  `scholarchain.domain.TextNormalization`. It is not codec output, so it carries a `synthetic` field,
+  and every non-ASCII character is a JSON `\u` escape. A null `output` means a Left. A separate Python
+  program computed the outputs with `unicodedata` NFC and `str.lower`. Changing this file needs a new
+  version label, not a record schema version.
 
 The values were produced by a Python program that shares no code with the Scala implementation. It
 frames each field as `<utf8 byte length>:<utf8 bytes>,`, starting with the domain tag and the scheme

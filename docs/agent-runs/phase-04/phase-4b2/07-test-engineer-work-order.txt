@@ -1,0 +1,61 @@
+WORK ORDER 4B2-TEST-1 — independent adversarial and integration tests for the DBLP slice
+
+Owner: test-engineer.
+Base: the tree after 4B2-HADOOP-2. Its hashes are in gates/h2/ of this evidence directory.
+
+BUILD VARIANT AND COMPATIBILITY
+tests/adversarial/hadoop compiles into the existing `hadoop` Test configuration: Scala 3, against core. No project or
+dependency changes. core212 is not reachable from these tests.
+
+SCOPE
+tests/adversarial/hadoop/** only. tests/contracts/** only if a contract-level test is truly needed. Do not edit production code
+or module-local tests in modules/hadoop. Leave every exposing failure in place and name its owner.
+HadoopTestWiringSpec lists the files in its own source tree, so update that list for every file you add.
+Also fix L1, the stale header comment in SpikeScratchContainmentSpec.scala line 13, recorded in phase-4b1/21.
+
+INDEPENDENCE
+Derive every expectation from the specification and from hand computation, never from running the code under test.
+Specification, in precedence order: 00-work-order.txt (rulings R1 to R4 and amendments 1 to 8), 04-design-addendum-1.md,
+01-frozen-design.md. Use the public API listed in 06-hadoop-engineer-report-2.md. Read implementation bodies only to
+find signatures, and disclose anything more you read.
+
+REQUIRED COVERAGE, ON REAL JOBS WHERE A JOB IS INVOLVED
+1. Framing: malformed and truncated XML; look-alike record tags inside comments, CDATA, PIs, quoted attributes and the
+   DOCTYPE; unknown top-level elements; every R1 unsupported type counted; text in the root; content after the root;
+   records near and across split boundaries over a split-size matrix, with each record exactly once.
+2. Entities: an external entity, a parameter entity, a nested reference, markup in a value; a record-level DOCTYPE; an
+   unresolved entity; the reference bound. Prove external resolution is not attempted.
+3. gzip, from addendum 1: trailing garbage after a complete document, concatenated members, a truncated stream, and a .gz
+   name on plain bytes. Measure the behavior. If trailing bytes after a complete document pass unnoticed, that is a defect
+   for hadoop-engineer.
+4. Fields: R2 (trailing digits kept, no suffix); R3 (each work outcome, deduplication across wrappers and letter case,
+   and the partition invariant); duplicate keys with equal and differing content; Unicode and confusable names.
+5. Pairs and teams: teams of 0, 1, 2, 3, 5 and a giant synthetic team, with counts derived by hand; a giant team beyond
+   maxPairsTotal and beyond maxPairsPerTask, with no published pair output in either case.
+6. Publication: a downstream reader through PublicationGate rejects every partial or failed state you can construct,
+   including physical pair files after a failed run.
+7. Bounds and outcomes: each outcome type with its exit code; a deadline that includes submission; the watchdog with
+   peak and overshoot recorded, not assumed to be zero; the four kill states, with KILL_CONFIRMED only from an observed
+   child-process exit.
+8. Repeatability classes from the draft, independently of the module tests.
+9. Real-job scratch containment, and a before and after listing of /tmp/hadoop and of the shared temp names around your
+   own gate.
+10. The two tracked inputs through the public driver, checked against design section 13 and your own counts of the files.
+
+NO MUTATION RUNS. No scratch copy of the repository. Every job writes only under modules/hadoop/target/.
+
+GATES (repository root, one sbt at a time, Java 17, through the offline wrapper)
+  G=docs/agent-runs/phase-04/phase-4b2/tools/gate-hash.sh; O=modules/hadoop/target/gate-hashes-4b2
+  bash $G $O t1-check pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > modules/hadoop/target/t1-check.out.txt 2>&1
+  bash $G $O t1-check post
+Develop with focused hadoop/testOnly. Keep raw logs under modules/hadoop/target/t1-logs/. The pin to 4B1 will now differ
+for HadoopTestWiringSpec and SpikeScratchContainmentSpec; report that list exactly.
+
+RESTRICTIONS
+No network, installation, dependency, ledger key, datasets/cache/** read, AWS, Terraform, MCP, staging, commit, push or
+cleanup. Delete nothing that exists. Do not touch /tmp/hadoop or the stray .pyc. Do not claim Phase 4 completion.
+
+REPORT
+docs/agents.md contract, with exact pass and fail counts per suite and per command, each failure with its owner, the gzip
+measurements, residual risks, rules without a test, and the hash and pin results.

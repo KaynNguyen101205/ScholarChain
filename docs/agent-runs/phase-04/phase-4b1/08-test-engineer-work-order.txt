@@ -1,0 +1,127 @@
+WORK ORDER 4B1-TEST-1 — independent normalization and Hadoop execution tests
+
+Owner: test-engineer.
+Base: main at fcdd3cfd5c7707cbef32b6f2dc4324430a4d194d, plus the uncommitted 4B1 domain, build and hadoop
+deltas. Do not touch those deltas.
+
+BUILD VARIANT AND COMPATIBILITY
+tests/contracts is the contractTests project: Scala 3, depending on `core`, test only.
+tests/adversarial/hadoop compiles into the existing `hadoop` project's Test configuration: Scala 3,
+against `core`. Do not add a project or dependency. The Scala 2.12 variant core212 is not reachable from
+these tests and is covered by the module's shared spec; state that limit in your report.
+
+SCOPE
+Write only:
+- tests/contracts/src/test/scala/scholarchain/contracts/TextNormalizationContractSpec.scala (new)
+- tests/contracts/src/test/resources/contracts/text-normalization-vectors.independent.json (new, optional)
+- tests/contracts/tools/gen_text_normalization_vectors.py (new, optional)
+- tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/** (new)
+- tests/adversarial/hadoop/src/test/resources/** only if truly needed
+Do not edit production code, module-local tests or any file outside this list. If a test exposes a defect,
+leave it failing and name the owning agent. Do not weaken a test to make it pass.
+
+INDEPENDENCE
+Test against the rules below, not against implementation-derived expectations. Do not copy expected values
+from TextNormalization.scala, TextNormalizationSpec.scala or the module golden file, and do not reuse the
+module's test helpers or read that golden file. Do not use the output of the code under test as an
+expectation. If you use vectors, generate them with a separate Python program using only the standard
+library, store it at the path above, and support --check as tests/contracts/tools/gen_id_vectors.py does.
+Inputs are synthetic. Read only the public signatures you need:
+
+  scholarchain.domain.TextNormalization: Version, isWhitespace(Int), canonical(String), folded(String),
+    lexicalDoi(String)
+  scholarchain.domain.LexicalDoi: original, normalized, wrapper, hasDoiShape
+  scholarchain.domain.DoiWrapper: HttpsDoiOrg, HttpDoiOrg, HttpsDxDoiOrg, HttpDxDoiOrg, DoiScheme, values
+  scholarchain.hadoop.spike.LocalJobSpike: run, verify, comparison, runVerified, main, targetRoot, outputDir,
+    InputLines, DefaultDeadline; SpikeOutcome, SpikeCheck, SpikeRefused, SpikeVerificationFailed
+
+STATED RULES, version text-normalization-v1
+Failures are Left values, no input throws, and an error message does not echo the raw input.
+
+Whitespace predicate: true for exactly these 25 code points: U+0009..U+000D, U+0020, U+0085, U+00A0, U+1680,
+U+2000..U+200A, U+2028, U+2029, U+202F, U+205F, U+3000. False for every other code point, explicitly
+including U+001C..U+001F, U+200B, U+200C, U+200D, U+FEFF and U+00AD.
+
+canonical(raw): null is a Left. An unpaired surrogate is a Left. Otherwise apply NFC; remove leading and
+trailing whitespace by the predicate; replace each internal whitespace run with one U+0020. If the result is
+blank under the existing Text.isBlank, it is a Left. Case is unchanged.
+
+folded(raw): canonical, then toLowerCase(Locale.ROOT), then NFC. Applying folded to a Right value returns the
+same value.
+
+Semantic limits: no accent removal, transliteration, NFKC, NFKD, punctuation removal or confusable mapping.
+Latin, Cyrillic and Greek look-alikes stay distinct, full-width letters stay distinct from ASCII, ligatures
+stay ligatures. NFC singletons apply because NFC requires them. Results do not depend on the JVM default
+locale. Repeated calls return equal results.
+
+lexicalDoi(raw), one string to one result:
+1. null or unpaired surrogate: Left.
+2. NFC, then trim with the same predicate. `original` keeps the exact input, untrimmed.
+3. If the trimmed value is not a Text.isToken: Left. This covers internal whitespace, control characters and
+   a value above Limits.MaxTokenLength.
+4. Remove at most one wrapper from the start, comparing ASCII letters case-insensitively only, from exactly:
+   https://doi.org/  http://doi.org/  https://dx.doi.org/  http://dx.doi.org/  doi:
+   There is no recursive unwrapping, and non-ASCII look-alike letters do not match a wrapper.
+5. toLowerCase(Locale.ROOT), then NFC.
+6. An empty result is a Left.
+7. No percent decoding and no removal of trailing punctuation, query or fragment.
+8. hasDoiShape is true exactly when normalized starts with "10.", has at least one character before the first
+   "/" after that prefix, and has at least one character after that "/". It is a lexical flag. A landing-page
+   URL returns Right, with no wrapper and hasDoiShape false.
+9. No API accepts several DOI values or picks one. A string holding two DOIs separated by whitespace is a Left.
+
+REQUIRED NORMALIZATION COVERAGE
+NFC-equivalent strings, including composed and decomposed forms that must become equal, and reordering of
+combining marks. Every whitespace boundary: each of the 25 code points at the start, middle and end, the
+listed non-whitespace code points staying in place, mixed runs, and U+2000/U+2001 NFC singletons. Blank-only
+inputs including U+001C. Locale-sensitive cases: U+0049, U+0130, U+0131, final and non-final Greek sigma,
+U+1E9E, U+00DF. Prove independence from a Turkish default locale without racing parallel suites: do not call
+Locale.setDefault in the shared JVM, because contractTests runs suites in parallel. A child JVM is one
+acceptable way. Accents and confusables staying distinguishable. Null and invalid inputs not throwing.
+Deterministic repeat calls. Idempotence of folded on a sampled set. Each DOI rule above, including every
+wrapper, mixed-case wrappers, single unwrapping, doi: inside a URL, percent escapes, a trailing period, a
+query, an empty value after a wrapper, the token length limit, and shape boundaries such as "10./x" and
+"10.1/".
+
+REQUIRED HADOOP COVERAGE (tests/adversarial/hadoop)
+Package scholarchain.adversarial.hadoop. Use real jobs, not assertions on configuration.
+1. The actual LocalJobRunner result, through LocalJobSpike.run and through verify, compared with values you
+   derive by hand from the stated input: 3 map input records, 7 map output records, 4 reduce groups, 7 reduce
+   input records, 4 reduce output records, 2 finished reduce tasks, part-r-00000 = alpha<TAB>3 and beta<TAB>2,
+   part-r-00001 = omega<TAB>1 and zeta<TAB>1, _SUCCESS present.
+2. An independent job in your own package that does not use the spike's mapper, partitioner, reducer or
+   runner: a different small synthetic input and a different computation, submitted directly with
+   org.apache.hadoop.mapreduce.Job in local mode with 2 reducers, expected output derived by hand. It must
+   write only under a fresh directory below modules/hadoop/target/, including the Hadoop temporary paths.
+3. Test discovery through the new wiring: a test that proves it was compiled from this tree, for example by
+   confirming the tests/adversarial/hadoop source file exists and that the class is in the hadoop Test output.
+   Report sbt's own listing as well (gate 3 below).
+4. Failure paths: a job that fails through a throwing mapper must not verify as success; incorrect output must
+   produce mismatches and must make runVerified throw; a hanging mapper must hit a short deadline. Add a test
+   that mutates the output of a successful outcome and confirms verify detects it, so a verifier that always
+   passes would be caught. Refusals: an existing output path, and a work directory outside the target.
+
+Suites in the hadoop project run in parallel in one JVM, unforked. Fresh directories must be unique per test.
+Use one short deadline only where needed. If parallel jobs interfere or a JVM or classloading problem appears,
+report the exact failure with build-engineer as owner. Do not add settings yourself.
+Directories under modules/hadoop/target/ are never deleted by tests.
+
+GATES (repository root, one sbt at a time, Java 17, verified offline wrapper)
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh <sbt args>
+If an artifact is missing, report the coordinates and stop. Do not download.
+1. "contractTests/testOnly scholarchain.contracts.TextNormalizationContractSpec"
+2. "hadoop/testOnly scholarchain.adversarial.hadoop.*"
+3. "show hadoop/Test/definedTestNames" "show hadoop/Test/unmanagedSources"
+4. check
+If you add the Python generator, run it with python3 -I and --check. Keep raw outputs under
+modules/hadoop/target/test-engineer-logs/ for the orchestrator to archive. Do not repeat a successful gate
+without a change that justifies it.
+
+REPOSITORY RULES
+No network, installation, new dependency or ledger key. No datasets/cache/** read. No AWS, Terraform or MCP.
+No staging, commit, push or cleanup. Do not edit hooks or .claude/.last-test-run. Do not claim Phase 4
+completion. If the Stop hook reports the known mtime-only block, do not rerun sbt for it; say so in your report.
+
+REPORT
+Use the docs/agents.md report contract, and add exact pass and fail counts for each command, each failure with
+its owning agent, residual risks, and the rules that have no test.

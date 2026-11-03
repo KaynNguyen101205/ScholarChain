@@ -1,0 +1,62 @@
+WORK ORDER 4B1-BUILD-1 — wire independent Hadoop tests into the hadoop Test configuration
+
+Owner: build-engineer.
+Base: main at fcdd3cfd5c7707cbef32b6f2dc4324430a4d194d, plus the uncommitted 4B1-DOMAIN-1 delta. Do not
+touch that delta.
+Human authority: 00-work-order.txt, decision D3, option B.
+
+BUILD VARIANT AND COMPATIBILITY
+Targets the `hadoop` sbt project only: Scala 3, depending on `core`. core, core212 and sparkAnalytics
+must stay unchanged. Do not introduce a Hadoop-to-entityResolution dependency.
+
+SCOPE
+Write only build.sbt. .scalafmt.conf or project/* may change only if inspection proves it necessary;
+report why first in your report. Add no sbt project. Do not change any module dependency, the
+ScalaBoundary ratified-project table, the Provided-organization table, requiredTestProjects, or the
+ledger. If the wiring would need any of those, stop that part and report the exact reason: it would be a
+constitutional change.
+
+REQUIRED CHANGE
+In the existing `hadoop` project, add to the Test configuration:
+- Test / unmanagedSourceDirectories: <repository root>/tests/adversarial/hadoop/src/test/scala
+- Test / unmanagedResourceDirectories: <repository root>/tests/adversarial/hadoop/src/test/resources
+Use a root-relative path built from (ThisBuild / baseDirectory), as coreRoots does. Use `+=`: keep the
+module's own src/test roots. The tests/adversarial/hadoop tree does not exist yet. test-engineer creates
+it later, and a missing directory must not fail the build. You must not create files under tests/**.
+
+Do not add Test / fork or any JVM option in this work order. Those are added only in a later work order,
+after the Hadoop spike shows a concrete failure. Do not copy sparkTestJvmOptions.
+
+CHECKS TO PERFORM AND REPORT
+All from the repository root, one sbt at a time, through the verified offline wrapper on Java 17:
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh <sbt args>
+If an artifact is missing, report the coordinates and stop. Do not download.
+
+1. Wiring: show hadoop/Test/unmanagedSourceDirectories and show hadoop/Test/unmanagedResourceDirectories.
+   Each new root must appear exactly once, and the existing roots must remain.
+2. Formatting dialect: .scalafmt.conf defaults to scala3, and no fileOverride matches this path. Confirm
+   this by reading the file, including the two glob overrides and the project regex, and say whether a
+   change is needed. Expected: none. Confirm whether scalafmtCheckAll will cover the new root through the
+   hadoop project's Test sources; state how you confirmed it.
+3. Module graph: compare the output of checkScalaBoundary before your change is not required; run it after
+   the change and report the line "checkScalaBoundary: 9 projects, 27 classpaths, clean" or the failure.
+   Confirm with git diff that project/ScalaBoundary.scala is unchanged.
+4. Production packaging: run hadoop/assembly and list the assembled jar. State the jar path and confirm no
+   entry from the Test configuration is present. Report the entry count and the result of searching
+   for scalatest, the compat test class, and any path under scholarchain/adversarial. Note that no
+   adversarial class exists yet; the orchestrator repeats the listing after test-engineer delivers.
+5. Gate: check.
+
+Discovery of real tests through this wiring cannot be shown yet, because no test exists in the new root.
+Do not fake it. Report that gap as open, for the orchestrator to verify after test-engineer delivers.
+
+REPOSITORY RULES
+No network, installation, new dependency or ledger key. No datasets/cache/** read. No AWS, Terraform or
+MCP. No staging, commit, push or cleanup. Do not edit hooks or .claude/.last-test-run. Do not claim
+Phase 4 completion. If the Stop hook reports the known mtime-only block on build.sbt or
+project/versions.properties, do not rerun sbt for it; say so in your report. Your own build.sbt edit
+needs the check gate regardless.
+
+REPORT
+Use the docs/agents.md report contract and add the module graph and any Scala 3, Scala 2.12, Hadoop or
+Spark compatibility risk.

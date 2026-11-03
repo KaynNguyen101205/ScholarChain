@@ -1,0 +1,28 @@
+REVIEW REPAIR WORK ORDER 4B1-TEST-2 — close finding F1
+
+Owner: test-engineer.
+Build variant: tests/adversarial/hadoop compiles into the existing `hadoop` project's Test configuration,
+Scala 3, against core. No project or dependency changes.
+
+Scope: tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/** only. Do not edit production
+code, module-local tests, or any file under tests/contracts.
+
+Finding F1 (13-code-reviewer-report-01-request-changes.md): no test proves that a real spike job keeps its
+Hadoop scratch paths inside its work directory. Deleting the hadoop.tmp.dir, mapreduce.cluster.local.dir,
+mapreduce.jobtracker.staging.root.dir and mapreduce.cluster.temp.dir settings would still pass every test.
+
+Required: add a test that runs a real job through LocalJobSpike.run in a fresh work directory and fails if the
+job's scratch files leave it. After a successful run, assert from the filesystem that Hadoop's local and staging
+scratch directories exist below the work directory, under hadoop-tmp/local and hadoop-tmp/staging, and that the
+local directory holds this job's attempt material. Do not assert on configuration values alone. The test must
+fail for the mutation in F1.
+
+State what the test does not catch. In particular, hadoop.tmp.dir and mapreduce.cluster.temp.dir may leave no
+observable file in this job. Do not write a vacuous assertion for them; report that limit instead.
+
+Gates, through ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh, one sbt at a time:
+1. "hadoop/testOnly scholarchain.adversarial.hadoop.*"
+2. check
+Keep raw output and exit status in modules/hadoop/target/test-engineer-logs-r2/. The check run is the
+integrated check of the final tree. Report its markTestRun lines exactly. Run no script that imports the
+Python generator. Use the docs/agents.md report contract, with exact pass and fail counts.

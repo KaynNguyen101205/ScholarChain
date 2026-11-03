@@ -1,0 +1,27 @@
+WORK ORDER 4B2-EXT-TEST-2 — harden the EXT-1 trigger's settle order
+
+Owner: test-engineer.
+Build variant: tests/adversarial/hadoop in the existing hadoop Test configuration, Scala 3, against core.
+Scope: tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpFinalizationBreachAdversarialSpec.scala
+only.
+Evidence: ext/05-hadoop-engineer-repair-report.md (x2-check failure and its cause), raw logs in ext/raw/x2/.
+
+Observed: FillBeforeFinalCheckControl (lines 50-58) walks the run directory, then checks the Hadoop scratch for regular
+files. If the local runner's post-completion cleanup deletes scratch between the last walk and that check, the loop exits
+with a total that still counts the deleted files, and the filler is too small. hadoop-engineer's own test with the same
+order failed this way in x2-check. Your test would fail loudly, not pass silently, but it is a known flake.
+
+Required: make the settle condition race-free in that order, with no sleep. For example, require an empty scratch, then two
+consecutive agreeing walks, then an empty scratch again, and start over if any step fails. Keep everything the tests prove:
+the breach case and the control, the measured sizes, and assertTriggerHeld. Do not weaken an assertion.
+
+GATE (repository root, one sbt at a time, Java 17, offline wrapper)
+Focused first: DblpFinalizationBreachAdversarialSpec. Then the integrated check of the final tree:
+  G=docs/agent-runs/phase-04/phase-4b2/tools/gate-hash.sh; O=modules/hadoop/target/gate-hashes-4b2
+  bash $G $O x3-check pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > modules/hadoop/target/x3-check.out.txt 2>&1; echo "exit=$?" > modules/hadoop/target/x3-check.exit.txt
+  bash $G $O x3-check post
+Logs in modules/hadoop/target/x3-logs/. List the repository root and /tmp/hadoop before and after. Delete nothing.
+
+REPORT
+docs/agents.md contract with exact counts, the measured sizes, exit status, markTestRun lines and the hash result.

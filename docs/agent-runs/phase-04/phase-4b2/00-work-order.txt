@@ -1,0 +1,138 @@
+PHASE 4B2 — ISSUE DBLP LOCAL VERTICAL SLICE WITH AMENDMENTS
+
+Model: Claude Opus
+Effort: High
+
+Act as the ScholarChain Claude Code orchestrator.
+Explain progress and findings in Vietnamese. Write delegated orders in English.
+
+I authorize implementation of the existing draft:
+docs/agent-runs/phase-04/phase-4b1/25-proposed-4b2-work-order.txt
+with the rulings and amendments below. These amendments take precedence.
+Read the complete draft and authoritative repository instructions before work.
+
+Phase 4B1 has been human-accepted. Do not reopen it merely because its
+implementation is uncommitted. Preserve its accepted limitations.
+
+ISSUING RULINGS
+
+P1: Use the uncommitted 4B1 tree on main at:
+fcdd3cfd5c7707cbef32b6f2dc4324430a4d194d
+Before editing, verify all 19 implementation files against inventory 08,
+inspect the implementation path set for extra changes, and read 24-human-gate.md.
+Report unexpected drift before proceeding. Do not fetch, stage or commit.
+
+R1: Accept inproceedings only. Article and all other known DBLP record types
+are counted UNSUPPORTED_RECORD_TYPE rejects. Unknown top-level elements
+are counted UNKNOWN_TOP_LEVEL_ELEMENT rejects. G1 remains open.
+
+R2: No homonym-suffix extraction. Preserve rawName; use the existing folded
+normalization for normalizedName, including any trailing digits.
+
+R3: Hadoop owns source-field assembly using the existing core API.
+Inspect every relevant ee/url value using lexicalDoi. Preserve source URLs
+according to the existing contract. A lexical result is not verified identity
+or evidence of DOI registration.
+
+Populate WorkRecord.doi only if there is exactly one distinct normalized
+value with hasDoiShape=true and that value passes the existing target
+contract validation. Deduplicate equivalent lexical values before counting.
+For multiple distinct shaped values, leave doi absent and count MULTI_DOI_WORK.
+If the sole shaped value exceeds the token limit, leave doi absent and count
+DOI_ABOVE_TOKEN_LIMIT. Never choose the first value or silently discard
+source evidence. Define and test other lexical failure counters explicitly.
+Do not change text-normalization-v1.
+
+R4: Authorize the draft's numerical bounds for bounded local testing only.
+They remain unevaluated for corpus or cloud use.
+
+REQUIRED DESIGN AMENDMENTS
+
+1. Separate record limits from run limits.
+maxRecordBytes is a record rejection condition when safe recovery is possible.
+Input, pair-budget, work-directory and runtime limits are run-level conditions.
+Resolve all contradictory failure rules before implementation.
+
+2. Define XML framing and recovery precisely.
+Record ownership follows the start tag's first byte.
+Do not mistake comments, CDATA, processing instructions, quoted attributes
+or DTD content for top-level record boundaries.
+Bound scanning and buffering. Oversize input must not cause unbounded
+accumulation. If safe resynchronization is impossible, fail explicitly
+instead of silently skipping uncertain content.
+Specify compressed-input offset semantics separately.
+Use no cache DTD and fetch nothing.
+
+3. Define local entity handling explicitly.
+The synthetic DTD is test-only evidence, never upstream-shape evidence.
+Reject record-level DOCTYPE. Specify how document-level declarations and
+allowlisted entities reach a per-record parser without external resolution.
+Bound entity expansion and nesting. Test rejected external resolution.
+
+4. Define all-or-nothing as publication semantics.
+A failed run may retain temporary or partial physical files.
+Consumers must reject pair output unless the job succeeded and the matching
+completion manifest was finalized.
+Never claim that no physical pair file can exist after a failed job.
+Test that partial output is not accepted downstream.
+No cleanup is authorized.
+
+5. Verify execution enforcement before claiming it.
+Inspect the existing offline wrapper. SBT_TIMEOUT alone is not proof that
+every child process or task terminates.
+Bound submission as well as execution. Specify watchdog polling and possible
+overshoot. Distinguish kill requested, kill confirmed, and kill unconfirmed.
+For the local harness, establish and test process termination behavior with
+an appropriate isolated process boundary using existing dependencies.
+Keep implementation within repository-defined ownership.
+Do not silently edit the preserved 4B1 wrapper or create an infra-owned script.
+Route any necessary build change to build-engineer.
+
+6. Preserve existing wire schemas.
+Use existing record provenance fields and run-manifest associations.
+Do not add fields to a versioned record without the domain owner's contract
+work. If a required association cannot be expressed, report the exact gap.
+Keep core/core212 compatibility explicit if core must change.
+
+7. Make deterministic output and accounting precise.
+Use deterministic value ordering inside reducers, not merely stable partitioning.
+Keep path-dependent physical provenance in the run manifest where appropriate;
+record outputs must meet the stated repeatability tests.
+Specify counter units: records, groups, mentions, teams or pairs.
+Use overflow-safe pair arithmetic and include zero-author teams.
+Compute the pair budget from successfully accepted teams.
+Do not silently truncate teams or pairs.
+
+8. Refine the gate hash protocol.
+Pin the accepted 4B1 inventory and track all relevant 4B2 implementation,
+test, resource and build inputs before and after cited gates.
+Exclude evidence and generated artifacts explicitly; do not mistake the
+known stray pyc for an implementation input.
+Record unexpected changes rather than overwriting snapshots.
+Do not edit hooks or the generated test marker.
+
+EXECUTION
+
+Freeze the amended design and owner scopes in new phase-4b2 evidence, then
+proceed with repository-defined agents:
+- hadoop-engineer: parser, jobs, local harness and module tests.
+- test-engineer: independent adversarial and integration tests.
+- domain-engineer/build-engineer: only concrete issues in their owned scopes.
+- code-reviewer: read-only review of the complete 4B2 delta.
+
+Implement J01, J07 and J08, run the separately labelled tracked real and
+synthetic inputs, exercise failure paths and repeatability, repair findings
+through their owners, and perform the final Java 17 offline check and review.
+
+Preserve all restrictions from the draft:
+no acquisition, cache reads, installation, new dependencies, project MCP,
+AWS, Terraform, cloud execution, cleanup, staging, commit or push.
+Keep historical evidence unchanged.
+Do not rerun successful gates without a relevant change or unresolved issue.
+
+Finish with exact observed results, source hashes, counter definitions and
+values, reject/conflict outputs, bound enforcement evidence, reviewer verdict,
+remaining limitations, and the human acceptance package.
+
+Stop after reporting 4B2 for human review.
+Do not claim Phase 4 completion or start J02–J06/J09.

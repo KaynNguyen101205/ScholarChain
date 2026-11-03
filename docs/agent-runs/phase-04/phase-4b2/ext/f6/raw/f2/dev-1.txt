@@ -1,0 +1,46 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] compiling 2 Scala sources to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/classes ...
+[info] done compiling
+[info] compiling 22 Scala sources to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/test-classes ...
+[info] done compiling
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+ADVERSARIAL-MEASURE f6 probe without=DblpExtractJob/output/job-completion.json openPairs=COMPLETION_MISMATCH
+ADVERSARIAL-MEASURE f6 probe without=DblpExtractJob/output/_SUCCESS openPairs=ACCEPTED
+ADVERSARIAL-MEASURE f6 probe without=PublicationTeamJob/output/job-completion.json openPairs=COMPLETION_MISMATCH
+ADVERSARIAL-MEASURE f6 probe without=PublicationTeamJob/output/_SUCCESS openPairs=ACCEPTED
+ADVERSARIAL-MEASURE f6 probe without=CoauthorPairExpansionJob/output/_SUCCESS openPairs=MISSING_SUCCESS
+[info] FinalizationProtocolSpec:
+[info] - a breach that only the outcome file would cause is refused before the commit
+[info] - a breach by the completions themselves is seen by the final sample, with no commit
+[info] - a success accounts for every byte, the outcome file included, and reports it exactly
+[info] - a commit refuses to replace a run completion, and a revoke renames it aside
+[info] PostCommitWithdrawalSpec:
+[info] - a gate refusal after the commit revokes before returning, keeping every byte
+[info] - an exception writing run-outcome.json after the commit is caught, and revokes
+[info] - a revocation that cannot happen is reported, with the publication truthfully in place
+[info] - a failure before any commit with an unwritable outcome returns, and claims no publication
+[info] - control: a successful run commits, reports COMMITTED, and publishes as before
+[info] - writeAtomically refuses an existing target before writing anything
+ADVERSARIAL-MEASURE f6 case=gate-after-commit placed=Vector(moved DblpExtractJob/output/job-completion.json) removed=Vector(restored DblpExtractJob/output/job-completion.json) result=FAILED exit=3 pairsPublished=false detail=the finished run did not pass the gate: COMPLETION_MISMATCH; publication was revoked: run-completion.json was renamed to file:/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/f6-gate-after-commit-ddfafc94-7438-4b73-b2a9-516a1bee69db/runs/snapshot=adv-synthetic/run=run-0cc35b59cb8802f2fad14b551dc52310/_run-completion.json.revoked, and the pair gate now refuses the run runCompletionState=Some(REVOKED) completionFiles=Vector((_run-completion.json.revoked,520,e9e74053c472c5754c72d92a9fda27229bd84d1850c646864a0938c7cd821996)) outputsAtInjection=28 changedOrMissing=List() freshOpenPairs=MISSING_RUN_COMPLETION freshOpenJ08=MISSING_RUN_COMPLETION child.exit=Some(3) child.printedExit=Some(3) child.freshOpenPairs=MISSING_RUN_COMPLETION
+ADVERSARIAL-MEASURE f6 case=outcome-write placed=Vector(directory at run-outcome.json) removed=Vector(moved the run-outcome.json blocker aside) result=FAILED exit=3 pairsPublished=false detail=run-outcome.json could not be written after the commit: IOException; publication was revoked: run-completion.json was renamed to file:/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/f6-outcome-write-3c0c0319-5dc0-4036-89cd-c5c11ae3e62a/runs/snapshot=adv-synthetic/run=run-35f840aaf66e48eb51e138ee58554eab/_run-completion.json.revoked, and the pair gate now refuses the run; run-outcome.json could not be written: IOException runCompletionState=None completionFiles=Vector((_run-completion.json.revoked,520,71ebdb7ce4cb4ff23cbebcc81ef3f9dff522b030a83918598a47cc1f2ca33883)) outputsAtInjection=28 changedOrMissing=List() freshOpenPairs=MISSING_RUN_COMPLETION freshOpenJ08=MISSING_RUN_COMPLETION child.exit=Some(3) child.printedExit=Some(3) child.freshOpenPairs=MISSING_RUN_COMPLETION
+ADVERSARIAL-MEASURE f6 case=revocation-blocked placed=Vector(moved DblpExtractJob/output/job-completion.json, directory at _run-completion.json.revoked) removed=Vector(restored DblpExtractJob/output/job-completion.json) result=FAILED exit=3 pairsPublished=true detail=the finished run did not pass the gate: COMPLETION_MISMATCH; revocation failed: run-completion.json is still committed, so the pair gate may accept this failed run's pairs runCompletionState=Some(REVOCATION_FAILED) completionFiles=Vector((run-completion.json,520,01cacfb9351788c8151102cc7c8e8d4d2a7b6b90a3bc76799d3a76a05c8b4894)) outputsAtInjection=28 changedOrMissing=List() freshOpenPairs=ACCEPTED freshOpenJ08=ACCEPTED child.exit=Some(3) child.printedExit=Some(3) child.freshOpenPairs=ACCEPTED
+ADVERSARIAL-MEASURE f6 case=revocation-blocked freshOpenPairs=ACCEPTED freshOpenJ08=ACCEPTED
+ADVERSARIAL-MEASURE f6 case=no-fault placed=Vector() removed=Vector() result=SUCCEEDED exit=0 pairsPublished=true detail= runCompletionState=Some(COMMITTED) completionFiles=Vector((run-completion.json,520,5e9e85c3b9cc9adccb86cce7f841c9fa48dd70d7067a49837f33d7f29213cadd)) outputsAtInjection=28 changedOrMissing=List() freshOpenPairs=ACCEPTED freshOpenJ08=ACCEPTED child.exit=Some(0) child.printedExit=Some(0) child.freshOpenPairs=ACCEPTED
+[info] DblpPostCommitFailureAdversarialSpec:
+[info] - measured only: which artifacts a fresh openPairs re-verifies, on copies of a finished run
+[info] - case 1: a transient gate failure after the commit leaves no acceptable pairs once removed
+[info] - case 2: an exception writing run-outcome.json after the commit does not leak or publish
+[info] - case 3: a revocation that cannot happen is reported as such, and nothing claims rejection
+[info] - case 4: control: the same machinery with no fault succeeds and its pairs are accepted
+[info] Run completed in 27 seconds, 812 milliseconds.
+[info] Total number of tests run: 15
+[info] Suites: completed 3, aborted 0
+[info] Tests: succeeded 15, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 59 s, completed Nov 3, 2026, 1:49:30 PM

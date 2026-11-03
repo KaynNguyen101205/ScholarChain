@@ -159,7 +159,14 @@ lazy val hadoop = project
     libraryDependencies ++= Seq(
       "org.apache.hadoop" % "hadoop-client-api" % ledger.value("hadoop") % Provided,
       "org.apache.hadoop" % "hadoop-client-runtime" % ledger.value("hadoop") % Provided
-    )
+    ),
+    // Independent Hadoop tests compile here against this project's Test classpath, so they need no
+    // sbt project of their own. They stay out of the job jar, which reads the Runtime classpath.
+    // sbt skips a root that does not exist.
+    Test / unmanagedSourceDirectories +=
+      (ThisBuild / baseDirectory).value / "tests/adversarial/hadoop/src/test/scala",
+    Test / unmanagedResourceDirectories +=
+      (ThisBuild / baseDirectory).value / "tests/adversarial/hadoop/src/test/resources"
   )
 
 lazy val entityResolution = project

@@ -1,0 +1,83 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] compiling 2 Scala sources to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/test-classes ...
+[info] done compiling
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[info] HadoopTestWiringSpec:
+[info] - this source file exists in tests/adversarial/hadoop and declares this class
+[info] - this class was loaded from the hadoop project's Test output
+[info] - this class shares its Test output with the module's own spike classes
+[info] - the compiled TASTy of every class here names a source under tests/adversarial/hadoop
+[info] - every source file in this tree has a compiled class beside the others
+[info] - the sources are discovered once: this package has no copy under modules/hadoop/src
+[info] - no adversarial class reaches the hadoop project's main output
+[info] - the target derived here equals the one the spike derives
+ADVERSARIAL-MEASURE process mode=succeed termination=CLEAN_EXIT exit=Some(0) recorded=0 survivors=0 elapsed=3406ms outcome=SUCCEEDED kill.states=
+ADVERSARIAL-MEASURE process mode=refuse termination=CLEAN_EXIT exit=Some(2) recorded=0 survivors=0 elapsed=957ms outcome=REFUSED kill.states=
+ADVERSARIAL-MEASURE publication case=missing _SUCCESS gate=Left(MISSING_SUCCESS)
+ADVERSARIAL-MEASURE publication case=missing manifest gate=Left(MISSING_MANIFEST)
+ADVERSARIAL-MEASURE publication case=malformed manifest gate=Left(MALFORMED_MANIFEST)
+ADVERSARIAL-MEASURE publication case=truncated part gate=Left(WRONG_SIZE)
+ADVERSARIAL-MEASURE publication case=same-size change gate=Left(WRONG_HASH)
+ADVERSARIAL-MEASURE publication case=listed part missing gate=Left(MISSING_FILE)
+ADVERSARIAL-MEASURE publication case=extra part gate=Left(UNLISTED_FILE)
+ADVERSARIAL-MEASURE publication case=leftover attempt part gate=Left(UNLISTED_FILE)
+ADVERSARIAL-MEASURE publication case=wrong run ID gate=Left(WRONG_RUN_ID)
+ADVERSARIAL-MEASURE publication case=wrong snapshot gate=Left(WRONG_SNAPSHOT)
+ADVERSARIAL-MEASURE publication case=another job's output gate=Left(WRONG_JOB)
+ADVERSARIAL-MEASURE publication case=another run's manifest gate=Left(WRONG_RUN_ID)
+ADVERSARIAL-MEASURE publication case=hidden non-crc file gate=Left(UNLISTED_FILE)
+ADVERSARIAL-MEASURE publication pairs case=pair files and _SUCCESS, no run completion gate=Left(MISSING_RUN_COMPLETION)
+ADVERSARIAL-MEASURE publication pairs case=run completion only under a temporary name gate=Left(MISSING_RUN_COMPLETION)
+ADVERSARIAL-MEASURE publication pairs case=malformed run completion gate=Left(MALFORMED_RUN_COMPLETION)
+ADVERSARIAL-MEASURE publication pairs case=another run's completion gate=Left(WRONG_RUN_ID)
+ADVERSARIAL-MEASURE publication pairs case=J08 changed with a matching job completion gate=Left(COMPLETION_MISMATCH)
+ADVERSARIAL-MEASURE publication pairs case=J08 part changed gate=Left(WRONG_SIZE)
+ADVERSARIAL-MEASURE publication pairs case=J08 _SUCCESS missing gate=Left(MISSING_SUCCESS)
+ADVERSARIAL-MEASURE publication pairs case=asked for another run ID gate=Left(WRONG_RUN_ID)
+ADVERSARIAL-MEASURE process mode=fail termination=CLEAN_EXIT exit=Some(3) recorded=0 survivors=0 elapsed=1530ms outcome=FAILED kill.states=
+ADVERSARIAL-MEASURE publication f1 case=run completion absent j08Problems=Vector() open=Left(MISSING_RUN_COMPLETION) openPairs=Left(MISSING_RUN_COMPLETION)
+ADVERSARIAL-MEASURE publication f1 case=run completion names another J08 completion j08Problems=Vector() open=Left(COMPLETION_MISMATCH) openPairs=Left(COMPLETION_MISMATCH)
+ADVERSARIAL-MEASURE publication f1 case=run completion does not list J08 j08Problems=Vector() open=Left(COMPLETION_MISMATCH) openPairs=Left(COMPLETION_MISMATCH)
+ADVERSARIAL-MEASURE publication f1 case=J08 output outside a run open=Left(NOT_IN_RUN_LAYOUT)
+ADVERSARIAL-MEASURE publication f1 real outcome=FAILED detail=the run stopped on IOException j08Problems=Vector() open=Left(READ_FAILED) openPairs=Left(READ_FAILED)
+ADVERSARIAL-MEASURE process mode=bound termination=CLEAN_EXIT exit=Some(4) recorded=0 survivors=0 elapsed=2693ms outcome=BOUND_EXCEEDED kill.states=
+ADVERSARIAL-MEASURE publication failed-run detail=EMITTED_PAIR 3 is not the pair budget 4 physicalPairLines=4 success=true j08Gate=Left(MISSING_RUN_COMPLETION) pairsGate=Left(MISSING_RUN_COMPLETION)
+ADVERSARIAL-MEASURE publication failed-run detail=CoauthorPairExpansionJob ended in state FAILED physicalPairLines=4 success=true j08Gate=Left(MISSING_RUN_COMPLETION) pairsGate=Left(MISSING_RUN_COMPLETION)
+[info] DblpPublicationAdversarialSpec:
+[info] - an intact copy is published, so each refusal below is caused by its one change
+[info] - job output: each partial or tampered state is refused with its own reason
+[info] - measured only: an extra hidden file that is not a checksum sidecar
+[info] - pairs: without a finalized run completion naming these completions, no pair is accepted
+[info] - J08 published, run not finalized: every public gate entry point refuses the pairs
+[info] - a real run whose finalization cannot complete after J08: no entry point accepts its pairs
+[info] - a run that fails its pair invariant after J08 wrote its files: pairs refused
+[info] - a J08 that wrote its files and then reported failure: pairs refused
+[info] - a J07 that wrote its files and then reported failure: J07 and pairs refused, J08 never runs
+ADVERSARIAL-MEASURE process mode=timeout termination=CLEAN_EXIT exit=Some(5) recorded=0 survivors=0 elapsed=2796ms outcome=TIMED_OUT kill.states=KILL_REQUESTED,KILL_ACKNOWLEDGED
+ADVERSARIAL-MEASURE process mode=unconfirmed termination=CLEAN_EXIT exit=Some(6) recorded=0 survivors=0 elapsed=3710ms outcome=TIMED_OUT_KILL_UNCONFIRMED kill.states=KILL_REQUESTED,KILL_UNCONFIRMED
+ADVERSARIAL-MEASURE process mode=stubborn termination=CLEAN_EXIT exit=Some(5) recorded=0 survivors=0 elapsed=22353ms outcome=TIMED_OUT kill.states=KILL_REQUESTED,KILL_ACKNOWLEDGED heartbeat.atDriverReturn=195 heartbeat.later=210
+ADVERSARIAL-MEASURE process mode=hang termination=TERMINATED_AFTER_TERM exit=Some(143) recorded=0 survivors=0 elapsed=3016ms 
+ADVERSARIAL-MEASURE process mode=ignore-term termination=TERMINATED_AFTER_KILL exit=Some(137) recorded=0 survivors=0 elapsed=5012ms 
+ADVERSARIAL-MEASURE path case=input with a space exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+ADVERSARIAL-MEASURE path case=input with a comma exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+ADVERSARIAL-MEASURE path case=run root with a space exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+ADVERSARIAL-MEASURE path case=run root with a comma exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+[info] DblpProcessAdversarialSpec:
+[info] - a parent observes each outcome's exit code from a real child JVM
+[info] - KILL_CONFIRMED comes only from the parent's observed exit, after tasks outlived the driver
+[info] - the process limit: SIGTERM ends a plain hang, SIGKILL ends a child that blocks SIGTERM
+[info] - a process that cannot be seen to end gives TERMINATION_UNCONFIRMED and KILL_UNCONFIRMED
+[info] - a space or a comma in a run path: run or refused, and nothing outside the run directory
+[info] - an exit with no kill request adds no kill state
+[info] Run completed in 50 seconds, 670 milliseconds.
+[info] Total number of tests run: 23
+[info] Suites: completed 3, aborted 0
+[info] Tests: succeeded 23, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 60 s, completed Nov 3, 2026, 6:40:14 AM

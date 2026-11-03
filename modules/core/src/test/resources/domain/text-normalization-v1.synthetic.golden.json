@@ -1,0 +1,1031 @@
+{
+ "version": "text-normalization-v1",
+ "synthetic": true,
+ "note": "Synthetic input and output pairs. No value is a real source record or DOI.",
+ "whitespace": [
+  "U+0009",
+  "U+000A",
+  "U+000B",
+  "U+000C",
+  "U+000D",
+  "U+0020",
+  "U+0085",
+  "U+00A0",
+  "U+1680",
+  "U+2000",
+  "U+2001",
+  "U+2002",
+  "U+2003",
+  "U+2004",
+  "U+2005",
+  "U+2006",
+  "U+2007",
+  "U+2008",
+  "U+2009",
+  "U+200A",
+  "U+2028",
+  "U+2029",
+  "U+202F",
+  "U+205F",
+  "U+3000"
+ ],
+ "notWhitespace": [
+  "U+001C",
+  "U+001D",
+  "U+001E",
+  "U+001F",
+  "U+200B",
+  "U+200C",
+  "U+200D",
+  "U+FEFF",
+  "U+00AD"
+ ],
+ "canonical": [
+  {
+   "name": "nfc composes a base and a mark",
+   "input": "e\u0301",
+   "output": "\u00e9"
+  },
+  {
+   "name": "nfc keeps a precomposed letter",
+   "input": "\u00e9",
+   "output": "\u00e9"
+  },
+  {
+   "name": "nfc orders marks of different classes",
+   "input": "a\u0307\u0323",
+   "output": "\u1ea1\u0307"
+  },
+  {
+   "name": "nfc composes Hangul jamo",
+   "input": "\u1100\u1161",
+   "output": "\uac00"
+  },
+  {
+   "name": "nfc singleton: kelvin sign",
+   "input": "\u212a",
+   "output": "K"
+  },
+  {
+   "name": "nfc singleton: angstrom sign",
+   "input": "\u212b",
+   "output": "\u00c5"
+  },
+  {
+   "name": "nfc singleton: ohm sign",
+   "input": "\u2126",
+   "output": "\u03a9"
+  },
+  {
+   "name": "nfc singleton: en quad becomes en space, which is whitespace",
+   "input": "a\u2000b",
+   "output": "a b"
+  },
+  {
+   "name": "no compatibility mapping: ligature",
+   "input": "\ufb01",
+   "output": "\ufb01"
+  },
+  {
+   "name": "no compatibility mapping: fullwidth letter",
+   "input": "\uff21",
+   "output": "\uff21"
+  },
+  {
+   "name": "no compatibility mapping: micro sign",
+   "input": "\u00b5",
+   "output": "\u00b5"
+  },
+  {
+   "name": "no compatibility mapping: circled digit",
+   "input": "\u2460",
+   "output": "\u2460"
+  },
+  {
+   "name": "trim ASCII whitespace",
+   "input": "  Ada Example \n",
+   "output": "Ada Example"
+  },
+  {
+   "name": "trim Unicode whitespace",
+   "input": "\u3000\u00a0Ada Example\u2003\u0085",
+   "output": "Ada Example"
+  },
+  {
+   "name": "collapse a mixed internal run",
+   "input": "Ada\t\n \u00a0\u2003Example",
+   "output": "Ada Example"
+  },
+  {
+   "name": "internal single non-ASCII whitespace becomes U+0020",
+   "input": "Ada\u202fExample",
+   "output": "Ada Example"
+  },
+  {
+   "name": "internal line separator becomes U+0020",
+   "input": "Ada\u2028Example",
+   "output": "Ada Example"
+  },
+  {
+   "name": "internal ogham space becomes U+0020",
+   "input": "Ada\u1680Example",
+   "output": "Ada Example"
+  },
+  {
+   "name": "zero width space is kept",
+   "input": "Ada\u200bExample",
+   "output": "Ada\u200bExample"
+  },
+  {
+   "name": "zero width non-joiner is kept",
+   "input": "Ada\u200cExample",
+   "output": "Ada\u200cExample"
+  },
+  {
+   "name": "zero width joiner is kept and not trimmed",
+   "input": "\u200dAda\u200d",
+   "output": "\u200dAda\u200d"
+  },
+  {
+   "name": "byte order mark is kept and not trimmed",
+   "input": "\ufeffAda\ufeff",
+   "output": "\ufeffAda\ufeff"
+  },
+  {
+   "name": "soft hyphen is kept",
+   "input": "Ada\u00adExample",
+   "output": "Ada\u00adExample"
+  },
+  {
+   "name": "U+001C is not whitespace",
+   "input": "Ada\u001cExample",
+   "output": "Ada\u001cExample"
+  },
+  {
+   "name": "U+001F is not trimmed",
+   "input": "Ada\u001f",
+   "output": "Ada\u001f"
+  },
+  {
+   "name": "only a zero width space is not blank",
+   "input": "\u200b",
+   "output": "\u200b"
+  },
+  {
+   "name": "only a soft hyphen is not blank",
+   "input": "\u00ad",
+   "output": "\u00ad"
+  },
+  {
+   "name": "case is unchanged",
+   "input": "ADA example",
+   "output": "ADA example"
+  },
+  {
+   "name": "accent stays",
+   "input": "M\u00fcller",
+   "output": "M\u00fcller"
+  },
+  {
+   "name": "unaccented twin stays different",
+   "input": "Muller",
+   "output": "Muller"
+  },
+  {
+   "name": "latin capital A stays",
+   "input": "A",
+   "output": "A"
+  },
+  {
+   "name": "cyrillic capital A is not mapped",
+   "input": "\u0410",
+   "output": "\u0410"
+  },
+  {
+   "name": "greek capital alpha is not mapped",
+   "input": "\u0391",
+   "output": "\u0391"
+  },
+  {
+   "name": "punctuation stays",
+   "input": "O'Brien-Smith, Jr.",
+   "output": "O'Brien-Smith, Jr."
+  },
+  {
+   "name": "supplementary letter stays a pair",
+   "input": "\ud801\udc00",
+   "output": "\ud801\udc00"
+  },
+  {
+   "name": "supplementary mathematical letter is not mapped",
+   "input": "\ud835\udc00",
+   "output": "\ud835\udc00"
+  },
+  {
+   "name": "a mark after removed leading whitespace stays",
+   "input": " \u0301",
+   "output": "\u0301"
+  },
+  {
+   "name": "null",
+   "input": null,
+   "output": null
+  },
+  {
+   "name": "empty",
+   "input": "",
+   "output": null
+  },
+  {
+   "name": "ASCII spaces only",
+   "input": "   ",
+   "output": null
+  },
+  {
+   "name": "Unicode whitespace only",
+   "input": "\u00a0\u3000\u2003",
+   "output": null
+  },
+  {
+   "name": "U+0085 alone trims to empty",
+   "input": "\u0085",
+   "output": null
+  },
+  {
+   "name": "U+001C alone is blank under Text.isBlank",
+   "input": "\u001c",
+   "output": null
+  },
+  {
+   "name": "U+001C and U+001F around a space are blank under Text.isBlank",
+   "input": "\u001c \u001f",
+   "output": null
+  },
+  {
+   "name": "unpaired high surrogate",
+   "input": "\ud83d",
+   "output": null
+  },
+  {
+   "name": "unpaired low surrogate",
+   "input": "\udc00",
+   "output": null
+  },
+  {
+   "name": "unpaired surrogate inside text",
+   "input": "a\ud83db",
+   "output": null
+  },
+  {
+   "name": "reversed surrogates",
+   "input": "\udc00\ud83d",
+   "output": null
+  }
+ ],
+ "folded": [
+  {
+   "name": "plain lower-casing",
+   "input": "Ada EXAMPLE",
+   "output": "ada example"
+  },
+  {
+   "name": "whitespace rules apply first",
+   "input": "  ADA \t  EXAMPLE\u00a0",
+   "output": "ada example"
+  },
+  {
+   "name": "ascii I is i, not dotless, under the root locale",
+   "input": "TITLE INFO",
+   "output": "title info"
+  },
+  {
+   "name": "capital I with dot above becomes i and a combining dot",
+   "input": "\u0130",
+   "output": "i\u0307"
+  },
+  {
+   "name": "dotless i stays",
+   "input": "\u0131",
+   "output": "\u0131"
+  },
+  {
+   "name": "sharp s stays",
+   "input": "\u00df",
+   "output": "\u00df"
+  },
+  {
+   "name": "capital sharp s lowers to sharp s",
+   "input": "\u1e9e",
+   "output": "\u00df"
+  },
+  {
+   "name": "no case folding of SS",
+   "input": "STRASSE",
+   "output": "strasse"
+  },
+  {
+   "name": "final sigma",
+   "input": "\u0391\u03a3",
+   "output": "\u03b1\u03c2"
+  },
+  {
+   "name": "non-final sigma",
+   "input": "\u03a3\u0391",
+   "output": "\u03c3\u03b1"
+  },
+  {
+   "name": "sigma before a word boundary",
+   "input": "\u0391\u03a3 \u0392",
+   "output": "\u03b1\u03c2 \u03b2"
+  },
+  {
+   "name": "final sigma stays",
+   "input": "\u03b1\u03c2",
+   "output": "\u03b1\u03c2"
+  },
+  {
+   "name": "base and mark lower and compose",
+   "input": "E\u0301",
+   "output": "\u00e9"
+  },
+  {
+   "name": "lower-casing makes a new composition possible",
+   "input": "J\u030c",
+   "output": "\u01f0"
+  },
+  {
+   "name": "precomposed capital lowers",
+   "input": "\u00c9",
+   "output": "\u00e9"
+  },
+  {
+   "name": "kelvin sign reaches k through NFC",
+   "input": "\u212a",
+   "output": "k"
+  },
+  {
+   "name": "angstrom sign reaches a ring",
+   "input": "\u212b",
+   "output": "\u00e5"
+  },
+  {
+   "name": "titlecase digraph",
+   "input": "\u01c5",
+   "output": "\u01c6"
+  },
+  {
+   "name": "supplementary capital lowers",
+   "input": "\ud801\udc00",
+   "output": "\ud801\udc28"
+  },
+  {
+   "name": "accent stays after lower-casing",
+   "input": "M\u00dcLLER",
+   "output": "m\u00fcller"
+  },
+  {
+   "name": "cyrillic capital A lowers to cyrillic a, not latin a",
+   "input": "\u0410",
+   "output": "\u0430"
+  },
+  {
+   "name": "fullwidth capital lowers to fullwidth, not ASCII",
+   "input": "\uff21",
+   "output": "\uff41"
+  },
+  {
+   "name": "mathematical capital has no lower case",
+   "input": "\ud835\udc00",
+   "output": "\ud835\udc00"
+  },
+  {
+   "name": "ligature stays",
+   "input": "\ufb01",
+   "output": "\ufb01"
+  },
+  {
+   "name": "already folded",
+   "input": "ada example",
+   "output": "ada example"
+  },
+  {
+   "name": "null",
+   "input": null,
+   "output": null
+  },
+  {
+   "name": "blank",
+   "input": " \t ",
+   "output": null
+  },
+  {
+   "name": "unpaired surrogate",
+   "input": "A\ud83d",
+   "output": null
+  }
+ ],
+ "lexicalDoi": [
+  {
+   "name": "bare, lower-cased",
+   "input": "10.1000/Synthetic.Example",
+   "output": {
+    "normalized": "10.1000/synthetic.example",
+    "wrapper": null,
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "bare, already lower case",
+   "input": "10.1000/synthetic.example",
+   "output": {
+    "normalized": "10.1000/synthetic.example",
+    "wrapper": null,
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "https doi.org",
+   "input": "https://doi.org/10.1000/Synthetic.Example",
+   "output": {
+    "normalized": "10.1000/synthetic.example",
+    "wrapper": "https://doi.org/",
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "http doi.org",
+   "input": "http://doi.org/10.1000/Synthetic.Example",
+   "output": {
+    "normalized": "10.1000/synthetic.example",
+    "wrapper": "http://doi.org/",
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "https dx.doi.org",
+   "input": "https://dx.doi.org/10.1000/Synthetic.Example",
+   "output": {
+    "normalized": "10.1000/synthetic.example",
+    "wrapper": "https://dx.doi.org/",
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "http dx.doi.org",
+   "input": "http://dx.doi.org/10.1000/Synthetic.Example",
+   "output": {
+    "normalized": "10.1000/synthetic.example",
+    "wrapper": "http://dx.doi.org/",
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "doi scheme",
+   "input": "doi:10.1000/Synthetic.Example",
+   "output": {
+    "normalized": "10.1000/synthetic.example",
+    "wrapper": "doi:",
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "upper-case https doi.org",
+   "input": "HTTPS://DOI.ORG/10.1000/Synthetic.Example",
+   "output": {
+    "normalized": "10.1000/synthetic.example",
+    "wrapper": "https://doi.org/",
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "upper-case http doi.org",
+   "input": "HTTP://DOI.ORG/10.1000/Synthetic.Example",
+   "output": {
+    "normalized": "10.1000/synthetic.example",
+    "wrapper": "http://doi.org/",
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "upper-case https dx.doi.org",
+   "input": "HTTPS://DX.DOI.ORG/10.1000/Synthetic.Example",
+   "output": {
+    "normalized": "10.1000/synthetic.example",
+    "wrapper": "https://dx.doi.org/",
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "upper-case http dx.doi.org",
+   "input": "HTTP://DX.DOI.ORG/10.1000/Synthetic.Example",
+   "output": {
+    "normalized": "10.1000/synthetic.example",
+    "wrapper": "http://dx.doi.org/",
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "upper-case doi scheme",
+   "input": "DOI:10.1000/Synthetic.Example",
+   "output": {
+    "normalized": "10.1000/synthetic.example",
+    "wrapper": "doi:",
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "mixed-case wrapper",
+   "input": "hTtPs://dOi.OrG/10.1000/Synthetic.Example",
+   "output": {
+    "normalized": "10.1000/synthetic.example",
+    "wrapper": "https://doi.org/",
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "Turkish-sensitive letters in the body",
+   "input": "DOI:10.1000/TITLE.I",
+   "output": {
+    "normalized": "10.1000/title.i",
+    "wrapper": "doi:",
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "whitespace around is trimmed",
+   "input": " \u00a0doi:10.1000/Synthetic.Example\u2003\n",
+   "output": {
+    "normalized": "10.1000/synthetic.example",
+    "wrapper": "doi:",
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "single unwrap: scheme after scheme",
+   "input": "doi:doi:10.1000/Synthetic.Example",
+   "output": {
+    "normalized": "doi:10.1000/synthetic.example",
+    "wrapper": "doi:",
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "single unwrap: URL after scheme",
+   "input": "doi:https://doi.org/10.1000/Synthetic.Example",
+   "output": {
+    "normalized": "https://doi.org/10.1000/synthetic.example",
+    "wrapper": "doi:",
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "single unwrap: scheme after URL",
+   "input": "https://doi.org/doi:10.1000/Synthetic.Example",
+   "output": {
+    "normalized": "doi:10.1000/synthetic.example",
+    "wrapper": "https://doi.org/",
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "single unwrap: URL after URL",
+   "input": "https://doi.org/https://dx.doi.org/10.1000/Synthetic.Example",
+   "output": {
+    "normalized": "https://dx.doi.org/10.1000/synthetic.example",
+    "wrapper": "https://doi.org/",
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "no percent decoding, escapes are lower-cased",
+   "input": "10.1000/A%2FB%3C",
+   "output": {
+    "normalized": "10.1000/a%2fb%3c",
+    "wrapper": null,
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "trailing punctuation stays",
+   "input": "10.1000/synthetic.example.",
+   "output": {
+    "normalized": "10.1000/synthetic.example.",
+    "wrapper": null,
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "trailing bracket stays",
+   "input": "doi:10.1000/synthetic(1)",
+   "output": {
+    "normalized": "10.1000/synthetic(1)",
+    "wrapper": "doi:",
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "query stays",
+   "input": "https://doi.org/10.1000/x?utm=SOURCE",
+   "output": {
+    "normalized": "10.1000/x?utm=source",
+    "wrapper": "https://doi.org/",
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "fragment stays",
+   "input": "https://doi.org/10.1000/x#Sec1",
+   "output": {
+    "normalized": "10.1000/x#sec1",
+    "wrapper": "https://doi.org/",
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "no wrapper after a query",
+   "input": "10.1000/x?doi:10.1000/y",
+   "output": {
+    "normalized": "10.1000/x?doi:10.1000/y",
+    "wrapper": null,
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "nfc applies to the body",
+   "input": "10.1000/e\u0301",
+   "output": {
+    "normalized": "10.1000/\u00e9",
+    "wrapper": null,
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "kelvin sign in the body",
+   "input": "10.1000/\u212a",
+   "output": {
+    "normalized": "10.1000/k",
+    "wrapper": null,
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "lower-casing makes a new composition possible",
+   "input": "10.1000/J\u030c",
+   "output": {
+    "normalized": "10.1000/\u01f0",
+    "wrapper": null,
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "zero width space is a token character and stays",
+   "input": "10.1000/a\u200bb",
+   "output": {
+    "normalized": "10.1000/a\u200bb",
+    "wrapper": null,
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "byte order mark blocks a wrapper match",
+   "input": "\ufeffdoi:10.1000/x",
+   "output": {
+    "normalized": "\ufeffdoi:10.1000/x",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "soft hyphen stays",
+   "input": "10.1000/a\u00adb",
+   "output": {
+    "normalized": "10.1000/a\u00adb",
+    "wrapper": null,
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "capital I with dot above in the body",
+   "input": "10.1000/\u0130",
+   "output": {
+    "normalized": "10.1000/i\u0307",
+    "wrapper": null,
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "shape: minimal",
+   "input": "10.1/x",
+   "output": {
+    "normalized": "10.1/x",
+    "wrapper": null,
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "shape: second slash is a suffix character",
+   "input": "10.1000/a/b",
+   "output": {
+    "normalized": "10.1000/a/b",
+    "wrapper": null,
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "shape: a slash is enough as the suffix",
+   "input": "10.1//",
+   "output": {
+    "normalized": "10.1//",
+    "wrapper": null,
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "shape: non-digit registrant is still only lexical",
+   "input": "10.x/y",
+   "output": {
+    "normalized": "10.x/y",
+    "wrapper": null,
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "shape: fullwidth digit is not mapped",
+   "input": "10.\uff11/x",
+   "output": {
+    "normalized": "10.\uff11/x",
+    "wrapper": null,
+    "hasDoiShape": true
+   }
+  },
+  {
+   "name": "no shape: empty registrant",
+   "input": "10./x",
+   "output": {
+    "normalized": "10./x",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "no shape: first slash ends the prefix",
+   "input": "10./1/x",
+   "output": {
+    "normalized": "10./1/x",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "no shape: empty suffix",
+   "input": "10.1000/",
+   "output": {
+    "normalized": "10.1000/",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "no shape: no slash",
+   "input": "10.1000",
+   "output": {
+    "normalized": "10.1000",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "no shape: prefix only",
+   "input": "10.",
+   "output": {
+    "normalized": "10.",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "no shape: other directory indicator",
+   "input": "11.1000/x",
+   "output": {
+    "normalized": "11.1000/x",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "no shape: leading text",
+   "input": "x10.1000/y",
+   "output": {
+    "normalized": "x10.1000/y",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "no shape: after a wrapper with an empty suffix",
+   "input": "doi:10.1000/",
+   "output": {
+    "normalized": "10.1000/",
+    "wrapper": "doi:",
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "landing page",
+   "input": "https://example.invalid/paper/1",
+   "output": {
+    "normalized": "https://example.invalid/paper/1",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "publisher URL holding a DOI",
+   "input": "https://example.invalid/10.1000/x",
+   "output": {
+    "normalized": "https://example.invalid/10.1000/x",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "unrecognized host: www.doi.org",
+   "input": "https://www.doi.org/10.1000/x",
+   "output": {
+    "normalized": "https://www.doi.org/10.1000/x",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "unrecognized host: lookalike suffix",
+   "input": "https://doi.org.example.invalid/10.1000/x",
+   "output": {
+    "normalized": "https://doi.org.example.invalid/10.1000/x",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "unrecognized wrapper: no trailing slash",
+   "input": "https://doi.org",
+   "output": {
+    "normalized": "https://doi.org",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "unrecognized wrapper: no scheme",
+   "input": "doi.org/10.1000/x",
+   "output": {
+    "normalized": "doi.org/10.1000/x",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "unrecognized wrapper: other scheme",
+   "input": "ftp://doi.org/10.1000/x",
+   "output": {
+    "normalized": "ftp://doi.org/10.1000/x",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "unrecognized wrapper: urn",
+   "input": "urn:doi:10.1000/x",
+   "output": {
+    "normalized": "urn:doi:10.1000/x",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "unrecognized wrapper: dotless i",
+   "input": "do\u0131:10.1000/x",
+   "output": {
+    "normalized": "do\u0131:10.1000/x",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "unrecognized wrapper: capital I with dot above",
+   "input": "DO\u0130:10.1000/x",
+   "output": {
+    "normalized": "doi\u0307:10.1000/x",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "unrecognized wrapper: long s",
+   "input": "http\u017f://doi.org/10.1000/x",
+   "output": {
+    "normalized": "http\u017f://doi.org/10.1000/x",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "unrecognized wrapper: fullwidth colon",
+   "input": "doi\uff1a10.1000/x",
+   "output": {
+    "normalized": "doi\uff1a10.1000/x",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "unrecognized wrapper: accent composes on the o",
+   "input": "do\u0301i:10.1000/x",
+   "output": {
+    "normalized": "d\u00f3i:10.1000/x",
+    "wrapper": null,
+    "hasDoiShape": false
+   }
+  },
+  {
+   "name": "null",
+   "input": null,
+   "output": null
+  },
+  {
+   "name": "empty",
+   "input": "",
+   "output": null
+  },
+  {
+   "name": "whitespace only",
+   "input": " \u00a0 ",
+   "output": null
+  },
+  {
+   "name": "wrapper only: scheme",
+   "input": "doi:",
+   "output": null
+  },
+  {
+   "name": "wrapper only: upper-case scheme",
+   "input": "DOI:",
+   "output": null
+  },
+  {
+   "name": "wrapper only: URL",
+   "input": "https://doi.org/",
+   "output": null
+  },
+  {
+   "name": "wrapper only: dx URL",
+   "input": "HTTP://DX.DOI.ORG/",
+   "output": null
+  },
+  {
+   "name": "wrapper with trailing whitespace only",
+   "input": "doi:  ",
+   "output": null
+  },
+  {
+   "name": "internal space",
+   "input": "10.1000/a b",
+   "output": null
+  },
+  {
+   "name": "space after the scheme",
+   "input": "doi: 10.1000/x",
+   "output": null
+  },
+  {
+   "name": "internal no-break space",
+   "input": "10.1000/a\u00a0b",
+   "output": null
+  },
+  {
+   "name": "internal U+0085",
+   "input": "10.1000/a\u0085b",
+   "output": null
+  },
+  {
+   "name": "internal control character",
+   "input": "10.1000/a\u0001b",
+   "output": null
+  },
+  {
+   "name": "delete character",
+   "input": "10.1000/a\u007fb",
+   "output": null
+  },
+  {
+   "name": "U+001C is not trimmed and is not a token character",
+   "input": "\u001c10.1000/x",
+   "output": null
+  },
+  {
+   "name": "unpaired surrogate",
+   "input": "10.1000/\ud83d",
+   "output": null
+  }
+ ]
+}

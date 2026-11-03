@@ -1,0 +1,114 @@
+WORK ORDER 4B1-DOMAIN-1 — versioned text and lexical DOI normalization
+
+Owner: domain-engineer.
+Base: main at fcdd3cfd5c7707cbef32b6f2dc4324430a4d194d.
+Human authority: the order in 00-work-order.txt, decision D2. Reusable, source-independent string
+normalization goes in modules/core. Core must not become a DBLP parser.
+
+BUILD VARIANT AND COMPATIBILITY
+Targets both build variants: core (Scala 3) and core212 (Scala 2.12). This is shared source under
+modules/core/src/{main,test}/scala. It must compile and pass in both. Use no version-specific root
+unless genuinely needed. Use no syntax or library API that exists in only one variant. sparkAnalytics
+uses core212 and must keep compiling.
+
+SCOPE
+Write only:
+- modules/core/src/main/scala/scholarchain/domain/TextNormalization.scala (new)
+- modules/core/src/test/scala/scholarchain/domain/TextNormalizationSpec.scala (new)
+- modules/core/src/test/resources/domain/text-normalization-v1.synthetic.golden.json (new)
+- modules/core/src/test/resources/domain/README.md (a short note only, if the file's rules need it)
+Another file needs a BLOCKED-ON return. Do not touch tests/**, build files, hooks or the marker.
+
+Inspect Validation.scala (Text, Errors, ValidationError, Limits), OpenAlexAuthorId.scala and Orcid.scala
+first and reuse the existing conventions. Do not change the existing `Text` object or any existing
+record. If a better name fits the existing code, you may use it and report it. The version label stays
+text-normalization-v1.
+
+REQUIRED API, as behavior
+All functions are pure and total: no exception for any input, including null. Failure is a
+Left(Vector[ValidationError]), matching OpenAlexAuthorId.normalize. No error message echoes raw input.
+
+1. Version: a public constant "text-normalization-v1".
+
+2. Whitespace predicate: a public function over one code point that is true for exactly these 25 code
+   points, written as literals so it does not depend on JDK tables:
+   U+0009..U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000..U+200A, U+2028, U+2029, U+202F, U+205F,
+   U+3000.
+   It is false for everything else, explicitly including U+001C..U+001F, U+200B, U+200C, U+200D, U+FEFF
+   and U+00AD. Document this list in scaladoc.
+
+3. canonical(raw):
+   a. null: Left.
+   b. Unpaired surrogate (Text.isWellFormed is false): Left.
+   c. Apply NFC with java.text.Normalizer.
+   d. Remove leading and trailing whitespace, then replace each internal whitespace run with one U+0020.
+   e. If Text.isBlank holds for the result: Left.
+   f. Case is unchanged.
+
+4. folded(raw):
+   canonical(raw), then toLowerCase(Locale.ROOT), then NFC. The result is idempotent: applying folded to
+   a Right value returns the same value. Do not call a default-locale API anywhere in this file.
+
+5. Lexical DOI, one input string, one result, a value type that holds:
+   - original: exactly the input string, not trimmed
+   - normalized: the lexical result
+   - wrapper: which recognized wrapper was removed, if any
+   - hasDoiShape: Boolean
+   Steps:
+   a. null or unpaired surrogate: Left.
+   b. Apply NFC, then remove leading and trailing whitespace with the same predicate.
+   c. If the trimmed value is not Text.isToken: Left. This rejects internal whitespace, control
+      characters and an over-long value.
+   d. Remove at most one wrapper, matching ASCII-case-insensitively at the start of the value, from
+      exactly: https://doi.org/  http://doi.org/  https://dx.doi.org/  http://dx.doi.org/  doi:
+      Do not unwrap recursively.
+   e. toLowerCase(Locale.ROOT), then NFC.
+   f. Empty result: Left.
+   g. No percent decoding. No removal of trailing punctuation, query or fragment.
+   h. hasDoiShape is true exactly when normalized starts with "10.", has at least one character before
+      the first "/" after that prefix, and has at least one character after that "/".
+   A non-DOI string such as an ordinary landing-page URL returns Right with wrapper absent and
+   hasDoiShape false: this is lexical handling, not a verdict.
+   Scaladoc must state that hasDoiShape is a lexical flag, not identifier validation, not a DOI grammar
+   and not registry evidence. There must be no function that accepts several DOI values or picks one.
+
+SEMANTIC LIMITS
+Preserve raw source strings: this API returns new values and offers no replacement for rawName or title.
+Accents, punctuation and confusable characters stay distinct. No accent removal, transliteration, NFKC
+or NFKD, punctuation stripping or confusable mapping. NFC singletons apply because NFC requires them.
+No clock, randomness, environment, default locale or network access.
+
+OUT OF SCOPE
+XML parsing, title-markup interpretation, homonym-suffix extraction, Crossref given/family assembly,
+matching features, thresholds, blocking, CanonicalResearcher production, identity decisions.
+
+TESTS (module-owned)
+Add the spec under the shared test root so it runs in both variants. Add the golden file with exact
+input and output pairs, using JSON \u escapes for non-ASCII so that reviewers can see the code points.
+Read it with the test classpath's ujson; follow the existing test resource conventions. Mark it
+synthetic. A test must fail if the behavior breaks. Cover each numbered rule above, including every
+whitespace code point, the listed non-whitespace code points, every DOI wrapper, the single-unwrap rule,
+Left cases, idempotence and determinism across repeated calls. For default-locale independence, prove
+that the behavior does not change under a Turkish default locale without leaving the default changed,
+and do not create a race with parallel suites.
+
+GATES (run in this order, from the repository root, under Java 17)
+Every sbt command must use the verified offline wrapper:
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh <sbt args>
+It runs sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 in an empty network namespace. Do not change
+the global Java selection. Run one sbt at a time. If an artifact is missing, report the coordinates and
+stop. Do not download.
+1. "core/testOnly scholarchain.domain.TextNormalizationSpec" "core212/testOnly scholarchain.domain.TextNormalizationSpec"
+2. check
+Report exact results for core and core212, and the total test counts printed by markTestRun.
+Do not run a successful gate again without a change that justifies it.
+
+REPOSITORY RULES
+No network, installation, new dependency or ledger key. No datasets/cache/** read. No AWS, Terraform or
+MCP. No staging, commit, push or cleanup. Do not edit hooks or .claude/.last-test-run. Do not claim
+Phase 4 completion. If the Stop hook reports the known mtime-only block on build.sbt or
+project/versions.properties, do not rerun sbt for it; say so in your report.
+
+REPORT
+Use the docs/agents.md report contract and add stable formulas or versions, every public name added, and
+any contract break with its affected consumers.

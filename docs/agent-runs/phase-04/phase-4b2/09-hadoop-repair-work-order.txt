@@ -1,0 +1,48 @@
+REPAIR WORK ORDER 4B2-HADOOP-R1 — defects D1 to D4 and one documentation fix
+
+Owner: hadoop-engineer.
+Build variant: `hadoop`, Scala 3, depending on core. Scope: modules/hadoop/** only. Do not edit tests/**, build files,
+hooks, the marker, the wrapper, core, or any versioned record. Do not weaken or remove a test written by test-engineer.
+Evidence: 08-test-engineer-report.md in this directory, and raw/t1/.
+
+D1, production. Trailing bytes after a complete gzip stream are accepted silently. Five cases passed: 1 byte, 8 bytes,
+64 ASCII bytes, 512 zero bytes, and gzip magic followed by 30 junk bytes. Required: after the last valid gzip member, any
+remaining byte that does not begin another complete, valid member is a run-level refusal before any job, with a typed
+reason and the compressed offset. Concatenated valid members, including empty and whitespace members, must keep working.
+The planning scan and the map-side reader must agree. Do not rely on GZIPInputStream behavior at the end of a stream;
+measure consumption exactly. Add module tests.
+
+D2, production. A comma in the run root splits a comma-separated Hadoop directory list, so scratch went to a relative path
+under the JVM working directory, outside the run directory. This created directory trees in the repository root.
+Required: no Hadoop path setting can be given a value that Hadoop splits or reinterprets. Either make the value safe, or
+refuse the run before any write with a typed REFUSED reason that names the character. Check every scratch and staging
+setting, and the input and output paths, for the same class of problem. Every path given to Hadoop must be absolute.
+
+D3, production. A space in the run root makes J01 end FAILED with no task signal. Find the root cause, and state it with
+evidence. Then either support it correctly or refuse it before any write, as for D2. A refusal is acceptable to the
+independent test, which requires only success or refusal with nothing outside the run directory.
+
+D4, module-local test. LocalRunSupervisorSpec:259 expects TIMED_OUT and observed TIMED_OUT_KILL_UNCONFIRMED under load.
+Design section 8 allows outcome 6. Make the test deterministic without weakening what it proves: the driver's outcome,
+whichever of 5 or 6 it is, must not claim KILL_CONFIRMED, the task must be shown still running after the driver returns,
+and only the parent's observed exit may add KILL_CONFIRMED.
+
+DOCUMENTATION. JOBS.md must state that TIMED_OUT_KILL_UNCONFIRMED from a deadline passed during planning or submission
+means no confirmation was possible. It does not mean a job was killed.
+
+Do not write outside modules/hadoop/target/ at run time. Delete nothing, including the six stray trees in the repository
+root and /tmp/hadoop, which stay for the human. Before and after your gate, list the repository root and /tmp/hadoop and
+compare.
+
+GATES (repository root, one sbt at a time, Java 17, offline wrapper)
+Develop with focused testOnly runs, including scholarchain.adversarial.hadoop.DblpGzipAdversarialSpec and
+DblpProcessAdversarialSpec, which must now pass unchanged. Then:
+  G=docs/agent-runs/phase-04/phase-4b2/tools/gate-hash.sh; O=modules/hadoop/target/gate-hashes-4b2
+  bash $G $O r1-check pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > modules/hadoop/target/r1-check.out.txt 2>&1
+  bash $G $O r1-check post
+Keep logs in modules/hadoop/target/r1-logs/.
+
+REPORT
+docs/agents.md contract, with the D3 root cause and its evidence, each fix, the new refusal reasons, exact commands, exit
+statuses, markTestRun lines and the hash result.

@@ -1,0 +1,82 @@
+PHASE 4B2 — TARGETED F6 REPAIR AND FINAL REVIEW
+
+This order authorizes the targeted F6 repair below. It does not authorize
+human acceptance, cleanup, staging, commit, push, or further Phase 4 work.
+
+Claude Code remains the orchestrator. Repository-defined agents own changes.
+
+BASE
+Verify the current implementation against the final x3 inventory:
+194 paths; inventory SHA-256:
+d58dab303cef123f78d5055959c26bb86230a4a6e0d227b9bf9fd5004143225e
+
+Read the current repository instructions and:
+docs/agent-runs/phase-04/phase-4b2/ext/10-dispositions-and-handoff.md
+
+Report unexpected drift before editing. Preserve historical evidence.
+
+OBJECTIVE
+Resolve F6: after run completion has been committed, a subsequent unsuccessful
+driver outcome must not leave output acceptable to a later openPairs call.
+
+First inspect and explain the current commit, validation, outcome-writing,
+and revocation sequence. Keep the repair within the local execution model.
+Do not claim isolation from concurrent readers based only on later revocation.
+
+OWNERS
+- test-engineer: independent regressions in tests/adversarial/hadoop/**.
+- hadoop-engineer: production repair and module tests in modules/hadoop/**.
+- code-reviewer: read-only review.
+- Orchestrator: append evidence under the Phase 4B2 evidence directory.
+
+TESTS BEFORE REPAIR
+Add deterministic fault-injection regressions for:
+1. A transient publication-gate failure after completion commit.
+2. An exception while writing run-outcome.json after completion commit.
+
+After the injected fault is removed, a fresh openPairs invocation must still
+reject the failed run. Verify the reported outcome and nonzero exit behavior.
+Retain all output bytes and include a successful control.
+
+Do not use timing races or sleep-based fault injection. Route production
+changes to hadoop-engineer.
+
+REPAIR
+Ensure unsuccessful post-commit paths revoke publication before returning.
+Preserve completion bytes and partial outputs; delete nothing.
+Handle and report revocation failure explicitly: never claim successful
+revocation or rejection without evidence.
+
+Ensure outcome-writing exceptions do not bypass the revocation path.
+Retain EXT-1's bound enforcement and EXT-2's strict manifest decoding.
+
+Document the final-state guarantee, crash-related limitations, and any
+concurrent-reader visibility window. Do not add shared core contracts,
+dependencies, or cloud publication mechanisms.
+
+VALIDATION
+Run focused F6 regressions and affected EXT-1/EXT-2 regressions first.
+Once the source is stable, run one final integrated check using Java 17 and
+the existing offline wrapper. Run the two bounded sample pipelines in fresh
+directories to verify successful publication remains intact.
+
+For cited gates and runs, retain implementation path inventories and hashes
+immediately before and after, raw logs, and explicit exit status.
+Report failures and superseded runs honestly.
+
+Have code-reviewer review the complete repair and verify the new regressions.
+Append findings and dispositions; do not rewrite earlier APPROVE reports.
+
+Refresh the bounded review archive with the final source, tests, evidence,
+inventories, and selected run outputs. Verify its contents and SHA-256.
+Clearly identify the new authoritative archive and superseded versions.
+
+CONSTRAINTS
+No network, installation, acquisition, datasets/cache/** reads, project MCP,
+AWS, Terraform, cleanup, staging, commit, or push.
+Do not edit hooks or markers or rerun tests to silence an mtime-only block.
+Keep F5 and all existing G1/G2 and evidence limitations explicit.
+No claim of Phase 4 completion or human acceptance.
+
+Finish with the F6 disposition, exact validation results, remaining
+limitations, and archive path plus SHA-256. Stop for external review.

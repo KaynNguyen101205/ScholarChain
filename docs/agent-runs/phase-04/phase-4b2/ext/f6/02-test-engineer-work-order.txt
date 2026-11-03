@@ -1,0 +1,44 @@
+WORK ORDER 4B2-F6-TEST-1 — exposing regressions for F6
+
+Owner: test-engineer.
+Build variant: tests/adversarial/hadoop in the existing hadoop Test configuration, Scala 3, against core.
+Scope: tests/adversarial/hadoop/** only. If you add a file, update HadoopTestWiringSpec's list. Do not edit modules/hadoop.
+Read: ext/f6/00-work-order.txt (the human order), ext/f6/01-sequence-and-plan.md, ext/09-code-reviewer-report-03-approve.md
+(finding F6), and the specification in ../00-work-order.txt amendment 4 and ../01-frozen-design.md sections 7 and 8.
+
+PURPOSE
+Deterministic fault-injection regressions that expose F6 in the current code. They are expected to FAIL now. No timing
+race and no sleep. Do not repair production code. Derive expectations from the specification and the human order.
+
+REQUIRED CASES, each on a real run in a fresh directory under modules/hadoop/target/:
+1. Transient publication-gate failure after the run completion is committed. Inject a fault that makes the driver's
+   post-commit openPairs refuse, then remove the fault after the run returns.
+2. An exception while writing run-outcome.json after the commit. Remove the blocker after the run returns, without deleting
+   any run byte; a rename aside is acceptable.
+For each case require:
+- the reported outcome is not SUCCEEDED, pairsPublished is false, and the exit behavior is nonzero. Check the exit code
+  through the runner or child where your support allows, and the returned result in-process;
+- DblpPipeline.run does not leak an exception for case 2;
+- after the fault is removed, a fresh PublicationGate.openPairs on the run directory refuses, and so does open on J08's
+  output;
+- every output byte is retained: part files, job completions, and the committed run-completion bytes under whatever name
+  they now have. Measure their names, sizes and hashes.
+3. Revocation failure reported, not hidden. Combine case 1 with a condition that makes revocation fail deterministically,
+   for example a pre-existing _run-completion.json.revoked. Require a nonzero, not-SUCCEEDED outcome whose reported state
+   does not claim revocation or rejection, and record what openPairs then does.
+4. A successful control with the same injection machinery and no fault: SUCCEEDED, exit 0, pairs accepted.
+
+Assert outcome classes and evidence. Pin reason codes or state names only where the human order or specification fixes
+them. State any assumption, such as not running as root, that a mechanism depends on.
+
+GATE, EXPOSING RESULTS (repository root, one sbt at a time, Java 17, offline wrapper)
+  G=docs/agent-runs/phase-04/phase-4b2/tools/gate-hash.sh; O=modules/hadoop/target/gate-hashes-4b2
+  bash $G $O f1-expose pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "hadoop/testOnly <your new or changed suites> scholarchain.adversarial.hadoop.HadoopTestWiringSpec" > modules/hadoop/target/f1-expose.out.txt 2>&1; echo "exit=$?" > modules/hadoop/target/f1-expose.exit.txt
+  bash $G $O f1-expose post
+Do not run the full check. Logs in modules/hadoop/target/f1-logs/. No mutation runs. Delete nothing that exists. List the
+repository root and /tmp/hadoop before and after.
+
+REPORT
+docs/agents.md contract: each test, which fail now and why, measured states and bytes, exact commands, exit status and the
+hash result. Name hadoop-engineer as owner of each exposed defect.

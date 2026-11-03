@@ -1,0 +1,53 @@
+WORK ORDER 4B2-F6-REVIEW-1: read-only review of the F6 repair and its regressions
+
+Owner: code-reviewer. Read only: write nothing and run nothing.
+Build variant: modules/hadoop and tests/adversarial/hadoop, Scala 3 against core. This order does not touch the Scala boundary.
+
+Read:
+- docs/agent-runs/phase-04/phase-4b2/ext/f6/00-work-order.txt (the human order, verbatim)
+- the rest of ext/f6/: 01 to 06
+- ext/09-code-reviewer-report-03-approve.md, where F6 was raised. Do not rewrite it; your report is appended as a new file.
+
+CHANGED PATHS SINCE THE x3 BASELINE (all untracked; compare with care)
+- modules/hadoop/src/main/scala/scholarchain/hadoop/PipelineDriver.scala
+- modules/hadoop/src/main/scala/scholarchain/hadoop/PublicationGate.scala
+- modules/hadoop/src/test/scala/scholarchain/hadoop/LocalPipelineRunner.scala
+- modules/hadoop/src/test/scala/scholarchain/hadoop/PostCommitWithdrawalSpec.scala (new)
+- modules/hadoop/JOBS.md
+- tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpPostCommitFailureAdversarialSpec.scala (new)
+- tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/AdversarialPipelineChild.scala
+- tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/HadoopTestWiringSpec.scala
+The pre-F6 contents of the production files are not on disk, because they are untracked.
+- The archive in ext/11-archive-receipt.md exists (/tmp/claude-1000/-home-namkhanh-ScholarChain/17b65c24-b83e-4bb1-bd08-ac8c2116dfdf/scratchpad/review-package/ScholarChain-phase4b2-ext-review-20261103T175153Z-37e3d339.tar.gz), but you cannot extract it.
+- Judge the current code on its own terms. Use 01, which describes the old sequence, for the before state.
+
+VERIFY, EACH BY READING THE CODE
+1. Every unsuccessful path after commitRunCompletion withdraws publication before DblpPipeline.run returns. This covers the
+   gate refusal, any non-fatal exception, the success-outcome write failure, the failure-outcome write failure, and the
+   watchdog breach. Look for any path that still returns or throws with run-completion.json committed and a non-success
+   result. This includes exceptions thrown inside withdraw, settle, writeFailureOutcome or the watchdog finally block.
+2. Revocation keeps bytes. Nothing is deleted or overwritten, and an existing revoked name is never replaced. REVOKED is
+   reported only with evidence. REVOCATION_FAILED is explicit in the result and in the outcome. pairsPublished matches what
+   a fresh gate observes, and every reported state is truthful.
+3. A success is unchanged:
+   - EXT-1: the commit point, the final joined sample, the sticky breach refusal and the outcome bytes counted before the
+     commit.
+   - EXT-2: strict decoding.
+   Check whether the success outcome bytes counted before the commit are still the bytes written. Check whether the
+   writeAtomically change alters any other caller.
+4. Exit codes and outcome classes match the specification and JOBS.md. Check whether the pairsPublished redefinition, true
+   under REVOCATION_FAILED, is documented consistently and does not break another consumer.
+5. The JOBS.md final-state guarantee, the concurrent-reader window, the crash limitations and the exposure statement are
+   accurate. No isolation is claimed. Nothing contradicts the existing commit-point and size-policy text.
+6. The tests are deterministic, with no sleep and no race. They would fail if the repair were reverted, judging from 04's
+   recorded exposing results. Case 3 tests a revocation that really fails, not a different name. The module tests exercise
+   the paths they name. HadoopTestWiringSpec is complete.
+7. Ownership: production code only under modules/hadoop. tests/** written only by test-engineer. No core, build,
+   dependency, hook or marker change. Verify the evidence claims in 04 and 06 against the files in ext/f6/gates and
+   ext/f6/raw where you can, including the exit files and the equality of the pre and post snapshots.
+
+Use severity levels. For each finding, give file:line, a concrete failure scenario and an owner. Name residual risks
+separately from defects. Keep F5 and the G1/G2 limitations explicit as carried items. Do not claim Phase 4 completion or
+human acceptance.
+
+VERDICT: APPROVE or REQUEST_CHANGES, then the docs/agents.md report contract.

@@ -1,0 +1,38 @@
+REPAIR WORK ORDER 4B2-HADOOP-R2 — review findings F1, F2, F3, F4 (module part) and one documentation fix
+
+Owner: hadoop-engineer.
+Build variant: `hadoop`, Scala 3, depending on core. Scope: modules/hadoop/** only. Do not edit tests/**, build files,
+hooks, the marker, the wrapper, core, or any versioned record. Do not weaken a test-engineer test.
+Evidence: 12-code-reviewer-report-01-request-changes.md in this directory.
+
+F1, MEDIUM. PublicationGate.open accepts J08 pair output without run-completion.json. Required: no public entry point
+accepts pairs unless the run completion is finalized and matches. openPairs stays the only path for pairs. Change your own
+test at PublicationGateSpec.scala:157-160 so that it asserts the refusal, and make JOBS.md:222 true of the code.
+test-engineer adds an independent "J08 published, run not finalized" case after you.
+
+F2, LOW. Required: J01 INPUT must equal the planner's record count, and the input's SHA-256 must be verified again after
+J01, so the manifest and job completion never name bytes that J01 did not read. A mismatch fails the run with a typed outcome
+and publishes nothing further. Update JOBS.md:155 to match.
+
+F3, LOW. Required: the harness validates --snapshot with the driver's path-safe rule, and checks the normalized jvm-tmp and
+log paths against modules/hadoop/target before any write. JOBS.md:148 must say what the driver and the harness each write
+before a refusal.
+
+F4, LOW, your test only. PipelineBoundsSpec.scala:255-260 asserts exactly TIMED_OUT with a 1 s deadline that includes
+planning and submission. Make it deterministic without weakening what it proves, as the D4 fix did.
+
+DOCUMENTATION. JOBS.md:200 states the late-submission kill unconditionally. Per the reviewer, a submit that returns between
+the timeout and the abandonment flag is not killed, and is reported as KILL_UNCONFIRMED. Either close the race or state it
+exactly.
+
+Delete nothing. Do not write outside modules/hadoop/target/ at run time. List the repository root and /tmp/hadoop before and
+after your gate and compare.
+
+GATES (repository root, one sbt at a time, Java 17, offline wrapper)
+  G=docs/agent-runs/phase-04/phase-4b2/tools/gate-hash.sh; O=modules/hadoop/target/gate-hashes-4b2
+  bash $G $O r2-check pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > modules/hadoop/target/r2-check.out.txt 2>&1; echo "exit=$?" > modules/hadoop/target/r2-check.exit.txt
+  bash $G $O r2-check post
+
+REPORT
+docs/agents.md contract, with each fix, exact commands, exit statuses, markTestRun lines and the hash result.

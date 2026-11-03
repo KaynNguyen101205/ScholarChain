@@ -1,0 +1,61 @@
+WORK ORDER 4B2-HADOOP-1 — DBLP framing, entities, parsing and field assembly
+
+Owner: hadoop-engineer.
+Base: main at fcdd3cfd5c7707cbef32b6f2dc4324430a4d194d, plus the human-accepted uncommitted 4B1 tree.
+
+READ FIRST, IN FULL
+docs/agent-runs/phase-04/phase-4b2/01-frozen-design.md is the specification. Sections 2 to 5 and 9 to 11 bind this
+order. Also read 00-work-order.txt there, CLAUDE.md, docs/agents.md, your role file, the Detailed Hadoop requirements in
+~/cs441-reference/course-project/README.md lines 2192-2245, and modules/core/src/main/scala/scholarchain/domain/
+{TextNormalization,SourceRecords,StableIds,Validation,Values,Utf8Order}.scala. A conflict in the design is a reason to
+stop and report, not to choose.
+
+BUILD VARIANT AND COMPATIBILITY
+Targets `hadoop`: Scala 3, depending on `core` (Scala 3). Do not depend on entityResolution. Do not change core or any
+versioned wire schema. If core needs a change, stop and report BLOCKED-ON domain-engineer with the exact gap.
+
+SCOPE
+modules/hadoop/** only. Do not touch tests/**, build.sbt, project/*, hooks, the marker, the 4B1 wrapper or the spike.
+No new dependency. Parser and framing code goes in modules/hadoop/src/main/scala/scholarchain/hadoop/.
+
+THIS ORDER DELIVERS, AS PURE TESTABLE CODE WITH NO MAPREDUCE JOB YET
+1. The byte-level framing scanner, design section 3: one state machine for planning and reading, constant memory
+   outside the bounded record buffer, every run-level failure as a typed result with offset and reason.
+2. Plain and .gz input handling and offset semantics, without assuming seekability for .gz.
+3. The entity table and rewrite pass, design section 4, with parameterized limits.
+4. The per-record StAX parser, with DTD support and external entities disabled exactly as specified.
+5. Field assembly into WorkRecord, AuthorMention and Venue, design section 5, including R1, R2 and R3 exactly.
+6. reject-v1 in modules/hadoop, with reason, job, source, snapshot, run ID, offset basis, offset, byte length, SHA-256,
+   a bounded excerpt, and the tag and key when known. It holds no file path. A reject line must be deterministic.
+
+Do not write a mapper, reducer, input format, driver or harness in this order. Those come in order 2.
+R2: no suffix logic. R3: no first-value selection, ever. Do not add a DOI rule. Do not change text-normalization-v1.
+
+MODULE TESTS (modules/hadoop/src/test)
+Each framing state with a look-alike record tag inside comment, CDATA, PI, quoted attribute and DOCTYPE. Each run-level
+failure reason. Oversize with and without a proven close. Bounded memory: prove that no buffer grows past its limit on
+an input larger than the limit. Multiline titles, Unicode, repeated authors, missing optional fields. ISO-8859-1 and UTF-8.
+Entity table accept and each refusal. An external reference that is never opened: use a sentinel path that would fail
+loudly if touched. Record-level DOCTYPE. Each R3 outcome, the partition invariant, and equivalent values under different
+wrappers deduplicating to one. R1 for each named type and an unknown element. Provenance has no path.
+The real sample datasets/samples/dblp-real/dblp-real-sample.xml must give 10 accepted, 25 mentions, 5 DOIs.
+The fixture datasets/samples/fixtures/dblp-seed-works.synthetic.xml must give 4 accepted, 2 UNSUPPORTED_RECORD_TYPE.
+Put a tiny synthetic declarations file in test resources, labelled SYNTHETIC_TEST_ONLY.
+
+GATES, FROM THE REPOSITORY ROOT, ONE SBT AT A TIME, JAVA 17
+Every sbt command uses ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh. If an artifact is missing, report the
+coordinates and stop. Run:
+  G=docs/agent-runs/phase-04/phase-4b2/tools/gate-hash.sh; O=modules/hadoop/target/gate-hashes-4b2
+  bash $G $O h1-check pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > modules/hadoop/target/h1-check.out.txt 2>&1
+  bash $G $O h1-check post
+Use focused hadoop/testOnly while developing. Run scalafmt on your files before the gate.
+
+RESTRICTIONS
+No network, installation, dependency, ledger key, datasets/cache/** read, AWS, Terraform, MCP, staging, commit, push or
+cleanup. Do not write outside modules/hadoop/target/ at run time. Nothing under /tmp/hadoop. Delete nothing that exists.
+Do not claim Phase 4 completion. G1 and G2 stay open: synthetic tests are never support for an upstream shape.
+
+REPORT
+docs/agents.md contract, plus public API names, every reject reason and counter with unit, the exact gate commands,
+exit status, markTestRun lines and hash result, and any gap in the design.

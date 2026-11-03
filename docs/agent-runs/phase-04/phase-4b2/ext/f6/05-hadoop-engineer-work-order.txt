@@ -1,0 +1,71 @@
+WORK ORDER 4B2-F6-REPAIR-1: repair F6 in the DBLP local driver
+
+Owner: hadoop-engineer.
+Build variant: modules/hadoop, sbt project hadoop, Scala 3, depending on core. This order does not touch the Scala boundary:
+no modules/core, no modules/spark, no build file.
+Scope: modules/hadoop/** only, covering production source, module tests and JOBS.md. Do not edit tests/** or core. Add no
+dependency, no shared contract and no cloud mechanism.
+Read: ext/f6/00-work-order.txt (the human order, verbatim), 01-sequence-and-plan.md, 04-test-engineer-exposing-report.md,
+the exposing spec tests/adversarial/hadoop/.../DblpPostCommitFailureAdversarialSpec.scala (read only), and
+ext/09-code-reviewer-report-03-approve.md (F6).
+
+DEFECTS TO REPAIR (exposed in gate f1-expose, exit=1)
+1. A post-commit refusal by the driver's own openPairs check returns FAILED without revoking. After the transient cause is
+   removed, a fresh openPairs accepts the pairs.
+2. An exception while writing run-outcome.json after the commit escapes DblpPipeline.run. No result is returned, nothing
+   is revoked, and a fresh openPairs accepts the pairs.
+3. A failed revocation is not reported. The state stays COMMITTED, the detail says nothing about revocation, and
+   pairsPublished is false while a fresh openPairs accepts the pairs.
+
+REQUIRED BEHAVIOR (from the human order)
+- Every unsuccessful path after the commit revokes publication before DblpPipeline.run returns. This covers the gate
+  refusal, any exception including the outcome write, and the existing watchdog breach.
+- Revocation preserves the completion bytes and every partial output. Delete nothing and overwrite nothing: an existing
+  revoked name must not be replaced.
+- A failed revocation is handled and reported explicitly in the returned result and, where it can be written, in
+  run-outcome.json, with a non-successful exit code. Never report REVOKED, rejection or pairsPublished=false unless a
+  check shows it. The result must match what the gate actually observes.
+- An exception while writing an outcome must not bypass revocation, and must not escape DblpPipeline.run as an uncaught
+  exception. The run returns a non-successful result and a nonzero exit, even when run-outcome.json cannot be written.
+- Keep EXT-1 unchanged: the commit point, the final joined sample, the sticky breach refusal and the counting of outcome
+  bytes before the commit. Keep EXT-2 unchanged: strict manifest decoding. Do not weaken any existing test. A successful
+  run still publishes exactly as now.
+- Choose state and reason names yourself. Do not satisfy a test by evading its mechanism. For example, do not revoke
+  under a new name only to avoid the case 3 blocker; that would test reporting, not failure. If you believe a test
+  expectation in tests/** is wrong, stop and return BLOCKED-ON test-engineer with evidence. Do not edit it.
+
+DOCUMENTATION (modules/hadoop/JOBS.md)
+State:
+- the final-state guarantee: what holds after DblpPipeline.run returns, for each outcome;
+- the concurrent-reader visibility window between the commit and any revocation. A reader may accept the pairs in that
+  window, and later revocation cannot take back what was read. Do not claim isolation;
+- crash limitations: a JVM crash or kill after the commit leaves the run committed;
+- that revocation failure is reported and how;
+- why the remaining exposure is bounded or not.
+Keep the earlier commit-point and size-policy text consistent.
+
+MODULE TESTS
+Add module tests, under modules/hadoop/src/test, for the repaired behavior: each post-commit failure path, revocation
+failure reporting, and the non-escaping outcome-write exception. Use deterministic injection, with no sleep and no race.
+
+VALIDATION (repository root, one sbt at a time, Java 17, offline wrapper, hash-bracketed)
+  G=docs/agent-runs/phase-04/phase-4b2/tools/gate-hash.sh; O=modules/hadoop/target/gate-hashes-4b2
+1. Focused gate f2-focused: run your new or changed module suites, DblpPostCommitFailureAdversarialSpec, the EXT-1 and
+   EXT-2 regressions (DblpFinalizationBreachAdversarialSpec, DblpManifestSchemaAdversarialSpec, and the module suites they
+   map to), plus HadoopTestWiringSpec:
+     bash $G $O f2-focused pre
+     ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "hadoop/testOnly <suites>" > modules/hadoop/target/f2-focused.out.txt 2>&1; echo "exit=$?" > modules/hadoop/target/f2-focused.exit.txt
+     bash $G $O f2-focused post
+2. Once the source is stable, one final integrated check, gate f3-check:
+     bash $G $O f3-check pre
+     ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > modules/hadoop/target/f3-check.out.txt 2>&1; echo "exit=$?" > modules/hadoop/target/f3-check.exit.txt
+     bash $G $O f3-check post
+   If a gate fails, keep its files, report it, and use a new suffix (f2-focused-2, f3-check-2) after a fix. Never
+   overwrite gate files.
+Development runs may be logged in modules/hadoop/target/f2-logs/. List the repository root and /tmp/hadoop before and after
+each cited gate. Delete nothing that exists. Do not edit hooks or markers.
+
+REPORT
+Use the docs/agents.md contract. Include: the new sequence, with file:line citations; the state and reason names you chose;
+each defect mapped to its fix and test; exact commands, exit files, test totals and hash results; the documented
+limitations; and any superseded gate.

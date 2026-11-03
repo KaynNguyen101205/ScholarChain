@@ -1,0 +1,30 @@
+WORK ORDER 4B2-F6-DOC-1: correct the JOBS.md wording for D1 and R2 from review 04
+
+Owner: hadoop-engineer.
+Build variant: modules/hadoop, Scala 3. This is a documentation change only, and it does not touch the Scala boundary.
+Scope: modules/hadoop/JOBS.md only. Make no source, test or build change.
+Read: ext/f6/08-code-reviewer-report-04-approve.md (D1 and R2), and modules/hadoop/JOBS.md lines 267-301.
+
+CHANGES (make the text match the code; do not change the code)
+1. D1 at :269. The paragraph says settle covers "any exception", but the driver catches only NonFatal. State that it covers
+   any non-fatal exception.
+2. D1 at :298, the Crashes bullet. Add fatal JVM errors that NonFatal does not catch, such as OutOfMemoryError and other
+   VirtualMachineError or LinkageError, propagating to an in-process caller after the commit. They leave the run committed
+   the same way a crash does. Check the NonFatal semantics against the code rather than this order.
+3. R2 at :285. "a refused write leaves no stray outcome text" holds only for refusals by the pre-check on the target. State
+   that if writeAtomically fails after creating its temporary file, for example on a rename failure, then
+   _run-outcome.json.tmp may remain, holding the text it was writing, and the failure outcome may not be written. Check
+   the exact behavior against PublicationGate.writeAtomically and the driver.
+Keep everything else unchanged. Claim no isolation and no new guarantee.
+
+VALIDATION (repository root, Java 17, offline wrapper, hash-bracketed)
+  G=docs/agent-runs/phase-04/phase-4b2/tools/gate-hash.sh; O=modules/hadoop/target/gate-hashes-4b2
+  bash $G $O f3-check-2 pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > modules/hadoop/target/f3-check-2.out.txt 2>&1; echo "exit=$?" > modules/hadoop/target/f3-check-2.exit.txt
+  bash $G $O f3-check-2 post
+List the repository root and /tmp/hadoop before and after, in modules/hadoop/target/f2-logs/*-f3-2.txt. Delete nothing, and
+do not touch f3-check files, hooks or markers.
+
+REPORT
+Use the docs/agents.md contract. Include the exact old and new sentences, the commands, the exit file, test totals, and the
+hash results. Confirm that JOBS.md is the only path that differs from the f3-check post snapshot.

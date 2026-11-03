@@ -1,0 +1,117 @@
+WORK ORDER 4B1-HADOOP-1 — tiny LocalJobRunner execution spike
+
+Owner: hadoop-engineer.
+Base: main at fcdd3cfd5c7707cbef32b6f2dc4324430a4d194d, plus the uncommitted 4B1 domain and build deltas.
+Do not touch those deltas.
+
+BUILD VARIANT AND COMPATIBILITY
+Targets the `hadoop` sbt project: Scala 3, depending on `core` (the Scala 3 variant). Do not depend on
+entityResolution. The spike needs no core API. core212 and sparkAnalytics are not involved.
+
+SCOPE
+Write only modules/hadoop/src/test/scala/scholarchain/hadoop/spike/**. All code stays on the Test
+classpath, so nothing enters the production jar. Do not write modules/hadoop/src/main, build.sbt,
+tests/** or any other path. Use no new dependency or ledger key.
+
+Do not implement DBLP parsing, DblpRecordInputFormat, or J01, J07 or J08. Do not read any dataset.
+
+WHAT THE SPIKE PROVES
+It proves local Hadoop execution only. It does not satisfy the DBLP parser requirement, the two-job
+Phase 4 gate, or EMR compatibility. Say so in the source comment and in your report.
+
+REQUIRED BEHAVIOR
+Submit an actual org.apache.hadoop.mapreduce.Job with:
+- mapreduce.framework.name=local
+- fs.defaultFS=file:///
+- 2 reducers, requested through job.setNumReduceTasks(2)
+- mapreduce.local.map.tasks.maximum=1, mapreduce.local.reduce.tasks.maximum=2
+- mapreduce.task.io.sort.mb=16
+- No combiner.
+
+Input, written by the spike into its fresh directory, synthetic, at most 4 KiB with a refusal above that:
+    alpha beta alpha
+    omega beta alpha
+    zeta
+
+Mapper: split on one space, emit (word, 1).
+Partitioner: first letter a to m goes to partition 0, n to z to partition 1. It must be explicit, so the
+content of each part file is hand-checkable. Other first letters are a failure.
+Reducer: sum. In cleanup, increment one custom counter by 1, so the counter value is direct evidence of
+how many reduce tasks finished.
+Job classes must be top-level or otherwise instantiable by Hadoop reflection.
+
+Expected result:
+    MAP_INPUT_RECORDS 3, MAP_OUTPUT_RECORDS 7, REDUCE_INPUT_GROUPS 4, REDUCE_INPUT_RECORDS 7,
+    REDUCE_OUTPUT_RECORDS 4, custom reduce-task counter 2
+    part-r-00000: alpha<TAB>3 then beta<TAB>2
+    part-r-00001: omega<TAB>1 then zeta<TAB>1
+    _SUCCESS present
+
+Paths:
+- One fresh task-specific work directory under modules/hadoop/target/. Refuse a work directory that lies
+  outside modules/hadoop/target/. Do not rely on the JVM's working directory, because a future forked test
+  would use a different one. An absolute path is an input to the runner. Tests may derive it from the
+  test-classes location.
+- Point hadoop.tmp.dir, mapreduce.cluster.local.dir, mapreduce.jobtracker.staging.root.dir and
+  mapreduce.cluster.temp.dir under that directory.
+- The orchestrator observed no /tmp/hadoop-* path before this work. After your run, list /tmp/hadoop-* and
+  report what exists. If anything was created there, name the property still missing and fix it.
+- Refuse an existing output path before submitting. Delete nothing that already exists.
+
+Bounds:
+- Poll with job.submit() and a deadline, default 120 seconds. On expiry call job.killJob() and report a
+  timed-out failure. Do not use an unbounded waitForCompletion.
+- Refuse total output above 4 KiB after the job.
+- Run every shell command under the wrapper's timeout, with SBT_TIMEOUT=300 for spike commands.
+
+Failure handling: never catch a failure and report success. A failed, killed or timed-out job and a wrong
+result must each produce a failing outcome and, for the runner's main method, a non-zero exit. Exit
+status must come from the verified result, not from reaching the end of main.
+
+SEAM FOR INDEPENDENT TESTS
+test-engineer writes independent tests under tests/adversarial/hadoop/, in the same Test compile unit, and
+must be able to force failures without your internals. Provide a small public API in package
+scholarchain.hadoop.spike:
+- A run entry point that takes the absolute work directory, input lines, the mapper class, the deadline,
+  and returns a typed outcome holding: job ID, final job state, success flag, a timed-out flag, all counters
+  as group and name to value, and the part files as name to lines.
+- A separate verification function that compares an outcome with the expected result and returns every
+  mismatch.
+- A main method for hadoop/Test/runMain that uses both and prints the job ID, final state, all counters,
+  each part file, expected versus observed, and the running java.version and java.home.
+Keep it tiny. Do not build a framework.
+
+MODULE TESTS
+Add a spec in the same directory: the real job passes verification; an existing output path is refused
+with no job submitted; a mapper that throws gives a failing outcome; a mapper with wrong output fails
+verification; a mapper that hangs hits a short deadline and the job is killed; an oversized input is
+refused. Tests must not pass by inspecting configuration alone. Each must run the real path.
+
+The hadoop project is not forked and runs suites in parallel, in the sbt JVM. If the job fails because of
+class loading, module access, JVM or classpath, do not work around it in build files. Stop and return
+BLOCKED-ON build-engineer with the exact exception and stack trace, the exact command, and the smallest
+setting you believe it needs. Fork settings or JVM options are added only for a concrete failure.
+
+GATES (repository root, one sbt at a time, Java 17, verified offline wrapper)
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh <sbt args>
+If an artifact is missing, report the coordinates and stop. Do not download.
+1. SBT_TIMEOUT=300 ... "hadoop/testOnly scholarchain.hadoop.spike.*"
+2. SBT_TIMEOUT=300 ... "hadoop/Test/runMain scholarchain.hadoop.spike.LocalJobSpike <absolute fresh dir>"
+   Use the real main class name if it differs. Keep the raw output under
+   modules/hadoop/target/hadoop-spike-logs/ and give the path, for the orchestrator to archive.
+3. check
+Do not repeat a successful gate without a change that justifies it.
+
+REPORT
+Use the docs/agents.md report contract, and add the job contract (input format, key and value types,
+mapper output, grouping, partitioner, reducer count, combiner, output, counters), the exact command, the
+Java version, job ID and final state, all counters, reducer task evidence, expected versus observed output,
+reject totals (none exist in this spike; say so), and any JVM or classpath failure with its owner.
+State whether both reducers actually ran concurrently or only that both completed, based on what you
+observed.
+
+REPOSITORY RULES
+No network, installation, new dependency or ledger key. No datasets/cache/** read. No AWS, Terraform or
+MCP. No staging, commit, push or cleanup of existing user files. Do not edit hooks or
+.claude/.last-test-run. Do not claim Phase 4 completion. If the Stop hook reports the known mtime-only
+block, do not rerun sbt for it; say so in your report.

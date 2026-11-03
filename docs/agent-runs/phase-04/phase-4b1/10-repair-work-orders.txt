@@ -1,0 +1,30 @@
+REPAIR WORK ORDERS, PHASE 4B1 (orchestrator)
+
+R1 — WITHDRAWN BEFORE ISSUE, never sent to any agent
+The orchestrator first drafted an order for test-engineer to delete
+tests/contracts/tools/__pycache__/gen_text_normalization_vectors.cpython-312.pyc with a plain `rm` and `rmdir`.
+It was withdrawn because guard-dangerous had already blocked test-engineer's `rm -r` of that directory, and
+reaching the same deletion through another command would route around that block. The file stays in place
+for the human, is excluded from the authored inventory, and is reported in the final report.
+
+R2 — hadoop-engineer, defect from SpikeRefusalSpec
+Build variant: the `hadoop` project, Scala 3, Test configuration. Scope:
+modules/hadoop/src/test/scala/scholarchain/hadoop/spike/** only.
+
+Observed defect, confirmed by the orchestrator: checkedWorkDir in LocalJobSpike.scala finds the nearest
+existing path with NOFOLLOW_LINKS, so a dangling symbolic link is the path found, and toRealPath() throws
+NoSuchFileException. The spike's documented refusal type is SpikeRefused, and test
+"a dangling symbolic link that points outside the target is refused" expects it.
+
+Required: a work directory whose path cannot be resolved, including a dangling symbolic link pointing
+inside or outside the target, is refused with SpikeRefused before any write. Do not catch broadly. No
+job is submitted and nothing is written. Add a module test for a dangling link that points inside the target
+to close test-engineer's stated gap. Do not edit tests/**, do not weaken a test, and do not change any
+other behavior.
+
+Gates, through the verified offline wrapper:
+1. "hadoop/Test/scalafmt" and "hadoop/testOnly scholarchain.hadoop.spike.* scholarchain.adversarial.hadoop.*"
+2. check
+Keep raw output and the exit status in modules/hadoop/target/hadoop-repair-logs/ for the orchestrator to
+archive. Report under the docs/agents.md contract. The check run is the integrated check of the complete
+tree, so report its markTestRun lines exactly.

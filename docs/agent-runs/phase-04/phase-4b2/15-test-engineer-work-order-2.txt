@@ -1,0 +1,33 @@
+REPAIR WORK ORDER 4B2-TEST-2 — stale expectation, new F1 case, and F4 adversarial child
+
+Owner: test-engineer.
+Build variant: tests/adversarial/hadoop in the existing hadoop Test configuration, Scala 3, against core.
+Scope: tests/adversarial/hadoop/** only. Do not edit modules/hadoop or any other path.
+Evidence: 12-code-reviewer-report-01-request-changes.md and 14-hadoop-engineer-repair-report-2.md in this directory.
+
+1. Stale expectation. DblpPublicationAdversarialSpec.scala:251 asserts that public PublicationGate.open accepts a J08
+   output whose job-completion.json was rewritten to match a changed part, while run-completion.json still names the
+   original completion. Amendment 4 requires consumers to reject pair output unless the matching run completion is
+   finalized. Your expectation for that state is now wrong under the specification. Change it to the refusal the
+   specification requires. Do not weaken the remaining cases of that test.
+2. New case for F1. Construct the state "J08 published, run not finalized": J08's _SUCCESS and job-completion.json are
+   complete and match, and run-completion.json is absent, or present but not naming them. Every public gate entry point
+   must refuse it.
+3. F4, your child. AdversarialPipelineChild.scala:80-91 runs "stubborn" in a cold child JVM with a 3 s deadline that also
+   covers planning and submission, and DblpProcessAdversarialSpec.scala:125 asserts that the kill states start with
+   KILL_REQUESTED. Make it deterministic under load without weakening what it proves: KILL_CONFIRMED only from the
+   parent's observed exit.
+4. If you add a file, update HadoopTestWiringSpec's list.
+
+Derive expectations from the specification, never from the code under test. Leave any new exposing failure in place and
+name its owner. No mutation runs. Delete nothing. List the repository root and /tmp/hadoop before and after your gate.
+
+GATES (repository root, one sbt at a time, Java 17, offline wrapper)
+  G=docs/agent-runs/phase-04/phase-4b2/tools/gate-hash.sh; O=modules/hadoop/target/gate-hashes-4b2
+  bash $G $O t2-check pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > modules/hadoop/target/t2-check.out.txt 2>&1; echo "exit=$?" > modules/hadoop/target/t2-check.exit.txt
+  bash $G $O t2-check post
+Keep logs in modules/hadoop/target/t2-logs/.
+
+REPORT
+docs/agents.md contract, with exact counts per suite and per command, each failure with its owner, and the hash result.

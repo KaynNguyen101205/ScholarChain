@@ -1,0 +1,43 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] scalafmt: Checking 3 Scala sources (/home/namkhanh/ScholarChain/modules/hadoop)...
+[success] Total time: 3 s, completed Nov 3, 2026, 1:40:26 PM
+[info] compiling 3 Scala sources to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/test-classes ...
+[info] done compiling
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[info] HadoopTestWiringSpec:
+[info] - this source file exists in tests/adversarial/hadoop and declares this class
+[info] - this class was loaded from the hadoop project's Test output
+[info] - this class shares its Test output with the module's own spike classes
+[info] - the compiled TASTy of every class here names a source under tests/adversarial/hadoop
+[info] - every source file in this tree has a compiled class beside the others
+[info] - the sources are discovered once: this package has no copy under modules/hadoop/src
+[info] - no adversarial class reaches the hadoop project's main output
+[info] - the target derived here equals the one the spike derives
+ADVERSARIAL-MEASURE f6 case=gate-after-commit placed=Vector(moved DblpExtractJob/output/works/part-r-00000) removed=Vector(restored DblpExtractJob/output/works/part-r-00000) result=SUCCEEDED exit=0 pairsPublished=true detail= runCompletionState=Some(COMMITTED) completionFiles=Vector((run-completion.json,520,4899124d3d7aee24c0203cb337eaff9eb95b7f3e36b6a4c24488285e3d7a12e1)) outputsAtInjection=28 changedOrMissing=List() freshOpenPairs=ACCEPTED freshOpenJ08=ACCEPTED child.exit=Some(0) child.printedExit=Some(0) child.freshOpenPairs=ACCEPTED
+ADVERSARIAL-MEASURE f6 case=outcome-write placed=Vector(directory at run-outcome.json) removed=Vector(moved the run-outcome.json blocker aside) result=THREW IOException: refusing to replace file:/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/f6-outcome-write-648d5ff5-7669-48ef-89f8-7086b30e4283/runs/snapshot=adv-synthetic/run=run-95c238165329a8844f0ee7e86985bc72/run-outcome.json runCompletionState=None completionFiles=Vector((run-completion.json,520,228a58f4804a387d300668ef887e1361536ba0a83fba18275902fb85e19f061d)) outputsAtInjection=28 changedOrMissing=List() freshOpenPairs=ACCEPTED freshOpenJ08=ACCEPTED child.exit=Some(1) child.printedExit=None child.freshOpenPairs=ACCEPTED
+ADVERSARIAL-MEASURE f6 case=revocation-blocked placed=Vector(moved DblpExtractJob/output/works/part-r-00000, directory at _run-completion.json.revoked) removed=Vector(restored DblpExtractJob/output/works/part-r-00000) result=SUCCEEDED exit=0 pairsPublished=true detail= runCompletionState=Some(COMMITTED) completionFiles=Vector((run-completion.json,520,ac6900e250734fca929f39aa2e6ec656e4a1801d189e0b9ddf268a871611726a)) outputsAtInjection=28 changedOrMissing=List() freshOpenPairs=ACCEPTED freshOpenJ08=ACCEPTED child.exit=Some(0) child.printedExit=Some(0) child.freshOpenPairs=ACCEPTED
+ADVERSARIAL-MEASURE f6 case=revocation-blocked freshOpenPairs=ACCEPTED freshOpenJ08=ACCEPTED
+ADVERSARIAL-MEASURE f6 case=no-fault placed=Vector() removed=Vector() result=SUCCEEDED exit=0 pairsPublished=true detail= runCompletionState=Some(COMMITTED) completionFiles=Vector((run-completion.json,520,8ce4dbe06146b45eafc4134d47208f8ee8a7feb33c90e646efb0e0b3a0bd61cc)) outputsAtInjection=28 changedOrMissing=List() freshOpenPairs=ACCEPTED freshOpenJ08=ACCEPTED child.exit=Some(0) child.printedExit=Some(0) child.freshOpenPairs=ACCEPTED
+[info] DblpPostCommitFailureAdversarialSpec:
+[info] - case 1: a transient gate failure after the commit leaves no acceptable pairs once removed *** FAILED ***
+[info]   Expected Vector(), but got Vector("the run reported SUCCEEDED", "the returned exit code is 0", "pairsPublished is true", "the child exited Some(0)", "after the fault was removed, a fresh openPairs accepted the pairs", "after the fault was removed, a fresh open on J08 accepted the pairs", "after the child's fault was removed, a fresh openPairs accepted its pairs") (DblpPostCommitFailureAdversarialSpec.scala:330)
+[info] - case 2: an exception writing run-outcome.json after the commit does not leak or publish *** FAILED ***
+[info]   Expected Vector(), but got Vector("DblpPipeline.run leaked IOException: refusing to replace file:/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/f6-outcome-write-648d5ff5-7669-48ef-89f8-7086b30e4283/runs/snapshot=adv-synthetic/run=run-95c238165329a8844f0ee7e86985bc72/run-outcome.json", "the child's driver never returned a result", "after the fault was removed, a fresh openPairs accepted the pairs", "after the fault was removed, a fresh open on J08 accepted the pairs", "after the child's fault was removed, a fresh openPairs accepted its pairs") (DblpPostCommitFailureAdversarialSpec.scala:337)
+[info] - case 3: a revocation that cannot happen is reported as such, and nothing claims rejection *** FAILED ***
+[info]   Expected Vector(), but got Vector("the child exited Some(0)", "the run reported SUCCEEDED", "the returned exit code is 0", "the revocation failure is not reported: detail= state=Some(COMMITTED)") (DblpPostCommitFailureAdversarialSpec.scala:377)
+[info] - case 4: control: the same machinery with no fault succeeds and its pairs are accepted
+[info] Run completed in 21 seconds, 682 milliseconds.
+[info] Total number of tests run: 12
+[info] Suites: completed 2, aborted 0
+[info] Tests: succeeded 9, failed 3, canceled 0, ignored 0, pending 0
+[info] *** 3 TESTS FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.adversarial.hadoop.DblpPostCommitFailureAdversarialSpec
+[error] (hadoop / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 30 s, completed Nov 3, 2026, 1:40:56 PM

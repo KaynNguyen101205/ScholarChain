@@ -1,0 +1,32 @@
+REVIEW REPAIR WORK ORDER 4B1-TEST-3 — close finding N1
+
+Owner: test-engineer.
+Build variant: tests/adversarial/hadoop compiles into the existing `hadoop` project's Test configuration,
+Scala 3, against core.
+
+Scope: tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/SpikeScratchContainmentSpec.scala
+only.
+
+Finding N1 (17-code-reviewer-report-02-request-changes.md): the different-job control passes the fake ID
+job_local1_0001, and the staging check uses endsWith on the local ID. A real job whose random local ID ends in
+1 matches it, so the control fails falsely on about 1 run in 10.
+
+Required: make the control deterministic for every possible real job ID. Fixing only the fake ID may be
+enough, but also consider whether the staging match itself is too loose: a suffix match can accept
+namkhanh<other-digits><id>. Tighten it only if that is simple and the positive tests stay real. The control
+must keep proving that scratch from a different job is reported. Do not weaken any assertion.
+Add a small deterministic test for the case that caused N1, using no random job ID: the check must report a
+different job even when the real ID ends in the fake ID's digits.
+
+NO MUTATION RUNS. Do not create or run a scratch copy in this order. The earlier scratch runs wrote to the real
+/tmp/hadoop. Run jobs only through the repository's own tests.
+
+Gates, through ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh, one sbt at a time:
+1. List /tmp/hadoop to modules/hadoop/target/test-engineer-logs-r3/tmp-hadoop-before.txt using
+   `find /tmp/hadoop -printf '%y %TY-%Tm-%Td %TH:%TM:%.2TS %p\n' | sort -k4`, with no header line.
+2. "hadoop/testOnly scholarchain.adversarial.hadoop.*"
+3. check
+4. The same listing to tmp-hadoop-after.txt in the same directory, and report the result of cmp.
+Keep raw output and exit status in that directory. The check run is the integrated check of the final tree, so
+report its markTestRun lines exactly. Delete nothing, and do not touch /tmp/hadoop or the stray .pyc.
+Use the docs/agents.md report contract, with exact pass and fail counts.

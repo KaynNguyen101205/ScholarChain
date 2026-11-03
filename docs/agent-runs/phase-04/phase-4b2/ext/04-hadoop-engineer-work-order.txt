@@ -1,0 +1,60 @@
+WORK ORDER 4B2-EXT-HADOOP-1 — repair EXT-1, EXT-2 and the JOBS.md read-count statement
+
+Owner: hadoop-engineer.
+Build variant: `hadoop`, Scala 3, depending on core. Scope: modules/hadoop/** only. No change to core, build, ledger,
+hooks, the marker, the wrapper or tests/**. Do not weaken or edit any test-engineer test.
+Read: ext/00-work-order.txt (the human order), ext/01-plan-and-base.md, ext/03-test-engineer-exposing-report.md, and
+raw evidence in ext/raw/x1/. The exposing tests are DblpFinalizationBreachAdversarialSpec and
+DblpManifestSchemaAdversarialSpec, and they must pass unchanged after your repair.
+
+EXT-1, FINALIZATION PROTOCOL
+Observed: the last watchdog check is in runJob, before J08's job-completion.json, run-completion.json and run-outcome.json
+are written. execute samples again but ignores the result. A run crossed the limit by finalization alone (overshoot 1,016
+bytes) and was reported SUCCEEDED with pairs published.
+Required:
+1. Define the publication commit point explicitly, in code and in JOBS.md. It is expected to be the atomic rename of
+   run-completion.json; state it if you choose otherwise.
+2. No commit may happen after, or despite, an observed breach. Before committing, measure the run directory including every
+   byte written so far, J08's completion and the uncommitted run completion included. A breach there is BOUND_EXCEEDED,
+   with no commit, so the public gate refuses the pairs.
+3. Account for run-outcome.json, about 3.9 KB in the evidence and written after the decision, inside a documented size
+   policy. For example, check that the measured total plus the exact bytes of the outcome about to be written stays within
+   the limit before committing. Whatever rule you choose, no observed breach may end as SUCCEEDED, and JOBS.md must state
+   which bytes are covered by a check and which, if any, are not.
+4. A breach observed by any sample, including the final one in execute, must never be reported as success. Do not merely
+   change the exit code after leaving an accepted completion.
+5. Preserve failed physical output: the uncommitted run completion or its temporary file, and part files, stay in place and
+   are reported, not deleted. No cleanup.
+6. Polling may still overshoot, and JOBS.md must keep saying so.
+
+EXT-2, STRICT COMPLETION SCHEMA
+Observed: JobCompletionCodec.entries and PublicationGate.jobDigests filter arrays with collect, so null, primitive,
+nested-array, empty-object and mixed members vanish. A missing job is turned into "".
+Required: reject any invalid member instead of filtering it away, for inputs, files and run-completion jobs. Validate the touched completion formats consistently: each member is an object with exactly the required fields, of the
+required types, with non-empty required strings and a well-formed sha256 value. Any invalid member makes the whole manifest
+malformed and refused. Keep valid empty arrays valid where the format allows them, and state in JOBS.md which arrays may be
+empty. Do not add signatures, authentication or a core contract.
+
+JOBS.md
+Correct the statement that each input byte is read three times. It is four: the initial hash, the planning scan, the map
+tasks, and the re-hash after J01. Give each read's deadline and bound coverage accurately: the initial hash has no deadline
+and only the watchdog and the harness process limit; planning and the map tasks have J01's deadline; the re-hash has the
+watchdog and the process limit but not J01's deadline. Correct anything else your repair makes untrue.
+
+F5 stays carried. Touch those tests only if your repair requires it, and say why.
+
+Delete nothing. Do not write outside modules/hadoop/target/ at run time. List the repository root and /tmp/hadoop before and
+after your gate.
+
+GATES (repository root, one sbt at a time, Java 17, offline wrapper)
+Focused: the two exposing suites, PublicationGateSpec, PipelineBoundsSpec, DblpPublicationAdversarialSpec,
+DblpOutcomeAdversarialSpec, LocalRunSupervisorSpec. Then:
+  G=docs/agent-runs/phase-04/phase-4b2/tools/gate-hash.sh; O=modules/hadoop/target/gate-hashes-4b2
+  bash $G $O x2-check pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > modules/hadoop/target/x2-check.out.txt 2>&1; echo "exit=$?" > modules/hadoop/target/x2-check.exit.txt
+  bash $G $O x2-check post
+Logs in modules/hadoop/target/x2-logs/.
+
+REPORT
+docs/agents.md contract, with the commit point, the size policy, each validation rule, the exact commands, exit statuses,
+markTestRun lines and the hash result.

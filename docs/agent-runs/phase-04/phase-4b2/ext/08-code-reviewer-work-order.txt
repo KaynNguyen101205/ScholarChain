@@ -1,0 +1,35 @@
+WORK ORDER 4B2-REVIEW-3 — read-only verification of the EXT-1 and EXT-2 repairs and regressions
+
+Owner: code-reviewer. You write nothing and run nothing. Return VERDICT: APPROVE or REQUEST_CHANGES.
+Build variant: hadoop (Scala 3, against core). Evidence: E = docs/agent-runs/phase-04/phase-4b2/, X = E/ext/.
+
+SCOPE
+The paths that differ between E/gates/t2/t2-check.post.sha256, which you approved in E/18, and
+X/gates/x3/x3-check.post.sha256. Expected: PipelineDriver.scala, PublicationGate.scala and JOBS.md in modules/hadoop; new
+FinalizationProtocolSpec.scala and CompletionSchemaSpec.scala; new DblpFinalizationBreachAdversarialSpec.scala and
+DblpManifestSchemaAdversarialSpec.scala; and HadoopTestWiringSpec.scala. Confirm the set from the snapshot files.
+
+READ
+X/00-work-order.txt (the human order, which defines EXT-1 and EXT-2), X/01, X/02, X/03, X/04, X/05, X/06, X/07; gates
+X/gates/{x1,x2,x3,final-runs-3}; raw logs X/raw/{x1,x2,x3,final-runs-3}. Your earlier reports E/12 and E/18.
+
+DECIDE
+1. EXT-1: is the publication commit point well defined, and is it impossible for a run to be SUCCEEDED, or for its pairs to
+   be accepted by the public gate, after any sample observed a breach? Check the staged, revoked and outcome paths, the
+   size policy for run-outcome.json, and what JOBS.md says is and is not covered. Is failed physical output preserved?
+   Is anything merely an exit-code change after an accepted completion?
+2. EXT-2: does any parse path for job completions or run completions still filter, skip or default an invalid member?
+   Are valid empty arrays still accepted where stated?
+3. Do the exposing regressions fail on the pre-repair code for the right reason (X/raw/x1), and pass afterwards without
+   weakening? Is the EXT-1 trigger deterministic, with no sleep and no stale-total window after X/06?
+4. JOBS.md: four input reads with accurate deadline coverage, and every new statement true of the code.
+5. x3-check as the final integrated check, and the cited runs in final-runs-3.
+6. Any regression to findings already closed (F1 to F4), and whether F5 changed status.
+
+KNOWN, DO NOT REPORT AS NEW
+The residues for the human, the stray .pyc, DOI_CONTRACT_INVALID reachability, the Spark gap, F5 itself, and the ordered x2-check
+failure, which was fixed and superseded by x2-check-2.
+
+REPORT
+docs/agents.md contract with VERDICT, and verified findings only: severity, file and line, concrete failure input, expected
+impact and owning agent.

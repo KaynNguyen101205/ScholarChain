@@ -1,0 +1,135 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] compiling 16 Scala sources to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/test-classes ...
+[info] done compiling
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+ADVERSARIAL-MEASURE gzip case=control bytes=208 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE gzip case=trailing one byte bytes=209 outcome=REFUSED exit=2 refusal=TRAILING_COMPRESSED_BYTES@208 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=trailing eight bytes bytes=216 outcome=REFUSED exit=2 refusal=TRAILING_COMPRESSED_BYTES@208 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=trailing 64 ASCII bytes bytes=272 outcome=REFUSED exit=2 refusal=TRAILING_COMPRESSED_BYTES@208 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=trailing 512 zero bytes bytes=720 outcome=REFUSED exit=2 refusal=TRAILING_COMPRESSED_BYTES@208 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=trailing gzip magic then junk bytes=240 outcome=REFUSED exit=2 refusal=TRAILING_COMPRESSED_BYTES@208 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=member after root bytes=340 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/CONTENT_AFTER_ROOT@441 works=- jobs=0
+ADVERSARIAL-MEASURE process mode=succeed termination=CLEAN_EXIT exit=Some(0) recorded=0 survivors=0 elapsed=3726ms outcome=SUCCEEDED kill.states=
+[info] GzipMemberStreamSpec:
+[info] - one member gives its bytes, and every compressed byte is consumed
+[info] - concatenated members, an empty one and a whitespace one included, are one stream
+[info] - a member read one byte at a time, across every buffer boundary, gives the same bytes
+[info] - each optional header field, and a correct header CRC, are read
+[info] - trailing bytes after a complete member are refused at their compressed offset
+[info] - the offset counts every earlier member
+[info] - a later member whose header breaks a rule is trailing bytes, not a member
+[info] - a later member with a valid header and cut data is DOCUMENT_TRUNCATED, not trailing
+[info] - a CRC or size mismatch in any member is a corrupt stream
+[info] - a first member that is not gzip, or is cut in its header, is typed at open
+[info] - a failure repeats on every later read
+[info] - the planning scan refuses trailing bytes, typed, with the compressed offset
+[info] - the map-side reader refuses the same trailing bytes the planner refuses
+[info] - a run is refused before any job, with the typed reason in its outcome file
+[info] RunPathSafetySpec:
+[info] - a comma in the run root is refused before any write, naming the character
+[info] - a space in the run root is refused before any write, naming the character
+[info] - an input or a declarations file with an unsafe character is refused before any write
+[info] - each other unsafe character in a run root is refused too
+[info] - the rule itself: absolute, and only ASCII letters, digits and / . _ - =
+[info] - a safe run path still runs, and every scratch path lies under the run directory
+ADVERSARIAL-MEASURE process mode=refuse termination=CLEAN_EXIT exit=Some(2) recorded=0 survivors=0 elapsed=934ms outcome=REFUSED kill.states=
+ADVERSARIAL-MEASURE gzip case=two members bytes=289 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+[info] CompressedInputSpec:
+[info] - a plain input uses file offsets
+[info] - a .gz input gives one range whatever the split size, on decompressed offsets
+[info] - a reader on a .gz stream starts at 0 and discards up to the range, without seeking
+[info] - the offset basis reaches a reject
+[info] - a suffix is matched without regard to case
+[info] - UNSUPPORTED_COMPRESSION: any other codec
+[info] - UNSUPPORTED_COMPRESSION: a .gz name on bytes that are not gzip
+[info] - DOCUMENT_TRUNCATED: a truncated gzip stream, at several cut points
+[info] - DOCUMENT_TRUNCATED: an incomplete gzip header and an empty .gz file
+[info] - DOCUMENT_TRUNCATED: a corrupt gzip stream is not silently accepted
+[info] - a failing stream is a typed result, not an exception
+[info] - DECOMPRESSED_LIMIT_EXCEEDED: a stream above the limit, stopped at the limit
+[info] - a stream of exactly the limit passes
+[info] - maxDecompressedBytes does not apply to plain input
+[info] - a reader applies the decompressed limit as well
+ADVERSARIAL-MEASURE process mode=fail termination=CLEAN_EXIT exit=Some(3) recorded=0 survivors=0 elapsed=1574ms outcome=FAILED kill.states=
+ADVERSARIAL-MEASURE gzip case=whitespace member bytes=231 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE gzip case=empty member bytes=228 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE gzip case=trailer removed bytes=200 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DOCUMENT_TRUNCATED@441 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=last byte removed bytes=207 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DOCUMENT_TRUNCATED@441 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=cut in half bytes=104 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DOCUMENT_TRUNCATED@71 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=header only bytes=10 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DOCUMENT_TRUNCATED@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=crc corrupted bytes=208 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DOCUMENT_TRUNCATED@441 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=isize corrupted bytes=208 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DOCUMENT_TRUNCATED@441 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.gz bytes=441 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.bz2 bytes=441 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.deflate bytes=441 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.lz4 bytes=441 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.snappy bytes=441 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.zst bytes=441 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=gzip bytes named input.xml bytes=208 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/NO_ROOT@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.xz bytes=441 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+ADVERSARIAL-MEASURE process mode=bound termination=CLEAN_EXIT exit=Some(4) recorded=0 survivors=0 elapsed=2628ms outcome=BOUND_EXCEEDED kill.states=
+ADVERSARIAL-MEASURE gzip case=gzip named input.xml.GZ bytes=208 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE gzip case=padded, design bounds bytes=241 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE process mode=timeout termination=CLEAN_EXIT exit=Some(5) recorded=0 survivors=0 elapsed=2800ms outcome=TIMED_OUT kill.states=KILL_REQUESTED,KILL_ACKNOWLEDGED
+ADVERSARIAL-MEASURE gzip case=input bound equal, design stream bound bytes=241 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE gzip case=design input bound, stream bound equal bytes=241 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE gzip case=design input bound, stream bound plus one bytes=241 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE process mode=unconfirmed termination=CLEAN_EXIT exit=Some(6) recorded=0 survivors=0 elapsed=3901ms outcome=TIMED_OUT_KILL_UNCONFIRMED kill.states=KILL_REQUESTED,KILL_UNCONFIRMED
+ADVERSARIAL-MEASURE gzip case=input bound equal, stream bound equal bytes=241 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE gzip case=input bound minus one bytes=241 outcome=REFUSED exit=2 refusal=none works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=stream bound minus one bytes=241 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DECOMPRESSED_LIMIT_EXCEEDED@20368 works=- jobs=0
+ADVERSARIAL-MEASURE gzip-diagnose case=trailing one byte outcome=REFUSED exit=2 refusal=TRAILING_COMPRESSED_BYTES@208 works=- jobs=0 task=no task-side exception recorded
+ADVERSARIAL-MEASURE gzip-diagnose case=two members outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3 task=no task-side exception recorded
+[info] LocalRunSupervisorSpec:
+[info] - the child class path needs no build change, and holds no sbt jar
+[info] - a clean exit keeps its exit code, and the parent saw the process stop
+[info] - past the limit, SIGTERM ends a child, with no force
+[info] - a child that ignores SIGTERM ends by force, after killGrace
+[info] - a descendant recorded before signalling is confirmed gone, not assumed gone
+[info] - a process that survives SIGKILL is TERMINATION_UNCONFIRMED, after both signals
+[info] - KILL_CONFIRMED needs a kill request and an observed exit, and nothing else gives it
+[info] - a real pipeline runs in a child JVM, and its temporary directory is in the run directory
+[info] - a stubborn mapper: the job's acknowledgement is not confirmation, the parent's exit is
+[info] - a child past the process limit is ended by the parent, and the run stays unpublished
+[info] - arguments: the evidence class, snapshot and base commit have no default
+[info] - a child's JVM writes no performance file to the shared temporary directory
+[info] - run IDs in a child are fixed by the parent
+ADVERSARIAL-MEASURE gzip-diagnose case=empty member outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3 task=no task-side exception recorded
+ADVERSARIAL-MEASURE process mode=stubborn termination=CLEAN_EXIT exit=Some(5) recorded=0 survivors=0 elapsed=5342ms outcome=TIMED_OUT kill.states=KILL_REQUESTED,KILL_ACKNOWLEDGED heartbeat.atDriverReturn=25 heartbeat.later=40
+ADVERSARIAL-MEASURE gzip-diagnose case=padded single member outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3 task=no task-side exception recorded
+ADVERSARIAL-MEASURE gzip-diagnose case=gzip named .GZ outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3 task=no task-side exception recorded
+[info] DblpGzipAdversarialSpec:
+[info] - a complete gzip member is one split with DECOMPRESSED_STREAM offsets
+[info] - trailing bytes after a complete gzip member do not pass unnoticed
+[info] - a second gzip member holding content after the root is not skipped
+[info] - concatenated members are read as one stream or refused, never cut short silently
+[info] - a truncated or corrupt gzip stream is DOCUMENT_TRUNCATED
+[info] - a .gz name on plain bytes, and any other codec suffix, is UNSUPPORTED_COMPRESSION
+[info] - measured only: gzip bytes under a plain name, and other suffixes
+[info] - maxInputBytes applies to the compressed file, maxDecompressedBytes to the stream
+[info] - measured only: the J01 reader's own exceptions for the gzip edge cases
+ADVERSARIAL-MEASURE process mode=hang termination=TERMINATED_AFTER_TERM exit=Some(143) recorded=0 survivors=0 elapsed=3012ms 
+ADVERSARIAL-MEASURE process mode=ignore-term termination=TERMINATED_AFTER_KILL exit=Some(137) recorded=0 survivors=0 elapsed=5012ms 
+ADVERSARIAL-MEASURE path case=input with a space exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+ADVERSARIAL-MEASURE path case=input with a comma exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+ADVERSARIAL-MEASURE path case=run root with a space exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+ADVERSARIAL-MEASURE path case=run root with a comma exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+[info] DblpProcessAdversarialSpec:
+[info] - a parent observes each outcome's exit code from a real child JVM
+[info] - KILL_CONFIRMED comes only from the parent's observed exit, after tasks outlived the driver
+[info] - the process limit: SIGTERM ends a plain hang, SIGKILL ends a child that blocks SIGTERM
+[info] - a process that cannot be seen to end gives TERMINATION_UNCONFIRMED and KILL_UNCONFIRMED
+[info] - a space or a comma in a run path: run or refused, and nothing outside the run directory
+[info] - an exit with no kill request adds no kill state
+[info] Run completed in 33 seconds, 219 milliseconds.
+[info] Total number of tests run: 63
+[info] Suites: completed 6, aborted 0
+[info] Tests: succeeded 63, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 53 s, completed Nov 3, 2026, 2:21:16 AM

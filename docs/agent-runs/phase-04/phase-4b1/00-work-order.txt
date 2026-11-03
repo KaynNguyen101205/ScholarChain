@@ -1,0 +1,236 @@
+PHASE 4B1 — SHARED NORMALIZATION AND LOCAL HADOOP EXECUTION FOUNDATION
+
+Act as the ScholarChain Claude Code orchestrator.
+Explain findings and progress in Vietnamese.
+Write delegated work orders in English.
+
+This issuing order authorizes the bounded local implementation below.
+
+HUMAN DECISIONS FOR THIS ORDER
+
+D2:
+Place reusable, source-independent string normalization in modules/core,
+owned by domain-engineer.
+
+XML parsing, character-data extraction and source-field assembly remain
+with hadoop-engineer. Core must not become a DBLP parser.
+
+D3:
+Use option B: wire tests/adversarial/hadoop/src/test/scala and, if needed,
+its test resources into the existing hadoop project's Test configuration.
+Files under tests/** remain owned by test-engineer.
+
+Do not add an sbt project, change module dependencies, or change the
+ScalaBoundary ratified-project or Provided-organization tables.
+If the proposed wiring requires a constitutional change after inspection,
+stop that part and report the exact reason.
+
+EXPECTED BASE
+
+Repository: ~/ScholarChain
+Branch: main
+HEAD: fcdd3cfd5c7707cbef32b6f2dc4324430a4d194d
+Expected initial staged/unstaged/untracked counts: 0/0/0.
+
+Verify these conditions before editing. On a discrepancy, report it and
+stop before implementation. Do not fetch or modify Git state.
+
+AUTHORITATIVE INPUTS
+
+Read current CLAUDE.md, docs/agents.md and each participating role file.
+Read the pinned assignment's complete Phase 4 work order, gate and
+Detailed Hadoop requirements.
+
+Preserve the Phase 3 human gate, carried findings and supplement-1.
+Treat historical reports as records of their original stage; use the human
+gate and corrections to interpret superseded statements.
+
+OPERATING BOUNDARY
+
+- Claude Code remains the orchestrator; repository agents own changes.
+- No network requests, installations, new dependencies or ledger keys.
+- Use verified offline build settings. If required artifacts are missing,
+  report the missing coordinates and stop; do not download them.
+- No datasets/cache/** reads, sampling or acquisition.
+- No AWS, Terraform, project MCP activation or cloud execution.
+- No staging, commits, pushes or cleanup of existing user files.
+- Do not edit hooks or the generated test marker.
+- Do not rerun sbt solely to silence the known mtime-only Stop-hook block.
+- Historical Phase 3 whitespace findings remain accepted history:
+  git diff --cached --check did not pass.
+- Do not claim Phase 4 completion.
+
+Use Java 17 for relevant sbt commands:
+sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 <command>
+Do not change the global Java selection.
+
+SCALA AND MODULE BOUNDARIES
+
+Hadoop uses Scala 3 core.
+Shared core source and tests must support both core (Scala 3) and
+core212 (Scala 2.12).
+Spark uses core212.
+Do not introduce a Hadoop-to-entityResolution dependency.
+
+STEP 1 — FREEZE THE BOUNDED PLAN
+
+Before delegation, state:
+- Exact files and writing owners.
+- Normalization input-output rules.
+- Local spike input, expected result and resource bounds.
+- Relevant gates and the reason each test/build command is needed.
+
+Inspect existing normalization and test facilities before adding new ones.
+Do not broaden this order into general matching policy.
+
+STEP 2 — DOMAIN-ENGINEER
+
+Owned scope: modules/core/** only.
+Build variants: core and core212; both must compile and pass.
+
+Implement a small, versioned, pure normalization API.
+Use a suitable name after inspecting existing code.
+
+Required rules for this order:
+- Preserve raw source strings outside normalized outputs.
+- Use Unicode NFC.
+- Trim leading/trailing whitespace and collapse runs of whitespace using
+  an explicitly documented character predicate.
+- Use Locale.ROOT for case normalization.
+- Preserve accents, punctuation and distinctions between confusable
+  characters. Do not transliterate or infer identity.
+- Handle null and invalid inputs explicitly without throwing.
+- Make all transformations deterministic and independent of clocks,
+  randomness, environment locale and network access.
+
+DOI handling, if included:
+- Limit it to explicitly documented lexical normalization of bare strings
+  and recognized DOI URL wrappers.
+- Preserve the original value.
+- Distinguish lexical normalization from identifier validation.
+- Do not invent a comprehensive DOI grammar.
+- Do not select one DOI from multiple assertions.
+
+Out of scope:
+XML parsing, title-markup interpretation, homonym-suffix extraction,
+Crossref given/family name assembly, matching features, thresholds,
+CanonicalResearcher production and identity decisions.
+
+Add module-owned tests and golden examples.
+Run the role's applicable gates under Java 17.
+Report exact observed results for both core variants.
+
+STEP 3 — BUILD-ENGINEER
+
+Owned scope: build.sbt, relevant project/* and .scalafmt.conf if required.
+
+Wire test-engineer's Hadoop test sources/resources into the existing
+hadoop Test configuration.
+
+Check that:
+- The new Scala test path uses the correct formatting dialect.
+- Test sources are discovered once.
+- Production packaging excludes tests.
+- The module graph and ScalaBoundary tables remain unchanged.
+
+Do not author Hadoop spike code or module-local tests.
+
+Coordinate JVM settings with evidence from the Hadoop execution spike.
+Add fork settings or JVM options only when a concrete failure demonstrates
+the need. Do not copy Spark's JVM options wholesale.
+
+Run applicable build gates under Java 17 and report results.
+
+STEP 4 — HADOOP-ENGINEER
+
+Owned scope: modules/hadoop/** only.
+
+Implement a tiny LocalJobRunner execution spike using existing Hadoop
+dependencies and a runner on an appropriate test classpath.
+
+The spike must:
+- Submit an actual org.apache.hadoop.mapreduce.Job.
+- Use mapreduce.framework.name=local and fs.defaultFS=file:///.
+- Execute a mapper, shuffle/grouping and reducer.
+- Use a small synthetic input with hand-checkable expected counts.
+- Request two reducers and report evidence of completed reduce tasks.
+- Write only under a fresh task-specific directory in
+  modules/hadoop/target/.
+- Refuse an existing output path.
+- Use bounded input and output, with an explicit runtime limit.
+- Surface failures rather than catch them and report success.
+
+A MapReduce word-count-style spike is acceptable here.
+It proves local Hadoop execution only; it does not satisfy the DBLP parser,
+two-job Phase 4 gate, or EMR compatibility requirements.
+
+Run and report:
+- Exact command and Java version.
+- Submitted/completed job evidence.
+- Relevant counters and reducer task evidence.
+- Expected versus observed output.
+- Any JVM/classpath failure and its owner.
+
+Do not implement DBLP parsing or J01/J07/J08 in this order.
+
+STEP 5 — TEST-ENGINEER
+
+Owned scope:
+- tests/contracts/** for independent normalization tests.
+- tests/adversarial/hadoop/** for independent Hadoop execution tests.
+
+Test against the stated rules, not implementation-derived expectations.
+
+Cover:
+- NFC-equivalent strings.
+- Explicit whitespace boundaries.
+- Locale-sensitive case examples.
+- Accents and confusables remaining distinguishable.
+- Null/invalid inputs and deterministic repeat calls.
+- The actual LocalJobRunner result.
+- Test discovery through the new Hadoop test wiring.
+- Failure when the Hadoop job fails or its output is incorrect.
+
+Do not edit production code or module-local tests.
+Leave exposing failures in place and name the owning agent.
+Report exact pass/fail counts and commands.
+
+STEP 6 — REPAIR, REVIEW AND EVIDENCE
+
+Route defects to their writing owners.
+Each owner fixes only owned files and runs its required gate.
+
+After independent tests and owner gates:
+- Run the required integrated sbt check under Java 17.
+- Supply the complete delta and observed outputs to code-reviewer.
+- Reviewer is read-only and returns APPROVE or REQUEST_CHANGES.
+- Repair and re-review as necessary.
+
+Do not repeat successful gates without a change or unresolved concern that
+justifies the rerun.
+
+The orchestrator may assemble new evidence under:
+docs/agent-runs/phase-04/phase-4b1/
+
+Capture the issued work order, owner reports, commands, raw outputs,
+exit statuses, changed-file inventory and reviewer verdict.
+Do not rewrite earlier evidence.
+
+FINAL REPORT
+
+Return:
+- Initial and final branch, HEAD and staged/unstaged/untracked state.
+- Changed files grouped by owner.
+- Normalization version and exact rules.
+- core/core212 test results.
+- Independent test discovery and counts.
+- What the LocalJobRunner spike actually proved.
+- Remaining failures and carried risks.
+- Readiness and proposed work order for the DBLP vertical slice.
+
+G1 and G2 remain open.
+No raw DBLP support, ORCID ingestion, linkage quality or EMR capability
+is established by this order.
+
+Stop after the 4B1 report and review.
+Do not start the next stage or create a commit.

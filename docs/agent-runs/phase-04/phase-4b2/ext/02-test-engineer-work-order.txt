@@ -1,0 +1,54 @@
+WORK ORDER 4B2-EXT-TEST-1 — exposing regressions for EXT-1 and EXT-2
+
+Owner: test-engineer.
+Build variant: tests/adversarial/hadoop in the existing hadoop Test configuration, Scala 3, against core.
+Scope: tests/adversarial/hadoop/** only. Do not edit modules/hadoop or any other path. If you add a file, update
+HadoopTestWiringSpec's list.
+Read: ext/00-work-order.txt (the human order) and ext/01-plan-and-base.md in this evidence directory, and the
+specification you used before (../00-work-order.txt amendments 4 and 5, ../01-frozen-design.md sections 7 and 8).
+
+PURPOSE
+Write regressions that expose two defects in the current code. They are expected to FAIL now. Do not weaken them to pass,
+and do not repair production code. Derive expectations from the specification, not from the code under test.
+
+EXT-1, deterministic, no sleep race:
+- A real run whose work directory passes maxWorkDirBytes only after J08's last job check, during finalization.
+- One way that the public seams allow: a JobControl wrapper for J08 whose `succeeded` call, the last call before the
+  driver's final job check, writes a filler file into the run directory so that the measured total is exactly
+  maxWorkDirBytes minus a small margin. The margin must be smaller than what finalization writes. You may choose another
+  deterministic design, and state it.
+- Required after the run: outcome BOUND_EXCEEDED, a nonzero exit code or result, pairsPublished false, and refusal
+  through PublicationGate.openPairs and PublicationGate.open on the J08 output.
+- A successful control with the same mechanism but a margin large enough that finalization stays under the limit:
+  SUCCEEDED, exit 0, pairs accepted by the gate.
+- Record the measured sizes, so the reviewer can see that the margin was crossed by finalization alone.
+
+EXT-2, schema-invalid completion manifests, valid JSON:
+- Start from copies of a real, published run. In J01's job-completion.json:
+  - replace `inputs` with [null];
+  - append null to `files` while keeping every valid entry;
+  - add primitive members (a number, a string, true) and mixed arrays;
+  - give an object member that lacks a required field, or has the wrong type.
+  Public `open` on J01 must refuse each case.
+- The same for J08 through `openPairs`. Make the run completion name the edited manifest's SHA-256, so that only the
+  invalid member can cause refusal.
+- In run-completion.json `jobs`: null, primitive and mixed members, and an object missing `job` or `completionSha256`.
+  `openPairs` must refuse each case.
+- Keep a control showing that the unedited run is accepted. Where the format allows an empty array, show that a valid
+  empty array is not refused for that reason alone.
+- Reason codes: assert refusal, and measure the code. Pin a code only where the specification fixes it.
+
+GATE, EXPOSING RESULTS (repository root, one sbt at a time, Java 17, offline wrapper)
+  G=docs/agent-runs/phase-04/phase-4b2/tools/gate-hash.sh; O=modules/hadoop/target/gate-hashes-4b2
+  bash $G $O x1-expose pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "hadoop/testOnly <your new or changed suites>" > modules/hadoop/target/x1-expose.out.txt 2>&1; echo "exit=$?" > modules/hadoop/target/x1-expose.exit.txt
+  bash $G $O x1-expose post
+Do not run the full check: it is expected to fail until hadoop-engineer repairs the code. The Stop hook may then report a
+real stale marker; say so, and do not work around it.
+
+No mutation runs. Delete nothing. Do not touch /tmp/hadoop, the repository-root trees or the stray .pyc. Only write under
+modules/hadoop/target/ at run time.
+
+REPORT
+docs/agents.md contract: each new test, which tests fail now and why, which pass, measured sizes and reason codes, the exact
+commands, exit status and the hash result. Name hadoop-engineer as owner of each exposed defect.
