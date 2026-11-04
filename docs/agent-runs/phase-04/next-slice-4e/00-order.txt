@@ -1,0 +1,66 @@
+Continue ScholarChain after the accepted and pushed Phase 4D checkpoint.
+
+CHECKPOINT
+- Repository: ~/ScholarChain
+- Branch: main
+- HEAD: b3af39054eea619a438d4ba203d97ebb9cf3e14a
+- Parent: 848122c29ac2df6b99086f9798df5d9c1f72f7c4
+- I observed the push succeed and git status show:
+  ## main...origin/main
+
+TASK
+Prepare the next bounded Phase 4 slice for J05 BlockingKey and J06 CandidateJoin, including concrete recommendations for the unresolved D1 and D4 decisions. This authorizes inspection and planning, not implementation.
+
+1. Verify the checkpoint and working-tree/index state. Read the applicable repository instructions, ownership rules, accepted contracts, and current Phase 4D handoff.
+
+2. Read the relevant requirements directly from the pinned course-project assignment and tutorial. Reconcile them with the existing Phase 4 plan and subsequent decisions. Cite exact source locations. Do not infer instructor requirements from job names or previous summaries.
+
+3. Resolve the planning questions:
+- D1: where blocking and feature logic should live, including module ownership and dependency direction.
+- D4: the exact Component.Hadoop sections and configuration keys needed for this slice.
+- Identify precisely which parts of C1 and C7 already exist and which require additions.
+- Explain how J05/J06 consume the accepted J02/J03/J04 outputs.
+- Keep identifier agreement, candidate generation, match decisions and graph export distinct.
+
+For D1 and D4, provide a recommended choice, the practical alternative, consequences, and the exact proposed decision text. Do not record either as already approved.
+
+4. Produce a concrete design covering:
+- Input/output contracts and deterministic IDs.
+- Blocking-key construction and normalization.
+- Candidate-pair canonicalization, deduplication and provenance.
+- Treatment of exact-identifier groups and conflicts.
+- Hot blocks, skew, team limits, output growth and resource bounds.
+- Explicit behavior when a limit is exceeded; no silent truncation.
+- Publication gates, upstream integrity checks and failure handling.
+- Configuration names, types, defaults and validation, with each default justified as an engineering proposal unless specified by the assignment.
+- Preservation of accepted DBLP, J02 and J03/J04 behavior.
+
+5. Define validation before implementation:
+- Independent expected-value scripts retained with the tests.
+- Adversarial cases, determinism checks and boundary cases.
+- Regression checks for accepted pipelines.
+- A bounded offline demonstration.
+Distinguish synthetic correctness evidence from real-data coverage or candidate quality. Assess whether the existing samples are sufficient; do not claim that they demonstrate scale or linkage quality.
+
+6. Use the existing ownership/review workflow to review the proposed design. Resolve routine design issues within this planning scope. Present only decisions that genuinely require my choice.
+
+DELIVERABLE
+Create one compact planning package under:
+docs/agent-runs/phase-04/next-slice-4e/
+
+Include the requirements mapping, proposed design, review/dispositions, and a ready-to-issue implementation work order. Avoid duplicate reports and repeated approval bookkeeping.
+
+End with:
+- Recommended scope and what remains outside it.
+- D1 and D4 decision table.
+- Any genuine blockers.
+- The exact short authorization I should send next.
+
+CONSTRAINTS
+- Do not change production code, tests, build files, configuration or old evidence.
+- Do not stage, commit, push or clean up.
+- Do not run jobs or tests solely for this planning task.
+- Do not acquire data, read dataset caches, access external APIs, create cloud resources or incur costs.
+- G1 and G2 remain open unless separately resolved.
+- Do not implement Phase 5 match decisions or claim Phase 4 completion.
+- Do not add a ChatGPT attribution or external-review section to this planning package.

@@ -1,0 +1,96 @@
+4E RE-CONSULTATION AFTER DESIGN REVIEW. Read-only. One order with three sections, each for one owner.
+
+Edit, create and run nothing. Use only Read, Grep and Glob. Do not read datasets/cache/**.
+
+Read the following:
+- 06-proposed-design.md, the orchestrator's draft.
+- 07-design-review.md, code-reviewer's REQUEST_CHANGES with 19 findings.
+- Your own earlier consultation: 03 (entity-resolution-engineer), 04 (domain-engineer) or 05 (hadoop-engineer).
+- The code and JOBS.md lines cited in your section.
+
+The orchestrator proposes the amendments A1-A14 below. Answer only the items assigned to you. For each one, reply ADOPT, AMEND (give the exact replacement) or REJECT (give the reason and an alternative). Cite file:line for any claim about existing code. Keep the reply to about 1,200 words at most, and use the docs/agents.md report contract.
+
+Build variants: shared core source must compile and pass tests as `core` (Scala 3) and `core212` (Scala 2.12). modules/hadoop is Scala 3 against `core`.
+
+The shared constraints are unchanged from 02-design-consultation-order.txt:
+- No decision, score, threshold, ranking or hidden guess.
+- No silent truncation.
+- No blocking default in any layer.
+- Hadoop does not depend on entityResolution.
+- Accepted DBLP, J02 and J03/J04 behavior stays unchanged.
+
+PROPOSED AMENDMENTS
+
+A1. Level-by-level blocking. This replaces the J05a count job and the J05b route job (findings 3 and 4, and the X3 risk).
+- J05 runs one BlockKey job per ladder level: L0, then L1, then L2. All three always run, and a level's input may be empty.
+- Level-0 input is every subject. For level i ≥ 1, the input is every subject whose level-(i−1) key of that family is oversize. The level-(i−1) job's `oversize-keys` is a side input, hash-checked.
+- Reducer scope is (family, level, key). The reducer buffers at most maxBlockSize distinct members (bounded by maxBlockBytes). If the scope goes past that, it switches to the oversize path, as J04 does (JOBS.md:724): the digest is streamed and coverage lines are written for the buffered members and every later member. It then writes an `oversize-keys` line and an oversize block record with no members listed.
+- So keySize = memberCount = the subjects routed to that key, and nothing is phantom.
+- `coverage-by-block:<blockId>` resolves to exactly the set the digest covers.
+- rootBlockId: present when level ≥ 1. It is the ID of the level-0 key that this key refines.
+
+A2. Every block is published, singletons included. Dispositions are EXPANDED (2 or more members), SINGLETON, OVERSIZE_REKEYED and OVERSIZE_UNEXPANDED. Every blockId cited by coverage therefore resolves.
+
+A3. `candidate-coverage-v1` holds one line per (subject, family, level, block), plus one line per (subject, family, level) for key outcomes that produce no block.
+- Fields: subjectKind, subjectId, source, family, level, blockId (null for a no-block outcome), outcome and provenance.
+- Membership outcomes: EXPANDED, SINGLETON, OVERSIZE_REKEYED, OVERSIZE_UNEXPANDED.
+- No-block outcomes: NO_KEY, NO_FALLBACK_KEY, CONTEXT_KEY_OVERFLOW, TOO_MANY_KEYS, KEY_TOO_LONG.
+- The natural key is (subjectId, family, level, blockId or outcome).
+
+A4. J05 identifier attachment (finding 1). This replaces the subjectId-keyed join with two jobs.
+- J05i IdentifierAttach keys by (namespace, normalizedValue) and secondary-sorts by (sourceType, snapshot, recordId), so each J03 observation is preceded by the J04 group of its key and the K and M conflicts whose scope contains it. S conflicts name their subject. Memory is O(1) per scope, and oversize conflicts resolve exactly through their scope, so no feature is INDETERMINATE. Output: each observation with its group ID and its conflict IDs.
+- J05s SubjectSummary keys by the work record (sourceType, snapshot, recordId). It joins the J01 or J02 work line with the attached observations of the work and its mentions, and writes one candidate-side-v1 per subject: each mention carries its work's context and the work's identifier values. The work-namespace values reach the mentions (RW, work.exactIdShared).
+
+A5. RX, RW and WX stay families keyed on J03 values. A block of such a family cites the J04 group ID of its key, carried through J05i. `MatchCandidate.exactGroupIds` is kept: the group IDs of the identifier keys shared by both sides. X10 is reverted: the record requires blockIds.nonEmpty.
+- The X9 claim is restated: "the same subject sets as the J04 group when neither the block nor the group is oversize and no key outcome drops the value". It is not identity.
+
+A6. Statuses: PRESENT, MISSING_LEFT, MISSING_RIGHT, MISSING_BOTH and NOT_APPLICABLE. INDETERMINATE is dropped (A4 makes it unnecessary). Affiliation and venue in 4E are NOT_APPLICABLE (finding 15).
+
+A7. Fragment bound (finding 6). maxKeysPerSubject applies to every family except R1C. The INTEGRITY bound on fragments for one pair is derived from the policy: the sum, over the families of the pair's kind, of each family's largest key count per subject, where R1 counts as max(1, blockingMaxContextKeysPerMention). A candidate whose blockIds would push its line past maxCandidateLineBytes is BOUND_EXCEEDED, never shortened.
+
+A8. Run-parameter design values (finding 7):
+- maxOversizeKeys = 10,000 per level
+- maxOverflowSubjects = 10,000
+- a new maxSideInputBytes = 64 MiB
+- maxSummaryBytes = 64 KiB
+- maxCandidateLineBytes = 4,096
+- maxPairsTotal = 10,000
+- maxWorkDirBytes = 256 MiB
+- deadline = 180 s per job, as in 4D
+The pre-submission projection is exact for fragments, computed from per-block, per-source byte sums in J05 stats. It adds four copies of maxCandidateLineBytes per pair (staged, J06b shuffle ×2, published). Both maxPairsTotal and the projection are checked, and either may bind.
+
+A9. J06b CandidateCap becomes a reduce job keyed by subjectId. Inputs: the J05s subject list, and every staged candidate emitted under both sides. It also takes the overflow set as a side input, hash-checked. The reducer writes a kept candidate only from its left side. It counts RECORDS_WITHOUT_CANDIDATE by reason: NO_CROSS_SOURCE_PARTNER, OVER_CAP or ALL_PARTNERS_WITHHELD (finding 5). The candidate-overflow-v1 records are written from the driver's overflow set.
+
+A10. Counters and compression (finding 9). Every job has the README 1161 counters where they apply: INPUT, ACCEPTED, REJECTED, DUPLICATE, CONFLICT (J04 conflicts attached, in J05i), MISSING_KEY (subjects with no key in any family, at L0), SCHEMA_FAILURE and OVERSIZE_BLOCK. Map output uses DefaultCodec, as JOBS.md:685.
+
+A11. The feature `authors.samePositionFamilyEqualCount` is renamed (finding 8), because the vocabulary ban includes "same".
+
+A12. Config blast radius (findings 2 and 11).
+- The new field `matching.blockingMaxContextKeysPerMention` changes MatchingConfig (ConfigModel.scala:77-85). It adds a ConfigBounds constant and an env var, and it becomes required for Application and EntityResolution too.
+- The test-engineer files affected are ConfigFixtures, ConfigComponentContractSpec, ConfigContractSpec and ConfigEnvironmentContractSpec. Their config updates are a paired work order, landed before the single `sbt check`.
+- The defaults-file case is tested in core (private[config] loadTextWithDefaults, ConfigLoader.scala:262).
+
+A13. The venue and affiliation blocking inputs (README 1141, 2228) are recorded as a partial requirement gap, with the reason. The tracked data has no cross-source values for them.
+
+A14. The expected-value script reads the committed J01, J02, J03 and J04 outputs, not the raw samples. It uses unicodedata.category, not str.isdigit. It pins and records the Python Unicode version and compares it with the JDK's. Demonstration run (b) uses maxBlockSize = 2 and a candidate cap of 1.
+
+SECTIONS
+
+entity-resolution-engineer (policy owner under the D1 proposal). Answer:
+- A1 and A3, as policy semantics: is level-by-level re-keying of only routed members what 03 §1.4 intends?
+- A5, A6, A7 (the R1C exemption) and A11 (give the new name), and A13.
+- 06 §3 items X1, X2 (as amended by A6), X4, X5, X6 (RW layout), X9 (as amended by A5) and X12. Adopt or reject each explicitly, as finding 10 asks.
+- The J04 consumption: provide the exact sentence that may be cited, in place of 03 §4, as the Phase 4 consult JOBS.md:731 requires.
+- Any change to the feature catalog that A4 to A6 make necessary. For example, exactId.conflictsA and conflictsB are now always exact.
+
+domain-engineer (contracts and configuration). Answer:
+- A1, A2, A3 and A5, as record shapes: block fields, coverage, natural keys, rootBlockId, memberCount and keySize. Do the validation rules still hold, and is the cbk1 ID formula unchanged?
+- A6, as the feature status set.
+- A12, the exact core changes, and whether any core test resource or spec beyond the example configs needs updating.
+- Whether candidate-side-v1 (the J05s output, read by J06a) and the J05i attachment line should be core codecs or hadoop-local formats.
+
+hadoop-engineer (jobs). Answer:
+- A1, A2, A4 (keys, secondary sort, memory, and how the recordId of a mention observation maps to its work record), A7, A8, A9 and A10.
+- Whether the job chain (J05i, J05s, J05-L0, J05-L1, J05-L2, J06a, J06b: seven jobs) can be simplified without losing a guarantee.
+- The counter catalog per job, within 64.
+- The driver invariants that each job can actually compute.

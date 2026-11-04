@@ -580,4 +580,105 @@ object StableIds {
       )
     )
   }
+
+  // ---- Phase 4E additions (additive only) -------------------------------------------------------
+  //
+  // The two candidate-generation IDs (MatchCandidates.scala). Candidate generation only: neither is
+  // an identity, a match or a decision ID, and neither has a run, a clock, a bound or a block-content
+  // input.
+
+  /** `cbk1:H(blockingPolicyVersion, subjectKind, family, level, keyText)`, the ID of one candidate
+    * block. It names the blocking key, not its members: a task can cite a block without holding
+    * them. `level` is decimal text. The family and the level must belong to the subject kind's
+    * ladder; whether `keyText` has the layout of its level is the record's rule
+    * (`BlockingPolicy.rootKeyText`).
+    */
+  def candidateBlockId(
+      blockingPolicyVersion: String,
+      subjectKind: SourceSubjectKind,
+      family: scholarchain.blocking.BlockingFamily,
+      level: Int,
+      keyText: String
+  ): Either[Vector[ValidationError], CandidateBlockId] = {
+    val e = new Errors
+    e.versionLabel("blockingPolicyVersion", blockingPolicyVersion)
+    e.when(subjectKind == null, "subjectKind", "must not be null")
+    e.when(family == null, "family", "must not be null")
+    if (subjectKind != null && family != null)
+      e.when(
+        family.subjectKind != subjectKind,
+        "subjectKind",
+        "must be " + family.subjectKind.wire + " for family " + family.wire
+      )
+    if (family != null)
+      e.when(
+        level < 0 || level > family.lastLevel,
+        "level",
+        "must be between 0 and " + family.lastLevel + " for family " + family.wire + ", got " + level
+      )
+    e.text("keyText", keyText)
+    checked(e)(
+      CandidateBlockId.parse(
+        hashed(
+          "cbk1",
+          "scholarchain.candidate-block",
+          Vector(blockingPolicyVersion, subjectKind.wire, family.wire, level.toString, keyText)
+        )
+      )
+    )
+  }
+
+  /** `mc1:H(subjectKind, leftId, rightId, left.sourceType, left.snapshot, right.sourceType,
+    * right.snapshot, blockingPolicyVersion, featureSetVersion)`, the ID of one match candidate.
+    * `leftId < rightId` strictly under UnsignedUtf8 (PairOrder), and each ID must parse for the
+    * subject kind. No run, bound, block, feature value or clock is an input, so another RunId gives
+    * the same ID.
+    */
+  def matchCandidateId(
+      subjectKind: SourceSubjectKind,
+      leftId: String,
+      rightId: String,
+      left: SourceRef,
+      right: SourceRef,
+      blockingPolicyVersion: String,
+      featureSetVersion: String
+  ): Either[Vector[ValidationError], MatchCandidateId] = {
+    val e = new Errors
+    if (subjectKind == null) e.add("subjectKind", "must not be null")
+    else
+      e.when(
+        subjectKind != SourceSubjectKind.Work && subjectKind != SourceSubjectKind.Mention,
+        "subjectKind",
+        "must be WORK or MENTION, got " + subjectKind.wire
+      )
+    val leftProblem = SourceAssertionRules.subjectProblem(subjectKind, leftId, None)
+    val rightProblem = SourceAssertionRules.subjectProblem(subjectKind, rightId, None)
+    leftProblem.foreach(m => e.add("leftId", m))
+    rightProblem.foreach(m => e.add("rightId", m))
+    if (leftId != null && rightId != null && leftProblem.isEmpty && rightProblem.isEmpty)
+      PairOrder.problem(leftId, rightId).foreach(m => e.add("rightId", m))
+    e.when(left == null, "left", "must not be null")
+    e.when(right == null, "right", "must not be null")
+    e.versionLabel("blockingPolicyVersion", blockingPolicyVersion)
+    e.versionLabel("featureSetVersion", featureSetVersion)
+    checked(e)(
+      MatchCandidateId.parse(
+        hashed(
+          "mc1",
+          "scholarchain.match-candidate",
+          Vector(
+            subjectKind.wire,
+            leftId,
+            rightId,
+            left.sourceType.wire,
+            left.snapshot,
+            right.sourceType.wire,
+            right.snapshot,
+            blockingPolicyVersion,
+            featureSetVersion
+          )
+        )
+      )
+    )
+  }
 }

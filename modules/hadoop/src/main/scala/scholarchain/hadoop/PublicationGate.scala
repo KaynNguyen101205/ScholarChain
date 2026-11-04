@@ -48,6 +48,11 @@ enum PublicationRefusal(val wire: String) {
     */
   case IdentifierGateRequired extends PublicationRefusal("IDENTIFIER_GATE_REQUIRED")
 
+  /** Output of a candidate-run job (J05i, J05s, J05-L0 to L2, J06a, J06b) asked for through `open`.
+    * A candidate run is read only through `CandidateGate.openCandidate`.
+    */
+  case CandidateGateRequired extends PublicationRefusal("CANDIDATE_GATE_REQUIRED")
+
   /** An upstream an identifier run names is refused by its own gate. */
   case UpstreamRefused extends PublicationRefusal("UPSTREAM_REFUSED")
 
@@ -526,7 +531,12 @@ object PublicationGate {
       runId: RunId,
       snapshot: String
   ): Gate[PublishedOutput] =
-    if (IdentifierJobNames.All.contains(job))
+    if (CandidateJobNames.All.contains(job))
+      refuse(
+        PublicationRefusal.CandidateGateRequired,
+        "read a candidate run through CandidateGate.openCandidate"
+      )
+    else if (IdentifierJobNames.All.contains(job))
       refuse(
         PublicationRefusal.IdentifierGateRequired,
         "read an identifier run through openIdentifier"

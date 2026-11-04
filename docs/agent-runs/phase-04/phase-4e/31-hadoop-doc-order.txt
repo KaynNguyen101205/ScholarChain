@@ -1,0 +1,12 @@
+WORK ORDER 4E-HADOOP-R2 (bounded documentation repair): final review findings 2 and 5 (30)
+
+Owner: hadoop-engineer. Build variant: modules/hadoop (Scala 3 against core). No code change.
+Scope: modules/hadoop/JOBS.md, inside your 4E section only. Write nothing else.
+1. Finding 2 (LOW): the J06a row defines only EMITTED_PAIR and DUPLICATE. State the meaning of J06a's README counter
+   ACCEPTED, which is incremented once per block-input line (CandidateJoinJobs.scala:197-198), and say whether a driver
+   invariant covers it. Do not add an invariant in code.
+2. Finding 5 (INFO): add one clause to R-14 / RR-4E-1. A published link's family and level come from the fragment and
+   are not checked against its blockId, neither in the record nor in the in-run merge.
+No sbt gate is required for this documentation-only edit. test-engineer's following order runs the final full check
+(a2) on the tree that includes it. Report: the docs/agents.md report contract, the exact changed lines, `git diff
+--numstat -- modules/hadoop` and the proof that the text before your section is unchanged.

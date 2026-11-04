@@ -1,0 +1,70 @@
+DESIGN CONSULTATION 4E — J05 BlockingKey and J06 CandidateJoin (read-only; one order, three owners)
+
+These checks are read-only: edit, create and run nothing; use Read, Grep and Glob only. Return the design in your
+report. Keep it concise (about 2,500 words at most), citing file:line for every claim about existing code.
+
+Read:
+- CLAUDE.md, docs/agents.md, your role file.
+- docs/agent-runs/phase-04/next-slice-4e/00-order.txt (the human's order) and 01-requirements-and-current-state.md
+  (requirements with assignment line numbers, and the current state).
+- docs/agent-runs/phase-04/phase-4d/27-dispositions-and-handoff.md and 30-human-gate.md (accepted 4D).
+- modules/hadoop/JOBS.md (all accepted jobs and gates).
+- ~/cs441-reference/course-project/README.md at the lines that 01 cites.
+Do not read datasets/cache/**.
+
+Shared constraints:
+- Phase 4 emits blocks and MatchCandidate records with deterministic features. No decision, threshold, confidence,
+  accepted/rejected/unresolved outcome, CanonicalResearcher or graph edge (Phase 5 and 6).
+- Hadoop must not depend on entityResolution.
+- Shared core changes must support core and core212.
+- Accepted DBLP, J02 and J03/J04 behavior and outputs stay unchanged.
+- Bounds must have explicit outcomes and never truncate silently. Blocking limits may not have defaults in the
+  defaults file (scholarchain-defaults-v1.conf:9-12).
+- Do not claim real linkage quality or scale from the tracked samples.
+
+ROLE-SPECIFIC QUESTIONS
+
+entity-resolution-engineer (policy and D1):
+1. Blocking key families for researcher-mention blocking and for work blocking, from the assignment's list (README
+   1141): normalized name, initials, coauthor context, title, year, venue, affiliation, source. For each family
+   give the exact key text, which existing normalizers it uses, its expected skew, and its fallback key for
+   oversize blocks (README 2245).
+2. Candidate pair scope: mention-mention, work-work, cross-source only or not, and the same-record exclusions.
+3. The deterministic feature set to compute in Phase 4 (README 1146, 1218), with exact definitions, value types and
+   the missing-value rule. State which features need data that is unavailable today.
+4. How J04 agreement groups and conflicts should enter: as exact-path candidates, as a feature, as exclusions?
+   Where must this stop short of a decision?
+5. D1: where blocking-key and feature logic should live (owner, module, dependency direction), given
+   docs/agents.md:18 and the Hadoop-to-ER dependency ban. Give a recommendation, the practical alternative, the
+   consequences, and exact proposed decision text, including any constitutional diff it needs (owner:
+   factory-engineer).
+
+domain-engineer (contracts, C1, C7, D4):
+1. C1: an additive MatchCandidate contract, plus a block or block-member record if one is needed. Give fields,
+   stable ID formula, provenance, feature representation, and the vocabulary rules that stop it being read as a
+   decision. Is anything in MatchDecision reusable without coupling?
+2. Where the pure blocking-key and feature functions would live in core (if D1 says core), and their
+   versioning: policy labels and the schema/normalization binding.
+3. C7 and D4: the exact Component.Hadoop interpreted sections or fields needed. Consider adding only
+   matching.blockingMaxBlockSize and matching.blockingMaxCandidatesPerMention against the whole matching section.
+   Cover the consequences for the README/test table at ConfigComponents.scala:57-69; the rule that there are no
+   defaults; how a Hadoop run would load them (no pipeline uses ConfigLoader today); validation; and the
+   alternative of keeping run parameters. Give a recommendation and exact proposed decision text.
+
+hadoop-engineer (jobs):
+1. J05 and J06 as a run kind, or as an extension of the identifier run. Cover inputs and gates: openIdentifier,
+   openDblpExtract and openSource, with the strict outcome rules; upstream binding; and which records are
+   "unmatched" (README 2227), given that exact agreement is not a decision.
+2. J05: keys, a two-pass hot-block design (count, then route), fallback keys, oversize handling and counters
+   (OVERSIZE_BLOCK; the largest observed blocking group, README 1172).
+3. J06: in-block pair expansion with canonical order, dedup across blocks (the same pair from several keys),
+   provenance listing every key that produced it, a per-mention candidate cap, output-growth budgets checked
+   before submission, and memory bounds.
+4. Failure model, publication protocol (reusing the accepted pattern, re-proving the guarantees), determinism,
+   counters within the limit, and the preservation proof.
+5. How the bounds reach the job under each D4 option.
+6. What the tracked real samples can show, in counts, and what needs synthetic fixtures.
+
+OUTPUT
+Use the docs/agents.md report contract with a DESIGN section. State your assumptions and every dependency on the other
+two owners.

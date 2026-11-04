@@ -133,7 +133,7 @@ class ConfigComponentContractSpec extends AnyFunSuite {
     }
   }
 
-  // The 46 schema paths: the 38 required ones, the 7 defaulted, and the one optional.
+  // The 47 schema paths: the 39 required ones, the 7 defaulted, and the one optional (19 D4).
   private val requiredPathsAndDefaults: Vector[String] =
     requiredPaths ++ Vector(
       "application.logLevel",
@@ -147,9 +147,10 @@ class ConfigComponentContractSpec extends AnyFunSuite {
     )
 
   test(
-    "Hadoop loads from the version, the application section and two buckets, with an empty env"
+    "Hadoop loads from the version, the application section, two buckets and the three blocking bounds"
   ) {
     val h = okOf(Component.Hadoop, hadoopOnly, noEnv)
+    assertResult(BlockingBounds(13, 9, 7))(h.blocking)
     assertResult(V1)(h.configVersion)
     assertResult("example-fixture-raw")(h.rawBucket)
     assertResult("example-fixture-curated")(h.curatedBucket)
@@ -163,19 +164,25 @@ class ConfigComponentContractSpec extends AnyFunSuite {
         "application.region",
         "application.logLevel",
         "storage.rawBucket",
-        "storage.curatedBucket"
+        "storage.curatedBucket",
+        "matching.blockingMaxBlockSize",
+        "matching.blockingMaxCandidatesPerMention",
+        "matching.blockingMaxContextKeysPerMention"
       )
     )(h.flatten.map(_._1))
     // and the whole file would not load for the application: the other sections are required there
     assert(ConfigLoader.loadText(hadoopOnly, "contract-test", noEnv).isLeft)
   }
 
-  test("Hadoop with only a version reports exactly its four missing values, none of another's") {
+  test("Hadoop with only a version reports exactly its seven missing values, none of another's") {
     val ps = problemsOf(Component.Hadoop, "configVersion = \"scholarchain-config-v1\"\n")
     assertResult(
       Vector(
         "application.environment",
         "application.region",
+        "matching.blockingMaxBlockSize",
+        "matching.blockingMaxCandidatesPerMention",
+        "matching.blockingMaxContextKeysPerMention",
         "storage.curatedBucket",
         "storage.rawBucket"
       )
@@ -194,9 +201,13 @@ class ConfigComponentContractSpec extends AnyFunSuite {
         "SCHOLARCHAIN_ENVIRONMENT" -> "example-env-only",
         "SCHOLARCHAIN_AWS_REGION" -> "zz-example-2",
         "SCHOLARCHAIN_RAW_BUCKET" -> "example-env-raw",
-        "SCHOLARCHAIN_CURATED_BUCKET" -> "example-env-curated"
+        "SCHOLARCHAIN_CURATED_BUCKET" -> "example-env-curated",
+        "SCHOLARCHAIN_MATCHING_BLOCKING_MAX_BLOCK_SIZE" -> "21",
+        "SCHOLARCHAIN_MATCHING_BLOCKING_MAX_CANDIDATES_PER_MENTION" -> "22",
+        "SCHOLARCHAIN_MATCHING_BLOCKING_MAX_CONTEXT_KEYS_PER_MENTION" -> "23"
       )
     )
+    assertResult(BlockingBounds(21, 22, 23))(h.blocking)
     assertResult("example-env-raw")(h.rawBucket)
     assertResult("example-env-curated")(h.curatedBucket)
     assertResult("zz-example-2")(h.application.region)
@@ -208,7 +219,10 @@ class ConfigComponentContractSpec extends AnyFunSuite {
         "application.environment",
         "application.region",
         "storage.rawBucket",
-        "storage.curatedBucket"
+        "storage.curatedBucket",
+        "matching.blockingMaxBlockSize",
+        "matching.blockingMaxCandidatesPerMention",
+        "matching.blockingMaxContextKeysPerMention"
       )
     Seq[Component[_]](Component.Rag, Component.Services, Component.Storage).foreach { c =>
       val wire = c.wire
@@ -279,6 +293,7 @@ class ConfigComponentContractSpec extends AnyFunSuite {
     assertCompiles("(null: HadoopConfig).rawBucket")
     assertCompiles("(null: HadoopConfig).curatedBucket")
     assertCompiles("(null: HadoopConfig).application")
+    assertCompiles("(null: HadoopConfig).blocking.maxContextKeysPerMention")
     assertDoesNotCompile("(null: HadoopConfig).neptune")
     assertDoesNotCompile("(null: HadoopConfig).models")
     assertDoesNotCompile("(null: HadoopConfig).retrieval")
@@ -308,6 +323,7 @@ class ConfigComponentContractSpec extends AnyFunSuite {
       "bridge"
     ).foreach(n => assert(!names.contains(n), s"HadoopConfig has a member named $n"))
     assert(names.contains("rawBucket") && names.contains("curatedBucket"))
+    assert(names.contains("blocking"))
   }
 
   // ---- unknown keys and other components' keys --------------------------------------------------------------------
@@ -397,5 +413,184 @@ class ConfigComponentContractSpec extends AnyFunSuite {
     val ps =
       problemsOf(Component.Hadoop, "configVersion = \"scholarchain-config-v2\"\nbroken { x = 1 }\n")
     assertResult(Vector(ProblemKind.Version))(ps.map(_.kind))
+  }
+
+  // ---- 19 D4: the three blocking bounds (work order 4E-TEST-CONTRACTS-B) ----------------------------
+
+  private val contextKeysPath = "matching.blockingMaxContextKeysPerMention"
+  private val contextKeysVar = "SCHOLARCHAIN_MATCHING_BLOCKING_MAX_CONTEXT_KEYS_PER_MENTION"
+
+  /** (path, file key, canonical variable, upper bound) of the three D4 blocking fields. */
+  private val blockingFields: Vector[(String, String, String, Int)] = Vector(
+    (
+      "matching.blockingMaxBlockSize",
+      "blockingMaxBlockSize",
+      "SCHOLARCHAIN_MATCHING_BLOCKING_MAX_BLOCK_SIZE",
+      1000000
+    ),
+    (
+      "matching.blockingMaxCandidatesPerMention",
+      "blockingMaxCandidatesPerMention",
+      "SCHOLARCHAIN_MATCHING_BLOCKING_MAX_CANDIDATES_PER_MENTION",
+      100000
+    ),
+    (contextKeysPath, "blockingMaxContextKeysPerMention", contextKeysVar, 10000)
+  )
+
+  private val fileValues = Map(
+    "blockingMaxBlockSize" -> "13",
+    "blockingMaxCandidatesPerMention" -> "9",
+    "blockingMaxContextKeysPerMention" -> "7"
+  )
+
+  /** `text` with the one line `  <key> = <value>` of the matching section removed. */
+  private def without(text: String, key: String): String =
+    edit(text, "  " + key + " = " + fileValues(key) + "\n", "")
+
+  private def withValue(text: String, key: String, value: String): String =
+    edit(text, "  " + key + " = " + fileValues(key) + "\n", "  " + key + " = " + value + "\n")
+
+  private val affected: Vector[Component[_]] =
+    Vector(Component.Application, Component.EntityResolution, Component.Hadoop)
+  private val unaffected: Vector[Component[_]] =
+    Vector(Component.SparkAnalytics, Component.Storage, Component.Rag, Component.Services)
+
+  test("D4: a v1 file without the new field is rejected by Application, EntityResolution, Hadoop") {
+    val v1Without = without(complete, "blockingMaxContextKeysPerMention")
+    assert(v1Without.startsWith("configVersion = \"scholarchain-config-v1\""))
+    affected.foreach { c =>
+      val ps = problemsOf(c, v1Without)
+      assertResult(Vector(contextKeysPath), s"$c: $ps")(ps.map(_.path))
+      assertResult(Vector(ProblemKind.Missing), s"$c")(ps.map(_.kind))
+      assert(ps.head.envVars.contains(contextKeysVar), ps.toString)
+    }
+    assert(ConfigLoader.loadText(v1Without, "contract-test", noEnv).isLeft)
+    // and the Hadoop-only text without it too
+    val hadoopWithout = without(hadoopOnly, "blockingMaxContextKeysPerMention")
+    assertResult(Vector(contextKeysPath))(problemsOf(Component.Hadoop, hadoopWithout).map(_.path))
+  }
+
+  test("D4: the same v1 file still loads for SparkAnalytics, Storage, Rag and Services") {
+    val v1Without = without(complete, "blockingMaxContextKeysPerMention")
+    unaffected.foreach { c =>
+      assertResult(okOf(c, complete), s"$c")(okOf(c, v1Without))
+      assert(!c.fieldPaths.contains(contextKeysPath), s"$c")
+    }
+  }
+
+  test("D4: Component.Hadoop interprets exactly the six D4 paths and no other matching field") {
+    val sections = componentSections.find(_._1 == "hadoop").get._2
+    assertResult(
+      Vector(
+        "application",
+        "storage.rawBucket",
+        "storage.curatedBucket",
+        "matching.blockingMaxBlockSize",
+        "matching.blockingMaxCandidatesPerMention",
+        "matching.blockingMaxContextKeysPerMention"
+      )
+    )(sections)
+    assertResult(blockingFields.map(_._1).sorted)(
+      Component.Hadoop.fieldPaths.filter(_.startsWith("matching.")).sorted
+    )
+    assertResult(
+      Vector("application.environment", "application.region", "application.logLevel"),
+      "application fields"
+    )(Component.Hadoop.fieldPaths.filter(_.startsWith("application.")))
+    // every other matching field is ignored by Hadoop, in the file and in the environment
+    val otherMatching = hadoopOnly +
+      """matching {
+        |  policyVersion = 12
+        |  acceptThreshold = "high"
+        |  rejectThreshold = -4
+        |  llmBandMin = []
+        |  llmBandMax = {}
+        |}
+        |""".stripMargin
+    assertResult(BlockingBounds(13, 9, 7))(okOf(Component.Hadoop, otherMatching).blocking)
+    val env = Map(
+      "SCHOLARCHAIN_MATCHING_POLICY_VERSION" -> "",
+      "SCHOLARCHAIN_MATCHING_ACCEPT_THRESHOLD" -> "not-a-number"
+    )
+    assertResult(BlockingBounds(13, 9, 7))(okOf(Component.Hadoop, hadoopOnly, env).blocking)
+    // EntityResolution interprets the whole matching section, so the same text fails there
+    assert(
+      problemsOf(
+        Component.EntityResolution,
+        complete + otherMatching.drop(hadoopOnly.length)
+      ).nonEmpty
+    )
+  }
+
+  test("D4: each blocking field absent is Missing for every affected component, with no default") {
+    blockingFields.foreach { case (path, key, envVar, _) =>
+      affected.foreach { c =>
+        val ps = problemsOf(c, without(complete, key))
+        assertResult(Vector(path), s"$c $path")(ps.map(_.path))
+        assertResult(Vector(ProblemKind.Missing), s"$c $path")(ps.map(_.kind))
+        assert(ps.head.envVars.contains(envVar), ps.toString)
+      }
+      // the environment can supply it, and that is the only other layer
+      val h = okOf(Component.Hadoop, without(hadoopOnly, key), Map(envVar -> "5"))
+      assert(h.flatten.contains(path -> "5"), h.flatten.toString)
+      // no documented default exists for it
+      val documented = ConfigDefaults.documented(V1) match {
+        case Right(pairs) => pairs.map(_._1).toSet
+        case Left(ps)     => fail(ps.mkString(" | "))
+      }
+      assert(!documented.contains(path), path)
+    }
+  }
+
+  test("D4: each blocking field at 0, at 1, at the end of its range and one past it") {
+    blockingFields.foreach { case (path, key, envVar, max) =>
+      Vector(
+        "0" -> false,
+        "-1" -> false,
+        "1" -> true,
+        max.toString -> true,
+        (max + 1).toString -> false
+      )
+        .foreach { case (value, loads) =>
+          affected.foreach { c =>
+            val text = withValue(complete, key, value)
+            ConfigLoader.loadComponentText(c, text, "contract-test", noEnv) match {
+              case Right(_) => assert(loads, s"$c $path=$value loaded")
+              case Left(ps) =>
+                assert(!loads, s"$c $path=$value: $ps")
+                assertResult(Vector(path), s"$c $path=$value")(ps.map(_.path))
+                assertResult(Vector(ProblemKind.Invalid), s"$c $path=$value")(ps.map(_.kind))
+            }
+          }
+          // the same through the environment, over a valid file value
+          ConfigLoader.loadComponentText(
+            Component.Hadoop,
+            hadoopOnly,
+            "contract-test",
+            Map(envVar -> value)
+          ) match {
+            case Right(h) =>
+              assert(loads, s"env $path=$value loaded")
+              assert(h.flatten.contains(path -> value), h.flatten.toString)
+            case Left(ps) =>
+              assert(!loads, s"env $path=$value: $ps")
+              assertResult(Vector(path))(ps.map(_.path))
+          }
+        }
+      val top = okOf(Component.Hadoop, withValue(hadoopOnly, key, max.toString))
+      assert(top.flatten.contains(path -> max.toString))
+    }
+  }
+
+  test("D4: the new field is typed through MatchingConfig and BlockingBounds, each its own value") {
+    val app = okOf(Component.Application, complete)
+    assertResult(7)(app.matching.blockingMaxContextKeysPerMention)
+    assertResult(13)(app.matching.blockingMaxBlockSize)
+    assertResult(9)(app.matching.blockingMaxCandidatesPerMention)
+    val er = okOf(Component.EntityResolution, complete)
+    assertResult(7)(er.matching.blockingMaxContextKeysPerMention)
+    val h = okOf(Component.Hadoop, complete)
+    assertResult(BlockingBounds(13, 9, 7))(h.blocking)
+    assertResult(h.blocking)(okOf(Component.Hadoop, hadoopOnly).blocking)
   }
 }

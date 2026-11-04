@@ -381,3 +381,28 @@ object ExactConflictId extends IdCompanion[ExactConflictId]("exactConflictId") {
   protected def problem(value: String): Option[String] =
     if (IdGrammar.isHashed("exc1", value)) None else Some("must be exc1:<32 lowercase hex>")
 }
+
+// ---- Phase 4E additions (additive only) ------------------------------------------------------------
+//
+// The IDs of the candidate-generation records (MatchCandidates.scala). They are not graph node IDs,
+// and neither is an identity, a match or a decision ID. As for `eio1`, `eig1` and `exc1`, their
+// prefixes `cbk1` and `mc1` are deliberately NOT added to IdGrammar.ReservedPrefixes, so the accepted
+// input of every existing codec stays unchanged (risk R-8).
+
+/** The ID of one candidate block: `cbk1:<32 lowercase hex>`. It names a blocking key, not a set. */
+sealed abstract case class CandidateBlockId(value: String) extends StableIdValue
+object CandidateBlockId extends IdCompanion[CandidateBlockId]("candidateBlockId") {
+  protected def wrap(value: String): CandidateBlockId = new CandidateBlockId(value) {}
+  protected def problem(value: String): Option[String] =
+    if (IdGrammar.isHashed("cbk1", value)) None else Some("must be cbk1:<32 lowercase hex>")
+}
+
+/** The ID of one match candidate: `mc1:<32 lowercase hex>`. Candidate generation only: the ID names
+  * a pair worth comparing, never a match.
+  */
+sealed abstract case class MatchCandidateId(value: String) extends StableIdValue
+object MatchCandidateId extends IdCompanion[MatchCandidateId]("matchCandidateId") {
+  protected def wrap(value: String): MatchCandidateId = new MatchCandidateId(value) {}
+  protected def problem(value: String): Option[String] =
+    if (IdGrammar.isHashed("mc1", value)) None else Some("must be mc1:<32 lowercase hex>")
+}

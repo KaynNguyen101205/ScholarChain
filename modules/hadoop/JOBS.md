@@ -830,3 +830,239 @@ At least one upstream is required; the three arguments of an upstream come toget
 - **RR17.** The public gate's refusal of a deleted upstream is permanent: an identifier run cannot outlive its upstreams.
 - **RR18.** `MAX_GROUP_VALUES` in J03 is defensive: a second distinct value under one observation ID is a collision first.
 - **Carried.** G1, G2, G11, F5, F7, F8, R1, R3 and RR1 to RR9.
+
+## J05i, J05s, J05-L0/L1/L2, J06a and J06b: the candidate run (Phase 4E)
+
+This section was added in Phase 4E. The sections above are unchanged. The seven jobs make one **candidate run**, with their own driver, `CandidatePipeline`, over three committed upstream runs: one DBLP run (role `DBLP_EXTRACT`), one OpenAlex source run (role `SOURCE_NORMALIZE`) and one identifier run (role `IDENTIFIER`) bound to exactly those two. The design is `docs/agent-runs/phase-04/next-slice-4e/12-proposed-design-r1.md` as amended by `14-design-addendum-1.md`, with the approved wording of `19-human-decision.md` taking precedence; the work order is `docs/agent-runs/phase-04/phase-4e/22-hadoop-order.txt`. Local mode only. Nothing here has run on EMR. Every run parameter is an unevaluated value for bounded local testing.
+
+**What the output means. Candidate generation only; not identity, not a match.** A block, a shared key or a candidate pair says only that two records are worth comparing. No record here is an identity, a match decision, a score, a threshold, a confidence, a ranking or a cluster; none names a researcher. Every key and feature comes from `modules/core` (`scholarchain.blocking.BlockingPolicy`, `CandidateFeatures`), which implements the frozen policy documents `modules/entity-resolution/policy/blocking-key-v1.md` and `candidate-features-v1.md` (owner `entity-resolution-engineer`). This module runs those functions and bounds them; it changes no key or feature semantics. Records are the C1 contracts of `modules/core` (`MatchCandidates.scala`, `CandidateContracts`): `candidate-block-v1`, `candidate-coverage-v1`, `match-candidate-v1`, `candidate-block-link-v1` and `candidate-overflow-v1`, plus the internal `candidate-side-v1`.
+
+**A separate `entity-resolution-engineer` consult is required before any Phase 5 use** of candidates, blocks, coverage, overflow records, J03 observations or J04 records.
+
+### Approved decisions (19, verbatim)
+
+- **P1:** "Candidate pairs are mention-mention and work-work only, and cross-source only: one DBLP and one OpenAlex member. Within-source pairs are counted, never emitted."
+- **P2:** "For each mention, the cap counts its distinct cross-source partners after deduplication across blocks and before any withholding. Works have no cap. A mention whose count exceeds `blockingMaxCandidatesPerMention` gets one `candidate-overflow-v1` record. Every candidate with that mention on either side, and that candidate's links, is withheld from the published `candidates` and `links`. Withheld pairs remain only in the run's internal staged outputs, which no consumer gate exposes. There is no ranking and no top-k, and the run succeeds. The withheld pairs, the overflow subjects and the partners left without a candidate are counted. The cap reduces published coverage. It is not a resource bound: output growth is bounded by `blockingMaxBlockSize`, `maxPairsTotal`, the byte projection, `maxPairsPerTask` and the work-directory watchdog."
+- **P3:** "J04 agreement never excludes a record. Every published record goes through every family. Exact identifiers enter only as the RX, RW and WX families, as cited group IDs and as features."
+- **P4:** "The candidate run is REFUSED with `IDENTIFIER_REJECTS_PRESENT`, before any write, when the bound identifier run's completion has `rejectedRecords > 0`."
+
+**Withheld candidates are NOT negative match decisions.** A withheld pair says nothing about whether two records refer to one entity. The cap reduces published coverage, for the overflowing mention and for its partners; it is not top-k and not a resource bound. P2 applies to candidate pairs only and does not alter J08 coauthor-pair generation or any DBLP job.
+
+### Inputs, gates and binding
+
+| Role | Gate | Read | Counted only |
+|---|---|---|---|
+| `DBLP_EXTRACT` | `PublicationGate.openDblpExtract` (with the outcome rule) | J01 `works` | J01 `mentions` (line count) |
+| `SOURCE_NORMALIZE` | `openSource` plus the outcome rule | J02 `works` | J02 `mentions` (line count) |
+| `IDENTIFIER` | `PublicationGate.openIdentifier` | J03 `observations`, J04 `groups` and `conflicts` | — |
+
+**Refusals, all before any write** (a refused run creates no run directory and writes no file; the result carries the code): `INVALID_PARAMETER` (an unsafe label, a missing base commit or tree statement, a non-positive split size, reducer count or run parameter); `UNSUPPORTED_JVM` (below); `UPSTREAM_SET_INVALID` (not exactly one run per role, an unsafe upstream label, upstream and run directories that contain each other or repeat); `UNSAFE_RUN_PATH`; `CONFIG_REFUSED` and `CONFIG_CHANGED` (below); `RUN_DIR_OCCUPIED`; `UPSTREAM_REFUSED` (an upstream its gate refuses, with the gate's refusal in the detail); `IDENTIFIER_REJECTS_PRESENT` (P4); `UPSTREAM_SET_INCONSISTENT` (the identifier run's two recorded upstreams are not exactly the given DBLP and source runs, field by field: role, source, RunId, snapshot, normalized run directory, the three hashes, policy and evidence class; an identifier run with one upstream is therefore refused); `INPUT_LIMIT_EXCEEDED`, `RECORD_LIMIT_EXCEEDED` and `UPSTREAM_LINE_TOO_LARGE` from the pre-scan.
+
+**Binding.** At U1 the driver opens every upstream, records the hashes of the exact texts its gate accepted (run completion, job completions, outcome) and pre-scans every consumed file. It opens every upstream again after each of the seven jobs and before staging; any difference is FAILED `UPSTREAM_CHANGED`, with no commit. The upstreams, sorted by role, are recorded in the manifest and in `candidate-run-completion-v1`. Each job completion lists its inputs as `<ROLE>/<job>/<path below the output>` for upstream files and `<job>/<path below the output>` for this run's own, so it does not depend on where an upstream lies.
+
+**Evidence class.** Derived, never given: `SYNTHETIC` when any upstream outcome is `SYNTHETIC`, otherwise `REAL_SAMPLE_DERIVED`.
+
+**"Unmatched" records** means every published record (P3): nothing is matched before Phase 5.
+
+### Configuration (D4) and the JVM guard
+
+- Only this driver loads configuration: once, on the client, through `ConfigLoader.loadComponentFile(Component.Hadoop, path, env)` with an **injected** environment map (`CandidateRunParams.environment`; the harness injects only `SCHOLARCHAIN_*` variables). `Component.Hadoop` interprets exactly `application`, `storage.rawBucket`, `storage.curatedBucket`, `matching.blockingMaxBlockSize`, `matching.blockingMaxCandidatesPerMention` and `matching.blockingMaxContextKeysPerMention`. **No blocking field has a default in any layer**, code and test helpers included.
+- The file's SHA-256 is taken before and after the load. Any load problem is REFUSED `CONFIG_REFUSED`, and a file that changed during the load is REFUSED `CONFIG_CHANGED`, both before the run directory exists. The report names configuration paths and variable names only (`ConfigProblem` never carries a value), never a value of a secret.
+- The three values reach tasks as run-scoped job keys `scholarchain.candidate.blocking.max.block.size`, `.max.candidates.per.mention` and `.max.context.keys.per.mention`. The DBLP, J02 and J03/J04 drivers are unchanged and load no configuration.
+- **Recorded in BOTH the manifest (`recorded`) and the completion (`recorded`)**, and repeated in the outcome: `blockingMaxBlockSize`, `blockingMaxCandidatesPerMention`, `blockingMaxContextKeysPerMention`, `maxKeysPerSubject`, `maxKeyBytes`, `maxInlineBlockIds`, `configVersion`, `configSha256`, `baseCommit`, `javaVersion`, `javaSpecificationVersion` and `unicodeVersion`. `CandidateRecordingSpec` proves all eight required values and the JVM facts are in both files.
+- **`maxKeysPerSubject` and `maxKeyBytes` can REDUCE COVERAGE.** They are run parameters, not policy: a (subject, family, level) above them gets the coverage outcome `TOO_MANY_KEYS` or `KEY_TOO_LONG` and joins no block of that family and level, and the run continues. That is why both values are recorded.
+- **JVM guard.** `blocking-key-v1` is defined by Unicode 13.0, the data of the pinned JDK 17 (BK §2). The driver records `java.version`, `java.specification.version` and the Unicode version the specification version implies (17 → 13.0), and refuses the run before any write, `UNSUPPORTED_JVM`, when `java.specification.version` is not 17. **This is a guard, not policy:** a later JVM needs a new label or an `entity-resolution-engineer` consult, which is outside 4E.
+- A tracked local profile fixture with placeholder bucket names is `modules/hadoop/src/test/resources/candidate/candidate-local-profile-v1.conf` (1000, 1000, 100).
+
+### Common job settings
+
+| Field | Value |
+|---|---|
+| Input format | `PublishedLinesInputFormat` (`TextInputFormat`) over gated, hash-listed files only, through `MultipleInputs` where one job reads several kinds of file. The pre-scan refuses any upstream line above `maxRecordBytes` before submission |
+| Input key, value | `LongWritable` line offset; one JSON line |
+| Combiner | None in any job. Repeats must reach a reducer to be counted |
+| Partitioner | `CandidateScopePartitioner`: the first 8 bytes of SHA-256 of the key's scope prefix, unsigned, modulo the reducer count. U+0000 separates key fields; no key field may hold it (INTEGRITY `KEY_RULE_VIOLATED`), and it is the smallest byte, so keys sort as their field tuples under UnsignedUtf8 and a scope is contiguous |
+| Reducer input | `(key, values)` grouped by `Text` bytes, keys in byte order. No decision depends on value order: each key has one value (a second is a typed INTEGRITY failure), except J06a, whose output is a function of the set of fragments |
+| Output | `MultipleOutputs` with `LazyOutputFormat` over `TextOutputFormat[NullWritable, Text]`. A named output `x` lies in `<job>/output/x/part-r-NNNNN` |
+| Expected reducers | 2 by default. A run parameter. Output lines do not depend on it (C3) |
+| S3 input and output prefixes | Not yet set. Local paths only |
+| Compression | Map output `org.apache.hadoop.io.compress.DefaultCodec`. Final output uncompressed JSONL |
+| Speculation | Off for maps and reduces |
+| Run layout | `<runRoot>/snapshot=<label>/run=<runId>/<job>/output/...` for the seven jobs, with `run-manifest.json` (`candidate-run-manifest-v1`), `run-outcome.json` (`candidate-run-outcome-v1`) and, after a full success, `candidate-run-completion.json` beside them. J06b's side input lies in `CandidateCapJob/side-input/overflow-set.jsonl`, outside its output |
+| Idempotency | An occupied run directory is refused. A new attempt needs a new RunId. A partial run stays in place, and nothing deletes anything |
+| Counters | The nine README counters of `ScholarChainIngest` in every job, plus a closed catalog in `ScholarChainCandidate`; every catalog counter is touched with 0 in reducer setup, so a report lists exactly its catalog |
+| Reducer failure | `CandidateReducer.run` records a failure of the reduce loop before cleanup, and cleanup then finishes no half-built scope, so a typed failure is never followed by a second, misleading signal of the same task |
+| Test fixtures | SYNTHETIC upstream runs built in the `Candidate*` specs (`CandidateTestSupport`); no tracked real sample is read by these specs |
+
+### J05i IdentifierAttachJob
+
+| Field | Value |
+|---|---|
+| Inputs | J03 `observations` (`AttachObservationMapper`), J04 `groups` (`AttachGroupMapper`), J04 `conflicts` (`AttachConflictMapper`) |
+| Map keys | Scope `X␀ns␀value`. `…␀0` the G group; `…␀1␀st␀snap␀0` a K conflict; `…␀1␀st␀snap␀1␀recordId␀0` an M conflict; `…␀1␀st␀snap␀1␀recordId␀1␀observationId` an observation. Every record sorts before the observations it covers. S conflicts are J05s's: skipped and counted `SKIPPED_CONFLICTS_S` |
+| Mapper checks | Each record decodes through its core codec (`UPSTREAM_DECODE_FAILED`), names the bound identifier run and a J03/J04 producer (`UPSTREAM_SOURCE_MISMATCH`), under `exact-identifier-v1` (`UNSUPPORTED_UPSTREAM_POLICY`) |
+| Reducer | `AttachReducer`, O(1) memory: the current group, K and M records and the counts of each scope. Each observation goes to `attachments` with its group ID and the IDs of the K and M conflicts whose scope holds it (checked with core `CandidateFeatures.conflictContains`). A group or conflict with no observation after it is `ORPHAN_EXACT_RECORD`; an observation count that differs from the record's `memberCount` or `observationCount` is `EXACT_COUNT_MISMATCH`; a repeated record is `DUPLICATE_UPSTREAM_RECORD`. A hot value takes linear time (R-1) |
+| Outputs | `attachments` (hadoop-local `identifier-attachment-v1`: exactly `schemaVersion`, `observation`, `groupId`, `conflictIdK`, `conflictIdM`; internal) |
+
+### J05s SubjectSummaryJob
+
+| Field | Value |
+|---|---|
+| Inputs | J01 `works` (`DblpWorkSubjectMapper`), J02 `works` (`SourceWorkSubjectMapper`), J05i `attachments` (`AttachmentSubjectMapper`), J04 `conflicts`, S only (`ConflictSubjectMapper`) |
+| Map keys | Scope `R␀sourceType␀snapshot␀recordId`, from each input's own SourceRef (14 A-7): the work line `…␀0`, S conflicts `…␀1␀conflictId` (from the conflict's own scalars; an oversize S conflict keeps them), attached observations `…␀2␀observationId`. `workId` is never parsed |
+| Mapper checks | A work line carries exactly one SourceRef equal to (its source, the upstream snapshot, its `sourceRecordId`), the upstream RunId (`UPSTREAM_SOURCE_MISMATCH`) and the upstream policy (`UNSUPPORTED_UPSTREAM_POLICY`) |
+| Reducer | `SubjectReducer`. It buffers one record, at most `maxGroupBytes` (BOUND_EXCEEDED `MAX_GROUP_BYTES`). An observation or S conflict whose subject is not the work or one of its mentions, or whose source is not the record's, is `OBSERVATION_SUBJECT_NOT_IN_RECORD`; one with no work line is `ORPHAN_OBSERVATION`; two work lines of one record are `SUBJECT_ID_COLLISION`. It writes the WORK side, then one MENTION side per author in position order, built **only** through `CandidateSide.forWork` and `CandidateSide.forMention`. A WORK side carries `WV` (its `doi` and `openalex-work` values) with their J04 groups, and `C(w)` = its S conflicts and the K conflicts of its observations. A MENTION side carries its own `orcid` and `openalex-author` values, its work's `WV`, and `C(m)` = its S conflicts and the M conflicts of its observations. Every side is checked against its work (`CandidateBinding.problem`: source, subject ID, title, year, author names, position); a side bound otherwise is `SIDE_BINDING_MISMATCH` (17 risk: core cannot bind a mention ID to its source without the work). A side above `maxSummaryBytes` is BOUND_EXCEEDED `MAX_SUMMARY_BYTES` |
+| Outputs | `subjects` (`candidate-side-v1`, internal) |
+| Driver check | After J05s, before it is published, the driver streams every `subjects` part with `CandidateBinding.StreamCheck`: each mention side follows its work side with the work's source and context, in position order (`SIDE_BINDING_MISMATCH` otherwise). The in-run check repeats it |
+
+**A-16 confirmed against the code:** J01 writes one `mentions` line per inline author of each published work (`DblpJobs.scala:159-166`), and J02 likewise (`SourceNormalizeJob.scala:297-300`). So `SIDES_MENTION` = J01 `mentions` lines + J02 `mentions` lines is an unconditional INTEGRITY check.
+
+### J05-L0, J05-L1 and J05-L2 BlockKeyJob
+
+All three always run, so the completion's job list does not depend on the data.
+
+| Field | Value |
+|---|---|
+| Inputs | Every J05s side. At level i ≥ 1 also the level-(i−1) `oversize-keys` files as a side input, listed by path and SHA-256 in the job configuration (C7: listing order does not matter), re-hashed at load (`SIDE_INPUT_CHANGED`) and held as SHA-256 key hashes (32 B each) |
+| Mapper | `BlockKeyMapper`. At level 0 a side reaches every family of its kind; at level i ≥ 1 a (side, family) reaches the level only when its level-(i−1) key of that family is in the side input. `BlockingPolicy.evaluate` is called only at a level the (side, family) reaches (BK §12, 16 finding 4). Membership: `(B␀family␀level␀keyText␀subjectId, side line)`, one per key. A no-block outcome: `(N␀subjectId␀family␀level, candidate-coverage-v1 line)` built by `CandidateCoverage.noBlock`; a refusal by the coverage codec (for example NO_FALLBACK_KEY outside R1/2 and W3/1) is INTEGRITY `KEY_RULE_VIOLATED`, never filtered. Also INTEGRITY, as an in-run invariant (21 finding 4): TOO_MANY_KEYS at W1, W2 or W3, and KEY_TOO_LONG with keyCount ≥ 2 at a single-key level |
+| Reducer | `BlockKeyReducer`, scope (family, level, keyText), members in ascending subject ID. It buffers at most `blockingMaxBlockSize` sides within `maxBlockBytes`; reaching `maxBlockBytes` first is BOUND_EXCEEDED `MAX_BLOCK_BYTES`, never an oversize switch. Past `blockingMaxBlockSize` members the block is oversize: its member digest is streamed with `CandidateDigest.Builder`, and a membership line is written for every member as it streams. At the end of a block it writes the members' coverage lines (unless streamed), the `blocks` record (`CandidateBlock.fromMembers`, or `CandidateBlock.oversize` with `members = []` and `coverage-by-block:<cbk1>`), `block-input` (EXPANDED with at least one DBLP and one OpenAlex member), `oversize-keys` (oversize blocks, full key text kept for audit) and one `stats` line. An RX, RW or WX block cites the J04 group its members carry for the key (`EXACT_GROUP_MISMATCH` if two differ). No oversize scope is ever compared pairwise (README 2245) |
+| Outputs | `blocks` (`candidate-block-v1`, consumer), `coverage` (`candidate-coverage-v1`, consumer), `block-input` (hadoop-local `candidate-block-input-v1`, internal), `oversize-keys` (hadoop-local `candidate-oversize-key-v1`, internal), `stats` (one `{"kind":"block",...}` line per block, a pure function of it) |
+
+Dispositions: SINGLETON (1 member), EXPANDED (2 to `blockingMaxBlockSize`), OVERSIZE_REKEYED (oversize below the family's last level; every member is evaluated at the next level), OVERSIZE_UNEXPANDED (oversize at the last level, or RX, RW, WX: no pairs, never truncated or sampled).
+
+### J06a CandidateJoinJob
+
+| Field | Value |
+|---|---|
+| Before submission | The exact Σ_b \|D_b\|·\|O_b\| over the `block-input` blocks (from `stats`, exact Long arithmetic) must not exceed `maxPairsTotal` (BOUND_EXCEEDED `MAX_PAIRS_TOTAL`), and the projection must fit the remaining `maxWorkDirBytes` (BOUND_EXCEEDED `WORK_DIR_PROJECTION`): 2 × Σ_b(\|O_b\|·bytes(D_b) + \|D_b\|·bytes(O_b) + \|D_b\|·\|O_b\|·256) + P × 4 × `maxCandidateLineBytes` + P × `maxLinkLineBytes` × 3, with P = Σ_b \|D_b\|·\|O_b\| (14 A-12). 256 B is the per-fragment overhead constant `CandidateBounds.FragmentOverheadBytes` |
+| Mapper | `PairMapper`: for each `block-input` line it streams the D×O pairs (no list of pairs), counts the exclusions explicitly (`EXCLUDED_SELF_PAIR`, `EXCLUDED_SAME_WORK`, `EXCLUDED_SAME_RECORD`; P1 makes them impossible, and they stay explicit) and the within-source pairs arithmetically (`WITHIN_SOURCE_PAIRS_NOT_EMITTED`, never emitted, P1), and emits each kept pair twice, directed: `(P␀a␀b, fragment)` and `(P␀b␀a, fragment)`. More than `maxPairsPerTask` pairs in one task is BOUND_EXCEEDED `MAX_PAIRS_PER_TASK` |
+| Reducer | `PairReducer`, partitioned on `a`. Per pair it keeps the first fragment's two parsed sides and compares every later fragment's two parsed sides with them by exact equality of the parsed JSON trees (`MEMBER_SUMMARY_MISMATCH` otherwise): the same keys in the same order, strings equal code unit by code unit, numbers equal as their exact written text, `null`, booleans and arrays element by element in order. Whitespace between tokens is not compared, and reordered keys or a number written differently (`1` against `1.0`) count as different sides. This fails closed. Every side is written once by J05s through `CandidateSide.write` and copied into `block-input` as parsed values, so honest fragments of one pair are equal; a difference means a changed internal file. This is not a streamed hash (a deviation from 12 §5.2): every later fragment is parsed in full, and only the first fragment's sides are held; it holds only block IDs, at most the derived bound max(1, context cap) + 3 × `maxKeysPerSubject` + 3 (more, or a repeated block, is `FRAGMENT_BOUND_EXCEEDED`). Where a < b under UnsignedUtf8 it builds the candidate once, through `MatchCandidate.fromSides` (features, `exactGroupIds`, `exactConflictIds`, `mc1` from core). Above `maxInlineBlockIds` blocks the candidate takes the pointer form (`blocks-by-candidate:<mc1>`) and its links go to `links-staged`, each carrying the candidate's `leftId` (14 A-1). A candidate line above `maxCandidateLineBytes` is BOUND_EXCEEDED `CANDIDATE_LINE_TOO_LARGE`, and a staged link line above `maxLinkLineBytes` is BOUND_EXCEEDED `LINK_LINE_TOO_LARGE`: never a shortened line. Each subject's distinct partners go to `fanout` (works too) |
+| Outputs | `candidates-staged` (`match-candidate-v1`), `links-staged` (hadoop-local `candidate-staged-link-v1`), `fanout` (hadoop-local `candidate-fanout-v1`), `stats` (one `{"kind":"candidate",...}` line per staged candidate). All internal |
+
+### J06b CandidateCapJob
+
+| Field | Value |
+|---|---|
+| Before submission | The driver selects the overflow set from `fanout`: MENTION subjects with partners above `blockingMaxCandidatesPerMention`. More than `maxOverflowSubjects` is BOUND_EXCEEDED `MAX_OVERFLOW_SUBJECTS`. It writes the set, sorted by subject ID, as the side input `overflow-set.jsonl` (hadoop-local `candidate-overflow-subject-v1`), at most `maxSideInputBytes`, and lists its hash in the job configuration and the job completion |
+| Mappers | `CapCandidateMapper`: the full staged line under its left subject, `(S␀left␀1␀candidateId␀0)`, and a marker under its right subject, `(S␀right␀2␀candidateId, leftId)`. `CapLinkMapper`: each staged link under its candidate's left subject, `(S␀left␀1␀candidateId␀1␀blockId)`, so a candidate's links arrive right after it. `CapSubjectMapper`: one marker per J05s side, `(S␀subjectId␀0, {subjectKind, source})` |
+| Reducer | `CapReducer`, per subject, with the overflow set loaded (re-hashed, `SIDE_INPUT_CHANGED`). An overflowing mention gets one `candidate-overflow-v1` record (`CandidateOverflow.of`: `distinctCandidates` = its fanout = `withheldPairs`); its staged candidates must equal its fanout (`FANOUT_MISMATCH`). A candidate is decoded, checked with `MatchCandidate.formProblems` and the run's `maxInlineBlockIds` (`CANDIDATE_FORM_MISMATCH`), and **kept only when neither side overflows**; it is written from the left scope, byte for byte as staged. Its links are published exactly when it is kept, otherwise counted `WITHHELD_LINK`; every pointer-form candidate must have exactly `blockCount` links whose digest equals `blockDigest`, and a link with no pointer-form candidate before it is `LINK_MISMATCH`. **Each withheld candidate is counted once**, as `WITHHELD_PAIR`, from its left scope, so a pair whose two mentions both overflow is not counted twice. A candidate, link or marker of a subject with no J05s side is `ORPHAN_CANDIDATE`. Every subject counts once: `SUBJECTS_WITH_CANDIDATE`, or `RECORDS_WITHOUT_CANDIDATE_<REASON>_<KIND>` with reason `NO_CROSS_SOURCE_PARTNER`, `OVER_CAP` or `ALL_PARTNERS_WITHHELD`; `PARTNERS_WITH_WITHHELD` counts the subjects below the cap that lost at least one candidate. Memory is O(1) per subject beyond the overflow map |
+| Outputs | `candidates` (`match-candidate-v1`, consumer), `links` (`candidate-block-link-v1`, consumer), `overflow` (`candidate-overflow-v1`, consumer), `stats` |
+
+**P2 coverage report.** `run-outcome.json` carries `coverageReport`: staged, kept and withheld candidates, staged, published and withheld links, overflow subjects, partners with withheld candidates, subjects, subjects with a candidate, and `recordsWithoutCandidate` by reason and kind. The same counts are J06b counters.
+
+### Failure model
+
+INTEGRITY is typed and FAILED, before anything is published, and takes precedence over a bound signal of the same job (`CandidateFailureClassifier`). The closed catalog (`CandidateIntegrityReason`): reused from 4D, `UPSTREAM_DECODE_FAILED`, `UPSTREAM_SOURCE_MISMATCH`, `UNSUPPORTED_UPSTREAM_POLICY`, `SCHEMA_FAILURE`; from 12 §5.4, `SIDE_INPUT_CHANGED`, `ORPHAN_EXACT_RECORD`, `EXACT_COUNT_MISMATCH`, `ORPHAN_OBSERVATION`, `OBSERVATION_SUBJECT_NOT_IN_RECORD`, `MEMBER_SUMMARY_MISMATCH`, `SUBJECT_ID_COLLISION`, `CANDIDATE_ID_COLLISION`; hadoop-local, `DUPLICATE_UPSTREAM_RECORD`, `SIDE_BINDING_MISMATCH`, `EXACT_GROUP_MISMATCH`, `KEY_RULE_VIOLATED`, `FRAGMENT_BOUND_EXCEEDED`, `CANDIDATE_FORM_MISMATCH`, `LINK_MISMATCH`, `ORPHAN_CANDIDATE`, `FANOUT_MISMATCH` and `INVARIANT_MISMATCH` (a driver invariant). `UPSTREAM_CHANGED` is the FAILED reason of an upstream that changed during the run.
+
+**Rejects.** There is no per-record reject in this run. Upstream records come from verified, committed runs, so a malformed one is an INTEGRITY failure, never a dropped line; the only per-record outcomes are the coverage outcomes. `candidate-run-completion-v1` records `rejects = 0` and the gate requires it. This is a deviation from the `candidate-reject-v1` named in 12 §5.4: no reject path exists that it could carry.
+
+### Limits: explicit outcomes, never truncation
+
+| Limit | Source | Design value | When exceeded |
+|---|---|---|---|
+| `blockingMaxBlockSize` | Configuration | none | The key is oversize: re-keyed at the next level, or OVERSIZE_UNEXPANDED. Recorded in the block, coverage and `OVERSIZE_BLOCK` |
+| `blockingMaxContextKeysPerMention` | Configuration | none | No R1C keys; coverage `CONTEXT_KEY_OVERFLOW` |
+| `blockingMaxCandidatesPerMention` | Configuration | none | P2: an overflow record, and every candidate touching the mention, with its links, is withheld |
+| `maxKeysPerSubject`, `maxKeyBytes` | Run parameter | 64, 4,096 | Coverage `TOO_MANY_KEYS` or `KEY_TOO_LONG` for that (subject, family, level): **reduces coverage**, recorded |
+| `maxInlineBlockIds` | Run parameter | 32 | The pointer form. Nothing is lost |
+| `maxOversizeKeys`, `maxSideInputBytes` | Run parameter | 10,000 per level, 64 MiB | BOUND_EXCEEDED `MAX_OVERSIZE_KEYS` / `MAX_SIDE_INPUT_BYTES` before the next job |
+| `maxOverflowSubjects` | Run parameter | 10,000 | BOUND_EXCEEDED `MAX_OVERFLOW_SUBJECTS` before J06b |
+| `maxPairsTotal`, the projection | Run parameter | 5,000 | BOUND_EXCEEDED `MAX_PAIRS_TOTAL` / `WORK_DIR_PROJECTION` before J06a |
+| `maxGroupBytes`, `maxSummaryBytes`, `maxBlockBytes` | Run parameter | 64 MiB, 256 KiB, 64 MiB | BOUND_EXCEEDED `MAX_GROUP_BYTES` / `MAX_SUMMARY_BYTES` / `MAX_BLOCK_BYTES`, nothing published |
+| `maxCandidateLineBytes`, `maxLinkLineBytes` | Run parameter | 8,192, 1,024 | BOUND_EXCEEDED `CANDIDATE_LINE_TOO_LARGE` / `LINK_LINE_TOO_LARGE` (14 A-6, A-12, A-18), never a shortened line |
+| `maxPairsPerTask` | Run parameter | 5,000 | BOUND_EXCEEDED `MAX_PAIRS_PER_TASK` |
+| `maxInputBytes`, `maxInputRecords`, `maxRecordBytes` | Run parameter | 64 MiB, 2,000,000, 8 MiB | REFUSED before any write |
+| `maxWorkDirBytes` | Run parameter | 256 MiB | BOUND_EXCEEDED (polled watchdog, a sample after each job, final sample plus outcome bytes, last sample) |
+| `deadline`, `killGrace`, watchdog | Run parameter | 180 s per job, 10 s, 250 ms | TIMED_OUT or TIMED_OUT_KILL_UNCONFIRMED |
+| Harness process limit | `LocalCandidateRunner` | 1,500 s | Harness exit 7 or 8. 7 × 180 s = 1,260 s exceeds the 600 s of the other harnesses |
+
+**Measured (A-18).** The largest staged link line measured on the SYNTHETIC `Candidate*` fixtures is 668 bytes, under the 1,024 B design value. It grows with the snapshot labels, record IDs and RunId it carries; a line above the limit is the explicit BOUND_EXCEEDED above. The largest candidate line measured there is 2,554 bytes, under 8,192.
+
+### Counters
+
+At most 64 user counters per job, from code constants, at most 64 characters each. `CandidateCounterBudgetSpec` measured, on its broad run, exactly the catalog of each job: J05i 18, J05s 16, J05-L0/L1/L2 46 each, J06a 19, J06b 23.
+
+| Job | Counters (group `ScholarChainCandidate`, plus the nine `ScholarChainIngest` README counters `INPUT`, `ACCEPTED`, `REJECTED`, `DUPLICATE`, `CONFLICT`, `OVERSIZE_BLOCK`, `EMITTED_PAIR`, `MISSING_KEY`, `SCHEMA_FAILURE`) |
+|---|---|
+| J05i | `INPUT_OBSERVATIONS`, `INPUT_GROUPS`, `INPUT_CONFLICTS_K`, `INPUT_CONFLICTS_M`, `SKIPPED_CONFLICTS_S`, `ATTACHED_GROUP`, `ATTACHED_CONFLICT_K`, `ATTACHED_CONFLICT_M`, `SINGLE_SUBJECT_VALUES`. `INPUT` = lines read; `ACCEPTED` = observations attached |
+| J05s | `INPUT_DBLP_WORKS`, `INPUT_SOURCE_WORKS`, `INPUT_ATTACHED`, `INPUT_CONFLICTS_S`, `SIDES_WORK`, `SIDES_MENTION`, `ATTACHED_CONFLICT_S`. `INPUT` = lines read; `ACCEPTED` = records summarized |
+| J05-Li | `KEYS_<F>` ×7; `NOBLOCK_<OUTCOME>_<F>` ×23 (`NO_KEY` ×7, `KEY_TOO_LONG` ×7, `TOO_MANY_KEYS` ×6 all but R1, `NO_FALLBACK_KEY` for R1 and W3, `CONTEXT_KEY_OVERFLOW` for R1; derived from the BK §11 table, 14 A-4 and A-15); `BLOCKS_<DISPOSITION>` ×4; `PARENT_MEMBERSHIPS_IN`, `PARENTS_WITH_KEYS`, `SUBJECTS_IN`. `INPUT` = `ACCEPTED` = sides read; `MISSING_KEY` = NO_KEY lines; `OVERSIZE_BLOCK` = oversize blocks |
+| J06a | `PAIR_FRAGMENTS`, `WITHIN_SOURCE_PAIRS_NOT_EMITTED`, `EXCLUDED_SELF_PAIR`, `EXCLUDED_SAME_WORK`, `EXCLUDED_SAME_RECORD`, `CANDIDATES_MENTION`, `CANDIDATES_WORK`, `FANOUT_SUBJECTS`, `POINTER_FORM_CANDIDATES`, `STAGED_LINKS`. `INPUT` = `ACCEPTED` = `block-input` lines read: the mapper increments both once per line it parses, and a line that does not parse is an INTEGRITY failure, never a reject. The driver invariant "J06a `INPUT` = `block-input` lines" covers `INPUT`; no driver invariant names `ACCEPTED`. `EMITTED_PAIR` = staged candidates; `DUPLICATE` = extra fragments of one pair |
+| J06b | `SUBJECTS_IN`, `KEPT`, `WITHHELD_PAIR`, `WITHHELD_LINK`, `PUBLISHED_LINKS`, `CANDIDATE_OVERFLOW`, `SUBJECTS_WITH_CANDIDATE`, `PARTNERS_WITH_WITHHELD`, `RECORDS_WITHOUT_CANDIDATE_<REASON>_<KIND>` ×6. `INPUT` = staged candidates + staged links + J05s sides read; `EMITTED_PAIR` = `KEPT`; **`ACCEPTED` is always 0**: J06b reads no record it could accept or reject (every input line is either used or an INTEGRITY failure), and what it keeps is counted as `KEPT` and `EMITTED_PAIR`, never as `ACCEPTED`. No driver invariant reads J06b `ACCEPTED`; its value 0 holds by construction, because no J06b code path increments it. Do not read it as `KEPT` |
+
+In every job, a README counter that the rows above do not define is touched with 0 and never incremented, so it is always 0: J05i and J05s `REJECTED`, `DUPLICATE`, `CONFLICT`, `OVERSIZE_BLOCK`, `EMITTED_PAIR`, `MISSING_KEY`; J05-Li `REJECTED`, `DUPLICATE`, `CONFLICT`, `EMITTED_PAIR`; J06a `REJECTED`, `CONFLICT`, `OVERSIZE_BLOCK`, `MISSING_KEY`; J06b `ACCEPTED`, `REJECTED`, `DUPLICATE`, `CONFLICT`, `OVERSIZE_BLOCK`, `MISSING_KEY`. `SCHEMA_FAILURE` is 0 in every job, and the driver checks it for every job.
+
+Membership counts per family and disposition, the largest block per level (README 1172) and the pair arithmetic come from `stats`, not from counters.
+
+### Driver invariants
+
+Each is checked before its job is published (`CandidateInvariants`), and a failure is FAILED `INVARIANT_MISMATCH`:
+- **J05i:** `ACCEPTED` = the identifier completion's `observations` = `INPUT_OBSERVATIONS` = `attachments` lines; `INPUT_GROUPS` = its `groups`; `INPUT_CONFLICTS_K` + `INPUT_CONFLICTS_M` + `SKIPPED_CONFLICTS_S` = its `conflicts`; `INPUT` = observations + groups + conflicts; `SCHEMA_FAILURE` = 0; `EMITTED_PAIR` = 0.
+- **J05s:** `INPUT_ATTACHED` = J05i `ACCEPTED`; `INPUT_CONFLICTS_S` = J05i `SKIPPED_CONFLICTS_S`; `INPUT_DBLP_WORKS` and `INPUT_SOURCE_WORKS` = the pre-scanned works lines; `SIDES_WORK` = the work lines = `ACCEPTED`; `SIDES_MENTION` = J01 `mentions` lines + J02 `mentions` lines (A-16); `subjects` lines = `SIDES_WORK` + `SIDES_MENTION`; `INPUT` = works + attached + conflicts; `SCHEMA_FAILURE` = 0; `EMITTED_PAIR` = 0; and the binding stream.
+- **J05-Li:** `SUBJECTS_IN` = every side; Σ `KEYS_<F>` = Σ block members; `coverage` lines = memberships + Σ `NOBLOCK`; `blocks` lines = Σ `BLOCKS_<D>` = `stats` lines; `OVERSIZE_BLOCK` = `oversize-keys` lines = the oversize blocks; `MISSING_KEY` = Σ `NOBLOCK_NO_KEY`; no TOO_MANY_KEYS at W1, W2 or W3 (21 finding 4); `SCHEMA_FAILURE` = 0; `EMITTED_PAIR` = 0. At level 0: `PARENTS_WITH_KEYS` + Σ `NOBLOCK` = works × 4 + mentions × 3, and `PARENT_MEMBERSHIPS_IN` = 0. At level i ≥ 1: `PARENT_MEMBERSHIPS_IN` = the members of OVERSIZE_REKEYED blocks at level i−1 = `PARENTS_WITH_KEYS` + Σ `NOBLOCK`, and no NO_KEY.
+- **J06a:** `INPUT` = `block-input` lines; `PAIR_FRAGMENTS` = 2 × (Σ \|D_b\|·\|O_b\| − EXCLUDED); `EMITTED_PAIR` + `DUPLICATE` = `PAIR_FRAGMENTS` / 2; staged lines = `EMITTED_PAIR` = `CANDIDATES_MENTION` + `CANDIDATES_WORK`; Σ fanout = 2 × `EMITTED_PAIR`; `fanout` lines = `FANOUT_SUBJECTS`; `links-staged` lines = `STAGED_LINKS`; `WITHIN_SOURCE_PAIRS_NOT_EMITTED` = Σ within-source pairs of the `block-input` blocks; `SCHEMA_FAILURE` = 0.
+- **J06b:** `KEPT` + `WITHHELD_PAIR` = J06a `EMITTED_PAIR`; `KEPT` = `candidates` lines = `EMITTED_PAIR`; `PUBLISHED_LINKS` = `links` lines; `links` lines + `WITHHELD_LINK` = `links-staged` lines (A-1); `CANDIDATE_OVERFLOW` = the overflow set = `overflow` lines; `SUBJECTS_IN` = every side = `SUBJECTS_WITH_CANDIDATE` + Σ `RECORDS_WITHOUT_CANDIDATE`; `INPUT` = staged candidates + staged links + sides; `SCHEMA_FAILURE` = 0.
+
+`run-outcome.json` also reports `withinSourcePairsNotEmitted`, over every EXPANDED block of every level, from `stats`.
+
+### Completion, gates and guarantees
+
+**Names.** `candidate-run-completion.json`, staged as `_candidate-run-completion.json.tmp` and withdrawn to `_candidate-run-completion.json.revoked`; `run-manifest.json` (`candidate-run-manifest-v1`) and `run-outcome.json` (`candidate-run-outcome-v1`, with `candidatePublished`, `candidateRunCompletion`, `evidenceClass`, `failureReason`, `boundKind`, both labels, `recorded`, `largestBlockPerLevel`, `maxCandidateLineBytes`, `maxStagedLinkLineBytes`, `withinSourcePairsNotEmitted` and `coverageReport`). The names differ from the other protocols', so no gate takes another protocol's run.
+
+**`candidate-run-completion-v1`, read strictly.** Exactly `schemaVersion`, `runId`, `snapshot`, `jobs` (exactly the seven, in run order, each with `completionSha256`), `upstreams` (exactly the three roles sorted by role, each with exactly `role`, `runId`, `snapshot`, `runDir`, `runCompletionSha256`, `jobCompletionSha256s` (J01; J02; J03 then J04), `runOutcomeSha256`, `policyVersion` and `evidenceClass`), `recorded`, `blockingPolicyVersion`, `featureSetVersion`, `blocks`, `coverage`, `candidates`, `links`, `overflow`, `rejects = 0` and `identifierRejectedRecords = 0`. One invalid member refuses the record. Neither signed nor authenticated.
+
+**Finalization.** The accepted protocol, re-implemented on the reused primitives: J06b published, the last upstream check, stage, stop the watchdog and take the final sample (a breach is BOUND_EXCEEDED, `STAGED_NOT_COMMITTED`), render the success outcome until its length is stable and refuse a commit the outcome bytes would push past `maxWorkDirBytes`, **commit point** (rename of the staged name to the final name), the in-run check, the driver's last sample, and the counted outcome text. Every unsuccessful path after the run directory exists ends in `settle`: withdraw this run's commit and report `REVOKED` only when the final name is gone and the in-run check refuses (otherwise `REVOCATION_FAILED`, with `candidatePublished = true`), or, with no commit of this run, report a foreign final completion with the in-run check's answer.
+
+**Rules of both gates** (`CandidateGate`): the completion exists at its final name and reads strictly; it names this run and snapshot; `openJob` passes for each of the seven jobs and each digest is the hash of the same text; the chain: each job's inputs are exactly the files its predecessors list, J06b's side input included with the hash of the file at its name; each upstream, opened again through its own gate with the recorded directory, RunId and snapshot, is accepted (`UPSTREAM_REFUSED`) with the recorded hashes and evidence class (`UPSTREAM_MISMATCH`), the identifier run still has `rejectedRecords = 0` and names exactly the recorded DBLP and source runs; the LF counts of `blocks`, `coverage`, `candidates`, `links` and `overflow`, from bytes whose hash equals the listed one, equal the completion's counts (`COMPLETION_MISMATCH`); and **every published candidate decodes and meets `MatchCandidate.formProblems` with the run's recorded `maxInlineBlockIds`** (21 finding 3; `MatchCandidate.read` does not apply the form rule). An IOException is `READ_FAILED`.
+
+**The in-run check** (private, `CandidateGate.openCandidateInRun`, used only by the driver before the outcome exists) adds the streaming merges of 14 A-5 and A-1, each with O(1) state per part file: per level part, every block's membership lines precede it in `coverage`, their count equals `memberCount`, their streamed digest equals `memberDigest` and, inline, they are the block's members; the `block-input` lines are exactly that part's EXPANDED mixed-source blocks, in order, with their members; only no-block lines follow the last block. Per J06b part, every link names the pointer-form candidate before it, every pointer-form candidate has exactly `blockCount` links whose digest equals `blockDigest`, an inline candidate has none; overflow records decode. The J05s binding stream is checked again.
+
+**`CandidateGate.openCandidate(fs, runDir, runId, snapshot)`** is the one call a downstream reader may make (in the new file `CandidatePublication.scala`; `PublicationGate`'s private helpers stay untouched). It applies the rules of both gates and requires `run-outcome.json` to read strictly as `candidate-run-outcome-v1` for this run and snapshot with `outcome = SUCCEEDED`, `exitCode = 0`, `candidateRunCompletion = COMMITTED` and `candidatePublished = true`. It does not repeat the merges: it binds the published bytes to the content the in-run check verified. It exposes only the consumer outputs (`blocks` and `coverage` of J05-L0 to L2; `candidates`, `links` and `overflow` of J06b); the staged and internal outputs, where withheld candidates remain, are never exposed. `PublicationGate.open` refuses the seven job names as `CANDIDATE_GATE_REQUIRED`.
+
+**Fail closed on upstreams.** The public gate opens every upstream again at each read: an upstream later withdrawn, changed, moved or deleted makes `openCandidate` refuse for good (by design).
+
+**Guarantees, re-proved, not inherited** (`CandidateFinalizationSpec`, `CandidateUpstreamSpec`, `CandidateGateSpec`, `CandidateSeamSpec`): C-G1 success and exact accounting; C-G2 refusals write nothing; C-G3 an in-run check refusal after the commit revokes; C-G5 no commit means the gate refuses and the staged file stays; C-G12 an upstream withdrawn during the run is FAILED `UPSTREAM_CHANGED` with no commit; C-G13 an upstream withdrawn after a success makes the public gate refuse. The 4D guarantees I-G4, I-G6 to I-G10 and I-G14 to I-G17 rest on the same primitives and the same settle code shape; they are not separately re-proved for this run in step 5 (step 6 adversarial tests carry them). G11 and RR12 are carried: a crash or fatal error after the commit leaves it committed, and the concurrent-reader window exists; the public gate's outcome rule narrows it.
+
+### Determinism
+
+`CandidateDeterminismSpec`, on SYNTHETIC upstreams with the oversize ladder, an overflowing cap and the pointer form in play: C1 the same upstreams and RunId give byte-identical part files, job completions and completion; C2 any split size gives byte-identical part files; C3 reducer counts 1, 2 and 4 give the same multiset of lines in every output; C4 another RunId gives the same output once masked; C5 the upstreams given in any order give byte-identical output; C6 upstream runs laid out by other reducer counts (same upstream RunIds) give the same lines; C7 the listing order of a side input does not matter. No record output holds a path or clock value.
+
+### Running locally
+
+```text
+./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "export hadoop/Test/fullClasspath"
+java -cp <that class path> scholarchain.hadoop.LocalCandidateRunner \
+  --dblp-run-dir <committed DBLP run dir> --dblp-run-id <id> --dblp-snapshot <label> \
+  --source-run-dir <committed source run dir> --source-run-id <id> --source-snapshot <label> \
+  --identifier-run-dir <committed identifier run dir> --identifier-run-id <id> --identifier-snapshot <label> \
+  --snapshot <label> --config <Hadoop configuration file> --base-commit <sha> --tree-statement <text> \
+  --run-root <dir under modules/hadoop/target> --log-dir <dir under modules/hadoop/target>
+```
+
+All three upstreams, `--snapshot`, `--config`, `--base-commit` and `--tree-statement` are required and have no default. `--process-limit-seconds` defaults to 1,500. There is no evidence-class argument and no blocking-value argument: the blocking values come only from the configuration file. The child injects only `SCHOLARCHAIN_*` variables into the one configuration load and prints none of them. `LocalCandidateRunner` is on the Test classpath and reuses `LocalRunSupervisor` unchanged; the other runners are unchanged.
+
+### Losses and gaps
+
+- **G-4E-1, partial requirement gap** (verbatim, 12 §7): "venue and affiliation are named blocking inputs, and blocking-key-v1 emits neither. No cross-source value exists today. Venue IDs are scoped by source (StableIds.scala:21-22), and OpenAlex venueId is None (JOBS.md:465). DBLP inproceedings carry no affiliation (assumed, not verified; G1). Source is the pair-scope filter (P1), not a key component. A later label, blocking-key-v2, adds these inputs once a cross-source venue or affiliation normalization exists."
+- Only published upstream records are subjects: rejected or conflicted J01 records and conflicted J02 bundles are not visible, and an identifier run with any rejected record cannot feed a candidate run (P4).
+- `maxKeysPerSubject` and `maxKeyBytes` reduce coverage (`TOO_MANY_KEYS`, `KEY_TOO_LONG`); `blockingMaxContextKeysPerMention` removes all R1C keys of a mention above it; OVERSIZE_UNEXPANDED blocks form no pairs; the cap withholds candidates (P2). Each is an explicit, counted outcome.
+- Name order (R-6), homonym suffixes, citation context and arXiv/Semantic Scholar identifiers are not used. G1 and G2 stay open.
+- **Real evidence.** The `Candidate*` specs are SYNTHETIC. Nothing here establishes scale, skew, blocking recall, reduction ratio or linkage quality.
+
+### Risks (12 §7, 14 A-6, A-13)
+
+- **R-1.** A hot value in J05i or a hot key in J05-L0 reaches one reducer: memory stays constant, time grows linearly (RR14).
+- **R-2.** Directed fragments double the J06a shuffle.
+- **R-3.** The candidate gate reopens three upstream protocols on every read; its refusal is permanent if an upstream disappears (RR17), and the re-hashing costs follow (RR13).
+- **R-4.** No per-work cap: a work's fan-out is bounded by the families, `maxKeysPerSubject`, `blockingMaxBlockSize` and `maxPairsTotal`.
+- **R-5.** Block membership depends on the input set; the `mc1` ID does not, but `blockIds` do.
+- **R-6.** Ambiguous name order is not handled in v1.
+- **R-7.** Folding depends on the JDK's Unicode tables; the JVM guard refuses any specification version but 17.
+- **R-8.** `cbk1` and `mc1` are not reserved prefixes (RR5).
+- **R-9.** `HadoopConfig` and `MatchingConfig` changed shape in core (D4); a v1 file without the new field no longer loads for Hadoop. `CANDIDATE_GATE_REQUIRED` is a new `PublicationRefusal` case; no existing test lists every case.
+- **R-10.** An identifier run with any `TOO_MANY_OBSERVATIONS` reject cannot feed a candidate run (P4).
+- **R-11.** One coverage line per subject × family × level reached and one SINGLETON block per singleton key: both grow linearly; the projection does not count them, the watchdog does.
+- **R-12.** A team so large that a side passes `maxSummaryBytes` makes the run BOUND_EXCEEDED.
+- **R-13.** A subject in more than about 38 exact groups and conflicts makes a candidate line pass `maxCandidateLineBytes` and fails the run BOUND_EXCEEDED `CANDIDATE_LINE_TOO_LARGE`; `exactGroupIds` and `exactConflictIds` stay inline (14 A-6).
+- **R-14 = RR-4E-1, residual risk (14 A-13): construction instead of resolution.** Candidate `blockIds` and `exactGroupIds` are not re-resolved at rest against the full `blocks` and J04 sets. Their correctness rests on the hash-chained `block-input` lines and J05i attachments, the per-part merges of the in-run check, and tests. The same holds for a published link's `family` and `level`: they come from the J06a fragment and are not checked against the link's `blockId`, neither by the `candidate-block-link-v1` record nor by the in-run merge, which checks only the link's `candidateId`, count and block digest. A later bounded-memory join that resolves these IDs could retire it.
+- **Carried.** G1, G2, G11, F5, F7, F8, R1, R3, and RR1 to RR18. The `scholarchain.candidate.*` run-parameter keys are not D4 keys except the three `blocking.*` ones (as RR9).

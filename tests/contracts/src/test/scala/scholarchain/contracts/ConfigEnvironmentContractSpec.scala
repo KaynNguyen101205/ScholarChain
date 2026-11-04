@@ -576,4 +576,68 @@ class ConfigEnvironmentContractSpec extends AnyFunSuite {
       Files.deleteIfExists(dir)
     }
   }
+
+  // ---- 19 D4: matching.blockingMaxContextKeysPerMention through the environment ----------------
+
+  private val contextVar = "SCHOLARCHAIN_MATCHING_BLOCKING_MAX_CONTEXT_KEYS_PER_MENTION"
+  private val contextPath = "matching.blockingMaxContextKeysPerMention"
+
+  private def contextKeys(c: Component[_], text: String, env: Map[String, String]): Int =
+    c match {
+      case Component.Application =>
+        okOf(Component.Application, text, env).matching.blockingMaxContextKeysPerMention
+      case Component.EntityResolution =>
+        okOf(Component.EntityResolution, text, env).matching.blockingMaxContextKeysPerMention
+      case Component.Hadoop => okOf(Component.Hadoop, text, env).blocking.maxContextKeysPerMention
+      case other            => fail("not a component that interprets the field: " + other)
+    }
+
+  test("D4: the new variable is env > file for Application, EntityResolution and Hadoop") {
+    Seq[Component[_]](Component.Application, Component.EntityResolution, Component.Hadoop)
+      .foreach { c =>
+        val text = if (c.wire == "hadoop") hadoopOnly else complete
+        assertResult(7, c.toString)(contextKeys(c, text, noEnv))
+        assertResult(9999, c.toString)(contextKeys(c, text, Map(contextVar -> "9999")))
+        // the file may leave it out when the environment supplies it
+        val without = edit(text, "  blockingMaxContextKeysPerMention = 7\n", "")
+        assertResult(3, c.toString)(contextKeys(c, without, Map(contextVar -> "3")))
+      }
+  }
+
+  test("D4: a blank or invalid new variable is an Invalid problem naming it, never echoing it") {
+    Seq[Component[_]](Component.Application, Component.EntityResolution, Component.Hadoop)
+      .foreach { c =>
+        val text = if (c.wire == "hadoop") hadoopOnly else complete
+        Seq("", "  ", "0", "10001", "qzx-context-sentinel-41", "2.5").foreach { v =>
+          val ps = problemsOf(c, text, Map(contextVar -> v))
+          assert(
+            ps.exists(p =>
+              p.kind == ProblemKind.Invalid && p.path == contextPath && p.envVars.contains(
+                contextVar
+              )
+            ),
+            s"$c '$v': $ps"
+          )
+          if (v.startsWith("qzx")) assert(!everything(ps).contains(v), everything(ps))
+        }
+      }
+  }
+
+  test("D4: SparkAnalytics, Storage, Rag and Services ignore the new variable, valid or not") {
+    Seq[Component[_]](
+      Component.SparkAnalytics,
+      Component.Storage,
+      Component.Rag,
+      Component.Services
+    ).foreach { c =>
+      Seq("", "0", "qzx-context-sentinel-42").foreach { v =>
+        ConfigLoader.loadComponentText(c, complete, "contract-test", Map(contextVar -> v)) match {
+          case Right(cfg) =>
+            val flat = cfg.asInstanceOf[ComponentConfig].flatten
+            assert(!flat.exists(_._1 == contextPath), s"$c")
+          case Left(ps) => fail(s"$c '$v' should be ignored: $ps")
+        }
+      }
+    }
+  }
 }

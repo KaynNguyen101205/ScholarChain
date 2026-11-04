@@ -75,13 +75,16 @@ class ConfigComponentSpec extends AnyFunSuite {
       |  llmBandMax = 0.7
       |  blockingMaxBlockSize = 11
       |  blockingMaxCandidatesPerMention = 7
+      |  blockingMaxContextKeysPerMention = 5
       |}
       |""".stripMargin
 
   private val hadoopText =
     versionLine + appSection +
       "storage { rawBucket = \"example-bucket-placeholder-raw\", " +
-      "curatedBucket = \"example-bucket-placeholder-curated\" }\n"
+      "curatedBucket = \"example-bucket-placeholder-curated\" }\n" +
+      "matching { blockingMaxBlockSize = 11, blockingMaxCandidatesPerMention = 7, " +
+      "blockingMaxContextKeysPerMention = 5 }\n"
 
   private val erText =
     versionLine + appSection +
@@ -195,7 +198,16 @@ class ConfigComponentSpec extends AnyFunSuite {
         "services"
       )
     )(Component.values.map(_.wire))
-    assertResult(Vector("application", "storage.rawBucket", "storage.curatedBucket"))(
+    assertResult(
+      Vector(
+        "application",
+        "storage.rawBucket",
+        "storage.curatedBucket",
+        "matching.blockingMaxBlockSize",
+        "matching.blockingMaxCandidatesPerMention",
+        "matching.blockingMaxContextKeysPerMention"
+      )
+    )(
       Component.Hadoop.sections
     )
     assertResult(
@@ -204,10 +216,13 @@ class ConfigComponentSpec extends AnyFunSuite {
         "application.region",
         "application.logLevel",
         "storage.rawBucket",
-        "storage.curatedBucket"
+        "storage.curatedBucket",
+        "matching.blockingMaxBlockSize",
+        "matching.blockingMaxCandidatesPerMention",
+        "matching.blockingMaxContextKeysPerMention"
       )
     )(Component.Hadoop.fieldPaths)
-    assertResult(46)(Component.Application.fieldPaths.size)
+    assertResult(47)(Component.Application.fieldPaths.size)
     assertResult(ConfigFields.all.map(_.path))(Component.Application.fieldPaths)
     Component.values.foreach { c =>
       assertResult(Some(c))(Component.fromWire(c.wire))
@@ -272,6 +287,7 @@ class ConfigComponentSpec extends AnyFunSuite {
     assertResult(LogLevel.Info)(h.application.logLevel)
     assertResult("example-bucket-placeholder-raw")(h.rawBucket)
     assertResult("example-bucket-placeholder-curated")(h.curatedBucket)
+    assertResult(BlockingBounds(11, 7, 5))(h.blocking)
     val er = ConfigLoader.loadComponentText(
       Component.EntityResolution,
       erText,
@@ -283,6 +299,7 @@ class ConfigComponentSpec extends AnyFunSuite {
     }
     assertResult("example-policy-v0")(er.policyVersion)
     assertResult(0.8)(er.matching.acceptThreshold)
+    assertResult(5)(er.matching.blockingMaxContextKeysPerMention)
     assertResult("example-bucket-placeholder-curated")(er.curatedBucket)
     val spark = ConfigLoader.loadComponentText(
       Component.SparkAnalytics,
@@ -433,12 +450,16 @@ class ConfigComponentSpec extends AnyFunSuite {
       "SCHOLARCHAIN_ENVIRONMENT" -> "env-sample",
       "SCHOLARCHAIN_AWS_REGION" -> "yy-sample-2",
       "SCHOLARCHAIN_RAW_BUCKET" -> "env-bucket-raw",
-      "CURATED_BUCKET" -> "env-bucket-curated"
+      "CURATED_BUCKET" -> "env-bucket-curated",
+      "SCHOLARCHAIN_MATCHING_BLOCKING_MAX_BLOCK_SIZE" -> "21",
+      "SCHOLARCHAIN_MATCHING_BLOCKING_MAX_CANDIDATES_PER_MENTION" -> "9",
+      "SCHOLARCHAIN_MATCHING_BLOCKING_MAX_CONTEXT_KEYS_PER_MENTION" -> "13"
     )
     val h = hadoop(versionLine, env)
     assertResult("env-sample")(h.application.environment)
     assertResult("env-bucket-raw")(h.rawBucket)
     assertResult("env-bucket-curated")(h.curatedBucket)
+    assertResult(BlockingBounds(21, 9, 13))(h.blocking)
   }
 
   test("a Hadoop load ignores the shape of other components' keys, but not their secrets") {
@@ -778,7 +799,7 @@ class ConfigComponentSpec extends AnyFunSuite {
       case Left(ps) => throw new AssertionError(shown(ps))
     }
     assertResult(viaLoader)(viaComponent)
-    assertResult(46)(viaLoader.flatten.size)
+    assertResult(47)(viaLoader.flatten.size)
     // The environment overrides apply to the full loader as before.
     assertResult(9201)(loadComplete(Map("SCHOLARCHAIN_NEPTUNE_PORT" -> "9201")).neptune.port)
   }

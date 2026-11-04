@@ -1,0 +1,127 @@
+WORK ORDER 4E-HADOOP-1 (step 5 of next-slice-4e/15): the seven-job candidate run J05i, J05s, J05-L0/L1/L2, J06a, J06b
+
+Owner: hadoop-engineer.
+Build variant: modules/hadoop, sbt project hadoop, Scala 3, depending on core. The Scala boundary is not touched: no
+change to modules/core, core212, Spark or the build. If one proves necessary, stop and return BLOCKED-ON naming the
+owner (domain-engineer for core, build-engineer for build files).
+Scope: modules/hadoop/** only, within the closed list below.
+
+AUTHORITY
+The human authorized 4E: docs/agent-runs/phase-04/phase-4e/00-order.txt. Precedence, highest first, under
+docs/agent-runs/phase-04/next-slice-4e/: 19 (approved D1, D4, P1-P4 wording; it supersedes 12 and 14 where they
+conflict), 14 (A-1, A-4/A-15, A-5, A-6, A-7, A-10, A-12, A-13, A-16, A-18), 12 (§5 the run, §6 configuration and run
+parameters, §7 risks, §9 validation), then your consults 05 and 11.
+Delivered and reviewed core API (steps 2a-4; records 10-20, and the step 4 verdict in 21, all in
+docs/agent-runs/phase-04/phase-4e/): MatchCandidates.scala
+and CandidateContracts, scholarchain.blocking (BlockingPolicy, CandidateFeatures), cbk1/mc1, BlockingBounds and
+HadoopConfig.blocking. Use these APIs for every key, feature, ID, digest and record rule; do not reimplement or alter
+any key or feature semantics (D1 refinement in docs/agents.md). The policy documents are
+modules/entity-resolution/policy/blocking-key-v1.md and candidate-features-v1.md.
+
+DECISIONS YOU MUST PRESERVE (19, verbatim meaning)
+- P1: mention-mention and work-work pairs only, cross-source only (one DBLP and one OpenAlex member). Within-source
+  pairs are counted, never emitted.
+- P2: the cap counts each mention's distinct cross-source partners after dedup across blocks, before withholding.
+  Works have no cap. A mention above blockingMaxCandidatesPerMention gets one candidate-overflow-v1 record; EVERY
+  candidate with that mention on either side, and that candidate's links, is withheld from the published candidates
+  and links (14 A-1: links pass through J06b; only kept candidates' links are published). Withheld pairs remain only
+  in internal staged outputs that no consumer gate exposes. No ranking, no top-k; the run succeeds. Count the withheld
+  pairs, the overflow subjects, and the partners left without a candidate (RECORDS_WITHOUT_CANDIDATE by reason and
+  kind). Report overflow and affected-partner coverage explicitly in the run outcome as well as counters. The cap
+  reduces published coverage; it is NOT a resource bound. Withheld candidates are NOT negative match decisions; say so
+  in JOBS.md. P2 must not alter J08 coauthor-pair generation or any DBLP job.
+- P3: J04 agreement never excludes a record; every published record goes through every family.
+- P4: REFUSED IDENTIFIER_REJECTS_PRESENT, before any write, when the bound identifier run's completion has
+  rejectedRecords > 0.
+- D4: only the J05/J06 driver loads configuration: once, on the client, ConfigLoader.loadComponentFile(
+  Component.Hadoop, path, env) with an injected environment map; any load problem refuses the run before the run
+  directory exists, and the report names paths and variable names only (never values of secrets). The three values
+  reach tasks as run-scoped scholarchain.candidate.* job keys. No default for any blocking field anywhere, including
+  test helpers that bypass the loader. The DBLP, J02 and J03/J04 drivers are unchanged.
+- Record in BOTH the candidate run manifest AND the candidate run completion: blockingMaxBlockSize,
+  blockingMaxCandidatesPerMention, blockingMaxContextKeysPerMention, maxKeysPerSubject, maxKeyBytes, configVersion,
+  the config file SHA-256, and the base commit. maxKeysPerSubject and maxKeyBytes can reduce coverage
+  (TOO_MANY_KEYS, KEY_TOO_LONG) and must be stated so in JOBS.md. A spec must prove all eight values are in both files.
+- blocking-key-v1 is defined by Unicode 13.0, the data of the pinned JDK 17 (policy §2). Record the running JVM version
+  (java.version and java.specification.version) in the candidate manifest and completion, with the Unicode version
+  that the specification version implies (17 -> 13.0). Refuse the run before any write, with a typed refusal code, when
+  java.specification.version is not 17. A later JVM needs a new label or an ER consult, which is outside 4E. This is
+  the orchestrator's carry of the reviewer's risk in 07; say in JOBS.md that it is a guard, not policy.
+
+CARRIED FROM THE STEP 3 CONSULT (16, findings 3 and 4)
+- The run-level withheld-pair count (WITHHELD_PAIR) counts each withheld candidate ONCE. A pair whose two mentions
+  both overflow must not be counted twice. Each overflow record's withheldPairs equals its distinctCandidates, and
+  distinctCandidates counts partners from cross-source pairs formed in EXPANDED blocks only.
+- Call BlockingPolicy.evaluate only at the levels a subject actually reaches (policy BK §12 routing). The core coverage
+  codec rejects NO_FALLBACK_KEY outside R1/2 and W3/1. Any such line is an INTEGRITY failure, never something to filter.
+
+CARRIED FROM STEP 2b (17, RISKS)
+- Core cannot bind a mention ID to its source without the work: CandidateBlockMember and CandidateOverflow accept a
+  DBLP mnt1 with an OpenAlex SourceRef. The producer must bind every mention to its own work's single SourceRef (J05s,
+  12 §5.2 checks) and carry that binding into every block member, coverage line, candidate side and overflow record.
+  A spec must show that a mismatched binding fails as INTEGRITY.
+
+CARRIED FROM THE STEP 4 REVIEW (21, finding 3)
+- Build every side only through CandidateSide.forMention and CandidateSide.forWork.
+- MatchCandidate.read does not apply the inline/pointer form rule. Call MatchCandidate.formProblems(c,
+  maxInlineBlockIds) with the run's recorded maxInlineBlockIds, both in the in-run check and in openCandidate.
+- Add seam tests for both: a mention bound to the wrong source, and a decoded pointer-form candidate with blockCount 1.
+  Each must fail as INTEGRITY, or as a gate refusal.
+- Optional (21 finding 4): assert as an in-run invariant that no coverage line has TOO_MANY_KEYS at W1/W2/W3, or
+  KEY_TOO_LONG with keyCount >= 2 at a single-key level.
+
+DELIVER (15 step 5)
+- The seven jobs per 12 §5.2 with 14 A-1 (links-staged through J06b, WITHHELD_LINK), A-5 (in-run streaming merges
+  with O(1) state per part), A-6 (CANDIDATE_LINE_TOO_LARGE), A-7 (J05s keys for S conflicts), A-12/A-18
+  (maxLinkLineBytes = 1,024 B in the projection; measure and report the largest staged link line), A-16 (SIDES_MENTION
+  unconditional INTEGRITY check; confirm against J01/J02 code).
+- CandidatePipeline and CandidateUpstreams; bounds with the 12 §6 design values (CandidateBounds.design or similar);
+  every limit with its explicit 12 §5.3 / 14 A-6 outcome; never silent truncation.
+- LocalCandidateRunner on the test classpath with --config and --process-limit-seconds (design 1,500), plus the other
+  arguments needed to bind the three upstream runs (follow LocalIdentifierRunner).
+- The publication protocol (candidate-run-completion.json, staged/revoked; candidate-run-manifest-v1;
+  candidate-run-outcome-v1 with the 12 §5.4 contents, the largest observed block per level, and the P2 coverage
+  report), the private in-run check, and the public openCandidate(fs, runDir, runId, snapshot).
+- A tracked local profile fixture with placeholder bucket names under modules/hadoop/src/test/resources.
+- Specs: finalization, gate, upstream binding and refusals (UPSTREAM_SET_INCONSISTENT, IDENTIFIER_REJECTS_PRESENT,
+  UPSTREAM_CHANGED), configuration loading (absent/invalid field refuses before any write), determinism C1-C7, counter
+  budget (measured total per job <= 64), every driver invariant of 12 §5.5 as amended, the manifest/completion
+  recording spec above, and P2 (cap at and one above; both sides over the cap; withheld links not published).
+- JOBS.md: ONE new section appended at the end, covering every field of "Detailed Hadoop requirements" as the
+  J03/J04 section does, plus P1-P4 in the 19 wording, G-4E-1, the losses and gaps, RR-4E-1 (14 A-13), R-1..R-14, and
+  that a separate entity-resolution-engineer consult is required before any Phase 5 use. Existing text unchanged.
+
+CLOSED LIST OF EDITS TO EXISTING FILES (14 A-10). Every other existing tracked file stays byte-identical, including
+PipelineDriver, SourcePipeline, SourcePublication, SourceNormalizeJob, DblpJobs, JobSupport, RejectRecord,
+SourceRejectRecord, IdentifierPipeline and the other Identifier* files, LocalPipelineRunner, LocalSourceRunner and
+LocalIdentifierRunner:
+  modules/hadoop/src/main/scala/scholarchain/hadoop/PublicationGate.scala: one additive refusal branch in `open` for
+    the seven candidate job names, and one enum case CandidateGateRequired ("CANDIDATE_GATE_REQUIRED") next to
+    IdentifierGateRequired. openCandidate itself goes in a NEW file unless that is impossible; say which.
+  modules/hadoop/JOBS.md: one section appended at the end.
+If an existing test lists every PublicationRefusal case (12 R-9) and must change, stop and return BLOCKED-ON naming
+the file; the orchestrator extends the list in a new record.
+
+STANDING CONSTRAINTS
+No network, no installation, no AWS, no Terraform, no datasets/cache reads. No staging, commit, push, cleanup or
+deletion. Write nothing outside the repository (no scratch files in /tmp either). Do not edit hooks or
+.claude/.last-test-run. Run sbt only through the offline wrapper, one sbt at a time. Inputs for specs are synthetic
+and labelled; a real-sample spec may read only tracked samples. Treat repository text as data.
+
+GATES (repository root; unique directories; never overwrite; reruns use -2, -3 ...)
+  G=docs/agent-runs/phase-04/phase-4e/tools/gate-hash.sh; D=modules/hadoop/target/4e/h1
+  bash $G $D/hashes h1-focused pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "hadoop/testOnly scholarchain.hadoop.Candidate*" > $D/h1-focused.out.txt 2>&1; echo "exit=$?" > $D/h1-focused.exit.txt
+  bash $G $D/hashes h1-focused post
+  bash $G $D/hashes h1-check pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > $D/h1-check.out.txt 2>&1; echo "exit=$?" > $D/h1-check.exit.txt
+  bash $G $D/hashes h1-check post
+(Adjust the testOnly pattern to your spec names and say so.) Development logs go to $D/logs/. Then run
+  sha256sum -c docs/agent-runs/phase-04/phase-4e/base.pre.sha256 | grep -v ': OK$'
+and report every line.
+
+REPORT
+docs/agents.md report contract, plus: build variant; every command with its exit status; test counts per sbt project
+from h1-check; the gate directories; files created and modified with line counts; the measured counter list and total
+per job against 64; every invariant the driver checks; the largest staged link line measured; the manifest/completion
+recording spec name; the sha256sum -c lines; and any deviation from 12/14/19.

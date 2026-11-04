@@ -81,7 +81,18 @@ final case class MatchingConfig(
     llmBandMin: Double,
     llmBandMax: Double,
     blockingMaxBlockSize: Int,
-    blockingMaxCandidatesPerMention: Int
+    blockingMaxCandidatesPerMention: Int,
+    blockingMaxContextKeysPerMention: Int
+)
+
+/** The three blocking bounds of `blocking-key-v1` that come from configuration:
+  * `matching.blockingMaxBlockSize`, `matching.blockingMaxCandidatesPerMention` and
+  * `matching.blockingMaxContextKeysPerMention`. Each is required and has no default in any layer.
+  */
+final case class BlockingBounds(
+    maxBlockSize: Int,
+    maxCandidatesPerMention: Int,
+    maxContextKeysPerMention: Int
 )
 
 final case class RetrievalConfig(

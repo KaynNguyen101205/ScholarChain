@@ -1,0 +1,25 @@
+WORK ORDER 4E-TEST-R2 (bounded repair): final review findings 1 and 3 (30), then the final full check a2
+
+Owner: test-engineer.
+Build variant: tests/adversarial (Scala 3 against core and hadoop). No change to modules/** or to build files.
+Scope: only your own 4E files under tests/adversarial/**, and candidate_expected.py if item 2 needs it.
+Do not change HadoopTestWiringSpec further unless a new spec needs a list entry.
+1. Finding 1 (LOW): CandidateExpectationAdversarialSpec.scala:72-75 reads docs/agent-runs/phase-04/phase-4e/tools/
+   demo-a.conf and demo-b.conf. Copy both files BYTE-IDENTICALLY to tests/adversarial/hadoop/expected/configs/
+   demo-a.conf and demo-b.conf, and point the spec there. Their SHA-256 must stay 53135da6… and fedee463…, so the
+   expectation files remain valid. No test may read anything under docs/agent-runs.
+2. Finding 3 (LOW): JOBS.md now states J06b ACCEPTED = 0, and (after 31) J06a ACCEPTED = block-input lines, together
+   with the zero-list paragraph. Move every README counter whose value JOBS.md now states from interpretedCounters to
+   the value-asserted set, with the stated value. Keep the rest interpreted, and list them. Regenerate the expectation
+   files only through your script. Show that the only changes are the counter classification and the J06b ACCEPTED
+   value. The step 7 demonstration comparison will then be rerun by the orchestrator.
+Read 30, 27 and 31's report (33). Wait: start only once docs/agent-runs/phase-04/phase-4e/33-hadoop-doc-report.md
+exists. The orchestrator will send you this order only after that.
+GATE (unique directory; foreground with a Bash timeout of at least 900000 ms; the post-hash only after the exit file)
+  G=docs/agent-runs/phase-04/phase-4e/tools/gate-hash.sh; D=modules/hadoop/target/4e/a2
+  bash $G $D/hashes a2-check pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > $D/a2-check.out.txt 2>&1; echo "exit=$?" > $D/a2-check.exit.txt
+  bash $G $D/hashes a2-check post
+Then run sha256sum -c docs/agent-runs/phase-04/phase-4e/base.pre.sha256 | grep -v ': OK$'.
+REPORT: the docs/agents.md report contract, plus the files changed, a structural diff summary of each regenerated
+expectation file, the markTestRun lines, the exit file, the hash result and the sha256sum lines.

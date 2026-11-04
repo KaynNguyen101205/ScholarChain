@@ -62,6 +62,7 @@ object ConfigFixtures extends Assertions {
       |  llmBandMax = 0.69
       |  blockingMaxBlockSize = 13
       |  blockingMaxCandidatesPerMention = 9
+      |  blockingMaxContextKeysPerMention = 7
       |}
       |retrieval {
       |  graphLimit = 14
@@ -85,8 +86,8 @@ object ConfigFixtures extends Assertions {
       |}
       |""".stripMargin
 
-  /** The smallest text a Hadoop component needs: the version, the application section, and the two
-    * buckets it reads and writes.
+  /** The smallest text a Hadoop component needs: the version, the application section, the two
+    * buckets it reads and writes, and the three blocking bounds of the candidate run (19 D4).
     */
   val hadoopOnly: String =
     """configVersion = "scholarchain-config-v1"
@@ -98,10 +99,16 @@ object ConfigFixtures extends Assertions {
       |  rawBucket = "example-fixture-raw"
       |  curatedBucket = "example-fixture-curated"
       |}
+      |matching {
+      |  blockingMaxBlockSize = 13
+      |  blockingMaxCandidatesPerMention = 9
+      |  blockingMaxContextKeysPerMention = 7
+      |}
       |""".stripMargin
 
-  /** The 38 required paths of the whole schema, hard-coded here from the project's own contract
-    * tests and the schema table (46 fields, 7 defaulted, 1 optional).
+  /** The 39 required paths of the whole schema, hard-coded here from the project's own contract
+    * tests and the schema table (47 fields, 7 defaulted, 1 optional). 19 D4 added
+    * `matching.blockingMaxContextKeysPerMention`, required with no default.
     */
   val requiredPaths: Vector[String] = Vector(
     "application.environment",
@@ -134,6 +141,7 @@ object ConfigFixtures extends Assertions {
     "matching.llmBandMax",
     "matching.blockingMaxBlockSize",
     "matching.blockingMaxCandidatesPerMention",
+    "matching.blockingMaxContextKeysPerMention",
     "retrieval.graphLimit",
     "retrieval.vectorLimit",
     "retrieval.contextTokenBudget",
@@ -163,7 +171,14 @@ object ConfigFixtures extends Assertions {
       "operations",
       "secrets"
     ),
-    "hadoop" -> Vector("application", "storage.rawBucket", "storage.curatedBucket"),
+    "hadoop" -> Vector(
+      "application",
+      "storage.rawBucket",
+      "storage.curatedBucket",
+      "matching.blockingMaxBlockSize",
+      "matching.blockingMaxCandidatesPerMention",
+      "matching.blockingMaxContextKeysPerMention"
+    ),
     "entity-resolution" -> Vector("application", "storage.curatedBucket", "matching"),
     "spark-analytics" -> Vector(
       "application",

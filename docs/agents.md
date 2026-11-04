@@ -46,6 +46,7 @@ These are proposed human-architect refinements, not verbatim matrix text.
 - `reports/deployments/**` belongs to `deploy-engineer`, `reports/dependencies/**` to `dependency-updater`, and `reports/experiments/**` to `experiment-engineer`. `reports/final-report.md` belongs to `documentation-engineer`.
 - `docs/agent-runs/**` is human-owned evidence that the orchestrator may assemble. `code-reviewer` writes nothing; the orchestrator stores its report.
 - `docker/**` belongs to `build-engineer` as packaging inputs.
+- Blocking-key and candidate-feature code consumed by `hadoop` lives in `modules/core/**` and belongs to `domain-engineer`. Its policy specification belongs to `entity-resolution-engineer` under `modules/entity-resolution/policy/**`. A change to key or feature behavior, or to its version label, needs an `entity-resolution-engineer` consult review before `code-reviewer`. `hadoop-engineer` owns the blocking jobs and their bounds, not their key or feature semantics.
 
 A path with no owner above is an ownership gap. Escalate it. Do not assume one.
 

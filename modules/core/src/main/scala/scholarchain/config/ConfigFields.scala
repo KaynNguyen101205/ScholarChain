@@ -500,10 +500,19 @@ private[config] object ConfigFields {
     "matching.blockingMaxCandidatesPerMention",
     "integer 1.." + ConfigBounds.MaxCandidatesPerMention,
     p("MATCHING_BLOCKING_MAX_CANDIDATES_PER_MENTION"),
-    "Most candidates kept per author mention.",
+    "Most candidates one author mention may take part in. A mention above it is an explicit, reported outcome; candidates are never dropped to fit.",
     ranged(1, ConfigBounds.MaxCandidatesPerMention),
     intText,
     _.matching.blockingMaxCandidatesPerMention
+  )
+  val blockingMaxContextKeys: FieldSpec[Int] = required(
+    "matching.blockingMaxContextKeysPerMention",
+    "integer 1.." + ConfigBounds.MaxContextKeysPerMention,
+    p("MATCHING_BLOCKING_MAX_CONTEXT_KEYS_PER_MENTION"),
+    "Most coauthor-context blocking keys one author mention may produce. A mention above it gets none of them, as an explicit, reported outcome.",
+    ranged(1, ConfigBounds.MaxContextKeysPerMention),
+    intText,
+    _.matching.blockingMaxContextKeysPerMention
   )
 
   // ---- retrieval ------------------------------------------------------------------------------
@@ -719,6 +728,7 @@ private[config] object ConfigFields {
     llmBandMax,
     blockingMaxBlockSize,
     blockingMaxCandidates,
+    blockingMaxContextKeys,
     graphLimit,
     vectorLimit,
     contextTokenBudget,

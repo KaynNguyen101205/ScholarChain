@@ -1,0 +1,73 @@
+WORK ORDER 4E-TEST-ADVERSARIAL-1 (step 6 of next-slice-4e/15): adversarial candidate-run tests, demonstration
+expectations, and the step 4 test fixes
+
+Owner: test-engineer.
+Build variant: tests/adversarial (the Scala 3 adversarial test projects against core and hadoop, as wired by the build),
+tests/contracts (contractTests, Scala 3, test-only, against core) for the step 4 fixes only, and standard-library
+Python. No change to modules/** or build files. If a test needs a build or production change, return BLOCKED-ON naming
+the owner.
+Scope:
+  New files under tests/adversarial/** (follow the 4D layout: tests/adversarial/hadoop/src/test/scala/scholarchain/
+    adversarial/hadoop/, tools/, expected/).
+  tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/HadoopTestWiringSpec.scala: list entries
+    ONLY (14 A-10).
+  Your own 4E files under tests/contracts/**: CandidateRecordContractSpec.scala for step 4 finding 1, and
+    candidate_expected.py, which you may EXTEND with run-level modes (blocks, coverage, candidates, links, overflow,
+    counters). Its existing outputs and the frozen vector file must stay byte-identical; `--check` must still pass.
+No other existing file. Delete nothing. Write nothing outside the repository. Do not edit hooks or markers.
+
+READ
+- Planning: next-slice-4e/19 (P1-P4, D4), 14 (A-1, A-5, A-6, A-12, A-14, A-16), 12 §5 and §9.
+- Your earlier records in docs/agent-runs/phase-04/phase-4e/ (11, 12, 14, 17-19).
+- The step 4 review 21 (findings 1 and 6), and the step 5 hadoop records (22 and the hadoop report 23).
+- The delivered hadoop code under modules/hadoop/** (CandidatePipeline, LocalCandidateRunner, openCandidate, JOBS.md
+  new section) and the 4D adversarial layout and HadoopTestWiringSpec.
+- The frozen policy documents.
+
+TASK
+1. Adversarial specs: every case in 12 §9, 14 A-6 (a candidate line just below and just above
+   maxCandidateLineBytes) and 14 A-14 (a withheld pointer-form candidate whose links must not be published; a link
+   count that is not blockCount, injected through a seam; a link digest that is not blockDigest, injected through a
+   seam; an orphan link). Cover the P2 cases explicitly:
+   - a mention at the cap and one above it;
+   - both sides over the cap;
+   - more than maxOverflowSubjects overflow subjects;
+   - withheld candidates and their links are absent from published outputs and present only in internal staged ones;
+   - the overflow record, WITHHELD_PAIR counted once per candidate, and RECORDS_WITHOUT_CANDIDATE by reason and kind;
+   - J08 coauthor pairs of the DBLP upstream unchanged.
+   Cover D4: absent or invalid config fields refuse the run before any write; values recorded in the manifest and the
+   completion together with maxKeysPerSubject, maxKeyBytes, configVersion, the config SHA-256 and the base commit.
+   Cover P4 (IDENTIFIER_REJECTS_PRESENT) and UPSTREAM_SET_INCONSISTENT.
+   Leave every exposing failure in place and name its owner.
+2. HadoopTestWiringSpec: list entries only.
+3. Demonstration expectations (12 §9 "Bounded offline demonstration"). Extend candidate_expected.py so that, from the
+   committed upstream output directories of a DBLP run, a J02 run and an identifier run, plus a config file and the run
+   parameters, it derives every block, coverage line, candidate (features and IDs), link, overflow record and counter
+   of a candidate run, and the outcome's P2 coverage report. Derive these from the policy documents and the planning
+   records, not from hadoop or core code. For counters and file layout, which are hadoop's, you may read JOBS.md and the
+   counter names in the hadoop source, and you must say so.
+   Produce the expectations for run (a) (blockingMaxBlockSize 1000, cap 1000, context cap 100) and run (b)
+   (blockingMaxBlockSize 2, cap 1, context cap 100), both with the 12 §6 design run parameters. Compute them from the
+   P3 baseline upstream runs real-r1, openalex-r1 and identifier-r1 under modules/hadoop/target/4e/baseline. Write them
+   to tests/adversarial/hadoop/expected/candidate-demo-a.expected.json and candidate-demo-b.expected.json, with a
+   command line that the orchestrator can rerun against fresh upstream run directories.
+4. Step 4 review fixes (21):
+   - finding 1: replace the three tautological assertions in CandidateRecordContractSpec.scala (:403, :537, :590)
+     with assertions of the actual behavior, labelled as residuals where core does not bind;
+   - finding 6: add a few independent memberDigest and blockDigest vectors, computed from the domain README framing, to
+     your tooling and a contract spec. The existing vector file stays byte-identical, so put them in a new file.
+
+GATE (unique directory; foreground; a Bash timeout of at least 900000 ms; the post-hash only after the exit file exists)
+  G=docs/agent-runs/phase-04/phase-4e/tools/gate-hash.sh; D=modules/hadoop/target/4e/a1
+  bash $G $D/hashes a1-check pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > $D/a1-check.out.txt 2>&1; echo "exit=$?" > $D/a1-check.exit.txt
+  bash $G $D/hashes a1-check post
+Then run sha256sum -c docs/agent-runs/phase-04/phase-4e/base.pre.sha256 | grep -v ': OK$'.
+
+REPORT
+docs/agents.md report contract, plus:
+- exact pass and fail counts per project, with the owner of each failure;
+- the Python, unicodedata and JDK versions;
+- the expectation command lines and the summary counts of runs (a) and (b);
+- which hadoop sources you read for counter names and layout;
+- the exit file, the hash result and the sha256sum lines.

@@ -1,0 +1,348 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] compiling 2 Scala sources to /home/namkhanh/ScholarChain/modules/core/target/scala-3.3.9/test-classes ...
+[info] done compiling
+[info] ConfigNamesAndZeroSpec:
+[info] - the exact text -0 is the integer 0 for a field whose range includes 0
+[info] - every other signed, padded or fractional spelling of zero is still rejected
+[info] - from the environment, -0 reads as 0 and is canonical 0 in the flat view
+[info] - in the file, -0 reads as 0 and is canonical 0 in the flat view
+[info] - a field whose range excludes 0 still rejects -0, without echoing the value
+[info] - other zero spellings stay rejected for an integer field, from env and file
+[info] - a decimal field keeps rejecting negative zero, in both spellings
+[info] - a vector bucket name: 3 to 63 lowercase letters, digits and hyphens, no dots
+[info] - an index name: 3 to 63 lowercase letters, digits, hyphens and dots
+[info] - the two rules differ exactly on the dot, and the data-bucket rule is unchanged
+[info] - the loader applies the vector bucket rule to the vector bucket and the index rule to indexes
+[info] - a null or ill-formed vector bucket or index text is a Left, never an exception
+[info] ConfigValuesSpec:
+[info] - a window whose start year is after its end year is rejected, from the file
+[info] - a window whose start year is after its end year is rejected, from the environment
+[info] - a one-year window (start equals end) is valid
+[info] - windows are stored in a deterministic order whatever order they are given
+[info] - window problems are specific: labels, years, shape, duplicates, count
+[info] - the environment form of windows is strict
+[info] - windows may overlap: that is a policy choice left to the graph owner
+[info] - bridge parameters are finite numbers, ordered by name, and may be negative or empty
+[info] - bridge parameter problems: non-numeric, non-finite, negative zero, bad name
+[info] - at most 32 bridge parameters
+[info] - the environment form of bridge parameters is strict and replaces the file's object
+[info] - an unset bridge parameters key is missing: the measure's parameters are never defaulted
+[info] - the measure and the versions are labels, never defaulted
+[info] ConfigDottedKeySpec:
+[info] - a quoted dotted top-level key that spells a schema path is an actionable problem
+[info] - a quoted dotted key inside a section is a problem naming the section and the key
+[info] - the nested spellings still load and take effect
+[info] - a literal dotted key is rejected in all cases: every schema path, at the top level
+[info] - a literal dotted key does not satisfy a required field: the load lists both problems
+[info] - a literal dotted key at any depth, or one that is no schema path, is rejected
+[info] - a literal dotted key whose value looks like a secret is reported without the value
+[info] - a literal dotted key is rejected for every component, even inside another's section
+[info] - a dotted key that is not quoted is nested, so an unknown one is reported by its path
+[info] - a key with a dot inside bridge.parameters is a bad parameter name, not a schema key
+[info] ConfigDefaultsSpec:
+[info] - the defaults resource is on the class path exactly once, under a version-specific name
+[info] - the defaults resource defines exactly the defaulted fields, and no others
+[info] - the defaults hold none of the forbidden categories, checked against an independent list
+[info] - the assignment's example numbers do not appear as defaults
+[info] - every default is itself valid under its field's rule
+[info] - the loader reports a defaults resource that defines a forbidden value as an internal defect
+[info] - the loader reports an unknown key, or a missing default, in the defaults resource
+[info] - the unmodified defaults resource passes the same loader with no defect
+[info] - core ships no reference.conf, application.conf or equivalent, and none is on the class path
+[info] - the main resources of core hold the defaults resource and nothing named like a config root
+[info] - the table has one row per variable, every row names a schema path, every path has a row
+[info] - primary names carry the SCHOLARCHAIN_ prefix, and the aliases are exactly the spec's names
+[info] - every row: a bad value is an error that names the variable and never shows the value
+[info] - every row: the same variable name with a different case or prefix is not a row
+[info] - the published reference lists every path and variable, and the schema matches it
+[info] - the README states each default exactly as the defaults resource defines it
+[info] - every field has a scaladoc-level description, a presence label and a type label
+[info] ConfigSecretsSpec:
+[info] - the secret-looking fixture is rejected, one problem per offending item
+[info] - no message of the secret-looking fixture repeats any offending text
+[info] - each value shape is detected on its own, from the file
+[info] - each value shape is detected from the environment, naming the variable and not the value
+[info] - a secret-shaped value in an unknown SCHOLARCHAIN_ variable is reported without the value
+[info] - a secret-shaped value in the secret NAME field is rejected: names are not values
+[info] - secret names are accepted: a name, a path-like name and an ARN
+[info] - keys that name a secret value are rejected at any depth, with a non-blank value
+[info] - a secret-looking key inside a map or a list element is rejected
+[info] - a secret-looking key with a blank value is not a leak, and the schema's own keys pass
+[info] - the key rule: words, name holders, exemptions
+[info] - the value rule: shapes, near misses and ordinary names
+[info] - the environment table has no secret-holding variable name
+[info] ConfigBlockingSpec:
+[info] - the new field: path, type, range, variable, presence and the exact description
+[info] - the reworded description of blockingMaxCandidatesPerMention implies no truncation
+[info] - no blocking field has a default in any layer, code included
+[info] - the schema stays scholarchain-config-v1
+[info] - Hadoop interprets exactly the three blocking fields and no other matching field
+[info] - Hadoop requires every blocking field, and names the variable of each missing one
+[info] - AFFECTED: Application, EntityResolution and Hadoop reject a v1 file without the field
+[info] - UNAFFECTED: SparkAnalytics, Storage, Rag and Services still load the same v1 file
+[info] - the environment supplies the missing field for every affected component
+[info] - an out-of-range value is one invalid problem for the affected components only
+[info] - the range is 1 to 10000 in the file and from the environment
+[info] ConfigLoaderSpec:
+[info] - the complete placeholder file loads with no environment, no AWS and no network
+[info] - no AWS SDK is on the class path, so no test can reach AWS
+[info] - every flattened path is a schema path and every schema path is flattened
+[info] - the loader library is the pinned config 1.4.9 jar in both variants
+[info] - loadResource and loadFile give the same configuration as loadText
+[info] - a missing file and a missing resource are problems, not exceptions
+[info] - an unsupported version is the only problem, and no other field is interpreted
+[info] - a missing version is the only problem
+[info] - a blank, null, numeric, near-miss or differently cased version is rejected
+[info] - the version cannot be set from the environment
+[info] - a file with two values lists every other required path with its variable, and no value
+[info] - an empty document lists every required path, including those with an alias variable
+[info] - problems of every kind are reported together, not one at a time
+[info] - the bad-types fixture reports exactly its thirteen bad values and echoes none
+[info] - a problem list is never accompanied by a partial configuration
+[info] - in the file a blank string is an error, a null is unset, for each interpreted field
+[info] - a blank file value is an error for a defaulted and for an optional field too
+[info] - a blank environment value is an error naming the variable, even with a blank file value
+[info] - a null environment value is unset, not blank
+[info] - integer fields reject sign, space, leading zero, decimal point, hex, text and overflow
+[info] - boolean fields accept exactly true and false
+[info] - decimal fields reject non-finite, malformed, negative-zero and out-of-range input
+[info] - non-finite and out-of-range thresholds in the FILE are rejected too
+[info] - thresholds are ordered: rejectThreshold <= acceptThreshold and llmBandMin <= llmBandMax
+[info] - a threshold may be 0 or 1 exactly
+[info] - bounded counts accept the bounds and reject one beyond them, from the environment
+[info] - bounded counts are range checked in the file as well
+[info] - a number written as a decimal or in quotes is judged by the same text rule
+[info] - name grammars reject whitespace, scheme, case and other shapes
+[info] - a list or object where a single value belongs is rejected
+[info] - unknown SCHOLARCHAIN_ variables are reported, naming the variable and never the value
+[info] - unrelated environment variables are ignored, even when they look like credentials
+[info] - unknown keys in the file are reported by path, at any depth
+[info] - a syntax error is a Syntax problem with no echo of the text
+[info] - every form of include is rejected without reading a file or a URL
+[info] - a substitution never resolves against the process environment
+[info] - a substitution of the form the assignment shows is not an environment channel
+[info] - a substitution within the same file resolves, and an optional absent one is ignored
+[info] - the real process environment and system properties are never consulted
+[info] - the loader's classes name no API that reads the environment, properties or reference files
+[info] - the loader does not modify the map it is given, and later changes do not alter a result
+[info] - the same inputs give equal configurations and equal flat views
+[info] - environment map order does not change the result or the problem list
+[info] - file key order and window order do not change the configuration
+[info] - downstream provenance fields come from the loaded configuration
+[info] MatchCandidateSpec:
+[info] - candidate-side-mention-dblp: the golden text equals the sample written by core, byte for byte
+[info] - candidate-side-mention-dblp: the golden text decodes to the sample, and write is stable
+[info] - candidate-side-mention-dblp: the wire field names and their order are frozen
+[info] - candidate-side-mention-dblp: an unknown key, every missing key and a repeated key are rejected
+[info] - candidate-side-mention-dblp: the schema version is checked first and exactly
+[info] - candidate-side-mention-dblp: non-objects, truncated text and nulls are failures, never exceptions
+[info] - candidate-side-mention-openalex: the golden text equals the sample written by core, byte for byte
+[info] - candidate-side-mention-openalex: the golden text decodes to the sample, and write is stable
+[info] - candidate-side-mention-openalex: the wire field names and their order are frozen
+[info] - candidate-side-mention-openalex: an unknown key, every missing key and a repeated key are rejected
+[info] - candidate-side-mention-openalex: the schema version is checked first and exactly
+[info] - candidate-side-mention-openalex: non-objects, truncated text and nulls are failures, never exceptions
+[info] - candidate-side-work-dblp: the golden text equals the sample written by core, byte for byte
+[info] - candidate-side-work-dblp: the golden text decodes to the sample, and write is stable
+[info] - candidate-side-work-dblp: the wire field names and their order are frozen
+[info] - candidate-side-work-dblp: an unknown key, every missing key and a repeated key are rejected
+[info] - candidate-side-work-dblp: the schema version is checked first and exactly
+[info] - candidate-side-work-dblp: non-objects, truncated text and nulls are failures, never exceptions
+[info] - candidate-side-work-openalex: the golden text equals the sample written by core, byte for byte
+[info] - candidate-side-work-openalex: the golden text decodes to the sample, and write is stable
+[info] - candidate-side-work-openalex: the wire field names and their order are frozen
+[info] - candidate-side-work-openalex: an unknown key, every missing key and a repeated key are rejected
+[info] - candidate-side-work-openalex: the schema version is checked first and exactly
+[info] - candidate-side-work-openalex: non-objects, truncated text and nulls are failures, never exceptions
+[info] - candidate-block: the golden text equals the sample written by core, byte for byte
+[info] - candidate-block: the golden text decodes to the sample, and write is stable
+[info] - candidate-block: the wire field names and their order are frozen
+[info] - candidate-block: an unknown key, every missing key and a repeated key are rejected
+[info] - candidate-block: the schema version is checked first and exactly
+[info] - candidate-block: non-objects, truncated text and nulls are failures, never exceptions
+[info] - candidate-block-oversize: the golden text equals the sample written by core, byte for byte
+[info] - candidate-block-oversize: the golden text decodes to the sample, and write is stable
+[info] - candidate-block-oversize: the wire field names and their order are frozen
+[info] - candidate-block-oversize: an unknown key, every missing key and a repeated key are rejected
+[info] - candidate-block-oversize: the schema version is checked first and exactly
+[info] - candidate-block-oversize: non-objects, truncated text and nulls are failures, never exceptions
+[info] - candidate-block-level: the golden text equals the sample written by core, byte for byte
+[info] - candidate-block-level: the golden text decodes to the sample, and write is stable
+[info] - candidate-block-level: the wire field names and their order are frozen
+[info] - candidate-block-level: an unknown key, every missing key and a repeated key are rejected
+[info] - candidate-block-level: the schema version is checked first and exactly
+[info] - candidate-block-level: non-objects, truncated text and nulls are failures, never exceptions
+[info] - candidate-coverage: the golden text equals the sample written by core, byte for byte
+[info] - candidate-coverage: the golden text decodes to the sample, and write is stable
+[info] - candidate-coverage: the wire field names and their order are frozen
+[info] - candidate-coverage: an unknown key, every missing key and a repeated key are rejected
+[info] - candidate-coverage: the schema version is checked first and exactly
+[info] - candidate-coverage: non-objects, truncated text and nulls are failures, never exceptions
+[info] - candidate-coverage-no-block: the golden text equals the sample written by core, byte for byte
+[info] - candidate-coverage-no-block: the golden text decodes to the sample, and write is stable
+[info] - candidate-coverage-no-block: the wire field names and their order are frozen
+[info] - candidate-coverage-no-block: an unknown key, every missing key and a repeated key are rejected
+[info] - candidate-coverage-no-block: the schema version is checked first and exactly
+[info] - candidate-coverage-no-block: non-objects, truncated text and nulls are failures, never exceptions
+[info] - match-candidate: the golden text equals the sample written by core, byte for byte
+[info] - match-candidate: the golden text decodes to the sample, and write is stable
+[info] - match-candidate: the wire field names and their order are frozen
+[info] - match-candidate: an unknown key, every missing key and a repeated key are rejected
+[info] - match-candidate: the schema version is checked first and exactly
+[info] - match-candidate: non-objects, truncated text and nulls are failures, never exceptions
+[info] - match-candidate-pointer: the golden text equals the sample written by core, byte for byte
+[info] - match-candidate-pointer: the golden text decodes to the sample, and write is stable
+[info] - match-candidate-pointer: the wire field names and their order are frozen
+[info] - match-candidate-pointer: an unknown key, every missing key and a repeated key are rejected
+[info] - match-candidate-pointer: the schema version is checked first and exactly
+[info] - match-candidate-pointer: non-objects, truncated text and nulls are failures, never exceptions
+[info] - candidate-block-link: the golden text equals the sample written by core, byte for byte
+[info] - candidate-block-link: the golden text decodes to the sample, and write is stable
+[info] - candidate-block-link: the wire field names and their order are frozen
+[info] - candidate-block-link: an unknown key, every missing key and a repeated key are rejected
+[info] - candidate-block-link: the schema version is checked first and exactly
+[info] - candidate-block-link: non-objects, truncated text and nulls are failures, never exceptions
+[info] - candidate-overflow: the golden text equals the sample written by core, byte for byte
+[info] - candidate-overflow: the golden text decodes to the sample, and write is stable
+[info] - candidate-overflow: the wire field names and their order are frozen
+[info] - candidate-overflow: an unknown key, every missing key and a repeated key are rejected
+[info] - candidate-overflow: the schema version is checked first and exactly
+[info] - candidate-overflow: non-objects, truncated text and nulls are failures, never exceptions
+[info] - the registry: five published records, one internal codec, no existing registry touched
+[info] - the ID vectors match the framing, hash and ID or digest of IdHash
+[info] - cbk1 and mc1: the typed constructors reproduce the vectors, and the framing is documented *** FAILED ***
+[info]   Expected "...hain.candidate-block[]", but got "...hain.candidate-block[-members]" (MatchCandidateSpec.scala:249)
+[info] - the ID functions validate their inputs and never hash a malformed one
+[info] - an ID ignores the run, the bounds, the members and the features
+[info] - block: the disposition table is a function of the fields
+[info] - block: inline members are complete, ascending, bound, counted and digested
+[info] - block: an oversize block lists no member and points at its coverage lines
+[info] - block: the oversize digest is recomputed from its coverage lines
+[info] - block: rootBlockId is present exactly at level >= 1 and is recomputed through rootKeyText
+[info] - block: the key text has the layout of its level; the ID is recomputed; groups only for RX, RW, WX
+[info] - coverage: membership lines need a block and no keyCount; no-block lines the reverse
+[info] - coverage: where each no-block outcome may occur, and its keyCount
+[info] - coverage: OVERSIZE_REKEYED below the last level and OVERSIZE_UNEXPANDED at it
+[info] - coverage: the subject is bound to its single source; provenance carries the blocking label
+[info] - candidate: fromSides in either order gives one candidate; the features are the catalog
+[info] - candidate: the ID is recomputed; a tampered ID, pair order or side is rejected
+[info] - candidate: P1, one DBLP and one OpenAlex side, and provenance of exactly {left, right}
+[info] - candidate: inline and pointer forms, and the form rule as a parameter of validation
+[info] - candidate: exactGroupIds and exactConflictIds are inline, ascending and unbounded by maxInlineBlockIds
+[info] - candidate: allowed statuses, value presence, kinds and the closed catalog in order
+[info] - link: the candidate's two sources, one DBLP and one OpenAlex, and a level of its family
+[info] - overflow: a MENTION above the cap, every candidate withheld, bound to its source
+[info] - side: a MENTION names its author; a WORK carries no name, no position and no mention values
+[info] - side: identifiers are normalized keys in (namespace, value) order; the subject is bound to its source
+[info] - side: built from a work record, and the binding pins its schema version
+[info] - no record field holds a decision, an outcome of matching, a confidence, a score or a researcher
+[info] ConfigPrecedenceSpec:
+[info] - layer 3 only: with the file silent, each defaulted field takes its documented default
+[info] - layer 2 over layer 3: a value in the file replaces the default, one field at a time
+[info] - layer 1 over layers 2 and 3: every row of the table overrides the file, one at a time
+[info] - layer 1 over layer 2 over layer 3 for each defaulted field: the three values stay apart
+[info] - an UNSET variable is absent: the file value stands, whatever the variable
+[info] - an explicitly blank variable is an ERROR naming the variable, never a value or a fallback
+[info] - a blank variable is an error even when the file and the defaults hold a valid value
+[info] - a primary variable and its alias with the same value are accepted
+[info] - an alias alone works, and a primary variable alone works
+[info] - a primary variable and its alias with different values conflict, naming both variables
+[info] - the environment wins over the file even when the file value is invalid
+[info] - a blank alias is an error even when the canonical variable carries a value
+[info] - a null in the file falls through to the default, and an optional field stays absent
+[info] - a safe default is range checked like any other value
+[info] BlockingVectorsSpec:
+[info] - versions: core runs on JDK 17, which implements Unicode 13.0; the generator is recorded
+[info]   + core JDK java.version=17.0.20.1 java.specification.version=17 unicode=13.0 
+[info]   + generator python=3.12.3 unicodedata=15.0.0 
+[info] - every code point the generator classified has the JDK's category and NFD; any difference fails
+[info]   + unicode code points compared: 90 
+[info] - the recorded set holds every code point the JDK derives from every classified input
+[info] - text vectors: bt, tokens, the name values and the title values
+[info] - key vectors: K(subject, family, level) for every side, family and level
+[info] - outcome vectors: the order of section 11 under four sets of bounds
+[info] - root vectors: rootKeyText has a value exactly where the generator found one
+[info] - feature vectors: every catalog entry, exactGroupIds and exactConflictIds
+[info] - Levenshtein vectors over code points
+[info] - every side in the vectors is a valid candidate-side-v1 that writes back byte for byte
+[info] CandidateFeaturesSpec:
+[info] - the catalogs: 22 MENTION and 18 WORK entries, each once, in name order
+[info] - allowed statuses and kinds of every entry, as the policy tables give them
+[info] - section 9: the worked example of a MENTION pair, value by value *** FAILED ***
+[info]   54 was not less than 0 (CandidateFeaturesSpec.scala:106)
+[info] - section 9: the worked example of the WORK pair
+[info] - PC-11 and PC-12: title counts are distinct tokens; tokensEqual keeps order and repeats
+[info] - precedence: NOT_APPLICABLE before MISSING, by side, for familyEditDistance and firstGivenEqual
+[info] - coauthor features are MISSING only for a team of one (PC-14)
+[info] - compute refuses a reversed pair, a self pair, two kinds and an unsupported label *** FAILED ***
+[info]   scholarchain.blocking.CandidateFeatures.compute(CandidateFeaturesSpec.this.mRight, CandidateFeaturesSpec.this.mLeft).isLeft was false (CandidateFeaturesSpec.scala:206)
+[info] - exactGroupIds: shared carried values with a group; the sides must agree on the group
+[info] - conflict scopes S, K and M, oversize included (section 2.7)
+[info] - the binding pins the side codec and the blocking label
+[info] BlockingPolicySpec:
+[info] - apostrophes: U+0027, U+2019 and U+02BC are deleted before classification
+[info] - combining marks: precomposed and decomposed give the same token; Mc and Me are kept
+[info] - numbers: superscripts and Roman numerals separate; U+0660 is a digit
+[info] - names: the edge rows of section 9
+[info] - titles: stopwords, significant tokens, T, S and s1
+[info] - Unicode 13.0 pin: U+31350 is unassigned on the JDK, so li + U+31350 gives R1|li|_
+[info] - section 17: every key of the mention m and the work w
+[info] - section 17: the outcome examples
+[info] - section 17: rootKeyText values, shape-only values and no-value cases
+[info] - split keeps every empty component: R1F|a|b|| has 5 components, not 3
+[info] - families, kinds, last levels and level tags
+[info] - keys refuses a family of the other kind and a level outside the ladder
+[info] - missing pieces: _ only where the level is otherwise defined, NO_KEY and NO_FALLBACK_KEY
+[info] - a coauthor family equal to the mention's own family is included; no-family authors add nothing
+[info] - outcome order: count bound before length; R1C ignores maxKeysPerSubject; equal is kept
+[info] - a family above 128 code points has no special key rule
+[info] - the three bounds are explicit, at least 1, and have no default
+[info] - keys are pure: the same side gives the same keys every time
+[info] - no family, tag, feature, kind, status, outcome, disposition or label uses a banned word
+[info] ConfigComponentSpec:
+[info] - the component table: wire names, sections and interpreted paths are exactly as written
+[info] - the README table of components equals the code
+[info] - each component loads from a file that holds only its own values, with no environment
+[info] - each component also loads from the complete file and reads the same values from it
+[info] - a component's values equal the full loader's values for the same paths
+[info] - typed values: the Hadoop, entity-resolution and Spark configurations
+[info] - typed values: the storage, Rag and Services configurations
+[info] - a component loads from a file and from a class-path resource as it does from text
+[info] - the version gate holds for every component, and nothing else is read after it fails
+[info] - a Hadoop load needs no Neptune, model, retrieval, S3 Vectors, service or secret value
+[info] - a Hadoop configuration cannot carry the other components' values
+[info] - a Hadoop environment alone can supply everything: the file holds only the version
+[info] - a Hadoop load ignores the shape of other components' keys, but not their secrets
+[info] - Rag and Services list exactly the values they still lack, and no other component's
+[info] - each component lists exactly its own missing values, and only those
+[info] - the seven defaults apply only to a component that interprets the field
+[info] - environment over file over defaults holds for every field of every component
+[info] - the environment wins over an invalid file value, for a component that interprets it
+[info] - a blank value of any relevant variable is an error naming it, for every component
+[info] - a blank alias or a blank canonical name is an error even if the other one has a value
+[info] - a blank value of a variable the component does not use is ignored, for every component
+[info] - unset and blank differ: unset falls through to the file, blank stops the load
+[info] - a blank string in the file is an error for an interpreted field and ignored otherwise
+[info] - an unset variable of a defaulted field leaves the file or the default in force
+[info] - the canonical name wins as the documented name, and the alias is a fallback
+[info] - a canonical name and an alias with different values conflict, naming both, no value
+[info] - a conflict between variables the component does not use is not reported
+[info] - an unknown SCHOLARCHAIN_ name is reported for every component, a known one is not
+[info] - a key outside the whole schema is unknown for every component, at any depth
+[info] - a key that belongs to another component is known, so it is not an unknown key
+[info] - secret heuristics scan the whole file for every component
+[info] - the full loader and Component.Application give the same result on a complete profile
+[info] Run completed in 4 seconds, 112 milliseconds.
+[info] Total number of tests run: 312
+[info] Suites: completed 13, aborted 0
+[info] Tests: succeeded 309, failed 3, canceled 0, ignored 0, pending 0
+[info] *** 3 TESTS FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.blocking.CandidateFeaturesSpec
+[error] 	scholarchain.domain.MatchCandidateSpec
+[error] (core / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 21 s, completed Nov 4, 2026, 12:45:45 AM

@@ -1,0 +1,48 @@
+WORK ORDER 4E-ER-POLICY-2 (bounded repair of step 1): findings F1-F4 of 04-code-reviewer-policy-report-01.md
+
+Owner: entity-resolution-engineer.
+Build variants: none directly (documents only), as in 01.
+Scope: edit only these two files you created, and write nothing else:
+  modules/entity-resolution/policy/blocking-key-v1.md
+  modules/entity-resolution/policy/candidate-features-v1.md
+No sbt. Same standing constraints as 01. Keep the scratchpad leftovers out of the repository.
+
+FINDINGS TO FIX (docs/agent-runs/phase-04/phase-4e/04-code-reviewer-policy-report-01.md)
+
+F1 (MEDIUM, Unicode tables). Environment fact, observed by the orchestrator: the only Python on this machine is
+3.12.3 with unicodedata 15.0.0. The build's JDK is 17 (openjdk 17.0.20.1), whose Character tables are Unicode 13.0.
+Installing another Python is outside the authorized scope. Reviewer option (a), with a Python reference asserting
+13.0.0, therefore cannot run here. Write the rule in the form of reviewer option (b), with these properties, which are
+the orchestrator's requirement for a verifiable gate:
+  - blocking-key-v1 is DEFINED by the Unicode 13.0 General Category and canonical decomposition data, which is the data
+    of the pinned JDK 17. The core implementation records the Unicode version it ran with. A change of the core JDK's
+    Unicode version needs a new label or a recorded entity-resolution-engineer consult.
+  - An independent implementation using other tables (for example Python's 15.0) is a valid reference only for inputs
+    whose every code point has the same General Category and canonical decomposition in both versions. The comparison
+    must NOT pass on a silent subset. The reference must record the category and decomposition it used for every
+    distinct code point it classified. The comparing harness, which runs on the JDK, must assert that each one equals
+    the JDK's value, and any difference FAILS the gate. Name this as a required obligation for test-engineer and
+    domain-engineer, without designing their code.
+  - Reword blocking-key-v1.md:14 and :39-49 to match.
+  If you think option (b) as stated is wrong as policy, return BLOCKED-ON with your reason, and do not write another
+  rule.
+
+F2 (MEDIUM, rootKeyText domain). Adopt the reviewer's recommendation: one definition, by shape only. List every check
+(tag, component count, the class of each component, 1 to 3 tokens for S, '_' only where allowed, a non-empty trailing
+value). State explicitly that stopwords, letter presence, bt invariance, the year range and identifier grammar are
+NOT checked. Drop the word "producible". Update the §17 worked examples and the "no value" test cases (BK:305) to
+match, including the reviewer's six example inputs with their results.
+
+F3 (LOW). Mark each of these as "POLICY CHOICE (step 1)", continue the numbering from PC-20, and list them in BK §19 or
+CF §11 with reasons: (a) title tokens compared as distinct sets, and correct the CF:294 citation; (b)
+name.familyEditDistance MISSING by side when a side has no family; (c) the BK §7 exemption of token-list components
+from 12:96.
+
+F4 (LOW, PC-11). Keep or change PC-11 as policy owner, and state your reason. Either way the choice stays marked for
+human confirmation. The orchestrator will report it to the human.
+
+Change nothing else. If a fix needs another rule to change, state it explicitly and mark it.
+
+REPORT
+docs/agents.md report contract, plus: for each finding, the sections and lines changed; the new SHA-256 and line
+counts of both files; and the full updated list of POLICY CHOICES (number and one line each).

@@ -1,0 +1,87 @@
+WORK ORDER 4E-ER-POLICY-1 (step 1 of next-slice-4e/15): blocking-key-v1 and candidate-features-v1 policy documents
+
+Owner: entity-resolution-engineer.
+Build variants: none directly. These are documents only, no code. The policy feeds shared modules/core source,
+compiled as core (Scala 3) and core212 (Scala 2.12), so every rule must be implementable with constructs both
+variants accept, and must be exactly reproducible in standard-library Python 3 by an independent tester.
+Scope: create exactly two new files, and write nothing else:
+  modules/entity-resolution/policy/blocking-key-v1.md
+  modules/entity-resolution/policy/candidate-features-v1.md
+No code, no build file, no test, no other path. No sbt run is needed. Delete nothing. Write nothing outside the
+repository. Do not edit hooks or markers.
+
+AUTHORITY (the human authorized 4E implementation in docs/agent-runs/phase-04/phase-4e/00-order.txt)
+Precedence, highest first, all under docs/agent-runs/phase-04/next-slice-4e/:
+  1. 19-human-decision.md (D1, D4, P1-P4 approved wording, including the P2 correction)
+  2. 14-design-addendum-1.md (notably A-4 as reworded by A-15, A-6)
+  3. 12-proposed-design-r1.md (§3 policy, §4 vocabulary rules, §7 G-4E-1)
+  4. 09-reconsult-entity-resolution.md (your amendments A1, A3, A5, A6, A7, A11, A13, X1-X12, the J04 consumption
+     sentence and the feature catalog changes)
+  5. 03-consultation-entity-resolution.md (your original catalog, token rule and stopword list), only where not
+     amended by 1-4.
+Freeze the policy as amended. Do not invent new policy. If 1-5 leave a rule genuinely undetermined, choose the
+narrowest reading, mark it "POLICY CHOICE (step 1)" in the document with its reason, and list it in your report so the
+step 3 reviewer and the human can see it.
+
+WHAT THE DOCUMENTS MUST FIX (14 A-2 step 1)
+Both documents are the single specification that two independent implementations are written from:
+domain-engineer's core code (step 2a) and test-engineer's standard-library Python expected-value script (step 2b),
+which must not read each other. Write every rule so that both reach the same bytes. In particular:
+
+blocking-key-v1.md
+- Input fields: AuthorMention.normalizedName and WorkRecord.normalizedTitle (text-normalization-v1 folded values),
+  position, the mention's work's authors, the work year, and J03 observation normalizedValues. Name exactly which
+  record fields are read.
+- Token rule (12 §3 / 03 §1.1): the apostrophe set; NFD, removal of general category Mn, NFC; "letter" and "digit"
+  defined by Unicode general category (letter = Lu, Ll, Lt, Lm, Lo; digit = Nd), applied per code point, not per
+  UTF-16 unit; dropping all-digit name tokens; the comma rule for family and given parts; g1 and i1 (i1 is the first
+  code point of g1); the exact stopword list for titles; how tokens are joined inside one key component.
+  State the treatment of the 12 §9 edge inputs (², Ⅳ, U+0660, combining marks, CJK, Cyrillic, '|', '_', U+0000,
+  a family above 128 code points) as consequences of the rule, so a tester can check them.
+- Families, kinds and strict ladders exactly as the 12 §3 table (R1, RX, RW, W1, W2, W3, WX), with the 09 A1 R1C text,
+  the 09 X6 RW layout, the key-text separator, which components may be '_', and the trailing-identifier-value rule.
+- Which J03 observations feed RX, RW and WX (namespace, subject kind), consistent with 09 A5 and the J04 consumption
+  sentence. Within-source and cross-source both enter keys; pair scope is applied later (P1).
+- rootKeyText(family, level, keyText): the pure function and its definition for every family and level.
+- Outcomes (09 A3, 14 A-4 as reworded by A-15): NO_KEY, NO_FALLBACK_KEY, CONTEXT_KEY_OVERFLOW, KEY_TOO_LONG,
+  TOO_MANY_KEYS, and the per-level keyCount values (12 §4 candidate-coverage-v1). KEY_TOO_LONG compares the UTF-8 byte
+  length of the full key text with maxKeyBytes; TOO_MANY_KEYS compares the distinct key count of one
+  (subject, family, level) with maxKeysPerSubject, for every family except R1 (R1C is governed by
+  blockingMaxContextKeysPerMention, 09 A7). State the order in which outcomes are evaluated when several apply.
+  These two run parameters can reduce coverage (19 D4); say so.
+- Oversize rule (09 A1 item 2), level routing (09 X4), the last level of each family, and the dispositions
+  SINGLETON, EXPANDED, OVERSIZE_REKEYED, OVERSIZE_UNEXPANDED (12 §4).
+- Pair scope P1 and the per-mention cap P2 in the exact 19 wording: withheld candidates and their links are not
+  published; the cap reduces published coverage, is not top-k, and is not a resource bound; withheld pairs are not
+  negative match decisions. P3 and P4 in the 19 wording.
+- G-4E-1 in the 09 A13 / 12 §7 text. Venue and affiliation are not emitted.
+- The statement "candidate generation only; not identity, not a match", and the J04 consumption sentence from 09,
+  with "a separate consult is still required before any Phase 5 use".
+
+candidate-features-v1.md
+- The complete closed catalog for MENTION pairs and for WORK pairs, in name order, from 03 §3 as amended by 09
+  (Left/Right suffixes, authors.positionalFamilyEqualCount, exact conflict counts, work.exactIdShared,
+  NOT_APPLICABLE features). For each entry: name, kind (COUNT, FLAG 0/1, DISTANCE), exact definition, the inputs
+  it reads, the allowed statuses, and the rule for each status under the 09 A6 precedence
+  (NOT_APPLICABLE, then MISSING_LEFT/MISSING_RIGHT/MISSING_BOTH, then PRESENT). Values are integers only; a value is
+  present exactly when the status is PRESENT.
+- Which side is Left and which Right (PairOrder canonical order, left < right).
+- Exact definitions of the set operations (distinct tokens, multiset or set, which keys for coauthor overlap),
+  Levenshtein over code points, the 128-code-point limit, the coauthor key form, the exact conflict scopes S, K, M
+  (09 catalog changes), and when a side "was seen".
+- The binding: the feature set is computed from candidate-side-v1 inputs (the internal codec, 12 §4) and the J04
+  attachments; name what a side must carry, without designing the codec's wire format (that is domain-engineer's).
+- The vocabulary rule (12 §4): no name containing score, confidence, probability, decision, accept, reject,
+  threshold, same, identity, resolved or link. Re-check every name and say so.
+
+Do not define the cbk1 or mc1 hash framing, the record wire formats, the J05/J06 job mechanics, counters or bounds
+other than as named policy inputs; those belong to domain-engineer and hadoop-engineer.
+
+VALIDATION
+Self-check both documents against 12 §3, 09 and 14 A-4/A-15, and against the vocabulary list. Cite the line of the
+planning record behind each rule.
+
+REPORT
+Use the docs/agents.md report contract. Include: the two files with line counts and SHA-256; a table mapping each
+policy item of 12 §3 and 09 (A1, A3, A5, A6, A7, A11, A13, X1-X12) to its section; every POLICY CHOICE (step 1) you
+made, with its reason; and any conflict you found between the planning records.

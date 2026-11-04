@@ -77,7 +77,7 @@ this table and the code differ.
 | Component | Interpreted sections |
 |---|---|
 | application | `application`, `storage`, `neptune`, `s3Vectors`, `service`, `models`, `matching`, `retrieval`, `graph`, `bridge`, `operations`, `secrets` |
-| hadoop | `application`, `storage.rawBucket`, `storage.curatedBucket` |
+| hadoop | `application`, `storage.rawBucket`, `storage.curatedBucket`, `matching.blockingMaxBlockSize`, `matching.blockingMaxCandidatesPerMention`, `matching.blockingMaxContextKeysPerMention` |
 | entity-resolution | `application`, `storage.curatedBucket`, `matching` |
 | spark-analytics | `application`, `storage.curatedBucket`, `storage.graphBucket`, `graph`, `bridge`, `matching.policyVersion` |
 | storage | `application`, `storage`, `neptune`, `s3Vectors` |
@@ -149,6 +149,7 @@ is required and has NO default. The example numbers in the assignment are not de
 | `matching.llmBandMax` | decimal in [0,1] | required | `SCHOLARCHAIN_MATCHING_LLM_BAND_MAX` |  |
 | `matching.blockingMaxBlockSize` | integer 1..1000000 | required | `SCHOLARCHAIN_MATCHING_BLOCKING_MAX_BLOCK_SIZE` |  |
 | `matching.blockingMaxCandidatesPerMention` | integer 1..100000 | required | `SCHOLARCHAIN_MATCHING_BLOCKING_MAX_CANDIDATES_PER_MENTION` |  |
+| `matching.blockingMaxContextKeysPerMention` | integer 1..10000 | required | `SCHOLARCHAIN_MATCHING_BLOCKING_MAX_CONTEXT_KEYS_PER_MENTION` |  |
 | `retrieval.graphLimit` | integer 1..10000 | required | `SCHOLARCHAIN_RETRIEVAL_GRAPH_LIMIT` |  |
 | `retrieval.vectorLimit` | integer 1..10000 | required | `SCHOLARCHAIN_RETRIEVAL_VECTOR_LIMIT` |  |
 | `retrieval.contextTokenBudget` | integer 1..1000000 | required | `SCHOLARCHAIN_RETRIEVAL_CONTEXT_TOKEN_BUDGET` |  |
@@ -171,6 +172,13 @@ Bounds in the Type column are structural sanity limits (`ConfigBounds`), not tun
 * `matching.*` thresholds are evaluated policy values owned by entity resolution. Core validates
   range and two orderings (`rejectThreshold <= acceptThreshold`, `llmBandMin <= llmBandMax`) and
   supplies no value.
+* The three blocking bounds `matching.blockingMaxBlockSize`,
+  `matching.blockingMaxCandidatesPerMention` and `matching.blockingMaxContextKeysPerMention` are
+  required with no default in any layer, code included. `hadoop` interprets exactly these three
+  `matching` fields and no other. The schema stays `scholarchain-config-v1`: since Phase 4E a v1
+  file without `matching.blockingMaxContextKeysPerMention` is rejected by `application`,
+  `entity-resolution` and `hadoop`, and still loads for `spark-analytics`, `storage`, `rag` and
+  `services`.
 * `graph.windows` and `bridge.parameters` are stored in a deterministic order (windows by
   start year, end year, label; parameters by name).
 * Downstream records cite `ScholarChainConfig.configVersion`, `policyVersion`,

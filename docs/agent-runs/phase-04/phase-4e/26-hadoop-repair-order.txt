@@ -1,0 +1,32 @@
+WORK ORDER 4E-HADOOP-R1 (bounded repair of step 5): the step 6 LOW and INFO findings for hadoop-engineer (25)
+
+Owner: hadoop-engineer.
+Build variant: modules/hadoop, Scala 3 against core. No change to core, Spark or the build.
+Scope: modules/hadoop/JOBS.md (your new 4E section only). Change code only if item 1 below shows that the counter
+value itself is a defect: then only your own new Candidate* files, and say so.
+
+FINDINGS (docs/agent-runs/phase-04/phase-4e/25-test-adversarial-report.md)
+1. LOW. J06b's README counter ScholarChainIngest/ACCEPTED is 0 in every run, and the 4E JOBS.md section does not say
+   what it means for J06b. test-engineer read it as "= KEPT".
+   Decide which holds:
+   (a) 0 is intended. Then state its meaning in JOBS.md, next to the other README counters of J06b, and state the
+       driver invariant that holds for it, if any.
+   (b) It should count something (for example KEPT). Then fix the counter in your Candidate* code, add or adjust a spec
+       and the invariant, and say that test-engineer's interpreted-counter reading may then match.
+   If you choose (b), tell the orchestrator. test-engineer's expectation files list ACCEPTED under interpretedCounters,
+   and only a step 6 rerun changes them.
+2. INFO. Deviation 5 ("structural equality of the parsed values") treats object key order as significant: a side
+   whose keys are only reordered fails MEMBER_SUMMARY_MISMATCH. That fails closed. State the exact comparison semantics
+   in JOBS.md.
+
+GATE (unique directory; foreground with a Bash timeout of at least 900000 ms; post-hash only after the exit file)
+  G=docs/agent-runs/phase-04/phase-4e/tools/gate-hash.sh; D=modules/hadoop/target/4e/h2
+  bash $G $D/hashes h2-check pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > $D/h2-check.out.txt 2>&1; echo "exit=$?" > $D/h2-check.exit.txt
+  bash $G $D/hashes h2-check post
+Then run sha256sum -c docs/agent-runs/phase-04/phase-4e/base.pre.sha256 | grep -v ': OK$'.
+Standing constraints as in 22: no deletion, nothing outside the repository, no hooks or markers.
+
+REPORT
+docs/agents.md report contract, plus: the decision for item 1 and its reason; the diff summary; the markTestRun
+lines; the exit file; the hash result; and the sha256sum lines.

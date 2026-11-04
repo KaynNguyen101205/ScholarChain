@@ -66,6 +66,7 @@ class ConfigContractSpec extends AnyFunSuite {
       |  llmBandMax = 0.69
       |  blockingMaxBlockSize = 13
       |  blockingMaxCandidatesPerMention = 9
+      |  blockingMaxContextKeysPerMention = 7
       |}
       |retrieval {
       |  graphLimit = 14
@@ -89,7 +90,8 @@ class ConfigContractSpec extends AnyFunSuite {
       |}
       |""".stripMargin
 
-  // The 38 required paths: 46 fields, minus 7 with a documented default, minus 1 optional name.
+  // The 39 required paths: 47 fields, minus 7 with a documented default, minus 1 optional name.
+  // 19 D4 added matching.blockingMaxContextKeysPerMention, required with no default.
   private val requiredPaths: Vector[String] = Vector(
     "application.environment",
     "application.region",
@@ -121,6 +123,7 @@ class ConfigContractSpec extends AnyFunSuite {
     "matching.llmBandMax",
     "matching.blockingMaxBlockSize",
     "matching.blockingMaxCandidatesPerMention",
+    "matching.blockingMaxContextKeysPerMention",
     "retrieval.graphLimit",
     "retrieval.vectorLimit",
     "retrieval.contextTokenBudget",
@@ -187,7 +190,7 @@ class ConfigContractSpec extends AnyFunSuite {
     assertResult(1)(c.operations.maxWorkflowRetries)
     assertResult(4)(c.operations.maxConcurrentLlmCalls)
     val flat = c.flatten.toMap
-    assertResult(46)(flat.size)
+    assertResult(47)(flat.size)
     val defaulted = ConfigDefaults.documented(V1) match {
       case Right(pairs) => pairs.map(_._1).toSet
       case Left(ps)     => fail(ps.mkString(" | "))
@@ -204,8 +207,8 @@ class ConfigContractSpec extends AnyFunSuite {
       )
     )(defaulted)
     assert(requiredPaths.forall(p => !defaulted.contains(p)))
-    assertResult(38)(requiredPaths.size)
-    assertResult(46)(requiredPaths.size + defaulted.size + 1)
+    assertResult(39)(requiredPaths.size)
+    assertResult(47)(requiredPaths.size + defaulted.size + 1)
   }
 
   test("flatten is deterministic and equal configurations give equal lists") {
@@ -688,7 +691,7 @@ class ConfigContractSpec extends AnyFunSuite {
       assert(flat.contains(r.path), s"${r.envVar} -> ${r.path}")
     }
     assertResult(EnvironmentTable.rows.size)(EnvironmentTable.names.size)
-    assert(EnvironmentTable.rows.count(_.envVar.startsWith("SCHOLARCHAIN_")) >= 46)
+    assert(EnvironmentTable.rows.count(_.envVar.startsWith("SCHOLARCHAIN_")) >= 47)
   }
 
   test(

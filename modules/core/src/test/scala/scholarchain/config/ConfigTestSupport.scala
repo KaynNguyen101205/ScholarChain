@@ -87,6 +87,7 @@ object ConfigTestSupport {
     "matching.llmBandMax" -> "0.6",
     "matching.blockingMaxBlockSize" -> "21",
     "matching.blockingMaxCandidatesPerMention" -> "9",
+    "matching.blockingMaxContextKeysPerMention" -> "13",
     "retrieval.graphLimit" -> "23",
     "retrieval.vectorLimit" -> "29",
     "retrieval.contextTokenBudget" -> "2900",

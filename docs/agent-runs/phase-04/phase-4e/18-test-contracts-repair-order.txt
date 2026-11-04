@@ -1,0 +1,35 @@
+WORK ORDER 4E-TEST-CONTRACTS-R1 (bounded repair of step 2b): D1 and D2 of 17, then gate t1-2
+
+Owner: test-engineer.
+Build variant: as 14 (contractTests, Scala 3, test-only, against core), plus your standard-library Python script.
+Scope: only your own 4E files:
+  tests/contracts/tools/candidate_expected.py
+  tests/contracts/src/test/resources/contracts/candidate-vectors.independent.json
+  your three new specs (CandidateCorpus, CandidateVectorContractSpec, CandidateRecordContractSpec), but only for the
+    frozen-hash constant and for what D1/D2 strictly require.
+No other file. Delete nothing. Write nothing outside the repository (use only modules/hadoop/target/4e/t1-2/logs/ for
+scratch). Do not edit hooks or markers.
+
+ORCHESTRATOR RULINGS (17)
+D1: the script also records the NFD and NFC forms of every rootKeyText vector input, together with that input's own
+    code points, as a superset. The step 3 consult (16, ruling OQ-5) says recording more stays conforming. The BK §2
+    wording mismatch goes to entity-resolution-engineer as a carried LOW. No policy change is made in 4E.
+D2: replace the checksum-invalid ORCID input 0000-0003-1415-9265 with a checksum-valid ORCID. The script recomputes
+    every expected value that depends on it. Take nothing from core. Keep the vectors' intent: initials-prefix,
+    orcid-only-one-side-b and year-missing-a must still test what they tested.
+Change nothing else. In particular, do not change any other input, rule or expected value. The orchestrator diffs the
+regenerated vectors and the script against the frozen copies (vectors 572311fc…, script b234fd97…).
+
+GATE (unique directory; never overwrite)
+  G=docs/agent-runs/phase-04/phase-4e/tools/gate-hash.sh; D=modules/hadoop/target/4e/t1-2
+  bash $G $D/hashes t1-2-check pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > $D/t1-2-check.out.txt 2>&1; echo "exit=$?" > $D/t1-2-check.exit.txt
+  bash $G $D/hashes t1-2-check post
+Run the check in the FOREGROUND, with a Bash timeout of at least 900000 ms, and run the post-hash only after the exit
+file exists. If the tool backgrounds the command anyway, wait for its completion notification before the post-hash.
+Then run sha256sum -c docs/agent-runs/phase-04/phase-4e/base.pre.sha256 | grep -v ': OK$'.
+
+REPORT
+docs/agents.md report contract, plus: the generator command and its exit status; a summary of what changed in the
+vectors (entries and fields); the new SHA-256 of both part-A files; the per-project counts from the markTestRun lines;
+the exit file; the hash result, with timestamps showing the post-hash came after completion; and the sha256sum lines.

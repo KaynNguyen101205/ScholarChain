@@ -1,0 +1,71 @@
+WORK ORDER 4E-TEST-CONTRACTS-B (step 2b, part B, of next-slice-4e/15): paired config fixtures, candidate contract spec, sbt check
+
+Owner: test-engineer.
+Build variant: tests/contracts, the contractTests sbt project: Scala 3, test-only, depending on core. It tests the
+Scala 3 core only; report any concern specific to core212, but do not test it here. The tools are standard-library
+Python 3.
+Scope: tests/contracts/** only.
+Existing files you may modify (14 A-10, contract list), and nothing else existing:
+  tests/contracts/src/test/scala/scholarchain/contracts/ConfigFixtures.scala
+  tests/contracts/src/test/scala/scholarchain/contracts/ConfigComponentContractSpec.scala
+  tests/contracts/src/test/scala/scholarchain/contracts/ConfigContractSpec.scala
+  tests/contracts/src/test/scala/scholarchain/contracts/ConfigEnvironmentContractSpec.scala
+You may also edit your own part-A files. PublicApiContractSpec.scala and every other existing file stay byte-identical;
+for any other file, return BLOCKED-ON naming it. Delete nothing. Write nothing outside the repository. Do not edit
+hooks or markers.
+
+READ
+Your part-A order (11) and report (12), and the frozen policy documents (hashes in 09), especially blocking-key-v1 §2:
+the harness obligation is yours in this part. domain-engineer's step 2a report (13), and the delivered core API:
+scholarchain/domain/MatchCandidates.scala, the scholarchain.blocking package, and the cbk1/mc1 additions, plus the
+C7/D4 configuration changes. Planning: next-slice-4e/19 D4, 12 §6 and §9, 10 A12 item 8, 14 A-10.
+Your vectors are frozen from part A. Do not regenerate them to match core. Compare only afterwards, and report every
+disagreement with its owner: the policy is entity-resolution-engineer's, core is domain-engineer's, and your script
+is yours. Do not compare with domain-engineer's generator or goldens before your own comparison is done.
+
+OPEN QUESTIONS FROM YOUR PART A (12): ORCHESTRATOR RULINGS
+- OQ-1 (ID framing tags): compare with what domain-engineer delivered and documented in
+  modules/core/src/test/resources/domain/README.md (13). If the framing differs, report it as a disagreement with
+  domain-engineer as owner, citing 12 §4 and the README. Do not change your vectors to match. The orchestrator decides.
+- OQ-2 (maxKeysPerSubject = 0): 12 §6 says every run parameter must be > 0, otherwise the run is refused. A value of 0
+  is outside the admitted domain. If core's API refuses 0, assert that refusal for those vectors and do not compare
+  their keys. If core accepts 0, compare the keys normally. Report which case holds.
+- OQ-3 to OQ-5 go to entity-resolution-engineer at the step 3 consult. Keep your current readings, and report any
+  vector whose result depends on them.
+
+TASK
+1. The paired configuration order (10 A12 item 8, 19 D4):
+   - ConfigFixtures: complete, hadoopOnly, the required-path count and its comment, componentSections.
+   - The three Config*ContractSpecs: the new field and its environment variable.
+   - Explicit contract cases. Application, EntityResolution and Hadoop each reject a v1 file that lacks
+     matching.blockingMaxContextKeysPerMention. SparkAnalytics, Storage, Rag and Services each still load that file.
+     Component.Hadoop interprets exactly the six D4 paths and no other matching field. Each of the three blocking fields
+     absent, 0, at the end of its range, and one past it. There is no default in any layer.
+2. A new spec, CandidateContractSpec, or similar names under tests/contracts/src/test/scala/scholarchain/contracts/:
+   - it checks core's BlockingPolicy, rootKeyText, CandidateFeatures, cbk1 and mc1 against your independent vectors;
+   - it implements the blocking-key-v1 §2 harness obligation on the JDK. Assert every recorded General Category and
+     NFD against Character.getType and java.text.Normalizer. Derive on the JDK the code points of every vector input
+     (the input, its NFD and NFC forms, and for rootKeyText the §10 step-5 components), and assert that the recorded set
+     contains them all. Any difference or missing code point fails. Nothing is skipped or filtered;
+   - adversarial contract cases for the five published records and the side codec: strict decoding (missing,
+     unknown and duplicate keys, a wrong schemaVersion), ID recompute and tamper, dispositions, inline and pointer
+     forms, P1 cross-source, side-to-source binding, allowed statuses, and the vocabulary ban list.
+   Leave every exposing failure in place and name its owner.
+
+GATE (repository root; Java 17 offline wrapper; unique directory; never overwrite; a rerun uses t1-2 and so on)
+  G=docs/agent-runs/phase-04/phase-4e/tools/gate-hash.sh; D=modules/hadoop/target/4e/t1
+  bash $G $D/hashes t1-check pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > $D/t1-check.out.txt 2>&1; echo "exit=$?" > $D/t1-check.exit.txt
+  bash $G $D/hashes t1-check post
+This full check is the single sbt check after 2a and 2b (15). It must exit 0. Put development logs in $D/logs/. Then
+run sha256sum -c docs/agent-runs/phase-04/phase-4e/base.pre.sha256 | grep -v ': OK$' and report every line.
+
+REPORT
+docs/agents.md report contract, plus:
+- the files created and modified, with line counts;
+- the per-project test counts from the gate output, and the markTestRun line;
+- the Python and unicodedata versions, and the JDK version;
+- the number of code points checked by the harness;
+- every disagreement and its owner;
+- the exit file and the hash result;
+- the sha256sum -c lines.

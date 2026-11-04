@@ -1,0 +1,62 @@
+WORK ORDER 4E-TEST-CONTRACTS-A (step 2b, part A, of next-slice-4e/15): independent expected-value script and vectors
+
+Owner: test-engineer.
+Build variant: no sbt in this part. Standard-library Python 3 only. The vectors you produce will later be checked by a
+Scala 3 contractTests spec against core (part B, a separate order).
+Scope: create only these new files:
+  tests/contracts/tools/candidate_expected.py
+  tests/contracts/src/test/resources/contracts/candidate-vectors.independent.json
+No existing file may change. Delete nothing. Write nothing outside the repository. Do not edit hooks or markers.
+Do not run sbt in this part (domain-engineer is running core gates concurrently; one sbt at a time).
+
+AUTHORITY
+The human authorized 4E: docs/agent-runs/phase-04/phase-4e/00-order.txt. Planning precedence under
+docs/agent-runs/phase-04/next-slice-4e/: 19, 14, 12 (§3, §4 ID preimages, §9 validation plan), 09.
+
+INDEPENDENCE (15 step 2b; 12 §9)
+Write the script from the frozen step 1 policy documents ONLY (hashes in
+docs/agent-runs/phase-04/phase-4e/09-orchestrator-policy-acceptance.md):
+  modules/entity-resolution/policy/blocking-key-v1.md
+  modules/entity-resolution/policy/candidate-features-v1.md
+plus, for the cbk1 and mc1 hashes, the 12 §4 preimage field order and the ID framing already documented at base
+(modules/core/src/main/scala/scholarchain/domain/IdHash.scala and the existing ID-vector notes in
+modules/core/src/test/resources/domain/README.md as they stood before 4E). Do NOT read or run domain-engineer's 4E
+work, which is being written concurrently: modules/core/src/main/scala/scholarchain/blocking/**,
+modules/core/src/main/scala/scholarchain/domain/MatchCandidates.scala, the 4E additions to Ids.scala/StableIds.scala,
+modules/core/tools/gen_candidate_goldens.py, and any candidate golden or vector under modules/core/src/test/resources.
+If the documents leave something undetermined, do not guess from code: record it as an open question in the JSON and
+in your report, naming entity-resolution-engineer (policy) or domain-engineer (ID framing) as owner.
+
+TASK
+1. tests/contracts/tools/candidate_expected.py, always run as python3 -I -B, never imported. It implements:
+   - the token rule (Unicode categories via unicodedata.category, never str.isdigit/isalpha), name family/given/g1/i1,
+     title tokens and stopwords;
+   - every family and level key, rootKeyText, and every no-block outcome with keyCount, given explicit
+     maxKeysPerSubject, maxKeyBytes and blockingMaxContextKeysPerMention;
+   - the full candidate-features-v1 catalog for MENTION and WORK pairs, with statuses and values;
+   - cbk1 and mc1 IDs;
+   - an upstream mode that reads committed J01 `works`/`mentions`, J02 `works`/`mentions`, and J03 `observations`
+     and J04 `groups`/`conflicts` output files of given run directories (formats: modules/hadoop/JOBS.md and the
+     accepted core codecs) and derives, for later use at step 6, every subject's keys per family and level. Blocks,
+     candidates, P2 overflow and counters will be added at step 6 once the job outputs exist; design the code so they
+     can be added without changing the part-A results.
+   Record sys.version and unicodedata.unidata_version in the JSON.
+   Unicode obligation (blocking-key-v1 §2, as repaired): v1 is defined by Unicode 13.0 (JDK 17); this machine's
+   Python is 3.12 / Unicode 15.0. For EVERY distinct code point your script classifies, in vectors and in upstream
+   mode, record in the output its General Category and its NFD (of the one-code-point string), exactly as the policy's
+   reference obligation states. Part B's JDK harness will assert every recorded value and fail on any difference.
+   Choose vector inputs whose code points agree between 13.0 and 15.0. Do not filter anything silently: if an input
+   you need cannot be made to agree, report it as an open question. (The policy's U+31350 example is covered by a
+   core spec on the JDK, not by your vectors.)
+2. candidate-vectors.independent.json: synthetic, labelled vectors. Express inputs in policy terms (normalizedName,
+   normalizedTitle, year, authors, positions, observations), not in any Scala API shape. Cover at least the 12 §9 name,
+   identifier, title, year and ladder cases: comma and no comma, single token, apostrophes ' ’ ʼ, precomposed vs
+   decomposed marks, "0001" suffixes, ², Ⅳ, U+0660, initials only, no letters, family above 128 code points, CJK,
+   Cyrillic, '|', '_' and U+0000 in raw input, a DOI value containing '|' in RW and WX, generic/stopword-only/empty
+   titles, a trailing period, missing year and off-by-one year, R1C with no coauthors, R1C exactly at and one above the
+   context cap, TOO_MANY_KEYS and KEY_TOO_LONG at each level, rootKeyText for every family and level, every feature in
+   each of its allowed statuses where reachable, and cbk1/mc1 IDs.
+
+REPORT
+docs/agents.md report contract, plus: the exact generator command and its exit status; vector counts by category;
+Python and unicodedata versions; and every open question, with its owner.

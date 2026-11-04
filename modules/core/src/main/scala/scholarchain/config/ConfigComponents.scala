@@ -55,7 +55,9 @@ sealed abstract class ComponentConfig(val flatten: Vector[(String, String)]) {
   * Component         Interpreted sections
   * Application       application, storage, neptune, s3Vectors, service, models, matching,
   *                   retrieval, graph, bridge, operations, secrets  (every section)
-  * Hadoop            application, storage.rawBucket, storage.curatedBucket
+  * Hadoop            application, storage.rawBucket, storage.curatedBucket,
+  *                   matching.blockingMaxBlockSize, matching.blockingMaxCandidatesPerMention,
+  *                   matching.blockingMaxContextKeysPerMention
   * EntityResolution  application, storage.curatedBucket, matching
   * SparkAnalytics    application, storage.curatedBucket, storage.graphBucket, graph, bridge,
   *                   matching.policyVersion
@@ -104,12 +106,15 @@ sealed abstract class Component[C] private[config] (
   override def toString: String = "Component." + wire
 }
 
-/** Hadoop ingestion: where raw snapshots are read and curated records are written. */
+/** Hadoop ingestion: where raw snapshots are read and curated records are written, and the three
+  * blocking bounds of the candidate run. Hadoop interprets no other `matching` field.
+  */
 sealed abstract case class HadoopConfig(
     configVersion: String,
     application: ApplicationConfig,
     rawBucket: String,
-    curatedBucket: String
+    curatedBucket: String,
+    blocking: BlockingBounds
 )(flat: Vector[(String, String)])
     extends ComponentConfig(flat)
 
@@ -118,9 +123,10 @@ object HadoopConfig {
       configVersion: String,
       application: ApplicationConfig,
       rawBucket: String,
-      curatedBucket: String
+      curatedBucket: String,
+      blocking: BlockingBounds
   )(flat: Vector[(String, String)]): HadoopConfig =
-    new HadoopConfig(configVersion, application, rawBucket, curatedBucket)(flat) {}
+    new HadoopConfig(configVersion, application, rawBucket, curatedBucket, blocking)(flat) {}
 }
 
 /** Entity resolution: the curated input location and the whole matching policy. */
@@ -335,8 +341,12 @@ object Component {
       r(llmBandMin),
       r(llmBandMax),
       r(blockingMaxBlockSize),
-      r(blockingMaxCandidates)
+      r(blockingMaxCandidates),
+      r(blockingMaxContextKeys)
     )
+
+  private def blocking(r: Resolved): BlockingBounds =
+    BlockingBounds(r(blockingMaxBlockSize), r(blockingMaxCandidates), r(blockingMaxContextKeys))
 
   private def retrieval(r: Resolved): RetrievalConfig =
     RetrievalConfig(r(graphLimit), r(vectorLimit), r(contextTokenBudget), r(fusionPolicyVersion))
@@ -398,10 +408,19 @@ object Component {
   case object Hadoop
       extends Component[HadoopConfig](
         "hadoop",
-        Vector("application", "storage.rawBucket", "storage.curatedBucket")
+        Vector(
+          "application",
+          "storage.rawBucket",
+          "storage.curatedBucket",
+          "matching.blockingMaxBlockSize",
+          "matching.blockingMaxCandidatesPerMention",
+          "matching.blockingMaxContextKeysPerMention"
+        )
       ) {
     private[config] def build(r: Resolved): HadoopConfig =
-      HadoopConfig.make(r.version, application(r), r(rawBucket), r(curatedBucket))(r.flat)
+      HadoopConfig.make(r.version, application(r), r(rawBucket), r(curatedBucket), blocking(r))(
+        r.flat
+      )
   }
 
   case object EntityResolution

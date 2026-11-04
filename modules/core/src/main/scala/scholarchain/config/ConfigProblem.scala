@@ -81,6 +81,7 @@ object ConfigBounds {
   val MaxContextTokenBudget: Int = 1000000
   val MaxBlockSize: Int = 1000000
   val MaxCandidatesPerMention: Int = 100000
+  val MaxContextKeysPerMention: Int = 10000
   val MaxWindows: Int = 32
   val MaxBridgeParameters: Int = 32
 }

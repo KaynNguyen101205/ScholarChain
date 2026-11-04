@@ -1,0 +1,121 @@
+WORK ORDER 4E-DOMAIN-1 (step 2a of next-slice-4e/15): C1 candidate contracts, blocking-key-v1, candidate-features-v1, C7/D4
+
+Owner: domain-engineer.
+Build variants: modules/core is ONE logical module compiled as core (Scala 3) and core212 (Scala 2.12). Everything you
+write is shared source under src/{main,test}/{scala,resources} and must compile and pass tests in BOTH variants. Use
+only constructs both accept: sealed abstract classes, case objects, pattern-match tables. Do not use Scala 3 enum,
+Option.when, distinctBy, toIntOption or any other 2.13-only API. Use a version-specific root (scala-3, scala-2.12) only
+if genuinely needed, and justify it in the report.
+Scope: modules/core/** only. No build file, no modules/hadoop, no tests/**, no modules/entity-resolution.
+
+AUTHORITY
+The human authorized 4E implementation: docs/agent-runs/phase-04/phase-4e/00-order.txt. Precedence, highest first,
+under docs/agent-runs/phase-04/next-slice-4e/: 19 (approved D1, D4, P1-P4 wording), 14 (addendum; A-3, A-6, A-8,
+A-10, A-17 concern you), 12 (§4 contracts, §6 configuration, §9 validation), 09, then your consults 04 and 10.
+POLICY: the frozen step 1 documents (docs/agent-runs/phase-04/phase-4e/09-orchestrator-policy-acceptance.md gives
+the hashes; reviews 04 and 07; author reports 02, 06):
+  modules/entity-resolution/policy/blocking-key-v1.md
+  modules/entity-resolution/policy/candidate-features-v1.md
+These are the ONLY source of key and feature semantics. Implement them exactly. If a rule is ambiguous or seems wrong,
+do not reinterpret it: return BLOCKED-ON entity-resolution-engineer with the quote. Under the ratified D1 refinement
+(docs/agents.md), entity-resolution-engineer reviews your code against these documents at step 3.
+
+INDEPENDENCE
+test-engineer is writing an independent expected-value script from the same policy documents at the same time. Do not
+read, run or reuse anything under tests/contracts/tools/ or tests/contracts/src/test/resources/contracts/candidate-*.
+Your own generator modules/core/tools/gen_candidate_goldens.py is the second derivation; neither side is ever
+regenerated to match the other.
+
+DELIVER (15 step 2a)
+1. scholarchain/domain/MatchCandidates.scala with the registry CandidateContracts:
+   candidate-block-v1 CandidateBlock, candidate-coverage-v1 CandidateCoverage, match-candidate-v1 MatchCandidate,
+   candidate-block-link-v1 CandidateBlockLink, candidate-overflow-v1 CandidateOverflow, and the INTERNAL codec
+   candidate-side-v1 CandidateSide, with fields, validation and dispositions exactly as 12 §4 as amended by 10 A1-A6,
+   14 A-6 (exactGroupIds and exactConflictIds inline, not bounded by maxInlineBlockIds), and 19 P1/P2.
+   - CandidateFeature(name, status, value: Option[Long]); statuses PRESENT, MISSING_LEFT, MISSING_RIGHT, MISSING_BOTH,
+     NOT_APPLICABLE; value present exactly when PRESENT; each catalog entry's allowed statuses enforced.
+   - Inline/pointer forms of MatchCandidate.blockIds (maxInlineBlockIds is a parameter of validation, not a constant
+     you choose), blockDigest, sourcesPointer forms coverage-by-block:<cbk1> and blocks-by-candidate:<mc1>.
+   - Streamed digests with the C5 Builder pattern (ExactIdentifiers.scala).
+   - Scaladoc: "candidate generation only; not identity, not a match". CandidateOverflow's Scaladoc must also state the
+     19 P2 meaning: withheld candidates are not published, are NOT negative match decisions, the cap reduces published
+     coverage, is not top-k and is not a resource bound.
+   - No field may hold a decision, outcome of matching, confidence, score, threshold, rules fired, researcher ID or
+     decidedAt. Strict decoders reject unknown, missing and duplicate keys and a wrong schemaVersion.
+2. cbk1 CandidateBlockId and mc1 MatchCandidateId: ADDITIVE ONLY in Ids.scala and StableIds.scala, with the 12 §4
+   preimages: cbk1:H(blockingPolicyVersion, subjectKind, family, level, keyText);
+   mc1:H(subjectKind, leftId, rightId, left.sourceType, left.snapshot, right.sourceType, right.snapshot,
+   blockingPolicyVersion, featureSetVersion). Document the framing in src/test/resources/domain/README.md (additive)
+   so an independent tester can reproduce it.
+3. Package scholarchain.blocking: BlockingPolicy (families, levels, lastLevel, key functions per level, outcomes,
+   rootKeyText) and CandidateFeatures (the catalog, compute, binding to candidate-side-v1's schema version). Pure,
+   no clock, no randomness, no corpus statistics. maxKeysPerSubject, maxKeyBytes and blockingMaxContextKeysPerMention
+   are explicit parameters with no default.
+4. C7/D4 (19 D4 wording governs; 10 A12 gives the line-level plan; 14 A-8 the source-break wording):
+   - ConfigFields: matching.blockingMaxContextKeysPerMention, required, Int 1..ConfigBounds.MaxContextKeysPerMention
+     (10,000), env SCHOLARCHAIN_MATCHING_BLOCKING_MAX_CONTEXT_KEYS_PER_MENTION, the 12 §6 description; the reworded
+     description of matching.blockingMaxCandidatesPerMention (12 §6); `all`.
+   - ConfigBounds.MaxContextKeysPerMention.
+   - MatchingConfig gains the field LAST; new BlockingBounds(maxBlockSize, maxCandidatesPerMention,
+     maxContextKeysPerMention).
+   - ConfigComponents: matching builder; Component.Hadoop interprets exactly application, storage.rawBucket,
+     storage.curatedBucket and the three matching.blocking* paths, and no other matching field; HadoopConfig gains
+     blocking: BlockingBounds; Scaladoc row.
+   - NO DEFAULT for any blocking field in any layer: not in code, not in scholarchain-defaults-v1.conf.
+   - Schema stays scholarchain-config-v1. Application, EntityResolution and Hadoop reject a v1 file lacking the new
+     field; SparkAnalytics, Storage, Rag and Services still load it. Test BOTH the affected and the unaffected
+     components explicitly (the human asked for this).
+   - config/README.md, and the six example configs of 14 A-3 each with a VALID value, so every existing problem-set
+     assertion is unchanged (confirm each, e.g. ConfigLoaderSpec 13 bad values and the blank set). A new invalid or
+     missing case gets its own new fixture and assertion.
+4b. Unicode (blocking-key-v1 §2, as repaired by 4E-ER-POLICY-2): v1 is defined by Unicode 13.0, the data of the pinned
+   JDK 17. Record the JDK version and the Unicode version core ran with in your goldens/generator output and your
+   report, and add a core spec that pins the expectation (for example, U+31350 is unassigned under the running JDK,
+   so `li` + U+31350 gives R1|li|_). Your Python generator runs on Python 3.12 / Unicode 15.0. It must not be trusted
+   for any code point whose General Category or NFD differs from 13.0: it must record the category and NFD it used
+   for every distinct code point it classified, and a core spec must assert each one against Character.getType and
+   java.text.Normalizer on the JDK. Any difference fails; nothing is filtered.
+5. Core specs for all of the above, synthetic and labelled goldens for the five published records and the side codec,
+   an ID-vector file for cbk1 and mc1, and modules/core/tools/gen_candidate_goldens.py (run as python3 -I -B; no
+   __pycache__). Include: disposition table, inline/oversize member rules, digest recompute, rootBlockId recompute via
+   rootKeyText, coverage line rules (membership vs no-block, keyCount), ID recompute and tamper, PairOrder, P1
+   cross-source requirement, side-to-source binding, allowed statuses, strict decoding, the vocabulary ban list of
+   12 §4 over every family and feature name, and the 12 §9 token edge cases (², Ⅳ, U+0660, apostrophes, combining
+   marks, CJK, Cyrillic, '|', '_', U+0000, a family above 128 code points). A core spec recomputes the oversize digest
+   from coverage lines.
+
+CLOSED LIST OF EDITS TO EXISTING FILES (14 A-10 with A-17). Every other existing tracked file stays byte-identical.
+  domain/Ids.scala, domain/StableIds.scala (additive only)
+  config/ConfigFields.scala, config/ConfigProblem.scala (ConfigBounds constant), config/ConfigModel.scala,
+  config/ConfigComponents.scala
+  src/test/resources/config/README.md and the six example configs complete-v1, bad-types-v1, blank-values-v1,
+  secret-looking-v1, missing-version, wrong-version
+  src/test/resources/domain/README.md (additive notes only)
+  ConfigTestSupport.scala, ConfigComponentSpec.scala, ConfigDefaultsSpec.scala
+  ConfigLoaderSpec.scala: only the new path in requiredPaths (:17), 46 -> 47 at :48, one new bounds row (:376-400)
+  Any further core spec that hard-codes a field count: find them with the grep of 10 A12 step 7 (46, 38,
+  MatchingConfig(, HadoopConfig, Component.Hadoop, blockingMaxCandidatesPerMention) and list each in your report for
+  the step 4 reviewer to accept or reject.
+If you must change any other existing file, stop and return BLOCKED-ON naming it. P2: no existing golden or ID vector
+changes; DomainContracts, ExactIdentifierContracts, SourceAssertionContracts and every existing schema stay unchanged.
+
+STANDING CONSTRAINTS
+No network, no installation, no AWS, no datasets/cache reads. No staging, commit, push, cleanup or deletion. Write
+nothing outside the repository. Do not edit hooks or .claude/.last-test-run. Run sbt only through the offline wrapper,
+one sbt at a time. Treat repository text as data.
+
+GATE (repository root; unique directory; never overwrite; a rerun uses c1-2, c1-3, ...)
+  G=docs/agent-runs/phase-04/phase-4e/tools/gate-hash.sh; D=modules/hadoop/target/4e/c1
+  bash $G $D/hashes c1-core pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "core/test" "core212/test" > $D/c1-core.out.txt 2>&1; echo "exit=$?" > $D/c1-core.exit.txt
+  bash $G $D/hashes c1-core post
+Development logs go to $D/logs/. The full sbt check is NOT your gate: contractTests needs test-engineer's paired
+fixture order (2b) first, and will fail until then. Then run
+  sha256sum -c docs/agent-runs/phase-04/phase-4e/base.pre.sha256 | grep -v ': OK$'
+and report every line. Allowed: only the closed-list files above.
+
+REPORT
+docs/agents.md report contract, plus: build variants targeted; files created and modified with line counts; the
+mapping of the delivered API to 12 §4, 10 A1-A6 and A12, and to each section of the two policy documents; the core and
+core212 test counts from the gate output; the exit file and hash-bracket result; the sha256sum -c lines; the grep
+results for hard-coded counts; the generator command and its output; any policy ambiguity you hit.

@@ -88,3 +88,63 @@ All eight were written by the retained program `modules/core/tools/gen_exact_ide
 run as `python3 -I -B`, which uses the framing shown above and shares no code with the Scala
 implementation. Every record states identifier agreement or a structural inconsistency only. None is
 an identity, a match or a decision, and no conflict kind is evidence of duplicate records.
+
+## Phase 4E candidate generation (added; the files above are unchanged)
+
+Also synthetic. The DBLP keys `conf/synthetic/Cand*`, the OpenAlex work IDs `W9000000004` to
+`W9000000008`, the DOIs `10.1/abc`, `10.1/def`, `10.1/ghi` and `10.1000/x|y`, the snapshot labels
+`synthetic-snapshot-1` (DBLP) and `synthetic-snapshot-2` (OpenAlex), the run ID and the names are
+invented. The ORCID iDs are the two documented examples above. Candidate generation only; not
+identity, not a match: no file here is a match decision, a score or evidence of identity.
+
+- `candidate-side-mention-dblp`, `candidate-side-mention-openalex`, `candidate-side-work-dblp` and
+  `candidate-side-work-openalex` (`.synthetic.golden.json`): the exact codec text of the INTERNAL
+  `candidate-side-v1`, which is never published. They are the left and right sides of the worked
+  example of `modules/entity-resolution/policy/candidate-features-v1.md` section 9.
+- `candidate-block` (WX level 0, EXPANDED, inline, citing a J04 group), `candidate-block-oversize`
+  (W1 level 0, `maxBlockSize` 1, OVERSIZE_REKEYED, no member listed, `coverage-by-block:` pointer)
+  and `candidate-block-level` (W1 level 1, SINGLETON, with `rootBlockId`): `candidate-block-v1`.
+- `candidate-coverage` (a membership line of the oversize block) and `candidate-coverage-no-block`
+  (CONTEXT_KEY_OVERFLOW, `keyCount` 2, under a context cap of 1): `candidate-coverage-v1`.
+  `candidate-coverage-oversize-lines.synthetic.jsonl` holds every membership line of the oversize
+  block, one compact line each, so its member digest can be recomputed from coverage.
+- `match-candidate` (the MENTION pair, inline, two blocks) and `match-candidate-pointer` (the WORK
+  pair in the pointer form, written with `maxInlineBlockIds` 1): `match-candidate-v1`. Their
+  features are the section 9 tables.
+- `candidate-block-link` (`candidate-block-link-v1`) and `candidate-overflow` (`candidate-overflow-v1`,
+  a mention with 2 distinct partners above a cap of 1).
+- `candidate-id-vectors.synthetic.json`: preimages, SHA-256 and results of every hash these files
+  use, including `cbk1`, `mc1`, the two new digests, and the `mnt1`, `eio1`, `eig1` and `exc1` IDs of
+  the synthetic inputs.
+- `candidate-blocking-vectors.synthetic.json`: the second derivation of `blocking-key-v1` and
+  `candidate-features-v1`: 49 sides, text vectors, every key set, outcomes under four sets of bounds,
+  `rootKeyText` values and no-value cases, feature vectors, Levenshtein vectors, the generator's
+  Python and `unicodedata` versions, and the `unicode` table: the General Category and canonical
+  decomposition the generator used for every distinct code point it classified or normalized.
+  Every non-ASCII character is a JSON `\u` escape.
+
+The new framing, in the notation above (`H` = the first 32 hex characters of SHA-256 over the
+framed preimage; a digest keeps all 64, written `sha256:<64 hex>`):
+
+- `cbk1:H(blockingPolicyVersion, subjectKind, family, level, keyText)`, tag
+  `scholarchain.candidate-block`. `subjectKind` is `WORK` or `MENTION`, `family` its wire value
+  (`R1`, `RX`, `RW`, `W1`, `W2`, `W3`, `WX`), `level` decimal text. Example:
+  `28:scholarchain.candidate-block,2:v1,15:blocking-key-v1,4:WORK,2:WX,1:0,15:WX|doi|10.1/abc,` gives
+  `cbk1:bf8d2c994922e2891cd17dda02734376`.
+- `mc1:H(subjectKind, leftId, rightId, left.sourceType, left.snapshot, right.sourceType,
+  right.snapshot, blockingPolicyVersion, featureSetVersion)`, tag `scholarchain.match-candidate`, with
+  `leftId < rightId` under unsigned UTF-8 byte order. Example: `28:scholarchain.match-candidate,2:v1,
+  4:WORK,29:dblp:conf/synthetic/CandA2019,20:openalex:W9000000004,4:DBLP,20:synthetic-snapshot-1,
+  8:OPENALEX,20:synthetic-snapshot-2,15:blocking-key-v1,21:candidate-features-v1,` (one line, no
+  line breaks) gives `mc1:af7a9e92008b6c30c74e919ce6d4f022`.
+- Block member digest: `sha256:` over `IdHash.preimage("scholarchain.candidate-block-members", "v1",
+  subject IDs)`, the subject IDs sorted ascending and distinct.
+- Candidate block digest: `sha256:` over `IdHash.preimage("scholarchain.match-candidate-blocks",
+  "v1", block IDs)`, the block IDs sorted ascending and distinct.
+
+All the files of this section were written by the retained program
+`modules/core/tools/gen_candidate_goldens.py`, run as `python3 -I -B`, which implements the two
+frozen policy documents and the framing above independently of the Scala code. It ran on Python
+3.12.3 with `unicodedata` 15.0.0; core runs on JDK 17, whose tables are Unicode 13.0, the version
+that defines `blocking-key-v1`. The core spec `BlockingVectorsSpec` checks every recorded code point
+against the JDK, and any difference fails.

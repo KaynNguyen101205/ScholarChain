@@ -45,7 +45,7 @@ class ConfigLoaderSpec extends AnyFunSuite {
   test("every flattened path is a schema path and every schema path is flattened") {
     val cfg = loadComplete()
     assertResult(ConfigFields.all.map(_.path))(cfg.flatten.map(_._1))
-    assertResult(46)(cfg.flatten.size)
+    assertResult(47)(cfg.flatten.size)
   }
 
   test("the loader library is the pinned config 1.4.9 jar in both variants") {
@@ -384,6 +384,12 @@ class ConfigLoaderSpec extends AnyFunSuite {
       "matching.blockingMaxCandidatesPerMention",
       1,
       100000
+    ),
+    (
+      "SCHOLARCHAIN_MATCHING_BLOCKING_MAX_CONTEXT_KEYS_PER_MENTION",
+      "matching.blockingMaxContextKeysPerMention",
+      1,
+      10000
     ),
     ("SCHOLARCHAIN_RETRIEVAL_GRAPH_LIMIT", "retrieval.graphLimit", 1, 10000),
     ("SCHOLARCHAIN_RETRIEVAL_VECTOR_LIMIT", "retrieval.vectorLimit", 1, 10000),
