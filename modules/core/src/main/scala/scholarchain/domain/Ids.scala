@@ -351,3 +351,33 @@ object SourceAssociationId extends IdCompanion[SourceAssociationId]("sourceAssoc
   protected def problem(value: String): Option[String] =
     if (IdGrammar.isHashed("sas1", value)) None else Some("must be sas1:<32 lowercase hex>")
 }
+
+// ---- Phase 4D additions (additive only) ------------------------------------------------------------
+//
+// The IDs of the three exact-identifier records (ExactIdentifiers.scala). They are not graph node
+// IDs. As for `sia1` and `sas1`, their prefixes `eio1`, `eig1` and `exc1` are deliberately NOT added
+// to IdGrammar.ReservedPrefixes, so the accepted input of every existing codec stays unchanged.
+
+/** The ID of one exact-identifier observation: `eio1:<32 lowercase hex>`. */
+sealed abstract case class ExactObservationId(value: String) extends StableIdValue
+object ExactObservationId extends IdCompanion[ExactObservationId]("exactObservationId") {
+  protected def wrap(value: String): ExactObservationId = new ExactObservationId(value) {}
+  protected def problem(value: String): Option[String] =
+    if (IdGrammar.isHashed("eio1", value)) None else Some("must be eio1:<32 lowercase hex>")
+}
+
+/** The ID of one exact-identifier group: `eig1:<32 lowercase hex>`. */
+sealed abstract case class ExactGroupId(value: String) extends StableIdValue
+object ExactGroupId extends IdCompanion[ExactGroupId]("exactGroupId") {
+  protected def wrap(value: String): ExactGroupId = new ExactGroupId(value) {}
+  protected def problem(value: String): Option[String] =
+    if (IdGrammar.isHashed("eig1", value)) None else Some("must be eig1:<32 lowercase hex>")
+}
+
+/** The ID of one exact-identifier conflict: `exc1:<32 lowercase hex>`. */
+sealed abstract case class ExactConflictId(value: String) extends StableIdValue
+object ExactConflictId extends IdCompanion[ExactConflictId]("exactConflictId") {
+  protected def wrap(value: String): ExactConflictId = new ExactConflictId(value) {}
+  protected def problem(value: String): Option[String] =
+    if (IdGrammar.isHashed("exc1", value)) None else Some("must be exc1:<32 lowercase hex>")
+}

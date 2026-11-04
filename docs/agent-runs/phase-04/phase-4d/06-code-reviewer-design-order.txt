@@ -1,0 +1,66 @@
+DESIGN REVIEW 4D-DESIGN-REVIEW — read-only review of the J03/J04/C5 design before implementation
+
+Owner: code-reviewer. This review is read-only: write nothing and run nothing.
+Build variants: modules/core is shared source for core (Scala 3) and core212 (Scala 2.12). modules/hadoop is Scala 3
+against core.
+
+READ
+CLAUDE.md and docs/agents.md.
+docs/agent-runs/phase-04/phase-4d/:
+- 00: the human's order;
+- 03: domain-engineer's C5 design;
+- 04: hadoop-engineer's J03/J04 design;
+- 05: the orchestrator's provisional reconciliation, rulings R1 to R6.
+The assignment: ~/cs441-reference/course-project/README.md, lines 1107-1199 and 2192-2245.
+The accepted 4C design and handoff: docs/agent-runs/phase-04/phase-4c/08, 11 and 28.
+modules/hadoop/JOBS.md.
+The source both designs cite, especially core: SourceAssertions.scala, StableIds.scala, Ids.scala, SourceRecords.scala,
+Wire.scala, Orcid.scala, TextNormalization.scala. Hadoop: PublicationGate.scala, SourcePipeline.scala,
+SourcePublication.scala, SourceNormalizeJob.scala, DblpJobs.scala, DblpFieldAssembly.scala, JobSupport.scala.
+Tracked samples only. Do not read datasets/cache/**.
+
+VERIFY, BY READING
+1. Requirements and dependencies. Do the records and jobs cover assignment step 3 and the J03/J04 chain? Are the
+   arXiv/S2 gap and the remaining step-2 gap stated, not hidden? Are the dependencies (J01, J02, C5) complete?
+2. Inputs and gates. Does openDblpExtract plus the SUCCEEDED outcome rule exclude uncommitted, revoked and
+   REVOCATION_FAILED upstreams? Does the J01 open() exposure stay safe given the review rule? How are several
+   upstreams bound and re-verified at U1, U2, U3 and in openIdentifier?
+3. Observations. Check:
+   - eligibility;
+   - the WORK_FIELD origin paths (sourceUrls[j], authors[i].sourceAuthorIds[k]) and their uniqueness;
+   - the binding of DBLP ORCID to dblp-slice-v1;
+   - the R3 DOI cross-check;
+   - normalization drift;
+   - the stable ID inputs.
+   Can a fixture or unnormalized value ever become an observation?
+4. Namespace separation and the key encoding: U+0000 separators and tokens free of U+0000. Can two namespaces, or two
+   subject kinds, ever share a key?
+5. Groups. With R1 and R2 applied, check:
+   - inline members up to the limit;
+   - streaming digest for oversize, with members pointed to;
+   - content-addressed IDs;
+   - deterministic order;
+   - bounded reducer memory under skew;
+   - no truncation.
+   Is the singleton rule sound?
+6. Conflicts (R3). Are the three kinds exactly defined, scoped within one snapshot, bounded, and free of any
+   winner? Is K3 correctly a create failure? Can any conflict kind be read as match policy, which would make it
+   D1-adjacent?
+7. Failure model (R4). Check:
+   - fail-closed upstream integrity;
+   - the typed outcomes for every bound;
+   - the publication protocol and I-G1 to I-G15 as proofs that are re-made, not assumed.
+   Is anything missing that would let J03/J04 output be read from an uncommitted, revoked, tampered or
+   upstream-revoked run?
+8. Semantics. Is the line between provider assertion, identifier agreement and identity/match decision kept, both
+   in vocabulary and in API?
+9. Preservation. Are DBLP and J02 behavior and outputs unchanged, with PublicationGate the only shared main file
+   edited, additively? Is the P1/P2/P3 proof plan sufficient?
+10. Real against synthetic. Are the real-sample expectations of 04 §7 plausible, and correctly not claimed as linkage
+    yield? Is everything else labelled synthetic?
+11. Scope. Check D1 and D4 handling, the absence of a config key, ownership, and anything beyond the order.
+
+For each finding give its severity (BLOCKING, HIGH, MEDIUM or LOW), the file and section, a concrete failure scenario,
+and the owner. Mark contract-level findings clearly, because domain-engineer starts contracts next.
+
+VERDICT: APPROVE (design may proceed) or REQUEST_CHANGES, then the docs/agents.md report contract.

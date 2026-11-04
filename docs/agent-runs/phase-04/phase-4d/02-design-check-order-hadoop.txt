@@ -1,0 +1,64 @@
+DESIGN CHECK 4D-DESIGN-HADOOP — J03 ExactIdentifierIndex and J04 ExactIdentifierJoin (read-only)
+
+Owner: hadoop-engineer. This check is read-only: edit, create and run nothing; return the design in your report. Use
+only Read, Grep and Glob, and no shell.
+Build variant: modules/hadoop, sbt project hadoop, Scala 3, depending on core. No core or build change is yours to
+make; name the owner of anything you need from core.
+
+READ
+- CLAUDE.md, docs/agents.md and your role file.
+- docs/agent-runs/phase-04/phase-4d/00-order.txt.
+- The assignment: ~/cs441-reference/course-project/README.md lines 1107-1199 and 2192-2245.
+- docs/agent-runs/phase-04/next-slice-4c/01 and 02.
+- docs/agent-runs/phase-04/phase-4c/08, 11 and 28.
+- modules/hadoop/JOBS.md, in full (J01, J07, J08, J02, the publication rule, final-state guarantees).
+- Hadoop source: PublicationGate.scala, PipelineDriver.scala, SourcePipeline.scala, SourcePublication.scala,
+  SourceNormalizeJob.scala, DblpJobs.scala, DblpFieldAssembly.scala, JobSupport.scala and SourceCounters.scala, plus
+  LocalSourceRunner and LocalRunSupervisor on the test classpath.
+- Core: SourceAssertions.scala, StableIds.scala, SourceRecords.scala and Wire.scala.
+- Tracked samples only: datasets/samples/dblp-real/dblp-real-sample.xml,
+  datasets/samples/api-pilot/openalex/openalex-works.minimized.jsonl, and the synthetic fixtures. Do not read
+  datasets/cache/**.
+The C5 contracts are being designed in parallel by domain-engineer, from 01-design-check-order-domain.txt. Mark which
+of your points depend on them.
+
+PIN, AS A DESIGN AND NOT AS CODE
+1. Inputs. Which accepted outputs J03 reads, and only through which gate:
+   - J01 works and mentions of a committed DBLP run. Today PublicationGate.open routes every non-J08 DBLP job to
+     openJob without the run gate. State the gate you would require;
+   - J02 assertions of a committed OpenAlex source run, through openSource.
+   Which identifier values each input yields. J01 emits no assertion records: check how DBLP DOIs (work-v1.doi,
+   sourceUrls) and DBLP ORCID attributes (AuthorMention.sourceAuthorIds) can be observed, and what is lost.
+   How several upstream runs are named, bound and hashed into the new run's provenance.
+2. J03. Map input, key and value, partitioner, reducer behavior and count, and outputs. Cover:
+   - eligibility: normalized values only; how unnormalized values and fixture IDs are counted;
+   - namespace separation;
+   - duplicate observations;
+   - deterministic ordering.
+3. J04. Keys and grouping over the J03 index. Cover:
+   - the exact-agreement groups;
+   - conflict detection per the conflict kinds domain-engineer proposes;
+   - candidate expansion, if any, between group members, with its bounds;
+   - skew: a key with a huge member count, and how maxGroupMembers or an equivalent is enforced with a typed
+     outcome and no silent truncation;
+   - memory bounds in the reducer.
+4. Bounds, with defaults as explicit run parameters and no new configuration key (D4 and C7 are not to be resolved
+   here): input bytes and records, group members, group bytes, emitted pairs, time and work directory. For each,
+   name where it is enforced and which typed outcome it produces.
+5. Publication. Either reuse the accepted source-run protocol pattern for a new identifier run, with a run
+   completion, commit point, settle, withdrawal, an openIdentifier gate and the G1 to G10 equivalents, or justify an
+   alternative. Re-prove the guarantees rather than assume they transfer. Explain how the result is bound to the
+   exact upstream completions.
+6. The distinction between a provider assertion (input), identifier agreement (J03 and J04 output) and an
+   identity/match decision (Phase 5, out of scope). No MatchDecision, researcher or AnchorKey.
+7. The real-sample demonstration:
+   - which exact agreements are expected between the tracked DBLP real sample and the tracked OpenAlex API sample.
+     The OpenAlex DOIs were allowlisted from DBLP, so state why this is not linkage yield;
+   - what only synthetic fixtures can show.
+8. Counters within Hadoop's limit; determinism classes; module tests; exact changed paths. The DBLP pipeline and J02
+   must keep their behavior and outputs.
+9. Whether D1 or D4 blocks this slice, with the exact dependency and a recommendation.
+
+OUTPUT
+Use the docs/agents.md report contract with a DESIGN section. State your assumptions, and any material conflict with
+the human's order.

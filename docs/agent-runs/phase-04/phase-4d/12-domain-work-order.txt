@@ -1,0 +1,54 @@
+WORK ORDER 4D-DOMAIN-1 — implement the C5 exact-identifier contracts
+
+Owner: domain-engineer.
+Build variants: modules/core is shared source for core (Scala 3) and core212 (Scala 2.12). The shared source and its
+tests must compile and pass in both. Use no version-specific root unless one is genuinely needed, and say why if you do.
+Scope: modules/core/** only. Make no change to build files, modules/hadoop or tests/**.
+
+DESIGN (frozen; where they differ, the later document wins)
+docs/agent-runs/phase-04/phase-4d/03-domain-design-report.md (your design), then 08-frozen-design.md §1, then
+10-frozen-design-addendum-1.md N1, N2, N5 and N8, then the LOW items below from 11-code-reviewer-design-report-03-approve.md.
+Deliver:
+- exact-identifier-observation-v1, with originPolicyVersion;
+- exact-identifier-group-v1, with subjectCount and member sourcePath. A group requires at least 2 distinct subjects,
+  and oversize counts observations;
+- exact-identifier-conflict-v1, with the three PROPOSED kinds, the per-kind counts and scope scalars of 10 N2, and the
+  inline and oversize rules;
+- ExactGroupMember, the enums ExactObservationOrigin and ExactConflictKind, applies(kind, namespace),
+  ExactMemberDigest with its incremental Builder, and the ExactIdentifierContracts registry;
+- the ID kinds eio1, eig1 and exc1, with their StableIds formulas.
+LOW items to include (11):
+- C1: when a group or conflict is inline, provenance.sourcesPointer must be None.
+- C2: group and conflict provenance require policyVersion, which J03/J04 set to exact-identifier-v1, and require
+  modelVersion and promptVersion to be None.
+- C3:
+  - sourceType on groups and conflicts must be a dataset source with a work namespace;
+  - for MULTIPLE_VALUES_ON_SUBJECT on doi or openalex-work, subjectId must equal workId(sourceType, recordId);
+  - a conflict's provenance.sources is sorted by (sourceType, snapshot, recordId) under UnsignedUtf8.
+Invariants:
+- DomainContracts stays at 20 records. SourceAssertionContracts, every existing schema, codec and golden file,
+  id-vectors.synthetic.json and PublicApiContractSpec stay byte-identical.
+- Edits to Ids.scala and StableIds.scala are additive only.
+- Edits to existing test files are limited to Fixtures.scala, StableIdsSpec.scala, EnumSpec.scala, WireStrictSpec.scala
+  and src/test/resources/domain/README.md, and are additive.
+- Vocabulary: no field or method that implies verification, identity or a match. Test this.
+- All examples are synthetic and labelled. Retain the golden generator under modules/core/tools/, and run it with
+  python3 -I -B so that no __pycache__ is created.
+
+GATE (repository root, one sbt at a time, Java 17, offline wrapper, hash-bracketed, unique directory)
+  G=docs/agent-runs/phase-04/phase-4d/tools/gate-hash.sh; D=modules/hadoop/target/4d/c1
+  bash $G $D/hashes c1-check pre
+  mkdir -p $D && ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > $D/c1-check.out.txt 2>&1; echo "exit=$?" > $D/c1-check.exit.txt
+  bash $G $D/hashes c1-check post
+Put development logs in $D/logs/. Never overwrite gate files; use -2 for a rerun. Delete nothing. Write nothing
+outside the repository. Do not edit hooks or markers.
+Then run sha256sum -c docs/agent-runs/phase-04/phase-4d/base.pre.sha256 and report every non-OK line. The only
+allowed ones are the permitted core files above.
+
+REPORT
+Use the docs/agents.md report contract. Include:
+- the files created and modified, with line counts;
+- the mapping of the delivered API to 08 §1 and 10 N1/N2;
+- the exact core and core212 counts from the markTestRun lines;
+- the exit file and the hash results;
+- the P1 output.

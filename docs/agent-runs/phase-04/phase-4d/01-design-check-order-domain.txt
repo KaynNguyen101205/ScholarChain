@@ -1,0 +1,61 @@
+DESIGN CHECK 4D-DESIGN-DOMAIN — C5 exact-identifier contracts (read-only)
+
+Owner: domain-engineer. This check is read-only: edit, create and run nothing; return the design in your report. Use
+only Read, Grep and Glob, and no shell.
+Build variants: modules/core is shared source for core (Scala 3) and core212 (Scala 2.12). Every proposal must compile
+and pass in both, with no version-specific root unless genuinely needed.
+
+READ
+- CLAUDE.md, docs/agents.md and your role file.
+- docs/agent-runs/phase-04/phase-4d/00-order.txt, the human's order for this slice.
+- The assignment: ~/cs441-reference/course-project/README.md lines 1107-1199 (Phase 4, step 3 "Exact identifier
+  extraction and join preparation") and lines 2192-2245 (job chain J03 and J04).
+- Prior plan:
+  - docs/agent-runs/phase-04/next-slice-4c/01-checkpoint-sources-and-decisions.md and 02-remaining-jobs.md, which
+    list C5 "exact identifier evidence and conflict" as needed by J03 and J04;
+  - the Phase 4A plan text quoted in 01. J03's proposed output was exact-identifier-observation-v1. J04's were
+    exact-identifier-group-v1 and exact-conflict-v1.
+- The accepted 4C contracts and handoff:
+  - docs/agent-runs/phase-04/phase-4c/08-frozen-design.md and 11-frozen-design-addendum-1.md;
+  - docs/agent-runs/phase-04/phase-4c/28-dispositions-and-handoff.md;
+  - modules/core/src/main/scala/scholarchain/domain/SourceAssertions.scala, StableIds.scala, Ids.scala,
+    SourceRecords.scala, Values.scala, Orcid.scala, OpenAlexEntityId.scala, OpenAlexAuthorId.scala, Wire.scala and
+    TextNormalization.scala.
+
+TASK
+Design the additive contracts that J03 and J04 need (gap C5). Keep every accepted schema and codec byte-compatible,
+and keep DomainContracts at 20 records. Pin each of the following:
+1. Observation record (J03 output):
+   - one exact-identifier observation per (source record, subject, namespace, normalized value, source path);
+   - its fields, including where it came from: a 4C assertion ID, or a DBLP work-v1 / author-mention-v1 field path,
+     since J01 emits no assertions;
+   - provenance;
+   - the stable ID formula.
+   Eligibility: only values whose normalizedValue exists. State how unnormalized values and fixture-namespace values
+   are represented, or excluded and counted.
+2. Namespace separation:
+   - which IdentifierNamespace values are indexable in this slice;
+   - which subject kinds may share a key: for example a DOI only among WORK subjects, an ORCID only among MENTION
+     subjects;
+   - why no cross-namespace key can ever collide.
+3. Group record (J04 output): the members of one (namespace, normalizedValue) key across sources. Pin:
+   - the member ordering, which must be deterministic;
+   - how a group whose size passes a bound is represented (oversize), never silently truncated;
+   - the stable ID.
+4. Conflict record (J04 output). Propose a closed set of conflict kinds with exact definitions, for example:
+   - one subject carrying two different normalized values of a single-valued namespace;
+   - two distinct records of the same source sharing a key that should be unique in that source;
+   - the same key attached to different subject kinds.
+   Justify each kind from the specification, or mark it as a proposal.
+5. Semantics: an observation or group means identifier agreement only. It is never an identity, a match or a
+   MatchDecision, and it never creates or names a researcher. State the vocabulary rules: no
+   verified/confidence/identity fields. ORCID groups stay provider-asserted.
+6. Validation limits, Unicode, strict decoding, and safety for both Scala variants.
+7. Tests and the exact paths you would change, and anything outside modules/core that your design needs (name the
+   owner).
+8. Whether D1 (blocking and feature ownership) or D4 (Hadoop configuration sections, C7) blocks C5. If one does, give
+   the exact dependency and a recommendation.
+
+OUTPUT
+Use the docs/agents.md report contract with a DESIGN section. State your assumptions, and every point where the prior
+plan is wrong or unclear.

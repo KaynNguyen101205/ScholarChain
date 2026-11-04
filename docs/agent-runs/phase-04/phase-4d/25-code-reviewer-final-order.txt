@@ -1,0 +1,84 @@
+FINAL REVIEW 4D-FINAL-REVIEW — read-only review of the complete Phase 4D slice (J03, J04, C5)
+
+Owner: code-reviewer. Read only: write nothing and run nothing.
+Build variants: modules/core is shared source for core (Scala 3) and core212 (Scala 2.12). modules/hadoop and
+tests/adversarial/hadoop are Scala 3 against core. tests/contracts is contractTests, Scala 3.
+
+THE CHANGE (against base 848122c; base inventory docs/agent-runs/phase-04/phase-4d/base.pre.sha256)
+- modules/core:
+  - new: ExactIdentifiers.scala, plus specs, goldens, id vectors and tools/gen_exact_identifier_goldens.py;
+  - additive: Ids.scala, StableIds.scala, domain/README.md.
+- tests/contracts, new: ExactIdentifierContractSpec.scala, the exact-identifier independent vectors, and the generator.
+- modules/hadoop:
+  - 6 new main files (Identifier*) and 14 new test files;
+  - PublicationGate.scala (+311/-1: the guard line);
+  - JOBS.md (a J03/J04 section);
+  - the collision repair in IdentifierJobs.scala and IdentifierObservations.scala.
+- tests/adversarial/hadoop: 8 new specs and support files, tools/expected_identifier_demo.py,
+  expected/identifier-demo.expected.json, and HadoopTestWiringSpec (list entries).
+git status and git diff HEAD show all of it.
+
+READ
+docs/agent-runs/phase-04/phase-4d/:
+- 00, the human's order;
+- 08, 10 and 16, the frozen design (later wins), with 11 for the LOW items;
+- 13, 17, 18, 20, 22 and 24, the agent reports;
+- gates/ and raw/, the evidence;
+- tools/, the orchestrator tools.
+
+VERIFY, BY READING
+1. C5 against 08 §1, 10 N1/N2, 11 C1-C3 and 16 K1. Check:
+   - field lists, validation and stable IDs;
+   - group existence (at least 2 subjects) and oversize semantics;
+   - conflict per-kind rules;
+   - the K1 fixed-point rule;
+   - vocabulary;
+   - DomainContracts left untouched;
+   - safety on both Scala variants.
+2. J03 and J04 against 08 §2-§5 and 10. Check:
+   - gates and outcome rules;
+   - per-record policy;
+   - the one-way DOI check;
+   - eligibility and counters (N3-N5);
+   - key families and bounded memory, including the C collision family added by the repair;
+   - groups and conflicts through the core factories;
+   - no pairs;
+   - the INTEGRITY failure model and its precedence;
+   - the publication protocol;
+   - the public openIdentifier outcome rule;
+   - I-G1 to I-G17 actually proven.
+3. Is the collision repair (24) correct and bounded, and is non-colliding behavior unchanged?
+4. Distinction between assertion, agreement and identity. Is no MatchDecision, researcher, AnchorKey or pair emitted?
+   Are the PROPOSED conflict kinds worded without claims of duplicates or identity?
+5. Preservation:
+   - P1: only the permitted files differ from base (j2-check/p1-check.out.txt);
+   - P2: existing suites unmodified and passing;
+   - P3: raw/after/p3-compare.txt (tools/compare-regression-runs.py, derived from 4C v3) over 4 DBLP and 2 J02 runs,
+     214 files, problems=0. Are its masks justified, and is nothing logical hidden?
+   - The guard-line change in PublicationGate (D1).
+6. Evidence:
+   - exit files, hash brackets and totals for c1 (and c1-2), t1 (exit=1, exposing), t1-2, j1-focused, j1-check,
+     a1 (exit=1, exposing), j2-focused, and j2-check (the final integrated check: hadoop 979, core and core212
+     1295, contractTests 646);
+   - the demonstration, raw/demo/compare.txt: 0 problems against expectations recomputed by test-engineer's
+     retained script for the real labels, covering 52 counters, 6 line counts, 74 observations, 6 groups and
+     4 conflicts.
+   Are the expectations independent? Were all disagreements reported rather than moved onto the job's values?
+7. JOBS.md J03/J04 accuracy. Check:
+   - every "Detailed Hadoop requirements" field;
+   - losses and gaps (arXiv, S2, step 2);
+   - the J05/D1 note;
+   - fail-closed when an upstream is deleted;
+   - MISSING_KEY defined per job;
+   - the residual risks.
+8. Scope:
+   - no Crossref, ORCID ingestion, J05/J06/J09 or Phase 5 work;
+   - no config key, no D1 or D4 resolution;
+   - ownership;
+   - the disclosed writes outside the repository (scratchpad files from test-engineer and hadoop-engineer).
+
+Give each finding a severity (BLOCKING, HIGH, MEDIUM, LOW), its file:line, a concrete failure scenario and its owner.
+Separate residual risks from defects. Do not claim acceptance, completion of J03 or J04 against the full assignment,
+or Phase 4 completion.
+
+VERDICT: APPROVE or REQUEST_CHANGES, then the docs/agents.md report contract.

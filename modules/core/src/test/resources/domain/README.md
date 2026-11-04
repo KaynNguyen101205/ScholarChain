@@ -55,3 +55,36 @@ invented, and the ORCID iD is the documented example above.
 All five were written by the retained program `modules/core/tools/gen_source_assertion_goldens.py`,
 which uses the framing shown above and shares no code with the Scala implementation. Every value is a
 provider assertion only. Nothing in these files is a verified identity or a match.
+
+## Phase 4D exact identifiers (added; the files above are unchanged)
+
+Also synthetic. The DBLP keys `conf/synthetic/ExactA2024` and `conf/synthetic/ExactB2024`,
+`W9000000001`, the DOI `10.1234/synthetic.1`, the snapshot label, the run IDs, the policy labels
+`example-upstream-policy-v0` and `example-exact-policy-v0`, and the names are invented. The ORCID
+iDs are the documented example above and `0000-0001-5109-3700`, another example that ORCID
+publishes, used only for its known check character.
+
+- `exact-identifier-observation-assertion.synthetic.golden.json` (a SOURCE_ASSERTION `orcid`
+  observation on an OpenAlex mention) and `exact-identifier-observation-work-field.synthetic.golden.json`
+  (a WORK_FIELD `doi` observation read from a DBLP `sourceUrls[0]`): the exact codec text of
+  `exact-identifier-observation-v1`.
+- `exact-identifier-group.synthetic.golden.json` (inline, 3 observations on 2 subjects across DBLP
+  and OpenAlex) and `exact-identifier-group-oversize.synthetic.golden.json` (the same members with
+  `memberLimit` 2, so no member is listed): the exact codec text of `exact-identifier-group-v1`. Both
+  carry the same content-addressed `groupId`.
+- `exact-identifier-conflict-multiple-values.synthetic.golden.json`,
+  `exact-identifier-conflict-records.synthetic.golden.json` and
+  `exact-identifier-conflict-subjects.synthetic.golden.json`: one example of each PROPOSED kind of
+  `exact-identifier-conflict-v1`.
+- `exact-identifier-id-vectors.synthetic.json`: preimages, SHA-256 and results for
+  `eio1:H(sourceType, snapshot, recordId, originKind, sourcePath, namespace)`,
+  `eig1:H(namespace, normalizedValue, memberCount, memberDigest)`,
+  `exc1:H(kind, namespace, sourceType, snapshot, recordId|"", subjectId|"", normalizedValue|"",
+  observationCount, memberDigest)`, the member digests (`sha256:` and the full SHA-256 over the
+  sorted observation IDs, tags `scholarchain.exact-identifier-group-members` and
+  `scholarchain.exact-identifier-conflict-members`), and the `sia1` IDs of the observed assertions.
+
+All eight were written by the retained program `modules/core/tools/gen_exact_identifier_goldens.py`,
+run as `python3 -I -B`, which uses the framing shown above and shares no code with the Scala
+implementation. Every record states identifier agreement or a structural inconsistency only. None is
+an identity, a match or a decision, and no conflict kind is evidence of duplicate records.

@@ -1,0 +1,425 @@
+package scholarchain.hadoop
+
+import java.nio.charset.StandardCharsets
+
+import scholarchain.domain.{
+  ExactIdentifierObservation,
+  ExactIdentifierRules,
+  IdHash,
+  IdentifierNamespace,
+  Provenance,
+  RunId,
+  SourceIdentifierAssertion,
+  SourceRef,
+  SourceType,
+  TextNormalization,
+  ValidationError,
+  WorkRecord
+}
+
+// J03's per-line rules, pure and Hadoop-free, so every rule is testable without a job. The
+// contract rules (eligibility, normalization, IDs, paths) are core's: this file only decides which
+// upstream value is offered to which core factory, and what is counted when none applies.
+
+/** The facts a J03 mapper needs about the one upstream run its input belongs to. */
+final case class UpstreamContext(
+    role: UpstreamRole,
+    sourceType: SourceType,
+    snapshot: String,
+    originRunId: RunId,
+    identifierRunId: RunId,
+    maxObservationsPerRecord: Int
+)
+
+/** What one upstream line gives. Exactly one outcome per line. */
+sealed abstract class ObservationOutcome {
+  def tally: CounterTally
+}
+
+/** The line is accepted: its observations, possibly none, and its counters. */
+final case class Observed(observations: Vector[ExactIdentifierObservation], tally: CounterTally)
+    extends ObservationOutcome
+
+/** The record carries more observations than `maxObservationsPerRecord`: a counted reject, and no
+  * observation of it is emitted.
+  */
+final case class RejectedObservationRecord(reject: IdentifierRejectRecord, tally: CounterTally)
+    extends ObservationOutcome
+
+/** An upstream integrity failure: the run FAILS, typed, with nothing published (08 §4). */
+final case class IntegrityFailed(failure: IntegrityFailure) extends ObservationOutcome {
+  def tally: CounterTally = CounterTally.empty
+}
+
+object IdentifierObservations {
+
+  /** The upstream policies J03 interprets (08 §2 M2). Any other is UNSUPPORTED_UPSTREAM_POLICY. */
+  val DblpPolicy: String = DblpFieldAssembly.PolicyVersion
+  val OpenAlexPolicy: String = OpenAlexWorkAssembly.PolicyVersion
+
+  def expectedPolicy(role: UpstreamRole): String =
+    role match {
+      case UpstreamRole.DblpExtract     => DblpPolicy
+      case UpstreamRole.SourceNormalize => OpenAlexPolicy
+    }
+
+  def expectedSource(role: UpstreamRole): SourceType =
+    role match {
+      case UpstreamRole.DblpExtract     => SourceType.Dblp
+      case UpstreamRole.SourceNormalize => SourceType.OpenAlex
+    }
+
+  private def failed(reason: IntegrityReason, detail: String): IntegrityFailed =
+    IntegrityFailed(IntegrityFailure(reason, detail))
+
+  // Validation messages name paths and rules, never the input text.
+  private def first(errors: Vector[ValidationError]): String =
+    errors.headOption.map(e => e.path + " " + e.message).getOrElse("no detail")
+
+  private def provenanceOf(source: SourceRef, context: UpstreamContext): Provenance =
+    Provenance.create(
+      IdentifierJobNames.Index,
+      Vector(source),
+      None,
+      context.identifierRunId,
+      Some(IdentifierJobNames.PolicyVersion),
+      None,
+      None,
+      None
+    ) match {
+      case Right(value) => value
+      case Left(errors) =>
+        throw new IllegalStateException("an observation provenance: " + first(errors))
+    }
+
+  private def lineSha256(line: String): (Long, String) = {
+    val bytes = line.getBytes(StandardCharsets.UTF_8)
+    (bytes.length.toLong, "sha256:" + IdHash.hex(IdHash.sha256(bytes)))
+  }
+
+  /** The upstream checks every record passes first, in this order: its source and snapshot, its
+    * run, then its policy.
+    */
+  private def checkOrigin(
+      what: String,
+      provenance: Provenance,
+      context: UpstreamContext
+  ): Option[IntegrityFailed] = {
+    val expected = expectedSource(context.role)
+    val source = provenance.sources.headOption
+    if (
+      provenance.sources.size != 1 || !source
+        .exists(s => s.sourceType == expected && s.snapshot == context.snapshot)
+    )
+      Some(
+        failed(
+          IntegrityReason.UpstreamSourceMismatch,
+          s"a $what does not come from ${expected.wire} snapshot ${context.snapshot}"
+        )
+      )
+    else if (provenance.runId != context.originRunId)
+      Some(
+        failed(
+          IntegrityReason.UpstreamSourceMismatch,
+          s"a $what names run ${provenance.runId.value}, not the gated run " +
+            context.originRunId.value
+        )
+      )
+    else if (!provenance.policyVersion.contains(expectedPolicy(context.role)))
+      Some(
+        failed(
+          IntegrityReason.UnsupportedUpstreamPolicy,
+          s"a $what carries policyVersion ${provenance.policyVersion.getOrElse("null")}, not " +
+            expectedPolicy(context.role)
+        )
+      )
+    else None
+  }
+
+  /** One J01 `works` line (work-v1, mentions inside), under (DBLP, `dblp-slice-v1`). */
+  def dblpWork(line: String, context: UpstreamContext): ObservationOutcome =
+    WorkRecord.read(line) match {
+      case Left(errors) =>
+        failed(
+          IntegrityReason.UpstreamDecodeFailed,
+          "a gated J01 works line did not decode as work-v1: " + first(errors)
+        )
+      case Right(work) =>
+        val origin =
+          (if (work.source != SourceType.Dblp)
+             Some(
+               failed(
+                 IntegrityReason.UpstreamSourceMismatch,
+                 "a J01 work has source " + work.source.wire
+               )
+             )
+           else None)
+            .orElse(checkOrigin("J01 work", work.provenance, context))
+            .orElse(
+              work.authors.iterator
+                .map(m => checkOrigin("J01 mention", m.provenance, context))
+                .collectFirst { case Some(f) => f }
+            )
+        origin.getOrElse(observeWork(line, work, context))
+    }
+
+  private def observeWork(
+      line: String,
+      work: WorkRecord,
+      context: UpstreamContext
+  ): ObservationOutcome = {
+    val provenance = provenanceOf(work.provenance.sources.head, context)
+    var tally = CounterTally.empty
+      .add(IdentifierCounters.Input)
+      .add(IdentifierCounters.InputDblpWorks)
+      .add(IdentifierCounters.DblpMentionsSeen, work.authors.size.toLong)
+    var observations = Vector.empty[ExactIdentifierObservation]
+    var failure: Option[IntegrityFailed] = None
+    var links = CounterTally.empty
+    ExactIdentifierObservation.workFieldPaths(work).foreach { case (namespace, path) =>
+      if (failure.isEmpty) {
+        val raw = rawAt(work, namespace, path)
+        if (ExactIdentifierRules.isEligible(namespace, raw))
+          ExactIdentifierObservation.fromWorkField(
+            work,
+            namespace,
+            path,
+            context.originRunId,
+            provenance
+          ) match {
+            case Right(o)     => observations = observations :+ o
+            case Left(errors) =>
+              failure = Some(
+                failed(
+                  IntegrityReason.SchemaFailure,
+                  "a J01 work field was refused by the observation contract: " + first(errors)
+                )
+              )
+          }
+        else links = links.add(ineligibleCounter(namespace, raw))
+      }
+    }
+    failure.getOrElse {
+      val dois = observations
+        .filter(_.namespace == IdentifierNamespace.Doi)
+        .map(_.normalizedValue)
+        .distinct
+      // R3, one way only (08 §2 M1): `doi = Some(d)` implies the keys are exactly {d}, and two or
+      // more keys imply `doi = None`.
+      val inconsistent = work.doi match {
+        case Some(d) => dois != Vector(d)
+        case None    => false
+      }
+      if (inconsistent || (dois.size >= 2 && work.doi.isDefined))
+        failed(
+          IntegrityReason.DblpDoiInconsistent,
+          s"J01 work ${work.workId.value} has doi ${work.doi.fold("null")(_ => "set")} and " +
+            s"${dois.size} DOI keys from sourceUrls"
+        )
+      else if (observations.size > context.maxObservationsPerRecord) {
+        val (bytes, sha) = lineSha256(line)
+        RejectedObservationRecord(
+          IdentifierRejectRecord(
+            IdentifierRejectReason.TooManyObservations,
+            IdentifierJobNames.Index,
+            context.role,
+            SourceType.Dblp,
+            context.snapshot,
+            work.sourceRecordId,
+            context.originRunId,
+            observations.size.toLong,
+            context.maxObservationsPerRecord,
+            bytes,
+            sha
+          ),
+          tally
+            .add(IdentifierCounters.Rejected)
+            .add(IdentifierCounters.RejectTooManyObservations)
+        )
+      } else {
+        val mentionsWithout = work.authors.count(m =>
+          !observations.exists(o =>
+            o.namespace == IdentifierNamespace.Orcid && o.subjectId == m.mentionId.value
+          )
+        )
+        tally = tally
+          .add(IdentifierCounters.Accepted)
+          .add(IdentifierCounters.DblpLinksInspected, work.sourceUrls.size.toLong)
+          .add(IdentifierCounters.MentionsWithoutIdentifier, mentionsWithout.toLong)
+          .merge(links)
+        if (!observations.exists(_.namespace == IdentifierNamespace.Doi))
+          tally = tally.add(IdentifierCounters.MissingKey)
+        observations.foreach(o => tally = tally.add(IdentifierCounters.observations(o.namespace)))
+        Observed(observations, tally)
+      }
+    }
+  }
+
+  // The value at a path that ExactIdentifierObservation.workFieldPaths itself produced.
+  private def rawAt(work: WorkRecord, namespace: IdentifierNamespace, path: String): String = {
+    def index(segment: String): Int =
+      segment.substring(segment.indexOf('[') + 1, segment.indexOf(']')).toInt
+    if (namespace == IdentifierNamespace.Doi) work.sourceUrls(index(path))
+    else {
+      val dot = path.indexOf('.')
+      work.authors(index(path.substring(0, dot))).sourceAuthorIds(index(path.substring(dot + 1)))
+    }
+  }
+
+  /** 10 N4: a DOI-shaped link that `normalize` refuses is NOT_NORMALIZED_DOI; any other link with
+    * no DOI result is DBLP_LINKS_NOT_DOI. An ORCID that does not normalize is NOT_NORMALIZED_ORCID.
+    */
+  def ineligibleCounter(namespace: IdentifierNamespace, raw: String): CounterName =
+    if (namespace == IdentifierNamespace.Doi)
+      TextNormalization.lexicalDoi(raw) match {
+        case Right(lexical) if lexical.hasDoiShape => IdentifierCounters.notNormalized(namespace)
+        case _                                     => IdentifierCounters.DblpLinksNotDoi
+      }
+    else IdentifierCounters.notNormalized(namespace)
+
+  /** One J02 `assertions` line (source-identifier-assertion-v1), under (OPENALEX,
+    * `openalex-slice-v1`). Decoding goes through `create`, so a stored `normalizedValue` that is
+    * not the normalizer's result is refused here, as UPSTREAM_DECODE_FAILED (08 §4: no drift
+    * outcome).
+    */
+  def assertion(line: String, context: UpstreamContext): ObservationOutcome =
+    SourceIdentifierAssertion.read(line) match {
+      case Left(errors) =>
+        failed(
+          IntegrityReason.UpstreamDecodeFailed,
+          "a gated J02 assertions line did not decode as source-identifier-assertion-v1: " +
+            first(errors)
+        )
+      case Right(assertion) =>
+        checkOrigin("J02 assertion", assertion.provenance, context).getOrElse {
+          val tally = CounterTally.empty
+            .add(IdentifierCounters.Input)
+            .add(IdentifierCounters.Accepted)
+            .add(IdentifierCounters.InputSourceAssertions)
+          val namespace = assertion.namespace
+          if (assertion.normalizedValue.isEmpty)
+            Observed(Vector.empty, tally.add(IdentifierCounters.notNormalized(namespace)))
+          else if (!ExactIdentifierRules.isIndexable(namespace))
+            Observed(Vector.empty, tally.add(IdentifierCounters.notIndexed(namespace)))
+          else
+            ExactIdentifierObservation.fromAssertion(
+              assertion,
+              context.originRunId,
+              provenanceOf(assertion.provenance.sources.head, context)
+            ) match {
+              case Right(o) =>
+                Observed(Vector(o), tally.add(IdentifierCounters.observations(namespace)))
+              case Left(errors) =>
+                failed(
+                  IntegrityReason.SchemaFailure,
+                  "a J02 assertion was refused by the observation contract: " + first(errors)
+                )
+            }
+        }
+    }
+}
+
+/** The Hadoop map keys of J03 and J04 (08 §3 L4). Fields are separated by U+0000, which no token
+  * contains and which is the smallest byte, so a key parses unambiguously and sorts as the tuple of
+  * its fields under UnsignedUtf8. A key is a family letter, then its scope fields, then the fields
+  * that order the scope's records. Every key of one scope shares the scope prefix, so it reaches
+  * one reducer, contiguously.
+  *
+  * | family | scope                                              | then                 |
+  * |:-------|:---------------------------------------------------|:---------------------|
+  * | `O`    | namespace, value                                   | observationId (J03)  |
+  * | `C`    | observationId                                      | (J03 collisions)     |
+  * | `R`    | line SHA-256                                       | (J03 rejects)        |
+  * | `G`    | namespace, value                                   | pass, ordering (J04) |
+  * | `K`    | namespace, value, sourceType, snapshot             | pass, ordering (J04) |
+  * | `M`    | namespace, value, sourceType, snapshot, recordId   | pass, ordering (J04) |
+  * | `S`    | namespace, sourceType, snapshot, recordId, subject | pass, ordering (J04) |
+  *
+  * In J04 each observation is emitted twice per family: pass `A`, ordered by the entity the scope
+  * counts (so the count streams in constant memory), with an empty value; then pass `B`, ordered by
+  * observationId, with the observation line (so the member digest streams in order). `A` sorts
+  * before `B`, so a scope's counts are complete before its observations arrive.
+  */
+object IdentifierKeys {
+  val Separator: Char = '\u0000'
+
+  val Observation = 'O'
+  val Collision = 'C'
+  val Reject = 'R'
+  val Group = 'G'
+  val Records = 'K'
+  val RecordSubjects = 'M'
+  val SubjectValues = 'S'
+
+  val CountPass = "A"
+  val MemberPass = "B"
+
+  /** The number of scope fields of each family. */
+  def scopeFields(family: Char): Int =
+    family match {
+      case Observation    => 2
+      case Collision      => 1
+      case Reject         => 1
+      case Group          => 2
+      case Records        => 4
+      case RecordSubjects => 5
+      case SubjectValues  => 5
+      case other          => throw new IllegalStateException("an identifier key family " + other)
+    }
+
+  def key(family: Char, fields: Vector[String]): String = {
+    fields.foreach { f =>
+      if (f == null || f.indexOf(Separator) >= 0)
+        throw new IllegalStateException("an identifier key field is null or holds U+0000")
+    }
+    val sb = new java.lang.StringBuilder
+    sb.append(family)
+    fields.foreach(f => sb.append(Separator).append(f))
+    sb.toString
+  }
+
+  def fields(key: String): Vector[String] = key.split(Separator).toVector.drop(1)
+
+  def family(key: String): Char = key.charAt(0)
+
+  /** The scope prefix of a key: its family letter and scope fields. */
+  def scope(key: String): String = {
+    val n = scopeFields(family(key))
+    var seen = 0
+    var i = 1
+    var end = key.length
+    while (i < key.length && end == key.length) {
+      if (key.charAt(i) == Separator) {
+        if (seen == n) end = i
+        seen += 1
+      }
+      i += 1
+    }
+    key.substring(0, end)
+  }
+
+  /** The byte length of a UTF-8 key's scope prefix, found without decoding. */
+  def scopeLength(bytes: Array[Byte], length: Int): Int = {
+    val n = scopeFields(bytes(0).toChar)
+    var seen = 0
+    var i = 1
+    var end = length
+    while (i < length && end == length) {
+      if (bytes(i) == 0) {
+        if (seen == n) end = i
+        seen += 1
+      }
+      i += 1
+    }
+    end
+  }
+}
+
+/** Partitions J03 and J04 keys on their scope prefix (the first 8 bytes of its SHA-256, unsigned,
+  * modulo the reducer count), so every key of one scope reaches one reducer. The file content
+  * depends on the reducer count and nothing else.
+  */
+class IdentifierScopePartitioner extends StableKeyPartitioner {
+  override protected def partitionLength(key: org.apache.hadoop.io.Text): Int =
+    IdentifierKeys.scopeLength(key.getBytes, key.getLength)
+}

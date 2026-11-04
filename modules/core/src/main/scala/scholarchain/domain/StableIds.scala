@@ -470,4 +470,114 @@ object StableIds {
       )
     )
   }
+
+  // ---- Phase 4D additions (additive only) -------------------------------------------------------
+  //
+  // The three exact-identifier IDs (ExactIdentifiers.scala). None of them is an identity, a match
+  // or a decision ID, and none has a run, a time or a policy input.
+
+  /** `eio1:H(sourceType, snapshot, recordId, originKind, sourcePath, namespace)`, the ID of one
+    * exact-identifier observation. Location identity, as for [[sourceIdentifierAssertionId]]: the
+    * subject and the value are functions of the location, so they are not inputs.
+    */
+  def exactIdentifierObservationId(
+      source: SourceRef,
+      originKind: ExactObservationOrigin,
+      sourcePath: String,
+      namespace: IdentifierNamespace
+  ): Either[Vector[ValidationError], ExactObservationId] = {
+    val e = new Errors
+    e.when(source == null, "source", "must not be null")
+    e.when(originKind == null, "originKind", "must not be null")
+    SourcePath.problem(sourcePath).foreach(m => e.add("sourcePath", m))
+    e.when(namespace == null, "namespace", "must not be null")
+    checked(e)(
+      ExactObservationId.parse(
+        hashed(
+          "eio1",
+          "scholarchain.exact-identifier-observation",
+          Vector(
+            source.sourceType.wire,
+            source.snapshot,
+            source.recordId,
+            originKind.wire,
+            sourcePath,
+            namespace.wire
+          )
+        )
+      )
+    )
+  }
+
+  /** `eig1:H(namespace, normalizedValue, memberCount, memberDigest)`, the ID of one
+    * exact-identifier group. Content-addressed: the same members give the same ID whether or not
+    * they are listed, and a different member set gives a different ID.
+    */
+  def exactIdentifierGroupId(
+      namespace: IdentifierNamespace,
+      normalizedValue: String,
+      memberCount: Long,
+      memberDigest: String
+  ): Either[Vector[ValidationError], ExactGroupId] = {
+    val e = new Errors
+    e.when(namespace == null, "namespace", "must not be null")
+    e.token("normalizedValue", normalizedValue)
+    e.count("memberCount", memberCount)
+    e.textHash("memberDigest", memberDigest)
+    checked(e)(
+      ExactGroupId.parse(
+        hashed(
+          "eig1",
+          "scholarchain.exact-identifier-group",
+          Vector(namespace.wire, normalizedValue, memberCount.toString, memberDigest)
+        )
+      )
+    )
+  }
+
+  /** `exc1:H(kind, namespace, sourceType, snapshot, recordId|"", subjectId|"", normalizedValue|"",
+    * observationCount, memberDigest)`, the ID of one exact-identifier conflict. A present scalar is
+    * a non-empty token, so the empty field of an absent one is unambiguous.
+    */
+  def exactIdentifierConflictId(
+      kind: ExactConflictKind,
+      namespace: IdentifierNamespace,
+      sourceType: SourceType,
+      snapshot: String,
+      recordId: Option[String],
+      subjectId: Option[String],
+      normalizedValue: Option[String],
+      observationCount: Long,
+      memberDigest: String
+  ): Either[Vector[ValidationError], ExactConflictId] = {
+    val e = new Errors
+    e.when(kind == null, "kind", "must not be null")
+    e.when(namespace == null, "namespace", "must not be null")
+    e.when(sourceType == null, "sourceType", "must not be null")
+    e.token("snapshot", snapshot)
+    e.optToken("recordId", recordId)
+    e.optToken("subjectId", subjectId)
+    e.optToken("normalizedValue", normalizedValue)
+    e.count("observationCount", observationCount)
+    e.textHash("memberDigest", memberDigest)
+    checked(e)(
+      ExactConflictId.parse(
+        hashed(
+          "exc1",
+          "scholarchain.exact-identifier-conflict",
+          Vector(
+            kind.wire,
+            namespace.wire,
+            sourceType.wire,
+            snapshot,
+            recordId.getOrElse(""),
+            subjectId.getOrElse(""),
+            normalizedValue.getOrElse(""),
+            observationCount.toString,
+            memberDigest
+          )
+        )
+      )
+    )
+  }
 }

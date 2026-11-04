@@ -1,0 +1,71 @@
+WORK ORDER 4D-TEST-ADVERSARIAL-1 — independent J03/J04 regressions and the real-sample expected values
+
+Owner: test-engineer.
+Build variant: tests/adversarial/hadoop in the hadoop Test configuration (decision D3), Scala 3, depending on core.
+Scope: tests/adversarial/hadoop/** only. HadoopTestWiringSpec.scala may gain list entries for new files and nothing
+else. Every other existing file stays byte-identical. Do not edit modules/** or tests/contracts/**.
+
+READ
+CLAUDE.md, docs/agents.md and your role file.
+docs/agent-runs/phase-04/phase-4d/:
+- 00, the human's order;
+- 08, 10, 11 and 16, the frozen design (later wins);
+- 04 §5, I-G1 to I-G15, as amended by 08 §5 and 10 N7;
+- 20, hadoop-engineer's report.
+modules/hadoop/JOBS.md, the J03/J04 section. The public entry points: IdentifierPipeline, PublicationGate.openDblpExtract,
+openIdentifier, and LocalIdentifierRunner.
+Derive expectations from the frozen design, not from hadoop-engineer's tests. Use tracked inputs only:
+datasets/samples/dblp-real/dblp-real-sample.xml and datasets/samples/api-pilot/openalex/openalex-works.minimized.jsonl.
+Synthetic inputs live in your test code or test resources and are labelled synthetic. Do not read datasets/cache/**.
+
+TASK
+1. A retained expected-value script, tests/adversarial/hadoop/tools/expected_identifier_demo.py. Python standard library
+   only, run with python3 -I -B, never imported. Compute independently, from the two tracked samples and the frozen design:
+   - J03 observations per namespace and origin, NOT_NORMALIZED, NOT_INDEXED, DBLP_LINKS_NOT_DOI, MISSING_KEY,
+     MENTIONS_WITHOUT_IDENTIFIER, IDENTICAL_REPEAT;
+   - J04 groups, with namespace, value, subjectCount, memberCount, members and their sourcePaths, and cross-source;
+   - conflicts per kind, with their scope and counts;
+   - SINGLE_SUBJECT_KEYS, DUPLICATE, CONFLICT;
+   - line counts per output.
+   The expected file is tests/adversarial/hadoop/src/test/resources/expected/identifier-demo.expected.json. It must be
+   computable for any identifier snapshot label and upstream snapshots, so that observation and group IDs can be
+   recomputed. Record the command. Do not run Hadoop to obtain these values. If a value disagrees with the job, do not
+   move your expectation onto the job's value. Report the disagreement with its owner, or a spec ambiguity for the
+   orchestrator to rule on.
+2. Independent adversarial specs:
+   - identifier preservation: every eligible upstream value is observed exactly once per location, and every
+     ineligible one is counted;
+   - fixture IDs and unnormalized IDs at every origin;
+   - namespace separation: equal text in two namespaces;
+   - groups: H1 (several observations of one subject give no group), cross-source, member order and sourcePath;
+   - conflicts: all three kinds, including DBLP multi-DOI, two records sharing a DOI, and two mentions of one record
+     sharing an ORCID;
+   - skew: a group and a conflict past maxGroupObservations, which must be oversize and complete through their
+     pointers, with bounded memory;
+   - every bound at its limit and one past it;
+   - determinism under split size, reducer count and upstream order;
+   - fail-closed integrity: decode failure, policy mismatch, DOI inconsistency, a collision, and INTEGRITY precedence;
+   - incomplete or uncommitted upstreams: J08 failed, REVOCATION_FAILED, missing outcome;
+   - tampered completions or outcomes, upstream changed during the run, upstream revoked after the commit;
+   - the public openIdentifier on a REVOCATION_FAILED or crashed identifier run;
+   - cross-protocol gates and the open() guard;
+   - post-commit withdrawal;
+   - one test that runs the demonstration through LocalIdentifierRunner in a fresh directory and compares it with
+     identifier-demo.expected.json.
+   Update HadoopTestWiringSpec. Leave every exposing failure in place and name its owner.
+
+GATE (repository root, Java 17, offline wrapper, hash-bracketed, unique directory)
+  G=docs/agent-runs/phase-04/phase-4d/tools/gate-hash.sh; D=modules/hadoop/target/4d/a1
+  bash $G $D/hashes a1-adversarial pre
+  mkdir -p $D && ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "hadoop/testOnly <your new suites> scholarchain.adversarial.hadoop.HadoopTestWiringSpec" > $D/a1-adversarial.out.txt 2>&1; echo "exit=$?" > $D/a1-adversarial.exit.txt
+  bash $G $D/hashes a1-adversarial post
+Development logs go in $D/logs/. Do not run the full check. Delete nothing. Write nothing outside the repository, not
+even scratch copies. Do not edit hooks or markers.
+
+REPORT
+Use the docs/agents.md contract. Include:
+- the files created and modified;
+- the exact script command and the expected values;
+- pass and fail counts, with each failure's owner and file:line;
+- the exit file and the hash result;
+- the wiring entries added.

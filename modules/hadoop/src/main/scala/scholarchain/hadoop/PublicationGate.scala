@@ -42,6 +42,22 @@ enum PublicationRefusal(val wire: String) {
 
   /** J02 output asked for through `open`. A source run is read only through `openSource`. */
   case SourceGateRequired extends PublicationRefusal("SOURCE_GATE_REQUIRED")
+
+  /** J03 or J04 output asked for through `open`. An identifier run is read only through
+    * `openIdentifier`.
+    */
+  case IdentifierGateRequired extends PublicationRefusal("IDENTIFIER_GATE_REQUIRED")
+
+  /** An upstream an identifier run names is refused by its own gate. */
+  case UpstreamRefused extends PublicationRefusal("UPSTREAM_REFUSED")
+
+  /** An upstream an identifier run names is accepted, but not with the texts or files recorded. */
+  case UpstreamMismatch extends PublicationRefusal("UPSTREAM_MISMATCH")
+
+  /** A run's `run-outcome.json` is missing, not strict, or not SUCCEEDED with a COMMITTED
+    * completion.
+    */
+  case OutcomeNotSucceeded extends PublicationRefusal("OUTCOME_NOT_SUCCEEDED")
 }
 
 final case class PublicationRefused(reason: PublicationRefusal, detail: String)
@@ -510,7 +526,12 @@ object PublicationGate {
       runId: RunId,
       snapshot: String
   ): Gate[PublishedOutput] =
-    if (job == SourceJobNames.Normalize)
+    if (IdentifierJobNames.All.contains(job))
+      refuse(
+        PublicationRefusal.IdentifierGateRequired,
+        "read an identifier run through openIdentifier"
+      )
+    else if (job == SourceJobNames.Normalize)
       refuse(PublicationRefusal.SourceGateRequired, "read a source run through openSource")
     else if (job != JobNames.Pairs) openJob(fileSystem, output, job, runId, snapshot)
     else {
@@ -684,4 +705,293 @@ object PublicationGate {
           )
         } yield output
       }
+
+  // ---- Phase 4D additions (additive only) -------------------------------------------------------
+
+  private def outcomeRule(
+      fs: FileSystem,
+      runDir: Path,
+      read: String => Either[String, String]
+  ): Gate[(String, String)] = {
+    val file = new Path(runDir, DblpPipeline.RunOutcomeFile)
+    if (!fs.exists(file))
+      refuse(PublicationRefusal.OutcomeNotSucceeded, "run-outcome.json is missing")
+    else {
+      val text = PublicationIo.readText(fs, file)
+      read(text) match {
+        case Right(evidence) => Right((IdHash.textHash(text), evidence))
+        case Left(problem)   => refuse(PublicationRefusal.OutcomeNotSucceeded, problem)
+      }
+    }
+  }
+
+  /** Opens the J01 output of a committed DBLP run, with the hashes of the texts it read. It refuses
+    * unless all of these hold:
+    *   1. `run-completion.json` exists at its final name and reads strictly as run-completion-v1;
+    *   1. it names this run and snapshot;
+    *   1. its `jobs` name exactly J01, J07 and J08, and each digest is the hash of that job's
+    *      `job-completion.json` text;
+    *   1. every rule of [[openJob]] holds for J01, and the J01 digest is the hash of the same text
+    *      `openJob` read;
+    *   1. `run-outcome.json` reads strictly as run-outcome-v1 for this run and snapshot, with
+    *      `outcome = SUCCEEDED`, `runCompletion = COMMITTED` and `pairsPublished = true`.
+    *
+    * It does not re-verify the J08 pair files, so it may accept a run whose pair files would fail
+    * `openPairs` (08 §2 L3). `open` still reads J01 without this rule, because J07 depends on that;
+    * J03 reads J01 only through this gate, which review enforces.
+    */
+  private[hadoop] def openDblpExtractEvidence(
+      fileSystem: FileSystem,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String
+  ): Gate[UpstreamEvidence] = guarded {
+    val fs = PublicationIo.raw(fileSystem)
+    val completion = new Path(runDir, PublicationLayout.RunCompletionFile)
+    val three = Set(JobNames.Extract, JobNames.Team, JobNames.Pairs)
+    for {
+      _ <- check(fs.exists(completion), PublicationRefusal.MissingRunCompletion, runId.value)
+      text = PublicationIo.readText(fs, completion)
+      parsed <- RunCompletionCodec
+        .parse(text)
+        .toRight(
+          PublicationRefused(
+            PublicationRefusal.MalformedRunCompletion,
+            "not a valid run-completion-v1 record"
+          )
+        )
+      _ <- check(parsed.runId == runId.value, PublicationRefusal.WrongRunId, parsed.runId)
+      _ <- check(parsed.snapshot == snapshot, PublicationRefusal.WrongSnapshot, parsed.snapshot)
+      _ <- check(
+        parsed.jobs.size == 3 && parsed.jobs.map(_._1).toSet == three,
+        PublicationRefusal.CompletionMismatch,
+        "the run completion must name exactly J01, J07 and J08"
+      )
+      digests = parsed.jobs.toMap
+      _ <- Vector(JobNames.Team, JobNames.Pairs).foldLeft[Gate[Unit]](Right(())) { (earlier, job) =>
+        earlier.flatMap { _ =>
+          val manifest =
+            new Path(PublicationLayout.outputOf(runDir, job), PublicationLayout.JobCompletionFile)
+          check(
+            fs.exists(manifest) &&
+              digests.get(job).contains(IdHash.textHash(PublicationIo.readText(fs, manifest))),
+            PublicationRefusal.CompletionMismatch,
+            job
+          )
+        }
+      }
+      extract <- openJob(
+        fs,
+        PublicationLayout.outputOf(runDir, JobNames.Extract),
+        JobNames.Extract,
+        runId,
+        snapshot
+      )
+      _ <- check(
+        digests.get(JobNames.Extract).contains(extract.completionSha256),
+        PublicationRefusal.CompletionMismatch,
+        JobNames.Extract
+      )
+      outcome <- outcomeRule(fs, runDir, RunOutcomeReader.dblp(_, runId, snapshot))
+    } yield UpstreamEvidence(extract, IdHash.textHash(text), outcome._1, outcome._2)
+  }
+
+  /** The J01 output of a committed DBLP run: [[openDblpExtractEvidence]] without the hashes. */
+  def openDblpExtract(
+      fileSystem: FileSystem,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String
+  ): Gate[PublishedOutput] =
+    openDblpExtractEvidence(fileSystem, runDir, runId, snapshot).map(_.output)
+
+  /** [[openSource]] plus the outcome rule (08 §2): `run-outcome.json` reads strictly as
+    * source-run-outcome-v1 for this run and snapshot, with `outcome = SUCCEEDED`,
+    * `sourceRunCompletion = COMMITTED` and `sourcePublished = true`. The completion text is hashed
+    * from one read, which must still name the job completion `openSource` verified.
+    */
+  private[hadoop] def openSourceEvidence(
+      fileSystem: FileSystem,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String
+  ): Gate[UpstreamEvidence] =
+    openSource(fileSystem, runDir, runId, snapshot, SourceType.OpenAlex).flatMap { output =>
+      guarded {
+        val fs = PublicationIo.raw(fileSystem)
+        val text = PublicationIo.readText(fs, SourcePublicationWriter.committed(runDir))
+        for {
+          _ <- check(
+            SourceRunCompletionCodec
+              .parse(text)
+              .exists(c =>
+                c.completionSha256 == output.completionSha256 && c.runId == runId.value &&
+                  c.snapshot == snapshot
+              ),
+            PublicationRefusal.CompletionMismatch,
+            "the source run completion changed while it was read"
+          )
+          outcome <- outcomeRule(fs, runDir, RunOutcomeReader.source(_, runId, snapshot))
+        } yield UpstreamEvidence(output, IdHash.textHash(text), outcome._1, outcome._2)
+      }
+    }
+
+  private[hadoop] def openUpstream(
+      fileSystem: FileSystem,
+      role: UpstreamRole,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String
+  ): Gate[UpstreamEvidence] =
+    role match {
+      case UpstreamRole.DblpExtract => openDblpExtractEvidence(fileSystem, runDir, runId, snapshot)
+      case UpstreamRole.SourceNormalize => openSourceEvidence(fileSystem, runDir, runId, snapshot)
+    }
+
+  private def lineCount(fs: FileSystem, output: PublishedOutput, named: NamedOutput): Gate[Long] = {
+    val counted = output.completion.files
+      .filter(_.path.startsWith(named.directory + "/"))
+      .map { file =>
+        val (sha, lines) = SourcePublicationIo.sha256AndLines(fs, new Path(output.root, file.path))
+        (sha == file.sha256, lines)
+      }
+    check(counted.forall(_._1), PublicationRefusal.WrongHash, named.directory + " changed")
+      .map(_ => counted.map(_._2).sum)
+  }
+
+  /** The in-run identifier check, used only by the driver after its commit, before the outcome
+    * exists (08 §5 H3). It refuses unless all of these hold:
+    *   1. `identifier-run-completion.json` exists at its final name and reads strictly;
+    *   1. it names this run and snapshot, and its `jobs` are exactly J03 then J04;
+    *   1. every rule of [[openJob]] holds for J03 and J04, and each digest is the hash of the same
+    *      text `openJob` read;
+    *   1. J04's inputs are exactly J03's published `observations` files;
+    *   1. each upstream, opened again through its own gate with the recorded directory, run and
+    *      snapshot, is accepted (UPSTREAM_REFUSED), with the recorded completion, job-completion
+    *      and outcome hashes and evidence class (UPSTREAM_MISMATCH);
+    *   1. J03's inputs are exactly the consumed files those gates list (UPSTREAM_MISMATCH);
+    *   1. the LF counts of J03 `rejects` and `observations` and J04 `groups` and `conflicts`, from
+    *      bytes whose hash equals the listed one, equal the completion's counts.
+    */
+  private[hadoop] def openIdentifierInRun(
+      fileSystem: FileSystem,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String
+  ): Gate[IdentifierPublished] = guarded {
+    val fs = PublicationIo.raw(fileSystem)
+    val completion = IdentifierPublicationWriter.committed(runDir)
+    for {
+      _ <- check(fs.exists(completion), PublicationRefusal.MissingRunCompletion, runId.value)
+      text = PublicationIo.readText(fs, completion)
+      parsed <- IdentifierRunCompletionCodec
+        .parse(text)
+        .toRight(
+          PublicationRefused(
+            PublicationRefusal.MalformedRunCompletion,
+            "not a valid identifier-run-completion-v1 record"
+          )
+        )
+      _ <- check(parsed.runId == runId.value, PublicationRefusal.WrongRunId, parsed.runId)
+      _ <- check(parsed.snapshot == snapshot, PublicationRefusal.WrongSnapshot, parsed.snapshot)
+      digests = parsed.jobs.toMap
+      index <- openJob(
+        fs,
+        PublicationLayout.outputOf(runDir, IdentifierJobNames.Index),
+        IdentifierJobNames.Index,
+        runId,
+        snapshot
+      )
+      join <- openJob(
+        fs,
+        PublicationLayout.outputOf(runDir, IdentifierJobNames.Join),
+        IdentifierJobNames.Join,
+        runId,
+        snapshot
+      )
+      _ <- check(
+        digests.get(IdentifierJobNames.Index).contains(index.completionSha256),
+        PublicationRefusal.CompletionMismatch,
+        IdentifierJobNames.Index
+      )
+      _ <- check(
+        digests.get(IdentifierJobNames.Join).contains(join.completionSha256),
+        PublicationRefusal.CompletionMismatch,
+        IdentifierJobNames.Join
+      )
+      _ <- check(
+        join.completion.inputs == UpstreamRoles.joinInputs(index),
+        PublicationRefusal.CompletionMismatch,
+        "J04's inputs are not J03's published observations"
+      )
+      consumed <- parsed.upstreams.foldLeft[Gate[Vector[InputDigest]]](Right(Vector.empty)) {
+        (earlier, u) =>
+          earlier.flatMap { done =>
+            val upstreamRunId = RunId.parse(u.runId).toOption.get
+            openUpstream(
+              fs,
+              u.role,
+              new Path(java.nio.file.Paths.get(u.runDir).toUri),
+              upstreamRunId,
+              u.snapshot
+            ).left
+              .map(r =>
+                PublicationRefused(
+                  PublicationRefusal.UpstreamRefused,
+                  u.role.wire + ": " + r.reason.wire + " " + r.detail
+                )
+              )
+              .flatMap { evidence =>
+                check(
+                  evidence.runCompletionSha256 == u.runCompletionSha256 &&
+                    evidence.output.completionSha256 == u.jobCompletionSha256 &&
+                    evidence.runOutcomeSha256 == u.runOutcomeSha256 &&
+                    evidence.evidenceClass == u.evidenceClass,
+                  PublicationRefusal.UpstreamMismatch,
+                  u.role.wire + ": the upstream texts differ from the recorded hashes"
+                ).map(_ => done ++ UpstreamRoles.inputs(u.role, evidence.output))
+              }
+          }
+      }
+      _ <- check(
+        index.completion.inputs == consumed,
+        PublicationRefusal.UpstreamMismatch,
+        "J03's inputs are not the consumed files of its upstreams"
+      )
+      rejects <- lineCount(fs, index, IdentifierOutputs.Rejects)
+      observations <- lineCount(fs, index, IdentifierOutputs.Observations)
+      groups <- lineCount(fs, join, IdentifierOutputs.Groups)
+      conflicts <- lineCount(fs, join, IdentifierOutputs.Conflicts)
+      _ <- check(
+        rejects == parsed.rejectedRecords && observations == parsed.observations &&
+          groups == parsed.groups && conflicts == parsed.conflicts,
+        PublicationRefusal.CompletionMismatch,
+        "the output line counts differ from the completion"
+      )
+    } yield IdentifierPublished(index, join, parsed, IdHash.textHash(text))
+  }
+
+  /** Opens an identifier run's J03 and J04 output. This is the one call a downstream reader of an
+    * identifier run may make. Every rule of the in-run check holds, and also `run-outcome.json`
+    * reads strictly as identifier-run-outcome-v1 for this run and snapshot, with `outcome =
+    * SUCCEEDED`, `identifierRunCompletion = COMMITTED` and `identifierPublished = true`. So a run
+    * whose revocation failed, or one stopped after its commit before its outcome was written, is
+    * refused. An upstream that was withdrawn, changed or deleted after the commit makes this gate
+    * refuse for good (fail closed).
+    */
+  def openIdentifier(
+      fileSystem: FileSystem,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String
+  ): Gate[IdentifierPublished] =
+    openIdentifierInRun(fileSystem, runDir, runId, snapshot).flatMap { published =>
+      guarded {
+        outcomeRule(
+          PublicationIo.raw(fileSystem),
+          runDir,
+          RunOutcomeReader.identifier(_, runId, snapshot)
+        ).map(_ => published)
+      }
+    }
 }

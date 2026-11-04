@@ -1,0 +1,67 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] compiling 3 Scala sources to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/test-classes ...
+[info] done compiling
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[info] IdentifierUpstreamAdversarialSpec:
+[info] - control: committed SUCCEEDED upstreams are read
+[info] - I-G14: a DBLP run whose J01 verified but whose J08 failed is REFUSED
+[info] - I-G14: a REVOCATION_FAILED source run is REFUSED, although openSource still accepts it
+[info] - I-G14: an upstream with no run-outcome.json is REFUSED
+[info] - a tampered DBLP run completion is REFUSED
+[info] - a tampered outcome (SUCCEEDED rewritten as FAILED) is REFUSED, for either role
+[info] - a J01 part changed without its completion is REFUSED
+[info] - an upstream given under the wrong role, RunId or snapshot is REFUSED
+[info] - an invalid upstream set is REFUSED UPSTREAM_SET_INVALID
+[info] - I-G12: an upstream changed after J03 is FAILED UPSTREAM_CHANGED, with no commit
+[info] - I-G12: an upstream withdrawn before staging is FAILED UPSTREAM_CHANGED, with no commit
+[info] - I-G13: an upstream withdrawn after a success makes the public gate refuse UPSTREAM_REFUSED
+[info] - I-G16: an upstream withdrawn right after the commit revokes the identifier run
+[info] - I-G16: with the revoked name occupied the result is REVOCATION_FAILED, still published
+[info] IdentifierIntegrityAdversarialSpec:
+[info] - control: the untampered copies succeed
+[info] - a gated work line that does not decode is FAILED UPSTREAM_DECODE_FAILED
+[info] - drift: a stored normalizedValue that is not the normalizer's result is UPSTREAM_DECODE_FAILED
+[info] - a work under another policy is FAILED UNSUPPORTED_UPSTREAM_POLICY
+[info] - a mention inside a work under another policy is FAILED UNSUPPORTED_UPSTREAM_POLICY
+[info] - an assertion under another policy is FAILED UNSUPPORTED_UPSTREAM_POLICY
+[info] - a work naming another snapshot than the gated one is FAILED UPSTREAM_SOURCE_MISMATCH
+[info] - M1: doi Some(d) with another DOI key is FAILED DBLP_DOI_INCONSISTENT
+[info] - M1: two DOI keys with doi Some(one of them) is FAILED DBLP_DOI_INCONSISTENT
+[info] - M1 is one way: doi None with exactly one DOI key is not a failure, and the key is observed
+[info] - one observation ID with two raw forms of one value is FAILED OBSERVATION_ID_COLLISION
+[info] - one observation ID with two different normalized values is FAILED OBSERVATION_ID_COLLISION *** FAILED ***
+[info]   Expected Some("OBSERVATION_ID_COLLISION"), but got Some("SCHEMA_FAILURE") outcome=FAILED detail=INTEGRITY SCHEMA_FAILURE: a scope counted 2 observations and listed 0 refusal=None reason=Some(SCHEMA_FAILURE) completion=NOT_STAGED published=false (IdentifierIntegrityAdversarialSpec.scala:58)
+[info] - a collision is reported before maxGroupValues: with a limit of 1 it is still a collision
+[info] - an identical repeat of one observation is counted IDENTICAL_REPEAT and published once
+[info] - 10 N6: INTEGRITY takes precedence over a bound signal of the same job
+[info] - 10 N6 control: the planted bound signal alone is BOUND_EXCEEDED
+[info] - 10 N6: the classifier puts INTEGRITY first in either signal order
+[info] - the upstream copies are untouched by every identifier run (I-G7)
+[info] IdentifierGateAdversarialSpec:
+[info] - I-G1: SUCCEEDED means committed, gated, and the completion counts equal the outputs
+[info] - I-G9: no other gate takes an identifier run, and open() refuses both job names
+[info] - I-G9: openIdentifier takes no DBLP or source run, and no other RunId or snapshot
+[info] - I-G17: the public gate refuses a REVOCATION_FAILED identifier run
+[info] - I-G17: a fatal error after the commit leaves no outcome, the public gate refuses, the JVM lives
+[info] - I-G3: a gate refusal after the commit is FAILED and REVOKED, with the committed bytes kept
+[info] - I-G3: an exception, and an unwritable outcome, after the commit are FAILED and REVOKED
+[info] - I-G4: a revocation that cannot happen is REVOCATION_FAILED and reported published
+[info] - I-G6: a foreign final completion placed before the commit is not overwritten
+[info] - I-G10: a J03 task failure is FAILED with no completion; nothing can be read
+[info] - I-G10: J03 published and J04 failed is FAILED; J03 alone is never readable
+[info] - I-G15: a J03 part changed after a success makes the public gate refuse
+[info] Run completed in 33 seconds, 8 milliseconds.
+[info] Total number of tests run: 44
+[info] Suites: completed 3, aborted 0
+[info] Tests: succeeded 43, failed 1, canceled 0, ignored 0, pending 0
+[info] *** 1 TEST FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.adversarial.hadoop.IdentifierIntegrityAdversarialSpec
+[error] (hadoop / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 51 s, completed Nov 3, 2026, 8:36:21 PM

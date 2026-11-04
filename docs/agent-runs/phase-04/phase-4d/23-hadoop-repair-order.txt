@@ -1,0 +1,36 @@
+WORK ORDER 4D-HADOOP-2 — J03 observation-ID collision detection (targeted repair)
+
+Owner: hadoop-engineer.
+Build variant: modules/hadoop, Scala 3, against core. The Scala boundary is not touched.
+Scope: the new 4D Hadoop files under modules/hadoop/** only, plus JOBS.md's J03/J04 section if the key description
+changes. Do not edit tests/**; the exposing test is test-engineer's and must pass unchanged.
+
+DEFECT (gate a1-adversarial, exit=1; docs/agent-runs/phase-04/phase-4d/22-test-engineer-adversarial-report.md)
+IdentifierIntegrityAdversarialSpec.scala:223, "one observation ID with two different normalized values is FAILED
+OBSERVATION_ID_COLLISION". The test uses a hash-consistent J02 tamper: a second assertion at the same location, giving
+the same eio1 with a different DOI.
+- Observed: FAILED with reason SCHEMA_FAILURE ("a scope counted 2 observations and listed 0"), raised in J04 after J03
+  had already published both observations.
+- Cause: the J03 key is O␀namespace␀normalizedValue␀observationId (JOBS.md:677), so two values under one ID never
+  meet in a reducer.
+- Required (08 §3, §4): any same-ID, different-bytes repeat makes the run FAILED OBSERVATION_ID_COLLISION in J03,
+  before J03 is published. A byte-identical repeat stays IDENTICAL_REPEAT. INTEGRITY precedence is unchanged.
+
+REPAIR
+Detect collisions per observationId in J03 with bounded memory. For example, add a key family keyed by observationId
+alone, whose reducer raises the INTEGRITY signal when it sees a second distinct value. The observation output, its
+order, the counters and every other behavior must stay unchanged on non-colliding input; prove this with the existing
+determinism and real-sample specs. Add your own module test. Update the key description in JOBS.md if it changes.
+PublicationGate.scala and every pre-existing file stay as they are.
+
+VALIDATION (one sbt at a time, Java 17, offline wrapper, a unique directory per gate)
+  G=docs/agent-runs/phase-04/phase-4d/tools/gate-hash.sh
+1. j2-focused, in modules/hadoop/target/4d/j2-focused/: your changed and new suites, every Identifier* module suite,
+   scholarchain.adversarial.hadoop.IdentifierIntegrityAdversarialSpec and HadoopTestWiringSpec. Use the pattern of 19.
+2. j2-check, in modules/hadoop/target/4d/j2-check/: the full check, once the source is stable.
+3. P1, as in 19.
+Development logs go in modules/hadoop/target/4d/j2-logs/. Delete nothing. Write nothing outside the repository, not even
+scratch copies. Do not edit hooks or markers.
+
+REPORT
+Use the docs/agents.md contract, with file:line for the fix and the gate results.

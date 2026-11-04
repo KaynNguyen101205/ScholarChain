@@ -642,3 +642,191 @@ java -cp <that class path> scholarchain.hadoop.LocalSourceRunner \
 - **RR9.** The `scholarchain.source.*` job-configuration keys, and the reused `scholarchain.dblp.snapshot`, `run.id` and `signals.dir` keys, carry run parameters to tasks. They are not D4 configuration keys.
 - **F7.** Low, DBLP, carried. If a `run-completion.json` that the run did not write appears before the DBLP commit, the DBLP run ends FAILED with `pairsPublished=false`, while `openPairs` may still accept the foreign file. The source protocol checks for this case (G6). The DBLP driver is unchanged.
 - **Carried from earlier records.** F5, R1 and R3 from 4B2, and G1 and G2.
+
+## J03 ExactIdentifierIndexJob and J04 ExactIdentifierJoinJob (Phase 4D)
+
+This section was added in Phase 4D. The sections above are unchanged. J03 and J04 make one identifier run, with their own driver, `IdentifierPipeline`, over committed upstream runs: at most one DBLP run (role `DBLP_EXTRACT`) and at most one OpenAlex source run (role `SOURCE_NORMALIZE`). The design is frozen in `docs/agent-runs/phase-04/phase-4d/04-hadoop-design-report.md`, then `05`, `08-frozen-design.md`, `10-frozen-design-addendum-1.md`, `11` (H1) and `16` (K1); the later record wins. The records are the C5 contracts of `modules/core` (`ExactIdentifiers.scala`): `exact-identifier-observation-v1`, `exact-identifier-group-v1` and `exact-identifier-conflict-v1`. Local mode only. Nothing here has run on EMR. Every bound is an unevaluated value for bounded local testing.
+
+**What the output means.** An observation says that one source record carried one normalized identifier at one path. A group says that two or more distinct subjects carried the same normalized identifier in one namespace. A conflict states a structural inconsistency among observations. **This is identifier agreement only.** A DOI group of a DBLP work and an OpenAlex work does not say they are one work, and an ORCID or OpenAlex-author group stays provider-asserted: a checksum or a shape is lexical. No record here is an identity, a match, a match candidate or a match decision; none names a researcher; no winner is chosen; and no candidate pair is emitted (`EMITTED_PAIR` is always 0).
+
+### Inputs and their gates
+
+| Role | Gate | Read by J03 | Counted only |
+|---|---|---|---|
+| `DBLP_EXTRACT` | `PublicationGate.openDblpExtract` | J01 `works` (work-v1, mentions inside) | J01 `mentions` (line count) |
+| `SOURCE_NORMALIZE` | `openSource` plus the outcome rule | J02 `assertions` (source-identifier-assertion-v1) | — |
+
+`openDblpExtract(fs, runDir, runId, snapshot)` refuses unless: the final `run-completion.json` reads strictly and names this run and snapshot; its `jobs` name exactly J01, J07 and J08, and each digest is the hash of that job's `job-completion.json` text; every `openJob` rule holds for J01, and the J01 digest is the hash of the same text `openJob` read; and `run-outcome.json` reads strictly as `run-outcome-v1` for this run and snapshot, with `outcome = SUCCEEDED`, `exitCode = 0`, `runCompletion = COMMITTED` and `pairsPublished = true` (`OUTCOME_NOT_SUCCEEDED` otherwise). It does **not** re-verify the J08 pair files, so it may accept a run whose pair files would fail `openPairs` (08 §2 L3).
+
+The **outcome rule** for a source run is the same, on `source-run-outcome-v1` with `sourceRunCompletion = COMMITTED`, `sourcePublished = true` and `source = OPENALEX`. The outcome rule refuses a run whose revocation failed and a run stopped after its commit before its outcome was written, so neither exposure reaches J03.
+
+**Retained exposure (05 RR, new).** `PublicationGate.open` still reads DBLP J01 output with no run-level rule, because J07 depends on that inside the DBLP driver, which is unchanged. **Review rule:** J03 reads J01 only through `openDblpExtract`; no identifier code calls `open` for J01.
+
+**Binding.** At U1 the driver opens every upstream, records the hashes of the exact run-completion, J01 or J02 job-completion and outcome texts its gate accepted, and pre-scans every consumed file (size, SHA-256, line count, longest line). It opens every upstream again after J03 (U2) and before staging (U3); any difference is FAILED `UPSTREAM_CHANGED`. The upstreams, sorted by role, are recorded in the manifest and in `identifier-run-completion-v1` with role, source, RunId, snapshot, run directory, the three hashes, the upstream policy (`dblp-slice-v1` or `openalex-slice-v1`) and the upstream outcome's evidence class. J03's job completion lists each consumed file as `<ROLE>/<job>/<path below the output>` with its size and hash, so it does not depend on where an upstream lies.
+
+**Evidence class.** It is derived, never given: `SYNTHETIC` when any upstream outcome is `SYNTHETIC`, otherwise `REAL_SAMPLE_DERIVED`.
+
+**Snapshot label.** The run's `snapshot=` path label is a required run parameter that must pass `isSafeLabel`; the recommended form is `<dblpSnapshot>__<sourceSnapshot>`. It labels only the run directory: every record keeps its upstream snapshot in its own `SourceRef`.
+
+### J03 job contract
+
+| Field | Value |
+|---|---|
+| Input format | `MultipleInputs`, with `PublishedLinesInputFormat` (`TextInputFormat`) per gated file: J01 `works` files go to `DblpObservationMapper`, J02 `assertions` files to `AssertionObservationMapper`. The driver's pre-scan refuses any line above `maxRecordBytes` before submission, so the reader never sees one |
+| Input key, value | `LongWritable` line offset; one gated upstream line |
+| Mapper | One outcome per line (`IdentifierObservations`): an accepted line emits each eligible observation twice: as `(O␀namespace␀normalizedValue␀observationId, observation line)` for the index, and as `(C␀observationId, observation line)` for collision detection (repair 4D-HADOOP-2); a record above `maxObservationsPerRecord` emits only `(R␀lineSha256, identifier-reject-v1 line)`; an upstream integrity failure writes an `INTEGRITY` signal and fails the task |
+| Combiner | None. Repeats must reach a reducer to be counted |
+| Partitioner | `IdentifierScopePartitioner`: the first 8 bytes of SHA-256 of the key's scope prefix (`O␀namespace␀value`, `C␀observationId` or `R␀lineSha256`), unsigned, modulo the reducer count. All observations of one key reach one reducer, and all records of one observation ID reach one reducer |
+| Reducer input | `(key, values)` grouped by `Text` bytes, keys in byte order. U+0000 separates fields; no token holds it, and it is the smallest byte, so keys sort as their field tuples under UnsignedUtf8 and a scope is contiguous |
+| Reducer | `ObservationIndexReducer`. `O`: the distinct values of one observation ID, bounded by `maxGroupValues` and `maxGroupBytes`; one distinct value is written to `observations`, byte-identical repeats count `IDENTICAL_REPEAT`, and a second distinct value is FAILED `OBSERVATION_ID_COLLISION`, checked before any bound. `C`: every record of one observation ID, whatever its value; the reducer holds the first record's bytes only, and a record with other bytes is FAILED `OBSERVATION_ID_COLLISION` before J03 is published. It writes and counts nothing, so on non-colliding input the outputs and user counters are those of `O` alone. `R`: every value goes to `rejects` |
+| Outputs | `observations` (exact-identifier-observation-v1), `rejects` (identifier-reject-v1, `TOO_MANY_OBSERVATIONS` only), `stats` (`{"kind":"key","namespace","normalizedValue","observations"}`, one line per key, a pure function of it) |
+| Expected reducers | 2 by default. A run parameter. Output lines do not depend on it |
+| S3 input and output prefixes | Not yet set. Local paths only |
+| Compression | Map output `org.apache.hadoop.io.compress.DefaultCodec`. Final output uncompressed JSONL |
+| Speculation | Off |
+| Run layout | `<runRoot>/snapshot=<label>/run=<runId>/ExactIdentifierIndexJob/output/...` |
+| Idempotency | An occupied run directory is refused. A new attempt needs a new RunId. Nothing deletes anything |
+| Test fixtures | Synthetic upstream runs built in the specs; the tracked DBLP fixture (no observation: its DOIs are `fixture.invalid` links and its iDs fail the checksum); the tracked real samples, structurally (`IdentifierRealSampleSpec`) |
+
+**Observation rules.** Every contract rule is core's: J03 offers a value to `ExactIdentifierObservation.fromWorkField` or `fromAssertion` only when `ExactIdentifierRules.isEligible` holds, and counts everything else.
+- DBLP, under (DBLP, `dblp-slice-v1`): each `sourceUrls[j]` as `doi`, subject the work; each `authors[i].sourceAuthorIds[k]` as `orcid`, subject the mention (the J01 policy puts only the DBLP `orcid` attribute there). Paths are relative to the work-v1 record.
+- OpenAlex, under (OPENALEX, `openalex-slice-v1`): each assertion whose namespace is indexable and whose `normalizedValue` exists, with its `sia1` as `sourceAssertionId`.
+- Indexable namespaces: `doi` and `openalex-work` (subject WORK), `orcid` and `openalex-author` (subject MENTION). A value with no normalized form counts `NOT_NORMALIZED_<NS>`; a value that normalizes in another namespace (`openalex-institution`, `openalex-topic`) counts `NOT_INDEXED_<NS>`. Core has no fixture predicate: fixture IDs never normalize, so they are counted as not normalized.
+- 10 N4, DBLP links: `lexicalDoi` Right with `hasDoiShape`, but `normalize(Doi)` None (for example a normalized value longer than 512 units), counts `NOT_NORMALIZED_DOI`; any other DBLP link with no DOI result counts `DBLP_LINKS_NOT_DOI`.
+- R3 cross-check, one way only (08 §2 M1): `doi = Some(d)` implies the work's DOI keys are exactly `{d}`, and two or more DOI keys imply `doi = None`. A violation is FAILED `DBLP_DOI_INCONSISTENT`. A DBLP multi-DOI work therefore appears as a visible `MULTIPLE_VALUES_ON_SUBJECT` conflict.
+- Provenance: `sources = [the origin record's SourceRef]`, producer `ExactIdentifierIndexJob`, the identifier RunId, policyVersion `exact-identifier-v1`; `originRunId` and `originPolicyVersion` are the upstream record's own run and policy.
+
+**Failure model (08 §4, 10 N6).** Upstream records come from verified, committed runs, so an inconsistency is an upstream or contract defect, not bad input: the run FAILS, typed, before anything is published. A task writes a `TaskSignal` of kind `INTEGRITY` (a constant in `IdentifierCounters.scala`; `JobSupport.scala` is unchanged) whose detail starts with the reason, and the driver reports FAILED with `failureReason` set. **INTEGRITY takes precedence over a bound signal** of the same job; the DBLP driver's bound-first order is unchanged for DBLP. The closed catalog: `UPSTREAM_DECODE_FAILED` (a gated line that does not decode; decoding goes through `create`, so a stored `normalizedValue` that is not the normalizer's result lands here — there is no separate drift outcome), `UPSTREAM_SOURCE_MISMATCH` (another source, snapshot or run than the gated one), `UNSUPPORTED_UPSTREAM_POLICY` (any record, work, mention or assertion, under another policy), `DBLP_DOI_INCONSISTENT`, `OBSERVATION_ID_COLLISION`, and `SCHEMA_FAILURE` (a contract `create` refusal, including a subject-kind mismatch). The only per-record reject is `TOO_MANY_OBSERVATIONS`, a bound.
+
+**`identifier-reject-v1`.** Exactly `schemaVersion`, `reason`, `job`, `role`, `sourceType`, `snapshot`, `recordId`, `originRunId`, `observations`, `maxObservationsPerRecord`, `lineBytes`, `lineSha256`. No path, offset, clock or host value, so it does not depend on the upstream layout. A rejected record emits no observation.
+
+### J04 job contract
+
+| Field | Value |
+|---|---|
+| Input format | `PublishedLinesInputFormat` over J03's `observations` files, from the `PublishedOutput` the driver has just verified (in-run `openJob`) |
+| Input key, value | `LongWritable` line offset; one observation line |
+| Mapper | `ObservationJoinMapper`. For each scope family that applies to the namespace, two keys: pass `A`, ordered by what the scope counts, with an empty value; and pass `B`, ordered by observationId, with the observation line |
+| Combiner | None |
+| Partitioner | `IdentifierScopePartitioner` on the family's scope prefix |
+| Reducer | `ObservationJoinReducer`, below |
+| Outputs | `groups` (exact-identifier-group-v1), `conflicts` (exact-identifier-conflict-v1), `stats` (`{"kind":"key",...}` for every key with two or more observations, and `{"kind":"conflict",...}` per conflict; each a pure function of its scope) |
+| Expected reducers, prefixes, compression, speculation, idempotency | As J03. `.../ExactIdentifierJoinJob/output/...` |
+| Test fixtures | As J03 |
+
+| Family | Scope | Pass `A` order | Applies to | Gives |
+|---|---|---|---|---|
+| `G` | namespace, value | sourceType, subjectId | all four | one group when 2 or more distinct subjects; otherwise `SINGLE_SUBJECT_KEYS` |
+| `K` | namespace, value, sourceType, snapshot | recordId, subjectId | `doi`, `openalex-work` | `KEY_ON_MULTIPLE_RECORDS_OF_ONE_SNAPSHOT` when 2 or more records |
+| `M` | namespace, value, sourceType, snapshot, recordId | subjectId | `orcid`, `openalex-author` | `KEY_ON_MULTIPLE_SUBJECTS_OF_ONE_RECORD` when 2 or more subjects |
+| `S` | namespace, sourceType, snapshot, recordId, subjectId | value | all four | `MULTIPLE_VALUES_ON_SUBJECT` when 2 or more values; `DUPLICATE` = observations − values |
+
+**Bounded memory.** A scope is processed across consecutive reduce calls: its `A` keys first, counting distinct entities in constant memory because they are contiguous, then its `B` keys in observationId order. The reducer buffers at most `maxGroupObservations` observations (the `memberLimit` written into every group and conflict). Past that the record is **oversize**: the buffer is fed to `ExactMemberDigest.Builder`, which then streams every further ID; the record lists no member (`members = []`, or empty conflict lists), its scope scalars and counts stay, and `sourcesPointer` is `observations-by-group:<eig1>` or `observations-by-conflict:<exc1>`, which resolves to the matching J03 `observations` lines. Nothing is truncated: every observation stays published in J03. Inline records are built by `fromObservations`, oversize ones by `oversize`; a contract refusal is FAILED `SCHEMA_FAILURE`. A very common key reaches one reducer: its memory is constant and its time is linear, bounded only by the deadline.
+
+**Conflict kinds: PROPOSALS.** The three kinds are proposals for the human to confirm (08 §1). Every conflict lies within one (sourceType, snapshot); a conflict never removes a group, and no winner is chosen.
+- `MULTIPLE_VALUES_ON_SUBJECT`: one subject carries two or more distinct normalized values of one namespace (for example a DBLP work with two DOI links, or an OpenAlex mention with several ORCID candidates).
+- `KEY_ON_MULTIPLE_RECORDS_OF_ONE_SNAPSHOT`: a work identifier appears on two or more records of one snapshot, where it is expected once.
+- `KEY_ON_MULTIPLE_SUBJECTS_OF_ONE_RECORD`: one record carries one person-namespace key on two or more of its mentions.
+
+None of them is evidence of duplicate records, of an identity or of a match. **An entity-resolution-engineer consult review is required before any Phase 5 consumer uses these records** (D1-adjacent). **J05 does not consume J04 output until D1 is ruled.**
+
+### Counters
+
+At most 64 user counters per job, from code constants, at most 64 characters each. `IdentifierCounterBudgetSpec` measured 19 and 15 user counters (49 and 45 in all, framework counters included) on its broad run.
+
+| Group | Counter | Job | Meaning |
+|---|---|---|---|
+| `ScholarChainIngest` | `INPUT` | J03, J04 | upstream lines read; observations read |
+| | `ACCEPTED` | J03, J04 | lines with no reject; observations read |
+| | `REJECTED` | J03 | records rejected `TOO_MANY_OBSERVATIONS` |
+| | `DUPLICATE` | J04 | one per extra observation of one key on one subject: n observations count n − 1 |
+| | `CONFLICT` | J04 | one per conflict record |
+| | `MISSING_KEY` | J03 | **DBLP works with no eligible WORK-namespace observation (10 N3, 11 H1).** This is not J01's `MISSING_KEY`, which counts DBLP records with no `key` attribute |
+| | `SCHEMA_FAILURE` | J03, J04 | expected 0: a contract refusal is a FAILED reason |
+| | `EMITTED_PAIR` | J04 | always 0 |
+| `ScholarChainIdentifier` | `INPUT_DBLP_WORKS`, `INPUT_SOURCE_ASSERTIONS`, `DBLP_MENTIONS_SEEN` | J03 | lines read per role; mentions inside the works read |
+| | `MENTIONS_WITHOUT_IDENTIFIER` | J03 | DBLP mentions with no eligible MENTION observation (DBLP only) |
+| | `DBLP_LINKS_INSPECTED`, `DBLP_LINKS_NOT_DOI` | J03 | DBLP links of accepted works; links with no DOI result (10 N4) |
+| | `OBSERVATIONS_<NS>` (4) | J03 | observations emitted per indexable namespace |
+| | `NOT_NORMALIZED_<NS>` (11), `NOT_INDEXED_<NS>` (7) | J03 | values excluded and counted |
+| | `REJECT_TOO_MANY_OBSERVATIONS`, `PUBLISHED_OBSERVATIONS`, `IDENTICAL_REPEAT` | J03 (and J04 for the last) | |
+| | `VALUE_KEYS`, `SINGLE_SUBJECT_KEYS`, `GROUPS`, `GROUPS_CROSS_SOURCE`, `OVERSIZE_EXACT_GROUP` | J04 | |
+| | `SUBJECT_KEYS`, `CONFLICTS_<KIND>` (3), `OVERSIZE_EXACT_CONFLICT` | J04 | |
+
+For OpenAlex, `MISSING_KEY` and `MENTIONS_WITHOUT_IDENTIFIER` are not measured: J03 reads only assertions, so a work or mention with no assertion is invisible to it. Missing and null OpenAlex IDs are counted by J02's field tallies (`FIELD_NULL_AUTHOR_ID`, `FIELD_MISSING_IDS_*` and the like).
+
+**Driver invariants**, each checked before its job is published, a failure FAILED:
+- J03: `INPUT` = the pre-scan's line count of the read files = `ACCEPTED + REJECTED` = `INPUT_DBLP_WORKS + INPUT_SOURCE_ASSERTIONS`; `REJECTED = REJECT_TOO_MANY_OBSERVATIONS`; `DBLP_MENTIONS_SEEN` = the line count of the gated J01 mentions; Σ `OBSERVATIONS_<NS>` = `PUBLISHED_OBSERVATIONS + IDENTICAL_REPEAT`; `SCHEMA_FAILURE = 0`.
+- J04: `INPUT` = J03's `PUBLISHED_OBSERVATIONS` = `ACCEPTED`; `EMITTED_PAIR = 0`; `GROUPS + SINGLE_SUBJECT_KEYS = VALUE_KEYS`; `CONFLICT` = Σ `CONFLICTS_<KIND>`; `SCHEMA_FAILURE = 0`.
+
+### Bounds
+
+| Bound | Default | Checked | Outcome |
+|---|---|---|---|
+| `maxInputBytes` | 64 MiB | Driver, from the gate listing of consumed files, before any read | REFUSED `INPUT_LIMIT_EXCEEDED` |
+| `maxInputRecords` | 2,000,000 | Driver pre-scan of the read files | REFUSED `RECORD_LIMIT_EXCEEDED` |
+| `maxRecordBytes` | 8 MiB | Driver pre-scan, longest line of any consumed file | REFUSED `UPSTREAM_LINE_TOO_LARGE` |
+| `maxObservationsPerRecord` | 25000 | J03 mapper | Reject `TOO_MANY_OBSERVATIONS` |
+| `maxGroupValues` / `maxGroupBytes` | 1024 / 64 MiB | J03 reducer, per observation ID | BOUND_EXCEEDED `MAX_GROUP_VALUES` / `MAX_GROUP_BYTES`. A second distinct value is a collision first, so `MAX_GROUP_VALUES` is defensive |
+| `maxGroupObservations` (`memberLimit`) | 1024 | J04 reducer | Oversize record plus `OVERSIZE_EXACT_GROUP` / `OVERSIZE_EXACT_CONFLICT`; not a failure |
+| Emitted pairs | 0, structural | J04 invariant | FAILED if nonzero |
+| `maxWorkDirBytes` | 256 MiB | Polled watchdog of the identifier run directory, after each job, final sample plus outcome bytes, last sample | BOUND_EXCEEDED |
+| `deadline` | 180 s per job | Driver | TIMED_OUT or TIMED_OUT_KILL_UNCONFIRMED |
+| `killGrace`, harness process limit | 10 s, 600 s | Driver, `LocalRunSupervisor` through `LocalIdentifierRunner` | Harness exit 7 or 8 |
+
+Parameters are refused before any write: an unsafe label, a missing base commit or tree statement, a non-positive split size or reducer count, `maxObservationsPerRecord < 1`, `maxGroupObservations < 2`, an empty or repeated upstream set, an upstream with an unsafe snapshot label, and upstream and run directories that contain each other (`UPSTREAM_SET_INVALID`), and an unsafe path (`UNSAFE_RUN_PATH`). An upstream its gate refuses is REFUSED `UPSTREAM_REFUSED`, with the gate's refusal in the detail. The upstream gate checks and the pre-scan run on the driver thread, bounded by the harness process limit, not by a job deadline.
+
+### Completion, gates and guarantees
+
+**Names.** `identifier-run-completion.json`, staged as `_identifier-run-completion.json.tmp` and withdrawn to `_identifier-run-completion.json.revoked`; `run-manifest.json` (`identifier-run-manifest-v1`) and `run-outcome.json` (`identifier-run-outcome-v1`, with `identifierPublished`, `identifierRunCompletion`, `evidenceClass` and `failureReason`). The names differ from the DBLP and source ones, so no gate takes another protocol's run.
+
+**`identifier-run-completion-v1`, read strictly.** Exactly `schemaVersion`, `runId`, `snapshot`, `jobs` (exactly J03 then J04, each with `completionSha256`), `upstreams` (one or two, sorted by role, distinct roles, each with exactly `role`, `source`, `runId`, `snapshot`, `runDir`, `runCompletionSha256`, `jobCompletionSha256`, `runOutcomeSha256`, `policyVersion` and `evidenceClass`, its role's source and policy, one of its role's evidence classes, and an absolute `runDir`), `inputRecords = acceptedRecords + rejectedRecords`, `observations`, `groups`, `conflicts`, and `emittedPairs = 0`. One invalid member refuses the record. Neither signed nor authenticated.
+
+**Finalization.** The accepted protocol, re-implemented on the reused primitives: J04 published, then U3, stage, stop the watchdog and take the final sample (a breach is BOUND_EXCEEDED, `STAGED_NOT_COMMITTED`), render the success outcome until its length is stable and refuse a commit that the outcome bytes would push past `maxWorkDirBytes`, **commit point** (rename of the staged name to the final name), the in-run check, the driver's last sample, and the counted outcome text. Every unsuccessful path ends in `settle`: withdraw this run's commit and report `REVOKED` only when the final name is gone and the in-run check refuses (otherwise `REVOCATION_FAILED`, with `identifierPublished = true`), or, with no commit of this run, report a foreign final completion with the in-run check's answer.
+
+**The in-run check** (private, `openIdentifierInRun`, used only by the driver before the outcome exists) refuses unless: the final completion exists and reads strictly; it names this run and snapshot; `openJob` passes for J03 and J04 and each digest is the hash of the same text; J04's inputs are exactly J03's published `observations`; each upstream, opened again through its own gate with the recorded directory, RunId and snapshot, is accepted (`UPSTREAM_REFUSED`) with the recorded completion, job-completion and outcome hashes and evidence class (`UPSTREAM_MISMATCH`); J03's inputs are exactly the consumed files those gates list (`UPSTREAM_MISMATCH`); and the LF counts of J03 `rejects` and `observations` and J04 `groups` and `conflicts`, from bytes whose hash equals the listed one, equal the completion's counts (`COMPLETION_MISMATCH`). An IOException is `READ_FAILED`.
+
+**`openIdentifier(fs, runDir, runId, snapshot)`** is the one call a downstream reader may make. It applies every rule of the in-run check and also requires `run-outcome.json` to read strictly as `identifier-run-outcome-v1` for this run and snapshot with `outcome = SUCCEEDED`, `exitCode = 0`, `identifierRunCompletion = COMMITTED` and `identifierPublished = true`. So a `REVOCATION_FAILED` run, or a run stopped after its commit with no outcome, is refused. `open` refuses `ExactIdentifierIndexJob` and `ExactIdentifierJoinJob` as `IDENTIFIER_GATE_REQUIRED`.
+
+**Fail closed on upstreams.** The public gate opens every upstream again at each read. An upstream that is later withdrawn, changed, moved or deleted (as the reboot did to `/tmp`) makes `openIdentifier` refuse for good. This is by design.
+
+**Guarantees, re-proved, not inherited** (`IdentifierFinalizationSpec`, `IdentifierPostCommitWithdrawalSpec`, `IdentifierGateSpec`, `IdentifierUpstreamGateSpec`), with seams and no sleep: I-G1 success and exact accounting; I-G2 refusals leave no job and no completion; I-G3 a gate refusal, an outcome-write failure, an exception or a breach after the commit revokes; I-G4 a revocation that cannot happen is reported; I-G5 no commit means the gate refuses and the staged file stays; I-G6 a foreign final name is reported truthfully; I-G7 nothing is deleted or overwritten, upstream trees included; I-G8 no non-fatal exception escapes; I-G9 no protocol's gate takes another's run; I-G10 partial files of a failed run are refused; I-G12 an upstream withdrawn or changed during the run is FAILED `UPSTREAM_CHANGED` with no commit; I-G13 an upstream withdrawn after a success makes the public gate refuse; I-G14 an uncommitted or non-SUCCEEDED upstream is REFUSED before any job; I-G15 the J03 to J04 chain and the line counts are bound; I-G16 an upstream withdrawn right after the commit revokes (or REVOCATION_FAILED when the revoked name is occupied); I-G17 a REVOCATION_FAILED run, and a run stopped by a fatal error after its commit with no outcome, are refused by the public gate. I-G11 (a crash or fatal error after the commit leaves it committed, and the concurrent-reader window) is documented only; the public gate's outcome rule narrows it, because such a run has no SUCCEEDED outcome.
+
+### Determinism
+
+`IdentifierDeterminismSpec`: C1 the same upstreams and RunId give byte-identical part files, job completions and run completion; C2 any split size gives byte-identical part files; C3 reducer counts 1, 2 and 4 give the same multiset of lines in every output; C4 another RunId gives the same output once masked; C5 the upstreams given in either order give byte-identical output; C6 upstream runs laid out by other reducer counts give the same lines. No record output holds a path, clock or host value.
+
+### Running locally
+
+```text
+./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "export hadoop/Test/fullClasspath"
+java -cp <that class path> scholarchain.hadoop.LocalIdentifierRunner \
+  --dblp-run-dir <committed DBLP run dir> --dblp-run-id <id> --dblp-snapshot <label> \
+  --source-run-dir <committed source run dir> --source-run-id <id> --source-snapshot <label> \
+  --snapshot <dblpLabel__sourceLabel> --base-commit <sha> --tree-statement <text> \
+  --run-root <dir under modules/hadoop/target> --log-dir <dir under modules/hadoop/target>
+```
+
+At least one upstream is required; the three arguments of an upstream come together. There is no evidence-class argument. `LocalIdentifierRunner` is on the Test classpath and reuses `LocalRunSupervisor` unchanged; `LocalPipelineRunner` and `LocalSourceRunner` are unchanged.
+
+### Losses and gaps
+
+- **DBLP.** Only J01's published works are read: identifiers of rejected or conflicted J01 records are not observed. Whether a link came from `ee` or `url`, its XML position and exact repeats (counted at J01) are not in work-v1, so a DBLP path is a work-v1 path. A DOI in a URL form with no recognized wrapper (for example `dl.acm.org/doi/10…`) gives no DOI. The ORCID attribute's name is implied by `dblp-slice-v1`. ORCIDs on `person` and `www` records are not read (R1).
+- **OpenAlex.** Only J02 `assertions` are read; the assertions of conflicted bundles are never published, so they are not observed.
+- **Not indexed.** `mag`, `pmid`, `pmcid`, `ror` and `openalex-ids-other` never normalize. `openalex-institution` and `openalex-topic` are excluded (a proposal): their subject ID is built from the value, so two subjects can never agree.
+- **Assignment step 3 is partly open:** there is no arXiv or Semantic Scholar data or namespace, so those indexes are absent. **Step 2 stays partly open:** only OpenAlex is normalized, and abstracts and venue are not.
+- **D1 and D4 are not resolved and do not block this slice:** no blocking key, feature, threshold, MatchCandidate or pair is introduced, and no `ConfigComponents` or C7 change is made. The `scholarchain.identifier.*` job-configuration keys carry run parameters to tasks and are not D4 keys (as RR9).
+- **Real evidence.** The tracked samples show logic only. The OpenAlex DOIs were allowlisted from these same DBLP records, so any agreement between them is by construction and is **not** linkage yield, coverage, precision or identity. Every other case is synthetic.
+
+### Residual risks
+
+- **RR10.** `open` still reads an uncommitted DBLP J01 output; J03 uses only `openDblpExtract` (review rule).
+- **RR11.** `openDblpExtract` does not re-verify J08 pair files (L3).
+- **RR12.** A final name placed by any local writer cannot be told from this run's commit, and the exists-then-rename race of commit and revoke is carried (as RR2). Neither manifest nor completion is signed.
+- **RR13.** U1 to U3 re-hash the upstream files before and after the jobs, not the bytes the tasks read: a file changed and restored during a job passes (as F2). The upstream files are read about five times, acceptable under local bounds and to be revisited at corpus scale.
+- **RR14.** One very common key reaches one reducer: memory is constant, time is linear and bounded only by the deadline.
+- **RR15.** The binding of a MENTION subject to its record holds at rest only (as RR4). `fromWorkField` binds it at derivation.
+- **RR16.** `eio1`, `eig1` and `exc1` are not reserved prefixes (as RR5). DOI keys depend on the JDK's Unicode tables (as RR8).
+- **RR17.** The public gate's refusal of a deleted upstream is permanent: an identifier run cannot outlive its upstreams.
+- **RR18.** `MAX_GROUP_VALUES` in J03 is defensive: a second distinct value under one observation ID is a collision first.
+- **Carried.** G1, G2, G11, F5, F7, F8, R1, R3 and RR1 to RR9.

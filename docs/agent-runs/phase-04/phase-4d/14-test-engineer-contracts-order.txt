@@ -1,0 +1,67 @@
+WORK ORDER 4D-TEST-CONTRACTS-1 — independent vectors for the C5 exact-identifier contracts
+
+Owner: test-engineer.
+Build variant: tests/contracts, the contractTests sbt project, Scala 3, test-only, depending on core. It tests the
+Scala 3 core only. Report any concern specific to Scala 2.12; do not test it here.
+Scope: new files under tests/contracts/** only. No existing file may change; in particular PublicApiContractSpec.scala
+stays byte-identical. Delete nothing.
+
+READ
+CLAUDE.md, docs/agents.md and your role file.
+docs/agent-runs/phase-04/phase-4d/: 00 (the human's order); 03 §1 to §7; 08 §1; 10 N1, N2, N5 and N8;
+11 C1 to C3 (the frozen design: 10 wins over 08, and 08 wins over 03); 13 (domain-engineer's report).
+The delivered API: modules/core/src/main/scala/scholarchain/domain/ExactIdentifiers.scala, plus the additions in
+Ids.scala and StableIds.scala.
+Derive expectations from the frozen design, not from domain-engineer's goldens or generator. Do not read or reuse
+modules/core/tools/gen_exact_identifier_goldens.py or its outputs while you compute. Compare against them only
+afterwards, and report every disagreement.
+
+TASK
+1. Write a retained independent generator, tests/contracts/tools/gen_exact_identifier_vectors.py, using the Python
+   standard library only. Always run it as python3 -I -B and never import it from another script. It computes eio1,
+   eig1 and exc1, the member digests, and normalizedValue eligibility. Write its output to
+   tests/contracts/src/test/resources/contracts/exact-identifier-vectors.independent.json.
+2. Write a new spec, tests/contracts/src/test/scala/scholarchain/contracts/ExactIdentifierContractSpec.scala, that
+   checks the core API against those vectors and adversarially covers:
+   - ID recompute and tamper;
+   - the eligibility rules: indexable namespaces only; normalizedValue present and recomputed; non-normalizing values
+     refused, including fixture-openalex:*, a bad ORCID checksum, sentinels, and an over-long DOI;
+   - the WORK_FIELD path grammar;
+   - the sourceAssertionId binding;
+   - originPolicyVersion;
+   - groups:
+     - at least 2 distinct subjects, and the H1 case (several observations of 1 subject) refused;
+     - subjectCount;
+     - oversize counted on observations;
+     - inline against oversize lists;
+     - pointer rules: C1, no pointer when inline;
+     - member order;
+     - digest recompute and Builder misuse;
+   - conflicts:
+     - each of the three kinds, with the per-kind counts and scope scalars of 10 N2, and a wrong count or scalar
+       refused;
+     - inline and oversize;
+     - C3 workId binding;
+     - provenance sort;
+   - provenance policy (C2);
+   - strict decoding: missing, unknown and duplicate keys, and a wrong schemaVersion;
+   - the vocabulary scan;
+   - DomainContracts still at 20 records, ExactIdentifierContracts at 3, SourceAssertionContracts unchanged.
+   Leave every exposing failure in place and name its owner.
+
+GATE (repository root, Java 17, offline wrapper, hash-bracketed, unique directory)
+  G=docs/agent-runs/phase-04/phase-4d/tools/gate-hash.sh; D=modules/hadoop/target/4d/t1
+  bash $G $D/hashes t1-contracts pre
+  mkdir -p $D && ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "contractTests/test" > $D/t1-contracts.out.txt 2>&1; echo "exit=$?" > $D/t1-contracts.exit.txt
+  bash $G $D/hashes t1-contracts post
+Put development logs in $D/logs/. Do not run the full check. Write nothing outside the repository. Do not edit hooks or
+markers.
+
+REPORT
+Use the docs/agents.md contract. Include:
+- the files created;
+- the exact generator command;
+- the vector counts;
+- pass and fail counts, with each failure's owner;
+- any disagreement with domain-engineer's goldens;
+- the exit file and the hash result.

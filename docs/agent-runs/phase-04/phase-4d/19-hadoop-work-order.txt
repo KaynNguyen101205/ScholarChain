@@ -1,0 +1,81 @@
+WORK ORDER 4D-HADOOP-1 — J03 ExactIdentifierIndexJob and J04 ExactIdentifierJoinJob
+
+Owner: hadoop-engineer.
+Build variant: modules/hadoop, the sbt project hadoop, Scala 3, depending on core. The Scala boundary is not touched:
+no change to core, Spark or the build. If one proves necessary, stop and return BLOCKED-ON naming the owner.
+Scope: modules/hadoop/** only. Make no edit to tests/**, modules/core/** or build files.
+
+DESIGN (frozen; where they differ, the later document wins)
+docs/agent-runs/phase-04/phase-4d/04-hadoop-design-report.md (your design), then 05 (rulings R1-R6), then
+08-frozen-design.md, then 10-frozen-design-addendum-1.md, then 11 (LOW item H1), then 16 (ruling K1).
+The C5 core API is delivered and passing (13 and 17): ExactIdentifierObservation (fromAssertion, fromWorkField,
+workFieldPaths), ExactIdentifierGroup and ExactIdentifierConflict (fromObservations, oversize), ExactMemberDigest
+and its Builder, ExactIdentifierRules (indexable, isEligible, keyProblem), ExactConflictKind.applies, and the
+StableIds formulas. Use these APIs and do not reimplement any contract rule locally.
+
+KEY POINTS (see 08 and 10 for the details)
+- One identifier run: IdentifierPipeline runs J03 and then J04. Upstream roles are DBLP_EXTRACT and
+  SOURCE_NORMALIZE. The snapshot path label is a run parameter and must pass isSafeLabel.
+- Gates:
+  - new PublicationGate.openDblpExtract, which requires a strict run completion naming exactly J01, J07 and J08, and
+    a strict run-outcome with SUCCEEDED and COMMITTED;
+  - openSource plus the same outcome rule;
+  - a private in-run identifier check;
+  - a public openIdentifier, which also requires a strict identifier-run-outcome-v1 with SUCCEEDED and COMMITTED;
+  - the open() guard for the two new job names.
+  The only shared main file you may edit is PublicationGate.scala, and only additively.
+- Per-record policy checks: dblp-slice-v1 and openalex-slice-v1. Any other is FAILED UNSUPPORTED_UPSTREAM_POLICY.
+  Evidence class comes from the upstream outcome. The upstream policyVersion and evidenceClass go into
+  identifier-run-completion-v1.
+- Output policyVersion: exact-identifier-v1.
+- The one-way DOI cross-check (08 §2 M1) and the exact link counter split (10 N4).
+- Outputs:
+  - J03: observations, rejects (TOO_MANY_OBSERVATIONS only), stats;
+  - J04: groups, conflicts, stats.
+  No pairs; EMITTED_PAIR stays 0.
+- J04 buffers at most maxGroupObservations, which is the memberLimit, and streams the digest past that. Members are
+  ordered by observationId. Extra key families are allowed for conflict detection, as long as memory stays bounded.
+- Failure model (08 §4, 10 N6): the integrity reasons travel as an INTEGRITY TaskSignal kind constant in the new
+  files, and JobSupport.scala stays byte-identical. The run is FAILED with that reason and nothing is published.
+  INTEGRITY takes precedence over a bound signal. NORMALIZATION_DRIFT does not exist.
+- Counters (10 N5): ScholarChainIngest is kept, with DUPLICATE counted as n-1 and CONFLICT counted per record.
+  MISSING_KEY and MENTIONS_WITHOUT_IDENTIFIER are DBLP only (10 N3). Use IDENTICAL_REPEAT. At most 64 user counters
+  per job. JOBS.md defines J03's MISSING_KEY separately from J01's (11 H1).
+- Proofs: I-G1 to I-G17, with I-G17 seamed by SimulatedFatalError extends LinkageError (10 N7). Determinism classes
+  C1 to C6. A module test pins the INTEGRITY precedence.
+- JOBS.md: add a J03/J04 section that covers every field of "Detailed Hadoop requirements", plus:
+  - the losses and gaps (arXiv/S2 absent; step 2 partly open);
+  - the meaning of the three PROPOSED conflict kinds, with no claim of duplicates, identity or match, and the
+    requirement of an entity-resolution-engineer consult before any Phase 5 use;
+  - J05 not consuming J04 output until D1 is ruled;
+  - the open() J01 exposure kept, with its review rule;
+  - fail-closed behaviour when an upstream is deleted;
+  - the residual risks.
+  Existing sections stay unchanged.
+- Preservation (08 §6 P1): PipelineDriver, SourcePipeline, SourcePublication, SourceNormalizeJob, DblpJobs, JobSupport,
+  RejectRecord, SourceRejectRecord, LocalPipelineRunner and LocalSourceRunner all stay byte-identical. Add a new
+  LocalIdentifierRunner on the test classpath.
+
+TESTS
+The module specs listed in 04 §8, amended by 08 and 10. Inputs are synthetic and labelled. IdentifierRealSampleSpec
+stays structural: it runs both upstream pipelines on the tracked samples, then the identifier run, and asserts
+SUCCEEDED and the publication rules. Exact values are left to test-engineer's retained script and the orchestrator's
+demonstration.
+
+VALIDATION (repository root, one sbt at a time, Java 17, offline wrapper, a unique directory per gate)
+  G=docs/agent-runs/phase-04/phase-4d/tools/gate-hash.sh
+1. Focused gate: D=modules/hadoop/target/4d/j1-focused
+     bash $G $D/hashes j1-focused pre
+     mkdir -p $D && ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "hadoop/testOnly <your new suites> scholarchain.hadoop.PublicationGateSpec scholarchain.hadoop.SourceGateSpec scholarchain.adversarial.hadoop.HadoopTestWiringSpec" > $D/j1-focused.out.txt 2>&1; echo "exit=$?" > $D/j1-focused.exit.txt
+     bash $G $D/hashes j1-focused post
+2. Once the source is stable, the full gate: D=modules/hadoop/target/4d/j1-check. Use the same pattern with the
+   command "check".
+3. P1: sha256sum -c docs/agent-runs/phase-04/phase-4d/base.pre.sha256. The only permitted non-OK lines are the
+   3 core files, PublicationGate.scala and JOBS.md.
+Development logs go in modules/hadoop/target/4d/j1-logs/. Never overwrite gate files; use a new directory with -2
+for a rerun. Delete nothing. Write nothing outside the repository. Do not edit hooks or markers.
+
+REPORT
+Use the docs/agents.md report contract. Include the files and their line counts, the implementation of each 08/10
+item with file:line, every gate with its exit file, totals and hashes, the P1 output, the counters observed, and your
+deviations.

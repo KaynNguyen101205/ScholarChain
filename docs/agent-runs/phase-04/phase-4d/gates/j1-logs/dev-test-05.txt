@@ -1,0 +1,93 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] compiling 1 Scala source to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/classes ...
+[info] done compiling
+[info] compiling 5 Scala sources to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/test-classes ...
+[info] done compiling
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[info] IdentifierGateSpec:
+[info] - control: the run is accepted, from its own directory and from a copy
+[info] - I-G9: no other protocol's gate accepts an identifier run, and it accepts none of theirs
+[info] - I-G15: a J03 part changed after J04 read it is refused
+[info] - I-G15: J04 inputs that are not J03's observations are COMPLETION_MISMATCH
+[info] - a completion whose counts differ from the output is COMPLETION_MISMATCH
+[info] - recorded upstream hashes that differ are UPSTREAM_MISMATCH
+[info] - the completion is read strictly: one invalid member refuses the whole record
+[info] - the public gate reads the identifier outcome strictly
+[info] IdentifierUpstreamGateSpec:
+[info] - a committed DBLP run opens: J01 output, the completion and outcome hashes, the class
+[info] - no final run completion: MISSING_RUN_COMPLETION
+[info] - a run completion that names other jobs, or a changed J07 completion: COMPLETION_MISMATCH
+[info] - another snapshot: WRONG_SNAPSHOT
+[info] - an outcome that is missing, not SUCCEEDED, or not strict: OUTCOME_NOT_SUCCEEDED
+[info] - L3: openDblpExtract does not re-verify the pair files, which openPairs does
+[info] - I-G14: a DBLP run that never committed is refused, though open() still reads its J01
+[info] - I-G14: an upstream whose outcome is not SUCCEEDED is REFUSED, with no job
+[info] - a source run passes openSource, and the outcome rule refuses it without a SUCCEEDED outcome
+[info] IdentifierJoinJobSpec:
+[info] - the run SUCCEEDS, commits, and passes the public gate
+[info] - a DOI and an ORCID agreed on by DBLP and OpenAlex form cross-source groups
+[info] - the three PROPOSED conflict kinds are each found, and no group is suppressed
+[info] - a key on one subject is counted, not grouped
+[info] - an oversize group lists no member, streams its digest, and its pointer resolves
+[info] - an oversize conflict keeps its scope and counts, and lists nothing
+[info] - DUPLICATE counts n - 1 per subject key: OpenAlex doi and ids.doi, id and ids.openalex
+[info] - an inline group lists every observation ascending, with its sources sorted
+[info] - the conflict records carry their kind's scope scalars exactly
+[info] IdentifierIndexJobSpec:
+[info] - J03 reads every gated line once and publishes each observation once
+[info] - ineligible values are counted by namespace, and DBLP-only tallies follow 10 N3
+[info] - each part file of observations is sorted by (namespace, value, observationId)
+[info] - a record above maxObservationsPerRecord is rejected and counted, and the run succeeds
+[info] - a hash-consistent normalizedValue drift is FAILED UPSTREAM_DECODE_FAILED
+[info] - an assertion under another policy is FAILED UNSUPPORTED_UPSTREAM_POLICY
+[info] - an assertion naming another run is FAILED UPSTREAM_SOURCE_MISMATCH
+[info] - one location carried by two different records is FAILED OBSERVATION_ID_COLLISION
+[info] - a DBLP work whose doi is not its only DOI key is FAILED DBLP_DOI_INCONSISTENT
+[info] IdentifierFinalizationSpec:
+[info] - I-G1: a success commits, passes both gates, and accounts for every byte exactly
+[info] - I-G5: a breach by the staged completion itself is seen by the final sample; no commit
+[info] - I-G5: a breach only the outcome file would cause is refused before the commit
+[info] - I-G2: every refusal ends with no job and no staged or final completion
+[info] - the commit refuses to replace a completion, and a revoke keeps the bytes aside
+[info] - the manifest and completion bind each upstream: run, snapshot, hashes, policy, class
+[info] IdentifierBoundsSpec:
+[info] - maxInputBytes: consumed upstream files above it are REFUSED INPUT_LIMIT_EXCEEDED
+[info] - maxInputRecords: more lines are REFUSED RECORD_LIMIT_EXCEEDED, before any job
+[info] - maxRecordBytes: a longer upstream line is REFUSED UPSTREAM_LINE_TOO_LARGE
+[info] - maxGroupBytes: an observation larger than it is BOUND_EXCEEDED MAX_GROUP_BYTES
+[info] - maxWorkDirBytes: a run directory above it is BOUND_EXCEEDED, and nothing is committed
+[info] - deadline: a job past it is TIMED_OUT or TIMED_OUT_KILL_UNCONFIRMED, never committed
+[info] - parameters are refused before anything is written
+[info] - an occupied run directory is refused, and the earlier run's files are unchanged
+[info] - the classifier puts INTEGRITY before a bound, whatever the signal order
+[info] - 10 N6, end to end: with a bound signal planted, an INTEGRITY failure is still FAILED
+[info] - control: the same planted bound decides a failure that has no INTEGRITY signal
+[info] IdentifierPostCommitWithdrawalSpec:
+[info] - I-G3: an in-run gate refusal after the commit revokes, keeping every byte
+[info] - I-G3: an outcome file that cannot be written after the commit revokes, and says so
+[info] - I-G3 and I-G8: an exception after the commit is caught, and revokes
+[info] - I-G3: a breach after the commit is BOUND_EXCEEDED and revoked
+[info] - I-G4 and I-G17: a failed revocation is reported, and the public gate still refuses
+[info] - I-G17: a fatal error after the commit leaves no outcome, and the public gate refuses
+[info] - I-G6: a valid completion this run did not commit is reported with the check's answer
+[info] - I-G6: an invalid foreign completion is reported as refused
+[info] - I-G8: an exception from the job control becomes a FAILED result, never a throw
+[info] - I-G10: a J04 failure after J03 was published leaves nothing a gate accepts
+[info] - I-G12: an upstream revoked after J03 is FAILED UPSTREAM_CHANGED, with no commit
+[info] - I-G12: an upstream changed before staging is FAILED UPSTREAM_CHANGED, with no commit
+[info] - I-G16: an upstream revoked right after the commit makes the run REVOKED
+[info] - I-G16: with the revoked name occupied, it is REVOCATION_FAILED and still refused publicly
+[info] - I-G13: an upstream withdrawn after a success makes the public gate refuse, fail closed
+[info] - I-G7: no upstream byte changes during a run
+[info] Run completed in 31 seconds, 832 milliseconds.
+[info] Total number of tests run: 68
+[info] Suites: completed 7, aborted 0
+[info] Tests: succeeded 68, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 46 s, completed Nov 3, 2026, 8:00:54 PM

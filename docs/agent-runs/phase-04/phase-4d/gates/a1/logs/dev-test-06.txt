@@ -1,0 +1,126 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] scalafmt: Formatting 1 Scala sources (/home/namkhanh/ScholarChain/modules/hadoop)...
+[info] scalafmt: Reformatted 1 Scala sources
+[success] Total time: 4 s, completed Nov 3, 2026, 8:37:36 PM
+[info] scalafmt: Checking 9 Scala sources (/home/namkhanh/ScholarChain/modules/hadoop)...
+[success] Total time: 2 s, completed Nov 3, 2026, 8:37:38 PM
+[info] compiling 3 Scala sources to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/test-classes ...
+[info] done compiling
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[info] HadoopTestWiringSpec:
+[info] - this source file exists in tests/adversarial/hadoop and declares this class
+[info] - this class was loaded from the hadoop project's Test output
+[info] - this class shares its Test output with the module's own spike classes
+[info] - the compiled TASTy of every class here names a source under tests/adversarial/hadoop
+[info] - every source file in this tree has a compiled class beside the others
+[info] - the sources are discovered once: this package has no copy under modules/hadoop/src
+[info] - no adversarial class reaches the hadoop project's main output
+[info] - the target derived here equals the one the spike derives
+ADVERSARIAL-MEASURE j03 bounds at limit inputBytes=32543 records=17 longestLine=1371 largestObservation=772
+[info] IdentifierSyntheticAdversarialSpec:
+[info] - the synthetic run succeeds, is published, and is SYNTHETIC
+[info] - preservation: every eligible upstream value is observed exactly once per location
+[info] - preservation: every ineligible value is counted, in its own namespace counter
+[info] - fixture IDs never normalize, at every origin, and reach no output
+[info] - namespace separation: DOI text under ids-other and mag never joins the doi key
+[info] - groups: exactly the five keys with two or more distinct subjects, members in order
+[info] - H1: several observations of one subject give no group, and stay published in J03
+[info] - conflicts: all three kinds, with the scope scalars and counts of 10 N2
+[info] - a conflict never removes a group: adv.kr and X2 are both a group and a conflict
+[info] - every output line decodes as its C5 record and names no identity or match
+[info] - 10 N4: a shaped DBLP DOI that does not normalize counts NOT_NORMALIZED_DOI
+[info] IdentifierUpstreamAdversarialSpec:
+[info] - control: committed SUCCEEDED upstreams are read
+[info] - I-G14: a DBLP run whose J01 verified but whose J08 failed is REFUSED
+[info] - I-G14: a REVOCATION_FAILED source run is REFUSED, although openSource still accepts it
+[info] - I-G14: an upstream with no run-outcome.json is REFUSED
+[info] - a tampered DBLP run completion is REFUSED
+[info] - a tampered outcome (SUCCEEDED rewritten as FAILED) is REFUSED, for either role
+[info] - a J01 part changed without its completion is REFUSED
+[info] - an upstream given under the wrong role, RunId or snapshot is REFUSED
+[info] - an invalid upstream set is REFUSED UPSTREAM_SET_INVALID
+[info] - I-G12: an upstream changed after J03 is FAILED UPSTREAM_CHANGED, with no commit
+[info] - I-G12: an upstream withdrawn before staging is FAILED UPSTREAM_CHANGED, with no commit
+[info] - I-G13: an upstream withdrawn after a success makes the public gate refuse UPSTREAM_REFUSED
+[info] - I-G16: an upstream withdrawn right after the commit revokes the identifier run
+[info] - I-G16: with the revoked name occupied the result is REVOCATION_FAILED, still published
+ADVERSARIAL-MEASURE j03/j04 demo groups doi:10.1109/igarss.2007.4422913/2 doi:10.1109/igarss.2017.8127922/2 doi:10.1109/igarss.2002.1026518/2 doi:10.1145/1065579.1065685/2 doi:10.1145/3489517.3530546/2 orcid:0000-0002-3950-3209/2
+[info] IdentifierDemoAdversarialSpec:
+[info] - the tracked inputs are the ones the expected file was computed from
+[info] - the demonstration succeeds through LocalIdentifierRunner and is REAL_SAMPLE_DERIVED
+[info] - every expected J03 and J04 counter equals the job's
+[info] - line counts per output
+[info] - every observation record equals the independently computed one
+[info] - every group record equals the independently computed one, members and sourcePaths included
+[info] - every conflict record equals the independently computed one
+[info] IdentifierBoundsAdversarialSpec:
+[info] - baseline: the run succeeds with 19 observations of 17 works
+[info] - J03 inputs are exactly the consumed J01 works and mentions, so maxInputBytes is their sum
+[info] - skew: a group past maxGroupObservations is oversize and complete through its pointer
+[info] - skew: a conflict past maxGroupObservations is oversize, keeps its counts, and resolves
+[info] - maxGroupObservations: the same 12 observations are inline at a limit of 12, oversize at 11
+[info] - every bound exactly at its limit: the run succeeds with nothing rejected
+[info] - maxInputBytes one past its limit is REFUSED INPUT_LIMIT_EXCEEDED before any job
+[info] - maxInputRecords one past its limit is REFUSED RECORD_LIMIT_EXCEEDED before any job
+[info] - maxRecordBytes one past its limit is REFUSED UPSTREAM_LINE_TOO_LARGE before any job
+[info] - maxObservationsPerRecord one past: the record is one TOO_MANY_OBSERVATIONS reject
+[info] - maxGroupBytes one past its limit is BOUND_EXCEEDED with nothing published
+[info] - maxWorkDirBytes: a breach before the commit is BOUND_EXCEEDED, staged and not committed
+[info] - deadline: a job past its deadline is TIMED_OUT, with nothing committed
+[info] - invalid parameters are REFUSED before any write
+[info] - EMITTED_PAIR is 0: no candidate pair is expanded, even in a 12-subject group
+[info] IdentifierIntegrityAdversarialSpec:
+[info] - control: the untampered copies succeed
+[info] - a gated work line that does not decode is FAILED UPSTREAM_DECODE_FAILED
+[info] - drift: a stored normalizedValue that is not the normalizer's result is UPSTREAM_DECODE_FAILED
+[info] - a work under another policy is FAILED UNSUPPORTED_UPSTREAM_POLICY
+[info] - a mention inside a work under another policy is FAILED UNSUPPORTED_UPSTREAM_POLICY
+[info] - an assertion under another policy is FAILED UNSUPPORTED_UPSTREAM_POLICY
+[info] - a work naming another snapshot than the gated one is FAILED UPSTREAM_SOURCE_MISMATCH
+[info] - M1: doi Some(d) with another DOI key is FAILED DBLP_DOI_INCONSISTENT
+[info] - M1: two DOI keys with doi Some(one of them) is FAILED DBLP_DOI_INCONSISTENT
+[info] - M1 is one way: doi None with exactly one DOI key is not a failure, and the key is observed
+[info] - one observation ID with two raw forms of one value is FAILED OBSERVATION_ID_COLLISION
+[info] - one observation ID with two different normalized values is FAILED OBSERVATION_ID_COLLISION *** FAILED ***
+[info]   Expected Some("OBSERVATION_ID_COLLISION"), but got Some("SCHEMA_FAILURE") outcome=FAILED detail=INTEGRITY SCHEMA_FAILURE: a scope counted 2 observations and listed 0 refusal=None reason=Some(SCHEMA_FAILURE) completion=NOT_STAGED published=false (IdentifierIntegrityAdversarialSpec.scala:58)
+[info] - a collision is reported before maxGroupValues: with a limit of 1 it is still a collision
+[info] - an identical repeat of one observation is counted IDENTICAL_REPEAT and published once
+[info] - 10 N6: INTEGRITY takes precedence over a bound signal of the same job
+[info] - 10 N6 control: the planted bound signal alone is BOUND_EXCEEDED
+[info] - 10 N6: the classifier puts INTEGRITY first in either signal order
+[info] - the upstream copies are untouched by every identifier run (I-G7)
+[info] IdentifierGateAdversarialSpec:
+[info] - I-G1: SUCCEEDED means committed, gated, and the completion counts equal the outputs
+[info] - I-G9: no other gate takes an identifier run, and open() refuses both job names
+[info] - I-G9: openIdentifier takes no DBLP or source run, and no other RunId or snapshot
+[info] - I-G17: the public gate refuses a REVOCATION_FAILED identifier run
+[info] - I-G17: a fatal error after the commit leaves no outcome, the public gate refuses, the JVM lives
+[info] - I-G3: a gate refusal after the commit is FAILED and REVOKED, with the committed bytes kept
+[info] - I-G3: an exception, and an unwritable outcome, after the commit are FAILED and REVOKED
+[info] - I-G4: a revocation that cannot happen is REVOCATION_FAILED and reported published
+[info] - I-G6: a foreign final completion placed before the commit is not overwritten
+[info] - I-G10: a J03 task failure is FAILED with no completion; nothing can be read
+[info] - I-G10: J03 published and J04 failed is FAILED; J03 alone is never readable
+[info] - I-G15: a J03 part changed after a success makes the public gate refuse
+[info] IdentifierDeterminismAdversarialSpec:
+[info] - C1: the same upstreams and RunId give byte-identical parts and completions
+[info] - C2: a tiny split size gives byte-identical part files
+[info] - C3: reducer counts 1, 2 and 4 give the same multiset of lines in every output
+[info] - C5: the upstreams given in either order give byte-identical output
+[info] - C6: a DBLP upstream laid out by another reducer count gives the same J03 and J04 lines
+[info] - no record output holds a path, a host name or a clock value
+[info] Run completed in 1 minute.
+[info] Total number of tests run: 91
+[info] Suites: completed 8, aborted 0
+[info] Tests: succeeded 90, failed 1, canceled 0, ignored 0, pending 0
+[info] *** 1 TEST FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.adversarial.hadoop.IdentifierIntegrityAdversarialSpec
+[error] (hadoop / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 79 s (0:01:19.0), completed Nov 3, 2026, 8:38:57 PM
