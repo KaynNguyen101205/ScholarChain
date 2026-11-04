@@ -173,11 +173,14 @@ final case class CandidateRunCompletion(
 /** What each upstream role of a candidate run is, and the job-completion inputs of every job. */
 object CandidateUpstreams {
 
-  def policy(role: CandidateRole): String =
+  /** The upstream policy labels a role accepts. The DBLP label a run records is the one its driver
+    * observed in the pre-scan (4F `22` §4), never a constant.
+    */
+  def acceptedPolicies(role: CandidateRole): Set[String] =
     role match {
-      case CandidateRole.DblpExtract     => DblpFieldAssembly.PolicyVersion
-      case CandidateRole.SourceNormalize => OpenAlexWorkAssembly.PolicyVersion
-      case CandidateRole.Identifier      => IdentifierJobNames.PolicyVersion
+      case CandidateRole.DblpExtract     => DblpFieldAssembly.AcceptedPolicyVersions
+      case CandidateRole.SourceNormalize => Set(OpenAlexWorkAssembly.PolicyVersion)
+      case CandidateRole.Identifier      => Set(IdentifierJobNames.PolicyVersion)
     }
 
   def evidenceClasses(role: CandidateRole): Set[String] =
@@ -294,9 +297,14 @@ object CandidateUpstreams {
     })
 
   /** The identifier-run record of a DBLP or source upstream, built exactly as the identifier driver
-    * builds it, for the field-by-field UPSTREAM_SET_INCONSISTENT check (12 §5.1).
+    * builds it, for the field-by-field UPSTREAM_SET_INCONSISTENT check (12 §5.1). `policy` is the
+    * label the caller holds for that upstream: observed by its own pre-scan, or recorded.
     */
-  def identifierRecord(run: UpstreamRun, evidence: UpstreamEvidence): UpstreamRecord =
+  def identifierRecord(
+      run: UpstreamRun,
+      evidence: UpstreamEvidence,
+      policy: String
+  ): UpstreamRecord =
     UpstreamRecord(
       run.role,
       IdentifierObservations.expectedSource(run.role),
@@ -306,7 +314,7 @@ object CandidateUpstreams {
       evidence.runCompletionSha256,
       evidence.output.completionSha256,
       evidence.runOutcomeSha256,
-      IdentifierObservations.expectedPolicy(run.role),
+      policy,
       evidence.evidenceClass
     )
 }
@@ -400,7 +408,7 @@ object CandidateRunCompletionCodec {
       if jobs.size == CandidateUpstreams.consumed(role).size
       runOutcome <- StrictJson.textHash(fields("runOutcomeSha256"))
       policy <- StrictJson.string(fields("policyVersion"))
-      if policy == CandidateUpstreams.policy(role)
+      if CandidateUpstreams.acceptedPolicies(role).contains(policy)
       evidence <- StrictJson.string(fields("evidenceClass"))
       if CandidateUpstreams.evidenceClasses(role)(evidence)
     } yield CandidateUpstreamRecord(
@@ -420,7 +428,7 @@ object CandidateRunCompletionCodec {
     *     safe label;
     *   - `jobs` exactly the seven candidate jobs in run order, each with a `sha256:` hash;
     *   - `upstreams` exactly the three roles, sorted by role, each with exactly [[UpstreamFields]],
-    *     its role's policy and one of its role's evidence classes;
+    *     a policy its role accepts and one of its role's evidence classes;
     *   - `recorded` exactly the fields of [[CandidateRecorded]], the integers at least 1;
     *   - both labels on their allowlists;
     *   - the counts digit-only non-negative Longs, with `rejects = 0` and
@@ -816,7 +824,8 @@ object CandidateGate {
               runOf(dblp),
               dblp.snapshot
             ),
-            d
+            d,
+            dblp.policyVersion
           ),
           CandidateUpstreams.identifierRecord(
             UpstreamRun(
@@ -825,7 +834,8 @@ object CandidateGate {
               runOf(source),
               source.snapshot
             ),
-            s
+            s,
+            source.policyVersion
           )
         ),
         PublicationRefusal.UpstreamMismatch,

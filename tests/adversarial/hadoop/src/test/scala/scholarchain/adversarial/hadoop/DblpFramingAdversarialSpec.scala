@@ -255,40 +255,47 @@ class DblpFramingAdversarialSpec extends AnyFunSuite {
   }
 
   test("every R1 unsupported record type is rejected and counted under its own tag") {
-    val unsupported =
-      Vector(
-        "article",
-        "proceedings",
-        "book",
-        "incollection",
-        "phdthesis",
-        "mastersthesis",
-        "www",
-        "person",
-        "data"
-      )
-    // Tag i appears i + 1 times, so a count landing under the wrong tag is visible.
-    val records = unsupported.zipWithIndex.flatMap { case (tag, i) =>
+    // dblp-slice-v2 (phase-4f 22 section 3): www, person and data are the unsupported types. The
+    // six types that v2 newly accepts stay in the document, so a count that lands under the wrong
+    // tag, or a type accepted or rejected wrongly, is still visible. Tag i appears i + 1 times.
+    val newlyAccepted =
+      Vector("article", "proceedings", "book", "incollection", "phdthesis", "mastersthesis")
+    val unsupported = Vector("www", "person", "data")
+    val tags = newlyAccepted ++ unsupported
+    val records = tags.zipWithIndex.flatMap { case (tag, i) =>
       (1 to i + 1).map { n =>
         s"<$tag key=\"frame/type/$tag/$n\"><author>Type Author</author><title>$tag $n</title><year>2001</year></$tag>"
       }
     } :+ good1
+    val count = tags.zipWithIndex.map { case (t, i) => t -> (i + 1) }.toMap
+    val rejectedCount = unsupported.map(count).sum.toLong
+    val acceptedCount = newlyAccepted.map(count).sum.toLong + 1L
+    assertResult((24L, 22L))((rejectedCount, acceptedCount))
     val run = runBytes("unsupported", utf8(documentText(records)))
     assertResult(RunOutcome.Succeeded, run.describe)(run.outcome)
     assertResult(46L)(run.extract(DblpCounters.Input))
-    assertResult(1L)(run.extract(DblpCounters.Accepted))
-    assertResult(45L)(run.extract(DblpCounters.Rejected))
-    assertResult(45L)(run.extract(DblpCounters.reject(RejectReason.UnsupportedRecordType)))
-    unsupported.zipWithIndex.foreach { case (tag, i) =>
-      assertResult((i + 1).toLong, tag)(run.extract(DblpCounters.recordType(tag)))
-    }
+    assertResult(22L)(run.extract(DblpCounters.Accepted))
+    assertResult(24L)(run.extract(DblpCounters.Rejected))
+    assertResult(24L)(run.extract(DblpCounters.reject(RejectReason.UnsupportedRecordType)))
+    tags.foreach(tag =>
+      assertResult(count(tag).toLong, tag)(run.extract(DblpCounters.recordType(tag)))
+    )
+    assertResult(1L)(run.extract(DblpCounters.recordType("inproceedings")))
     val found = rejects(run)
-    assertResult(45)(found.size)
+    assertResult(24)(found.size)
     assert(found.forall(_.reason == RejectReason.UnsupportedRecordType))
-    assertResult(unsupported.zipWithIndex.map { case (t, i) => t -> (i + 1) }.toMap)(
+    assertResult(unsupported.map(t => t -> count(t)).toMap)(
       found.flatMap(_.tag).groupBy(identity).view.mapValues(_.size).toMap
     )
-    assertResult(Vector("frame/good/1"))(works(run).map(_.sourceRecordId))
+    val accepted = works(run)
+    val expectedKeys =
+      "frame/good/1" +: newlyAccepted.flatMap(t => (1 to count(t)).map(n => s"frame/type/$t/$n"))
+    assertResult(expectedKeys.sorted)(accepted.map(_.sourceRecordId).sorted)
+    accepted.foreach { w =>
+      val tag =
+        if (w.sourceRecordId == "frame/good/1") "inproceedings" else w.sourceRecordId.split('/')(2)
+      assertResult(Some(tag), w.sourceRecordId)(w.recordType)
+    }
   }
 
   test(
@@ -369,7 +376,8 @@ class DblpFramingAdversarialSpec extends AnyFunSuite {
     inproceedings("frame/s/1", Seq("Split One", "Split Two"), "S1"),
     "<!-- <inproceedings key=\"fake/s/c\"><title>F</title></inproceedings> -->",
     inproceedings("frame/s/2", Seq("Split Three"), "S2 " + ("y" * 90)),
-    "<article key=\"frame/s/article\"><author>Split Four</author><title>Not accepted</title></article>",
+    // Under dblp-slice-v2 `article` is accepted, so `www` is the rejected record type here.
+    "<www key=\"frame/s/www\"><author>Split Four</author><title>Not accepted</title></www>",
     "<inproceedings key=\"frame/s/3\"><author>Split Five</author><title><![CDATA[</inproceedings><inproceedings key=\"fake/s/d\">]]></title></inproceedings>",
     inproceedings("frame/s/4", Seq("Split Six", "Split Seven", "Split Eight"), "S4\nspans\nlines"),
     "<inproceedings key=\"frame/s/5\" note=\"</inproceedings>\"><author>Split Nine</author><title>S5</title></inproceedings>",
@@ -389,7 +397,7 @@ class DblpFramingAdversarialSpec extends AnyFunSuite {
     val second = starts(1)
     val sizes = Vector(1L, 2L, 17L, 64L, 100L, 257L, 1000L, second - 1, second, second + 1) ++
       Vector(bytes.length.toLong - 1, bytes.length.toLong, 1L << 30)
-    val articleOffset = byteOffset(text, matrixRecords(3))
+    val wwwOffset = byteOffset(text, matrixRecords(3))
     val malformedOffset = byteOffset(text, matrixRecords(6))
     sizes.foreach { size =>
       withClue(s"split size $size: ") {
@@ -402,7 +410,7 @@ class DblpFramingAdversarialSpec extends AnyFunSuite {
         assertResult(7L)(run.extract(DblpCounters.PublishedWorks))
         val keys = works(run).map(_.sourceRecordId)
         assertResult(accepted.toVector.sorted)(keys.sorted)
-        assertResult(Vector(articleOffset, malformedOffset))(rejects(run).map(_.offset).sorted)
+        assertResult(Vector(wwwOffset, malformedOffset))(rejects(run).map(_.offset).sorted)
         val splits = num(manifest(run), "splits").get
         measure(s"split-matrix size=$size splits=$splits")
         assert(splits >= 1L && splits <= 9L, splits)

@@ -521,6 +521,11 @@ object CandidateJobKeys {
   def runIdKey(role: CandidateRole): String = Prefix + role.wire + ".run.id"
   def snapshotKey(role: CandidateRole): String = Prefix + role.wire + ".snapshot"
 
+  /** The upstream policy label of the run: the DBLP label the pre-scan observed, or the one label
+    * of the other roles. Tasks check set membership and equality with it.
+    */
+  def policyKey(role: CandidateRole): String = Prefix + role.wire + ".policy"
+
   private def required(conf: Configuration, key: String): String =
     Option(conf.get(key)).getOrElse(throw new IllegalStateException("missing job setting " + key))
 

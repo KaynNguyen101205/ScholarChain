@@ -157,7 +157,7 @@ class CandidateUpstreamSpec extends AnyFunSuite {
     assertResult(
       Vector(CandidateRole.DblpExtract, CandidateRole.Identifier, CandidateRole.SourceNormalize)
     )(c.upstreams.map(_.role))
-    assertResult(Vector("dblp-slice-v1", "exact-identifier-v1", "openalex-slice-v1"))(
+    assertResult(Vector("dblp-slice-v2", "exact-identifier-v1", "openalex-slice-v1"))(
       c.upstreams.map(_.policyVersion)
     )
     assertResult(Vector(1, 2, 1))(c.upstreams.map(_.jobCompletionSha256s.size))

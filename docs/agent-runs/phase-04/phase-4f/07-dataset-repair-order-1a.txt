@@ -1,0 +1,28 @@
+WORK ORDER 4F-DATASET-1A-R1 (bounded repair of step 1a, before any execution): review 06 findings 1, 2, 4, 5, 7 and I8
+
+Owner: dataset-engineer. Scope, build variant and constraints exactly as 01: datasets/** only, Python with -B, NO
+execution, NO read of datasets/cache/** (not even a directory listing), no deletion.
+
+Fix exactly these (06-code-reviewer-1a-report.md):
+1. Finding 1 (MEDIUM): add the targeted shape `authored_article_with_journal`, defined exactly as
+   AUTHORED_ARTICLE_JOURNAL_RULE, to SHAPES, the policy JSON and the shape tests (with lookalikes: an article with a
+   journal but no direct author; an authored article with no journal; an authored non-article with a journal). Report
+   the bundle's count of these records in the measurement and in report_dblp_raw_evidence.py --journal-counts (bundle,
+   tracked subset and extract). The export's shape step then covers it.
+2. Finding 2: make the scan REFUSE BEFORE OPENING THE DUMP (not consuming the execution, and writing no attempt marker)
+   when the declarations file's recorded excluded_by_reason has a non-zero count for any reason other than
+   PARAMETER_ENTITY and PREDEFINED_NAME. Test it.
+3. Finding 4: `gzip_whole_stream_check.performed` is true only when EOF was reached; a non-final member CRC/ISIZE
+   failure is labelled MEMBER_CHECK_FAILED (still a failure that publishes nothing). Test it.
+4. Finding 5: the derivation checks whether its output already exists BEFORE reading the DTD, and refuses without
+   reading. Test it.
+5. Finding 7: the scan refuses before opening the dump unless ctypes.sizeof(ctypes.c_long) == 8. Test it (mocked).
+6. I8: write a create-exclusive "attempt started" marker immediately before the dump is opened (after every pre-open
+   refusal check), include it in the result names that block a new run, and record it in the measurement. Test that a
+   marker without a result blocks a second run.
+Do NOT change I1 (the literal fixed 12 MiB share stays), any H1 limit, or anything else. Finding 6 is not repaired.
+
+GATE: python3 -B -m unittest discover -s datasets/tests -v exits 0; python3 -B datasets/scripts/validate_manifest.py
+gives "STRUCTURAL VALIDITY: PASS" with exit 3, unchanged; every script's default mode still reads and writes nothing.
+REPORT: docs/agents.md report contract, with the changed files (line counts, sha256), a per-finding change summary, test
+counts and exit codes.

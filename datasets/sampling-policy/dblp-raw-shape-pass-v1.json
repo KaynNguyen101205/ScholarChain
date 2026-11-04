@@ -1,0 +1,291 @@
+{
+  "authority": {
+    "amended_by": [
+      "docs/agent-runs/phase-04/next-slice-4f/06-plan-addendum-2.md C-1 and C-2"
+    ],
+    "decision_text": "docs/agent-runs/phase-04/next-slice-4f/08-decisions-and-summary.md section 1, H1 items 2 to 5",
+    "executions": 1,
+    "human_order": "docs/agent-runs/phase-04/phase-4f/00-order.txt"
+  },
+  "bounds": {
+    "address_space_bytes": 536870912,
+    "hash_chunk_bytes": 1048576,
+    "max_buffered_record_bytes": 12582912,
+    "max_compressed_bytes": 1107081001,
+    "max_decompressed_bytes": 12884901888,
+    "max_measurement_bytes": 1048576,
+    "native_long_bytes_required": 8,
+    "native_long_note": "expat byte offsets above 4 GiB need a 64-bit C long (LP64); the pass refuses before the dump is opened otherwise; checked as struct.calcsize('l'), the size of a native C long",
+    "oversize_tail_keep_bytes": 65536,
+    "read_chunk_bytes": 65536,
+    "wall_clock_scope": "from opening the dump: sha256 verification, scan and publication commit",
+    "wall_clock_seconds": 1800,
+    "whole_compressed_file": true
+  },
+  "counts": {
+    "authored_article_with_journal": "a top-level <article> with at least one direct <author> child and at least one direct <journal> child",
+    "gzip_check": "performed only when EOF is reached: Python's gzip module verifies the CRC-32 and ISIZE trailer of every member as its end is read, and reports EOF only after the last member; a trailer failure in any member is MEMBER_CHECK_FAILED, EOF is then not reached, and the stop is DECODE_ERROR",
+    "per_tag": "completed top-level records per tag, split into authored (at least one direct <author>), editor_only (no direct <author>, at least one direct <editor>) and neither",
+    "scope_label": {
+      "eof": "WHOLE_STREAM: EOF was reached",
+      "failed": "FAILED: counted over the bytes read before a failure; no sample bundle and no extract were published",
+      "not_eof": "PARTIAL: counted over the bytes read before a bounded stop that was not EOF"
+    },
+    "shape_records": "completed records exhibiting each targeted shape"
+  },
+  "declarations": {
+    "allowed_exclusion_reasons": [
+      "PARAMETER_ENTITY",
+      "PREDEFINED_NAME"
+    ],
+    "checks": "J01 entity-table rules, strict form (comments and general character entities only); the header names the DTD sha256",
+    "dtd_sha256": "03ec35cb34a4227572a0e89da407b06b6e44a6cc23e19cabc3b49b702a5f897d",
+    "excluded_general_entities": "refuse before the dump is opened when the header's excluded-by-reason counts are non-zero for any reason other than PARAMETER_ENTITY and PREDEFINED_NAME, or are missing",
+    "max_read_bytes": 65536,
+    "path": "datasets/samples/dblp-raw/dblp-2023-06-28.char-entities.dtd",
+    "policy_version": "dblp-dtd-declarations-v1",
+    "role": "the external subset of the dump's DOCTYPE, and the internal subset of the extract's DOCTYPE"
+  },
+  "extract": {
+    "copy": "byte for byte",
+    "fit_rule": "within its share a type takes records in stream order; its first record that does not fit the remaining share closes that type only; later records of a closed type, or of a type at k_max, are skipped and counted",
+    "k_max": 10000,
+    "label": "first-in-stream-order, NOT representative",
+    "max_extract_bytes": 100663296,
+    "max_extract_bytes_scope": "the whole file, wrapper included; checked before writing, and exceeding it is OUTPUT_LIMIT",
+    "order": "stream order, by decompressed byte offset",
+    "provisional_types": [
+      "data"
+    ],
+    "quota_types": [
+      "article",
+      "inproceedings",
+      "proceedings",
+      "book",
+      "incollection",
+      "phdthesis",
+      "mastersthesis",
+      "data"
+    ],
+    "share_accounting": "record bytes plus one LF separator",
+    "share_bytes": 12582912,
+    "wrapper": "the dump's XML declaration verbatim, LF, '<!DOCTYPE dblp [' LF, the declarations file bytes, ']>' LF, '<dblp>' LF, each record verbatim followed by LF, '</dblp>' LF"
+  },
+  "kind": "one bounded full-stream pass of the held DBLP dump; sample and extract are first-in-stream-order, NOT representative",
+  "outputs": {
+    "attempt_marker": "a create-exclusive attempt-started record written immediately before the dump is opened, after every pre-open refusal check; it is never removed and it is recorded in the measurement",
+    "default_output_dir": "datasets/cache/derived/dblp/2026-10-03-raw-shape-pass-v1",
+    "existing_result": "any existing result, failure record or attempt marker refuses the execution",
+    "files": [
+      "dblp-raw-shape-pass-v1.sample.xml",
+      "dblp-raw-shape-pass-v1.sample-index.json",
+      "dblp-raw-shape-pass-v1.extract.xml",
+      "dblp-raw-shape-pass-v1.measurement.json",
+      "dblp-raw-shape-pass-v1.failure.json",
+      "dblp-raw-shape-pass-v1.attempt-started.json"
+    ],
+    "publication": "all-or-nothing: every output is staged create-exclusive, then hard-linked to its final name, measurement last; on any failure this execution's staged and linked files are removed and only the failure record is written",
+    "refused_locations": [
+      "datasets/cache/dblp (the acquisition cache)"
+    ]
+  },
+  "policy_version": "dblp-raw-shape-pass-v1",
+  "recut": {
+    "allowed_types": [
+      "article",
+      "inproceedings",
+      "proceedings",
+      "book",
+      "incollection",
+      "phdthesis",
+      "mastersthesis",
+      "data"
+    ],
+    "default_types": [
+      "article",
+      "inproceedings",
+      "proceedings",
+      "book",
+      "incollection",
+      "phdthesis",
+      "mastersthesis"
+    ],
+    "k_range": [
+      1,
+      10000
+    ],
+    "max_output_bytes": 31457280,
+    "over_limit": "refuse; never truncate",
+    "reads": "only the derived extract and the pass measurement, never the dump",
+    "selection": "the first k records of each selected type, in extract order",
+    "type_rule": "the types H2 finally accepts; data only if H2 is re-issued to accept it",
+    "wrapper": "the extract's prolog through the <dblp> start tag, copied byte for byte, LF, the selected records verbatim each followed by LF, '</dblp>' LF"
+  },
+  "release": "2026-10-03",
+  "reporting": {
+    "authored_article_with_journal": "a top-level <article> with at least one direct <author> child and at least one direct <journal> child",
+    "data_records": "for every data record in the bundle: key, record attributes, the values of author, editor, title, year, ee, url, publisher and note, and every other child name with its count",
+    "writes": "nothing"
+  },
+  "sample": {
+    "admission": "in stream order, a completed record is offered when its type slot or one of its shape slots is open; if admitted it fills its open type slot and every open shape slot it exhibits",
+    "bundle_files": [
+      "dblp-raw-shape-pass-v1.sample.xml",
+      "dblp-raw-shape-pass-v1.sample-index.json"
+    ],
+    "bundle_form": "the dump's XML declaration, then <dblp>, then each record verbatim followed by LF, then </dblp>; no DOCTYPE (the declarations stay separate)",
+    "label": "first-in-stream-order, NOT representative",
+    "max_bundle_bytes": 2621440,
+    "max_record_bytes": 65536,
+    "not_admitted": "a record above max_record_bytes or one that does not fit the remaining record budget is skipped and counted, and its slots stay open",
+    "per_record": [
+      "dump_offset (decompressed byte offset)",
+      "tag",
+      "key",
+      "sha256 of the record bytes",
+      "reasons"
+    ],
+    "per_shape_quota": 3,
+    "per_type_quota": 5,
+    "record_bytes_accounting": "record bytes plus one LF separator",
+    "record_bytes_budget": 2358272,
+    "targeted_shapes": [
+      {
+        "id": "entity_reference",
+        "rule": "the raw record bytes hold a reference &name; to an entity other than the five predefined ones (character references do not count)"
+      },
+      {
+        "id": "title_markup_i",
+        "rule": "an <i> element inside a direct <title> child"
+      },
+      {
+        "id": "title_markup_sub",
+        "rule": "a <sub> element inside a direct <title> child"
+      },
+      {
+        "id": "title_markup_sup",
+        "rule": "a <sup> element inside a direct <title> child"
+      },
+      {
+        "id": "title_markup_tt",
+        "rule": "a <tt> element inside a direct <title> child"
+      },
+      {
+        "id": "multiline_title",
+        "rule": "the raw bytes between the end of a direct <title> start tag and its end tag hold a line feed or a carriage return"
+      },
+      {
+        "id": "homonym_number_name",
+        "rule": "a direct <author> or <editor> child whose raw content ends with one space and four ASCII digits, as in 'Name 0001'"
+      },
+      {
+        "id": "author_orcid_attribute",
+        "rule": "a direct <author> child with an orcid attribute"
+      },
+      {
+        "id": "several_ee_or_ee_type_attribute",
+        "rule": "two or more direct <ee> children, or a direct <ee> child with a type attribute"
+      },
+      {
+        "id": "crossref",
+        "rule": "a direct <crossref> child"
+      },
+      {
+        "id": "journal",
+        "rule": "a direct <journal> child"
+      },
+      {
+        "id": "authored_article_with_journal",
+        "rule": "a top-level <article> with at least one direct <author> child and at least one direct <journal> child"
+      },
+      {
+        "id": "rel",
+        "rule": "a direct <rel> child, or a rel attribute on the record element"
+      },
+      {
+        "id": "cdate",
+        "rule": "a cdate attribute on the record element, or a direct <cdate> child"
+      },
+      {
+        "id": "editor",
+        "rule": "a direct <editor> child"
+      }
+    ],
+    "types": [
+      "article",
+      "inproceedings",
+      "proceedings",
+      "book",
+      "incollection",
+      "phdthesis",
+      "mastersthesis",
+      "www",
+      "data",
+      "person"
+    ],
+    "verbatim": "raw decompressed bytes from the start of the start tag to the end of the end tag; no entity expansion, no re-serialization"
+  },
+  "source": {
+    "byte_size_recorded_in_manifest": 1107081001,
+    "local_path": "datasets/cache/dblp/2026-10-03/dblp-2026-10-03.xml.gz",
+    "manifest_artifact_id": "dblp-gzip",
+    "release_id": "10.4230/dblp.xml.2026-10-03",
+    "sha256_recorded_in_manifest": "20e45961bec5610dc07b8e932ccd27a2387534cfa12c92a24289fe873aebe969",
+    "verified_before_scan": [
+      "byte size",
+      "sha256 of the whole compressed file"
+    ]
+  },
+  "stopping_rule": {
+    "bounded_stops": [
+      "COMPRESSED_BYTES_LIMIT",
+      "DECOMPRESSED_BYTES_LIMIT",
+      "EOF"
+    ],
+    "bounded_stops_publish": true,
+    "compressed_limit_note": "the compressed bound is the whole file, so a stop with every compressed byte delivered is classified by the decompressor: EOF or DECODE_ERROR",
+    "failure_publishes": "no sample bundle and no extract; at most one measurement record labelled FAILED",
+    "failure_stops": [
+      "WALL_CLOCK_ABORT",
+      "MEMORY_ABORT",
+      "PARSE_ERROR",
+      "DECODE_ERROR",
+      "EXTERNAL_RESOURCE_REJECTED",
+      "OUTPUT_LIMIT",
+      "INPUT_REFUSED",
+      "INTERNAL_ERROR"
+    ],
+    "incomplete_record": "a record cut off by a bounded stop is not completed, not counted and not retained",
+    "reproducibility": "outputs are a function of the dump bytes and this policy only"
+  },
+  "subset_export": {
+    "location": "datasets/samples/dblp-raw",
+    "max_part_bytes": 65536,
+    "max_records": 40,
+    "max_sidecar_bytes": 65536,
+    "max_total_bytes": 131072,
+    "part_form": "the dump's XML declaration, LF, <dblp>, LF, records verbatim each followed by LF, </dblp>, LF; the declarations file is separate",
+    "part_packing": "chosen records in stream order, packed in that order into parts; a new part starts when the next record would push the current part above max_part_bytes",
+    "precedence": "earlier steps win; within a step the stated order wins; a candidate that would break a cap is skipped and the next candidate of the same step is tried; the record cap ends the selection",
+    "reads": "only the raw-shape bundle, its index, the pass measurement and the declarations file",
+    "samples_tree_max_total_bytes": 524288,
+    "selection_steps": [
+      "1 types: for each type in sample-type order, the first bundle record of that type (stream order)",
+      "2 shapes: for each targeted shape in policy order not yet covered by a chosen record, the first bundle record exhibiting it",
+      "3 data: every bundle record of type data, in stream order",
+      "4 fill: rounds 2 to 5; in each round, for each type in sample-type order, that type's next bundle record"
+    ],
+    "sidecar": "policy, dump, DTD and declarations sha256, per-record dump offset, tag, key, sha256, part offset and length, reasons, labels"
+  },
+  "xml": {
+    "accepted_doctype_system_ids": [
+      "dblp.dtd",
+      "dblp-2023-06-28.dtd"
+    ],
+    "entity_declarations_accepted": "internal general entities only; a parameter, external or unparsed entity declaration is rejected",
+    "external_resources": "only the tracked declarations file, as the external subset; every other reference is rejected; no network",
+    "internal_subset_allowed_in_dump": false,
+    "parser": "xml.parsers.expat, non-validating, fed in chunks",
+    "root_element": "dblp"
+  }
+}

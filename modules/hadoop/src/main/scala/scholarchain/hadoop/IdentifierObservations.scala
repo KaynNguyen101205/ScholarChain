@@ -21,14 +21,20 @@ import scholarchain.domain.{
 // contract rules (eligibility, normalization, IDs, paths) are core's: this file only decides which
 // upstream value is offered to which core factory, and what is counted when none applies.
 
-/** The facts a J03 mapper needs about the one upstream run its input belongs to. */
+/** The facts a J03 mapper needs about the one upstream run its input belongs to.
+  *
+  * @param policy
+  *   the upstream policy label the driver observed in its pre-scan (DBLP), or the role's one label
+  *   (OpenAlex). Every record must carry exactly it.
+  */
 final case class UpstreamContext(
     role: UpstreamRole,
     sourceType: SourceType,
     snapshot: String,
     originRunId: RunId,
     identifierRunId: RunId,
-    maxObservationsPerRecord: Int
+    maxObservationsPerRecord: Int,
+    policy: String
 )
 
 /** What one upstream line gives. Exactly one outcome per line. */
@@ -53,14 +59,17 @@ final case class IntegrityFailed(failure: IntegrityFailure) extends ObservationO
 
 object IdentifierObservations {
 
-  /** The upstream policies J03 interprets (08 §2 M2). Any other is UNSUPPORTED_UPSTREAM_POLICY. */
-  val DblpPolicy: String = DblpFieldAssembly.PolicyVersion
+  /** The upstream policies J03 interprets (08 §2 M2; 4F `22` §4). Any other is
+    * UNSUPPORTED_UPSTREAM_POLICY. A DBLP run's one label is observed by the driver's pre-scan, and
+    * the run records that label, never a constant.
+    */
+  val DblpPolicies: Set[String] = DblpFieldAssembly.AcceptedPolicyVersions
   val OpenAlexPolicy: String = OpenAlexWorkAssembly.PolicyVersion
 
-  def expectedPolicy(role: UpstreamRole): String =
+  def acceptedPolicies(role: UpstreamRole): Set[String] =
     role match {
-      case UpstreamRole.DblpExtract     => DblpPolicy
-      case UpstreamRole.SourceNormalize => OpenAlexPolicy
+      case UpstreamRole.DblpExtract     => DblpPolicies
+      case UpstreamRole.SourceNormalize => Set(OpenAlexPolicy)
     }
 
   def expectedSource(role: UpstreamRole): SourceType =
@@ -125,18 +134,21 @@ object IdentifierObservations {
             context.originRunId.value
         )
       )
-    else if (!provenance.policyVersion.contains(expectedPolicy(context.role)))
+    else if (
+      !provenance.policyVersion
+        .exists(p => acceptedPolicies(context.role).contains(p) && p == context.policy)
+    )
       Some(
         failed(
           IntegrityReason.UnsupportedUpstreamPolicy,
           s"a $what carries policyVersion ${provenance.policyVersion.getOrElse("null")}, not " +
-            expectedPolicy(context.role)
+            "the observed " + context.policy
         )
       )
     else None
   }
 
-  /** One J01 `works` line (work-v1, mentions inside), under (DBLP, `dblp-slice-v1`). */
+  /** One J01 `works` line (work-v1, mentions inside), under (DBLP, the run's observed label). */
   def dblpWork(line: String, context: UpstreamContext): ObservationOutcome =
     WorkRecord.read(line) match {
       case Left(errors) =>

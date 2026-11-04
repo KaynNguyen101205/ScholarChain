@@ -1,0 +1,457 @@
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateUpstreamSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateUpstreamSpec.scala
+index 758f147..1eb92f3 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateUpstreamSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateUpstreamSpec.scala
+@@ -157,7 +157,7 @@ class CandidateUpstreamSpec extends AnyFunSuite {
+     assertResult(
+       Vector(CandidateRole.DblpExtract, CandidateRole.Identifier, CandidateRole.SourceNormalize)
+     )(c.upstreams.map(_.role))
+-    assertResult(Vector("dblp-slice-v1", "exact-identifier-v1", "openalex-slice-v1"))(
++    assertResult(Vector("dblp-slice-v2", "exact-identifier-v1", "openalex-slice-v1"))(
+       c.upstreams.map(_.policyVersion)
+     )
+     assertResult(Vector(1, 2, 1))(c.upstreams.map(_.jobCompletionSha256s.size))
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/DblpFieldAssemblySpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/DblpFieldAssemblySpec.scala
+index e48f7e4..b80d599 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/DblpFieldAssemblySpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/DblpFieldAssemblySpec.scala
+@@ -293,23 +293,26 @@ class DblpFieldAssemblySpec extends AnyFunSuite {
+ 
+   // ---- R1 ----------------------------------------------------------------------------------------
+ 
+-  test("R1: inproceedings is the only accepted type") {
+-    assert(outcome(inproceedings("k/1")).isInstanceOf[AcceptedRecord])
+-    assertResult(1L)(counted(inproceedings("k/1"))(DblpCounters.recordType("inproceedings")))
+-  }
+-
+-  test("R1: each named type is UNSUPPORTED_RECORD_TYPE, counted by tag, with its key") {
++  test("R1: the seven publication types are accepted, each counted by tag, recordType the tag") {
+     Vector(
+       "article",
++      "inproceedings",
+       "proceedings",
+       "book",
+       "incollection",
+       "phdthesis",
+-      "mastersthesis",
+-      "www",
+-      "person",
+-      "data"
++      "mastersthesis"
+     ).foreach { tag =>
++      val xml = record(tag, "k/1", "<title>A Valid Title</title>")
++      val done = accepted(xml)
++      assertResult(Some(tag), tag)(done.work.recordType)
++      assertResult(1L, tag)(counted(xml)(DblpCounters.recordType(tag)))
++      assertResult(1L, tag)(counted(xml)(DblpCounters.Accepted))
++    }
++  }
++
++  test("R1: www, person and data are UNSUPPORTED_RECORD_TYPE, counted by tag, with their key") {
++    Vector("www", "person", "data").foreach { tag =>
+       val xml = record(tag, "k/1", "<title>A Valid Title</title>")
+       val reject = rejected(xml)
+       assertResult(RejectReason.UnsupportedRecordType, tag)(reject.reason)
+@@ -342,7 +345,7 @@ class DblpFieldAssemblySpec extends AnyFunSuite {
+   }
+ 
+   test("R1: an unsupported type is reported as that, even with a body that would fail") {
+-    val reject = rejected(record("article", "k/1", "<title>&nope;</title>"))
++    val reject = rejected(record("www", "k/1", "<title>&nope;</title>"))
+     assertResult(RejectReason.UnsupportedRecordType)(reject.reason)
+   }
+ 
+@@ -548,7 +551,7 @@ class DblpFieldAssemblySpec extends AnyFunSuite {
+       inproceedings("n/1", links("https://example.invalid/x")),
+       inproceedings("n/2"),
+       inproceedings("r/1", "<title>T</title><ee>a b</ee>"),
+-      record("article", "r/2", links("https://doi.org/10.1/a")),
++      record("www", "r/2", links("https://doi.org/10.1/a")),
+       "<title>not a record type</title>"
+     )
+     val all = outcomes(utf8(doc(records.mkString("\n"))))
+@@ -579,7 +582,7 @@ class DblpFieldAssemblySpec extends AnyFunSuite {
+       assertResult("k/1")(p.sources.head.recordId)
+       assertResult(None)(p.sourcesPointer)
+       assertResult(runId)(p.runId)
+-      assertResult(Some("dblp-slice-v1"))(p.policyVersion)
++      assertResult(Some("dblp-slice-v2"))(p.policyVersion)
+       assertResult(None)(p.modelVersion)
+       assertResult(None)(p.promptVersion)
+     }
+@@ -592,7 +595,7 @@ class DblpFieldAssemblySpec extends AnyFunSuite {
+     assertResult(Vector.empty)(provenance.sources)
+     assertResult(Some("works-by-venueId:" + venue.get.venueId.value))(provenance.sourcesPointer)
+     assertResult(runId)(provenance.runId)
+-    assertResult(Some("dblp-slice-v1"))(provenance.policyVersion)
++    assertResult(Some("dblp-slice-v2"))(provenance.policyVersion)
+   }
+ 
+   test("a venue line does not depend on which work it came from") {
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/DblpSampleInputsSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/DblpSampleInputsSpec.scala
+index c85c2d9..dec6d69 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/DblpSampleInputsSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/DblpSampleInputsSpec.scala
+@@ -72,31 +72,31 @@ class DblpSampleInputsSpec extends AnyFunSuite {
+     assert(mentions.forall(_.homonymSuffix.isEmpty))
+   }
+ 
+-  test("the fixture gives 4 accepted, 2 UNSUPPORTED_RECORD_TYPE, 8 mentions, no DOI") {
++  test("the fixture gives 6 accepted, no reject, 12 mentions, no DOI (dblp-slice-v2)") {
+     val bytes = repositoryBytes(fixturePath)
+     val all = outcomes(bytes)
+     val tally = totals(all)
+     assertResult(6L)(tally(DblpCounters.Input))
+-    assertResult(4L)(tally(DblpCounters.Accepted))
+-    assertResult(2L)(tally(DblpCounters.Rejected))
+-    assertResult(2L)(tally(DblpCounters.reject(RejectReason.UnsupportedRecordType)))
++    assertResult(6L)(tally(DblpCounters.Accepted))
++    assertResult(0L)(tally(DblpCounters.Rejected))
++    assertResult(0L)(tally(DblpCounters.reject(RejectReason.UnsupportedRecordType)))
+     assertResult(2L)(tally(DblpCounters.recordType("article")))
+     assertResult(4L)(tally(DblpCounters.recordType("inproceedings")))
+-    assertResult(8L)(tally(DblpCounters.Mentions))
++    assertResult(12L)(tally(DblpCounters.Mentions))
+     assertResult(0L)(tally(DblpCounters.DoiPopulated))
+-    assertResult(4L)(tally(DblpCounters.DoiNotShaped))
++    assertResult(6L)(tally(DblpCounters.DoiNotShaped))
+     assertAccounting(tally)
+   }
+ 
+-  test("the fixture's rejects name their record, offset and type") {
+-    val rejects = outcomes(repositoryBytes(fixturePath)).collect { case RejectedRecord(reject, _) =>
+-      reject
++  test("the fixture's two articles are accepted works with no venue, recordType article") {
++    val articles = outcomes(repositoryBytes(fixturePath)).collect {
++      case AcceptedRecord(work, venue, _) if work.recordType.contains("article") => (work, venue)
+     }
+-    assertResult(Vector(Some("fixture/synthetic/work-0002"), Some("fixture/synthetic/work-0005")))(
+-      rejects.map(_.key)
++    assertResult(Vector("fixture/synthetic/work-0002", "fixture/synthetic/work-0005"))(
++      articles.map(_._1.sourceRecordId)
+     )
+-    assert(rejects.forall(_.tag.contains("article")), rejects)
+-    assert(rejects.forall(_.offset > 0L), rejects)
++    assert(articles.forall { case (w, v) => w.venueId.isEmpty && v.isEmpty }, articles)
++    assertResult(Vector(2, 2))(articles.map(_._1.authors.size))
+   }
+ 
+   test("an unmapped child is counted on the fixture, not lost") {
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/ExternalReferenceSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/ExternalReferenceSpec.scala
+index b2b2663..f4fe2da 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/ExternalReferenceSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/ExternalReferenceSpec.scala
+@@ -125,7 +125,7 @@ class ExternalReferenceSpec extends AnyFunSuite {
+   }
+ 
+   test("a record-level DOCTYPE on an unsupported type is still FORBIDDEN_DOCTYPE") {
+-    val reject = rejected(record("article", "a/1", """<!DOCTYPE x [<!ENTITY y "z">]>"""))
++    val reject = rejected(record("www", "a/1", """<!DOCTYPE x [<!ENTITY y "z">]>"""))
+     assertResult(RejectReason.ForbiddenDoctype)(reject.reason)
+     assertUntouched()
+   }
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/IdentifierFinalizationSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/IdentifierFinalizationSpec.scala
+index 3803b1d..7d8657c 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/IdentifierFinalizationSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/IdentifierFinalizationSpec.scala
+@@ -136,7 +136,10 @@ class IdentifierFinalizationSpec extends AnyFunSuite {
+     assertResult(Vector(UpstreamRole.DblpExtract, UpstreamRole.SourceNormalize))(
+       c.upstreams.map(_.role)
+     )
+-    assertResult(Vector("dblp-slice-v1", "openalex-slice-v1"))(c.upstreams.map(_.policyVersion))
++    // The DBLP label is the one the pre-scan observed in the upstream, here dblp-slice-v2.
++    assertResult(Vector("dblp-slice-v2", "openalex-slice-v1"))(c.upstreams.map(_.policyVersion))
++    val written = new String(Files.readAllBytes(r.runDir.resolve("run-manifest.json")), "UTF-8")
++    assert(written.contains("\"policyVersion\":\"dblp-slice-v2\""), written)
+     assertResult(Vector("SYNTHETIC", "SYNTHETIC"))(c.upstreams.map(_.evidenceClass))
+     assertResult(Vector(dblp.runId.value, openAlex.runId.value))(c.upstreams.map(_.runId))
+     assertResult(0L)(c.emittedPairs)
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/IdentifierObservationSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/IdentifierObservationSpec.scala
+index 9f012c3..ff27b63 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/IdentifierObservationSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/IdentifierObservationSpec.scala
+@@ -23,14 +23,15 @@ class IdentifierObservationSpec extends AnyFunSuite {
+ 
+   private val identifierRun = new RunIdAllocator().allocate()
+ 
+-  private def dblpContext(max: Int = 25000) =
++  private def dblpContext(max: Int = 25000, policy: String = "dblp-slice-v2") =
+     UpstreamContext(
+       UpstreamRole.DblpExtract,
+       SourceType.Dblp,
+       snapshot,
+       dblpRunId,
+       identifierRun,
+-      max
++      max,
++      policy
+     )
+ 
+   private val sourceRunId = DblpTestSupport.runId
+@@ -42,7 +43,8 @@ class IdentifierObservationSpec extends AnyFunSuite {
+       snapshot,
+       sourceRunId,
+       identifierRun,
+-      max
++      max,
++      "openalex-slice-v1"
+     )
+ 
+   private def work(xml: String): WorkRecord = DblpTestSupport.accepted(xml).work
+@@ -142,7 +144,7 @@ class IdentifierObservationSpec extends AnyFunSuite {
+     assertResult(w.workId.value)(out.observations.head.subjectId)
+     assertResult(w.authors.head.mentionId.value)(out.observations(1).subjectId)
+     assert(out.observations.forall(_.originRunId == dblpRunId))
+-    assert(out.observations.forall(_.originPolicyVersion == "dblp-slice-v1"))
++    assert(out.observations.forall(_.originPolicyVersion == "dblp-slice-v2"))
+     assert(out.observations.forall(_.provenance.runId == identifierRun))
+     assert(out.observations.forall(_.provenance.policyVersion.contains("exact-identifier-v1")))
+     val t = out.tally
+@@ -197,7 +199,8 @@ class IdentifierObservationSpec extends AnyFunSuite {
+     val all = works.map(w => observed(IdentifierObservations.dblpWork(line(w), dblpContext())))
+     assert(all.forall(_.observations.isEmpty))
+     val t = all.foldLeft(CounterTally.empty)(_ merge _.tally)
+-    assertResult(3L)(t(IdentifierCounters.notNormalized(IdentifierNamespace.Orcid)))
++    // dblp-slice-v2 accepts the fixture's articles: work-0002 adds two more orcid attributes.
++    assertResult(5L)(t(IdentifierCounters.notNormalized(IdentifierNamespace.Orcid)))
+     assertResult(works.size.toLong)(t(IdentifierCounters.MissingKey))
+   }
+ 
+@@ -238,16 +241,43 @@ class IdentifierObservationSpec extends AnyFunSuite {
+     val w = work(dblpWork("conf/x/7", Vector("A A" -> Some(o1)), Vector()))
+     assertResult(IntegrityReason.UnsupportedUpstreamPolicy)(
+       reason(
+-        IdentifierObservations.dblpWork(line(rebuild(w, policy = "dblp-slice-v2")), dblpContext())
++        IdentifierObservations.dblpWork(line(rebuild(w, policy = "dblp-slice-v9")), dblpContext())
+       )
+     )
+-    val mentionOnly = rebuild(w, mentionPolicy = "dblp-slice-v2")
+-    assertResult(Some("dblp-slice-v1"))(mentionOnly.provenance.policyVersion)
++    val mentionOnly = rebuild(w, mentionPolicy = "dblp-slice-v9")
++    assertResult(Some("dblp-slice-v2"))(mentionOnly.provenance.policyVersion)
+     assertResult(IntegrityReason.UnsupportedUpstreamPolicy)(
+       reason(IdentifierObservations.dblpWork(line(mentionOnly), dblpContext()))
+     )
+   }
+ 
++  test("the record check is set membership AND equality with the run's observed label") {
++    val w = work(dblpWork("conf/x/7b", Vector("A A" -> Some(o1)), Vector()))
++    val v1 = rebuild(w, policy = "dblp-slice-v1")
++    assert(
++      observed(
++        IdentifierObservations.dblpWork(line(v1), dblpContext(policy = "dblp-slice-v1"))
++      ).observations.nonEmpty
++    )
++    assertResult(
++      IntegrityReason.UnsupportedUpstreamPolicy,
++      "v1 is accepted, but is not the run's v2"
++    )(
++      reason(IdentifierObservations.dblpWork(line(v1), dblpContext()))
++    )
++    assertResult(IntegrityReason.UnsupportedUpstreamPolicy, "v2 is not the run's v1")(
++      reason(IdentifierObservations.dblpWork(line(w), dblpContext(policy = "dblp-slice-v1")))
++    )
++    assertResult(IntegrityReason.UnsupportedUpstreamPolicy, "a label outside the set never passes")(
++      reason(
++        IdentifierObservations.dblpWork(
++          line(rebuild(w, policy = "dblp-slice-v9")),
++          dblpContext(policy = "dblp-slice-v9")
++        )
++      )
++    )
++  }
++
+   test("another run, snapshot or source is FAILED UPSTREAM_SOURCE_MISMATCH") {
+     val w = work(dblpWork("conf/x/8", Vector("A A" -> None), Vector()))
+     val other = new RunIdAllocator().allocate()
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/LocalPipelineRunner.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/LocalPipelineRunner.scala
+index 8264892..a377796 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/LocalPipelineRunner.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/LocalPipelineRunner.scala
+@@ -202,8 +202,9 @@ object LocalPipelineChild {
+ /** A supervised local run. Usage, with the Test class path on `-cp`:
+   *
+   * `java -cp <path> scholarchain.hadoop.LocalPipelineRunner --input <file> --evidence-class
+-  * REAL_RESERIALIZED|SYNTHETIC --snapshot <label> --base-commit <sha> --tree-statement <text>
+-  * --run-root <under modules/hadoop/target> --log-dir <under modules/hadoop/target>`
++  * REAL_RESERIALIZED|SYNTHETIC|REAL_RAW_EXTRACT --snapshot <label> --base-commit <sha>
++  * --tree-statement <text> --run-root <under modules/hadoop/target> --log-dir <under
++  * modules/hadoop/target>`
+   *
+   * It prints the child's output and what the parent observed, then exits with the child's code. A
+   * child ended by the process limit gives 7, and a termination that cannot be confirmed gives 8.
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/LocalRunSupervisorSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/LocalRunSupervisorSpec.scala
+index 24b6592..d01288e 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/LocalRunSupervisorSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/LocalRunSupervisorSpec.scala
+@@ -234,7 +234,8 @@ class LocalRunSupervisorSpec extends AnyFunSuite {
+     )
+     assertResult(Some(0))(run.exitCode)
+     assert(stdout.contains("outcome=SUCCEEDED"), stdout)
+-    assert(stdout.contains("pair.budget=5"), stdout)
++    // dblp-slice-v2 accepts the fixture's two articles, so the pair budget is 7 (24 A-5).
++    assert(stdout.contains("pair.budget=7"), stdout)
+     val runDir =
+       LocalRunSupervisor.runDirOf(parsed.runRoot, parsed.snapshot, parsed.runId.value)
+     assert(Files.isDirectory(runDir.resolve(DblpPipeline.JvmTmpDirName)))
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineJobsSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineJobsSpec.scala
+index 559a196..c93b638 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineJobsSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineJobsSpec.scala
+@@ -65,16 +65,18 @@ class PipelineJobsSpec extends AnyFunSuite {
+     val root = freshRoot("fixture")
+     val result = DblpPipeline.run(params(root, repositoryRoot.resolve(fixture)))
+     assertSucceeded(result)
++    // dblp-slice-v2: the two articles are accepted, so no record is rejected.
+     assertResult(6L)(counter(result, JobNames.Extract, DblpCounters.Input))
+-    assertResult(4L)(counter(result, JobNames.Extract, DblpCounters.Accepted))
+-    assertResult(2L)(counter(result, JobNames.Extract, DblpCounters.Rejected))
+-    assertResult(2L)(
++    assertResult(6L)(counter(result, JobNames.Extract, DblpCounters.Accepted))
++    assertResult(0L)(counter(result, JobNames.Extract, DblpCounters.Rejected))
++    assertResult(0L)(
+       counter(result, JobNames.Extract, DblpCounters.reject(RejectReason.UnsupportedRecordType))
+     )
+-    assertResult(8L)(counter(result, JobNames.Extract, DblpCounters.Mentions))
++    assertResult(2L)(counter(result, JobNames.Extract, DblpCounters.recordType("article")))
++    assertResult(12L)(counter(result, JobNames.Extract, DblpCounters.Mentions))
+     assertResult(0L)(counter(result, JobNames.Extract, DblpCounters.DoiPopulated))
+-    assertResult(5L)(counter(result, JobNames.Pairs, DblpCounters.EmittedPair))
+-    assertResult(2)(lines(result, JobNames.Extract, "rejects").size)
++    assertResult(7L)(counter(result, JobNames.Pairs, DblpCounters.EmittedPair))
++    assertResult(0)(lines(result, JobNames.Extract, "rejects").size)
+   }
+ 
+   test("every output line reads back through its contract, and holds no path") {
+@@ -110,7 +112,7 @@ class PipelineJobsSpec extends AnyFunSuite {
+     val team = PublicationTeam.read(lines(result, JobNames.Team, "teams").head).toOption.get
+     assertResult(JobNames.Team)(team.provenance.producer)
+     assertResult(run)(team.provenance.runId)
+-    assertResult(Some("dblp-slice-v1"))(team.provenance.policyVersion)
++    assertResult(Some("dblp-slice-v2"))(team.provenance.policyVersion)
+     assertResult(1)(team.provenance.sources.size)
+     val pair =
+       CoauthorPairCandidate.read(lines(result, JobNames.Pairs, "pairs").head).toOption.get
+@@ -220,7 +222,7 @@ class PipelineJobsSpec extends AnyFunSuite {
+ 
+   test("rejects reach the rejects output, sorted by their key, and count once") {
+     val records = Vector(
+-      """<article key="r/1"><title>T</title></article>""",
++      """<www key="r/1"><title>T</title></www>""",
+       "<mystery/>",
+       inproceedings("r/2", "<title>a &nope;</title>"),
+       "<inproceedings><title>T</title></inproceedings>",
+@@ -450,7 +452,7 @@ class PipelineJobsSpec extends AnyFunSuite {
+       "entityTableDigest",
+       "\"maxPairsTotal\":1000000",
+       "text-normalization-v1",
+-      "dblp-slice-v1",
++      "dblp-slice-v2",
+       baseCommit,
+       treeStatement
+     ).foreach(expected => assert(manifest.contains(expected), expected))
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/PostCommitWithdrawalSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/PostCommitWithdrawalSpec.scala
+index eec8849..37f3c01 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/PostCommitWithdrawalSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/PostCommitWithdrawalSpec.scala
+@@ -165,6 +165,55 @@ class PostCommitWithdrawalSpec extends AnyFunSuite {
+     assert(r.detail.contains("run-outcome.json could not be written"), r.detail)
+   }
+ 
++  // F7 (the source protocol's G6): a run-completion.json that this run did not commit, placed at
++  // the final name before the commit. The commit refuses to replace it, and the result reports what
++  // the pair gate does with the foreign file. The seam places it after the staging, with no race.
++  private val stagedName = "_" + PublicationLayout.RunCompletionFile + ".tmp"
++
++  private def foreignBeforeCommit(label: String)(place: Path => Unit): PipelineResult =
++    runDocument(
++      label,
++      doc(inproceedings("p/1", "<author>A</author><author>B</author><title>T</title>")),
++      seams = PipelineSeams.production.copy(beforeFinalSample = place)
++    )
++
++  private def pairsOf(r: PipelineResult) =
++    PublicationGate.openPairs(localFileSystem, hadoopPath(r.runDir), r.runId, snapshot)
++
++  test("F7: a valid run completion this run did not commit is reported as accepted by the gate") {
++    val r = foreignBeforeCommit("f7-valid") { dir =>
++      Files.copy(dir.resolve(stagedName), dir.resolve(PublicationLayout.RunCompletionFile))
++      ()
++    }
++    assertResult(RunOutcome.Failed, r.detail)(r.outcome)
++    assertResult(DblpPipeline.StagedState)(r.runCompletion)
++    assert(r.pairsPublished, "the gate accepts the foreign completion, and the result says so")
++    assert(r.detail.contains("a run-completion.json that this run did not commit"), r.detail)
++    assert(r.detail.contains("the pair gate accepts it"), r.detail)
++    assert(pairsOf(r).isRight)
++    assert(Files.exists(r.runDir.resolve(stagedName)), "nothing is deleted")
++    assert(!Files.exists(r.runDir.resolve(revokedName)), "a foreign file is never withdrawn")
++    val outcome =
++      new String(Files.readAllBytes(r.runDir.resolve(DblpPipeline.RunOutcomeFile)), "UTF-8")
++    assert(outcome.contains("\"pairsPublished\":true"), outcome)
++  }
++
++  test("F7: an invalid run completion this run did not commit is reported as refused by the gate") {
++    val r = foreignBeforeCommit("f7-invalid") { dir =>
++      Files.write(dir.resolve(PublicationLayout.RunCompletionFile), utf8("{}"))
++      ()
++    }
++    assertResult(RunOutcome.Failed, r.detail)(r.outcome)
++    assertResult(DblpPipeline.StagedState)(r.runCompletion)
++    assert(!r.pairsPublished)
++    assert(r.detail.contains("the pair gate refuses it"), r.detail)
++    assert(pairsOf(r).isLeft)
++    assertResult("{}")(
++      new String(Files.readAllBytes(r.runDir.resolve(PublicationLayout.RunCompletionFile)), "UTF-8")
++    )
++    assert(Files.exists(r.runDir.resolve(stagedName)))
++  }
++
+   test("control: a successful run commits, reports COMMITTED, and publishes as before") {
+     val f = faulted("control")((_, _) => ())
+     val r = f.run
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/PublicationGateSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/PublicationGateSpec.scala
+index c464ec3..90fb669 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/PublicationGateSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/PublicationGateSpec.scala
+@@ -71,7 +71,8 @@ class PublicationGateSpec extends AnyFunSuite {
+ 
+   test("a published output lists its files by named output") {
+     val output = open(copy("listing")).toOption.get
+-    assertResult(1)(output.paths(ExtractOutputs.Rejects).size)
++    // dblp-slice-v2 accepts the fixture's two articles, so it has no rejects part.
++    assertResult(0)(output.paths(ExtractOutputs.Rejects).size)
+     assert(output.paths(ExtractOutputs.Works).forall(_.toString.contains("/works/part-r-")))
+     assertResult(Vector.empty)(output.paths(ExtractOutputs.Conflicts))
+   }
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/RejectRecordSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/RejectRecordSpec.scala
+index 9971536..805b6a6 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/RejectRecordSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/RejectRecordSpec.scala
+@@ -100,7 +100,7 @@ class RejectRecordSpec extends AnyFunSuite {
+     val bytes = utf8(
+       doc(
+         Vector(
+-          """<article key="a/1"><title>T</title></article>""",
++          """<www key="a/1"><title>T</title></www>""",
+           "<mystery/>",
+           """<inproceedings key="a/2"><title>a &amp;&nope;</title></inproceedings>""",
+           """<inproceedings><title>T</title></inproceedings>""",
+@@ -125,7 +125,7 @@ class RejectRecordSpec extends AnyFunSuite {
+   }
+ 
+   test("a reject's fields come from the record") {
+-    val text = """<article key="a/1"><title>T</title></article>"""
++    val text = """<www key="a/1"><title>T</title></www>"""
+     val all = outcomes(utf8("<dblp>" + text + "</dblp>"))
+     val reject = firstReject(all)
+     val tally = all.head.tally
+@@ -139,7 +139,7 @@ class RejectRecordSpec extends AnyFunSuite {
+     assertResult(text.length.toLong)(reject.byteLength)
+     assertResult(IdHash.textHash(text))(reject.sha256)
+     assertResult(text)(reject.excerpt)
+-    assertResult(Some("article"))(reject.tag)
++    assertResult(Some("www"))(reject.tag)
+     assertResult(Some("a/1"))(reject.key)
+     assertResult(1L)(tally(DblpCounters.Input))
+     assertResult(1L)(tally(DblpCounters.Rejected))

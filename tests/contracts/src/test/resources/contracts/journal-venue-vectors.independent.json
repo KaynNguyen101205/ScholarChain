@@ -1,0 +1,295 @@
+{
+ "generator": "tests/contracts/tools/gen_journal_venue_vectors.py",
+ "workOrder": "4F-T2",
+ "buildVariant": "contractTests (Scala 3) against core only",
+ "function": "scholarchain.domain.StableIds.venueIdFromJournalName",
+ "framing": "preimage = field(tag) field(\"v1\") field(source.wire) field(normalizedName); field(s) = <utf8 length>:<utf8>, ; id = \"scv1:\" + first 32 hex of sha256(preimage)",
+ "journalTag": "scholarchain.venue-journal",
+ "booktitleTag": "scholarchain.venue",
+ "sourceWires": {
+  "Dblp": "DBLP",
+  "OpenAlex": "OPENALEX"
+ },
+ "synthetic": true,
+ "booktitleReference": {
+  "file": "id-vectors.independent.json",
+  "name": "venue-name",
+  "inputs": {
+   "source": "DBLP",
+   "normalizedName": "contract conference"
+  },
+  "id": "scv1:b0129262a0b0ad64ed3a7be191ad0049"
+ },
+ "vectors": [
+  {
+   "name": "journal-plain-dblp",
+   "purpose": "plain",
+   "inputs": {
+    "source": "DBLP",
+    "normalizedName": "journal of contract studies"
+   },
+   "normalizedNameUtf8Hex": "6a6f75726e616c206f6620636f6e74726163742073747564696573",
+   "tag": "scholarchain.venue-journal",
+   "fields": [
+    "DBLP",
+    "journal of contract studies"
+   ],
+   "preimageHex": "32363a7363686f6c6172636861696e2e76656e75652d6a6f75726e616c2c323a76312c343a44424c502c32373a6a6f75726e616c206f6620636f6e747261637420737475646965732c",
+   "sha256": "bc60dbced5b755c18364de55b8757b793af59ce1f3b8a5bc50532803ba9e5be5",
+   "id": "scv1:bc60dbced5b755c18364de55b8757b79"
+  },
+  {
+   "name": "journal-plain-openalex",
+   "purpose": "source-differs",
+   "inputs": {
+    "source": "OPENALEX",
+    "normalizedName": "journal of contract studies"
+   },
+   "normalizedNameUtf8Hex": "6a6f75726e616c206f6620636f6e74726163742073747564696573",
+   "tag": "scholarchain.venue-journal",
+   "fields": [
+    "OPENALEX",
+    "journal of contract studies"
+   ],
+   "preimageHex": "32363a7363686f6c6172636861696e2e76656e75652d6a6f75726e616c2c323a76312c383a4f50454e414c45582c32373a6a6f75726e616c206f6620636f6e747261637420737475646965732c",
+   "sha256": "90476a32a7c190fb20d5bf260f0298b8c19010248e54a248e852f3d62d7a0737",
+   "id": "scv1:90476a32a7c190fb20d5bf260f0298b8"
+  },
+  {
+   "name": "journal-collision-probe-booktitle-inputs",
+   "purpose": "collision-probe",
+   "inputs": {
+    "source": "DBLP",
+    "normalizedName": "contract conference"
+   },
+   "normalizedNameUtf8Hex": "636f6e747261637420636f6e666572656e6365",
+   "tag": "scholarchain.venue-journal",
+   "fields": [
+    "DBLP",
+    "contract conference"
+   ],
+   "preimageHex": "32363a7363686f6c6172636861696e2e76656e75652d6a6f75726e616c2c323a76312c343a44424c502c31393a636f6e747261637420636f6e666572656e63652c",
+   "sha256": "f4deb069e4339b44fa73a4d9f456644254b54e15cd318eb0a8cfa037f6e00bdc",
+   "id": "scv1:f4deb069e4339b44fa73a4d9f4566442"
+  },
+  {
+   "name": "journal-multibyte-openalex",
+   "purpose": "multibyte",
+   "inputs": {
+    "source": "OPENALEX",
+    "normalizedName": "t\u1ea1p ch\u00ed khoa h\u1ecdc \u5b66\u5831 \ud83d\ude00"
+   },
+   "normalizedNameUtf8Hex": "74e1baa170206368c3ad206b686f612068e1bb8d6320e5ada6e5a0b120f09f9880",
+   "tag": "scholarchain.venue-journal",
+   "fields": [
+    "OPENALEX",
+    "t\u1ea1p ch\u00ed khoa h\u1ecdc \u5b66\u5831 \ud83d\ude00"
+   ],
+   "preimageHex": "32363a7363686f6c6172636861696e2e76656e75652d6a6f75726e616c2c323a76312c383a4f50454e414c45582c33333a74e1baa170206368c3ad206b686f612068e1bb8d6320e5ada6e5a0b120f09f98802c",
+   "sha256": "7187d27bfd18972056a554b84fabd366d954e2f00944411af2555a2a6f816064",
+   "id": "scv1:7187d27bfd18972056a554b84fabd366"
+  },
+  {
+   "name": "journal-framing-colon-comma",
+   "purpose": "framing",
+   "inputs": {
+    "source": "DBLP",
+    "normalizedName": "acta: series a, part 2:3,"
+   },
+   "normalizedNameUtf8Hex": "616374613a2073657269657320612c207061727420323a332c",
+   "tag": "scholarchain.venue-journal",
+   "fields": [
+    "DBLP",
+    "acta: series a, part 2:3,"
+   ],
+   "preimageHex": "32363a7363686f6c6172636861696e2e76656e75652d6a6f75726e616c2c323a76312c343a44424c502c32353a616374613a2073657269657320612c207061727420323a332c2c",
+   "sha256": "5b6e5f525835f77ffe7abfdb70ff0dac92b640de4f0d97105e3e801a5a757f75",
+   "id": "scv1:5b6e5f525835f77ffe7abfdb70ff0dac"
+  },
+  {
+   "name": "journal-framing-embedded-fields",
+   "purpose": "framing",
+   "inputs": {
+    "source": "DBLP",
+    "normalizedName": "2:v1,4:DBLP,1:x,"
+   },
+   "normalizedNameUtf8Hex": "323a76312c343a44424c502c313a782c",
+   "tag": "scholarchain.venue-journal",
+   "fields": [
+    "DBLP",
+    "2:v1,4:DBLP,1:x,"
+   ],
+   "preimageHex": "32363a7363686f6c6172636861696e2e76656e75652d6a6f75726e616c2c323a76312c343a44424c502c31363a323a76312c343a44424c502c313a782c2c",
+   "sha256": "551b893253a7a4269fbd186f29d909350ea96def9eca82d47acd48b31e53fd0f",
+   "id": "scv1:551b893253a7a4269fbd186f29d90935"
+  },
+  {
+   "name": "journal-case-not-folded",
+   "purpose": "case",
+   "inputs": {
+    "source": "DBLP",
+    "normalizedName": "Journal Of Contract Studies"
+   },
+   "normalizedNameUtf8Hex": "4a6f75726e616c204f6620436f6e74726163742053747564696573",
+   "tag": "scholarchain.venue-journal",
+   "fields": [
+    "DBLP",
+    "Journal Of Contract Studies"
+   ],
+   "preimageHex": "32363a7363686f6c6172636861696e2e76656e75652d6a6f75726e616c2c323a76312c343a44424c502c32373a4a6f75726e616c204f6620436f6e747261637420537475646965732c",
+   "sha256": "f89894eb707a087311b64ef190609807ccf53d325f05e5ef3012fe6ea1f28dcd",
+   "id": "scv1:f89894eb707a087311b64ef190609807"
+  },
+  {
+   "name": "journal-padding-hashed-as-given",
+   "purpose": "as-given",
+   "inputs": {
+    "source": "DBLP",
+    "normalizedName": " journal of contract studies "
+   },
+   "normalizedNameUtf8Hex": "206a6f75726e616c206f6620636f6e7472616374207374756469657320",
+   "tag": "scholarchain.venue-journal",
+   "fields": [
+    "DBLP",
+    " journal of contract studies "
+   ],
+   "preimageHex": "32363a7363686f6c6172636861696e2e76656e75652d6a6f75726e616c2c323a76312c343a44424c502c32393a206a6f75726e616c206f6620636f6e74726163742073747564696573202c",
+   "sha256": "f189f60d70633ee9df540e1bd3690f2f649c05a4bc9a6e2f685e061f966d63c9",
+   "id": "scv1:f189f60d70633ee9df540e1bd3690f2f"
+  }
+ ],
+ "lefts": [
+  {
+   "name": "null-dblp",
+   "source": "DBLP",
+   "units": null,
+   "path": "normalizedName"
+  },
+  {
+   "name": "empty-dblp",
+   "source": "DBLP",
+   "units": "",
+   "path": "normalizedName"
+  },
+  {
+   "name": "space-dblp",
+   "source": "DBLP",
+   "units": "0020",
+   "path": "normalizedName"
+  },
+  {
+   "name": "tab-dblp",
+   "source": "DBLP",
+   "units": "0009",
+   "path": "normalizedName"
+  },
+  {
+   "name": "newline-dblp",
+   "source": "DBLP",
+   "units": "000a",
+   "path": "normalizedName"
+  },
+  {
+   "name": "mixed-ascii-whitespace-dblp",
+   "source": "DBLP",
+   "units": "0020 0009 000d 000a 0020",
+   "path": "normalizedName"
+  },
+  {
+   "name": "lone-high-surrogate-dblp",
+   "source": "DBLP",
+   "units": "d800",
+   "path": "normalizedName"
+  },
+  {
+   "name": "lone-low-surrogate-dblp",
+   "source": "DBLP",
+   "units": "dc00",
+   "path": "normalizedName"
+  },
+  {
+   "name": "high-surrogate-inside-name-dblp",
+   "source": "DBLP",
+   "units": "006a 006f 0075 0072 006e 0061 006c 0020 dbff 0020 006f 0066 0020 0063 006f 006e 0074 0072 0061 0063 0074 0073",
+   "path": "normalizedName"
+  },
+  {
+   "name": "low-surrogate-at-end-dblp",
+   "source": "DBLP",
+   "units": "006a 006f 0075 0072 006e 0061 006c 0020 006f 0066 0020 0063 006f 006e 0074 0072 0061 0063 0074 0073 dfff",
+   "path": "normalizedName"
+  },
+  {
+   "name": "reversed-surrogate-pair-dblp",
+   "source": "DBLP",
+   "units": "dc00 d800",
+   "path": "normalizedName"
+  },
+  {
+   "name": "null-openalex",
+   "source": "OPENALEX",
+   "units": null,
+   "path": "normalizedName"
+  },
+  {
+   "name": "empty-openalex",
+   "source": "OPENALEX",
+   "units": "",
+   "path": "normalizedName"
+  },
+  {
+   "name": "space-openalex",
+   "source": "OPENALEX",
+   "units": "0020",
+   "path": "normalizedName"
+  },
+  {
+   "name": "tab-openalex",
+   "source": "OPENALEX",
+   "units": "0009",
+   "path": "normalizedName"
+  },
+  {
+   "name": "newline-openalex",
+   "source": "OPENALEX",
+   "units": "000a",
+   "path": "normalizedName"
+  },
+  {
+   "name": "mixed-ascii-whitespace-openalex",
+   "source": "OPENALEX",
+   "units": "0020 0009 000d 000a 0020",
+   "path": "normalizedName"
+  },
+  {
+   "name": "lone-high-surrogate-openalex",
+   "source": "OPENALEX",
+   "units": "d800",
+   "path": "normalizedName"
+  },
+  {
+   "name": "lone-low-surrogate-openalex",
+   "source": "OPENALEX",
+   "units": "dc00",
+   "path": "normalizedName"
+  },
+  {
+   "name": "high-surrogate-inside-name-openalex",
+   "source": "OPENALEX",
+   "units": "006a 006f 0075 0072 006e 0061 006c 0020 dbff 0020 006f 0066 0020 0063 006f 006e 0074 0072 0061 0063 0074 0073",
+   "path": "normalizedName"
+  },
+  {
+   "name": "low-surrogate-at-end-openalex",
+   "source": "OPENALEX",
+   "units": "006a 006f 0075 0072 006e 0061 006c 0020 006f 0066 0020 0063 006f 006e 0074 0072 0061 0063 0074 0073 dfff",
+   "path": "normalizedName"
+  },
+  {
+   "name": "reversed-surrogate-pair-openalex",
+   "source": "OPENALEX",
+   "units": "dc00 d800",
+   "path": "normalizedName"
+  }
+ ]
+}

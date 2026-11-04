@@ -5,7 +5,8 @@
 Run from the repository root as:
 
     python3 -I -B tests/adversarial/hadoop/tools/expected_identifier_demo.py \
-        [--dblp-snapshot L] [--source-snapshot L] [--identifier-snapshot L] [--check]
+        [--dblp-snapshot L] [--source-snapshot L] [--identifier-snapshot L] [--dblp-policy P]
+        [--check]
 
 Never import this file; -B keeps the interpreter from writing __pycache__. Standard library only
 (hashlib, json, os, re, sys, unicodedata, xml.etree.ElementTree). It reads
@@ -33,6 +34,11 @@ placeholders <ID_RUN>, <DBLP_RUN> and <SOURCE_RUN>, which a comparison substitut
 
 With --check the script regenerates the default document in memory and exits 1 if the committed
 file differs.
+
+--dblp-policy P (work order 4F-TEST-4, phase-4f 24 A-11) sets the J01 label that the DBLP
+observations carry as originPolicyVersion; the default is DBLP_POLICY, the frozen v2 label of
+phase-4f 22 s4. Any other value counts as a non-default label: the document goes to stdout, and
+--check refuses it. With --dblp-policy dblp-slice-v1 the output is the pre-4F document.
 """
 import hashlib
 import json
@@ -56,7 +62,7 @@ SOURCE_RUN = "<SOURCE_RUN>"
 J03 = "ExactIdentifierIndexJob"
 J04 = "ExactIdentifierJoinJob"
 EXACT_POLICY = "exact-identifier-v1"
-DBLP_POLICY = "dblp-slice-v1"
+DBLP_POLICY = "dblp-slice-v2"
 OA_POLICY = "openalex-slice-v1"
 INDEXABLE = ["doi", "openalex-work", "orcid", "openalex-author"]
 NAMESPACES = ["doi", "openalex-work", "mag", "pmid", "pmcid", "openalex-ids-other",
@@ -612,9 +618,12 @@ if __name__ == "__main__":
     dblp_snap = arg("--dblp-snapshot", DEFAULT_DBLP_SNAPSHOT)
     source_snap = arg("--source-snapshot", DEFAULT_SOURCE_SNAPSHOT)
     identifier_snap = arg("--identifier-snapshot", dblp_snap + "__" + source_snap)
+    default_policy = DBLP_POLICY
+    DBLP_POLICY = arg("--dblp-policy", default_policy)
     text = render(dblp_snap, source_snap, identifier_snap)
     defaults = (dblp_snap, source_snap) == (DEFAULT_DBLP_SNAPSHOT, DEFAULT_SOURCE_SNAPSHOT) and \
-        identifier_snap == DEFAULT_DBLP_SNAPSHOT + "__" + DEFAULT_SOURCE_SNAPSHOT
+        identifier_snap == DEFAULT_DBLP_SNAPSHOT + "__" + DEFAULT_SOURCE_SNAPSHOT and \
+        DBLP_POLICY == default_policy
     target = os.path.join(os.getcwd(), OUT)
     if "--check" in sys.argv:
         if not defaults:

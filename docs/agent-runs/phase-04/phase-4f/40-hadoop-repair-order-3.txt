@@ -1,0 +1,30 @@
+WORK ORDER 4F-HADOOP-3-R1 (step 3 repair and evidence-class addition). Owner: hadoop-engineer. Build variant: modules/hadoop,
+Scala 3 against core; no core, core212, Spark or build change. Authority: human order 28; the human evidence-class decision
+and orchestrator rulings R-3a, R-3b, R-3c in docs/agent-runs/phase-04/phase-4f/39; everything in 36 still applies.
+
+1. R-3a: LocalRunSupervisorSpec.scala:237: change the expected pair.budget from 5 to 7 (that one value; a comment
+   line beside it is allowed).
+2. R-3b: JOBS.md :283, :643, :832, :1068 (original numbering): make the F7/F8 status text true; nothing else.
+3. R-3c: add J01 EvidenceClass REAL_RAW_EXTRACT (wire "REAL_RAW_EXTRACT"): verbatim records from the held DBLP dump,
+   the tracked raw subset or an authorized derived re-cut; not representative. In PipelineDriver (EvidenceClass) and
+   the runner's accepted --evidence-class values. Existing classes and their meanings unchanged.
+   - Downstream identifier and candidate accepted evidence classes stay EXACTLY as today. If any gate or driver derives
+     them from EvidenceClass.values (or fromWire), pin it to the explicit existing set in its own (closed-list) file.
+   - Tests: (a) a J01 run over the tracked raw subset (datasets/samples/dblp-raw/dblp-raw-subset-v1.part-01.xml with
+     --declarations datasets/samples/dblp-raw/dblp-2023-06-28.char-entities.dtd) with REAL_RAW_EXTRACT succeeds, its
+     manifest/outcome record the class, and J07/J08 accept it; (b) an identifier run bound to a REAL_RAW_EXTRACT J01
+     run is refused before any write, and a candidate run likewise (or show by test that the identifier refusal makes
+     a candidate binding impossible, with file:line); (c) the evidence-class wire set is pinned.
+   - JOBS.md: wherever J01 evidence classes are listed (:42, :334 and any other enumerating line), plus one sentence:
+     REAL_RAW_EXTRACT runs are not validated as downstream identifier or candidate inputs in 4F.
+Everything else in 36 (independence rule, no tests/** edits, constraints) still applies.
+
+GATES (new unique directories; keep s3/ as it is):
+  G=docs/agent-runs/phase-04/phase-4f/tools/gate-hash.sh; D=modules/hadoop/target/4f/s3-2
+  bash $G $D/hashes s3-focused pre; ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "hadoop/testOnly scholarchain.hadoop.*" > $D/s3-focused.out.txt 2>&1; echo "exit=$?" > $D/s3-focused.exit.txt; bash $G $D/hashes s3-focused post
+  bash $G $D/hashes s3-check pre; ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > $D/s3-check.out.txt 2>&1; echo "exit=$?" > $D/s3-check.exit.txt; bash $G $D/hashes s3-check post
+s3-focused must pass (exit 0). s3-check may fail only in the 12 step-4 adversarial tests listed in 39; report every
+failing test by suite and name.
+
+REPORT: docs/agents.md contract plus the fields of 36, the evidence-class sets before and after (file:line) for every
+gate and driver, and the new test names.

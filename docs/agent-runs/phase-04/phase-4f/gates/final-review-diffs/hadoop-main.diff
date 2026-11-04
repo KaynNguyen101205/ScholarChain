@@ -1,0 +1,1401 @@
+diff --git a/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidateCounters.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidateCounters.scala
+index 2184011..57584f8 100644
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidateCounters.scala
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidateCounters.scala
+@@ -521,6 +521,11 @@ object CandidateJobKeys {
+   def runIdKey(role: CandidateRole): String = Prefix + role.wire + ".run.id"
+   def snapshotKey(role: CandidateRole): String = Prefix + role.wire + ".snapshot"
+ 
++  /** The upstream policy label of the run: the DBLP label the pre-scan observed, or the one label
++    * of the other roles. Tasks check set membership and equality with it.
++    */
++  def policyKey(role: CandidateRole): String = Prefix + role.wire + ".policy"
++
+   private def required(conf: Configuration, key: String): String =
+     Option(conf.get(key)).getOrElse(throw new IllegalStateException("missing job setting " + key))
+ 
+diff --git a/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidatePipeline.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidatePipeline.scala
+index 7907ad2..f29ab4b 100644
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidatePipeline.scala
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidatePipeline.scala
+@@ -551,8 +551,12 @@ object CandidatePipeline {
+         case CandidateRole.Identifier      => job => identifier._2.output(job)
+       }
+ 
+-    def records: Vector[CandidateUpstreamRecord] = Vector(
++    /** The upstream records, each with the policy label `policies` holds for its role: the DBLP
++      * label the pre-scan observed, and the one label of the other two roles.
++      */
++    def records(policies: CandidateRole => String): Vector[CandidateUpstreamRecord] = Vector(
+       record(
++        policies,
+         dblp._1,
+         dblp._2.runCompletionSha256,
+         Vector(dblp._2.output.completionSha256),
+@@ -560,6 +564,7 @@ object CandidatePipeline {
+         dblp._2.evidenceClass
+       ),
+       record(
++        policies,
+         identifier._1,
+         identifier._2.published.completionSha256,
+         identifier._2.jobCompletionSha256s,
+@@ -567,6 +572,7 @@ object CandidatePipeline {
+         identifier._2.evidenceClass
+       ),
+       record(
++        policies,
+         source._1,
+         source._2.runCompletionSha256,
+         Vector(source._2.output.completionSha256),
+@@ -576,6 +582,7 @@ object CandidatePipeline {
+     )
+ 
+     private def record(
++        policies: CandidateRole => String,
+         u: CandidateUpstreamRun,
+         run: String,
+         jobs: Vector[String],
+@@ -590,7 +597,7 @@ object CandidatePipeline {
+         run,
+         jobs,
+         outcome,
+-        CandidateUpstreams.policy(u.role),
++        policies(u.role),
+         evidence
+       )
+   }
+@@ -627,6 +634,18 @@ object CandidatePipeline {
+     private var killStates = Vector.empty[KillState]
+     private var bound: Bound = null
+     private var scanned = Vector.empty[Scanned]
++    private var observedDblpPolicy: Option[String] = None
++
++    // The policy label of each role: the DBLP label the pre-scan observed (4F `22` §4).
++    private def policyOf(role: CandidateRole): String =
++      role match {
++        case CandidateRole.DblpExtract =>
++          observedDblpPolicy.getOrElse(
++            throw new IllegalStateException("no DBLP label was observed")
++          )
++        case CandidateRole.SourceNormalize => OpenAlexWorkAssembly.PolicyVersion
++        case CandidateRole.Identifier      => IdentifierJobNames.PolicyVersion
++      }
+     private var evidenceClass: Option[IdentifierEvidenceClass] = None
+     private var config: HadoopConfig = null
+     private var configSha256: String = null
+@@ -810,7 +829,10 @@ object CandidatePipeline {
+     private def asUpstreamRun(u: CandidateUpstreamRun): UpstreamRun =
+       UpstreamRun(CandidateRole.upstreamRole(u.role).get, u.runDir, u.runId, u.snapshot)
+ 
+-    // U1, before any write: every upstream through its gate, P4, the binding check, the pre-scan.
++    // U1, before any write, in the order of 4F `22` §4: (1) every upstream through its gate; (2)
++    // P4; (3) the binding check on every field except the policy; (4) bind; (5) the pre-scan,
++    // with the DBLP label; (6) the binding check again, with the observed label. A label problem
++    // in (5) is REFUSED UPSTREAM_REFUSED with the INTEGRITY reason in the detail (`24` A-3).
+     private def bindUpstreams(fs: FileSystem): Step[Unit] = {
+       val dblpRun = upstreamOf(CandidateRole.DblpExtract)
+       val sourceRun = upstreamOf(CandidateRole.SourceNormalize)
+@@ -835,11 +857,12 @@ object CandidatePipeline {
+             )
+           else Right(())
+         _ <- {
++          def unlabelled(records: Vector[UpstreamRecord]) = records.map(_.copy(policyVersion = ""))
+           val expected = Vector(
+-            CandidateUpstreams.identifierRecord(asUpstreamRun(dblpRun), d),
+-            CandidateUpstreams.identifierRecord(asUpstreamRun(sourceRun), s)
++            CandidateUpstreams.identifierRecord(asUpstreamRun(dblpRun), d, ""),
++            CandidateUpstreams.identifierRecord(asUpstreamRun(sourceRun), s, "")
+           )
+-          if (i.published.completion.upstreams == expected) Right(())
++          if (unlabelled(i.published.completion.upstreams) == expected) Right(())
+           else
+             Left(
+               refuse(
+@@ -860,10 +883,36 @@ object CandidatePipeline {
+           )
+         }
+         _ <- prescan(fs)
++        _ <- {
++          val expected = Vector(
++            CandidateUpstreams.identifierRecord(
++              asUpstreamRun(dblpRun),
++              d,
++              policyOf(CandidateRole.DblpExtract)
++            ),
++            CandidateUpstreams.identifierRecord(
++              asUpstreamRun(sourceRun),
++              s,
++              policyOf(CandidateRole.SourceNormalize)
++            )
++          )
++          if (i.published.completion.upstreams == expected) Right(())
++          else
++            Left(
++              refuse(
++                Refusal.UpstreamSetInconsistent,
++                "the identifier run's recorded DBLP and source policy labels are not the labels " +
++                  "this run observed: recorded " + i.published.completion.upstreams
++                    .map(_.policyVersion)
++                    .mkString(", ") + "; observed " + expected.map(_.policyVersion).mkString(", ")
++              )
++            )
++        }
+       } yield ()
+     }
+ 
+     private def prescan(fs: FileSystem): Step[Unit] = {
++      val labels = new DblpLabelCollector
+       val total = CandidateRole.values.toVector
+         .flatMap(r => CandidateUpstreams.upstreamInputs(r, bound.outputs(r)))
+         .map(_.bytes)
+@@ -883,7 +932,10 @@ object CandidatePipeline {
+             named.flatMap { o =>
+               output.completion.files.filter(_.path.startsWith(o.directory + "/")).map { file =>
+                 val path = new HadoopPath(output.root, file.path)
+-                val (bytes, sha, lines, longest) = IdentifierPipeline.scan(raw, path)
++                val visit =
++                  if (role == CandidateRole.DblpExtract) labels.visitor(o, file.path) else None
++                val (bytes, sha, lines, longest) =
++                  IdentifierPipeline.scanLines(raw, path, bounds.maxRecordBytes, visit)
+                 if (bytes != file.bytes || sha != file.sha256)
+                   throw new UpstreamChangedDuringScan(role.wire + " " + file.path)
+                 Scanned(role, job, o, path, bytes, sha, lines, longest)
+@@ -910,7 +962,28 @@ object CandidatePipeline {
+               s"an upstream line holds $longest bytes, above maxRecordBytes ${bounds.maxRecordBytes}"
+             )
+           )
+-        else Right(())
++        else {
++          val dblp = CandidateRole.DblpExtract.wire
++          labels.decide(linesOf(CandidateRole.DblpExtract, ExtractOutputs.Works)) match {
++            case DblpLabelDecision.NoWorks =>
++              Left(
++                refuse(
++                  Refusal.UpstreamSetInvalid,
++                  s"$dblp: the upstream has no works line, so no DBLP label can be observed"
++                )
++              )
++            case DblpLabelDecision.Integrity(reason, detail) =>
++              Left(
++                refuse(
++                  Refusal.UpstreamRefused,
++                  s"$dblp: the pre-scan found ${IntegrityFailure.Kind} ${reason.wire}: $detail"
++                )
++              )
++            case DblpLabelDecision.Observed(label) =>
++              observedDblpPolicy = Some(label)
++              Right(())
++          }
++        }
+       }
+     }
+ 
+@@ -1109,6 +1182,7 @@ object CandidatePipeline {
+       upstreams.foreach { u =>
+         conf.set(CandidateJobKeys.runIdKey(u.role), u.runId.value)
+         conf.set(CandidateJobKeys.snapshotKey(u.role), u.snapshot)
++        conf.set(CandidateJobKeys.policyKey(u.role), policyOf(u.role))
+       }
+       hadoopJob
+     }
+@@ -1733,7 +1807,7 @@ object CandidatePipeline {
+         params.runId.value,
+         params.snapshot,
+         CandidateJobNames.All.map(j => j -> published(j).completionSha256),
+-        bound.records,
++        bound.records(policyOf),
+         recorded.get,
+         BlockingPolicy.Version,
+         CandidateFeatures.Version,
+@@ -1865,7 +1939,7 @@ object CandidatePipeline {
+             "runId" -> Enc.str(params.runId.value),
+             "snapshot" -> Enc.str(params.snapshot),
+             "evidenceClass" -> Enc.optional(evidenceClass.map(_.wire))(Enc.str),
+-            "upstreams" -> Enc.array(bound.records)(upstreamTree),
++            "upstreams" -> Enc.array(bound.records(policyOf))(upstreamTree),
+             "recorded" -> CandidateRecorded.toWire(recorded.get),
+             "configuration" -> Enc.obj(
+               "path" -> Enc.str(params.configPath.toAbsolutePath.normalize.toString),
+diff --git a/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidatePublication.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidatePublication.scala
+index 04fc0cd..2c359ea 100644
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidatePublication.scala
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidatePublication.scala
+@@ -173,11 +173,14 @@ final case class CandidateRunCompletion(
+ /** What each upstream role of a candidate run is, and the job-completion inputs of every job. */
+ object CandidateUpstreams {
+ 
+-  def policy(role: CandidateRole): String =
++  /** The upstream policy labels a role accepts. The DBLP label a run records is the one its driver
++    * observed in the pre-scan (4F `22` §4), never a constant.
++    */
++  def acceptedPolicies(role: CandidateRole): Set[String] =
+     role match {
+-      case CandidateRole.DblpExtract     => DblpFieldAssembly.PolicyVersion
+-      case CandidateRole.SourceNormalize => OpenAlexWorkAssembly.PolicyVersion
+-      case CandidateRole.Identifier      => IdentifierJobNames.PolicyVersion
++      case CandidateRole.DblpExtract     => DblpFieldAssembly.AcceptedPolicyVersions
++      case CandidateRole.SourceNormalize => Set(OpenAlexWorkAssembly.PolicyVersion)
++      case CandidateRole.Identifier      => Set(IdentifierJobNames.PolicyVersion)
+     }
+ 
+   def evidenceClasses(role: CandidateRole): Set[String] =
+@@ -294,9 +297,14 @@ object CandidateUpstreams {
+     })
+ 
+   /** The identifier-run record of a DBLP or source upstream, built exactly as the identifier driver
+-    * builds it, for the field-by-field UPSTREAM_SET_INCONSISTENT check (12 §5.1).
++    * builds it, for the field-by-field UPSTREAM_SET_INCONSISTENT check (12 §5.1). `policy` is the
++    * label the caller holds for that upstream: observed by its own pre-scan, or recorded.
+     */
+-  def identifierRecord(run: UpstreamRun, evidence: UpstreamEvidence): UpstreamRecord =
++  def identifierRecord(
++      run: UpstreamRun,
++      evidence: UpstreamEvidence,
++      policy: String
++  ): UpstreamRecord =
+     UpstreamRecord(
+       run.role,
+       IdentifierObservations.expectedSource(run.role),
+@@ -306,7 +314,7 @@ object CandidateUpstreams {
+       evidence.runCompletionSha256,
+       evidence.output.completionSha256,
+       evidence.runOutcomeSha256,
+-      IdentifierObservations.expectedPolicy(run.role),
++      policy,
+       evidence.evidenceClass
+     )
+ }
+@@ -400,7 +408,7 @@ object CandidateRunCompletionCodec {
+       if jobs.size == CandidateUpstreams.consumed(role).size
+       runOutcome <- StrictJson.textHash(fields("runOutcomeSha256"))
+       policy <- StrictJson.string(fields("policyVersion"))
+-      if policy == CandidateUpstreams.policy(role)
++      if CandidateUpstreams.acceptedPolicies(role).contains(policy)
+       evidence <- StrictJson.string(fields("evidenceClass"))
+       if CandidateUpstreams.evidenceClasses(role)(evidence)
+     } yield CandidateUpstreamRecord(
+@@ -420,7 +428,7 @@ object CandidateRunCompletionCodec {
+     *     safe label;
+     *   - `jobs` exactly the seven candidate jobs in run order, each with a `sha256:` hash;
+     *   - `upstreams` exactly the three roles, sorted by role, each with exactly [[UpstreamFields]],
+-    *     its role's policy and one of its role's evidence classes;
++    *     a policy its role accepts and one of its role's evidence classes;
+     *   - `recorded` exactly the fields of [[CandidateRecorded]], the integers at least 1;
+     *   - both labels on their allowlists;
+     *   - the counts digit-only non-negative Longs, with `rejects = 0` and
+@@ -816,7 +824,8 @@ object CandidateGate {
+               runOf(dblp),
+               dblp.snapshot
+             ),
+-            d
++            d,
++            dblp.policyVersion
+           ),
+           CandidateUpstreams.identifierRecord(
+             UpstreamRun(
+@@ -825,7 +834,8 @@ object CandidateGate {
+               runOf(source),
+               source.snapshot
+             ),
+-            s
++            s,
++            source.policyVersion
+           )
+         ),
+         PublicationRefusal.UpstreamMismatch,
+diff --git a/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidateSubjectJobs.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidateSubjectJobs.scala
+index 174d867..b96793b 100644
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidateSubjectJobs.scala
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidateSubjectJobs.scala
+@@ -672,12 +672,13 @@ class AttachReducer extends CandidateReducer {
+ 
+ /** J05s mapper for the published works of one upstream role. Output: `(R␀st␀snap␀recordId␀0, work
+   * line)`. The work line must carry exactly one SourceRef, equal to (its source, the upstream
+-  * snapshot, its `sourceRecordId`), the upstream run and the upstream policy; otherwise INTEGRITY.
++  * snapshot, its `sourceRecordId`), the upstream run, and a policy its role accepts that equals the
++  * run's label (`CandidateJobKeys.policyKey`); otherwise INTEGRITY.
+   */
+ abstract class WorkSubjectMapper(role: CandidateRole) extends CandidateMapper {
+   private val upstream: UpstreamRole = CandidateRole.upstreamRole(role).get
+   private val source: SourceType = IdentifierObservations.expectedSource(upstream)
+-  private val policy: String = IdentifierObservations.expectedPolicy(upstream)
++  private val accepted: Set[String] = CandidateUpstreams.acceptedPolicies(role)
+   private val counter: CounterName =
+     if (role == CandidateRole.DblpExtract) CandidateCounters.InputDblpWorks
+     else CandidateCounters.InputSourceWorks
+@@ -688,6 +689,7 @@ abstract class WorkSubjectMapper(role: CandidateRole) extends CandidateMapper {
+     val conf = context.getConfiguration
+     val snapshot = CandidateJobKeys.string(conf, CandidateJobKeys.snapshotKey(role))
+     val runId = CandidateJobKeys.string(conf, CandidateJobKeys.runIdKey(role))
++    val policy = CandidateJobKeys.string(conf, CandidateJobKeys.policyKey(role))
+     val expected = SourceRef.create(source, snapshot, work.sourceRecordId).toOption
+     if (work.source != source || CandidateBinding.sourceOf(work) != expected || expected.isEmpty)
+       throw integrity(
+@@ -701,7 +703,7 @@ abstract class WorkSubjectMapper(role: CandidateRole) extends CandidateMapper {
+         CandidateIntegrityReason.UpstreamSourceMismatch,
+         "work " + work.workId.value + " names another " + role.wire + " run"
+       )
+-    if (!work.provenance.policyVersion.contains(policy))
++    if (!work.provenance.policyVersion.exists(p => accepted.contains(p) && p == policy))
+       throw integrity(
+         context,
+         CandidateIntegrityReason.UnsupportedUpstreamPolicy,
+diff --git a/modules/hadoop/src/main/scala/scholarchain/hadoop/DblpCounters.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/DblpCounters.scala
+index 8b3dd0a..6ee465a 100644
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/DblpCounters.scala
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/DblpCounters.scala
+@@ -62,13 +62,47 @@ object DblpCounters {
+   val DoiOutcomes: Vector[CounterName] =
+     Vector(DoiPopulated, MultiDoiWork, DoiAboveTokenLimit, DoiContractInvalid, DoiNotShaped)
+ 
+-  /** Every occurrence of an `ee` or `url` value on a parsed `inproceedings` record, whether the
++  /** Every occurrence of an `ee` or `url` value on a parsed record of an accepted type, whether the
+     * record is later accepted or rejected.
+     */
+   val LinkValuesInspected: CounterName = dblp("LINK_VALUES_INSPECTED", "values")
+   val LinkValuesDoiShaped: CounterName = dblp("LINK_VALUES_DOI_SHAPED", "values")
+   val LinkValuesLexicalLeft: CounterName = dblp("LINK_VALUES_LEXICAL_LEFT", "values")
+ 
++  /** Direct `editor` elements of accepted records. Of which: each one also counts
++    * `UNMAPPED_CHILD_ELEMENT`, because an editor is never an author, mention or pair member.
++    */
++  val EditorNames: CounterName = dblp("EDITOR_NAMES", "elements")
++
++  /** Accepted works with no author and at least one editor. */
++  val EditorOnlyWorks: CounterName = dblp("EDITOR_ONLY_WORKS", "works")
++
++  /** Direct `school`, `publisher`, `series`, `crossref` and `rel` elements of accepted records. Of
++    * which: each one also counts `UNMAPPED_CHILD_ELEMENT`.
++    */
++  val SchoolElements: CounterName = dblp("SCHOOL_ELEMENTS", "elements")
++  val PublisherElements: CounterName = dblp("PUBLISHER_ELEMENTS", "elements")
++  val SeriesElements: CounterName = dblp("SERIES_ELEMENTS", "elements")
++  val CrossrefElements: CounterName = dblp("CROSSREF_ELEMENTS", "elements")
++  val RelElements: CounterName = dblp("REL_ELEMENTS", "elements")
++
++  /** Direct `journal` or `booktitle` elements of an accepted record that are not its type's venue
++    * source (R1). Of which: each one also counts `UNMAPPED_CHILD_ELEMENT`. Never a reject.
++    */
++  val VenueElementNotSource: CounterName = dblp("VENUE_ELEMENT_NOT_SOURCE", "elements")
++
++  /** The 8 counters added with `dblp-slice-v2`. */
++  val TypeRuleCounters: Vector[CounterName] = Vector(
++    EditorNames,
++    EditorOnlyWorks,
++    SchoolElements,
++    PublisherElements,
++    SeriesElements,
++    CrossrefElements,
++    RelElements,
++    VenueElementNotSource
++  )
++
+   /** Every fixed name, for a test and for `JOBS.md`. `REJECT_` and `RECORD_TYPE_` are added to it.
+     */
+   val Fixed: Vector[CounterName] = Vector(
+@@ -97,7 +131,7 @@ object DblpCounters {
+     LinkValuesInspected,
+     LinkValuesDoiShaped,
+     LinkValuesLexicalLeft
+-  ) ++ DoiOutcomes
++  ) ++ DoiOutcomes ++ TypeRuleCounters
+ 
+   /** `REJECT_<reason>`, in records. */
+   def reject(reason: RejectReason): CounterName = dblp("REJECT_" + reason.wire, "records")
+@@ -107,6 +141,28 @@ object DblpCounters {
+     * under `REJECT_UNKNOWN_TOP_LEVEL_ELEMENT`, and the reject keeps the tag.
+     */
+   def recordType(tag: String): CounterName = dblp("RECORD_TYPE_" + tag, "records")
++
++  /** Every counter J01 can touch, a closed catalog whose names come from code constants: 7 ingest,
++    * 17 `REJECT_`, 10 `RECORD_TYPE_`, 9 assembly and publication, 5 R3, 3 link and the 8 type-rule
++    * counters, 59 in all, within the budget of 64 user counters per job.
++    */
++  val ExtractCatalog: Vector[CounterName] =
++    Vector(Input, Accepted, Rejected, Duplicate, Conflict, MissingKey, SchemaFailure) ++
++      RejectReason.values.toVector.map(reject) ++
++      DblpRecordTypes.ListedInOrder.map(recordType) ++
++      Vector(
++        Mentions,
++        AuthorOrcidAssertions,
++        UnmappedChildElement,
++        UnmappedRecordText,
++        UnmappedAttribute,
++        SourceUrlExactDuplicate,
++        VenueNameVariant,
++        PublishedWorks,
++        PublishedMentions
++      ) ++ DoiOutcomes ++
++      Vector(LinkValuesInspected, LinkValuesDoiShaped, LinkValuesLexicalLeft) ++
++      TypeRuleCounters
+ }
+ 
+ /** Counter increments, as an immutable value. A record's outcome carries one, a mapper applies it
+diff --git a/modules/hadoop/src/main/scala/scholarchain/hadoop/DblpFieldAssembly.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/DblpFieldAssembly.scala
+index a9f1315..0037635 100644
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/DblpFieldAssembly.scala
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/DblpFieldAssembly.scala
+@@ -93,13 +93,21 @@ final case class AssemblyContext(producer: String, snapshot: String, runId: RunI
+ /** One assembled source record: the work, its mentions inside it, and its venue when it has one. */
+ final case class AssembledRecord(work: WorkRecord, venue: Option[Venue], tally: CounterTally)
+ 
+-/** Field assembly, Hadoop-owned, from a parsed `inproceedings` record to the core contracts. Each
+-  * rule is in the frozen design, section 5.
++/** Field assembly, Hadoop-owned, from a parsed record of an accepted type (R1) to the core
++  * contracts. Each rule is in the frozen design, section 5, widened to seven types by 4F (R1 and
++  * the venue source below; `docs/agent-runs/phase-04/phase-4f/22-design-freeze.md` §3).
+   *
+   * R2: there is no suffix logic. `rawName` stays exact, `normalizedName` is the folded `rawName`,
+   * trailing digits included, and `homonymSuffix` is always None. R3: see [[DoiOutcome]]. Nothing
+   * here decides an identity: an `orcid` attribute is a source assertion, not validated, and a name
+-  * stays a mention.
++  * stays a mention. Only a direct `author` becomes a mention: an `editor` never does.
++  *
++  * Venue source (R1): `article` takes `journal`, through `StableIds.venueIdFromJournalName`, with
++  * `venueType = Some("journal")`; `inproceedings`, `incollection` and `proceedings` take
++  * `booktitle`, through `StableIds.venueIdFromName`, with no venue type; `book`, `phdthesis` and
++  * `mastersthesis` have none. `MULTIPLE_VENUES` compares the raw text of the source element only. A
++  * venue element that is not the type's source is counted, as `UNMAPPED_CHILD_ELEMENT` and
++  * `VENUE_ELEMENT_NOT_SOURCE`, and never rejects.
+   *
+   * Rules run in table order, so a record that breaks several gets the first reason, and the choice
+   * does not depend on anything but the record.
+@@ -107,7 +115,15 @@ final case class AssembledRecord(work: WorkRecord, venue: Option[Venue], tally:
+ object DblpFieldAssembly {
+ 
+   /** The version label of these rules, written to every record's provenance. */
+-  val PolicyVersion = "dblp-slice-v1"
++  val PolicyVersion = "dblp-slice-v2"
++
++  /** The label of the Phase 4B2 rules: `inproceedings` only. Its records are still readable. */
++  val PolicyVersionV1 = "dblp-slice-v1"
++
++  /** The DBLP labels a consumer accepts. `dblp-slice-v2` only widens the accepted types: the key,
++    * title, year, URL, author and `orcid` rules and every ID are those of `dblp-slice-v1`.
++    */
++  val AcceptedPolicyVersions: Set[String] = Set(PolicyVersionV1, PolicyVersion)
+ 
+   private type Assembled[A] = Either[RejectReason, A]
+ 
+@@ -166,9 +182,11 @@ object DblpFieldAssembly {
+     else Right(folded.collect { case (a, Some(f)) => (a, f) })
+   }
+ 
+-  /** The venue's raw name and folded name, or None for a record with no `booktitle`. */
++  /** The venue's raw name and folded name from the type's source element, or None when the type has
++    * no venue source or the record has no such element.
++    */
+   private def venueName(parsed: ParsedRecord): Assembled[Option[(String, String)]] =
+-    parsed.booktitles.distinct match {
++    DblpRecordTypes.venueValues(parsed).distinct match {
+       case Vector()      => Right(None)
+       case Vector(value) =>
+         schema(TextNormalization.folded(value)).map(folded => Some((value, folded)))
+@@ -250,7 +268,7 @@ object DblpFieldAssembly {
+         } yield done :+ next
+     }
+ 
+-  /** Assembles one parsed `inproceedings` record. `Left` holds the reject reason. */
++  /** Assembles one parsed record of an accepted type. `Left` holds the reject reason. */
+   def assemble(
+       parsed: ParsedRecord,
+       context: AssemblyContext,
+@@ -268,7 +286,11 @@ object DblpFieldAssembly {
+       venueId <- schema(
+         venue match {
+           case Some((_, folded)) =>
+-            StableIds.venueIdFromName(SourceType.Dblp, folded).map(id => Option[VenueId](id))
++            (DblpRecordTypes.venueSource(parsed.tag) match {
++              case Some(VenueSource.Journal) =>
++                StableIds.venueIdFromJournalName(SourceType.Dblp, folded)
++              case _ => StableIds.venueIdFromName(SourceType.Dblp, folded)
++            }).map(id => Option[VenueId](id))
+           case None => Right(None)
+         }
+       )
+@@ -288,7 +310,7 @@ object DblpFieldAssembly {
+             case _                           => None
+           },
+           None,
+-          Some(DblpRecordTypes.Accepted),
++          Some(parsed.tag),
+           urls,
+           authorMentions,
+           None,
+@@ -299,7 +321,16 @@ object DblpFieldAssembly {
+         (venue, venueId) match {
+           case (Some((name, folded)), Some(id)) =>
+             venueProvenance(context, id).flatMap(aggregate =>
+-              Venue.create(id, name, folded, None, Vector.empty, aggregate).map(Option(_))
++              Venue
++                .create(
++                  id,
++                  name,
++                  folded,
++                  DblpRecordTypes.venueSource(parsed.tag).flatMap(_.venueType),
++                  Vector.empty,
++                  aggregate
++                )
++                .map(Option(_))
+             )
+           case _ => Right(None)
+         }
+@@ -314,31 +345,75 @@ object DblpFieldAssembly {
+           DblpCounters.AuthorOrcidAssertions,
+           parsed.authors.count(_.orcid.isDefined).toLong
+         )
+-        .add(DblpCounters.UnmappedChildElement, parsed.unmappedChildren)
++        .add(DblpCounters.UnmappedChildElement, parsed.unmappedChildren + notSource(parsed))
+         .add(DblpCounters.UnmappedRecordText, parsed.unmappedTextRuns)
+         .add(DblpCounters.UnmappedAttribute, parsed.unmappedAttributes)
+         .add(DblpCounters.SourceUrlExactDuplicate, (parsed.links.size - urls.size).toLong)
++        .add(DblpCounters.VenueElementNotSource, notSource(parsed))
++        .add(DblpCounters.EditorNames, parsed.editors)
++        .add(
++          DblpCounters.EditorOnlyWorks,
++          if (parsed.authors.isEmpty && parsed.editors > 0L) 1L else 0L
++        )
++        .add(DblpCounters.SchoolElements, parsed.schools)
++        .add(DblpCounters.PublisherElements, parsed.publishers)
++        .add(DblpCounters.SeriesElements, parsed.series)
++        .add(DblpCounters.CrossrefElements, parsed.crossrefs)
++        .add(DblpCounters.RelElements, parsed.rels)
+     )
++
++  /** The direct `journal` and `booktitle` elements that are not the type's venue source. */
++  private def notSource(parsed: ParsedRecord): Long =
++    (parsed.journals.size + parsed.booktitles.size - DblpRecordTypes
++      .venueValues(parsed)
++      .size).toLong
+ }
+ 
+-/** R1: the record types of this slice. Only `inproceedings` is accepted, and only it has evidence
+-  * (OBSERVED, re-serialized). The other names have none, and none of this is upstream evidence.
++/** The element a record type takes its venue from (R1). */
++enum VenueSource(val element: String, val venueType: Option[String]) {
++  case Journal extends VenueSource("journal", Some("journal"))
++  case Booktitle extends VenueSource("booktitle", None)
++}
++
++/** R1: the record types of `dblp-slice-v2`. Seven publication types are accepted; `www`, `person`
++  * and `data` are `UNSUPPORTED_RECORD_TYPE`. The ten listed names, and so the `RECORD_TYPE_<tag>`
++  * counters, are those of `dblp-slice-v1`.
+   */
+ object DblpRecordTypes {
+-  val Accepted = "inproceedings"
+ 
+-  val Unsupported: Set[String] = Set(
++  /** The accepted types, in DTD order. */
++  val AcceptedInOrder: Vector[String] = Vector(
+     "article",
++    "inproceedings",
+     "proceedings",
+     "book",
+     "incollection",
+     "phdthesis",
+-    "mastersthesis",
+-    "www",
+-    "person",
+-    "data"
++    "mastersthesis"
+   )
+ 
+-  /** Every name that has a `RECORD_TYPE_<tag>` counter. */
+-  val Listed: Set[String] = Unsupported + Accepted
++  val Accepted: Set[String] = AcceptedInOrder.toSet
++
++  val Unsupported: Set[String] = Set("www", "person", "data")
++
++  /** Every name that has a `RECORD_TYPE_<tag>` counter, in a fixed order. */
++  val ListedInOrder: Vector[String] = AcceptedInOrder ++ Vector("www", "person", "data")
++
++  val Listed: Set[String] = ListedInOrder.toSet
++
++  /** The venue source of a type, or None for a type with no venue. */
++  def venueSource(tag: String): Option[VenueSource] =
++    tag match {
++      case "article"                                        => Some(VenueSource.Journal)
++      case "inproceedings" | "incollection" | "proceedings" => Some(VenueSource.Booktitle)
++      case _                                                => None
++    }
++
++  /** The raw values of a parsed record's venue source element, in document order. */
++  def venueValues(parsed: ParsedRecord): Vector[String] =
++    venueSource(parsed.tag) match {
++      case Some(VenueSource.Journal)   => parsed.journals
++      case Some(VenueSource.Booktitle) => parsed.booktitles
++      case None                        => Vector.empty
++    }
+ }
+diff --git a/modules/hadoop/src/main/scala/scholarchain/hadoop/DblpRecordExtractor.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/DblpRecordExtractor.scala
+index 9675550..df0b81f 100644
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/DblpRecordExtractor.scala
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/DblpRecordExtractor.scala
+@@ -168,7 +168,7 @@ final class DblpRecordExtractor(context: ExtractionContext) {
+     else if (record.frameMismatch) reject(RejectReason.MalformedXml)
+     else
+       record.tag match {
+-        case Some(DblpRecordTypes.Accepted)                         => parsedRecord(record, tally)
++        case Some(tag) if DblpRecordTypes.Accepted.contains(tag)    => parsedRecord(record, tally)
+         case Some(tag) if DblpRecordTypes.Unsupported.contains(tag) =>
+           reject(RejectReason.UnsupportedRecordType)
+         case _ => reject(RejectReason.UnknownTopLevelElement)
+diff --git a/modules/hadoop/src/main/scala/scholarchain/hadoop/DblpRecordParser.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/DblpRecordParser.scala
+index ae2279a..747056d 100644
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/DblpRecordParser.scala
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/DblpRecordParser.scala
+@@ -15,16 +15,27 @@ final case class ParsedAuthor(rawName: String, orcid: Option[String])
+ /** The source fields of one record, before any rule of field assembly is applied. Text is exact:
+   * nothing is trimmed, and the text of a nested element is part of its direct child's value.
+   *
++  * @param booktitles
++  *   every direct `booktitle` value, exact. It is the venue source of `inproceedings`,
++  *   `incollection` and `proceedings` only (R1); field assembly counts it otherwise.
+   * @param links
+   *   every `ee` and `url` value, in document order across both names.
+   * @param unmappedChildren
+-  *   direct child elements no rule maps. They are counted, not kept.
++  *   direct child elements no rule maps, `journal` and `booktitle` excluded: field assembly adds
++  *   the venue elements that are not the type's venue source. They are counted, not kept.
+   * @param unmappedTextRuns
+   *   runs of non-whitespace character data directly in the record element. They are counted, not
+   *   kept.
+   * @param unmappedAttributes
+   *   attribute occurrences on the record element and on any element inside it, except `key` on the
+   *   record and `orcid` on an `author`. `work-v1` has no slot for them. They are counted, not kept.
++  * @param journals
++  *   every direct `journal` value, exact. It is the venue source of `article` only (R1).
++  * @param editors
++  *   direct `editor` elements. Each is also in `unmappedChildren`: an editor is never an author.
++  * @param schools
++  *   direct `school` elements, also in `unmappedChildren`. The same holds for `publishers`,
++  *   `series`, `crossrefs` and `rels`.
+   */
+ final case class ParsedRecord(
+     tag: String,
+@@ -36,7 +47,14 @@ final case class ParsedRecord(
+     links: Vector[String],
+     unmappedChildren: Long,
+     unmappedTextRuns: Long,
+-    unmappedAttributes: Long
++    unmappedAttributes: Long,
++    journals: Vector[String],
++    editors: Long,
++    schools: Long,
++    publishers: Long,
++    series: Long,
++    crossrefs: Long,
++    rels: Long
+ )
+ 
+ /** Why one record's bytes gave no [[ParsedRecord]]. No message is kept: a parser message can name
+@@ -141,6 +159,13 @@ final class DblpRecordParser {
+     private val authors = Vector.newBuilder[ParsedAuthor]
+     private val booktitles = Vector.newBuilder[String]
+     private val links = Vector.newBuilder[String]
++    private val journals = Vector.newBuilder[String]
++    private var editors = 0L
++    private var schools = 0L
++    private var publishers = 0L
++    private var series = 0L
++    private var crossrefs = 0L
++    private var rels = 0L
+     private var unmappedChildren = 0L
+     private var unmappedTextRuns = 0L
+     private var unmappedAttributes = 0L
+@@ -180,13 +205,26 @@ final class DblpRecordParser {
+     private def endElement(): Unit = {
+       if (depth == 2) {
+         val value = text.toString
++        // Direct children only (depth 2). An element nested inside one is part of its text, and
++        // it is never counted here, mapped or not.
+         child match {
+           case "title"      => titles += value
+           case "year"       => years += value
+           case "author"     => authors += ParsedAuthor(value, childOrcid)
+           case "booktitle"  => booktitles += value
++          case "journal"    => journals += value
+           case "ee" | "url" => links += value
+-          case _            => unmappedChildren += 1L
++          case other        =>
++            unmappedChildren += 1L
++            other match {
++              case "editor"    => editors += 1L
++              case "school"    => schools += 1L
++              case "publisher" => publishers += 1L
++              case "series"    => series += 1L
++              case "crossref"  => crossrefs += 1L
++              case "rel"       => rels += 1L
++              case _           => ()
++            }
+         }
+         child = null
+       }
+@@ -236,7 +274,14 @@ final class DblpRecordParser {
+               links.result(),
+               unmappedChildren,
+               unmappedTextRuns,
+-              unmappedAttributes
++              unmappedAttributes,
++              journals.result(),
++              editors,
++              schools,
++              publishers,
++              series,
++              crossrefs,
++              rels
+             )
+           )
+       }
+diff --git a/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierJobs.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierJobs.scala
+index 564c681..4bcac7a 100644
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierJobs.scala
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierJobs.scala
+@@ -33,6 +33,11 @@ object IdentifierJobKeys {
+   def runIdKey(role: UpstreamRole): String = Prefix + role.wire + ".run.id"
+   def snapshotKey(role: UpstreamRole): String = Prefix + role.wire + ".snapshot"
+ 
++  /** The upstream policy label of the run, run-scoped: the label the DBLP pre-scan observed, or
++    * `openalex-slice-v1` for SOURCE_NORMALIZE.
++    */
++  def policyKey(role: UpstreamRole): String = Prefix + role.wire + ".policy"
++
+   val MaxObservationsPerRecord: String = Prefix + "max.observations.per.record"
+   val MaxGroupValues: String = Prefix + "max.group.values"
+   val MaxGroupBytes: String = Prefix + "max.group.bytes"
+@@ -58,7 +63,8 @@ object IdentifierJobKeys {
+       required(conf, snapshotKey(role)),
+       runId(conf, runIdKey(role)),
+       JobKeys.runId(conf),
+-      int(conf, MaxObservationsPerRecord)
++      int(conf, MaxObservationsPerRecord),
++      required(conf, policyKey(role))
+     )
+ }
+ 
+@@ -148,7 +154,7 @@ abstract class ObservationMapper(role: UpstreamRole)
+   }
+ }
+ 
+-/** J03 mapper for J01 `works` lines (DBLP, `dblp-slice-v1`). */
++/** J03 mapper for J01 `works` lines (DBLP, the run's observed `dblp-slice-v1` or `-v2` label). */
+ class DblpObservationMapper extends ObservationMapper(UpstreamRole.DblpExtract) {
+   protected def observe(line: String, context: UpstreamContext): ObservationOutcome =
+     IdentifierObservations.dblpWork(line, context)
+diff --git a/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierObservations.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierObservations.scala
+index 678cfe4..c7e3026 100644
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierObservations.scala
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierObservations.scala
+@@ -21,14 +21,20 @@ import scholarchain.domain.{
+ // contract rules (eligibility, normalization, IDs, paths) are core's: this file only decides which
+ // upstream value is offered to which core factory, and what is counted when none applies.
+ 
+-/** The facts a J03 mapper needs about the one upstream run its input belongs to. */
++/** The facts a J03 mapper needs about the one upstream run its input belongs to.
++  *
++  * @param policy
++  *   the upstream policy label the driver observed in its pre-scan (DBLP), or the role's one label
++  *   (OpenAlex). Every record must carry exactly it.
++  */
+ final case class UpstreamContext(
+     role: UpstreamRole,
+     sourceType: SourceType,
+     snapshot: String,
+     originRunId: RunId,
+     identifierRunId: RunId,
+-    maxObservationsPerRecord: Int
++    maxObservationsPerRecord: Int,
++    policy: String
+ )
+ 
+ /** What one upstream line gives. Exactly one outcome per line. */
+@@ -53,14 +59,17 @@ final case class IntegrityFailed(failure: IntegrityFailure) extends ObservationO
+ 
+ object IdentifierObservations {
+ 
+-  /** The upstream policies J03 interprets (08 §2 M2). Any other is UNSUPPORTED_UPSTREAM_POLICY. */
+-  val DblpPolicy: String = DblpFieldAssembly.PolicyVersion
++  /** The upstream policies J03 interprets (08 §2 M2; 4F `22` §4). Any other is
++    * UNSUPPORTED_UPSTREAM_POLICY. A DBLP run's one label is observed by the driver's pre-scan, and
++    * the run records that label, never a constant.
++    */
++  val DblpPolicies: Set[String] = DblpFieldAssembly.AcceptedPolicyVersions
+   val OpenAlexPolicy: String = OpenAlexWorkAssembly.PolicyVersion
+ 
+-  def expectedPolicy(role: UpstreamRole): String =
++  def acceptedPolicies(role: UpstreamRole): Set[String] =
+     role match {
+-      case UpstreamRole.DblpExtract     => DblpPolicy
+-      case UpstreamRole.SourceNormalize => OpenAlexPolicy
++      case UpstreamRole.DblpExtract     => DblpPolicies
++      case UpstreamRole.SourceNormalize => Set(OpenAlexPolicy)
+     }
+ 
+   def expectedSource(role: UpstreamRole): SourceType =
+@@ -125,18 +134,21 @@ object IdentifierObservations {
+             context.originRunId.value
+         )
+       )
+-    else if (!provenance.policyVersion.contains(expectedPolicy(context.role)))
++    else if (
++      !provenance.policyVersion
++        .exists(p => acceptedPolicies(context.role).contains(p) && p == context.policy)
++    )
+       Some(
+         failed(
+           IntegrityReason.UnsupportedUpstreamPolicy,
+           s"a $what carries policyVersion ${provenance.policyVersion.getOrElse("null")}, not " +
+-            expectedPolicy(context.role)
++            "the observed " + context.policy
+         )
+       )
+     else None
+   }
+ 
+-  /** One J01 `works` line (work-v1, mentions inside), under (DBLP, `dblp-slice-v1`). */
++  /** One J01 `works` line (work-v1, mentions inside), under (DBLP, the run's observed label). */
+   def dblpWork(line: String, context: UpstreamContext): ObservationOutcome =
+     WorkRecord.read(line) match {
+       case Left(errors) =>
+diff --git a/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierPipeline.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierPipeline.scala
+index e662e58..01d3690 100644
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierPipeline.scala
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierPipeline.scala
+@@ -1,5 +1,8 @@
+ package scholarchain.hadoop
+ 
++import java.io.ByteArrayOutputStream
++import java.nio.ByteBuffer
++import java.nio.charset.{CharacterCodingException, CodingErrorAction, StandardCharsets}
+ import java.nio.file.{Files, LinkOption, Path}
+ import java.security.MessageDigest
+ import java.time.Instant
+@@ -16,6 +19,7 @@ import org.apache.hadoop.mapreduce.lib.input.{FileInputFormat, MultipleInputs}
+ import org.apache.hadoop.mapreduce.lib.output.FileOutputFormat
+ 
+ import scholarchain.domain.{
++  AuthorMention,
+   Enc,
+   ExactConflictKind,
+   ExactIdentifierContracts,
+@@ -24,7 +28,8 @@ import scholarchain.domain.{
+   SourceIdentifierNormalization,
+   TextNormalization,
+   WireJson,
+-  WireValue
++  WireValue,
++  WorkRecord
+ }
+ 
+ // The identifier-run driver (Phase 4D). It runs J03 ExactIdentifierIndexJob and then J04
+@@ -155,6 +160,140 @@ final case class IdentifierRunResult(
+     identifierRunCompletion: String
+ )
+ 
++/** What the DBLP label pre-scan decided (4F `22` §4, `24` A-6, A-7). */
++private[hadoop] sealed trait DblpLabelDecision
++
++private[hadoop] object DblpLabelDecision {
++
++  /** The bound DBLP upstream has no `works` line, so no label can be observed. */
++  case object NoWorks extends DblpLabelDecision
++
++  /** A line did not decode, or the labels are missing, mixed or outside the accepted set. */
++  final case class Integrity(reason: IntegrityReason, detail: String) extends DblpLabelDecision
++
++  /** The run's one observed DBLP label. */
++  final case class Observed(label: String) extends DblpLabelDecision
++}
++
++/** Collects every `provenance.policyVersion` of a bound DBLP_EXTRACT upstream during the driver's
++  * single hash-checked read of its J01 `works` and `mentions` files: each work's own label, each
++  * embedded mention's label, and each `mentions` line's label. A line is strictly decoded as UTF-8,
++  * then through `WorkRecord.read` or `AuthorMention.read`; a line above the driver's
++  * `maxRecordBytes` is never handed to it. It keeps at most two distinct labels, the first file of
++  * each, and the first file with a missing label or an undecodable line, so its memory is bounded.
++  *
++  * The driver decides only after the whole read and after the record-limit and line-size refusals,
++  * in this order: zero `works` lines; a decode failure; a missing label, more than one distinct
++  * label, or a label outside `DblpFieldAssembly.AcceptedPolicyVersions`.
++  */
++private[hadoop] final class DblpLabelCollector {
++  private var labels = Vector.empty[(String, String)]
++  private var moreLabels = false
++  private var missing: Option[String] = None
++  private var undecodable: Option[String] = None
++
++  private def text(bytes: Array[Byte]): Option[String] =
++    try
++      Some(
++        StandardCharsets.UTF_8
++          .newDecoder()
++          .onMalformedInput(CodingErrorAction.REPORT)
++          .onUnmappableCharacter(CodingErrorAction.REPORT)
++          .decode(ByteBuffer.wrap(bytes))
++          .toString
++      )
++    catch { case _: CharacterCodingException => None }
++
++  private def note(file: String, label: Option[String]): Unit =
++    label match {
++      case None                                        => if (missing.isEmpty) missing = Some(file)
++      case Some(value) if labels.exists(_._1 == value) => ()
++      case Some(value)                                 =>
++        if (labels.size < 2) labels = labels :+ (value -> file) else moreLabels = true
++    }
++
++  private def decodeFailed(file: String, why: String): Unit =
++    if (undecodable.isEmpty) undecodable = Some(file + ": " + why)
++
++  // Validation messages name paths and rules, never the input text.
++  private def first(errors: Vector[scholarchain.domain.ValidationError]): String =
++    errors.headOption.map(e => e.path + " " + e.message).getOrElse("no detail")
++
++  /** The line visitor of one consumed J01 file, or None for a file that carries no label. */
++  def visitor(output: NamedOutput, file: String): Option[Array[Byte] => Unit] =
++    if (output == ExtractOutputs.Works)
++      Some(bytes =>
++        text(bytes) match {
++          case None       => decodeFailed(file, "a works line is not UTF-8")
++          case Some(line) =>
++            WorkRecord.read(line) match {
++              case Left(errors) =>
++                decodeFailed(file, "a works line did not decode as work-v1: " + first(errors))
++              case Right(work) =>
++                note(file, work.provenance.policyVersion)
++                work.authors.foreach(m => note(file, m.provenance.policyVersion))
++            }
++        }
++      )
++    else if (output == ExtractOutputs.Mentions)
++      Some(bytes =>
++        text(bytes) match {
++          case None       => decodeFailed(file, "a mentions line is not UTF-8")
++          case Some(line) =>
++            AuthorMention.read(line) match {
++              case Left(errors) =>
++                decodeFailed(
++                  file,
++                  "a mentions line did not decode as author-mention-v1: " + first(errors)
++                )
++              case Right(mention) => note(file, mention.provenance.policyVersion)
++            }
++        }
++      )
++    else None
++
++  /** The decision, given the number of `works` lines the read counted. */
++  def decide(worksLines: Long): DblpLabelDecision =
++    if (worksLines == 0L) DblpLabelDecision.NoWorks
++    else
++      undecodable match {
++        case Some(detail) =>
++          DblpLabelDecision.Integrity(IntegrityReason.UpstreamDecodeFailed, detail)
++        case None =>
++          val accepted = DblpFieldAssembly.AcceptedPolicyVersions
++          missing match {
++            case Some(file) =>
++              DblpLabelDecision.Integrity(
++                IntegrityReason.UnsupportedUpstreamPolicy,
++                file + ": a line carries no policyVersion"
++              )
++            case None if labels.size > 1 || moreLabels =>
++              DblpLabelDecision.Integrity(
++                IntegrityReason.UnsupportedUpstreamPolicy,
++                "more than one DBLP label: " + labels
++                  .map { case (l, f) => l + " (" + f + ")" }
++                  .mkString(", ") + (if (moreLabels) ", and more" else "")
++              )
++            case None =>
++              labels.headOption match {
++                case Some((label, _)) if accepted.contains(label) =>
++                  DblpLabelDecision.Observed(label)
++                case Some((label, file)) =>
++                  DblpLabelDecision.Integrity(
++                    IntegrityReason.UnsupportedUpstreamPolicy,
++                    file + ": label " + label + " is not one of " + accepted.toVector.sorted
++                      .mkString(", ")
++                  )
++                case None =>
++                  DblpLabelDecision.Integrity(
++                    IntegrityReason.UnsupportedUpstreamPolicy,
++                    "no DBLP label was observed"
++                  )
++              }
++          }
++      }
++}
++
+ /** Runs J03 then J04 over committed upstreams, in local mode. See the J03/J04 section of
+   * `modules/hadoop/JOBS.md`.
+   *
+@@ -224,7 +363,8 @@ object IdentifierPipeline {
+   private final case class Bound(run: UpstreamRun, evidence: UpstreamEvidence) {
+     def inputs: Vector[InputDigest] = UpstreamRoles.inputs(run.role, evidence.output)
+ 
+-    def record: UpstreamRecord =
++    /** The record of this upstream, with the policy label the pre-scan observed for it. */
++    def record(policy: String): UpstreamRecord =
+       UpstreamRecord(
+         run.role,
+         IdentifierObservations.expectedSource(run.role),
+@@ -234,7 +374,7 @@ object IdentifierPipeline {
+         evidence.runCompletionSha256,
+         evidence.output.completionSha256,
+         evidence.runOutcomeSha256,
+-        IdentifierObservations.expectedPolicy(run.role),
++        policy,
+         evidence.evidenceClass
+       )
+   }
+@@ -242,9 +382,22 @@ object IdentifierPipeline {
+   /** The SHA-256, the line count and the longest line of one file, from one read. A final line with
+     * no LF counts as a line, as `TextInputFormat` reads it.
+     */
+-  private[hadoop] def scan(fs: FileSystem, path: HadoopPath): (Long, String, Long, Long) = {
++  private[hadoop] def scan(fs: FileSystem, path: HadoopPath): (Long, String, Long, Long) =
++    scanLines(fs, path, 0L, None)
++
++  /** [[scan]], and in the same read each line's bytes, LF excluded, handed to `visit`. A line above
++    * `maxLineBytes` is never buffered whole or handed over, so memory stays bounded; the caller's
++    * line-size refusal decides about it.
++    */
++  private[hadoop] def scanLines(
++      fs: FileSystem,
++      path: HadoopPath,
++      maxLineBytes: Long,
++      visit: Option[Array[Byte] => Unit]
++  ): (Long, String, Long, Long) = {
+     val digest = MessageDigest.getInstance("SHA-256")
+     val stream = fs.open(path)
++    val line = new ByteArrayOutputStream
+     try {
+       val buffer = new Array[Byte](64 * 1024)
+       var total = 0L
+@@ -255,20 +408,33 @@ object IdentifierPipeline {
+       while (n >= 0) {
+         digest.update(buffer, 0, n)
+         var i = 0
++        var start = 0
+         while (i < n) {
+           if (buffer(i) == '\n'.toByte) {
+             lines += 1L
+             longest = Math.max(longest, current)
++            visit.foreach { f =>
++              if (current <= maxLineBytes) {
++                line.write(buffer, start, i - start)
++                f(line.toByteArray)
++              }
++              line.reset()
++            }
+             current = 0L
++            start = i + 1
+           } else current += 1L
+           i += 1
+         }
++        if (visit.isDefined) {
++          if (current <= maxLineBytes) line.write(buffer, start, n - start) else line.reset()
++        }
+         total += n.toLong
+         n = stream.read(buffer)
+       }
+       if (current > 0L) {
+         lines += 1L
+         longest = Math.max(longest, current)
++        visit.foreach(f => if (current <= maxLineBytes) f(line.toByteArray))
+       }
+       (total, "sha256:" + IdHash.hex(digest.digest()), lines, longest)
+     } finally stream.close()
+@@ -292,6 +458,7 @@ object IdentifierPipeline {
+     private var reports = Vector.empty[JobReport]
+     private var killStates = Vector.empty[KillState]
+     private var bound = Vector.empty[Bound]
++    private var policies = Map.empty[UpstreamRole, String]
+     private var scanned = Vector.empty[Scanned]
+     private var evidenceClass: Option[IdentifierEvidenceClass] = None
+     private var maxKeyObservations = 0L
+@@ -402,15 +569,25 @@ object IdentifierPipeline {
+       }
+     }
+ 
++    private def recordOf(b: Bound): UpstreamRecord = b.record(policies(b.run.role))
++
++    // The pre-scan, in the decision order of 4F `24` A-6: per-file size and hash (a mismatch
++    // throws, and wins); the record limit; the line size; then, for a bound DBLP_EXTRACT
++    // upstream, zero works lines (REFUSED UPSTREAM_SET_INVALID), a decode failure and the label
++    // (FAILED INTEGRITY, driver-level). All of it precedes the manifest.
+     private def prescan(fs: FileSystem): Step[Unit] = {
+       val raw = PublicationIo.raw(fs)
++      val labels = new DblpLabelCollector
+       scanned = bound.flatMap { b =>
+         UpstreamRoles.consumed(b.run.role).flatMap { output =>
+           b.evidence.output.completion.files
+             .filter(_.path.startsWith(output.directory + "/"))
+             .map { file =>
+               val path = new HadoopPath(b.evidence.output.root, file.path)
+-              val (bytes, sha, lines, longest) = scan(raw, path)
++              val visit =
++                if (b.run.role == UpstreamRole.DblpExtract) labels.visitor(output, file.path)
++                else None
++              val (bytes, sha, lines, longest) = scanLines(raw, path, bounds.maxRecordBytes, visit)
+               if (bytes != file.bytes || sha != file.sha256)
+                 throw new UpstreamChangedDuringScan(b.run.role.wire + " " + file.path)
+               Scanned(b.run.role, output, path, bytes, sha, lines, longest)
+@@ -435,7 +612,38 @@ object IdentifierPipeline {
+             Some(Refusal.UpstreamLineTooLarge)
+           )
+         )
+-      else Right(())
++      else {
++        val dblp = UpstreamRole.DblpExtract
++        val decided =
++          if (!bound.exists(_.run.role == dblp)) Right(None)
++          else
++            labels.decide(linesOf(dblp, ExtractOutputs.Works)) match {
++              case DblpLabelDecision.NoWorks =>
++                Left(
++                  refuse(
++                    s"${dblp.wire}: the upstream has no works line, so no DBLP label can be observed",
++                    Some(Refusal.UpstreamSetInvalid)
++                  )
++                )
++              case DblpLabelDecision.Integrity(reason, detail) =>
++                Left(
++                  Stop(
++                    RunOutcome.Failed,
++                    s"${IntegrityFailure.Kind} ${reason.wire}: ${dblp.wire} pre-scan: $detail",
++                    reason = Some(reason.wire)
++                  )
++                )
++              case DblpLabelDecision.Observed(label) => Right(Some(label))
++            }
++        decided.map { observed =>
++          policies = bound.map { b =>
++            b.run.role -> (b.run.role match {
++              case UpstreamRole.DblpExtract     => observed.get
++              case UpstreamRole.SourceNormalize => IdentifierObservations.OpenAlexPolicy
++            })
++          }.toMap
++        }
++      }
+     }
+ 
+     // U2 and U3: each upstream through its gate again, with the same texts and files as at U1.
+@@ -608,6 +816,7 @@ object IdentifierPipeline {
+       upstreams.foreach { u =>
+         conf.set(IdentifierJobKeys.runIdKey(u.role), u.runId.value)
+         conf.set(IdentifierJobKeys.snapshotKey(u.role), u.snapshot)
++        policies.get(u.role).foreach(conf.set(IdentifierJobKeys.policyKey(u.role), _))
+       }
+       hadoopJob
+     }
+@@ -798,7 +1007,7 @@ object IdentifierPipeline {
+           IdentifierJobNames.Index -> index._1.completionSha256,
+           IdentifierJobNames.Join -> join._1.completionSha256
+         ),
+-        bound.map(_.record),
++        bound.map(recordOf),
+         ic(IdentifierCounters.Input),
+         ic(IdentifierCounters.Accepted),
+         ic(IdentifierCounters.Rejected),
+@@ -900,7 +1109,7 @@ object IdentifierPipeline {
+       )
+ 
+     private def upstreamTree(b: Bound): WireValue = {
+-      val r = b.record
++      val r = recordOf(b)
+       Enc.obj(
+         "role" -> Enc.str(r.role.wire),
+         "source" -> Enc.str(r.source.wire),
+diff --git a/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierPublication.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierPublication.scala
+index 4aef460..9ce5b00 100644
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierPublication.scala
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierPublication.scala
+@@ -88,7 +88,10 @@ object UpstreamRoles {
+ 
+   def evidenceClasses(role: UpstreamRole): Set[String] =
+     role match {
+-      case UpstreamRole.DblpExtract     => EvidenceClass.values.map(_.wire).toSet
++      // Pinned to the classes accepted before 4F. REAL_RAW_EXTRACT J01 runs are not validated as
++      // identifier or candidate inputs in 4F, so they are refused here (phase-4f/39 R-3c).
++      case UpstreamRole.DblpExtract =>
++        Set(EvidenceClass.RealReserialized.wire, EvidenceClass.Synthetic.wire)
+       case UpstreamRole.SourceNormalize => SourceEvidenceClass.values.map(_.wire).toSet
+     }
+ 
+@@ -197,7 +200,7 @@ object IdentifierRunCompletionCodec {
+       jobCompletion <- StrictJson.textHash(fields("jobCompletionSha256"))
+       runOutcome <- StrictJson.textHash(fields("runOutcomeSha256"))
+       policy <- StrictJson.string(fields("policyVersion"))
+-      if policy == IdentifierObservations.expectedPolicy(role)
++      if IdentifierObservations.acceptedPolicies(role).contains(policy)
+       evidence <- StrictJson.string(fields("evidenceClass"))
+       if UpstreamRoles.evidenceClasses(role)(evidence)
+     } yield UpstreamRecord(
+@@ -218,7 +221,8 @@ object IdentifierRunCompletionCodec {
+     *   - `runId` a RunId and `snapshot` a safe label;
+     *   - `jobs` exactly J03 then J04, each with a `sha256:` hash;
+     *   - `upstreams` one or two members, sorted by role and with distinct roles, each with exactly
+-    *     [[UpstreamFields]], its role's source and policy, and one of its role's evidence classes;
++    *     [[UpstreamFields]], its role's source, a policy its role accepts, and one of its role's
++    *     evidence classes;
+     *   - the counts digit-only non-negative Longs, `inputRecords = acceptedRecords +
+     *     rejectedRecords` in exact arithmetic, and `emittedPairs = 0`.
+     */
+@@ -391,6 +395,22 @@ object RunOutcomeReader {
+   private def str(fields: Map[String, WireValue], name: String): Option[String] =
+     fields.get(name).collect { case WireValue.WString(v) => v }
+ 
++  // Every wire value a run of any protocol can write. Only these are echoed in a detail; any other
++  // text stays out of it.
++  private val knownEvidence: Set[String] =
++    (EvidenceClass.values.map(_.wire) ++ SourceEvidenceClass.values.map(_.wire) ++
++      IdentifierEvidenceClass.values.map(_.wire)).toSet
++
++  // The upstream's class is outside the set this downstream reader accepts. For DBLP that includes
++  // REAL_RAW_EXTRACT, which its run does write but which 4F does not validate as an input.
++  private def evidenceProblem(found: Option[String]): String =
++    found match {
++      case Some(e) if knownEvidence(e) =>
++        s"its evidence class $e is not accepted as a downstream input"
++      case Some(_) => "its evidence class is unknown, so it is not accepted as a downstream input"
++      case None    => "it has no evidence class"
++    }
++
+   private def read(
+       text: String,
+       schemaVersion: String,
+@@ -419,7 +439,7 @@ object RunOutcomeReader {
+           else if (!f.get(publishedField).contains(WireValue.WBool(true)))
+             Some(s"its $publishedField is not true")
+           else if (!str(f, "evidenceClass").exists(evidence))
+-            Some("its evidence class is not one this run writes")
++            Some(evidenceProblem(str(f, "evidenceClass")))
+           else extra(f)
+         problem.fold[Either[String, String]](Right(str(f, "evidenceClass").get))(p =>
+           Left("the run outcome is refused: " + p)
+diff --git a/modules/hadoop/src/main/scala/scholarchain/hadoop/PipelineDriver.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/PipelineDriver.scala
+index 73770f1..b29df0d 100644
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/PipelineDriver.scala
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/PipelineDriver.scala
+@@ -19,10 +19,19 @@ import org.apache.hadoop.mapreduce.Job
+ 
+ import scholarchain.domain.{Enc, RunId, Text, TextNormalization, WireJson, WireValue}
+ 
+-/** What an input is evidence of. It is required and has no default. */
++/** What an input is evidence of. It is required and has no default.
++  *
++  *   - `REAL_RESERIALIZED`: real DBLP records that a sampler re-serialized.
++  *   - `SYNTHETIC`: a built fixture, never evidence of a DBLP shape.
++  *   - `REAL_RAW_EXTRACT` (4F, human decision in phase-4f/39): verbatim records from the held DBLP
++  *     dump, the tracked raw subset or an authorized derived re-cut. Not representative of the
++  *     corpus. Such a J01 run is not validated as a downstream identifier or candidate input in 4F:
++  *     those gates accept only the two classes above (`UpstreamRoles.evidenceClasses`).
++  */
+ enum EvidenceClass(val wire: String) {
+   case RealReserialized extends EvidenceClass("REAL_RESERIALIZED")
+   case Synthetic extends EvidenceClass("SYNTHETIC")
++  case RealRawExtract extends EvidenceClass("REAL_RAW_EXTRACT")
+ }
+ 
+ object EvidenceClass {
+@@ -165,8 +174,15 @@ class HadoopJobControl(job: Job) extends JobControl {
+   *   wraps a built job.
+   * @param customize
+   *   runs on each built job before it is planned or submitted, with its job name.
++  * @param beforeFinalSample
++  *   after the run completion is staged, before the final sample, with the run directory. It
++  *   defaults to doing nothing, so the two-argument form still builds the production seams.
+   */
+-final case class PipelineSeams(control: Job => JobControl, customize: (String, Job) => Unit)
++final case class PipelineSeams(
++    control: Job => JobControl,
++    customize: (String, Job) => Unit,
++    beforeFinalSample: Path => Unit = _ => ()
++)
+ 
+ object PipelineSeams {
+   val production: PipelineSeams = PipelineSeams(new HadoopJobControl(_), (_, _) => ())
+@@ -199,8 +215,9 @@ final case class TeamFacts(
+   * @param pairsPublished
+   *   true while this run's `run-completion.json` is committed and was not shown to be withdrawn. It
+   *   is true for SUCCEEDED, and also for a failed run whose revocation failed, because its pairs
+-  *   may then still be accepted. It is false only when no commit happened or a check showed the
+-  *   withdrawal.
++  *   may then still be accepted. With no commit of this run, it is the pair gate's answer for a
++  *   `run-completion.json` that something else placed at the final name (F7), and false when there
++  *   is none. It is also false when a check showed the withdrawal.
+   * @param runCompletion
+   *   one of the `DblpPipeline` states: `NOT_STAGED`, `STAGED_NOT_COMMITTED`, `COMMITTED`, `REVOKED`
+   *   or `REVOCATION_FAILED`.
+@@ -851,6 +868,7 @@ object DblpPipeline {
+       val staged = PublicationWriter.stageRunCompletion(fs, hadoopRunDir, completion)
+       stagedRunCompletion = Some(staged)
+       runCompletionState = StagedState
++      seams.beforeFinalSample(runDir)
+       watchdog.stop()
+       val total = watchdog.sample()
+       if (watchdog.breached)
+@@ -1107,9 +1125,10 @@ object DblpPipeline {
+       try action
+       catch { case NonFatal(_) => () }
+ 
+-    // Runs the pipeline and settles its outcome. No exception leaves this method: every one becomes
+-    // a FAILED result, and every unsuccessful path after the commit goes through `settle`, which
+-    // withdraws the publication before this method returns.
++    // Runs the pipeline and settles its outcome. No non-fatal exception leaves this method: each one
++    // becomes a FAILED result. Every unsuccessful path goes through `settle` before this method
++    // returns: after this run's commit it withdraws the publication, and with no commit of this run
++    // it reports what the pair gate does with a run completion this run did not write.
+     private def executeGuarded(): PipelineResult = {
+       var fileSystem: Option[FileSystem] = None
+       val decided: Option[Stop] =
+@@ -1178,10 +1197,12 @@ object DblpPipeline {
+           }
+       }
+ 
+-    // Every unsuccessful path ends here. If the run completion was committed, it is withdrawn first,
+-    // and the result says only what a check of the run directory shows.
++    // Every unsuccessful path ends here. If the run completion was committed, it is withdrawn first;
++    // otherwise a run completion at the final name is foreign. The result says only what a check of
++    // the run directory shows.
+     private def settle(fs: FileSystem, failure: Stop): PipelineResult = {
+-      val (settled, published) = withdraw(fs, failure)
++      val (settled, published) =
++        if (runCompletionState == CommittedState) withdraw(fs, failure) else foreign(fs, failure)
+       val unwritten = writeFailureOutcome(fs, settled, published)
+       val reported = unwritten.fold(settled)(cause =>
+         settled.copy(detail = settled.detail + s"; run-outcome.json could not be written: $cause")
+@@ -1189,6 +1210,31 @@ object DblpPipeline {
+       result(Some(reported), published)
+     }
+ 
++    private def gateAccepts(fs: FileSystem): Boolean =
++      try PublicationGate.openPairs(fs, hadoopRunDir, params.runId, params.snapshot).isRight
++      catch { case NonFatal(_) => true }
++
++    // F7, the G6 rule of the source protocol: no commit of this run happened, and a
++    // `run-completion.json` at the final name was written by something else. The result says only
++    // what the pair gate does with it, and `pairsPublished` is that answer.
++    private def foreign(fs: FileSystem, failure: Stop): (Stop, Boolean) = {
++      val target = new HadoopPath(hadoopRunDir, PublicationLayout.RunCompletionFile)
++      val present =
++        try PublicationIo.raw(fs).exists(target)
++        catch { case NonFatal(_) => true }
++      if (!present) (failure, false)
++      else {
++        val accepts = gateAccepts(fs)
++        (
++          failure.copy(detail =
++            failure.detail + "; a run-completion.json that this run did not commit is present, " +
++              "and the pair gate " + (if (accepts) "accepts" else "refuses") + " it"
++          ),
++          accepts
++        )
++      }
++    }
++
+     // Withdraws a committed run completion, and verifies the withdrawal. The returned flag is true
+     // while `run-completion.json` is still in place, or when that cannot be checked: publication is
+     // reported as withdrawn only when a check shows it.

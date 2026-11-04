@@ -274,7 +274,7 @@ class IdentifierSyntheticAdversarialSpec extends AnyFunSuite {
       assertResult(run.runId)(o.provenance.runId)
       if (o.source.sourceType == SourceType.Dblp) {
         assertResult(ExactObservationOrigin.WorkField)(o.originKind)
-        assertResult("dblp-slice-v1")(o.originPolicyVersion)
+        assertResult("dblp-slice-v2")(o.originPolicyVersion)
         assertResult(dblp.runId)(o.originRunId)
         assertResult(None)(o.sourceAssertionId)
       } else {

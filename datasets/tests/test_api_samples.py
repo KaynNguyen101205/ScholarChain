@@ -1090,7 +1090,7 @@ class UnregisteredApiSampleThroughProductionPath(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         root = Path(self.tmp)
-        for name in ("fixtures", "dblp-real", "api-pilot", "orcid-csv"):
+        for name in ("fixtures", "dblp-real", "api-pilot", "orcid-csv", "dblp-raw"):
             shutil.copytree(REPO / "datasets" / "samples" / name, root / "datasets" / "samples" / name)
         self.discovered = self.vm.load_sample_tree(root)
 

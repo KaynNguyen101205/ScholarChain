@@ -16,6 +16,10 @@ Phase 3A could not read `dblp.org/db/about/copyright.html` or the DBLP privacy p
 
 Derived real subset (Phase 3G attempt 2): `datasets/samples/dblp-real/dblp-real-sample.xml` redistributes 10 DBLP records under the CC0-1.0 grant above. The export sidecar emits the attribution: "Metadata from dblp computer science bibliography (https://dblp.org), release 2026-10-03, DOI 10.4230/dblp.xml.2026-10-03. Attribution is not required by the license; a link is requested." The unresolved DBLP copyright-page questions above still stand. This is a license record, not a legal conclusion.
 
+Verbatim raw subset (Phase 4F step 1b): `datasets/samples/dblp-raw/dblp-raw-subset-v1.part-01.xml` redistributes 40 verbatim DBLP records, including author names and `orcid` attributes, under the same CC0-1.0 grant and with the same attribution, on the authority of the human order `docs/agent-runs/phase-04/phase-4f/00-order.txt` (H1 item 4). The same directory tracks `dblp-2023-06-28.char-entities.dtd`, a declarations file derived from the cached DBLP DTD `dblp-2023-06-28.dtd` (DOI 10.4230/dblp.xml.dtd.2023-06-28). It holds only entity names and their code points.
+
+DTD license note (open, non-blocking): no license statement for the DTD file itself has been read. The CC0 grant above is recorded for DBLP metadata and its XML exports, and is not claimed to cover the DTD. The derived declarations file is tracked under H1 item 4. The question stays open, but it does not block anything. It is not a readiness blocker, and it is not one of the manifest's `unresolved_questions`. It is also recorded in the declarations file's header (line 4) and in the sample's `provenance.not_measured`.
+
 ## API terms observations (Phase 3H)
 
 Provenance, stated exactly: the provider URLs below were supplied by ChatGPT in the Phase 3H work order (section 3). The orchestrator (Claude) fetched them with a WebFetch tool that returns a SUMMARY written by a small model, not a verbatim page, so any quote is as that tool returned it and may be paraphrased. The human is not recorded as having read these pages, no documentation page was saved locally (there are no local captures of any documentation page), and none of this is a legal conclusion. Record: `docs/agent-runs/phase-03/phase-3h-enrichment/02-documentation-research.md`. Separately, the orchestrator ran ONE API capture batch (`api-pilot-2026-11-02-b1`, 2026-11-02, OpenAlex and Crossref only) and recorded what the providers actually returned in `08-capture-observations.md`; those observations are labelled as such below and were not extracted from a documentation page.
@@ -124,8 +128,10 @@ The human work order `docs/agent-runs/phase-03/phase-3i-closure/00-work-order.tx
 
 ## Repository samples
 
-`datasets/samples/` holds three kinds of file, and only one is synthetic:
+`datasets/samples/` holds five kinds of file, and only one is synthetic:
 
 - `fixtures/` is synthetic and copies no source record, so these source terms do not license it. The fixtures make no claim about any real person or record.
 - `dblp-real/` redistributes 10 real DBLP records under the CC0-1.0 grant described in the DBLP section.
 - `api-pilot/` redistributes 5 OpenAlex works and 1 Crossref work, minimized, under the OpenAlex and Crossref sections above. These are live API captures, not a bulk release, with no release or snapshot attribution, and they are not DBLP-derived.
+- `orcid-csv/` holds the 63 response bytes of the one public ORCID CSV-search lookup (three public fields for one iD), under the ORCID CSV lookup section above (`NOASSERTION`). It is not an authenticated identity and not a researcher-match verdict.
+- `dblp-raw/` redistributes 40 verbatim DBLP records under the CC0-1.0 grant described in the DBLP section. It also holds the declarations file derived from the DBLP DTD, which has an open, non-blocking license note there, and the export sidecar.

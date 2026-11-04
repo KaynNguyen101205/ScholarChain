@@ -18,11 +18,16 @@ import DblpAdversarialSupport._
 //   ee values under https://doi.org/: records 1, 3, 5, 7 and 9, so 5 DOIs; the other five are
 //   ACM landing pages, not DOI-shaped. Venues DAC and IGARSS. One orcid attribute.
 //   The root's own attributes are not on a record.
-// datasets/samples/fixtures/dblp-seed-works.synthetic.xml, SYNTHETIC, snapshot fixture-synthetic:
-//   6 records: inproceedings 1, 3, 4, 6 and article 2, 5. Mentions 3 + 1 + 2 + 2 = 8. Pairs
-//   3 + 0 + 1 + 1 = 5. Every ee is under https://fixture.invalid/, so no DOI. ee values on
-//   inproceedings: 1 + 0 + 1 + 2 = 4. orcid attributes on accepted records: 3. One <pages>.
-//   Work 4 has no year. One venue, "Fixture Workshop". Solo teams 1.
+// datasets/samples/fixtures/dblp-seed-works.synthetic.xml, SYNTHETIC, snapshot fixture-synthetic,
+// under dblp-slice-v2 (phase-4f 22 section 3), where `article` is an accepted type:
+//   6 records, all accepted: inproceedings 1, 3, 4, 6 and article 2, 5. Mentions
+//   3 + 2 + 1 + 2 + 2 + 2 = 12. Pairs 3 + 1 + 0 + 1 + 1 + 1 = 7. Every ee is under
+//   https://fixture.invalid/, so no DOI. ee values 1 + 2 + 0 + 1 + 1 + 2 = 7. orcid attributes
+//   3 + 2 = 5. One <pages>. Work 4 has no year. The articles have no `journal`, so they have no
+//   venue; one venue, "Fixture Workshop". Solo teams 1. No rejects.
+//   These are the "after" values of test-engineer's T1 file dblp-types-fixture.expected.json
+//   (work order 4F-T1, SHA-256 recorded in phase-4f gates/t1-record), and the fixture test below
+//   also checks every counter and outcome scalar that file lists.
 class DblpTrackedInputsAdversarialSpec extends AnyFunSuite {
 
   private def tracked(path: String, evidence: EvidenceClass, snapshot: String): Run = {
@@ -57,7 +62,7 @@ class DblpTrackedInputsAdversarialSpec extends AnyFunSuite {
     assertResult(Some("sha256:" + sha256Hex(Files.readAllBytes(r.input))))(str(m, "inputSha256"))
     assertResult(Some(Files.size(r.input)))(num(m, "inputBytes"))
     assertResult(Some("text-normalization-v1"))(str(m, "normalizationVersion"))
-    assertResult(Some("dblp-slice-v1"))(str(m, "policyVersion"))
+    assertResult(Some("dblp-slice-v2"))(str(m, "policyVersion"))
   }
 
   test("real sample: design section 13 row and this test's own counts") {
@@ -102,44 +107,86 @@ class DblpTrackedInputsAdversarialSpec extends AnyFunSuite {
     assertResult(Vector("DAC", "IGARSS"))(venues.sorted)
   }
 
+  private lazy val fixtureT1: ujson.Value =
+    ujson.read(
+      fileText(
+        repositoryRoot.resolve(
+          "tests/adversarial/hadoop/src/test/resources/expected/dblp-types-fixture.expected.json"
+        )
+      )
+    )
+
   test("fixture: design section 13 row and this test's own counts") {
     val r = fixture
     assertResult(RunOutcome.Succeeded, r.describe)(r.outcome)
     manifestMatchesInput(r, "SYNTHETIC")
     assertResult(6L)(r.extract(DblpCounters.Input))
-    assertResult(4L)(r.extract(DblpCounters.Accepted))
-    assertResult(2L)(r.extract(DblpCounters.Rejected))
-    assertResult(2L)(r.extract(DblpCounters.reject(RejectReason.UnsupportedRecordType)))
+    assertResult(6L)(r.extract(DblpCounters.Accepted))
+    assertResult(0L)(r.extract(DblpCounters.Rejected))
+    assertResult(0L)(r.extract(DblpCounters.reject(RejectReason.UnsupportedRecordType)))
     assertResult(2L)(r.extract(DblpCounters.recordType("article")))
-    assertResult(8L)(r.extract(DblpCounters.Mentions))
+    assertResult(4L)(r.extract(DblpCounters.recordType("inproceedings")))
+    assertResult(12L)(r.extract(DblpCounters.Mentions))
     assertResult(0L)(r.extract(DblpCounters.DoiPopulated))
-    assertResult(4L)(r.extract(DblpCounters.DoiNotShaped))
-    assertResult(4L)(r.extract(DblpCounters.LinkValuesInspected))
-    assertResult(3L)(r.extract(DblpCounters.AuthorOrcidAssertions))
+    assertResult(6L)(r.extract(DblpCounters.DoiNotShaped))
+    assertResult(7L)(r.extract(DblpCounters.LinkValuesInspected))
+    assertResult(5L)(r.extract(DblpCounters.AuthorOrcidAssertions))
     assertResult(1L)(r.extract(DblpCounters.UnmappedChildElement))
-    assertResult(5L)(r.pairs(DblpCounters.EmittedPair))
-    assertResult(Some(TeamFacts(4L, 3L, 3L, Some(5L))))(r.result.teamFacts)
+    assertResult(7L)(r.pairs(DblpCounters.EmittedPair))
+    assertResult(Some(TeamFacts(6L, 3L, 3L, Some(7L))))(r.result.teamFacts)
     assertResult(1L)(r.team(DblpCounters.TeamsSolo))
-    val rejects = published(r, JobNames.Extract, ExtractOutputs.Rejects).map(l =>
-      RejectRecord.read(l).fold(e => fail(e.toString), identity)
-    )
-    assertResult(Vector(Some("article"), Some("article")))(rejects.map(_.tag))
+    assertResult(12)(published(r, JobNames.Extract, ExtractOutputs.Mentions).size)
+    assertResult(7)(publishedPairLines(r).size)
+    assertResult(Vector.empty)(published(r, JobNames.Extract, ExtractOutputs.Rejects))
     val byKey = works(r)
-    assertResult(
-      Set(
-        "fixture/synthetic/work-0001",
-        "fixture/synthetic/work-0003",
-        "fixture/synthetic/work-0004",
-        "fixture/synthetic/work-0006"
-      )
-    )(byKey.keySet)
+    assertResult((1 to 6).map(i => f"fixture/synthetic/work-$i%04d").toSet)(byKey.keySet)
     assert(byKey.values.forall(_.doi.isEmpty))
     assertResult(None)(byKey("fixture/synthetic/work-0004").year)
     assertResult(2)(byKey("fixture/synthetic/work-0006").sourceUrls.size)
     assertResult(Vector("9999-9999-9999-0001", "9999-9999-9999-0002", "9999-9999-9999-000X"))(
       byKey("fixture/synthetic/work-0001").authors.flatMap(_.sourceAuthorIds)
     )
+    Vector("fixture/synthetic/work-0002", "fixture/synthetic/work-0005").foreach { k =>
+      assertResult(Some("article"), k)(byKey(k).recordType)
+      assertResult(None, k)(byKey(k).venueId)
+      assertResult(2, k)(byKey(k).authors.size)
+    }
+    assertResult(Vector("9999-9999-9999-0001", "9999-9999-9999-0003"))(
+      byKey("fixture/synthetic/work-0002").authors.flatMap(_.sourceAuthorIds)
+    )
     assertResult(1)(published(r, JobNames.Extract, ExtractOutputs.Venues).size)
+
+    // The T1 row: every counter the expected file lists for fixture-r1 equals this run's ("after";
+    // null is absent, and absent is 0 only where the file says so), and so do the outcome scalars.
+    val t1 = fixtureT1("runs").arr.find(_("name").str == "fixture-r1").get
+    val listed = for {
+      (job, groups) <- t1("counters").obj.toVector
+      (group, names) <- groups.obj.toVector
+      (name, entry) <- names.obj.toVector
+    } yield (job, group, name, entry)
+    assert(listed.size > 60, listed.size)
+    val wrong = listed.flatMap { case (job, group, name, entry) =>
+      val got = r.report(job).get.counters.get(group).flatMap(_.get(name))
+      val absentIsZero = entry.obj.get("absentEqualsZero").exists(_.bool)
+      val ok = entry("after") match {
+        case ujson.Null => got.isEmpty || (absentIsZero && got.contains(0L))
+        case n          => got.contains(n.num.toLong)
+      }
+      if (ok) None else Some(s"$job/$group/$name want ${entry("after")} got $got")
+    }
+    assertResult(Vector.empty)(wrong)
+    val scalars = t1("outcomeScalars")
+    val same = t1("unchangedOutcomeScalars")
+    assertResult(
+      Some(
+        TeamFacts(
+          scalars("teams")("after").num.toLong,
+          same("maxTeamSize").num.toLong,
+          same("largestPairExpansion").num.toLong,
+          Some(scalars("pairBudget")("after").num.toLong)
+        )
+      )
+    )(r.result.teamFacts)
   }
 
   test("the fixture through the local harness: a supervised child exits 0 with a clean exit") {
@@ -165,7 +212,8 @@ class DblpTrackedInputsAdversarialSpec extends AnyFunSuite {
       assertResult(Termination.CleanExit)(supervised.termination)
       assertResult(Some(0))(supervised.exitCode)
       assert(stdout.linesIterator.contains("outcome=SUCCEEDED"))
-      assert(stdout.linesIterator.contains("pair.budget=5"))
+      // dblp-slice-v2: the two articles add 2 pairs to the fixture's 5 (T1 fixture pairBudget 5 -> 7).
+      assert(stdout.linesIterator.contains("pair.budget=7"))
     }
   }
 }

@@ -24,9 +24,10 @@ class DblpGzipAdversarialSpec extends AnyFunSuite {
 
   private val rec1 = inproceedings("gz/1", Seq("Gzip One", "Gzip Two"), "Gzip Work One")
   private val rec2 = inproceedings("gz/2", Seq("Gzip Three"), "Gzip Work Two")
-  private val article =
-    "<article key=\"gz/article\"><author>A</author><title>Not accepted</title></article>"
-  private val text = documentText(Seq(rec1, article, rec2))
+  // Under dblp-slice-v2 `article` is accepted, so `www` is the rejected record type here.
+  private val rejected =
+    "<www key=\"gz/www\"><author>A</author><title>Not accepted</title></www>"
+  private val text = documentText(Seq(rec1, rejected, rec2))
   private val plain = utf8(text)
   private val member = gzip(plain)
 
@@ -73,7 +74,7 @@ class DblpGzipAdversarialSpec extends AnyFunSuite {
     val rejects = published(run, JobNames.Extract, ExtractOutputs.Rejects)
       .map(l => RejectRecord.read(l).fold(e => fail(e.toString), identity))
     val expectedOffset =
-      text.substring(0, text.indexOf(article)).getBytes(StandardCharsets.UTF_8).length
+      text.substring(0, text.indexOf(rejected)).getBytes(StandardCharsets.UTF_8).length
     assertResult(Vector((OffsetBasis.DecompressedStream, expectedOffset.toLong)))(
       rejects.map(r => (r.offsetBasis, r.offset))
     )

@@ -1,0 +1,521 @@
+diff --git a/tests/adversarial/hadoop/src/test/resources/expected/identifier-demo.expected.json b/tests/adversarial/hadoop/src/test/resources/expected/identifier-demo.expected.json
+index 1773a7d..b9b0240 100644
+--- a/tests/adversarial/hadoop/src/test/resources/expected/identifier-demo.expected.json
++++ b/tests/adversarial/hadoop/src/test/resources/expected/identifier-demo.expected.json
+@@ -248,7 +248,7 @@
+     "sourcePath": "sourceUrls[0]",
+     "rawValue": "https://doi.org/10.1145/1065579.1065685",
+     "originRunId": "<DBLP_RUN>",
+-    "originPolicyVersion": "dblp-slice-v1",
++    "originPolicyVersion": "dblp-slice-v2",
+     "provenance": {
+      "schemaVersion": "provenance-v1",
+      "producer": "ExactIdentifierIndexJob",
+@@ -986,7 +986,7 @@
+     "sourcePath": "authors[0].sourceAuthorIds[0]",
+     "rawValue": "0000-0002-3950-3209",
+     "originRunId": "<DBLP_RUN>",
+-    "originPolicyVersion": "dblp-slice-v1",
++    "originPolicyVersion": "dblp-slice-v2",
+     "provenance": {
+      "schemaVersion": "provenance-v1",
+      "producer": "ExactIdentifierIndexJob",
+@@ -1273,7 +1273,7 @@
+     "sourcePath": "sourceUrls[0]",
+     "rawValue": "https://doi.org/10.1109/IGARSS.2002.1026518",
+     "originRunId": "<DBLP_RUN>",
+-    "originPolicyVersion": "dblp-slice-v1",
++    "originPolicyVersion": "dblp-slice-v2",
+     "provenance": {
+      "schemaVersion": "provenance-v1",
+      "producer": "ExactIdentifierIndexJob",
+@@ -1724,7 +1724,7 @@
+     "sourcePath": "sourceUrls[0]",
+     "rawValue": "https://doi.org/10.1109/IGARSS.2017.8127922",
+     "originRunId": "<DBLP_RUN>",
+-    "originPolicyVersion": "dblp-slice-v1",
++    "originPolicyVersion": "dblp-slice-v2",
+     "provenance": {
+      "schemaVersion": "provenance-v1",
+      "producer": "ExactIdentifierIndexJob",
+@@ -1929,7 +1929,7 @@
+     "sourcePath": "sourceUrls[0]",
+     "rawValue": "https://doi.org/10.1145/3489517.3530546",
+     "originRunId": "<DBLP_RUN>",
+-    "originPolicyVersion": "dblp-slice-v1",
++    "originPolicyVersion": "dblp-slice-v2",
+     "provenance": {
+      "schemaVersion": "provenance-v1",
+      "producer": "ExactIdentifierIndexJob",
+@@ -2339,7 +2339,7 @@
+     "sourcePath": "sourceUrls[0]",
+     "rawValue": "https://doi.org/10.1109/IGARSS.2007.4422913",
+     "originRunId": "<DBLP_RUN>",
+-    "originPolicyVersion": "dblp-slice-v1",
++    "originPolicyVersion": "dblp-slice-v2",
+     "provenance": {
+      "schemaVersion": "provenance-v1",
+      "producer": "ExactIdentifierIndexJob",
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpFieldRulesAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpFieldRulesAdversarialSpec.scala
+index f895288..3b648c4 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpFieldRulesAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpFieldRulesAdversarialSpec.scala
+@@ -203,7 +203,7 @@ class DblpFieldRulesAdversarialSpec extends AnyFunSuite {
+   }
+ 
+   test(
+-    "provenance: job name, one SourceRef by key, run ID and dblp-slice-v1; venues use the pointer"
++    "provenance: job name, one SourceRef by key, run ID and dblp-slice-v2; venues use the pointer"
+   ) {
+     works(runA).values.foreach { w =>
+       val p = w.provenance
+@@ -212,7 +212,7 @@ class DblpFieldRulesAdversarialSpec extends AnyFunSuite {
+         p.sources
+       )
+       assertResult(runA.runId)(p.runId)
+-      assertResult(Some("dblp-slice-v1"))(p.policyVersion)
++      assertResult(Some("dblp-slice-v2"))(p.policyVersion)
+       assertResult(workId(w.sourceRecordId))(w.workId)
+       assertResult(Some("inproceedings"))(w.recordType)
+     }
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpFramingAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpFramingAdversarialSpec.scala
+index f3cb43f..ed8e3e3 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpFramingAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpFramingAdversarialSpec.scala
+@@ -255,40 +255,47 @@ class DblpFramingAdversarialSpec extends AnyFunSuite {
+   }
+ 
+   test("every R1 unsupported record type is rejected and counted under its own tag") {
+-    val unsupported =
+-      Vector(
+-        "article",
+-        "proceedings",
+-        "book",
+-        "incollection",
+-        "phdthesis",
+-        "mastersthesis",
+-        "www",
+-        "person",
+-        "data"
+-      )
+-    // Tag i appears i + 1 times, so a count landing under the wrong tag is visible.
+-    val records = unsupported.zipWithIndex.flatMap { case (tag, i) =>
++    // dblp-slice-v2 (phase-4f 22 section 3): www, person and data are the unsupported types. The
++    // six types that v2 newly accepts stay in the document, so a count that lands under the wrong
++    // tag, or a type accepted or rejected wrongly, is still visible. Tag i appears i + 1 times.
++    val newlyAccepted =
++      Vector("article", "proceedings", "book", "incollection", "phdthesis", "mastersthesis")
++    val unsupported = Vector("www", "person", "data")
++    val tags = newlyAccepted ++ unsupported
++    val records = tags.zipWithIndex.flatMap { case (tag, i) =>
+       (1 to i + 1).map { n =>
+         s"<$tag key=\"frame/type/$tag/$n\"><author>Type Author</author><title>$tag $n</title><year>2001</year></$tag>"
+       }
+     } :+ good1
++    val count = tags.zipWithIndex.map { case (t, i) => t -> (i + 1) }.toMap
++    val rejectedCount = unsupported.map(count).sum.toLong
++    val acceptedCount = newlyAccepted.map(count).sum.toLong + 1L
++    assertResult((24L, 22L))((rejectedCount, acceptedCount))
+     val run = runBytes("unsupported", utf8(documentText(records)))
+     assertResult(RunOutcome.Succeeded, run.describe)(run.outcome)
+     assertResult(46L)(run.extract(DblpCounters.Input))
+-    assertResult(1L)(run.extract(DblpCounters.Accepted))
+-    assertResult(45L)(run.extract(DblpCounters.Rejected))
+-    assertResult(45L)(run.extract(DblpCounters.reject(RejectReason.UnsupportedRecordType)))
+-    unsupported.zipWithIndex.foreach { case (tag, i) =>
+-      assertResult((i + 1).toLong, tag)(run.extract(DblpCounters.recordType(tag)))
+-    }
++    assertResult(22L)(run.extract(DblpCounters.Accepted))
++    assertResult(24L)(run.extract(DblpCounters.Rejected))
++    assertResult(24L)(run.extract(DblpCounters.reject(RejectReason.UnsupportedRecordType)))
++    tags.foreach(tag =>
++      assertResult(count(tag).toLong, tag)(run.extract(DblpCounters.recordType(tag)))
++    )
++    assertResult(1L)(run.extract(DblpCounters.recordType("inproceedings")))
+     val found = rejects(run)
+-    assertResult(45)(found.size)
++    assertResult(24)(found.size)
+     assert(found.forall(_.reason == RejectReason.UnsupportedRecordType))
+-    assertResult(unsupported.zipWithIndex.map { case (t, i) => t -> (i + 1) }.toMap)(
++    assertResult(unsupported.map(t => t -> count(t)).toMap)(
+       found.flatMap(_.tag).groupBy(identity).view.mapValues(_.size).toMap
+     )
+-    assertResult(Vector("frame/good/1"))(works(run).map(_.sourceRecordId))
++    val accepted = works(run)
++    val expectedKeys =
++      "frame/good/1" +: newlyAccepted.flatMap(t => (1 to count(t)).map(n => s"frame/type/$t/$n"))
++    assertResult(expectedKeys.sorted)(accepted.map(_.sourceRecordId).sorted)
++    accepted.foreach { w =>
++      val tag =
++        if (w.sourceRecordId == "frame/good/1") "inproceedings" else w.sourceRecordId.split('/')(2)
++      assertResult(Some(tag), w.sourceRecordId)(w.recordType)
++    }
+   }
+ 
+   test(
+@@ -369,7 +376,8 @@ class DblpFramingAdversarialSpec extends AnyFunSuite {
+     inproceedings("frame/s/1", Seq("Split One", "Split Two"), "S1"),
+     "<!-- <inproceedings key=\"fake/s/c\"><title>F</title></inproceedings> -->",
+     inproceedings("frame/s/2", Seq("Split Three"), "S2 " + ("y" * 90)),
+-    "<article key=\"frame/s/article\"><author>Split Four</author><title>Not accepted</title></article>",
++    // Under dblp-slice-v2 `article` is accepted, so `www` is the rejected record type here.
++    "<www key=\"frame/s/www\"><author>Split Four</author><title>Not accepted</title></www>",
+     "<inproceedings key=\"frame/s/3\"><author>Split Five</author><title><![CDATA[</inproceedings><inproceedings key=\"fake/s/d\">]]></title></inproceedings>",
+     inproceedings("frame/s/4", Seq("Split Six", "Split Seven", "Split Eight"), "S4\nspans\nlines"),
+     "<inproceedings key=\"frame/s/5\" note=\"</inproceedings>\"><author>Split Nine</author><title>S5</title></inproceedings>",
+@@ -389,7 +397,7 @@ class DblpFramingAdversarialSpec extends AnyFunSuite {
+     val second = starts(1)
+     val sizes = Vector(1L, 2L, 17L, 64L, 100L, 257L, 1000L, second - 1, second, second + 1) ++
+       Vector(bytes.length.toLong - 1, bytes.length.toLong, 1L << 30)
+-    val articleOffset = byteOffset(text, matrixRecords(3))
++    val wwwOffset = byteOffset(text, matrixRecords(3))
+     val malformedOffset = byteOffset(text, matrixRecords(6))
+     sizes.foreach { size =>
+       withClue(s"split size $size: ") {
+@@ -402,7 +410,7 @@ class DblpFramingAdversarialSpec extends AnyFunSuite {
+         assertResult(7L)(run.extract(DblpCounters.PublishedWorks))
+         val keys = works(run).map(_.sourceRecordId)
+         assertResult(accepted.toVector.sorted)(keys.sorted)
+-        assertResult(Vector(articleOffset, malformedOffset))(rejects(run).map(_.offset).sorted)
++        assertResult(Vector(wwwOffset, malformedOffset))(rejects(run).map(_.offset).sorted)
+         val splits = num(manifest(run), "splits").get
+         measure(s"split-matrix size=$size splits=$splits")
+         assert(splits >= 1L && splits <= 9L, splits)
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpGzipAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpGzipAdversarialSpec.scala
+index 4b1136b..fad3ede 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpGzipAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpGzipAdversarialSpec.scala
+@@ -24,9 +24,10 @@ class DblpGzipAdversarialSpec extends AnyFunSuite {
+ 
+   private val rec1 = inproceedings("gz/1", Seq("Gzip One", "Gzip Two"), "Gzip Work One")
+   private val rec2 = inproceedings("gz/2", Seq("Gzip Three"), "Gzip Work Two")
+-  private val article =
+-    "<article key=\"gz/article\"><author>A</author><title>Not accepted</title></article>"
+-  private val text = documentText(Seq(rec1, article, rec2))
++  // Under dblp-slice-v2 `article` is accepted, so `www` is the rejected record type here.
++  private val rejected =
++    "<www key=\"gz/www\"><author>A</author><title>Not accepted</title></www>"
++  private val text = documentText(Seq(rec1, rejected, rec2))
+   private val plain = utf8(text)
+   private val member = gzip(plain)
+ 
+@@ -73,7 +74,7 @@ class DblpGzipAdversarialSpec extends AnyFunSuite {
+     val rejects = published(run, JobNames.Extract, ExtractOutputs.Rejects)
+       .map(l => RejectRecord.read(l).fold(e => fail(e.toString), identity))
+     val expectedOffset =
+-      text.substring(0, text.indexOf(article)).getBytes(StandardCharsets.UTF_8).length
++      text.substring(0, text.indexOf(rejected)).getBytes(StandardCharsets.UTF_8).length
+     assertResult(Vector((OffsetBasis.DecompressedStream, expectedOffset.toLong)))(
+       rejects.map(r => (r.offsetBasis, r.offset))
+     )
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpPublicationAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpPublicationAdversarialSpec.scala
+index fdc608d..8ec658d 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpPublicationAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpPublicationAdversarialSpec.scala
+@@ -24,7 +24,8 @@ class DblpPublicationAdversarialSpec extends AnyFunSuite {
+   private val doc = document(
+     inproceedings("pub/1", Seq("Pub One", "Pub Two", "Pub Three"), "Publication One"),
+     inproceedings("pub/2", Seq("Pub Four", "Pub Five"), "Publication Two"),
+-    "<article key=\"pub/article\"><author>A</author><title>Rejected</title></article>"
++    // Under dblp-slice-v2 `article` is accepted, so `www` is the rejected record type here.
++    "<www key=\"pub/www\"><author>A</author><title>Rejected</title></www>"
+   )
+ 
+   private lazy val base: Run = {
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpRepeatabilityAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpRepeatabilityAdversarialSpec.scala
+index 391673f..4c3c758 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpRepeatabilityAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpRepeatabilityAdversarialSpec.scala
+@@ -39,7 +39,8 @@ class DblpRepeatabilityAdversarialSpec extends AnyFunSuite {
+     inproceedings("rep/dup", Seq("Rep G", "Rep H"), "Duplicate"),
+     inproceedings("rep/conflict", Seq("Rep I"), "Conflict A"),
+     inproceedings("rep/conflict", Seq("Rep I"), "Conflict B"),
+-    "<article key=\"rep/article\"><author>Rep J</author><title>Rejected</title></article>",
++    // Under dblp-slice-v2 `article` is accepted, so `www` is the rejected record type here.
++    "<www key=\"rep/www\"><author>Rep J</author><title>Rejected</title></www>",
+     "<inproceedings key=\"rep/bad\"><title>a & b</title></inproceedings>",
+     inproceedings("rep/5", Seq("Rep K", "Rep L", "Rep M"), "Repeat Five " + ("w" * 200)),
+     inproceedings("rep/6", Seq("Rep N", "Rep O"), "Repeat Six")
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpTrackedInputsAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpTrackedInputsAdversarialSpec.scala
+index 8e85e45..9494c9e 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpTrackedInputsAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpTrackedInputsAdversarialSpec.scala
+@@ -18,11 +18,16 @@ import DblpAdversarialSupport._
+ //   ee values under https://doi.org/: records 1, 3, 5, 7 and 9, so 5 DOIs; the other five are
+ //   ACM landing pages, not DOI-shaped. Venues DAC and IGARSS. One orcid attribute.
+ //   The root's own attributes are not on a record.
+-// datasets/samples/fixtures/dblp-seed-works.synthetic.xml, SYNTHETIC, snapshot fixture-synthetic:
+-//   6 records: inproceedings 1, 3, 4, 6 and article 2, 5. Mentions 3 + 1 + 2 + 2 = 8. Pairs
+-//   3 + 0 + 1 + 1 = 5. Every ee is under https://fixture.invalid/, so no DOI. ee values on
+-//   inproceedings: 1 + 0 + 1 + 2 = 4. orcid attributes on accepted records: 3. One <pages>.
+-//   Work 4 has no year. One venue, "Fixture Workshop". Solo teams 1.
++// datasets/samples/fixtures/dblp-seed-works.synthetic.xml, SYNTHETIC, snapshot fixture-synthetic,
++// under dblp-slice-v2 (phase-4f 22 section 3), where `article` is an accepted type:
++//   6 records, all accepted: inproceedings 1, 3, 4, 6 and article 2, 5. Mentions
++//   3 + 2 + 1 + 2 + 2 + 2 = 12. Pairs 3 + 1 + 0 + 1 + 1 + 1 = 7. Every ee is under
++//   https://fixture.invalid/, so no DOI. ee values 1 + 2 + 0 + 1 + 1 + 2 = 7. orcid attributes
++//   3 + 2 = 5. One <pages>. Work 4 has no year. The articles have no `journal`, so they have no
++//   venue; one venue, "Fixture Workshop". Solo teams 1. No rejects.
++//   These are the "after" values of test-engineer's T1 file dblp-types-fixture.expected.json
++//   (work order 4F-T1, SHA-256 recorded in phase-4f gates/t1-record), and the fixture test below
++//   also checks every counter and outcome scalar that file lists.
+ class DblpTrackedInputsAdversarialSpec extends AnyFunSuite {
+ 
+   private def tracked(path: String, evidence: EvidenceClass, snapshot: String): Run = {
+@@ -57,7 +62,7 @@ class DblpTrackedInputsAdversarialSpec extends AnyFunSuite {
+     assertResult(Some("sha256:" + sha256Hex(Files.readAllBytes(r.input))))(str(m, "inputSha256"))
+     assertResult(Some(Files.size(r.input)))(num(m, "inputBytes"))
+     assertResult(Some("text-normalization-v1"))(str(m, "normalizationVersion"))
+-    assertResult(Some("dblp-slice-v1"))(str(m, "policyVersion"))
++    assertResult(Some("dblp-slice-v2"))(str(m, "policyVersion"))
+   }
+ 
+   test("real sample: design section 13 row and this test's own counts") {
+@@ -102,44 +107,86 @@ class DblpTrackedInputsAdversarialSpec extends AnyFunSuite {
+     assertResult(Vector("DAC", "IGARSS"))(venues.sorted)
+   }
+ 
++  private lazy val fixtureT1: ujson.Value =
++    ujson.read(
++      fileText(
++        repositoryRoot.resolve(
++          "tests/adversarial/hadoop/src/test/resources/expected/dblp-types-fixture.expected.json"
++        )
++      )
++    )
++
+   test("fixture: design section 13 row and this test's own counts") {
+     val r = fixture
+     assertResult(RunOutcome.Succeeded, r.describe)(r.outcome)
+     manifestMatchesInput(r, "SYNTHETIC")
+     assertResult(6L)(r.extract(DblpCounters.Input))
+-    assertResult(4L)(r.extract(DblpCounters.Accepted))
+-    assertResult(2L)(r.extract(DblpCounters.Rejected))
+-    assertResult(2L)(r.extract(DblpCounters.reject(RejectReason.UnsupportedRecordType)))
++    assertResult(6L)(r.extract(DblpCounters.Accepted))
++    assertResult(0L)(r.extract(DblpCounters.Rejected))
++    assertResult(0L)(r.extract(DblpCounters.reject(RejectReason.UnsupportedRecordType)))
+     assertResult(2L)(r.extract(DblpCounters.recordType("article")))
+-    assertResult(8L)(r.extract(DblpCounters.Mentions))
++    assertResult(4L)(r.extract(DblpCounters.recordType("inproceedings")))
++    assertResult(12L)(r.extract(DblpCounters.Mentions))
+     assertResult(0L)(r.extract(DblpCounters.DoiPopulated))
+-    assertResult(4L)(r.extract(DblpCounters.DoiNotShaped))
+-    assertResult(4L)(r.extract(DblpCounters.LinkValuesInspected))
+-    assertResult(3L)(r.extract(DblpCounters.AuthorOrcidAssertions))
++    assertResult(6L)(r.extract(DblpCounters.DoiNotShaped))
++    assertResult(7L)(r.extract(DblpCounters.LinkValuesInspected))
++    assertResult(5L)(r.extract(DblpCounters.AuthorOrcidAssertions))
+     assertResult(1L)(r.extract(DblpCounters.UnmappedChildElement))
+-    assertResult(5L)(r.pairs(DblpCounters.EmittedPair))
+-    assertResult(Some(TeamFacts(4L, 3L, 3L, Some(5L))))(r.result.teamFacts)
++    assertResult(7L)(r.pairs(DblpCounters.EmittedPair))
++    assertResult(Some(TeamFacts(6L, 3L, 3L, Some(7L))))(r.result.teamFacts)
+     assertResult(1L)(r.team(DblpCounters.TeamsSolo))
+-    val rejects = published(r, JobNames.Extract, ExtractOutputs.Rejects).map(l =>
+-      RejectRecord.read(l).fold(e => fail(e.toString), identity)
+-    )
+-    assertResult(Vector(Some("article"), Some("article")))(rejects.map(_.tag))
++    assertResult(12)(published(r, JobNames.Extract, ExtractOutputs.Mentions).size)
++    assertResult(7)(publishedPairLines(r).size)
++    assertResult(Vector.empty)(published(r, JobNames.Extract, ExtractOutputs.Rejects))
+     val byKey = works(r)
+-    assertResult(
+-      Set(
+-        "fixture/synthetic/work-0001",
+-        "fixture/synthetic/work-0003",
+-        "fixture/synthetic/work-0004",
+-        "fixture/synthetic/work-0006"
+-      )
+-    )(byKey.keySet)
++    assertResult((1 to 6).map(i => f"fixture/synthetic/work-$i%04d").toSet)(byKey.keySet)
+     assert(byKey.values.forall(_.doi.isEmpty))
+     assertResult(None)(byKey("fixture/synthetic/work-0004").year)
+     assertResult(2)(byKey("fixture/synthetic/work-0006").sourceUrls.size)
+     assertResult(Vector("9999-9999-9999-0001", "9999-9999-9999-0002", "9999-9999-9999-000X"))(
+       byKey("fixture/synthetic/work-0001").authors.flatMap(_.sourceAuthorIds)
+     )
++    Vector("fixture/synthetic/work-0002", "fixture/synthetic/work-0005").foreach { k =>
++      assertResult(Some("article"), k)(byKey(k).recordType)
++      assertResult(None, k)(byKey(k).venueId)
++      assertResult(2, k)(byKey(k).authors.size)
++    }
++    assertResult(Vector("9999-9999-9999-0001", "9999-9999-9999-0003"))(
++      byKey("fixture/synthetic/work-0002").authors.flatMap(_.sourceAuthorIds)
++    )
+     assertResult(1)(published(r, JobNames.Extract, ExtractOutputs.Venues).size)
++
++    // The T1 row: every counter the expected file lists for fixture-r1 equals this run's ("after";
++    // null is absent, and absent is 0 only where the file says so), and so do the outcome scalars.
++    val t1 = fixtureT1("runs").arr.find(_("name").str == "fixture-r1").get
++    val listed = for {
++      (job, groups) <- t1("counters").obj.toVector
++      (group, names) <- groups.obj.toVector
++      (name, entry) <- names.obj.toVector
++    } yield (job, group, name, entry)
++    assert(listed.size > 60, listed.size)
++    val wrong = listed.flatMap { case (job, group, name, entry) =>
++      val got = r.report(job).get.counters.get(group).flatMap(_.get(name))
++      val absentIsZero = entry.obj.get("absentEqualsZero").exists(_.bool)
++      val ok = entry("after") match {
++        case ujson.Null => got.isEmpty || (absentIsZero && got.contains(0L))
++        case n          => got.contains(n.num.toLong)
++      }
++      if (ok) None else Some(s"$job/$group/$name want ${entry("after")} got $got")
++    }
++    assertResult(Vector.empty)(wrong)
++    val scalars = t1("outcomeScalars")
++    val same = t1("unchangedOutcomeScalars")
++    assertResult(
++      Some(
++        TeamFacts(
++          scalars("teams")("after").num.toLong,
++          same("maxTeamSize").num.toLong,
++          same("largestPairExpansion").num.toLong,
++          Some(scalars("pairBudget")("after").num.toLong)
++        )
++      )
++    )(r.result.teamFacts)
+   }
+ 
+   test("the fixture through the local harness: a supervised child exits 0 with a clean exit") {
+@@ -165,7 +212,8 @@ class DblpTrackedInputsAdversarialSpec extends AnyFunSuite {
+       assertResult(Termination.CleanExit)(supervised.termination)
+       assertResult(Some(0))(supervised.exitCode)
+       assert(stdout.linesIterator.contains("outcome=SUCCEEDED"))
+-      assert(stdout.linesIterator.contains("pair.budget=5"))
++      // dblp-slice-v2: the two articles add 2 pairs to the fixture's 5 (T1 fixture pairBudget 5 -> 7).
++      assert(stdout.linesIterator.contains("pair.budget=7"))
+     }
+   }
+ }
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/HadoopTestWiringSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/HadoopTestWiringSpec.scala
+index dc61f8f..58fe0b1 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/HadoopTestWiringSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/HadoopTestWiringSpec.scala
+@@ -112,7 +112,9 @@ class HadoopTestWiringSpec extends AnyFunSuite {
+       "CandidateUpstreamAdversarialSpec" -> "CandidateUpstreamAdversarialSpec.tasty",
+       "CandidateGateAdversarialSpec" -> "CandidateGateAdversarialSpec.tasty",
+       "CandidateDeviationAdversarialSpec" -> "CandidateDeviationAdversarialSpec.tasty",
+-      "CandidateBoundsAdversarialSpec" -> "CandidateBoundsAdversarialSpec.tasty"
++      "CandidateBoundsAdversarialSpec" -> "CandidateBoundsAdversarialSpec.tasty",
++      "DblpTypeCoverageAdversarialSpec" -> "DblpTypeCoverageAdversarialSpec.tasty",
++      "LabelPrescanAdversarialSpec" -> "LabelPrescanAdversarialSpec.tasty"
+     )
+     assertResult(named.map(_._1).toSet)(sourceNames.toSet)
+     assertResult(Vector.empty)(named.filterNot { case (_, tasty) => tastyNames(tasty) })
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/IdentifierIntegrityAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/IdentifierIntegrityAdversarialSpec.scala
+index e5dfe72..d79ccf9 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/IdentifierIntegrityAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/IdentifierIntegrityAdversarialSpec.scala
+@@ -107,11 +107,13 @@ class IdentifierIntegrityAdversarialSpec extends AnyFunSuite {
+     failedWith(runIdentifier("j03-int-drift", Vector(sourceOf(s))), "UPSTREAM_DECODE_FAILED")
+   }
+ 
++  // dblp-slice-v2 (phase-4f 22 s4): J01 now writes dblp-slice-v2, and both v1 and v2 are accepted,
++  // so the label outside the set is dblp-slice-v9.
+   test("a work under another policy is FAILED UNSUPPORTED_UPSTREAM_POLICY") {
+     val d = dblpCopy("pol-d")
+     tamperWorks(d)(
+       editWork("conf/adv/I1")(w =>
+-        rebuildWork(w, provenance = withPolicy(w.provenance, "dblp-slice-v2"))
++        rebuildWork(w, provenance = withPolicy(w.provenance, "dblp-slice-v9"))
+       )
+     )
+     failedWith(
+@@ -120,6 +122,33 @@ class IdentifierIntegrityAdversarialSpec extends AnyFunSuite {
+     )
+   }
+ 
++  // 22 s4 and 24 A-6: the run's observed label is the single distinct label of the DBLP upstream.
++  // Here every label is in the accepted set {v1, v2}, but one work says v1 and the rest say v2, so
++  // there are two distinct labels: FAILED INTEGRITY before anything is published.
++  test(
++    "mixed labels, each accepted: one work under v1 among v2 is FAILED UNSUPPORTED_UPSTREAM_POLICY"
++  ) {
++    val d = dblpCopy("pol-mixed")
++    val worksDir = d
++      .resolve(JobNames.Extract)
++      .resolve(PublicationLayout.OutputDirName)
++      .resolve(ExtractOutputs.Works.directory)
++    val before = partFiles(worksDir).flatMap(linesOf).map(readWork)
++    assertResult(2)(before.size)
++    assertResult(Set(Some("dblp-slice-v2")), "the untampered copy is all v2")(
++      before.map(_.provenance.policyVersion).toSet
++    )
++    tamperWorks(d)(
++      editWork("conf/adv/I1")(w =>
++        rebuildWork(w, provenance = withPolicy(w.provenance, "dblp-slice-v1"))
++      )
++    )
++    failedWith(
++      runIdentifier("j03-int-policy-mixed", Vector(dblpOf(d))),
++      "UNSUPPORTED_UPSTREAM_POLICY"
++    )
++  }
++
+   test("a mention inside a work under another policy is FAILED UNSUPPORTED_UPSTREAM_POLICY") {
+     val d = dblpCopy("pol-m")
+     tamperWorks(d)(
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/IdentifierSyntheticAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/IdentifierSyntheticAdversarialSpec.scala
+index 468be84..4404c67 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/IdentifierSyntheticAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/IdentifierSyntheticAdversarialSpec.scala
+@@ -274,7 +274,7 @@ class IdentifierSyntheticAdversarialSpec extends AnyFunSuite {
+       assertResult(run.runId)(o.provenance.runId)
+       if (o.source.sourceType == SourceType.Dblp) {
+         assertResult(ExactObservationOrigin.WorkField)(o.originKind)
+-        assertResult("dblp-slice-v1")(o.originPolicyVersion)
++        assertResult("dblp-slice-v2")(o.originPolicyVersion)
+         assertResult(dblp.runId)(o.originRunId)
+         assertResult(None)(o.sourceAssertionId)
+       } else {
+diff --git a/tests/adversarial/hadoop/tools/expected_identifier_demo.py b/tests/adversarial/hadoop/tools/expected_identifier_demo.py
+index 4432efb..f9e626e 100644
+--- a/tests/adversarial/hadoop/tools/expected_identifier_demo.py
++++ b/tests/adversarial/hadoop/tools/expected_identifier_demo.py
+@@ -5,7 +5,8 @@
+ Run from the repository root as:
+ 
+     python3 -I -B tests/adversarial/hadoop/tools/expected_identifier_demo.py \
+-        [--dblp-snapshot L] [--source-snapshot L] [--identifier-snapshot L] [--check]
++        [--dblp-snapshot L] [--source-snapshot L] [--identifier-snapshot L] [--dblp-policy P]
++        [--check]
+ 
+ Never import this file; -B keeps the interpreter from writing __pycache__. Standard library only
+ (hashlib, json, os, re, sys, unicodedata, xml.etree.ElementTree). It reads
+@@ -33,6 +34,11 @@ placeholders <ID_RUN>, <DBLP_RUN> and <SOURCE_RUN>, which a comparison substitut
+ 
+ With --check the script regenerates the default document in memory and exits 1 if the committed
+ file differs.
++
++--dblp-policy P (work order 4F-TEST-4, phase-4f 24 A-11) sets the J01 label that the DBLP
++observations carry as originPolicyVersion; the default is DBLP_POLICY, the frozen v2 label of
++phase-4f 22 s4. Any other value counts as a non-default label: the document goes to stdout, and
++--check refuses it. With --dblp-policy dblp-slice-v1 the output is the pre-4F document.
+ """
+ import hashlib
+ import json
+@@ -56,7 +62,7 @@ SOURCE_RUN = "<SOURCE_RUN>"
+ J03 = "ExactIdentifierIndexJob"
+ J04 = "ExactIdentifierJoinJob"
+ EXACT_POLICY = "exact-identifier-v1"
+-DBLP_POLICY = "dblp-slice-v1"
++DBLP_POLICY = "dblp-slice-v2"
+ OA_POLICY = "openalex-slice-v1"
+ INDEXABLE = ["doi", "openalex-work", "orcid", "openalex-author"]
+ NAMESPACES = ["doi", "openalex-work", "mag", "pmid", "pmcid", "openalex-ids-other",
+@@ -612,9 +618,12 @@ if __name__ == "__main__":
+     dblp_snap = arg("--dblp-snapshot", DEFAULT_DBLP_SNAPSHOT)
+     source_snap = arg("--source-snapshot", DEFAULT_SOURCE_SNAPSHOT)
+     identifier_snap = arg("--identifier-snapshot", dblp_snap + "__" + source_snap)
++    default_policy = DBLP_POLICY
++    DBLP_POLICY = arg("--dblp-policy", default_policy)
+     text = render(dblp_snap, source_snap, identifier_snap)
+     defaults = (dblp_snap, source_snap) == (DEFAULT_DBLP_SNAPSHOT, DEFAULT_SOURCE_SNAPSHOT) and \
+-        identifier_snap == DEFAULT_DBLP_SNAPSHOT + "__" + DEFAULT_SOURCE_SNAPSHOT
++        identifier_snap == DEFAULT_DBLP_SNAPSHOT + "__" + DEFAULT_SOURCE_SNAPSHOT and \
++        DBLP_POLICY == default_policy
+     target = os.path.join(os.getcwd(), OUT)
+     if "--check" in sys.argv:
+         if not defaults:

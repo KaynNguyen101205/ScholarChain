@@ -19,8 +19,9 @@ package scholarchain.domain
   * evidence `ev1:H(evidenceType, subjectId, payloadRef, runId or empty, textHash or empty)`
   * evidence bundle `evb1:H(queryId, sorted distinct evidence IDs)` match decision
   * `md1:H(sourceId, targetId, policyVersion, runId)` venue, institution, topic (no source ID)
-  * `scv1:`, `sci1:`, `sct1:` + `H(source, normalizedName)` dataset snapshot node
-  * `dss1:H(source, snapshot)`
+  * `scv1:`, `sci1:`, `sct1:` + `H(source, normalizedName)` journal venue (no source ID)
+  * `scv1:H(source, normalizedName)` under the tag `scholarchain.venue-journal` dataset snapshot
+  * node `dss1:H(source, snapshot)`
   *
   * A researcher is never identified by a name. The only anchor input is an AnchorKey, which is a
   * source-assigned author key, and there is no overload that accepts a name.
@@ -339,6 +340,20 @@ object StableIds {
       normalizedName: String
   ): Either[Vector[ValidationError], VenueId] =
     namedEntity("scv1", "scholarchain.venue", source, normalizedName).flatMap(VenueId.parse)
+
+  /** The ID of a venue named by a DBLP `journal` element: `scv1:H(source, normalizedName)` under
+    * the tag `scholarchain.venue-journal`. It differs from [[venueIdFromName]] (tag
+    * `scholarchain.venue`, used for `booktitle`) by the tag only, so a journal and a booktitle with
+    * one name get two IDs, and the `scv1` prefix, the VenueId grammar and every existing ID are
+    * unchanged. The caller passes the `TextNormalization.folded` (text-normalization-v1) form; this
+    * function hashes the input as given and does not fold again. A null, blank or ill-formed
+    * (unpaired surrogate) name is a Left at `normalizedName`.
+    */
+  def venueIdFromJournalName(
+      source: SourceType,
+      normalizedName: String
+  ): Either[Vector[ValidationError], VenueId] =
+    namedEntity("scv1", "scholarchain.venue-journal", source, normalizedName).flatMap(VenueId.parse)
 
   def institutionIdFromName(
       source: SourceType,

@@ -1,0 +1,27 @@
+Read-only review order 4F-REVIEW-2C (code-reviewer). Authority: human order 4 (phase-4f/28); the gate in 24 A-2 (after
+s2c-check, code-reviewer reviews step 2c and T2; APPROVE is required before step 3). Build variants: shared modules/core
+source compiled as `core` (Scala 3) and `core212` (Scala 2.12); contractTests is Scala 3 against `core` only.
+
+Review:
+- domain-engineer step 2c: `git diff -- modules/core` (StableIds.scala, GraphRecords.scala, ExactIdentifiers.scala,
+  TotalityRepairSpec.scala, domain/README.md) and the new files VenueJournalIdSpec.scala,
+  venue-journal-id-vectors.synthetic.json, modules/core/tools/gen_venue_journal_vectors.py. Report: phase-4f/33.
+- test-engineer T2: tests/contracts/tools/gen_journal_venue_vectors.py,
+  tests/contracts/src/test/resources/contracts/journal-venue-vectors.independent.json,
+  tests/contracts/src/test/scala/scholarchain/contracts/JournalVenueIdVectorSpec.scala. Report: phase-4f/32; hashes
+  recorded in gates/t2-record before comparison.
+Against: 22 §5 and §7 row 2c, 24 A-11, 19 D1-D4 (the detailed specification), 29 and 30 (the orders).
+
+Gate evidence (re-read it yourself):
+- gates/s2c/ (s2c-core: exit 0; core 1461 and core212 1461 "All tests passed"; bracket identical=yes).
+- gates/s2c-check/ (full sbt check: exit 0; markTestRun contractTests 709, core 1461, core212 1461, hadoop 1175, all
+  Passed; JournalVenueIdVectorSpec 13 tests listed). Its hash bracket is identical=NO: the diff is 6 added paths only,
+  all new T1 files written concurrently by test-engineer under tests/adversarial/hadoop (not in your review scope); no
+  existing path changed. The orchestrator reruns the gate as s2c-check-2 after T1 completes; judge whether the first
+  run's test evidence is acceptable for your review in the meantime.
+
+Check in particular: Scala 2.12 compatibility of the shared source; the preimage and Left behaviour against the frozen
+text; that no existing ID, golden, vector or codec changed; that T2 is genuinely independent (computes, does not copy)
+and its assertions are sound; scope against the closed list; the comment texts. Write nothing; read nothing under
+datasets/cache/**. End with the docs/agents.md report contract, then VERDICT (APPROVE or REQUEST_CHANGES) and numbered
+FINDINGS with severity, file:line, failure scenario and owner.

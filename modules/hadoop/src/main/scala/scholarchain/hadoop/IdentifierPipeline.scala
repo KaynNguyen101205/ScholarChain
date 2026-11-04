@@ -1,5 +1,8 @@
 package scholarchain.hadoop
 
+import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.nio.charset.{CharacterCodingException, CodingErrorAction, StandardCharsets}
 import java.nio.file.{Files, LinkOption, Path}
 import java.security.MessageDigest
 import java.time.Instant
@@ -16,6 +19,7 @@ import org.apache.hadoop.mapreduce.lib.input.{FileInputFormat, MultipleInputs}
 import org.apache.hadoop.mapreduce.lib.output.FileOutputFormat
 
 import scholarchain.domain.{
+  AuthorMention,
   Enc,
   ExactConflictKind,
   ExactIdentifierContracts,
@@ -24,7 +28,8 @@ import scholarchain.domain.{
   SourceIdentifierNormalization,
   TextNormalization,
   WireJson,
-  WireValue
+  WireValue,
+  WorkRecord
 }
 
 // The identifier-run driver (Phase 4D). It runs J03 ExactIdentifierIndexJob and then J04
@@ -155,6 +160,140 @@ final case class IdentifierRunResult(
     identifierRunCompletion: String
 )
 
+/** What the DBLP label pre-scan decided (4F `22` §4, `24` A-6, A-7). */
+private[hadoop] sealed trait DblpLabelDecision
+
+private[hadoop] object DblpLabelDecision {
+
+  /** The bound DBLP upstream has no `works` line, so no label can be observed. */
+  case object NoWorks extends DblpLabelDecision
+
+  /** A line did not decode, or the labels are missing, mixed or outside the accepted set. */
+  final case class Integrity(reason: IntegrityReason, detail: String) extends DblpLabelDecision
+
+  /** The run's one observed DBLP label. */
+  final case class Observed(label: String) extends DblpLabelDecision
+}
+
+/** Collects every `provenance.policyVersion` of a bound DBLP_EXTRACT upstream during the driver's
+  * single hash-checked read of its J01 `works` and `mentions` files: each work's own label, each
+  * embedded mention's label, and each `mentions` line's label. A line is strictly decoded as UTF-8,
+  * then through `WorkRecord.read` or `AuthorMention.read`; a line above the driver's
+  * `maxRecordBytes` is never handed to it. It keeps at most two distinct labels, the first file of
+  * each, and the first file with a missing label or an undecodable line, so its memory is bounded.
+  *
+  * The driver decides only after the whole read and after the record-limit and line-size refusals,
+  * in this order: zero `works` lines; a decode failure; a missing label, more than one distinct
+  * label, or a label outside `DblpFieldAssembly.AcceptedPolicyVersions`.
+  */
+private[hadoop] final class DblpLabelCollector {
+  private var labels = Vector.empty[(String, String)]
+  private var moreLabels = false
+  private var missing: Option[String] = None
+  private var undecodable: Option[String] = None
+
+  private def text(bytes: Array[Byte]): Option[String] =
+    try
+      Some(
+        StandardCharsets.UTF_8
+          .newDecoder()
+          .onMalformedInput(CodingErrorAction.REPORT)
+          .onUnmappableCharacter(CodingErrorAction.REPORT)
+          .decode(ByteBuffer.wrap(bytes))
+          .toString
+      )
+    catch { case _: CharacterCodingException => None }
+
+  private def note(file: String, label: Option[String]): Unit =
+    label match {
+      case None                                        => if (missing.isEmpty) missing = Some(file)
+      case Some(value) if labels.exists(_._1 == value) => ()
+      case Some(value)                                 =>
+        if (labels.size < 2) labels = labels :+ (value -> file) else moreLabels = true
+    }
+
+  private def decodeFailed(file: String, why: String): Unit =
+    if (undecodable.isEmpty) undecodable = Some(file + ": " + why)
+
+  // Validation messages name paths and rules, never the input text.
+  private def first(errors: Vector[scholarchain.domain.ValidationError]): String =
+    errors.headOption.map(e => e.path + " " + e.message).getOrElse("no detail")
+
+  /** The line visitor of one consumed J01 file, or None for a file that carries no label. */
+  def visitor(output: NamedOutput, file: String): Option[Array[Byte] => Unit] =
+    if (output == ExtractOutputs.Works)
+      Some(bytes =>
+        text(bytes) match {
+          case None       => decodeFailed(file, "a works line is not UTF-8")
+          case Some(line) =>
+            WorkRecord.read(line) match {
+              case Left(errors) =>
+                decodeFailed(file, "a works line did not decode as work-v1: " + first(errors))
+              case Right(work) =>
+                note(file, work.provenance.policyVersion)
+                work.authors.foreach(m => note(file, m.provenance.policyVersion))
+            }
+        }
+      )
+    else if (output == ExtractOutputs.Mentions)
+      Some(bytes =>
+        text(bytes) match {
+          case None       => decodeFailed(file, "a mentions line is not UTF-8")
+          case Some(line) =>
+            AuthorMention.read(line) match {
+              case Left(errors) =>
+                decodeFailed(
+                  file,
+                  "a mentions line did not decode as author-mention-v1: " + first(errors)
+                )
+              case Right(mention) => note(file, mention.provenance.policyVersion)
+            }
+        }
+      )
+    else None
+
+  /** The decision, given the number of `works` lines the read counted. */
+  def decide(worksLines: Long): DblpLabelDecision =
+    if (worksLines == 0L) DblpLabelDecision.NoWorks
+    else
+      undecodable match {
+        case Some(detail) =>
+          DblpLabelDecision.Integrity(IntegrityReason.UpstreamDecodeFailed, detail)
+        case None =>
+          val accepted = DblpFieldAssembly.AcceptedPolicyVersions
+          missing match {
+            case Some(file) =>
+              DblpLabelDecision.Integrity(
+                IntegrityReason.UnsupportedUpstreamPolicy,
+                file + ": a line carries no policyVersion"
+              )
+            case None if labels.size > 1 || moreLabels =>
+              DblpLabelDecision.Integrity(
+                IntegrityReason.UnsupportedUpstreamPolicy,
+                "more than one DBLP label: " + labels
+                  .map { case (l, f) => l + " (" + f + ")" }
+                  .mkString(", ") + (if (moreLabels) ", and more" else "")
+              )
+            case None =>
+              labels.headOption match {
+                case Some((label, _)) if accepted.contains(label) =>
+                  DblpLabelDecision.Observed(label)
+                case Some((label, file)) =>
+                  DblpLabelDecision.Integrity(
+                    IntegrityReason.UnsupportedUpstreamPolicy,
+                    file + ": label " + label + " is not one of " + accepted.toVector.sorted
+                      .mkString(", ")
+                  )
+                case None =>
+                  DblpLabelDecision.Integrity(
+                    IntegrityReason.UnsupportedUpstreamPolicy,
+                    "no DBLP label was observed"
+                  )
+              }
+          }
+      }
+}
+
 /** Runs J03 then J04 over committed upstreams, in local mode. See the J03/J04 section of
   * `modules/hadoop/JOBS.md`.
   *
@@ -224,7 +363,8 @@ object IdentifierPipeline {
   private final case class Bound(run: UpstreamRun, evidence: UpstreamEvidence) {
     def inputs: Vector[InputDigest] = UpstreamRoles.inputs(run.role, evidence.output)
 
-    def record: UpstreamRecord =
+    /** The record of this upstream, with the policy label the pre-scan observed for it. */
+    def record(policy: String): UpstreamRecord =
       UpstreamRecord(
         run.role,
         IdentifierObservations.expectedSource(run.role),
@@ -234,7 +374,7 @@ object IdentifierPipeline {
         evidence.runCompletionSha256,
         evidence.output.completionSha256,
         evidence.runOutcomeSha256,
-        IdentifierObservations.expectedPolicy(run.role),
+        policy,
         evidence.evidenceClass
       )
   }
@@ -242,9 +382,22 @@ object IdentifierPipeline {
   /** The SHA-256, the line count and the longest line of one file, from one read. A final line with
     * no LF counts as a line, as `TextInputFormat` reads it.
     */
-  private[hadoop] def scan(fs: FileSystem, path: HadoopPath): (Long, String, Long, Long) = {
+  private[hadoop] def scan(fs: FileSystem, path: HadoopPath): (Long, String, Long, Long) =
+    scanLines(fs, path, 0L, None)
+
+  /** [[scan]], and in the same read each line's bytes, LF excluded, handed to `visit`. A line above
+    * `maxLineBytes` is never buffered whole or handed over, so memory stays bounded; the caller's
+    * line-size refusal decides about it.
+    */
+  private[hadoop] def scanLines(
+      fs: FileSystem,
+      path: HadoopPath,
+      maxLineBytes: Long,
+      visit: Option[Array[Byte] => Unit]
+  ): (Long, String, Long, Long) = {
     val digest = MessageDigest.getInstance("SHA-256")
     val stream = fs.open(path)
+    val line = new ByteArrayOutputStream
     try {
       val buffer = new Array[Byte](64 * 1024)
       var total = 0L
@@ -255,13 +408,25 @@ object IdentifierPipeline {
       while (n >= 0) {
         digest.update(buffer, 0, n)
         var i = 0
+        var start = 0
         while (i < n) {
           if (buffer(i) == '\n'.toByte) {
             lines += 1L
             longest = Math.max(longest, current)
+            visit.foreach { f =>
+              if (current <= maxLineBytes) {
+                line.write(buffer, start, i - start)
+                f(line.toByteArray)
+              }
+              line.reset()
+            }
             current = 0L
+            start = i + 1
           } else current += 1L
           i += 1
+        }
+        if (visit.isDefined) {
+          if (current <= maxLineBytes) line.write(buffer, start, n - start) else line.reset()
         }
         total += n.toLong
         n = stream.read(buffer)
@@ -269,6 +434,7 @@ object IdentifierPipeline {
       if (current > 0L) {
         lines += 1L
         longest = Math.max(longest, current)
+        visit.foreach(f => if (current <= maxLineBytes) f(line.toByteArray))
       }
       (total, "sha256:" + IdHash.hex(digest.digest()), lines, longest)
     } finally stream.close()
@@ -292,6 +458,7 @@ object IdentifierPipeline {
     private var reports = Vector.empty[JobReport]
     private var killStates = Vector.empty[KillState]
     private var bound = Vector.empty[Bound]
+    private var policies = Map.empty[UpstreamRole, String]
     private var scanned = Vector.empty[Scanned]
     private var evidenceClass: Option[IdentifierEvidenceClass] = None
     private var maxKeyObservations = 0L
@@ -402,15 +569,25 @@ object IdentifierPipeline {
       }
     }
 
+    private def recordOf(b: Bound): UpstreamRecord = b.record(policies(b.run.role))
+
+    // The pre-scan, in the decision order of 4F `24` A-6: per-file size and hash (a mismatch
+    // throws, and wins); the record limit; the line size; then, for a bound DBLP_EXTRACT
+    // upstream, zero works lines (REFUSED UPSTREAM_SET_INVALID), a decode failure and the label
+    // (FAILED INTEGRITY, driver-level). All of it precedes the manifest.
     private def prescan(fs: FileSystem): Step[Unit] = {
       val raw = PublicationIo.raw(fs)
+      val labels = new DblpLabelCollector
       scanned = bound.flatMap { b =>
         UpstreamRoles.consumed(b.run.role).flatMap { output =>
           b.evidence.output.completion.files
             .filter(_.path.startsWith(output.directory + "/"))
             .map { file =>
               val path = new HadoopPath(b.evidence.output.root, file.path)
-              val (bytes, sha, lines, longest) = scan(raw, path)
+              val visit =
+                if (b.run.role == UpstreamRole.DblpExtract) labels.visitor(output, file.path)
+                else None
+              val (bytes, sha, lines, longest) = scanLines(raw, path, bounds.maxRecordBytes, visit)
               if (bytes != file.bytes || sha != file.sha256)
                 throw new UpstreamChangedDuringScan(b.run.role.wire + " " + file.path)
               Scanned(b.run.role, output, path, bytes, sha, lines, longest)
@@ -435,7 +612,38 @@ object IdentifierPipeline {
             Some(Refusal.UpstreamLineTooLarge)
           )
         )
-      else Right(())
+      else {
+        val dblp = UpstreamRole.DblpExtract
+        val decided =
+          if (!bound.exists(_.run.role == dblp)) Right(None)
+          else
+            labels.decide(linesOf(dblp, ExtractOutputs.Works)) match {
+              case DblpLabelDecision.NoWorks =>
+                Left(
+                  refuse(
+                    s"${dblp.wire}: the upstream has no works line, so no DBLP label can be observed",
+                    Some(Refusal.UpstreamSetInvalid)
+                  )
+                )
+              case DblpLabelDecision.Integrity(reason, detail) =>
+                Left(
+                  Stop(
+                    RunOutcome.Failed,
+                    s"${IntegrityFailure.Kind} ${reason.wire}: ${dblp.wire} pre-scan: $detail",
+                    reason = Some(reason.wire)
+                  )
+                )
+              case DblpLabelDecision.Observed(label) => Right(Some(label))
+            }
+        decided.map { observed =>
+          policies = bound.map { b =>
+            b.run.role -> (b.run.role match {
+              case UpstreamRole.DblpExtract     => observed.get
+              case UpstreamRole.SourceNormalize => IdentifierObservations.OpenAlexPolicy
+            })
+          }.toMap
+        }
+      }
     }
 
     // U2 and U3: each upstream through its gate again, with the same texts and files as at U1.
@@ -608,6 +816,7 @@ object IdentifierPipeline {
       upstreams.foreach { u =>
         conf.set(IdentifierJobKeys.runIdKey(u.role), u.runId.value)
         conf.set(IdentifierJobKeys.snapshotKey(u.role), u.snapshot)
+        policies.get(u.role).foreach(conf.set(IdentifierJobKeys.policyKey(u.role), _))
       }
       hadoopJob
     }
@@ -798,7 +1007,7 @@ object IdentifierPipeline {
           IdentifierJobNames.Index -> index._1.completionSha256,
           IdentifierJobNames.Join -> join._1.completionSha256
         ),
-        bound.map(_.record),
+        bound.map(recordOf),
         ic(IdentifierCounters.Input),
         ic(IdentifierCounters.Accepted),
         ic(IdentifierCounters.Rejected),
@@ -900,7 +1109,7 @@ object IdentifierPipeline {
       )
 
     private def upstreamTree(b: Bound): WireValue = {
-      val r = b.record
+      val r = recordOf(b)
       Enc.obj(
         "role" -> Enc.str(r.role.wire),
         "source" -> Enc.str(r.source.wire),

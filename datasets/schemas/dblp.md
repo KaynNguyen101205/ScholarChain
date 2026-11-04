@@ -51,3 +51,17 @@ The planned DBLP destination is the ignored local cache `datasets/cache/dblp/202
 Closure note: the versioned DTD and its sidecar were downloaded in the Phase 3E run and are recorded in the manifest as locally acquired artifacts (`dblp-dtd-2023-06-28`, `dblp-dtd-md5-sidecar`). Their bytes were not parsed here, so the DTD content is still not verified against the data. The DTD is the 2023-06-28 version and keeps that label.
 
 The planned DTD route is the versioned DROPS file `dblp-2023-06-28.dtd` and its `.md5` sidecar. Each URL has one HTTP HEAD observation recorded in the manifest as `OBSERVED_HTTP_METADATA` (2026-11-02, headers only): the DTD answered 200 with Content-Length 13134, equal to the pinned expected size, and the sidecar answered 200 `text/plain` with no Content-Length and no ETag. A HEAD response carries no body, so it verifies no body content, length of the sidecar, or checksum. The DTD ETag equals the ETag recorded for the live `dblp.dtd`, which does not show the two bodies are identical. The advisory sizes and MD5 values stay expectations that the downloader compares against received bytes. The live `https://dblp.org/xml/dblp.dtd` URL remains an inherited Phase 3A observation and is not the retrieval target. The bounded downloader is `datasets/scripts/acquire_dblp.py`. Its code is present, the route computes READY after the Phase 3E supplement, and execution still needs an official code-reviewer APPROVE and an explicit `--execute` command.
+
+## Phase 4F raw-evidence tooling (step 1a: written and tested, not executed)
+
+Five scripts, all plan-only by default, implement H1 of `docs/agent-runs/phase-04/next-slice-4f/08-decisions-and-summary.md` section 1 (approved by `docs/agent-runs/phase-04/phase-4f/00-order.txt`). Policies: `sampling-policy/dblp-dtd-declarations-v1.json` and `sampling-policy/dblp-raw-shape-pass-v1.json`.
+
+| Script | Reads (in step 1b) | Writes |
+|---|---|---|
+| `derive_dblp_declarations.py` | the held DTD, after its size and SHA-256 check | the tracked general-character-entity declarations file under `samples/dblp-raw/` |
+| `scan_dblp_raw_shapes.py` | the held dump, after its size and SHA-256 check, streamed once | counts, the raw-shape bundle and the type-quota extract under `cache/derived/` (untracked), all or nothing |
+| `recut_dblp_extract.py` | the extract only | a J01 input of the first k records per selected type (k chosen at step 2) |
+| `export_dblp_raw_subset.py` | the bundle only | the tracked verbatim subset under `samples/dblp-raw/` |
+| `report_dblp_raw_evidence.py` | derived and tracked files only | nothing (prints the authored-article-with-journal counts and the sampled `data` records) |
+
+Nothing here is a measurement. Until step 1b runs, the open schema questions above stay open, and every count, shape and record in the eventual outputs is labelled first-in-stream-order and NOT representative, with corpus counts PARTIAL unless EOF is reached.

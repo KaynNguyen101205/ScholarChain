@@ -1,0 +1,44 @@
+WORK ORDER 4F-DATASET-1B (step 1b): the single bounded execution, export, reports and manifest registration
+
+Owner: dataset-engineer.
+Build variant: standard-library Python under datasets/** (no Scala, no sbt).
+Authority: the human's order 00-order.txt (H1 and H2 as in next-slice-4f/08 §1; conditions 1-3 and the data
+provisional rule); the APPROVE of the tooling in 09; execution conditions (b)-(e) of 06.
+
+THIS STEP USES THE ONE AUTHORIZED READ OF THE CACHED DTD AND OF THE CACHED DUMP. NO RETRY. NO RAISED LIMIT.
+NO NETWORK. NO OTHER CACHE READ. No re-cut (k is chosen at step 2). No deletion, staging, commit or push.
+
+RUN, from the repository root, exactly these default commands (condition (b): no --input, --declarations or
+--output-dir), each once, capturing stdout+stderr and the exit code into
+docs/agent-runs/phase-04/phase-4f/gates/d1b/logs/NN-<name>.out.txt and .exit.txt (that directory is evidence the
+orchestrator owns; you may write only these log files there):
+1. python3 -B datasets/scripts/derive_dblp_declarations.py --execute-derivation
+   Then read the written declarations header's excluded-by-reason counts and print them. Proceed to command 2 ONLY if
+   every count other than PARAMETER_ENTITY and PREDEFINED_NAME is 0 (condition (c)); otherwise STOP and report
+   BLOCKED-ON the human.
+2. python3 -B datasets/scripts/scan_dblp_raw_shapes.py --execute-pass
+   Condition (d): if this exits in any way after the dump is opened, or if the attempt marker
+   dblp-raw-shape-pass-v1.attempt-started.json exists, the single execution is CONSUMED, whatever the exit code. Do not
+   retry and do not remove the marker; report and STOP if it did not publish (BLOCKED-ON the human).
+3. python3 -B datasets/scripts/export_dblp_raw_subset.py --execute-export   (only if 2 published)
+4. python3 -B datasets/scripts/report_dblp_raw_evidence.py --journal-counts
+5. python3 -B datasets/scripts/report_dblp_raw_evidence.py --data-records
+6. Register in datasets/dataset-manifest.yaml: the declarations file, the tracked raw subset (new sample kind), the
+   pass measurement (stop reason, eof_reached, counts scope, gzip result), and the untracked bundle and extract by path
+   and SHA-256, with the labels "first-in-stream-order, NOT representative" and PARTIAL/WHOLE_STREAM as recorded. Do
+   not change any readiness decision or any human decision field.
+7. python3 -B datasets/scripts/validate_manifest.py   (STRUCTURAL VALIDITY: PASS, exit 3 unchanged)
+   python3 -B -m unittest discover -s datasets/tests -v   (exit 0)
+
+REPORT (condition (e) and the human's conditions 2 and 3)
+docs/agents.md report contract, plus VERBATIM:
+- every command with its exit code and the log path;
+- the declarations excluded-by-reason line;
+- the pass measurement's stop reason, eof_reached, counts scope label (WHOLE_STREAM or PARTIAL), the gzip whole-stream
+  check (performed and result), decompressed bytes read, elapsed seconds, the per-tag counts and the authored /
+  editor-only / neither counts per type, the targeted-shape found/not-found list, the extract per-type counts, status
+  and closed_by, and the extract and bundle SHA-256 and sizes;
+- the --journal-counts output (bundle, tracked subset, extract), and whether any ZERO line printed;
+- the --data-records output in full;
+- the tracked files written (paths, sizes, SHA-256) and the manifest diff summary;
+- whether any blocking condition was hit.

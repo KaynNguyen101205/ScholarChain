@@ -33,6 +33,11 @@ object IdentifierJobKeys {
   def runIdKey(role: UpstreamRole): String = Prefix + role.wire + ".run.id"
   def snapshotKey(role: UpstreamRole): String = Prefix + role.wire + ".snapshot"
 
+  /** The upstream policy label of the run, run-scoped: the label the DBLP pre-scan observed, or
+    * `openalex-slice-v1` for SOURCE_NORMALIZE.
+    */
+  def policyKey(role: UpstreamRole): String = Prefix + role.wire + ".policy"
+
   val MaxObservationsPerRecord: String = Prefix + "max.observations.per.record"
   val MaxGroupValues: String = Prefix + "max.group.values"
   val MaxGroupBytes: String = Prefix + "max.group.bytes"
@@ -58,7 +63,8 @@ object IdentifierJobKeys {
       required(conf, snapshotKey(role)),
       runId(conf, runIdKey(role)),
       JobKeys.runId(conf),
-      int(conf, MaxObservationsPerRecord)
+      int(conf, MaxObservationsPerRecord),
+      required(conf, policyKey(role))
     )
 }
 
@@ -148,7 +154,7 @@ abstract class ObservationMapper(role: UpstreamRole)
   }
 }
 
-/** J03 mapper for J01 `works` lines (DBLP, `dblp-slice-v1`). */
+/** J03 mapper for J01 `works` lines (DBLP, the run's observed `dblp-slice-v1` or `-v2` label). */
 class DblpObservationMapper extends ObservationMapper(UpstreamRole.DblpExtract) {
   protected def observe(line: String, context: UpstreamContext): ObservationOutcome =
     IdentifierObservations.dblpWork(line, context)

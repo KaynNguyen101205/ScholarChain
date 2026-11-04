@@ -1,0 +1,22 @@
+WORK ORDER 4F-HADOOP-6-R2 (final-review repair). Owner: hadoop-engineer. Build variant: modules/hadoop, Scala 3 against
+core; no core, core212, Spark or build change. Authority: human order 28; rulings R-6a and R-6b in
+docs/agent-runs/phase-04/phase-4f/50; everything in 36 and 40 still applies.
+
+1. R-6a: IdentifierPublication.scala:426: the refusal detail for an upstream DBLP run whose evidence class is outside
+   the accepted downstream set must say so accurately, e.g. "its evidence class <wire> is not accepted as a downstream
+   input" (keep the refusal code and behaviour unchanged). If the same function serves the SOURCE_NORMALIZE role, keep
+   that wording accurate too. Do NOT change CandidatePublication.scala:1095 (identifier-class check; its text stays
+   true). Update the assertion at DblpRawExtractEvidenceSpec.scala:104 (and any other spec that pins the old text,
+   including tests/** — if a tests/** file pins it, report BLOCKED-ON test-engineer instead of editing it).
+   JOBS.md:678 (openDblpExtract rules): add the evidence-class rule (accepted set {REAL_RESERIALIZED, SYNTHETIC};
+   REAL_RAW_EXTRACT refused, not validated as a downstream input in 4F).
+2. R-6b: JOBS.md :362, :649, :667, :831, :857 (current numbering): make each present-tense "unchanged" statement true
+   with the smallest change (e.g. "unchanged apart from the 4F changes recorded in the J01 sections" /
+   "LocalPipelineRunner changed only in its usage text in 4F"). Nothing else in JOBS.md.
+
+GATES (unique; never overwrite): G=docs/agent-runs/phase-04/phase-4f/tools/gate-hash.sh; D=modules/hadoop/target/4f/s6r
+  bash $G $D/hashes s6r-focused pre; ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "hadoop/testOnly scholarchain.hadoop.*" > $D/s6r-focused.out.txt 2>&1; echo "exit=$?" > $D/s6r-focused.exit.txt; bash $G $D/hashes s6r-focused post
+Must exit 0 (the orchestrator then runs the full integrated check). First grep tests/** for the old text and report.
+
+REPORT: docs/agents.md contract; the old and new detail text; every JOBS.md hunk (original and new text); the gate
+results; SHA-256 of each changed file.

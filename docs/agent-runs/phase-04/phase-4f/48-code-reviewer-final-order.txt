@@ -1,0 +1,35 @@
+Read-only review order 4F-REVIEW-FINAL (code-reviewer; step 6). Authority: human order 28 (steps 2c-6), the human
+evidence-class decision recorded verbatim in 39, the frozen design 22 as amended by 24, then 26, with 27.
+Build variants: shared modules/core source as `core` (Scala 3) and `core212` (Scala 2.12); modules/hadoop and
+tests/adversarial are Scala 3 (project `hadoop`); contractTests is Scala 3 against `core`.
+
+SCOPE: the whole 4F working-tree delta against HEAD 0bd448ce672f10fbc9d10fda92fd6f8ec089eac8 (86 paths outside
+docs/agent-runs; see `git status`), plus the orchestrator tools in docs/agent-runs/phase-04/phase-4f/tools/ and the
+records 28-49. The step 1a/1b datasets/** changes were reviewed and approved before (09, and the 1b review chain in 12);
+check that they are unchanged since then (11, gates/d1b-r1) rather than re-reviewing them in full.
+
+RECORDS: 29/33 and 30/32 and 34/37 (2c, T2, review APPROVE); 31/35 (T1 and rulings); 36/39/40/42 (step 3, the evidence-
+class decision and rulings R-3a/R-3b/R-3c, repair); 41/47 (step 4, G1 assessment); 38 (s2c-check-2, comparator fixture
+rule); 43/44 (re-cuts); 45 (calibration and the k decision); 46 (k=2000 runs, P3 and demo comparisons, comparator
+corrections); 49 (the final integrated check, written when it completes).
+
+CHECK IN PARTICULAR
+1. Behaviour against the frozen design: J01 H2 rules (22 §3), the label and prescan (22 §4, 24 A-3/A-6/A-7, 26 B-4) in
+   both drivers including the decision order and the J03/J05 outcome asymmetry, journal venue consumption (22 §5), F7/F8,
+   C1-C5 (17), no new reject reason, 59 of 64 counters.
+2. The REAL_RAW_EXTRACT addition is exactly what the human authorized (39): existing classes and meanings unchanged;
+   downstream identifier and candidate accepted sets unchanged in effect (IdentifierPublication.scala:89-95 pinning);
+   JOBS.md states that raw-extract runs are not validated as downstream inputs; tests prove the refusals.
+3. Scope: every changed file is on the closed list of 22 §7 / 24 A-1 / 24 A-4 / 26 B-2, or one of the recorded additions
+   (39 R-3a, R-3b, R-3c; 44: LocalPipelineRunner.scala). JOBS.md hunks only at the allowed places. No build, Spark, ER
+   policy or other module change. DblpJobs.scala unchanged.
+4. Tests: no assertion weakened in step 4 (41 item 1); independence of T1/T2 (hash records before step 3 / before
+   comparison); OQ-T1-2 post-hoc value disclosed; the module and adversarial label-prescan specs are sound.
+5. The orchestrator's comparator (fixture rule; corrections 1-3 in 46) keeps condition 4 (label normalized only at the
+   enumerated fields, no global replacement) and masks only what it verified or what 46 justifies; the self-tests.
+6. The k decision (45) applies the frozen calibration rule exactly; the k=2000 evidence (46) meets 24 A-10.
+7. The G1 statement (47) claims only shapes J01 exercised; rel and multiline_title stay open.
+8. Gate evidence (re-read): gates/s4/, gates/s6/ (49) and the others named in the records.
+
+Write nothing; read nothing under datasets/cache/**. End with the docs/agents.md report contract, then VERDICT (APPROVE
+or REQUEST_CHANGES) and numbered FINDINGS with severity, file:line, failure scenario and owner.

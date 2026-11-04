@@ -551,8 +551,12 @@ object CandidatePipeline {
         case CandidateRole.Identifier      => job => identifier._2.output(job)
       }
 
-    def records: Vector[CandidateUpstreamRecord] = Vector(
+    /** The upstream records, each with the policy label `policies` holds for its role: the DBLP
+      * label the pre-scan observed, and the one label of the other two roles.
+      */
+    def records(policies: CandidateRole => String): Vector[CandidateUpstreamRecord] = Vector(
       record(
+        policies,
         dblp._1,
         dblp._2.runCompletionSha256,
         Vector(dblp._2.output.completionSha256),
@@ -560,6 +564,7 @@ object CandidatePipeline {
         dblp._2.evidenceClass
       ),
       record(
+        policies,
         identifier._1,
         identifier._2.published.completionSha256,
         identifier._2.jobCompletionSha256s,
@@ -567,6 +572,7 @@ object CandidatePipeline {
         identifier._2.evidenceClass
       ),
       record(
+        policies,
         source._1,
         source._2.runCompletionSha256,
         Vector(source._2.output.completionSha256),
@@ -576,6 +582,7 @@ object CandidatePipeline {
     )
 
     private def record(
+        policies: CandidateRole => String,
         u: CandidateUpstreamRun,
         run: String,
         jobs: Vector[String],
@@ -590,7 +597,7 @@ object CandidatePipeline {
         run,
         jobs,
         outcome,
-        CandidateUpstreams.policy(u.role),
+        policies(u.role),
         evidence
       )
   }
@@ -627,6 +634,18 @@ object CandidatePipeline {
     private var killStates = Vector.empty[KillState]
     private var bound: Bound = null
     private var scanned = Vector.empty[Scanned]
+    private var observedDblpPolicy: Option[String] = None
+
+    // The policy label of each role: the DBLP label the pre-scan observed (4F `22` §4).
+    private def policyOf(role: CandidateRole): String =
+      role match {
+        case CandidateRole.DblpExtract =>
+          observedDblpPolicy.getOrElse(
+            throw new IllegalStateException("no DBLP label was observed")
+          )
+        case CandidateRole.SourceNormalize => OpenAlexWorkAssembly.PolicyVersion
+        case CandidateRole.Identifier      => IdentifierJobNames.PolicyVersion
+      }
     private var evidenceClass: Option[IdentifierEvidenceClass] = None
     private var config: HadoopConfig = null
     private var configSha256: String = null
@@ -810,7 +829,10 @@ object CandidatePipeline {
     private def asUpstreamRun(u: CandidateUpstreamRun): UpstreamRun =
       UpstreamRun(CandidateRole.upstreamRole(u.role).get, u.runDir, u.runId, u.snapshot)
 
-    // U1, before any write: every upstream through its gate, P4, the binding check, the pre-scan.
+    // U1, before any write, in the order of 4F `22` §4: (1) every upstream through its gate; (2)
+    // P4; (3) the binding check on every field except the policy; (4) bind; (5) the pre-scan,
+    // with the DBLP label; (6) the binding check again, with the observed label. A label problem
+    // in (5) is REFUSED UPSTREAM_REFUSED with the INTEGRITY reason in the detail (`24` A-3).
     private def bindUpstreams(fs: FileSystem): Step[Unit] = {
       val dblpRun = upstreamOf(CandidateRole.DblpExtract)
       val sourceRun = upstreamOf(CandidateRole.SourceNormalize)
@@ -835,11 +857,12 @@ object CandidatePipeline {
             )
           else Right(())
         _ <- {
+          def unlabelled(records: Vector[UpstreamRecord]) = records.map(_.copy(policyVersion = ""))
           val expected = Vector(
-            CandidateUpstreams.identifierRecord(asUpstreamRun(dblpRun), d),
-            CandidateUpstreams.identifierRecord(asUpstreamRun(sourceRun), s)
+            CandidateUpstreams.identifierRecord(asUpstreamRun(dblpRun), d, ""),
+            CandidateUpstreams.identifierRecord(asUpstreamRun(sourceRun), s, "")
           )
-          if (i.published.completion.upstreams == expected) Right(())
+          if (unlabelled(i.published.completion.upstreams) == expected) Right(())
           else
             Left(
               refuse(
@@ -860,10 +883,36 @@ object CandidatePipeline {
           )
         }
         _ <- prescan(fs)
+        _ <- {
+          val expected = Vector(
+            CandidateUpstreams.identifierRecord(
+              asUpstreamRun(dblpRun),
+              d,
+              policyOf(CandidateRole.DblpExtract)
+            ),
+            CandidateUpstreams.identifierRecord(
+              asUpstreamRun(sourceRun),
+              s,
+              policyOf(CandidateRole.SourceNormalize)
+            )
+          )
+          if (i.published.completion.upstreams == expected) Right(())
+          else
+            Left(
+              refuse(
+                Refusal.UpstreamSetInconsistent,
+                "the identifier run's recorded DBLP and source policy labels are not the labels " +
+                  "this run observed: recorded " + i.published.completion.upstreams
+                    .map(_.policyVersion)
+                    .mkString(", ") + "; observed " + expected.map(_.policyVersion).mkString(", ")
+              )
+            )
+        }
       } yield ()
     }
 
     private def prescan(fs: FileSystem): Step[Unit] = {
+      val labels = new DblpLabelCollector
       val total = CandidateRole.values.toVector
         .flatMap(r => CandidateUpstreams.upstreamInputs(r, bound.outputs(r)))
         .map(_.bytes)
@@ -883,7 +932,10 @@ object CandidatePipeline {
             named.flatMap { o =>
               output.completion.files.filter(_.path.startsWith(o.directory + "/")).map { file =>
                 val path = new HadoopPath(output.root, file.path)
-                val (bytes, sha, lines, longest) = IdentifierPipeline.scan(raw, path)
+                val visit =
+                  if (role == CandidateRole.DblpExtract) labels.visitor(o, file.path) else None
+                val (bytes, sha, lines, longest) =
+                  IdentifierPipeline.scanLines(raw, path, bounds.maxRecordBytes, visit)
                 if (bytes != file.bytes || sha != file.sha256)
                   throw new UpstreamChangedDuringScan(role.wire + " " + file.path)
                 Scanned(role, job, o, path, bytes, sha, lines, longest)
@@ -910,7 +962,28 @@ object CandidatePipeline {
               s"an upstream line holds $longest bytes, above maxRecordBytes ${bounds.maxRecordBytes}"
             )
           )
-        else Right(())
+        else {
+          val dblp = CandidateRole.DblpExtract.wire
+          labels.decide(linesOf(CandidateRole.DblpExtract, ExtractOutputs.Works)) match {
+            case DblpLabelDecision.NoWorks =>
+              Left(
+                refuse(
+                  Refusal.UpstreamSetInvalid,
+                  s"$dblp: the upstream has no works line, so no DBLP label can be observed"
+                )
+              )
+            case DblpLabelDecision.Integrity(reason, detail) =>
+              Left(
+                refuse(
+                  Refusal.UpstreamRefused,
+                  s"$dblp: the pre-scan found ${IntegrityFailure.Kind} ${reason.wire}: $detail"
+                )
+              )
+            case DblpLabelDecision.Observed(label) =>
+              observedDblpPolicy = Some(label)
+              Right(())
+          }
+        }
       }
     }
 
@@ -1109,6 +1182,7 @@ object CandidatePipeline {
       upstreams.foreach { u =>
         conf.set(CandidateJobKeys.runIdKey(u.role), u.runId.value)
         conf.set(CandidateJobKeys.snapshotKey(u.role), u.snapshot)
+        conf.set(CandidateJobKeys.policyKey(u.role), policyOf(u.role))
       }
       hadoopJob
     }
@@ -1733,7 +1807,7 @@ object CandidatePipeline {
         params.runId.value,
         params.snapshot,
         CandidateJobNames.All.map(j => j -> published(j).completionSha256),
-        bound.records,
+        bound.records(policyOf),
         recorded.get,
         BlockingPolicy.Version,
         CandidateFeatures.Version,
@@ -1865,7 +1939,7 @@ object CandidatePipeline {
             "runId" -> Enc.str(params.runId.value),
             "snapshot" -> Enc.str(params.snapshot),
             "evidenceClass" -> Enc.optional(evidenceClass.map(_.wire))(Enc.str),
-            "upstreams" -> Enc.array(bound.records)(upstreamTree),
+            "upstreams" -> Enc.array(bound.records(policyOf))(upstreamTree),
             "recorded" -> CandidateRecorded.toWire(recorded.get),
             "configuration" -> Enc.obj(
               "path" -> Enc.str(params.configPath.toAbsolutePath.normalize.toString),

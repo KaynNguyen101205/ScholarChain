@@ -270,6 +270,10 @@ class TotalityRepairSpec extends AnyFunSuite {
           ),
           ("venueIdFromName " + label(h), () => StableIds.venueIdFromName(SourceType.Dblp, h)),
           (
+            "venueIdFromJournalName " + label(h),
+            () => StableIds.venueIdFromJournalName(SourceType.Dblp, h)
+          ),
+          (
             "institutionIdFromName " + label(h),
             () => StableIds.institutionIdFromName(SourceType.Dblp, h)
           ),

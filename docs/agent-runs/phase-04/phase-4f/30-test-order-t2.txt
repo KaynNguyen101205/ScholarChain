@@ -1,0 +1,35 @@
+Work order 4F-T2 (test-engineer). Authority: human order 4 (phase-4f/28), frozen design 22 §5 as amended by 24 A-11.
+Independent contract vector for the new journal-venue ID. Target: contractTests (Scala 3, against `core` only; contractTests
+does not depend on core212; that limit is recorded in 22 §5).
+
+INDEPENDENCE RULES. Derive every value from the specification text below only. Do NOT read: modules/core/** (any file),
+docs/agent-runs/phase-04/phase-4f/19-consult-domain.md, 22-design-freeze.md §5 values, or any provisional ID anywhere.
+domain-engineer is implementing the function concurrently; do not look at its work. You may read your own existing
+tests/contracts/** files (e.g. tools/gen_id_vectors.py, id-vectors.independent.json) for framing style and the existing
+`venue-name` vector.
+
+SPECIFICATION (D1, frozen):
+- Function: scholarchain.domain.StableIds.venueIdFromJournalName(source: SourceType, normalizedName: String):
+  Either[Vector[ValidationError], VenueId].
+- Preimage, IdHash framing, each field as <utf8 byte length>:<utf8 bytes>, in order:
+  "scholarchain.venue-journal", "v1", source.wire, normalizedName.
+- ID: "scv1:" + first 32 lowercase hex characters of SHA-256(preimage bytes).
+- SourceType wire literals: "DBLP" for SourceType.Dblp, "OPENALEX" for SourceType.OpenAlex.
+- Input is hashed as given (no folding). null, an unpaired surrogate, "" and whitespace-only input give a Left at path
+  `normalizedName`, with no throw.
+- The existing booktitle function venueIdFromName uses the same framing with tag "scholarchain.venue"; it is unchanged.
+
+Create (new files only; no existing file changes):
+- tests/contracts/tools/gen_journal_venue_vectors.py (stdlib only, `python3 -I -B`, with --check mode),
+- tests/contracts/src/test/resources/contracts/journal-venue-vectors.independent.json,
+- tests/contracts/src/test/scala/.../JournalVenueIdVectorSpec.scala (place it beside the existing contract specs).
+Cover at least: a plain name; a collision probe that uses exactly the existing `venue-name` vector inputs and asserts the
+journal ID differs from that vector's booktitle ID; a multibyte name; a framing probe with ':' and ',' in the name;
+DBLP vs OPENALEX differ; case is not folded; the Left cases above.
+
+Gates you run: `python3 -I -B tests/contracts/tools/gen_journal_venue_vectors.py --check` (exit 0), and `--check` of
+gen_id_vectors.py, gen_exact_identifier_vectors.py (existing files byte-unchanged). Do not run sbt: the function does
+not exist until domain-engineer lands; the orchestrator runs the full s2c-check gate afterwards. Temporary files only
+under tests/contracts/target/. No network, no datasets/cache read, no staging/commit/push/cleanup.
+
+Report: docs/agents.md contract, plus the SHA-256 of the three new files and the computed ID values.

@@ -293,23 +293,26 @@ class DblpFieldAssemblySpec extends AnyFunSuite {
 
   // ---- R1 ----------------------------------------------------------------------------------------
 
-  test("R1: inproceedings is the only accepted type") {
-    assert(outcome(inproceedings("k/1")).isInstanceOf[AcceptedRecord])
-    assertResult(1L)(counted(inproceedings("k/1"))(DblpCounters.recordType("inproceedings")))
-  }
-
-  test("R1: each named type is UNSUPPORTED_RECORD_TYPE, counted by tag, with its key") {
+  test("R1: the seven publication types are accepted, each counted by tag, recordType the tag") {
     Vector(
       "article",
+      "inproceedings",
       "proceedings",
       "book",
       "incollection",
       "phdthesis",
-      "mastersthesis",
-      "www",
-      "person",
-      "data"
+      "mastersthesis"
     ).foreach { tag =>
+      val xml = record(tag, "k/1", "<title>A Valid Title</title>")
+      val done = accepted(xml)
+      assertResult(Some(tag), tag)(done.work.recordType)
+      assertResult(1L, tag)(counted(xml)(DblpCounters.recordType(tag)))
+      assertResult(1L, tag)(counted(xml)(DblpCounters.Accepted))
+    }
+  }
+
+  test("R1: www, person and data are UNSUPPORTED_RECORD_TYPE, counted by tag, with their key") {
+    Vector("www", "person", "data").foreach { tag =>
       val xml = record(tag, "k/1", "<title>A Valid Title</title>")
       val reject = rejected(xml)
       assertResult(RejectReason.UnsupportedRecordType, tag)(reject.reason)
@@ -342,7 +345,7 @@ class DblpFieldAssemblySpec extends AnyFunSuite {
   }
 
   test("R1: an unsupported type is reported as that, even with a body that would fail") {
-    val reject = rejected(record("article", "k/1", "<title>&nope;</title>"))
+    val reject = rejected(record("www", "k/1", "<title>&nope;</title>"))
     assertResult(RejectReason.UnsupportedRecordType)(reject.reason)
   }
 
@@ -548,7 +551,7 @@ class DblpFieldAssemblySpec extends AnyFunSuite {
       inproceedings("n/1", links("https://example.invalid/x")),
       inproceedings("n/2"),
       inproceedings("r/1", "<title>T</title><ee>a b</ee>"),
-      record("article", "r/2", links("https://doi.org/10.1/a")),
+      record("www", "r/2", links("https://doi.org/10.1/a")),
       "<title>not a record type</title>"
     )
     val all = outcomes(utf8(doc(records.mkString("\n"))))
@@ -579,7 +582,7 @@ class DblpFieldAssemblySpec extends AnyFunSuite {
       assertResult("k/1")(p.sources.head.recordId)
       assertResult(None)(p.sourcesPointer)
       assertResult(runId)(p.runId)
-      assertResult(Some("dblp-slice-v1"))(p.policyVersion)
+      assertResult(Some("dblp-slice-v2"))(p.policyVersion)
       assertResult(None)(p.modelVersion)
       assertResult(None)(p.promptVersion)
     }
@@ -592,7 +595,7 @@ class DblpFieldAssemblySpec extends AnyFunSuite {
     assertResult(Vector.empty)(provenance.sources)
     assertResult(Some("works-by-venueId:" + venue.get.venueId.value))(provenance.sourcesPointer)
     assertResult(runId)(provenance.runId)
-    assertResult(Some("dblp-slice-v1"))(provenance.policyVersion)
+    assertResult(Some("dblp-slice-v2"))(provenance.policyVersion)
   }
 
   test("a venue line does not depend on which work it came from") {

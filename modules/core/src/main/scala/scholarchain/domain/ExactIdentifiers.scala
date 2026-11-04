@@ -528,8 +528,8 @@ object ExactIdentifierObservation extends WireCodec[ExactIdentifierObservation] 
 
   /** The WORK_FIELD paths of a work-v1 record that may carry an observation, in record order:
     * `sourceUrls[j]` as `doi`, then `authors[i].sourceAuthorIds[k]` as `orcid`. Whether a source's
-    * `sourceAuthorIds` hold ORCID iDs is the producer's policy (for DBLP, `dblp-slice-v1`), not a
-    * rule of work-v1.
+    * `sourceAuthorIds` hold ORCID iDs is the producer's policy (for DBLP, `dblp-slice-v1` or
+    * `dblp-slice-v2`), not a rule of work-v1.
     */
   def workFieldPaths(work: WorkRecord): Vector[(IdentifierNamespace, String)] = {
     val urls = work.sourceUrls.indices.toVector.map(j =>

@@ -203,7 +203,7 @@ class DblpFieldRulesAdversarialSpec extends AnyFunSuite {
   }
 
   test(
-    "provenance: job name, one SourceRef by key, run ID and dblp-slice-v1; venues use the pointer"
+    "provenance: job name, one SourceRef by key, run ID and dblp-slice-v2; venues use the pointer"
   ) {
     works(runA).values.foreach { w =>
       val p = w.provenance
@@ -212,7 +212,7 @@ class DblpFieldRulesAdversarialSpec extends AnyFunSuite {
         p.sources
       )
       assertResult(runA.runId)(p.runId)
-      assertResult(Some("dblp-slice-v1"))(p.policyVersion)
+      assertResult(Some("dblp-slice-v2"))(p.policyVersion)
       assertResult(workId(w.sourceRecordId))(w.workId)
       assertResult(Some("inproceedings"))(w.recordType)
     }

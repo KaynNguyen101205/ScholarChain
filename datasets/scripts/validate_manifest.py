@@ -38,6 +38,7 @@ import posixpath
 import re
 import sys
 import xml.etree.ElementTree as ET
+from xml.parsers import expat
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -455,6 +456,28 @@ ORCID_SAMPLE_DIGESTS = (
     "batch_record_sha256", "order_sha256", "policy_sha256", "script_sha256", "transport_sha256", "requests_jsonl_sha256",
     "sample_sha256", "sidecar_sha256", "raw_body_sha256",
 )
+# Phase 4F: verbatim raw DBLP XML records exported from the one bounded full-stream pass (policy dblp-raw-shape-pass-v1).
+# One real_samples entry per part file; every entry names the shared sidecar and the shared declarations file. The
+# kind-wide caps below are inside the unchanged hard caps (MAX_BYTES_PER_SAMPLE_FILE, MAX_TOTAL_SAMPLE_BYTES).
+RAW_SAMPLE_KIND = "VERBATIM_RAW_XML_RECORDS_SAMPLE"
+RAW_SAMPLE_LABEL = "REAL_DBLP_RAW_VERBATIM_SUBSET"
+RAW_SAMPLE_SIDECAR_SCHEMA = "dblp-raw-subset-meta-v1"
+RAW_SAMPLES_PREFIX = "datasets/samples/dblp-raw/"
+RAW_SAMPLE_POLICY = "dblp-raw-shape-pass-v1"
+RAW_SAMPLE_MAX_RECORDS = 40
+RAW_SAMPLE_MAX_BYTES = 128 * 1024
+RAW_DECLARATIONS_MAX_BYTES = 64 * 1024
+RAW_DECLARATIONS_MAX_ENTITIES = 4096
+RAW_DECLARATIONS_MAX_VALUE_CODE_POINTS = 16
+RAW_DTD_DOI = "10.4230/dblp.xml.dtd.2023-06-28"
+RAW_DBLP_TYPES = {"article", "inproceedings", "proceedings", "book", "incollection", "phdthesis", "mastersthesis", "www", "data", "person"}
+RAW_SAMPLE_DIGESTS = (
+    "file_sha256", "dtd_sha256", "declarations_sha256", "pass_measurement_sha256", "bundle_sha256", "part_sha256",
+    "sidecar_sha256", "scanner_sha256", "exporter_sha256",
+)
+RAW_PART_SUFFIX = b"\n</dblp>\n"
+RAW_ENTITY_RE = re.compile(r'<!ENTITY[ \t\r\n]+([A-Za-z_:][A-Za-z0-9._:-]*)[ \t\r\n]+"([^"<%]*)"[ \t\r\n]*>')
+RAW_CHAR_REF_RE = re.compile(r"&#(?:([0-9]{1,8})|x([0-9A-Fa-f]{1,8}));")
 DESTINATION_KINDS = ("LOCAL_CACHE", "S3")
 DEFAULT_DESTINATION_KIND = "S3"
 LOCAL_CACHE_ROOT = "datasets/cache/"
@@ -722,6 +745,123 @@ class ValidationResult:
 
 
 @lru_cache(maxsize=512)
+def _raw_xml_char(cp: int) -> bool:
+    return cp in (0x9, 0xA, 0xD) or 0x20 <= cp <= 0xD7FF or 0xE000 <= cp <= 0xFFFD or 0x10000 <= cp <= 0x10FFFF
+
+
+def raw_declarations_problem(data: bytes, dtd_sha256: Any) -> Optional[str]:
+    """None when the bytes are a valid Phase 4F declarations file: ASCII comments and general character entities only."""
+    if len(data) > RAW_DECLARATIONS_MAX_BYTES:
+        return f"{len(data)} bytes exceeds {RAW_DECLARATIONS_MAX_BYTES}"
+    try:
+        text = data.decode("ascii")
+    except UnicodeDecodeError:
+        return "the declarations file is not ASCII"
+    if not (isinstance(dtd_sha256, str) and f"Source DTD SHA-256: {dtd_sha256};" in text):
+        return "the header does not name the DTD sha256 recorded in the provenance"
+    if RAW_DTD_DOI not in text:
+        return f"the header does not name the DTD DOI {RAW_DTD_DOI}"
+    names: set[str] = set()
+    pos = 0
+    while True:
+        while pos < len(text) and text[pos] in " \t\r\n":
+            pos += 1
+        if pos >= len(text):
+            break
+        if text.startswith("<!--", pos):
+            end = text.find("-->", pos + 4)
+            if end < 0 or "--" in text[pos + 4:end]:
+                return "a malformed comment"
+            pos = end + 3
+            continue
+        match = RAW_ENTITY_RE.match(text, pos)
+        if not match:
+            return f"content at offset {pos} is not a comment or a general character entity declaration"
+        name, raw = match.groups()
+        if name in ("lt", "gt", "amp", "apos", "quot"):
+            return f"a declaration of the predefined entity {name}"
+        if name in names:
+            return f"a second declaration of {name}"
+        count, i = 0, 0
+        while i < len(raw):
+            if raw[i] == "&":
+                ref = RAW_CHAR_REF_RE.match(raw, i)
+                if not ref:
+                    return f"the value of {name} holds a reference that is not a character reference"
+                cp = int(ref.group(1)) if ref.group(1) else int(ref.group(2), 16)
+                if cp in (0x3C, 0x26) or not _raw_xml_char(cp):
+                    return f"the value of {name} resolves to markup, a reference or an invalid character"
+                i = ref.end()
+            else:
+                if not _raw_xml_char(ord(raw[i])):
+                    return f"the value of {name} holds an invalid character"
+                i += 1
+            count += 1
+        if not 1 <= count <= RAW_DECLARATIONS_MAX_VALUE_CODE_POINTS:
+            return f"the value of {name} has {count} code points"
+        names.add(name)
+        pos = match.end()
+    if not names:
+        return "the declarations file declares no entity"
+    if len(names) > RAW_DECLARATIONS_MAX_ENTITIES:
+        return "too many entities"
+    return None
+
+
+def parse_raw_part(content: bytes, declarations: bytes) -> "list[tuple[int, str, str]] | str":
+    """Parse a raw part with the declarations as a foreign DTD; return (offset, tag, key) per top-level record, or a problem."""
+    parser = expat.ParserCreate()
+    parser.SetParamEntityParsing(expat.XML_PARAM_ENTITY_PARSING_ALWAYS)
+    parser.UseForeignDTD(True)
+    state = {"depth": 0, "loaded": False}
+    found: list[tuple[int, str, str]] = []
+
+    class _Reject(Exception):
+        pass
+
+    def on_external(context, base, system_id, public_id):
+        if context is not None or system_id is not None or public_id is not None or state["loaded"]:
+            raise _Reject("an external resource reference")
+        state["loaded"] = True
+        sub = parser.ExternalEntityParserCreate(context)
+        sub.Parse(declarations, True)
+        return 1
+
+    def on_entity(name, is_parameter, value, base, system_id, public_id, notation):
+        if is_parameter or value is None or system_id is not None or public_id is not None or notation is not None:
+            raise _Reject("a declaration that is not an internal general entity")
+
+    def on_doctype(*args):
+        raise _Reject("a DOCTYPE")
+
+    def on_skipped(name, is_parameter):
+        raise _Reject(f"an undeclared entity {name}")
+
+    def on_start(name, attrs):
+        state["depth"] += 1
+        if state["depth"] == 1 and name != "dblp":
+            raise _Reject("the root is not dblp")
+        if state["depth"] == 2:
+            found.append((parser.CurrentByteIndex, name, attrs.get("key", "")))
+
+    def on_end(name):
+        state["depth"] -= 1
+
+    parser.ExternalEntityRefHandler = on_external
+    parser.EntityDeclHandler = on_entity
+    parser.StartDoctypeDeclHandler = on_doctype
+    parser.SkippedEntityHandler = on_skipped
+    parser.StartElementHandler = on_start
+    parser.EndElementHandler = on_end
+    try:
+        parser.Parse(content, True)
+    except _Reject as reject:
+        return f"rejected: {reject}"
+    except expat.ExpatError as exc:
+        return f"{expat.ErrorString(exc.code)} at line {exc.lineno}"
+    return found
+
+
 def default_path_exists(path: str) -> bool:
     """True only for a regular file that really sits inside the repository."""
     target = (REPO_ROOT / path).resolve()
@@ -2259,7 +2399,7 @@ class _Checker:
         datasets = self.doc.get("datasets") if isinstance(self.doc.get("datasets"), dict) else {}
         for index, item in enumerate(samples):
             path = f"real_samples[{index}]"
-            if isinstance(item, dict) and item.get("sample_kind") == PREFIX_SAMPLE_KIND:
+            if isinstance(item, dict) and item.get("sample_kind") in (PREFIX_SAMPLE_KIND, RAW_SAMPLE_KIND):
                 # A derived sample is judged against the executed acquisition of its source artifact, not the stage flag.
                 reason = self.derived_source_problem(item, datasets)
                 if reason:
@@ -2316,6 +2456,10 @@ class _Checker:
                 registered |= self.check_api_sample(item, path)
             if item.get("sample_kind") == ORCID_SAMPLE_KIND:
                 registered |= self.check_orcid_sample(item, path)
+            self.check_raw_sample_kind_binding(item, path)
+            if item.get("sample_kind") == RAW_SAMPLE_KIND:
+                registered |= self.check_raw_sample(item, path)
+        self.check_raw_sample_totals(samples)
         return registered
 
     def derived_source_problem(self, item: dict, datasets: dict) -> str | None:
@@ -2455,6 +2599,221 @@ class _Checker:
         for dotted, expected in checks:
             if _get(sidecar, dotted) != expected:
                 self.add("PROVENANCE_DISAGREES_WITH_SIDECAR", f"{path}.provenance", f"{dotted} disagrees with the manifest")
+
+    # Phase 4F: verbatim raw DBLP XML records, one real_samples entry per part file.
+
+    def check_raw_sample_kind_binding(self, item: dict, path: str) -> None:
+        sample_path = item.get("path")
+        under = isinstance(sample_path, str) and sample_path.startswith(RAW_SAMPLES_PREFIX)
+        if item.get("sample_kind") == RAW_SAMPLE_KIND and not under:
+            self.add("RAW_SAMPLE_MISLABELLED", f"{path}.path", f"a {RAW_SAMPLE_KIND} part lives under {RAW_SAMPLES_PREFIX}")
+        elif under and item.get("sample_kind") != RAW_SAMPLE_KIND:
+            self.add("RAW_SAMPLE_MISLABELLED", f"{path}.sample_kind", f"a file under {RAW_SAMPLES_PREFIX} needs sample_kind {RAW_SAMPLE_KIND}")
+
+    def raw_sidecar(self, item: dict, path: str, report: bool = True) -> Optional[dict]:
+        sidecar_path = item.get("sidecar_path")
+        raw = self.samples.get(sidecar_path) if isinstance(sidecar_path, str) else None
+        if raw is None:
+            return None
+        try:
+            sidecar = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as exc:
+            if report:
+                self.add("BAD_SIDECAR", f"{path}.sidecar_path", f"not JSON: {exc}")
+            return None
+        if not isinstance(sidecar, dict):
+            if report:
+                self.add("BAD_SIDECAR", f"{path}.sidecar_path", "must be a JSON object")
+            return None
+        return sidecar
+
+    def check_raw_sample(self, item: dict, path: str) -> set[str]:
+        """Rules for one part of the tracked verbatim raw DBLP subset, its sidecar and its declarations file."""
+        registered: set[str] = set()
+        for name, expected in (
+            ("counts_as_real_linkage", False),
+            ("counts_as_acquisition_traffic", False),
+            ("representative", False),
+            ("synthetic", False),
+        ):
+            if item.get(name) is not expected:
+                self.add("RAW_SAMPLE_MISLABELLED", f"{path}.{name}", f"must be boolean {expected}")
+        for name, expected in (("source", "dblp"), ("acquisition_mode", "BULK_EXTRACT"), ("label", RAW_SAMPLE_LABEL)):
+            if item.get(name) != expected:
+                self.add("RAW_SAMPLE_MISLABELLED", f"{path}.{name}", f"must be {expected}")
+        provenance = _mapping(item.get("provenance"))
+        for name in RAW_SAMPLE_DIGESTS:
+            value = provenance.get(name)
+            if not (isinstance(value, str) and SHA256_RE.match(value)):
+                self.add("MALFORMED_INTEGRITY", f"{path}.provenance.{name}", "needs 64 lowercase hex characters")
+        if provenance.get("policy_version") != RAW_SAMPLE_POLICY:
+            self.add("RAW_SAMPLE_MISLABELLED", f"{path}.provenance.policy_version", f"must be {RAW_SAMPLE_POLICY}")
+        if provenance.get("stop_reason") not in ("COMPRESSED_BYTES_LIMIT", "DECOMPRESSED_BYTES_LIMIT", "EOF"):
+            self.add("RAW_SAMPLE_MISLABELLED", f"{path}.provenance.stop_reason", "a raw subset comes only from a bounded stop")
+        if type(provenance.get("eof_reached")) is not bool:
+            self.add("MISSING_FIELD", f"{path}.provenance.eof_reached", "must say whether the pass reached EOF")
+        for name in ("source_artifact_id", "release", "license_spdx", "attribution"):
+            if not _nonblank(provenance.get(name)):
+                self.add("MISSING_FIELD", f"{path}.provenance.{name}", "raw-subset provenance needs this field")
+        if not _nonblank(provenance.get("not_measured")) and not _strings(provenance.get("not_measured")):
+            self.add("MISSING_FIELD", f"{path}.provenance.not_measured", "the unmeasured limits must be stated")
+        for name in ("part_records", "part_bytes"):
+            value = provenance.get(name)
+            if type(value) is not int or value < 1:
+                self.add("EMPTY_REAL_SAMPLE", f"{path}.provenance.{name}", "must be a positive integer for a nonempty part")
+        declarations = None
+        declarations_path = item.get("declarations_path")
+        if not (isinstance(declarations_path, str) and declarations_path.startswith(RAW_SAMPLES_PREFIX)):
+            self.add("MISSING_FIELD", f"{path}.declarations_path", f"a raw part needs its declarations file under {RAW_SAMPLES_PREFIX}")
+        else:
+            registered.add(declarations_path)
+            self.check_path_form(declarations_path, f"{path}.declarations_path")
+            content = self.samples.get(declarations_path)
+            if content is None:
+                self.add("MISSING_FILE", f"{path}.declarations_path", f"{declarations_path} is absent")
+            else:
+                if hashlib.sha256(content).hexdigest() != provenance.get("declarations_sha256"):
+                    self.add("FIXTURE_DRIFT", f"{path}.provenance.declarations_sha256", "does not match the declarations bytes")
+                problem = raw_declarations_problem(content, provenance.get("dtd_sha256"))
+                if problem:
+                    self.add("RAW_DECLARATIONS_INVALID", f"{path}.declarations_path", problem)
+                else:
+                    declarations = content
+        sidecar_path = item.get("sidecar_path")
+        part_entry: Optional[dict] = None
+        if not (isinstance(sidecar_path, str) and sidecar_path.startswith(RAW_SAMPLES_PREFIX)):
+            self.add("MISSING_FIELD", f"{path}.sidecar_path", f"a raw part needs its sidecar under {RAW_SAMPLES_PREFIX}")
+        else:
+            registered.add(sidecar_path)
+            self.check_path_form(sidecar_path, f"{path}.sidecar_path")
+            raw = self.samples.get(sidecar_path)
+            if raw is None:
+                self.add("MISSING_FILE", f"{path}.sidecar_path", f"{sidecar_path} is absent")
+            else:
+                if hashlib.sha256(raw).hexdigest() != provenance.get("sidecar_sha256"):
+                    self.add("FIXTURE_DRIFT", f"{path}.provenance.sidecar_sha256", "does not match the sidecar bytes")
+                sidecar = self.raw_sidecar(item, path)
+                if sidecar is not None:
+                    part_entry = self.check_raw_sidecar(sidecar, item, provenance, path)
+        sample_path = item.get("path")
+        content = self.samples.get(sample_path) if isinstance(sample_path, str) else None
+        if content is not None:
+            if hashlib.sha256(content).hexdigest() != provenance.get("part_sha256"):
+                self.add("FIXTURE_DRIFT", f"{path}.provenance.part_sha256", "does not match the part bytes")
+            if len(content) != provenance.get("part_bytes"):
+                self.add("FIXTURE_DRIFT", f"{path}.provenance.part_bytes", f"actual size is {len(content)}")
+            self.check_raw_part(content, declarations, part_entry, provenance, path)
+        return registered
+
+    def check_raw_sidecar(self, sidecar: dict, item: dict, provenance: dict, path: str) -> Optional[dict]:
+        """Check the shared sidecar against this entry; return the sidecar's record of this part, if any."""
+        if sidecar.get("schema") != RAW_SAMPLE_SIDECAR_SCHEMA or sidecar.get("label") != RAW_SAMPLE_LABEL:
+            self.add("RAW_SAMPLE_MISLABELLED", f"{path}.sidecar_path", f"needs schema {RAW_SAMPLE_SIDECAR_SCHEMA} and label {RAW_SAMPLE_LABEL}")
+        for name in ("synthetic", "representative", "counts_as_real_linkage"):
+            if sidecar.get(name) is not False:
+                self.add("RAW_SAMPLE_MISLABELLED", f"{path}.sidecar_path", f"the sidecar needs {name} false")
+        checks = (
+            ("source.sha256_recorded_in_manifest", provenance.get("file_sha256")),
+            ("source.manifest_artifact_id", provenance.get("source_artifact_id")),
+            ("source.release", provenance.get("release")),
+            ("dtd.sha256", provenance.get("dtd_sha256")),
+            ("declarations.sha256", provenance.get("declarations_sha256")),
+            ("declarations.path", item.get("declarations_path")),
+            ("pass.policy_version", provenance.get("policy_version")),
+            ("pass.measurement_sha256", provenance.get("pass_measurement_sha256")),
+            ("pass.bundle_sha256", provenance.get("bundle_sha256")),
+            ("pass.scanner_sha256", provenance.get("scanner_sha256")),
+            ("pass.stop_reason", provenance.get("stop_reason")),
+            ("pass.eof_reached", provenance.get("eof_reached")),
+            ("implementation.exporter_sha256", provenance.get("exporter_sha256")),
+            ("license.spdx", provenance.get("license_spdx")),
+            ("attribution", provenance.get("attribution")),
+        )
+        for dotted, expected in checks:
+            if _get(sidecar, dotted) != expected:
+                self.add("PROVENANCE_DISAGREES_WITH_SIDECAR", f"{path}.provenance", f"{dotted} disagrees with the manifest")
+        parts = _get(sidecar, "subset.parts")
+        entry = None
+        for part in parts if isinstance(parts, list) else ():
+            if isinstance(part, dict) and part.get("path") == item.get("path"):
+                entry = part
+        if entry is None:
+            self.add("PROVENANCE_DISAGREES_WITH_SIDECAR", f"{path}.sidecar_path", "the sidecar does not list this part")
+            return None
+        records = entry.get("records")
+        for dotted, expected in (("sha256", provenance.get("part_sha256")), ("bytes", provenance.get("part_bytes"))):
+            if entry.get(dotted) != expected:
+                self.add("PROVENANCE_DISAGREES_WITH_SIDECAR", f"{path}.provenance", f"the sidecar part {dotted} disagrees with the manifest")
+        if not isinstance(records, list) or len(records) != provenance.get("part_records"):
+            self.add("PROVENANCE_DISAGREES_WITH_SIDECAR", f"{path}.provenance.part_records", "disagrees with the sidecar part")
+        return entry
+
+    def check_raw_part(self, content: bytes, declarations: Optional[bytes], entry: Optional[dict], provenance: dict, path: str) -> None:
+        """A part is the dump's XML declaration, <dblp>, verbatim records each followed by LF, and </dblp>."""
+        where = f"{path}.path"
+        if not content.startswith(b"<?xml") or not content.endswith(RAW_PART_SUFFIX):
+            self.add("RAW_SAMPLE_PARSE_ERROR", where, "a part begins with the dump's XML declaration and ends with LF </dblp> LF")
+            return
+        if b"<!DOCTYPE" in content or b"<!ENTITY" in content:
+            self.add("RAW_SAMPLE_PARSE_ERROR", where, "a part may not declare a DOCTYPE or an entity; the declarations file is separate")
+            return
+        if declarations is None:
+            return
+        parsed = parse_raw_part(content, declarations)
+        if isinstance(parsed, str):
+            self.add("RAW_SAMPLE_PARSE_ERROR", where, parsed)
+            return
+        if not parsed:
+            self.add("EMPTY_REAL_SAMPLE", where, "the part holds no records")
+        if len(parsed) != provenance.get("part_records"):
+            self.add("FIXTURE_DRIFT", f"{path}.provenance.part_records", f"actual count is {len(parsed)}")
+        for start, tag, key in parsed:
+            if tag not in RAW_DBLP_TYPES or not key or FIXTURE_DBLP_KEY_RE.match(key):
+                self.add("SYNTHETIC_LABELLED_REAL", where, f"record {key!r} is not a real DBLP record of a known type")
+        records = entry.get("records") if isinstance(entry, dict) else None
+        if not isinstance(records, list) or len(records) != len(parsed):
+            return
+        last_end = len(content) - len(RAW_PART_SUFFIX)
+        for index, ((start, tag, key), listed) in enumerate(zip(parsed, records)):
+            end = parsed[index + 1][0] - 1 if index + 1 < len(parsed) else last_end
+            if not isinstance(listed, dict):
+                self.add("RAW_SAMPLE_NOT_VERBATIM", where, f"record {index} has no sidecar entry")
+                continue
+            if listed.get("part_offset") != start or listed.get("bytes") != end - start or content[end:end + 1] != b"\n":
+                self.add("RAW_SAMPLE_NOT_VERBATIM", where, f"record {key!r} does not sit at its recorded offset and length")
+                continue
+            if hashlib.sha256(content[start:end]).hexdigest() != listed.get("sha256"):
+                self.add("RAW_SAMPLE_NOT_VERBATIM", where, f"record {key!r} bytes differ from the sha256 recorded from the dump")
+            if listed.get("tag") != tag or listed.get("key") != key:
+                self.add("PROVENANCE_DISAGREES_WITH_SIDECAR", where, f"record {key!r} tag or key disagrees with the sidecar")
+            if type(listed.get("dump_offset")) is not int or listed["dump_offset"] < 0:
+                self.add("MISSING_FIELD", where, f"record {key!r} needs its decompressed dump offset")
+
+    def check_raw_sample_totals(self, samples: list) -> None:
+        """Kind-wide caps and consistency across every part of the raw subset."""
+        entries = [item for item in samples if isinstance(item, dict) and item.get("sample_kind") == RAW_SAMPLE_KIND]
+        if not entries:
+            return
+        records = sum(_mapping(item.get("provenance")).get("part_records") or 0 for item in entries if type(_mapping(item.get("provenance")).get("part_records")) is int)
+        paths = [item.get("path") for item in entries]
+        size = sum(len(self.samples[p]) for p in paths if isinstance(p, str) and p in self.samples)
+        if records > RAW_SAMPLE_MAX_RECORDS:
+            self.add("RAW_SAMPLE_OVER_CAP", "real_samples", f"{records} raw records exceed {RAW_SAMPLE_MAX_RECORDS}")
+        if size > RAW_SAMPLE_MAX_BYTES:
+            self.add("RAW_SAMPLE_OVER_CAP", "real_samples", f"{size} raw part bytes exceed {RAW_SAMPLE_MAX_BYTES}")
+        if len(set(paths)) != len(paths):
+            self.add("RAW_SAMPLE_INCONSISTENT", "real_samples", "a raw part is registered twice")
+        if len({item.get("sidecar_path") for item in entries}) != 1 or len({item.get("declarations_path") for item in entries}) != 1:
+            self.add("RAW_SAMPLE_INCONSISTENT", "real_samples", "every raw part names one shared sidecar and one shared declarations file")
+            return
+        sidecar = self.raw_sidecar(entries[0], "real_samples", report=False)
+        if sidecar is None:
+            return
+        listed = [part.get("path") for part in _get(sidecar, "subset.parts") or [] if isinstance(part, dict)]
+        if sorted(listed) != sorted(p for p in paths if isinstance(p, str)):
+            self.add("RAW_SAMPLE_INCONSISTENT", "real_samples", "the sidecar parts and the registered raw parts differ")
+        if _get(sidecar, "subset.records") != records or _get(sidecar, "subset.bytes") != size:
+            self.add("PROVENANCE_DISAGREES_WITH_SIDECAR", "real_samples", "the sidecar subset totals disagree with the registered parts")
 
     # Phase 3H stage B: minimized real samples cut from an EXECUTED LIVE_API batch.
 

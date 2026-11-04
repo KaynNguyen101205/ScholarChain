@@ -1,0 +1,25 @@
+WORK ORDER 4F-DATASET-1B-R1 (bounded text repair of step 1b): manifest review 12 findings 1-5 (and INFO 6)
+
+Owner: dataset-engineer. Build variant: none (YAML and Markdown text under datasets/**). No script, policy, sample,
+test or cache change; no cache read; no execution; no deletion.
+Files: datasets/dataset-manifest.yaml (text fields named below only), datasets/LICENSES.md, and
+datasets/schemas/manifest-schema.md. Use the Edit tool (not shell snippets) for these edits.
+
+Orchestrator ruling on finding 1: do BOTH (a) and (b). LICENSES.md is dataset-engineer's license record, and recording
+the open DTD-license question there is within the sample registration the human authorized (00, H1 item 4). Constraint:
+do NOT add it to datasets.dblp.unresolved_questions or change any readiness, status or human-decision field.
+
+1. Finding 1 (MEDIUM), manifest:418: reword redistribution_review.basis so that it names the real locations of the open
+   DTD-license question (the declarations header line 4, provenance.not_measured, and the new LICENSES.md note).
+   Also add a non-blocking note line in the LICENSES.md DBLP section: the DTD file's own license statement has not been
+   read; the derived declarations file is tracked under H1 item 4; the question is open and non-blocking.
+2. Finding 2: LICENSES.md "Repository samples" (:127-131): list dblp-raw/ (40 verbatim records, CC0-1.0, plus the
+   DTD-derived declarations file) and orcid-csv/; correct the kind count.
+3. Finding 3, manifest:120: correct "Three are registered, in two kinds" to the actual count and kinds.
+4. Finding 4, manifest-schema.md:394: state the kind was registered in step 1b (order 10).
+5. Finding 5, manifest:415: "the policy's 15 shape rules (14 FOUND; multiline_title NOT_FOUND_IN_WHOLE_STREAM, so no
+   G1 closure may name it)".
+6. INFO 6 (optional, do it): a note that elapsed_seconds covers run_stream only, not publication.
+GATE: python3 -B datasets/scripts/validate_manifest.py ("STRUCTURAL VALIDITY: PASS", exit 3 unchanged) and
+python3 -B -m unittest discover -s datasets/tests -v (exit 0). REPORT: docs/agents.md contract, the exact diff of each
+edit, and the gate outputs and exit codes.

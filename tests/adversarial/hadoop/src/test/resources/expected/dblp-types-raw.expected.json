@@ -1,0 +1,4601 @@
+{
+ "generator": "tests/adversarial/hadoop/tools/expected_dblp_types.py",
+ "command": "python3 -I -B tests/adversarial/hadoop/tools/expected_dblp_types.py",
+ "workOrder": "4F-T1",
+ "authority": "phase-4f 22 s3/s4/s8/s9 as amended by 24 A-5/A-10/A-12 and 26 B-1/B-3, with 27; 21 H1/H6/H8; JOBS.md J01/J07/J08",
+ "evidenceClass": "REAL_DBLP_RAW_VERBATIM_SUBSET",
+ "inputs": {
+  "part": {
+   "path": "datasets/samples/dblp-raw/dblp-raw-subset-v1.part-01.xml",
+   "bytes": 18792,
+   "sha256": "sha256:5a13aa9d6f497bae89e678d176ca6e90cec5072a7c149c6b3701de76731ef34d"
+  },
+  "declarations": {
+   "path": "datasets/samples/dblp-raw/dblp-2023-06-28.char-entities.dtd",
+   "bytes": 2704,
+   "sha256": "sha256:07a01ab6dda1135d2d0f9bfb12ea80e878b8e0d858e018a992b4d5d70bb07ba7"
+  },
+  "sidecar": {
+   "path": "datasets/samples/dblp-raw/dblp-raw-subset-v1.meta.json",
+   "bytes": 29333,
+   "sha256": "sha256:82d0ee5b660d79cc4dfda7acf1f353cef8523f97d82c12a040f15cebd83fb755"
+  },
+  "runParameters": "--declarations datasets/samples/dblp-raw/dblp-2023-06-28.char-entities.dtd; design bounds; any snapshot and run ID (no value below depends on them)"
+ },
+ "sidecarCrossCheck": "PASS: 40 records agree on key, tag, part offset, byte length, SHA-256, author and editor counts, journal presence and shapes",
+ "policyVersion": "dblp-slice-v2",
+ "interpretations": [
+  "R1 (22 s3): accepted article, inproceedings, proceedings, book, incollection, phdthesis, mastersthesis; www, person and data are UNSUPPORTED_RECORD_TYPE rejects, never parsed, so they add to no LINK, assembly or new counter; RECORD_TYPE_<tag> counts every listed tag",
+  "venue source (22 s3, 21 H1/Q7): article journal -> journal ID, venueType journal; inproceedings, incollection, proceedings booktitle -> booktitle ID, venueType null; book, phdthesis, mastersthesis none. MULTIPLE_VENUES compares the source element's raw exact text (Q5); a blank single source value is SCHEMA_FAILURE (21 H1)",
+  "journal ID: scv1: + first 32 hex of SHA-256 over IdHash fields scholarchain.venue-journal, v1, DBLP, folded name; booktitle ID: the same with scholarchain.venue; mention ID mnt1 over workId, position, rawName; workId dblp:<key>",
+  "UNMAPPED_CHILD_ELEMENT counts direct children of the record (depth 2) other than author, title, year, ee, url and the type's venue source element; editor, school, publisher, series, crossref, rel and a non-source journal or booktitle are counted there and also in their own 'of which' counter (22 s3, Q1-Q4); markup nested in a title is title text (A-12 'mapped'), not a child element",
+  "UNMAPPED_ATTRIBUTE counts every attribute on the record element and on its direct children, except key on the record and orcid on an author (phase-4b2 addendum item 15, Q2, Q3)",
+  "UNMAPPED_RECORD_TEXT counts non-whitespace text runs directly in the record element; the whitespace between children is not a run (the baseline fixture run, indented, has no such counter)",
+  "the assembly counters (MENTIONS to SOURCE_URL_EXACT_DUPLICATE) and the eight new counters count accepted records only; LINK_VALUES_* count every ee and url value of every parsed record of an accepted type, accepted or not",
+  "title is the exact concatenated character data of the single distinct title (nested markup concatenated with no separator); rawName is the exact author text; normalizedTitle and normalizedName are text-normalization-v1 folded; homonymSuffix is always null (R2)",
+  "year: four ASCII digits; no tracked or synthetic year lies near the contract bounds, so the exact bounds do not affect any value here",
+  "doi by R3: lexicalDoi on each ee and url value, distinct normalized shaped values; exactly one and a token -> populated",
+  "a SCHEMA_FAILURE reject adds 1 to REJECT_SCHEMA_FAILURE and 1 to ScholarChainIngest SCHEMA_FAILURE, as a MISSING_KEY reject adds to both MISSING_KEY counters (phase-4b2 s10)",
+  "only direct author children become authors (C1 of 17, 22 s3): an author inside an editor, a nested record-type element or any other child never becomes a mention",
+  "zero-author works, editor-only or not, are accepted works, reported separately and never counted toward the 100,000-work minimum (22 s3)"
+ ],
+ "openQuestions": [],
+ "records": [
+  {
+   "key": "reference/vision/X14bd",
+   "tag": "incollection",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:reference/vision/X14bd",
+   "recordType": "incollection",
+   "title": "Curvedness.",
+   "normalizedTitle": "curvedness.",
+   "year": 2014,
+   "authors": [],
+   "editorCount": 0,
+   "zeroAuthor": true,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "booktitle",
+    "name": "Computer Vision, A Reference Guide",
+    "normalizedName": "computer vision, a reference guide",
+    "venueId": "scv1:e4f4863f45c6a8a597553d2dae64b9f9",
+    "venueType": null
+   },
+   "nonSourceVenueElements": [],
+   "doi": "10.1007/978-0-387-31439-6_100117",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.1007/978-0-387-31439-6_100117",
+    "db/reference/vision/vision2014.html#X14bd"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "pages"
+   ],
+   "unmappedAttributes": [
+    "mdate",
+    "publtype"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 0,
+   "pairs": 0,
+   "frame": {
+    "offset": 51,
+    "byteLength": 335,
+    "sha256": "sha256:06dd84f73b335d5c6c2c76f561276a997d1b1b0e2a2570676a96b7e4fa9119fb"
+   },
+   "index": 0
+  },
+  {
+   "key": "reference/vision/Singh14",
+   "tag": "incollection",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:reference/vision/Singh14",
+   "recordType": "incollection",
+   "title": "Transparency and Translucency.",
+   "normalizedTitle": "transparency and translucency.",
+   "year": 2014,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Manish Singh 0001",
+     "normalizedName": "manish singh 0001",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:c961ae90adfd77708cf14043c448af63"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "booktitle",
+    "name": "Computer Vision, A Reference Guide",
+    "normalizedName": "computer vision, a reference guide",
+    "venueId": "scv1:e4f4863f45c6a8a597553d2dae64b9f9",
+    "venueType": null
+   },
+   "nonSourceVenueElements": [],
+   "doi": "10.1007/978-0-387-31439-6_559",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.1007/978-0-387-31439-6_559",
+    "db/reference/vision/vision2014.html#Singh14"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "pages"
+   ],
+   "unmappedAttributes": [
+    "mdate",
+    "publtype"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 387,
+    "byteLength": 394,
+    "sha256": "sha256:8153c72574a38c7a7b02359fbfc60e1682e410a602b3f910d2e44cbc620356fd"
+   },
+   "index": 1
+  },
+  {
+   "key": "reference/vision/X14ii",
+   "tag": "incollection",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:reference/vision/X14ii",
+   "recordType": "incollection",
+   "title": "Surface Orientation Histogram (Discrete Version of EGI).",
+   "normalizedTitle": "surface orientation histogram (discrete version of egi).",
+   "year": 2014,
+   "authors": [],
+   "editorCount": 0,
+   "zeroAuthor": true,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "booktitle",
+    "name": "Computer Vision, A Reference Guide",
+    "normalizedName": "computer vision, a reference guide",
+    "venueId": "scv1:e4f4863f45c6a8a597553d2dae64b9f9",
+    "venueType": null
+   },
+   "nonSourceVenueElements": [],
+   "doi": "10.1007/978-0-387-31439-6_100229",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.1007/978-0-387-31439-6_100229",
+    "db/reference/vision/vision2014.html#X14ii"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "pages"
+   ],
+   "unmappedAttributes": [
+    "mdate",
+    "publtype"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 0,
+   "pairs": 0,
+   "frame": {
+    "offset": 782,
+    "byteLength": 380,
+    "sha256": "sha256:dceebe69d9fd9b618fb82bad22e2f1000a3837b8610c0395e3a20414a6e86d65"
+   },
+   "index": 2
+  },
+  {
+   "key": "reference/vision/X14m",
+   "tag": "incollection",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:reference/vision/X14m",
+   "recordType": "incollection",
+   "title": "Appearance Scanning.",
+   "normalizedTitle": "appearance scanning.",
+   "year": 2014,
+   "authors": [],
+   "editorCount": 0,
+   "zeroAuthor": true,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "booktitle",
+    "name": "Computer Vision, A Reference Guide",
+    "normalizedName": "computer vision, a reference guide",
+    "venueId": "scv1:e4f4863f45c6a8a597553d2dae64b9f9",
+    "venueType": null
+   },
+   "nonSourceVenueElements": [],
+   "doi": "10.1007/978-0-387-31439-6_100189",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.1007/978-0-387-31439-6_100189",
+    "db/reference/vision/vision2014.html#X14m"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "pages"
+   ],
+   "unmappedAttributes": [
+    "mdate",
+    "publtype"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 0,
+   "pairs": 0,
+   "frame": {
+    "offset": 1163,
+    "byteLength": 341,
+    "sha256": "sha256:a7293aea9892e8c2128e6bdf1e6cd8aca287702c6ead4a9abd5881d73afa2cdd"
+   },
+   "index": 3
+  },
+  {
+   "key": "reference/vision/2014",
+   "tag": "book",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:reference/vision/2014",
+   "recordType": "book",
+   "title": "Computer Vision, A Reference Guide",
+   "normalizedTitle": "computer vision, a reference guide",
+   "year": 2014,
+   "authors": [],
+   "editorCount": 1,
+   "zeroAuthor": true,
+   "editorOnly": true,
+   "venue": null,
+   "nonSourceVenueElements": [
+    "booktitle"
+   ],
+   "doi": "10.1007/978-0-387-31439-6",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.1007/978-0-387-31439-6",
+    "db/reference/vision/vision2014.html"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "editor",
+    "publisher",
+    "isbn",
+    "isbn",
+    "booktitle"
+   ],
+   "unmappedAttributes": [
+    "mdate"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 0,
+   "pairs": 0,
+   "frame": {
+    "offset": 1505,
+    "byteLength": 413,
+    "sha256": "sha256:4cfcb54d5f35b950dee0fae536eebc47a6ab1a8da6a974e49e9bfc0ed0b7bdb5"
+   },
+   "index": 4
+  },
+  {
+   "key": "reference/cn/2014",
+   "tag": "book",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:reference/cn/2014",
+   "recordType": "book",
+   "title": "Encyclopedia of Computational Neuroscience",
+   "normalizedTitle": "encyclopedia of computational neuroscience",
+   "year": 2014,
+   "authors": [],
+   "editorCount": 2,
+   "zeroAuthor": true,
+   "editorOnly": true,
+   "venue": null,
+   "nonSourceVenueElements": [],
+   "doi": "10.1007/978-1-4614-7320-6",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.1007/978-1-4614-7320-6",
+    "db/reference/cn/cn2014.html"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "editor",
+    "editor",
+    "publisher",
+    "isbn"
+   ],
+   "unmappedAttributes": [
+    "mdate"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 0,
+   "pairs": 0,
+   "frame": {
+    "offset": 1919,
+    "byteLength": 344,
+    "sha256": "sha256:92dfbdd176e73e223c9ee0fa529bd7296d7ed92ca1bee47ca0d2f065e997211e"
+   },
+   "index": 5
+  },
+  {
+   "key": "reference/crypt/Kaliski11w",
+   "tag": "incollection",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:reference/crypt/Kaliski11w",
+   "recordType": "incollection",
+   "title": "O-Notation.",
+   "normalizedTitle": "o-notation.",
+   "year": 2011,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Burt Kaliski",
+     "normalizedName": "burt kaliski",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:a225f4ccbd391d1c9114115e5e24c656"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "booktitle",
+    "name": "Encyclopedia of Cryptography and Security (2nd Ed.)",
+    "normalizedName": "encyclopedia of cryptography and security (2nd ed.)",
+    "venueId": "scv1:b9f858e95b117adacd7b7461d606e9c0",
+    "venueType": null
+   },
+   "nonSourceVenueElements": [],
+   "doi": "10.1007/978-1-4419-5906-5_423",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.1007/978-1-4419-5906-5_423",
+    "db/reference/crypt/crypt2011.html#Kaliski11w"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "pages",
+    "crossref"
+   ],
+   "unmappedAttributes": [
+    "mdate",
+    "publtype"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 2264,
+    "byteLength": 439,
+    "sha256": "sha256:a28feec9c9a3be6b2cbbd3c9e3565c5776229bb6729a738bd4ae3a863d492c35"
+   },
+   "index": 6
+  },
+  {
+   "key": "reference/crypt/Moller11e",
+   "tag": "incollection",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:reference/crypt/Moller11e",
+   "recordType": "incollection",
+   "title": "2k-AryExponentiation.",
+   "normalizedTitle": "2k-aryexponentiation.",
+   "year": 2011,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Bodo M\u00f6ller",
+     "normalizedName": "bodo m\u00f6ller",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:e78fd93241e0106cc774144332907790"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "booktitle",
+    "name": "Encyclopedia of Cryptography and Security (2nd Ed.)",
+    "normalizedName": "encyclopedia of cryptography and security (2nd ed.)",
+    "venueId": "scv1:b9f858e95b117adacd7b7461d606e9c0",
+    "venueType": null
+   },
+   "nonSourceVenueElements": [],
+   "doi": "10.1007/978-1-4419-5906-5_48",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.1007/978-1-4419-5906-5_48",
+    "db/reference/crypt/crypt2011.html#Moller11e"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "pages",
+    "crossref"
+   ],
+   "unmappedAttributes": [
+    "mdate",
+    "publtype"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 2704,
+    "byteLength": 463,
+    "sha256": "sha256:e32cdb1306748be00d7f8232e0c7f67b83a9f5975ec5de2ecc9b7a2a1e86e4b6"
+   },
+   "index": 7
+  },
+  {
+   "key": "reference/crypt/2011",
+   "tag": "book",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:reference/crypt/2011",
+   "recordType": "book",
+   "title": "Encyclopedia of Cryptography and Security, 2nd Ed.",
+   "normalizedTitle": "encyclopedia of cryptography and security, 2nd ed.",
+   "year": 2011,
+   "authors": [],
+   "editorCount": 2,
+   "zeroAuthor": true,
+   "editorOnly": true,
+   "venue": null,
+   "nonSourceVenueElements": [],
+   "doi": "10.1007/978-1-4419-5906-5",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "db/reference/crypt/crypt2011.html",
+    "https://doi.org/10.1007/978-1-4419-5906-5",
+    "https://www.wikidata.org/entity/Q130535452"
+   ],
+   "linkValues": {
+    "inspected": 3,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "editor",
+    "editor",
+    "publisher",
+    "isbn"
+   ],
+   "unmappedAttributes": [
+    "mdate"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 0,
+   "pairs": 0,
+   "frame": {
+    "offset": 3168,
+    "byteLength": 427,
+    "sha256": "sha256:87f3dc0bba22e6e2b0daa0d987a1340d38459222e9383fce2ca4b1f2b062b2b4"
+   },
+   "index": 8
+  },
+  {
+   "key": "reference/crypt/2005",
+   "tag": "book",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:reference/crypt/2005",
+   "recordType": "book",
+   "title": "Encyclopedia of Cryptography and Security",
+   "normalizedTitle": "encyclopedia of cryptography and security",
+   "year": 2005,
+   "authors": [],
+   "editorCount": 1,
+   "zeroAuthor": true,
+   "editorOnly": true,
+   "venue": null,
+   "nonSourceVenueElements": [],
+   "doi": "10.1007/0-387-23483-7",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.1007/0-387-23483-7",
+    "db/reference/crypt/crypt2005.html"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "editor",
+    "publisher",
+    "isbn"
+   ],
+   "unmappedAttributes": [
+    "mdate"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 0,
+   "pairs": 0,
+   "frame": {
+    "offset": 3596,
+    "byteLength": 330,
+    "sha256": "sha256:6ab330972564a6cdc5a4afec9eadc819d71ad19fa18c46b60e70bff6ae82f64f"
+   },
+   "index": 9
+  },
+  {
+   "key": "reference/ml/X17ld",
+   "tag": "incollection",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:reference/ml/X17ld",
+   "recordType": "incollection",
+   "title": "L1-Distance.",
+   "normalizedTitle": "l1-distance.",
+   "year": 2017,
+   "authors": [],
+   "editorCount": 0,
+   "zeroAuthor": true,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "booktitle",
+    "name": "Encyclopedia of Machine Learning and Data Mining",
+    "normalizedName": "encyclopedia of machine learning and data mining",
+    "venueId": "scv1:ddf0d9a1a1c44013437ac8096ddffc02",
+    "venueType": null
+   },
+   "nonSourceVenueElements": [],
+   "doi": "10.1007/978-1-4899-7687-1_100239",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.1007/978-1-4899-7687-1_100239",
+    "db/reference/ml/ml2017.html#X17ld"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "pages",
+    "crossref"
+   ],
+   "unmappedAttributes": [
+    "mdate",
+    "publtype"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 0,
+   "pairs": 0,
+   "frame": {
+    "offset": 3927,
+    "byteLength": 395,
+    "sha256": "sha256:445819b58f552cce06bd9e81161f504c79ea5f8da11afa0d38172c1b8b1fd0c6"
+   },
+   "index": 10
+  },
+  {
+   "key": "reference/med/2013",
+   "tag": "proceedings",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:reference/med/2013",
+   "recordType": "proceedings",
+   "title": "Handbook of Medical and Healthcare Technologies",
+   "normalizedTitle": "handbook of medical and healthcare technologies",
+   "year": 2013,
+   "authors": [],
+   "editorCount": 2,
+   "zeroAuthor": true,
+   "editorOnly": true,
+   "venue": null,
+   "nonSourceVenueElements": [],
+   "doi": "10.1007/978-1-4614-8495-0",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.1007/978-1-4614-8495-0",
+    "db/reference/med/med2013.html"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "editor",
+    "editor",
+    "publisher",
+    "isbn"
+   ],
+   "unmappedAttributes": [
+    "mdate"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 0,
+   "pairs": 0,
+   "frame": {
+    "offset": 4323,
+    "byteLength": 368,
+    "sha256": "sha256:66f1b671cb6e5c8cc7bfbe16d5b27dee67c194819a15a764c7a1cd5ba88f4b64"
+   },
+   "index": 11
+  },
+  {
+   "key": "reference/genetic/2015",
+   "tag": "proceedings",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:reference/genetic/2015",
+   "recordType": "proceedings",
+   "title": "Handbook of Genetic Programming Applications",
+   "normalizedTitle": "handbook of genetic programming applications",
+   "year": 2015,
+   "authors": [],
+   "editorCount": 3,
+   "zeroAuthor": true,
+   "editorOnly": true,
+   "venue": null,
+   "nonSourceVenueElements": [],
+   "doi": "10.1007/978-3-319-20883-1",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.1007/978-3-319-20883-1",
+    "db/reference/genetic/genetic2015.html"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "editor",
+    "editor",
+    "editor",
+    "publisher",
+    "isbn"
+   ],
+   "unmappedAttributes": [
+    "mdate",
+    "editor@orcid",
+    "editor@orcid",
+    "editor@orcid"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 0,
+   "pairs": 0,
+   "frame": {
+    "offset": 4692,
+    "byteLength": 503,
+    "sha256": "sha256:b1946634734e9ca830bed42bff765710e5f115e9578de278bc7923175d39a240"
+   },
+   "index": 12
+  },
+  {
+   "key": "ms/Klaas2007",
+   "tag": "mastersthesis",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:ms/Klaas2007",
+   "recordType": "mastersthesis",
+   "title": "Who's Who in the World Wide Web: Approaches to Name Disambiguation",
+   "normalizedTitle": "who's who in the world wide web: approaches to name disambiguation",
+   "year": 2007,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Vanessa C. Klaas",
+     "normalizedName": "vanessa c. klaas",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:7a1167fcbc5c23f870b5501ebecb1302"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": null,
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [
+    "http://www.pms.ifi.lmu.de/publikationen/diplomarbeiten/Vanessa.Klaas/thesis.pdf"
+   ],
+   "linkValues": {
+    "inspected": 1,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "school"
+   ],
+   "unmappedAttributes": [
+    "mdate",
+    "ee@type"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 5196,
+    "byteLength": 363,
+    "sha256": "sha256:eba2b2bfa16bbadd8cb45abdd86a291a4ac4059d7b5b5e40e65a7ba67eacf0af"
+   },
+   "index": 13
+  },
+  {
+   "key": "ms/Ley2006",
+   "tag": "mastersthesis",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:ms/Ley2006",
+   "recordType": "mastersthesis",
+   "title": "Der Einfluss kleiner naturnaher Retentionsma\u00dfnahmen in der Fl\u00e4che auf den Hochwasserabfluss - Kleinr\u00fcckhaltebecken -.",
+   "normalizedTitle": "der einfluss kleiner naturnaher retentionsma\u00dfnahmen in der fl\u00e4che auf den hochwasserabfluss - kleinr\u00fcckhaltebecken -.",
+   "year": 2006,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Rita Ley",
+     "normalizedName": "rita ley",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:5ac3c825ac9609202b67bbc52a69fbde"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": null,
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [
+    "http://dblp.uni-trier.de/papers/DiplomarbeitRitaLey.pdf"
+   ],
+   "linkValues": {
+    "inspected": 1,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "school"
+   ],
+   "unmappedAttributes": [
+    "mdate",
+    "ee@type"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 5560,
+    "byteLength": 419,
+    "sha256": "sha256:eaa69e7b109b759bddf8e5f7a13e0a98a143affa902efd63482696cabb2a5a96"
+   },
+   "index": 14
+  },
+  {
+   "key": "ms/Yurek97",
+   "tag": "mastersthesis",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:ms/Yurek97",
+   "recordType": "mastersthesis",
+   "title": "Efficient View Maintenance at Data Warehouses.",
+   "normalizedTitle": "efficient view maintenance at data warehouses.",
+   "year": 1997,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Tolga Yurek",
+     "normalizedName": "tolga yurek",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:bc184aab09d96e9bd651a0f6cc106400"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": null,
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [],
+   "linkValues": {
+    "inspected": 0,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "school"
+   ],
+   "unmappedAttributes": [
+    "mdate"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 5980,
+    "byteLength": 277,
+    "sha256": "sha256:7cf39f9fe888ad3ba185132c8ac71c06d2954def49e77616101eaaf63ab0a447"
+   },
+   "index": 15
+  },
+  {
+   "key": "data/12/RajkumarGH25",
+   "tag": "data",
+   "decision": "REJECTED",
+   "rejectReason": "UNSUPPORTED_RECORD_TYPE",
+   "parsed": false,
+   "linkValues": null,
+   "reject": {
+    "offsetBasis": "FILE_BYTE",
+    "offset": 6258,
+    "byteLength": 578,
+    "sha256": "sha256:fb1aeb0cc45599c9033932a3e81e1d2ed49660f9c9c5b25f2c6d95075fcd5aaa",
+    "excerpt": "<data mdate=\"2026-04-02\" key=\"data/12/RajkumarGH25\">\n<author orcid=\"0000-0002-2849-2129\">Santosh Mohan Rajkumar</author>\n<author orcid=\"0000-0002-5142-1222\">Debdipta Goswami</author>\n<author orcid=\"0000-0003-3850-1073\">Naira Hovakimyan</author>\n<title>KQ-L"
+   },
+   "index": 16
+  },
+  {
+   "key": "data/12/WuG25",
+   "tag": "data",
+   "decision": "REJECTED",
+   "rejectReason": "UNSUPPORTED_RECORD_TYPE",
+   "parsed": false,
+   "linkValues": null,
+   "reject": {
+    "offsetBasis": "FILE_BYTE",
+    "offset": 6837,
+    "byteLength": 531,
+    "sha256": "sha256:fd95af5191eb9f3ffc1b8b62570504d3bc1ec6950ff43b26aea7f4bb21242c00",
+    "excerpt": "<data mdate=\"2026-05-18\" key=\"data/12/WuG25\" publtype=\"version\">\n<author>Tianyue Wu</author>\n<author orcid=\"0000-0002-6513-374X\">Fei Gao 0011</author>\n<title>Dataset - Precise Aggressive Aerial Maneuvers with Sensorimotor Policies.</title>\n<publisher>Zenod"
+   },
+   "index": 17
+  },
+  {
+   "key": "data/12/FuDMGR26",
+   "tag": "data",
+   "decision": "REJECTED",
+   "rejectReason": "UNSUPPORTED_RECORD_TYPE",
+   "parsed": false,
+   "linkValues": null,
+   "reject": {
+    "offsetBasis": "FILE_BYTE",
+    "offset": 7369,
+    "byteLength": 787,
+    "sha256": "sha256:264ad0c2d5c27afd633e5e9d190cdf6e1461391e95eaf67874e29c5c868c7006",
+    "excerpt": "<data mdate=\"2026-07-16\" key=\"data/12/FuDMGR26\">\n<author orcid=\"0009-0009-9571-7250\">Tairan Fu</author>\n<author orcid=\"0000-0002-5304-0626\">Javier Conde D&iacute;az</author>\n<author orcid=\"0000-0002-9125-6225\">Gonzalo Mart&iacute;nez 0001</author>\n<author "
+   },
+   "index": 18
+  },
+  {
+   "key": "data/12/DiezDW25",
+   "tag": "data",
+   "decision": "REJECTED",
+   "rejectReason": "UNSUPPORTED_RECORD_TYPE",
+   "parsed": false,
+   "linkValues": null,
+   "reject": {
+    "offsetBasis": "FILE_BYTE",
+    "offset": 8157,
+    "byteLength": 555,
+    "sha256": "sha256:2a0a28635c468dccde7e3ac95501b41881f91d9fc27148abbfb9c0304bba3fd7",
+    "excerpt": "<data mdate=\"2026-06-30\" key=\"data/12/DiezDW25\">\n<author orcid=\"0000-0003-4189-3338\">Gregor Diez</author>\n<author orcid=\"0000-0001-6330-3082\">Matthias Diez</author>\n<author orcid=\"0000-0002-7057-761X\">Jakob Woisetschl&auml;ger</author>\n<title>Optical Diagn"
+   },
+   "index": 19
+  },
+  {
+   "key": "data/12/ContiniBBIJN25a",
+   "tag": "data",
+   "decision": "REJECTED",
+   "rejectReason": "UNSUPPORTED_RECORD_TYPE",
+   "parsed": false,
+   "linkValues": null,
+   "reject": {
+    "offsetBasis": "FILE_BYTE",
+    "offset": 8713,
+    "byteLength": 777,
+    "sha256": "sha256:505785ea53a0a93f283ea9df91197281dbf73adff43d4c43f03f19dbb7ee6a95",
+    "excerpt": "<data mdate=\"2026-05-18\" key=\"data/12/ContiniBBIJN25a\" publtype=\"version\">\n<author orcid=\"0009-0007-8665-6201\">Matteo Contini 0002</author>\n<author orcid=\"0000-0002-3519-6141\">Julien Barde</author>\n<author orcid=\"0000-0002-0882-5918\">Sylvain Bonhommeau</au"
+   },
+   "index": 20
+  },
+  {
+   "key": "dblpnote/neverpublished",
+   "tag": "article",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:dblpnote/neverpublished",
+   "recordType": "article",
+   "title": "(was never published)",
+   "normalizedTitle": "(was never published)",
+   "year": null,
+   "authors": [],
+   "editorCount": 0,
+   "zeroAuthor": true,
+   "editorOnly": false,
+   "venue": null,
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [],
+   "linkValues": {
+    "inspected": 0,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [],
+   "unmappedAttributes": [
+    "mdate",
+    "publtype"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 0,
+   "pairs": 0,
+   "frame": {
+    "offset": 9491,
+    "byteLength": 126,
+    "sha256": "sha256:b1be04e94d554a114ec3fabbd5a35cce6cb8bae12067190c02edd149f408ee74"
+   },
+   "index": 21
+  },
+  {
+   "key": "dblpnote/error",
+   "tag": "article",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:dblpnote/error",
+   "recordType": "article",
+   "title": "(error)",
+   "normalizedTitle": "(error)",
+   "year": null,
+   "authors": [],
+   "editorCount": 0,
+   "zeroAuthor": true,
+   "editorOnly": false,
+   "venue": null,
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [],
+   "linkValues": {
+    "inspected": 0,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [],
+   "unmappedAttributes": [
+    "mdate",
+    "publtype"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 0,
+   "pairs": 0,
+   "frame": {
+    "offset": 9618,
+    "byteLength": 103,
+    "sha256": "sha256:282b92093c6bbb37af05f8a5f0224bce1e977b5c31c0602b50c617af86ef8106"
+   },
+   "index": 22
+  },
+  {
+   "key": "dblpnote/ellipsis",
+   "tag": "article",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:dblpnote/ellipsis",
+   "recordType": "article",
+   "title": "\u2026",
+   "normalizedTitle": "\u2026",
+   "year": null,
+   "authors": [],
+   "editorCount": 0,
+   "zeroAuthor": true,
+   "editorOnly": false,
+   "venue": null,
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [],
+   "linkValues": {
+    "inspected": 0,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [],
+   "unmappedAttributes": [
+    "mdate",
+    "publtype"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 0,
+   "pairs": 0,
+   "frame": {
+    "offset": 9722,
+    "byteLength": 106,
+    "sha256": "sha256:fd889d68cd2a25ae18c48f06fd6d71c64920dc1f581169c7a750b78037d2767d"
+   },
+   "index": 23
+  },
+  {
+   "key": "series/isrl/2023-238",
+   "tag": "proceedings",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:series/isrl/2023-238",
+   "recordType": "proceedings",
+   "title": "Challenges of Software Verification",
+   "normalizedTitle": "challenges of software verification",
+   "year": 2023,
+   "authors": [],
+   "editorCount": 4,
+   "zeroAuthor": true,
+   "editorOnly": true,
+   "venue": null,
+   "nonSourceVenueElements": [],
+   "doi": "10.1007/978-981-19-9601-6",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.1007/978-981-19-9601-6",
+    "db/series/isrl/isrl238.html"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "editor",
+    "editor",
+    "editor",
+    "editor",
+    "publisher",
+    "series",
+    "volume",
+    "isbn",
+    "isbn",
+    "isbn"
+   ],
+   "unmappedAttributes": [
+    "mdate",
+    "editor@orcid",
+    "editor@orcid",
+    "editor@orcid",
+    "editor@orcid",
+    "series@href"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 0,
+   "pairs": 0,
+   "frame": {
+    "offset": 9829,
+    "byteLength": 716,
+    "sha256": "sha256:be42f7cce303c86c46de094e4cade4b80b362f2c6641d6e96b44628ff751391c"
+   },
+   "index": 24
+  },
+  {
+   "key": "series/isrl/97",
+   "tag": "proceedings",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:series/isrl/97",
+   "recordType": "proceedings",
+   "title": "Intelligent Decision Making in Quality Management - Theory and Applications",
+   "normalizedTitle": "intelligent decision making in quality management - theory and applications",
+   "year": 2016,
+   "authors": [],
+   "editorCount": 2,
+   "zeroAuthor": true,
+   "editorOnly": true,
+   "venue": null,
+   "nonSourceVenueElements": [],
+   "doi": "10.1007/978-3-319-24499-0",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.1007/978-3-319-24499-0",
+    "db/series/isrl/isrl97.html"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "editor",
+    "editor",
+    "publisher",
+    "series",
+    "volume",
+    "isbn"
+   ],
+   "unmappedAttributes": [
+    "mdate",
+    "series@href"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 0,
+   "pairs": 0,
+   "frame": {
+    "offset": 10546,
+    "byteLength": 498,
+    "sha256": "sha256:dbed7b774fb2fb84ee1f38d7980a24cbf75e70862be92e440bc7adae19a9968e"
+   },
+   "index": 25
+  },
+  {
+   "key": "series/sapere/Freed13",
+   "tag": "inproceedings",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:series/sapere/Freed13",
+   "recordType": "inproceedings",
+   "title": "Practical Introspection as Inspiration for AI.",
+   "normalizedTitle": "practical introspection as inspiration for ai.",
+   "year": 2011,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Sam Freed",
+     "normalizedName": "sam freed",
+     "sourceAuthorIds": [
+      "0000-0002-4182-3228"
+     ],
+     "mentionId": "mnt1:245ce14421b2ec81abbab2e772400cb7"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "booktitle",
+    "name": "PT-AI",
+    "normalizedName": "pt-ai",
+    "venueId": "scv1:3d90188de8cb454729d309a8e83ef3bb",
+    "venueType": null
+   },
+   "nonSourceVenueElements": [],
+   "doi": "10.1007/978-3-642-31674-6_12",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.1007/978-3-642-31674-6_12",
+    "db/series/sapere/sapere5.html#Freed13"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "pages",
+    "crossref"
+   ],
+   "unmappedAttributes": [
+    "mdate"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 11045,
+    "byteLength": 411,
+    "sha256": "sha256:2669ce7b630726e9335049039e23db78c4acacaec21665af5b3bea5943f3e6e6"
+   },
+   "index": 26
+  },
+  {
+   "key": "series/sapere/Steiner13",
+   "tag": "inproceedings",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:series/sapere/Steiner13",
+   "recordType": "inproceedings",
+   "title": "C.S. Peirce and Artificial Intelligence: Historical Heritage and (New) Theoretical Stakes.",
+   "normalizedTitle": "c.s. peirce and artificial intelligence: historical heritage and (new) theoretical stakes.",
+   "year": 2011,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Pierre Steiner",
+     "normalizedName": "pierre steiner",
+     "sourceAuthorIds": [
+      "0000-0002-0041-5973"
+     ],
+     "mentionId": "mnt1:00df2ea2495e71f050d6c7fbf647fcad"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "booktitle",
+    "name": "PT-AI",
+    "normalizedName": "pt-ai",
+    "venueId": "scv1:3d90188de8cb454729d309a8e83ef3bb",
+    "venueType": null
+   },
+   "nonSourceVenueElements": [],
+   "doi": "10.1007/978-3-642-31674-6_20",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.1007/978-3-642-31674-6_20",
+    "db/series/sapere/sapere5.html#Steiner13"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "pages",
+    "crossref"
+   ],
+   "unmappedAttributes": [
+    "mdate"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 11457,
+    "byteLength": 464,
+    "sha256": "sha256:3f37960af24d9e2d75c732850d1ad513135aeb5ce67d16085faf73331f335dbd"
+   },
+   "index": 27
+  },
+  {
+   "key": "series/sapere/Sandberg13",
+   "tag": "inproceedings",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:series/sapere/Sandberg13",
+   "recordType": "inproceedings",
+   "title": "Feasibility of Whole Brain Emulation.",
+   "normalizedTitle": "feasibility of whole brain emulation.",
+   "year": 2011,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Anders Sandberg",
+     "normalizedName": "anders sandberg",
+     "sourceAuthorIds": [
+      "0000-0001-5636-5402"
+     ],
+     "mentionId": "mnt1:cf06b9933a6b177a21d681c408450218"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "booktitle",
+    "name": "PT-AI",
+    "normalizedName": "pt-ai",
+    "venueId": "scv1:3d90188de8cb454729d309a8e83ef3bb",
+    "venueType": null
+   },
+   "nonSourceVenueElements": [],
+   "doi": "10.1007/978-3-642-31674-6_19",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.1007/978-3-642-31674-6_19",
+    "db/series/sapere/sapere5.html#Sandberg13"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "pages",
+    "crossref"
+   ],
+   "unmappedAttributes": [
+    "mdate"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 11922,
+    "byteLength": 414,
+    "sha256": "sha256:7be50f1485f644a49a3d47ef7b2134efcea6bd1b21190b12aecff99cdd3b9b13"
+   },
+   "index": 28
+  },
+  {
+   "key": "series/sapere/BerkeleyR13",
+   "tag": "inproceedings",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:series/sapere/BerkeleyR13",
+   "recordType": "inproceedings",
+   "title": "Machine Mentality?",
+   "normalizedTitle": "machine mentality?",
+   "year": 2011,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Istvan S. N. Berkeley",
+     "normalizedName": "istvan s. n. berkeley",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:5ada2f0ff420288e3bed0b79c17807f6"
+    },
+    {
+     "position": 1,
+     "rawName": "Claiborne Rice",
+     "normalizedName": "claiborne rice",
+     "sourceAuthorIds": [
+      "0000-0002-4414-6920"
+     ],
+     "mentionId": "mnt1:a0d6d549414c0ccaecc24424ae05e9c1"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "booktitle",
+    "name": "PT-AI",
+    "normalizedName": "pt-ai",
+    "venueId": "scv1:3d90188de8cb454729d309a8e83ef3bb",
+    "venueType": null
+   },
+   "nonSourceVenueElements": [],
+   "doi": "10.1007/978-3-642-31674-6_1",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.1007/978-3-642-31674-6_1",
+    "db/series/sapere/sapere5.html#BerkeleyR13"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "pages",
+    "crossref"
+   ],
+   "unmappedAttributes": [
+    "mdate"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 2,
+   "pairs": 1,
+   "frame": {
+    "offset": 12337,
+    "byteLength": 431,
+    "sha256": "sha256:86561d7ed38eb41df3e4def81ae2c7ba746cd1fc068332bc047861d5b27d8954"
+   },
+   "index": 29
+  },
+  {
+   "key": "series/ssw/Vougiouklis20",
+   "tag": "phdthesis",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:series/ssw/Vougiouklis20",
+   "recordType": "phdthesis",
+   "title": "Neural Generation of Textual Summaries from Knowledge Base Triples",
+   "normalizedTitle": "neural generation of textual summaries from knowledge base triples",
+   "year": 2020,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Pavlos Vougiouklis",
+     "normalizedName": "pavlos vougiouklis",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:ac973131f9522372a4cbdb59bcf335ac"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": null,
+   "nonSourceVenueElements": [],
+   "doi": "10.3233/ssw200006-mono",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.3233/SSW200006-mono",
+    "https://d-nb.info/1210734702"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "publisher",
+    "series",
+    "volume",
+    "pages",
+    "school",
+    "isbn",
+    "isbn"
+   ],
+   "unmappedAttributes": [
+    "mdate",
+    "series@href"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 12769,
+    "byteLength": 556,
+    "sha256": "sha256:461d9ec03ca5eae6b6deee3b77babb10f88a3188c68b26e84803dc07f8e755a7"
+   },
+   "index": 30
+  },
+  {
+   "key": "series/lnbip/Weber09",
+   "tag": "phdthesis",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:series/lnbip/Weber09",
+   "recordType": "phdthesis",
+   "title": "Semantic Methods for Execution-level Business Process Modeling - Modeling Support Through Process Verification and Service Composition",
+   "normalizedTitle": "semantic methods for execution-level business process modeling - modeling support through process verification and service composition",
+   "year": 2009,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Ingo M. Weber",
+     "normalizedName": "ingo m. weber",
+     "sourceAuthorIds": [
+      "0000-0002-4833-5921"
+     ],
+     "mentionId": "mnt1:e7355c66dd5130f6bc5e1247c4955cb0"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": null,
+   "nonSourceVenueElements": [],
+   "doi": "10.1007/978-3-642-05085-5",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.1007/978-3-642-05085-5",
+    "https://nbn-resolving.org/urn:nbn:de:1111-20091214234",
+    "https://d-nb.info/998030961",
+    "https://d-nb.info/999067885",
+    "https://www.wikidata.org/entity/Q58196259",
+    "https://publikationen.bibliothek.kit.edu/1000014868",
+    "https://www.base-search.net/Record/5d16dd518a1db7bde08c3524814738c95866542e3e1f6d459caeb73b0571e41b"
+   ],
+   "linkValues": {
+    "inspected": 7,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "volume",
+    "pages",
+    "school",
+    "publisher",
+    "series",
+    "isbn",
+    "isbn",
+    "note"
+   ],
+   "unmappedAttributes": [
+    "mdate",
+    "series@href",
+    "note@type"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 13326,
+    "byteLength": 1096,
+    "sha256": "sha256:5ccfed59b679dab8aa73311473dc1d5b10129672a908f4dfe9bd36e3206b94e6"
+   },
+   "index": 31
+  },
+  {
+   "key": "series/faia/2005-148",
+   "tag": "phdthesis",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:series/faia/2005-148",
+   "recordType": "phdthesis",
+   "title": "An Inductive Logic Programming Approach to Statistical Relational Learning",
+   "normalizedTitle": "an inductive logic programming approach to statistical relational learning",
+   "year": 2005,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Kristian Kersting",
+     "normalizedName": "kristian kersting",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:60181cb7329b2379a352e2ad486d9c0a"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": null,
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [
+    "http://www.booksonline.iospress.nl/Content/View.aspx?piid=96",
+    "https://d-nb.info/983957975"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "pages",
+    "publisher",
+    "series",
+    "volume",
+    "school",
+    "isbn"
+   ],
+   "unmappedAttributes": [
+    "mdate",
+    "series@href"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 14423,
+    "byteLength": 579,
+    "sha256": "sha256:33b70bb1d1440e00c8290c4275435588a62add88bb8d768174d4fb8966140017"
+   },
+   "index": 32
+  },
+  {
+   "key": "conf/valuetools/Coppa14",
+   "tag": "article",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:conf/valuetools/Coppa14",
+   "recordType": "article",
+   "title": "An interactive visualization framework for performance analysis.",
+   "normalizedTitle": "an interactive visualization framework for performance analysis.",
+   "year": 2015,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Emilio Coppa",
+     "normalizedName": "emilio coppa",
+     "sourceAuthorIds": [
+      "0000-0002-8094-871X"
+     ],
+     "mentionId": "mnt1:c408656f4d4a99a770b7135aadc4ffe3"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "journal",
+    "name": "EAI Endorsed Trans. Ubiquitous Environ.",
+    "normalizedName": "eai endorsed trans. ubiquitous environ.",
+    "venueId": "scv1:eabdeeadafd75bad86a3df0c8da350a6",
+    "venueType": "journal"
+   },
+   "nonSourceVenueElements": [],
+   "doi": "10.4108/icst.valuetools.2014.258172",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.4108/icst.valuetools.2014.258172",
+    "db/journals/ue/ue2.html#Coppa14"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "pages",
+    "volume",
+    "number"
+   ],
+   "unmappedAttributes": [
+    "mdate"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 15003,
+    "byteLength": 444,
+    "sha256": "sha256:34e5bfe0e7cd8f5ea8a3c0115826420edcc59d417c837e4c3c956b99b33df929"
+   },
+   "index": 33
+  },
+  {
+   "key": "conf/rlc/ChangFMD24",
+   "tag": "article",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:conf/rlc/ChangFMD24",
+   "recordType": "article",
+   "title": "Imitation Learning from Observation through Optimal Transport.",
+   "normalizedTitle": "imitation learning from observation through optimal transport.",
+   "year": 2024,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Wei-Di Chang",
+     "normalizedName": "wei-di chang",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:e3ec47df21c8f83c74c59a0a7ac53f11"
+    },
+    {
+     "position": 1,
+     "rawName": "Scott Fujimoto",
+     "normalizedName": "scott fujimoto",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:0dd1ef15b2187a3810642a7567e6cfdb"
+    },
+    {
+     "position": 2,
+     "rawName": "David Meger",
+     "normalizedName": "david meger",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:eceb320c4cd6f6def6ba649ffdc62df6"
+    },
+    {
+     "position": 3,
+     "rawName": "Gregory Dudek",
+     "normalizedName": "gregory dudek",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:ec53499643d2ebfbea196afcc8a4f842"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "journal",
+    "name": "RLJ",
+    "normalizedName": "rlj",
+    "venueId": "scv1:2971189d9dadcd219c09d605bb3a1718",
+    "venueType": "journal"
+   },
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [
+    "db/journals/rlj/rlj4.html#ChangFMD24",
+    "https://rlj.cs.umass.edu/2024/papers/Paper241.html"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "pages",
+    "volume"
+   ],
+   "unmappedAttributes": [
+    "mdate",
+    "ee@type"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 4,
+   "pairs": 6,
+   "frame": {
+    "offset": 15448,
+    "byteLength": 468,
+    "sha256": "sha256:94305c95473046aed4c69ba14bad38ff7853008bfb4e2b6183c434683f6be99a"
+   },
+   "index": 34
+  },
+  {
+   "key": "conf/pepm/CharlierH93",
+   "tag": "inproceedings",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:conf/pepm/CharlierH93",
+   "recordType": "inproceedings",
+   "title": "Groundness Analysis for PROLOG: Implementation and Evaluation of the Domain Prop.",
+   "normalizedTitle": "groundness analysis for prolog: implementation and evaluation of the domain prop.",
+   "year": 1993,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Baudouin Le Charlier",
+     "normalizedName": "baudouin le charlier",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:362bce9f8c5f3616b22ce6b408602b59"
+    },
+    {
+     "position": 1,
+     "rawName": "Pascal Van Hentenryck",
+     "normalizedName": "pascal van hentenryck",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:4bef18b66443bb6bff8e21ce9c2b2053"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "booktitle",
+    "name": "PEPM",
+    "normalizedName": "pepm",
+    "venueId": "scv1:e19201f863b85819cbe0c322ba84b2d9",
+    "venueType": null
+   },
+   "nonSourceVenueElements": [],
+   "doi": "10.1145/154630.154641",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "db/conf/pepm/pepm93.html#CharlierH93",
+    "https://doi.org/10.1145/154630.154641"
+   ],
+   "linkValues": {
+    "inspected": 2,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "pages",
+    "crossref"
+   ],
+   "unmappedAttributes": [
+    "mdate"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 2,
+   "pairs": 1,
+   "frame": {
+    "offset": 15917,
+    "byteLength": 461,
+    "sha256": "sha256:4deac4d017ef1c3f270f78d35b6a5c618994a61e4988f8483c635b0a7b744a75"
+   },
+   "index": 35
+  },
+  {
+   "key": "homepages/52/2402-2",
+   "tag": "www",
+   "decision": "REJECTED",
+   "rejectReason": "UNSUPPORTED_RECORD_TYPE",
+   "parsed": false,
+   "linkValues": null,
+   "reject": {
+    "offsetBasis": "FILE_BYTE",
+    "offset": 16379,
+    "byteLength": 415,
+    "sha256": "sha256:051c1b296a78b17094bf2a4cec8841b3cacd76037c1dea8b8f3b0df932bedf4c",
+    "excerpt": "<www mdate=\"2022-08-16\" key=\"homepages/52/2402-2\">\n<author>Joaquim Macedo 0002</author>\n<author>Joaquim Miguel Gon&ccedil;alves Macedo</author>\n<title>Home Page</title>\n<note type=\"affiliation\">University of Aveiro, Portugal</note>\n<url>https://www.ciencia"
+   },
+   "index": 36
+  },
+  {
+   "key": "homepages/52/5816",
+   "tag": "www",
+   "decision": "REJECTED",
+   "rejectReason": "UNSUPPORTED_RECORD_TYPE",
+   "parsed": false,
+   "linkValues": null,
+   "reject": {
+    "offsetBasis": "FILE_BYTE",
+    "offset": 16795,
+    "byteLength": 113,
+    "sha256": "sha256:cb728b2d0b020c35ce0d3fd38224e30b2b154ee7f0000cd788670a48db1edc3a",
+    "excerpt": "<www mdate=\"2009-06-10\" key=\"homepages/52/5816\">\n<author>T. J. Grebinski</author>\n<title>Home Page</title>\n</www>"
+   },
+   "index": 37
+  },
+  {
+   "key": "homepages/52/3176",
+   "tag": "www",
+   "decision": "REJECTED",
+   "rejectReason": "UNSUPPORTED_RECORD_TYPE",
+   "parsed": false,
+   "linkValues": null,
+   "reject": {
+    "offsetBasis": "FILE_BYTE",
+    "offset": 16909,
+    "byteLength": 388,
+    "sha256": "sha256:12f62bebe670e0c367776145cba2b26ad2bad7ec023f2054ef4e29623beb6fe9",
+    "excerpt": "<www mdate=\"2023-02-18\" key=\"homepages/52/3176\">\n<author>Aharon Abadi</author>\n<title>Home Page</title>\n<note type=\"affiliation\">Thomas J. Watson Research Center, Yorktown Heights, USA</note>\n<url>http://researcher.watson.ibm.com/researcher/view.php?person"
+   },
+   "index": 38
+  },
+  {
+   "key": "journals/sensors/AbotGAKMCRKBACC18",
+   "tag": "article",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:journals/sensors/AbotGAKMCRKBACC18",
+   "recordType": "article",
+   "title": "Foil Strain Gauges Using Piezoresistive Carbon Nanotube Yarn: Fabrication and Calibration.",
+   "normalizedTitle": "foil strain gauges using piezoresistive carbon nanotube yarn: fabrication and calibration.",
+   "year": 2018,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Jandro L. Abot",
+     "normalizedName": "jandro l. abot",
+     "sourceAuthorIds": [
+      "0000-0002-7935-7322"
+     ],
+     "mentionId": "mnt1:8966b536ce8d4f0bd518c8a3db09fea3"
+    },
+    {
+     "position": 1,
+     "rawName": "M\u00e1rio R. G\u00f3ngora-Rubio",
+     "normalizedName": "m\u00e1rio r. g\u00f3ngora-rubio",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:49736a3ec0010543ed5bfc9cb6dbb58d"
+    },
+    {
+     "position": 2,
+     "rawName": "Jude C. Anike",
+     "normalizedName": "jude c. anike",
+     "sourceAuthorIds": [
+      "0000-0002-1129-5815"
+     ],
+     "mentionId": "mnt1:fed21c17ab52dbbf33ffba1780fad845"
+    },
+    {
+     "position": 3,
+     "rawName": "C\u00e9sar Y. Kiyono",
+     "normalizedName": "c\u00e9sar y. kiyono",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:e6a779b3a46579b0cb4512a7dc28daf0"
+    },
+    {
+     "position": 4,
+     "rawName": "Lu\u00eds Augusto Motta Mello",
+     "normalizedName": "lu\u00eds augusto motta mello",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:ed7f1c7fea720d4367603dcf8981798e"
+    },
+    {
+     "position": 5,
+     "rawName": "Valtemar F. Cardoso",
+     "normalizedName": "valtemar f. cardoso",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:68ca9d039ed56f022cf7ce37a2cb6a78"
+    },
+    {
+     "position": 6,
+     "rawName": "Reinaldo L. S. Rosa",
+     "normalizedName": "reinaldo l. s. rosa",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:036011e6eb60672a6915f927bb566a5e"
+    },
+    {
+     "position": 7,
+     "rawName": "Derek A. Kuebler",
+     "normalizedName": "derek a. kuebler",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:1a24c92dd6095b715ab77730d7920913"
+    },
+    {
+     "position": 8,
+     "rawName": "Grace E. Brodeur",
+     "normalizedName": "grace e. brodeur",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:93e9f2ed46a3b09ea17e6a78e8aced43"
+    },
+    {
+     "position": 9,
+     "rawName": "Amani H. Alotaibi",
+     "normalizedName": "amani h. alotaibi",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:0fe769d3e85ed2a61896c4689a99a1be"
+    },
+    {
+     "position": 10,
+     "rawName": "Marisa P. Coene",
+     "normalizedName": "marisa p. coene",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:9db507a4a347eb8b0d66c245020ba1d5"
+    },
+    {
+     "position": 11,
+     "rawName": "Lauren M. Coene",
+     "normalizedName": "lauren m. coene",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:8bc6423bb440c59e6d4675c9c31a97c5"
+    },
+    {
+     "position": 12,
+     "rawName": "Elizabeth Jean",
+     "normalizedName": "elizabeth jean",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:42c586621c24d3ae60b512594479602d"
+    },
+    {
+     "position": 13,
+     "rawName": "Rafael C. Santiago",
+     "normalizedName": "rafael c. santiago",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:483f3268c511fdd3951f6ffd4db4d6dc"
+    },
+    {
+     "position": 14,
+     "rawName": "Francisco H. A. Oliveira",
+     "normalizedName": "francisco h. a. oliveira",
+     "sourceAuthorIds": [
+      "0000-0001-9888-9570"
+     ],
+     "mentionId": "mnt1:8bd2adfff94de8d22e1511d67c08c302"
+    },
+    {
+     "position": 15,
+     "rawName": "Ricardo C. Rangel",
+     "normalizedName": "ricardo c. rangel",
+     "sourceAuthorIds": [
+      "0000-0002-4423-1041"
+     ],
+     "mentionId": "mnt1:2c09c121368ee69be3bed71d702e199d"
+    },
+    {
+     "position": 16,
+     "rawName": "Gilles P. Thomas",
+     "normalizedName": "gilles p. thomas",
+     "sourceAuthorIds": [
+      "0000-0001-6285-945X"
+     ],
+     "mentionId": "mnt1:38a0c19f0718ff2c61a9027f29007fcc"
+    },
+    {
+     "position": 17,
+     "rawName": "Kalayu Belay",
+     "normalizedName": "kalayu belay",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:43f49663e15bdb30ea610c2bbf3a3f94"
+    },
+    {
+     "position": 18,
+     "rawName": "Luciana W. da Silva",
+     "normalizedName": "luciana w. da silva",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:a3787d689104e8cce29e35dad93bcd2f"
+    },
+    {
+     "position": 19,
+     "rawName": "Rafael T. Moura",
+     "normalizedName": "rafael t. moura",
+     "sourceAuthorIds": [
+      "0000-0002-4977-239X"
+     ],
+     "mentionId": "mnt1:988d01d9b40b5877fbdf753cdc919eac"
+    },
+    {
+     "position": 20,
+     "rawName": "Antonio C. Seabra",
+     "normalizedName": "antonio c. seabra",
+     "sourceAuthorIds": [
+      "0000-0001-8800-0360"
+     ],
+     "mentionId": "mnt1:3833812f5fddb20c04fd3f6f526a0b1b"
+    },
+    {
+     "position": 21,
+     "rawName": "Em\u00edlio Carlos Nelli Silva",
+     "normalizedName": "em\u00edlio carlos nelli silva",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:34ff32bcf35158dad0a4c9749010a46a"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "journal",
+    "name": "Sensors",
+    "normalizedName": "sensors",
+    "venueId": "scv1:ebe29647aa07eb731951b53b12d3c38a",
+    "venueType": "journal"
+   },
+   "nonSourceVenueElements": [],
+   "doi": "10.3390/s18020464",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.3390/s18020464",
+    "https://www.wikidata.org/entity/Q48104413",
+    "db/journals/sensors/sensors18.html#AbotGAKMCRKBACC18"
+   ],
+   "linkValues": {
+    "inspected": 3,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "pages",
+    "volume",
+    "number"
+   ],
+   "unmappedAttributes": [
+    "mdate",
+    "cdate",
+    "ee@type"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 22,
+   "pairs": 231,
+   "frame": {
+    "offset": 17298,
+    "byteLength": 1485,
+    "sha256": "sha256:f4f504013bbc00ac719ae889699bdb4dd1468d09546482ce9fefe77fb1fb3724"
+   },
+   "index": 39
+  }
+ ],
+ "summary": {
+  "records": 40,
+  "acceptedPerRecordType": {
+   "article": 6,
+   "inproceedings": 5,
+   "proceedings": 4,
+   "book": 4,
+   "incollection": 7,
+   "phdthesis": 3,
+   "mastersthesis": 3
+  },
+  "rejectedPerTag": {
+   "www": 3,
+   "person": 0,
+   "data": 5
+  },
+  "zeroAuthorWorks": 15,
+  "editorOnlyWorks": 8,
+  "zeroAuthorNotEditorOnly": 7,
+  "worksWithJournalVenue": 3,
+  "worksWithBooktitleVenue": 12,
+  "worksWithoutVenue": 17
+ },
+ "venues": [
+  {
+   "venueId": "scv1:2971189d9dadcd219c09d605bb3a1718",
+   "name": "RLJ",
+   "normalizedName": "rlj",
+   "venueType": "journal",
+   "sourceElement": "journal",
+   "works": 1
+  },
+  {
+   "venueId": "scv1:3d90188de8cb454729d309a8e83ef3bb",
+   "name": "PT-AI",
+   "normalizedName": "pt-ai",
+   "venueType": null,
+   "sourceElement": "booktitle",
+   "works": 4
+  },
+  {
+   "venueId": "scv1:b9f858e95b117adacd7b7461d606e9c0",
+   "name": "Encyclopedia of Cryptography and Security (2nd Ed.)",
+   "normalizedName": "encyclopedia of cryptography and security (2nd ed.)",
+   "venueType": null,
+   "sourceElement": "booktitle",
+   "works": 2
+  },
+  {
+   "venueId": "scv1:ddf0d9a1a1c44013437ac8096ddffc02",
+   "name": "Encyclopedia of Machine Learning and Data Mining",
+   "normalizedName": "encyclopedia of machine learning and data mining",
+   "venueType": null,
+   "sourceElement": "booktitle",
+   "works": 1
+  },
+  {
+   "venueId": "scv1:e19201f863b85819cbe0c322ba84b2d9",
+   "name": "PEPM",
+   "normalizedName": "pepm",
+   "venueType": null,
+   "sourceElement": "booktitle",
+   "works": 1
+  },
+  {
+   "venueId": "scv1:e4f4863f45c6a8a597553d2dae64b9f9",
+   "name": "Computer Vision, A Reference Guide",
+   "normalizedName": "computer vision, a reference guide",
+   "venueType": null,
+   "sourceElement": "booktitle",
+   "works": 4
+  },
+  {
+   "venueId": "scv1:eabdeeadafd75bad86a3df0c8da350a6",
+   "name": "EAI Endorsed Trans. Ubiquitous Environ.",
+   "normalizedName": "eai endorsed trans. ubiquitous environ.",
+   "venueType": "journal",
+   "sourceElement": "journal",
+   "works": 1
+  },
+  {
+   "venueId": "scv1:ebe29647aa07eb731951b53b12d3c38a",
+   "name": "Sensors",
+   "normalizedName": "sensors",
+   "venueType": "journal",
+   "sourceElement": "journal",
+   "works": 1
+  }
+ ],
+ "counters": {
+  "J01": {
+   "ScholarChainIngest": {
+    "INPUT": 40,
+    "ACCEPTED": 32,
+    "REJECTED": 8,
+    "DUPLICATE": 0,
+    "CONFLICT": 0,
+    "MISSING_KEY": 0,
+    "SCHEMA_FAILURE": 0
+   },
+   "ScholarChainDblp": {
+    "REJECT_RECORD_TOO_LARGE": 0,
+    "REJECT_FORBIDDEN_DOCTYPE": 0,
+    "REJECT_MALFORMED_XML": 0,
+    "REJECT_UNKNOWN_TOP_LEVEL_ELEMENT": 0,
+    "REJECT_UNSUPPORTED_RECORD_TYPE": 8,
+    "REJECT_UNRESOLVED_ENTITY": 0,
+    "REJECT_TOO_MANY_ENTITY_REFS": 0,
+    "REJECT_MISSING_KEY": 0,
+    "REJECT_INVALID_KEY": 0,
+    "REJECT_MISSING_TITLE": 0,
+    "REJECT_MULTIPLE_TITLES": 0,
+    "REJECT_INVALID_YEAR": 0,
+    "REJECT_SOURCE_URL_NOT_TOKEN": 0,
+    "REJECT_BLANK_AUTHOR": 0,
+    "REJECT_SOURCE_AUTHOR_ID_NOT_TOKEN": 0,
+    "REJECT_MULTIPLE_VENUES": 0,
+    "REJECT_SCHEMA_FAILURE": 0,
+    "RECORD_TYPE_article": 6,
+    "RECORD_TYPE_inproceedings": 5,
+    "RECORD_TYPE_proceedings": 4,
+    "RECORD_TYPE_book": 4,
+    "RECORD_TYPE_incollection": 7,
+    "RECORD_TYPE_phdthesis": 3,
+    "RECORD_TYPE_mastersthesis": 3,
+    "RECORD_TYPE_www": 3,
+    "RECORD_TYPE_person": 0,
+    "RECORD_TYPE_data": 5,
+    "MENTIONS": 43,
+    "PUBLISHED_WORKS": 32,
+    "PUBLISHED_MENTIONS": 43,
+    "AUTHOR_ORCID_ASSERTIONS": 13,
+    "UNMAPPED_CHILD_ELEMENT": 93,
+    "UNMAPPED_RECORD_TEXT": 0,
+    "UNMAPPED_ATTRIBUTE": 60,
+    "SOURCE_URL_EXACT_DUPLICATE": 0,
+    "VENUE_NAME_VARIANT": 0,
+    "DOI_POPULATED": 24,
+    "MULTI_DOI_WORK": 0,
+    "DOI_ABOVE_TOKEN_LIMIT": 0,
+    "DOI_CONTRACT_INVALID": 0,
+    "DOI_NOT_SHAPED": 8,
+    "LINK_VALUES_INSPECTED": 61,
+    "LINK_VALUES_DOI_SHAPED": 24,
+    "LINK_VALUES_LEXICAL_LEFT": 0,
+    "EDITOR_NAMES": 17,
+    "EDITOR_ONLY_WORKS": 8,
+    "SCHOOL_ELEMENTS": 6,
+    "PUBLISHER_ELEMENTS": 11,
+    "SERIES_ELEMENTS": 5,
+    "CROSSREF_ELEMENTS": 8,
+    "REL_ELEMENTS": 0,
+    "VENUE_ELEMENT_NOT_SOURCE": 1
+   },
+   "newCountersOf22s8": {
+    "EDITOR_NAMES": 17,
+    "EDITOR_ONLY_WORKS": 8,
+    "SCHOOL_ELEMENTS": 6,
+    "PUBLISHER_ELEMENTS": 11,
+    "SERIES_ELEMENTS": 5,
+    "CROSSREF_ELEMENTS": 8,
+    "REL_ELEMENTS": 0,
+    "VENUE_ELEMENT_NOT_SOURCE": 1
+   }
+  },
+  "J07": {
+   "ScholarChainIngest": {
+    "INPUT": 32,
+    "ACCEPTED": 32,
+    "OVERSIZE_AUTHOR_TEAM": 0
+   },
+   "ScholarChainDblp": {
+    "TEAMS": 32,
+    "TEAMS_ZERO_AUTHOR": 15,
+    "TEAMS_SOLO": 13
+   }
+  },
+  "J08": {
+   "ScholarChainIngest": {
+    "INPUT": 32,
+    "ACCEPTED": 239,
+    "EMITTED_PAIR": 239,
+    "DUPLICATE": 0
+   }
+  },
+  "absentEqualsZero": "every J01 counter of the 59 is listed with its value; a counter absent from a run's counters equals 0 (CounterTally skips 0), so a listed 0 may be absent"
+ },
+ "J07": {
+  "teams": [
+   {
+    "workId": "dblp:reference/vision/X14bd",
+    "teamSize": 0
+   },
+   {
+    "workId": "dblp:reference/vision/Singh14",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:reference/vision/X14ii",
+    "teamSize": 0
+   },
+   {
+    "workId": "dblp:reference/vision/X14m",
+    "teamSize": 0
+   },
+   {
+    "workId": "dblp:reference/vision/2014",
+    "teamSize": 0
+   },
+   {
+    "workId": "dblp:reference/cn/2014",
+    "teamSize": 0
+   },
+   {
+    "workId": "dblp:reference/crypt/Kaliski11w",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:reference/crypt/Moller11e",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:reference/crypt/2011",
+    "teamSize": 0
+   },
+   {
+    "workId": "dblp:reference/crypt/2005",
+    "teamSize": 0
+   },
+   {
+    "workId": "dblp:reference/ml/X17ld",
+    "teamSize": 0
+   },
+   {
+    "workId": "dblp:reference/med/2013",
+    "teamSize": 0
+   },
+   {
+    "workId": "dblp:reference/genetic/2015",
+    "teamSize": 0
+   },
+   {
+    "workId": "dblp:ms/Klaas2007",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:ms/Ley2006",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:ms/Yurek97",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:dblpnote/neverpublished",
+    "teamSize": 0
+   },
+   {
+    "workId": "dblp:dblpnote/error",
+    "teamSize": 0
+   },
+   {
+    "workId": "dblp:dblpnote/ellipsis",
+    "teamSize": 0
+   },
+   {
+    "workId": "dblp:series/isrl/2023-238",
+    "teamSize": 0
+   },
+   {
+    "workId": "dblp:series/isrl/97",
+    "teamSize": 0
+   },
+   {
+    "workId": "dblp:series/sapere/Freed13",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:series/sapere/Steiner13",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:series/sapere/Sandberg13",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:series/sapere/BerkeleyR13",
+    "teamSize": 2
+   },
+   {
+    "workId": "dblp:series/ssw/Vougiouklis20",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:series/lnbip/Weber09",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:series/faia/2005-148",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:conf/valuetools/Coppa14",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:conf/rlc/ChangFMD24",
+    "teamSize": 4
+   },
+   {
+    "workId": "dblp:conf/pepm/CharlierH93",
+    "teamSize": 2
+   },
+   {
+    "workId": "dblp:journals/sensors/AbotGAKMCRKBACC18",
+    "teamSize": 22
+   }
+  ],
+  "teamCount": 32,
+  "maxTeamSize": 22
+ },
+ "J08": {
+  "pairCount": 239,
+  "largestPairExpansion": 231
+ },
+ "outcomeScalars": {
+  "teams": 32,
+  "maxTeamSize": 22,
+  "largestPairExpansion": 231,
+  "pairBudget": 239,
+  "maxGroupDistinctValues": 1
+ },
+ "G1": {
+  "rule": "22 s9 and 24 A-12: a shape may be named in the closure statement only when J01 parses it in a committed test on these real raw bytes, against these independent values; 'mapped' shapes need acceptedKeysMapped, counted-only shapes are counted, not mapped",
+  "shapes": [
+   {
+    "shape": "entity_reference",
+    "label": "mapped",
+    "mappedInto": "title text and author names",
+    "counter": null,
+    "acceptedKeysMapped": [
+     "reference/crypt/Moller11e",
+     "ms/Ley2006",
+     "journals/sensors/AbotGAKMCRKBACC18"
+    ],
+    "acceptedKeysCountedOnly": [
+     "ms/Klaas2007"
+    ],
+    "rejectedKeysOnly": [
+     "data/12/FuDMGR26",
+     "data/12/DiezDW25",
+     "homepages/52/2402-2"
+    ]
+   },
+   {
+    "shape": "title_markup_i",
+    "label": "mapped",
+    "mappedInto": "title text",
+    "counter": null,
+    "acceptedKeysMapped": [
+     "reference/crypt/Kaliski11w",
+     "reference/crypt/Moller11e",
+     "reference/ml/X17ld"
+    ],
+    "acceptedKeysCountedOnly": [],
+    "rejectedKeysOnly": []
+   },
+   {
+    "shape": "title_markup_sub",
+    "label": "mapped",
+    "mappedInto": "title text",
+    "counter": null,
+    "acceptedKeysMapped": [
+     "reference/ml/X17ld"
+    ],
+    "acceptedKeysCountedOnly": [],
+    "rejectedKeysOnly": []
+   },
+   {
+    "shape": "title_markup_sup",
+    "label": "mapped",
+    "mappedInto": "title text",
+    "counter": null,
+    "acceptedKeysMapped": [
+     "reference/crypt/Moller11e"
+    ],
+    "acceptedKeysCountedOnly": [],
+    "rejectedKeysOnly": []
+   },
+   {
+    "shape": "title_markup_tt",
+    "label": "mapped",
+    "mappedInto": "title text",
+    "counter": null,
+    "acceptedKeysMapped": [
+     "conf/pepm/CharlierH93"
+    ],
+    "acceptedKeysCountedOnly": [],
+    "rejectedKeysOnly": []
+   },
+   {
+    "shape": "homonym_number_name",
+    "label": "mapped",
+    "mappedInto": "author rawName and normalizedName",
+    "counter": null,
+    "acceptedKeysMapped": [
+     "reference/vision/Singh14"
+    ],
+    "acceptedKeysCountedOnly": [
+     "series/isrl/2023-238"
+    ],
+    "rejectedKeysOnly": [
+     "data/12/WuG25",
+     "data/12/FuDMGR26",
+     "data/12/ContiniBBIJN25a",
+     "homepages/52/2402-2"
+    ]
+   },
+   {
+    "shape": "author_orcid_attribute",
+    "label": "mapped",
+    "mappedInto": "sourceAuthorIds",
+    "counter": null,
+    "acceptedKeysMapped": [
+     "series/sapere/Freed13",
+     "series/sapere/Steiner13",
+     "series/sapere/Sandberg13",
+     "series/sapere/BerkeleyR13",
+     "series/lnbip/Weber09",
+     "conf/valuetools/Coppa14",
+     "journals/sensors/AbotGAKMCRKBACC18"
+    ],
+    "acceptedKeysCountedOnly": [],
+    "rejectedKeysOnly": [
+     "data/12/RajkumarGH25",
+     "data/12/WuG25",
+     "data/12/FuDMGR26",
+     "data/12/DiezDW25",
+     "data/12/ContiniBBIJN25a"
+    ]
+   },
+   {
+    "shape": "several_ee",
+    "label": "mapped",
+    "mappedInto": "sourceUrls and doi",
+    "counter": null,
+    "acceptedKeysMapped": [
+     "reference/crypt/2011",
+     "series/ssw/Vougiouklis20",
+     "series/lnbip/Weber09",
+     "series/faia/2005-148",
+     "journals/sensors/AbotGAKMCRKBACC18"
+    ],
+    "acceptedKeysCountedOnly": [],
+    "rejectedKeysOnly": [
+     "data/12/RajkumarGH25",
+     "data/12/WuG25",
+     "data/12/FuDMGR26",
+     "data/12/DiezDW25",
+     "data/12/ContiniBBIJN25a"
+    ]
+   },
+   {
+    "shape": "journal",
+    "label": "mapped",
+    "mappedInto": "venue (journal namespace)",
+    "counter": null,
+    "acceptedKeysMapped": [
+     "conf/valuetools/Coppa14",
+     "conf/rlc/ChangFMD24",
+     "journals/sensors/AbotGAKMCRKBACC18"
+    ],
+    "acceptedKeysCountedOnly": [],
+    "rejectedKeysOnly": []
+   },
+   {
+    "shape": "authored_article_with_journal",
+    "label": "mapped",
+    "mappedInto": "work, mentions and journal venue",
+    "counter": null,
+    "acceptedKeysMapped": [
+     "conf/valuetools/Coppa14",
+     "conf/rlc/ChangFMD24",
+     "journals/sensors/AbotGAKMCRKBACC18"
+    ],
+    "acceptedKeysCountedOnly": [],
+    "rejectedKeysOnly": []
+   },
+   {
+    "shape": "editor",
+    "label": "counted-only",
+    "mappedInto": null,
+    "counter": "EDITOR_NAMES",
+    "acceptedKeysMapped": [],
+    "acceptedKeysCountedOnly": [
+     "reference/vision/2014",
+     "reference/cn/2014",
+     "reference/crypt/2011",
+     "reference/crypt/2005",
+     "reference/med/2013",
+     "reference/genetic/2015",
+     "series/isrl/2023-238",
+     "series/isrl/97"
+    ],
+    "rejectedKeysOnly": []
+   },
+   {
+    "shape": "crossref",
+    "label": "counted-only",
+    "mappedInto": null,
+    "counter": "CROSSREF_ELEMENTS",
+    "acceptedKeysMapped": [],
+    "acceptedKeysCountedOnly": [
+     "reference/crypt/Kaliski11w",
+     "reference/crypt/Moller11e",
+     "reference/ml/X17ld",
+     "series/sapere/Freed13",
+     "series/sapere/Steiner13",
+     "series/sapere/Sandberg13",
+     "series/sapere/BerkeleyR13",
+     "conf/pepm/CharlierH93"
+    ],
+    "rejectedKeysOnly": []
+   },
+   {
+    "shape": "ee_type_attribute",
+    "label": "counted-only",
+    "mappedInto": null,
+    "counter": "UNMAPPED_ATTRIBUTE",
+    "acceptedKeysMapped": [],
+    "acceptedKeysCountedOnly": [
+     "ms/Klaas2007",
+     "ms/Ley2006",
+     "conf/rlc/ChangFMD24",
+     "journals/sensors/AbotGAKMCRKBACC18"
+    ],
+    "rejectedKeysOnly": [
+     "data/12/RajkumarGH25",
+     "data/12/WuG25",
+     "data/12/FuDMGR26",
+     "data/12/DiezDW25",
+     "data/12/ContiniBBIJN25a"
+    ]
+   },
+   {
+    "shape": "cdate",
+    "label": "counted-only",
+    "mappedInto": null,
+    "counter": "UNMAPPED_ATTRIBUTE",
+    "acceptedKeysMapped": [],
+    "acceptedKeysCountedOnly": [
+     "journals/sensors/AbotGAKMCRKBACC18"
+    ],
+    "rejectedKeysOnly": []
+   },
+   {
+    "shape": "rel",
+    "label": "not-eligible",
+    "mappedInto": null,
+    "counter": "REL_ELEMENTS",
+    "acceptedKeysMapped": [],
+    "acceptedKeysCountedOnly": [],
+    "rejectedKeysOnly": [
+     "data/12/RajkumarGH25",
+     "data/12/WuG25",
+     "data/12/FuDMGR26",
+     "data/12/DiezDW25",
+     "data/12/ContiniBBIJN25a"
+    ]
+   },
+   {
+    "shape": "multiline_title",
+    "label": "not-found",
+    "mappedInto": null,
+    "counter": null,
+    "acceptedKeysMapped": [],
+    "acceptedKeysCountedOnly": [],
+    "rejectedKeysOnly": []
+   }
+  ]
+ },
+ "codePointTable": {
+  "assertedAgainst": "JDK 17 java.text.Normalizer NFC and String.toLowerCase(Locale.ROOT) (20 T4); this table was computed with Python 3.12.3, unicodedata 15.0.0",
+  "codePoints": [
+   {
+    "codePoint": "U+00DF",
+    "name": "LATIN SMALL LETTER SHARP S",
+    "nfcAlone": [
+     "U+00DF"
+    ],
+    "toLowerCaseRoot": [
+     "U+00DF"
+    ]
+   },
+   {
+    "codePoint": "U+00E1",
+    "name": "LATIN SMALL LETTER A WITH ACUTE",
+    "nfcAlone": [
+     "U+00E1"
+    ],
+    "toLowerCaseRoot": [
+     "U+00E1"
+    ]
+   },
+   {
+    "codePoint": "U+00E4",
+    "name": "LATIN SMALL LETTER A WITH DIAERESIS",
+    "nfcAlone": [
+     "U+00E4"
+    ],
+    "toLowerCaseRoot": [
+     "U+00E4"
+    ]
+   },
+   {
+    "codePoint": "U+00E9",
+    "name": "LATIN SMALL LETTER E WITH ACUTE",
+    "nfcAlone": [
+     "U+00E9"
+    ],
+    "toLowerCaseRoot": [
+     "U+00E9"
+    ]
+   },
+   {
+    "codePoint": "U+00ED",
+    "name": "LATIN SMALL LETTER I WITH ACUTE",
+    "nfcAlone": [
+     "U+00ED"
+    ],
+    "toLowerCaseRoot": [
+     "U+00ED"
+    ]
+   },
+   {
+    "codePoint": "U+00F3",
+    "name": "LATIN SMALL LETTER O WITH ACUTE",
+    "nfcAlone": [
+     "U+00F3"
+    ],
+    "toLowerCaseRoot": [
+     "U+00F3"
+    ]
+   },
+   {
+    "codePoint": "U+00F6",
+    "name": "LATIN SMALL LETTER O WITH DIAERESIS",
+    "nfcAlone": [
+     "U+00F6"
+    ],
+    "toLowerCaseRoot": [
+     "U+00F6"
+    ]
+   },
+   {
+    "codePoint": "U+00FC",
+    "name": "LATIN SMALL LETTER U WITH DIAERESIS",
+    "nfcAlone": [
+     "U+00FC"
+    ],
+    "toLowerCaseRoot": [
+     "U+00FC"
+    ]
+   },
+   {
+    "codePoint": "U+2026",
+    "name": "HORIZONTAL ELLIPSIS",
+    "nfcAlone": [
+     "U+2026"
+    ],
+    "toLowerCaseRoot": [
+     "U+2026"
+    ]
+   }
+  ],
+  "strings": [
+   {
+    "input": "Bodo M\u00f6ller",
+    "inputCodePoints": [
+     "U+0042",
+     "U+006F",
+     "U+0064",
+     "U+006F",
+     "U+0020",
+     "U+004D",
+     "U+00F6",
+     "U+006C",
+     "U+006C",
+     "U+0065",
+     "U+0072"
+    ],
+    "nfc": [
+     "U+0042",
+     "U+006F",
+     "U+0064",
+     "U+006F",
+     "U+0020",
+     "U+004D",
+     "U+00F6",
+     "U+006C",
+     "U+006C",
+     "U+0065",
+     "U+0072"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+0062",
+     "U+006F",
+     "U+0064",
+     "U+006F",
+     "U+0020",
+     "U+006D",
+     "U+00F6",
+     "U+006C",
+     "U+006C",
+     "U+0065",
+     "U+0072"
+    ],
+    "nfcOfThat": [
+     "U+0062",
+     "U+006F",
+     "U+0064",
+     "U+006F",
+     "U+0020",
+     "U+006D",
+     "U+00F6",
+     "U+006C",
+     "U+006C",
+     "U+0065",
+     "U+0072"
+    ]
+   },
+   {
+    "input": "C\u00e9sar Y. Kiyono",
+    "inputCodePoints": [
+     "U+0043",
+     "U+00E9",
+     "U+0073",
+     "U+0061",
+     "U+0072",
+     "U+0020",
+     "U+0059",
+     "U+002E",
+     "U+0020",
+     "U+004B",
+     "U+0069",
+     "U+0079",
+     "U+006F",
+     "U+006E",
+     "U+006F"
+    ],
+    "nfc": [
+     "U+0043",
+     "U+00E9",
+     "U+0073",
+     "U+0061",
+     "U+0072",
+     "U+0020",
+     "U+0059",
+     "U+002E",
+     "U+0020",
+     "U+004B",
+     "U+0069",
+     "U+0079",
+     "U+006F",
+     "U+006E",
+     "U+006F"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+0063",
+     "U+00E9",
+     "U+0073",
+     "U+0061",
+     "U+0072",
+     "U+0020",
+     "U+0079",
+     "U+002E",
+     "U+0020",
+     "U+006B",
+     "U+0069",
+     "U+0079",
+     "U+006F",
+     "U+006E",
+     "U+006F"
+    ],
+    "nfcOfThat": [
+     "U+0063",
+     "U+00E9",
+     "U+0073",
+     "U+0061",
+     "U+0072",
+     "U+0020",
+     "U+0079",
+     "U+002E",
+     "U+0020",
+     "U+006B",
+     "U+0069",
+     "U+0079",
+     "U+006F",
+     "U+006E",
+     "U+006F"
+    ]
+   },
+   {
+    "input": "Der Einfluss kleiner naturnaher Retentionsma\u00dfnahmen in der Fl\u00e4che auf den Hochwasserabfluss - Kleinr\u00fcckhaltebecken -.",
+    "inputCodePoints": [
+     "U+0044",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0045",
+     "U+0069",
+     "U+006E",
+     "U+0066",
+     "U+006C",
+     "U+0075",
+     "U+0073",
+     "U+0073",
+     "U+0020",
+     "U+006B",
+     "U+006C",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+006E",
+     "U+0061",
+     "U+0074",
+     "U+0075",
+     "U+0072",
+     "U+006E",
+     "U+0061",
+     "U+0068",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0052",
+     "U+0065",
+     "U+0074",
+     "U+0065",
+     "U+006E",
+     "U+0074",
+     "U+0069",
+     "U+006F",
+     "U+006E",
+     "U+0073",
+     "U+006D",
+     "U+0061",
+     "U+00DF",
+     "U+006E",
+     "U+0061",
+     "U+0068",
+     "U+006D",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+0069",
+     "U+006E",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0046",
+     "U+006C",
+     "U+00E4",
+     "U+0063",
+     "U+0068",
+     "U+0065",
+     "U+0020",
+     "U+0061",
+     "U+0075",
+     "U+0066",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+0048",
+     "U+006F",
+     "U+0063",
+     "U+0068",
+     "U+0077",
+     "U+0061",
+     "U+0073",
+     "U+0073",
+     "U+0065",
+     "U+0072",
+     "U+0061",
+     "U+0062",
+     "U+0066",
+     "U+006C",
+     "U+0075",
+     "U+0073",
+     "U+0073",
+     "U+0020",
+     "U+002D",
+     "U+0020",
+     "U+004B",
+     "U+006C",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0072",
+     "U+00FC",
+     "U+0063",
+     "U+006B",
+     "U+0068",
+     "U+0061",
+     "U+006C",
+     "U+0074",
+     "U+0065",
+     "U+0062",
+     "U+0065",
+     "U+0063",
+     "U+006B",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+002D",
+     "U+002E"
+    ],
+    "nfc": [
+     "U+0044",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0045",
+     "U+0069",
+     "U+006E",
+     "U+0066",
+     "U+006C",
+     "U+0075",
+     "U+0073",
+     "U+0073",
+     "U+0020",
+     "U+006B",
+     "U+006C",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+006E",
+     "U+0061",
+     "U+0074",
+     "U+0075",
+     "U+0072",
+     "U+006E",
+     "U+0061",
+     "U+0068",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0052",
+     "U+0065",
+     "U+0074",
+     "U+0065",
+     "U+006E",
+     "U+0074",
+     "U+0069",
+     "U+006F",
+     "U+006E",
+     "U+0073",
+     "U+006D",
+     "U+0061",
+     "U+00DF",
+     "U+006E",
+     "U+0061",
+     "U+0068",
+     "U+006D",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+0069",
+     "U+006E",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0046",
+     "U+006C",
+     "U+00E4",
+     "U+0063",
+     "U+0068",
+     "U+0065",
+     "U+0020",
+     "U+0061",
+     "U+0075",
+     "U+0066",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+0048",
+     "U+006F",
+     "U+0063",
+     "U+0068",
+     "U+0077",
+     "U+0061",
+     "U+0073",
+     "U+0073",
+     "U+0065",
+     "U+0072",
+     "U+0061",
+     "U+0062",
+     "U+0066",
+     "U+006C",
+     "U+0075",
+     "U+0073",
+     "U+0073",
+     "U+0020",
+     "U+002D",
+     "U+0020",
+     "U+004B",
+     "U+006C",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0072",
+     "U+00FC",
+     "U+0063",
+     "U+006B",
+     "U+0068",
+     "U+0061",
+     "U+006C",
+     "U+0074",
+     "U+0065",
+     "U+0062",
+     "U+0065",
+     "U+0063",
+     "U+006B",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+002D",
+     "U+002E"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+0064",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0066",
+     "U+006C",
+     "U+0075",
+     "U+0073",
+     "U+0073",
+     "U+0020",
+     "U+006B",
+     "U+006C",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+006E",
+     "U+0061",
+     "U+0074",
+     "U+0075",
+     "U+0072",
+     "U+006E",
+     "U+0061",
+     "U+0068",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0072",
+     "U+0065",
+     "U+0074",
+     "U+0065",
+     "U+006E",
+     "U+0074",
+     "U+0069",
+     "U+006F",
+     "U+006E",
+     "U+0073",
+     "U+006D",
+     "U+0061",
+     "U+00DF",
+     "U+006E",
+     "U+0061",
+     "U+0068",
+     "U+006D",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+0069",
+     "U+006E",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0066",
+     "U+006C",
+     "U+00E4",
+     "U+0063",
+     "U+0068",
+     "U+0065",
+     "U+0020",
+     "U+0061",
+     "U+0075",
+     "U+0066",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+0068",
+     "U+006F",
+     "U+0063",
+     "U+0068",
+     "U+0077",
+     "U+0061",
+     "U+0073",
+     "U+0073",
+     "U+0065",
+     "U+0072",
+     "U+0061",
+     "U+0062",
+     "U+0066",
+     "U+006C",
+     "U+0075",
+     "U+0073",
+     "U+0073",
+     "U+0020",
+     "U+002D",
+     "U+0020",
+     "U+006B",
+     "U+006C",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0072",
+     "U+00FC",
+     "U+0063",
+     "U+006B",
+     "U+0068",
+     "U+0061",
+     "U+006C",
+     "U+0074",
+     "U+0065",
+     "U+0062",
+     "U+0065",
+     "U+0063",
+     "U+006B",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+002D",
+     "U+002E"
+    ],
+    "nfcOfThat": [
+     "U+0064",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0066",
+     "U+006C",
+     "U+0075",
+     "U+0073",
+     "U+0073",
+     "U+0020",
+     "U+006B",
+     "U+006C",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+006E",
+     "U+0061",
+     "U+0074",
+     "U+0075",
+     "U+0072",
+     "U+006E",
+     "U+0061",
+     "U+0068",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0072",
+     "U+0065",
+     "U+0074",
+     "U+0065",
+     "U+006E",
+     "U+0074",
+     "U+0069",
+     "U+006F",
+     "U+006E",
+     "U+0073",
+     "U+006D",
+     "U+0061",
+     "U+00DF",
+     "U+006E",
+     "U+0061",
+     "U+0068",
+     "U+006D",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+0069",
+     "U+006E",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0066",
+     "U+006C",
+     "U+00E4",
+     "U+0063",
+     "U+0068",
+     "U+0065",
+     "U+0020",
+     "U+0061",
+     "U+0075",
+     "U+0066",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+0068",
+     "U+006F",
+     "U+0063",
+     "U+0068",
+     "U+0077",
+     "U+0061",
+     "U+0073",
+     "U+0073",
+     "U+0065",
+     "U+0072",
+     "U+0061",
+     "U+0062",
+     "U+0066",
+     "U+006C",
+     "U+0075",
+     "U+0073",
+     "U+0073",
+     "U+0020",
+     "U+002D",
+     "U+0020",
+     "U+006B",
+     "U+006C",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0072",
+     "U+00FC",
+     "U+0063",
+     "U+006B",
+     "U+0068",
+     "U+0061",
+     "U+006C",
+     "U+0074",
+     "U+0065",
+     "U+0062",
+     "U+0065",
+     "U+0063",
+     "U+006B",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+002D",
+     "U+002E"
+    ]
+   },
+   {
+    "input": "Em\u00edlio Carlos Nelli Silva",
+    "inputCodePoints": [
+     "U+0045",
+     "U+006D",
+     "U+00ED",
+     "U+006C",
+     "U+0069",
+     "U+006F",
+     "U+0020",
+     "U+0043",
+     "U+0061",
+     "U+0072",
+     "U+006C",
+     "U+006F",
+     "U+0073",
+     "U+0020",
+     "U+004E",
+     "U+0065",
+     "U+006C",
+     "U+006C",
+     "U+0069",
+     "U+0020",
+     "U+0053",
+     "U+0069",
+     "U+006C",
+     "U+0076",
+     "U+0061"
+    ],
+    "nfc": [
+     "U+0045",
+     "U+006D",
+     "U+00ED",
+     "U+006C",
+     "U+0069",
+     "U+006F",
+     "U+0020",
+     "U+0043",
+     "U+0061",
+     "U+0072",
+     "U+006C",
+     "U+006F",
+     "U+0073",
+     "U+0020",
+     "U+004E",
+     "U+0065",
+     "U+006C",
+     "U+006C",
+     "U+0069",
+     "U+0020",
+     "U+0053",
+     "U+0069",
+     "U+006C",
+     "U+0076",
+     "U+0061"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+0065",
+     "U+006D",
+     "U+00ED",
+     "U+006C",
+     "U+0069",
+     "U+006F",
+     "U+0020",
+     "U+0063",
+     "U+0061",
+     "U+0072",
+     "U+006C",
+     "U+006F",
+     "U+0073",
+     "U+0020",
+     "U+006E",
+     "U+0065",
+     "U+006C",
+     "U+006C",
+     "U+0069",
+     "U+0020",
+     "U+0073",
+     "U+0069",
+     "U+006C",
+     "U+0076",
+     "U+0061"
+    ],
+    "nfcOfThat": [
+     "U+0065",
+     "U+006D",
+     "U+00ED",
+     "U+006C",
+     "U+0069",
+     "U+006F",
+     "U+0020",
+     "U+0063",
+     "U+0061",
+     "U+0072",
+     "U+006C",
+     "U+006F",
+     "U+0073",
+     "U+0020",
+     "U+006E",
+     "U+0065",
+     "U+006C",
+     "U+006C",
+     "U+0069",
+     "U+0020",
+     "U+0073",
+     "U+0069",
+     "U+006C",
+     "U+0076",
+     "U+0061"
+    ]
+   },
+   {
+    "input": "Lu\u00eds Augusto Motta Mello",
+    "inputCodePoints": [
+     "U+004C",
+     "U+0075",
+     "U+00ED",
+     "U+0073",
+     "U+0020",
+     "U+0041",
+     "U+0075",
+     "U+0067",
+     "U+0075",
+     "U+0073",
+     "U+0074",
+     "U+006F",
+     "U+0020",
+     "U+004D",
+     "U+006F",
+     "U+0074",
+     "U+0074",
+     "U+0061",
+     "U+0020",
+     "U+004D",
+     "U+0065",
+     "U+006C",
+     "U+006C",
+     "U+006F"
+    ],
+    "nfc": [
+     "U+004C",
+     "U+0075",
+     "U+00ED",
+     "U+0073",
+     "U+0020",
+     "U+0041",
+     "U+0075",
+     "U+0067",
+     "U+0075",
+     "U+0073",
+     "U+0074",
+     "U+006F",
+     "U+0020",
+     "U+004D",
+     "U+006F",
+     "U+0074",
+     "U+0074",
+     "U+0061",
+     "U+0020",
+     "U+004D",
+     "U+0065",
+     "U+006C",
+     "U+006C",
+     "U+006F"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+006C",
+     "U+0075",
+     "U+00ED",
+     "U+0073",
+     "U+0020",
+     "U+0061",
+     "U+0075",
+     "U+0067",
+     "U+0075",
+     "U+0073",
+     "U+0074",
+     "U+006F",
+     "U+0020",
+     "U+006D",
+     "U+006F",
+     "U+0074",
+     "U+0074",
+     "U+0061",
+     "U+0020",
+     "U+006D",
+     "U+0065",
+     "U+006C",
+     "U+006C",
+     "U+006F"
+    ],
+    "nfcOfThat": [
+     "U+006C",
+     "U+0075",
+     "U+00ED",
+     "U+0073",
+     "U+0020",
+     "U+0061",
+     "U+0075",
+     "U+0067",
+     "U+0075",
+     "U+0073",
+     "U+0074",
+     "U+006F",
+     "U+0020",
+     "U+006D",
+     "U+006F",
+     "U+0074",
+     "U+0074",
+     "U+0061",
+     "U+0020",
+     "U+006D",
+     "U+0065",
+     "U+006C",
+     "U+006C",
+     "U+006F"
+    ]
+   },
+   {
+    "input": "M\u00e1rio R. G\u00f3ngora-Rubio",
+    "inputCodePoints": [
+     "U+004D",
+     "U+00E1",
+     "U+0072",
+     "U+0069",
+     "U+006F",
+     "U+0020",
+     "U+0052",
+     "U+002E",
+     "U+0020",
+     "U+0047",
+     "U+00F3",
+     "U+006E",
+     "U+0067",
+     "U+006F",
+     "U+0072",
+     "U+0061",
+     "U+002D",
+     "U+0052",
+     "U+0075",
+     "U+0062",
+     "U+0069",
+     "U+006F"
+    ],
+    "nfc": [
+     "U+004D",
+     "U+00E1",
+     "U+0072",
+     "U+0069",
+     "U+006F",
+     "U+0020",
+     "U+0052",
+     "U+002E",
+     "U+0020",
+     "U+0047",
+     "U+00F3",
+     "U+006E",
+     "U+0067",
+     "U+006F",
+     "U+0072",
+     "U+0061",
+     "U+002D",
+     "U+0052",
+     "U+0075",
+     "U+0062",
+     "U+0069",
+     "U+006F"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+006D",
+     "U+00E1",
+     "U+0072",
+     "U+0069",
+     "U+006F",
+     "U+0020",
+     "U+0072",
+     "U+002E",
+     "U+0020",
+     "U+0067",
+     "U+00F3",
+     "U+006E",
+     "U+0067",
+     "U+006F",
+     "U+0072",
+     "U+0061",
+     "U+002D",
+     "U+0072",
+     "U+0075",
+     "U+0062",
+     "U+0069",
+     "U+006F"
+    ],
+    "nfcOfThat": [
+     "U+006D",
+     "U+00E1",
+     "U+0072",
+     "U+0069",
+     "U+006F",
+     "U+0020",
+     "U+0072",
+     "U+002E",
+     "U+0020",
+     "U+0067",
+     "U+00F3",
+     "U+006E",
+     "U+0067",
+     "U+006F",
+     "U+0072",
+     "U+0061",
+     "U+002D",
+     "U+0072",
+     "U+0075",
+     "U+0062",
+     "U+0069",
+     "U+006F"
+    ]
+   },
+   {
+    "input": "bodo m\u00f6ller",
+    "inputCodePoints": [
+     "U+0062",
+     "U+006F",
+     "U+0064",
+     "U+006F",
+     "U+0020",
+     "U+006D",
+     "U+00F6",
+     "U+006C",
+     "U+006C",
+     "U+0065",
+     "U+0072"
+    ],
+    "nfc": [
+     "U+0062",
+     "U+006F",
+     "U+0064",
+     "U+006F",
+     "U+0020",
+     "U+006D",
+     "U+00F6",
+     "U+006C",
+     "U+006C",
+     "U+0065",
+     "U+0072"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+0062",
+     "U+006F",
+     "U+0064",
+     "U+006F",
+     "U+0020",
+     "U+006D",
+     "U+00F6",
+     "U+006C",
+     "U+006C",
+     "U+0065",
+     "U+0072"
+    ],
+    "nfcOfThat": [
+     "U+0062",
+     "U+006F",
+     "U+0064",
+     "U+006F",
+     "U+0020",
+     "U+006D",
+     "U+00F6",
+     "U+006C",
+     "U+006C",
+     "U+0065",
+     "U+0072"
+    ]
+   },
+   {
+    "input": "c\u00e9sar y. kiyono",
+    "inputCodePoints": [
+     "U+0063",
+     "U+00E9",
+     "U+0073",
+     "U+0061",
+     "U+0072",
+     "U+0020",
+     "U+0079",
+     "U+002E",
+     "U+0020",
+     "U+006B",
+     "U+0069",
+     "U+0079",
+     "U+006F",
+     "U+006E",
+     "U+006F"
+    ],
+    "nfc": [
+     "U+0063",
+     "U+00E9",
+     "U+0073",
+     "U+0061",
+     "U+0072",
+     "U+0020",
+     "U+0079",
+     "U+002E",
+     "U+0020",
+     "U+006B",
+     "U+0069",
+     "U+0079",
+     "U+006F",
+     "U+006E",
+     "U+006F"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+0063",
+     "U+00E9",
+     "U+0073",
+     "U+0061",
+     "U+0072",
+     "U+0020",
+     "U+0079",
+     "U+002E",
+     "U+0020",
+     "U+006B",
+     "U+0069",
+     "U+0079",
+     "U+006F",
+     "U+006E",
+     "U+006F"
+    ],
+    "nfcOfThat": [
+     "U+0063",
+     "U+00E9",
+     "U+0073",
+     "U+0061",
+     "U+0072",
+     "U+0020",
+     "U+0079",
+     "U+002E",
+     "U+0020",
+     "U+006B",
+     "U+0069",
+     "U+0079",
+     "U+006F",
+     "U+006E",
+     "U+006F"
+    ]
+   },
+   {
+    "input": "der einfluss kleiner naturnaher retentionsma\u00dfnahmen in der fl\u00e4che auf den hochwasserabfluss - kleinr\u00fcckhaltebecken -.",
+    "inputCodePoints": [
+     "U+0064",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0066",
+     "U+006C",
+     "U+0075",
+     "U+0073",
+     "U+0073",
+     "U+0020",
+     "U+006B",
+     "U+006C",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+006E",
+     "U+0061",
+     "U+0074",
+     "U+0075",
+     "U+0072",
+     "U+006E",
+     "U+0061",
+     "U+0068",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0072",
+     "U+0065",
+     "U+0074",
+     "U+0065",
+     "U+006E",
+     "U+0074",
+     "U+0069",
+     "U+006F",
+     "U+006E",
+     "U+0073",
+     "U+006D",
+     "U+0061",
+     "U+00DF",
+     "U+006E",
+     "U+0061",
+     "U+0068",
+     "U+006D",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+0069",
+     "U+006E",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0066",
+     "U+006C",
+     "U+00E4",
+     "U+0063",
+     "U+0068",
+     "U+0065",
+     "U+0020",
+     "U+0061",
+     "U+0075",
+     "U+0066",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+0068",
+     "U+006F",
+     "U+0063",
+     "U+0068",
+     "U+0077",
+     "U+0061",
+     "U+0073",
+     "U+0073",
+     "U+0065",
+     "U+0072",
+     "U+0061",
+     "U+0062",
+     "U+0066",
+     "U+006C",
+     "U+0075",
+     "U+0073",
+     "U+0073",
+     "U+0020",
+     "U+002D",
+     "U+0020",
+     "U+006B",
+     "U+006C",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0072",
+     "U+00FC",
+     "U+0063",
+     "U+006B",
+     "U+0068",
+     "U+0061",
+     "U+006C",
+     "U+0074",
+     "U+0065",
+     "U+0062",
+     "U+0065",
+     "U+0063",
+     "U+006B",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+002D",
+     "U+002E"
+    ],
+    "nfc": [
+     "U+0064",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0066",
+     "U+006C",
+     "U+0075",
+     "U+0073",
+     "U+0073",
+     "U+0020",
+     "U+006B",
+     "U+006C",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+006E",
+     "U+0061",
+     "U+0074",
+     "U+0075",
+     "U+0072",
+     "U+006E",
+     "U+0061",
+     "U+0068",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0072",
+     "U+0065",
+     "U+0074",
+     "U+0065",
+     "U+006E",
+     "U+0074",
+     "U+0069",
+     "U+006F",
+     "U+006E",
+     "U+0073",
+     "U+006D",
+     "U+0061",
+     "U+00DF",
+     "U+006E",
+     "U+0061",
+     "U+0068",
+     "U+006D",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+0069",
+     "U+006E",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0066",
+     "U+006C",
+     "U+00E4",
+     "U+0063",
+     "U+0068",
+     "U+0065",
+     "U+0020",
+     "U+0061",
+     "U+0075",
+     "U+0066",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+0068",
+     "U+006F",
+     "U+0063",
+     "U+0068",
+     "U+0077",
+     "U+0061",
+     "U+0073",
+     "U+0073",
+     "U+0065",
+     "U+0072",
+     "U+0061",
+     "U+0062",
+     "U+0066",
+     "U+006C",
+     "U+0075",
+     "U+0073",
+     "U+0073",
+     "U+0020",
+     "U+002D",
+     "U+0020",
+     "U+006B",
+     "U+006C",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0072",
+     "U+00FC",
+     "U+0063",
+     "U+006B",
+     "U+0068",
+     "U+0061",
+     "U+006C",
+     "U+0074",
+     "U+0065",
+     "U+0062",
+     "U+0065",
+     "U+0063",
+     "U+006B",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+002D",
+     "U+002E"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+0064",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0066",
+     "U+006C",
+     "U+0075",
+     "U+0073",
+     "U+0073",
+     "U+0020",
+     "U+006B",
+     "U+006C",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+006E",
+     "U+0061",
+     "U+0074",
+     "U+0075",
+     "U+0072",
+     "U+006E",
+     "U+0061",
+     "U+0068",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0072",
+     "U+0065",
+     "U+0074",
+     "U+0065",
+     "U+006E",
+     "U+0074",
+     "U+0069",
+     "U+006F",
+     "U+006E",
+     "U+0073",
+     "U+006D",
+     "U+0061",
+     "U+00DF",
+     "U+006E",
+     "U+0061",
+     "U+0068",
+     "U+006D",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+0069",
+     "U+006E",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0066",
+     "U+006C",
+     "U+00E4",
+     "U+0063",
+     "U+0068",
+     "U+0065",
+     "U+0020",
+     "U+0061",
+     "U+0075",
+     "U+0066",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+0068",
+     "U+006F",
+     "U+0063",
+     "U+0068",
+     "U+0077",
+     "U+0061",
+     "U+0073",
+     "U+0073",
+     "U+0065",
+     "U+0072",
+     "U+0061",
+     "U+0062",
+     "U+0066",
+     "U+006C",
+     "U+0075",
+     "U+0073",
+     "U+0073",
+     "U+0020",
+     "U+002D",
+     "U+0020",
+     "U+006B",
+     "U+006C",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0072",
+     "U+00FC",
+     "U+0063",
+     "U+006B",
+     "U+0068",
+     "U+0061",
+     "U+006C",
+     "U+0074",
+     "U+0065",
+     "U+0062",
+     "U+0065",
+     "U+0063",
+     "U+006B",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+002D",
+     "U+002E"
+    ],
+    "nfcOfThat": [
+     "U+0064",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0066",
+     "U+006C",
+     "U+0075",
+     "U+0073",
+     "U+0073",
+     "U+0020",
+     "U+006B",
+     "U+006C",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+006E",
+     "U+0061",
+     "U+0074",
+     "U+0075",
+     "U+0072",
+     "U+006E",
+     "U+0061",
+     "U+0068",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0072",
+     "U+0065",
+     "U+0074",
+     "U+0065",
+     "U+006E",
+     "U+0074",
+     "U+0069",
+     "U+006F",
+     "U+006E",
+     "U+0073",
+     "U+006D",
+     "U+0061",
+     "U+00DF",
+     "U+006E",
+     "U+0061",
+     "U+0068",
+     "U+006D",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+0069",
+     "U+006E",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+0072",
+     "U+0020",
+     "U+0066",
+     "U+006C",
+     "U+00E4",
+     "U+0063",
+     "U+0068",
+     "U+0065",
+     "U+0020",
+     "U+0061",
+     "U+0075",
+     "U+0066",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+0068",
+     "U+006F",
+     "U+0063",
+     "U+0068",
+     "U+0077",
+     "U+0061",
+     "U+0073",
+     "U+0073",
+     "U+0065",
+     "U+0072",
+     "U+0061",
+     "U+0062",
+     "U+0066",
+     "U+006C",
+     "U+0075",
+     "U+0073",
+     "U+0073",
+     "U+0020",
+     "U+002D",
+     "U+0020",
+     "U+006B",
+     "U+006C",
+     "U+0065",
+     "U+0069",
+     "U+006E",
+     "U+0072",
+     "U+00FC",
+     "U+0063",
+     "U+006B",
+     "U+0068",
+     "U+0061",
+     "U+006C",
+     "U+0074",
+     "U+0065",
+     "U+0062",
+     "U+0065",
+     "U+0063",
+     "U+006B",
+     "U+0065",
+     "U+006E",
+     "U+0020",
+     "U+002D",
+     "U+002E"
+    ]
+   },
+   {
+    "input": "em\u00edlio carlos nelli silva",
+    "inputCodePoints": [
+     "U+0065",
+     "U+006D",
+     "U+00ED",
+     "U+006C",
+     "U+0069",
+     "U+006F",
+     "U+0020",
+     "U+0063",
+     "U+0061",
+     "U+0072",
+     "U+006C",
+     "U+006F",
+     "U+0073",
+     "U+0020",
+     "U+006E",
+     "U+0065",
+     "U+006C",
+     "U+006C",
+     "U+0069",
+     "U+0020",
+     "U+0073",
+     "U+0069",
+     "U+006C",
+     "U+0076",
+     "U+0061"
+    ],
+    "nfc": [
+     "U+0065",
+     "U+006D",
+     "U+00ED",
+     "U+006C",
+     "U+0069",
+     "U+006F",
+     "U+0020",
+     "U+0063",
+     "U+0061",
+     "U+0072",
+     "U+006C",
+     "U+006F",
+     "U+0073",
+     "U+0020",
+     "U+006E",
+     "U+0065",
+     "U+006C",
+     "U+006C",
+     "U+0069",
+     "U+0020",
+     "U+0073",
+     "U+0069",
+     "U+006C",
+     "U+0076",
+     "U+0061"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+0065",
+     "U+006D",
+     "U+00ED",
+     "U+006C",
+     "U+0069",
+     "U+006F",
+     "U+0020",
+     "U+0063",
+     "U+0061",
+     "U+0072",
+     "U+006C",
+     "U+006F",
+     "U+0073",
+     "U+0020",
+     "U+006E",
+     "U+0065",
+     "U+006C",
+     "U+006C",
+     "U+0069",
+     "U+0020",
+     "U+0073",
+     "U+0069",
+     "U+006C",
+     "U+0076",
+     "U+0061"
+    ],
+    "nfcOfThat": [
+     "U+0065",
+     "U+006D",
+     "U+00ED",
+     "U+006C",
+     "U+0069",
+     "U+006F",
+     "U+0020",
+     "U+0063",
+     "U+0061",
+     "U+0072",
+     "U+006C",
+     "U+006F",
+     "U+0073",
+     "U+0020",
+     "U+006E",
+     "U+0065",
+     "U+006C",
+     "U+006C",
+     "U+0069",
+     "U+0020",
+     "U+0073",
+     "U+0069",
+     "U+006C",
+     "U+0076",
+     "U+0061"
+    ]
+   },
+   {
+    "input": "lu\u00eds augusto motta mello",
+    "inputCodePoints": [
+     "U+006C",
+     "U+0075",
+     "U+00ED",
+     "U+0073",
+     "U+0020",
+     "U+0061",
+     "U+0075",
+     "U+0067",
+     "U+0075",
+     "U+0073",
+     "U+0074",
+     "U+006F",
+     "U+0020",
+     "U+006D",
+     "U+006F",
+     "U+0074",
+     "U+0074",
+     "U+0061",
+     "U+0020",
+     "U+006D",
+     "U+0065",
+     "U+006C",
+     "U+006C",
+     "U+006F"
+    ],
+    "nfc": [
+     "U+006C",
+     "U+0075",
+     "U+00ED",
+     "U+0073",
+     "U+0020",
+     "U+0061",
+     "U+0075",
+     "U+0067",
+     "U+0075",
+     "U+0073",
+     "U+0074",
+     "U+006F",
+     "U+0020",
+     "U+006D",
+     "U+006F",
+     "U+0074",
+     "U+0074",
+     "U+0061",
+     "U+0020",
+     "U+006D",
+     "U+0065",
+     "U+006C",
+     "U+006C",
+     "U+006F"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+006C",
+     "U+0075",
+     "U+00ED",
+     "U+0073",
+     "U+0020",
+     "U+0061",
+     "U+0075",
+     "U+0067",
+     "U+0075",
+     "U+0073",
+     "U+0074",
+     "U+006F",
+     "U+0020",
+     "U+006D",
+     "U+006F",
+     "U+0074",
+     "U+0074",
+     "U+0061",
+     "U+0020",
+     "U+006D",
+     "U+0065",
+     "U+006C",
+     "U+006C",
+     "U+006F"
+    ],
+    "nfcOfThat": [
+     "U+006C",
+     "U+0075",
+     "U+00ED",
+     "U+0073",
+     "U+0020",
+     "U+0061",
+     "U+0075",
+     "U+0067",
+     "U+0075",
+     "U+0073",
+     "U+0074",
+     "U+006F",
+     "U+0020",
+     "U+006D",
+     "U+006F",
+     "U+0074",
+     "U+0074",
+     "U+0061",
+     "U+0020",
+     "U+006D",
+     "U+0065",
+     "U+006C",
+     "U+006C",
+     "U+006F"
+    ]
+   },
+   {
+    "input": "m\u00e1rio r. g\u00f3ngora-rubio",
+    "inputCodePoints": [
+     "U+006D",
+     "U+00E1",
+     "U+0072",
+     "U+0069",
+     "U+006F",
+     "U+0020",
+     "U+0072",
+     "U+002E",
+     "U+0020",
+     "U+0067",
+     "U+00F3",
+     "U+006E",
+     "U+0067",
+     "U+006F",
+     "U+0072",
+     "U+0061",
+     "U+002D",
+     "U+0072",
+     "U+0075",
+     "U+0062",
+     "U+0069",
+     "U+006F"
+    ],
+    "nfc": [
+     "U+006D",
+     "U+00E1",
+     "U+0072",
+     "U+0069",
+     "U+006F",
+     "U+0020",
+     "U+0072",
+     "U+002E",
+     "U+0020",
+     "U+0067",
+     "U+00F3",
+     "U+006E",
+     "U+0067",
+     "U+006F",
+     "U+0072",
+     "U+0061",
+     "U+002D",
+     "U+0072",
+     "U+0075",
+     "U+0062",
+     "U+0069",
+     "U+006F"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+006D",
+     "U+00E1",
+     "U+0072",
+     "U+0069",
+     "U+006F",
+     "U+0020",
+     "U+0072",
+     "U+002E",
+     "U+0020",
+     "U+0067",
+     "U+00F3",
+     "U+006E",
+     "U+0067",
+     "U+006F",
+     "U+0072",
+     "U+0061",
+     "U+002D",
+     "U+0072",
+     "U+0075",
+     "U+0062",
+     "U+0069",
+     "U+006F"
+    ],
+    "nfcOfThat": [
+     "U+006D",
+     "U+00E1",
+     "U+0072",
+     "U+0069",
+     "U+006F",
+     "U+0020",
+     "U+0072",
+     "U+002E",
+     "U+0020",
+     "U+0067",
+     "U+00F3",
+     "U+006E",
+     "U+0067",
+     "U+006F",
+     "U+0072",
+     "U+0061",
+     "U+002D",
+     "U+0072",
+     "U+0075",
+     "U+0062",
+     "U+0069",
+     "U+006F"
+    ]
+   },
+   {
+    "input": "\u2026",
+    "inputCodePoints": [
+     "U+2026"
+    ],
+    "nfc": [
+     "U+2026"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+2026"
+    ],
+    "nfcOfThat": [
+     "U+2026"
+    ]
+   }
+  ]
+ }
+}

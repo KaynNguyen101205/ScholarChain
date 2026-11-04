@@ -88,7 +88,10 @@ object UpstreamRoles {
 
   def evidenceClasses(role: UpstreamRole): Set[String] =
     role match {
-      case UpstreamRole.DblpExtract     => EvidenceClass.values.map(_.wire).toSet
+      // Pinned to the classes accepted before 4F. REAL_RAW_EXTRACT J01 runs are not validated as
+      // identifier or candidate inputs in 4F, so they are refused here (phase-4f/39 R-3c).
+      case UpstreamRole.DblpExtract =>
+        Set(EvidenceClass.RealReserialized.wire, EvidenceClass.Synthetic.wire)
       case UpstreamRole.SourceNormalize => SourceEvidenceClass.values.map(_.wire).toSet
     }
 
@@ -197,7 +200,7 @@ object IdentifierRunCompletionCodec {
       jobCompletion <- StrictJson.textHash(fields("jobCompletionSha256"))
       runOutcome <- StrictJson.textHash(fields("runOutcomeSha256"))
       policy <- StrictJson.string(fields("policyVersion"))
-      if policy == IdentifierObservations.expectedPolicy(role)
+      if IdentifierObservations.acceptedPolicies(role).contains(policy)
       evidence <- StrictJson.string(fields("evidenceClass"))
       if UpstreamRoles.evidenceClasses(role)(evidence)
     } yield UpstreamRecord(
@@ -218,7 +221,8 @@ object IdentifierRunCompletionCodec {
     *   - `runId` a RunId and `snapshot` a safe label;
     *   - `jobs` exactly J03 then J04, each with a `sha256:` hash;
     *   - `upstreams` one or two members, sorted by role and with distinct roles, each with exactly
-    *     [[UpstreamFields]], its role's source and policy, and one of its role's evidence classes;
+    *     [[UpstreamFields]], its role's source, a policy its role accepts, and one of its role's
+    *     evidence classes;
     *   - the counts digit-only non-negative Longs, `inputRecords = acceptedRecords +
     *     rejectedRecords` in exact arithmetic, and `emittedPairs = 0`.
     */
@@ -391,6 +395,22 @@ object RunOutcomeReader {
   private def str(fields: Map[String, WireValue], name: String): Option[String] =
     fields.get(name).collect { case WireValue.WString(v) => v }
 
+  // Every wire value a run of any protocol can write. Only these are echoed in a detail; any other
+  // text stays out of it.
+  private val knownEvidence: Set[String] =
+    (EvidenceClass.values.map(_.wire) ++ SourceEvidenceClass.values.map(_.wire) ++
+      IdentifierEvidenceClass.values.map(_.wire)).toSet
+
+  // The upstream's class is outside the set this downstream reader accepts. For DBLP that includes
+  // REAL_RAW_EXTRACT, which its run does write but which 4F does not validate as an input.
+  private def evidenceProblem(found: Option[String]): String =
+    found match {
+      case Some(e) if knownEvidence(e) =>
+        s"its evidence class $e is not accepted as a downstream input"
+      case Some(_) => "its evidence class is unknown, so it is not accepted as a downstream input"
+      case None    => "it has no evidence class"
+    }
+
   private def read(
       text: String,
       schemaVersion: String,
@@ -419,7 +439,7 @@ object RunOutcomeReader {
           else if (!f.get(publishedField).contains(WireValue.WBool(true)))
             Some(s"its $publishedField is not true")
           else if (!str(f, "evidenceClass").exists(evidence))
-            Some("its evidence class is not one this run writes")
+            Some(evidenceProblem(str(f, "evidenceClass")))
           else extra(f)
         problem.fold[Either[String, String]](Right(str(f, "evidenceClass").get))(p =>
           Left("the run outcome is refused: " + p)

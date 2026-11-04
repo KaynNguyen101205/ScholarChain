@@ -16,6 +16,7 @@ SIDECAR_PATH = "datasets/samples/fixtures/fixtures.meta.yaml"
 REAL_SUBSET_DIR = "datasets/samples/dblp-real/"
 API_SAMPLES_DIR = "datasets/samples/api-pilot/"
 ORCID_SAMPLES_DIR = "datasets/samples/orcid-csv/"
+RAW_SAMPLES_DIR = "datasets/samples/dblp-raw/"
 SOURCES = ("dblp", "openalex", "crossref", "orcid")
 
 if str(SCRIPTS_DIR) not in sys.path:
@@ -88,6 +89,8 @@ def pre_closure_manifest() -> dict:
     doc["real_samples"] = [item for item in doc["real_samples"] if item.get("sample_kind") != vm.API_SAMPLE_KIND]
     # Phase 3I post-lookup: the ORCID CSV sample is cut from the lookup, so a state without the lookup holds no such sample.
     doc["real_samples"] = [item for item in doc["real_samples"] if item.get("sample_kind") != vm.ORCID_SAMPLE_KIND]
+    # Phase 4F: a verbatim raw DBLP subset is derived from the acquired gzip, so a state without it holds no such sample.
+    doc["real_samples"] = [item for item in doc["real_samples"] if item.get("sample_kind") != vm.RAW_SAMPLE_KIND]
     return doc
 
 
@@ -224,6 +227,11 @@ def _without_underived_real_subset(real_validate_document):
     belong to. Nothing else is hidden. A document that registers the ORCID sample (real_manifest and its copies) sees every
     orcid-csv file, and the production validator copy without this wrapper reports an unregistered orcid-csv file
     (test_orcid_sample.py checks that path).
+
+    Phase 4F adds one more hiding rule of the same form. A document that registers no real sample of kind
+    vm.RAW_SAMPLE_KIND sees none of the files under datasets/samples/dblp-raw/ (the verbatim raw subset and its
+    declarations file are derived from the acquired gzip, which the pre-closure fixture does not hold). Nothing else is
+    hidden, and a document that registers the raw subset sees every dblp-raw file.
     """
 
     def wrapper(doc, samples=None, path_exists=None):
@@ -237,6 +245,8 @@ def _without_underived_real_subset(real_validate_document):
             samples = {key: value for key, value in samples.items() if not key.startswith(API_SAMPLES_DIR)}
         if vm.ORCID_SAMPLE_KIND not in kinds:
             samples = {key: value for key, value in samples.items() if not key.startswith(ORCID_SAMPLES_DIR)}
+        if vm.RAW_SAMPLE_KIND not in kinds:
+            samples = {key: value for key, value in samples.items() if not key.startswith(RAW_SAMPLES_DIR)}
         return real_validate_document(doc, samples, path_exists)
 
     return wrapper

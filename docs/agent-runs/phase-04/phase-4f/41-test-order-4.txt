@@ -1,0 +1,46 @@
+WORK ORDER 4F-TEST-4 (step 4): contract and adversarial validation. Owner: test-engineer. Build variant: tests/adversarial
+compiles into the sbt project `hadoop` (Scala 3, against core); no core, core212, Spark or build change.
+Authority: human order 28; frozen design 22 as amended by 24, 26, 27; your consult 20 (T1-T4); records 35 (T1 rulings),
+39 (step 3 results, the human evidence-class decision REAL_RAW_EXTRACT, rulings) and the step 3 repair report 42.
+
+SCOPE: the closed list in 22 §7 row 4, plus the new files listed there, under tests/** only. Existing files:
+DblpFramingAdversarialSpec, DblpRepeatabilityAdversarialSpec, DblpPublicationAdversarialSpec, DblpGzipAdversarialSpec,
+DblpTrackedInputsAdversarialSpec, DblpFieldRulesAdversarialSpec, IdentifierSyntheticAdversarialSpec,
+IdentifierIntegrityAdversarialSpec; expected/identifier-demo.expected.json (only through tools/expected_identifier_demo.py);
+tools/expected_identifier_demo.py (DBLP_POLICY and the --dblp-policy option); HadoopTestWiringSpec (list entries only).
+Your own T1 files may change only as stated in item 6.
+
+DO
+1. Make the 12 failing step-4 tests listed in 39 correct for the frozen v2 behaviour, as 20 T3 and 21 H9 describe:
+   `article` as the rejected stand-in becomes `www`; label-only edits; IdentifierIntegrity's "unsupported" label
+   becomes `dblp-slice-v9`, plus a mixed-label case; DblpTrackedInputs takes the fixture row from your T1 values.
+   Never weaken an assertion to pass: each change must keep the test's original intent; say per test what it asserts.
+2. identifier-demo.expected.json by the 24 A-11 procedure: --check on base; edit DBLP_POLICY and add --dblp-policy;
+   byte-identity proof with --dblp-policy dblp-slice-v1 against the base file; regenerate with defaults and show
+   `git diff --numstat` = `6 6`; the field-scoped v1 substitution equals the base; --check. Record every step's output.
+3. New DblpTypeCoverageAdversarialSpec: (a) J01->J07->J08 over the tracked raw subset with --declarations and
+   --evidence-class REAL_RAW_EXTRACT, compared with dblp-types-raw.expected.json (records, fields, IDs, counters, team
+   sizes, pairs), plus the code-point table asserted against the running JDK 17 (NFC and lowercase); (b) the adversarial
+   document against dblp-types-adversarial.expected.json; (c) the refusal document: REFUSED, exit 2, FRAMING_FAILED
+   TOP_LEVEL_TEXT (offset and detail unasserted, OQ-T1-3).
+4. New label-prescan adversarial tests (22 §7 new files): a fully consistent v1 upstream is accepted and recorded as
+   observed v1; a mixed label is INTEGRITY; a candidate whose prescan label differs is UPSTREAM_SET_INCONSISTENT; an
+   identifier run bound to a REAL_RAW_EXTRACT J01 run is refused (the downstream sets are unchanged, 39 R-3c).
+5. HadoopTestWiringSpec: list entries for the new specs only.
+6. OQ-T1-2 (35, 39): set the one undetermined UNMAPPED_CHILD_ELEMENT value in dblp-types-adversarial.expected.json to 18
+   through expected_dblp_types.py, with an interpretation note "post-hoc from the documented existing behaviour
+   (DblpRecordParser direct-children rule, record 39); not independent". No other value of any T1 file may change;
+   prove that with a field diff against the recorded file (gates/t1-record), and report the new SHA-256.
+If a test reveals a production defect, do not fix production: report it with file:line as BLOCKED-ON hadoop-engineer.
+
+CONSTRAINTS: no production edits; nothing outside tests/**; no network, AWS, datasets/cache read; no staging, commit,
+push, cleanup. Temporary files only under tests/adversarial/hadoop/target/. sbt only via the offline wrapper.
+
+GATES (repository root; unique directories; never overwrite):
+  G=docs/agent-runs/phase-04/phase-4f/tools/gate-hash.sh; D=modules/hadoop/target/4f/s4
+  bash $G $D/hashes s4-focused pre; ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "hadoop/testOnly scholarchain.adversarial.*" > $D/s4-focused.out.txt 2>&1; echo "exit=$?" > $D/s4-focused.exit.txt; bash $G $D/hashes s4-focused post
+  bash $G $D/hashes s4-check pre; ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > $D/s4-check.out.txt 2>&1; echo "exit=$?" > $D/s4-check.exit.txt; bash $G $D/hashes s4-check post
+Both must exit 0.
+
+REPORT: docs/agents.md contract; exact pass/fail counts per project from s4-check; per changed test what it asserts
+before and after; the A-11 procedure outputs; the OQ-T1-2 field diff and new hash; SHA-256 of every new and changed file.

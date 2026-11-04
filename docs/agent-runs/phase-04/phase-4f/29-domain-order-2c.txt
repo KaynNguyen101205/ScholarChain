@@ -1,0 +1,31 @@
+Work order 4F-2C (domain-engineer). Authority: human order 4 (phase-4f/28), frozen design phase-4f/22 as amended by 24
+then 26 (later wins), with 19 D1-D4 as the detailed specification. Build variants: shared modules/core source, compiled
+as `core` (Scala 3) and `core212` (Scala 2.12). Compatibility requirement: the change must compile and pass tests in both
+variants; use no construct beyond Scala 2.12 in shared source; no scala-3 or scala-2.12 root.
+
+Implement exactly 19 D1, D2 and the D1 comment edits, as frozen in 22 §5:
+- StableIds.venueIdFromJournalName(source: SourceType, normalizedName: String): Either[Vector[ValidationError], VenueId],
+  namedEntity("scv1", "scholarchain.venue-journal", source, normalizedName).flatMap(VenueId.parse); Scaladoc as 19 D1.1.
+  Header Scaladoc formula line. GraphRecords.scala Venue Scaladoc (comment only). ExactIdentifiers.scala:531-532 comment
+  per 19 D2.
+- New: modules/core/src/test/scala/scholarchain/domain/VenueJournalIdSpec.scala (19 D1.8),
+  modules/core/src/test/resources/domain/venue-journal-id-vectors.synthetic.json written only by the new generator
+  modules/core/tools/gen_venue_journal_vectors.py (stdlib, run `python3 -I -B`; the generator is authoritative, the
+  provisional values in 19 are not), one additive hostile-list line in TotalityRepairSpec, an appended README section
+  (19 D1.9).
+- Closed list (22 §7 row 2c). Any other existing file: stop, BLOCKED-ON. No other module, no build file, no datasets/**.
+
+Gate s2c-core (19 D4), from the repository root, in the unique directory D=modules/hadoop/target/4f/s2c (if it exists,
+use s2c-2, s2c-3, ...; never overwrite):
+  1. bash docs/agent-runs/phase-04/phase-4f/tools/gate-hash.sh $D/hashes s2c-core pre      (after your edits and fmt)
+  2. ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "core/scalafmtCheck" "core/Test/scalafmtCheck" "core/test" "core212/test" > $D/s2c-core.out.txt 2>&1; echo "exit=$?" > $D/s2c-core.exit.txt
+  3. bash docs/agent-runs/phase-04/phase-4f/tools/gate-hash.sh $D/hashes s2c-core post
+Pass: exit=0; both variants "All tests passed" with the counts reported exactly (prior 4E count 1451 plus the new tests);
+post identical=yes; `git diff --stat -- modules/core` touches only the closed list; new files only the three above;
+`git diff --quiet` on id-vectors.synthetic.json and every other existing golden. You may run `sbt core/scalafmt
+core/Test/scalafmt` (via offline-sbt.sh) before the gate. Keep failed-gate directories; a rerun uses a new directory.
+
+Do not read tests/contracts/** files created in this step by test-engineer (the independent T2 vector), and do not
+write anything outside modules/core/**. Temporary files only under modules/core/target/. No network, no datasets/cache
+read, no staging, commit, push or cleanup. Report: docs/agents.md contract plus STABLE ID FORMULAS, SCHEMA VERSIONS,
+CONTRACT BREAK, the SHA-256 of each new and changed file, and the exact test counts per variant.

@@ -168,7 +168,7 @@ final class DblpRecordExtractor(context: ExtractionContext) {
     else if (record.frameMismatch) reject(RejectReason.MalformedXml)
     else
       record.tag match {
-        case Some(DblpRecordTypes.Accepted)                         => parsedRecord(record, tally)
+        case Some(tag) if DblpRecordTypes.Accepted.contains(tag)    => parsedRecord(record, tally)
         case Some(tag) if DblpRecordTypes.Unsupported.contains(tag) =>
           reject(RejectReason.UnsupportedRecordType)
         case _ => reject(RejectReason.UnknownTopLevelElement)

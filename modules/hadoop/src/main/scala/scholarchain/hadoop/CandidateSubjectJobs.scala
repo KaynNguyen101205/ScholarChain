@@ -672,12 +672,13 @@ class AttachReducer extends CandidateReducer {
 
 /** J05s mapper for the published works of one upstream role. Output: `(R␀st␀snap␀recordId␀0, work
   * line)`. The work line must carry exactly one SourceRef, equal to (its source, the upstream
-  * snapshot, its `sourceRecordId`), the upstream run and the upstream policy; otherwise INTEGRITY.
+  * snapshot, its `sourceRecordId`), the upstream run, and a policy its role accepts that equals the
+  * run's label (`CandidateJobKeys.policyKey`); otherwise INTEGRITY.
   */
 abstract class WorkSubjectMapper(role: CandidateRole) extends CandidateMapper {
   private val upstream: UpstreamRole = CandidateRole.upstreamRole(role).get
   private val source: SourceType = IdentifierObservations.expectedSource(upstream)
-  private val policy: String = IdentifierObservations.expectedPolicy(upstream)
+  private val accepted: Set[String] = CandidateUpstreams.acceptedPolicies(role)
   private val counter: CounterName =
     if (role == CandidateRole.DblpExtract) CandidateCounters.InputDblpWorks
     else CandidateCounters.InputSourceWorks
@@ -688,6 +689,7 @@ abstract class WorkSubjectMapper(role: CandidateRole) extends CandidateMapper {
     val conf = context.getConfiguration
     val snapshot = CandidateJobKeys.string(conf, CandidateJobKeys.snapshotKey(role))
     val runId = CandidateJobKeys.string(conf, CandidateJobKeys.runIdKey(role))
+    val policy = CandidateJobKeys.string(conf, CandidateJobKeys.policyKey(role))
     val expected = SourceRef.create(source, snapshot, work.sourceRecordId).toOption
     if (work.source != source || CandidateBinding.sourceOf(work) != expected || expected.isEmpty)
       throw integrity(
@@ -701,7 +703,7 @@ abstract class WorkSubjectMapper(role: CandidateRole) extends CandidateMapper {
         CandidateIntegrityReason.UpstreamSourceMismatch,
         "work " + work.workId.value + " names another " + role.wire + " run"
       )
-    if (!work.provenance.policyVersion.contains(policy))
+    if (!work.provenance.policyVersion.exists(p => accepted.contains(p) && p == policy))
       throw integrity(
         context,
         CandidateIntegrityReason.UnsupportedUpstreamPolicy,

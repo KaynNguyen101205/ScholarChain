@@ -1,0 +1,20 @@
+WORK ORDER 4F-DATASET-RECUT-1 (step 5, re-cuts). Owner: dataset-engineer.
+Authority: human order 28 ("Authorized derived-extract re-cuts ... Only the already-authorized derived evidence may be
+read for re-cuts"); H1 item 3 (next-slice-4f/08 §1); the frozen design 22 §6 with 24 A-9 and A-10.
+
+DO, from the repository root, one invocation per k, for k = 500, 1000 and 3000 (k = 2000 only on a later order):
+  python3 -B datasets/scripts/recut_dblp_extract.py --execute-recut --k K
+using the default types (the seven H2 types; `data` excluded) and the default extract and output directory.
+For each: report the exit code, the output path, its byte size and SHA-256, the meta record path and SHA-256, and the
+per-type record counts from the meta record. Compare the SHA-256 with 24 A-9:
+  500  253fa18051df08c3164d2f06f0c9fd18e50492c0ff90733f67d20b704d5a71bf
+  1000 4f550c0bc72fb3060b31952fcfcda572bb616e0e1a5637a837f3131ea667f6eb
+  3000 7f1d3ae57465362adc128574e690e4bbbb97fddccc8b804b6b1bc811394cef8f
+A mismatch, a refusal or any non-zero exit STOPS: do not retry with other arguments; report it.
+Also report the first 3 lines of each output (the prolog shape: XML declaration, DOCTYPE with internal subset, <dblp>)
+and confirm the output path holds only ASCII letters, digits and / . _ - = (J01's UNSAFE_RUN_PATH rule).
+
+CONSTRAINTS: read only the derived extract and its measurement record; never the dump or the DTD. No network, no AWS.
+Write only the re-cut outputs (create-exclusive, as the script does) under datasets/cache/derived/. No change to any
+tracked file. No staging, commit, push or cleanup; delete nothing.
+REPORT: docs/agents.md report contract, plus the per-k table above.

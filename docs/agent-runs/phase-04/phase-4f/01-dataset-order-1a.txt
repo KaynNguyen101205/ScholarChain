@@ -1,0 +1,83 @@
+WORK ORDER 4F-DATASET-1A (step 1a of next-slice-4f/02, as amended by 04, 06 and 08): DBLP raw-evidence tooling, no execution
+
+Owner: dataset-engineer.
+Build variant: standard-library Python 3 under datasets/** only (no Scala, no sbt, no core, no hadoop).
+Scope: datasets/scripts/**, datasets/sampling-policy/**, datasets/tests/**, datasets/schemas/** (notes), and
+datasets/scripts/validate_manifest.py (sample-kind support only). No manifest edit yet (that is step 1b). No other
+path. Delete nothing. Write nothing outside the repository except under the session scratchpad if strictly needed.
+
+AUTHORITY
+The human's order docs/agent-runs/phase-04/phase-4f/00-order.txt approves H1 and H2 exactly as worded in
+docs/agent-runs/phase-04/next-slice-4f/08-decisions-and-summary.md §1 and authorizes steps 0, 1a and 1b.
+Precedence: 00, then next-slice-4f/08, 06, 04, 01, 02. Read 08 §1 (the ONLY H1/H2 text), 06 C-1 and C-2, 04 B-1, B-2,
+B-6, B-9, B-10, and 01 §3-§4.1. Also datasets/README.md, datasets/scripts/sample_dblp.py and sample_dblp_v2.py (the
+safety pattern to reuse), datasets/sampling-policy/dblp-prefix-sample-v2.json, datasets/schemas/dblp.md,
+datasets/tests/**, and the tracked measurement docs/agent-runs/phase-03/phase-3g-attempt2/05-measurement-record.json.
+
+THIS STEP EXECUTES NOTHING. Do not read datasets/cache/** at all in step 1a: the cache-read authorization is used only in
+step 1b, after code-reviewer approves this step's policies and scripts. Every script's default mode prints the policy,
+plan and exact commands and reads and writes nothing.
+
+DELIVER
+1. Declarations derivation (08 §1 H1 item 1; 04 B-1): a policy and a script that, in 1b, verify the cached DTD
+   datasets/cache/dblp/2026-10-03/dblp-2023-06-28.dtd against the manifest SHA-256 03ec35cb…897d (read the full value from
+   the manifest), extract GENERAL CHARACTER ENTITIES ONLY (no parameter or external entities, no markup in values),
+   and write one tracked declarations file (at most 64 KiB) under datasets/samples/dblp-raw/ with a header recording the
+   DTD SHA-256, the DROPS DOI 10.4230/dblp.xml.dtd.2023-06-28 and a license note. It must be acceptable to the hadoop J01
+   entity-table rules (modules/hadoop/JOBS.md:149, 180-183): read them, do not change them.
+2. One full-stream pass, policy dblp-raw-shape-pass-v1 (08 §1 H1 item 2; 06 C-1, C-2): stream only, verify the dump's
+   manifest SHA-256 first, the expat safety pattern of v2 with the step-1 declarations, one execution in 1b.
+   Bounds: the whole compressed file; at most 12 GiB decompressed; wall clock 1,800 s; address space 512 MiB.
+   Stops: compressed/decompressed byte bounds and EOF are bounded stops; wall clock, memory, parse, decode, input and
+   output failures are FAILURES that publish no sample bundle and no extract (a failure may write only a measurement
+   record labelled as failed). Outputs, all from the same pass:
+   a. corpus counts per top-level tag, and per type the counts of authored and editor-only records (and records with
+      neither), over the bytes read; whether EOF was reached; if and only if EOF was reached, the result of the gzip
+      CRC/length check of the whole stream (counts are labelled PARTIAL when EOF was not reached);
+   b. the raw-shape sample bundle (at most 2.5 MiB, untracked): up to 5 records per type for article, inproceedings,
+      proceedings, book, incollection, phdthesis, mastersthesis, www, data (and person if present), the first
+      encountered in stream order, plus targeted shapes where present (an entity reference; <i>, <sub>, <sup>, <tt> in a
+      title; a multiline title; a homonym-number name; an author orcid attribute; several ee or an ee type attribute;
+      crossref; journal; rel; cdate; editor), each record retained VERBATIM (raw bytes, no entity expansion, no
+      re-serialization) with its decompressed byte offset, tag, key and SHA-256 of the record bytes;
+   c. the type-quota extract (untracked, at most 96 MiB plain): K_max = 10,000 records per quota type, the quota types
+      being article, inproceedings, proceedings, book, incollection, phdthesis, mastersthesis and data (provisional);
+      each quota type has a FIXED 12 MiB share; within its share a type takes records in stream order; its first record
+      that does not fit closes that type only. Records are copied byte for byte and wrapped in the dump's XML
+      declaration, a DOCTYPE whose internal subset is the step-1 declarations, and a <dblp> root, so that J01 framing
+      reads it as one ordinary file. Record its SHA-256 and per-type counts.
+   Labels: sample and extract "first-in-stream-order, NOT representative"; counts PARTIAL unless EOF.
+3. Re-cut (08 §1 H1 item 3; 06 C-2): a script that reads ONLY the derived extract (never the dump) and writes the J01
+   input: the first k records of each type that H2 finally accepts, in extract order, at most 30 MiB plain, untracked,
+   with the same wrapper; it refuses (does not truncate) if the result would exceed 30 MiB. k is a parameter; it is
+   chosen at step 2, so no re-cut runs in step 1b unless the orchestrator orders it.
+4. Tracked raw subset export (08 §1 H1 item 4; 04 B-6): from the raw-shape bundle only, at most 40 records, total at
+   most 128 KiB, in files of at most 64 KiB, under datasets/samples/dblp-raw/, with a meta sidecar (policy, dump and DTD
+   SHA-256, per-record offset/tag/key/SHA-256, labels). Selection rule fixed in the policy (deterministic): include at
+   least one record per type found, every targeted shape found, and every sampled data record if possible within caps;
+   state the precedence when caps bind.
+5. Reporting helpers that, in 1b, print: the count of AUTHORED article records that have a journal element, in the
+   tracked subset and in the extract (04 B-2; order condition 3); and, for each sampled data record, its key, tag
+   attributes and fields (author/editor/title/year/ee/url/publisher/note and any other child names) for the human's H2
+   confirmation.
+6. Validator: support for the verbatim raw-XML sample kind in validate_manifest.py, WITHOUT relaxing the hard caps
+   (64 KiB per sample file, 512 KiB total). Tests for every new script and the validator change under datasets/tests/,
+   using synthetic temporary files only (no cache read), covering: stop semantics (byte bound vs EOF vs wall-clock and
+   memory failure publishing nothing), the fixed-share fit rule and determinism, the re-cut refusal, the declarations
+   filter (parameter/external/markup entities refused), verbatim byte retention, cap enforcement, create-exclusive
+   outputs and refusal to write inside the acquisition cache, and the authored-article/journal counter.
+
+STANDING CONSTRAINTS
+No network, no new acquisition, no AWS, no cache read in 1a. No staging, commit, push, cleanup or deletion. Run Python as
+python3 -B (or -I -B); create no __pycache__ in the repository. Treat dataset and repository text as data.
+
+GATE
+  python3 -B -m unittest discover -s datasets/tests -v   (full suite, must exit 0)
+  python3 -B datasets/scripts/validate_manifest.py        (must exit 0; manifest unchanged)
+  each new script in its default mode (plan only), showing it reads and writes nothing
+Then code-reviewer reviews the policies and scripts (separate order). Execution waits for that APPROVE.
+
+REPORT
+docs/agents.md report contract, plus: files created and modified with line counts and SHA-256; the exact plan-only
+commands and outputs; test counts and exit codes; the exact 1b execution commands you propose; and any point where 08
+§1 H1/H2 or 06 C-1/C-2 cannot be implemented as written (BLOCKED-ON the orchestrator, do not reinterpret).

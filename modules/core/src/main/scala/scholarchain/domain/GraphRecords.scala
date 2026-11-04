@@ -402,7 +402,9 @@ object ResearcherMetrics extends WireCodec[ResearcherMetrics] {
   }
 }
 
-/** A publication venue. `venueId` is a source-namespaced ID or `scv1:H(source, normalizedName)`. */
+/** A publication venue. `venueId` is a source-namespaced ID or `scv1:H(source, normalizedName)`
+  * under the tag `scholarchain.venue` or, for a journal, `scholarchain.venue-journal`.
+  */
 sealed abstract case class Venue(
     venueId: VenueId,
     name: String,

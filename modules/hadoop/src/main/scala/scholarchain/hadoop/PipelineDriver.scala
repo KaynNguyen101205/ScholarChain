@@ -19,10 +19,19 @@ import org.apache.hadoop.mapreduce.Job
 
 import scholarchain.domain.{Enc, RunId, Text, TextNormalization, WireJson, WireValue}
 
-/** What an input is evidence of. It is required and has no default. */
+/** What an input is evidence of. It is required and has no default.
+  *
+  *   - `REAL_RESERIALIZED`: real DBLP records that a sampler re-serialized.
+  *   - `SYNTHETIC`: a built fixture, never evidence of a DBLP shape.
+  *   - `REAL_RAW_EXTRACT` (4F, human decision in phase-4f/39): verbatim records from the held DBLP
+  *     dump, the tracked raw subset or an authorized derived re-cut. Not representative of the
+  *     corpus. Such a J01 run is not validated as a downstream identifier or candidate input in 4F:
+  *     those gates accept only the two classes above (`UpstreamRoles.evidenceClasses`).
+  */
 enum EvidenceClass(val wire: String) {
   case RealReserialized extends EvidenceClass("REAL_RESERIALIZED")
   case Synthetic extends EvidenceClass("SYNTHETIC")
+  case RealRawExtract extends EvidenceClass("REAL_RAW_EXTRACT")
 }
 
 object EvidenceClass {
@@ -165,8 +174,15 @@ class HadoopJobControl(job: Job) extends JobControl {
   *   wraps a built job.
   * @param customize
   *   runs on each built job before it is planned or submitted, with its job name.
+  * @param beforeFinalSample
+  *   after the run completion is staged, before the final sample, with the run directory. It
+  *   defaults to doing nothing, so the two-argument form still builds the production seams.
   */
-final case class PipelineSeams(control: Job => JobControl, customize: (String, Job) => Unit)
+final case class PipelineSeams(
+    control: Job => JobControl,
+    customize: (String, Job) => Unit,
+    beforeFinalSample: Path => Unit = _ => ()
+)
 
 object PipelineSeams {
   val production: PipelineSeams = PipelineSeams(new HadoopJobControl(_), (_, _) => ())
@@ -199,8 +215,9 @@ final case class TeamFacts(
   * @param pairsPublished
   *   true while this run's `run-completion.json` is committed and was not shown to be withdrawn. It
   *   is true for SUCCEEDED, and also for a failed run whose revocation failed, because its pairs
-  *   may then still be accepted. It is false only when no commit happened or a check showed the
-  *   withdrawal.
+  *   may then still be accepted. With no commit of this run, it is the pair gate's answer for a
+  *   `run-completion.json` that something else placed at the final name (F7), and false when there
+  *   is none. It is also false when a check showed the withdrawal.
   * @param runCompletion
   *   one of the `DblpPipeline` states: `NOT_STAGED`, `STAGED_NOT_COMMITTED`, `COMMITTED`, `REVOKED`
   *   or `REVOCATION_FAILED`.
@@ -851,6 +868,7 @@ object DblpPipeline {
       val staged = PublicationWriter.stageRunCompletion(fs, hadoopRunDir, completion)
       stagedRunCompletion = Some(staged)
       runCompletionState = StagedState
+      seams.beforeFinalSample(runDir)
       watchdog.stop()
       val total = watchdog.sample()
       if (watchdog.breached)
@@ -1107,9 +1125,10 @@ object DblpPipeline {
       try action
       catch { case NonFatal(_) => () }
 
-    // Runs the pipeline and settles its outcome. No exception leaves this method: every one becomes
-    // a FAILED result, and every unsuccessful path after the commit goes through `settle`, which
-    // withdraws the publication before this method returns.
+    // Runs the pipeline and settles its outcome. No non-fatal exception leaves this method: each one
+    // becomes a FAILED result. Every unsuccessful path goes through `settle` before this method
+    // returns: after this run's commit it withdraws the publication, and with no commit of this run
+    // it reports what the pair gate does with a run completion this run did not write.
     private def executeGuarded(): PipelineResult = {
       var fileSystem: Option[FileSystem] = None
       val decided: Option[Stop] =
@@ -1178,15 +1197,42 @@ object DblpPipeline {
           }
       }
 
-    // Every unsuccessful path ends here. If the run completion was committed, it is withdrawn first,
-    // and the result says only what a check of the run directory shows.
+    // Every unsuccessful path ends here. If the run completion was committed, it is withdrawn first;
+    // otherwise a run completion at the final name is foreign. The result says only what a check of
+    // the run directory shows.
     private def settle(fs: FileSystem, failure: Stop): PipelineResult = {
-      val (settled, published) = withdraw(fs, failure)
+      val (settled, published) =
+        if (runCompletionState == CommittedState) withdraw(fs, failure) else foreign(fs, failure)
       val unwritten = writeFailureOutcome(fs, settled, published)
       val reported = unwritten.fold(settled)(cause =>
         settled.copy(detail = settled.detail + s"; run-outcome.json could not be written: $cause")
       )
       result(Some(reported), published)
+    }
+
+    private def gateAccepts(fs: FileSystem): Boolean =
+      try PublicationGate.openPairs(fs, hadoopRunDir, params.runId, params.snapshot).isRight
+      catch { case NonFatal(_) => true }
+
+    // F7, the G6 rule of the source protocol: no commit of this run happened, and a
+    // `run-completion.json` at the final name was written by something else. The result says only
+    // what the pair gate does with it, and `pairsPublished` is that answer.
+    private def foreign(fs: FileSystem, failure: Stop): (Stop, Boolean) = {
+      val target = new HadoopPath(hadoopRunDir, PublicationLayout.RunCompletionFile)
+      val present =
+        try PublicationIo.raw(fs).exists(target)
+        catch { case NonFatal(_) => true }
+      if (!present) (failure, false)
+      else {
+        val accepts = gateAccepts(fs)
+        (
+          failure.copy(detail =
+            failure.detail + "; a run-completion.json that this run did not commit is present, " +
+              "and the pair gate " + (if (accepts) "accepts" else "refuses") + " it"
+          ),
+          accepts
+        )
+      }
     }
 
     // Withdraws a committed run completion, and verifies the withdrawal. The returned flag is true

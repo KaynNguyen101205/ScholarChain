@@ -107,15 +107,44 @@ class IdentifierIntegrityAdversarialSpec extends AnyFunSuite {
     failedWith(runIdentifier("j03-int-drift", Vector(sourceOf(s))), "UPSTREAM_DECODE_FAILED")
   }
 
+  // dblp-slice-v2 (phase-4f 22 s4): J01 now writes dblp-slice-v2, and both v1 and v2 are accepted,
+  // so the label outside the set is dblp-slice-v9.
   test("a work under another policy is FAILED UNSUPPORTED_UPSTREAM_POLICY") {
     val d = dblpCopy("pol-d")
     tamperWorks(d)(
       editWork("conf/adv/I1")(w =>
-        rebuildWork(w, provenance = withPolicy(w.provenance, "dblp-slice-v2"))
+        rebuildWork(w, provenance = withPolicy(w.provenance, "dblp-slice-v9"))
       )
     )
     failedWith(
       runIdentifier("j03-int-policy-work", Vector(dblpOf(d))),
+      "UNSUPPORTED_UPSTREAM_POLICY"
+    )
+  }
+
+  // 22 s4 and 24 A-6: the run's observed label is the single distinct label of the DBLP upstream.
+  // Here every label is in the accepted set {v1, v2}, but one work says v1 and the rest say v2, so
+  // there are two distinct labels: FAILED INTEGRITY before anything is published.
+  test(
+    "mixed labels, each accepted: one work under v1 among v2 is FAILED UNSUPPORTED_UPSTREAM_POLICY"
+  ) {
+    val d = dblpCopy("pol-mixed")
+    val worksDir = d
+      .resolve(JobNames.Extract)
+      .resolve(PublicationLayout.OutputDirName)
+      .resolve(ExtractOutputs.Works.directory)
+    val before = partFiles(worksDir).flatMap(linesOf).map(readWork)
+    assertResult(2)(before.size)
+    assertResult(Set(Some("dblp-slice-v2")), "the untampered copy is all v2")(
+      before.map(_.provenance.policyVersion).toSet
+    )
+    tamperWorks(d)(
+      editWork("conf/adv/I1")(w =>
+        rebuildWork(w, provenance = withPolicy(w.provenance, "dblp-slice-v1"))
+      )
+    )
+    failedWith(
+      runIdentifier("j03-int-policy-mixed", Vector(dblpOf(d))),
       "UNSUPPORTED_UPSTREAM_POLICY"
     )
   }

@@ -23,14 +23,15 @@ class IdentifierObservationSpec extends AnyFunSuite {
 
   private val identifierRun = new RunIdAllocator().allocate()
 
-  private def dblpContext(max: Int = 25000) =
+  private def dblpContext(max: Int = 25000, policy: String = "dblp-slice-v2") =
     UpstreamContext(
       UpstreamRole.DblpExtract,
       SourceType.Dblp,
       snapshot,
       dblpRunId,
       identifierRun,
-      max
+      max,
+      policy
     )
 
   private val sourceRunId = DblpTestSupport.runId
@@ -42,7 +43,8 @@ class IdentifierObservationSpec extends AnyFunSuite {
       snapshot,
       sourceRunId,
       identifierRun,
-      max
+      max,
+      "openalex-slice-v1"
     )
 
   private def work(xml: String): WorkRecord = DblpTestSupport.accepted(xml).work
@@ -142,7 +144,7 @@ class IdentifierObservationSpec extends AnyFunSuite {
     assertResult(w.workId.value)(out.observations.head.subjectId)
     assertResult(w.authors.head.mentionId.value)(out.observations(1).subjectId)
     assert(out.observations.forall(_.originRunId == dblpRunId))
-    assert(out.observations.forall(_.originPolicyVersion == "dblp-slice-v1"))
+    assert(out.observations.forall(_.originPolicyVersion == "dblp-slice-v2"))
     assert(out.observations.forall(_.provenance.runId == identifierRun))
     assert(out.observations.forall(_.provenance.policyVersion.contains("exact-identifier-v1")))
     val t = out.tally
@@ -197,7 +199,8 @@ class IdentifierObservationSpec extends AnyFunSuite {
     val all = works.map(w => observed(IdentifierObservations.dblpWork(line(w), dblpContext())))
     assert(all.forall(_.observations.isEmpty))
     val t = all.foldLeft(CounterTally.empty)(_ merge _.tally)
-    assertResult(3L)(t(IdentifierCounters.notNormalized(IdentifierNamespace.Orcid)))
+    // dblp-slice-v2 accepts the fixture's articles: work-0002 adds two more orcid attributes.
+    assertResult(5L)(t(IdentifierCounters.notNormalized(IdentifierNamespace.Orcid)))
     assertResult(works.size.toLong)(t(IdentifierCounters.MissingKey))
   }
 
@@ -238,13 +241,40 @@ class IdentifierObservationSpec extends AnyFunSuite {
     val w = work(dblpWork("conf/x/7", Vector("A A" -> Some(o1)), Vector()))
     assertResult(IntegrityReason.UnsupportedUpstreamPolicy)(
       reason(
-        IdentifierObservations.dblpWork(line(rebuild(w, policy = "dblp-slice-v2")), dblpContext())
+        IdentifierObservations.dblpWork(line(rebuild(w, policy = "dblp-slice-v9")), dblpContext())
       )
     )
-    val mentionOnly = rebuild(w, mentionPolicy = "dblp-slice-v2")
-    assertResult(Some("dblp-slice-v1"))(mentionOnly.provenance.policyVersion)
+    val mentionOnly = rebuild(w, mentionPolicy = "dblp-slice-v9")
+    assertResult(Some("dblp-slice-v2"))(mentionOnly.provenance.policyVersion)
     assertResult(IntegrityReason.UnsupportedUpstreamPolicy)(
       reason(IdentifierObservations.dblpWork(line(mentionOnly), dblpContext()))
+    )
+  }
+
+  test("the record check is set membership AND equality with the run's observed label") {
+    val w = work(dblpWork("conf/x/7b", Vector("A A" -> Some(o1)), Vector()))
+    val v1 = rebuild(w, policy = "dblp-slice-v1")
+    assert(
+      observed(
+        IdentifierObservations.dblpWork(line(v1), dblpContext(policy = "dblp-slice-v1"))
+      ).observations.nonEmpty
+    )
+    assertResult(
+      IntegrityReason.UnsupportedUpstreamPolicy,
+      "v1 is accepted, but is not the run's v2"
+    )(
+      reason(IdentifierObservations.dblpWork(line(v1), dblpContext()))
+    )
+    assertResult(IntegrityReason.UnsupportedUpstreamPolicy, "v2 is not the run's v1")(
+      reason(IdentifierObservations.dblpWork(line(w), dblpContext(policy = "dblp-slice-v1")))
+    )
+    assertResult(IntegrityReason.UnsupportedUpstreamPolicy, "a label outside the set never passes")(
+      reason(
+        IdentifierObservations.dblpWork(
+          line(rebuild(w, policy = "dblp-slice-v9")),
+          dblpContext(policy = "dblp-slice-v9")
+        )
+      )
     )
   }
 

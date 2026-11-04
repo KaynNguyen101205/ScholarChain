@@ -62,12 +62,46 @@ object DblpCounters {
   val DoiOutcomes: Vector[CounterName] =
     Vector(DoiPopulated, MultiDoiWork, DoiAboveTokenLimit, DoiContractInvalid, DoiNotShaped)
 
-  /** Every occurrence of an `ee` or `url` value on a parsed `inproceedings` record, whether the
+  /** Every occurrence of an `ee` or `url` value on a parsed record of an accepted type, whether the
     * record is later accepted or rejected.
     */
   val LinkValuesInspected: CounterName = dblp("LINK_VALUES_INSPECTED", "values")
   val LinkValuesDoiShaped: CounterName = dblp("LINK_VALUES_DOI_SHAPED", "values")
   val LinkValuesLexicalLeft: CounterName = dblp("LINK_VALUES_LEXICAL_LEFT", "values")
+
+  /** Direct `editor` elements of accepted records. Of which: each one also counts
+    * `UNMAPPED_CHILD_ELEMENT`, because an editor is never an author, mention or pair member.
+    */
+  val EditorNames: CounterName = dblp("EDITOR_NAMES", "elements")
+
+  /** Accepted works with no author and at least one editor. */
+  val EditorOnlyWorks: CounterName = dblp("EDITOR_ONLY_WORKS", "works")
+
+  /** Direct `school`, `publisher`, `series`, `crossref` and `rel` elements of accepted records. Of
+    * which: each one also counts `UNMAPPED_CHILD_ELEMENT`.
+    */
+  val SchoolElements: CounterName = dblp("SCHOOL_ELEMENTS", "elements")
+  val PublisherElements: CounterName = dblp("PUBLISHER_ELEMENTS", "elements")
+  val SeriesElements: CounterName = dblp("SERIES_ELEMENTS", "elements")
+  val CrossrefElements: CounterName = dblp("CROSSREF_ELEMENTS", "elements")
+  val RelElements: CounterName = dblp("REL_ELEMENTS", "elements")
+
+  /** Direct `journal` or `booktitle` elements of an accepted record that are not its type's venue
+    * source (R1). Of which: each one also counts `UNMAPPED_CHILD_ELEMENT`. Never a reject.
+    */
+  val VenueElementNotSource: CounterName = dblp("VENUE_ELEMENT_NOT_SOURCE", "elements")
+
+  /** The 8 counters added with `dblp-slice-v2`. */
+  val TypeRuleCounters: Vector[CounterName] = Vector(
+    EditorNames,
+    EditorOnlyWorks,
+    SchoolElements,
+    PublisherElements,
+    SeriesElements,
+    CrossrefElements,
+    RelElements,
+    VenueElementNotSource
+  )
 
   /** Every fixed name, for a test and for `JOBS.md`. `REJECT_` and `RECORD_TYPE_` are added to it.
     */
@@ -97,7 +131,7 @@ object DblpCounters {
     LinkValuesInspected,
     LinkValuesDoiShaped,
     LinkValuesLexicalLeft
-  ) ++ DoiOutcomes
+  ) ++ DoiOutcomes ++ TypeRuleCounters
 
   /** `REJECT_<reason>`, in records. */
   def reject(reason: RejectReason): CounterName = dblp("REJECT_" + reason.wire, "records")
@@ -107,6 +141,28 @@ object DblpCounters {
     * under `REJECT_UNKNOWN_TOP_LEVEL_ELEMENT`, and the reject keeps the tag.
     */
   def recordType(tag: String): CounterName = dblp("RECORD_TYPE_" + tag, "records")
+
+  /** Every counter J01 can touch, a closed catalog whose names come from code constants: 7 ingest,
+    * 17 `REJECT_`, 10 `RECORD_TYPE_`, 9 assembly and publication, 5 R3, 3 link and the 8 type-rule
+    * counters, 59 in all, within the budget of 64 user counters per job.
+    */
+  val ExtractCatalog: Vector[CounterName] =
+    Vector(Input, Accepted, Rejected, Duplicate, Conflict, MissingKey, SchemaFailure) ++
+      RejectReason.values.toVector.map(reject) ++
+      DblpRecordTypes.ListedInOrder.map(recordType) ++
+      Vector(
+        Mentions,
+        AuthorOrcidAssertions,
+        UnmappedChildElement,
+        UnmappedRecordText,
+        UnmappedAttribute,
+        SourceUrlExactDuplicate,
+        VenueNameVariant,
+        PublishedWorks,
+        PublishedMentions
+      ) ++ DoiOutcomes ++
+      Vector(LinkValuesInspected, LinkValuesDoiShaped, LinkValuesLexicalLeft) ++
+      TypeRuleCounters
 }
 
 /** Counter increments, as an immutable value. A record's outcome carries one, a mapper applies it

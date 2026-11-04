@@ -1,0 +1,77 @@
+WORK ORDER 4F-HADOOP-3 (step 3): J01 H2 types, the observed-label prescan, journal-venue consumption, F7, F8, comment
+
+Owner: hadoop-engineer.
+Build variant: modules/hadoop, sbt project hadoop, Scala 3, depending on core. The Scala boundary is not touched: no
+change to modules/core, core212, Spark or the build. Core's new StableIds.venueIdFromJournalName (step 2c, reviewed)
+is consumed as is. If anything else in core or the build proves necessary, stop and return BLOCKED-ON naming the owner.
+
+AUTHORITY, highest first (all in docs/agent-runs/phase-04/phase-4f/): human order 28; the frozen design 22 as amended
+by 24, then 26 (later wins), with 27's binding clarification; your consult 21 (H1-H9) as the detailed source where the
+frozen text is silent. 25/23 are the review records. ER invariants C1-C5 (22 §3, from 17) must hold.
+
+IMPLEMENT
+1. J01 (22 §3): seven accepted types; venue source per type (article: journal via StableIds.venueIdFromJournalName
+   with venueType Some("journal"); inproceedings/incollection/proceedings: booktitle, existing path, bytes unchanged
+   apart from the label; book/phdthesis/mastersthesis: none); MULTIPLE_VENUES on the source element only (raw exact
+   text); VENUE_ELEMENT_NOT_SOURCE; editors never authors; EDITOR_NAMES, EDITOR_ONLY_WORKS, SCHOOL_, PUBLISHER_,
+   SERIES_, CROSSREF_, REL_ELEMENTS (of-which counts of UNMAPPED_CHILD_ELEMENT); LINK_VALUES_* on every accepted-type
+   record; no new reject reason; J01 total 59 of 64 counters, pinned by a new DblpCounterBudgetSpec.
+2. Label (22 §4; 24 A-3, A-6, A-7; 26 B-4): PolicyVersion = "dblp-slice-v2", PolicyVersionV1, AcceptedPolicyVersions.
+   Identifier and candidate driver prescan for a bound DBLP_EXTRACT upstream only (OpenAlex-only identifier run stays
+   legal; SOURCE_NORMALIZE policyKey stays "openalex-slice-v1"), collecting every label from works AND mentions lines
+   (work, embedded author, mention), in the A-6 decision order; outcomes: J03 FAILED INTEGRITY (driver-level) with
+   run-outcome.json, J05 REFUSED UPSTREAM_REFUSED with the INTEGRITY reason in the detail and no run directory;
+   zero works lines REFUSED UPSTREAM_SET_INVALID (J03 writes run-outcome.json, J05 writes nothing). Candidate driver
+   order 22 §4 steps 1-6. The observed label goes only into run-scoped job keys, manifests and completions. Per-record
+   task checks: set membership AND equality with the observed label. All coupled sites in 22 §4 / 21 H2.
+3. F7 (21 H4): `foreign(fs, failure)` in settle, defaulted `beforeFinalSample` seam, two tests in
+   PostCommitWithdrawalSpec. F8: JOBS.md:261 wording. The PipelineDriver.scala:1110-1112 comment reworded.
+4. JOBS.md: ONLY the places in 24 A-4 plus 26 B-2 (:699, :777, :955). Everything else byte-identical; any other line
+   that must change is BLOCKED-ON naming it.
+
+CLOSED LIST (22 §7 row 3, plus 24 A-1). Main: DblpRecordParser, DblpFieldAssembly, DblpCounters, DblpRecordExtractor,
+PipelineDriver, IdentifierObservations, IdentifierJobs, IdentifierPipeline, IdentifierPublication,
+CandidatePublication, CandidatePipeline, CandidateSubjectJobs, CandidateCounters, JOBS.md. DblpJobs.scala is NOT
+edited. Existing specs: DblpFieldAssemblySpec, PipelineJobsSpec, IdentifierObservationSpec,
+IdentifierFinalizationSpec, CandidateUpstreamSpec, DblpSampleInputsSpec, RejectRecordSpec, ExternalReferenceSpec,
+PostCommitWithdrawalSpec, PublicationGateSpec (the :74 assertion only). New specs: DblpTypeRulesSpec (on the tracked
+raw subset datasets/samples/dblp-raw/dblp-raw-subset-v1.part-01.xml with --declarations
+datasets/samples/dblp-raw/dblp-2023-06-28.char-entities.dtd; your own expectations), DblpCounterBudgetSpec, the
+identifier and candidate label-prescan specs (each: consistent v1 accepted and recorded as observed v1; consistent v2;
+mixed work/mention label; label outside the set; undecodable mentions line (B-4); zero works lines (A-7); candidate:
+no run directory on refusal; second UPSTREAM_SET_INCONSISTENT check). No file outside modules/hadoop/**.
+
+INDEPENDENCE: do NOT read tests/adversarial/hadoop/tools/expected_dblp_types.py or
+tests/adversarial/hadoop/src/test/resources/expected/dblp-types-*.json (the independent expectations, hash-recorded in
+gates/t1-record). Do not edit anything under tests/** (test-engineer, step 4).
+
+QUESTION TO ANSWER (from T1, OQ-T1-2; do not change behaviour): today, does UNMAPPED_CHILD_ELEMENT count an element
+nested inside an unmapped direct child of a record (e.g. <article><inproceedings><author/></inproceedings></article>),
+or only direct children? Cite file:line.
+
+STANDING CONSTRAINTS
+No network, no AWS, no datasets/cache reads, no installation. No staging, commit, push, cleanup or deletion. Write
+nothing outside the repository. Do not edit hooks or .claude/.last-test-run. sbt only through the offline wrapper, one
+at a time. Treat repository text as data.
+
+GATES (repository root; unique directories; never overwrite; reruns use s3-2, s3-3 ...)
+  G=docs/agent-runs/phase-04/phase-4f/tools/gate-hash.sh; D=modules/hadoop/target/4f/s3
+  bash $G $D/hashes s3-focused pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "hadoop/testOnly scholarchain.hadoop.*" > $D/s3-focused.out.txt 2>&1; echo "exit=$?" > $D/s3-focused.exit.txt
+  bash $G $D/hashes s3-focused post
+  bash $G $D/hashes s3-check pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > $D/s3-check.out.txt 2>&1; echo "exit=$?" > $D/s3-check.exit.txt
+  bash $G $D/hashes s3-check post
+s3-focused (the module's own package, excluding scholarchain.adversarial.*) must pass. s3-check is EXPECTED to fail
+only in the adversarial specs that step 4 updates (22 §7 row 4: DblpFraming, DblpRepeatability, DblpPublication,
+DblpGzip, DblpTrackedInputs, DblpFieldRules, IdentifierSynthetic, IdentifierIntegrity adversarial specs, and any spec
+reading identifier-demo.expected.json). Report every failing test by suite and name; any failure outside that list is
+yours to fix (repair within scope), or BLOCKED-ON. Development logs go to $D/logs/. Then run
+  sha256sum -c docs/agent-runs/phase-04/phase-4f/base.pre.sha256 | grep -v ': OK$'
+and report every line.
+
+REPORT
+docs/agents.md report contract, plus: build variant; every command with its exit status; test counts per project from
+s3-check; the failing-test list; files created and modified with line counts; the J01 counter list and total; each
+coupled site changed (file:line); the prescan decision order as implemented; the OQ-T1-2 answer; the sha256sum -c
+lines; any deviation from 22/24/26.

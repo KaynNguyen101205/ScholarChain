@@ -1,0 +1,80 @@
+{
+  "authority": {
+    "decision_text": "docs/agent-runs/phase-04/next-slice-4f/08-decisions-and-summary.md section 1, H1 item 1",
+    "human_order": "docs/agent-runs/phase-04/phase-4f/00-order.txt",
+    "lifts": "the 4B2 ruling 'Use no cache DTD', for this derivation only"
+  },
+  "dtd": {
+    "byte_size_recorded_in_manifest": 13134,
+    "doi": "10.4230/dblp.xml.dtd.2023-06-28",
+    "local_path": "datasets/cache/dblp/2026-10-03/dblp-2023-06-28.dtd",
+    "manifest_artifact_id": "dblp-dtd-2023-06-28",
+    "max_read_bytes": 1048576,
+    "sha256_recorded_in_manifest": "03ec35cb34a4227572a0e89da407b06b6e44a6cc23e19cabc3b49b702a5f897d",
+    "verified_before_parsing": [
+      "byte size",
+      "sha256"
+    ]
+  },
+  "filter": {
+    "exclusion_reasons": [
+      "PARAMETER_ENTITY",
+      "EXTERNAL_ENTITY",
+      "UNPARSED_ENTITY",
+      "PREDEFINED_NAME",
+      "MARKUP_IN_VALUE",
+      "NESTED_REFERENCE",
+      "EMPTY_VALUE",
+      "VALUE_TOO_LONG",
+      "INVALID_CHARACTER"
+    ],
+    "first_binding_only": "XML binds the first declaration of a name; expat reports only that one, so a later redeclaration has no effect here",
+    "included": "a general, internal entity whose replacement text has 1 to 16 code points, each an XML Char, none of them '<' or '&', and whose name is not predefined",
+    "predefined_names": [
+      "amp",
+      "apos",
+      "gt",
+      "lt",
+      "quot"
+    ]
+  },
+  "j01_entity_table_rules": {
+    "max_entity_count": 4096,
+    "max_entity_table_bytes": 1048576,
+    "max_entity_value_code_points": 16,
+    "refusals": [
+      "EXTERNAL_ENTITY",
+      "PARAMETER_ENTITY",
+      "NESTED_REFERENCE",
+      "MARKUP_IN_VALUE",
+      "REDEFINITION",
+      "TOO_MANY_ENTITIES",
+      "VALUE_TOO_LONG",
+      "TABLE_TOO_LARGE",
+      "MALFORMED_DECLARATION"
+    ],
+    "self_check": "the output is re-parsed by a Python re-statement of these rules before it is written; J01 itself is not run",
+    "source": "modules/hadoop/JOBS.md:149, 180-183 and modules/hadoop/src/main/scala/scholarchain/hadoop/EntityTable.scala, read only"
+  },
+  "kind": "one derivation of general character entity declarations from the held versioned DBLP DTD; tracked",
+  "license_note": "The DTD is published by dblp on DROPS under DOI 10.4230/dblp.xml.dtd.2023-06-28. datasets/LICENSES.md records CC0 1.0 for dblp metadata and its XML exports. No separate license statement for the DTD file itself was read, so that question stays open. This file reproduces only entity names and their code points.",
+  "output": {
+    "encoding": "US-ASCII",
+    "entity_form": "<!ENTITY name \"&#N;...\"> with every code point as a decimal character reference, one declaration per line",
+    "header": "XML comments: policy, DTD artifact, DTD sha256 and byte size, DROPS DOI, license note, counts",
+    "max_bytes": 65536,
+    "order": "DTD declaration order",
+    "path": "datasets/samples/dblp-raw/dblp-2023-06-28.char-entities.dtd",
+    "publication": "create-exclusive; an existing output, whatever its bytes, refuses the derivation before the DTD is read",
+    "refused_locations": [
+      "datasets/cache/dblp (the acquisition cache)"
+    ],
+    "tracked": true
+  },
+  "parsing": {
+    "external_resources": "none: any external entity reference made while parsing the DTD refuses the derivation; no network",
+    "method": "the DTD bytes are the external subset of the wrapper '<!DOCTYPE dblp SYSTEM \"dblp.dtd\"><dblp/>'; parameter-entity parsing is on so internal parameter entities expand; EntityDeclHandler reports each first binding",
+    "parser": "xml.parsers.expat, non-validating"
+  },
+  "policy_version": "dblp-dtd-declarations-v1"
+}

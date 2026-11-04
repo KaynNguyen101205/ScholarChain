@@ -71,7 +71,8 @@ class PublicationGateSpec extends AnyFunSuite {
 
   test("a published output lists its files by named output") {
     val output = open(copy("listing")).toOption.get
-    assertResult(1)(output.paths(ExtractOutputs.Rejects).size)
+    // dblp-slice-v2 accepts the fixture's two articles, so it has no rejects part.
+    assertResult(0)(output.paths(ExtractOutputs.Rejects).size)
     assert(output.paths(ExtractOutputs.Works).forall(_.toString.contains("/works/part-r-")))
     assertResult(Vector.empty)(output.paths(ExtractOutputs.Conflicts))
   }

@@ -39,7 +39,8 @@ class DblpRepeatabilityAdversarialSpec extends AnyFunSuite {
     inproceedings("rep/dup", Seq("Rep G", "Rep H"), "Duplicate"),
     inproceedings("rep/conflict", Seq("Rep I"), "Conflict A"),
     inproceedings("rep/conflict", Seq("Rep I"), "Conflict B"),
-    "<article key=\"rep/article\"><author>Rep J</author><title>Rejected</title></article>",
+    // Under dblp-slice-v2 `article` is accepted, so `www` is the rejected record type here.
+    "<www key=\"rep/www\"><author>Rep J</author><title>Rejected</title></www>",
     "<inproceedings key=\"rep/bad\"><title>a & b</title></inproceedings>",
     inproceedings("rep/5", Seq("Rep K", "Rep L", "Rep M"), "Repeat Five " + ("w" * 200)),
     inproceedings("rep/6", Seq("Rep N", "Rep O"), "Repeat Six")

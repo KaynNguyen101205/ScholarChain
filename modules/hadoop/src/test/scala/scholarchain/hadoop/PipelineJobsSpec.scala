@@ -65,16 +65,18 @@ class PipelineJobsSpec extends AnyFunSuite {
     val root = freshRoot("fixture")
     val result = DblpPipeline.run(params(root, repositoryRoot.resolve(fixture)))
     assertSucceeded(result)
+    // dblp-slice-v2: the two articles are accepted, so no record is rejected.
     assertResult(6L)(counter(result, JobNames.Extract, DblpCounters.Input))
-    assertResult(4L)(counter(result, JobNames.Extract, DblpCounters.Accepted))
-    assertResult(2L)(counter(result, JobNames.Extract, DblpCounters.Rejected))
-    assertResult(2L)(
+    assertResult(6L)(counter(result, JobNames.Extract, DblpCounters.Accepted))
+    assertResult(0L)(counter(result, JobNames.Extract, DblpCounters.Rejected))
+    assertResult(0L)(
       counter(result, JobNames.Extract, DblpCounters.reject(RejectReason.UnsupportedRecordType))
     )
-    assertResult(8L)(counter(result, JobNames.Extract, DblpCounters.Mentions))
+    assertResult(2L)(counter(result, JobNames.Extract, DblpCounters.recordType("article")))
+    assertResult(12L)(counter(result, JobNames.Extract, DblpCounters.Mentions))
     assertResult(0L)(counter(result, JobNames.Extract, DblpCounters.DoiPopulated))
-    assertResult(5L)(counter(result, JobNames.Pairs, DblpCounters.EmittedPair))
-    assertResult(2)(lines(result, JobNames.Extract, "rejects").size)
+    assertResult(7L)(counter(result, JobNames.Pairs, DblpCounters.EmittedPair))
+    assertResult(0)(lines(result, JobNames.Extract, "rejects").size)
   }
 
   test("every output line reads back through its contract, and holds no path") {
@@ -110,7 +112,7 @@ class PipelineJobsSpec extends AnyFunSuite {
     val team = PublicationTeam.read(lines(result, JobNames.Team, "teams").head).toOption.get
     assertResult(JobNames.Team)(team.provenance.producer)
     assertResult(run)(team.provenance.runId)
-    assertResult(Some("dblp-slice-v1"))(team.provenance.policyVersion)
+    assertResult(Some("dblp-slice-v2"))(team.provenance.policyVersion)
     assertResult(1)(team.provenance.sources.size)
     val pair =
       CoauthorPairCandidate.read(lines(result, JobNames.Pairs, "pairs").head).toOption.get
@@ -220,7 +222,7 @@ class PipelineJobsSpec extends AnyFunSuite {
 
   test("rejects reach the rejects output, sorted by their key, and count once") {
     val records = Vector(
-      """<article key="r/1"><title>T</title></article>""",
+      """<www key="r/1"><title>T</title></www>""",
       "<mystery/>",
       inproceedings("r/2", "<title>a &nope;</title>"),
       "<inproceedings><title>T</title></inproceedings>",
@@ -450,7 +452,7 @@ class PipelineJobsSpec extends AnyFunSuite {
       "entityTableDigest",
       "\"maxPairsTotal\":1000000",
       "text-normalization-v1",
-      "dblp-slice-v1",
+      "dblp-slice-v2",
       baseCommit,
       treeStatement
     ).foreach(expected => assert(manifest.contains(expected), expected))

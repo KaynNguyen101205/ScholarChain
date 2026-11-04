@@ -100,7 +100,7 @@ class RejectRecordSpec extends AnyFunSuite {
     val bytes = utf8(
       doc(
         Vector(
-          """<article key="a/1"><title>T</title></article>""",
+          """<www key="a/1"><title>T</title></www>""",
           "<mystery/>",
           """<inproceedings key="a/2"><title>a &amp;&nope;</title></inproceedings>""",
           """<inproceedings><title>T</title></inproceedings>""",
@@ -125,7 +125,7 @@ class RejectRecordSpec extends AnyFunSuite {
   }
 
   test("a reject's fields come from the record") {
-    val text = """<article key="a/1"><title>T</title></article>"""
+    val text = """<www key="a/1"><title>T</title></www>"""
     val all = outcomes(utf8("<dblp>" + text + "</dblp>"))
     val reject = firstReject(all)
     val tally = all.head.tally
@@ -139,7 +139,7 @@ class RejectRecordSpec extends AnyFunSuite {
     assertResult(text.length.toLong)(reject.byteLength)
     assertResult(IdHash.textHash(text))(reject.sha256)
     assertResult(text)(reject.excerpt)
-    assertResult(Some("article"))(reject.tag)
+    assertResult(Some("www"))(reject.tag)
     assertResult(Some("a/1"))(reject.key)
     assertResult(1L)(tally(DblpCounters.Input))
     assertResult(1L)(tally(DblpCounters.Rejected))

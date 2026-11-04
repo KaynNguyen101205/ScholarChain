@@ -72,31 +72,31 @@ class DblpSampleInputsSpec extends AnyFunSuite {
     assert(mentions.forall(_.homonymSuffix.isEmpty))
   }
 
-  test("the fixture gives 4 accepted, 2 UNSUPPORTED_RECORD_TYPE, 8 mentions, no DOI") {
+  test("the fixture gives 6 accepted, no reject, 12 mentions, no DOI (dblp-slice-v2)") {
     val bytes = repositoryBytes(fixturePath)
     val all = outcomes(bytes)
     val tally = totals(all)
     assertResult(6L)(tally(DblpCounters.Input))
-    assertResult(4L)(tally(DblpCounters.Accepted))
-    assertResult(2L)(tally(DblpCounters.Rejected))
-    assertResult(2L)(tally(DblpCounters.reject(RejectReason.UnsupportedRecordType)))
+    assertResult(6L)(tally(DblpCounters.Accepted))
+    assertResult(0L)(tally(DblpCounters.Rejected))
+    assertResult(0L)(tally(DblpCounters.reject(RejectReason.UnsupportedRecordType)))
     assertResult(2L)(tally(DblpCounters.recordType("article")))
     assertResult(4L)(tally(DblpCounters.recordType("inproceedings")))
-    assertResult(8L)(tally(DblpCounters.Mentions))
+    assertResult(12L)(tally(DblpCounters.Mentions))
     assertResult(0L)(tally(DblpCounters.DoiPopulated))
-    assertResult(4L)(tally(DblpCounters.DoiNotShaped))
+    assertResult(6L)(tally(DblpCounters.DoiNotShaped))
     assertAccounting(tally)
   }
 
-  test("the fixture's rejects name their record, offset and type") {
-    val rejects = outcomes(repositoryBytes(fixturePath)).collect { case RejectedRecord(reject, _) =>
-      reject
+  test("the fixture's two articles are accepted works with no venue, recordType article") {
+    val articles = outcomes(repositoryBytes(fixturePath)).collect {
+      case AcceptedRecord(work, venue, _) if work.recordType.contains("article") => (work, venue)
     }
-    assertResult(Vector(Some("fixture/synthetic/work-0002"), Some("fixture/synthetic/work-0005")))(
-      rejects.map(_.key)
+    assertResult(Vector("fixture/synthetic/work-0002", "fixture/synthetic/work-0005"))(
+      articles.map(_._1.sourceRecordId)
     )
-    assert(rejects.forall(_.tag.contains("article")), rejects)
-    assert(rejects.forall(_.offset > 0L), rejects)
+    assert(articles.forall { case (w, v) => w.venueId.isEmpty && v.isEmpty }, articles)
+    assertResult(Vector(2, 2))(articles.map(_._1.authors.size))
   }
 
   test("an unmapped child is counted on the fixture, not lost") {

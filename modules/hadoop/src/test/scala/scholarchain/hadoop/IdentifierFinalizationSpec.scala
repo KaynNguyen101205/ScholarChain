@@ -136,7 +136,10 @@ class IdentifierFinalizationSpec extends AnyFunSuite {
     assertResult(Vector(UpstreamRole.DblpExtract, UpstreamRole.SourceNormalize))(
       c.upstreams.map(_.role)
     )
-    assertResult(Vector("dblp-slice-v1", "openalex-slice-v1"))(c.upstreams.map(_.policyVersion))
+    // The DBLP label is the one the pre-scan observed in the upstream, here dblp-slice-v2.
+    assertResult(Vector("dblp-slice-v2", "openalex-slice-v1"))(c.upstreams.map(_.policyVersion))
+    val written = new String(Files.readAllBytes(r.runDir.resolve("run-manifest.json")), "UTF-8")
+    assert(written.contains("\"policyVersion\":\"dblp-slice-v2\""), written)
     assertResult(Vector("SYNTHETIC", "SYNTHETIC"))(c.upstreams.map(_.evidenceClass))
     assertResult(Vector(dblp.runId.value, openAlex.runId.value))(c.upstreams.map(_.runId))
     assertResult(0L)(c.emittedPairs)

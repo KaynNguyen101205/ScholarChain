@@ -234,7 +234,8 @@ class LocalRunSupervisorSpec extends AnyFunSuite {
     )
     assertResult(Some(0))(run.exitCode)
     assert(stdout.contains("outcome=SUCCEEDED"), stdout)
-    assert(stdout.contains("pair.budget=5"), stdout)
+    // dblp-slice-v2 accepts the fixture's two articles, so the pair budget is 7 (24 A-5).
+    assert(stdout.contains("pair.budget=7"), stdout)
     val runDir =
       LocalRunSupervisor.runDirOf(parsed.runRoot, parsed.snapshot, parsed.runId.value)
     assert(Files.isDirectory(runDir.resolve(DblpPipeline.JvmTmpDirName)))

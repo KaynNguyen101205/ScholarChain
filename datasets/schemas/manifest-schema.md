@@ -388,3 +388,24 @@ The exact response bytes of the one lookup are a `real_samples` entry. `check_or
 | `redistribution_review` | `DECIDED`, with evidence citing the human work order section 5 |
 
 Its terms basis is descriptive (`license_spdx: NOASSERTION`): the ORCID public client terms, with no caching or storage clause found.
+
+## Verbatim raw DBLP XML subset (Phase 4F, `sample_kind: VERBATIM_RAW_XML_RECORDS_SAMPLE`)
+
+**Validator support was added in step 1a. One entry of this kind is now registered:** `dblp-raw-verbatim-subset-v1` (one part, 40 records), registered in Phase 4F step 1b under order `docs/agent-runs/phase-04/phase-4f/10-dataset-order-1b.txt`, after code-reviewer approved the tools. Authority: `docs/agent-runs/phase-04/phase-4f/00-order.txt`, which approves H1 in `docs/agent-runs/phase-04/next-slice-4f/08-decisions-and-summary.md` section 1 (item 4: up to 40 verbatim records, at most 128 KiB in files of at most 64 KiB, plus the declarations file).
+
+The subset is exported by `datasets/scripts/export_dblp_raw_subset.py` from the raw-shape bundle of the one pass `scan_dblp_raw_shapes.py` (policy `dblp-raw-shape-pass-v1`). Each part file is one `real_samples` entry. Every entry names one shared `sidecar_path` (`dblp-raw-subset-v1.meta.json`) and one shared `declarations_path` (the tracked general-character-entity file made by `derive_dblp_declarations.py`, policy `dblp-dtd-declarations-v1`). The validator registers all three, so any other file under `datasets/samples/dblp-raw/` is `UNREGISTERED_SAMPLE_FILE`. It is judged like the prefix subset against the acquired `dblp-gzip` artifact (`REAL_SAMPLE_BEFORE_EXECUTION` otherwise). Functions `check_raw_sample`, `check_raw_sidecar`, `check_raw_part`, `check_raw_sample_totals`, `raw_declarations_problem` and `parse_raw_part`; tests `datasets/tests/test_raw_sample_validator.py`.
+
+| Rule | Code |
+|---|---|
+| `synthetic`, `representative`, `counts_as_real_linkage`, `counts_as_acquisition_traffic` boolean false; `source` `dblp`; `acquisition_mode` `BULK_EXTRACT`; `label` `REAL_DBLP_RAW_VERBATIM_SUBSET`; `provenance.policy_version` `dblp-raw-shape-pass-v1`; `provenance.stop_reason` a bounded stop (`COMPRESSED_BYTES_LIMIT`, `DECOMPRESSED_BYTES_LIMIT`, `EOF`) | `RAW_SAMPLE_MISLABELLED` |
+| A part lives under `datasets/samples/dblp-raw/`, and a file there has this kind | `RAW_SAMPLE_MISLABELLED` |
+| Digests `file_sha256`, `dtd_sha256`, `declarations_sha256`, `pass_measurement_sha256`, `bundle_sha256`, `part_sha256`, `sidecar_sha256`, `scanner_sha256`, `exporter_sha256` are 64 lowercase hex | `MALFORMED_INTEGRITY` |
+| `part_sha256`, `part_bytes`, `part_records`, `declarations_sha256`, `sidecar_sha256` equal the files | `FIXTURE_DRIFT` |
+| The declarations file is ASCII, at most 64 KiB, holds only comments and `<!ENTITY name "...">` declarations whose values are 1 to 16 code points of literal characters or character references, never `<`, `&` or a predefined name, and its header names the DTD SHA-256 and DOI `10.4230/dblp.xml.dtd.2023-06-28` | `RAW_DECLARATIONS_INVALID` |
+| A part begins with the dump's XML declaration, holds no DOCTYPE or entity declaration, ends with LF `</dblp>` LF, and parses with the declarations supplied as a foreign DTD (nothing else is resolved) | `RAW_SAMPLE_PARSE_ERROR` |
+| Each record sits at its sidecar `part_offset` with its `bytes`, followed by one LF, and its bytes hash to the sidecar `sha256` (which the pass computed from the decompressed dump) | `RAW_SAMPLE_NOT_VERBATIM` |
+| Each record has a known DBLP type and a non-fixture key | `SYNTHETIC_LABELLED_REAL` |
+| The sidecar (schema `dblp-raw-subset-meta-v1`) agrees with the provenance on source, DTD, declarations, pass, scanner, exporter, license and attribution, and lists this part | `PROVENANCE_DISAGREES_WITH_SIDECAR`, `BAD_SIDECAR` |
+| Across all parts: at most 40 records and 128 KiB; one shared sidecar and declarations file; the sidecar's parts equal the registered parts | `RAW_SAMPLE_OVER_CAP`, `RAW_SAMPLE_INCONSISTENT` |
+
+The hard caps are unchanged: every sample file at most 64 KiB (`SAMPLE_FILE_TOO_LARGE`) and the whole `datasets/samples/` tree at most 512 KiB (`SAMPLE_TOTAL_TOO_LARGE`). The kind-wide caps above sit inside them. The default validation never reads the ignored cache: the dump, bundle and measurement hashes are recorded for traceability, and verifying them needs the cache.

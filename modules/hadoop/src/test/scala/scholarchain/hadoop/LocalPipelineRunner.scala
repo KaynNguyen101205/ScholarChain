@@ -202,8 +202,9 @@ object LocalPipelineChild {
 /** A supervised local run. Usage, with the Test class path on `-cp`:
   *
   * `java -cp <path> scholarchain.hadoop.LocalPipelineRunner --input <file> --evidence-class
-  * REAL_RESERIALIZED|SYNTHETIC --snapshot <label> --base-commit <sha> --tree-statement <text>
-  * --run-root <under modules/hadoop/target> --log-dir <under modules/hadoop/target>`
+  * REAL_RESERIALIZED|SYNTHETIC|REAL_RAW_EXTRACT --snapshot <label> --base-commit <sha>
+  * --tree-statement <text> --run-root <under modules/hadoop/target> --log-dir <under
+  * modules/hadoop/target>`
   *
   * It prints the child's output and what the parent observed, then exits with the child's code. A
   * child ended by the process limit gives 7, and a termination that cannot be confirmed gives 8.

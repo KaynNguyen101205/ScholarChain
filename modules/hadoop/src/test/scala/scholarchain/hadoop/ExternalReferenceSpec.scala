@@ -125,7 +125,7 @@ class ExternalReferenceSpec extends AnyFunSuite {
   }
 
   test("a record-level DOCTYPE on an unsupported type is still FORBIDDEN_DOCTYPE") {
-    val reject = rejected(record("article", "a/1", """<!DOCTYPE x [<!ENTITY y "z">]>"""))
+    val reject = rejected(record("www", "a/1", """<!DOCTYPE x [<!ENTITY y "z">]>"""))
     assertResult(RejectReason.ForbiddenDoctype)(reject.reason)
     assertUntouched()
   }

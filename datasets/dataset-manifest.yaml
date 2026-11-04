@@ -117,7 +117,8 @@ synthetic_fixtures:
   - {id: capture-provenance, path: datasets/samples/fixtures/capture-provenance.synthetic.jsonl, source: multiple, classification: SYNTHETIC_FIXTURE, counts_as_real_linkage: false}
 
 # Real samples use classification REAL_SOURCE_SAMPLE with their own provenance (schema: datasets/schemas/manifest-schema.md).
-# Three are registered, in two kinds that are distinct from each other and from the synthetic fixtures above:
+# Five are registered, in four kinds that are distinct from each other and from the synthetic fixtures above. The ORCID sample
+# orcid-csv-lookup-2026-11-02-b1 (Phase 3I, LIVE_API_ORCID_CSV_LOOKUP_SAMPLE) is described with orcid_csv_lookups below; the others:
 #  - dblp-real-prefix-subset-v2 (Phase 3G attempt 2, BULK_EXTRACT): a 10-record subset exported from a bounded source-order prefix of
 #    the pinned DBLP dump. A DERIVED sample, not acquisition traffic, not representative, not a linkage yield. Work order:
 #    docs/agent-runs/phase-03/phase-3g-attempt2/00-work-order.txt.
@@ -126,6 +127,12 @@ synthetic_fixtures:
 #    not a bulk release, not DBLP-derived, no release or snapshot attribution, not representative, not a linkage yield; a DOI match is
 #    a source-record observation only. Work order: docs/agent-runs/phase-03/phase-3h-enrichment/09-work-order-3H-DATASET-2.txt
 #    (authority: 00-work-order.txt section 7). Rules: sample_kind LIVE_API_MINIMIZED_RECORDS_SAMPLE in manifest-schema.md.
+#  - Phase 4F addition, dblp-raw-verbatim-subset-v1 (step 1b, BULK_EXTRACT): 40 VERBATIM raw DBLP records in one part file, plus the
+#    tracked general-character-entity declarations file, exported from the raw-shape bundle of the ONE executed full-stream pass
+#    (policy dblp-raw-shape-pass-v1, stop EOF, WHOLE_STREAM counts). "first-in-stream-order, NOT representative", not acquisition
+#    traffic, not a linkage yield. The pass measurement, bundle and extract stay untracked in the ignored cache and are recorded in
+#    its provenance by path and SHA-256 only. Work order: docs/agent-runs/phase-04/phase-4f/10-dataset-order-1b.txt (authority:
+#    docs/agent-runs/phase-04/phase-4f/00-order.txt). Rules: sample_kind VERBATIM_RAW_XML_RECORDS_SAMPLE in manifest-schema.md.
 # The synthetic fixtures stay separate and keep counts_as_real_linkage false.
 real_samples:
   - sample_id: dblp-real-prefix-subset-v2
@@ -312,6 +319,109 @@ real_samples:
       evidence: {path: docs/agent-runs/phase-03/phase-3i-closure/00-work-order.txt, section: "5. One new ORCID lookup", observed_at: "2026-11-02", verification: HUMAN_WORK_ORDER}
       additional_evidence:
         - {path: docs/agent-runs/phase-03/phase-3i-closure/09-batch-hashes.sha256, section: "orcid-csv-2026-11-02-b1 batch hashes", observed_at: "2026-11-02", verification: RECORDED_GATE_EVIDENCE}
+
+  - sample_id: dblp-raw-verbatim-subset-v1
+    path: datasets/samples/dblp-raw/dblp-raw-subset-v1.part-01.xml
+    sidecar_path: datasets/samples/dblp-raw/dblp-raw-subset-v1.meta.json
+    declarations_path: datasets/samples/dblp-raw/dblp-2023-06-28.char-entities.dtd
+    source: dblp
+    classification: REAL_SOURCE_SAMPLE
+    sample_kind: VERBATIM_RAW_XML_RECORDS_SAMPLE
+    label: REAL_DBLP_RAW_VERBATIM_SUBSET
+    sample_label: "first-in-stream-order, NOT representative"
+    synthetic: false
+    representative: false
+    counts_as_real_linkage: false
+    counts_as_acquisition_traffic: false
+    acquisition_mode: BULK_EXTRACT
+    description: "Derived sample, Phase 4F step 1b: 40 VERBATIM raw DBLP records (incollection 7, article 6, data 5, inproceedings 5, book 4, proceedings 4, mastersthesis 3, phdthesis 3, www 3; no person record exists in the dump) in one part file, exported by the fixed rule of policy dblp-raw-shape-pass-v1 from the 73-record raw-shape bundle of the ONE executed full-stream pass. Each record is the exact decompressed byte sequence from the dump: no entity is expanded, no markup is stripped, nothing is re-serialized. Author names and orcid attributes are retained, as H1 item 4 authorizes. The part has no DOCTYPE; the general character entities are in the separate tracked declarations file named by declarations_path, derived once from the cached DTD dblp-2023-06-28.dtd. first-in-stream-order, NOT representative: it says nothing about full-corpus statistics, DOI coverage, or cross-source linkage yield."
+    provenance:
+      source_artifact_id: dblp-gzip
+      release: "2026-10-03"
+      release_id: "10.4230/dblp.xml.2026-10-03"
+      file_sha256: 20e45961bec5610dc07b8e932ccd27a2387534cfa12c92a24289fe873aebe969
+      dump_sha256_verified_by_pass: true
+      dtd_artifact_id: dblp-dtd-2023-06-28
+      dtd_doi: "10.4230/dblp.xml.dtd.2023-06-28"
+      dtd_sha256: 03ec35cb34a4227572a0e89da407b06b6e44a6cc23e19cabc3b49b702a5f897d
+      declarations_sha256: 07a01ab6dda1135d2d0f9bfb12ea80e878b8e0d858e018a992b4d5d70bb07ba7
+      declarations_bytes: 2704
+      declarations_policy_version: dblp-dtd-declarations-v1
+      declarations_policy_file_sha256: 444e702285153b60b321955abb6e3957825665ab8390dacb4a2ff75c00b91090
+      declarations_script_sha256: 6de42a8441941d840b79d0df5e6bda3b24f9396886fb6e604535e3d1e1fffffb
+      declarations_entities_included: 65
+      declarations_excluded_by_reason: {PARAMETER_ENTITY: 2, EXTERNAL_ENTITY: 0, UNPARSED_ENTITY: 0, PREDEFINED_NAME: 0, MARKUP_IN_VALUE: 0, NESTED_REFERENCE: 0, EMPTY_VALUE: 0, VALUE_TOO_LONG: 0, INVALID_CHARACTER: 0}
+      policy_version: dblp-raw-shape-pass-v1
+      policy_file_sha256: aa93d96845f1035bf7149339a07210015cecd5946f3066dfba849ea8050122e2
+      scanner_sha256: d2ec790866453ba2365d1554d1e843cbfc8df3d659f47c52bebead522ffb930e
+      exporter_sha256: 606a152477c51ad3b4f3dc160aff7c9ad1d7abdf5164acd966b3cbde08e44b2d
+      pass_outcome: PUBLISHED
+      stop_kind: BOUNDED
+      stop_reason: EOF
+      eof_reached: true
+      counts_scope: WHOLE_STREAM
+      counts_scope_detail: "WHOLE_STREAM: EOF was reached"
+      gzip_whole_stream_check: {performed: true, result: PASSED}
+      compressed_bytes_read: 1107081001
+      decompressed_bytes_read: 5349755924
+      elapsed_seconds: 231.473
+      elapsed_seconds_note: "The measurement's seconds.total: it covers run_stream only (dump SHA-256 verification, 1.369 s of it, and the scan), not the publication commit. From the attempt marker (16:07:19Z) to recorded_at_utc (16:11:33Z) is about 254 s."
+      completed_top_level_records: 12998506
+      counts_by_tag:
+        article: {records: 4465337, authored: 4433694, editor_only: 14, neither: 31629}
+        inproceedings: {records: 3980085, authored: 3974151, editor_only: 6, neither: 5928}
+        proceedings: {records: 65657, authored: 14, editor_only: 48673, neither: 16970}
+        book: {records: 21645, authored: 19091, editor_only: 2436, neither: 118}
+        incollection: {records: 71215, authored: 60368, editor_only: 0, neither: 10847}
+        phdthesis: {records: 157869, authored: 157867, editor_only: 0, neither: 2}
+        mastersthesis: {records: 27, authored: 27, editor_only: 0, neither: 0}
+        www: {records: 4208861, authored: 4206055, editor_only: 6, neither: 2800}
+        data: {records: 27810, authored: 25012, editor_only: 0, neither: 2798}
+      authored_article_with_journal_whole_stream: 4433692
+      attempt_marker_path: datasets/cache/derived/dblp/2026-10-03-raw-shape-pass-v1/dblp-raw-shape-pass-v1.attempt-started.json
+      attempt_marker_sha256: abd53a70dd8f34caa48d463946c3fb00d5ff02a43120734b4b67a25b9a97c040
+      pass_measurement_path: datasets/cache/derived/dblp/2026-10-03-raw-shape-pass-v1/dblp-raw-shape-pass-v1.measurement.json
+      pass_measurement_sha256: be5610a99b626e63dcc988b1fedfa17da6cfdb7136ad4f7bcd4db7ba0a3d23ce
+      pass_measurement_bytes: 9558
+      bundle_path: datasets/cache/derived/dblp/2026-10-03-raw-shape-pass-v1/dblp-raw-shape-pass-v1.sample.xml
+      bundle_sha256: 1ac11724fb2cd542d3a008e14f562a638824d6251fadf493fd610fa140db2ad2
+      bundle_bytes: 33444
+      bundle_records: 73
+      bundle_index_path: datasets/cache/derived/dblp/2026-10-03-raw-shape-pass-v1/dblp-raw-shape-pass-v1.sample-index.json
+      bundle_index_sha256: 3c2fc4c551f24cacf17b857dfdb64922a2e25e50fd71e510c2fd35b911454437
+      bundle_index_bytes: 42215
+      bundle_label: "first-in-stream-order, NOT representative"
+      extract_path: datasets/cache/derived/dblp/2026-10-03-raw-shape-pass-v1/dblp-raw-shape-pass-v1.extract.xml
+      extract_sha256: fd2db14c8f59d5e31202d9a2d86a04546eff583cdec178f82b65fa72bad64c58
+      extract_bytes: 34751165
+      extract_records: 70027
+      extract_label: "first-in-stream-order, NOT representative"
+      extract_per_type:
+        article: {records: 10000, extract_type_state: FULL_K_MAX, closed_by: NOT_CLOSED}
+        inproceedings: {records: 10000, extract_type_state: FULL_K_MAX, closed_by: NOT_CLOSED}
+        proceedings: {records: 10000, extract_type_state: FULL_K_MAX, closed_by: NOT_CLOSED}
+        book: {records: 10000, extract_type_state: FULL_K_MAX, closed_by: NOT_CLOSED}
+        incollection: {records: 10000, extract_type_state: FULL_K_MAX, closed_by: NOT_CLOSED}
+        phdthesis: {records: 10000, extract_type_state: FULL_K_MAX, closed_by: NOT_CLOSED}
+        mastersthesis: {records: 27, extract_type_state: OPEN, closed_by: NOT_CLOSED}
+        data: {records: 10000, extract_type_state: FULL_K_MAX, closed_by: NOT_CLOSED}
+      extract_per_type_note: "extract_type_state and closed_by transcribe the measurement's per-type status and closed_by; NOT_CLOSED stands for the measurement's null (no record closed the type's 12 MiB share). FULL_K_MAX means the type reached K_max 10,000; OPEN means the stream ended before K_max or the share filled."
+      extract_data_quota_note: "data is a PROVISIONAL quota type (H1 item 2, H2); its rejection stays provisional until the human confirms or revises H2."
+      part_sha256: 5a13aa9d6f497bae89e678d176ca6e90cec5072a7c149c6b3701de76731ef34d
+      part_bytes: 18792
+      part_records: 40
+      sidecar_sha256: 82d0ee5b660d79cc4dfda7acf1f353cef8523f97d82c12a040f15cebd83fb755
+      sidecar_bytes: 29333
+      license_spdx: CC0-1.0
+      attribution: "Metadata from dblp computer science bibliography (https://dblp.org), release 2026-10-03, DOI 10.4230/dblp.xml.2026-10-03. Attribution is not required by the license; a link is requested."
+      not_measured: "Representativeness (sample, bundle and extract are first in stream order); DOI coverage; cross-source linkage yield; researcher identity (an orcid attribute is a DBLP assertion, not an authenticated identity); J01, Hadoop and EMR acceptance of the declarations, parts and extract (checked only against a Python re-statement of the J01 EntityTable rules; J01 was not run); completeness of the policy's 15 shape rules (14 FOUND; multiline_title NOT_FOUND_IN_WHOLE_STREAM, so no G1 closure may name it); a license statement for the DTD file itself."
+    redistribution_review:
+      status: DECIDED
+      basis: "HUMAN WORK ORDER (Phase 4F, docs/agent-runs/phase-04/phase-4f/00-order.txt) approves H1 exactly as consolidated in docs/agent-runs/phase-04/next-slice-4f/08-decisions-and-summary.md section 1. H1 item 4 authorizes up to 40 verbatim raw DBLP records, including author names and orcid attributes, committed under datasets/samples/dblp-raw/, at most 128 KiB in files of at most 64 KiB, plus the declarations file; this exceeds the earlier human DBLP sample cap of 20 records and 64 KiB. Registered here: 40 records, 18,792 part bytes in one file, plus the 2,704-byte declarations file and the 29,333-byte sidecar (the sidecar is outside the 128 KiB record total, as for dblp-real, review 06 finding 8). DBLP CC0 per the dblp_licensing_review record (a supplied summary, not a legal conclusion). Other unresolved DBLP license questions stay in datasets/LICENSES.md. The DTD file's own license statement has not been read. That question is open and non-blocking, and it is recorded in three places: line 4 of the declarations file's header, this entry's provenance.not_measured, and the DTD license note in the DBLP section of datasets/LICENSES.md. This registration is evidence acquisition; it accepts neither 4F nor Phase 4, and it changes no readiness decision."
+      evidence: {path: docs/agent-runs/phase-04/phase-4f/00-order.txt, section: "PHASE 4F STEPS 0, 1a, 1b AUTHORIZATION (approve H1 and H2 as in 08 section 1)", observed_at: "2026-11-04", verification: HUMAN_WORK_ORDER}
+      additional_evidence:
+        - {path: docs/agent-runs/phase-04/next-slice-4f/08-decisions-and-summary.md, section: "1. Decision texts (H1 item 4, Git retention)", observed_at: "2026-11-04", verification: RECORDED_GATE_EVIDENCE}
+        - {path: docs/agent-runs/phase-04/phase-4f/09-code-reviewer-1a-report-2.md, section: "4F step 1a gate: code-reviewer delta re-review (APPROVE)", observed_at: "2026-11-04", verification: RECORDED_GATE_EVIDENCE}
 
 # Phase 3H API pilot (work order docs/agent-runs/phase-03/phase-3h-enrichment/00-work-order.txt): ONE bounded LIVE_API batch,
 # recorded separately from every bulk release, from the consumed DBLP order, and from stage.authorized_limits. Its responses are

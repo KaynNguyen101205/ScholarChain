@@ -1,0 +1,3025 @@
+{
+ "generator": "tests/adversarial/hadoop/tools/expected_dblp_types.py",
+ "command": "python3 -I -B tests/adversarial/hadoop/tools/expected_dblp_types.py",
+ "workOrder": "4F-T1",
+ "authority": "phase-4f 20 T1 cases; 22 s3 as amended by 24 and 26; 21 H1/H8; JOBS.md",
+ "evidenceClass": "SYNTHETIC",
+ "notEvidence": "synthetic input is never evidence of an upstream shape (JOBS.md); nothing here counts toward G1",
+ "inputs": {
+  "document": {
+   "path": "tests/adversarial/hadoop/src/test/resources/dblp-types/adversarial-types.synthetic.xml",
+   "bytes": 8272,
+   "sha256": "sha256:1fe32555c34cc61c741137f9c004cac522165d482cfffd5a183bff63523ddefd"
+  },
+  "declarations": {
+   "path": "datasets/samples/dblp-raw/dblp-2023-06-28.char-entities.dtd",
+   "bytes": 2704,
+   "sha256": "sha256:07a01ab6dda1135d2d0f9bfb12ea80e878b8e0d858e018a992b4d5d70bb07ba7"
+  },
+  "runParameters": "--declarations datasets/samples/dblp-raw/dblp-2023-06-28.char-entities.dtd; design bounds (teamReportThreshold 100); any snapshot and run ID"
+ },
+ "policyVersion": "dblp-slice-v2",
+ "interpretations": [
+  "R1 (22 s3): accepted article, inproceedings, proceedings, book, incollection, phdthesis, mastersthesis; www, person and data are UNSUPPORTED_RECORD_TYPE rejects, never parsed, so they add to no LINK, assembly or new counter; RECORD_TYPE_<tag> counts every listed tag",
+  "venue source (22 s3, 21 H1/Q7): article journal -> journal ID, venueType journal; inproceedings, incollection, proceedings booktitle -> booktitle ID, venueType null; book, phdthesis, mastersthesis none. MULTIPLE_VENUES compares the source element's raw exact text (Q5); a blank single source value is SCHEMA_FAILURE (21 H1)",
+  "journal ID: scv1: + first 32 hex of SHA-256 over IdHash fields scholarchain.venue-journal, v1, DBLP, folded name; booktitle ID: the same with scholarchain.venue; mention ID mnt1 over workId, position, rawName; workId dblp:<key>",
+  "UNMAPPED_CHILD_ELEMENT counts direct children of the record (depth 2) other than author, title, year, ee, url and the type's venue source element; editor, school, publisher, series, crossref, rel and a non-source journal or booktitle are counted there and also in their own 'of which' counter (22 s3, Q1-Q4); markup nested in a title is title text (A-12 'mapped'), not a child element",
+  "UNMAPPED_ATTRIBUTE counts every attribute on the record element and on its direct children, except key on the record and orcid on an author (phase-4b2 addendum item 15, Q2, Q3)",
+  "UNMAPPED_RECORD_TEXT counts non-whitespace text runs directly in the record element; the whitespace between children is not a run (the baseline fixture run, indented, has no such counter)",
+  "the assembly counters (MENTIONS to SOURCE_URL_EXACT_DUPLICATE) and the eight new counters count accepted records only; LINK_VALUES_* count every ee and url value of every parsed record of an accepted type, accepted or not",
+  "title is the exact concatenated character data of the single distinct title (nested markup concatenated with no separator); rawName is the exact author text; normalizedTitle and normalizedName are text-normalization-v1 folded; homonymSuffix is always null (R2)",
+  "year: four ASCII digits; no tracked or synthetic year lies near the contract bounds, so the exact bounds do not affect any value here",
+  "doi by R3: lexicalDoi on each ee and url value, distinct normalized shaped values; exactly one and a token -> populated",
+  "a SCHEMA_FAILURE reject adds 1 to REJECT_SCHEMA_FAILURE and 1 to ScholarChainIngest SCHEMA_FAILURE, as a MISSING_KEY reject adds to both MISSING_KEY counters (phase-4b2 s10)",
+  "only direct author children become authors (C1 of 17, 22 s3): an author inside an editor, a nested record-type element or any other child never becomes a mention",
+  "zero-author works, editor-only or not, are accepted works, reported separately and never counted toward the 100,000-work minimum (22 s3)",
+  "a record-type tag nested in a record with a different name is an ordinary unmapped direct child; only a nested child with the record's own name ends the record early (JOBS.md TOP_LEVEL_TEXT), which the refusal document exercises",
+  "the excerpt of every rejected record here is plain ASCII within its first 256 bytes, so 21 Q11's unverified multibyte-cut behaviour is not exercised"
+ ],
+ "openQuestions": [
+  {
+   "id": "OQ-T1-2",
+   "question": "Does UNMAPPED_CHILD_ELEMENT count elements nested inside an unmapped direct child (here inproceedings/author, inproceedings/title inside record adv4f/article/nested-type-tag)? 22 s3 and 21 Q9 fix that only direct children become author, title or venue; neither says whether deeper elements are counted. Every other value here is independent of the answer."
+  },
+  {
+   "id": "OQ-T1-3",
+   "question": "For the refusal document, the frozen text fixes the outcome (REFUSED, exit 2, FRAMING_FAILED TOP_LEVEL_TEXT, no job) but not the refusalOffset or the detail text; those are not asserted."
+  }
+ ],
+ "records": [
+  {
+   "key": "adv4f/proc/editor-only",
+   "tag": "proceedings",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:adv4f/proc/editor-only",
+   "recordType": "proceedings",
+   "title": "Proceedings Edited Only.",
+   "normalizedTitle": "proceedings edited only.",
+   "year": 2020,
+   "authors": [],
+   "editorCount": 2,
+   "zeroAuthor": true,
+   "editorOnly": true,
+   "venue": {
+    "sourceElement": "booktitle",
+    "name": "Editor Only Proceedings",
+    "normalizedName": "editor only proceedings",
+    "venueId": "scv1:9ddbaadb494df3616e2ea96a99156173",
+    "venueType": null
+   },
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [],
+   "linkValues": {
+    "inspected": 0,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "editor",
+    "editor",
+    "publisher",
+    "series"
+   ],
+   "unmappedAttributes": [
+    "mdate",
+    "editor@orcid",
+    "series@href"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 0,
+   "pairs": 0,
+   "frame": {
+    "offset": 416,
+    "byteLength": 375,
+    "sha256": "sha256:1d6c8e311e029eda849fa4529d18051d6c1050446bcd7826b14875feaf70be38"
+   },
+   "index": 0,
+   "case": "editor-only proceedings with a booktitle venue; editor orcid and series href unmapped"
+  },
+  {
+   "key": "adv4f/article/journal-and-booktitle",
+   "tag": "article",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:adv4f/article/journal-and-booktitle",
+   "recordType": "article",
+   "title": "Journal Wins Over Booktitle.",
+   "normalizedTitle": "journal wins over booktitle.",
+   "year": 2021,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Ann Alpha",
+     "normalizedName": "ann alpha",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:8251c85c512641d746cfc24d6a3196cf"
+    },
+    {
+     "position": 1,
+     "rawName": "Ben Beta",
+     "normalizedName": "ben beta",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:e24e964b1a9a73198519c0ca927ddce4"
+    }
+   ],
+   "editorCount": 1,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "journal",
+    "name": "Journal of Adversarial Types",
+    "normalizedName": "journal of adversarial types",
+    "venueId": "scv1:2446acb5ca880adac6909934efbab488",
+    "venueType": "journal"
+   },
+   "nonSourceVenueElements": [
+    "booktitle"
+   ],
+   "doi": "10.4242/jandb.1",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.4242/JandB.1"
+   ],
+   "linkValues": {
+    "inspected": 1,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "editor",
+    "booktitle"
+   ],
+   "unmappedAttributes": [],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 2,
+   "pairs": 1,
+   "frame": {
+    "offset": 792,
+    "byteLength": 339,
+    "sha256": "sha256:6322301e9d74afcdcb249e17bef8b189952227d428f0d423fa4c4a8813510d8c"
+   },
+   "index": 1,
+   "case": "article with journal and booktitle (booktitle not the source), and an editor who is not an author"
+  },
+  {
+   "key": "adv4f/article/two-journals-differ",
+   "tag": "article",
+   "decision": "REJECTED",
+   "rejectReason": "MULTIPLE_VENUES",
+   "parsed": true,
+   "linkValues": {
+    "inspected": 1,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "reject": {
+    "offsetBasis": "FILE_BYTE",
+    "offset": 1132,
+    "byteLength": 211,
+    "sha256": "sha256:96ede71f0a6a82c03210b22ba427e0b5eb363b88538918175fc1e0eb38a860e9",
+    "excerpt": "<article key=\"adv4f/article/two-journals-differ\"><author>Cy Gamma</author><title>Two Journals.</title><journal>Twin Journal</journal><journal>twin journal</journal><ee>https://doi.org/10.4242/twin</ee></article>"
+   },
+   "index": 2,
+   "case": "two journals with different raw text (case only): MULTIPLE_VENUES; still parsed, so its one ee is inspected"
+  },
+  {
+   "key": "adv4f/article/two-journals-same",
+   "tag": "article",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:adv4f/article/two-journals-same",
+   "recordType": "article",
+   "title": "Echo.",
+   "normalizedTitle": "echo.",
+   "year": null,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Di Delta",
+     "normalizedName": "di delta",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:8775d383e2c94219df086eb2487fd1e6"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "journal",
+    "name": "Echo Journal",
+    "normalizedName": "echo journal",
+    "venueId": "scv1:26bb239463c4c71cd23d56843170063f",
+    "venueType": "journal"
+   },
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [],
+   "linkValues": {
+    "inspected": 0,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [],
+   "unmappedAttributes": [],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 1344,
+    "byteLength": 164,
+    "sha256": "sha256:ebd67074146019b60b42f65df2c9a2f1c747f17904278b23b9ac5c8ec137c851"
+   },
+   "index": 3,
+   "case": "two journals with equal raw text: accepted, one venue"
+  },
+  {
+   "key": "adv4f/article/nested-markup",
+   "tag": "article",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:adv4f/article/nested-markup",
+   "recordType": "article",
+   "title": "A Nested H2O and 2k Title.",
+   "normalizedTitle": "a nested h2o and 2k title.",
+   "year": 2019,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Eve Epsilon",
+     "normalizedName": "eve epsilon",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:2f98185a31889ae1a67d6865e5f30f87"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "journal",
+    "name": "Markup Letters",
+    "normalizedName": "markup letters",
+    "venueId": "scv1:f511a263a3b4e2345275158ae6665474",
+    "venueType": "journal"
+   },
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [],
+   "linkValues": {
+    "inspected": 0,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [],
+   "unmappedAttributes": [],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 1509,
+    "byteLength": 217,
+    "sha256": "sha256:281b557776ad88ee184000bc37301a1afbbc8b9eb878ae931e22b8c5ae3ef333"
+   },
+   "index": 4,
+   "case": "nested title markup i, sub, sup, tt"
+  },
+  {
+   "key": "adv4f/article/entities",
+   "tag": "article",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:adv4f/article/entities",
+   "recordType": "article",
+   "title": "Fl\u00e4che & <Ma\u00df> \u2026 \u0130stanbul \u4e2d",
+   "normalizedTitle": "fl\u00e4che & <ma\u00df> \u2026 i\u0307stanbul \u4e2d",
+   "year": 2018,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Bodo M\u00f6ller",
+     "normalizedName": "bodo m\u00f6ller",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:7da4eb561b462c40788e7d939b166e72"
+    },
+    {
+     "position": 1,
+     "rawName": "Jos\u00e9 N\u00fa\u00f1ez",
+     "normalizedName": "jos\u00e9 n\u00fa\u00f1ez",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:f367dc3e2c12122950a0c92a9ed14c96"
+    },
+    {
+     "position": 2,
+     "rawName": "Jose\u0301 Decomposed",
+     "normalizedName": "jos\u00e9 decomposed",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:07de3678bc0380e140f8ebec29331765"
+    },
+    {
+     "position": 3,
+     "rawName": "\u674e \u5c0f\u9f8d",
+     "normalizedName": "\u674e \u5c0f\u9f8d",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:614d3312c1a165fdba055c6cc6f047b6"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "journal",
+    "name": "Revue G\u00e9n\u00e9rale",
+    "normalizedName": "revue g\u00e9n\u00e9rale",
+    "venueId": "scv1:def2aa6337098fd71d16886cf0b3217c",
+    "venueType": "journal"
+   },
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [],
+   "linkValues": {
+    "inspected": 0,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [],
+   "unmappedAttributes": [],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 4,
+   "pairs": 6,
+   "frame": {
+    "offset": 1727,
+    "byteLength": 331,
+    "sha256": "sha256:b065e87110e50a96ff9e7cae00e41fd671f7ad3068fb2a43a0fa7f577759257a"
+   },
+   "index": 5,
+   "case": "entities from the tracked declarations, a numeric reference, predefined entities, a decomposed name and non-Latin-1 text"
+  },
+  {
+   "key": "adv4f/article/nested-type-tag",
+   "tag": "article",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:adv4f/article/nested-type-tag",
+   "recordType": "article",
+   "title": "Outer Record.",
+   "normalizedTitle": "outer record.",
+   "year": null,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Outer Author",
+     "normalizedName": "outer author",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:3b2ea63f70b98d509d41911021e6bb09"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "journal",
+    "name": "Outer Journal",
+    "normalizedName": "outer journal",
+    "venueId": "scv1:c7c4e92f531d34c21b6af6a4e9bb37f0",
+    "venueType": "journal"
+   },
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [],
+   "linkValues": {
+    "inspected": 0,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "inproceedings"
+   ],
+   "unmappedAttributes": [
+    "inproceedings@key"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 2059,
+    "byteLength": 257,
+    "sha256": "sha256:8169d03c90e83cc71654308487ecf35fe372d5a85b53f5197b079e1d0cbe7437"
+   },
+   "index": 6,
+   "case": "a record-type tag nested inside another record: an unmapped child; its author is not an author (C1); its key is an unmapped attribute"
+  },
+  {
+   "key": "adv4f/www/home",
+   "tag": "www",
+   "decision": "REJECTED",
+   "rejectReason": "UNSUPPORTED_RECORD_TYPE",
+   "parsed": false,
+   "linkValues": null,
+   "reject": {
+    "offsetBasis": "FILE_BYTE",
+    "offset": 2317,
+    "byteLength": 121,
+    "sha256": "sha256:c648f6e19503e6e75e7f83d7e80af02e3b5958f80e967bf51bb0972b5ff77dcc",
+    "excerpt": "<www key=\"adv4f/www/home\"><author>Wanda Web</author><title>Home Page</title><url>https://example.invalid/home</url></www>"
+   },
+   "index": 7,
+   "case": "www record: rejected, not parsed"
+  },
+  {
+   "key": "adv4f/person/p1",
+   "tag": "person",
+   "decision": "REJECTED",
+   "rejectReason": "UNSUPPORTED_RECORD_TYPE",
+   "parsed": false,
+   "linkValues": null,
+   "reject": {
+    "offsetBasis": "FILE_BYTE",
+    "offset": 2439,
+    "byteLength": 66,
+    "sha256": "sha256:93507eb39d26d734b1a7aa1cfc015e485266e4ac49c7f07adbfc9aa96eab5d61",
+    "excerpt": "<person key=\"adv4f/person/p1\"><author>Pat Person</author></person>"
+   },
+   "index": 8,
+   "case": "person record: rejected, not parsed"
+  },
+  {
+   "key": "adv4f/data/d1",
+   "tag": "data",
+   "decision": "REJECTED",
+   "rejectReason": "UNSUPPORTED_RECORD_TYPE",
+   "parsed": false,
+   "linkValues": null,
+   "reject": {
+    "offsetBasis": "FILE_BYTE",
+    "offset": 2506,
+    "byteLength": 147,
+    "sha256": "sha256:e6caf792c72831db4a0bbc451fd6d704d4769eb4d121525c4d844e981f49ad31",
+    "excerpt": "<data key=\"adv4f/data/d1\"><author>Dana Data</author><title>A Dataset.</title><rel type=\"versionOf\" uri=\"https://doi.org/10.4242/d0\">v0</rel></data>"
+   },
+   "index": 9,
+   "case": "data record with rel: rejected, not parsed, so REL_ELEMENTS does not count it"
+  },
+  {
+   "key": "adv4f/article/shared-name-journal",
+   "tag": "article",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:adv4f/article/shared-name-journal",
+   "recordType": "article",
+   "title": "Shared Name As Journal.",
+   "normalizedTitle": "shared name as journal.",
+   "year": null,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Sam Shared",
+     "normalizedName": "sam shared",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:694832feb0bb982e04673f5e3aacc0a9"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "journal",
+    "name": "Shared Name Venue",
+    "normalizedName": "shared name venue",
+    "venueId": "scv1:599b30e8fa858ac66076862f3dde6fd4",
+    "venueType": "journal"
+   },
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [],
+   "linkValues": {
+    "inspected": 0,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [],
+   "unmappedAttributes": [],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 2654,
+    "byteLength": 160,
+    "sha256": "sha256:0a859066c6ac53eebfc1c0231d26f60cb13429549befc649d85e5845742c6127"
+   },
+   "index": 10,
+   "case": "a journal and a booktitle with the same folded name (1 of 2): journal namespace"
+  },
+  {
+   "key": "adv4f/inproc/shared-name-booktitle",
+   "tag": "inproceedings",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:adv4f/inproc/shared-name-booktitle",
+   "recordType": "inproceedings",
+   "title": "Shared Name As Booktitle.",
+   "normalizedTitle": "shared name as booktitle.",
+   "year": null,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Sam Shared",
+     "normalizedName": "sam shared",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:1b9a2160fbabef0b3075d4df1b88039f"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "booktitle",
+    "name": "shared name venue",
+    "normalizedName": "shared name venue",
+    "venueId": "scv1:1a74fd8a2074332d761e10491c26cc5b",
+    "venueType": null
+   },
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [],
+   "linkValues": {
+    "inspected": 0,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [],
+   "unmappedAttributes": [],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 2815,
+    "byteLength": 179,
+    "sha256": "sha256:0d62734e2492361370a19f6061bdfef7e80c154fd4747f6a0b4648dace59a6b2"
+   },
+   "index": 11,
+   "case": "a journal and a booktitle with the same folded name (2 of 2): booktitle namespace"
+  },
+  {
+   "key": "adv4f/phd/school",
+   "tag": "phdthesis",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:adv4f/phd/school",
+   "recordType": "phdthesis",
+   "title": "A Thesis With A School.",
+   "normalizedTitle": "a thesis with a school.",
+   "year": 2017,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Phil Doctor",
+     "normalizedName": "phil doctor",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:29384c12637a63c7410113ada336ed7a"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": null,
+   "nonSourceVenueElements": [],
+   "doi": "10.4242/thesis",
+   "doiOutcome": "DOI_POPULATED",
+   "sourceUrls": [
+    "https://doi.org/10.4242/thesis"
+   ],
+   "linkValues": {
+    "inspected": 1,
+    "doiShaped": 1,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "school",
+    "publisher",
+    "series"
+   ],
+   "unmappedAttributes": [
+    "series@href"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 2995,
+    "byteLength": 306,
+    "sha256": "sha256:37556b6fff5e39dc37c91c6caf416fc553bd057ad18d1f6391c1b4d5a63e5f5a"
+   },
+   "index": 12,
+   "case": "phdthesis with school, publisher and series; no venue"
+  },
+  {
+   "key": "adv4f/dblpnote/zero-author",
+   "tag": "article",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:adv4f/dblpnote/zero-author",
+   "recordType": "article",
+   "title": "(was never published)",
+   "normalizedTitle": "(was never published)",
+   "year": null,
+   "authors": [],
+   "editorCount": 0,
+   "zeroAuthor": true,
+   "editorOnly": false,
+   "venue": null,
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [],
+   "linkValues": {
+    "inspected": 0,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [],
+   "unmappedAttributes": [
+    "mdate",
+    "publtype"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 0,
+   "pairs": 0,
+   "frame": {
+    "offset": 3302,
+    "byteLength": 127,
+    "sha256": "sha256:36c7684f80b90762d93bb4d2ff88224e589f7364410f7d974f4337b2e9c8b461"
+   },
+   "index": 13,
+   "case": "zero-author article, dblpnote shape: accepted, no venue, not editor-only"
+  },
+  {
+   "key": "adv4f/article/hundred-and-one",
+   "tag": "article",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:adv4f/article/hundred-and-one",
+   "recordType": "article",
+   "title": "One Hundred And One Authors.",
+   "normalizedTitle": "one hundred and one authors.",
+   "year": 2016,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Crowd Member 001",
+     "normalizedName": "crowd member 001",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:4de411cd216266b919919c607ba264c3"
+    },
+    {
+     "position": 1,
+     "rawName": "Crowd Member 002",
+     "normalizedName": "crowd member 002",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:f0c8315cd13ec5b2a3c637c6df21ce82"
+    },
+    {
+     "position": 2,
+     "rawName": "Crowd Member 003",
+     "normalizedName": "crowd member 003",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:dba11580382baa87e7d679ee803341fc"
+    },
+    {
+     "position": 3,
+     "rawName": "Crowd Member 004",
+     "normalizedName": "crowd member 004",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:68cb18222ca35b58af7f4ebb7133cf8c"
+    },
+    {
+     "position": 4,
+     "rawName": "Crowd Member 005",
+     "normalizedName": "crowd member 005",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:13bcffbd53a93f2de5a7bdfc9645d8b1"
+    },
+    {
+     "position": 5,
+     "rawName": "Crowd Member 006",
+     "normalizedName": "crowd member 006",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:ec3886015f7e0b5df57ec650bf55af81"
+    },
+    {
+     "position": 6,
+     "rawName": "Crowd Member 007",
+     "normalizedName": "crowd member 007",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:32a62d4b7bc22bf130a309448c0ce05d"
+    },
+    {
+     "position": 7,
+     "rawName": "Crowd Member 008",
+     "normalizedName": "crowd member 008",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:c477526e4917f708cdfd99a43d735675"
+    },
+    {
+     "position": 8,
+     "rawName": "Crowd Member 009",
+     "normalizedName": "crowd member 009",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:3f2191319c57ee7557e3049058c678f8"
+    },
+    {
+     "position": 9,
+     "rawName": "Crowd Member 010",
+     "normalizedName": "crowd member 010",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:8210dd92b97aa472fce4119aacd50f43"
+    },
+    {
+     "position": 10,
+     "rawName": "Crowd Member 011",
+     "normalizedName": "crowd member 011",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:e770de5a5e021e7152c84d4adfecd3c6"
+    },
+    {
+     "position": 11,
+     "rawName": "Crowd Member 012",
+     "normalizedName": "crowd member 012",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:41208d10e22e59f71e9c4e193a3572fb"
+    },
+    {
+     "position": 12,
+     "rawName": "Crowd Member 013",
+     "normalizedName": "crowd member 013",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:7bdebc6dc00b18b7e43099934b9aa56b"
+    },
+    {
+     "position": 13,
+     "rawName": "Crowd Member 014",
+     "normalizedName": "crowd member 014",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:9645e6280c20fd9e1bc7fc87f6d7af35"
+    },
+    {
+     "position": 14,
+     "rawName": "Crowd Member 015",
+     "normalizedName": "crowd member 015",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:f196b781585c643630552caa907f89ab"
+    },
+    {
+     "position": 15,
+     "rawName": "Crowd Member 016",
+     "normalizedName": "crowd member 016",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:2b69c9fce6148bbfdd8f6c51ecf9baf1"
+    },
+    {
+     "position": 16,
+     "rawName": "Crowd Member 017",
+     "normalizedName": "crowd member 017",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:5d37a8d18d8437d03ce02dccc4f473b6"
+    },
+    {
+     "position": 17,
+     "rawName": "Crowd Member 018",
+     "normalizedName": "crowd member 018",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:8c8a3891b17d2df4eb1918967dbe78f4"
+    },
+    {
+     "position": 18,
+     "rawName": "Crowd Member 019",
+     "normalizedName": "crowd member 019",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:d283b9422ece8725e16ab9a6508e214f"
+    },
+    {
+     "position": 19,
+     "rawName": "Crowd Member 020",
+     "normalizedName": "crowd member 020",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:65f7f85b86c75c180f98e669578145a0"
+    },
+    {
+     "position": 20,
+     "rawName": "Crowd Member 021",
+     "normalizedName": "crowd member 021",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:7ce4caf3d89651b8130d5adec6731830"
+    },
+    {
+     "position": 21,
+     "rawName": "Crowd Member 022",
+     "normalizedName": "crowd member 022",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:a4e914158b60d0173b8b533dedc0ceb3"
+    },
+    {
+     "position": 22,
+     "rawName": "Crowd Member 023",
+     "normalizedName": "crowd member 023",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:a37a2dc68462ee2fbd68977cee4f9ffd"
+    },
+    {
+     "position": 23,
+     "rawName": "Crowd Member 024",
+     "normalizedName": "crowd member 024",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:db89ba59580ef4ada46e8cbf128943fb"
+    },
+    {
+     "position": 24,
+     "rawName": "Crowd Member 025",
+     "normalizedName": "crowd member 025",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:7b76439dfec320f1a9adfec56b624cda"
+    },
+    {
+     "position": 25,
+     "rawName": "Crowd Member 026",
+     "normalizedName": "crowd member 026",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:59093185149e4ab8b4d167b7e4e731f1"
+    },
+    {
+     "position": 26,
+     "rawName": "Crowd Member 027",
+     "normalizedName": "crowd member 027",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:74dd167ea295a1e84eb2b396a4619189"
+    },
+    {
+     "position": 27,
+     "rawName": "Crowd Member 028",
+     "normalizedName": "crowd member 028",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:ae46bef587e2ae697c93ced1a6db0174"
+    },
+    {
+     "position": 28,
+     "rawName": "Crowd Member 029",
+     "normalizedName": "crowd member 029",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:0922954aeece69df1d1a1aa9e2526827"
+    },
+    {
+     "position": 29,
+     "rawName": "Crowd Member 030",
+     "normalizedName": "crowd member 030",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:0a1fb3f90b1b7448d817af99ee792818"
+    },
+    {
+     "position": 30,
+     "rawName": "Crowd Member 031",
+     "normalizedName": "crowd member 031",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:a55ad1a597d62bcd00999e0504108c71"
+    },
+    {
+     "position": 31,
+     "rawName": "Crowd Member 032",
+     "normalizedName": "crowd member 032",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:45d38c2417919731b35498fb8c888abb"
+    },
+    {
+     "position": 32,
+     "rawName": "Crowd Member 033",
+     "normalizedName": "crowd member 033",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:4831983cd9265c305301a2f133cf1d1f"
+    },
+    {
+     "position": 33,
+     "rawName": "Crowd Member 034",
+     "normalizedName": "crowd member 034",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:92b2035ef540a01d3382179ad53fac8a"
+    },
+    {
+     "position": 34,
+     "rawName": "Crowd Member 035",
+     "normalizedName": "crowd member 035",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:50120968226b58317654ed7e5e98a546"
+    },
+    {
+     "position": 35,
+     "rawName": "Crowd Member 036",
+     "normalizedName": "crowd member 036",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:b821452a80147e2e09bedb2faa86a99e"
+    },
+    {
+     "position": 36,
+     "rawName": "Crowd Member 037",
+     "normalizedName": "crowd member 037",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:79c8ef3201af61d8b61023953fe53f16"
+    },
+    {
+     "position": 37,
+     "rawName": "Crowd Member 038",
+     "normalizedName": "crowd member 038",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:06bc82860f0eca1345eba3af77253259"
+    },
+    {
+     "position": 38,
+     "rawName": "Crowd Member 039",
+     "normalizedName": "crowd member 039",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:509dc86513d9e464c4c033aa6edc74cb"
+    },
+    {
+     "position": 39,
+     "rawName": "Crowd Member 040",
+     "normalizedName": "crowd member 040",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:3486dc2a257b97f93b666daa6985ca8e"
+    },
+    {
+     "position": 40,
+     "rawName": "Crowd Member 041",
+     "normalizedName": "crowd member 041",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:17c5c1f8380fbf2993641411f9ff7e7c"
+    },
+    {
+     "position": 41,
+     "rawName": "Crowd Member 042",
+     "normalizedName": "crowd member 042",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:75152244322a39afea803521f8734e05"
+    },
+    {
+     "position": 42,
+     "rawName": "Crowd Member 043",
+     "normalizedName": "crowd member 043",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:fb5aed303f3dafd42ae8088615ffe3c3"
+    },
+    {
+     "position": 43,
+     "rawName": "Crowd Member 044",
+     "normalizedName": "crowd member 044",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:70dd07227de223250d342b74095cf209"
+    },
+    {
+     "position": 44,
+     "rawName": "Crowd Member 045",
+     "normalizedName": "crowd member 045",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:f01ee0e887de311faebb5e60e4860dd9"
+    },
+    {
+     "position": 45,
+     "rawName": "Crowd Member 046",
+     "normalizedName": "crowd member 046",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:f1acac80c5e4002ccba9092273009375"
+    },
+    {
+     "position": 46,
+     "rawName": "Crowd Member 047",
+     "normalizedName": "crowd member 047",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:67db919fec85685702f16d98aa5ba551"
+    },
+    {
+     "position": 47,
+     "rawName": "Crowd Member 048",
+     "normalizedName": "crowd member 048",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:edc935e94507b373fcfc02cf97210544"
+    },
+    {
+     "position": 48,
+     "rawName": "Crowd Member 049",
+     "normalizedName": "crowd member 049",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:f6cd209281ac1d40f379a70edb639e0f"
+    },
+    {
+     "position": 49,
+     "rawName": "Crowd Member 050",
+     "normalizedName": "crowd member 050",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:b925d47b9a922b4f7dd68a3dee30005e"
+    },
+    {
+     "position": 50,
+     "rawName": "Crowd Member 051",
+     "normalizedName": "crowd member 051",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:03e2ad91e5afe79c3c90e4ec7ee4cb37"
+    },
+    {
+     "position": 51,
+     "rawName": "Crowd Member 052",
+     "normalizedName": "crowd member 052",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:3714c890b694bac637ab9c35a18b73ee"
+    },
+    {
+     "position": 52,
+     "rawName": "Crowd Member 053",
+     "normalizedName": "crowd member 053",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:8acfb5f5a03e29265766e787dc184a80"
+    },
+    {
+     "position": 53,
+     "rawName": "Crowd Member 054",
+     "normalizedName": "crowd member 054",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:58d16ab09e8c01ae11e9df832a0cdefd"
+    },
+    {
+     "position": 54,
+     "rawName": "Crowd Member 055",
+     "normalizedName": "crowd member 055",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:e507527ce76237e8baad462029b1fec4"
+    },
+    {
+     "position": 55,
+     "rawName": "Crowd Member 056",
+     "normalizedName": "crowd member 056",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:3d4bd753c3a6867e96d7ebbcc551664d"
+    },
+    {
+     "position": 56,
+     "rawName": "Crowd Member 057",
+     "normalizedName": "crowd member 057",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:3a64128c04a147ef9a45a381c9156c37"
+    },
+    {
+     "position": 57,
+     "rawName": "Crowd Member 058",
+     "normalizedName": "crowd member 058",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:ca33a50114fc5c234500b2d16f2ca2b5"
+    },
+    {
+     "position": 58,
+     "rawName": "Crowd Member 059",
+     "normalizedName": "crowd member 059",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:fec55d128b2e8167d7b1ce4dc96df72b"
+    },
+    {
+     "position": 59,
+     "rawName": "Crowd Member 060",
+     "normalizedName": "crowd member 060",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:908090911dba841704499f12cf6f8694"
+    },
+    {
+     "position": 60,
+     "rawName": "Crowd Member 061",
+     "normalizedName": "crowd member 061",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:aebca07731136ba89e7b317fa3a0f446"
+    },
+    {
+     "position": 61,
+     "rawName": "Crowd Member 062",
+     "normalizedName": "crowd member 062",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:9ce31fbe0b8fdabe861964c65defa3bb"
+    },
+    {
+     "position": 62,
+     "rawName": "Crowd Member 063",
+     "normalizedName": "crowd member 063",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:d9433e29003b05a597fb25c281abeb83"
+    },
+    {
+     "position": 63,
+     "rawName": "Crowd Member 064",
+     "normalizedName": "crowd member 064",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:64d2395490d06443df07f6b5022980f1"
+    },
+    {
+     "position": 64,
+     "rawName": "Crowd Member 065",
+     "normalizedName": "crowd member 065",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:74b4c7a09767962cef707bf22320a521"
+    },
+    {
+     "position": 65,
+     "rawName": "Crowd Member 066",
+     "normalizedName": "crowd member 066",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:e654070e957fcfcf90db7e6b5d076162"
+    },
+    {
+     "position": 66,
+     "rawName": "Crowd Member 067",
+     "normalizedName": "crowd member 067",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:2612e03e76a2db7388e384c30f7e3d94"
+    },
+    {
+     "position": 67,
+     "rawName": "Crowd Member 068",
+     "normalizedName": "crowd member 068",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:95b7e37aa4cd66f8a78ff79b85f41b01"
+    },
+    {
+     "position": 68,
+     "rawName": "Crowd Member 069",
+     "normalizedName": "crowd member 069",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:111b15624e0b57b4312567664fd5a848"
+    },
+    {
+     "position": 69,
+     "rawName": "Crowd Member 070",
+     "normalizedName": "crowd member 070",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:8280295e3ca97a65031c6fb9562f2ed4"
+    },
+    {
+     "position": 70,
+     "rawName": "Crowd Member 071",
+     "normalizedName": "crowd member 071",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:a239b43ff020e0f25cb6e206211c4eea"
+    },
+    {
+     "position": 71,
+     "rawName": "Crowd Member 072",
+     "normalizedName": "crowd member 072",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:dd1298203d6402e517e48abcbcfe03c3"
+    },
+    {
+     "position": 72,
+     "rawName": "Crowd Member 073",
+     "normalizedName": "crowd member 073",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:df7bb8ac3ea14ca6929265ed9d9aa4dd"
+    },
+    {
+     "position": 73,
+     "rawName": "Crowd Member 074",
+     "normalizedName": "crowd member 074",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:3eb76656e9099a5b352f59f0e1bab1c4"
+    },
+    {
+     "position": 74,
+     "rawName": "Crowd Member 075",
+     "normalizedName": "crowd member 075",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:bf08fb4cb0b2efd5eb105e5ff9cd4e4c"
+    },
+    {
+     "position": 75,
+     "rawName": "Crowd Member 076",
+     "normalizedName": "crowd member 076",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:3735cb57b3acd39eeff8f00e79c366ed"
+    },
+    {
+     "position": 76,
+     "rawName": "Crowd Member 077",
+     "normalizedName": "crowd member 077",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:4977b80c23d27fef1474d9a2c68ee0d1"
+    },
+    {
+     "position": 77,
+     "rawName": "Crowd Member 078",
+     "normalizedName": "crowd member 078",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:3b6d3775b723fb15d350d9ffe0d838b7"
+    },
+    {
+     "position": 78,
+     "rawName": "Crowd Member 079",
+     "normalizedName": "crowd member 079",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:4622ed3293a8a5bbf28e1038555d663c"
+    },
+    {
+     "position": 79,
+     "rawName": "Crowd Member 080",
+     "normalizedName": "crowd member 080",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:39a4c943f3f077b6aeea5c688ad7ba45"
+    },
+    {
+     "position": 80,
+     "rawName": "Crowd Member 081",
+     "normalizedName": "crowd member 081",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:2cc0d2cfbb7710478a8b52978b31ddc8"
+    },
+    {
+     "position": 81,
+     "rawName": "Crowd Member 082",
+     "normalizedName": "crowd member 082",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:29372e7f034465fbb9358ed3796b6419"
+    },
+    {
+     "position": 82,
+     "rawName": "Crowd Member 083",
+     "normalizedName": "crowd member 083",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:5bb69f79fbc91bb31b1b1a68d89535ae"
+    },
+    {
+     "position": 83,
+     "rawName": "Crowd Member 084",
+     "normalizedName": "crowd member 084",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:dd9b0bef6bfa8d713f5e6bfc83aa272e"
+    },
+    {
+     "position": 84,
+     "rawName": "Crowd Member 085",
+     "normalizedName": "crowd member 085",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:8c0e69e57b98943f8e8bfa3b346633b3"
+    },
+    {
+     "position": 85,
+     "rawName": "Crowd Member 086",
+     "normalizedName": "crowd member 086",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:43bfd0c15a769f5674c07972b6a3d5a0"
+    },
+    {
+     "position": 86,
+     "rawName": "Crowd Member 087",
+     "normalizedName": "crowd member 087",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:e15825a0e2a13f6d12e03a23f91a7541"
+    },
+    {
+     "position": 87,
+     "rawName": "Crowd Member 088",
+     "normalizedName": "crowd member 088",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:184fda20e80605ea18d53509afc747ec"
+    },
+    {
+     "position": 88,
+     "rawName": "Crowd Member 089",
+     "normalizedName": "crowd member 089",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:499e8daa04ea48b50a87f35e8cd0e8ed"
+    },
+    {
+     "position": 89,
+     "rawName": "Crowd Member 090",
+     "normalizedName": "crowd member 090",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:3bfe2ef7de68a05f13e42ffcaf841a2a"
+    },
+    {
+     "position": 90,
+     "rawName": "Crowd Member 091",
+     "normalizedName": "crowd member 091",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:41dc47d049ed2b13e526e2b36f704c95"
+    },
+    {
+     "position": 91,
+     "rawName": "Crowd Member 092",
+     "normalizedName": "crowd member 092",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:58dd576735c7ca7373a50258164b35d4"
+    },
+    {
+     "position": 92,
+     "rawName": "Crowd Member 093",
+     "normalizedName": "crowd member 093",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:89fd5b4200068e9c52134c6710703f0b"
+    },
+    {
+     "position": 93,
+     "rawName": "Crowd Member 094",
+     "normalizedName": "crowd member 094",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:b6b2e10d4926ddc415c28283f1412605"
+    },
+    {
+     "position": 94,
+     "rawName": "Crowd Member 095",
+     "normalizedName": "crowd member 095",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:568e65b52e537606f1e629d34da25e44"
+    },
+    {
+     "position": 95,
+     "rawName": "Crowd Member 096",
+     "normalizedName": "crowd member 096",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:209a6549e04943e4a17a24a81cd66978"
+    },
+    {
+     "position": 96,
+     "rawName": "Crowd Member 097",
+     "normalizedName": "crowd member 097",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:fd68b0722b8b60feb8f66691f5dfe64a"
+    },
+    {
+     "position": 97,
+     "rawName": "Crowd Member 098",
+     "normalizedName": "crowd member 098",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:d5737cf94e6b046ee86eb5d7adbad0de"
+    },
+    {
+     "position": 98,
+     "rawName": "Crowd Member 099",
+     "normalizedName": "crowd member 099",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:22ecce4cd839b6e960f69760b42c9f4b"
+    },
+    {
+     "position": 99,
+     "rawName": "Crowd Member 100",
+     "normalizedName": "crowd member 100",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:555fe38c8edef06b1feb9ed3aeaf7b74"
+    },
+    {
+     "position": 100,
+     "rawName": "Crowd Member 101",
+     "normalizedName": "crowd member 101",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:e8ceb0975a7833225b2651b3b6fae446"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "journal",
+    "name": "Large Team Letters",
+    "normalizedName": "large team letters",
+    "venueId": "scv1:aa92459ce8f86801fb8caa86457ff947",
+    "venueType": "journal"
+   },
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [],
+   "linkValues": {
+    "inspected": 0,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [],
+   "unmappedAttributes": [],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 101,
+   "pairs": 5050,
+   "frame": {
+    "offset": 3430,
+    "byteLength": 3485,
+    "sha256": "sha256:980a3c0232f957bb9253fab916ef62bbe308f2f40ad61fb191d8c62e97970523"
+   },
+   "index": 14,
+   "case": "101-author article: oversize team report, 5050 pairs, never truncated"
+  },
+  {
+   "key": "adv4f/article/variant-upper",
+   "tag": "article",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:adv4f/article/variant-upper",
+   "recordType": "article",
+   "title": "Variant Upper.",
+   "normalizedTitle": "variant upper.",
+   "year": null,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Vic Variant",
+     "normalizedName": "vic variant",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:8b510f78d964b25bb4919ae3ef04734f"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "journal",
+    "name": "Variant Journal",
+    "normalizedName": "variant journal",
+    "venueId": "scv1:80abd801828ccaf20c358e889207f0ef",
+    "venueType": "journal"
+   },
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [],
+   "linkValues": {
+    "inspected": 0,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [],
+   "unmappedAttributes": [],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 6916,
+    "byteLength": 144,
+    "sha256": "sha256:27547f37d1a55846985ff0444520271a99f120b0e2c6b6e8dfbf5a831e2956f2"
+   },
+   "index": 15,
+   "case": "journal name variant (1 of 2)"
+  },
+  {
+   "key": "adv4f/article/variant-lower",
+   "tag": "article",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:adv4f/article/variant-lower",
+   "recordType": "article",
+   "title": "Variant Lower.",
+   "normalizedTitle": "variant lower.",
+   "year": null,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Vic Variant",
+     "normalizedName": "vic variant",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:faf2afb71d4b84da44e0bf98438412e9"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "journal",
+    "name": "variant journal",
+    "normalizedName": "variant journal",
+    "venueId": "scv1:80abd801828ccaf20c358e889207f0ef",
+    "venueType": "journal"
+   },
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [],
+   "linkValues": {
+    "inspected": 0,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [],
+   "unmappedAttributes": [],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 7061,
+    "byteLength": 144,
+    "sha256": "sha256:04e2325ee49484139523d0c4f92413b5938452837ce2bdebefbebae027229ae0"
+   },
+   "index": 16,
+   "case": "journal name variant (2 of 2): same folded name, so same journal venue ID, another name"
+  },
+  {
+   "key": "adv4f/book/both-venues",
+   "tag": "book",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:adv4f/book/both-venues",
+   "recordType": "book",
+   "title": "A Book.",
+   "normalizedTitle": "a book.",
+   "year": 2015,
+   "authors": [],
+   "editorCount": 1,
+   "zeroAuthor": true,
+   "editorOnly": true,
+   "venue": null,
+   "nonSourceVenueElements": [
+    "booktitle",
+    "journal"
+   ],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [],
+   "linkValues": {
+    "inspected": 0,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "editor",
+    "booktitle",
+    "journal",
+    "publisher"
+   ],
+   "unmappedAttributes": [],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 0,
+   "pairs": 0,
+   "frame": {
+    "offset": 7206,
+    "byteLength": 208,
+    "sha256": "sha256:d7a2a39c68777139741183475893b0118bc9db9ef28aa8086e1247f0c676bfcd"
+   },
+   "index": 17,
+   "case": "book with booktitle and journal (both not the source) and one editor: editor-only"
+  },
+  {
+   "key": "adv4f/incoll/crossref",
+   "tag": "incollection",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:adv4f/incoll/crossref",
+   "recordType": "incollection",
+   "title": "Collected Chapter.",
+   "normalizedTitle": "collected chapter.",
+   "year": null,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Cole Collected",
+     "normalizedName": "cole collected",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:9ea76f737463bd86cd8bd9eb9327dfa5"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "booktitle",
+    "name": "Collected Works",
+    "normalizedName": "collected works",
+    "venueId": "scv1:071ce981bedc57ab9808f94c129be929",
+    "venueType": null
+   },
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [
+    "db/adv/collected.html"
+   ],
+   "linkValues": {
+    "inspected": 1,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "crossref"
+   ],
+   "unmappedAttributes": [],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 7415,
+    "byteLength": 234,
+    "sha256": "sha256:7d03e7d4d6bf1804f44efc2f4900fa453cc4f9e2b38e8f2beff5482e5940b833"
+   },
+   "index": 18,
+   "case": "incollection with booktitle and crossref"
+  },
+  {
+   "key": "adv4f/inproc/rel-and-journal",
+   "tag": "inproceedings",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:adv4f/inproc/rel-and-journal",
+   "recordType": "inproceedings",
+   "title": "Related.",
+   "normalizedTitle": "related.",
+   "year": null,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Rhea Rel",
+     "normalizedName": "rhea rel",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:b33e519898641950fde99bc2115ad687"
+    },
+    {
+     "position": 1,
+     "rawName": "Ray Rel",
+     "normalizedName": "ray rel",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:1a6820758d17951d7d73524ba6a318bf"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": {
+    "sourceElement": "booktitle",
+    "name": "Rel Conf",
+    "normalizedName": "rel conf",
+    "venueId": "scv1:779a6b4ffb114551ae724e2436b4f947",
+    "venueType": null
+   },
+   "nonSourceVenueElements": [
+    "journal"
+   ],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [
+    "https://example.invalid/rel"
+   ],
+   "linkValues": {
+    "inspected": 1,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "journal",
+    "rel"
+   ],
+   "unmappedAttributes": [
+    "rel@type",
+    "rel@uri",
+    "ee@type"
+   ],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 2,
+   "pairs": 1,
+   "frame": {
+    "offset": 7650,
+    "byteLength": 317,
+    "sha256": "sha256:9c7370f19dc5c7da384195cef6c2fed36512c24948f5805d292309493310166a"
+   },
+   "index": 19,
+   "case": "inproceedings with a non-source journal and a rel element (accepted-type rel, synthetic)"
+  },
+  {
+   "key": "adv4f/ms/plain",
+   "tag": "mastersthesis",
+   "decision": "ACCEPTED",
+   "rejectReason": null,
+   "workId": "dblp:adv4f/ms/plain",
+   "recordType": "mastersthesis",
+   "title": "A Masters Thesis.",
+   "normalizedTitle": "a masters thesis.",
+   "year": 2014,
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Max Master",
+     "normalizedName": "max master",
+     "sourceAuthorIds": [],
+     "mentionId": "mnt1:e34eb93f0dae0d80eca9f70198101cea"
+    }
+   ],
+   "editorCount": 0,
+   "zeroAuthor": false,
+   "editorOnly": false,
+   "venue": null,
+   "nonSourceVenueElements": [],
+   "doi": null,
+   "doiOutcome": "DOI_NOT_SHAPED",
+   "sourceUrls": [],
+   "linkValues": {
+    "inspected": 0,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "unmappedChildElements": [
+    "school"
+   ],
+   "unmappedAttributes": [],
+   "unmappedRecordTextRuns": 0,
+   "teamSize": 1,
+   "pairs": 0,
+   "frame": {
+    "offset": 7968,
+    "byteLength": 164,
+    "sha256": "sha256:a7212a97c7ac494848c0e8b9a1b53222d54a77ec285074f741f4e223d009f1bf"
+   },
+   "index": 20,
+   "case": "mastersthesis with school"
+  },
+  {
+   "key": "adv4f/article/blank-journal",
+   "tag": "article",
+   "decision": "REJECTED",
+   "rejectReason": "SCHEMA_FAILURE",
+   "parsed": true,
+   "linkValues": {
+    "inspected": 0,
+    "doiShaped": 0,
+    "lexicalLeft": 0
+   },
+   "reject": {
+    "offsetBasis": "FILE_BYTE",
+    "offset": 8133,
+    "byteLength": 130,
+    "sha256": "sha256:96cbe91527eb9257d332fb9be2ccf64eb31be6827abd1901d60f72d582db7b74",
+    "excerpt": "<article key=\"adv4f/article/blank-journal\"><author>Bea Blank</author><title>Blank Journal.</title><journal>   </journal></article>"
+   },
+   "index": 21,
+   "case": "article with a blank journal: SCHEMA_FAILURE"
+  }
+ ],
+ "summary": {
+  "records": 22,
+  "acceptedPerRecordType": {
+   "article": 10,
+   "inproceedings": 2,
+   "proceedings": 1,
+   "book": 1,
+   "incollection": 1,
+   "phdthesis": 1,
+   "mastersthesis": 1
+  },
+  "rejected": [
+   {
+    "key": "adv4f/article/two-journals-differ",
+    "tag": "article",
+    "reason": "MULTIPLE_VENUES"
+   },
+   {
+    "key": "adv4f/www/home",
+    "tag": "www",
+    "reason": "UNSUPPORTED_RECORD_TYPE"
+   },
+   {
+    "key": "adv4f/person/p1",
+    "tag": "person",
+    "reason": "UNSUPPORTED_RECORD_TYPE"
+   },
+   {
+    "key": "adv4f/data/d1",
+    "tag": "data",
+    "reason": "UNSUPPORTED_RECORD_TYPE"
+   },
+   {
+    "key": "adv4f/article/blank-journal",
+    "tag": "article",
+    "reason": "SCHEMA_FAILURE"
+   }
+  ],
+  "zeroAuthorWorks": 3,
+  "editorOnlyWorks": 2,
+  "oversizeTeams": [
+   "dblp:adv4f/article/hundred-and-one"
+  ]
+ },
+ "venues": [
+  {
+   "venueId": "scv1:071ce981bedc57ab9808f94c129be929",
+   "name": "Collected Works",
+   "normalizedName": "collected works",
+   "venueType": null,
+   "sourceElement": "booktitle",
+   "works": 1
+  },
+  {
+   "venueId": "scv1:1a74fd8a2074332d761e10491c26cc5b",
+   "name": "shared name venue",
+   "normalizedName": "shared name venue",
+   "venueType": null,
+   "sourceElement": "booktitle",
+   "works": 1
+  },
+  {
+   "venueId": "scv1:2446acb5ca880adac6909934efbab488",
+   "name": "Journal of Adversarial Types",
+   "normalizedName": "journal of adversarial types",
+   "venueType": "journal",
+   "sourceElement": "journal",
+   "works": 1
+  },
+  {
+   "venueId": "scv1:26bb239463c4c71cd23d56843170063f",
+   "name": "Echo Journal",
+   "normalizedName": "echo journal",
+   "venueType": "journal",
+   "sourceElement": "journal",
+   "works": 1
+  },
+  {
+   "venueId": "scv1:599b30e8fa858ac66076862f3dde6fd4",
+   "name": "Shared Name Venue",
+   "normalizedName": "shared name venue",
+   "venueType": "journal",
+   "sourceElement": "journal",
+   "works": 1
+  },
+  {
+   "venueId": "scv1:779a6b4ffb114551ae724e2436b4f947",
+   "name": "Rel Conf",
+   "normalizedName": "rel conf",
+   "venueType": null,
+   "sourceElement": "booktitle",
+   "works": 1
+  },
+  {
+   "venueId": "scv1:80abd801828ccaf20c358e889207f0ef",
+   "name": "Variant Journal",
+   "normalizedName": "variant journal",
+   "venueType": "journal",
+   "sourceElement": "journal",
+   "works": 1
+  },
+  {
+   "venueId": "scv1:80abd801828ccaf20c358e889207f0ef",
+   "name": "variant journal",
+   "normalizedName": "variant journal",
+   "venueType": "journal",
+   "sourceElement": "journal",
+   "works": 1
+  },
+  {
+   "venueId": "scv1:9ddbaadb494df3616e2ea96a99156173",
+   "name": "Editor Only Proceedings",
+   "normalizedName": "editor only proceedings",
+   "venueType": null,
+   "sourceElement": "booktitle",
+   "works": 1
+  },
+  {
+   "venueId": "scv1:aa92459ce8f86801fb8caa86457ff947",
+   "name": "Large Team Letters",
+   "normalizedName": "large team letters",
+   "venueType": "journal",
+   "sourceElement": "journal",
+   "works": 1
+  },
+  {
+   "venueId": "scv1:c7c4e92f531d34c21b6af6a4e9bb37f0",
+   "name": "Outer Journal",
+   "normalizedName": "outer journal",
+   "venueType": "journal",
+   "sourceElement": "journal",
+   "works": 1
+  },
+  {
+   "venueId": "scv1:def2aa6337098fd71d16886cf0b3217c",
+   "name": "Revue G\u00e9n\u00e9rale",
+   "normalizedName": "revue g\u00e9n\u00e9rale",
+   "venueType": "journal",
+   "sourceElement": "journal",
+   "works": 1
+  },
+  {
+   "venueId": "scv1:f511a263a3b4e2345275158ae6665474",
+   "name": "Markup Letters",
+   "normalizedName": "markup letters",
+   "venueType": "journal",
+   "sourceElement": "journal",
+   "works": 1
+  }
+ ],
+ "counters": {
+  "J01": {
+   "ScholarChainIngest": {
+    "INPUT": 22,
+    "ACCEPTED": 17,
+    "REJECTED": 5,
+    "DUPLICATE": 0,
+    "CONFLICT": 0,
+    "MISSING_KEY": 0,
+    "SCHEMA_FAILURE": 1
+   },
+   "ScholarChainDblp": {
+    "REJECT_RECORD_TOO_LARGE": 0,
+    "REJECT_FORBIDDEN_DOCTYPE": 0,
+    "REJECT_MALFORMED_XML": 0,
+    "REJECT_UNKNOWN_TOP_LEVEL_ELEMENT": 0,
+    "REJECT_UNSUPPORTED_RECORD_TYPE": 3,
+    "REJECT_UNRESOLVED_ENTITY": 0,
+    "REJECT_TOO_MANY_ENTITY_REFS": 0,
+    "REJECT_MISSING_KEY": 0,
+    "REJECT_INVALID_KEY": 0,
+    "REJECT_MISSING_TITLE": 0,
+    "REJECT_MULTIPLE_TITLES": 0,
+    "REJECT_INVALID_YEAR": 0,
+    "REJECT_SOURCE_URL_NOT_TOKEN": 0,
+    "REJECT_BLANK_AUTHOR": 0,
+    "REJECT_SOURCE_AUTHOR_ID_NOT_TOKEN": 0,
+    "REJECT_MULTIPLE_VENUES": 1,
+    "REJECT_SCHEMA_FAILURE": 1,
+    "RECORD_TYPE_article": 12,
+    "RECORD_TYPE_inproceedings": 2,
+    "RECORD_TYPE_proceedings": 1,
+    "RECORD_TYPE_book": 1,
+    "RECORD_TYPE_incollection": 1,
+    "RECORD_TYPE_phdthesis": 1,
+    "RECORD_TYPE_mastersthesis": 1,
+    "RECORD_TYPE_www": 1,
+    "RECORD_TYPE_person": 1,
+    "RECORD_TYPE_data": 1,
+    "MENTIONS": 119,
+    "PUBLISHED_WORKS": 17,
+    "PUBLISHED_MENTIONS": 119,
+    "AUTHOR_ORCID_ASSERTIONS": 0,
+    "UNMAPPED_CHILD_ELEMENT": {
+     "value": null,
+     "openQuestion": "OQ-T1-2",
+     "ifDirectChildrenOnly": 18,
+     "ifElementsInsideUnmappedChildrenAlsoCount": 20
+    },
+    "UNMAPPED_RECORD_TEXT": 0,
+    "UNMAPPED_ATTRIBUTE": 10,
+    "SOURCE_URL_EXACT_DUPLICATE": 0,
+    "VENUE_NAME_VARIANT": 1,
+    "DOI_POPULATED": 2,
+    "MULTI_DOI_WORK": 0,
+    "DOI_ABOVE_TOKEN_LIMIT": 0,
+    "DOI_CONTRACT_INVALID": 0,
+    "DOI_NOT_SHAPED": 15,
+    "LINK_VALUES_INSPECTED": 5,
+    "LINK_VALUES_DOI_SHAPED": 3,
+    "LINK_VALUES_LEXICAL_LEFT": 0,
+    "EDITOR_NAMES": 4,
+    "EDITOR_ONLY_WORKS": 2,
+    "SCHOOL_ELEMENTS": 2,
+    "PUBLISHER_ELEMENTS": 3,
+    "SERIES_ELEMENTS": 2,
+    "CROSSREF_ELEMENTS": 1,
+    "REL_ELEMENTS": 1,
+    "VENUE_ELEMENT_NOT_SOURCE": 4
+   },
+   "newCountersOf22s8": {
+    "EDITOR_NAMES": 4,
+    "EDITOR_ONLY_WORKS": 2,
+    "SCHOOL_ELEMENTS": 2,
+    "PUBLISHER_ELEMENTS": 3,
+    "SERIES_ELEMENTS": 2,
+    "CROSSREF_ELEMENTS": 1,
+    "REL_ELEMENTS": 1,
+    "VENUE_ELEMENT_NOT_SOURCE": 4
+   }
+  },
+  "J07": {
+   "ScholarChainIngest": {
+    "INPUT": 17,
+    "ACCEPTED": 17,
+    "OVERSIZE_AUTHOR_TEAM": 1
+   },
+   "ScholarChainDblp": {
+    "TEAMS": 17,
+    "TEAMS_ZERO_AUTHOR": 3,
+    "TEAMS_SOLO": 10
+   }
+  },
+  "J08": {
+   "ScholarChainIngest": {
+    "INPUT": 17,
+    "ACCEPTED": 5058,
+    "EMITTED_PAIR": 5058,
+    "DUPLICATE": 0
+   }
+  },
+  "absentEqualsZero": "every J01 counter of the 59 is listed with its value; a counter absent from a run's counters equals 0 (CounterTally skips 0), so a listed 0 may be absent"
+ },
+ "J07": {
+  "teams": [
+   {
+    "workId": "dblp:adv4f/proc/editor-only",
+    "teamSize": 0
+   },
+   {
+    "workId": "dblp:adv4f/article/journal-and-booktitle",
+    "teamSize": 2
+   },
+   {
+    "workId": "dblp:adv4f/article/two-journals-same",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:adv4f/article/nested-markup",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:adv4f/article/entities",
+    "teamSize": 4
+   },
+   {
+    "workId": "dblp:adv4f/article/nested-type-tag",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:adv4f/article/shared-name-journal",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:adv4f/inproc/shared-name-booktitle",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:adv4f/phd/school",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:adv4f/dblpnote/zero-author",
+    "teamSize": 0
+   },
+   {
+    "workId": "dblp:adv4f/article/hundred-and-one",
+    "teamSize": 101
+   },
+   {
+    "workId": "dblp:adv4f/article/variant-upper",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:adv4f/article/variant-lower",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:adv4f/book/both-venues",
+    "teamSize": 0
+   },
+   {
+    "workId": "dblp:adv4f/incoll/crossref",
+    "teamSize": 1
+   },
+   {
+    "workId": "dblp:adv4f/inproc/rel-and-journal",
+    "teamSize": 2
+   },
+   {
+    "workId": "dblp:adv4f/ms/plain",
+    "teamSize": 1
+   }
+  ],
+  "teamCount": 17,
+  "maxTeamSize": 101,
+  "oversizeTeamsLines": 1
+ },
+ "J08": {
+  "pairCount": 5058,
+  "largestPairExpansion": 5050
+ },
+ "outcomeScalars": {
+  "teams": 17,
+  "maxTeamSize": 101,
+  "largestPairExpansion": 5050,
+  "pairBudget": 5058,
+  "maxGroupDistinctValues": 2
+ },
+ "refusalDocuments": [
+  {
+   "document": {
+    "path": "tests/adversarial/hadoop/src/test/resources/dblp-types/nested-same-tag.refusal.synthetic.xml",
+    "bytes": 448,
+    "sha256": "sha256:40a9a01caf0d528dbfcd0b1491348b7e7dfbfa98d3f7775901a34b646dc3acde"
+   },
+   "case": "an article nested inside an article: the inner close tag ends the record early and the outer close tag is a stray end tag directly in the root",
+   "expected": {
+    "outcome": "REFUSED",
+    "exitCode": 2,
+    "refusalCode": "FRAMING_FAILED",
+    "reason": "TOP_LEVEL_TEXT",
+    "jobsRun": 0,
+    "runCompletion": "NOT_STAGED",
+    "pairsPublished": false
+   },
+   "notAsserted": [
+    "refusalOffset",
+    "detail"
+   ],
+   "openQuestion": "OQ-T1-3"
+  }
+ ],
+ "codePointTable": {
+  "assertedAgainst": "JDK 17 java.text.Normalizer NFC and String.toLowerCase(Locale.ROOT) (20 T4); this table was computed with Python 3.12.3, unicodedata 15.0.0",
+  "codePoints": [
+   {
+    "codePoint": "U+00DF",
+    "name": "LATIN SMALL LETTER SHARP S",
+    "nfcAlone": [
+     "U+00DF"
+    ],
+    "toLowerCaseRoot": [
+     "U+00DF"
+    ]
+   },
+   {
+    "codePoint": "U+00E4",
+    "name": "LATIN SMALL LETTER A WITH DIAERESIS",
+    "nfcAlone": [
+     "U+00E4"
+    ],
+    "toLowerCaseRoot": [
+     "U+00E4"
+    ]
+   },
+   {
+    "codePoint": "U+00E9",
+    "name": "LATIN SMALL LETTER E WITH ACUTE",
+    "nfcAlone": [
+     "U+00E9"
+    ],
+    "toLowerCaseRoot": [
+     "U+00E9"
+    ]
+   },
+   {
+    "codePoint": "U+00F1",
+    "name": "LATIN SMALL LETTER N WITH TILDE",
+    "nfcAlone": [
+     "U+00F1"
+    ],
+    "toLowerCaseRoot": [
+     "U+00F1"
+    ]
+   },
+   {
+    "codePoint": "U+00F6",
+    "name": "LATIN SMALL LETTER O WITH DIAERESIS",
+    "nfcAlone": [
+     "U+00F6"
+    ],
+    "toLowerCaseRoot": [
+     "U+00F6"
+    ]
+   },
+   {
+    "codePoint": "U+00FA",
+    "name": "LATIN SMALL LETTER U WITH ACUTE",
+    "nfcAlone": [
+     "U+00FA"
+    ],
+    "toLowerCaseRoot": [
+     "U+00FA"
+    ]
+   },
+   {
+    "codePoint": "U+0130",
+    "name": "LATIN CAPITAL LETTER I WITH DOT ABOVE",
+    "nfcAlone": [
+     "U+0130"
+    ],
+    "toLowerCaseRoot": [
+     "U+0069",
+     "U+0307"
+    ]
+   },
+   {
+    "codePoint": "U+0301",
+    "name": "COMBINING ACUTE ACCENT",
+    "nfcAlone": [
+     "U+0301"
+    ],
+    "toLowerCaseRoot": [
+     "U+0301"
+    ]
+   },
+   {
+    "codePoint": "U+0307",
+    "name": "COMBINING DOT ABOVE",
+    "nfcAlone": [
+     "U+0307"
+    ],
+    "toLowerCaseRoot": [
+     "U+0307"
+    ]
+   },
+   {
+    "codePoint": "U+2026",
+    "name": "HORIZONTAL ELLIPSIS",
+    "nfcAlone": [
+     "U+2026"
+    ],
+    "toLowerCaseRoot": [
+     "U+2026"
+    ]
+   },
+   {
+    "codePoint": "U+4E2D",
+    "name": "CJK UNIFIED IDEOGRAPH-4E2D",
+    "nfcAlone": [
+     "U+4E2D"
+    ],
+    "toLowerCaseRoot": [
+     "U+4E2D"
+    ]
+   },
+   {
+    "codePoint": "U+5C0F",
+    "name": "CJK UNIFIED IDEOGRAPH-5C0F",
+    "nfcAlone": [
+     "U+5C0F"
+    ],
+    "toLowerCaseRoot": [
+     "U+5C0F"
+    ]
+   },
+   {
+    "codePoint": "U+674E",
+    "name": "CJK UNIFIED IDEOGRAPH-674E",
+    "nfcAlone": [
+     "U+674E"
+    ],
+    "toLowerCaseRoot": [
+     "U+674E"
+    ]
+   },
+   {
+    "codePoint": "U+9F8D",
+    "name": "CJK UNIFIED IDEOGRAPH-9F8D",
+    "nfcAlone": [
+     "U+9F8D"
+    ],
+    "toLowerCaseRoot": [
+     "U+9F8D"
+    ]
+   }
+  ],
+  "strings": [
+   {
+    "input": "Bodo M\u00f6ller",
+    "inputCodePoints": [
+     "U+0042",
+     "U+006F",
+     "U+0064",
+     "U+006F",
+     "U+0020",
+     "U+004D",
+     "U+00F6",
+     "U+006C",
+     "U+006C",
+     "U+0065",
+     "U+0072"
+    ],
+    "nfc": [
+     "U+0042",
+     "U+006F",
+     "U+0064",
+     "U+006F",
+     "U+0020",
+     "U+004D",
+     "U+00F6",
+     "U+006C",
+     "U+006C",
+     "U+0065",
+     "U+0072"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+0062",
+     "U+006F",
+     "U+0064",
+     "U+006F",
+     "U+0020",
+     "U+006D",
+     "U+00F6",
+     "U+006C",
+     "U+006C",
+     "U+0065",
+     "U+0072"
+    ],
+    "nfcOfThat": [
+     "U+0062",
+     "U+006F",
+     "U+0064",
+     "U+006F",
+     "U+0020",
+     "U+006D",
+     "U+00F6",
+     "U+006C",
+     "U+006C",
+     "U+0065",
+     "U+0072"
+    ]
+   },
+   {
+    "input": "Fl\u00e4che & <Ma\u00df> \u2026 \u0130stanbul \u4e2d",
+    "inputCodePoints": [
+     "U+0046",
+     "U+006C",
+     "U+00E4",
+     "U+0063",
+     "U+0068",
+     "U+0065",
+     "U+0020",
+     "U+0026",
+     "U+0020",
+     "U+003C",
+     "U+004D",
+     "U+0061",
+     "U+00DF",
+     "U+003E",
+     "U+0020",
+     "U+2026",
+     "U+0020",
+     "U+0130",
+     "U+0073",
+     "U+0074",
+     "U+0061",
+     "U+006E",
+     "U+0062",
+     "U+0075",
+     "U+006C",
+     "U+0020",
+     "U+4E2D"
+    ],
+    "nfc": [
+     "U+0046",
+     "U+006C",
+     "U+00E4",
+     "U+0063",
+     "U+0068",
+     "U+0065",
+     "U+0020",
+     "U+0026",
+     "U+0020",
+     "U+003C",
+     "U+004D",
+     "U+0061",
+     "U+00DF",
+     "U+003E",
+     "U+0020",
+     "U+2026",
+     "U+0020",
+     "U+0130",
+     "U+0073",
+     "U+0074",
+     "U+0061",
+     "U+006E",
+     "U+0062",
+     "U+0075",
+     "U+006C",
+     "U+0020",
+     "U+4E2D"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+0066",
+     "U+006C",
+     "U+00E4",
+     "U+0063",
+     "U+0068",
+     "U+0065",
+     "U+0020",
+     "U+0026",
+     "U+0020",
+     "U+003C",
+     "U+006D",
+     "U+0061",
+     "U+00DF",
+     "U+003E",
+     "U+0020",
+     "U+2026",
+     "U+0020",
+     "U+0069",
+     "U+0307",
+     "U+0073",
+     "U+0074",
+     "U+0061",
+     "U+006E",
+     "U+0062",
+     "U+0075",
+     "U+006C",
+     "U+0020",
+     "U+4E2D"
+    ],
+    "nfcOfThat": [
+     "U+0066",
+     "U+006C",
+     "U+00E4",
+     "U+0063",
+     "U+0068",
+     "U+0065",
+     "U+0020",
+     "U+0026",
+     "U+0020",
+     "U+003C",
+     "U+006D",
+     "U+0061",
+     "U+00DF",
+     "U+003E",
+     "U+0020",
+     "U+2026",
+     "U+0020",
+     "U+0069",
+     "U+0307",
+     "U+0073",
+     "U+0074",
+     "U+0061",
+     "U+006E",
+     "U+0062",
+     "U+0075",
+     "U+006C",
+     "U+0020",
+     "U+4E2D"
+    ]
+   },
+   {
+    "input": "Jose\u0301 Decomposed",
+    "inputCodePoints": [
+     "U+004A",
+     "U+006F",
+     "U+0073",
+     "U+0065",
+     "U+0301",
+     "U+0020",
+     "U+0044",
+     "U+0065",
+     "U+0063",
+     "U+006F",
+     "U+006D",
+     "U+0070",
+     "U+006F",
+     "U+0073",
+     "U+0065",
+     "U+0064"
+    ],
+    "nfc": [
+     "U+004A",
+     "U+006F",
+     "U+0073",
+     "U+00E9",
+     "U+0020",
+     "U+0044",
+     "U+0065",
+     "U+0063",
+     "U+006F",
+     "U+006D",
+     "U+0070",
+     "U+006F",
+     "U+0073",
+     "U+0065",
+     "U+0064"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+006A",
+     "U+006F",
+     "U+0073",
+     "U+00E9",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+0063",
+     "U+006F",
+     "U+006D",
+     "U+0070",
+     "U+006F",
+     "U+0073",
+     "U+0065",
+     "U+0064"
+    ],
+    "nfcOfThat": [
+     "U+006A",
+     "U+006F",
+     "U+0073",
+     "U+00E9",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+0063",
+     "U+006F",
+     "U+006D",
+     "U+0070",
+     "U+006F",
+     "U+0073",
+     "U+0065",
+     "U+0064"
+    ]
+   },
+   {
+    "input": "Jos\u00e9 N\u00fa\u00f1ez",
+    "inputCodePoints": [
+     "U+004A",
+     "U+006F",
+     "U+0073",
+     "U+00E9",
+     "U+0020",
+     "U+004E",
+     "U+00FA",
+     "U+00F1",
+     "U+0065",
+     "U+007A"
+    ],
+    "nfc": [
+     "U+004A",
+     "U+006F",
+     "U+0073",
+     "U+00E9",
+     "U+0020",
+     "U+004E",
+     "U+00FA",
+     "U+00F1",
+     "U+0065",
+     "U+007A"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+006A",
+     "U+006F",
+     "U+0073",
+     "U+00E9",
+     "U+0020",
+     "U+006E",
+     "U+00FA",
+     "U+00F1",
+     "U+0065",
+     "U+007A"
+    ],
+    "nfcOfThat": [
+     "U+006A",
+     "U+006F",
+     "U+0073",
+     "U+00E9",
+     "U+0020",
+     "U+006E",
+     "U+00FA",
+     "U+00F1",
+     "U+0065",
+     "U+007A"
+    ]
+   },
+   {
+    "input": "Revue G\u00e9n\u00e9rale",
+    "inputCodePoints": [
+     "U+0052",
+     "U+0065",
+     "U+0076",
+     "U+0075",
+     "U+0065",
+     "U+0020",
+     "U+0047",
+     "U+00E9",
+     "U+006E",
+     "U+00E9",
+     "U+0072",
+     "U+0061",
+     "U+006C",
+     "U+0065"
+    ],
+    "nfc": [
+     "U+0052",
+     "U+0065",
+     "U+0076",
+     "U+0075",
+     "U+0065",
+     "U+0020",
+     "U+0047",
+     "U+00E9",
+     "U+006E",
+     "U+00E9",
+     "U+0072",
+     "U+0061",
+     "U+006C",
+     "U+0065"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+0072",
+     "U+0065",
+     "U+0076",
+     "U+0075",
+     "U+0065",
+     "U+0020",
+     "U+0067",
+     "U+00E9",
+     "U+006E",
+     "U+00E9",
+     "U+0072",
+     "U+0061",
+     "U+006C",
+     "U+0065"
+    ],
+    "nfcOfThat": [
+     "U+0072",
+     "U+0065",
+     "U+0076",
+     "U+0075",
+     "U+0065",
+     "U+0020",
+     "U+0067",
+     "U+00E9",
+     "U+006E",
+     "U+00E9",
+     "U+0072",
+     "U+0061",
+     "U+006C",
+     "U+0065"
+    ]
+   },
+   {
+    "input": "bodo m\u00f6ller",
+    "inputCodePoints": [
+     "U+0062",
+     "U+006F",
+     "U+0064",
+     "U+006F",
+     "U+0020",
+     "U+006D",
+     "U+00F6",
+     "U+006C",
+     "U+006C",
+     "U+0065",
+     "U+0072"
+    ],
+    "nfc": [
+     "U+0062",
+     "U+006F",
+     "U+0064",
+     "U+006F",
+     "U+0020",
+     "U+006D",
+     "U+00F6",
+     "U+006C",
+     "U+006C",
+     "U+0065",
+     "U+0072"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+0062",
+     "U+006F",
+     "U+0064",
+     "U+006F",
+     "U+0020",
+     "U+006D",
+     "U+00F6",
+     "U+006C",
+     "U+006C",
+     "U+0065",
+     "U+0072"
+    ],
+    "nfcOfThat": [
+     "U+0062",
+     "U+006F",
+     "U+0064",
+     "U+006F",
+     "U+0020",
+     "U+006D",
+     "U+00F6",
+     "U+006C",
+     "U+006C",
+     "U+0065",
+     "U+0072"
+    ]
+   },
+   {
+    "input": "fl\u00e4che & <ma\u00df> \u2026 i\u0307stanbul \u4e2d",
+    "inputCodePoints": [
+     "U+0066",
+     "U+006C",
+     "U+00E4",
+     "U+0063",
+     "U+0068",
+     "U+0065",
+     "U+0020",
+     "U+0026",
+     "U+0020",
+     "U+003C",
+     "U+006D",
+     "U+0061",
+     "U+00DF",
+     "U+003E",
+     "U+0020",
+     "U+2026",
+     "U+0020",
+     "U+0069",
+     "U+0307",
+     "U+0073",
+     "U+0074",
+     "U+0061",
+     "U+006E",
+     "U+0062",
+     "U+0075",
+     "U+006C",
+     "U+0020",
+     "U+4E2D"
+    ],
+    "nfc": [
+     "U+0066",
+     "U+006C",
+     "U+00E4",
+     "U+0063",
+     "U+0068",
+     "U+0065",
+     "U+0020",
+     "U+0026",
+     "U+0020",
+     "U+003C",
+     "U+006D",
+     "U+0061",
+     "U+00DF",
+     "U+003E",
+     "U+0020",
+     "U+2026",
+     "U+0020",
+     "U+0069",
+     "U+0307",
+     "U+0073",
+     "U+0074",
+     "U+0061",
+     "U+006E",
+     "U+0062",
+     "U+0075",
+     "U+006C",
+     "U+0020",
+     "U+4E2D"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+0066",
+     "U+006C",
+     "U+00E4",
+     "U+0063",
+     "U+0068",
+     "U+0065",
+     "U+0020",
+     "U+0026",
+     "U+0020",
+     "U+003C",
+     "U+006D",
+     "U+0061",
+     "U+00DF",
+     "U+003E",
+     "U+0020",
+     "U+2026",
+     "U+0020",
+     "U+0069",
+     "U+0307",
+     "U+0073",
+     "U+0074",
+     "U+0061",
+     "U+006E",
+     "U+0062",
+     "U+0075",
+     "U+006C",
+     "U+0020",
+     "U+4E2D"
+    ],
+    "nfcOfThat": [
+     "U+0066",
+     "U+006C",
+     "U+00E4",
+     "U+0063",
+     "U+0068",
+     "U+0065",
+     "U+0020",
+     "U+0026",
+     "U+0020",
+     "U+003C",
+     "U+006D",
+     "U+0061",
+     "U+00DF",
+     "U+003E",
+     "U+0020",
+     "U+2026",
+     "U+0020",
+     "U+0069",
+     "U+0307",
+     "U+0073",
+     "U+0074",
+     "U+0061",
+     "U+006E",
+     "U+0062",
+     "U+0075",
+     "U+006C",
+     "U+0020",
+     "U+4E2D"
+    ]
+   },
+   {
+    "input": "jos\u00e9 decomposed",
+    "inputCodePoints": [
+     "U+006A",
+     "U+006F",
+     "U+0073",
+     "U+00E9",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+0063",
+     "U+006F",
+     "U+006D",
+     "U+0070",
+     "U+006F",
+     "U+0073",
+     "U+0065",
+     "U+0064"
+    ],
+    "nfc": [
+     "U+006A",
+     "U+006F",
+     "U+0073",
+     "U+00E9",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+0063",
+     "U+006F",
+     "U+006D",
+     "U+0070",
+     "U+006F",
+     "U+0073",
+     "U+0065",
+     "U+0064"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+006A",
+     "U+006F",
+     "U+0073",
+     "U+00E9",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+0063",
+     "U+006F",
+     "U+006D",
+     "U+0070",
+     "U+006F",
+     "U+0073",
+     "U+0065",
+     "U+0064"
+    ],
+    "nfcOfThat": [
+     "U+006A",
+     "U+006F",
+     "U+0073",
+     "U+00E9",
+     "U+0020",
+     "U+0064",
+     "U+0065",
+     "U+0063",
+     "U+006F",
+     "U+006D",
+     "U+0070",
+     "U+006F",
+     "U+0073",
+     "U+0065",
+     "U+0064"
+    ]
+   },
+   {
+    "input": "jos\u00e9 n\u00fa\u00f1ez",
+    "inputCodePoints": [
+     "U+006A",
+     "U+006F",
+     "U+0073",
+     "U+00E9",
+     "U+0020",
+     "U+006E",
+     "U+00FA",
+     "U+00F1",
+     "U+0065",
+     "U+007A"
+    ],
+    "nfc": [
+     "U+006A",
+     "U+006F",
+     "U+0073",
+     "U+00E9",
+     "U+0020",
+     "U+006E",
+     "U+00FA",
+     "U+00F1",
+     "U+0065",
+     "U+007A"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+006A",
+     "U+006F",
+     "U+0073",
+     "U+00E9",
+     "U+0020",
+     "U+006E",
+     "U+00FA",
+     "U+00F1",
+     "U+0065",
+     "U+007A"
+    ],
+    "nfcOfThat": [
+     "U+006A",
+     "U+006F",
+     "U+0073",
+     "U+00E9",
+     "U+0020",
+     "U+006E",
+     "U+00FA",
+     "U+00F1",
+     "U+0065",
+     "U+007A"
+    ]
+   },
+   {
+    "input": "revue g\u00e9n\u00e9rale",
+    "inputCodePoints": [
+     "U+0072",
+     "U+0065",
+     "U+0076",
+     "U+0075",
+     "U+0065",
+     "U+0020",
+     "U+0067",
+     "U+00E9",
+     "U+006E",
+     "U+00E9",
+     "U+0072",
+     "U+0061",
+     "U+006C",
+     "U+0065"
+    ],
+    "nfc": [
+     "U+0072",
+     "U+0065",
+     "U+0076",
+     "U+0075",
+     "U+0065",
+     "U+0020",
+     "U+0067",
+     "U+00E9",
+     "U+006E",
+     "U+00E9",
+     "U+0072",
+     "U+0061",
+     "U+006C",
+     "U+0065"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+0072",
+     "U+0065",
+     "U+0076",
+     "U+0075",
+     "U+0065",
+     "U+0020",
+     "U+0067",
+     "U+00E9",
+     "U+006E",
+     "U+00E9",
+     "U+0072",
+     "U+0061",
+     "U+006C",
+     "U+0065"
+    ],
+    "nfcOfThat": [
+     "U+0072",
+     "U+0065",
+     "U+0076",
+     "U+0075",
+     "U+0065",
+     "U+0020",
+     "U+0067",
+     "U+00E9",
+     "U+006E",
+     "U+00E9",
+     "U+0072",
+     "U+0061",
+     "U+006C",
+     "U+0065"
+    ]
+   },
+   {
+    "input": "\u674e \u5c0f\u9f8d",
+    "inputCodePoints": [
+     "U+674E",
+     "U+0020",
+     "U+5C0F",
+     "U+9F8D"
+    ],
+    "nfc": [
+     "U+674E",
+     "U+0020",
+     "U+5C0F",
+     "U+9F8D"
+    ],
+    "toLowerCaseRootOfNfc": [
+     "U+674E",
+     "U+0020",
+     "U+5C0F",
+     "U+9F8D"
+    ],
+    "nfcOfThat": [
+     "U+674E",
+     "U+0020",
+     "U+5C0F",
+     "U+9F8D"
+    ]
+   }
+  ]
+ }
+}

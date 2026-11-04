@@ -1,0 +1,50 @@
+Work order 4F-T1 (test-engineer). Authority: human order 4 (phase-4f/28), frozen design 22 as amended by 24, then 26,
+with the binding clarification in 27; the T1 design in 20. Independent expected values for J01/J07/J08 under the H2
+types, authored and hash-recorded BEFORE the step 3 hadoop implementation exists.
+
+INDEPENDENCE RULES.
+- Write from the frozen design (22 §3, §4, §8, §9; 24 A-5, A-10, A-12; 26 B-1, B-3; 27), the documented contract
+  modules/hadoop/JOBS.md (current text; where it conflicts with the frozen design, the design wins), the hadoop consult
+  answers in 21 (H1, H6, H8 Q1-Q12), and the tracked inputs.
+- Do NOT read modules/hadoop/src/main/** or modules/core/src/main/**. The script must not contain the string "modules/".
+- Do NOT read 19-consult-domain.md or copy any provisional journal-venue ID (22 §5 shows one; do not use it). Compute
+  every ID from documented formulas. Journal venue ID: IdHash framing (<utf8 byte length>:<utf8 bytes>,) over
+  "scholarchain.venue-journal", "v1", source wire ("DBLP"), folded name; "scv1:" + first 32 lowercase hex of SHA-256.
+  Other IDs: from your own tests/contracts/tools generators' documented formulas.
+- You may read the baseline output trees in docs/agent-runs/phase-04/phase-4f/raw/baseline/ to learn line formats.
+
+Create (new files only):
+1. tests/adversarial/hadoop/tools/expected_dblp_types.py (stdlib; expat with the tracked declarations injected as an
+   internal subset; frames records from expat depth-1 byte positions; cross-checks each raw-subset record against the
+   dataset sidecar datasets/samples/dblp-raw/dblp-raw-subset-v1.meta.json; --check mode).
+2. tests/adversarial/hadoop/src/test/resources/expected/dblp-types-raw.expected.json: for the tracked 40-record subset
+   (datasets/samples/dblp-raw/dblp-raw-subset-v1.part-01.xml with --declarations
+   datasets/samples/dblp-raw/dblp-2023-06-28.char-entities.dtd): per record the key, tag, accept or reject reason,
+   recordType, title, year, authors in order (rawName, normalizedName, orcid), editor count, venue (source element,
+   raw and folded name, venueId, venueType or none), DOI and sourceUrls, work ID; the J01 counter totals for one run over
+   the subset (including the 8 new counters and the absent-equals-zero convention), the J07 team sizes and the J08 pair
+   count; and a G1 table mapping each shape of 22 §9 / 24 A-12 to the accepted-type record keys that exercise it,
+   labelled mapped or counted-only (rel only in rejected data records; multiline_title not found). Include the
+   code-point table for non-ASCII values asserted against JDK 17 NFC/lowercase (20 T4).
+3. tests/adversarial/hadoop/src/test/resources/expected/dblp-types-fixture.expected.json, exactly per 24 A-5 as amended
+   by 26 B-1/B-3 and 27: one entry per runId (fixture-r1 run-4f000000000000000000000000000b01 and fixture-r2
+   run-4f000000000000000000000000000b02, snapshot fixture-synthetic; see
+   docs/agent-runs/phase-04/phase-4f/tools/regression-runs.sh:57-58), each giving the extra lines for work-0002 and
+   work-0005 per NAMED OUTPUT (J01 works, mentions, stats; J07 teams, authorships, stats; J08 pairs, stats), as a
+   multiset per named output, with no part placement; the disappearing outputs (J01 rejects); every counter delta
+   (absent equals 0 only for J01 REJECTED and REJECT_UNSUPPORTED_RECORD_TYPE); and the outcome scalars teams 4->6 and
+   pairBudget 5->7. Lines carry the v2 label and that run's ID.
+4. tests/adversarial/hadoop/src/test/resources/dblp-types/adversarial-types.synthetic.xml (cases in 20 T1: editor-only
+   proceedings; article with journal and booktitle; two journals; nested title markup; entities; a type tag nested in
+   another record; www, person and data records; a journal and a booktitle with the same folded name; phdthesis with
+   school; zero-author article (dblpnote shape); 101-author article), plus any one-case refusal documents, and
+   tests/adversarial/hadoop/src/test/resources/expected/dblp-types-adversarial.expected.json.
+Do not write the Scala spec (DblpTypeCoverageAdversarialSpec is step 4). No existing file changes.
+
+If the frozen text leaves a value undetermined, do not guess: list it as an OPEN QUESTION in the report and mark it in
+the file as such. Gates you run: `python3 -I -B tests/adversarial/hadoop/tools/expected_dblp_types.py --check` (exit 0)
+and a second regeneration that is byte-identical. Temporary files only under tests/adversarial/hadoop/target/. No sbt,
+no network, no datasets/cache read, no staging/commit/push/cleanup.
+
+Report: docs/agents.md contract, the SHA-256 of every new file, a summary of expected per-type counts and counter
+totals, and any OPEN QUESTIONS.

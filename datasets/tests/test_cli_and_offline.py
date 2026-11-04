@@ -106,6 +106,15 @@ API_PILOT_EXPORT = "export_api_pilot_samples.py"
 ORCID_CSV_CORE = "capture_orcid_csv.py"
 ORCID_CSV_TRANSPORT = "orcid_csv_transport.py"
 ORCID_INVENTORY = "inventory_sample_orcids.py"
+# Phase 4F: the DBLP raw-evidence tools read the held DTD or dump once (step 1b) or derived files only, and write derived
+# or tracked sample files. Like the samplers they are network-free and hold no network or process import.
+RAW_EVIDENCE_TOOLS = (
+    "derive_dblp_declarations.py",
+    "scan_dblp_raw_shapes.py",
+    "recut_dblp_extract.py",
+    "export_dblp_raw_subset.py",
+    "report_dblp_raw_evidence.py",
+)
 
 
 def script_paths():
@@ -121,7 +130,7 @@ def network_free_script_paths():
         support.SCRIPTS_DIR / API_PILOT_EXPORT,
         support.SCRIPTS_DIR / ORCID_CSV_CORE,
         support.SCRIPTS_DIR / ORCID_INVENTORY,
-    ]
+    ] + [support.SCRIPTS_DIR / name for name in RAW_EVIDENCE_TOOLS]
 
 
 class NetworkInspection(unittest.TestCase):
@@ -131,6 +140,7 @@ class NetworkInspection(unittest.TestCase):
                 (DOWNLOADER_CORE, SAMPLER, SAMPLER_V2, TRANSPORT_MODULE, API_PILOT_CORE, API_PILOT_TRANSPORT, API_PILOT_EXPORT,
                  ORCID_CSV_CORE, ORCID_CSV_TRANSPORT, ORCID_INVENTORY)
                 + DRY_RUN_SCRIPTS
+                + RAW_EVIDENCE_TOOLS
             ),
             sorted(path.name for path in support.SCRIPTS_DIR.glob("*.py")),
         )

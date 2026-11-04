@@ -15,16 +15,27 @@ final case class ParsedAuthor(rawName: String, orcid: Option[String])
 /** The source fields of one record, before any rule of field assembly is applied. Text is exact:
   * nothing is trimmed, and the text of a nested element is part of its direct child's value.
   *
+  * @param booktitles
+  *   every direct `booktitle` value, exact. It is the venue source of `inproceedings`,
+  *   `incollection` and `proceedings` only (R1); field assembly counts it otherwise.
   * @param links
   *   every `ee` and `url` value, in document order across both names.
   * @param unmappedChildren
-  *   direct child elements no rule maps. They are counted, not kept.
+  *   direct child elements no rule maps, `journal` and `booktitle` excluded: field assembly adds
+  *   the venue elements that are not the type's venue source. They are counted, not kept.
   * @param unmappedTextRuns
   *   runs of non-whitespace character data directly in the record element. They are counted, not
   *   kept.
   * @param unmappedAttributes
   *   attribute occurrences on the record element and on any element inside it, except `key` on the
   *   record and `orcid` on an `author`. `work-v1` has no slot for them. They are counted, not kept.
+  * @param journals
+  *   every direct `journal` value, exact. It is the venue source of `article` only (R1).
+  * @param editors
+  *   direct `editor` elements. Each is also in `unmappedChildren`: an editor is never an author.
+  * @param schools
+  *   direct `school` elements, also in `unmappedChildren`. The same holds for `publishers`,
+  *   `series`, `crossrefs` and `rels`.
   */
 final case class ParsedRecord(
     tag: String,
@@ -36,7 +47,14 @@ final case class ParsedRecord(
     links: Vector[String],
     unmappedChildren: Long,
     unmappedTextRuns: Long,
-    unmappedAttributes: Long
+    unmappedAttributes: Long,
+    journals: Vector[String],
+    editors: Long,
+    schools: Long,
+    publishers: Long,
+    series: Long,
+    crossrefs: Long,
+    rels: Long
 )
 
 /** Why one record's bytes gave no [[ParsedRecord]]. No message is kept: a parser message can name
@@ -141,6 +159,13 @@ final class DblpRecordParser {
     private val authors = Vector.newBuilder[ParsedAuthor]
     private val booktitles = Vector.newBuilder[String]
     private val links = Vector.newBuilder[String]
+    private val journals = Vector.newBuilder[String]
+    private var editors = 0L
+    private var schools = 0L
+    private var publishers = 0L
+    private var series = 0L
+    private var crossrefs = 0L
+    private var rels = 0L
     private var unmappedChildren = 0L
     private var unmappedTextRuns = 0L
     private var unmappedAttributes = 0L
@@ -180,13 +205,26 @@ final class DblpRecordParser {
     private def endElement(): Unit = {
       if (depth == 2) {
         val value = text.toString
+        // Direct children only (depth 2). An element nested inside one is part of its text, and
+        // it is never counted here, mapped or not.
         child match {
           case "title"      => titles += value
           case "year"       => years += value
           case "author"     => authors += ParsedAuthor(value, childOrcid)
           case "booktitle"  => booktitles += value
+          case "journal"    => journals += value
           case "ee" | "url" => links += value
-          case _            => unmappedChildren += 1L
+          case other        =>
+            unmappedChildren += 1L
+            other match {
+              case "editor"    => editors += 1L
+              case "school"    => schools += 1L
+              case "publisher" => publishers += 1L
+              case "series"    => series += 1L
+              case "crossref"  => crossrefs += 1L
+              case "rel"       => rels += 1L
+              case _           => ()
+            }
         }
         child = null
       }
@@ -236,7 +274,14 @@ final class DblpRecordParser {
               links.result(),
               unmappedChildren,
               unmappedTextRuns,
-              unmappedAttributes
+              unmappedAttributes,
+              journals.result(),
+              editors,
+              schools,
+              publishers,
+              series,
+              crossrefs,
+              rels
             )
           )
       }

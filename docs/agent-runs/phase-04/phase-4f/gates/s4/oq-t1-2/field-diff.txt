@@ -1,0 +1,37 @@
+tests/adversarial/hadoop/src/test/resources/expected/dblp-types-raw.expected.json: 3621 leaf fields recorded, 3621 now, 0 differences
+tests/adversarial/hadoop/src/test/resources/expected/dblp-types-fixture.expected.json: 428 leaf fields recorded, 428 now, 0 differences
+tests/adversarial/hadoop/src/test/resources/expected/dblp-types-adversarial.expected.json: 2229 leaf fields recorded, 2230 now, 2 differences
+  ADDED   /counters/J01/ScholarChainDblp/UNMAPPED_CHILD_ELEMENT/interpretation = 'post-hoc from the documented existing behaviour (DblpRecordParser direct-children rule, record 39); not independent'
+  CHANGED /counters/J01/ScholarChainDblp/UNMAPPED_CHILD_ELEMENT/value: None -> 18
+byte-identical: adversarial-types.synthetic.xml
+byte-identical: nested-same-tag.refusal.synthetic.xml
+byte-identical: dblp-types-raw.expected.json
+byte-identical: dblp-types-fixture.expected.json
+text diff of the adversarial file:
+1948c1948
+<      "value": null,
+---
+>      "value": 18,
+1951c1951,1952
+<      "ifElementsInsideUnmappedChildrenAlsoCount": 20
+---
+>      "ifElementsInsideUnmappedChildrenAlsoCount": 20,
+>      "interpretation": "post-hoc from the documented existing behaviour (DblpRecordParser direct-children rule, record 39); not independent"
+text diff of the script:
+1136a1137,1138
+>         # OQ-T1-2, set in work order 4F-TEST-4 item 6 under the rulings of phase-4f 35 and 39:
+>         # the value is the direct-children-only candidate. It is not an independent value.
+1138c1140
+<             "value": None,
+---
+>             "value": j01["UNMAPPED_CHILD_ELEMENT"],
+1141a1144,1145
+>             "interpretation": "post-hoc from the documented existing behaviour (DblpRecordParser "
+>                               "direct-children rule, record 39); not independent",
+grep modules/ count: 0
+d4045d6fd762872e288e1b273f1927d5a48d22ccd446c15a2398d34d0e0c4b2f  tests/adversarial/hadoop/tools/expected_dblp_types.py
+633151bd9408e01a67822bbf2ce94b50993012197acc70d6ca0c79b5c98a457e  tests/adversarial/hadoop/src/test/resources/expected/dblp-types-adversarial.expected.json
+f58f4feae2920eb1d1876dc5234433c734d0f3a623706c5afd15d9c13b59c3bf  tests/adversarial/hadoop/src/test/resources/expected/dblp-types-fixture.expected.json
+e16d1eb1d3efb9e29487894db0a1ca34b9927a82d75979817b2b1042181d8914  tests/adversarial/hadoop/src/test/resources/expected/dblp-types-raw.expected.json
+1fe32555c34cc61c741137f9c004cac522165d482cfffd5a183bff63523ddefd  tests/adversarial/hadoop/src/test/resources/dblp-types/adversarial-types.synthetic.xml
+40a9a01caf0d528dbfcd0b1491348b7e7dfbfa98d3f7775901a34b646dc3acde  tests/adversarial/hadoop/src/test/resources/dblp-types/nested-same-tag.refusal.synthetic.xml

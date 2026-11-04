@@ -93,13 +93,21 @@ final case class AssemblyContext(producer: String, snapshot: String, runId: RunI
 /** One assembled source record: the work, its mentions inside it, and its venue when it has one. */
 final case class AssembledRecord(work: WorkRecord, venue: Option[Venue], tally: CounterTally)
 
-/** Field assembly, Hadoop-owned, from a parsed `inproceedings` record to the core contracts. Each
-  * rule is in the frozen design, section 5.
+/** Field assembly, Hadoop-owned, from a parsed record of an accepted type (R1) to the core
+  * contracts. Each rule is in the frozen design, section 5, widened to seven types by 4F (R1 and
+  * the venue source below; `docs/agent-runs/phase-04/phase-4f/22-design-freeze.md` §3).
   *
   * R2: there is no suffix logic. `rawName` stays exact, `normalizedName` is the folded `rawName`,
   * trailing digits included, and `homonymSuffix` is always None. R3: see [[DoiOutcome]]. Nothing
   * here decides an identity: an `orcid` attribute is a source assertion, not validated, and a name
-  * stays a mention.
+  * stays a mention. Only a direct `author` becomes a mention: an `editor` never does.
+  *
+  * Venue source (R1): `article` takes `journal`, through `StableIds.venueIdFromJournalName`, with
+  * `venueType = Some("journal")`; `inproceedings`, `incollection` and `proceedings` take
+  * `booktitle`, through `StableIds.venueIdFromName`, with no venue type; `book`, `phdthesis` and
+  * `mastersthesis` have none. `MULTIPLE_VENUES` compares the raw text of the source element only. A
+  * venue element that is not the type's source is counted, as `UNMAPPED_CHILD_ELEMENT` and
+  * `VENUE_ELEMENT_NOT_SOURCE`, and never rejects.
   *
   * Rules run in table order, so a record that breaks several gets the first reason, and the choice
   * does not depend on anything but the record.
@@ -107,7 +115,15 @@ final case class AssembledRecord(work: WorkRecord, venue: Option[Venue], tally: 
 object DblpFieldAssembly {
 
   /** The version label of these rules, written to every record's provenance. */
-  val PolicyVersion = "dblp-slice-v1"
+  val PolicyVersion = "dblp-slice-v2"
+
+  /** The label of the Phase 4B2 rules: `inproceedings` only. Its records are still readable. */
+  val PolicyVersionV1 = "dblp-slice-v1"
+
+  /** The DBLP labels a consumer accepts. `dblp-slice-v2` only widens the accepted types: the key,
+    * title, year, URL, author and `orcid` rules and every ID are those of `dblp-slice-v1`.
+    */
+  val AcceptedPolicyVersions: Set[String] = Set(PolicyVersionV1, PolicyVersion)
 
   private type Assembled[A] = Either[RejectReason, A]
 
@@ -166,9 +182,11 @@ object DblpFieldAssembly {
     else Right(folded.collect { case (a, Some(f)) => (a, f) })
   }
 
-  /** The venue's raw name and folded name, or None for a record with no `booktitle`. */
+  /** The venue's raw name and folded name from the type's source element, or None when the type has
+    * no venue source or the record has no such element.
+    */
   private def venueName(parsed: ParsedRecord): Assembled[Option[(String, String)]] =
-    parsed.booktitles.distinct match {
+    DblpRecordTypes.venueValues(parsed).distinct match {
       case Vector()      => Right(None)
       case Vector(value) =>
         schema(TextNormalization.folded(value)).map(folded => Some((value, folded)))
@@ -250,7 +268,7 @@ object DblpFieldAssembly {
         } yield done :+ next
     }
 
-  /** Assembles one parsed `inproceedings` record. `Left` holds the reject reason. */
+  /** Assembles one parsed record of an accepted type. `Left` holds the reject reason. */
   def assemble(
       parsed: ParsedRecord,
       context: AssemblyContext,
@@ -268,7 +286,11 @@ object DblpFieldAssembly {
       venueId <- schema(
         venue match {
           case Some((_, folded)) =>
-            StableIds.venueIdFromName(SourceType.Dblp, folded).map(id => Option[VenueId](id))
+            (DblpRecordTypes.venueSource(parsed.tag) match {
+              case Some(VenueSource.Journal) =>
+                StableIds.venueIdFromJournalName(SourceType.Dblp, folded)
+              case _ => StableIds.venueIdFromName(SourceType.Dblp, folded)
+            }).map(id => Option[VenueId](id))
           case None => Right(None)
         }
       )
@@ -288,7 +310,7 @@ object DblpFieldAssembly {
             case _                           => None
           },
           None,
-          Some(DblpRecordTypes.Accepted),
+          Some(parsed.tag),
           urls,
           authorMentions,
           None,
@@ -299,7 +321,16 @@ object DblpFieldAssembly {
         (venue, venueId) match {
           case (Some((name, folded)), Some(id)) =>
             venueProvenance(context, id).flatMap(aggregate =>
-              Venue.create(id, name, folded, None, Vector.empty, aggregate).map(Option(_))
+              Venue
+                .create(
+                  id,
+                  name,
+                  folded,
+                  DblpRecordTypes.venueSource(parsed.tag).flatMap(_.venueType),
+                  Vector.empty,
+                  aggregate
+                )
+                .map(Option(_))
             )
           case _ => Right(None)
         }
@@ -314,31 +345,75 @@ object DblpFieldAssembly {
           DblpCounters.AuthorOrcidAssertions,
           parsed.authors.count(_.orcid.isDefined).toLong
         )
-        .add(DblpCounters.UnmappedChildElement, parsed.unmappedChildren)
+        .add(DblpCounters.UnmappedChildElement, parsed.unmappedChildren + notSource(parsed))
         .add(DblpCounters.UnmappedRecordText, parsed.unmappedTextRuns)
         .add(DblpCounters.UnmappedAttribute, parsed.unmappedAttributes)
         .add(DblpCounters.SourceUrlExactDuplicate, (parsed.links.size - urls.size).toLong)
+        .add(DblpCounters.VenueElementNotSource, notSource(parsed))
+        .add(DblpCounters.EditorNames, parsed.editors)
+        .add(
+          DblpCounters.EditorOnlyWorks,
+          if (parsed.authors.isEmpty && parsed.editors > 0L) 1L else 0L
+        )
+        .add(DblpCounters.SchoolElements, parsed.schools)
+        .add(DblpCounters.PublisherElements, parsed.publishers)
+        .add(DblpCounters.SeriesElements, parsed.series)
+        .add(DblpCounters.CrossrefElements, parsed.crossrefs)
+        .add(DblpCounters.RelElements, parsed.rels)
     )
+
+  /** The direct `journal` and `booktitle` elements that are not the type's venue source. */
+  private def notSource(parsed: ParsedRecord): Long =
+    (parsed.journals.size + parsed.booktitles.size - DblpRecordTypes
+      .venueValues(parsed)
+      .size).toLong
 }
 
-/** R1: the record types of this slice. Only `inproceedings` is accepted, and only it has evidence
-  * (OBSERVED, re-serialized). The other names have none, and none of this is upstream evidence.
+/** The element a record type takes its venue from (R1). */
+enum VenueSource(val element: String, val venueType: Option[String]) {
+  case Journal extends VenueSource("journal", Some("journal"))
+  case Booktitle extends VenueSource("booktitle", None)
+}
+
+/** R1: the record types of `dblp-slice-v2`. Seven publication types are accepted; `www`, `person`
+  * and `data` are `UNSUPPORTED_RECORD_TYPE`. The ten listed names, and so the `RECORD_TYPE_<tag>`
+  * counters, are those of `dblp-slice-v1`.
   */
 object DblpRecordTypes {
-  val Accepted = "inproceedings"
 
-  val Unsupported: Set[String] = Set(
+  /** The accepted types, in DTD order. */
+  val AcceptedInOrder: Vector[String] = Vector(
     "article",
+    "inproceedings",
     "proceedings",
     "book",
     "incollection",
     "phdthesis",
-    "mastersthesis",
-    "www",
-    "person",
-    "data"
+    "mastersthesis"
   )
 
-  /** Every name that has a `RECORD_TYPE_<tag>` counter. */
-  val Listed: Set[String] = Unsupported + Accepted
+  val Accepted: Set[String] = AcceptedInOrder.toSet
+
+  val Unsupported: Set[String] = Set("www", "person", "data")
+
+  /** Every name that has a `RECORD_TYPE_<tag>` counter, in a fixed order. */
+  val ListedInOrder: Vector[String] = AcceptedInOrder ++ Vector("www", "person", "data")
+
+  val Listed: Set[String] = ListedInOrder.toSet
+
+  /** The venue source of a type, or None for a type with no venue. */
+  def venueSource(tag: String): Option[VenueSource] =
+    tag match {
+      case "article"                                        => Some(VenueSource.Journal)
+      case "inproceedings" | "incollection" | "proceedings" => Some(VenueSource.Booktitle)
+      case _                                                => None
+    }
+
+  /** The raw values of a parsed record's venue source element, in document order. */
+  def venueValues(parsed: ParsedRecord): Vector[String] =
+    venueSource(parsed.tag) match {
+      case Some(VenueSource.Journal)   => parsed.journals
+      case Some(VenueSource.Booktitle) => parsed.booktitles
+      case None                        => Vector.empty
+    }
 }

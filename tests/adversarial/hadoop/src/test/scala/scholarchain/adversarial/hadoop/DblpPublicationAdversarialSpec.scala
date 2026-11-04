@@ -24,7 +24,8 @@ class DblpPublicationAdversarialSpec extends AnyFunSuite {
   private val doc = document(
     inproceedings("pub/1", Seq("Pub One", "Pub Two", "Pub Three"), "Publication One"),
     inproceedings("pub/2", Seq("Pub Four", "Pub Five"), "Publication Two"),
-    "<article key=\"pub/article\"><author>A</author><title>Rejected</title></article>"
+    // Under dblp-slice-v2 `article` is accepted, so `www` is the rejected record type here.
+    "<www key=\"pub/www\"><author>A</author><title>Rejected</title></www>"
   )
 
   private lazy val base: Run = {

@@ -165,6 +165,55 @@ class PostCommitWithdrawalSpec extends AnyFunSuite {
     assert(r.detail.contains("run-outcome.json could not be written"), r.detail)
   }
 
+  // F7 (the source protocol's G6): a run-completion.json that this run did not commit, placed at
+  // the final name before the commit. The commit refuses to replace it, and the result reports what
+  // the pair gate does with the foreign file. The seam places it after the staging, with no race.
+  private val stagedName = "_" + PublicationLayout.RunCompletionFile + ".tmp"
+
+  private def foreignBeforeCommit(label: String)(place: Path => Unit): PipelineResult =
+    runDocument(
+      label,
+      doc(inproceedings("p/1", "<author>A</author><author>B</author><title>T</title>")),
+      seams = PipelineSeams.production.copy(beforeFinalSample = place)
+    )
+
+  private def pairsOf(r: PipelineResult) =
+    PublicationGate.openPairs(localFileSystem, hadoopPath(r.runDir), r.runId, snapshot)
+
+  test("F7: a valid run completion this run did not commit is reported as accepted by the gate") {
+    val r = foreignBeforeCommit("f7-valid") { dir =>
+      Files.copy(dir.resolve(stagedName), dir.resolve(PublicationLayout.RunCompletionFile))
+      ()
+    }
+    assertResult(RunOutcome.Failed, r.detail)(r.outcome)
+    assertResult(DblpPipeline.StagedState)(r.runCompletion)
+    assert(r.pairsPublished, "the gate accepts the foreign completion, and the result says so")
+    assert(r.detail.contains("a run-completion.json that this run did not commit"), r.detail)
+    assert(r.detail.contains("the pair gate accepts it"), r.detail)
+    assert(pairsOf(r).isRight)
+    assert(Files.exists(r.runDir.resolve(stagedName)), "nothing is deleted")
+    assert(!Files.exists(r.runDir.resolve(revokedName)), "a foreign file is never withdrawn")
+    val outcome =
+      new String(Files.readAllBytes(r.runDir.resolve(DblpPipeline.RunOutcomeFile)), "UTF-8")
+    assert(outcome.contains("\"pairsPublished\":true"), outcome)
+  }
+
+  test("F7: an invalid run completion this run did not commit is reported as refused by the gate") {
+    val r = foreignBeforeCommit("f7-invalid") { dir =>
+      Files.write(dir.resolve(PublicationLayout.RunCompletionFile), utf8("{}"))
+      ()
+    }
+    assertResult(RunOutcome.Failed, r.detail)(r.outcome)
+    assertResult(DblpPipeline.StagedState)(r.runCompletion)
+    assert(!r.pairsPublished)
+    assert(r.detail.contains("the pair gate refuses it"), r.detail)
+    assert(pairsOf(r).isLeft)
+    assertResult("{}")(
+      new String(Files.readAllBytes(r.runDir.resolve(PublicationLayout.RunCompletionFile)), "UTF-8")
+    )
+    assert(Files.exists(r.runDir.resolve(stagedName)))
+  }
+
   test("control: a successful run commits, reports COMMITTED, and publishes as before") {
     val f = faulted("control")((_, _) => ())
     val r = f.run
