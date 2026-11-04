@@ -1,0 +1,63 @@
+DESIGN CHECK 4C-DESIGN-HADOOP — J02 OpenAlex ingestion, source completion and openSource (read-only)
+
+Owner: hadoop-engineer. This is read-only: edit, create or run nothing. Return the design in your report.
+Build variant: modules/hadoop, sbt project hadoop, Scala 3, depending on core. No core or build change is yours. If
+your design needs one, name its owner.
+
+READ
+CLAUDE.md, docs/agents.md, your role file.
+docs/agent-runs/phase-04/phase-4c/00-decision-order.txt, the human's decisions B1 to B3.
+docs/agent-runs/phase-04/next-slice-4c/01 to 06, especially 03 sections 2 to 5 and 04.
+modules/hadoop/JOBS.md, and the source of the accepted 4B2 machinery: PipelineDriver.scala, PublicationGate.scala,
+DblpRecordInputFormat.scala, FramingPlanner.scala, FramingScanner.scala, GzipMemberStream.scala, DblpJobs.scala,
+JobSupport.scala, RejectRecord.scala, RunRefusal.scala, IngestBounds.scala, and LocalPipelineRunner and
+LocalRunSupervisor on the test classpath.
+Core: Wire.scala (Wire.parse, WireCodec), StableIds.scala, OpenAlexAuthorId.scala, TextNormalization.scala.
+Tracked data only: datasets/schemas/openalex.md and datasets/samples/api-pilot/openalex/*. Do not read
+datasets/cache/**.
+The domain contracts for C2 to C4 are being designed in parallel by domain-engineer. Use next-slice-4c/03 section 1
+as the working assumption, and state which of your points depend on it.
+
+PIN, AS A DESIGN AND NOT AS CODE
+1. Input framing:
+   - line-aligned planning and splits;
+   - exactly-once ownership of each line;
+   - over-length lines, without Hadoop's silent skipping;
+   - CR, BOM, NUL, invalid UTF-8, a final line without a newline, blank lines, an empty input file, and no input;
+   - .gz through GzipMemberStream;
+   - the F2 re-hash and the plan-count check.
+2. Bounds:
+   - byte: per record, per input, decompressed;
+   - record: total, and authors per work;
+   - group: the maxGroupValues analogue;
+   - time: per job and per process;
+   - output: the watchdog and the work directory.
+   For each, state where it is enforced and which outcome it produces (REFUSED, FAILED or BOUND_EXCEEDED, with
+   reasons).
+3. Selected fields:
+   - For id, ids.*, doi, title, display_name, type, publication_year, authorships[*].author.{id,orcid},
+     raw_author_name, raw_orcid, institutions[*].{id,ror,display_name}, raw_affiliation_strings, primary_topic and
+     topics[*].{id,display_name,score}, define missing, JSON null, and malformed (wrong type or bad form).
+   - For each case, state whether it is a reject (with its reason), a counted acceptance, or a value preserved as an
+     assertion.
+   - Fixture-namespace IDs (fixture-openalex:*) must not be accepted as provider anchors.
+4. Keys, partitioning, grouping and reducer logic for each output type: works, mentions, assertions, associations,
+   institutions, topics, conflicts, rejects and stats. For each type, give the duplicate and conflict behavior.
+   Wherever J01's rule is reused, say why its semantics fit; wherever it is not reused, say why.
+5. Completion and publication:
+   - Can run-completion-v1 and the driver's finalize, settle and withdraw machinery be reused, or is a
+     source-run-completion needed?
+   - Give the exact completion fields, the strict decoding rules (as EXT-2), the commit point, the post-commit check,
+     and the withdrawal and REVOCATION_FAILED behavior.
+   - Define PublicationGate.openSource: its reads, its refusal reasons, and what it re-verifies.
+   - Specify which F6 guarantees must be re-proved for the source run, and how, without assuming they transfer.
+6. Driver integration that leaves the DBLP pipeline's behavior and serialized outputs unchanged. Name any shared
+   extraction you would do, and how you would prove it changes nothing: which existing suites, and which byte
+   comparisons.
+7. Counters and reject reasons: their names, and how reject-v1 gains reasons without breaking existing decoders.
+8. Determinism: the repeatability classes, and how they apply.
+9. Module tests, and the exact changed paths.
+
+OUTPUT
+Use the docs/agents.md report contract, with the design appended. State the assumptions, every point where
+next-slice-4c/03 is wrong or unclear, and any material conflict with B1 to B3 or with the accepted 4B2 protocol.

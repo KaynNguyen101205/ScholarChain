@@ -1,0 +1,35 @@
+WORK ORDER 4C-DOMAIN-1 — implement the C2/C3/C4 contracts
+
+Owner: domain-engineer.
+Build variants: modules/core is shared source for core (Scala 3) and core212 (Scala 2.12). The shared source and tests
+must compile and pass in both variants. Use no version-specific root unless one is genuinely needed, and say why.
+Scope: modules/core/** only. No change to build files, modules/hadoop or tests/**.
+
+DESIGN
+Your design 03, as amended by 08 (frozen design) section 1. Where they differ, 08 wins. In particular:
+- add IdentifierNamespace member openalex-ids-other (subject WORK only; normalizedValue always None);
+- do not change ReservedPrefixes;
+- keep work-v1, author-mention-v1, institution-v1, topic-v1, venue-v1 and every other existing codec, golden file and
+  id-vectors.synthetic.json byte-identical. Changes to Ids.scala and StableIds.scala must be additive only;
+- every assertion is provider-asserted: no field implies verification, identity or a match.
+
+Deliver the records, enums, SourcePath, ScoreText, SourceIdentifierNormalization, OpenAlexEntityId, the StableIds
+functions (openAlexWorkId, openAlexInstitutionId, openAlexTopicId, sourceIdentifierAssertionId, sourceAssociationId),
+and the SourceAssertionId and SourceAssociationId kinds. Add the tests and golden files listed in 03 section 8, with
+all examples synthetic and labelled. Test edits to existing files are limited to the files 08 section 7 P1 lists.
+Add a short additive section to modules/core/src/test/resources/domain/README.md.
+
+GATE (repository root, one sbt at a time, Java 17, offline wrapper, hash-bracketed)
+  G=docs/agent-runs/phase-04/phase-4c/tools/gate-hash.sh; O=modules/hadoop/target/gate-hashes-4c
+  bash $G $O c1-check pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > modules/hadoop/target/c1-check.out.txt 2>&1; echo "exit=$?" > modules/hadoop/target/c1-check.exit.txt
+  bash $G $O c1-check post
+If c1-check fails, keep its files, fix, and rerun as c1-check-2; never overwrite. Development runs may use
+"core/test" and "core212/test" through the same wrapper, logged under modules/hadoop/target/c1-logs/.
+Delete nothing that exists. Do not edit hooks or markers.
+
+REPORT
+Use the docs/agents.md report contract. Include the exact files created and modified; the C2/C3/C4 mapping to the
+delivered API; exact test counts for core and core212 from the markTestRun lines; the exit file; the hash result;
+and confirmation that every pre-existing core file outside the 08 P1 list matches docs/agent-runs/phase-04/phase-4c/
+base.pre.sha256.

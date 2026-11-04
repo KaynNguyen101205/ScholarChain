@@ -1,0 +1,52 @@
+DESIGN CHECK 4C-DESIGN-DOMAIN — contracts for C2, C3 and C4 (read-only)
+
+Owner: domain-engineer. This is read-only: edit, create or run nothing. Return the design in your report.
+Build variants: modules/core is shared source for core (Scala 3) and core212 (Scala 2.12). Every proposal must compile
+and pass in both, with no version-specific root unless one is genuinely needed.
+
+READ
+CLAUDE.md, docs/agents.md, your role file.
+docs/agent-runs/phase-04/phase-4c/00-decision-order.txt, the human's decisions B1 to B3.
+docs/agent-runs/phase-04/next-slice-4c/01 to 06, especially 03 section 1 and 06.
+modules/core/src/main/scala/scholarchain/domain/: SourceRecords.scala, GraphRecords.scala (Institution, Topic, Venue),
+Values.scala (SourceRef, ExternalId), StableIds.scala, Ids.scala, OpenAlexAuthorId.scala, Orcid.scala,
+TextNormalization.scala, Wire.scala, WireEnums.scala, Validation.scala.
+Tracked data only: datasets/schemas/openalex.md, datasets/samples/api-pilot/openalex/*, and
+datasets/samples/fixtures/openalex-works.synthetic.jsonl together with fixtures.meta.yaml. Do not read datasets/cache/**.
+
+THE GAPS, as stated in the Phase 4A plan
+- C2: a work's several identifiers have no place. WorkRecord holds one doi and one arxivId, and has no externalIds,
+  so OpenAlex ids.mag, ids.pmid, ids.pmcid and the like are lost.
+- C3: there is no association from a mention to an institution, or from a work to a topic (with score). Institution
+  and Topic exist only as standalone records.
+- C4: sourceAuthorIds keeps the values but loses which source field asserted each value, and has no namespace convention.
+
+TASK
+Propose, as a design and not as code, the additive contracts that close C2, C3 and C4 (decision B2: new records;
+work-v1, author-mention-v1, institution-v1 and topic-v1 stay byte-compatible). Map each gap explicitly to record
+names, fields, types, validation rules, wire codecs and public APIs. Three gaps need not mean three files or three
+records. For each item, pin:
+1. Identifier semantics:
+   - namespaces: a closed set or an open grammar, and which namespaces this slice needs for OpenAlex;
+   - rawValue as exact source text, and the optional normalizedValue: which existing core normalizers apply
+     (LexicalDoi, Orcid, OpenAlexAuthorId), and what happens when normalization fails;
+   - the subject kinds (work, mention, institution, topic), and how a subject ID is referenced.
+2. Association semantics: the kinds needed (mention to institution, work to topic, primary topic), score as exact
+   decimal text, rank or position, and direction.
+3. Stable IDs: the exact formula inputs for assertion and association IDs; the inputs that make two assertions
+   identical or distinct (same value at two source paths, same value from two snapshots); and collision and
+   length limits. Explain how Institution and Topic IDs are formed for provider-identified entities.
+   StableIds.institutionIdFromName and topicIdFromName exist. State whether provider IDs need a new derivation, and
+   avoid name-only identity.
+4. Provenance: reuse Provenance and SourceRef; the snapshot label and source path.
+5. Provider assertion only: no field may suggest verification. An ORCID or DOI assertion is never an identity or a
+   match.
+6. Missing versus null versus malformed source values: what the contract can represent, and what must be counted by
+   the producer instead.
+7. Validation limits: string lengths, the 512-character token limit if applicable, Unicode well-formedness.
+8. Tests you would add (golden examples, both variants) and the exact paths you would change.
+9. Any change outside modules/core that your design would need; route it to its owner by name.
+
+OUTPUT
+Use the docs/agents.md report contract. Put the design in VALIDATION RESULTS or an appended DESIGN section. State the
+assumptions, and every point where the plan in next-slice-4c/03 section 1 is wrong or unclear.

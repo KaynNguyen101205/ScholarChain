@@ -384,4 +384,90 @@ object StableIds {
       IdHash.sha256(IdHash.preimage("scholarchain.answer", SchemeVersion, fields))
     )
   }
+
+  // ---- Phase 4C additions (additive only) -------------------------------------------------------
+  //
+  // Provider-identified OpenAlex entities. No new hash: the authoritative `<namespace>:<source ID>`
+  // form is already legal for WorkId, InstitutionId and TopicId. These constructors add the one
+  // thing `parse` alone cannot: the OpenAlex grammar of the local part (see OpenAlexEntityId), so a
+  // URL spelling, a wrong letter or a fixture namespace never becomes an ID. Nothing here derives an
+  // ID from a name.
+
+  /** `openalex:W<digits>` for a raw OpenAlex work ID, bare or in the URL form. */
+  def openAlexWorkId(raw: String): Either[Vector[ValidationError], WorkId] =
+    OpenAlexEntityId
+      .normalize(OpenAlexEntityId.Kind.Work, raw)
+      .flatMap(bare => workId(SourceType.OpenAlex, bare))
+
+  /** `openalex:I<digits>` for a raw OpenAlex institution ID, bare or in the URL form. */
+  def openAlexInstitutionId(raw: String): Either[Vector[ValidationError], InstitutionId] =
+    OpenAlexEntityId
+      .normalize(OpenAlexEntityId.Kind.Institution, raw)
+      .flatMap(bare => InstitutionId.parse(openAlexPrefix + bare))
+
+  /** `openalex:T<digits>` for a raw OpenAlex topic ID, bare or in the URL form. */
+  def openAlexTopicId(raw: String): Either[Vector[ValidationError], TopicId] =
+    OpenAlexEntityId
+      .normalize(OpenAlexEntityId.Kind.Topic, raw)
+      .flatMap(bare => TopicId.parse(openAlexPrefix + bare))
+
+  // `openalex:`, taken from SourceType so the namespace is written in one place only.
+  private def openAlexPrefix: String = SourceType.OpenAlex.namespace.getOrElse("") + ":"
+
+  /** `sia1:H(sourceType, snapshot, recordId, sourcePath, namespace)`, the ID of one source
+    * identifier assertion. It is location identity: the snapshot, the source record, the path
+    * inside that record and the namespace. The asserted value, its normalized form, the subject,
+    * the run and the policy are not inputs, so a re-run gives the same ID, the same value at two
+    * paths or in two snapshots gives two IDs, and two records with one ID and different content are
+    * a visible conflict.
+    */
+  def sourceIdentifierAssertionId(
+      source: SourceRef,
+      sourcePath: String,
+      namespace: IdentifierNamespace
+  ): Either[Vector[ValidationError], SourceAssertionId] = {
+    val e = new Errors
+    e.when(source == null, "source", "must not be null")
+    SourcePath.problem(sourcePath).foreach(m => e.add("sourcePath", m))
+    e.when(namespace == null, "namespace", "must not be null")
+    checked(e)(
+      SourceAssertionId.parse(
+        hashed(
+          "sia1",
+          "scholarchain.source-identifier-assertion",
+          Vector(
+            source.sourceType.wire,
+            source.snapshot,
+            source.recordId,
+            sourcePath,
+            namespace.wire
+          )
+        )
+      )
+    )
+  }
+
+  /** `sas1:H(sourceType, snapshot, recordId, sourcePath, kind)`, the ID of one source association,
+    * with the same location-identity rule as [[sourceIdentifierAssertionId]]. The score is not an
+    * input.
+    */
+  def sourceAssociationId(
+      source: SourceRef,
+      sourcePath: String,
+      kind: SourceAssociationKind
+  ): Either[Vector[ValidationError], SourceAssociationId] = {
+    val e = new Errors
+    e.when(source == null, "source", "must not be null")
+    SourcePath.problem(sourcePath).foreach(m => e.add("sourcePath", m))
+    e.when(kind == null, "kind", "must not be null")
+    checked(e)(
+      SourceAssociationId.parse(
+        hashed(
+          "sas1",
+          "scholarchain.source-association",
+          Vector(source.sourceType.wire, source.snapshot, source.recordId, sourcePath, kind.wire)
+        )
+      )
+    )
+  }
 }

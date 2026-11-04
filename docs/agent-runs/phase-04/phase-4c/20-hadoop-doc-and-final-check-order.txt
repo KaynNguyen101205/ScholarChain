@@ -1,0 +1,33 @@
+WORK ORDER 4C-HADOOP-DOC-1 — two JOBS.md J02 corrections, then the final integrated check
+
+Owner: hadoop-engineer.
+Build variant: modules/hadoop, Scala 3. This changes documentation only, and does not touch the Scala boundary.
+Scope: modules/hadoop/JOBS.md, the J02 section only. Make no source, test or build change, and do not edit the DBLP
+sections.
+Read: 19-test-engineer-adversarial-report.md (ASSUMPTIONS), and the J02 section of modules/hadoop/JOBS.md.
+
+CORRECTIONS (make the text match the code; do not change the code)
+1. JOBS.md:587 says "The reported peak is the run directory's real final total." test-engineer measured a reported
+   peak of 710,340 bytes against a final total of 12,831, because transient Hadoop job files count toward the peak.
+   State exactly what the source run reports, checking it against SourcePipeline:
+   - the peak is the maximum sampled total over the run, so it is at least the final total;
+   - the final-sample check plus the counted outcome bytes is what bounds the committed run.
+2. REPEATED_ASSOCIATION_TARGET is listed (JOBS.md:542) but never defined. Define it exactly as the code counts it.
+   test-engineer's independent reading is (kind, fromId, toId) repeated within one work. Confirm this against the
+   code, or state the difference.
+Change nothing else.
+
+FINAL INTEGRATED CHECK (repository root, Java 17, offline wrapper, hash-bracketed)
+  G=docs/agent-runs/phase-04/phase-4c/tools/gate-hash.sh; O=modules/hadoop/target/gate-hashes-4c
+  bash $G $O final-check pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > modules/hadoop/target/final-check.out.txt 2>&1; echo "exit=$?" > modules/hadoop/target/final-check.exit.txt
+  bash $G $O final-check post
+Then run sha256sum -c docs/agent-runs/phase-04/phase-4c/base.pre.sha256 and report every non-OK line. The 10 permitted
+lines are the 7 core files, PublicationGate.scala, JOBS.md and HadoopTestWiringSpec.scala.
+List the repository root and /tmp/hadoop before and after the check, in modules/hadoop/target/final-logs/. /tmp/hadoop
+is currently absent; report whether it appears. Do not overwrite gate files; use -2 for a rerun, and report every
+attempt. Delete nothing. Write nothing outside the repository. Do not edit hooks or markers.
+
+REPORT
+Use the docs/agents.md contract. Include the exact old and new sentences, the exit file, every markTestRun line, the
+hash results, and the P1 output.

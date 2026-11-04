@@ -450,4 +450,61 @@ object Samples {
       queryProvenance
     )
   )
+
+  // ---- Phase 4C source assertions (synthetic, frozen by the source-* golden files) ------------
+  // W9000000001, I9000000001 and T9000000001 are invented OpenAlex-shaped tokens.
+
+  val oaSource: SourceRef = ok(
+    SourceRef.create(SourceType.OpenAlex, "synthetic-snapshot-1", "W9000000001")
+  )
+  val oaProv: Provenance = provenance(sources = Vector(oaSource))
+  val oaWorkId: WorkId = ok(StableIds.openAlexWorkId("https://openalex.org/W9000000001"))
+  val oaInstitutionId: InstitutionId =
+    ok(StableIds.openAlexInstitutionId("https://openalex.org/I9000000001"))
+  val oaTopicId: TopicId = ok(StableIds.openAlexTopicId("https://openalex.org/T9000000001"))
+  val oaMention: MentionId = ok(StableIds.mentionId(oaWorkId, 0, "Ada Example"))
+
+  val orcidAssertion: SourceIdentifierAssertion = ok(
+    SourceIdentifierAssertion.derive(
+      SourceSubjectKind.Mention,
+      oaMention.value,
+      IdentifierNamespace.Orcid,
+      "authorships[0].author.observed_orcids[1]",
+      "https://orcid.org/" + adaOrcid,
+      oaProv
+    )
+  )
+
+  val magAssertion: SourceIdentifierAssertion = ok(
+    SourceIdentifierAssertion.derive(
+      SourceSubjectKind.Work,
+      oaWorkId.value,
+      IdentifierNamespace.Mag,
+      "ids.mag",
+      "9000000001",
+      oaProv
+    )
+  )
+
+  val topicAssociation: SourceAssociation = ok(
+    SourceAssociation.derive(
+      SourceAssociationKind.WorkTopic,
+      oaWorkId.value,
+      oaTopicId.value,
+      "topics[0]",
+      Some("1.0"),
+      oaProv
+    )
+  )
+
+  val institutionAssociation: SourceAssociation = ok(
+    SourceAssociation.derive(
+      SourceAssociationKind.MentionInstitution,
+      oaMention.value,
+      oaInstitutionId.value,
+      "authorships[0].institutions[0]",
+      None,
+      oaProv
+    )
+  )
 }

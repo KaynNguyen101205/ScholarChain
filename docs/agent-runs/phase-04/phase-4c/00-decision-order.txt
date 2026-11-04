@@ -1,0 +1,85 @@
+PHASE 4C — AUTHORIZE THE OPENALEX J02 SLICE
+
+I approve these scoped decisions:
+B1: D4 gates C7-dependent work, not this OpenAlex J02 slice.
+    D1 and D4 remain unresolved for their remaining consumers.
+B2: Add new contracts; preserve existing accepted schemas and codecs.
+B3: Implement OpenAlex only. Other J02 sources remain outstanding.
+
+This authorizes implementation, relevant offline verification and
+read-only review of this slice. It is not human acceptance of 4C.
+
+BASE
+main at 71ed4a334e8d386999d414698f4511f8c654d25f.
+The expected new untracked material is the seven planning files under:
+docs/agent-runs/phase-04/next-slice-4c/
+Reconcile actual state before editing; preserve unrelated work.
+
+READ
+Current repository instructions, the seven planning files, existing
+contracts, the accepted 4B2 publication protocol, and the pinned
+assignment sections cited by the plan.
+
+DESIGN CHECK BEFORE IMPLEMENTATION
+Have the relevant owners and read-only code-reviewer inspect the proposed
+work order. Resolve routine details within B1–B3 without another approval
+round. Escalate only a material conflict or necessary scope expansion.
+
+Explicitly map C2, C3 and C4 to the proposed records, fields, codecs and
+APIs. Do not equate “three contracts” with three filenames.
+
+Pin:
+- Identifier and association semantics, stable IDs and provenance.
+- Preservation of source IDs and provider assertions.
+- Missing versus null versus malformed selected fields.
+- Duplicate/conflict behavior for each output type.
+- Input framing and byte/record/group/time/output bounds.
+- Completion format, public reader gate and failure outcomes.
+
+An asserted ORCID or DOI is not a verified identity or an accepted match.
+Do not choose a winner among conflicting assertions.
+Apply J01 rules only where their semantics actually fit; explain differences.
+
+IMPLEMENTATION
+Use repository-defined owners:
+- domain-engineer: new shared contracts/codecs for core and core212.
+- hadoop-engineer: bounded OpenAlex JSONL ingestion, J02, source completion
+  and openSource integration.
+- test-engineer: independent contract vectors and adversarial regressions.
+- code-reviewer: read-only design and final code review.
+
+Implement contracts first, verify them across both Scala variants, then
+integrate J02. Reuse the accepted publication machinery where practical.
+If a separate source completion protocol is necessary, test it explicitly;
+do not assume F6 guarantees transfer automatically.
+
+Preserve existing DBLP behavior and serialized outputs. Avoid unrelated
+refactoring, dependency changes or global configuration expansion.
+
+VALIDATION
+Retain the expected-value calculation script.
+Use tracked OpenAlex samples and clearly labeled synthetic fixtures only.
+Verify preservation of identifiers, conflicting assertions, duplicate
+handling, malformed and oversized JSONL, empty inputs, bounds, incomplete
+publication, tampered manifests and post-commit failure withdrawal.
+
+Run focused checks during development. After source stabilizes, run one
+final integrated offline check using the established Java 17 wrapper,
+the bounded OpenAlex demonstration, and relevant DBLP regressions.
+Retain raw logs, explicit exit files and pre/post source inventories.
+Do not rerun unrelated historical gates or mutation campaigns.
+
+Require final read-only review. Resolve blocking findings within scope.
+Report Low findings without automatically creating another repair cycle.
+
+HANDOFF
+Return exact changes, contract mapping, measured results, review verdict,
+remaining limits and a bounded review archive with SHA-256.
+Include the seven planning files and this decision record in the package.
+
+CONSTRAINTS
+No acquisition, cache reads, network, installation, project MCP, AWS,
+Terraform, cleanup, staging, commit or push.
+No manual hook/marker changes.
+Do not implement Crossref, ORCID, J03–J06 or J09.
+G1/G2 remain open. Do not claim full J02 or Phase 4 completion.

@@ -1,0 +1,70 @@
+FINAL REVIEW 4C-FINAL-REVIEW — read-only review of the complete Phase 4C slice
+
+Owner: code-reviewer. Read only: write nothing and run nothing.
+Build variants: modules/core is shared source for core (Scala 3) and core212 (Scala 2.12); modules/hadoop and
+tests/adversarial/hadoop are Scala 3 against core; tests/contracts is the contractTests project, Scala 3.
+
+THE CHANGE (against base 71ed4a3; the base inventory is docs/agent-runs/phase-04/phase-4c/base.pre.sha256)
+- modules/core: SourceAssertions.scala and OpenAlexEntityId.scala (new); Ids.scala and StableIds.scala (additive);
+  new and modified tests and golden files; modules/core/tools/gen_source_assertion_goldens.py.
+- tests/contracts: SourceAssertionContractSpec.scala, source-assertion-vectors.independent.json and
+  tools/gen_source_assertion_vectors.py (all new).
+- modules/hadoop: 8 new main files and 14 new test files (see 16); PublicationGate.scala (+86/-1); JOBS.md (J02
+  section only).
+- tests/adversarial/hadoop: 7 new files, tools/expected_openalex_demo.py, expected/openalex-demo.expected.json, and
+  HadoopTestWiringSpec.scala (list entries).
+`git status` and `git diff HEAD` show it all. The final source snapshot is
+gates/final-check/final-check.post.sha256 (snapshot f83938ee…).
+
+READ
+docs/agent-runs/phase-04/phase-4c/: 00, 08 and 11 (the frozen design, which wins over 03, 04 and 05), 12, 14, 16, 18,
+19 and 21 (the agent reports), and the evidence under gates/ and raw/.
+
+VERIFY, BY READING
+1. Contracts:
+   - C2, C3 and C4 are closed as in 08 §1 and 11 N1;
+   - DomainContracts and its pins are unchanged;
+   - no verification semantics; no winner;
+   - the stable ID formulas and their recompute rules;
+   - safety in both Scala variants.
+2. J02 against the field table, precedence and reject list of 08 §3 and 11:
+   - missing, null, malformed, blank and invalid text, per field;
+   - fixture IDs never become anchors, entities or associations;
+   - provenance;
+   - emission only after every check passes.
+3. Bounds (08 §2, 11 H1): pre-counts before derive; bounded render; group bounds; every outcome typed.
+4. Framing: exactly-once line ownership; no silent skip; the encoding and blank rules; .gz handling; F2 and the
+   plan-count check.
+5. Counters and field-tallies (08 §4, 11 M4): budget, determinism, emission rule.
+6. Duplicates and conflicts per output; conflicted works publish nothing of their bundle.
+7. Completion and gate:
+   - strict source-run-completion-v1;
+   - the commit point, settle, withdraw, and REVOCATION_FAILED truthfulness;
+   - the G6 foreign-final check;
+   - openSource reads only the final name and re-verifies every listed file;
+   - the open() guard;
+   - G1 to G10 actually proved by the tests named, deterministically and with no sleep.
+8. DBLP preservation:
+   - P1 (only the 10 permitted files differ from base);
+   - P2 (existing suites unmodified and passing);
+   - P3. raw/dblp-after-4c/p3-compare.txt (v1) FAILED on run-outcome.json only. v2 (tools/compare-dblp-runs-v2.py)
+     adds environment masks: Hadoop FileSystemCounter.*, the TaskCounter heap, GC, CPU, memory and SPLIT_RAW_BYTES
+     values, and the run-root label in paths. raw/dblp-after-4c/p3-compare-v2.txt passes. Judge whether the v2
+     masks are justified and sufficient, and whether anything logical could hide under them.
+9. Evidence:
+   - exit files, hash brackets and test totals for c1, t1, j1, a1 and final-check;
+   - the OpenAlex demonstration (raw/openalex-demo-4c/compare.txt: 0 problems against expectations recomputed by the
+     retained script for snapshot api-pilot-2026-11-02).
+   test-engineer revised one expected-value reading, REPEATED_ASSOCIATION_TARGET, after disagreeing with the job (19).
+   Judge whether the expectations remain independent enough, and whether JOBS.md now defines the tally consistently
+   with the code.
+10. Documentation: the JOBS.md J02 section is accurate (bounds, final-state guarantee, peak wording, residual risks
+    RR1 to RR9, F7). hadoop-engineer reports that the DBLP section has the same peak wording that was corrected for
+    J02 (21 RISKS). Confirm or refute this, as an observation only.
+11. Scope: OpenAlex only; no Crossref, ORCID, J03 to J06 or J09; no build, dependency or configuration key; ownership
+    respected; writes outside the repository (18 and 19 disclose some).
+
+Give each finding a severity (BLOCKING, HIGH, MEDIUM, LOW), its file:line, a concrete failure scenario and its owner.
+Separate residual risks from defects. Do not claim acceptance of 4C, J02 completion or Phase 4 completion.
+
+VERDICT: APPROVE or REQUEST_CHANGES, then the docs/agents.md report contract.

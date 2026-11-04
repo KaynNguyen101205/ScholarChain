@@ -1,0 +1,55 @@
+WORK ORDER 4C-TEST-CONTRACTS-1 — independent vectors for the new source contracts
+
+Owner: test-engineer.
+Build variant: tests/contracts, the contractTests sbt project, Scala 3, test-only, depending on core. These tests run
+against the Scala 3 core only. Shared core source also builds as core212; any 2.12-only concern is reported, not
+tested here.
+Scope: tests/contracts/** only. Add new files. Do not modify any existing file in tests/contracts. In particular,
+PublicApiContractSpec.scala stays byte-identical (ruling N1 in 11-frozen-design-addendum-1.md). Delete nothing.
+
+READ
+CLAUDE.md, docs/agents.md, your role file.
+docs/agent-runs/phase-04/phase-4c/: 00 (the human's order), 08 and 11 (the frozen design: 08 §1 and §3, and the 11
+N1 ruling), and 12 (domain-engineer's report).
+The delivered core API: modules/core/src/main/scala/scholarchain/domain/SourceAssertions.scala,
+OpenAlexEntityId.scala, and the additions in Ids.scala and StableIds.scala.
+Derive expectations from the specification in 08 and 03 (docs/agent-runs/phase-04/phase-4c/03-domain-design-report.md,
+sections 1 to 7), not from domain-engineer's golden files or its generator. Do not read or reuse
+modules/core/tools/gen_source_assertion_goldens.py or its outputs while computing expected values. You may compare
+against them afterwards and report any disagreement.
+
+TASK
+1. A retained independent generator under tests/contracts/tools/, in Python 3 standard library only. It computes
+   sia1 and sas1 IDs from the IdHash framing (see StableIds and IdHash), normalizedValue, and sourceIndex for a
+   vector set. Write its output to tests/contracts/src/test/resources/contracts/ as a new *.independent.json file.
+   Retain the script, and record its command line in your report.
+2. A new spec under tests/contracts/src/test/scala/scholarchain/contracts/ that checks the core API against those
+   vectors, and adversarially covers:
+   - the ID recompute and tamper rules;
+   - distinct IDs for two paths and for two snapshots; the same ID across runId, producer and policyVersion;
+   - the subject-kind and namespace table, including fallbacks, and that openalex-ids-other is WORK-only and never
+     normalized;
+   - OpenAlexEntityId acceptance and rejection, including fixture-openalex:*, http, a trailing slash, lower case,
+     and a wrong letter;
+   - ORCID, DOI and author-ID normalization, including sentinels, checksum failure, and a DOI without DOI shape;
+   - rawValue limits: 512 versus 513 units, control characters, unpaired surrogates, blank, a leading space kept
+     exactly;
+   - the SourcePath grammar;
+   - the ScoreText grammar and exact round trip;
+   - the sourceIndex consistency rule;
+   - strict decoding: unknown, missing and duplicate keys, and a wrong schemaVersion;
+   - field-name vocabulary: no verification field;
+   - DomainContracts still has exactly 20 records and excludes the two new schema versions.
+   Leave every exposing failure in place, and name its owner.
+
+GATE (repository root, one sbt at a time, Java 17, offline wrapper, hash-bracketed)
+  G=docs/agent-runs/phase-04/phase-4c/tools/gate-hash.sh; O=modules/hadoop/target/gate-hashes-4c
+  bash $G $O t1-contracts pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "contractTests/test" > modules/hadoop/target/t1-contracts.out.txt 2>&1; echo "exit=$?" > modules/hadoop/target/t1-contracts.exit.txt
+  bash $G $O t1-contracts post
+Development logs go in modules/hadoop/target/t1-logs/. Do not run the full check. Do not edit hooks or markers.
+
+REPORT
+Use the docs/agents.md contract. Include: the files created; the exact generator command; vector counts; pass and
+fail counts with each failure's owner; any disagreement with domain-engineer's goldens; the exit file; and the hash
+result.

@@ -33,3 +33,25 @@ def stable_id(prefix, tag, fields):
 
 Changing any golden file is a contract change: it needs a new schema version for the affected record
 and a note naming the consumers.
+
+## Phase 4C source assertions (added; the files above are unchanged)
+
+Also synthetic. `W9000000001`, `I9000000001`, `T9000000001`, the snapshot labels and the names are
+invented, and the ORCID iD is the documented example above.
+
+- `source-identifier-assertion.synthetic.golden.json` (a MENTION `orcid` assertion with a
+  normalized value) and `source-identifier-assertion-unnormalized.synthetic.golden.json` (a WORK
+  `mag` assertion, `normalizedValue` null): the exact codec text of
+  `source-identifier-assertion-v1`.
+- `source-association.synthetic.golden.json` (WORK_TOPIC, score `"1.0"`, sourceIndex 0) and
+  `source-association-mention-institution.synthetic.golden.json` (score null): the exact codec text
+  of `source-association-v1`.
+- `source-assertion-id-vectors.synthetic.json`: preimages, SHA-256 and IDs for
+  `sia1:H(sourceType, snapshot, recordId, sourcePath, namespace)` and
+  `sas1:H(sourceType, snapshot, recordId, sourcePath, kind)`, with tags
+  `scholarchain.source-identifier-assertion` and `scholarchain.source-association`. It is a new file,
+  so `id-vectors.synthetic.json` stays byte-identical.
+
+All five were written by the retained program `modules/core/tools/gen_source_assertion_goldens.py`,
+which uses the framing shown above and shares no code with the Scala implementation. Every value is a
+provider assertion only. Nothing in these files is a verified identity or a match.

@@ -1,0 +1,38 @@
+WORK ORDER 4C-TEST-TALLY-1 — positive tests for REPEATED_ASSOCIATION_TARGET, then final-check-2
+
+Owner: test-engineer.
+Build variant: tests/adversarial/hadoop, running in the hadoop Test configuration, Scala 3, depending on core.
+Scope: tests/adversarial/hadoop/** only. You may add tests to your own Source*AdversarialSpec files, or add one new
+spec file and its HadoopTestWiringSpec list entry. Change no other existing file. Do not touch modules/** or
+tests/contracts/**.
+Read: 23-code-reviewer-final-report-01.md (M2), 24-final-review-dispositions-1.md (the M2 ruling), and the J02 section
+of modules/hadoop/JOBS.md (REPEATED_ASSOCIATION_TARGET).
+
+TASK
+Write tests that check the ruled reading of REPEATED_ASSOCIATION_TARGET through the field-tallies output of a real
+J02 run, on synthetic, labelled inputs. Each case is a separate work in one run, or a separate run, whichever you
+prefer.
+- Fires: the same normalized institution ID twice in one authorships[i].institutions array counts 1. Three times
+  counts 2.
+- Fires: the same normalized topic ID twice in topics counts 1.
+- Does not fire: primary_topic equal to topics[0].
+- Does not fire: the same institution under two different authorships.
+- Does not fire: a repeated institution or topic whose ID does not normalize.
+- Every repeat is still published as its own association, at its own path.
+Leave any exposing failure in place, and name its owner.
+
+GATES (repository root, one sbt at a time, Java 17, offline wrapper, hash-bracketed)
+  G=docs/agent-runs/phase-04/phase-4c/tools/gate-hash.sh; O=modules/hadoop/target/gate-hashes-4c
+1. a2-tally:
+     bash $G $O a2-tally pre
+     ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "hadoop/testOnly <changed suites> scholarchain.adversarial.hadoop.HadoopTestWiringSpec" > modules/hadoop/target/a2-tally.out.txt 2>&1; echo "exit=$?" > modules/hadoop/target/a2-tally.exit.txt
+     bash $G $O a2-tally post
+2. If a2-tally passes, the final integrated check final-check-2. Use the same pattern with the command "check":
+   files modules/hadoop/target/final-check-2.out.txt and final-check-2.exit.txt, and gate name final-check-2.
+Logs go in modules/hadoop/target/a2-logs/. List /tmp/hadoop before and after each gate; it is currently absent. Run
+sha256sum -c docs/agent-runs/phase-04/phase-4c/base.pre.sha256 after final-check-2, and report its non-OK lines.
+Delete nothing. Write nothing outside the repository. Use python3 -I -B if you run Python. Do not edit hooks or markers.
+
+REPORT
+Use the docs/agents.md contract. Include the tests added, the exact field-tallies values asserted, both exit files,
+every markTestRun line of final-check-2, the hash results and the P1 output.

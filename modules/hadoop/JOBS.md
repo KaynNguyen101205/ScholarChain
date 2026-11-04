@@ -337,3 +337,308 @@ java -cp <that class path> scholarchain.hadoop.LocalPipelineRunner \
 ```
 
 `--evidence-class`, `--snapshot`, `--base-commit` and `--tree-statement` have no default. `--run-id`, `--split-bytes`, `--reducers`, `--declarations`, `--process-limit-seconds` and `--kill-grace-seconds` are optional.
+
+## J02 SourceNormalizeJob (Phase 4C, OpenAlex only)
+
+This section was added in Phase 4C. The sections above describe the DBLP chain and are unchanged. J02 is a separate run with its own driver, `SourcePipeline`. It normalizes provider JSONL to the core records, and it adds the two additive 4C contracts, `source-identifier-assertion-v1` and `source-association-v1`. It reads OpenAlex only (ruling B3). Other sources are refused before any write as `UNSUPPORTED_SOURCE`.
+
+The design is frozen in `docs/agent-runs/phase-04/phase-4c/04-hadoop-design-report.md`, then `05`, then `08-frozen-design.md`, then `11-frozen-design-addendum-1.md`, and the later record wins. Local mode only. Nothing here has run on EMR.
+
+Real evidence is five select-limited API records, `datasets/samples/api-pilot/openalex/`. It is not a snapshot. Nothing is established about snapshot shape, abstracts, XPAC, coverage, linkage yield or identity. Every bound is an unevaluated value for bounded local testing.
+
+### Job contract
+
+| Field | Value |
+|---|---|
+| Input format | `JsonLinesInputFormat` on one OpenAlex works JSONL file, plain or `.gz`. Hadoop's `LineRecordReader` is never used, because its `maxLineLength` drops a long line silently |
+| Input key, value | `LongWritable` line offset on the plan's offset basis (`FILE_BYTE`, or `DECOMPRESSED_STREAM` for `.gz`); `FramedLine`, which never leaves the task |
+| Splits | `getSplits` runs `JsonLinesPlanner` once and stores the plan, Base64 JSON, in the job configuration. The driver makes this first call before submission, inside J02's deadline. A range starts at a line start. A `.gz` input is one range |
+| Mapper | `SourceNormalizeMapper`: one outcome per line, through `OpenAlexWorkAssembler`. An accepted line emits `(W\|workId, source-bundle-v1)`, plus each distinct `(I\|institutionId, institution-v1)` and `(T\|topicId, topic-v1)`. A rejected line emits only `(R\|offset\|reason, source-reject-v1)`. In cleanup, each task emits `(F\|name, partial count)` for each nonzero field tally |
+| Combiner | None. Repeats must reach a reducer to be counted |
+| Partitioner | `StableKeyPartitioner` on the whole key |
+| Reducer input | `(key, values)` grouped by `Text` bytes. Values are sorted by unsigned UTF-8 bytes before any decision or write |
+| Reducer | `SourceNormalizeReducer`, rules below |
+| Outputs | `works` (work-v1), `mentions` (author-mention-v1), `assertions` (source-identifier-assertion-v1), `associations` (source-association-v1), `institutions` (institution-v1), `topics` (topic-v1), `conflicts` (source-bundle-v1), `rejects` (source-reject-v1), `stats`, and `field-tallies` |
+| Output format | `MultipleOutputs` with `LazyOutputFormat` over `TextOutputFormat[NullWritable, Text]`. A named output `x` lies in `output/x/part-r-NNNNN` |
+| Expected reducers | 2 by default. A run parameter. Output lines do not depend on it (C3) |
+| S3 input and output prefixes | Not yet set. Local paths only |
+| Compression | Map output `org.apache.hadoop.io.compress.DefaultCodec`. Final output uncompressed JSONL. Input plain or `.gz` (`GzipMemberStream`) |
+| Speculation | Off, as for every job |
+| Run layout | `<runRoot>/snapshot=<label>/run=<runId>/SourceNormalizeJob/output/...`, with `run-manifest.json` (`source-run-manifest-v1`) and `run-outcome.json` (`source-run-outcome-v1`) beside it. After a full success, `source-run-completion.json` is there too |
+| Idempotency | An occupied run directory is refused. A new attempt needs a new RunId. A partial run stays in place, and nothing deletes anything |
+| Gate | `PublicationGate.openSource` is the only way to read a source run. `PublicationGate.open` refuses `SourceNormalizeJob` as `SOURCE_GATE_REQUIRED` |
+| Test fixtures | `datasets/samples/api-pilot/openalex/openalex-works.minimized.jsonl` (real API sample, 5 works), `datasets/samples/fixtures/openalex-works.synthetic.jsonl` (synthetic; every line `INVALID_ANCHOR`), and lines built in the specs, all labelled synthetic |
+
+### Framing
+
+- **Lines.** A line is the bytes from a line start up to, not including, the next LF. A CR before the LF is part of the line: it is JSON whitespace, and it is in the line's byte length and SHA-256. A lone CR and U+2028 are ordinary bytes.
+- **Edge cases.**
+  - An empty line is a record.
+  - A trailing LF at EOF adds no record.
+  - A final line without an LF is a record, counted `NO_FINAL_NEWLINE`.
+  - A 0-byte input, or a `.gz` input that yields 0 bytes, is REFUSED as `EMPTY_INPUT`.
+  - A missing input is REFUSED before planning.
+- **Exactly once.** A line belongs to the range that holds its first byte. A plain-input reader starts at the byte before its range and requires it to be an LF. It yields every line that starts in its range. It refuses, as `READER_REFUSAL` with `INPUT_CHANGED` and then FAILED, if the input ends inside the range or if its line count differs from the plan's count for that range.
+- **Over-length lines.** A line above `maxRecordBytes` is framed in full: its length and SHA-256 cover every byte, and only `maxRecordBytes` are kept. It is the reject `RECORD_TOO_LARGE`, never a skip. Because an LF always ends a line, no resync bound is needed.
+- **Checks before publication.** These run before J02 is published, so a mismatch publishes nothing:
+  - J02's `INPUT` must equal the plan's line count, or the run is FAILED with `PLAN_RECORD_MISMATCH`;
+  - the input is re-hashed (F2), and a difference is FAILED with `INPUT_CHANGED`.
+  The re-hash is of the bytes before and after the job, so a file changed and restored during the job passes.
+
+### Bounds
+
+| Bound | Default | Checked | Outcome |
+|---|---|---|---|
+| `maxInputBytes` | 32 MiB | Driver, before planning | REFUSED |
+| `maxDecompressedBytes` | 64 MiB | Planning scan and reader, `.gz` only | REFUSED `FRAMING_FAILED` (`DECOMPRESSED_LIMIT_EXCEEDED`); in a task, FAILED |
+| `maxRecordBytes` | 1 MiB | Reader buffer | Reject `RECORD_TOO_LARGE` |
+| `maxRecords` | 1,000,000 | Planning scan | REFUSED `RECORD_LIMIT_EXCEEDED` |
+| `maxSplits` | 4096 | Planning scan | REFUSED `SPLIT_LIMIT_EXCEEDED` |
+| `maxJsonDepth` | 64 | String-aware byte pre-scan, before parsing | Reject `JSON_TOO_DEEP` |
+| `maxAuthorsPerWork` | 5000 | Pre-count on the parsed tree | Reject `TOO_MANY_AUTHORS` |
+| `maxArrayMembers` | 1024 | Pre-count: each `observed_orcids`, `raw_affiliation_strings`, `institutions` and `topics` array, and the members of `ids` | Reject `TOO_MANY_ARRAY_MEMBERS` |
+| `maxAssertionsPerWork` | 25000 | Pre-count of string values at ID paths, before any `derive` | Reject `TOO_MANY_ASSERTIONS` |
+| `maxAssociationsPerWork` | 25000 | Pre-count of institution members, topic members and `primary_topic` | Reject `TOO_MANY_ASSOCIATIONS` |
+| `maxBundleBytes` | 4 MiB | Bounded render: each record is rendered by its codec, and the UTF-8 length is tracked while appending | Reject `BUNDLE_TOO_LARGE` |
+| `maxRejectExcerptBytes` | 256 | Reject writer | Format |
+| `maxGroupValues` | 1024 distinct values | Reducer, W, I, T and R groups. F groups are exempt and summed while streaming | BOUND_EXCEEDED, signal `MAX_GROUP_VALUES` |
+| `maxGroupBytes` | 64 MiB of distinct-value bytes | Reducer, W, I, T and R groups | BOUND_EXCEEDED, signal `MAX_GROUP_BYTES` |
+| `maxWorkDirBytes` | 256 MiB | Polled watchdog, a sample after the job, the final sample plus the exact outcome bytes, and the driver's last sample | BOUND_EXCEEDED |
+| `deadline` | 180 s, covering planning, submission and the job | Driver | TIMED_OUT or TIMED_OUT_KILL_UNCONFIRMED |
+| `killGrace` | 10 s | Driver and supervisor | — |
+| Harness process limit | 600 s | `LocalRunSupervisor`, through `LocalSourceRunner` | Harness exit 7 or 8 |
+
+A pre-count treats a container of the wrong type as zero members, and the field visit then rejects it as `MALFORMED_FIELD`.
+
+The declared peak mapper memory for one line is the sum of:
+- the parse tree, bounded by `maxRecordBytes` and `maxJsonDepth`;
+- one `work-v1` record and up to `maxAuthorsPerWork` mentions;
+- at most `maxAssertionsPerWork + maxAssociationsPerWork` derived records;
+- one render buffer of at most `maxBundleBytes` bytes.
+
+A module test runs one line at every bound together, under the test JVM heap, and shows a typed result. That is evidence for the declared bound, not a proof.
+
+### Field rules
+
+**Field classes.**
+- **ID fields** produce assertion `rawValue`s. Within a field the checks run in this order:
+  1. wrong JSON type, which is `MALFORMED_FIELD`;
+  2. blank (`Text.isBlank`), which is a tally with no assertion;
+  3. the contract's raw-value rules, `SourceAssertionRules.rawValueProblem`: a control character, an unpaired surrogate, or more than 512 UTF-16 units is `INVALID_TEXT`.
+  So `"\t"` is blank, and `"0000-0002-1825-0097\n"` is rejected.
+- **Text fields** are `title`, `type`, `raw_author_name`, `author.display_name`, `raw_affiliation_strings[*]`, and the `display_name` of institutions and topics. Only U+0000 or an unpaired surrogate is `INVALID_TEXT`.
+- **Normalization.** An assertion's `normalizedValue` comes only from core `SourceIdentifierNormalization`. Entity IDs come only from `StableIds.openAlexWorkId`, `openAlexInstitutionId` and `openAlexTopicId`.
+
+| Field | Missing or JSON null | Blank (ID class) | Valid, but fails the provider grammar | Valid |
+|---|---|---|---|---|
+| `id` | Reject `MISSING_ID` | Reject `MISSING_ID` | Reject `INVALID_ANCHOR`, including `fixture-openalex:*`, `http:`, a trailing slash and a lower-case `w` | `openalex:W…` work ID; assertion `openalex-work` |
+| `ids` | Tally | — | Not an object, or a key outside the `SourcePath` key grammar: `MALFORMED_FIELD` | Members visited in document order |
+| `ids.openalex` | Tally | Tally | Assertion with no normalized value; tally | Assertion. Tally `IDS_OPENALEX_DIFFERS` when its normalized value is not the `id`'s, or is absent |
+| `doi`, `ids.doi` | Tally | Tally | Assertion with no normalized value | Assertion `doi`, normalized by `lexicalDoi` plus `hasDoiShape`. The J01 R3 rule then fills `WorkRecord.doi` |
+| `ids.mag`, `ids.pmid`, `ids.pmcid` | Tally | Tally | — | Assertion with no normalized value |
+| other `ids.<key>` | Tally | Tally | — | Assertion `openalex-ids-other` with no normalized value |
+| `title` | Reject `MISSING_TITLE` | Reject `MISSING_TITLE`, also when `folded` is a Left | — | `title` raw, `normalizedTitle` folded. No fallback to `display_name` |
+| `display_name` | Tally | Tally | — | Not stored. Tally `TITLE_DISPLAY_NAME_DIFFERS` |
+| `type` | `recordType` None; tally | None; tally | — | `recordType` |
+| `publication_year` | None; tally | — | A number that is not exactly 4 ASCII digits inside `Limits`: `INVALID_YEAR` | `year` |
+| `authorships` | `[]`; tally `ZERO_AUTHOR_WORK`, also for `[]` | — | A null member: `MALFORMED_FIELD`, because `position` must equal the index | `position` = index |
+| `authorships[i].author` | Tally; no IDs and no display name | — | — | — |
+| `author.id` | Tally; no assertion | Tally | Assertion `openalex-author` with no normalized value, covering sentinels, `null` and `deleted` markers, W-shaped and fixture IDs; tally | Assertion normalized to the bare `A…` |
+| `author.orcid`, `raw_orcid` | Tally | Tally | Assertion with no normalized value; tally | Assertion normalized to the bare iD |
+| `author.observed_orcids` | Tally | Blank member: tally | — | One assertion per member. A null member: tally, skipped. Several distinct normalized iDs across the three paths: tally `MULTI_ORCID_CANDIDATE`, none chosen |
+| `raw_author_name` | Falls back to `author.display_name`, tally `RAW_NAME_FALLBACK` | Falls back the same way | — | `rawName` exact, `normalizedName` folded, `homonymSuffix` None. Neither name usable: reject `BLANK_AUTHOR` |
+| `raw_affiliation_strings` | `[]`; tally | A blank member: tally, omitted | — | `affiliationsRaw`. A null member: tally, omitted |
+| `institutions` | `[]`; tally | — | — | A null member: tally, skipped; raw indexes are kept |
+| `institutions[j].id` | No entity and no association; tally | Tally | Assertion on the MENTION, no normalized value, no entity, no association; tally `INSTITUTION_ID_NOT_NORMALIZED` | Assertion on the INSTITUTION; association `MENTION_INSTITUTION` at `authorships[i].institutions[j]`, `sourceIndex` j, no score |
+| `institutions[j].ror` | Tally | Tally | — | Assertion `ror` on the INSTITUTION when the `id` normalized, otherwise on the MENTION. Never in `externalIds` |
+| `institutions[j].display_name` | No institution record; association kept; tally | Same | — | `institution-v1` record |
+| `topics`, `primary_topic` | Tally | — | — | A null `topics` member: tally, skipped |
+| `topics[k].id`, `primary_topic.id` | No record and no association; tally | Tally | Assertion on the WORK, no normalized value, no record, no association; tally `TOPIC_ID_NOT_NORMALIZED`, and `TOPIC_SCORE_DROPPED` when a score is present | Assertion on the TOPIC; association `WORK_TOPIC` at `topics[k]` (`sourceIndex` k), or `WORK_PRIMARY_TOPIC` at `primary_topic` (`sourceIndex` None) |
+| topic `display_name` | No topic record; association kept; tally | Same | — | `topic-v1` record |
+| topic `score` | `score` null; tally | — | A number longer than 64 characters or outside `ScoreText`: `MALFORMED_FIELD` | The exact `WNumber` text, as a JSON string |
+| `abstract_inverted_index` | — | — | — | Tally `ABSTRACT_NOT_PROCESSED`; not stored |
+| `is_xpac` | — | — | Not a boolean: tally `XPAC_FLAG_UNREADABLE` | `true`: tally `XPAC_WORK`; the work is kept |
+| Any other key | — | — | — | Tally `UNMAPPED_TOP_LEVEL_FIELD` or `UNMAPPED_NESTED_FIELD` |
+| Wrong JSON type anywhere above | — | — | — | Reject `MALFORMED_FIELD`, with `fieldPath` built only from fixed names and indexes |
+
+**Fixed values.**
+- `venueId`, `arxivId` and `abstractTextRef` are None.
+- `sourceUrls` is `[]`.
+- `AuthorMention.sourceAuthorIds` is `[]`: the assertions are the single place author IDs live (R2). J01 is unchanged.
+- `institution-v1` and `topic-v1` records carry `externalIds` `[]`.
+
+**Provenance.**
+- Works, mentions, assertions and associations: `sources = [SourceRef(OPENALEX, snapshot, bare W)]`, producer `SourceNormalizeJob`, policyVersion `openalex-slice-v1`, no `textHash`.
+- Institution and topic records: `sources = []` and `sourcesPointer = associations-by-toId:<id>`, as for J01 venues. So one entity seen under many works gives byte-identical values, and they collapse.
+
+Nothing here decides an identity. An ORCID, a DOI or an OpenAlex author ID is a provider assertion, and no winner is chosen among candidates.
+
+### Reject reasons (`source-reject-v1`), in precedence order
+
+Exactly one rule decides: the first failure in this order wins.
+
+1. Line level: `RECORD_TOO_LARGE`, `BLANK_LINE`, `INVALID_ENCODING` (a leading BOM, or strict UTF-8 that fails), `JSON_TOO_DEEP`, `MALFORMED_JSON` (including a duplicate key, trailing content and a raw control character in a string), `NOT_A_JSON_OBJECT`.
+2. Pre-count bounds: `TOO_MANY_AUTHORS`, `TOO_MANY_ARRAY_MEMBERS`, `TOO_MANY_ASSERTIONS`, `TOO_MANY_ASSOCIATIONS`.
+3. Field visit. Within a field the checks run wrong type (`MALFORMED_FIELD`), then ID-class blank, then text (`INVALID_TEXT`), then the field's own reason. The fields are visited in this order:
+   - top level: `id` (`MISSING_ID`, `INVALID_ANCHOR`), `ids` and its members, `title` (`MISSING_TITLE`), `display_name`, `type`, `publication_year` (`INVALID_YEAR`), `doi`;
+   - `authorships` by index: `author`, `author.id`, `author.orcid`, `author.observed_orcids`, `raw_orcid`, `raw_author_name` and its fallback (`BLANK_AUTHOR`), `raw_affiliation_strings`, then `institutions` by index (`id`, `ror`, `display_name`);
+   - `primary_topic`, then `topics` by index (`id`, `display_name`, `score`);
+   - `abstract_inverted_index`, `is_xpac`.
+4. `SCHEMA_FAILURE`, from a contract `create`, then `BUNDLE_TOO_LARGE`. `SCHEMA_FAILURE` is defensive: every value is checked before its `create`, and no test reaches it.
+
+**`source-reject-v1` fields.** The fields are those of reject-v1, in the same order, except that `fieldPath` replaces `tag`:
+- `reason`, `job`, `source`, `snapshot`, `runId`, `offsetBasis`;
+- `offset`: of the line's first byte;
+- `byteLength` and `sha256`: of the line without its LF;
+- `excerpt`: UTF-8 with replacement, at most `maxRejectExcerptBytes`;
+- `fieldPath`;
+- `key`: the raw top-level `id`, when the line parsed and it is well formed and at most 512 units.
+
+It holds no path, clock or host value. `reject-v1` and `RejectRecord.scala` are untouched (ruling D-R). A reject-v1 decoder refuses a source reject by its version.
+
+A line emits `W|`, `I|` and `T|` values only after the whole bundle passes every check. A rejected line emits only `R|`.
+
+### Reducer rules, duplicates and conflicts
+
+| Key | Rule |
+|---|---|
+| `W\|workId` | One distinct bundle: its work goes to `works`, its mentions to `mentions`, its assertions to `assertions` and its associations to `associations`. Byte-equal repeats count `DUPLICATE`. Differing bundles all go to `conflicts`, nothing of them is published, the group counts `CONFLICT`, and `CONFLICT_BUNDLES` counts the distinct bundles. No winner is chosen. An assertion ID repeated inside one bundle is a code defect and fails the job |
+| `I\|id`, `T\|id` | Each distinct record is published. More than one counts `INSTITUTION_VARIANT` or `TOPIC_VARIANT`. No record is chosen. The ID is the provider's, so a variant can be a different name, not only a spelling |
+| `R\|offset\|reason` | Every value goes to `rejects` |
+| `F\|name` | Summed while streaming, in constant memory, and exempt from the distinct-value buffer. One line `{"tally":"<name>","count":<n>}` goes to `field-tallies` when the total is above 0. No `stats` line |
+
+`stats` holds one line per W, I and T group, each a pure function of the group:
+- a work: `{"kind":"work","key","values","distinct","conflict","authors","assertions","associations"}`;
+- an entity: `{"kind":"institution"|"topic","key","values","distinct"}`.
+
+The driver merges the largest `distinct` into `maxGroupDistinctValues`.
+
+**Driver invariants.** Each is checked before publication, and a failure is FAILED:
+- `INPUT = ACCEPTED + REJECTED = plan.recordCount`;
+- `ACCEPTED = Σ DOI outcomes = PUBLISHED_WORKS + CONFLICT_BUNDLES + DUPLICATE`;
+- `REJECTED = Σ REJECT_*`.
+
+### Counters and field tallies
+
+Counters are a closed catalog of 56 names, every one from a code constant and at most 64 characters. A test asserts at most 64 user counters per job report. On the broad synthetic run it measured 48 user counters and 78 counters in all, framework counters included.
+
+| Group | Counters |
+|---|---|
+| `ScholarChainIngest` | `INPUT`, `ACCEPTED`, `REJECTED`, `DUPLICATE`, `CONFLICT`, `MISSING_KEY` (lines rejected `MISSING_ID`), `SCHEMA_FAILURE` |
+| `ScholarChainOpenAlex` | `REJECT_<reason>` for the 19 reasons |
+| | `NO_FINAL_NEWLINE`, `MENTIONS` |
+| | `ASSERTIONS_<namespace>` for the 11 namespaces: `DOI`, `OPENALEX_WORK`, `MAG`, `PMID`, `PMCID`, `OPENALEX_IDS_OTHER`, `OPENALEX_AUTHOR`, `ORCID`, `OPENALEX_INSTITUTION`, `ROR`, `OPENALEX_TOPIC` |
+| | `ASSOCIATIONS_MENTION_INSTITUTION`, `ASSOCIATIONS_WORK_TOPIC`, `ASSOCIATIONS_WORK_PRIMARY_TOPIC` |
+| | `DOI_POPULATED`, `MULTI_DOI_WORK`, `DOI_ABOVE_TOKEN_LIMIT`, `DOI_CONTRACT_INVALID`, `DOI_NOT_SHAPED` |
+| | `PUBLISHED_WORKS`, `PUBLISHED_MENTIONS`, `PUBLISHED_ASSERTIONS`, `PUBLISHED_ASSOCIATIONS`, `PUBLISHED_INSTITUTIONS`, `PUBLISHED_TOPICS` |
+| | `CONFLICT_BUNDLES`, `INSTITUTION_VARIANT`, `TOPIC_VARIANT` |
+
+The mapper counts `MENTIONS`, `ASSERTIONS_*`, `ASSOCIATIONS_*` and the DOI outcomes on accepted lines. The reducer counts `PUBLISHED_*`, `DUPLICATE`, `CONFLICT`, `CONFLICT_BUNDLES` and the variants.
+
+**What a field tally means.** It counts how often a field state was seen on visited fields. Lines that were later rejected are included, up to the field where they were rejected, so a tally is not a count of accepted works. The vocabulary is a fixed catalog of at most 128 names, each at most 64 characters (`FieldTally.Catalog`):
+- `FIELD_MISSING_<F>`, `FIELD_NULL_<F>` and `FIELD_BLANK_<F>`;
+- `IDS_OPENALEX_DIFFERS` and `TITLE_DISPLAY_NAME_DIFFERS`;
+- the `*_NOT_NORMALIZED` tallies, the `NULL_MEMBER_*` and `BLANK_MEMBER_*` tallies;
+- `MULTI_ORCID_CANDIDATE`, `RAW_NAME_FALLBACK`, `ZERO_AUTHOR_WORK`, `TOPIC_SCORE_DROPPED`, `REPEATED_ASSOCIATION_TARGET`;
+- `ABSTRACT_NOT_PROCESSED`, `XPAC_WORK`, `XPAC_FLAG_UNREADABLE`, `UNMAPPED_TOP_LEVEL_FIELD` and `UNMAPPED_NESTED_FIELD`.
+
+`REPEATED_ASSOCIATION_TARGET` counts one for each association target that repeats inside one array of one work, and only targets whose ID normalizes are counted:
+- a normalized institution ID seen again in the same `authorships[i].institutions` array;
+- a normalized topic ID seen again in the `topics` array.
+
+A target seen n times counts n − 1. This equals a repeat of (kind, fromId, toId) within one work:
+- a `MENTION_INSTITUTION` `fromId` is the mention of one authorship;
+- `WORK_PRIMARY_TOPIC` occurs at most once, and it is never compared with `topics`. So the primary topic repeating `topics[0]` is not counted.
+
+Every repeat is still emitted as its own association, at its own path.
+
+Totals do not depend on the split size or the reducer count.
+
+### Source completion and the gate
+
+**Completion record.** `source-run-completion-v1` is written to `<runDir>/source-run-completion.json`. It is staged as `_source-run-completion.json.tmp` and withdrawn to `_source-run-completion.json.revoked`. These names differ from the DBLP run completion's, so neither gate takes the other's run.
+
+**Strict reading.** One invalid member refuses the record, and nothing is filtered, skipped or defaulted. The record must be:
+- an object with exactly `schemaVersion`, `runId`, `snapshot`, `source`, `job`, `completionSha256`, `inputRecords`, `acceptedRecords` and `rejectedRecords`;
+- `runId`, `snapshot` and `job`: non-empty strings;
+- `source`: a known SourceType wire value;
+- `completionSha256`: `sha256:` and 64 lowercase hex;
+- the three counts: digit-only non-negative Longs, with `inputRecords = acceptedRecords + rejectedRecords` in exact arithmetic.
+
+**Finalization order.** It is the 4B2 protocol:
+1. J02 is verified: its invariants, the plan count, the re-hash, `job-completion.json`, and `openJob`.
+2. The completion is staged.
+3. Watchdog polling stops, and one final sample is taken. A breach is BOUND_EXCEEDED, state `STAGED_NOT_COMMITTED`.
+4. The success outcome is rendered until its length is stable. If the final sample plus that length passes the limit, the run is BOUND_EXCEEDED with no commit.
+5. **Commit point:** the rename of the staged name to the final name.
+6. A post-commit `openSource`. A refusal is FAILED.
+7. The driver's last sample. A breach is BOUND_EXCEEDED.
+8. The counted outcome text is written. A failure is FAILED.
+
+Every unsuccessful path ends in `settle`:
+- If this run committed, `settle` renames the final name aside, keeping its bytes and never replacing an existing revoked name. It reports `REVOKED` only when the final name is gone and a fresh `openSource` refuses. Otherwise it reports `REVOCATION_FAILED`, with `sourcePublished=true`.
+- If this run did not commit and a final-name completion is present anyway (G6), `settle` reports that completion and sets `sourcePublished` to the gate's answer.
+
+**`openSource(fs, runDir, runId, snapshot, source)`.** It reads only the final completion name, J02's `_SUCCESS`, `job-completion.json`, every listed file, and the output's listing. It refuses unless all of these hold:
+1. the source is OPENALEX; otherwise `WRONG_SOURCE`, with no read;
+2. the completion exists at its final name (`MISSING_RUN_COMPLETION`) and reads strictly (`MALFORMED_RUN_COMPLETION`);
+3. it names this run, snapshot, source and job (`WRONG_RUN_ID`, `WRONG_SNAPSHOT`, `WRONG_SOURCE`, `WRONG_JOB`);
+4. every `openJob` rule holds;
+5. `completionSha256` is the hash of the same job-completion text (`COMPLETION_MISMATCH`);
+6. the job completion names exactly one input (`COMPLETION_MISMATCH`);
+7. the LF count, summed over every listed `rejects/part-*` file from bytes whose hash equals the listed hash, equals `rejectedRecords` (`COMPLETION_MISMATCH`).
+
+An IOException is `READ_FAILED`. J03 reads J02 only through `openSource`.
+
+### Final-state guarantee (re-proved, not inherited)
+
+The module specs `SourceFinalizationSpec`, `SourcePostCommitWithdrawalSpec` and `SourceGateSpec` re-prove G1 to G10 for the source run, with seams and no sleep. When `SourcePipeline.run` returns:
+
+- `SUCCEEDED`, exit 0: the completion is committed, `openSource` passed after the commit, and `run-outcome.json` holds the counted success text. The reported peak, `peakWorkDirBytes`, is the largest total that any sample saw during the run: the watchdog's polls, the sample after the job, and the final sample. If the final sample plus the exact bytes of the outcome file is larger, the peak is raised to that sum. So the peak is at least the run directory's final total. Transient Hadoop job files can make it much larger: an independent test measured 710,340 bytes against a final total of 12,831. The bound on the committed run is the check before the commit: the final sample plus the counted outcome bytes must not pass `maxWorkDirBytes`.
+- `REFUSED`, exit 2: no job ran, and no staged or final completion exists.
+- `FAILED`, `BOUND_EXCEEDED`, `TIMED_OUT` or `TIMED_OUT_KILL_UNCONFIRMED`, exit 3 to 6:
+  - if this run committed, the state is `REVOKED` and the gate refuses, or `REVOCATION_FAILED` and the result says the run may still be accepted;
+  - if it did not commit, the gate refuses, unless a completion this run did not write sits at the final name, which the result reports with the gate's answer.
+
+These hold only for a driver that returns. They are not isolation.
+
+- **Concurrent readers.** Between the commit and a later withdrawal, a concurrent `openSource` may accept the run, and revoking cannot take back what was read. On a success the window never closes. On a failure it lasts from the commit to `settle`. No lock or reader notification exists.
+- **Crashes and fatal errors.** A JVM crash, `SIGKILL` or power loss after the commit leaves the run committed. So does a fatal throwable that `NonFatal` does not catch, such as an `OutOfMemoryError`. Nothing withdraws it until a human acts (G11, documented only).
+- **Revocation failure.** If the rename cannot happen, the run reports `REVOCATION_FAILED` and a nonzero exit, and the commit stays acceptable.
+
+### Determinism
+
+The repeatability classes are shown by `SourceDeterminismSpec`:
+- **C1.** The same input and RunId give byte-identical part files, `job-completion.json` and `source-run-completion.json`.
+- **C2.** Any split size gives byte-identical part files.
+- **C3.** Reducer counts 1, 2 and 4 give the same multiset of lines in every output.
+- **C4.** Another RunId gives the same output once the RunId is masked.
+- **C5.** Plain and `.gz` input give the same lines, except the rejects' `offsetBasis`.
+
+No record output holds a path, clock or host value.
+
+### Running locally
+
+```text
+./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "export hadoop/Test/fullClasspath"
+java -cp <that class path> scholarchain.hadoop.LocalSourceRunner \
+  --input <file> --source OPENALEX --evidence-class REAL_API_SAMPLE|SYNTHETIC --snapshot <label> \
+  --base-commit <sha> --tree-statement <text> \
+  --run-root <dir under modules/hadoop/target> --log-dir <dir under modules/hadoop/target>
+```
+
+`LocalSourceRunner` is on the Test classpath and reuses `LocalRunSupervisor` unchanged. `LocalPipelineRunner` is unchanged. Exit codes 0 to 6 are pipeline outcomes, and 7 and 8 are the harness's.
+
+### Residual risks
+
+- **RR1.** A work is rejected for any non-string ID. Only 5 real API records are evidence, and none carries a non-string ID.
+- **RR2.** A final name placed by any local writer cannot be told from this run's commit. G6 reports it truthfully but cannot prevent it. The exists-then-rename race of commit and revoke is carried, because Hadoop's raw local rename replaces an existing file on POSIX. `openJob` stays package-private, which is a review rule only.
+- **RR3.** In the source completion, only `rejectedRecords` is cross-checked against output. A consistent tamper of `inputRecords` and `acceptedRecords` passes, while output bytes stay bound through `completionSha256` and the file hashes.
+- **RR4.** The validators cannot bind a MENTION `subjectId`, or a `MENTION_INSTITUTION` `fromId`, to the record's own work. That binding is integrity at rest only, through the file hashes.
+- **RR5.** `sia1:` and `sas1:` are not reserved prefixes, so `IdGrammar.anyNodeIdProblem` accepts them as Venue, Institution or Topic node IDs. Typed fields keep them apart.
+- **RR6.** Institution and topic records seen only in conflicted works are published, and their pointer resolves only into `conflicts`.
+- **RR7.** Lines that differ only in unselected fields count as `DUPLICATE`. The same work ID spelled as a URL in one line and bare in another is a `CONFLICT`, because the `id` assertion's `rawValue` differs.
+- **RR8.** DOI folding depends on the JDK's Unicode tables.
+- **RR9.** The `scholarchain.source.*` job-configuration keys, and the reused `scholarchain.dblp.snapshot`, `run.id` and `signals.dir` keys, carry run parameters to tasks. They are not D4 configuration keys.
+- **F7.** Low, DBLP, carried. If a `run-completion.json` that the run did not write appears before the DBLP commit, the DBLP run ends FAILED with `pairsPublished=false`, while `openPairs` may still accept the foreign file. The source protocol checks for this case (G6). The DBLP driver is unchanged.
+- **Carried from earlier records.** F5, R1 and R3 from 4B2, and G1 and G2.

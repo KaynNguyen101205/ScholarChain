@@ -1,0 +1,67 @@
+WORK ORDER 4C-TEST-ADVERSARIAL-1 — independent J02 regressions and the demonstration's expected values
+
+Owner: test-engineer.
+Build variant: tests/adversarial/hadoop, running in the existing hadoop Test configuration (decision D3), Scala 3,
+depending on core.
+Scope: tests/adversarial/hadoop/** only. HadoopTestWiringSpec.scala may gain list entries for new files, and nothing
+else (08 §7 P1). Every other existing file stays byte-identical. Do not edit modules/** or tests/contracts/**.
+
+READ
+CLAUDE.md, docs/agents.md, your role file.
+docs/agent-runs/phase-04/phase-4c/: 00, 08, 11 (the frozen design), and 04 §5 (G1 to G11), 15 and 16 (hadoop-engineer's
+report).
+modules/hadoop/JOBS.md, the J02 section. The public entry points: SourcePipeline, PublicationGate.openSource and
+LocalSourceRunner.
+Derive expectations from 08, 11 and the field table, not from hadoop-engineer's tests. Tracked inputs only:
+datasets/samples/api-pilot/openalex/openalex-works.minimized.jsonl (real API sample) and
+datasets/samples/fixtures/openalex-works.synthetic.jsonl. Synthetic inputs you create stay inside your test code or
+your test resources, and are labelled synthetic. Do not read datasets/cache/**.
+
+TASK
+1. A retained expected-value script, tests/adversarial/hadoop/tools/expected_openalex_demo.py. Use the Python standard
+   library only, and run it with python3 -I. It reads the real API sample and, independently from 08 and 11,
+   computes the exact expected demonstration values:
+   - INPUT, ACCEPTED, REJECTED, DUPLICATE and CONFLICT;
+   - the five DOI outcomes;
+   - PUBLISHED_WORKS, PUBLISHED_MENTIONS, PUBLISHED_ASSERTIONS and PUBLISHED_ASSOCIATIONS;
+   - ASSERTIONS_<namespace>, including mag;
+   - ASSOCIATIONS_<kind>;
+   - distinct institution and topic records;
+   - line counts per output, and the nonzero field-tally totals.
+   Write them to tests/adversarial/hadoop/src/test/resources/expected/openalex-demo.expected.json. Record the exact
+   command. Do not run Hadoop to obtain these values.
+2. Independent adversarial specs for J02, covering:
+   - preservation of every identifier, and conflicting assertions kept with no winner;
+   - byte-identical duplicate lines, and conflicting lines with the same id;
+   - institutions and topics shared across works, with variants;
+   - malformed JSON and duplicate keys, deep nesting, BOM, CRLF, NUL, invalid UTF-8, an over-length line, blank
+     lines, a final line without LF, and an empty input;
+   - every bound in 08 §2 and 11 at its limit and one past it;
+   - fixture-namespace IDs at every anchor;
+   - a null member of authorships;
+   - the precedence rules of 08 §3 and 11, for example "id":"\t" gives MISSING_ID;
+   - incomplete publication: a missing _SUCCESS, a missing or extra part file, a staged-only completion, and a
+     revoked completion;
+   - tampered manifests: source-run-completion and job-completion, field by field;
+   - open() on SourceNormalizeJob refused, and cross-protocol refusals;
+   - post-commit failure withdrawal, as independent versions of G3 to G8 and G10, deterministic with no sleep;
+   - one test that runs the demonstration input through LocalSourceRunner in a fresh directory and compares the
+     result with openalex-demo.expected.json.
+   Update HadoopTestWiringSpec's list. Leave every exposing failure in place, and name its owner.
+
+GATE (repository root, one sbt at a time, Java 17, offline wrapper, hash-bracketed)
+  G=docs/agent-runs/phase-04/phase-4c/tools/gate-hash.sh; O=modules/hadoop/target/gate-hashes-4c
+  bash $G $O a1-adversarial pre
+  ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "hadoop/testOnly <your new suites> scholarchain.adversarial.hadoop.HadoopTestWiringSpec" > modules/hadoop/target/a1-adversarial.out.txt 2>&1; echo "exit=$?" > modules/hadoop/target/a1-adversarial.exit.txt
+  bash $G $O a1-adversarial post
+Development logs go in modules/hadoop/target/a1-logs/. Do not run the full check. Delete nothing. Write nothing outside
+the repository. Do not let Python write __pycache__ inside the repository: use python3 -I -B, and never import your
+script from another script.
+
+REPORT
+Use the docs/agents.md contract. Include:
+- the files created and modified;
+- the exact script command and the expected values;
+- pass and fail counts, with each failure's owner and file:line;
+- the exit file and the hash result;
+- the wiring change, given as the exact added entries.

@@ -171,4 +171,53 @@ class EnumSpec extends AnyFunSuite {
     intercept[Exception](read[SourceType]("\"nope\""))
     intercept[Exception](read[SourceType]("{\"$type\":\"DBLP\"}"))
   }
+
+  // ---- Phase 4C enums (additive) ------------------------------------------------------------
+
+  test("4C: SourceSubjectKind wire values are frozen, with no RESEARCHER member") {
+    assertResult(Vector("WORK", "MENTION", "INSTITUTION", "TOPIC"))(
+      SourceSubjectKind.values.map(_.wire)
+    )
+  }
+
+  test("4C: IdentifierNamespace wire values are frozen, including openalex-ids-other") {
+    assertResult(
+      Vector(
+        "doi",
+        "openalex-work",
+        "mag",
+        "pmid",
+        "pmcid",
+        "openalex-ids-other",
+        "openalex-author",
+        "orcid",
+        "openalex-institution",
+        "ror",
+        "openalex-topic"
+      )
+    )(IdentifierNamespace.values.map(_.wire))
+  }
+
+  test("4C: SourceAssociationKind wire values are frozen") {
+    assertResult(Vector("MENTION_INSTITUTION", "WORK_TOPIC", "WORK_PRIMARY_TOPIC"))(
+      SourceAssociationKind.values.map(_.wire)
+    )
+  }
+
+  test("4C: the new enums have distinct wire values, no UNKNOWN member, and a strict codec") {
+    val all: Vector[Vector[WireEnum]] =
+      Vector(SourceSubjectKind.values, IdentifierNamespace.values, SourceAssociationKind.values)
+    all.foreach { values =>
+      assertResult(values.size)(values.map(_.wire).distinct.size)
+      assert(!values.exists(_.wire.toUpperCase == "UNKNOWN"))
+    }
+    IdentifierNamespace.values.foreach { v =>
+      assertResult(v)(read[IdentifierNamespace]("\"" + v.wire + "\""))
+    }
+    assertResult("\"WORK_TOPIC\"")(write(SourceAssociationKind.WorkTopic: SourceAssociationKind))
+    assert(IdentifierNamespace.parse("DOI").isLeft)
+    assert(IdentifierNamespace.parse("openalex").isLeft)
+    assert(SourceSubjectKind.parse("RESEARCHER").isLeft)
+    intercept[Exception](read[SourceAssociationKind]("\"HAS_TOPIC\""))
+  }
 }

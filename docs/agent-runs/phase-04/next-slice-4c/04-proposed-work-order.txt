@@ -1,0 +1,104 @@
+PHASE 4C — OPENALEX SOURCE NORMALIZATION (J02) AND PREREQUISITE CONTRACTS
+
+Status: DRAFT FOR HUMAN REVIEW. Not authorized until the human issues it with
+the blocking decisions below.
+
+Act as the ScholarChain orchestrator. Explain progress in Vietnamese; write
+delegated work orders in English. Evidence: docs/agent-runs/phase-04/phase-4c/.
+
+BASE
+Branch main, HEAD 71ed4a334e8d386999d414698f4511f8c654d25f, clean tree.
+Verify before editing; stop on drift.
+
+DESIGN
+docs/agent-runs/phase-04/next-slice-4c/03-slice-design-j02-openalex.md is the
+design. Agents may refine it within their ownership. A deviation that changes a
+contract, a publication rule or a claim boundary is reported, not decided alone.
+
+ALREADY AUTHORIZED BY THE PROJECT (not reopened)
+- D2: shared normalization lives in core (text-normalization-v1).
+- D3: tests/adversarial/hadoop runs in the hadoop Test configuration.
+- The 4B2 publication protocol: commit point, EXT-1 bounds, EXT-2 strict
+  decoding, F6 settle and withdrawal; typed outcomes and exit codes.
+- The 4B rules for duplicates and conflicts (no winner), counted rejects, the
+  single-DOI rule (D7 as implemented), and explicit run parameters.
+- The OpenAlex anchor rules already in core (StableIds.workId, OpenAlexAuthorId).
+- Hadoop depends on Scala 3 core only; no Hadoop-to-entityResolution dependency.
+
+BLOCKING DECISIONS, to be stated by the human when issuing (defaults in 06):
+- B1: D4 gates only C7, so this slice may add C2 to C4 without D4.
+- B2: C2 to C4 are new additive records; existing schemas are unchanged.
+- B3: The source scope is OpenAlex only.
+
+STEP 1 — domain-engineer
+Build variants: core (Scala 3) and core212 (Scala 2.12). Compatibility
+requirement: the shared source and tests compile and pass in both variants,
+with no version-specific root unless one is genuinely needed.
+Scope: modules/core/** only.
+Deliver source-identifier-assertion-v1 and source-association-v1 (design
+section 1), with stable IDs, validation, wire codecs, golden examples and tests.
+Assertions are provider-asserted only. Do not change work-v1,
+author-mention-v1, institution-v1 or topic-v1.
+Gate: sbt check (Java 17, offline wrapper), exact counts for core and core212.
+
+STEP 2 — test-engineer (contracts)
+Scope: tests/contracts/** only. Independent vectors and a spec for both new
+records. Retain the generator script, and delete nothing.
+Gate: the exact pass and fail report.
+
+STEP 3 — hadoop-engineer
+Build variant: hadoop, Scala 3, against core. Scope: modules/hadoop/** only.
+Deliver J02 SourceNormalizeJob with the OpenAlex mapper only, the line-aligned
+JSONL input format, source-run publication (source-run-completion-v1 and
+PublicationGate.openSource), a source-run mode in LocalPipelineRunner, and a J02
+section in JOBS.md with every field required by "Detailed Hadoop requirements".
+Requirements:
+- Never use Hadoop's silent long-line skipping. Every record is counted
+  exactly once, and INPUT = ACCEPTED + REJECTED.
+- Choose no winner among ORCID, author ID or DOI candidates. Every source ID is
+  kept as an assertion with its source path.
+- Fixture-namespace IDs (fixture-openalex:*) are rejected as anchors.
+- abstract_inverted_index and is_xpac are counted, not processed and not
+  silently dropped.
+- The DBLP pipeline (J01, J07, J08) keeps its behavior and output bytes. Every
+  existing module and adversarial suite passes unmodified.
+- No new dependency, configuration key or ledger key. Bounds are run
+  parameters.
+Module tests: as listed in design section 4.
+Gate: focused suites, then sbt check (Java 17, offline wrapper,
+hash-bracketed), each with an exit file.
+
+STEP 4 — test-engineer (adversarial)
+Scope: tests/adversarial/hadoop/** only. The independent J02 cases in design
+section 4, and an update to HadoopTestWiringSpec. Expected values come from a
+retained script. Leave exposing failures in place and name their owner.
+Gate: the exact pass and fail report.
+
+STEP 5 — repair, demonstration, review
+- Route each failure to its owner.
+- Once the tree is stable, run one integrated sbt check.
+- The orchestrator runs one bounded local demonstration on
+  datasets/samples/api-pilot/openalex/openalex-works.minimized.jsonl (5 works,
+  evidence class real API sample, snapshot label api-pilot-2026-11-02). Fix the
+  expected values first. Use a fresh directory, an empty network namespace,
+  hash bracketing, and explicit exit files.
+- code-reviewer then reviews the complete 4C diff and returns APPROVE or
+  REQUEST_CHANGES.
+
+CONSTRAINTS
+No network, acquisition, datasets/cache/** reads, installation, MCP, AWS,
+Terraform or EMR. No ORCID record or works parsing; G2 stays open. No Crossref
+mapper. No J03 to J06 or J09. No CanonicalResearcher, MatchDecision or identity
+outcome. Do not use neutral Crossref or ORCID fixtures as parser
+specifications. Do not edit hooks or markers, and never rerun sbt only to
+silence an mtime block. Delete nothing; no cleanup. No staging, commit or push.
+
+CLAIM BOUNDARY
+Real-data evidence is five select-limited OpenAlex API records only. Nothing is
+established about OpenAlex snapshot shape, abstracts, XPAC, coverage, linkage
+yield, identity quality, the full corpus or EMR. Synthetic results are reported
+separately. G1 and G2 stay open. Phase 4 is not complete.
+
+HUMAN GATE
+The human reviews the evidence and decides acceptance. A commit needs a separate
+decision. Every agent ends with the docs/agents.md report contract.

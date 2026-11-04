@@ -385,4 +385,31 @@ class WireStrictSpec extends AnyFunSuite {
     }
     assert(Provenance.read(text).isRight)
   }
+
+  // ---- Phase 4C (additive): J02 copies provider score text from the parsed tree --------------
+
+  test("4C: the parser keeps provider score text exactly, so no score passes through a Double") {
+    assertResult(
+      Right(
+        WArray(
+          Vector(
+            WNumber("0.0"),
+            WNumber("1.0"),
+            WNumber("1e-05"),
+            WNumber("0.000699999975040555"),
+            WNumber("-0.0"),
+            WNumber("0.524399995803833")
+          )
+        )
+      )
+    )(WireJson.parse("[0.0,1.0,1e-05,0.000699999975040555,-0.0,0.524399995803833]"))
+    WireJson.parse("[0.0,1.0,1e-05,0.000699999975040555]") match {
+      case Right(WArray(items)) =>
+        items.foreach {
+          case WNumber(text) => assert(ScoreText.isValid(text), text)
+          case other         => fail("not a number: " + other)
+        }
+      case other => fail("unexpected parse " + other)
+    }
+  }
 }

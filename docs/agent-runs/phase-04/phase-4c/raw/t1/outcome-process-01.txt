@@ -1,0 +1,56 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] compiling 4 Scala sources to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/test-classes ...
+[info] done compiling
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+ADVERSARIAL-MEASURE process mode=succeed termination=CLEAN_EXIT exit=Some(0) recorded=0 survivors=0 elapsed=2948ms outcome=SUCCEEDED kill.states=
+ADVERSARIAL-MEASURE process mode=refuse termination=CLEAN_EXIT exit=Some(2) recorded=0 survivors=0 elapsed=798ms outcome=REFUSED kill.states=
+ADVERSARIAL-MEASURE process mode=fail termination=CLEAN_EXIT exit=Some(3) recorded=0 survivors=0 elapsed=1586ms outcome=FAILED kill.states=
+ADVERSARIAL-MEASURE process mode=bound termination=CLEAN_EXIT exit=Some(4) recorded=0 survivors=0 elapsed=2613ms outcome=BOUND_EXCEEDED kill.states=
+ADVERSARIAL-MEASURE process mode=timeout termination=CLEAN_EXIT exit=Some(5) recorded=0 survivors=0 elapsed=2780ms outcome=TIMED_OUT kill.states=KILL_REQUESTED,KILL_ACKNOWLEDGED
+ADVERSARIAL-MEASURE process mode=unconfirmed termination=CLEAN_EXIT exit=Some(6) recorded=0 survivors=0 elapsed=3731ms outcome=TIMED_OUT_KILL_UNCONFIRMED kill.states=KILL_REQUESTED,KILL_UNCONFIRMED
+ADVERSARIAL-MEASURE deadline-includes-submission killAfterRunStart=5042ms killAfterSubmitReturned=1902ms
+ADVERSARIAL-MEASURE process mode=stubborn termination=CLEAN_EXIT exit=Some(5) recorded=0 survivors=0 elapsed=5312ms outcome=TIMED_OUT kill.states=KILL_REQUESTED,KILL_ACKNOWLEDGED heartbeat.atDriverReturn=26 heartbeat.later=41
+ADVERSARIAL-MEASURE blocked-submission elapsed=2014ms interrupted=1 kill=Vector(KILL_UNCONFIRMED)
+ADVERSARIAL-MEASURE watchdog limit=8388608 peak=19924606 overshoot=11535998 kill=Vector(KILL_REQUESTED, KILL_ACKNOWLEDGED) elapsed=634ms outcome=BOUND_EXCEEDED
+ADVERSARIAL-MEASURE process mode=hang termination=TERMINATED_AFTER_TERM exit=Some(143) recorded=0 survivors=0 elapsed=3022ms 
+ADVERSARIAL-MEASURE path case=input path with a space outcome=SUCCEEDED detail= jobs=Vector(DblpExtractJob:SUCCEEDED, PublicationTeamJob:SUCCEEDED, CoauthorPairExpansionJob:SUCCEEDED)
+ADVERSARIAL-MEASURE path case=run root with a space outcome=FAILED detail=DblpExtractJob ended in state FAILED jobs=Vector(DblpExtractJob:FAILED)
+ADVERSARIAL-MEASURE path case=run root with a comma outcome=SUCCEEDED detail= jobs=Vector(DblpExtractJob:SUCCEEDED, PublicationTeamJob:SUCCEEDED, CoauthorPairExpansionJob:SUCCEEDED)
+[info] DblpOutcomeAdversarialSpec:
+[info] - the outcome table and exit codes are exactly those of design section 8
+[info] - REFUSED: maxInputBytes is a bound on the file, refused before any job; equal passes
+[info] - REFUSED: existing output is refused and left byte for byte as it was
+[info] - REFUSED: a missing input and an invalid reducer count are refused before any job
+[info] - FAILED: a failing J01 mapper fails the run and publishes nothing
+[info] - BOUND_EXCEEDED: more distinct values than maxGroupValues in one reducer group
+[info] - TIMED_OUT: past the deadline the kill is requested, then acknowledged
+[info] - TIMED_OUT_KILL_UNCONFIRMED: no acknowledgement within killGrace
+[info] - the deadline clock includes submission: a slow submission plus a short job times out
+[info] - a submission that never returns is bounded by the deadline and reported unconfirmed
+[info] - the watchdog records the peak and the overshoot it actually saw, and ends the run
+[info] - a run under its work-directory limit records a positive peak and zero overshoot
+[info] - a run path holding a space or a comma is run or refused before any job, never failed in a job *** FAILED ***
+[info]   run root with a space: outcome=FAILED detail=DblpExtractJob ended in state FAILED refusal=None kill=Vector() jobs=Vector(DblpExtractJob) Expected Succeeded, but got Failed (DblpOutcomeAdversarialSpec.scala:280)
+[info] - no in-process result of this suite ever claims KILL_CONFIRMED
+ADVERSARIAL-MEASURE process mode=ignore-term termination=TERMINATED_AFTER_KILL exit=Some(137) recorded=0 survivors=0 elapsed=5013ms 
+[info] DblpProcessAdversarialSpec:
+[info] - a parent observes each outcome's exit code from a real child JVM
+[info] - KILL_CONFIRMED comes only from the parent's observed exit, after tasks outlived the driver
+[info] - the process limit: SIGTERM ends a plain hang, SIGKILL ends a child that blocks SIGTERM
+[info] - a process that cannot be seen to end gives TERMINATION_UNCONFIRMED and KILL_UNCONFIRMED
+[info] - an exit with no kill request adds no kill state
+[info] Run completed in 30 seconds, 891 milliseconds.
+[info] Total number of tests run: 19
+[info] Suites: completed 2, aborted 0
+[info] Tests: succeeded 18, failed 1, canceled 0, ignored 0, pending 0
+[info] *** 1 TEST FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.adversarial.hadoop.DblpOutcomeAdversarialSpec
+[error] (hadoop / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 43 s, completed Nov 3, 2026, 1:51:08 AM

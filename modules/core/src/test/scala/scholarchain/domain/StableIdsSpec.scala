@@ -570,4 +570,123 @@ class StableIdsSpec extends AnyFunSuite {
       assert(!VenueId.isValid(value) && !InstitutionId.isValid(value) && !TopicId.isValid(value))
     }
   }
+
+  // ---- Phase 4C: source assertion and association IDs (additive) ----------------------------
+
+  private val sourceVectors: Vector[Vec] = {
+    val root =
+      Fixtures
+        .parse(resource("domain/source-assertion-id-vectors.synthetic.json"))
+        .asInstanceOf[WObject]
+    assertResult(WBool(true))(Fixtures.field(root, "synthetic"))
+    Fixtures.field(root, "vectors").asInstanceOf[WArray].items.map { item =>
+      val o = item.asInstanceOf[WObject]
+      def f(k: String) = Fixtures.field(o, k)
+      Vec(
+        str(f("name")),
+        str(f("tag")),
+        str(f("schemaVersion")),
+        f("fields").asInstanceOf[WArray].items.map(str),
+        str(f("preimage")),
+        str(f("preimageHex")),
+        str(f("sha256")),
+        str(f("id"))
+      )
+    }
+  }
+
+  private def sourceVector(name: String): Vec =
+    sourceVectors.find(_.name == name).getOrElse(fail("no source vector " + name))
+
+  test("4C: the source-assertion vectors match the framing, hash and ID of IdHash") {
+    assertResult(8)(sourceVectors.size)
+    assertResult(sourceVectors.size)(sourceVectors.map(_.name).distinct.size)
+    sourceVectors.foreach { v =>
+      val pre = IdHash.preimage(v.tag, v.version, v.fields)
+      assertResult(v.preimageHex, v.name)(hex(pre))
+      assertResult(v.preimage, v.name)(new String(pre, "UTF-8"))
+      assertResult(v.sha256, v.name)(hex(IdHash.sha256(pre)))
+      assertResult(v.id, v.name)(IdHash.id(v.id.takeWhile(_ != ':'), v.tag, v.version, v.fields))
+    }
+  }
+
+  test("4C: the worked example preimage of an assertion ID") {
+    assertResult(
+      "40:scholarchain.source-identifier-assertion,2:v1,8:OPENALEX,20:synthetic-snapshot-1," +
+        "11:W9000000001,7:ids.mag,3:mag,"
+    )(sourceVector("source-identifier-assertion-mag").preimage)
+  }
+
+  test("4C: the typed constructors reproduce the source vectors") {
+    def src(snapshot: String) = ok(SourceRef.create(SourceType.OpenAlex, snapshot, "W9000000001"))
+    val s1 = src("synthetic-snapshot-1")
+    def sia(name: String, s: SourceRef, path: String, ns: IdentifierNamespace) =
+      assertResult(sourceVector(name).id, name)(
+        ok(StableIds.sourceIdentifierAssertionId(s, path, ns)).value
+      )
+    sia(
+      "source-identifier-assertion-orcid",
+      s1,
+      "authorships[0].author.observed_orcids[1]",
+      IdentifierNamespace.Orcid
+    )
+    sia("source-identifier-assertion-mag", s1, "ids.mag", IdentifierNamespace.Mag)
+    sia(
+      "source-identifier-assertion-other-snapshot",
+      src("synthetic-snapshot-2"),
+      "ids.mag",
+      IdentifierNamespace.Mag
+    )
+    sia(
+      "source-identifier-assertion-other-path",
+      s1,
+      "authorships[0].author.orcid",
+      IdentifierNamespace.Orcid
+    )
+    def sas(name: String, s: SourceRef, path: String, kind: SourceAssociationKind) =
+      assertResult(sourceVector(name).id, name)(
+        ok(StableIds.sourceAssociationId(s, path, kind)).value
+      )
+    sas("source-association-work-topic", s1, "topics[0]", SourceAssociationKind.WorkTopic)
+    sas(
+      "source-association-mention-institution",
+      s1,
+      "authorships[0].institutions[0]",
+      SourceAssociationKind.MentionInstitution
+    )
+    val grinning = new String(Character.toChars(0x1f600))
+    sas(
+      "source-association-multibyte-snapshot",
+      src("snapshot-" + String.valueOf(0xff5e.toChar) + grinning),
+      "primary_topic",
+      SourceAssociationKind.WorkPrimaryTopic
+    )
+    assertResult(sourceVector("mention-openalex-sample").id)(oaMention.value)
+  }
+
+  test("4C: the new ID kinds have their own grammar and are not node IDs") {
+    val sia = sourceVector("source-identifier-assertion-mag").id
+    val sas = sourceVector("source-association-work-topic").id
+    assert(SourceAssertionId.isValid(sia) && !SourceAssertionId.isValid(sas))
+    assert(SourceAssociationId.isValid(sas) && !SourceAssociationId.isValid(sia))
+    assert(!SourceAssertionId.isValid("sia1:" + "A" * 32))
+    assert(!SourceAssertionId.isValid("sia1:" + "0" * 31))
+    Vector(sia, sas).foreach { id =>
+      assert(!WorkId.isValid(id) && !MentionId.isValid(id) && !ResearcherId.isValid(id), id)
+    }
+    // RR5: the prefixes are not reserved, so the existing grammars keep their input domain. The
+    // consequence, pinned here: the open-namespace kinds (venue, institution, topic) still accept a
+    // `sia1:` or `sas1:` string. The new records use typed fields, so the two never meet.
+    assert(
+      !IdGrammar.ReservedPrefixes.contains("sia1") && !IdGrammar.ReservedPrefixes.contains("sas1")
+    )
+    assert(InstitutionId.isValid(sia) && TopicId.isValid(sas) && VenueId.isValid(sia))
+  }
+
+  test("4C: a bad path or a null input is a Left, never an exception") {
+    assert(StableIds.sourceIdentifierAssertionId(oaSource, "", IdentifierNamespace.Mag).isLeft)
+    assert(StableIds.sourceIdentifierAssertionId(oaSource, "a..b", IdentifierNamespace.Mag).isLeft)
+    assert(StableIds.sourceAssociationId(null, "topics[0]", SourceAssociationKind.WorkTopic).isLeft)
+    assert(StableIds.sourceAssociationId(oaSource, null, SourceAssociationKind.WorkTopic).isLeft)
+  }
 }

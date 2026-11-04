@@ -1,0 +1,109 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+ADVERSARIAL-MEASURE j02 G1 peak 710340 final total 12831
+ADVERSARIAL-MEASURE j02-demo counters ((ScholarChainIngest,ACCEPTED),5) ((ScholarChainIngest,DUPLICATE),0) ((ScholarChainIngest,INPUT),5) ((ScholarChainOpenAlex,ASSERTIONS_DOI),10) ((ScholarChainOpenAlex,ASSERTIONS_MAG),4) ((ScholarChainOpenAlex,ASSERTIONS_OPENALEX_AUTHOR),16) ((ScholarChainOpenAlex,ASSERTIONS_OPENALEX_INSTITUTION),20) ((ScholarChainOpenAlex,ASSERTIONS_OPENALEX_TOPIC),20) ((ScholarChainOpenAlex,ASSERTIONS_OPENALEX_WORK),10) ((ScholarChainOpenAlex,ASSERTIONS_ORCID),32) ((ScholarChainOpenAlex,ASSERTIONS_ROR),20) ((ScholarChainOpenAlex,ASSOCIATIONS_MENTION_INSTITUTION),20) ((ScholarChainOpenAlex,ASSOCIATIONS_WORK_PRIMARY_TOPIC),5) ((ScholarChainOpenAlex,ASSOCIATIONS_WORK_TOPIC),15) ((ScholarChainOpenAlex,DOI_POPULATED),5) ((ScholarChainOpenAlex,MENTIONS),19) ((ScholarChainOpenAlex,PUBLISHED_ASSERTIONS),132) ((ScholarChainOpenAlex,PUBLISHED_ASSOCIATIONS),40) ((ScholarChainOpenAlex,PUBLISHED_INSTITUTIONS),6) ((ScholarChainOpenAlex,PUBLISHED_MENTIONS),19) ((ScholarChainOpenAlex,PUBLISHED_TOPICS),14) ((ScholarChainOpenAlex,PUBLISHED_WORKS),5) ((Shuffle,Errors BAD_ID),0) ((Shuffle,Errors CONNECTION),0) ((Shuffle,Errors IO_ERROR),0) ((Shuffle,Errors WRONG_LENGTH),0) ((Shuffle,Errors WRONG_MAP),0) ((Shuffle,Errors WRONG_REDUCE),0) ((org.apache.hadoop.mapreduce.FileSystemCounter,FILE_BYTES_READ),341171) ((org.apache.hadoop.mapreduce.FileSystemCounter,FILE_BYTES_WRITTEN),2482055) ((org.apache.hadoop.mapreduce.FileSystemCounter,FILE_LARGE_READ_OPS),0) ((org.apache.hadoop.mapreduce.FileSystemCounter,FILE_READ_OPS),0) ((org.apache.hadoop.mapreduce.FileSystemCounter,FILE_WRITE_OPS),0) ((org.apache.hadoop.mapreduce.TaskCounter,COMBINE_INPUT_RECORDS),0) ((org.apache.hadoop.mapreduce.TaskCounter,COMBINE_OUTPUT_RECORDS),0) ((org.apache.hadoop.mapreduce.TaskCounter,COMMITTED_HEAP_BYTES),487587840) ((org.apache.hadoop.mapreduce.TaskCounter,FAILED_SHUFFLE),0) ((org.apache.hadoop.mapreduce.TaskCounter,GC_TIME_MILLIS),13) ((org.apache.hadoop.mapreduce.TaskCounter,MAP_INPUT_RECORDS),5) ((org.apache.hadoop.mapreduce.TaskCounter,MAP_OUTPUT_BYTES),137362) ((org.apache.hadoop.mapreduce.TaskCounter,MAP_OUTPUT_MATERIALIZED_BYTES),11865) ((org.apache.hadoop.mapreduce.TaskCounter,MAP_OUTPUT_RECORDS),35) ((org.apache.hadoop.mapreduce.TaskCounter,MERGED_MAP_OUTPUTS),2) ((org.apache.hadoop.mapreduce.TaskCounter,REDUCE_INPUT_GROUPS),34) ((org.apache.hadoop.mapreduce.TaskCounter,REDUCE_INPUT_RECORDS),35) ((org.apache.hadoop.mapreduce.TaskCounter,REDUCE_OUTPUT_RECORDS),0) ((org.apache.hadoop.mapreduce.TaskCounter,REDUCE_SHUFFLE_BYTES),11865) ((org.apache.hadoop.mapreduce.TaskCounter,SHUFFLED_MAPS),2) ((org.apache.hadoop.mapreduce.TaskCounter,SPILLED_RECORDS),70) ((org.apache.hadoop.mapreduce.TaskCounter,SPLIT_RAW_BYTES),164) ((org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter,BYTES_READ),31741) ((org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter,BYTES_WRITTEN),0)
+[info] HadoopTestWiringSpec:
+[info] - this source file exists in tests/adversarial/hadoop and declares this class
+[info] - this class was loaded from the hadoop project's Test output
+[info] - this class shares its Test output with the module's own spike classes
+[info] - the compiled TASTy of every class here names a source under tests/adversarial/hadoop
+[info] - every source file in this tree has a compiled class beside the others
+[info] - the sources are discovered once: this package has no copy under modules/hadoop/src
+[info] - no adversarial class reaches the hadoop project's main output
+[info] - the target derived here equals the one the spike derives
+[info] SourcePublicationAdversarialSpec:
+[info] - the baseline run is published and holds one reject
+[info] - incomplete publication: a missing _SUCCESS, a missing or an extra part file are refused
+[info] - a staged-only or a revoked completion is never read: MISSING_RUN_COMPLETION
+[info] - source-run-completion tampered field by field is refused with the right reason
+[info] - RR3, a documented limit: a consistent tamper of inputRecords and acceptedRecords passes
+[info] - job-completion tampered field by field is refused; output bytes stay bound
+[info] - rule 6: a job completion naming two inputs is refused even with a matching completion hash
+[info] - rule 7: rejects lines counted from hashed bytes must equal rejectedRecords
+[info] - open() refuses SourceNormalizeJob with SOURCE_GATE_REQUIRED, even for a published run
+[info] - openSource refuses a wrong source with no read, a wrong run ID and a wrong snapshot
+[info] - cross-protocol: openPairs refuses a source run and openSource refuses a DBLP run
+[info] SourceLineAdversarialSpec:
+[info] - the batch run succeeds and every line has exactly one outcome
+[info] - each line gets the reason of the first failing line-level rule, at its offset
+[info] - an over-length line is framed in full: byteLength and sha256 cover every byte
+[info] - a CR before the LF is in the line's length and hash; reject records name the run
+[info] - a final line without LF is a record and counts NO_FINAL_NEWLINE once
+[info] - the completion's rejectedRecords equals the rejects lines, and INPUT the plan
+[info] - a reject excerpt is bounded by maxRejectExcerptBytes
+[info] - an empty input is REFUSED as EMPTY_INPUT before any job, with no completion
+[info] - a .gz input that yields 0 bytes is REFUSED as EMPTY_INPUT
+[info] - an input of one LF is one empty line, a BLANK_LINE reject; a trailing LF adds none
+[info] - a missing input and an unsupported source are REFUSED, and nothing is written
+[info] - every split size frames each line exactly once and publishes the same bytes
+[info] SourceDemoAdversarialSpec:
+[info] - the sample is the tracked input the expected file was computed from
+[info] - LocalSourceRunner ends with a clean exit 0 and a published source run
+[info] - every expected counter has its exact value; any other counter of the two groups is 0
+[info] - every output has the expected line count
+[info] - the field-tally totals are exactly the expected nonzero set
+[info] - every identifier is preserved: the published assertions are exactly the expected ones
+[info] - the published associations are exactly the expected ones, score text exact
+[info] - works and mentions carry the expected IDs, DOIs, names and empty source author IDs
+[info] - institution and topic records are the expected distinct provider IDs, with pointers
+[info] - the committed source-run-completion names the run and counts the sample
+[info] - the synthetic OpenAlex fixture is rejected line by line as INVALID_ANCHOR at id
+ADVERSARIAL-MEASURE j02 bundle bytes 2648
+[info] SourceFieldAdversarialSpec:
+[info] - every line gets the expected outcome, reason and fieldPath, by precedence
+[info] - MISSING_KEY counts exactly the lines rejected as MISSING_ID
+[info] - a reject's key is the raw id string when the line parsed and the id is well formed
+[info] - the raw-name fallback takes author.display_name; tallies record the field states
+[info] - an accepted XPAC work is kept, and no blank ID becomes an assertion
+[info] - every provider identifier is kept with its exact raw text and source path
+[info] - unnormalized entity IDs fall back to MENTION or WORK and make no entity or association
+[info] - conflicting DOIs and ORCIDs are all kept, and no winner is chosen
+[info] - byte-identical lines publish once and count DUPLICATE; differing lines are a conflict
+[info] - nothing of a conflicted work is published: no mention, assertion or association
+[info] - shared entities collapse; variants are all published with a VARIANT count and no winner
+[info] - score text is the exact JSON number text, as a string; a null score is null
+[info] - a topic or institution without a usable name keeps its association but has no record
+ADVERSARIAL-MEASURE j02 conflict group bytes 5176
+ADVERSARIAL-MEASURE j02 G10 physical files after task failure: 0
+[info] SourceWithdrawalAdversarialSpec:
+[info] - G1: SUCCEEDED means committed, gate passes, and the outcome text is counted
+[info] - G3: a gate refusal after the commit is FAILED and REVOKED; the revoked bytes are the committed ones
+[info] - G3: an exception thrown after the commit is FAILED and REVOKED
+[info] - G3: an outcome file that cannot be written after the commit is FAILED and REVOKED
+[info] - G3: a work-directory breach after the commit is BOUND_EXCEEDED and REVOKED
+[info] - G4: when revocation is impossible the result is REVOCATION_FAILED, published, exit 3, and true
+[info] - G5 and G7: a breach before the commit keeps the staged file, commits nothing, and the gate refuses
+[info] - G6: a valid foreign completion at the final name is reported with the gate's answer, accepted
+[info] - G6: an invalid foreign completion at the final name is reported, and the gate refuses
+[info] - G8: a throwing JobControl method never escapes run; the run is FAILED and not committed
+[info] - G10: partial physical files of a failed J02 task are refused by every gate
+[info] - G2: a refused run writes no staged or final completion
+[info] SourceBoundsAdversarialSpec:
+[info] - maxJsonDepth: depth at the limit is accepted, one past is JSON_TOO_DEEP; strings do not count
+[info] - maxAuthorsPerWork: at the limit accepted, one past TOO_MANY_AUTHORS
+[info] - maxArrayMembers: each counted array at the limit is accepted, one past is rejected
+[info] - maxAssertionsPerWork counts string values at ID paths before any derive
+[info] - maxAssociationsPerWork counts institution members, topic members and primary_topic
+[info] - pre-count bounds come before the field visit, in their listed order
+[info] - maxBundleBytes: a bundle of exactly the limit is accepted, one byte less is BUNDLE_TOO_LARGE
+[info] - maxGroupValues: a W group at the limit publishes a conflict; one past is BOUND_EXCEEDED
+[info] - maxGroupValues also bounds an institution group with variants
+[info] - maxGroupBytes: distinct bytes at the limit pass; one byte less is BOUND_EXCEEDED MAX_GROUP_BYTES
+[info] - maxRecords: at the limit runs; one past is REFUSED RECORD_LIMIT_EXCEEDED before any job
+[info] - maxSplits: at the limit runs; one past is REFUSED SPLIT_LIMIT_EXCEEDED
+[info] - maxInputBytes: an input of exactly the limit runs; one byte more is REFUSED
+[info] - maxDecompressedBytes: a .gz stream of exactly the limit runs; one byte more is REFUSED
+[info] - deadline: a run past its deadline times out and commits nothing
+[info] - maxWorkDirBytes: a run whose directory cannot hold its output is BOUND_EXCEEDED, not committed
+[info] Run completed in 12 seconds, 301 milliseconds.
+[info] Total number of tests run: 83
+[info] Suites: completed 7, aborted 0
+[info] Tests: succeeded 83, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 13 s, completed Nov 3, 2026, 5:10:56 PM

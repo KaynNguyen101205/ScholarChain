@@ -7,6 +7,7 @@ import java.security.MessageDigest
 import org.apache.hadoop.fs.{FileSystem, LocalFileSystem, Path}
 
 import scholarchain.domain.{Enc, IdHash, RunId, WireJson, WireValue}
+import scholarchain.domain.SourceType
 
 // Publication semantics, design section 7. A failed run may leave temporary or partial physical
 // files. Nothing here deletes them, and nothing claims they are absent. A reader decides what to
@@ -33,6 +34,14 @@ enum PublicationRefusal(val wire: String) {
     * run completion can be found for it.
     */
   case NotInRunLayout extends PublicationRefusal("NOT_IN_RUN_LAYOUT")
+
+  /** A source run asked for, or recorded, with a source other than the one requested, or with a
+    * source this slice does not read (Phase 4C: OPENALEX only).
+    */
+  case WrongSource extends PublicationRefusal("WRONG_SOURCE")
+
+  /** J02 output asked for through `open`. A source run is read only through `openSource`. */
+  case SourceGateRequired extends PublicationRefusal("SOURCE_GATE_REQUIRED")
 }
 
 final case class PublicationRefused(reason: PublicationRefusal, detail: String)
@@ -501,7 +510,9 @@ object PublicationGate {
       runId: RunId,
       snapshot: String
   ): Gate[PublishedOutput] =
-    if (job != JobNames.Pairs) openJob(fileSystem, output, job, runId, snapshot)
+    if (job == SourceJobNames.Normalize)
+      refuse(PublicationRefusal.SourceGateRequired, "read a source run through openSource")
+    else if (job != JobNames.Pairs) openJob(fileSystem, output, job, runId, snapshot)
     else {
       // A directory path built from a URI may end in '/', and then its last name is empty.
       val plain = new Path(output.toString.stripSuffix("/"))
@@ -599,4 +610,78 @@ object PublicationGate {
       }
     } yield pairs
   }
+
+  /** Opens a source run's J02 output. This is the one call a downstream reader of a source run may
+    * make. It reads only the final `source-run-completion.json` (never the staged or revoked
+    * names), J02's `_SUCCESS`, its `job-completion.json`, every listed file and the output's
+    * listing, and refuses unless all of these hold:
+    *   1. the requested source is one this slice reads (OPENALEX);
+    *   1. the completion exists at its final name and reads strictly as source-run-completion-v1;
+    *   1. it names this run, snapshot and source, and the job `SourceNormalizeJob`;
+    *   1. every rule of [[openJob]] holds for `<runDir>/SourceNormalizeJob/output`;
+    *   1. its `completionSha256` is the hash of the same job-completion text read in rule 4;
+    *   1. the job completion names exactly one input;
+    *   1. the LF count summed over every listed `rejects/part-*` file, counted from bytes whose
+    *      hash equals the listed one, equals `rejectedRecords`.
+    */
+  def openSource(
+      fileSystem: FileSystem,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String,
+      source: SourceType
+  ): Gate[PublishedOutput] =
+    if (source != SourceType.OpenAlex)
+      refuse(PublicationRefusal.WrongSource, "only OPENALEX is read in this slice")
+    else
+      guarded {
+        val fs = PublicationIo.raw(fileSystem)
+        val completion = SourcePublicationWriter.committed(runDir)
+        val job = SourceJobNames.Normalize
+        for {
+          _ <- check(fs.exists(completion), PublicationRefusal.MissingRunCompletion, runId.value)
+          parsed <- SourceRunCompletionCodec
+            .parse(PublicationIo.readText(fs, completion))
+            .toRight(
+              PublicationRefused(
+                PublicationRefusal.MalformedRunCompletion,
+                "not a valid source-run-completion-v1 record"
+              )
+            )
+          _ <- check(parsed.runId == runId.value, PublicationRefusal.WrongRunId, parsed.runId)
+          _ <- check(parsed.snapshot == snapshot, PublicationRefusal.WrongSnapshot, parsed.snapshot)
+          _ <- check(parsed.source == source.wire, PublicationRefusal.WrongSource, parsed.source)
+          _ <- check(parsed.job == job, PublicationRefusal.WrongJob, parsed.job)
+          output <- openJob(fs, PublicationLayout.outputOf(runDir, job), job, runId, snapshot)
+          _ <- check(
+            output.completionSha256 == parsed.completionSha256,
+            PublicationRefusal.CompletionMismatch,
+            job
+          )
+          _ <- check(
+            output.completion.inputs.size == 1,
+            PublicationRefusal.CompletionMismatch,
+            "the job completion must name exactly one input"
+          )
+          rejectFiles = output.completion.files.filter(
+            _.path.startsWith(SourceOutputs.Rejects.directory + "/")
+          )
+          counted = rejectFiles.map { file =>
+            val (sha, lines) =
+              SourcePublicationIo.sha256AndLines(fs, new Path(output.root, file.path))
+            (sha == file.sha256, lines)
+          }
+          _ <- check(
+            counted.forall(_._1),
+            PublicationRefusal.WrongHash,
+            "a rejects file changed while it was counted"
+          )
+          _ <- check(
+            counted.map(_._2).sum == parsed.rejectedRecords,
+            PublicationRefusal.CompletionMismatch,
+            "the rejects hold " + counted.map(_._2).sum + " lines, and the completion names " +
+              parsed.rejectedRecords
+          )
+        } yield output
+      }
 }

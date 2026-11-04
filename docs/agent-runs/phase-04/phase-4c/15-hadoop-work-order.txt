@@ -1,0 +1,71 @@
+WORK ORDER 4C-HADOOP-1 — J02 SourceNormalizeJob (OpenAlex), source completion, openSource
+
+Owner: hadoop-engineer.
+Build variant: modules/hadoop, the sbt project hadoop, Scala 3, depending on core. The Scala boundary is not touched:
+no core, Spark or build change. If one proves necessary, stop and return BLOCKED-ON with the owner's name.
+Scope: modules/hadoop/** only. Make no edit to tests/**, modules/core/** or build files.
+
+DESIGN (frozen; read all of these, and where they differ the later one wins)
+docs/agent-runs/phase-04/phase-4c/04-hadoop-design-report.md (your design), then 05 (rulings R1 to R10), then
+08-frozen-design.md, then 11-frozen-design-addendum-1.md. 08 §3 is the single field table and the reject list. Your
+04 §3 and §7 are superseded.
+The core API is delivered and passing (12-domain-report.md):
+- SourceIdentifierAssertion.derive and SourceAssociation.derive;
+- StableIds.openAlexWorkId, openAlexInstitutionId and openAlexTopicId;
+- OpenAlexEntityId and SourceIdentifierNormalization.
+Use these. Do not reimplement contract rules locally.
+
+RULINGS THAT APPLY
+- D-R: a Hadoop-local source-reject-v1 with exactly the 19 reasons of 08 §3; RejectRecord.scala unchanged.
+- D-A: a new SourcePipeline.scala; PipelineDriver.scala byte-identical.
+- A new LocalSourceRunner on the test classpath; LocalPipelineRunner.scala unchanged.
+- The only existing main files you may edit are PublicationGate.scala (additive: openSource, the new
+  PublicationRefusal values, and the open() guard for SourceNormalizeJob) and JOBS.md (an added J02 section).
+- Bounds per 08 §2 and 11, including the pre-counts and the bounded render. Counters and the field-tallies output
+  per 08 §4 and 11. Provenance per 08 §3: institution and topic records use sources=[] and
+  sourcesPointer=associations-by-toId:<id>.
+- The source completion, finalization, settle, withdrawal and openSource per 04 §5 and 08 §6, including the G6
+  foreign-final check.
+
+TESTS (module, deterministic, no sleep, no race)
+The specs in 04 §9, plus:
+- one test that runs a line at every bound at once (08 §2);
+- the user-counter limit of 64 (11);
+- the G1 to G10 re-proof for the source run (04 §5).
+OpenAlexTrackedInputsSpec stays structural:
+- datasets/samples/api-pilot/openalex/openalex-works.minimized.jsonl gives 5 accepted and 0 rejected;
+- datasets/samples/fixtures/openalex-works.synthetic.jsonl gives every line rejected as INVALID_ANCHOR.
+Exact values are left to test-engineer's retained script and the orchestrator's demonstration.
+
+JOBS.md
+Add a J02 section with every field required by "Detailed Hadoop requirements":
+- input format and key/value; mapper output; combiner (none); partitioner; reducer input and output;
+- counter names; reject conditions; expected reducers; S3 prefixes (recorded as not yet set); compression codec;
+  idempotency rule; test fixtures.
+Also cover: the field table, the source completion and gate, the final-state guarantee, the concurrent-reader
+window, crash and fatal-error limits, the meaning of the field tallies, and residual risks RR1 to RR9 and F7
+(08 §8). Do not edit the existing DBLP sections.
+
+VALIDATION (repository root, one sbt at a time, Java 17, offline wrapper, hash-bracketed)
+  G=docs/agent-runs/phase-04/phase-4c/tools/gate-hash.sh; O=modules/hadoop/target/gate-hashes-4c
+1. A focused gate, j1-focused: your new specs plus the existing PublicationGateSpec, CompletionSchemaSpec,
+   FinalizationProtocolSpec, PostCommitWithdrawalSpec and HadoopTestWiringSpec:
+     bash $G $O j1-focused pre
+     ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "hadoop/testOnly <suites>" > modules/hadoop/target/j1-focused.out.txt 2>&1; echo "exit=$?" > modules/hadoop/target/j1-focused.exit.txt
+     bash $G $O j1-focused post
+2. Once the source is stable, the full check j1-check, with the same pattern and command "check".
+3. The P1 check (08 §7): run sha256sum -c docs/agent-runs/phase-04/phase-4c/base.pre.sha256. Report every
+   non-matching line. The only allowed ones are the 7 core files already changed by domain-engineer, plus
+   PublicationGate.scala and JOBS.md.
+Never overwrite gate files. Use the suffixes -2, -3 for reruns, and report every gate, including the failures.
+Development logs go in modules/hadoop/target/j1-logs/. Delete nothing. Do not edit hooks or markers. Write nothing
+outside the repository; a stray /tmp file is a defect to report.
+
+REPORT
+Use the docs/agents.md contract. Include:
+- the files created and modified, with line counts;
+- how each item in 08 and 11 was implemented, with file:line;
+- every gate with its exit file, test totals and hash result;
+- the P1 result;
+- the user-counter count observed;
+- deviations, and their reasons.

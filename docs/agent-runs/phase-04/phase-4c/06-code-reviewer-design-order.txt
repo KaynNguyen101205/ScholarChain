@@ -1,0 +1,46 @@
+DESIGN REVIEW 4C-DESIGN-REVIEW — read-only review of the 4C design before implementation
+
+Owner: code-reviewer. Read only: write nothing and run nothing.
+Build variants: modules/core (core in Scala 3 and core212 in Scala 2.12, shared source); modules/hadoop (Scala 3,
+depending on core).
+
+READ
+CLAUDE.md and docs/agents.md.
+docs/agent-runs/phase-04/phase-4c/: 00 (the human's decision order, B1 to B3), 03 (domain design), 04 (Hadoop design),
+and 05 (the orchestrator's provisional reconciliation and rulings R1 to R10).
+docs/agent-runs/phase-04/next-slice-4c/03 and 04: the plan and the draft work order that 03 to 05 refine.
+The source each design cites:
+- modules/core/src/main/scala/scholarchain/domain/: Ids, StableIds, Values, SourceRecords, GraphRecords,
+  OpenAlexAuthorId, Orcid, TextNormalization, Wire, WireEnums;
+- modules/hadoop: JOBS.md, PipelineDriver.scala, PublicationGate.scala, DblpJobs.scala, JobSupport.scala,
+  RejectRecord.scala, DblpRecordInputFormat.scala, FramingPlanner.scala.
+Tracked samples: datasets/samples/api-pilot/openalex/* and datasets/samples/fixtures/openalex-works.synthetic.jsonl.
+Do not read datasets/cache/**.
+
+VERIFY, BY READING
+1. The mapping of C2, C3 and C4 in 05 is complete and correct. Do the records preserve every selected source ID and
+   provider assertion, with no field that implies verification, and with no winner chosen? Is "three contracts"
+   wrongly treated as three files?
+2. Stable IDs: are the assertion and association ID inputs sufficient and not excessive? Check Hadoop finding 2
+   against the domain formula, which includes recordId. Are the validators' recompute and tamper rules sound?
+   Is anything unsafe for both Scala variants?
+3. Missing, null and malformed: are rulings R4 to R7 consistent and fully specified? Name any selected field that
+   is still ambiguous.
+4. Duplicate and conflict behavior for each output type (04 section 4). Where J01's rules are reused, do their
+   semantics fit? Does a conflicted work leak an assertion or association into published output? What about
+   institution and topic records when one work conflicts?
+5. Framing and bounds (04 sections 1 and 2): exactly-once line ownership; no silent skip; and the outcome of each
+   bound. Name any unbounded resource.
+6. Completion and gate (04 section 5): the source-run-completion-v1 fields and strict decoding; the commit point;
+   openSource re-verification; the open() guard; and G1 to G11 as proofs that are re-made, not assumed. Is
+   anything missing that would let an uncommitted, revoked or tampered source run be read?
+7. DBLP preservation (04 section 6, R10): is the proof sufficient? Is PublicationGate.scala the only shared main
+   file edited, and is that edit additive?
+8. Scope: anything beyond B1 to B3 (OpenAlex only, additive contracts, no configuration keys); any core, build,
+   dependency or constitutional change not routed to its owner; any claim beyond the evidence.
+
+Give each finding a severity (BLOCKING, HIGH, MEDIUM, LOW), the file and section, a concrete failure scenario, and
+the owner. Separate residual risks from defects.
+
+VERDICT: APPROVE (design may proceed) or REQUEST_CHANGES (name what must change before implementation), then the
+docs/agents.md report contract.

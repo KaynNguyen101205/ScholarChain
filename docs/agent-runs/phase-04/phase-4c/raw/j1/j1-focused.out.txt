@@ -1,0 +1,216 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[info] JsonLinesFramingSpec:
+[info] - every split size from 1 byte to past the end owns each line exactly once
+[info] - a range always starts at a line start, after an LF
+[info] - line bytes exclude the LF and keep a CR; the sha256 covers exactly those bytes
+[info] - an empty line is a record, a trailing LF adds none, and a final line without LF counts
+[info] - only LF ends a line: a lone CR and U+2028 are ordinary bytes
+[info] - an empty input is refused as EMPTY_INPUT, plain or gzip
+[info] - an over-length line is counted and framed in full, never skipped
+[info] - an over-length final line without LF is counted as oversize too
+[info] - the line buffer is allocated once at maxRecordBytes, whatever the line length
+[info] - maxRecords is a run refusal at planning, RECORD_LIMIT_EXCEEDED
+[info] - maxSplits is a run refusal at planning, SPLIT_LIMIT_EXCEEDED
+[info] - a .gz input is one range in decompressed offsets, with the same lines as plain
+[info] - concatenated gzip members are one stream; bytes after the last member are refused
+[info] - a truncated gzip stream is refused as FRAMING_FAILED, DOCUMENT_TRUNCATED
+[info] - a .gz stream above maxDecompressedBytes is refused, DECOMPRESSED_LIMIT_EXCEEDED
+[info] - other compression suffixes are refused, as for DBLP
+[info] - the planning scan holds no line bytes: a generated 4 MiB line plans in constant memory
+[info] - a reader refuses a range that does not start after an LF
+[info] - a reader refuses a range whose line count differs from the plan
+[info] - a reader refuses an input that ends inside a planned range
+[info] - the plan survives its job-configuration codec
+[info] HadoopTestWiringSpec:
+[info] - this source file exists in tests/adversarial/hadoop and declares this class
+[info] - this class was loaded from the hadoop project's Test output
+[info] - this class shares its Test output with the module's own spike classes
+[info] - the compiled TASTy of every class here names a source under tests/adversarial/hadoop
+[info] - every source file in this tree has a compiled class beside the others
+[info] - the sources are discovered once: this package has no copy under modules/hadoop/src
+[info] - no adversarial class reaches the hadoop project's main output
+[info] - the target derived here equals the one the spike derives
+[info] SourceCompletionSchemaSpec:
+[info] - a valid completion reads back, and renders to the same text
+[info] - the fields are exactly nine; a missing, extra or repeated field refuses the record
+[info] - every field must have its type and form
+[info] - inputRecords must equal acceptedRecords + rejectedRecords
+[info] - the file names differ from the DBLP run completion's
+[info] SourceFinalizationSpec:
+[info] - G1: a success commits, passes openSource, and accounts for every byte exactly
+[info] - G5: a breach by the staged completion itself is seen by the final sample; no commit
+[info] - G5: a breach that only the outcome file would cause is refused before the commit
+[info] - G2: an empty input is REFUSED, EMPTY_INPUT, with no job and no completion
+[info] - G2: refusals before planning write nothing but the outcome, or nothing at all
+[info] - G2: an occupied run directory is refused before anything is written
+[info] - an unsafe input path is refused as UNSAFE_RUN_PATH before any write
+[info] - the commit refuses to replace a completion, and a revoke keeps the bytes aside
+[info] - the evidence class and the snapshot label reach the manifest and outcome
+[info] PostCommitWithdrawalSpec:
+[info] - a gate refusal after the commit revokes before returning, keeping every byte
+[info] - an exception writing run-outcome.json after the commit is caught, and revokes
+[info] - a revocation that cannot happen is reported, with the publication truthfully in place
+[info] - a failure before any commit with an unwritable outcome returns, and claims no publication
+[info] - control: a successful run commits, reports COMMITTED, and publishes as before
+[info] - writeAtomically refuses an existing target before writing anything
+[info] FinalizationProtocolSpec:
+[info] - a breach that only the outcome file would cause is refused before the commit
+[info] - a breach by the completions themselves is seen by the final sample, with no commit
+[info] - a success accounts for every byte, the outcome file included, and reports it exactly
+[info] - a commit refuses to replace a run completion, and a revoke renames it aside
+[info] CompletionSchemaSpec:
+[info] - a valid job completion reads back, and renders to the same text
+[info] - empty inputs and empty files arrays are valid
+[info] - any member that is not a complete digest object refuses the whole manifest
+[info] - a file path must stay inside the output directory, and be listed once
+[info] - the top level must have exactly its fields, of their types
+[info] - a valid run completion reads back, and renders to the same text
+[info] - any invalid jobs member refuses the whole run completion
+[info] - an empty jobs array is structurally valid, and the run completion's fields are exact
+[info] OpenAlexTrackedInputsSpec:
+[info] - the real API sample gives 5 accepted and 0 rejected lines, and publishes
+[info] - every line of the synthetic fixture is rejected as INVALID_ANCHOR
+[info] - the supervised runner runs the real sample in a child JVM and exits with its code
+[info] - the runner refuses a run root outside modules/hadoop/target, and an unknown source
+[info] SourceGateSpec:
+[info] - an untouched copy passes, and lists its files by named output
+[info] - refused: a source other than OPENALEX, before any read
+[info] - refused: no completion at the final name; staged and revoked names are never read
+[info] - refused: a malformed completion, a wrong run, snapshot, source or job
+[info] - refused: every rule of openJob still applies to J02 output
+[info] - refused: a completion that names another job completion
+[info] - refused: a consistent tamper of the record counts is caught by the rejects line count
+[info] - refused: a job completion that names more than one input, with a matching hash
+[info] - open() refuses J02 output: a source run is read only through openSource
+[info] - G9: openPairs refuses a source run, and openSource refuses a DBLP run
+[info] OpenAlexFieldRulesSpec:
+[info] - line level: blank, BOM, invalid UTF-8, nesting, malformed JSON, not an object
+[info] - brackets inside strings do not count toward nesting depth
+[info] - a CR before the LF is JSON whitespace
+[info] - pre-count bounds reject before any field rule, even before MISSING_ID
+[info] - id: missing, null and blank are MISSING_ID; wrong type is MALFORMED_FIELD
+[info] - id: the provider grammar is the only anchor rule; fixture IDs are INVALID_ANCHOR
+[info] - ids: members in document order, kept with their paths, none ever chosen
+[info] - ids: ids.openalex is kept even when it differs or does not normalize, and counted
+[info] - ids: wrong types, bad keys and malformed text reject the work
+[info] - ids: missing, null and blank members are tallies, with no assertion
+[info] - title: missing, null, blank or folding to nothing is MISSING_TITLE; no display_name fallback
+[info] - display_name is not stored, and a difference from the title is a tally
+[info] - type: blank, null and missing give no recordType and a tally
+[info] - publication_year: exactly four ASCII digits inside Limits, or INVALID_YEAR
+[info] - doi: every DOI is an assertion, and the J01 R3 rule fills WorkRecord.doi
+[info] - authorships: missing, null and [] are zero-author works; members are positions
+[info] - author.id: kept as an assertion on the mention; no anchor in sourceAuthorIds
+[info] - author.id: sentinels, markers, W-shaped and fixture IDs are kept, never normalized
+[info] - ORCIDs: one assertion per path, several candidates counted, none chosen
+[info] - ID class: a tab alone is blank, a trailing LF is INVALID_TEXT
+[info] - raw_author_name falls back to author.display_name, counted; neither is BLANK_AUTHOR
+[info] - raw_affiliation_strings: null and blank members are counted and omitted
+[info] - institutions: a normalized ID gives an entity, an association and INSTITUTION assertions
+[info] - institutions: an ID that does not normalize stays on the mention, with no entity
+[info] - institutions: no display_name keeps the association and makes no record
+[info] - topics: exact score text, primary topic with no index, entity records with pointers
+[info] - topics: an ID that does not normalize drops the association and its score, counted
+[info] - topics: a score that is not a number, or longer than 64 characters, is MALFORMED_FIELD
+[info] - abstracts, XPAC flags and unmapped keys are tallies; the work is kept
+[info] - precedence: the field visit order decides, not a reason number
+[info] - a reject carries the field path, the raw id as its key, and a bounded excerpt
+[info] - a rejected line emits no W, I or T value, and counts REJECTED once
+[info] - tallies count fields visited on a line that is later rejected
+[info] - provenance of works, mentions, assertions and associations is one SourceRef
+[info] - a bundle above maxBundleBytes is BUNDLE_TOO_LARGE, decided while rendering
+[info] - one line at every bound together completes with a typed result under the test heap
+[info] SourceBundleSpec:
+[info] - a bundle reads back, and its members re-render to the same bytes
+[info] - the same line gives the same bundle bytes
+[info] - a field out of order, an extra field, another version or non-canonical text is refused
+[info] - rendering stops at the bound: maxBundleBytes is the exact UTF-8 length limit
+[info] - the bounded text counts UTF-8 bytes, including supplementary characters
+[info] SourceRejectRecordSpec:
+[info] - a line holds exactly reject-v1's fields in order, with fieldPath in place of tag
+[info] - a reject survives its codec, with and without its optional fields
+[info] - exactly the 19 reasons of 08 §3, distinct, with bounded counter names
+[info] - an unknown version, reason or field is refused, and reject-v1 does not read it
+[info] - validation refuses a bad field path, hash, count or excerpt
+[info] PublicationGateSpec:
+[info] - an untouched copy passes, for each job and for pairs
+[info] - a published output lists its files by named output
+[info] - refused: a missing _SUCCESS
+[info] - refused: a missing manifest
+[info] - refused: an unreadable manifest
+[info] - refused: a truncated part
+[info] - refused: an extra part
+[info] - refused: an extra file of any name, because nothing unlisted is trusted
+[info] - refused: a wrong hash, with the size unchanged
+[info] - refused: a missing listed file
+[info] - refused: a wrong run ID
+[info] - refused: a wrong snapshot and a wrong job
+[info] - refused: pairs with no run completion, though every job's own output is complete
+[info] - refused: J08 output whose job completion is consistent but not the one the run named
+[info] - refused: J08 output asked for outside a run directory's layout
+[info] - refused: an unreadable run completion, a wrong run ID, and a wrong snapshot
+[info] - refused: a run completion that names different job manifests
+[info] - refused: a tampered pair part is refused by the pair gate too
+[info] - a J08 task failure leaves nothing that the gate accepts
+[info] - a failed run keeps its physical pair files, and the gate refuses them
+[info] - a completion file cannot replace an earlier one
+[info] - a job completion renders and reads back
+[info] SourceNormalizeJobSpec:
+[info] - the broad run succeeds, publishes, and passes openSource
+[info] - INPUT = ACCEPTED + REJECTED = the planned lines, and every other invariant holds
+[info] - every reachable reject reason is written once and counted, with its counter
+[info] - byte-equal bundles are one work and a DUPLICATE; differing ones are a CONFLICT, no winner
+[info] - mentions, assertions and associations of published works are written once each
+[info] - entities collapse across works, and every distinct variant is published, none chosen
+[info] - RR6: an entity seen only in a conflicted work is published, and points into conflicts
+[info] - stats has one line per W, I and T group, and none for R or F
+[info] - field tallies are a closed, nonzero catalog, summed across tasks
+[info] - user counters stay within the budget of 64; the total is recorded as measured
+[info]   + user counters: 48; all counters, framework included: 78 
+[info] - the run outcome and manifest are source schemas, not the DBLP ones
+[info] SourceBoundsSpec:
+[info] - maxRecords: REFUSED, RECORD_LIMIT_EXCEEDED, before any job
+[info] - maxSplits: REFUSED, SPLIT_LIMIT_EXCEEDED, before any job
+[info] - maxDecompressedBytes: a .gz input is REFUSED, DECOMPRESSED_LIMIT_EXCEEDED
+[info] - a .gz input with trailing bytes is REFUSED, TRAILING_COMPRESSED_BYTES
+[info] - maxGroupValues: more distinct bundles for one work is BOUND_EXCEEDED
+[info] - maxGroupBytes: distinct values above the byte bound is BOUND_EXCEEDED
+[info] - field tallies are exempt from the distinct-value buffer
+[info] - maxWorkDirBytes during the job: BOUND_EXCEEDED, and nothing is committed
+[info] - the per-job deadline: TIMED_OUT or TIMED_OUT_KILL_UNCONFIRMED, with kill states
+[info] - PLAN_RECORD_MISMATCH: a job that frames fewer lines than the plan publishes nothing
+[info] - F2: an input changed after the job is FAILED, INPUT_CHANGED, before publication
+[info] - a reader that sees an input shorter than its plan fails the task, READER_REFUSAL
+[info] - every bound is recorded in the run manifest
+[info] SourcePostCommitWithdrawalSpec:
+[info] - G3: a gate refusal after the commit revokes before returning, keeping every byte
+[info] - G3: an outcome file that cannot be written after the commit revokes, and says so
+[info] - G3 and G8: an exception after the commit is caught, and revokes
+[info] - G3: a breach after the commit, seen by the driver's last sample, is BOUND_EXCEEDED and revoked
+[info] - G4: a revocation that cannot happen is reported, with the publication truthfully in place
+[info] - G6: a valid completion this run did not commit is reported as accepted by the gate
+[info] - G6: an invalid completion this run did not commit is reported as refused by the gate
+[info] - G8: an exception from the job control becomes a FAILED result, never a throw
+[info] - G10: a J02 task failure leaves nothing that the gate accepts
+[info] - G10: a failed run keeps its physical part files, and the gate refuses them
+[info] - control: a successful run commits, reports COMMITTED, and publishes
+[info] SourceDeterminismSpec:
+[info] - C1: the same input and RunId give byte-identical outputs and completions
+[info] - C2: every split size gives byte-identical part files
+[info] - C3: reducer counts 1, 2 and 4 give the same multiset of lines in every output
+[info] - C4: another RunId gives the same outputs once the RunId is masked
+[info] - C5: plain and .gz input give the same lines, except the rejects' offset basis
+[info] - the field-tallies totals do not depend on the split size or the reducer count
+[info] Run completed in 15 seconds, 266 milliseconds.
+[info] Total number of tests run: 184
+[info] Suites: completed 17, aborted 0
+[info] Tests: succeeded 184, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 16 s, completed Nov 3, 2026, 4:44:54 PM

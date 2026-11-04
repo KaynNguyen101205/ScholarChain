@@ -1,0 +1,77 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] compiling 8 Scala sources to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/test-classes ...
+[info] done compiling
+[info] JsonLinesFramingSpec:
+[info] - every split size from 1 byte to past the end owns each line exactly once
+[info] - a range always starts at a line start, after an LF
+[info] - line bytes exclude the LF and keep a CR; the sha256 covers exactly those bytes
+[info] - an empty line is a record, a trailing LF adds none, and a final line without LF counts
+[info] - only LF ends a line: a lone CR and U+2028 are ordinary bytes
+[info] - an empty input is refused as EMPTY_INPUT, plain or gzip
+[info] - an over-length line is counted and framed in full, never skipped
+[info] - an over-length final line without LF is counted as oversize too
+[info] - the line buffer is allocated once at maxRecordBytes, whatever the line length
+[info] - maxRecords is a run refusal at planning, RECORD_LIMIT_EXCEEDED
+[info] - maxSplits is a run refusal at planning, SPLIT_LIMIT_EXCEEDED
+[info] - a .gz input is one range in decompressed offsets, with the same lines as plain
+[info] - concatenated gzip members are one stream; bytes after the last member are refused
+[info] - a truncated gzip stream is refused as FRAMING_FAILED, DOCUMENT_TRUNCATED
+[info] - a .gz stream above maxDecompressedBytes is refused, DECOMPRESSED_LIMIT_EXCEEDED
+[info] - other compression suffixes are refused, as for DBLP
+[info] - the planning scan holds no line bytes: a generated 4 MiB line plans in constant memory
+[info] - a reader refuses a range that does not start after an LF
+[info] - a reader refuses a range whose line count differs from the plan
+[info] - a reader refuses an input that ends inside a planned range
+[info] - the plan survives its job-configuration codec
+[info] OpenAlexFieldRulesSpec:
+[info] - line level: blank, BOM, invalid UTF-8, nesting, malformed JSON, not an object
+[info] - brackets inside strings do not count toward nesting depth
+[info] - a CR before the LF is JSON whitespace
+[info] - pre-count bounds reject before any field rule, even before MISSING_ID
+[info] - id: missing, null and blank are MISSING_ID; wrong type is MALFORMED_FIELD
+[info] - id: the provider grammar is the only anchor rule; fixture IDs are INVALID_ANCHOR
+[info] - ids: members in document order, kept with their paths, none ever chosen
+[info] - ids: ids.openalex is kept even when it differs or does not normalize, and counted
+[info] - ids: wrong types, bad keys and malformed text reject the work
+[info] - ids: missing, null and blank members are tallies, with no assertion
+[info] - title: missing, null, blank or folding to nothing is MISSING_TITLE; no display_name fallback
+[info] - display_name is not stored, and a difference from the title is a tally
+[info] - type: blank, null and missing give no recordType and a tally
+[info] - publication_year: exactly four ASCII digits inside Limits, or INVALID_YEAR *** FAILED ***
+[info]   Expected InvalidYear, but got MalformedJson 0999 (OpenAlexFieldRulesSpec.scala:220)
+[info] - doi: every DOI is an assertion, and the J01 R3 rule fills WorkRecord.doi
+[info] - authorships: missing, null and [] are zero-author works; members are positions
+[info] - author.id: kept as an assertion on the mention; no anchor in sourceAuthorIds
+[info] - author.id: sentinels, markers, W-shaped and fixture IDs are kept, never normalized
+[info] - ORCIDs: one assertion per path, several candidates counted, none chosen
+[info] - ID class: a tab alone is blank, a trailing LF is INVALID_TEXT
+[info] - raw_author_name falls back to author.display_name, counted; neither is BLANK_AUTHOR
+[info] - raw_affiliation_strings: null and blank members are counted and omitted
+[info] - institutions: a normalized ID gives an entity, an association and INSTITUTION assertions
+[info] - institutions: an ID that does not normalize stays on the mention, with no entity
+[info] - institutions: no display_name keeps the association and makes no record
+[info] - topics: exact score text, primary topic with no index, entity records with pointers
+[info] - topics: an ID that does not normalize drops the association and its score, counted
+[info] - topics: a score that is not a number, or longer than 64 characters, is MALFORMED_FIELD
+[info] - abstracts, XPAC flags and unmapped keys are tallies; the work is kept
+[info] - precedence: the field visit order decides, not a reason number
+[info] - a reject carries the field path, the raw id as its key, and a bounded excerpt
+[info] - a rejected line emits no W, I or T value, and counts REJECTED once
+[info] - tallies count fields visited on a line that is later rejected
+[info] - provenance of works, mentions, assertions and associations is one SourceRef
+[info] - a bundle above maxBundleBytes is BUNDLE_TOO_LARGE, decided while rendering
+[info] - one line at every bound together completes with a typed result under the test heap *** FAILED ***
+[info]   -1025 was not greater than or equal to 0 author IDs -1025 (OpenAlexFieldRulesSpec.scala:545)
+[info] Run completed in 775 milliseconds.
+[info] Total number of tests run: 57
+[info] Suites: completed 2, aborted 0
+[info] Tests: succeeded 55, failed 2, canceled 0, ignored 0, pending 0
+[info] *** 2 TESTS FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.hadoop.OpenAlexFieldRulesSpec
+[error] (hadoop / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 20 s, completed Nov 3, 2026, 4:33:03 PM

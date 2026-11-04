@@ -328,3 +328,26 @@ final class RunIdAllocator(entropy: EntropySource) {
     }
   }
 }
+
+// ---- Phase 4C additions (additive only) ------------------------------------------------------------
+//
+// The IDs of the two source-assertion records (SourceAssertions.scala). They are not graph node IDs.
+// Their prefixes `sia1` and `sas1` are deliberately NOT added to IdGrammar.ReservedPrefixes: doing so
+// would narrow the accepted input of existing codecs (venue, institution, topic, external IDs), and
+// the Phase 4C design keeps those byte- and input-compatible. Typed fields keep them apart.
+
+/** The ID of one source identifier assertion: `sia1:<32 lowercase hex>`. */
+sealed abstract case class SourceAssertionId(value: String) extends StableIdValue
+object SourceAssertionId extends IdCompanion[SourceAssertionId]("sourceAssertionId") {
+  protected def wrap(value: String): SourceAssertionId = new SourceAssertionId(value) {}
+  protected def problem(value: String): Option[String] =
+    if (IdGrammar.isHashed("sia1", value)) None else Some("must be sia1:<32 lowercase hex>")
+}
+
+/** The ID of one source association: `sas1:<32 lowercase hex>`. */
+sealed abstract case class SourceAssociationId(value: String) extends StableIdValue
+object SourceAssociationId extends IdCompanion[SourceAssociationId]("sourceAssociationId") {
+  protected def wrap(value: String): SourceAssociationId = new SourceAssociationId(value) {}
+  protected def problem(value: String): Option[String] =
+    if (IdGrammar.isHashed("sas1", value)) None else Some("must be sas1:<32 lowercase hex>")
+}
