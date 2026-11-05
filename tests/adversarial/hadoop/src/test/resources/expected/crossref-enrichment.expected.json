@@ -1,0 +1,5376 @@
+{
+ "generator": "tests/adversarial/hadoop/tools/expected_crossref_enrichment.py",
+ "command": "python3 -I -B tests/adversarial/hadoop/tools/expected_crossref_enrichment.py",
+ "workOrder": "4H-H2",
+ "policy": {
+  "label": "dblp-crossref-field-comparison-v1",
+  "path": "modules/entity-resolution/policy/dblp-crossref-field-comparison-v1.md",
+  "sha256": "0ae20590c60e9ede23252ff84f83315d276b1a0aa7f86e8ba900c09ee0fa0421"
+ },
+ "allowedInputs": [
+  {
+   "path": "datasets/samples/dblp-real/dblp-real-sample.xml",
+   "sha256": "93917f5d48e8355e7e6448ccaf649a227d14e0a7630dffb0053d4466094bc2a4",
+   "supplies": "the S2 DBLP sample; J01 works of the S2 run, assembled here"
+  },
+  {
+   "path": "datasets/samples/crossref-doi-cohort/crossref-doi-cohort-2026-11-04-b1.part-01.jsonl",
+   "sha256": "0835aa5058077e2ebfcfbf87b3a10bb7f21973e2f5c84935a4f98d8cfd4b28ea",
+   "supplies": "the 28 Crossref records; J02 works and assertions, assembled here"
+  },
+  {
+   "path": "datasets/samples/crossref-doi-cohort/crossref-doi-cohort-2026-11-04-b1.provenance.jsonl",
+   "sha256": "0d931f369655eeb403471f899442bd378cef6761e1928ad48691cf4ae0b4ef2f",
+   "supplies": "the cohort provenance; P and Q (policy 4.3)"
+  },
+  {
+   "path": "tests/adversarial/hadoop/src/test/resources/expected/dblp-types-raw.expected.json",
+   "sha256": "e16d1eb1d3efb9e29487894db0a1ca34b9927a82d75979817b2b1042181d8914",
+   "supplies": "the J01 works of the S1 raw-subset run, read as stored"
+  },
+  {
+   "path": "tests/adversarial/hadoop/src/test/resources/expected/crossref-demo.expected.json",
+   "sha256": "ffab569cd0e2bf9a7571aca29e096aa234889ab511631ba8b90681d622df83c7",
+   "supplies": "the J02 works and assertions lines, a cross-check of this tool's J02 assembly"
+  },
+  {
+   "path": "tests/adversarial/hadoop/tools/expected_identifier_demo.py",
+   "sha256": "770cf80a44733c86e06457b68422eede40810e684abf1cb8df9a2c3943aa1498",
+   "supplies": "J03/J04 formulas, copied"
+  },
+  {
+   "path": "tests/adversarial/hadoop/tools/expected_openalex_demo.py",
+   "sha256": "14b6993db716eeb6620cf81108dfc9f7405effd20c581e581ad96c791beb4097",
+   "supplies": "hash-bound only (the assertion visit it supplies is OpenAlex-only)"
+  },
+  {
+   "path": "tests/adversarial/hadoop/tools/expected_crossref_demo.py",
+   "sha256": "05b319e9a425ec3aca67f212a565b9f8b536ff56698fc1379dc5cb66b8211d4a",
+   "supplies": "Crossref assembly formulas and folded, copied"
+  },
+  {
+   "path": "tests/adversarial/hadoop/tools/expected_dblp_types.py",
+   "sha256": "d4045d6fd762872e288e1b273f1927d5a48d22ccd446c15a2398d34d0e0c4b2f",
+   "supplies": "J01 field assembly, copied"
+  },
+  {
+   "path": "tests/contracts/tools/gen_text_normalization_vectors.py",
+   "sha256": "24e1ff410fd429dfa304db034c41e0669e3f47a9e84cf79dcbed3d05cdedb0c6",
+   "supplies": "folded and the whitespace set W (through the copies above)"
+  },
+  {
+   "path": "docs/agent-runs/phase-04/phase-4b2/01-frozen-design.md",
+   "sha256": "7e708ed0d2f152edd66f379af43378c1891c162c10c20c82af9bb6325ade1148",
+   "supplies": "J01 section 5"
+  },
+  {
+   "path": "docs/agent-runs/phase-04/phase-4c/08-frozen-design.md",
+   "sha256": "099f1395028b697e5f282672f9d56f5cbae1e73e78e793adfdcbfb9a0cc60fa4",
+   "supplies": "hash-bound"
+  },
+  {
+   "path": "docs/agent-runs/phase-04/phase-4c/11-frozen-design-addendum-1.md",
+   "sha256": "ed79330ebf76c4b2ceb60ef7da323ff3a7eb9bae18b7dbe93ba164f34fa67947",
+   "supplies": "hash-bound"
+  },
+  {
+   "path": "docs/agent-runs/phase-04/phase-4d/08-frozen-design.md",
+   "sha256": "1a00ff40b0dae6091045025ebb2b88f533766753f51c411ac3d35a477d8eb7d3",
+   "supplies": "J03/J04 design: observation, group, conflict, counters"
+  },
+  {
+   "path": "docs/agent-runs/phase-04/phase-4d/10-frozen-design-addendum-1.md",
+   "sha256": "36369db80b3483a2c578949e955dd7760841def85643f6722a9112fca61c11a9",
+   "supplies": "N1 to N8"
+  },
+  {
+   "path": "docs/agent-runs/phase-04/phase-4d/11-code-reviewer-design-report-03-approve.md",
+   "sha256": "039ec7e8139d04f57b46d1838783cf6a45de21ebeb06491e11476f1aa63398b1",
+   "supplies": "C1 to C3, H1"
+  },
+  {
+   "path": "docs/agent-runs/phase-04/phase-4d/16-ruling-key-fixed-point.md",
+   "sha256": "72b1a45e2835eeb13c0dd40a467b0c95649b5acc713e49ec5dacb24e3a21e161",
+   "supplies": "K1, the fixed-point rule used by R-4"
+  },
+  {
+   "path": "docs/agent-runs/phase-04/phase-4g/16-design-freeze.md",
+   "sha256": "b1da49d2e7a24c01478bde75a5dd2d958d9fac17c547e2aa64b75cb157e08a99",
+   "supplies": "Crossref J02 rules"
+  },
+  {
+   "path": "docs/agent-runs/phase-04/phase-4g/17-design-addendum-1.md",
+   "sha256": "e06c167b9f18432cd61400ac878a9a9ebcc4c46c662bb1255a28678e14109979",
+   "supplies": "Crossref J02 rules"
+  },
+  {
+   "path": "docs/agent-runs/phase-04/phase-4g/18-design-addendum-2.md",
+   "sha256": "cfdf38c2588c755626b79a306bfd57f4d7ad4b83f9e612a80c2426d9f6d83290",
+   "supplies": "Crossref J02 rules"
+  },
+  {
+   "path": "git cat-file blob cd53f45:modules/hadoop/JOBS.md",
+   "sha256": "07697ea6f1dc3856693ed574ff9b8e7c6b27c8b4c374040fd7118b8ae79eae1e",
+   "supplies": "J03/J04 job contracts and counters; Crossref J02 subsection"
+  },
+  {
+   "path": "modules/entity-resolution/policy/dblp-crossref-field-comparison-v1.md",
+   "sha256": "0ae20590c60e9ede23252ff84f83315d276b1a0aa7f86e8ba900c09ee0fa0421",
+   "supplies": "the ratified measurement rules (H1)"
+  },
+  {
+   "path": "docs/agent-runs/phase-04/next-slice-4h/06-addendum-1.md",
+   "sha256": "2d7b386a8685a7b4dc419d45bb324f15d3bcb27be7be8ac33818d9d0bccd4810",
+   "supplies": "A-3, A-4, A-5"
+  },
+  {
+   "path": "docs/agent-runs/phase-04/next-slice-4h/07-review-approve-and-final-package.md",
+   "sha256": "4476d138cac271c7b77a0ad349b97514155f8ce80b0763286b77d3091712323f",
+   "supplies": "F1 labels, F4"
+  },
+  {
+   "path": "docs/agent-runs/phase-04/phase-4h/04-h2-work-order.md",
+   "sha256": "da7edae9e86ef74f1026d216af1de9e08303303bdfa7d87aae104e0133e68d60",
+   "supplies": "this work order"
+  }
+ ],
+ "conventions": {
+  "valueHash": "lowercase hexadecimal SHA-256 (64 characters, no prefix) of the UTF-8 bytes of the value: titleKey(normalizedTitle) for a title (titleKeySha256), the J03 normalizedValue for an ORCID iD (normalizedValueSha256, orcidSha256)",
+  "digests": "memberDigest keeps its own wire form, sha256:<64 lowercase hex>",
+  "runIds": "each run's own RunId is replaced by <ID_RUN>, <DBLP_RUN> or <SOURCE_RUN> (07 F1); no ID listed here is a function of a RunId",
+  "ordering": "observations and groups by ID, conflicts by conflictId, workId lists by unsigned UTF-8 bytes",
+  "content": "identifiers, classes, counts and the non-text scalars year, recordType and author counts only (H-7, policy section 9); no title, name or Crossref text"
+ },
+ "labels": {
+  "S2 J01": "2026-10-03",
+  "S1 J01": "2026-10-03-raw-s1",
+  "Crossref J02": "crossref-doi-cohort-2026-11-04",
+  "IR-S2": "2026-10-03__crossref-doi-cohort-2026-11-04",
+  "IR-S1": "2026-10-03-raw-s1__crossref-doi-cohort-2026-11-04"
+ },
+ "placeholders": {
+  "identifierRun": "<ID_RUN>",
+  "dblpRun": "<DBLP_RUN>",
+  "sourceRun": "<SOURCE_RUN>"
+ },
+ "notLinkageYield": "the cohort DOIs were drawn from these DBLP works, so every DOI-joined pair holds by construction; nothing here is a match rate, a linkage yield, coverage, precision or identity",
+ "identifierRuns": {
+  "IR-S2": {
+   "snapshot": "2026-10-03__crossref-doi-cohort-2026-11-04",
+   "runIdPlaceholder": "<ID_RUN>",
+   "upstreams": [
+    {
+     "source": "DBLP",
+     "job": "DblpExtractJob",
+     "snapshot": "2026-10-03",
+     "runIdPlaceholder": "<DBLP_RUN>",
+     "policyVersion": "dblp-slice-v2",
+     "evidenceClass": "REAL_RESERIALIZED",
+     "worksLines": 10
+    },
+    {
+     "source": "CROSSREF",
+     "job": "SourceNormalizeJob",
+     "snapshot": "crossref-doi-cohort-2026-11-04",
+     "runIdPlaceholder": "<SOURCE_RUN>",
+     "policyVersion": "crossref-slice-v1",
+     "evidenceClass": "REAL_API_SAMPLE",
+     "assertionsLines": 30
+    }
+   ],
+   "evidenceClass": "REAL_SAMPLE_DERIVED",
+   "lineCounts": {
+    "ExactIdentifierIndexJob/observations": 36,
+    "ExactIdentifierIndexJob/rejects": 0,
+    "ExactIdentifierIndexJob/stats": 32,
+    "ExactIdentifierJoinJob/groups": 4,
+    "ExactIdentifierJoinJob/conflicts": 0,
+    "ExactIdentifierJoinJob/stats": 4
+   },
+   "counters": {
+    "ExactIdentifierIndexJob": {
+     "INPUT": 40,
+     "ACCEPTED": 40,
+     "REJECTED": 0,
+     "MISSING_KEY": 5,
+     "SCHEMA_FAILURE": 0,
+     "INPUT_DBLP_WORKS": 10,
+     "INPUT_SOURCE_ASSERTIONS": 30,
+     "DBLP_MENTIONS_SEEN": 25,
+     "MENTIONS_WITHOUT_IDENTIFIER": 24,
+     "DBLP_LINKS_INSPECTED": 10,
+     "DBLP_LINKS_NOT_DOI": 5,
+     "REJECT_TOO_MANY_OBSERVATIONS": 0,
+     "PUBLISHED_OBSERVATIONS": 36,
+     "IDENTICAL_REPEAT": 0,
+     "OBSERVATIONS_DOI": 33,
+     "OBSERVATIONS_OPENALEX_WORK": 0,
+     "OBSERVATIONS_ORCID": 3,
+     "OBSERVATIONS_OPENALEX_AUTHOR": 0,
+     "NOT_NORMALIZED_DOI": 0,
+     "NOT_NORMALIZED_OPENALEX_WORK": 0,
+     "NOT_NORMALIZED_MAG": 0,
+     "NOT_INDEXED_MAG": 0,
+     "NOT_NORMALIZED_PMID": 0,
+     "NOT_INDEXED_PMID": 0,
+     "NOT_NORMALIZED_PMCID": 0,
+     "NOT_INDEXED_PMCID": 0,
+     "NOT_NORMALIZED_OPENALEX_IDS_OTHER": 0,
+     "NOT_INDEXED_OPENALEX_IDS_OTHER": 0,
+     "NOT_NORMALIZED_OPENALEX_AUTHOR": 0,
+     "NOT_NORMALIZED_ORCID": 0,
+     "NOT_NORMALIZED_OPENALEX_INSTITUTION": 0,
+     "NOT_INDEXED_OPENALEX_INSTITUTION": 0,
+     "NOT_NORMALIZED_ROR": 0,
+     "NOT_INDEXED_ROR": 0,
+     "NOT_NORMALIZED_OPENALEX_TOPIC": 0,
+     "NOT_INDEXED_OPENALEX_TOPIC": 0
+    },
+    "ExactIdentifierJoinJob": {
+     "INPUT": 36,
+     "ACCEPTED": 36,
+     "DUPLICATE": 0,
+     "CONFLICT": 0,
+     "SCHEMA_FAILURE": 0,
+     "EMITTED_PAIR": 0,
+     "VALUE_KEYS": 32,
+     "SINGLE_SUBJECT_KEYS": 28,
+     "GROUPS": 4,
+     "GROUPS_CROSS_SOURCE": 4,
+     "OVERSIZE_EXACT_GROUP": 0,
+     "OVERSIZE_EXACT_CONFLICT": 0,
+     "SUBJECT_KEYS": 36,
+     "CONFLICTS_MULTIPLE_VALUES_ON_SUBJECT": 0,
+     "CONFLICTS_KEY_ON_MULTIPLE_RECORDS_OF_ONE_SNAPSHOT": 0,
+     "CONFLICTS_KEY_ON_MULTIPLE_SUBJECTS_OF_ONE_RECORD": 0
+    }
+   },
+   "J03": {
+    "observations": [
+     {
+      "observationId": "eio1:14ce87bc7a32cd7aeba511661a236083",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4899-7687-1_100239",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-1-4899-7687-1_100239",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-1-4899-7687-1_100239",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:e56f5cfb8432426d3784a5001d8aa386",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:1c66b4e2fd847f6aa52d9915407dc4b0",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4419-5906-5_423",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-1-4419-5906-5_423",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-1-4419-5906-5_423",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:abe8f55228a9e2eda5bc20cebdee52f2",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:2599b370f006d05edf905727af741cbc",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-05085-5",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-3-642-05085-5",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-3-642-05085-5",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:944c55c21dea4c43ddf32ff82d848105",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:27fa4e9b5ca830073ac9f488e1fa5eef",
+      "namespace": "doi",
+      "normalizedValue": "10.1145/3489517.3530546",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:conf/dac/DuanWLL0ZM22",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03",
+      "recordId": "conf/dac/DuanWLL0ZM22",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:2c52600ee9cb92b4d10184f7e3815c48",
+      "namespace": "doi",
+      "normalizedValue": "10.1109/igarss.2007.4422913",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1109/igarss.2007.4422913",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1109/igarss.2007.4422913",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:900f26cd7a01617437084d22c4599d4d",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:305f2925309783c2e9b768199529c7c6",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/0-387-23483-7",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/0-387-23483-7",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/0-387-23483-7",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:07a6cda61ae7ada249ab0548a27d2348",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:30a115c35a3ac6493fc055e4761f6ad2",
+      "namespace": "doi",
+      "normalizedValue": "10.3233/ssw200006-mono",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.3233/ssw200006-mono",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.3233/ssw200006-mono",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:c4db93b72e69588cb93709d9b337ccdf",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:33c4d4293598bc75ad6f582b2aaea1f9",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-31674-6_12",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-3-642-31674-6_12",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-3-642-31674-6_12",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:9e42af289a24283119d31ef9358bbc3d",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:3926387718b6508c2be38ffa3fd4908a",
+      "namespace": "doi",
+      "normalizedValue": "10.1109/igarss.2007.4422913",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:conf/igarss/TangYZLY07",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03",
+      "recordId": "conf/igarss/TangYZLY07",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:392a07955cd444941c767cc633aa59f7",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4419-5906-5_48",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-1-4419-5906-5_48",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-1-4419-5906-5_48",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:b89415eac4edcf066a30033e3991fb4f",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:3ecf66f190b0df72b75c611a2da52dfb",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-31674-6_20",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-3-642-31674-6_20",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-3-642-31674-6_20",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:ff390e59738f045c177f5fe1cc29efdb",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:3ef258d9bf5a2c4beb9badd6a9555d7a",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4419-5906-5",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-1-4419-5906-5",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-1-4419-5906-5",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:05deff2d2c9b449c4da43c795dbf43b8",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:413a8c97886f6a671a9000f9b32dffa3",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4614-7320-6",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-1-4614-7320-6",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-1-4614-7320-6",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:9ba334312111dc8fd26942319998aa8c",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:433ea1f30d00d333d1ae68fe4e03d58c",
+      "namespace": "doi",
+      "normalizedValue": "10.1145/1065579.1065685",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1145/1065579.1065685",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1145/1065579.1065685",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:84e5615364a0eff25aa5f405176616b2",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:4483731f5dd7dff90e5cd6f98e5dd29e",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-31674-6_19",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-3-642-31674-6_19",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-3-642-31674-6_19",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:7ad9f8d912b3a6fe7dd25d1806d1503b",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:46181463dc351d37936ed47d19c4bb8f",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-981-19-9601-6",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-981-19-9601-6",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-981-19-9601-6",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:0610266b61578c13c03ef5d88281dd9d",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:4acbcf198f3607ff34079ccc851e1a3b",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4614-8495-0",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-1-4614-8495-0",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-1-4614-8495-0",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:e9c19944445050611ec0711f31ad2310",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:504e69e88eddc6db10cbd894edb09e94",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6_100117",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-0-387-31439-6_100117",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-0-387-31439-6_100117",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:eb50f657ef069bfc3f23a0d1093df6ef",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:564446a107054db3d9c97c99d11fc285",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6_559",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-0-387-31439-6_559",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-0-387-31439-6_559",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:49ed6f8652e48795e856b5dca399dbb5",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:5ab1f116c28ac11eea8e8bcc72ce7a98",
+      "namespace": "doi",
+      "normalizedValue": "10.1145/154630.154641",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1145/154630.154641",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1145/154630.154641",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:b4619486191e8a37a9362aef3acde29c",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:6f9ef3e50c8b22d8b07e696511d1dfc3",
+      "namespace": "doi",
+      "normalizedValue": "10.1109/igarss.2017.8127922",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:conf/igarss/ChenHW17",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03",
+      "recordId": "conf/igarss/ChenHW17",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:71797f085ec09592397a620955a290c4",
+      "namespace": "doi",
+      "normalizedValue": "10.4108/icst.valuetools.2014.258172",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.4108/icst.valuetools.2014.258172",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.4108/icst.valuetools.2014.258172",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:9f75e26b390b032518d9433d1b0c2cf9",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:76f75bfc102a80147c108e4e91612277",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6_100229",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-0-387-31439-6_100229",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-0-387-31439-6_100229",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:f44c188b569b67c467e8146e74b04d76",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:86098c0cd9781375b912c1dc77fb375b",
+      "namespace": "orcid",
+      "normalizedValueSha256": "1e88424fac1cb016c262c097adff79b333ccc30c4eea0dd037d9cb15061da7ba",
+      "subjectKind": "MENTION",
+      "subjectId": "mnt1:004e3d9b31e745c675f143faecac246f",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.3390/s18020464",
+      "sourcePath": "author[0].ORCID",
+      "sourceAssertionId": "sia1:cee6cb130bc012369e7438a4a8661e4f",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:91da6bb1b17e2d4aea33f6be29663a74",
+      "namespace": "doi",
+      "normalizedValue": "10.3390/s18020464",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.3390/s18020464",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.3390/s18020464",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:19acfa826414c14336b1d3b940f166c3",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:9743c9ff9c5512efbbc4e6d315cc9809",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-319-20883-1",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-3-319-20883-1",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-3-319-20883-1",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:e10f24ea8ffdff71d96b891f5eab45ac",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:9c2732f3d7a6c936d9e658eb8bbc98c1",
+      "namespace": "doi",
+      "normalizedValue": "10.1109/igarss.2002.1026518",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1109/igarss.2002.1026518",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1109/igarss.2002.1026518",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:2bb339439a7ae870a91f8a7775f4bf60",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:c6b305c1e1e9f0b85611776188778fb3",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-31674-6_1",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-3-642-31674-6_1",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-3-642-31674-6_1",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:0471d85231fe4b67353dbcfad788dabe",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:ccbd487644fc755d4e7d456cf4b4b573",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-0-387-31439-6",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-0-387-31439-6",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:407406fe84b0d0874af8f5326a35a213",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:d011648c846d6b061b70ffd111b37690",
+      "namespace": "orcid",
+      "normalizedValueSha256": "ed7876dc58b948b686b70bb50f540560f9ea8100741164cae5d4d0fc4ac6cc7f",
+      "subjectKind": "MENTION",
+      "subjectId": "mnt1:e469e7080fc65236d52ded378bb7d4ea",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03",
+      "recordId": "conf/dac/DuanWLL0ZM22",
+      "sourcePath": "authors[0].sourceAuthorIds[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:d74fcc79944731c590d0f274bf4da987",
+      "namespace": "orcid",
+      "normalizedValueSha256": "44848f31baa37fe9ab57836c06945793ec15c09c3f41ba710c2d610b30f43c32",
+      "subjectKind": "MENTION",
+      "subjectId": "mnt1:69422561cab3fe1083df36e86ab399f8",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.3390/s18020464",
+      "sourcePath": "author[2].ORCID",
+      "sourceAssertionId": "sia1:93d4710fb8803efb7a541539c2d86a3f",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:df6cae6e1bf964d0f981c15a89562398",
+      "namespace": "doi",
+      "normalizedValue": "10.1109/igarss.2002.1026518",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:conf/igarss/MatsudaAS02",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03",
+      "recordId": "conf/igarss/MatsudaAS02",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:e1a243f45a1605e2a7622fbc149fe9f2",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6_100189",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-0-387-31439-6_100189",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-0-387-31439-6_100189",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:3b44c05e1a8d7dfa98b443e169216cc6",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:e4f3ddcb87a6378e6e85d651f997e818",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-319-24499-0",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-3-319-24499-0",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-3-319-24499-0",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:266acc09e7a3a4c8fd72ce3b8f7cc1bd",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:e948f13019c4a0a13362c77efe450387",
+      "namespace": "doi",
+      "normalizedValue": "10.1145/1065579.1065685",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:conf/dac/Vasudevan05",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03",
+      "recordId": "conf/dac/Vasudevan05",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:e9e140774f4343192bc36d5a6e5dbfca",
+      "namespace": "doi",
+      "normalizedValue": "10.1109/igarss.2017.8127922",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1109/igarss.2017.8127922",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1109/igarss.2017.8127922",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:00c4c08a0b19110286aec50183f1bfd1",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     }
+    ]
+   },
+   "J04": {
+    "groups": [
+     {
+      "groupId": "eig1:4b566346eda656727e7998f3b8ffd811",
+      "namespace": "doi",
+      "normalizedValue": "10.1145/1065579.1065685",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:3c439f097488c46c0aa54ac1388fc17a72563fa5efb8f93871920bce38d4bfc6",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:433ea1f30d00d333d1ae68fe4e03d58c",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1145/1065579.1065685",
+        "subjectId": "crossref:10.1145/1065579.1065685",
+        "sourcePath": "DOI"
+       },
+       {
+        "observationId": "eio1:e948f13019c4a0a13362c77efe450387",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03",
+        "recordId": "conf/dac/Vasudevan05",
+        "subjectId": "dblp:conf/dac/Vasudevan05",
+        "sourcePath": "sourceUrls[0]"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:6aee8e57d7521fc5005a1cf150c84574",
+      "namespace": "doi",
+      "normalizedValue": "10.1109/igarss.2002.1026518",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:a502829642e6d694528f8abf0065b98a3a9939c491ad71b7df12a1c219e3fd47",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:9c2732f3d7a6c936d9e658eb8bbc98c1",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1109/igarss.2002.1026518",
+        "subjectId": "crossref:10.1109/igarss.2002.1026518",
+        "sourcePath": "DOI"
+       },
+       {
+        "observationId": "eio1:df6cae6e1bf964d0f981c15a89562398",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03",
+        "recordId": "conf/igarss/MatsudaAS02",
+        "subjectId": "dblp:conf/igarss/MatsudaAS02",
+        "sourcePath": "sourceUrls[0]"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:b51141fd65ad5d494a5b0685c417e77e",
+      "namespace": "doi",
+      "normalizedValue": "10.1109/igarss.2017.8127922",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:d6bf8adc819ce14d450e4d9dc275dc8a53234221bd6303326acefd5bf22e9bb3",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:6f9ef3e50c8b22d8b07e696511d1dfc3",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03",
+        "recordId": "conf/igarss/ChenHW17",
+        "subjectId": "dblp:conf/igarss/ChenHW17",
+        "sourcePath": "sourceUrls[0]"
+       },
+       {
+        "observationId": "eio1:e9e140774f4343192bc36d5a6e5dbfca",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1109/igarss.2017.8127922",
+        "subjectId": "crossref:10.1109/igarss.2017.8127922",
+        "sourcePath": "DOI"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:b95c823ec550a556afff9e28a05d037b",
+      "namespace": "doi",
+      "normalizedValue": "10.1109/igarss.2007.4422913",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:1746e66965d636e4012f36cec45de7feb0db314b5d8c8bc0cbf2750c6d072f2f",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:2c52600ee9cb92b4d10184f7e3815c48",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1109/igarss.2007.4422913",
+        "subjectId": "crossref:10.1109/igarss.2007.4422913",
+        "sourcePath": "DOI"
+       },
+       {
+        "observationId": "eio1:3926387718b6508c2be38ffa3fd4908a",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03",
+        "recordId": "conf/igarss/TangYZLY07",
+        "subjectId": "dblp:conf/igarss/TangYZLY07",
+        "sourcePath": "sourceUrls[0]"
+       }
+      ]
+     }
+    ],
+    "conflicts": []
+   }
+  },
+  "IR-S1": {
+   "snapshot": "2026-10-03-raw-s1__crossref-doi-cohort-2026-11-04",
+   "runIdPlaceholder": "<ID_RUN>",
+   "upstreams": [
+    {
+     "source": "DBLP",
+     "job": "DblpExtractJob",
+     "snapshot": "2026-10-03-raw-s1",
+     "runIdPlaceholder": "<DBLP_RUN>",
+     "policyVersion": "dblp-slice-v2",
+     "evidenceClass": "REAL_RAW_EXTRACT",
+     "worksLines": 32
+    },
+    {
+     "source": "CROSSREF",
+     "job": "SourceNormalizeJob",
+     "snapshot": "crossref-doi-cohort-2026-11-04",
+     "runIdPlaceholder": "<SOURCE_RUN>",
+     "policyVersion": "crossref-slice-v1",
+     "evidenceClass": "REAL_API_SAMPLE",
+     "assertionsLines": 30
+    }
+   ],
+   "evidenceClass": "REAL_SAMPLE_DERIVED",
+   "lineCounts": {
+    "ExactIdentifierIndexJob/observations": 67,
+    "ExactIdentifierIndexJob/rejects": 0,
+    "ExactIdentifierIndexJob/stats": 41,
+    "ExactIdentifierJoinJob/groups": 26,
+    "ExactIdentifierJoinJob/conflicts": 0,
+    "ExactIdentifierJoinJob/stats": 26
+   },
+   "counters": {
+    "ExactIdentifierIndexJob": {
+     "INPUT": 62,
+     "ACCEPTED": 62,
+     "REJECTED": 0,
+     "MISSING_KEY": 8,
+     "SCHEMA_FAILURE": 0,
+     "INPUT_DBLP_WORKS": 32,
+     "INPUT_SOURCE_ASSERTIONS": 30,
+     "DBLP_MENTIONS_SEEN": 43,
+     "MENTIONS_WITHOUT_IDENTIFIER": 30,
+     "DBLP_LINKS_INSPECTED": 61,
+     "DBLP_LINKS_NOT_DOI": 37,
+     "REJECT_TOO_MANY_OBSERVATIONS": 0,
+     "PUBLISHED_OBSERVATIONS": 67,
+     "IDENTICAL_REPEAT": 0,
+     "OBSERVATIONS_DOI": 52,
+     "OBSERVATIONS_OPENALEX_WORK": 0,
+     "OBSERVATIONS_ORCID": 15,
+     "OBSERVATIONS_OPENALEX_AUTHOR": 0,
+     "NOT_NORMALIZED_DOI": 0,
+     "NOT_NORMALIZED_OPENALEX_WORK": 0,
+     "NOT_NORMALIZED_MAG": 0,
+     "NOT_INDEXED_MAG": 0,
+     "NOT_NORMALIZED_PMID": 0,
+     "NOT_INDEXED_PMID": 0,
+     "NOT_NORMALIZED_PMCID": 0,
+     "NOT_INDEXED_PMCID": 0,
+     "NOT_NORMALIZED_OPENALEX_IDS_OTHER": 0,
+     "NOT_INDEXED_OPENALEX_IDS_OTHER": 0,
+     "NOT_NORMALIZED_OPENALEX_AUTHOR": 0,
+     "NOT_NORMALIZED_ORCID": 0,
+     "NOT_NORMALIZED_OPENALEX_INSTITUTION": 0,
+     "NOT_INDEXED_OPENALEX_INSTITUTION": 0,
+     "NOT_NORMALIZED_ROR": 0,
+     "NOT_INDEXED_ROR": 0,
+     "NOT_NORMALIZED_OPENALEX_TOPIC": 0,
+     "NOT_INDEXED_OPENALEX_TOPIC": 0
+    },
+    "ExactIdentifierJoinJob": {
+     "INPUT": 67,
+     "ACCEPTED": 67,
+     "DUPLICATE": 0,
+     "CONFLICT": 0,
+     "SCHEMA_FAILURE": 0,
+     "EMITTED_PAIR": 0,
+     "VALUE_KEYS": 41,
+     "SINGLE_SUBJECT_KEYS": 15,
+     "GROUPS": 26,
+     "GROUPS_CROSS_SOURCE": 26,
+     "OVERSIZE_EXACT_GROUP": 0,
+     "OVERSIZE_EXACT_CONFLICT": 0,
+     "SUBJECT_KEYS": 67,
+     "CONFLICTS_MULTIPLE_VALUES_ON_SUBJECT": 0,
+     "CONFLICTS_KEY_ON_MULTIPLE_RECORDS_OF_ONE_SNAPSHOT": 0,
+     "CONFLICTS_KEY_ON_MULTIPLE_SUBJECTS_OF_ONE_RECORD": 0
+    }
+   },
+   "J03": {
+    "observations": [
+     {
+      "observationId": "eio1:051643e108e7c986fbcb1ebc552759df",
+      "namespace": "orcid",
+      "normalizedValueSha256": "1e5b33fdd67941ecfba47cd01413d6cac2d87a6edf741e5f565f9440d4046a59",
+      "subjectKind": "MENTION",
+      "subjectId": "mnt1:cf06b9933a6b177a21d681c408450218",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "series/sapere/Sandberg13",
+      "sourcePath": "authors[0].sourceAuthorIds[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:06173f51210d3e93647cf953328026e0",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-05085-5",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:series/lnbip/Weber09",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "series/lnbip/Weber09",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:125d7bffa5823431a2e3fbca725a372b",
+      "namespace": "orcid",
+      "normalizedValueSha256": "37ea20d7b2413605993eb9edebe7bdeb92bdf561b37a90a23258a6d60481d26b",
+      "subjectKind": "MENTION",
+      "subjectId": "mnt1:2c09c121368ee69be3bed71d702e199d",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "journals/sensors/AbotGAKMCRKBACC18",
+      "sourcePath": "authors[15].sourceAuthorIds[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:1463f6e1ada7513a17b9201cffd23d6c",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-31674-6_19",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:series/sapere/Sandberg13",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "series/sapere/Sandberg13",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:14ce87bc7a32cd7aeba511661a236083",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4899-7687-1_100239",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-1-4899-7687-1_100239",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-1-4899-7687-1_100239",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:e56f5cfb8432426d3784a5001d8aa386",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:1c66b4e2fd847f6aa52d9915407dc4b0",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4419-5906-5_423",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-1-4419-5906-5_423",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-1-4419-5906-5_423",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:abe8f55228a9e2eda5bc20cebdee52f2",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:208862ac5db35ccc3d55a718dfff88b4",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-319-24499-0",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:series/isrl/97",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "series/isrl/97",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:2599b370f006d05edf905727af741cbc",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-05085-5",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-3-642-05085-5",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-3-642-05085-5",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:944c55c21dea4c43ddf32ff82d848105",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:295e36c8ae967b8720b06bb82ca48741",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6_559",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:reference/vision/Singh14",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "reference/vision/Singh14",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:2c52600ee9cb92b4d10184f7e3815c48",
+      "namespace": "doi",
+      "normalizedValue": "10.1109/igarss.2007.4422913",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1109/igarss.2007.4422913",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1109/igarss.2007.4422913",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:900f26cd7a01617437084d22c4599d4d",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:305f2925309783c2e9b768199529c7c6",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/0-387-23483-7",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/0-387-23483-7",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/0-387-23483-7",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:07a6cda61ae7ada249ab0548a27d2348",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:30a115c35a3ac6493fc055e4761f6ad2",
+      "namespace": "doi",
+      "normalizedValue": "10.3233/ssw200006-mono",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.3233/ssw200006-mono",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.3233/ssw200006-mono",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:c4db93b72e69588cb93709d9b337ccdf",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:31e26647353e139ab761e24db423828f",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-31674-6_20",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:series/sapere/Steiner13",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "series/sapere/Steiner13",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:32bcad96401d4d697f395dd397b1571d",
+      "namespace": "orcid",
+      "normalizedValueSha256": "268b4724e5f54e63cb6e34b656b98e424205de213e2db44702201118343e9844",
+      "subjectKind": "MENTION",
+      "subjectId": "mnt1:8bd2adfff94de8d22e1511d67c08c302",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "journals/sensors/AbotGAKMCRKBACC18",
+      "sourcePath": "authors[14].sourceAuthorIds[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:33c4d4293598bc75ad6f582b2aaea1f9",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-31674-6_12",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-3-642-31674-6_12",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-3-642-31674-6_12",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:9e42af289a24283119d31ef9358bbc3d",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:34a4148bac8117ed15ac1b5809b41776",
+      "namespace": "orcid",
+      "normalizedValueSha256": "afeb44eecf5d98cf42814efd593a019227a5a9fb9b8128c6f4bbbda5fae9d81e",
+      "subjectKind": "MENTION",
+      "subjectId": "mnt1:c408656f4d4a99a770b7135aadc4ffe3",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "conf/valuetools/Coppa14",
+      "sourcePath": "authors[0].sourceAuthorIds[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:392a07955cd444941c767cc633aa59f7",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4419-5906-5_48",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-1-4419-5906-5_48",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-1-4419-5906-5_48",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:b89415eac4edcf066a30033e3991fb4f",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:3ecf66f190b0df72b75c611a2da52dfb",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-31674-6_20",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-3-642-31674-6_20",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-3-642-31674-6_20",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:ff390e59738f045c177f5fe1cc29efdb",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:3ef258d9bf5a2c4beb9badd6a9555d7a",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4419-5906-5",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-1-4419-5906-5",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-1-4419-5906-5",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:05deff2d2c9b449c4da43c795dbf43b8",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:413a8c97886f6a671a9000f9b32dffa3",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4614-7320-6",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-1-4614-7320-6",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-1-4614-7320-6",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:9ba334312111dc8fd26942319998aa8c",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:433ea1f30d00d333d1ae68fe4e03d58c",
+      "namespace": "doi",
+      "normalizedValue": "10.1145/1065579.1065685",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1145/1065579.1065685",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1145/1065579.1065685",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:84e5615364a0eff25aa5f405176616b2",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:4483731f5dd7dff90e5cd6f98e5dd29e",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-31674-6_19",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-3-642-31674-6_19",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-3-642-31674-6_19",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:7ad9f8d912b3a6fe7dd25d1806d1503b",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:46181463dc351d37936ed47d19c4bb8f",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-981-19-9601-6",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-981-19-9601-6",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-981-19-9601-6",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:0610266b61578c13c03ef5d88281dd9d",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:4acbcf198f3607ff34079ccc851e1a3b",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4614-8495-0",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-1-4614-8495-0",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-1-4614-8495-0",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:e9c19944445050611ec0711f31ad2310",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:504e69e88eddc6db10cbd894edb09e94",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6_100117",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-0-387-31439-6_100117",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-0-387-31439-6_100117",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:eb50f657ef069bfc3f23a0d1093df6ef",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:547db69ed6c5a516077377935967c3f3",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6_100229",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:reference/vision/X14ii",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "reference/vision/X14ii",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:564446a107054db3d9c97c99d11fc285",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6_559",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-0-387-31439-6_559",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-0-387-31439-6_559",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:49ed6f8652e48795e856b5dca399dbb5",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:5ab1f116c28ac11eea8e8bcc72ce7a98",
+      "namespace": "doi",
+      "normalizedValue": "10.1145/154630.154641",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1145/154630.154641",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1145/154630.154641",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:b4619486191e8a37a9362aef3acde29c",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:5b6b93aa7828c980ee60d808ed7888b0",
+      "namespace": "doi",
+      "normalizedValue": "10.3233/ssw200006-mono",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:series/ssw/Vougiouklis20",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "series/ssw/Vougiouklis20",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:5bf4cdb5e86ef6c3fa5438f4bbb52467",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:reference/vision/2014",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "reference/vision/2014",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:70ed176f83449945185b79c37af77d5a",
+      "namespace": "orcid",
+      "normalizedValueSha256": "44848f31baa37fe9ab57836c06945793ec15c09c3f41ba710c2d610b30f43c32",
+      "subjectKind": "MENTION",
+      "subjectId": "mnt1:fed21c17ab52dbbf33ffba1780fad845",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "journals/sensors/AbotGAKMCRKBACC18",
+      "sourcePath": "authors[2].sourceAuthorIds[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:71797f085ec09592397a620955a290c4",
+      "namespace": "doi",
+      "normalizedValue": "10.4108/icst.valuetools.2014.258172",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.4108/icst.valuetools.2014.258172",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.4108/icst.valuetools.2014.258172",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:9f75e26b390b032518d9433d1b0c2cf9",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:75465afbae41955b62faaeac95e2b11b",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6_100189",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:reference/vision/X14m",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "reference/vision/X14m",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:75c64cd3519b43311537f4abb00c5fc1",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-981-19-9601-6",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:series/isrl/2023-238",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "series/isrl/2023-238",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:76f75bfc102a80147c108e4e91612277",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6_100229",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-0-387-31439-6_100229",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-0-387-31439-6_100229",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:f44c188b569b67c467e8146e74b04d76",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:7829a330054e6ab1dfa345218605c538",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6_100117",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:reference/vision/X14bd",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "reference/vision/X14bd",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:7899f6a8bfd4bebb5724a3c937167cb1",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-319-20883-1",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:reference/genetic/2015",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "reference/genetic/2015",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:7dd9af798034303da886c188f101d60a",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-31674-6_1",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:series/sapere/BerkeleyR13",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "series/sapere/BerkeleyR13",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:86098c0cd9781375b912c1dc77fb375b",
+      "namespace": "orcid",
+      "normalizedValueSha256": "1e88424fac1cb016c262c097adff79b333ccc30c4eea0dd037d9cb15061da7ba",
+      "subjectKind": "MENTION",
+      "subjectId": "mnt1:004e3d9b31e745c675f143faecac246f",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.3390/s18020464",
+      "sourcePath": "author[0].ORCID",
+      "sourceAssertionId": "sia1:cee6cb130bc012369e7438a4a8661e4f",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:8746b782a49c09df95b4cd1c8f8b2252",
+      "namespace": "orcid",
+      "normalizedValueSha256": "f92da5fad5951c212f0034fe9acae712b30687e5159eea273c1a2ba79a21361b",
+      "subjectKind": "MENTION",
+      "subjectId": "mnt1:00df2ea2495e71f050d6c7fbf647fcad",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "series/sapere/Steiner13",
+      "sourcePath": "authors[0].sourceAuthorIds[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:8dbd803b633b3cf0321ffceb93e4bb13",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4419-5906-5",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:reference/crypt/2011",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "reference/crypt/2011",
+      "sourcePath": "sourceUrls[1]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:91da6bb1b17e2d4aea33f6be29663a74",
+      "namespace": "doi",
+      "normalizedValue": "10.3390/s18020464",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.3390/s18020464",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.3390/s18020464",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:19acfa826414c14336b1d3b940f166c3",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:945823defe6cddfebd2f6aee0003b443",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-31674-6_12",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:series/sapere/Freed13",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "series/sapere/Freed13",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:95657f12ed5b6209552b6e6d9ccf9dc7",
+      "namespace": "doi",
+      "normalizedValue": "10.3390/s18020464",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:journals/sensors/AbotGAKMCRKBACC18",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "journals/sensors/AbotGAKMCRKBACC18",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:9743c9ff9c5512efbbc4e6d315cc9809",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-319-20883-1",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-3-319-20883-1",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-3-319-20883-1",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:e10f24ea8ffdff71d96b891f5eab45ac",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:97a1ff0733952e36cad931124b12fc53",
+      "namespace": "doi",
+      "normalizedValue": "10.1145/154630.154641",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:conf/pepm/CharlierH93",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "conf/pepm/CharlierH93",
+      "sourcePath": "sourceUrls[1]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:9c2732f3d7a6c936d9e658eb8bbc98c1",
+      "namespace": "doi",
+      "normalizedValue": "10.1109/igarss.2002.1026518",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1109/igarss.2002.1026518",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1109/igarss.2002.1026518",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:2bb339439a7ae870a91f8a7775f4bf60",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:a142f8ced9b45671748abb2eb8cfd33a",
+      "namespace": "doi",
+      "normalizedValue": "10.4108/icst.valuetools.2014.258172",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:conf/valuetools/Coppa14",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "conf/valuetools/Coppa14",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:a52912c8a4acc5e0ac584598a6d393b1",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4614-8495-0",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:reference/med/2013",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "reference/med/2013",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:a7ae06ad2ae778fcddbb74e11a73e501",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4419-5906-5_423",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:reference/crypt/Kaliski11w",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "reference/crypt/Kaliski11w",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:b034ddb79557693fd2515f3f9aaa29ed",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/0-387-23483-7",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:reference/crypt/2005",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "reference/crypt/2005",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:b0b0a13fe5ffa3891a434d2dcd390d18",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4614-7320-6",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:reference/cn/2014",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "reference/cn/2014",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:ba50dec35661f12b7d6a6ca0641a65a1",
+      "namespace": "orcid",
+      "normalizedValueSha256": "1e88424fac1cb016c262c097adff79b333ccc30c4eea0dd037d9cb15061da7ba",
+      "subjectKind": "MENTION",
+      "subjectId": "mnt1:8966b536ce8d4f0bd518c8a3db09fea3",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "journals/sensors/AbotGAKMCRKBACC18",
+      "sourcePath": "authors[0].sourceAuthorIds[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:bad34e9b9c5789b8b6da89ba53a24353",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4899-7687-1_100239",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:reference/ml/X17ld",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "reference/ml/X17ld",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:bfcdf1de3683d5df43e33566c0e66a27",
+      "namespace": "orcid",
+      "normalizedValueSha256": "2b858da9e7f9fedc181f2ad335a1e1d53093613e010956f76d0f4d08410faa69",
+      "subjectKind": "MENTION",
+      "subjectId": "mnt1:e7355c66dd5130f6bc5e1247c4955cb0",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "series/lnbip/Weber09",
+      "sourcePath": "authors[0].sourceAuthorIds[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:c6b305c1e1e9f0b85611776188778fb3",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-31674-6_1",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-3-642-31674-6_1",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-3-642-31674-6_1",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:0471d85231fe4b67353dbcfad788dabe",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:ccbd487644fc755d4e7d456cf4b4b573",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-0-387-31439-6",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-0-387-31439-6",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:407406fe84b0d0874af8f5326a35a213",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:d74fcc79944731c590d0f274bf4da987",
+      "namespace": "orcid",
+      "normalizedValueSha256": "44848f31baa37fe9ab57836c06945793ec15c09c3f41ba710c2d610b30f43c32",
+      "subjectKind": "MENTION",
+      "subjectId": "mnt1:69422561cab3fe1083df36e86ab399f8",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.3390/s18020464",
+      "sourcePath": "author[2].ORCID",
+      "sourceAssertionId": "sia1:93d4710fb8803efb7a541539c2d86a3f",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:d850c6640f2c2f82000ac2e16f0a2965",
+      "namespace": "orcid",
+      "normalizedValueSha256": "d8f6e5de5e885adf443e1036d8bb7655db54cbc4d8b2125251c61b5636c29256",
+      "subjectKind": "MENTION",
+      "subjectId": "mnt1:38a0c19f0718ff2c61a9027f29007fcc",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "journals/sensors/AbotGAKMCRKBACC18",
+      "sourcePath": "authors[16].sourceAuthorIds[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:ddcb46e8a5ad9b94b53527527ddc474b",
+      "namespace": "orcid",
+      "normalizedValueSha256": "c71e1ded6c625d4357cb1806eea9cd3e04eed510d934fb90a9302631b62fd34a",
+      "subjectKind": "MENTION",
+      "subjectId": "mnt1:988d01d9b40b5877fbdf753cdc919eac",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "journals/sensors/AbotGAKMCRKBACC18",
+      "sourcePath": "authors[19].sourceAuthorIds[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:e1a243f45a1605e2a7622fbc149fe9f2",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6_100189",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-0-387-31439-6_100189",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-0-387-31439-6_100189",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:3b44c05e1a8d7dfa98b443e169216cc6",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:e4f3ddcb87a6378e6e85d651f997e818",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-319-24499-0",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1007/978-3-319-24499-0",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1007/978-3-319-24499-0",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:266acc09e7a3a4c8fd72ce3b8f7cc1bd",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:e6583871aac72b28002b8d34dbc802a9",
+      "namespace": "orcid",
+      "normalizedValueSha256": "3cb3f5ab7eb9f31b12d190e1e72b4f9826cfc293cd4625df7c76943c3438c007",
+      "subjectKind": "MENTION",
+      "subjectId": "mnt1:a0d6d549414c0ccaecc24424ae05e9c1",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "series/sapere/BerkeleyR13",
+      "sourcePath": "authors[1].sourceAuthorIds[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:e828b50e1cfc1f642d911179a68473d8",
+      "namespace": "orcid",
+      "normalizedValueSha256": "c8fc64713ca29e3dec42791ae990e2dc53d10c11e60f8911795bf23cc87479a9",
+      "subjectKind": "MENTION",
+      "subjectId": "mnt1:245ce14421b2ec81abbab2e772400cb7",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "series/sapere/Freed13",
+      "sourcePath": "authors[0].sourceAuthorIds[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:e9e140774f4343192bc36d5a6e5dbfca",
+      "namespace": "doi",
+      "normalizedValue": "10.1109/igarss.2017.8127922",
+      "subjectKind": "WORK",
+      "subjectId": "crossref:10.1109/igarss.2017.8127922",
+      "originKind": "SOURCE_ASSERTION",
+      "sourceType": "CROSSREF",
+      "snapshot": "crossref-doi-cohort-2026-11-04",
+      "recordId": "10.1109/igarss.2017.8127922",
+      "sourcePath": "DOI",
+      "sourceAssertionId": "sia1:00c4c08a0b19110286aec50183f1bfd1",
+      "originRunId": "<SOURCE_RUN>",
+      "originPolicyVersion": "crossref-slice-v1"
+     },
+     {
+      "observationId": "eio1:efd63ea1d3b24b522a93396e6d3244ab",
+      "namespace": "orcid",
+      "normalizedValueSha256": "e055a2c5af5d9b0b54d833ef273da098e4c5de4e130076344aef270d260c959f",
+      "subjectKind": "MENTION",
+      "subjectId": "mnt1:3833812f5fddb20c04fd3f6f526a0b1b",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "journals/sensors/AbotGAKMCRKBACC18",
+      "sourcePath": "authors[20].sourceAuthorIds[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     },
+     {
+      "observationId": "eio1:fd470cbaf22df089f78d112d2490d726",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4419-5906-5_48",
+      "subjectKind": "WORK",
+      "subjectId": "dblp:reference/crypt/Moller11e",
+      "originKind": "WORK_FIELD",
+      "sourceType": "DBLP",
+      "snapshot": "2026-10-03-raw-s1",
+      "recordId": "reference/crypt/Moller11e",
+      "sourcePath": "sourceUrls[0]",
+      "sourceAssertionId": null,
+      "originRunId": "<DBLP_RUN>",
+      "originPolicyVersion": "dblp-slice-v2"
+     }
+    ]
+   },
+   "J04": {
+    "groups": [
+     {
+      "groupId": "eig1:169ada0f904511036638a73182bbf290",
+      "namespace": "doi",
+      "normalizedValue": "10.3390/s18020464",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:e9e58a3e5a53823240a93b859943ad95725c58755a468047efc5219b6f632bc0",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:91da6bb1b17e2d4aea33f6be29663a74",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.3390/s18020464",
+        "subjectId": "crossref:10.3390/s18020464",
+        "sourcePath": "DOI"
+       },
+       {
+        "observationId": "eio1:95657f12ed5b6209552b6e6d9ccf9dc7",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "journals/sensors/AbotGAKMCRKBACC18",
+        "subjectId": "dblp:journals/sensors/AbotGAKMCRKBACC18",
+        "sourcePath": "sourceUrls[0]"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:18b8c66e9921ec00d8889b8884f1a7de",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6_100117",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:1214aef5f7f9b9214332f13e2a6211bc60ef1e34c4ad89d1f37ac408bc59d97b",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:504e69e88eddc6db10cbd894edb09e94",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/978-0-387-31439-6_100117",
+        "subjectId": "crossref:10.1007/978-0-387-31439-6_100117",
+        "sourcePath": "DOI"
+       },
+       {
+        "observationId": "eio1:7829a330054e6ab1dfa345218605c538",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "reference/vision/X14bd",
+        "subjectId": "dblp:reference/vision/X14bd",
+        "sourcePath": "sourceUrls[0]"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:1a8e225a2262be7924c8e05ea04124f0",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4614-7320-6",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:f534780b763c8114735ef592009e43fe6dfd7a2fdd6b831c52716255c33752dc",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:413a8c97886f6a671a9000f9b32dffa3",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/978-1-4614-7320-6",
+        "subjectId": "crossref:10.1007/978-1-4614-7320-6",
+        "sourcePath": "DOI"
+       },
+       {
+        "observationId": "eio1:b0b0a13fe5ffa3891a434d2dcd390d18",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "reference/cn/2014",
+        "subjectId": "dblp:reference/cn/2014",
+        "sourcePath": "sourceUrls[0]"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:1ecfb3353e5915c2dcd35f3652eb7066",
+      "namespace": "orcid",
+      "normalizedValueSha256": "1e88424fac1cb016c262c097adff79b333ccc30c4eea0dd037d9cb15061da7ba",
+      "subjectKind": "MENTION",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:65837f18ce1c715e6baf96e88e0befd218226a5690a8aa2a41356816a5d81abe",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:86098c0cd9781375b912c1dc77fb375b",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.3390/s18020464",
+        "subjectId": "mnt1:004e3d9b31e745c675f143faecac246f",
+        "sourcePath": "author[0].ORCID"
+       },
+       {
+        "observationId": "eio1:ba50dec35661f12b7d6a6ca0641a65a1",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "journals/sensors/AbotGAKMCRKBACC18",
+        "subjectId": "mnt1:8966b536ce8d4f0bd518c8a3db09fea3",
+        "sourcePath": "authors[0].sourceAuthorIds[0]"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:24193045ea73f759c326813e9de7f0bb",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-05085-5",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:e6da5f7877f99a20f55ec55213b0cd618771c4586b26c8f0bc5c72ebe0d7f121",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:06173f51210d3e93647cf953328026e0",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "series/lnbip/Weber09",
+        "subjectId": "dblp:series/lnbip/Weber09",
+        "sourcePath": "sourceUrls[0]"
+       },
+       {
+        "observationId": "eio1:2599b370f006d05edf905727af741cbc",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/978-3-642-05085-5",
+        "subjectId": "crossref:10.1007/978-3-642-05085-5",
+        "sourcePath": "DOI"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:2634b796d84463d782f2c362f0e386ff",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-319-20883-1",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:773271ff56f06348b3f81bdda2a7c0d9f8c298c57cb5aff066474bec8e619565",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:7899f6a8bfd4bebb5724a3c937167cb1",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "reference/genetic/2015",
+        "subjectId": "dblp:reference/genetic/2015",
+        "sourcePath": "sourceUrls[0]"
+       },
+       {
+        "observationId": "eio1:9743c9ff9c5512efbbc4e6d315cc9809",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/978-3-319-20883-1",
+        "subjectId": "crossref:10.1007/978-3-319-20883-1",
+        "sourcePath": "DOI"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:264a559ea3aaaa32a6a1838b59f08f4c",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-31674-6_19",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:d95de0c2981bd18ac7d23b2b9e2bdbd1818dc94c3315b7005b6ca3da4396354e",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:1463f6e1ada7513a17b9201cffd23d6c",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "series/sapere/Sandberg13",
+        "subjectId": "dblp:series/sapere/Sandberg13",
+        "sourcePath": "sourceUrls[0]"
+       },
+       {
+        "observationId": "eio1:4483731f5dd7dff90e5cd6f98e5dd29e",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/978-3-642-31674-6_19",
+        "subjectId": "crossref:10.1007/978-3-642-31674-6_19",
+        "sourcePath": "DOI"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:38787a8115f6cc21512be85a0ce62773",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-31674-6_1",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:710ff79da239bea44dfab5e9080b7e86050776116bce4bb021c815e1366b2957",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:7dd9af798034303da886c188f101d60a",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "series/sapere/BerkeleyR13",
+        "subjectId": "dblp:series/sapere/BerkeleyR13",
+        "sourcePath": "sourceUrls[0]"
+       },
+       {
+        "observationId": "eio1:c6b305c1e1e9f0b85611776188778fb3",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/978-3-642-31674-6_1",
+        "subjectId": "crossref:10.1007/978-3-642-31674-6_1",
+        "sourcePath": "DOI"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:4ad5f17fcbf6739a71630e8a32d212c7",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4614-8495-0",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:ce109337c5058d79b3b8db4abead6af4669bc2c90999bdd205b66dc4dd216998",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:4acbcf198f3607ff34079ccc851e1a3b",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/978-1-4614-8495-0",
+        "subjectId": "crossref:10.1007/978-1-4614-8495-0",
+        "sourcePath": "DOI"
+       },
+       {
+        "observationId": "eio1:a52912c8a4acc5e0ac584598a6d393b1",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "reference/med/2013",
+        "subjectId": "dblp:reference/med/2013",
+        "sourcePath": "sourceUrls[0]"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:4ce2b21a98d23244c8f24afb63c4d6ec",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-981-19-9601-6",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:a523c737c1c0cd124ed5ca6734a73e70f805f89da8d7403daea2cfc2b75976be",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:46181463dc351d37936ed47d19c4bb8f",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/978-981-19-9601-6",
+        "subjectId": "crossref:10.1007/978-981-19-9601-6",
+        "sourcePath": "DOI"
+       },
+       {
+        "observationId": "eio1:75c64cd3519b43311537f4abb00c5fc1",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "series/isrl/2023-238",
+        "subjectId": "dblp:series/isrl/2023-238",
+        "sourcePath": "sourceUrls[0]"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:4f41dc15e5de1a216c6f14bb87b01f61",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-31674-6_12",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:9ae0e21d466b6d4aa494a28a33c0bb1e3c10ad318995b1eb2f49a37321e593b4",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:33c4d4293598bc75ad6f582b2aaea1f9",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/978-3-642-31674-6_12",
+        "subjectId": "crossref:10.1007/978-3-642-31674-6_12",
+        "sourcePath": "DOI"
+       },
+       {
+        "observationId": "eio1:945823defe6cddfebd2f6aee0003b443",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "series/sapere/Freed13",
+        "subjectId": "dblp:series/sapere/Freed13",
+        "sourcePath": "sourceUrls[0]"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:56fec516bdf1394b4a0c0981c6c67691",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:73fad8841744fdd0a998ca1f648fe55ee7561d49d9e9547e8bc85c9322eb962d",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:5bf4cdb5e86ef6c3fa5438f4bbb52467",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "reference/vision/2014",
+        "subjectId": "dblp:reference/vision/2014",
+        "sourcePath": "sourceUrls[0]"
+       },
+       {
+        "observationId": "eio1:ccbd487644fc755d4e7d456cf4b4b573",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/978-0-387-31439-6",
+        "subjectId": "crossref:10.1007/978-0-387-31439-6",
+        "sourcePath": "DOI"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:5dcba4eb8bed960466d1b94795abe627",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6_559",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:d557e1f0d84dfa88b5f54900991a6474ffba60c324ec9137377bff193f50c4cd",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:295e36c8ae967b8720b06bb82ca48741",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "reference/vision/Singh14",
+        "subjectId": "dblp:reference/vision/Singh14",
+        "sourcePath": "sourceUrls[0]"
+       },
+       {
+        "observationId": "eio1:564446a107054db3d9c97c99d11fc285",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/978-0-387-31439-6_559",
+        "subjectId": "crossref:10.1007/978-0-387-31439-6_559",
+        "sourcePath": "DOI"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:644b62cc5ee377739890ac6deeb1f7fa",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4419-5906-5",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:423d53b63f82760e645999f19e63bc31bf524cf5c52fffd609ee0d5b615340c0",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:3ef258d9bf5a2c4beb9badd6a9555d7a",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/978-1-4419-5906-5",
+        "subjectId": "crossref:10.1007/978-1-4419-5906-5",
+        "sourcePath": "DOI"
+       },
+       {
+        "observationId": "eio1:8dbd803b633b3cf0321ffceb93e4bb13",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "reference/crypt/2011",
+        "subjectId": "dblp:reference/crypt/2011",
+        "sourcePath": "sourceUrls[1]"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:658b9f3f0106a4e55ff7a7373264c63e",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6_100229",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:dc676189174eae6b328029476566b886c3348f996692b9dbc7e96fb158e4d4a5",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:547db69ed6c5a516077377935967c3f3",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "reference/vision/X14ii",
+        "subjectId": "dblp:reference/vision/X14ii",
+        "sourcePath": "sourceUrls[0]"
+       },
+       {
+        "observationId": "eio1:76f75bfc102a80147c108e4e91612277",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/978-0-387-31439-6_100229",
+        "subjectId": "crossref:10.1007/978-0-387-31439-6_100229",
+        "sourcePath": "DOI"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:6864f16376c9cd2de69ae436aff531d7",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/0-387-23483-7",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:4c957717669ec729d45c9f374c88b141df209814e43bc61c0e8bd22dfae3930a",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:305f2925309783c2e9b768199529c7c6",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/0-387-23483-7",
+        "subjectId": "crossref:10.1007/0-387-23483-7",
+        "sourcePath": "DOI"
+       },
+       {
+        "observationId": "eio1:b034ddb79557693fd2515f3f9aaa29ed",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "reference/crypt/2005",
+        "subjectId": "dblp:reference/crypt/2005",
+        "sourcePath": "sourceUrls[0]"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:72a395e4e299bdcf649d0cf35dc93724",
+      "namespace": "orcid",
+      "normalizedValueSha256": "44848f31baa37fe9ab57836c06945793ec15c09c3f41ba710c2d610b30f43c32",
+      "subjectKind": "MENTION",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:0268cdba6894f45ac5ebfe5ed567e1e301f3111f4a41c43d594b2650fbcf04a8",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:70ed176f83449945185b79c37af77d5a",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "journals/sensors/AbotGAKMCRKBACC18",
+        "subjectId": "mnt1:fed21c17ab52dbbf33ffba1780fad845",
+        "sourcePath": "authors[2].sourceAuthorIds[0]"
+       },
+       {
+        "observationId": "eio1:d74fcc79944731c590d0f274bf4da987",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.3390/s18020464",
+        "subjectId": "mnt1:69422561cab3fe1083df36e86ab399f8",
+        "sourcePath": "author[2].ORCID"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:884519a751388d42df444d5fb4797056",
+      "namespace": "doi",
+      "normalizedValue": "10.1145/154630.154641",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:9d20622e96283bfb79d875ac2a8b66bfe749878bd3f482bce8617f6baad7da58",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:5ab1f116c28ac11eea8e8bcc72ce7a98",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1145/154630.154641",
+        "subjectId": "crossref:10.1145/154630.154641",
+        "sourcePath": "DOI"
+       },
+       {
+        "observationId": "eio1:97a1ff0733952e36cad931124b12fc53",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "conf/pepm/CharlierH93",
+        "subjectId": "dblp:conf/pepm/CharlierH93",
+        "sourcePath": "sourceUrls[1]"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:9c7df12ec5ec6a07f00e7e629618694b",
+      "namespace": "doi",
+      "normalizedValue": "10.4108/icst.valuetools.2014.258172",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:496df38252d5c9dacdde3cfe23afc8cb550cb54543abf7695789953af5c809f5",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:71797f085ec09592397a620955a290c4",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.4108/icst.valuetools.2014.258172",
+        "subjectId": "crossref:10.4108/icst.valuetools.2014.258172",
+        "sourcePath": "DOI"
+       },
+       {
+        "observationId": "eio1:a142f8ced9b45671748abb2eb8cfd33a",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "conf/valuetools/Coppa14",
+        "subjectId": "dblp:conf/valuetools/Coppa14",
+        "sourcePath": "sourceUrls[0]"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:a18d1fe77312d41e2471e0f847ea21e4",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-0-387-31439-6_100189",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:2ca5f782c1754ea996477b24fb349f51252afefb7c5e6b50bdd44e08920b3e5c",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:75465afbae41955b62faaeac95e2b11b",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "reference/vision/X14m",
+        "subjectId": "dblp:reference/vision/X14m",
+        "sourcePath": "sourceUrls[0]"
+       },
+       {
+        "observationId": "eio1:e1a243f45a1605e2a7622fbc149fe9f2",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/978-0-387-31439-6_100189",
+        "subjectId": "crossref:10.1007/978-0-387-31439-6_100189",
+        "sourcePath": "DOI"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:a465104d424034d7f0d6971e3cce62f9",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4899-7687-1_100239",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:2605f99bb7317bf1f00ecc440a8e0d68205df1936ff8161073e5f4a7f52292be",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:14ce87bc7a32cd7aeba511661a236083",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/978-1-4899-7687-1_100239",
+        "subjectId": "crossref:10.1007/978-1-4899-7687-1_100239",
+        "sourcePath": "DOI"
+       },
+       {
+        "observationId": "eio1:bad34e9b9c5789b8b6da89ba53a24353",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "reference/ml/X17ld",
+        "subjectId": "dblp:reference/ml/X17ld",
+        "sourcePath": "sourceUrls[0]"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:b1b93756c0c9125566da19c4ac4c6e6f",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4419-5906-5_48",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:d0cf56be3e008ee57b579a768983617dcd01f3862116ad294eec2bf3f171dd59",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:392a07955cd444941c767cc633aa59f7",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/978-1-4419-5906-5_48",
+        "subjectId": "crossref:10.1007/978-1-4419-5906-5_48",
+        "sourcePath": "DOI"
+       },
+       {
+        "observationId": "eio1:fd470cbaf22df089f78d112d2490d726",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "reference/crypt/Moller11e",
+        "subjectId": "dblp:reference/crypt/Moller11e",
+        "sourcePath": "sourceUrls[0]"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:bf2ad2daa8623863c8a018d72d879b52",
+      "namespace": "doi",
+      "normalizedValue": "10.3233/ssw200006-mono",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:81298cd8dc5da2dab878286a501f676d902185fbac532b9b05acae9c821f85da",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:30a115c35a3ac6493fc055e4761f6ad2",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.3233/ssw200006-mono",
+        "subjectId": "crossref:10.3233/ssw200006-mono",
+        "sourcePath": "DOI"
+       },
+       {
+        "observationId": "eio1:5b6b93aa7828c980ee60d808ed7888b0",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "series/ssw/Vougiouklis20",
+        "subjectId": "dblp:series/ssw/Vougiouklis20",
+        "sourcePath": "sourceUrls[0]"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:f109b2d71f905db1676cc0b0d2e410c7",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-319-24499-0",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:05047d74fba0acc28a90fdee3f87c2f39715668f6139ec97f9a41194abdaac29",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:208862ac5db35ccc3d55a718dfff88b4",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "series/isrl/97",
+        "subjectId": "dblp:series/isrl/97",
+        "sourcePath": "sourceUrls[0]"
+       },
+       {
+        "observationId": "eio1:e4f3ddcb87a6378e6e85d651f997e818",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/978-3-319-24499-0",
+        "subjectId": "crossref:10.1007/978-3-319-24499-0",
+        "sourcePath": "DOI"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:fb6c86e3c73151764e4ca4eab9626588",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-1-4419-5906-5_423",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:da6f25570881c5a9daa61b9feaf36e160dde0912f1b27869b8056554999e297c",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:1c66b4e2fd847f6aa52d9915407dc4b0",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/978-1-4419-5906-5_423",
+        "subjectId": "crossref:10.1007/978-1-4419-5906-5_423",
+        "sourcePath": "DOI"
+       },
+       {
+        "observationId": "eio1:a7ae06ad2ae778fcddbb74e11a73e501",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "reference/crypt/Kaliski11w",
+        "subjectId": "dblp:reference/crypt/Kaliski11w",
+        "sourcePath": "sourceUrls[0]"
+       }
+      ]
+     },
+     {
+      "groupId": "eig1:ffa4d5c4524f3072f702b45f2cf57dbf",
+      "namespace": "doi",
+      "normalizedValue": "10.1007/978-3-642-31674-6_20",
+      "subjectKind": "WORK",
+      "memberCount": 2,
+      "subjectCount": 2,
+      "memberLimit": 1024,
+      "oversize": false,
+      "memberDigest": "sha256:8dc0d1e2c8dd6242667d599bbb5c9611b53dc240db52624075f3447a59b3a274",
+      "crossSource": true,
+      "members": [
+       {
+        "observationId": "eio1:31e26647353e139ab761e24db423828f",
+        "sourceType": "DBLP",
+        "snapshot": "2026-10-03-raw-s1",
+        "recordId": "series/sapere/Steiner13",
+        "subjectId": "dblp:series/sapere/Steiner13",
+        "sourcePath": "sourceUrls[0]"
+       },
+       {
+        "observationId": "eio1:3ecf66f190b0df72b75c611a2da52dfb",
+        "sourceType": "CROSSREF",
+        "snapshot": "crossref-doi-cohort-2026-11-04",
+        "recordId": "10.1007/978-3-642-31674-6_20",
+        "subjectId": "crossref:10.1007/978-3-642-31674-6_20",
+        "sourcePath": "DOI"
+       }
+      ]
+     }
+    ],
+    "conflicts": []
+   }
+  }
+ },
+ "measurement": {
+  "policyLabel": "dblp-crossref-field-comparison-v1",
+  "policySha256": "0ae20590c60e9ede23252ff84f83315d276b1a0aa7f86e8ba900c09ee0fa0421",
+  "identifierRunIds": {
+   "IR-S2": "<ID_RUN>",
+   "IR-S1": "<ID_RUN>"
+  },
+  "bindsOneCrossrefRun": "<SOURCE_RUN>",
+  "refused": false,
+  "refusalRules": [],
+  "B": {
+   "count": 29,
+   "workIds": [
+    "dblp:conf/dac/DuanWLL0ZM22",
+    "dblp:conf/dac/Vasudevan05",
+    "dblp:conf/igarss/ChenHW17",
+    "dblp:conf/igarss/MatsudaAS02",
+    "dblp:conf/igarss/TangYZLY07",
+    "dblp:conf/pepm/CharlierH93",
+    "dblp:conf/valuetools/Coppa14",
+    "dblp:journals/sensors/AbotGAKMCRKBACC18",
+    "dblp:reference/cn/2014",
+    "dblp:reference/crypt/2005",
+    "dblp:reference/crypt/2011",
+    "dblp:reference/crypt/Kaliski11w",
+    "dblp:reference/crypt/Moller11e",
+    "dblp:reference/genetic/2015",
+    "dblp:reference/med/2013",
+    "dblp:reference/ml/X17ld",
+    "dblp:reference/vision/2014",
+    "dblp:reference/vision/Singh14",
+    "dblp:reference/vision/X14bd",
+    "dblp:reference/vision/X14ii",
+    "dblp:reference/vision/X14m",
+    "dblp:series/isrl/2023-238",
+    "dblp:series/isrl/97",
+    "dblp:series/lnbip/Weber09",
+    "dblp:series/sapere/BerkeleyR13",
+    "dblp:series/sapere/Freed13",
+    "dblp:series/sapere/Sandberg13",
+    "dblp:series/sapere/Steiner13",
+    "dblp:series/ssw/Vougiouklis20"
+   ],
+   "perRun": {
+    "IR-S2": {
+     "count": 5,
+     "workIds": [
+      "dblp:conf/dac/DuanWLL0ZM22",
+      "dblp:conf/dac/Vasudevan05",
+      "dblp:conf/igarss/ChenHW17",
+      "dblp:conf/igarss/MatsudaAS02",
+      "dblp:conf/igarss/TangYZLY07"
+     ]
+    },
+    "IR-S1": {
+     "count": 24,
+     "workIds": [
+      "dblp:conf/pepm/CharlierH93",
+      "dblp:conf/valuetools/Coppa14",
+      "dblp:journals/sensors/AbotGAKMCRKBACC18",
+      "dblp:reference/cn/2014",
+      "dblp:reference/crypt/2005",
+      "dblp:reference/crypt/2011",
+      "dblp:reference/crypt/Kaliski11w",
+      "dblp:reference/crypt/Moller11e",
+      "dblp:reference/genetic/2015",
+      "dblp:reference/med/2013",
+      "dblp:reference/ml/X17ld",
+      "dblp:reference/vision/2014",
+      "dblp:reference/vision/Singh14",
+      "dblp:reference/vision/X14bd",
+      "dblp:reference/vision/X14ii",
+      "dblp:reference/vision/X14m",
+      "dblp:series/isrl/2023-238",
+      "dblp:series/isrl/97",
+      "dblp:series/lnbip/Weber09",
+      "dblp:series/sapere/BerkeleyR13",
+      "dblp:series/sapere/Freed13",
+      "dblp:series/sapere/Sandberg13",
+      "dblp:series/sapere/Steiner13",
+      "dblp:series/ssw/Vougiouklis20"
+     ]
+    }
+   }
+  },
+  "doiKeys": [
+   {
+    "workId": "dblp:conf/dac/DuanWLL0ZM22",
+    "run": "IR-S2",
+    "dois": [
+     "10.1145/3489517.3530546"
+    ]
+   },
+   {
+    "workId": "dblp:conf/dac/Vasudevan05",
+    "run": "IR-S2",
+    "dois": [
+     "10.1145/1065579.1065685"
+    ]
+   },
+   {
+    "workId": "dblp:conf/igarss/ChenHW17",
+    "run": "IR-S2",
+    "dois": [
+     "10.1109/igarss.2017.8127922"
+    ]
+   },
+   {
+    "workId": "dblp:conf/igarss/MatsudaAS02",
+    "run": "IR-S2",
+    "dois": [
+     "10.1109/igarss.2002.1026518"
+    ]
+   },
+   {
+    "workId": "dblp:conf/igarss/TangYZLY07",
+    "run": "IR-S2",
+    "dois": [
+     "10.1109/igarss.2007.4422913"
+    ]
+   },
+   {
+    "workId": "dblp:conf/pepm/CharlierH93",
+    "run": "IR-S1",
+    "dois": [
+     "10.1145/154630.154641"
+    ]
+   },
+   {
+    "workId": "dblp:conf/valuetools/Coppa14",
+    "run": "IR-S1",
+    "dois": [
+     "10.4108/icst.valuetools.2014.258172"
+    ]
+   },
+   {
+    "workId": "dblp:journals/sensors/AbotGAKMCRKBACC18",
+    "run": "IR-S1",
+    "dois": [
+     "10.3390/s18020464"
+    ]
+   },
+   {
+    "workId": "dblp:reference/cn/2014",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/978-1-4614-7320-6"
+    ]
+   },
+   {
+    "workId": "dblp:reference/crypt/2005",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/0-387-23483-7"
+    ]
+   },
+   {
+    "workId": "dblp:reference/crypt/2011",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/978-1-4419-5906-5"
+    ]
+   },
+   {
+    "workId": "dblp:reference/crypt/Kaliski11w",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/978-1-4419-5906-5_423"
+    ]
+   },
+   {
+    "workId": "dblp:reference/crypt/Moller11e",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/978-1-4419-5906-5_48"
+    ]
+   },
+   {
+    "workId": "dblp:reference/genetic/2015",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/978-3-319-20883-1"
+    ]
+   },
+   {
+    "workId": "dblp:reference/med/2013",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/978-1-4614-8495-0"
+    ]
+   },
+   {
+    "workId": "dblp:reference/ml/X17ld",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/978-1-4899-7687-1_100239"
+    ]
+   },
+   {
+    "workId": "dblp:reference/vision/2014",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/978-0-387-31439-6"
+    ]
+   },
+   {
+    "workId": "dblp:reference/vision/Singh14",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/978-0-387-31439-6_559"
+    ]
+   },
+   {
+    "workId": "dblp:reference/vision/X14bd",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/978-0-387-31439-6_100117"
+    ]
+   },
+   {
+    "workId": "dblp:reference/vision/X14ii",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/978-0-387-31439-6_100229"
+    ]
+   },
+   {
+    "workId": "dblp:reference/vision/X14m",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/978-0-387-31439-6_100189"
+    ]
+   },
+   {
+    "workId": "dblp:series/isrl/2023-238",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/978-981-19-9601-6"
+    ]
+   },
+   {
+    "workId": "dblp:series/isrl/97",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/978-3-319-24499-0"
+    ]
+   },
+   {
+    "workId": "dblp:series/lnbip/Weber09",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/978-3-642-05085-5"
+    ]
+   },
+   {
+    "workId": "dblp:series/sapere/BerkeleyR13",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/978-3-642-31674-6_1"
+    ]
+   },
+   {
+    "workId": "dblp:series/sapere/Freed13",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/978-3-642-31674-6_12"
+    ]
+   },
+   {
+    "workId": "dblp:series/sapere/Sandberg13",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/978-3-642-31674-6_19"
+    ]
+   },
+   {
+    "workId": "dblp:series/sapere/Steiner13",
+    "run": "IR-S1",
+    "dois": [
+     "10.1007/978-3-642-31674-6_20"
+    ]
+   },
+   {
+    "workId": "dblp:series/ssw/Vougiouklis20",
+    "run": "IR-S1",
+    "dois": [
+     "10.3233/ssw200006-mono"
+    ]
+   }
+  ],
+  "P": {
+   "lines": 33,
+   "distinctValues": 33
+  },
+  "Q": {
+   "count": 28,
+   "workIds": [
+    "dblp:conf/dac/Vasudevan05",
+    "dblp:conf/igarss/ChenHW17",
+    "dblp:conf/igarss/MatsudaAS02",
+    "dblp:conf/igarss/TangYZLY07",
+    "dblp:conf/pepm/CharlierH93",
+    "dblp:conf/valuetools/Coppa14",
+    "dblp:journals/sensors/AbotGAKMCRKBACC18",
+    "dblp:reference/cn/2014",
+    "dblp:reference/crypt/2005",
+    "dblp:reference/crypt/2011",
+    "dblp:reference/crypt/Kaliski11w",
+    "dblp:reference/crypt/Moller11e",
+    "dblp:reference/genetic/2015",
+    "dblp:reference/med/2013",
+    "dblp:reference/ml/X17ld",
+    "dblp:reference/vision/2014",
+    "dblp:reference/vision/Singh14",
+    "dblp:reference/vision/X14bd",
+    "dblp:reference/vision/X14ii",
+    "dblp:reference/vision/X14m",
+    "dblp:series/isrl/2023-238",
+    "dblp:series/isrl/97",
+    "dblp:series/lnbip/Weber09",
+    "dblp:series/sapere/BerkeleyR13",
+    "dblp:series/sapere/Freed13",
+    "dblp:series/sapere/Sandberg13",
+    "dblp:series/sapere/Steiner13",
+    "dblp:series/ssw/Vougiouklis20"
+   ]
+  },
+  "J5": {
+   "dois": [],
+   "doiCount": 0,
+   "conflicts": [],
+   "excluded": {
+    "count": 0,
+    "workIds": []
+   }
+  },
+  "partition": {
+   "order": [
+    "J5_EXCLUDED",
+    "NOT_QUERIED",
+    "QUERIED_NO_CROSSREF_GROUP",
+    "J1"
+   ],
+   "union": {
+    "J5_EXCLUDED": {
+     "count": 0,
+     "workIds": []
+    },
+    "NOT_QUERIED": {
+     "count": 1,
+     "workIds": [
+      "dblp:conf/dac/DuanWLL0ZM22"
+     ]
+    },
+    "QUERIED_NO_CROSSREF_GROUP": {
+     "count": 0,
+     "workIds": []
+    },
+    "J1": {
+     "count": 28,
+     "workIds": [
+      "dblp:conf/dac/Vasudevan05",
+      "dblp:conf/igarss/ChenHW17",
+      "dblp:conf/igarss/MatsudaAS02",
+      "dblp:conf/igarss/TangYZLY07",
+      "dblp:conf/pepm/CharlierH93",
+      "dblp:conf/valuetools/Coppa14",
+      "dblp:journals/sensors/AbotGAKMCRKBACC18",
+      "dblp:reference/cn/2014",
+      "dblp:reference/crypt/2005",
+      "dblp:reference/crypt/2011",
+      "dblp:reference/crypt/Kaliski11w",
+      "dblp:reference/crypt/Moller11e",
+      "dblp:reference/genetic/2015",
+      "dblp:reference/med/2013",
+      "dblp:reference/ml/X17ld",
+      "dblp:reference/vision/2014",
+      "dblp:reference/vision/Singh14",
+      "dblp:reference/vision/X14bd",
+      "dblp:reference/vision/X14ii",
+      "dblp:reference/vision/X14m",
+      "dblp:series/isrl/2023-238",
+      "dblp:series/isrl/97",
+      "dblp:series/lnbip/Weber09",
+      "dblp:series/sapere/BerkeleyR13",
+      "dblp:series/sapere/Freed13",
+      "dblp:series/sapere/Sandberg13",
+      "dblp:series/sapere/Steiner13",
+      "dblp:series/ssw/Vougiouklis20"
+     ]
+    }
+   },
+   "perRun": {
+    "IR-S2": {
+     "J5_EXCLUDED": {
+      "count": 0,
+      "workIds": []
+     },
+     "NOT_QUERIED": {
+      "count": 1,
+      "workIds": [
+       "dblp:conf/dac/DuanWLL0ZM22"
+      ]
+     },
+     "QUERIED_NO_CROSSREF_GROUP": {
+      "count": 0,
+      "workIds": []
+     },
+     "J1": {
+      "count": 4,
+      "workIds": [
+       "dblp:conf/dac/Vasudevan05",
+       "dblp:conf/igarss/ChenHW17",
+       "dblp:conf/igarss/MatsudaAS02",
+       "dblp:conf/igarss/TangYZLY07"
+      ]
+     }
+    },
+    "IR-S1": {
+     "J5_EXCLUDED": {
+      "count": 0,
+      "workIds": []
+     },
+     "NOT_QUERIED": {
+      "count": 0,
+      "workIds": []
+     },
+     "QUERIED_NO_CROSSREF_GROUP": {
+      "count": 0,
+      "workIds": []
+     },
+     "J1": {
+      "count": 24,
+      "workIds": [
+       "dblp:conf/pepm/CharlierH93",
+       "dblp:conf/valuetools/Coppa14",
+       "dblp:journals/sensors/AbotGAKMCRKBACC18",
+       "dblp:reference/cn/2014",
+       "dblp:reference/crypt/2005",
+       "dblp:reference/crypt/2011",
+       "dblp:reference/crypt/Kaliski11w",
+       "dblp:reference/crypt/Moller11e",
+       "dblp:reference/genetic/2015",
+       "dblp:reference/med/2013",
+       "dblp:reference/ml/X17ld",
+       "dblp:reference/vision/2014",
+       "dblp:reference/vision/Singh14",
+       "dblp:reference/vision/X14bd",
+       "dblp:reference/vision/X14ii",
+       "dblp:reference/vision/X14m",
+       "dblp:series/isrl/2023-238",
+       "dblp:series/isrl/97",
+       "dblp:series/lnbip/Weber09",
+       "dblp:series/sapere/BerkeleyR13",
+       "dblp:series/sapere/Freed13",
+       "dblp:series/sapere/Sandberg13",
+       "dblp:series/sapere/Steiner13",
+       "dblp:series/ssw/Vougiouklis20"
+      ]
+     }
+    }
+   }
+  },
+  "J1ofQ": {
+   "j1": 28,
+   "q": 28,
+   "label": "by construction; not a match rate or linkage yield"
+  },
+  "denominatorJ1": 28,
+  "fieldClassCounts": {
+   "year": {
+    "NEW": 0,
+    "REPEATED": 22,
+    "CONFLICTING": 5,
+    "DBLP_ONLY": 1,
+    "BOTH_ABSENT": 0,
+    "NOT_COMPARABLE": 0
+   },
+   "title": {
+    "NEW": 0,
+    "REPEATED": 21,
+    "CONFLICTING": 7,
+    "DBLP_ONLY": 0,
+    "BOTH_ABSENT": 0,
+    "NOT_COMPARABLE": 0,
+    "REPEATED_EXACT": 7,
+    "REPEATED_AFTER_FOLD": 14
+   },
+   "venue": {
+    "NEW": 4,
+    "REPEATED": 0,
+    "CONFLICTING": 0,
+    "DBLP_ONLY": 0,
+    "BOTH_ABSENT": 6,
+    "NOT_COMPARABLE": 18
+   },
+   "recordType": {
+    "NEW": 0,
+    "REPEATED": 17,
+    "CONFLICTING": 0,
+    "DBLP_ONLY": 0,
+    "BOTH_ABSENT": 0,
+    "NOT_COMPARABLE": 11
+   },
+   "authorCount": {
+    "NEW": 0,
+    "REPEATED": 16,
+    "CONFLICTING": 0,
+    "DBLP_ONLY": 0,
+    "BOTH_ABSENT": 12,
+    "NOT_COMPARABLE": 0
+   },
+   "orcidSet": {
+    "NEW": 0,
+    "REPEATED": 1,
+    "CONFLICTING": 0,
+    "DBLP_ONLY": 7,
+    "BOTH_ABSENT": 21,
+    "NOT_COMPARABLE": 0
+   }
+  },
+  "J2": {
+   "year": {
+    "count": 0,
+    "workIds": []
+   },
+   "title": {
+    "count": 0,
+    "workIds": []
+   },
+   "venue": {
+    "count": 4,
+    "workIds": [
+     "dblp:series/isrl/2023-238",
+     "dblp:series/isrl/97",
+     "dblp:series/lnbip/Weber09",
+     "dblp:series/ssw/Vougiouklis20"
+    ]
+   },
+   "recordType": {
+    "count": 0,
+    "workIds": []
+   },
+   "authorCount": {
+    "count": 0,
+    "workIds": []
+   },
+   "orcidSet": {
+    "count": 0,
+    "workIds": []
+   }
+  },
+  "J3": {
+   "year": {
+    "count": 22,
+    "workIds": [
+     "dblp:conf/dac/Vasudevan05",
+     "dblp:conf/igarss/ChenHW17",
+     "dblp:conf/igarss/TangYZLY07",
+     "dblp:conf/pepm/CharlierH93",
+     "dblp:conf/valuetools/Coppa14",
+     "dblp:journals/sensors/AbotGAKMCRKBACC18",
+     "dblp:reference/crypt/2005",
+     "dblp:reference/crypt/2011",
+     "dblp:reference/crypt/Kaliski11w",
+     "dblp:reference/crypt/Moller11e",
+     "dblp:reference/genetic/2015",
+     "dblp:reference/med/2013",
+     "dblp:reference/ml/X17ld",
+     "dblp:reference/vision/2014",
+     "dblp:reference/vision/Singh14",
+     "dblp:reference/vision/X14bd",
+     "dblp:reference/vision/X14ii",
+     "dblp:reference/vision/X14m",
+     "dblp:series/isrl/2023-238",
+     "dblp:series/isrl/97",
+     "dblp:series/lnbip/Weber09",
+     "dblp:series/ssw/Vougiouklis20"
+    ]
+   },
+   "title": {
+    "count": 21,
+    "workIds": [
+     "dblp:conf/dac/Vasudevan05",
+     "dblp:conf/igarss/ChenHW17",
+     "dblp:conf/igarss/MatsudaAS02",
+     "dblp:conf/valuetools/Coppa14",
+     "dblp:journals/sensors/AbotGAKMCRKBACC18",
+     "dblp:reference/cn/2014",
+     "dblp:reference/crypt/2005",
+     "dblp:reference/crypt/Kaliski11w",
+     "dblp:reference/genetic/2015",
+     "dblp:reference/med/2013",
+     "dblp:reference/ml/X17ld",
+     "dblp:reference/vision/Singh14",
+     "dblp:reference/vision/X14bd",
+     "dblp:reference/vision/X14ii",
+     "dblp:reference/vision/X14m",
+     "dblp:series/isrl/2023-238",
+     "dblp:series/sapere/BerkeleyR13",
+     "dblp:series/sapere/Freed13",
+     "dblp:series/sapere/Sandberg13",
+     "dblp:series/sapere/Steiner13",
+     "dblp:series/ssw/Vougiouklis20"
+    ]
+   },
+   "venue": {
+    "count": 0,
+    "workIds": []
+   },
+   "recordType": {
+    "count": 17,
+    "workIds": [
+     "dblp:conf/dac/Vasudevan05",
+     "dblp:conf/igarss/ChenHW17",
+     "dblp:conf/igarss/MatsudaAS02",
+     "dblp:conf/igarss/TangYZLY07",
+     "dblp:conf/pepm/CharlierH93",
+     "dblp:journals/sensors/AbotGAKMCRKBACC18",
+     "dblp:reference/cn/2014",
+     "dblp:reference/crypt/2005",
+     "dblp:reference/crypt/2011",
+     "dblp:reference/crypt/Kaliski11w",
+     "dblp:reference/crypt/Moller11e",
+     "dblp:reference/ml/X17ld",
+     "dblp:reference/vision/2014",
+     "dblp:reference/vision/Singh14",
+     "dblp:reference/vision/X14bd",
+     "dblp:reference/vision/X14ii",
+     "dblp:reference/vision/X14m"
+    ]
+   },
+   "authorCount": {
+    "count": 16,
+    "workIds": [
+     "dblp:conf/dac/Vasudevan05",
+     "dblp:conf/igarss/ChenHW17",
+     "dblp:conf/igarss/MatsudaAS02",
+     "dblp:conf/igarss/TangYZLY07",
+     "dblp:conf/pepm/CharlierH93",
+     "dblp:conf/valuetools/Coppa14",
+     "dblp:journals/sensors/AbotGAKMCRKBACC18",
+     "dblp:reference/crypt/Kaliski11w",
+     "dblp:reference/crypt/Moller11e",
+     "dblp:reference/vision/Singh14",
+     "dblp:series/lnbip/Weber09",
+     "dblp:series/sapere/BerkeleyR13",
+     "dblp:series/sapere/Freed13",
+     "dblp:series/sapere/Sandberg13",
+     "dblp:series/sapere/Steiner13",
+     "dblp:series/ssw/Vougiouklis20"
+    ]
+   },
+   "orcidSet": {
+    "count": 1,
+    "workIds": [
+     "dblp:journals/sensors/AbotGAKMCRKBACC18"
+    ]
+   }
+  },
+  "J4": {
+   "year": {
+    "count": 5,
+    "workIds": [
+     "dblp:reference/cn/2014",
+     "dblp:series/sapere/BerkeleyR13",
+     "dblp:series/sapere/Freed13",
+     "dblp:series/sapere/Sandberg13",
+     "dblp:series/sapere/Steiner13"
+    ]
+   },
+   "title": {
+    "count": 7,
+    "workIds": [
+     "dblp:conf/igarss/TangYZLY07",
+     "dblp:conf/pepm/CharlierH93",
+     "dblp:reference/crypt/2011",
+     "dblp:reference/crypt/Moller11e",
+     "dblp:reference/vision/2014",
+     "dblp:series/isrl/97",
+     "dblp:series/lnbip/Weber09"
+    ]
+   },
+   "venue": {
+    "count": 0,
+    "workIds": []
+   },
+   "recordType": {
+    "count": 0,
+    "workIds": []
+   },
+   "authorCount": {
+    "count": 0,
+    "workIds": []
+   },
+   "orcidSet": {
+    "count": 0,
+    "workIds": []
+   }
+  },
+  "J3TitleSplit": {
+   "REPEATED_EXACT": {
+    "count": 7,
+    "workIds": [
+     "dblp:reference/cn/2014",
+     "dblp:reference/crypt/2005",
+     "dblp:reference/genetic/2015",
+     "dblp:reference/med/2013",
+     "dblp:series/isrl/2023-238",
+     "dblp:series/sapere/BerkeleyR13",
+     "dblp:series/ssw/Vougiouklis20"
+    ]
+   },
+   "REPEATED_AFTER_FOLD": {
+    "count": 14,
+    "workIds": [
+     "dblp:conf/dac/Vasudevan05",
+     "dblp:conf/igarss/ChenHW17",
+     "dblp:conf/igarss/MatsudaAS02",
+     "dblp:conf/valuetools/Coppa14",
+     "dblp:journals/sensors/AbotGAKMCRKBACC18",
+     "dblp:reference/crypt/Kaliski11w",
+     "dblp:reference/ml/X17ld",
+     "dblp:reference/vision/Singh14",
+     "dblp:reference/vision/X14bd",
+     "dblp:reference/vision/X14ii",
+     "dblp:reference/vision/X14m",
+     "dblp:series/sapere/Freed13",
+     "dblp:series/sapere/Sandberg13",
+     "dblp:series/sapere/Steiner13"
+    ]
+   }
+  },
+  "totals": {
+   "F_total": {
+    "fields": [
+     "year",
+     "title",
+     "recordType",
+     "authorCount",
+     "orcidSet"
+    ],
+    "J2": {
+     "count": 0,
+     "workIds": []
+    },
+    "J3": {
+     "count": 28,
+     "workIds": [
+      "dblp:conf/dac/Vasudevan05",
+      "dblp:conf/igarss/ChenHW17",
+      "dblp:conf/igarss/MatsudaAS02",
+      "dblp:conf/igarss/TangYZLY07",
+      "dblp:conf/pepm/CharlierH93",
+      "dblp:conf/valuetools/Coppa14",
+      "dblp:journals/sensors/AbotGAKMCRKBACC18",
+      "dblp:reference/cn/2014",
+      "dblp:reference/crypt/2005",
+      "dblp:reference/crypt/2011",
+      "dblp:reference/crypt/Kaliski11w",
+      "dblp:reference/crypt/Moller11e",
+      "dblp:reference/genetic/2015",
+      "dblp:reference/med/2013",
+      "dblp:reference/ml/X17ld",
+      "dblp:reference/vision/2014",
+      "dblp:reference/vision/Singh14",
+      "dblp:reference/vision/X14bd",
+      "dblp:reference/vision/X14ii",
+      "dblp:reference/vision/X14m",
+      "dblp:series/isrl/2023-238",
+      "dblp:series/isrl/97",
+      "dblp:series/lnbip/Weber09",
+      "dblp:series/sapere/BerkeleyR13",
+      "dblp:series/sapere/Freed13",
+      "dblp:series/sapere/Sandberg13",
+      "dblp:series/sapere/Steiner13",
+      "dblp:series/ssw/Vougiouklis20"
+     ]
+    },
+    "J4": {
+     "count": 12,
+     "workIds": [
+      "dblp:conf/igarss/TangYZLY07",
+      "dblp:conf/pepm/CharlierH93",
+      "dblp:reference/cn/2014",
+      "dblp:reference/crypt/2011",
+      "dblp:reference/crypt/Moller11e",
+      "dblp:reference/vision/2014",
+      "dblp:series/isrl/97",
+      "dblp:series/lnbip/Weber09",
+      "dblp:series/sapere/BerkeleyR13",
+      "dblp:series/sapere/Freed13",
+      "dblp:series/sapere/Sandberg13",
+      "dblp:series/sapere/Steiner13"
+     ]
+    }
+   },
+   "withVenuePresence": {
+    "fields": [
+     "year",
+     "title",
+     "recordType",
+     "authorCount",
+     "orcidSet",
+     "venue"
+    ],
+    "J2": {
+     "count": 4,
+     "workIds": [
+      "dblp:series/isrl/2023-238",
+      "dblp:series/isrl/97",
+      "dblp:series/lnbip/Weber09",
+      "dblp:series/ssw/Vougiouklis20"
+     ]
+    },
+    "J3": {
+     "count": 28,
+     "workIds": [
+      "dblp:conf/dac/Vasudevan05",
+      "dblp:conf/igarss/ChenHW17",
+      "dblp:conf/igarss/MatsudaAS02",
+      "dblp:conf/igarss/TangYZLY07",
+      "dblp:conf/pepm/CharlierH93",
+      "dblp:conf/valuetools/Coppa14",
+      "dblp:journals/sensors/AbotGAKMCRKBACC18",
+      "dblp:reference/cn/2014",
+      "dblp:reference/crypt/2005",
+      "dblp:reference/crypt/2011",
+      "dblp:reference/crypt/Kaliski11w",
+      "dblp:reference/crypt/Moller11e",
+      "dblp:reference/genetic/2015",
+      "dblp:reference/med/2013",
+      "dblp:reference/ml/X17ld",
+      "dblp:reference/vision/2014",
+      "dblp:reference/vision/Singh14",
+      "dblp:reference/vision/X14bd",
+      "dblp:reference/vision/X14ii",
+      "dblp:reference/vision/X14m",
+      "dblp:series/isrl/2023-238",
+      "dblp:series/isrl/97",
+      "dblp:series/lnbip/Weber09",
+      "dblp:series/sapere/BerkeleyR13",
+      "dblp:series/sapere/Freed13",
+      "dblp:series/sapere/Sandberg13",
+      "dblp:series/sapere/Steiner13",
+      "dblp:series/ssw/Vougiouklis20"
+     ]
+    },
+    "J4": {
+     "count": 12,
+     "workIds": [
+      "dblp:conf/igarss/TangYZLY07",
+      "dblp:conf/pepm/CharlierH93",
+      "dblp:reference/cn/2014",
+      "dblp:reference/crypt/2011",
+      "dblp:reference/crypt/Moller11e",
+      "dblp:reference/vision/2014",
+      "dblp:series/isrl/97",
+      "dblp:series/lnbip/Weber09",
+      "dblp:series/sapere/BerkeleyR13",
+      "dblp:series/sapere/Freed13",
+      "dblp:series/sapere/Sandberg13",
+      "dblp:series/sapere/Steiner13"
+     ]
+    }
+   }
+  },
+  "profiles": {
+   "F_total": {
+    "CONFLICTING": {
+     "count": 12,
+     "workIds": [
+      "dblp:conf/igarss/TangYZLY07",
+      "dblp:conf/pepm/CharlierH93",
+      "dblp:reference/cn/2014",
+      "dblp:reference/crypt/2011",
+      "dblp:reference/crypt/Moller11e",
+      "dblp:reference/vision/2014",
+      "dblp:series/isrl/97",
+      "dblp:series/lnbip/Weber09",
+      "dblp:series/sapere/BerkeleyR13",
+      "dblp:series/sapere/Freed13",
+      "dblp:series/sapere/Sandberg13",
+      "dblp:series/sapere/Steiner13"
+     ]
+    },
+    "NEW": {
+     "count": 0,
+     "workIds": []
+    },
+    "REPEATED": {
+     "count": 16,
+     "workIds": [
+      "dblp:conf/dac/Vasudevan05",
+      "dblp:conf/igarss/ChenHW17",
+      "dblp:conf/igarss/MatsudaAS02",
+      "dblp:conf/valuetools/Coppa14",
+      "dblp:journals/sensors/AbotGAKMCRKBACC18",
+      "dblp:reference/crypt/2005",
+      "dblp:reference/crypt/Kaliski11w",
+      "dblp:reference/genetic/2015",
+      "dblp:reference/med/2013",
+      "dblp:reference/ml/X17ld",
+      "dblp:reference/vision/Singh14",
+      "dblp:reference/vision/X14bd",
+      "dblp:reference/vision/X14ii",
+      "dblp:reference/vision/X14m",
+      "dblp:series/isrl/2023-238",
+      "dblp:series/ssw/Vougiouklis20"
+     ]
+    },
+    "NONE": {
+     "count": 0,
+     "workIds": []
+    }
+   },
+   "withVenuePresence": {
+    "CONFLICTING": {
+     "count": 12,
+     "workIds": [
+      "dblp:conf/igarss/TangYZLY07",
+      "dblp:conf/pepm/CharlierH93",
+      "dblp:reference/cn/2014",
+      "dblp:reference/crypt/2011",
+      "dblp:reference/crypt/Moller11e",
+      "dblp:reference/vision/2014",
+      "dblp:series/isrl/97",
+      "dblp:series/lnbip/Weber09",
+      "dblp:series/sapere/BerkeleyR13",
+      "dblp:series/sapere/Freed13",
+      "dblp:series/sapere/Sandberg13",
+      "dblp:series/sapere/Steiner13"
+     ]
+    },
+    "NEW": {
+     "count": 2,
+     "workIds": [
+      "dblp:series/isrl/2023-238",
+      "dblp:series/ssw/Vougiouklis20"
+     ]
+    },
+    "REPEATED": {
+     "count": 14,
+     "workIds": [
+      "dblp:conf/dac/Vasudevan05",
+      "dblp:conf/igarss/ChenHW17",
+      "dblp:conf/igarss/MatsudaAS02",
+      "dblp:conf/valuetools/Coppa14",
+      "dblp:journals/sensors/AbotGAKMCRKBACC18",
+      "dblp:reference/crypt/2005",
+      "dblp:reference/crypt/Kaliski11w",
+      "dblp:reference/genetic/2015",
+      "dblp:reference/med/2013",
+      "dblp:reference/ml/X17ld",
+      "dblp:reference/vision/Singh14",
+      "dblp:reference/vision/X14bd",
+      "dblp:reference/vision/X14ii",
+      "dblp:reference/vision/X14m"
+     ]
+    },
+    "NONE": {
+     "count": 0,
+     "workIds": []
+    }
+   }
+  },
+  "orcidGroupReport": [
+   {
+    "run": "IR-S1",
+    "groupId": "eig1:1ecfb3353e5915c2dcd35f3652eb7066"
+   },
+   {
+    "run": "IR-S1",
+    "groupId": "eig1:72a395e4e299bdcf649d0cf35dc93724"
+   }
+  ],
+  "orcidConflicts": [],
+  "works": [
+   {
+    "workId": "dblp:conf/dac/Vasudevan05",
+    "run": "IR-S2",
+    "crossrefWorkId": "crossref:10.1145/1065579.1065685",
+    "doi": "10.1145/1065579.1065685",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S2",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:4b566346eda656727e7998f3b8ffd811",
+     "dblpWorkId": "dblp:conf/dac/Vasudevan05",
+     "crossrefWorkId": "crossref:10.1145/1065579.1065685"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "REPEATED_AFTER_FOLD",
+     "venue": "NOT_COMPARABLE",
+     "recordType": "REPEATED",
+     "authorCount": "REPEATED",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "REPEATED",
+     "withVenuePresence": "REPEATED"
+    },
+    "values": {
+     "year": {
+      "dblp": 2005,
+      "crossref": 2005
+     },
+     "titleKeySha256": {
+      "dblp": "9a4fc96026d4bf06ea9a4bd7242f17ad504adba7e956009ccb34298f242fbecf",
+      "crossref": "9a4fc96026d4bf06ea9a4bd7242f17ad504adba7e956009ccb34298f242fbecf"
+     },
+     "venuePresent": {
+      "dblp": true,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "inproceedings",
+      "crossref": "proceedings-article"
+     },
+     "authorCount": {
+      "dblp": 1,
+      "crossref": 1
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:conf/igarss/ChenHW17",
+    "run": "IR-S2",
+    "crossrefWorkId": "crossref:10.1109/igarss.2017.8127922",
+    "doi": "10.1109/igarss.2017.8127922",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S2",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:b51141fd65ad5d494a5b0685c417e77e",
+     "dblpWorkId": "dblp:conf/igarss/ChenHW17",
+     "crossrefWorkId": "crossref:10.1109/igarss.2017.8127922"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "REPEATED_AFTER_FOLD",
+     "venue": "NOT_COMPARABLE",
+     "recordType": "REPEATED",
+     "authorCount": "REPEATED",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "REPEATED",
+     "withVenuePresence": "REPEATED"
+    },
+    "values": {
+     "year": {
+      "dblp": 2017,
+      "crossref": 2017
+     },
+     "titleKeySha256": {
+      "dblp": "0a722334a08b0b59dc27fe52e7f7fccca319edd969d001d80406c1cc0f0d7846",
+      "crossref": "0a722334a08b0b59dc27fe52e7f7fccca319edd969d001d80406c1cc0f0d7846"
+     },
+     "venuePresent": {
+      "dblp": true,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "inproceedings",
+      "crossref": "proceedings-article"
+     },
+     "authorCount": {
+      "dblp": 3,
+      "crossref": 3
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:conf/igarss/MatsudaAS02",
+    "run": "IR-S2",
+    "crossrefWorkId": "crossref:10.1109/igarss.2002.1026518",
+    "doi": "10.1109/igarss.2002.1026518",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S2",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:6aee8e57d7521fc5005a1cf150c84574",
+     "dblpWorkId": "dblp:conf/igarss/MatsudaAS02",
+     "crossrefWorkId": "crossref:10.1109/igarss.2002.1026518"
+    },
+    "classes": {
+     "year": "DBLP_ONLY",
+     "title": "REPEATED_AFTER_FOLD",
+     "venue": "NOT_COMPARABLE",
+     "recordType": "REPEATED",
+     "authorCount": "REPEATED",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "REPEATED",
+     "withVenuePresence": "REPEATED"
+    },
+    "values": {
+     "year": {
+      "dblp": 2002,
+      "crossref": null
+     },
+     "titleKeySha256": {
+      "dblp": "92211859182aea95261a14dfe4f4a7c2896d03520e0f055fb2730a1801f9354b",
+      "crossref": "92211859182aea95261a14dfe4f4a7c2896d03520e0f055fb2730a1801f9354b"
+     },
+     "venuePresent": {
+      "dblp": true,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "inproceedings",
+      "crossref": "proceedings-article"
+     },
+     "authorCount": {
+      "dblp": 3,
+      "crossref": 3
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:conf/igarss/TangYZLY07",
+    "run": "IR-S2",
+    "crossrefWorkId": "crossref:10.1109/igarss.2007.4422913",
+    "doi": "10.1109/igarss.2007.4422913",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S2",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:b95c823ec550a556afff9e28a05d037b",
+     "dblpWorkId": "dblp:conf/igarss/TangYZLY07",
+     "crossrefWorkId": "crossref:10.1109/igarss.2007.4422913"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "CONFLICTING",
+     "venue": "NOT_COMPARABLE",
+     "recordType": "REPEATED",
+     "authorCount": "REPEATED",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "CONFLICTING",
+     "withVenuePresence": "CONFLICTING"
+    },
+    "values": {
+     "year": {
+      "dblp": 2007,
+      "crossref": 2007
+     },
+     "titleKeySha256": {
+      "dblp": "7af9eacfd2d88145832214557fd201b394b157a31173a9d963805b39ee000449",
+      "crossref": "d87c1cd7f05cd497fefcc5beba607a43b16ca38e3ab518cb67376efcbcbab7f5"
+     },
+     "venuePresent": {
+      "dblp": true,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "inproceedings",
+      "crossref": "proceedings-article"
+     },
+     "authorCount": {
+      "dblp": 5,
+      "crossref": 5
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:conf/pepm/CharlierH93",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1145/154630.154641",
+    "doi": "10.1145/154630.154641",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:884519a751388d42df444d5fb4797056",
+     "dblpWorkId": "dblp:conf/pepm/CharlierH93",
+     "crossrefWorkId": "crossref:10.1145/154630.154641"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "CONFLICTING",
+     "venue": "NOT_COMPARABLE",
+     "recordType": "REPEATED",
+     "authorCount": "REPEATED",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "CONFLICTING",
+     "withVenuePresence": "CONFLICTING"
+    },
+    "values": {
+     "year": {
+      "dblp": 1993,
+      "crossref": 1993
+     },
+     "titleKeySha256": {
+      "dblp": "6748c871ce5b43339842cdf50708c3d3da6913a36d2c3ec1f0a75e8025649dd8",
+      "crossref": "54917dfe1fea516c1630dcfa5bfd81f7d15c8f3c726911e8e24dc82df1984cf6"
+     },
+     "venuePresent": {
+      "dblp": true,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "inproceedings",
+      "crossref": "proceedings-article"
+     },
+     "authorCount": {
+      "dblp": 2,
+      "crossref": 2
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:conf/valuetools/Coppa14",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.4108/icst.valuetools.2014.258172",
+    "doi": "10.4108/icst.valuetools.2014.258172",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:9c7df12ec5ec6a07f00e7e629618694b",
+     "dblpWorkId": "dblp:conf/valuetools/Coppa14",
+     "crossrefWorkId": "crossref:10.4108/icst.valuetools.2014.258172"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "REPEATED_AFTER_FOLD",
+     "venue": "NOT_COMPARABLE",
+     "recordType": "NOT_COMPARABLE",
+     "authorCount": "REPEATED",
+     "orcidSet": [
+      "DBLP_ONLY"
+     ]
+    },
+    "profile": {
+     "F_total": "REPEATED",
+     "withVenuePresence": "REPEATED"
+    },
+    "values": {
+     "year": {
+      "dblp": 2015,
+      "crossref": 2015
+     },
+     "titleKeySha256": {
+      "dblp": "3e58ada17f000c5edf2542e68963f6b10490ad39701b9f30156bf58ebf9443bb",
+      "crossref": "3e58ada17f000c5edf2542e68963f6b10490ad39701b9f30156bf58ebf9443bb"
+     },
+     "venuePresent": {
+      "dblp": true,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "article",
+      "crossref": "proceedings-article"
+     },
+     "authorCount": {
+      "dblp": 1,
+      "crossref": 1
+     },
+     "orcidSha256": {
+      "dblp": [
+       "afeb44eecf5d98cf42814efd593a019227a5a9fb9b8128c6f4bbbda5fae9d81e"
+      ],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:journals/sensors/AbotGAKMCRKBACC18",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.3390/s18020464",
+    "doi": "10.3390/s18020464",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:169ada0f904511036638a73182bbf290",
+     "dblpWorkId": "dblp:journals/sensors/AbotGAKMCRKBACC18",
+     "crossrefWorkId": "crossref:10.3390/s18020464"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "REPEATED_AFTER_FOLD",
+     "venue": "NOT_COMPARABLE",
+     "recordType": "REPEATED",
+     "authorCount": "REPEATED",
+     "orcidSet": [
+      "REPEATED",
+      "DBLP_ONLY"
+     ]
+    },
+    "profile": {
+     "F_total": "REPEATED",
+     "withVenuePresence": "REPEATED"
+    },
+    "values": {
+     "year": {
+      "dblp": 2018,
+      "crossref": 2018
+     },
+     "titleKeySha256": {
+      "dblp": "e92484fc58a79a0f1a47a5ab2b6fbc8e9b4169233edd8aad46c21374612e7e01",
+      "crossref": "e92484fc58a79a0f1a47a5ab2b6fbc8e9b4169233edd8aad46c21374612e7e01"
+     },
+     "venuePresent": {
+      "dblp": true,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "article",
+      "crossref": "journal-article"
+     },
+     "authorCount": {
+      "dblp": 22,
+      "crossref": 22
+     },
+     "orcidSha256": {
+      "dblp": [
+       "1e88424fac1cb016c262c097adff79b333ccc30c4eea0dd037d9cb15061da7ba",
+       "268b4724e5f54e63cb6e34b656b98e424205de213e2db44702201118343e9844",
+       "37ea20d7b2413605993eb9edebe7bdeb92bdf561b37a90a23258a6d60481d26b",
+       "44848f31baa37fe9ab57836c06945793ec15c09c3f41ba710c2d610b30f43c32",
+       "c71e1ded6c625d4357cb1806eea9cd3e04eed510d934fb90a9302631b62fd34a",
+       "d8f6e5de5e885adf443e1036d8bb7655db54cbc4d8b2125251c61b5636c29256",
+       "e055a2c5af5d9b0b54d833ef273da098e4c5de4e130076344aef270d260c959f"
+      ],
+      "crossref": [
+       "1e88424fac1cb016c262c097adff79b333ccc30c4eea0dd037d9cb15061da7ba",
+       "44848f31baa37fe9ab57836c06945793ec15c09c3f41ba710c2d610b30f43c32"
+      ]
+     }
+    }
+   },
+   {
+    "workId": "dblp:reference/cn/2014",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/978-1-4614-7320-6",
+    "doi": "10.1007/978-1-4614-7320-6",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:1a8e225a2262be7924c8e05ea04124f0",
+     "dblpWorkId": "dblp:reference/cn/2014",
+     "crossrefWorkId": "crossref:10.1007/978-1-4614-7320-6"
+    },
+    "classes": {
+     "year": "CONFLICTING",
+     "title": "REPEATED_EXACT",
+     "venue": "BOTH_ABSENT",
+     "recordType": "REPEATED",
+     "authorCount": "BOTH_ABSENT",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "CONFLICTING",
+     "withVenuePresence": "CONFLICTING"
+    },
+    "values": {
+     "year": {
+      "dblp": 2014,
+      "crossref": 2013
+     },
+     "titleKeySha256": {
+      "dblp": "fe904b3f51a0bbb2b0310bb2f033a0fb2dc2943499aa95b886b3c01f156c3f4c",
+      "crossref": "fe904b3f51a0bbb2b0310bb2f033a0fb2dc2943499aa95b886b3c01f156c3f4c"
+     },
+     "venuePresent": {
+      "dblp": false,
+      "crossref": false
+     },
+     "recordType": {
+      "dblp": "book",
+      "crossref": "book"
+     },
+     "authorCount": {
+      "dblp": 0,
+      "crossref": 0
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:reference/crypt/2005",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/0-387-23483-7",
+    "doi": "10.1007/0-387-23483-7",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:6864f16376c9cd2de69ae436aff531d7",
+     "dblpWorkId": "dblp:reference/crypt/2005",
+     "crossrefWorkId": "crossref:10.1007/0-387-23483-7"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "REPEATED_EXACT",
+     "venue": "BOTH_ABSENT",
+     "recordType": "REPEATED",
+     "authorCount": "BOTH_ABSENT",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "REPEATED",
+     "withVenuePresence": "REPEATED"
+    },
+    "values": {
+     "year": {
+      "dblp": 2005,
+      "crossref": 2005
+     },
+     "titleKeySha256": {
+      "dblp": "50ac569c9caaaf4e9302462e1458881338eeb53e201ab0dd646c3960553f95cb",
+      "crossref": "50ac569c9caaaf4e9302462e1458881338eeb53e201ab0dd646c3960553f95cb"
+     },
+     "venuePresent": {
+      "dblp": false,
+      "crossref": false
+     },
+     "recordType": {
+      "dblp": "book",
+      "crossref": "reference-book"
+     },
+     "authorCount": {
+      "dblp": 0,
+      "crossref": 0
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:reference/crypt/2011",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/978-1-4419-5906-5",
+    "doi": "10.1007/978-1-4419-5906-5",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:644b62cc5ee377739890ac6deeb1f7fa",
+     "dblpWorkId": "dblp:reference/crypt/2011",
+     "crossrefWorkId": "crossref:10.1007/978-1-4419-5906-5"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "CONFLICTING",
+     "venue": "BOTH_ABSENT",
+     "recordType": "REPEATED",
+     "authorCount": "BOTH_ABSENT",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "CONFLICTING",
+     "withVenuePresence": "CONFLICTING"
+    },
+    "values": {
+     "year": {
+      "dblp": 2011,
+      "crossref": 2011
+     },
+     "titleKeySha256": {
+      "dblp": "ef37af64bf9bd84262f4022b4f464db7ac7a0fcd2515f877d5abfbb0e044f099",
+      "crossref": "50ac569c9caaaf4e9302462e1458881338eeb53e201ab0dd646c3960553f95cb"
+     },
+     "venuePresent": {
+      "dblp": false,
+      "crossref": false
+     },
+     "recordType": {
+      "dblp": "book",
+      "crossref": "reference-book"
+     },
+     "authorCount": {
+      "dblp": 0,
+      "crossref": 0
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:reference/crypt/Kaliski11w",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/978-1-4419-5906-5_423",
+    "doi": "10.1007/978-1-4419-5906-5_423",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:fb6c86e3c73151764e4ca4eab9626588",
+     "dblpWorkId": "dblp:reference/crypt/Kaliski11w",
+     "crossrefWorkId": "crossref:10.1007/978-1-4419-5906-5_423"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "REPEATED_AFTER_FOLD",
+     "venue": "NOT_COMPARABLE",
+     "recordType": "REPEATED",
+     "authorCount": "REPEATED",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "REPEATED",
+     "withVenuePresence": "REPEATED"
+    },
+    "values": {
+     "year": {
+      "dblp": 2011,
+      "crossref": 2011
+     },
+     "titleKeySha256": {
+      "dblp": "4a3ac77997a1fbf59d8b6e59304a7acdd22bc318191dd3a4e95e46909659712b",
+      "crossref": "4a3ac77997a1fbf59d8b6e59304a7acdd22bc318191dd3a4e95e46909659712b"
+     },
+     "venuePresent": {
+      "dblp": true,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "incollection",
+      "crossref": "book-chapter"
+     },
+     "authorCount": {
+      "dblp": 1,
+      "crossref": 1
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:reference/crypt/Moller11e",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/978-1-4419-5906-5_48",
+    "doi": "10.1007/978-1-4419-5906-5_48",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:b1b93756c0c9125566da19c4ac4c6e6f",
+     "dblpWorkId": "dblp:reference/crypt/Moller11e",
+     "crossrefWorkId": "crossref:10.1007/978-1-4419-5906-5_48"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "CONFLICTING",
+     "venue": "NOT_COMPARABLE",
+     "recordType": "REPEATED",
+     "authorCount": "REPEATED",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "CONFLICTING",
+     "withVenuePresence": "CONFLICTING"
+    },
+    "values": {
+     "year": {
+      "dblp": 2011,
+      "crossref": 2011
+     },
+     "titleKeySha256": {
+      "dblp": "35ee25a01b83855f7eb3b267c4549de8f65f3cc7a53b8dcc0a7e00d5fa140090",
+      "crossref": "aca3806b225453c5b4385187328783d335796c3e7cb6a9e9c6b802c384234b28"
+     },
+     "venuePresent": {
+      "dblp": true,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "incollection",
+      "crossref": "book-chapter"
+     },
+     "authorCount": {
+      "dblp": 1,
+      "crossref": 1
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:reference/genetic/2015",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/978-3-319-20883-1",
+    "doi": "10.1007/978-3-319-20883-1",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:2634b796d84463d782f2c362f0e386ff",
+     "dblpWorkId": "dblp:reference/genetic/2015",
+     "crossrefWorkId": "crossref:10.1007/978-3-319-20883-1"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "REPEATED_EXACT",
+     "venue": "BOTH_ABSENT",
+     "recordType": "NOT_COMPARABLE",
+     "authorCount": "BOTH_ABSENT",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "REPEATED",
+     "withVenuePresence": "REPEATED"
+    },
+    "values": {
+     "year": {
+      "dblp": 2015,
+      "crossref": 2015
+     },
+     "titleKeySha256": {
+      "dblp": "2d499bce8a501bd19966182f4f56189f7295a9d0d7b81f3ae873f3ddbe6a190d",
+      "crossref": "2d499bce8a501bd19966182f4f56189f7295a9d0d7b81f3ae873f3ddbe6a190d"
+     },
+     "venuePresent": {
+      "dblp": false,
+      "crossref": false
+     },
+     "recordType": {
+      "dblp": "proceedings",
+      "crossref": "book"
+     },
+     "authorCount": {
+      "dblp": 0,
+      "crossref": 0
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:reference/med/2013",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/978-1-4614-8495-0",
+    "doi": "10.1007/978-1-4614-8495-0",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:4ad5f17fcbf6739a71630e8a32d212c7",
+     "dblpWorkId": "dblp:reference/med/2013",
+     "crossrefWorkId": "crossref:10.1007/978-1-4614-8495-0"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "REPEATED_EXACT",
+     "venue": "BOTH_ABSENT",
+     "recordType": "NOT_COMPARABLE",
+     "authorCount": "BOTH_ABSENT",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "REPEATED",
+     "withVenuePresence": "REPEATED"
+    },
+    "values": {
+     "year": {
+      "dblp": 2013,
+      "crossref": 2013
+     },
+     "titleKeySha256": {
+      "dblp": "0db98cc0fbd5c24e127d8a2a140fdf4b97dd4c345d33b86549b77d9f5bfb6cc4",
+      "crossref": "0db98cc0fbd5c24e127d8a2a140fdf4b97dd4c345d33b86549b77d9f5bfb6cc4"
+     },
+     "venuePresent": {
+      "dblp": false,
+      "crossref": false
+     },
+     "recordType": {
+      "dblp": "proceedings",
+      "crossref": "book"
+     },
+     "authorCount": {
+      "dblp": 0,
+      "crossref": 0
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:reference/ml/X17ld",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/978-1-4899-7687-1_100239",
+    "doi": "10.1007/978-1-4899-7687-1_100239",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:a465104d424034d7f0d6971e3cce62f9",
+     "dblpWorkId": "dblp:reference/ml/X17ld",
+     "crossrefWorkId": "crossref:10.1007/978-1-4899-7687-1_100239"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "REPEATED_AFTER_FOLD",
+     "venue": "NOT_COMPARABLE",
+     "recordType": "REPEATED",
+     "authorCount": "BOTH_ABSENT",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "REPEATED",
+     "withVenuePresence": "REPEATED"
+    },
+    "values": {
+     "year": {
+      "dblp": 2017,
+      "crossref": 2017
+     },
+     "titleKeySha256": {
+      "dblp": "dba5833196d97fd330fde51c8a64c406fba9b97150c578a9ddd910d1a7a92911",
+      "crossref": "dba5833196d97fd330fde51c8a64c406fba9b97150c578a9ddd910d1a7a92911"
+     },
+     "venuePresent": {
+      "dblp": true,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "incollection",
+      "crossref": "book-chapter"
+     },
+     "authorCount": {
+      "dblp": 0,
+      "crossref": 0
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:reference/vision/2014",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/978-0-387-31439-6",
+    "doi": "10.1007/978-0-387-31439-6",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:56fec516bdf1394b4a0c0981c6c67691",
+     "dblpWorkId": "dblp:reference/vision/2014",
+     "crossrefWorkId": "crossref:10.1007/978-0-387-31439-6"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "CONFLICTING",
+     "venue": "BOTH_ABSENT",
+     "recordType": "REPEATED",
+     "authorCount": "BOTH_ABSENT",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "CONFLICTING",
+     "withVenuePresence": "CONFLICTING"
+    },
+    "values": {
+     "year": {
+      "dblp": 2014,
+      "crossref": 2014
+     },
+     "titleKeySha256": {
+      "dblp": "f818ced4aa4d41d873d82664b1690002e4a4d12891f7c233a1d2353c29035ab8",
+      "crossref": "c1c77e5bab22d16abcc043d7cfb196dc992fe76ccb950f7c1a3eac9d382ec2d1"
+     },
+     "venuePresent": {
+      "dblp": false,
+      "crossref": false
+     },
+     "recordType": {
+      "dblp": "book",
+      "crossref": "reference-book"
+     },
+     "authorCount": {
+      "dblp": 0,
+      "crossref": 0
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:reference/vision/Singh14",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/978-0-387-31439-6_559",
+    "doi": "10.1007/978-0-387-31439-6_559",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:5dcba4eb8bed960466d1b94795abe627",
+     "dblpWorkId": "dblp:reference/vision/Singh14",
+     "crossrefWorkId": "crossref:10.1007/978-0-387-31439-6_559"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "REPEATED_AFTER_FOLD",
+     "venue": "NOT_COMPARABLE",
+     "recordType": "REPEATED",
+     "authorCount": "REPEATED",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "REPEATED",
+     "withVenuePresence": "REPEATED"
+    },
+    "values": {
+     "year": {
+      "dblp": 2014,
+      "crossref": 2014
+     },
+     "titleKeySha256": {
+      "dblp": "9697ef1f80625d9e9dfa90c4b42008ec13ca0d30df1a489d160d63093a8c3657",
+      "crossref": "9697ef1f80625d9e9dfa90c4b42008ec13ca0d30df1a489d160d63093a8c3657"
+     },
+     "venuePresent": {
+      "dblp": true,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "incollection",
+      "crossref": "book-chapter"
+     },
+     "authorCount": {
+      "dblp": 1,
+      "crossref": 1
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:reference/vision/X14bd",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/978-0-387-31439-6_100117",
+    "doi": "10.1007/978-0-387-31439-6_100117",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:18b8c66e9921ec00d8889b8884f1a7de",
+     "dblpWorkId": "dblp:reference/vision/X14bd",
+     "crossrefWorkId": "crossref:10.1007/978-0-387-31439-6_100117"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "REPEATED_AFTER_FOLD",
+     "venue": "NOT_COMPARABLE",
+     "recordType": "REPEATED",
+     "authorCount": "BOTH_ABSENT",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "REPEATED",
+     "withVenuePresence": "REPEATED"
+    },
+    "values": {
+     "year": {
+      "dblp": 2014,
+      "crossref": 2014
+     },
+     "titleKeySha256": {
+      "dblp": "0e7f45e7b1bf9a1ee05ab8f4997779b71a07a64447dd0ff31a4f970f698baaf2",
+      "crossref": "0e7f45e7b1bf9a1ee05ab8f4997779b71a07a64447dd0ff31a4f970f698baaf2"
+     },
+     "venuePresent": {
+      "dblp": true,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "incollection",
+      "crossref": "book-chapter"
+     },
+     "authorCount": {
+      "dblp": 0,
+      "crossref": 0
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:reference/vision/X14ii",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/978-0-387-31439-6_100229",
+    "doi": "10.1007/978-0-387-31439-6_100229",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:658b9f3f0106a4e55ff7a7373264c63e",
+     "dblpWorkId": "dblp:reference/vision/X14ii",
+     "crossrefWorkId": "crossref:10.1007/978-0-387-31439-6_100229"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "REPEATED_AFTER_FOLD",
+     "venue": "NOT_COMPARABLE",
+     "recordType": "REPEATED",
+     "authorCount": "BOTH_ABSENT",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "REPEATED",
+     "withVenuePresence": "REPEATED"
+    },
+    "values": {
+     "year": {
+      "dblp": 2014,
+      "crossref": 2014
+     },
+     "titleKeySha256": {
+      "dblp": "b611c17f828fabc59754cb2fe43358f7f60f6716ba708afa7a12a2832ac8179c",
+      "crossref": "b611c17f828fabc59754cb2fe43358f7f60f6716ba708afa7a12a2832ac8179c"
+     },
+     "venuePresent": {
+      "dblp": true,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "incollection",
+      "crossref": "book-chapter"
+     },
+     "authorCount": {
+      "dblp": 0,
+      "crossref": 0
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:reference/vision/X14m",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/978-0-387-31439-6_100189",
+    "doi": "10.1007/978-0-387-31439-6_100189",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:a18d1fe77312d41e2471e0f847ea21e4",
+     "dblpWorkId": "dblp:reference/vision/X14m",
+     "crossrefWorkId": "crossref:10.1007/978-0-387-31439-6_100189"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "REPEATED_AFTER_FOLD",
+     "venue": "NOT_COMPARABLE",
+     "recordType": "REPEATED",
+     "authorCount": "BOTH_ABSENT",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "REPEATED",
+     "withVenuePresence": "REPEATED"
+    },
+    "values": {
+     "year": {
+      "dblp": 2014,
+      "crossref": 2014
+     },
+     "titleKeySha256": {
+      "dblp": "312e235eaca8bb3174aa73a82f56319760bffcecfd79786c70e8ce1828912083",
+      "crossref": "312e235eaca8bb3174aa73a82f56319760bffcecfd79786c70e8ce1828912083"
+     },
+     "venuePresent": {
+      "dblp": true,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "incollection",
+      "crossref": "book-chapter"
+     },
+     "authorCount": {
+      "dblp": 0,
+      "crossref": 0
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:series/isrl/2023-238",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/978-981-19-9601-6",
+    "doi": "10.1007/978-981-19-9601-6",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:4ce2b21a98d23244c8f24afb63c4d6ec",
+     "dblpWorkId": "dblp:series/isrl/2023-238",
+     "crossrefWorkId": "crossref:10.1007/978-981-19-9601-6"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "REPEATED_EXACT",
+     "venue": "NEW",
+     "recordType": "NOT_COMPARABLE",
+     "authorCount": "BOTH_ABSENT",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "REPEATED",
+     "withVenuePresence": "NEW"
+    },
+    "values": {
+     "year": {
+      "dblp": 2023,
+      "crossref": 2023
+     },
+     "titleKeySha256": {
+      "dblp": "e975d0820c8145dd249f38ae2a0c1e7133cf5635a1318962abec44967f32a2dd",
+      "crossref": "e975d0820c8145dd249f38ae2a0c1e7133cf5635a1318962abec44967f32a2dd"
+     },
+     "venuePresent": {
+      "dblp": false,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "proceedings",
+      "crossref": "book"
+     },
+     "authorCount": {
+      "dblp": 0,
+      "crossref": 0
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:series/isrl/97",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/978-3-319-24499-0",
+    "doi": "10.1007/978-3-319-24499-0",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:f109b2d71f905db1676cc0b0d2e410c7",
+     "dblpWorkId": "dblp:series/isrl/97",
+     "crossrefWorkId": "crossref:10.1007/978-3-319-24499-0"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "CONFLICTING",
+     "venue": "NEW",
+     "recordType": "NOT_COMPARABLE",
+     "authorCount": "BOTH_ABSENT",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "CONFLICTING",
+     "withVenuePresence": "CONFLICTING"
+    },
+    "values": {
+     "year": {
+      "dblp": 2016,
+      "crossref": 2016
+     },
+     "titleKeySha256": {
+      "dblp": "070ac6594414b1986327ff88a773a2c6617d5aa400010e79491b1174cd42af04",
+      "crossref": "661c9ca862e9ab39786981926b5afcaf094a0044b016eed1e03afd1004549509"
+     },
+     "venuePresent": {
+      "dblp": false,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "proceedings",
+      "crossref": "book"
+     },
+     "authorCount": {
+      "dblp": 0,
+      "crossref": 0
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:series/lnbip/Weber09",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/978-3-642-05085-5",
+    "doi": "10.1007/978-3-642-05085-5",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:24193045ea73f759c326813e9de7f0bb",
+     "dblpWorkId": "dblp:series/lnbip/Weber09",
+     "crossrefWorkId": "crossref:10.1007/978-3-642-05085-5"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "CONFLICTING",
+     "venue": "NEW",
+     "recordType": "NOT_COMPARABLE",
+     "authorCount": "REPEATED",
+     "orcidSet": [
+      "DBLP_ONLY"
+     ]
+    },
+    "profile": {
+     "F_total": "CONFLICTING",
+     "withVenuePresence": "CONFLICTING"
+    },
+    "values": {
+     "year": {
+      "dblp": 2009,
+      "crossref": 2009
+     },
+     "titleKeySha256": {
+      "dblp": "e60fcc3bd730a922979911839b20a5f94658df826c77eb3edee95906ef2adc02",
+      "crossref": "f2089c3c37b64a11ab84ef4b94d677e5b6a2220616145823388ceac02df947ea"
+     },
+     "venuePresent": {
+      "dblp": false,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "phdthesis",
+      "crossref": "book"
+     },
+     "authorCount": {
+      "dblp": 1,
+      "crossref": 1
+     },
+     "orcidSha256": {
+      "dblp": [
+       "2b858da9e7f9fedc181f2ad335a1e1d53093613e010956f76d0f4d08410faa69"
+      ],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:series/sapere/BerkeleyR13",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/978-3-642-31674-6_1",
+    "doi": "10.1007/978-3-642-31674-6_1",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:38787a8115f6cc21512be85a0ce62773",
+     "dblpWorkId": "dblp:series/sapere/BerkeleyR13",
+     "crossrefWorkId": "crossref:10.1007/978-3-642-31674-6_1"
+    },
+    "classes": {
+     "year": "CONFLICTING",
+     "title": "REPEATED_EXACT",
+     "venue": "NOT_COMPARABLE",
+     "recordType": "NOT_COMPARABLE",
+     "authorCount": "REPEATED",
+     "orcidSet": [
+      "DBLP_ONLY"
+     ]
+    },
+    "profile": {
+     "F_total": "CONFLICTING",
+     "withVenuePresence": "CONFLICTING"
+    },
+    "values": {
+     "year": {
+      "dblp": 2011,
+      "crossref": 2013
+     },
+     "titleKeySha256": {
+      "dblp": "770a12fbbb9340e08535e6ecb3431d64827f54f386b01ae5038885a2d7cf6f70",
+      "crossref": "770a12fbbb9340e08535e6ecb3431d64827f54f386b01ae5038885a2d7cf6f70"
+     },
+     "venuePresent": {
+      "dblp": true,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "inproceedings",
+      "crossref": "book-chapter"
+     },
+     "authorCount": {
+      "dblp": 2,
+      "crossref": 2
+     },
+     "orcidSha256": {
+      "dblp": [
+       "3cb3f5ab7eb9f31b12d190e1e72b4f9826cfc293cd4625df7c76943c3438c007"
+      ],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:series/sapere/Freed13",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/978-3-642-31674-6_12",
+    "doi": "10.1007/978-3-642-31674-6_12",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:4f41dc15e5de1a216c6f14bb87b01f61",
+     "dblpWorkId": "dblp:series/sapere/Freed13",
+     "crossrefWorkId": "crossref:10.1007/978-3-642-31674-6_12"
+    },
+    "classes": {
+     "year": "CONFLICTING",
+     "title": "REPEATED_AFTER_FOLD",
+     "venue": "NOT_COMPARABLE",
+     "recordType": "NOT_COMPARABLE",
+     "authorCount": "REPEATED",
+     "orcidSet": [
+      "DBLP_ONLY"
+     ]
+    },
+    "profile": {
+     "F_total": "CONFLICTING",
+     "withVenuePresence": "CONFLICTING"
+    },
+    "values": {
+     "year": {
+      "dblp": 2011,
+      "crossref": 2013
+     },
+     "titleKeySha256": {
+      "dblp": "566e90db8eba25843b7bd24e8248fd033c33c9cc4b54f3fc2d90511e2b16549d",
+      "crossref": "566e90db8eba25843b7bd24e8248fd033c33c9cc4b54f3fc2d90511e2b16549d"
+     },
+     "venuePresent": {
+      "dblp": true,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "inproceedings",
+      "crossref": "book-chapter"
+     },
+     "authorCount": {
+      "dblp": 1,
+      "crossref": 1
+     },
+     "orcidSha256": {
+      "dblp": [
+       "c8fc64713ca29e3dec42791ae990e2dc53d10c11e60f8911795bf23cc87479a9"
+      ],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:series/sapere/Sandberg13",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/978-3-642-31674-6_19",
+    "doi": "10.1007/978-3-642-31674-6_19",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:264a559ea3aaaa32a6a1838b59f08f4c",
+     "dblpWorkId": "dblp:series/sapere/Sandberg13",
+     "crossrefWorkId": "crossref:10.1007/978-3-642-31674-6_19"
+    },
+    "classes": {
+     "year": "CONFLICTING",
+     "title": "REPEATED_AFTER_FOLD",
+     "venue": "NOT_COMPARABLE",
+     "recordType": "NOT_COMPARABLE",
+     "authorCount": "REPEATED",
+     "orcidSet": [
+      "DBLP_ONLY"
+     ]
+    },
+    "profile": {
+     "F_total": "CONFLICTING",
+     "withVenuePresence": "CONFLICTING"
+    },
+    "values": {
+     "year": {
+      "dblp": 2011,
+      "crossref": 2013
+     },
+     "titleKeySha256": {
+      "dblp": "d9cb16231a62f6b7752989192b3ac931708dae22ab845fbe3bc3f60036a45e40",
+      "crossref": "d9cb16231a62f6b7752989192b3ac931708dae22ab845fbe3bc3f60036a45e40"
+     },
+     "venuePresent": {
+      "dblp": true,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "inproceedings",
+      "crossref": "book-chapter"
+     },
+     "authorCount": {
+      "dblp": 1,
+      "crossref": 1
+     },
+     "orcidSha256": {
+      "dblp": [
+       "1e5b33fdd67941ecfba47cd01413d6cac2d87a6edf741e5f565f9440d4046a59"
+      ],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:series/sapere/Steiner13",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.1007/978-3-642-31674-6_20",
+    "doi": "10.1007/978-3-642-31674-6_20",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:ffa4d5c4524f3072f702b45f2cf57dbf",
+     "dblpWorkId": "dblp:series/sapere/Steiner13",
+     "crossrefWorkId": "crossref:10.1007/978-3-642-31674-6_20"
+    },
+    "classes": {
+     "year": "CONFLICTING",
+     "title": "REPEATED_AFTER_FOLD",
+     "venue": "NOT_COMPARABLE",
+     "recordType": "NOT_COMPARABLE",
+     "authorCount": "REPEATED",
+     "orcidSet": [
+      "DBLP_ONLY"
+     ]
+    },
+    "profile": {
+     "F_total": "CONFLICTING",
+     "withVenuePresence": "CONFLICTING"
+    },
+    "values": {
+     "year": {
+      "dblp": 2011,
+      "crossref": 2013
+     },
+     "titleKeySha256": {
+      "dblp": "afff6003d58d564d9cfc37083e48fcef7ed21317d3a6291f3dc4d173309c0fec",
+      "crossref": "afff6003d58d564d9cfc37083e48fcef7ed21317d3a6291f3dc4d173309c0fec"
+     },
+     "venuePresent": {
+      "dblp": true,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "inproceedings",
+      "crossref": "book-chapter"
+     },
+     "authorCount": {
+      "dblp": 1,
+      "crossref": 1
+     },
+     "orcidSha256": {
+      "dblp": [
+       "f92da5fad5951c212f0034fe9acae712b30687e5159eea273c1a2ba79a21361b"
+      ],
+      "crossref": []
+     }
+    }
+   },
+   {
+    "workId": "dblp:series/ssw/Vougiouklis20",
+    "run": "IR-S1",
+    "crossrefWorkId": "crossref:10.3233/ssw200006-mono",
+    "doi": "10.3233/ssw200006-mono",
+    "evidence": {
+     "policy": "dblp-crossref-field-comparison-v1",
+     "identifierRun": "IR-S1",
+     "identifierRunId": "<ID_RUN>",
+     "groupId": "eig1:bf2ad2daa8623863c8a018d72d879b52",
+     "dblpWorkId": "dblp:series/ssw/Vougiouklis20",
+     "crossrefWorkId": "crossref:10.3233/ssw200006-mono"
+    },
+    "classes": {
+     "year": "REPEATED",
+     "title": "REPEATED_EXACT",
+     "venue": "NEW",
+     "recordType": "NOT_COMPARABLE",
+     "authorCount": "REPEATED",
+     "orcidSet": [
+      "BOTH_ABSENT"
+     ]
+    },
+    "profile": {
+     "F_total": "REPEATED",
+     "withVenuePresence": "NEW"
+    },
+    "values": {
+     "year": {
+      "dblp": 2020,
+      "crossref": 2020
+     },
+     "titleKeySha256": {
+      "dblp": "51fc97eeadea4e05c023461cbc1ec8b19357231ce66786d06fa580468c766a63",
+      "crossref": "51fc97eeadea4e05c023461cbc1ec8b19357231ce66786d06fa580468c766a63"
+     },
+     "venuePresent": {
+      "dblp": false,
+      "crossref": true
+     },
+     "recordType": {
+      "dblp": "phdthesis",
+      "crossref": "book-chapter"
+     },
+     "authorCount": {
+      "dblp": 1,
+      "crossref": 1
+     },
+     "orcidSha256": {
+      "dblp": [],
+      "crossref": []
+     }
+    }
+   }
+  ]
+ },
+ "interpretations": [
+  {
+   "id": "I-01",
+   "reading": "IR-S1 exists: the work order computes two identifier runs, so H-2 (raw J01 runs accepted as identifier-run upstreams through 06 A-1) is taken as approved. If H-2 is not approved, 06 A-2 makes IR-S1 absent and this file does not apply."
+  },
+  {
+   "id": "I-02",
+   "reading": "J03 treats a CROSSREF assertion exactly as 4D treats an OPENALEX one (work order: the J03 and J04 rules are unchanged apart from the source-paired policy check): originKind SOURCE_ASSERTION, sourceAssertionId the J02 sia1, originRunId the Crossref run (<SOURCE_RUN>), originPolicyVersion crossref-slice-v1, sourceType CROSSREF, snapshot crossref-doi-cohort-2026-11-04, recordId the J02 recordId, path the J02 sourcePath. INPUT_SOURCE_ASSERTIONS counts the J02 assertion lines."
+  },
+  {
+   "id": "I-03",
+   "reading": "Both identifier runs read the same 30 J02 assertions, so every CROSSREF observation, with the same eio1, appears in both runs; eio1 holds no RunId."
+  },
+  {
+   "id": "I-04",
+   "reading": "DBLP observations carry originPolicyVersion dblp-slice-v2 in both runs: the S1 J01 label is the one dblp-types-raw.expected.json states, and the S2 J01 run is a current (4F) J01 run, as in expected_identifier_demo.py DBLP_POLICY."
+  },
+  {
+   "id": "I-05",
+   "reading": "Evidence classes: S2 J01 REAL_RESERIALIZED (expected_identifier_demo.py), S1 J01 REAL_RAW_EXTRACT (06 A-1, A-2), Crossref J02 REAL_API_SAMPLE (crossref-demo); the derived identifier class is REAL_SAMPLE_DERIVED for both runs, because no upstream is SYNTHETIC (JOBS.md@cd53f45 'Evidence class'), as 07 H-3 requests for IR-S1."
+  },
+  {
+   "id": "I-06",
+   "reading": "Upstreams are listed by source (DBLP, CROSSREF), not by role: the role name of a CROSSREF upstream is not fixed by the allowed inputs, and nothing here depends on it."
+  },
+  {
+   "id": "I-07",
+   "reading": "The J03 counter catalog, the stats and line-count rules and every J04 rule are those of expected_identifier_demo.py (4D), applied with the CROSSREF source; MISSING_KEY and MENTIONS_WITHOUT_IDENTIFIER measure DBLP only (10 N3)."
+  },
+  {
+   "id": "I-08",
+   "reading": "RunIds: <ID_RUN>, <DBLP_RUN> and <SOURCE_RUN> each stand for the RunId of the run being described (07 F1); <ID_RUN> under IR-S2 and under IR-S1 name two different runs, and <DBLP_RUN> likewise. Every ID here (eio1, eig1, exc1, mnt1, sia1) is independent of every RunId."
+  },
+  {
+   "id": "I-09",
+   "reading": "J03 and J04 records are given as field projections, not wire text: rawValue is omitted, and ORCID values appear only as normalizedValueSha256 (H-7). A comparison projects the implementation's records the same way."
+  },
+  {
+   "id": "I-10",
+   "reading": "The measurement input is read from these predicted J01, J02, J03 and J04 values, restricted to the fields of policy 2.2; it equals what the gates would deliver."
+  }
+ ],
+ "openQuestions": [
+  {
+   "id": "OQ-H2-1",
+   "question": "06 A-3 and 07 F2 admit 'the 04 record without its section 4 table', but the H2 work order forbids 04 entirely. This tool follows the later, narrower work order and read no part of 04."
+  },
+  {
+   "id": "OQ-H2-2",
+   "question": "If H-2 is not approved, 06 A-2 says the expected file covers IR-S2 only. No IR-S2-only measurement variant is generated; R-1 and J5 (d) are defined over two runs and their one-run reading is not stated by the policy."
+  },
+  {
+   "id": "OQ-H2-3",
+   "question": "The role name of the CROSSREF upstream in identifier-run-completion-v1 (for example SOURCE_NORMALIZE) is not determined by the allowed inputs; it is not predicted."
+  }
+ ]
+}

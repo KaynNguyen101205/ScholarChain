@@ -27,8 +27,8 @@ enum UpstreamRole(val wire: String) {
     */
   case DblpExtract extends UpstreamRole("DBLP_EXTRACT")
 
-  /** A committed OpenAlex source run, read through `openSource` and the outcome rule: J02
-    * `assertions`.
+  /** A committed OpenAlex or Crossref source run (4H), read through `openSource` as the bound
+    * source and the outcome rule, under that source's paired policy: J02 `assertions`.
     */
   case SourceNormalize extends UpstreamRole("SOURCE_NORMALIZE")
 }

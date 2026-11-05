@@ -5,14 +5,15 @@ import java.nio.file.{Files, Path, Paths}
 
 import scala.concurrent.duration.*
 
-import scholarchain.domain.{RunId, RunIdAllocator}
+import scholarchain.domain.{RunId, RunIdAllocator, SourceType}
 
 /** The arguments of a local identifier run. `--snapshot`, `--base-commit` and `--tree-statement`
   * are required and have no default. Each upstream is given by its run directory, RunId and
   * snapshot: `--dblp-run-dir`, `--dblp-run-id`, `--dblp-snapshot` for DBLP_EXTRACT, and
   * `--source-run-dir`, `--source-run-id`, `--source-snapshot` for SOURCE_NORMALIZE. At least one
   * upstream is required. The evidence class is not an argument: it comes from the upstream
-  * outcomes.
+  * outcomes. `--source-type` (4H) names the SOURCE_NORMALIZE source, `OPENALEX` (the default) or
+  * `CROSSREF`; any other value is refused.
   */
 final case class IdentifierRunnerArguments(
     upstreams: Vector[UpstreamRun],
@@ -25,7 +26,8 @@ final case class IdentifierRunnerArguments(
     reducers: Int,
     logDir: Path,
     processLimit: FiniteDuration,
-    killGrace: FiniteDuration
+    killGrace: FiniteDuration,
+    sourceType: SourceType = SourceType.OpenAlex
 ) {
 
   def bounds: IdentifierBounds = IdentifierBounds.design.copy(killGrace = killGrace)
@@ -40,7 +42,8 @@ final case class IdentifierRunnerArguments(
       treeStatement,
       splitBytes,
       reducers,
-      bounds
+      bounds,
+      sourceType
     )
 
   private def upstreamArguments(u: UpstreamRun): Vector[String] = {
@@ -55,9 +58,14 @@ final case class IdentifierRunnerArguments(
     )
   }
 
-  /** The arguments that rebuild this value in a child, with the run ID fixed. */
+  /** The arguments that rebuild this value in a child, with the run ID fixed. `--source-type` is
+    * passed only when it is not the default, so an OPENALEX child command is unchanged.
+    */
   def childArguments: Vector[String] =
-    upstreams.flatMap(upstreamArguments) ++ Vector(
+    upstreams.flatMap(upstreamArguments) ++ (
+      if (sourceType == SourceType.OpenAlex) Vector.empty
+      else Vector("--source-type", sourceType.wire)
+    ) ++ Vector(
       "--snapshot",
       snapshot,
       "--base-commit",
@@ -159,6 +167,14 @@ object IdentifierRunnerArguments {
         .map(absolute)
         .getOrElse(runRoot.resolve("supervisor-logs").resolve(runId.value))
       _ <- Either.cond(logDir.startsWith(targetRoot), (), "--log-dir must lie under " + targetRoot)
+      sourceType <- pairs.get("--source-type") match {
+        case None       => Right(SourceType.OpenAlex)
+        case Some(text) =>
+          SourceType
+            .fromWire(text)
+            .filter(IdentifierObservations.acceptedSources(UpstreamRole.SourceNormalize))
+            .toRight("--source-type must be OPENALEX or CROSSREF")
+      }
     } yield IdentifierRunnerArguments(
       ups,
       snapshot,
@@ -170,7 +186,8 @@ object IdentifierRunnerArguments {
       reducers,
       logDir,
       limitSeconds.seconds,
-      graceSeconds.seconds
+      graceSeconds.seconds,
+      sourceType
     )
   }
 }
@@ -221,8 +238,9 @@ object LocalIdentifierChild {
   *
   * `java -cp <path> scholarchain.hadoop.LocalIdentifierRunner --dblp-run-dir <dir> --dblp-run-id
   * <id> --dblp-snapshot <label> --source-run-dir <dir> --source-run-id <id> --source-snapshot
-  * <label> --snapshot <label> --base-commit <sha> --tree-statement <text> --run-root <under
-  * modules/hadoop/target> --log-dir <under modules/hadoop/target>`
+  * <label> [--source-type OPENALEX|CROSSREF] --snapshot <label> --base-commit <sha>
+  * --tree-statement <text> --run-root <under modules/hadoop/target> --log-dir <under
+  * modules/hadoop/target>`
   *
   * It reuses [[LocalRunSupervisor]] unchanged. Exit codes are the child's, or the harness codes 7
   * (process limit) and 8 (termination unconfirmed), as for [[LocalPipelineRunner]].

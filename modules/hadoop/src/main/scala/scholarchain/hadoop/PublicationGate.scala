@@ -858,6 +858,146 @@ object PublicationGate {
       case UpstreamRole.SourceNormalize => openSourceEvidence(fileSystem, runDir, runId, snapshot)
     }
 
+  // ---- Phase 4H additions (additive only; the functions above are unchanged) --------------------
+
+  /** [[openDblpExtractEvidence]] with the outcome's evidence class checked against `accepted`
+    * instead of the pinned `UpstreamRoles.evidenceClasses(DBLP_EXTRACT)` (`06` A-1). Every other
+    * rule is the same, in the same order. Called only by [[openIdentifierUpstream]], with
+    * `UpstreamRoles.identifierEvidenceClasses(DBLP_EXTRACT)`; the candidate run and
+    * [[openDblpExtract]] keep the pinned set.
+    */
+  private[hadoop] def openDblpExtractEvidenceAccepting(
+      fileSystem: FileSystem,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String,
+      accepted: Set[String]
+  ): Gate[UpstreamEvidence] = guarded {
+    val fs = PublicationIo.raw(fileSystem)
+    val completion = new Path(runDir, PublicationLayout.RunCompletionFile)
+    val three = Set(JobNames.Extract, JobNames.Team, JobNames.Pairs)
+    for {
+      _ <- check(fs.exists(completion), PublicationRefusal.MissingRunCompletion, runId.value)
+      text = PublicationIo.readText(fs, completion)
+      parsed <- RunCompletionCodec
+        .parse(text)
+        .toRight(
+          PublicationRefused(
+            PublicationRefusal.MalformedRunCompletion,
+            "not a valid run-completion-v1 record"
+          )
+        )
+      _ <- check(parsed.runId == runId.value, PublicationRefusal.WrongRunId, parsed.runId)
+      _ <- check(parsed.snapshot == snapshot, PublicationRefusal.WrongSnapshot, parsed.snapshot)
+      _ <- check(
+        parsed.jobs.size == 3 && parsed.jobs.map(_._1).toSet == three,
+        PublicationRefusal.CompletionMismatch,
+        "the run completion must name exactly J01, J07 and J08"
+      )
+      digests = parsed.jobs.toMap
+      _ <- Vector(JobNames.Team, JobNames.Pairs).foldLeft[Gate[Unit]](Right(())) { (earlier, job) =>
+        earlier.flatMap { _ =>
+          val manifest =
+            new Path(PublicationLayout.outputOf(runDir, job), PublicationLayout.JobCompletionFile)
+          check(
+            fs.exists(manifest) &&
+              digests.get(job).contains(IdHash.textHash(PublicationIo.readText(fs, manifest))),
+            PublicationRefusal.CompletionMismatch,
+            job
+          )
+        }
+      }
+      extract <- openJob(
+        fs,
+        PublicationLayout.outputOf(runDir, JobNames.Extract),
+        JobNames.Extract,
+        runId,
+        snapshot
+      )
+      _ <- check(
+        digests.get(JobNames.Extract).contains(extract.completionSha256),
+        PublicationRefusal.CompletionMismatch,
+        JobNames.Extract
+      )
+      outcome <- outcomeRule(
+        fs,
+        runDir,
+        RunOutcomeReader.dblpAccepting(_, runId, snapshot, accepted)
+      )
+    } yield UpstreamEvidence(extract, IdHash.textHash(text), outcome._1, outcome._2)
+  }
+
+  /** [[openSourceEvidence]] for a given source: [[openSource]] as `source`, then the outcome rule
+    * with `source = <source>`. The completion text is hashed from one read, which must still name
+    * the job completion `openSource` verified, this run, snapshot and source. Called only by
+    * [[openIdentifierUpstream]]; [[openSourceEvidence]] stays OPENALEX-only for the candidate run.
+    */
+  private[hadoop] def openSourceEvidenceOf(
+      fileSystem: FileSystem,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String,
+      source: SourceType
+  ): Gate[UpstreamEvidence] =
+    openSource(fileSystem, runDir, runId, snapshot, source).flatMap { output =>
+      guarded {
+        val fs = PublicationIo.raw(fileSystem)
+        val text = PublicationIo.readText(fs, SourcePublicationWriter.committed(runDir))
+        for {
+          _ <- check(
+            SourceRunCompletionCodec
+              .parse(text)
+              .exists(c =>
+                c.completionSha256 == output.completionSha256 && c.runId == runId.value &&
+                  c.snapshot == snapshot && c.source == source.wire
+              ),
+            PublicationRefusal.CompletionMismatch,
+            "the source run completion changed while it was read"
+          )
+          outcome <- outcomeRule(fs, runDir, RunOutcomeReader.source(_, runId, snapshot, source))
+        } yield UpstreamEvidence(output, IdHash.textHash(text), outcome._1, outcome._2)
+      }
+    }
+
+  /** The identifier run's opener of one upstream (4H), used by the driver's bind and rechecks, the
+    * in-run check and so [[openIdentifier]]. `source` is the source the run binds for `role`, and
+    * must be one `IdentifierObservations.acceptedSources(role)` holds (WRONG_SOURCE otherwise,
+    * before any read):
+    *   - DBLP_EXTRACT: [[openDblpExtractEvidenceAccepting]] with
+    *     `UpstreamRoles.identifierEvidenceClasses(DBLP_EXTRACT)`, which adds REAL_RAW_EXTRACT for
+    *     identifier runs only (H-2);
+    *   - SOURCE_NORMALIZE: [[openSourceEvidenceOf]] as `source`, OPENALEX or CROSSREF.
+    *
+    * [[openUpstream]] is unchanged: the candidate run keeps opening DBLP with the pinned classes
+    * and the source run as OPENALEX only.
+    */
+  private[hadoop] def openIdentifierUpstream(
+      fileSystem: FileSystem,
+      role: UpstreamRole,
+      source: SourceType,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String
+  ): Gate[UpstreamEvidence] =
+    if (source == null || !IdentifierObservations.acceptedSources(role).contains(source))
+      refuse(
+        PublicationRefusal.WrongSource,
+        role.wire + " does not accept the source " + Option(source).map(_.wire).getOrElse("null")
+      )
+    else
+      role match {
+        case UpstreamRole.DblpExtract =>
+          openDblpExtractEvidenceAccepting(
+            fileSystem,
+            runDir,
+            runId,
+            snapshot,
+            UpstreamRoles.identifierEvidenceClasses(role)
+          )
+        case UpstreamRole.SourceNormalize =>
+          openSourceEvidenceOf(fileSystem, runDir, runId, snapshot, source)
+      }
+
   private def lineCount(fs: FileSystem, output: PublishedOutput, named: NamedOutput): Gate[Long] = {
     val counted = output.completion.files
       .filter(_.path.startsWith(named.directory + "/"))
@@ -876,9 +1016,9 @@ object PublicationGate {
     *   1. every rule of [[openJob]] holds for J03 and J04, and each digest is the hash of the same
     *      text `openJob` read;
     *   1. J04's inputs are exactly J03's published `observations` files;
-    *   1. each upstream, opened again through its own gate with the recorded directory, run and
-    *      snapshot, is accepted (UPSTREAM_REFUSED), with the recorded completion, job-completion
-    *      and outcome hashes and evidence class (UPSTREAM_MISMATCH);
+    *   1. each upstream, opened again through [[openIdentifierUpstream]] with the recorded role,
+    *      source, directory, run and snapshot, is accepted (UPSTREAM_REFUSED), with the recorded
+    *      completion, job-completion and outcome hashes and evidence class (UPSTREAM_MISMATCH);
     *   1. J03's inputs are exactly the consumed files those gates list (UPSTREAM_MISMATCH);
     *   1. the LF counts of J03 `rejects` and `observations` and J04 `groups` and `conflicts`, from
     *      bytes whose hash equals the listed one, equal the completion's counts.
@@ -938,9 +1078,10 @@ object PublicationGate {
         (earlier, u) =>
           earlier.flatMap { done =>
             val upstreamRunId = RunId.parse(u.runId).toOption.get
-            openUpstream(
+            openIdentifierUpstream(
               fs,
               u.role,
+              u.source,
               new Path(java.nio.file.Paths.get(u.runDir).toUri),
               upstreamRunId,
               u.snapshot

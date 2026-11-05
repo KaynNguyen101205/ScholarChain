@@ -96,6 +96,22 @@ object UpstreamRoles {
         Set(SourceEvidenceClass.RealApiSample.wire, SourceEvidenceClass.Synthetic.wire)
     }
 
+  /** The upstream evidence classes an identifier run accepts (4H, H-2, `06` A-1): for DBLP_EXTRACT
+    * the pinned set plus REAL_RAW_EXTRACT, so a raw-subset J01 run is an identifier input; for
+    * SOURCE_NORMALIZE the pinned set. Read only by the identifier codec and
+    * `PublicationGate.openIdentifierUpstream`. [[evidenceClasses]] stays the candidate run's pin.
+    */
+  def identifierEvidenceClasses(role: UpstreamRole): Set[String] =
+    role match {
+      case UpstreamRole.DblpExtract =>
+        Set(
+          EvidenceClass.RealReserialized.wire,
+          EvidenceClass.Synthetic.wire,
+          EvidenceClass.RealRawExtract.wire
+        )
+      case UpstreamRole.SourceNormalize => evidenceClasses(role)
+    }
+
   /** The J03 job-completion inputs that the consumed outputs of one upstream give: each listed file
     * as `<ROLE>/<job>/<path below the output>`, with its listed size and hash. The names hold no
     * physical path, so the identifier job completion does not depend on where an upstream lies.
@@ -193,7 +209,7 @@ object IdentifierRunCompletionCodec {
       fields <- StrictJson.exactly(member, UpstreamFields)
       role <- StrictJson.string(fields("role")).flatMap(UpstreamRole.fromWire)
       source <- StrictJson.string(fields("source")).flatMap(SourceType.fromWire)
-      if source == IdentifierObservations.expectedSource(role)
+      if IdentifierObservations.acceptedSources(role).contains(source)
       runId <- StrictJson.string(fields("runId")) if RunId.parse(runId).isRight
       snapshot <- StrictJson.string(fields("snapshot")) if DblpPipeline.isSafeLabel(snapshot)
       runDir <- StrictJson.string(fields("runDir")) if runDir.startsWith("/")
@@ -201,9 +217,9 @@ object IdentifierRunCompletionCodec {
       jobCompletion <- StrictJson.textHash(fields("jobCompletionSha256"))
       runOutcome <- StrictJson.textHash(fields("runOutcomeSha256"))
       policy <- StrictJson.string(fields("policyVersion"))
-      if IdentifierObservations.acceptedPolicies(role).contains(policy)
+      if IdentifierObservations.policiesFor(role, source).contains(policy)
       evidence <- StrictJson.string(fields("evidenceClass"))
-      if UpstreamRoles.evidenceClasses(role)(evidence)
+      if UpstreamRoles.identifierEvidenceClasses(role)(evidence)
     } yield UpstreamRecord(
       role,
       source,
@@ -222,8 +238,9 @@ object IdentifierRunCompletionCodec {
     *   - `runId` a RunId and `snapshot` a safe label;
     *   - `jobs` exactly J03 then J04, each with a `sha256:` hash;
     *   - `upstreams` one or two members, sorted by role and with distinct roles, each with exactly
-    *     [[UpstreamFields]], its role's source, a policy its role accepts, and one of its role's
-    *     evidence classes;
+    *     [[UpstreamFields]], a source its role accepts (`IdentifierObservations.acceptedSources`),
+    *     a policy paired with that source (`IdentifierObservations.policiesFor`), and one of its
+    *     role's identifier evidence classes (`UpstreamRoles.identifierEvidenceClasses`);
     *   - the counts digit-only non-negative Longs, `inputRecords = acceptedRecords +
     *     rejectedRecords` in exact arithmetic, and `emittedPairs = 0`.
     */
@@ -461,7 +478,36 @@ object RunOutcomeReader {
       _ => None
     )
 
-  def source(text: String, runId: RunId, snapshot: String): Either[String, String] =
+  /** [[dblp]] with the evidence class checked against `accepted` (4H, `06` A-1). Called only by
+    * `PublicationGate.openDblpExtractEvidenceAccepting`; [[dblp]] keeps the pinned set.
+    */
+  def dblpAccepting(
+      text: String,
+      runId: RunId,
+      snapshot: String,
+      accepted: Set[String]
+  ): Either[String, String] =
+    read(
+      text,
+      "run-outcome-v1",
+      DblpFields,
+      runId,
+      snapshot,
+      "runCompletion",
+      "pairsPublished",
+      accepted,
+      _ => None
+    )
+
+  /** The source outcome rule. `source` is the source the reader expects, OPENALEX by default; the
+    * identifier run passes its bound source (4H).
+    */
+  def source(
+      text: String,
+      runId: RunId,
+      snapshot: String,
+      source: SourceType = SourceType.OpenAlex
+  ): Either[String, String] =
     read(
       text,
       "source-run-outcome-v1",
@@ -472,8 +518,8 @@ object RunOutcomeReader {
       "sourcePublished",
       UpstreamRoles.evidenceClasses(UpstreamRole.SourceNormalize),
       f =>
-        if (str(f, "source").contains(SourceType.OpenAlex.wire)) None
-        else Some("its source is not OPENALEX")
+        if (source != null && str(f, "source").contains(source.wire)) None
+        else Some("its source is not " + Option(source).map(_.wire).getOrElse("null"))
     )
 
   def identifier(text: String, runId: RunId, snapshot: String): Either[String, String] =

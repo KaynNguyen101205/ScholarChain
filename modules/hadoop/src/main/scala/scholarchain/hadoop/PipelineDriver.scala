@@ -25,8 +25,9 @@ import scholarchain.domain.{Enc, RunId, Text, TextNormalization, WireJson, WireV
   *   - `SYNTHETIC`: a built fixture, never evidence of a DBLP shape.
   *   - `REAL_RAW_EXTRACT` (4F, human decision in phase-4f/39): verbatim records from the held DBLP
   *     dump, the tracked raw subset or an authorized derived re-cut. Not representative of the
-  *     corpus. Such a J01 run is not validated as a downstream identifier or candidate input in 4F:
-  *     those gates accept only the two classes above (`UpstreamRoles.evidenceClasses`).
+  *     corpus. Since 4H (human decision H-2, phase-4h/00) such a J01 run is accepted as an
+  *     identifier-run input only (`UpstreamRoles.identifierEvidenceClasses`); the candidate run
+  *     still accepts only the two classes above (`UpstreamRoles.evidenceClasses`).
   */
 enum EvidenceClass(val wire: String) {
   case RealReserialized extends EvidenceClass("REAL_RESERIALIZED")

@@ -23,9 +23,12 @@ import scholarchain.domain.{
 
 /** The facts a J03 mapper needs about the one upstream run its input belongs to.
   *
+  * @param sourceType
+  *   the source the run bound for the role (4H): DBLP, or OPENALEX or CROSSREF for
+  *   SOURCE_NORMALIZE. Every record must come from it.
   * @param policy
-  *   the upstream policy label the driver observed in its pre-scan (DBLP), or the role's one label
-  *   (OpenAlex). Every record must carry exactly it.
+  *   the upstream policy label the driver observed in its pre-scan (DBLP), or the label paired with
+  *   the bound source (OpenAlex or Crossref). Every record must carry exactly it.
   */
 final case class UpstreamContext(
     role: UpstreamRole,
@@ -65,17 +68,45 @@ object IdentifierObservations {
     */
   val DblpPolicies: Set[String] = DblpFieldAssembly.AcceptedPolicyVersions
   val OpenAlexPolicy: String = OpenAlexWorkAssembly.PolicyVersion
+  val CrossrefPolicy: String = CrossrefWorkAssembly.PolicyVersion
 
+  /** The candidate run's pin (Phase 4E): DBLP policies, or `openalex-slice-v1` for
+    * SOURCE_NORMALIZE. Since 4H the identifier run no longer reads it; it uses [[policiesFor]].
+    */
   def acceptedPolicies(role: UpstreamRole): Set[String] =
     role match {
       case UpstreamRole.DblpExtract     => DblpPolicies
       case UpstreamRole.SourceNormalize => Set(OpenAlexPolicy)
     }
 
+  /** The candidate run's pin (Phase 4E): DBLP, or OPENALEX for SOURCE_NORMALIZE. Since 4H the
+    * identifier run no longer reads it; it uses [[acceptedSources]] and the bound source.
+    */
   def expectedSource(role: UpstreamRole): SourceType =
     role match {
       case UpstreamRole.DblpExtract     => SourceType.Dblp
       case UpstreamRole.SourceNormalize => SourceType.OpenAlex
+    }
+
+  /** The sources an identifier run accepts for a role (4H): DBLP for DBLP_EXTRACT; OPENALEX or
+    * CROSSREF for SOURCE_NORMALIZE. One run binds one source per role (R5).
+    */
+  def acceptedSources(role: UpstreamRole): Set[SourceType] =
+    role match {
+      case UpstreamRole.DblpExtract     => Set(SourceType.Dblp)
+      case UpstreamRole.SourceNormalize => Set(SourceType.OpenAlex, SourceType.Crossref)
+    }
+
+  /** The upstream policies an identifier run accepts for a (role, source) pair (4H): each source is
+    * paired with its own label, OPENALEX with `openalex-slice-v1` and CROSSREF with
+    * `crossref-slice-v1`; DBLP with the DBLP policies. Any other pair, null included, is empty.
+    */
+  def policiesFor(role: UpstreamRole, source: SourceType): Set[String] =
+    (role, source) match {
+      case (UpstreamRole.DblpExtract, SourceType.Dblp)         => DblpPolicies
+      case (UpstreamRole.SourceNormalize, SourceType.OpenAlex) => Set(OpenAlexPolicy)
+      case (UpstreamRole.SourceNormalize, SourceType.Crossref) => Set(CrossrefPolicy)
+      case _                                                   => Set.empty
     }
 
   private def failed(reason: IntegrityReason, detail: String): IntegrityFailed =
@@ -107,16 +138,25 @@ object IdentifierObservations {
   }
 
   /** The upstream checks every record passes first, in this order: its source and snapshot, its
-    * run, then its policy.
+    * run, then its policy. The source is the one the run bound for the role (`context.sourceType`,
+    * which must be one the role accepts), and the policy must be the label paired with it.
     */
   private def checkOrigin(
       what: String,
       provenance: Provenance,
       context: UpstreamContext
   ): Option[IntegrityFailed] = {
-    val expected = expectedSource(context.role)
+    val expected = context.sourceType
     val source = provenance.sources.headOption
-    if (
+    if (expected == null || !acceptedSources(context.role).contains(expected))
+      Some(
+        failed(
+          IntegrityReason.UpstreamSourceMismatch,
+          s"the ${context.role.wire} role does not accept the bound source " +
+            String.valueOf(Option(expected).map(_.wire).orNull)
+        )
+      )
+    else if (
       provenance.sources.size != 1 || !source
         .exists(s => s.sourceType == expected && s.snapshot == context.snapshot)
     )
@@ -136,7 +176,7 @@ object IdentifierObservations {
       )
     else if (
       !provenance.policyVersion
-        .exists(p => acceptedPolicies(context.role).contains(p) && p == context.policy)
+        .exists(p => policiesFor(context.role, expected).contains(p) && p == context.policy)
     )
       Some(
         failed(
@@ -289,10 +329,10 @@ object IdentifierObservations {
       }
     else IdentifierCounters.notNormalized(namespace)
 
-  /** One J02 `assertions` line (source-identifier-assertion-v1), under (OPENALEX,
-    * `openalex-slice-v1`). Decoding goes through `create`, so a stored `normalizedValue` that is
-    * not the normalizer's result is refused here, as UPSTREAM_DECODE_FAILED (08 §4: no drift
-    * outcome).
+  /** One J02 `assertions` line (source-identifier-assertion-v1), under the bound source and its
+    * paired policy: (OPENALEX, `openalex-slice-v1`) or, since 4H, (CROSSREF, `crossref-slice-v1`).
+    * Decoding goes through `create`, so a stored `normalizedValue` that is not the normalizer's
+    * result is refused here, as UPSTREAM_DECODE_FAILED (08 §4: no drift outcome).
     */
   def assertion(line: String, context: UpstreamContext): ObservationOutcome =
     SourceIdentifierAssertion.read(line) match {

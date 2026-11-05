@@ -26,6 +26,7 @@ import scholarchain.domain.{
   IdHash,
   RunId,
   SourceIdentifierNormalization,
+  SourceType,
   TextNormalization,
   WireJson,
   WireValue,
@@ -91,6 +92,12 @@ object IdentifierBounds {
 
 /** One identifier run's parameters. `snapshot` labels only the run directory; the recommended form
   * is `<dblpSnapshot>__<sourceSnapshot>` (08 §2 L8). Every record keeps its upstream snapshot.
+  *
+  * @param sourceType
+  *   the source of the SOURCE_NORMALIZE upstream (4H): OPENALEX (the default) or CROSSREF. Any
+  *   other value, null included, is REFUSED `UPSTREAM_SET_INVALID` before any write. The gate opens
+  *   the source run as this source, and every task checks every record against it and its paired
+  *   policy.
   */
 final case class IdentifierRunParams(
     upstreams: Vector[UpstreamRun],
@@ -101,7 +108,8 @@ final case class IdentifierRunParams(
     treeStatement: String,
     splitBytes: Long,
     reducers: Int,
-    bounds: IdentifierBounds
+    bounds: IdentifierBounds,
+    sourceType: SourceType = SourceType.OpenAlex
 )
 
 /** The identifier driver's seams. Production uses [[IdentifierSeams.production]], where every hook
@@ -359,15 +367,15 @@ object IdentifierPipeline {
       maxLineBytes: Long
   )
 
-  /** One upstream, as its gate accepted it. */
-  private final case class Bound(run: UpstreamRun, evidence: UpstreamEvidence) {
+  /** One upstream, as its gate accepted it, with the source the run bound for its role. */
+  private final case class Bound(run: UpstreamRun, source: SourceType, evidence: UpstreamEvidence) {
     def inputs: Vector[InputDigest] = UpstreamRoles.inputs(run.role, evidence.output)
 
     /** The record of this upstream, with the policy label the pre-scan observed for it. */
     def record(policy: String): UpstreamRecord =
       UpstreamRecord(
         run.role,
-        IdentifierObservations.expectedSource(run.role),
+        source,
         run.runId.value,
         run.snapshot,
         run.runDir.toAbsolutePath.normalize.toString,
@@ -499,6 +507,19 @@ object IdentifierPipeline {
         invalid("an upstream needs a role and a run directory")
       else if (upstreams.map(_.role).distinct.size != upstreams.size)
         invalid("an identifier run reads at most one upstream run per role")
+      else if (
+        params.sourceType == null ||
+        !IdentifierObservations.acceptedSources(UpstreamRole.SourceNormalize)(params.sourceType)
+      )
+        invalid(
+          "the SOURCE_NORMALIZE source type must be one of " +
+            IdentifierObservations
+              .acceptedSources(UpstreamRole.SourceNormalize)
+              .map(_.wire)
+              .toVector
+              .sorted
+              .mkString(", ")
+        )
       else if (upstreams.exists(u => u.runId == null || !DblpPipeline.isSafeLabel(u.snapshot)))
         invalid("an upstream needs a RunId and a safe snapshot label")
       else {
@@ -528,10 +549,18 @@ object IdentifierPipeline {
 
     // ---- upstreams ------------------------------------------------------------------------------
 
+    /** The source the run binds for a role: DBLP, or the run's `sourceType` (4H). */
+    private def sourceOf(role: UpstreamRole): SourceType =
+      role match {
+        case UpstreamRole.DblpExtract     => SourceType.Dblp
+        case UpstreamRole.SourceNormalize => params.sourceType
+      }
+
     private def open(fs: FileSystem, u: UpstreamRun): Either[PublicationRefused, UpstreamEvidence] =
-      PublicationGate.openUpstream(
+      PublicationGate.openIdentifierUpstream(
         fs,
         u.role,
+        sourceOf(u.role),
         new HadoopPath(u.runDir.toAbsolutePath.normalize.toUri),
         u.runId,
         u.snapshot
@@ -550,7 +579,7 @@ object IdentifierPipeline {
             )
           )
         case None =>
-          bound = opened.collect { case (u, Right(e)) => Bound(u, e) }
+          bound = opened.collect { case (u, Right(e)) => Bound(u, sourceOf(u.role), e) }
           evidenceClass = Some(
             if (bound.exists(_.evidence.evidenceClass == EvidenceClass.Synthetic.wire))
               IdentifierEvidenceClass.Synthetic
@@ -638,8 +667,10 @@ object IdentifierPipeline {
         decided.map { observed =>
           policies = bound.map { b =>
             b.run.role -> (b.run.role match {
-              case UpstreamRole.DblpExtract     => observed.get
-              case UpstreamRole.SourceNormalize => IdentifierObservations.OpenAlexPolicy
+              case UpstreamRole.DblpExtract => observed.get
+              // The SOURCE_NORMALIZE set of a bound (accepted) source holds exactly one label.
+              case UpstreamRole.SourceNormalize =>
+                IdentifierObservations.policiesFor(b.run.role, b.source).head
             })
           }.toMap
         }
@@ -816,6 +847,7 @@ object IdentifierPipeline {
       upstreams.foreach { u =>
         conf.set(IdentifierJobKeys.runIdKey(u.role), u.runId.value)
         conf.set(IdentifierJobKeys.snapshotKey(u.role), u.snapshot)
+        conf.set(IdentifierJobKeys.sourceKey(u.role), sourceOf(u.role).wire)
         policies.get(u.role).foreach(conf.set(IdentifierJobKeys.policyKey(u.role), _))
       }
       hadoopJob

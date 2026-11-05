@@ -315,23 +315,95 @@ class LabelPrescanAdversarialSpec extends AnyFunSuite {
     )
   }
 
-  test("an identifier run bound to a REAL_RAW_EXTRACT J01 run is REFUSED UPSTREAM_REFUSED") {
+  // Re-targeted at 4H H5 (phase-4h/07, H-2 and H-3 of phase-4h/00, next-slice-4h/06 A-1): a
+  // REAL_RAW_EXTRACT J01 run is a valid upstream of an identifier run only. The 4F refusal became
+  // SUCCEEDED; the candidate refusals below and the downstream evidence-set pin above are unchanged.
+
+  /** The same OpenAlex lines declared REAL_API_SAMPLE, so no upstream class is SYNTHETIC. */
+  private lazy val realClassSource: SourceAdversarialSupport.SRun = {
+    val (root, input) =
+      SourceAdversarialSupport.stage("lp-real-source", ids.utf8(oaLines.map(_ + "\n").mkString))
+    val params = SourceAdversarialSupport.paramsFor(
+      root,
+      input,
+      snapshot = ids.SourceSnap,
+      evidence = SourceEvidenceClass.RealApiSample
+    )
+    ids.requireSucceeded(SourceAdversarialSupport.runParams(root, params))
+  }
+
+  private def upstreamOf(r: ids.IRun, role: String, field: String): Option[String] =
+    ujson
+      .read(fileText(ids.committed(r)))("upstreams")
+      .arr
+      .find(_("role").str == role)
+      .map(_(field).str)
+
+  private def manifestUpstreamClass(r: ids.IRun, role: String): Option[String] =
+    ujson
+      .read(fileText(r.runDir.resolve(IdentifierPipeline.RunManifestFile)))("upstreams")
+      .arr
+      .find(_("role").str == role)
+      .map(_("evidenceClass").str)
+
+  test(
+    "an identifier run bound to a REAL_RAW_EXTRACT J01 run is SUCCEEDED (H-2), the raw class " +
+      "recorded and the derived class REAL_SAMPLE_DERIVED (H-3)"
+  ) {
     val raw = dblpRunAs("lp-raw-dblp", EvidenceClass.RealRawExtract)
     assertResult(Some("REAL_RAW_EXTRACT"))(
       DblpAdversarialSupport.str(DblpAdversarialSupport.manifest(raw), "evidenceClass")
     )
-    val r = ids.runIdentifier("lp-raw-identifier", Vector(ids.up(raw), ids.up(source)))
-    assertResult(RunOutcome.Refused, r.describe)(r.outcome)
-    assertResult(Some("UPSTREAM_REFUSED"), r.describe)(r.result.refusal)
-    assert(!Files.exists(ids.committed(r)) && !Files.exists(ids.staged(r)))
-    assert(!Files.exists(r.runDir.resolve(IdentifierPipeline.RunManifestFile)))
-    assert(!Files.exists(r.outputDir(ids.Index)), "J03 ran")
-    assert(ids.openIdentifier(r).isLeft)
+    val r = ids.runIdentifier("lp-raw-identifier", Vector(ids.up(raw), ids.up(realClassSource)))
+    assertResult(RunOutcome.Succeeded, r.describe)(r.outcome)
+    assertResult(None, r.describe)(r.result.refusal)
+    assertResult(Some(IdentifierEvidenceClass.RealSampleDerived), r.describe)(
+      r.result.evidenceClass
+    )
+    assert(Files.exists(ids.committed(r)) && !Files.exists(ids.staged(r)))
+    assert(r.result.identifierPublished)
+    assert(ids.openIdentifier(r).isRight, ids.openIdentifier(r))
+    // The upstream class is recorded as it is, in the completion and the manifest, with the run.
+    assertResult(Some("REAL_RAW_EXTRACT"))(upstreamOf(r, "DBLP_EXTRACT", "evidenceClass"))
+    assertResult(Some(raw.runId.value))(upstreamOf(r, "DBLP_EXTRACT", "runId"))
+    assertResult(Some(V2))(upstreamOf(r, "DBLP_EXTRACT", "policyVersion"))
+    assertResult(Some("REAL_API_SAMPLE"))(upstreamOf(r, "SOURCE_NORMALIZE", "evidenceClass"))
+    assertResult(Some("REAL_RAW_EXTRACT"))(manifestUpstreamClass(r, "DBLP_EXTRACT"))
+    assertResult(Some("REAL_SAMPLE_DERIVED"))(
+      DblpAdversarialSupport.str(ids.outcomeFields(r), "evidenceClass")
+    )
+    // Identifier runs only: the public openDblpExtract still refuses the raw run (06 A-1).
+    assert(
+      PublicationGate
+        .openDblpExtract(
+          DblpAdversarialSupport.localFs,
+          DblpAdversarialSupport.hadoopPath(raw.runDir),
+          raw.runId,
+          raw.snapshot
+        )
+        .isLeft
+    )
 
-    // The control: the same records under SYNTHETIC are accepted, so the class alone is refused.
+    // The control: the same records under SYNTHETIC give the same observations, groups and
+    // conflicts once each run's own RunIds are masked, so the class changes nothing but itself.
     val twin = dblpRunAs("lp-raw-twin", EvidenceClass.Synthetic)
-    val ok = ids.runIdentifier("lp-raw-twin-identifier", Vector(ids.up(twin), ids.up(source)))
+    val ok =
+      ids.runIdentifier("lp-raw-twin-identifier", Vector(ids.up(twin), ids.up(realClassSource)))
     assertResult(RunOutcome.Succeeded, ok.describe)(ok.outcome)
+    assertResult(Some(IdentifierEvidenceClass.Synthetic), ok.describe)(ok.result.evidenceClass)
+    assertResult(Some("SYNTHETIC"))(upstreamOf(ok, "DBLP_EXTRACT", "evidenceClass"))
+    def outputs(i: ids.IRun, dblpRun: RunId): Map[String, Vector[String]] =
+      ids.masked(i).map { case (k, v) => k -> v.map(_.replace(dblpRun.value, "<DBLP>")).sorted }
+    assert(ids.observations(r).nonEmpty)
+    assertResult(outputs(ok, twin.runId))(outputs(r, raw.runId))
+
+    // With a SYNTHETIC source upstream the derived class is SYNTHETIC, whatever the DBLP class.
+    val mixed = ids.runIdentifier("lp-raw-synthetic-source", Vector(ids.up(raw), ids.up(source)))
+    assertResult(RunOutcome.Succeeded, mixed.describe)(mixed.outcome)
+    assertResult(Some(IdentifierEvidenceClass.Synthetic), mixed.describe)(
+      mixed.result.evidenceClass
+    )
+    assertResult(Some("REAL_RAW_EXTRACT"))(upstreamOf(mixed, "DBLP_EXTRACT", "evidenceClass"))
   }
 
   test(
@@ -364,5 +436,22 @@ class LabelPrescanAdversarialSpec extends AnyFunSuite {
       candidate("lp-cand-raw-twin", Vector(role(twin), up.runs(1), up.runs(2))),
       "UPSTREAM_SET_INCONSISTENT"
     )
+  }
+
+  // Added at 4H H5 (phase-4h/07): the explicit candidate pin. H-2 widened the identifier set only.
+  test(
+    "the candidate DBLP evidence classes stay exactly REAL_RESERIALIZED and SYNTHETIC; only " +
+      "identifier runs accept REAL_RAW_EXTRACT"
+  ) {
+    assertResult(Set("REAL_RESERIALIZED", "SYNTHETIC"))(
+      CandidateUpstreams.evidenceClasses(CandidateRole.DblpExtract)
+    )
+    assertResult(Set("REAL_RESERIALIZED", "SYNTHETIC"))(
+      UpstreamRoles.evidenceClasses(UpstreamRole.DblpExtract)
+    )
+    assertResult(Set("REAL_RESERIALIZED", "SYNTHETIC", "REAL_RAW_EXTRACT"))(
+      UpstreamRoles.identifierEvidenceClasses(UpstreamRole.DblpExtract)
+    )
+    assert(!CandidateUpstreams.evidenceClasses(CandidateRole.DblpExtract)("REAL_RAW_EXTRACT"))
   }
 }

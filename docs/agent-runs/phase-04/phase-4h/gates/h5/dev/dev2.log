@@ -1,0 +1,73 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] compiling 1 Scala source to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/test-classes ...
+[info] done compiling
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[info] HadoopTestWiringSpec:
+[info] - this source file exists in tests/adversarial/hadoop and declares this class
+[info] - this class was loaded from the hadoop project's Test output
+[info] - this class shares its Test output with the module's own spike classes
+[info] - the compiled TASTy of every class here names a source under tests/adversarial/hadoop
+[info] - every source file in this tree has a compiled class beside the others
+[info] - the sources are discovered once: this package has no copy under modules/hadoop/src
+[info] - no adversarial class reaches the hadoop project's main output
+[info] - the target derived here equals the one the spike derives
+ADVERSARIAL-MEASURE upstream lp-cand dblp=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/lp-cand-dblp-c967e4f9-2973-4cc7-93a5-be673a11eb85/runs/snapshot=adv-cand-dblp/run=run-0c873da752f80479c5e9b623b448e2d0 source=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/lp-cand-openalex-d3698458-d523-4285-a1ac-4668adc82e5b/runs/snapshot=adv-cand-openalex/run=run-be003fdb78969df4433787022b229ab2 identifier=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/lp-cand-identifier-11b45299-35bd-48f7-a80a-1c40e75e10cb/identifier-runs/snapshot=adv-cand-dblp__adv-cand-openalex/run=run-d33add25c2275265d59d8cd98dcfeb37
+ADVERSARIAL-MEASURE 4h candidate crossref chain refusal: outcome=REFUSED detail=SOURCE_NORMALIZE: the upstream gate refused the run: WRONG_SOURCE CROSSREF refusal=Some(UPSTREAM_REFUSED) reason=None bound=None completion=NOT_STAGED published=false
+ADVERSARIAL-MEASURE 4h candidate raw chain refusal: outcome=REFUSED detail=DBLP_EXTRACT: the upstream gate refused the run: OUTCOME_NOT_SUCCEEDED the run outcome is refused: its evidence class REAL_RAW_EXTRACT is not accepted as a downstream input refusal=Some(UPSTREAM_REFUSED) reason=None bound=None completion=NOT_STAGED published=false
+ADVERSARIAL-MEASURE 4h enrichment B=29 J1=28 of Q=28
+[info] EnrichmentCandidateRefusalAdversarialSpec:
+[info] - control: the same records as a SYNTHETIC DBLP and OpenAlex chain give a SUCCEEDED run
+[info] - DEFENSIVE: the self-consistent Crossref chain (DBLP, Crossref J02, CROSSREF identifier run) is REFUSED before any write
+[info] - DEFENSIVE: the self-consistent raw chain (REAL_RAW_EXTRACT J01, OpenAlex, identifier run) is REFUSED before any write
+[info] - DEFENSIVE: the raw and Crossref chain together (REAL_RAW_EXTRACT J01, Crossref J02, CROSSREF identifier run) is REFUSED before any write
+[info] CrossrefEnrichmentAdversarialSpec:
+[info] - pins: the frozen expected file and vectors, the policy, and the tracked inputs
+[info] - OBSERVED: IR-S2 is SUCCEEDED with the expected labels and evidence classes
+[info] - OBSERVED: IR-S2 J03 and J04 counters equal the expected ones, with no other nonzero one
+[info] - OBSERVED: IR-S2 line counts per J03 and J04 output
+[info] - OBSERVED: IR-S2 every J03 observation equals the expected one
+[info] - OBSERVED: IR-S2 every J04 group and conflict equals the expected one
+[info] - OBSERVED: IR-S1 is SUCCEEDED with the expected labels and evidence classes
+[info] - OBSERVED: IR-S1 J03 and J04 counters equal the expected ones, with no other nonzero one
+[info] - OBSERVED: IR-S1 line counts per J03 and J04 output
+[info] - OBSERVED: IR-S1 every J03 observation equals the expected one
+[info] - OBSERVED: IR-S1 every J04 group and conflict equals the expected one
+[info] - OBSERVED: the report is MEASURED, names the policy, and records both runs as expected
+[info] - OBSERVED: the measurement equals the expected file's measurement section, in full
+[info] - OBSERVED: the report holds no ORCID iD, title or URL text (H-7)
+[info] - the comparison is not vacuous: one changed class, count or order-free set is caught
+[info] - OBSERVED: determinism, reducers 1 against 2 for every run give an equal measurement
+[info] - DEFENSIVE: the policy label and hash of the vectors are the implementation's
+[info] - DEFENSIVE: titleKey of every vector, and its SHA-256 in the stated convention
+[info] - DEFENSIVE: every field-class vector, through classify
+[info] - DEFENSIVE: every cell of the recordType table, and an unlisted value
+[info] - DEFENSIVE: every orcidSet vector, as a set of classes
+[info] - DEFENSIVE: every work-level profile vector, over F_total and with venue presence
+[info] - DEFENSIVE: the vector file holds 40 scenarios, 23 of them refusals, R-1 to R-8 each
+[info] - DEFENSIVE: every refusal vector is refused by EnrichmentPolicy with exactly its rule
+[info] - DEFENSIVE: every measured vector equals its expected measurement, in full
+[info] LabelPrescanAdversarialSpec:
+[info] - control: an untouched v2 upstream is observed and recorded as dblp-slice-v2
+[info] - a fully consistent v1 upstream is accepted, and the observed v1 label is recorded
+[info] - mixed labels across records (one record all v1, one all v2) is FAILED INTEGRITY
+[info] - a v2 work whose embedded mentions say v1 is FAILED INTEGRITY (24 A-6)
+[info] - only a mentions line under v1 is FAILED INTEGRITY, although no task reads it (26 B-4)
+[info] - candidate control: untouched upstreams succeed and record dblp-slice-v2
+[info] - candidate: a fully consistent v1 chain is accepted and records the observed v1 label
+[info] - candidate: a recorded label that differs from its own pre-scan is UPSTREAM_SET_INCONSISTENT
+[info] - the downstream DBLP evidence-class sets are unchanged: REAL_RESERIALIZED and SYNTHETIC only
+[info] - an identifier run bound to a REAL_RAW_EXTRACT J01 run is SUCCEEDED (H-2), the raw class recorded and the derived class REAL_SAMPLE_DERIVED (H-3)
+[info] - a candidate run bound to a REAL_RAW_EXTRACT J01 run is REFUSED UPSTREAM_REFUSED, before any write
+[info] - the candidate DBLP evidence classes stay exactly REAL_RESERIALIZED and SYNTHETIC; only identifier runs accept REAL_RAW_EXTRACT
+[info] Run completed in 37 seconds, 75 milliseconds.
+[info] Total number of tests run: 49
+[info] Suites: completed 4, aborted 0
+[info] Tests: succeeded 49, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 47 s, completed Nov 5, 2026, 10:33:55 AM

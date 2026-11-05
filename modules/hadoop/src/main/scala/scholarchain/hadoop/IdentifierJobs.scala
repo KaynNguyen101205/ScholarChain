@@ -33,10 +33,16 @@ object IdentifierJobKeys {
   def runIdKey(role: UpstreamRole): String = Prefix + role.wire + ".run.id"
   def snapshotKey(role: UpstreamRole): String = Prefix + role.wire + ".snapshot"
 
-  /** The upstream policy label of the run, run-scoped: the label the DBLP pre-scan observed, or
-    * `openalex-slice-v1` for SOURCE_NORMALIZE.
+  /** The upstream policy label of the run, run-scoped: the label the DBLP pre-scan observed, or the
+    * label paired with the bound SOURCE_NORMALIZE source (`openalex-slice-v1` or
+    * `crossref-slice-v1`).
     */
   def policyKey(role: UpstreamRole): String = Prefix + role.wire + ".policy"
+
+  /** The source the run bound for a role, run-scoped (4H): `DBLP`, or `OPENALEX` or `CROSSREF` for
+    * SOURCE_NORMALIZE. A task fails when it is missing or not a source the role accepts.
+    */
+  def sourceKey(role: UpstreamRole): String = Prefix + role.wire + ".source"
 
   val MaxObservationsPerRecord: String = Prefix + "max.observations.per.record"
   val MaxGroupValues: String = Prefix + "max.group.values"
@@ -55,11 +61,27 @@ object IdentifierJobKeys {
       case Left(errors) => throw new IllegalStateException(errors.mkString("; "))
     }
 
+  /** The bound source of `role`: the value of [[sourceKey]], which must name a source the role
+    * accepts (`IdentifierObservations.acceptedSources`). Anything else fails the task.
+    */
+  def source(conf: Configuration, role: UpstreamRole): SourceType = {
+    val key = sourceKey(role)
+    val wire = required(conf, key)
+    SourceType
+      .fromWire(wire)
+      .filter(IdentifierObservations.acceptedSources(role).contains)
+      .getOrElse(
+        throw new IllegalStateException(
+          "job setting " + key + " is not a source the " + role.wire + " role accepts"
+        )
+      )
+  }
+
   /** The upstream facts a J03 task of `role` reads. */
   def context(conf: Configuration, role: UpstreamRole): UpstreamContext =
     UpstreamContext(
       role,
-      IdentifierObservations.expectedSource(role),
+      source(conf, role),
       required(conf, snapshotKey(role)),
       runId(conf, runIdKey(role)),
       JobKeys.runId(conf),
@@ -160,7 +182,9 @@ class DblpObservationMapper extends ObservationMapper(UpstreamRole.DblpExtract) 
     IdentifierObservations.dblpWork(line, context)
 }
 
-/** J03 mapper for J02 `assertions` lines (OPENALEX, `openalex-slice-v1`). */
+/** J03 mapper for J02 `assertions` lines, under the bound source and its paired policy: (OPENALEX,
+  * `openalex-slice-v1`) or (CROSSREF, `crossref-slice-v1`).
+  */
 class AssertionObservationMapper extends ObservationMapper(UpstreamRole.SourceNormalize) {
   protected def observe(line: String, context: UpstreamContext): ObservationOutcome =
     IdentifierObservations.assertion(line, context)
