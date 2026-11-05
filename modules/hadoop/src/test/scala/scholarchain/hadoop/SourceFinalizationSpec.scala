@@ -123,7 +123,7 @@ class SourceFinalizationSpec extends AnyFunSuite {
   test("G2: refusals before planning write nothing but the outcome, or nothing at all") {
     val root = freshRoot("g2-params")
     val input = writeInput(root, "in.jsonl", jsonl(work()))
-    val unsupported = SourcePipeline.run(params(root, input, source = SourceType.Crossref))
+    val unsupported = SourcePipeline.run(params(root, input, source = SourceType.OpenCitations))
     assertResult(RunOutcome.Refused)(unsupported.outcome)
     assertResult(Some(SourceRefusal.UnsupportedSource))(unsupported.refusal.map(_.code))
     assert(!Files.exists(unsupported.runDir), "nothing is written for a refused parameter")

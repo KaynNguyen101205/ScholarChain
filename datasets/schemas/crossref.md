@@ -50,7 +50,97 @@ Source: the one batch `api-pilot-2026-11-02-b1`, as observed by the orchestrator
 - Public pool, as seen in response headers: the answered response carried `x-rate-limit-limit: 1` and `x-rate-limit-interval: 1s`. Request 2 (DOI `10.1109/IGARSS.2017.8127922`), about one second after request 1, returned HTTP 429 with only `content-length: 0` and `date` retained, and its body was not read. Per the order Crossref was stopped, requests 3 to 5 were skipped, and nothing was retried or re-routed. The documentation summary had shown a rate of "5" with no unit, so the public pool was stricter in practice. This describes one run, not a general limit.
 - Coverage: 1 of the 5 allowlisted DOIs. That is not a found-rate or overlap estimate.
 
+## Observed in the Crossref DOI-cohort batch (Phase 4G, `crossref-doi-cohort-2026-11-04-b1`)
+
+**Source:**
+- the ONE executed batch: A3, run by the orchestrator on 2026-11-05 from 01:30:24Z to 01:33:19Z, exit 0 (`docs/agent-runs/phase-04/phase-4g/08-a3-execution-and-a4-order.md`);
+- the tracked minimized sample, `datasets/samples/crossref-doi-cohort/`, and its `meta.json`, written by `capture_crossref_cohort.py --finalize` from the retained artifacts.
+
+These are observations of 28 records from a 33-DOI cohort taken from two small tracked DBLP samples. They are not a schema specification, not corpus statistics, and not a coverage or match rate.
+
+**Request:**
+- `GET https://api.crossref.org/works?filter=doi:{doi}&rows=1&select=` with the 17 pilot names;
+- the public pool, with no mailto and no contact address;
+- `Accept-Encoding: identity`;
+- at least 5 s between request starts.
+
+**Run:** 33 GET attempts, all HTTP 200, no stop, no retry. 35,567 application-level body bytes in total, 186 to 7,412 per body.
+
+**Timestamps:**
+- The logged `startedAt` values, and the provenance `retrieved_at` values, have 1-second resolution. The guarantee of at least 5.0 s between request starts rests on the approved script's spacing on a monotonic clock, read immediately before each request. It does not rest on the log, whose gaps read 5 to 8 s at that resolution.
+- `retrieved_at` on a provenance line is the request-start time (UTC), not the time the body finished arriving.
+
+**Accounting:**
+
+| Category | Count |
+|---|---|
+| kept records (200, 1 item, DOI equal case-insensitively) | 28 |
+| `RECORD_OVER_PART_CAP` | 0 |
+| `TRACKED_CAP_EXCLUDED` | 0 |
+| `NO_MATCH` (200, 0 items) | 5 |
+| `NOT_FOUND` | 0 |
+| `STOPPED` | 0 |
+| skipped | 0 |
+| total | 33 |
+
+**NO_MATCH DOIs:** `10.3217/4pk9w-pc814` and the four `10.5281/zenodo.*` DOIs. Every returned `DOI` string was identical to the requested lowercase DOI.
+
+**Response headers** (the same on all 33 responses):
+- `content-type: application/json` and `transfer-encoding: chunked`, with no `Content-Length`;
+- `x-api-pool: public-array`;
+- `x-concurrency-limit: 1`;
+- `x-rate-limit-limit: 1` and `x-rate-limit-interval: 1s`.
+
+No HTTP 429 occurred at the 5 s spacing. This describes one run, not a general limit.
+
+**Record types:**
+
+| Type | Records |
+|---|---|
+| `book-chapter` | 12 |
+| `book` | 6 |
+| `proceedings-article` | 6 |
+| `reference-book` | 3 |
+| `journal-article` | 1 |
+
+**Members:** `297` on 20 records; `263` on 3; `320` on 2; one each for the rest.
+
+**Field-presence counts.** The counts over every 200 response with 1 matching item (computed from the raw bodies) and over the kept tracked records are IDENTICAL here:
+- all 28 matching responses were kept;
+- no item carried a key outside the select list (`records_with_unexpected_top_level_keys` 0).
+
+| Field or feature | Records or entries (of 28 records) |
+|---|---|
+| `DOI`, `title`, `type`, `created`, `deposited`, `indexed`, `issued`, `member`, `prefix`, `publisher`, `is-referenced-by-count` present | 28 each |
+| `published-print` / `published-online` present | 26 / 6 |
+| `container-title` present / absent or blank | 22 / 6 |
+| `container-title` with more than one non-blank member | 5 |
+| `title` with more than one non-blank member / absent or blank | 0 / 0 |
+| `ISBN` present / with more than one value | 20 / 18 |
+| `ISSN` present / with more than one value | 9 / 7 |
+| `issued` with an integer year in `date-parts[0][0]` | 27 (one record has `{"date-parts": [[null]]}`) |
+| `author` present (non-empty list) | 16 records, 47 authors |
+| authors with `given` / `family` / organization `name` | 41 / 47 / 0 |
+| authors with `sequence` `first` / `additional` / missing | 15 / 32 / 0 |
+| authors with a non-ASCII `given`, `family` or `name` | 4 |
+| authors with `ORCID` present (all in the `https://orcid.org/` form) | 2 |
+| authors with the `authenticated-orcid` key present / with its value `true` | 2 / 0 (both values are `false`) |
+| authors with a non-empty `affiliation`; affiliation entries; entries with `name`; entries with a ROR id | 22; 22; 22; 0 |
+
+**Not requested, reported as "not requested":** `subject`, `reference`, `funder`, `license`, `abstract`, `link`. Their counts on real data are "not requested", not "absent in Crossref".
+
+**ORCID strings:** ORCID is present on 2 authors, both in the https form. The `authenticated-orcid` key is present on the same 2 authors, and its value is `true` on 0 of them (both are `false`). The meta.json counter `author_authenticated_orcid` (2) counts key presence, not authenticated iDs. The 2 author ORCID strings are deposit assertions, not ORCID evidence. `schemas/orcid-sample-inventory.md` covers `samples/api-pilot/` only and does not list them.
+
+**Not settled by this sample** (4G-B decisions, open):
+- the `sourceUpdatedAt` equivalent (D-C7);
+- the title and year rules for a `[[null]]` year (D-C6);
+- the container-title selection (D-C8);
+- the ORCID form beyond `https` (D-C4);
+- ISSN and ISBN as venue identifiers (D-C3).
+
 ## Open schema questions
+
+Phase 3H rows, kept as written. For the 4G cohort, see "Observed in the Crossref DOI-cohort batch" above: it records only observed counts, and no match or coverage rate is stated.
 
 | Question | Next step |
 |---|---|

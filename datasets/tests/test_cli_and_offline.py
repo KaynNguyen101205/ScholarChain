@@ -106,6 +106,10 @@ API_PILOT_EXPORT = "export_api_pilot_samples.py"
 ORCID_CSV_CORE = "capture_orcid_csv.py"
 ORCID_CSV_TRANSPORT = "orcid_csv_transport.py"
 ORCID_INVENTORY = "inventory_sample_orcids.py"
+# Phase 4G: the Crossref DOI-cohort capture script is network-free like the API pilot core and reaches the network only through an
+# injectable object built after the attempt marker exists; only its own transport module may import http.client and ssl.
+CROSSREF_COHORT_CORE = "capture_crossref_cohort.py"
+CROSSREF_COHORT_TRANSPORT = "crossref_cohort_transport.py"
 # Phase 4F: the DBLP raw-evidence tools read the held DTD or dump once (step 1b) or derived files only, and write derived
 # or tracked sample files. Like the samplers they are network-free and hold no network or process import.
 RAW_EVIDENCE_TOOLS = (
@@ -130,6 +134,7 @@ def network_free_script_paths():
         support.SCRIPTS_DIR / API_PILOT_EXPORT,
         support.SCRIPTS_DIR / ORCID_CSV_CORE,
         support.SCRIPTS_DIR / ORCID_INVENTORY,
+        support.SCRIPTS_DIR / CROSSREF_COHORT_CORE,
     ] + [support.SCRIPTS_DIR / name for name in RAW_EVIDENCE_TOOLS]
 
 
@@ -138,7 +143,7 @@ class NetworkInspection(unittest.TestCase):
         self.assertEqual(
             sorted(
                 (DOWNLOADER_CORE, SAMPLER, SAMPLER_V2, TRANSPORT_MODULE, API_PILOT_CORE, API_PILOT_TRANSPORT, API_PILOT_EXPORT,
-                 ORCID_CSV_CORE, ORCID_CSV_TRANSPORT, ORCID_INVENTORY)
+                 ORCID_CSV_CORE, ORCID_CSV_TRANSPORT, ORCID_INVENTORY, CROSSREF_COHORT_CORE, CROSSREF_COHORT_TRANSPORT)
                 + DRY_RUN_SCRIPTS
                 + RAW_EVIDENCE_TOOLS
             ),

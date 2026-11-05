@@ -1,0 +1,24 @@
+Read-only review order 4G-A5 (code-reviewer): gate A5 of the human order phase-4g/00 (review of the A3 execution and
+the A4 finalization and registration). Authority: phase-4g/00; next-slice-4g/08; orders 01, 05, 08.
+
+Records: 07 (the A2 APPROVE, hash-bound to script 28b848f1… and transport 6feee7b0…), 08 (A3 observed and the A4 order),
+09 (A4 report and the orchestrator ruling on --plan). Gates: phase-4g/gates/a3/ and gates/a4/.
+
+You MAY read this batch's retained artifacts in datasets/cache/crossref/crossref-doi-cohort-2026-11-04-b1/ (the 33
+bodies, batch-record.json, requests.jsonl, attempt-started.json) to verify the tracked output against them. Read no
+other cache path.
+
+Check: (1) A3 followed 08 exactly: one execution; 33 GETs; 0 retries; every outcome an allowed continue case; spacing
+>= 5 s between request starts (from requests.jsonl timestamps); byte caps respected; no contact address; script and
+transport at the approved hashes; the marker present. (2) The tracked parts, meta.json and provenance.jsonl are exactly
+what the 08 rule produces from the retained artifacts: records minimized to the 17 select names in source order with
+nothing added, every kept record traceable to its body by hash, provenance line fields and null rules, budgets, the
+accounting identity = 33, field-presence counts correct for both sets, "not requested" fields reported as such.
+(3) The manifest registration (EXECUTED, CONSUMED, real_samples entry, redistribution DECIDED on H-CR-5) is consistent
+and no readiness flag changed (validator output byte-identical to gates/g0-start). (4) The A4 test updates weaken no
+assertion. (5) The orchestrator's --plan ruling in 09 is sound (a second --execute is refused). (6) Any overclaim in
+crossref.md, LICENSES.md or 09: no coverage, representativeness or linkage claim; the field-presence counts are stated
+only as observed on this 33-DOI, non-representative cohort.
+
+Write nothing. End with the docs/agents.md report contract, then VERDICT (APPROVE or REQUEST_CHANGES) and numbered
+FINDINGS with severity, file:line, failure scenario and owner.

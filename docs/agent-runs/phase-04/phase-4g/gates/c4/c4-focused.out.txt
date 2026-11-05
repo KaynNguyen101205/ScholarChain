@@ -1,0 +1,915 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+java.version=17.0.20.1
+java.home=/usr/lib/jvm/java-17-openjdk-amd64
+job.id=job_local640280001_0025
+job.finalState=SUCCEEDED
+job.succeeded=true
+job.timedOut=false
+job.failure=none
+output.bytes=62
+output._SUCCESS=true
+counter Shuffle Errors BAD_ID=0
+counter Shuffle Errors CONNECTION=0
+counter Shuffle Errors IO_ERROR=0
+counter Shuffle Errors WRONG_LENGTH=0
+counter Shuffle Errors WRONG_MAP=0
+counter Shuffle Errors WRONG_REDUCE=0
+counter org.apache.hadoop.mapreduce.FileSystemCounter FILE_BYTES_READ=7249923
+counter org.apache.hadoop.mapreduce.FileSystemCounter FILE_BYTES_WRITTEN=55865039
+counter org.apache.hadoop.mapreduce.FileSystemCounter FILE_LARGE_READ_OPS=0
+counter org.apache.hadoop.mapreduce.FileSystemCounter FILE_READ_OPS=0
+counter org.apache.hadoop.mapreduce.FileSystemCounter FILE_WRITE_OPS=0
+counter org.apache.hadoop.mapreduce.TaskCounter COMBINE_INPUT_RECORDS=0
+counter org.apache.hadoop.mapreduce.TaskCounter COMBINE_OUTPUT_RECORDS=0
+counter org.apache.hadoop.mapreduce.TaskCounter COMMITTED_HEAP_BYTES=3221225472
+counter org.apache.hadoop.mapreduce.TaskCounter FAILED_SHUFFLE=0
+counter org.apache.hadoop.mapreduce.TaskCounter GC_TIME_MILLIS=11
+counter org.apache.hadoop.mapreduce.TaskCounter MAP_INPUT_RECORDS=3
+counter org.apache.hadoop.mapreduce.TaskCounter MAP_OUTPUT_BYTES=67
+counter org.apache.hadoop.mapreduce.TaskCounter MAP_OUTPUT_MATERIALIZED_BYTES=93
+counter org.apache.hadoop.mapreduce.TaskCounter MAP_OUTPUT_RECORDS=7
+counter org.apache.hadoop.mapreduce.TaskCounter MERGED_MAP_OUTPUTS=2
+counter org.apache.hadoop.mapreduce.TaskCounter REDUCE_INPUT_GROUPS=4
+counter org.apache.hadoop.mapreduce.TaskCounter REDUCE_INPUT_RECORDS=7
+counter org.apache.hadoop.mapreduce.TaskCounter REDUCE_OUTPUT_RECORDS=4
+counter org.apache.hadoop.mapreduce.TaskCounter REDUCE_SHUFFLE_BYTES=93
+counter org.apache.hadoop.mapreduce.TaskCounter SHUFFLED_MAPS=2
+counter org.apache.hadoop.mapreduce.TaskCounter SPILLED_RECORDS=14
+counter org.apache.hadoop.mapreduce.TaskCounter SPLIT_RAW_BYTES=203
+counter org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter BYTES_READ=39
+counter org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter BYTES_WRITTEN=558296
+counter scholarchain.hadoop.spike REDUCE_TASKS_FINISHED=2
+part-file part-r-00000 (2 lines)
+alpha	3
+beta	2
+part-file part-r-00001 (2 lines)
+omega	1
+zeta	1
+check match final state expected=SUCCEEDED observed=SUCCEEDED
+check match success flag expected=true observed=true
+check match timed-out flag expected=false observed=false
+check match _SUCCESS present expected=true observed=true
+check match part file names expected=part-r-00000, part-r-00001 observed=part-r-00000, part-r-00001
+check match org.apache.hadoop.mapreduce.TaskCounter MAP_INPUT_RECORDS expected=3 observed=3
+check match org.apache.hadoop.mapreduce.TaskCounter MAP_OUTPUT_RECORDS expected=7 observed=7
+check match org.apache.hadoop.mapreduce.TaskCounter REDUCE_INPUT_GROUPS expected=4 observed=4
+check match org.apache.hadoop.mapreduce.TaskCounter REDUCE_INPUT_RECORDS expected=7 observed=7
+check match org.apache.hadoop.mapreduce.TaskCounter REDUCE_OUTPUT_RECORDS expected=4 observed=4
+check match scholarchain.hadoop.spike REDUCE_TASKS_FINISHED expected=2 observed=2
+check match part-r-00000 expected=alpha<TAB>3 | beta<TAB>2 observed=alpha<TAB>3 | beta<TAB>2
+check match part-r-00001 expected=omega<TAB>1 | zeta<TAB>1 observed=omega<TAB>1 | zeta<TAB>1
+verification mismatches=0
+[info] CrossrefFieldAdversarialSpec:
+[info] - DEFENSIVE: DOI absent is MISSING_ID and counts MISSING_KEY; no key
+[info] - DEFENSIVE: DOI null or not a string is MALFORMED_FIELD at DOI
+[info] - DEFENSIVE: DOI with a control character or a lone surrogate is INVALID_TEXT
+[info] - DEFENSIVE: DOI wrappers, whitespace, blank and non-DOI text are INVALID_ANCHOR
+[info] - DEFENSIVE: a 512-character DOI is accepted; 513 characters is INVALID_ANCHOR with no key
+[info] - DEFENSIVE: an upper-case DOI is folded for the ID and kept raw in the DOI assertion
+[info] - DEFENSIVE: title takes the first non-blank member raw; others are counted
+[info] - DEFENSIVE: no non-blank title member is MISSING_TITLE, with no fallback
+[info] - DEFENSIVE: title null, not an array, or a non-string member is MALFORMED_FIELD
+[info] - DEFENSIVE: title text with U+0000 or a lone surrogate is INVALID_TEXT; type is checked first
+[info] - DEFENSIVE: container-title gives one venue, the first non-blank member
+[info] - DEFENSIVE: container-title absent, null or all blank gives no venue and a tally
+[info] - DEFENSIVE: container-title of the wrong type, or with bad text, is a reject
+[info] - DEFENSIVE: type is copied raw; absent, null and blank are tallies; wrong type is MALFORMED_FIELD
+[info] - DEFENSIVE: [[null]] with a published-print year present gives NO year (the discriminator)
+[info] - DEFENSIVE: [[null]] with no published year: no year and no YEAR_ONLY_IN_PUBLISHED_DATES
+[info] - DEFENSIVE: issued absent or null gives no year and its tally
+[info] - DEFENSIVE: issued shapes: no date-parts, [], [[]] and a wrong type are MALFORMED_FIELD
+[info] - DEFENSIVE: an integer year outside 1000-9999 is INVALID_YEAR; a string or float is MALFORMED
+[info] - DEFENSIVE: [[y, null]] keeps y and counts precision; extra date-parts keep [0][0]
+[info] - DEFENSIVE: conflicts with published-* are tallied, never resolved
+[info] - DEFENSIVE: unreadable published-* is a tally, never a reject and never a year source
+[info] - DEFENSIVE: deposited is read for its shape only; every other shape is unreadable
+[info] - DEFENSIVE: read-only fields of the wrong JSON type are unreadable, never a reject
+[info] - DEFENSIVE: ISSN and ISBN are counted losses; a wrong-typed member is MALFORMED_FIELD
+[info] - DEFENSIVE: organization, given-only and name-ignored authors follow crossref-author-name-v1
+[info] - DEFENSIVE: an author with no name part present is BLANK_AUTHOR; it is never skipped
+[info] - DEFENSIVE: name parts of the wrong type or with bad text are rejects at the part
+[info] - DEFENSIVE: null and blank name parts are tallies; the rest of the name stands
+[info] - DEFENSIVE: author null or [] gives authors [] and no invented mention
+[info] - DEFENSIVE: author not an array, or a member that is not an object, is MALFORMED_FIELD
+[info] - DEFENSIVE: NFD and astral name text is kept byte-exact; normalizedName is folded NFC
+[info] - DEFENSIVE: position is the array index; sequence never reorders, filters or decides
+[info] - DEFENSIVE: unknown, missing and blank sequence values are tallies; the mention is kept
+[info] - DEFENSIVE: an ORCID URL or bare valid iD is a MENTION assertion normalized to the bare iD
+[info] - DEFENSIVE: any other ORCID form keeps the raw value with a null normalizedValue, counted
+[info] - DEFENSIVE: ORCID with a control character is INVALID_TEXT; wrong type MALFORMED_FIELD
+[info] - DEFENSIVE: authenticated-orcid true/false/absent/null/unreadable changes no record byte
+[info] - DEFENSIVE: affiliation names go to affiliationsRaw in order; no institution or association
+[info] - DEFENSIVE: a ROR id entry is a MENTION ror assertion with a null normalizedValue
+[info] - DEFENSIVE: other id types give no assertion; ROR with a non-string id is MALFORMED_FIELD
+[info] - DEFENSIVE: role is never stored; a non-author role is counted and the mention kept
+[info] - DEFENSIVE: each not-requested key is counted, never decoded or stored
+[info] - DEFENSIVE: a rejected line holding the sentinel has an empty excerpt and no sentinel
+[info] - DEFENSIVE: unexpected keys are counted and never stored
+[info] - DEFENSIVE: NFD and astral title text is kept raw; normalizedTitle is NFC folded
+[info] - DEFENSIVE: duplicate keys, top level or nested, are MALFORMED_JSON
+[info] - DEFENSIVE: pre-count bounds come before the field visit, on each listed array
+[info] - DEFENSIVE: TOO_MANY_AUTHORS and TOO_MANY_ASSERTIONS (DOI + ORCIDs + ROR ids)
+[info] - DEFENSIVE: BUNDLE_TOO_LARGE is the last check
+[info] - DEFENSIVE: the field visit order decides which of two bad fields is reported
+[info] - DEFENSIVE: provenance on every record names the DOI, the run, crossref-slice-v1 and the label
+[info] - DEFENSIVE: an ORCID or ROR id of 513 characters is SCHEMA_FAILURE, not INVALID_TEXT *** FAILED ***
+[info]   Expected "[SCHEMA_FAILURE]", but got "[INVALID_TEXT]" ORCID 513 (CrossrefFieldAdversarialSpec.scala:32)
+ADVERSARIAL-MEASURE f6 probe without=DblpExtractJob/output/job-completion.json openPairs=COMPLETION_MISMATCH
+[info] SpikeResultSpec:
+[info] - the spike's input is the stated input
+[info] - the job really ran to success in the local runner
+[info] - map counters: 3 input records and 7 output records
+[info] - reduce counters: 4 groups, 7 input records, 4 output records
+[info] - 2 reduce tasks finished, and each fetched the one map output
+[info] - the outcome reports the hand-derived part files
+[info] - the files on disk hold the hand-derived bytes, not only the outcome
+[info] - the work directory is below modules/hadoop/target
+[info] - verify finds nothing on the real result, and comparison has real checks
+[info] - runVerified returns a verified outcome and prints the evidence
+[info] - main completes on a fresh directory and leaves the hand-derived output
+[info] - a different run gives the same part files and its own job
+[info] - four concurrent jobs in this JVM do not interfere
+ADVERSARIAL-MEASURE f6 probe without=DblpExtractJob/output/_SUCCESS openPairs=ACCEPTED
+ADVERSARIAL-MEASURE f6 probe without=PublicationTeamJob/output/job-completion.json openPairs=COMPLETION_MISMATCH
+ADVERSARIAL-MEASURE f6 probe without=PublicationTeamJob/output/_SUCCESS openPairs=ACCEPTED
+ADVERSARIAL-MEASURE f6 probe without=CoauthorPairExpansionJob/output/_SUCCESS openPairs=MISSING_SUCCESS
+java.version=17.0.20.1
+java.home=/usr/lib/jvm/java-17-openjdk-amd64
+ADVERSARIAL-MEASURE ext2 j01 case=files [] on an empty output gate=ACCEPTED
+ADVERSARIAL-MEASURE ext2 j01 case=inputs [] (measured only) gate=ACCEPTED
+ADVERSARIAL-MEASURE ext2 j01 case=inputs replaced by [null] gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=inputs with null appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=inputs with a number appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=inputs with a string appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=inputs with true appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=inputs with an array appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=inputs mixed: null first, a number last gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=inputs with an empty object appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=inputs with a copy lacking path gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=inputs with a copy lacking bytes gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=inputs with a copy lacking sha256 gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=inputs with a copy whose bytes is a string gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=inputs with a copy whose sha256 is a number gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=files replaced by [null] gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=files with null appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=files with a number appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=files with a string appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=files with true appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=files with an array appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=files mixed: null first, a number last gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=files with an empty object appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=files with a copy lacking path gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=files with a copy lacking bytes gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=files with a copy lacking sha256 gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=files with a copy whose bytes is a string gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j01 case=files with a copy whose sha256 is a number gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=inputs replaced by [null] gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=inputs with null appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=inputs with a number appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=inputs with a string appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=inputs with true appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=inputs with an array appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=inputs mixed: null first, a number last gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=inputs with an empty object appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=inputs with a copy lacking path gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=inputs with a copy lacking bytes gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=inputs with a copy lacking sha256 gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=inputs with a copy whose bytes is a string gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=inputs with a copy whose sha256 is a number gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=files replaced by [null] gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=files with null appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=files with a number appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=files with a string appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=files with true appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=files with an array appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=files mixed: null first, a number last gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=files with an empty object appended gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=files with a copy lacking path gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=files with a copy lacking bytes gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=files with a copy lacking sha256 gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=files with a copy whose bytes is a string gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 j08 case=files with a copy whose sha256 is a number gate=MALFORMED_MANIFEST
+ADVERSARIAL-MEASURE ext2 run-completion case=jobs with null appended gate=MALFORMED_RUN_COMPLETION
+ADVERSARIAL-MEASURE ext2 run-completion case=jobs with a number appended gate=MALFORMED_RUN_COMPLETION
+ADVERSARIAL-MEASURE ext2 run-completion case=jobs with a string appended gate=MALFORMED_RUN_COMPLETION
+ADVERSARIAL-MEASURE ext2 run-completion case=jobs with true appended gate=MALFORMED_RUN_COMPLETION
+ADVERSARIAL-MEASURE ext2 run-completion case=jobs mixed: null first, a number last gate=MALFORMED_RUN_COMPLETION
+ADVERSARIAL-MEASURE ext2 run-completion case=jobs with an empty object appended gate=MALFORMED_RUN_COMPLETION
+ADVERSARIAL-MEASURE ext2 run-completion case=jobs with a copy of J08 lacking job gate=MALFORMED_RUN_COMPLETION
+ADVERSARIAL-MEASURE ext2 run-completion case=jobs with a copy of J08 lacking completionSha256 gate=MALFORMED_RUN_COMPLETION
+ADVERSARIAL-MEASURE ext2 run-completion case=jobs with a copy of J08 whose completionSha256 is a number gate=MALFORMED_RUN_COMPLETION
+ADVERSARIAL-MEASURE ext2 run-completion case=jobs with a copy of J08 whose job is null gate=MALFORMED_RUN_COMPLETION
+[info] CrossrefDemoAdversarialSpec:
+[info] - OBSERVED: the expected file is byte-identical to the C2 record (SHA-256 asserted first)
+[info] - OBSERVED: the input is the tracked part-01 file the expected values were derived from
+[info] - OBSERVED: both runs (R=1, R=2) end with a clean exit 0, SUCCEEDED and published
+[info] - OBSERVED: every named output equals the expected multiset after <RUN_ID> substitution
+[info] - OBSERVED: no output directory exists beyond the expected names; empty outputs have no part
+[info] - OBSERVED: counters follow the 23 OQ-C2-4 rule (0 only by absence; non-zero exact)
+[info] - OBSERVED: R=1 and R=2 give equal output multisets with the run ID masked
+[info] - OBSERVED: manifest and completion carry crossref-slice-v1 and the label, never the batch ID
+ADVERSARIAL-MEASURE pairs-bound outcome=BOUND_EXCEEDED detail=the pair budget 1124251 passes maxPairsTotal 1000000, so J08 was not submitted physicalPairFiles=0 physicalPairLines=0 budget=Some(1124251)
+ADVERSARIAL-MEASURE upstream cand-p2 dblp=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/cand-p2-dblp-7732f496-dfd5-4099-a162-8050474acffa/runs/snapshot=adv-cand-dblp/run=run-490ae95829333a3b01d80e195938018c source=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/cand-p2-openalex-b4c1fcf9-b01b-48c7-af23-225131156ee0/runs/snapshot=adv-cand-openalex/run=run-a224f0787dcae7662c6ca8996b328c7c identifier=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/cand-p2-identifier-32caa5a5-b035-4cd7-9d25-1ce5a257eae9/identifier-runs/snapshot=adv-cand-dblp__adv-cand-openalex/run=run-1173fda0b3b7e697fe2e1f53f6fd5c5b
+[info] SourcePublicationAdversarialSpec:
+[info] - the baseline run is published and holds one reject
+[info] - incomplete publication: a missing _SUCCESS, a missing or an extra part file are refused
+[info] - a staged-only or a revoked completion is never read: MISSING_RUN_COMPLETION
+[info] - source-run-completion tampered field by field is refused with the right reason
+[info] - RR3, a documented limit: a consistent tamper of inputRecords and acceptedRecords passes
+[info] - job-completion tampered field by field is refused; output bytes stay bound
+[info] - rule 6: a job completion naming two inputs is refused even with a matching completion hash
+[info] - rule 7: rejects lines counted from hashed bytes must equal rejectedRecords
+[info] - open() refuses SourceNormalizeJob with SOURCE_GATE_REQUIRED, even for a published run
+[info] - openSource refuses a wrong source with no read, a wrong run ID and a wrong snapshot
+[info] - openSource refuses CROSSREF on an OPENALEX run as WRONG_SOURCE, after the read
+[info] - openSource refuses every source but OPENALEX and CROSSREF with no read
+[info] - cross-protocol: openPairs refuses a source run and openSource refuses a DBLP run
+ADVERSARIAL-MEASURE process mode=succeed termination=CLEAN_EXIT exit=Some(0) recorded=0 survivors=0 elapsed=7473ms outcome=SUCCEEDED kill.states=
+ADVERSARIAL-MEASURE f6 case=gate-after-commit placed=Vector(moved DblpExtractJob/output/job-completion.json) removed=Vector(restored DblpExtractJob/output/job-completion.json) result=FAILED exit=3 pairsPublished=false detail=the finished run did not pass the gate: COMPLETION_MISMATCH; publication was revoked: run-completion.json was renamed to file:/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/f6-gate-after-commit-5561ba05-0d0a-4fab-8855-b936c5f0a95e/runs/snapshot=adv-synthetic/run=run-cf1c947706b98721ad93d03f8ce21797/_run-completion.json.revoked, and the pair gate now refuses the run runCompletionState=Some(REVOKED) completionFiles=Vector((_run-completion.json.revoked,520,d4b586e73e34b4e78f66de9c6d098e2751ff8a473dd5f2e43f33b33cd4aeb2be)) outputsAtInjection=28 changedOrMissing=List() freshOpenPairs=MISSING_RUN_COMPLETION freshOpenJ08=MISSING_RUN_COMPLETION child.exit=Some(3) child.printedExit=Some(3) child.freshOpenPairs=MISSING_RUN_COMPLETION
+[info] DblpManifestSchemaAdversarialSpec:
+[info] - controls: the unedited run, and a re-rendered manifest with the same meaning, are accepted
+[info] - control: a valid empty files array, on output that holds no file, is not refused for being empty
+[info] - J01 job completion: null, primitive, mixed and incomplete members are refused by open
+[info] - J08 job completion, re-pointed by the run completion: invalid members are refused by openPairs
+[info] - run completion jobs: null, primitive, mixed and incomplete members are refused by openPairs
+ADVERSARIAL-MEASURE pairs-bound outcome=BOUND_EXCEEDED detail=the pair budget 1226 passes maxPairsTotal 1225, so J08 was not submitted physicalPairFiles=0 physicalPairLines=0 budget=Some(1226)
+ADVERSARIAL-MEASURE process mode=refuse termination=CLEAN_EXIT exit=Some(2) recorded=0 survivors=0 elapsed=1963ms outcome=REFUSED kill.states=
+[info] CrossrefObservedAdversarialSpec:
+[info] - OBSERVED: the real-sample run succeeds with 28 accepted lines and no reject
+[info] - OBSERVED: the 12 authorless works have authors [] and no invented mention
+[info] - OBSERVED: every mention's position is its author[] index and its name is D-C2's
+[info] - OBSERVED: the 6 family-only names (L22 positions 0-4, L26 position 0) are the family
+[info] - OBSERVED: L26's only author is 'additional' at position 0 and is not reordered or dropped
+[info] - OBSERVED: L21's issued [[null]] gives no year, with no fallback to created or the DOI
+[info] - OBSERVED: every other year is issued.date-parts[0][0], never a published-* year
+[info] - OBSERVED: L3-L6 keep the issued year 2014 against published-online 2016, tallied 4
+[info] - OBSERVED: date precision is dropped on L23 and L27, keeping only the year
+[info] - OBSERVED: multi-member container-title (L16-L19, L26) takes the series, the first member
+[info] - OBSERVED: the 6 records with no container-title have no venue
+[info] - OBSERVED: every venue is venue-v1 with no type, no external ID and a works pointer
+[info] - OBSERVED: ISBN and ISSN are counted losses: no value reaches any output byte
+[info] - OBSERVED: ISBNs shared by a book (L2) and its chapters (L3-L6) link nothing
+[info] - OBSERVED: the 2 ORCIDs (L27 positions 0 and 2) are MENTION assertions; flags never mapped
+[info] - OBSERVED: affiliation shapes: L27's 22 {name} entries in order, [] elsewhere, no entities
+[info] - OBSERVED: the 4 non-ASCII names (L9 0; L27 1, 3, 21) are NFC and kept byte-exact
+[info] - OBSERVED: titles are raw: L22's &amp;#x2019; and L9's spacing stay verbatim
+[info] - OBSERVED: double spaces (L24, L25) stay raw in the venue name and collapse when folded
+[info] - OBSERVED: equal titles (L1, L7) stay two distinct works
+[info] - OBSERVED: role, sequence and the not-stored fields reach no output as a key or a value
+[info] - OBSERVED: every work has one DOI assertion; doi = sourceRecordId = the DOI as returned
+[info] - OBSERVED: provenance on every record: DOI, run ID, crossref-slice-v1, the label
+ADVERSARIAL-MEASURE process mode=fail termination=CLEAN_EXIT exit=Some(3) recorded=0 survivors=0 elapsed=3789ms outcome=FAILED kill.states=
+[info] SpikeScratchContainmentSpec:
+[info] - a real job leaves its local and staging scratch in hadoop-tmp, in its work directory
+[info] - the attempt material below hadoop-tmp/local is this job's map and two reduce attempts
+[info] - the check reports a work directory that holds no scratch
+[info] - the check reports scratch that belongs to a different job
+[info] - the check reports a different job even when the real ID ends in that job's digits
+[info] - the check rejects staging whose name only ends in this job's ID
+[info] - the check reports scratch reached through a link, as if it had left the work directory
+[info] SpikeRefusalSpec:
+[info] - an existing output directory is refused and left untouched
+[info] - an existing empty output directory is refused
+[info] - a plain file at the output path is refused
+[info] - a dangling symbolic link at the output path is refused
+[info] - runVerified and main refuse an existing output path too
+[info] - running twice on one work directory is refused the second time
+[info] - a work directory in the system temporary directory is refused
+[info] - a sibling that only shares the target directory's name as a prefix is refused
+[info] - a path that leaves the target through .. is refused
+[info] - the target directory itself is refused
+[info] - a relative work directory is refused, even one that names the target
+[info] - a symbolic link inside the target that leaves it is refused
+[info] - a fresh path below a link that leaves the target is refused
+[info] - a dangling symbolic link that points outside the target is refused
+[info] - a dangling symbolic link fails closed: no mapper starts and nothing is written
+[info] - a deadline that is not positive is refused
+[info] - input above the bound is refused before anything is written
+[info] - main refuses a wrong argument count
+ADVERSARIAL-MEASURE pairs-bound outcome=BOUND_EXCEEDED detail=MAX_PAIRS_PER_TASK: work dblp:pt/task with team size 50 passes maxPairsPerTask 1224 physicalPairFiles=0 physicalPairLines=0 budget=Some(1225)
+ADVERSARIAL-MEASURE f6 case=outcome-write placed=Vector(directory at run-outcome.json) removed=Vector(moved the run-outcome.json blocker aside) result=FAILED exit=3 pairsPublished=false detail=run-outcome.json could not be written after the commit: IOException; publication was revoked: run-completion.json was renamed to file:/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/f6-outcome-write-9dda5cb2-7ae3-4ffe-b1a0-87fd5a43b722/runs/snapshot=adv-synthetic/run=run-a37c7199663ad1fab3dbc627f76293d4/_run-completion.json.revoked, and the pair gate now refuses the run; run-outcome.json could not be written: IOException runCompletionState=None completionFiles=Vector((_run-completion.json.revoked,520,9e8ed354ca9a00ff31ac181172f2d485b2915b012fb62f9ea70a2de7717c468a)) outputsAtInjection=28 changedOrMissing=List() freshOpenPairs=MISSING_RUN_COMPLETION freshOpenJ08=MISSING_RUN_COMPLETION child.exit=Some(3) child.printedExit=Some(3) child.freshOpenPairs=MISSING_RUN_COMPLETION
+ADVERSARIAL-MEASURE process mode=bound termination=CLEAN_EXIT exit=Some(4) recorded=0 survivors=0 elapsed=6236ms outcome=BOUND_EXCEEDED kill.states=
+[info] SourceFieldAdversarialSpec:
+[info] - every line gets the expected outcome, reason and fieldPath, by precedence
+[info] - MISSING_KEY counts exactly the lines rejected as MISSING_ID
+[info] - a reject's key is the raw id string when the line parsed and the id is well formed
+[info] - the raw-name fallback takes author.display_name; tallies record the field states
+[info] - an accepted XPAC work is kept, and no blank ID becomes an assertion
+[info] - every provider identifier is kept with its exact raw text and source path
+[info] - unnormalized entity IDs fall back to MENTION or WORK and make no entity or association
+[info] - conflicting DOIs and ORCIDs are all kept, and no winner is chosen
+[info] - byte-identical lines publish once and count DUPLICATE; differing lines are a conflict
+[info] - nothing of a conflicted work is published: no mention, assertion or association
+[info] - shared entities collapse; variants are all published with a VARIANT count and no winner
+[info] - score text is the exact JSON number text, as a string; a null score is null
+[info] - a topic or institution without a usable name keeps its association but has no record
+[info] DblpPairTeamAdversarialSpec:
+[info] - hand counts: teams, solo and zero-author teams, oversize report, mentions and pairs
+[info] - every pair is canonical, distinct, and carries its mentions' positions and its team size
+[info] - authorships: one per mention, in position order, with no identity asserted
+[info] - a giant team beyond the design's maxPairsTotal: BOUND_EXCEEDED and J08 never submitted
+[info] - maxPairsTotal: one pair above refuses J08, exactly at the budget passes
+[info] - maxPairsPerTask: one team above the per-task bound fails J08 with nothing published
+[info] - PairBudget: n(n-1)/2 by hand, exact Long arithmetic, overflow is a breach
+[info] SourceTallyAdversarialSpec:
+[info] - fires: one institution ID twice in one institutions array counts 1, both associations kept
+[info] - fires: one institution ID three times counts 2, with three associations
+[info] - fires: the URL and the bare spelling of one institution normalize to one target
+[info] - fires: one topic ID twice in topics counts 1, both WORK_TOPIC associations kept
+[info] - fires: topics T1, T2, T1, T2, T1 count 3 (n - 1 per target)
+[info] - does not fire: primary_topic equal to topics[0]; both associations kept
+[info] - does not fire: the same institution under two different authorships
+[info] - does not fire: a repeated institution or topic whose ID does not normalize
+[info] - does not fire across works: two works each repeating once count 2, not 3
+ADVERSARIAL-MEASURE process mode=timeout termination=CLEAN_EXIT exit=Some(5) recorded=0 survivors=0 elapsed=3899ms outcome=TIMED_OUT kill.states=KILL_REQUESTED,KILL_ACKNOWLEDGED
+ADVERSARIAL-MEASURE upstream lp-cand dblp=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/lp-cand-dblp-5c2fd5bb-bd4e-4edf-a844-18c5bce4e89e/runs/snapshot=adv-cand-dblp/run=run-3a09e0e23d2ceac8df73b5c3b20a4590 source=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/lp-cand-openalex-8141c183-e9d7-4e28-b4dd-6ece4bef2cc8/runs/snapshot=adv-cand-openalex/run=run-66eabc3e5c856e2ff832a549cff31e4c identifier=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/lp-cand-identifier-27a5d48b-6b59-467c-b066-42f7d46f45db/identifier-runs/snapshot=adv-cand-dblp__adv-cand-openalex/run=run-947c5e461a2a44dd889c0f448a9b8841
+ADVERSARIAL-MEASURE entity-canary atime before=2000-01-01T00:00:00Z afterRuns=2000-01-01T00:00:00Z afterControlRead=2026-11-05T05:58:00.667586774Z
+[info] DblpScratchContainmentAdversarialSpec:
+[info] - the three real jobs succeed and the run directory lies below modules/hadoop/target
+[info] - each job's staging and attempt material is inside the run directory's scratch
+[info] - no job ID of this run appears anywhere in /tmp/hadoop or the shared temporary directories
+[info] - /tmp/hadoop, the shared temporary names and the working directory are unchanged
+[info] IdentifierUpstreamAdversarialSpec:
+[info] - control: committed SUCCEEDED upstreams are read
+[info] - I-G14: a DBLP run whose J01 verified but whose J08 failed is REFUSED
+[info] - I-G14: a REVOCATION_FAILED source run is REFUSED, although openSource still accepts it
+[info] - I-G14: an upstream with no run-outcome.json is REFUSED
+[info] - a tampered DBLP run completion is REFUSED
+[info] - a tampered outcome (SUCCEEDED rewritten as FAILED) is REFUSED, for either role
+[info] - a J01 part changed without its completion is REFUSED
+[info] - an upstream given under the wrong role, RunId or snapshot is REFUSED
+[info] - an invalid upstream set is REFUSED UPSTREAM_SET_INVALID
+[info] - I-G12: an upstream changed after J03 is FAILED UPSTREAM_CHANGED, with no commit
+[info] - I-G12: an upstream withdrawn before staging is FAILED UPSTREAM_CHANGED, with no commit
+[info] - I-G13: an upstream withdrawn after a success makes the public gate refuse UPSTREAM_REFUSED
+[info] - I-G16: an upstream withdrawn right after the commit revokes the identifier run
+[info] - I-G16: with the revoked name occupied the result is REVOCATION_FAILED, still published
+ADVERSARIAL-MEASURE process mode=unconfirmed termination=CLEAN_EXIT exit=Some(6) recorded=0 survivors=0 elapsed=4847ms outcome=TIMED_OUT_KILL_UNCONFIRMED kill.states=KILL_REQUESTED,KILL_UNCONFIRMED
+ADVERSARIAL-MEASURE f6 case=revocation-blocked placed=Vector(moved DblpExtractJob/output/job-completion.json, directory at _run-completion.json.revoked) removed=Vector(restored DblpExtractJob/output/job-completion.json) result=FAILED exit=3 pairsPublished=true detail=the finished run did not pass the gate: COMPLETION_MISMATCH; revocation failed: run-completion.json is still committed, so the pair gate may accept this failed run's pairs runCompletionState=Some(REVOCATION_FAILED) completionFiles=Vector((run-completion.json,520,ff43508230d2dc844480216e3bfe14da34f0a27222c500e2def39b83ac216d7b)) outputsAtInjection=28 changedOrMissing=List() freshOpenPairs=ACCEPTED freshOpenJ08=ACCEPTED child.exit=Some(3) child.printedExit=Some(3) child.freshOpenPairs=ACCEPTED
+ADVERSARIAL-MEASURE f6 case=revocation-blocked freshOpenPairs=ACCEPTED freshOpenJ08=ACCEPTED
+[info] IdentifierIntegrityAdversarialSpec:
+[info] - control: the untampered copies succeed
+[info] - a gated work line that does not decode is FAILED UPSTREAM_DECODE_FAILED
+[info] - drift: a stored normalizedValue that is not the normalizer's result is UPSTREAM_DECODE_FAILED
+[info] - a work under another policy is FAILED UNSUPPORTED_UPSTREAM_POLICY
+[info] - mixed labels, each accepted: one work under v1 among v2 is FAILED UNSUPPORTED_UPSTREAM_POLICY
+[info] - a mention inside a work under another policy is FAILED UNSUPPORTED_UPSTREAM_POLICY
+[info] - an assertion under another policy is FAILED UNSUPPORTED_UPSTREAM_POLICY
+[info] - a work naming another snapshot than the gated one is FAILED UPSTREAM_SOURCE_MISMATCH
+[info] - M1: doi Some(d) with another DOI key is FAILED DBLP_DOI_INCONSISTENT
+[info] - M1: two DOI keys with doi Some(one of them) is FAILED DBLP_DOI_INCONSISTENT
+[info] - M1 is one way: doi None with exactly one DOI key is not a failure, and the key is observed
+[info] - one observation ID with two raw forms of one value is FAILED OBSERVATION_ID_COLLISION
+[info] - one observation ID with two different normalized values is FAILED OBSERVATION_ID_COLLISION
+[info] - a collision is reported before maxGroupValues: with a limit of 1 it is still a collision
+[info] - an identical repeat of one observation is counted IDENTICAL_REPEAT and published once
+[info] - 10 N6: INTEGRITY takes precedence over a bound signal of the same job
+[info] - 10 N6 control: the planted bound signal alone is BOUND_EXCEEDED
+[info] - 10 N6: the classifier puts INTEGRITY first in either signal order
+[info] - the upstream copies are untouched by every identifier run (I-G7)
+ADVERSARIAL-MEASURE split-matrix size=1 splits=9
+[info] DblpEntityAdversarialSpec:
+[info] - allowlisted internal entities resolve in text and attributes; predefined and numeric pass
+[info] - each refused declaration refuses the run before any job
+[info] - a repeated declaration with the same value is not a redefinition
+[info] - table bounds: maxEntityCount and maxEntityValueCodePoints, counted in code points
+[info] - an external DTD named by the DOCTYPE is recorded and never opened
+[info] - an external entity declaration is refused and its target is never read
+[info] - an explicit local declarations file is read; an external declaration in it is refused
+[info] - record level: DOCTYPE, unresolved names and the reference bound are rejects; the run continues
+ADVERSARIAL-MEASURE deadline-includes-submission killAfterRunStart=5022ms killAfterSubmitReturned=1534ms
+ADVERSARIAL-MEASURE blocked-submission elapsed=2037ms interrupted=1 kill=Vector(KILL_UNCONFIRMED)
+ADVERSARIAL-MEASURE split-matrix size=2 splits=9
+ADVERSARIAL-MEASURE watchdog limit=8388608 peak=15378666 overshoot=6990058 kill=Vector(KILL_REQUESTED, KILL_ACKNOWLEDGED) elapsed=1051ms outcome=BOUND_EXCEEDED
+ADVERSARIAL-MEASURE gzip case=control bytes=206 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+[info] IdentifierSyntheticAdversarialSpec:
+[info] - the synthetic run succeeds, is published, and is SYNTHETIC
+[info] - preservation: every eligible upstream value is observed exactly once per location
+[info] - preservation: every ineligible value is counted, in its own namespace counter
+[info] - fixture IDs never normalize, at every origin, and reach no output
+[info] - namespace separation: DOI text under ids-other and mag never joins the doi key
+[info] - groups: exactly the five keys with two or more distinct subjects, members in order
+[info] - H1: several observations of one subject give no group, and stay published in J03
+[info] - conflicts: all three kinds, with the scope scalars and counts of 10 N2
+[info] - a conflict never removes a group: adv.kr and X2 are both a group and a conflict
+[info] - every output line decodes as its C5 record and names no identity or match
+[info] - 10 N4: a shaped DBLP DOI that does not normalize counts NOT_NORMALIZED_DOI
+ADVERSARIAL-MEASURE gzip case=trailing one byte bytes=207 outcome=REFUSED exit=2 refusal=TRAILING_COMPRESSED_BYTES@206 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=trailing eight bytes bytes=214 outcome=REFUSED exit=2 refusal=TRAILING_COMPRESSED_BYTES@206 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=trailing 64 ASCII bytes bytes=270 outcome=REFUSED exit=2 refusal=TRAILING_COMPRESSED_BYTES@206 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=trailing 512 zero bytes bytes=718 outcome=REFUSED exit=2 refusal=TRAILING_COMPRESSED_BYTES@206 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=trailing gzip magic then junk bytes=238 outcome=REFUSED exit=2 refusal=TRAILING_COMPRESSED_BYTES@206 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=member after root bytes=338 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/CONTENT_AFTER_ROOT@429 works=- jobs=0
+ADVERSARIAL-MEASURE j02 bundle bytes 2648
+[info] DblpOutcomeAdversarialSpec:
+[info] - the outcome table and exit codes are exactly those of design section 8
+[info] - REFUSED: maxInputBytes is a bound on the file, refused before any job; equal passes
+[info] - REFUSED: existing output is refused and left byte for byte as it was
+[info] - REFUSED: a missing input and an invalid reducer count are refused before any job
+[info] - FAILED: a failing J01 mapper fails the run and publishes nothing
+[info] - BOUND_EXCEEDED: more distinct values than maxGroupValues in one reducer group
+[info] - TIMED_OUT: past the deadline the kill is requested, then acknowledged
+[info] - TIMED_OUT_KILL_UNCONFIRMED: no acknowledgement within killGrace
+[info] - the deadline clock includes submission: a slow submission plus a short job times out
+[info] - a submission that never returns is bounded by the deadline and reported unconfirmed
+[info] - the watchdog records the peak and the overshoot it actually saw, and ends the run
+[info] - a run under its work-directory limit records a positive peak and zero overshoot
+[info] - no in-process result of this suite ever claims KILL_CONFIRMED
+ADVERSARIAL-MEASURE f6 case=no-fault placed=Vector() removed=Vector() result=SUCCEEDED exit=0 pairsPublished=true detail= runCompletionState=Some(COMMITTED) completionFiles=Vector((run-completion.json,520,43ccd0c9f984cea76469ec3dc1dab3046342c2bf17cea9f15f231f2104dd3100)) outputsAtInjection=28 changedOrMissing=List() freshOpenPairs=ACCEPTED freshOpenJ08=ACCEPTED child.exit=Some(0) child.printedExit=Some(0) child.freshOpenPairs=ACCEPTED
+[info] DblpPostCommitFailureAdversarialSpec:
+[info] - measured only: which artifacts a fresh openPairs re-verifies, on copies of a finished run
+[info] - case 1: a transient gate failure after the commit leaves no acceptable pairs once removed
+[info] - case 2: an exception writing run-outcome.json after the commit does not leak or publish
+[info] - case 3: a revocation that cannot happen is reported as such, and nothing claims rejection
+[info] - case 4: control: the same machinery with no fault succeeds and its pairs are accepted
+ADVERSARIAL-MEASURE split-matrix size=17 splits=9
+ADVERSARIAL-MEASURE gzip case=two members bytes=286 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE j02-demo counters ((ScholarChainIngest,ACCEPTED),5) ((ScholarChainIngest,DUPLICATE),0) ((ScholarChainIngest,INPUT),5) ((ScholarChainOpenAlex,ASSERTIONS_DOI),10) ((ScholarChainOpenAlex,ASSERTIONS_MAG),4) ((ScholarChainOpenAlex,ASSERTIONS_OPENALEX_AUTHOR),16) ((ScholarChainOpenAlex,ASSERTIONS_OPENALEX_INSTITUTION),20) ((ScholarChainOpenAlex,ASSERTIONS_OPENALEX_TOPIC),20) ((ScholarChainOpenAlex,ASSERTIONS_OPENALEX_WORK),10) ((ScholarChainOpenAlex,ASSERTIONS_ORCID),32) ((ScholarChainOpenAlex,ASSERTIONS_ROR),20) ((ScholarChainOpenAlex,ASSOCIATIONS_MENTION_INSTITUTION),20) ((ScholarChainOpenAlex,ASSOCIATIONS_WORK_PRIMARY_TOPIC),5) ((ScholarChainOpenAlex,ASSOCIATIONS_WORK_TOPIC),15) ((ScholarChainOpenAlex,DOI_POPULATED),5) ((ScholarChainOpenAlex,MENTIONS),19) ((ScholarChainOpenAlex,PUBLISHED_ASSERTIONS),132) ((ScholarChainOpenAlex,PUBLISHED_ASSOCIATIONS),40) ((ScholarChainOpenAlex,PUBLISHED_INSTITUTIONS),6) ((ScholarChainOpenAlex,PUBLISHED_MENTIONS),19) ((ScholarChainOpenAlex,PUBLISHED_TOPICS),14) ((ScholarChainOpenAlex,PUBLISHED_WORKS),5) ((Shuffle,Errors BAD_ID),0) ((Shuffle,Errors CONNECTION),0) ((Shuffle,Errors IO_ERROR),0) ((Shuffle,Errors WRONG_LENGTH),0) ((Shuffle,Errors WRONG_MAP),0) ((Shuffle,Errors WRONG_REDUCE),0) ((org.apache.hadoop.mapreduce.FileSystemCounter,FILE_BYTES_READ),341171) ((org.apache.hadoop.mapreduce.FileSystemCounter,FILE_BYTES_WRITTEN),2483744) ((org.apache.hadoop.mapreduce.FileSystemCounter,FILE_LARGE_READ_OPS),0) ((org.apache.hadoop.mapreduce.FileSystemCounter,FILE_READ_OPS),0) ((org.apache.hadoop.mapreduce.FileSystemCounter,FILE_WRITE_OPS),0) ((org.apache.hadoop.mapreduce.TaskCounter,COMBINE_INPUT_RECORDS),0) ((org.apache.hadoop.mapreduce.TaskCounter,COMBINE_OUTPUT_RECORDS),0) ((org.apache.hadoop.mapreduce.TaskCounter,COMMITTED_HEAP_BYTES),471859200) ((org.apache.hadoop.mapreduce.TaskCounter,FAILED_SHUFFLE),0) ((org.apache.hadoop.mapreduce.TaskCounter,GC_TIME_MILLIS),14) ((org.apache.hadoop.mapreduce.TaskCounter,MAP_INPUT_RECORDS),5) ((org.apache.hadoop.mapreduce.TaskCounter,MAP_OUTPUT_BYTES),137362) ((org.apache.hadoop.mapreduce.TaskCounter,MAP_OUTPUT_MATERIALIZED_BYTES),11865) ((org.apache.hadoop.mapreduce.TaskCounter,MAP_OUTPUT_RECORDS),35) ((org.apache.hadoop.mapreduce.TaskCounter,MERGED_MAP_OUTPUTS),2) ((org.apache.hadoop.mapreduce.TaskCounter,REDUCE_INPUT_GROUPS),34) ((org.apache.hadoop.mapreduce.TaskCounter,REDUCE_INPUT_RECORDS),35) ((org.apache.hadoop.mapreduce.TaskCounter,REDUCE_OUTPUT_RECORDS),0) ((org.apache.hadoop.mapreduce.TaskCounter,REDUCE_SHUFFLE_BYTES),11865) ((org.apache.hadoop.mapreduce.TaskCounter,SHUFFLED_MAPS),2) ((org.apache.hadoop.mapreduce.TaskCounter,SPILLED_RECORDS),70) ((org.apache.hadoop.mapreduce.TaskCounter,SPLIT_RAW_BYTES),164) ((org.apache.hadoop.mapreduce.lib.input.FileInputFormatCounter,BYTES_READ),31741) ((org.apache.hadoop.mapreduce.lib.output.FileOutputFormatCounter,BYTES_WRITTEN),0)
+ADVERSARIAL-MEASURE split-matrix size=64 splits=9
+ADVERSARIAL-MEASURE gzip case=whitespace member bytes=229 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE j02 conflict group bytes 5176
+ADVERSARIAL-MEASURE upstream cand-ladder dblp=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/cand-ladder-dblp-082ec6bb-876d-4486-b098-6a5e0631af7c/runs/snapshot=adv-cand-dblp/run=run-cde4d5c214e362b13f3d1c8c0ace7734 source=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/cand-ladder-openalex-6a78766e-ebca-4fdb-98c8-02746d8f6904/runs/snapshot=adv-cand-openalex/run=run-23e399df7b6bf3e6cb8a00f6f502e48c identifier=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/cand-ladder-identifier-fde2780c-b95e-4457-a8ad-85ce81c0de5e/identifier-runs/snapshot=adv-cand-dblp__adv-cand-openalex/run=run-676a09d8108f782f202c969b244a128c
+ADVERSARIAL-MEASURE gzip case=empty member bytes=226 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE process mode=stubborn termination=CLEAN_EXIT exit=Some(5) recorded=0 survivors=0 elapsed=23474ms outcome=TIMED_OUT kill.states=KILL_REQUESTED,KILL_ACKNOWLEDGED heartbeat.atDriverReturn=184 heartbeat.later=199
+ADVERSARIAL-MEASURE gzip case=trailer removed bytes=198 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DOCUMENT_TRUNCATED@429 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=last byte removed bytes=205 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DOCUMENT_TRUNCATED@429 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=cut in half bytes=103 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DOCUMENT_TRUNCATED@70 works=- jobs=0
+ADVERSARIAL-MEASURE split-matrix size=100 splits=8
+ADVERSARIAL-MEASURE gzip case=header only bytes=10 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DOCUMENT_TRUNCATED@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=crc corrupted bytes=206 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DOCUMENT_TRUNCATED@429 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=isize corrupted bytes=206 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DOCUMENT_TRUNCATED@429 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.gz bytes=429 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.bz2 bytes=429 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.deflate bytes=429 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.lz4 bytes=429 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.snappy bytes=429 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.zst bytes=429 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=gzip bytes named input.xml bytes=206 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/NO_ROOT@0 works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=plain named input.xml.xz bytes=429 outcome=REFUSED exit=2 refusal=UNSUPPORTED_COMPRESSION@0 works=- jobs=0
+[info] CrossrefRunAdversarialSpec:
+[info] - DEFENSIVE: a mixed CROSSREF batch succeeds and every line has exactly one outcome
+[info] - DEFENSIVE: each reject has its reason at its offset, the label, the run and the DOI key
+[info] - DEFENSIVE: every Crossref reject has excerpt "" and counts REJECT_EXCERPT_SUPPRESSED
+[info] - DEFENSIVE: the not-requested sentinel is in no byte of the run, rejects included
+[info] - DEFENSIVE: counters are the 42-name catalog only, and a 0 counter is absent (23 OQ-C2-4)
+[info] - DEFENSIVE: field tallies are catalog names with positive counts
+[info] - DEFENSIVE: provenance on every record: DOI, run ID, crossref-slice-v1, label, no batch ID
+[info] - DEFENSIVE: the CROSSREF outputs are the OPENALEX set plus venues; three stay empty
+[info] - DEFENSIVE: gate matrix: a CROSSREF run opens as CROSSREF only
+[info] - DEFENSIVE: gate matrix: an OPENALEX run opened as CROSSREF is WRONG_SOURCE after the read
+[info] - DEFENSIVE: gate matrix: every other source is WRONG_SOURCE with no read
+[info] - DEFENSIVE: a case-only DOI collision publishes nothing of that work and counts CONFLICT
+[info] - DEFENSIVE: byte-equal bundles publish one work and count DUPLICATE once; venues none
+[info] - DEFENSIVE: one venue ID with two distinct lines publishes both and counts VENUE_VARIANT
+[info] - DEFENSIVE: framing under CROSSREF: each line gets the first failing line-level reason
+[info] - DEFENSIVE: framing under CROSSREF: byteLength and sha256 cover every byte; excerpt is ""
+[info] - DEFENSIVE: every split size frames each Crossref line once and publishes the same bytes
+[info] - DEFENSIVE: CROSSREF over the OpenAlex sample rejects all 5 lines as MISSING_ID, no excerpt
+[info] - DEFENSIVE: OPENALEX over the Crossref sample rejects all 28 lines as MISSING_ID
+[info] - DEFENSIVE: CROSSREF with the batch ID or a malformed label is REFUSED before any write
+[info] - DEFENSIVE: every source but OPENALEX and CROSSREF is REFUSED as UNSUPPORTED_SOURCE
+[info] - DEFENSIVE: the counter catalog is exactly the 42 names of 16 §5, in two groups
+[info] - DEFENSIVE: the tally catalog is exactly the 106 names of 16 §5, each at most 64 characters
+[info] - DEFENSIVE: the C2 expected file lists the same 42 counters and 106 tallies
+ADVERSARIAL-MEASURE process mode=hang termination=TERMINATED_AFTER_TERM exit=Some(143) recorded=0 survivors=0 elapsed=3036ms 
+[info] SourceDemoAdversarialSpec:
+[info] - the sample is the tracked input the expected file was computed from
+[info] - LocalSourceRunner ends with a clean exit 0 and a published source run
+[info] - every expected counter has its exact value; any other counter of the two groups is 0
+[info] - every output has the expected line count
+[info] - the field-tally totals are exactly the expected nonzero set
+[info] - every identifier is preserved: the published assertions are exactly the expected ones
+[info] - the published associations are exactly the expected ones, score text exact
+[info] - works and mentions carry the expected IDs, DOIs, names and empty source author IDs
+[info] - institution and topic records are the expected distinct provider IDs, with pointers
+[info] - the committed source-run-completion names the run and counts the sample
+[info] - the synthetic OpenAlex fixture is rejected line by line as INVALID_ANCHOR at id
+ADVERSARIAL-MEASURE gzip case=gzip named input.xml.GZ bytes=206 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE split-matrix size=257 splits=6
+[info] SourceBoundsAdversarialSpec:
+[info] - maxJsonDepth: depth at the limit is accepted, one past is JSON_TOO_DEEP; strings do not count
+[info] - maxAuthorsPerWork: at the limit accepted, one past TOO_MANY_AUTHORS
+[info] - maxArrayMembers: each counted array at the limit is accepted, one past is rejected
+[info] - maxAssertionsPerWork counts string values at ID paths before any derive
+[info] - maxAssociationsPerWork counts institution members, topic members and primary_topic
+[info] - pre-count bounds come before the field visit, in their listed order
+[info] - maxBundleBytes: a bundle of exactly the limit is accepted, one byte less is BUNDLE_TOO_LARGE
+[info] - maxGroupValues: a W group at the limit publishes a conflict; one past is BOUND_EXCEEDED
+[info] - maxGroupValues also bounds an institution group with variants
+[info] - maxGroupBytes: distinct bytes at the limit pass; one byte less is BOUND_EXCEEDED MAX_GROUP_BYTES
+[info] - maxRecords: at the limit runs; one past is REFUSED RECORD_LIMIT_EXCEEDED before any job
+[info] - maxSplits: at the limit runs; one past is REFUSED SPLIT_LIMIT_EXCEEDED
+[info] - maxInputBytes: an input of exactly the limit runs; one byte more is REFUSED
+[info] - maxDecompressedBytes: a .gz stream of exactly the limit runs; one byte more is REFUSED
+[info] - deadline: a run past its deadline times out and commits nothing
+[info] - maxWorkDirBytes: a run whose directory cannot hold its output is BOUND_EXCEEDED, not committed
+ADVERSARIAL-MEASURE process mode=ignore-term termination=TERMINATED_AFTER_KILL exit=Some(137) recorded=0 survivors=0 elapsed=5029ms 
+ADVERSARIAL-MEASURE path case=input with a space exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+ADVERSARIAL-MEASURE gzip case=padded, design bounds bytes=241 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE j02 G1 peak 717244 final total 12834
+ADVERSARIAL-MEASURE path case=input with a comma exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+ADVERSARIAL-MEASURE j03 bounds at limit inputBytes=32543 records=17 longestLine=1371 largestObservation=772
+ADVERSARIAL-MEASURE split-matrix size=1000 splits=2
+ADVERSARIAL-MEASURE path case=run root with a space exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+ADVERSARIAL-MEASURE path case=run root with a comma exit=Some(2) cwdEntries=Vector() outcome=REFUSED
+[info] DblpProcessAdversarialSpec:
+[info] - a parent observes each outcome's exit code from a real child JVM
+[info] - KILL_CONFIRMED comes only from the parent's observed exit, after tasks outlived the driver
+[info] - the process limit: SIGTERM ends a plain hang, SIGKILL ends a child that blocks SIGTERM
+[info] - a process that cannot be seen to end gives TERMINATION_UNCONFIRMED and KILL_UNCONFIRMED
+[info] - a space or a comma in a run path: run or refused, and nothing outside the run directory
+[info] - an exit with no kill request adds no kill state
+ADVERSARIAL-MEASURE gzip case=input bound equal, design stream bound bytes=241 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE split-matrix size=277 splits=6
+ADVERSARIAL-MEASURE gzip case=design input bound, stream bound equal bytes=241 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+[info] DblpFieldRulesAdversarialSpec:
+[info] - run A succeeds with every record accepted and the R3 partition holding
+[info] - R2: rawName is exact, normalizedName is the folded rawName with its digits, no suffix
+[info] - R3: each work outcome, with deduplication across wrappers and letter case
+[info] - Unicode and confusables stay distinct; only NFC and lower-casing apply
+[info] - provenance: job name, one SourceRef by key, run ID and dblp-slice-v2; venues use the pointer
+[info] - run B: each field rule gives its reject, found by its own record's excerpt
+[info] - run B: accepted shapes keep their values, and the unmapped counters count what was dropped
+[info] - duplicate keys: equal content is one work and a DUPLICATE; differing content is a conflict only
+ADVERSARIAL-MEASURE split-matrix size=278 splits=6
+ADVERSARIAL-MEASURE gzip case=design input bound, stream bound plus one bytes=241 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+[info] IdentifierBoundsAdversarialSpec:
+[info] - baseline: the run succeeds with 19 observations of 17 works
+[info] - J03 inputs are exactly the consumed J01 works and mentions, so maxInputBytes is their sum
+[info] - skew: a group past maxGroupObservations is oversize and complete through its pointer
+[info] - skew: a conflict past maxGroupObservations is oversize, keeps its counts, and resolves
+[info] - maxGroupObservations: the same 12 observations are inline at a limit of 12, oversize at 11
+[info] - every bound exactly at its limit: the run succeeds with nothing rejected
+[info] - maxInputBytes one past its limit is REFUSED INPUT_LIMIT_EXCEEDED before any job
+[info] - maxInputRecords one past its limit is REFUSED RECORD_LIMIT_EXCEEDED before any job
+[info] - maxRecordBytes one past its limit is REFUSED UPSTREAM_LINE_TOO_LARGE before any job
+[info] - maxObservationsPerRecord one past: the record is one TOO_MANY_OBSERVATIONS reject
+[info] - maxGroupBytes one past its limit is BOUND_EXCEEDED with nothing published
+[info] - maxWorkDirBytes: a breach before the commit is BOUND_EXCEEDED, staged and not committed
+[info] - deadline: a job past its deadline is TIMED_OUT, with nothing committed
+[info] - invalid parameters are REFUSED before any write
+[info] - EMITTED_PAIR is 0: no candidate pair is expanded, even in a 12-subject group
+[info] CandidateConfigAdversarialSpec:
+[info] - D4: matching.blockingMaxBlockSize absent is REFUSED CONFIG_REFUSED before any write
+[info] - D4: matching.blockingMaxBlockSize = 0 is REFUSED before any write
+[info] - D4: matching.blockingMaxBlockSize one past its range (1000001) is REFUSED, and the value is not echoed
+[info] - D4: matching.blockingMaxBlockSize not an integer is REFUSED before any write
+[info] - D4: matching.blockingMaxCandidatesPerMention absent is REFUSED CONFIG_REFUSED before any write
+[info] - D4: matching.blockingMaxCandidatesPerMention = 0 is REFUSED before any write
+[info] - D4: matching.blockingMaxCandidatesPerMention one past its range (100001) is REFUSED, and the value is not echoed
+[info] - D4: matching.blockingMaxCandidatesPerMention not an integer is REFUSED before any write
+[info] - D4: matching.blockingMaxContextKeysPerMention absent is REFUSED CONFIG_REFUSED before any write
+[info] - D4: matching.blockingMaxContextKeysPerMention = 0 is REFUSED before any write
+[info] - D4: matching.blockingMaxContextKeysPerMention one past its range (10001) is REFUSED, and the value is not echoed
+[info] - D4: matching.blockingMaxContextKeysPerMention not an integer is REFUSED before any write
+[info] - D4: a Hadoop file without storage.rawBucket is REFUSED before any write
+[info] - D4: a missing configuration file is REFUSED before any write
+[info] - D4: every field at the end of its range loads, and the run succeeds
+[info] - D4: the eight values are recorded in the manifest AND the completion, and agree
+ADVERSARIAL-MEASURE split-matrix size=279 splits=6
+ADVERSARIAL-MEASURE gzip case=input bound equal, stream bound equal bytes=241 outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3
+ADVERSARIAL-MEASURE gzip case=input bound minus one bytes=241 outcome=REFUSED exit=2 refusal=none works=- jobs=0
+ADVERSARIAL-MEASURE gzip case=stream bound minus one bytes=241 outcome=REFUSED exit=2 refusal=FRAMING_FAILED/DECOMPRESSED_LIMIT_EXCEEDED@20368 works=- jobs=0
+[info] SpikeFailurePathSpec:
+[info] - a throwing mapper fails the job, and the failure does not verify
+[info] - runVerified throws for a throwing mapper
+[info] - wrong values with right record counts produce mismatches
+[info] - runVerified throws for wrong values, reporting the same mismatches
+[info] - a lost key produces mismatches and makes runVerified throw
+[info] - the correct mapper on a different input does not verify
+[info] - output above the bound is a failing outcome and is not read
+[info] - a hanging mapper hits a short deadline and the result does not verify
+[info] - a mapper that ignores interruption still ends in a bounded, failing outcome
+[info] - the unmutated outcome verifies, so each mutation below is the only change
+[info] - verify detects every mutation of the output files
+[info] - verify detects every mutation of the job status
+[info] - verify detects every counter moved up, moved down, zeroed or removed
+[info] - verify detects a whole counter group going missing
+[info] - a mismatch names both the expected and the observed value
+ADVERSARIAL-MEASURE gzip-diagnose case=trailing one byte outcome=REFUSED exit=2 refusal=TRAILING_COMPRESSED_BYTES@206 works=- jobs=0 task=no task-side exception recorded
+ADVERSARIAL-MEASURE split-matrix size=1771 splits=1
+ADVERSARIAL-MEASURE gzip-diagnose case=two members outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3 task=no task-side exception recorded
+ADVERSARIAL-MEASURE j02 G10 physical files after task failure: 0
+[info] SourceWithdrawalAdversarialSpec:
+[info] - G1: SUCCEEDED means committed, gate passes, and the outcome text is counted
+[info] - G3: a gate refusal after the commit is FAILED and REVOKED; the revoked bytes are the committed ones
+[info] - G3: an exception thrown after the commit is FAILED and REVOKED
+[info] - G3: an outcome file that cannot be written after the commit is FAILED and REVOKED
+[info] - G3: a work-directory breach after the commit is BOUND_EXCEEDED and REVOKED
+[info] - G4: when revocation is impossible the result is REVOCATION_FAILED, published, exit 3, and true
+[info] - G5 and G7: a breach before the commit keeps the staged file, commits nothing, and the gate refuses
+[info] - G6: a valid foreign completion at the final name is reported with the gate's answer, accepted
+[info] - G6: an invalid foreign completion at the final name is reported, and the gate refuses
+[info] - G8: a throwing JobControl method never escapes run; the run is FAILED and not committed
+[info] - G10: partial physical files of a failed J02 task are refused by every gate
+[info] - G2: a refused run writes no staged or final completion
+ADVERSARIAL-MEASURE publication case=missing _SUCCESS gate=Left(MISSING_SUCCESS)
+ADVERSARIAL-MEASURE publication case=missing manifest gate=Left(MISSING_MANIFEST)
+ADVERSARIAL-MEASURE publication case=malformed manifest gate=Left(MALFORMED_MANIFEST)
+ADVERSARIAL-MEASURE publication case=truncated part gate=Left(WRONG_SIZE)
+ADVERSARIAL-MEASURE publication case=same-size change gate=Left(WRONG_HASH)
+ADVERSARIAL-MEASURE publication case=listed part missing gate=Left(MISSING_FILE)
+ADVERSARIAL-MEASURE publication case=extra part gate=Left(UNLISTED_FILE)
+ADVERSARIAL-MEASURE publication case=leftover attempt part gate=Left(UNLISTED_FILE)
+ADVERSARIAL-MEASURE publication case=wrong run ID gate=Left(WRONG_RUN_ID)
+ADVERSARIAL-MEASURE publication case=wrong snapshot gate=Left(WRONG_SNAPSHOT)
+ADVERSARIAL-MEASURE publication case=another job's output gate=Left(WRONG_JOB)
+ADVERSARIAL-MEASURE publication case=another run's manifest gate=Left(WRONG_RUN_ID)
+ADVERSARIAL-MEASURE publication case=hidden non-crc file gate=Left(UNLISTED_FILE)
+ADVERSARIAL-MEASURE split-matrix size=1772 splits=1
+ADVERSARIAL-MEASURE publication pairs case=pair files and _SUCCESS, no run completion gate=Left(MISSING_RUN_COMPLETION)
+ADVERSARIAL-MEASURE publication pairs case=run completion only under a temporary name gate=Left(MISSING_RUN_COMPLETION)
+ADVERSARIAL-MEASURE publication pairs case=malformed run completion gate=Left(MALFORMED_RUN_COMPLETION)
+ADVERSARIAL-MEASURE publication pairs case=another run's completion gate=Left(WRONG_RUN_ID)
+ADVERSARIAL-MEASURE publication pairs case=J08 changed with a matching job completion gate=Left(COMPLETION_MISMATCH)
+ADVERSARIAL-MEASURE publication pairs case=J08 part changed gate=Left(WRONG_SIZE)
+ADVERSARIAL-MEASURE publication pairs case=J08 _SUCCESS missing gate=Left(MISSING_SUCCESS)
+ADVERSARIAL-MEASURE publication pairs case=asked for another run ID gate=Left(WRONG_RUN_ID)
+ADVERSARIAL-MEASURE gzip-diagnose case=empty member outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3 task=no task-side exception recorded
+ADVERSARIAL-MEASURE publication f1 case=run completion absent j08Problems=Vector() open=Left(MISSING_RUN_COMPLETION) openPairs=Left(MISSING_RUN_COMPLETION)
+ADVERSARIAL-MEASURE publication f1 case=run completion names another J08 completion j08Problems=Vector() open=Left(COMPLETION_MISMATCH) openPairs=Left(COMPLETION_MISMATCH)
+ADVERSARIAL-MEASURE publication f1 case=run completion does not list J08 j08Problems=Vector() open=Left(COMPLETION_MISMATCH) openPairs=Left(COMPLETION_MISMATCH)
+ADVERSARIAL-MEASURE publication f1 case=J08 output outside a run open=Left(NOT_IN_RUN_LAYOUT)
+ADVERSARIAL-MEASURE split-matrix size=1073741824 splits=1
+[info] DblpFramingAdversarialSpec:
+[info] - a document cut inside any construct is refused as DOCUMENT_TRUNCATED, before any job
+[info] - input that never opens a root is refused as NO_ROOT
+[info] - non-whitespace content directly in the root is refused as TOP_LEVEL_TEXT
+[info] - an element or text after the root closes is refused as CONTENT_AFTER_ROOT
+[info] - XML white space between and after records is accepted
+[info] - a malformed record is a counted MALFORMED_XML reject at its own offset; the run continues
+[info] - look-alike record tags in comments, CDATA, PIs, quoted attributes and the DOCTYPE are not records
+[info] - unknown top-level elements are counted UNKNOWN_TOP_LEVEL_ELEMENT rejects with their tags
+[info] - every R1 unsupported record type is rejected and counted under its own tag
+[info] - depth: maxXmlDepth open elements pass, one more refuses the run; self-closing is never open
+[info] - oversize: above maxRecordBytes with a proven close is a reject; past the span refuses the run
+[info] - a prolog above maxPrologBytes refuses the run
+[info] - records near and across split boundaries are each framed exactly once, over a split-size matrix
+ADVERSARIAL-MEASURE gzip-diagnose case=padded single member outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3 task=no task-side exception recorded
+ADVERSARIAL-MEASURE publication f1 real outcome=FAILED detail=the run stopped on IOException; a run-completion.json that this run did not commit is present, and the pair gate refuses it j08Problems=Vector() open=Left(READ_FAILED) openPairs=Left(READ_FAILED)
+[info] IndependentJobSpec:
+[info] - the job succeeds in the local runner with 2 reduce tasks
+[info] - the counters match the hand derivation
+[info] - the output files match the hand derivation byte for byte
+[info] - everything the job wrote is below a fresh directory in modules/hadoop/target
+[info] - the job left nothing in the shared temporary directories or the working directory
+[info] DblpRepeatabilityAdversarialSpec:
+[info] - the reference run has every output class non-empty, so equality below is not vacuous
+[info] - same RunId, new directory: byte-identical part files
+[info] - split size: equal line multisets on every output
+[info] - reducer count 1 and 4 against 2: equal line multisets on every output
+[info] - a new RunId: equal after masking only the run ID
+[info] - the same document gzipped: equal record lines, rejects differing only in offset basis
+ADVERSARIAL-MEASURE publication failed-run detail=EMITTED_PAIR 3 is not the pair budget 4 physicalPairLines=4 success=true j08Gate=Left(MISSING_RUN_COMPLETION) pairsGate=Left(MISSING_RUN_COMPLETION)
+[info] DblpTrackedInputsAdversarialSpec:
+[info] - real sample: design section 13 row and this test's own counts
+[info] - fixture: design section 13 row and this test's own counts
+[info] - the fixture through the local harness: a supervised child exits 0 with a clean exit
+ADVERSARIAL-MEASURE gzip-diagnose case=gzip named .GZ outcome=SUCCEEDED exit=0 refusal=none works=2 jobs=3 task=no task-side exception recorded
+[info] DblpGzipAdversarialSpec:
+[info] - a complete gzip member is one split with DECOMPRESSED_STREAM offsets
+[info] - trailing bytes after a complete gzip member do not pass unnoticed
+[info] - a second gzip member holding content after the root is not skipped
+[info] - concatenated members are read as one stream or refused, never cut short silently
+[info] - a truncated or corrupt gzip stream is DOCUMENT_TRUNCATED
+[info] - a .gz name on plain bytes, and any other codec suffix, is UNSUPPORTED_COMPRESSION
+[info] - measured only: gzip bytes under a plain name, and other suffixes
+[info] - maxInputBytes applies to the compressed file, maxDecompressedBytes to the stream
+[info] - measured only: the J01 reader's own exceptions for the gzip edge cases
+[info] HadoopTestWiringSpec:
+[info] - this source file exists in tests/adversarial/hadoop and declares this class
+[info] - this class was loaded from the hadoop project's Test output
+[info] - this class shares its Test output with the module's own spike classes
+[info] - the compiled TASTy of every class here names a source under tests/adversarial/hadoop
+[info] - every source file in this tree has a compiled class beside the others
+[info] - the sources are discovered once: this package has no copy under modules/hadoop/src
+[info] - no adversarial class reaches the hadoop project's main output
+[info] - the target derived here equals the one the spike derives
+[info] IdentifierDeterminismAdversarialSpec:
+[info] - C1: the same upstreams and RunId give byte-identical parts and completions
+[info] - C2: a tiny split size gives byte-identical part files
+[info] - C3: reducer counts 1, 2 and 4 give the same multiset of lines in every output
+[info] - C5: the upstreams given in either order give byte-identical output
+[info] - C6: a DBLP upstream laid out by another reducer count gives the same J03 and J04 lines
+[info] - no record output holds a path, a host name or a clock value
+ADVERSARIAL-MEASURE types-raw run=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/types-raw-eb93944f-0695-401e-85f2-d92cb542b815/runs/snapshot=adv-dblp-raw-subset/run=run-32036899c35de37f52f03af93d4b2035 works=32 pairs=239
+ADVERSARIAL-MEASURE publication failed-run detail=CoauthorPairExpansionJob ended in state FAILED physicalPairLines=4 success=true j08Gate=Left(MISSING_RUN_COMPLETION) pairsGate=Left(MISSING_RUN_COMPLETION)
+ADVERSARIAL-MEASURE ext1 margin=64 limit=4194304 beforeFill=16914 filler=4177326 afterFill=4194240 settleAttempts=1 finalTotal=4199879 finalTotalWithoutRunOutcome=4195320 writtenAfterFill=Vector(CoauthorPairExpansionJob/output/job-completion.json=560, _run-completion.json.tmp=520, run-outcome.json=4559) peak=4195320 overshoot=1016 outcome=BOUND_EXCEEDED exit=4 detail=the work directory passed maxWorkDirBytes 4194304 before the commit, at 4195320 bytes; the run completion was not committed and stays staged at file:/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/ext1-breach-d7015274-cdae-43de-9807-fbc0c7676412/runs/snapshot=adv-synthetic/run=run-09ab67734d150d1d78f45a02f8021a50/_run-completion.json.tmp pairsPublished=false problem=None
+[info] SourceLineAdversarialSpec:
+[info] - the batch run succeeds and every line has exactly one outcome
+[info] - each line gets the reason of the first failing line-level rule, at its offset
+[info] - an over-length line is framed in full: byteLength and sha256 cover every byte
+[info] - a CR before the LF is in the line's length and hash; reject records name the run
+[info] - a final line without LF is a record and counts NO_FINAL_NEWLINE once
+[info] - the completion's rejectedRecords equals the rejects lines, and INPUT the plan
+[info] - a reject excerpt is bounded by maxRejectExcerptBytes
+[info] - an empty input is REFUSED as EMPTY_INPUT before any job, with no completion
+[info] - a .gz input that yields 0 bytes is REFUSED as EMPTY_INPUT
+[info] - an input of one LF is one empty line, a BLANK_LINE reject; a trailing LF adds none
+[info] - a missing input and an unsupported source are REFUSED, and nothing is written
+[info] - every source but OPENALEX and CROSSREF is REFUSED as UNSUPPORTED_SOURCE, writing nothing
+[info] - every split size frames each line exactly once and publishes the same bytes
+ADVERSARIAL-MEASURE types-raw differences=0
+[info] DblpPublicationAdversarialSpec:
+[info] - an intact copy is published, so each refusal below is caused by its one change
+[info] - job output: each partial or tampered state is refused with its own reason
+[info] - measured only: an extra hidden file that is not a checksum sidecar
+[info] - pairs: without a finalized run completion naming these completions, no pair is accepted
+[info] - J08 published, run not finalized: every public gate entry point refuses the pairs
+[info] - a real run whose finalization cannot complete after J08: no entry point accepts its pairs
+[info] - a run that fails its pair invariant after J08 wrote its files: pairs refused
+[info] - a J08 that wrote its files and then reported failure: pairs refused
+[info] - a J07 that wrote its files and then reported failure: J07 and pairs refused, J08 never runs
+ADVERSARIAL-MEASURE ext1 margin=1048576 limit=4194304 beforeFill=16916 filler=3128812 afterFill=3145728 settleAttempts=1 finalTotal=3150987 finalTotalWithoutRunOutcome=3146808 writtenAfterFill=Vector(CoauthorPairExpansionJob/output/job-completion.json=560, run-completion.json=520, run-outcome.json=4179) peak=3150987 overshoot=0 outcome=SUCCEEDED exit=0 detail= pairsPublished=true problem=None
+[info] DblpFinalizationBreachAdversarialSpec:
+[info] - a breach caused only by finalization after J08's last check is BOUND_EXCEEDED, with no pairs
+[info] - control: the same trigger with a 1 MiB margin stays under the limit and succeeds
+[info] IdentifierGateAdversarialSpec:
+[info] - I-G1: SUCCEEDED means committed, gated, and the completion counts equal the outputs
+[info] - I-G9: no other gate takes an identifier run, and open() refuses both job names
+[info] - I-G9: openIdentifier takes no DBLP or source run, and no other RunId or snapshot
+[info] - I-G17: the public gate refuses a REVOCATION_FAILED identifier run
+[info] - I-G17: a fatal error after the commit leaves no outcome, the public gate refuses, the JVM lives
+[info] - I-G3: a gate refusal after the commit is FAILED and REVOKED, with the committed bytes kept
+[info] - I-G3: an exception, and an unwritable outcome, after the commit are FAILED and REVOKED
+[info] - I-G4: a revocation that cannot happen is REVOCATION_FAILED and reported published
+[info] - I-G6: a foreign final completion placed before the commit is not overwritten
+[info] - I-G10: a J03 task failure is FAILED with no completion; nothing can be read
+[info] - I-G10: J03 published and J04 failed is FAILED; J03 alone is never readable
+[info] - I-G15: a J03 part changed after a success makes the public gate refuse
+ADVERSARIAL-MEASURE types-adversarial run=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/types-adversarial-8741aed5-74c1-4bf4-962d-45b90c09469b/runs/snapshot=adv-synthetic/run=run-c877317b06ca05dd89752deee1b2ad84 differences=0
+[info] DblpTypeCoverageAdversarialSpec:
+[info] - (a) the expected raw file is bound to the tracked part and declarations it was computed from
+[info] - (a) raw subset, REAL_RAW_EXTRACT: SUCCEEDED, published, and the manifest records the class
+[info] - (a) raw subset: every record, field, ID, counter, team size and pair equals the T1 file
+[info] - (a) raw subset: the code-point table holds on the running JDK 17 (NFC and lower-casing)
+[info] - (b) the expected adversarial file is bound to the document and declarations
+[info] - (b) adversarial document: every record, field, ID, counter, team and pair equals the T1 file
+[info] - (b) adversarial document: the code-point table holds on the running JDK 17
+[info] - (c) an article nested in an article is REFUSED, exit 2, FRAMING_FAILED TOP_LEVEL_TEXT
+[info] LabelPrescanAdversarialSpec:
+[info] - control: an untouched v2 upstream is observed and recorded as dblp-slice-v2
+[info] - a fully consistent v1 upstream is accepted, and the observed v1 label is recorded
+[info] - mixed labels across records (one record all v1, one all v2) is FAILED INTEGRITY
+[info] - a v2 work whose embedded mentions say v1 is FAILED INTEGRITY (24 A-6)
+[info] - only a mentions line under v1 is FAILED INTEGRITY, although no task reads it (26 B-4)
+[info] - candidate control: untouched upstreams succeed and record dblp-slice-v2
+[info] - candidate: a fully consistent v1 chain is accepted and records the observed v1 label
+[info] - candidate: a recorded label that differs from its own pre-scan is UPSTREAM_SET_INCONSISTENT
+[info] - the downstream DBLP evidence-class sets are unchanged: REAL_RESERIALIZED and SYNTHETIC only
+[info] - an identifier run bound to a REAL_RAW_EXTRACT J01 run is REFUSED UPSTREAM_REFUSED
+[info] - a candidate run bound to a REAL_RAW_EXTRACT J01 run is REFUSED UPSTREAM_REFUSED, before any write
+ADVERSARIAL-MEASURE candidate expectation a: 0 difference(s); summary {"blocks":120,"blocks/EXPANDED":56,"blocks/L0":120,"blocks/L1":0,"blocks/L2":0,"blocks/OVERSIZE_REKEYED":0,"blocks/OVERSIZE_UNEXPANDED":0,"blocks/SINGLETON":64,"candidates":24,"candidates/MENTION":19,"candidates/WORK":5,"coverage":217,"coverage/L0":217,"coverage/L1":0,"coverage/L2":0,"links":0,"overflow":0,"stagedCandidates":24,"stagedCandidates/MENTION":19,"stagedCandidates/WORK":5}
+[info] CandidateBoundsAdversarialSpec:
+[info] - maxOversizeKeys: 6 oversize keys at level 0 pass at 6 and are BOUND_EXCEEDED at 5
+[info] - maxBlockBytes reached before blockingMaxBlockSize is MAX_BLOCK_BYTES, never oversize
+ADVERSARIAL-MEASURE j03/j04 demo groups doi:10.1109/igarss.2007.4422913/2 doi:10.1109/igarss.2017.8127922/2 doi:10.1109/igarss.2002.1026518/2 doi:10.1145/1065579.1065685/2 doi:10.1145/3489517.3530546/2 orcid:0000-0002-3950-3209/2
+[info] IdentifierDemoAdversarialSpec:
+[info] - the tracked inputs are the ones the expected file was computed from
+[info] - the demonstration succeeds through LocalIdentifierRunner and is REAL_SAMPLE_DERIVED
+[info] - every expected J03 and J04 counter equals the job's
+[info] - line counts per output
+[info] - every observation record equals the independently computed one
+[info] - every group record equals the independently computed one, members and sourcePaths included
+[info] - every conflict record equals the independently computed one
+ADVERSARIAL-MEASURE candidate dev 5 reordered side keys: FAILED Some(MEMBER_SUMMARY_MISMATCH)
+ADVERSARIAL-MEASURE candidate expectation b: 0 difference(s); summary {"blocks":120,"blocks/EXPANDED":56,"blocks/L0":120,"blocks/L1":0,"blocks/L2":0,"blocks/OVERSIZE_REKEYED":0,"blocks/OVERSIZE_UNEXPANDED":0,"blocks/SINGLETON":64,"candidates":24,"candidates/MENTION":19,"candidates/WORK":5,"coverage":217,"coverage/L0":217,"coverage/L1":0,"coverage/L2":0,"links":0,"overflow":0,"stagedCandidates":24,"stagedCandidates/MENTION":19,"stagedCandidates/WORK":5}
+[info] CandidateUpstreamAdversarialSpec:
+[info] - P4: an identifier run with rejectedRecords > 0 is REFUSED IDENTIFIER_REJECTS_PRESENT
+[info] - UPSTREAM_SET_INCONSISTENT: an identifier run bound to another DBLP run of the same records
+[info] - UPSTREAM_SET_INCONSISTENT: a byte-identical copy of the bound DBLP run at another path
+[info] - UPSTREAM_SET_INCONSISTENT: an identifier run with only the DBLP upstream
+[info] - C-G14: an upstream with no run-outcome.json is REFUSED UPSTREAM_REFUSED before any job
+[info] - C-G14: an identifier run that FAILED (J04 reducer failure) is REFUSED before any job
+[info] - C-G14: a source run REVOCATION_FAILED is REFUSED, although openSource still accepts it
+[info] - C-G7: a full run changes no byte of any of its three upstream trees
+[info] - C-G16: the identifier upstream withdrawn right after the commit revokes the candidate run
+[info] - C-G16: with the revoked name occupied the run is REVOCATION_FAILED and reported published
+ADVERSARIAL-MEASURE candidate expectation p2-cap1: 0 difference(s); summary {"blocks":28,"blocks/EXPANDED":8,"blocks/L0":28,"blocks/L1":0,"blocks/L2":0,"blocks/OVERSIZE_REKEYED":0,"blocks/OVERSIZE_UNEXPANDED":0,"blocks/SINGLETON":20,"candidates":2,"candidates/MENTION":1,"candidates/WORK":1,"coverage":56,"coverage/L0":56,"coverage/L1":0,"coverage/L2":0,"links":6,"overflow":5,"stagedCandidates":8,"stagedCandidates/MENTION":7,"stagedCandidates/WORK":1}
+ADVERSARIAL-MEASURE candidate longest staged candidate line 2484 bytes (without its LF)
+[info] CandidateDeviationAdversarialSpec:
+[info] - dev 3: INVALID_PARAMETER (a zero run parameter) writes nothing
+[info] - dev 3: UNSUPPORTED_JVM (specification version 21) writes nothing
+[info] - dev 3: UPSTREAM_SET_INVALID (two DBLP roles, no source) writes nothing
+[info] - dev 3: the pre-scan limits (input bytes, records, line bytes) each write nothing
+[info] - dev 3: RUN_DIR_OCCUPIED writes no outcome into the occupied directory
+[info] - dev 1: the overflow records are J06b output, listed and hashed in J06b's job completion
+[info] - dev 1: each overflow record names its mention's own source, as its coverage lines do
+[info] - dev 5: fragments of one pair whose sides differ in content are MEMBER_SUMMARY_MISMATCH
+[info] - dev 5: a byte-only difference (reordered side keys) never changes a published candidate
+[info] - dev 11: maxPairsPerTask above maxPairsTotal is accepted, and the run succeeds
+[info] - dev 11: maxPairsTotal binds before J06a: 12 of the 13 pairs is BOUND_EXCEEDED
+[info] - dev 11: maxPairsPerTask binds on its own inside J06a, below maxPairsTotal
+ADVERSARIAL-MEASURE candidate expectation p2-cap2: 0 difference(s); summary {"blocks":28,"blocks/EXPANDED":8,"blocks/L0":28,"blocks/L1":0,"blocks/L2":0,"blocks/OVERSIZE_REKEYED":0,"blocks/OVERSIZE_UNEXPANDED":0,"blocks/SINGLETON":20,"candidates":2,"candidates/MENTION":1,"candidates/WORK":1,"coverage":56,"coverage/L0":56,"coverage/L1":0,"coverage/L2":0,"links":6,"overflow":2,"stagedCandidates":8,"stagedCandidates/MENTION":7,"stagedCandidates/WORK":1}
+ADVERSARIAL-MEASURE upstream cand-cap-j08 dblp=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/cand-cap-j08-dblp-f069b2e6-b84f-4853-81ee-3d8feb597ffc/runs/snapshot=adv-cand-dblp/run=run-f46890d2fadfea8806a27f85ad31c90e source=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/cand-cap-j08-openalex-24597733-7b4b-4e7b-85d6-a503e01489c7/runs/snapshot=adv-cand-openalex/run=run-6ac6f475395597feb35290398e1b7257 identifier=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/cand-cap-j08-identifier-6d377f8b-713f-4e2a-bde2-7d986647f33c/identifier-runs/snapshot=adv-cand-dblp__adv-cand-openalex/run=run-f8bbf857af1d6ed6ac6cf1ba26c7df0a
+ADVERSARIAL-MEASURE candidate expectation p2-cap3: 0 difference(s); summary {"blocks":28,"blocks/EXPANDED":8,"blocks/L0":28,"blocks/L1":0,"blocks/L2":0,"blocks/OVERSIZE_REKEYED":0,"blocks/OVERSIZE_UNEXPANDED":0,"blocks/SINGLETON":20,"candidates":8,"candidates/MENTION":7,"candidates/WORK":1,"coverage":56,"coverage/L0":56,"coverage/L1":0,"coverage/L2":0,"links":8,"overflow":0,"stagedCandidates":8,"stagedCandidates/MENTION":7,"stagedCandidates/WORK":1}
+[info] CandidateCapAdversarialSpec:
+[info] - R1|lee|a holds the two DBLP and three OpenAlex Lee mentions (fixture check)
+[info] - a cap of 3: the DBLP Lees are exactly at the cap, nothing overflows, all 8 published
+[info] - a cap of 2: the DBLP Lees (3 partners) overflow; the OpenAlex Lees (2, at the cap) do not
+[info] - a cap of 2: partners left without a candidate are counted by reason and kind
+[info] - a cap of 1: both sides over the cap; each withheld candidate is counted once
+[info] - works have no cap: the work pair with 4 blocks is published at every cap
+[info] - A-14: a withheld pointer-form candidate's links are not published; staged ones remain
+[info] - withheld candidates exist only in the internal staged output; no gate path exposes it
+[info] - more than maxOverflowSubjects is BOUND_EXCEEDED before J06b; exactly at it succeeds
+[info] - P1: every published candidate pairs one DBLP and one OpenAlex subject of one kind
+[info] - P2 does not alter J08: the DBLP upstream, its coauthor pairs included, is byte-identical
+ADVERSARIAL-MEASURE candidate longest staged link line 678 bytes (without its LF)
+ADVERSARIAL-MEASURE candidate C-G15 counts refusal: Some(COMPLETION_MISMATCH)
+ADVERSARIAL-MEASURE candidate expectation p2-keys1: 0 difference(s); summary {"blocks":26,"blocks/EXPANDED":6,"blocks/L0":26,"blocks/L1":0,"blocks/L2":0,"blocks/OVERSIZE_REKEYED":0,"blocks/OVERSIZE_UNEXPANDED":0,"blocks/SINGLETON":20,"candidates":8,"candidates/MENTION":7,"candidates/WORK":1,"coverage":54,"coverage/L0":54,"coverage/L1":0,"coverage/L2":0,"links":4,"overflow":0,"stagedCandidates":8,"stagedCandidates/MENTION":7,"stagedCandidates/WORK":1}
+[info] CandidateLinksAdversarialSpec:
+[info] - control: the unfaulted run has 3 pointer-form candidates and 8 published links
+[info] - A-14: a link count below blockCount (one link dropped) is FAILED LINK_MISMATCH
+[info] - A-14: a link count above blockCount (every link sent twice) is FAILED, typed INTEGRITY
+[info] - A-14: a link digest that is not blockDigest (each blockId replaced) is FAILED LINK_MISMATCH
+[info] - A-14: an orphan link whose candidateId names no candidate is FAILED LINK_MISMATCH
+[info] - A-14: an orphan link that names an inline-form candidate is FAILED LINK_MISMATCH
+[info] - A-6: a candidate line exactly at maxCandidateLineBytes passes; one byte less fails
+[info] - A-12/A-18: a staged link line exactly at maxLinkLineBytes passes; one byte less fails
+[info] CandidateGateAdversarialSpec:
+[info] - C-G1: SUCCEEDED means committed, gated, seven jobs, and counts equal the LF counts
+[info] - C-G9: no other gate takes a candidate run; open() refuses all seven job names
+[info] - C-G9: openCandidate takes no DBLP, source or identifier run, and no other RunId or label
+[info] - C-G9: the gate exposes only the consumer outputs, never an internal one
+[info] - C-G3: an exception right after the commit is FAILED and REVOKED, the bytes kept
+[info] - C-G4: a revocation that cannot happen is REVOCATION_FAILED and reported published
+[info] - C-G6: a foreign final completion placed before the commit is reported and not overwritten
+[info] - C-G8: an exception from any seam is a result, never an escaping exception
+[info] - C-G10: a J06b task failure is FAILED with no completion; nothing can be read
+[info] - C-G15 control: an untouched copy of the run is accepted at its new place
+[info] - C-G15: a coverage part changed after the success makes the gate refuse
+[info] - C-G15: a candidate line dropped with its job completion made consistent is refused
+[info] - C-G15: the same, with the completion's job hash made consistent too, is refused on counts
+[info] - C-G15: J06b's overflow side input changed after the success makes the gate refuse
+[info] - C-G17: a fatal error after the commit leaves no outcome; the public gate refuses
+ADVERSARIAL-MEASURE candidate expectation p2-keybytes14: 0 difference(s); summary {"blocks":12,"blocks/EXPANDED":3,"blocks/L0":12,"blocks/L1":0,"blocks/L2":0,"blocks/OVERSIZE_REKEYED":0,"blocks/OVERSIZE_UNEXPANDED":0,"blocks/SINGLETON":9,"candidates":8,"candidates/MENTION":7,"candidates/WORK":1,"coverage":54,"coverage/L0":54,"coverage/L1":0,"coverage/L2":0,"links":0,"overflow":0,"stagedCandidates":8,"stagedCandidates/MENTION":7,"stagedCandidates/WORK":1}
+ADVERSARIAL-MEASURE candidate expectation ladder-ctx100: 0 difference(s); summary {"blocks":43,"blocks/EXPANDED":12,"blocks/L0":25,"blocks/L1":9,"blocks/L2":9,"blocks/OVERSIZE_REKEYED":9,"blocks/OVERSIZE_UNEXPANDED":5,"blocks/SINGLETON":17,"candidates":6,"candidates/MENTION":4,"candidates/WORK":2,"coverage":118,"coverage/L0":73,"coverage/L1":25,"coverage/L2":20,"links":6,"overflow":0,"stagedCandidates":6,"stagedCandidates/MENTION":4,"stagedCandidates/WORK":2}
+ADVERSARIAL-MEASURE candidate expectation ladder-ctx100-r3: 0 difference(s); summary {"blocks":43,"blocks/EXPANDED":12,"blocks/L0":25,"blocks/L1":9,"blocks/L2":9,"blocks/OVERSIZE_REKEYED":9,"blocks/OVERSIZE_UNEXPANDED":5,"blocks/SINGLETON":17,"candidates":6,"candidates/MENTION":4,"candidates/WORK":2,"coverage":118,"coverage/L0":73,"coverage/L1":25,"coverage/L2":20,"links":6,"overflow":0,"stagedCandidates":6,"stagedCandidates/MENTION":4,"stagedCandidates/WORK":2}
+ADVERSARIAL-MEASURE candidate expectation ladder-ctx1: 0 difference(s); summary {"blocks":40,"blocks/EXPANDED":9,"blocks/L0":25,"blocks/L1":9,"blocks/L2":6,"blocks/OVERSIZE_REKEYED":9,"blocks/OVERSIZE_UNEXPANDED":4,"blocks/SINGLETON":18,"candidates":6,"candidates/MENTION":4,"candidates/WORK":2,"coverage":114,"coverage/L0":73,"coverage/L1":25,"coverage/L2":16,"links":3,"overflow":0,"stagedCandidates":6,"stagedCandidates/MENTION":4,"stagedCandidates/WORK":2}
+ADVERSARIAL-MEASURE upstream cand-edge dblp=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/cand-edge-dblp-51ff7bd8-b685-4047-87b0-5b13f904f547/runs/snapshot=adv-cand-dblp/run=run-6e8c8f0dda864c5a7c75408555a7244e source=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/cand-edge-openalex-7958a70b-93cf-425c-99bc-89a92e03af48/runs/snapshot=adv-cand-openalex/run=run-f281912e42a26f16b70b1caa520e7a47 identifier=/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/cand-edge-identifier-fd20e12d-9d2f-49e2-bee2-5f025cbd1f7d/identifier-runs/snapshot=adv-cand-dblp__adv-cand-openalex/run=run-fcbaf16d79650762775595040a7ebdbd
+ADVERSARIAL-MEASURE candidate expectation edge: 0 difference(s); summary {"blocks":11,"blocks/EXPANDED":2,"blocks/L0":11,"blocks/L1":0,"blocks/L2":0,"blocks/OVERSIZE_REKEYED":0,"blocks/OVERSIZE_UNEXPANDED":0,"blocks/SINGLETON":9,"candidates":0,"candidates/MENTION":0,"candidates/WORK":0,"coverage":21,"coverage/L0":21,"coverage/L1":0,"coverage/L2":0,"links":0,"overflow":0,"stagedCandidates":0,"stagedCandidates/MENTION":0,"stagedCandidates/WORK":0}
+[info] CandidateExpectationAdversarialSpec:
+[info] - the demonstration inputs are the tracked samples, unchanged since the baseline
+[info] - run a: the outcome, and the recorded configuration and run parameters
+[info] - run a: every block, coverage line, candidate, link and overflow record
+[info] - run a: every counter whose meaning JOBS.md states
+[info] - run a: every counter the expectation interprets is reported (readings measured)
+[info] - run b: the outcome, and the recorded configuration and run parameters
+[info] - run b: every block, coverage line, candidate, link and overflow record
+[info] - run b: every counter whose meaning JOBS.md states
+[info] - run b: every counter the expectation interprets is reported (readings measured)
+[info] - run p2-cap1: the outcome, and the recorded configuration and run parameters
+[info] - run p2-cap1: every block, coverage line, candidate, link and overflow record
+[info] - run p2-cap1: every counter whose meaning JOBS.md states
+[info] - run p2-cap1: every counter the expectation interprets is reported (readings measured)
+[info] - run p2-cap2: the outcome, and the recorded configuration and run parameters
+[info] - run p2-cap2: every block, coverage line, candidate, link and overflow record
+[info] - run p2-cap2: every counter whose meaning JOBS.md states
+[info] - run p2-cap2: every counter the expectation interprets is reported (readings measured)
+[info] - run p2-cap3: the outcome, and the recorded configuration and run parameters
+[info] - run p2-cap3: every block, coverage line, candidate, link and overflow record
+[info] - run p2-cap3: every counter whose meaning JOBS.md states
+[info] - run p2-cap3: every counter the expectation interprets is reported (readings measured)
+[info] - run p2-keys1: the outcome, and the recorded configuration and run parameters
+[info] - run p2-keys1: every block, coverage line, candidate, link and overflow record
+[info] - run p2-keys1: every counter whose meaning JOBS.md states
+[info] - run p2-keys1: every counter the expectation interprets is reported (readings measured)
+[info] - run p2-keybytes14: the outcome, and the recorded configuration and run parameters
+[info] - run p2-keybytes14: every block, coverage line, candidate, link and overflow record
+[info] - run p2-keybytes14: every counter whose meaning JOBS.md states
+[info] - run p2-keybytes14: every counter the expectation interprets is reported (readings measured)
+[info] - run ladder-ctx100: the outcome, and the recorded configuration and run parameters
+[info] - run ladder-ctx100: every block, coverage line, candidate, link and overflow record
+[info] - run ladder-ctx100: every counter whose meaning JOBS.md states
+[info] - run ladder-ctx100: every counter the expectation interprets is reported (readings measured)
+[info] - run ladder-ctx100-r3: the outcome, and the recorded configuration and run parameters
+[info] - run ladder-ctx100-r3: every block, coverage line, candidate, link and overflow record
+[info] - run ladder-ctx100-r3: every counter whose meaning JOBS.md states
+[info] - run ladder-ctx100-r3: every counter the expectation interprets is reported (readings measured)
+[info] - run ladder-ctx1: the outcome, and the recorded configuration and run parameters
+[info] - run ladder-ctx1: every block, coverage line, candidate, link and overflow record
+[info] - run ladder-ctx1: every counter whose meaning JOBS.md states
+[info] - run ladder-ctx1: every counter the expectation interprets is reported (readings measured)
+[info] - run edge: the outcome, and the recorded configuration and run parameters
+[info] - run edge: every block, coverage line, candidate, link and overflow record
+[info] - run edge: every counter whose meaning JOBS.md states
+[info] - run edge: every counter the expectation interprets is reported (readings measured)
+[info] - the comparison is not vacuous: one changed feature value, block member or link is seen
+[info] - demo (a) and (b) differ only in the recorded configuration on these samples
+[info] Run completed in 4 minutes, 40 seconds.
+[info] Total number of tests run: 583
+[info] Suites: completed 48, aborted 0
+[info] Tests: succeeded 582, failed 1, canceled 0, ignored 0, pending 0
+[info] *** 1 TEST FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.adversarial.hadoop.CrossrefFieldAdversarialSpec
+[error] (hadoop / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 282 s (0:04:42.0), completed Nov 5, 2026, 12:02:00 AM

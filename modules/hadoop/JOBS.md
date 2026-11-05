@@ -357,9 +357,9 @@ java -cp <that class path> scholarchain.hadoop.LocalPipelineRunner \
 
 `--evidence-class`, `--snapshot`, `--base-commit` and `--tree-statement` have no default. `--run-id`, `--split-bytes`, `--reducers`, `--declarations`, `--process-limit-seconds` and `--kill-grace-seconds` are optional.
 
-## J02 SourceNormalizeJob (Phase 4C, OpenAlex only)
+## J02 SourceNormalizeJob (Phase 4C, OpenAlex; Phase 4G, Crossref)
 
-This section was added in Phase 4C. The sections above describe the DBLP chain and are unchanged apart from the 4F changes they record (the J01 types and counters, the evidence classes, F7 and F8). J02 is a separate run with its own driver, `SourcePipeline`. It normalizes provider JSONL to the core records, and it adds the two additive 4C contracts, `source-identifier-assertion-v1` and `source-association-v1`. It reads OpenAlex only (ruling B3). Other sources are refused before any write as `UNSUPPORTED_SOURCE`.
+This section was added in Phase 4C. The sections above describe the DBLP chain and are unchanged apart from the 4F changes they record (the J01 types and counters, the evidence classes, F7 and F8). J02 is a separate run with its own driver, `SourcePipeline`. It normalizes provider JSONL to the core records, and it adds the two additive 4C contracts, `source-identifier-assertion-v1` and `source-association-v1`. It reads OpenAlex (ruling B3) and, from Phase 4G, Crossref, under its own rules described in [CROSSREF (Phase 4G, `crossref-slice-v1`)](#crossref-phase-4g-crossref-slice-v1); the rest of this section describes OpenAlex unless it says otherwise. Other sources are refused before any write as `UNSUPPORTED_SOURCE`.
 
 The design is frozen in `docs/agent-runs/phase-04/phase-4c/04-hadoop-design-report.md`, then `05`, then `08-frozen-design.md`, then `11-frozen-design-addendum-1.md`, and the later record wins. Local mode only. Nothing here has run on EMR.
 
@@ -487,7 +487,7 @@ A module test runs one line at every bound together, under the test JVM heap, an
 - `institution-v1` and `topic-v1` records carry `externalIds` `[]`.
 
 **Provenance.**
-- Works, mentions, assertions and associations: `sources = [SourceRef(OPENALEX, snapshot, bare W)]`, producer `SourceNormalizeJob`, policyVersion `openalex-slice-v1`, no `textHash`.
+- Works, mentions, assertions and associations: `sources = [SourceRef(OPENALEX, snapshot, bare W)]`, producer `SourceNormalizeJob`, policyVersion `openalex-slice-v1`, no `textHash`. CROSSREF records use `SourceRef(CROSSREF, snapshot, recordId)` and `crossref-slice-v1` (Crossref subsection).
 - Institution and topic records: `sources = []` and `sourcesPointer = associations-by-toId:<id>`, as for J01 venues. So one entity seen under many works gives byte-identical values, and they collapse.
 
 Nothing here decides an identity. An ORCID, a DOI or an OpenAlex author ID is a provider assertion, and no winner is chosen among candidates.
@@ -599,7 +599,7 @@ Every unsuccessful path ends in `settle`:
 - If this run did not commit and a final-name completion is present anyway (G6), `settle` reports that completion and sets `sourcePublished` to the gate's answer.
 
 **`openSource(fs, runDir, runId, snapshot, source)`.** It reads only the final completion name, J02's `_SUCCESS`, `job-completion.json`, every listed file, and the output's listing. It refuses unless all of these hold:
-1. the source is OPENALEX; otherwise `WRONG_SOURCE`, with no read;
+1. the source is OPENALEX or CROSSREF; otherwise `WRONG_SOURCE`, with no read. A CROSSREF run opened as OPENALEX, or the reverse, is `WRONG_SOURCE` by rule 3, after the read;
 2. the completion exists at its final name (`MISSING_RUN_COMPLETION`) and reads strictly (`MALFORMED_RUN_COMPLETION`);
 3. it names this run, snapshot, source and job (`WRONG_RUN_ID`, `WRONG_SNAPSHOT`, `WRONG_SOURCE`, `WRONG_JOB`);
 4. every `openJob` rule holds;
@@ -661,6 +661,75 @@ java -cp <that class path> scholarchain.hadoop.LocalSourceRunner \
 - **RR9.** The `scholarchain.source.*` job-configuration keys, and the reused `scholarchain.dblp.snapshot`, `run.id` and `signals.dir` keys, carry run parameters to tasks. They are not D4 configuration keys.
 - **F7.** Low, DBLP, closed in 4F. If a `run-completion.json` that the run did not write appears before the DBLP commit, the commit refuses to replace it and the DBLP run ends FAILED, `STAGED_NOT_COMMITTED`. `settle` now applies the source protocol's G6 rule (`foreign`): the detail says whether `openPairs` accepts or refuses the foreign file, and `pairsPublished` is that answer (`PostCommitWithdrawalSpec`).
 - **Carried from earlier records.** F5, R1 and R3 from 4B2, and G1 and G2.
+
+### CROSSREF (Phase 4G, `crossref-slice-v1`)
+
+This subsection was added in Phase 4G. Everything above holds for CROSSREF runs except what is stated here. The design is frozen in `docs/agent-runs/phase-04/phase-4g/16-design-freeze.md`, amended by `17-design-addendum-1.md` and then `18-design-addendum-2.md` (the later record wins), with the human decisions of `20-order-4g-c.txt` and the rulings of `23-c1t-c2-records-and-rulings.md`. Local mode only.
+
+**Evidence.** The only real input is the 28 kept records of `datasets/samples/crossref-doi-cohort/crossref-doi-cohort-2026-11-04-b1.part-01.jsonl`, a small, non-representative DOI cohort, evidence class `REAL_API_SAMPLE`. Rules marked DEFENSIVE below were never observed in it and are tested on synthetic lines only. Nothing here establishes coverage, linkage yield or identity.
+
+**Dispatch.**
+- `checkParameters` accepts OPENALEX and CROSSREF; any other source is REFUSED before any write as `UNSUPPORTED_SOURCE`.
+- For CROSSREF, the snapshot must be `crossref-doi-cohort-YYYY-MM-DD` (`CrossrefSnapshot.problem`, shape only). A batch ID such as `crossref-doi-cohort-2026-11-04-b1`, or any other label, is REFUSED before any write, with no run directory. The batch ID appears in no J02 record.
+- The job key `scholarchain.source.type` carries the source to every task. The mapper picks `OpenAlexWorkAssembler` or `CrossrefWorkAssembler`; the reducer and the driver pick the matching catalogs. A missing or unknown value fails the task, so the run is FAILED and nothing is published.
+- The run manifest's `policyVersion` is `crossref-slice-v1`.
+
+**Job contract (differences).**
+
+| Field | CROSSREF value |
+|---|---|
+| Input | One Crossref works JSONL file, one `message` object per line |
+| Mapper | `SourceNormalizeMapper` through `CrossrefWorkAssembler`. An accepted line emits `(W\|crossref:<recordId>, source-bundle-v1)` and, when it has a venue, `(V\|venueId, venue-v1)`. A rejected line emits only `(R\|offset\|reason, source-reject-v1)`. Cleanup emits `(F\|name, partial count)` for each nonzero Crossref tally |
+| Outputs | The OPENALEX set plus `venues` (venue-v1, F-4, H-G4). `associations`, `institutions` and `topics` stay empty |
+| Provenance | Works, mentions and assertions: `sources = [SourceRef(CROSSREF, snapshot, recordId)]`, producer `SourceNormalizeJob`, policyVersion `crossref-slice-v1`. Venues: `sources = []`, `sourcesPointer = works-by-venueId:<venueId>`, as for J01 venues |
+
+**Field rules.** A stored field of the wrong JSON type is `MALFORMED_FIELD`; a read-only field of the wrong type is the tally `NOT_STORED_FIELD_UNREADABLE`, never a reject. On any string value the visit reads, read-only fields included (for example `member`, `prefix`, `publisher`, `type`, `sequence`, the `role` entry strings, `ISSN` and `ISBN` members, an affiliation `id-type`, and the `date-time` of `created`, `deposited`, `indexed` and `published-*`), U+0000 or an unpaired surrogate is `INVALID_TEXT` at that value's path (ruling R-C4-2). `authenticated-orcid` is the one exception: it never rejects (R-C6-1). Keys that are never decoded (the not-requested and unmapped keys) are never checked. Within a field: wrong type, then invalid text, then the field's own reason.
+
+| Key | Rule |
+|---|---|
+| `DOI` | `recordId = CrossrefDoi.recordId(raw)`; `workId = StableIds.crossrefWorkId(raw)` = `crossref:<recordId>`; `WorkRecord.doi = Some(recordId)`; one DOI assertion on the WORK at `DOI`, raw value as returned. Absent: `MISSING_ID`. Null or not a string: `MALFORMED_FIELD`. A control character or an unpaired surrogate: `INVALID_TEXT`. Any other helper Left (wrapper, whitespace, shape, length): `INVALID_ANCHOR`. Raw differing from `recordId`: tally `DOI_RAW_DIFFERS_FROM_NORMALIZED` |
+| `title` | The first non-blank member, raw, with no entity or markup decoding; `normalizedTitle` folded. Absent or no non-blank member: `MISSING_TITLE`, no fallback. Null, not an array, or a member neither string nor null: `MALFORMED_FIELD` |
+| `container-title` | The first non-blank member is the venue name (F-3, H-G3): `venueId = venueIdFromName(CROSSREF, folded)`, `venueType` None, `externalIds` `[]`. Further non-blank members: `CONTAINER_TITLE_EXTRA_MEMBER`, not stored. Absent, null or all blank: no venue, with a tally |
+| `type` | `recordType`, raw; an unknown value is kept |
+| `issued` | The year rule below |
+| `published-print`, `published-online`, `created`, `deposited`, `indexed`, `member`, `prefix`, `publisher`, `is-referenced-by-count` | Not stored. `NOT_STORED_FIELD` +1 per present key per line. `deposited.date-time` (the `sourceUpdatedAt` equivalent) is read and shape-checked only (H-G2) |
+| `ISSN`, `ISBN` | Counted loss (H-G1): `ISSN_NOT_STORED` / `ISBN_NOT_STORED` +1 per non-blank value. A member that is neither string nor null: `MALFORMED_FIELD` |
+| `author` | Mentions in array order; `position` = array index. Absent, null or `[]`: no mention, `ZERO_AUTHOR_WORK`. Not an array, or a member that is not an object: `MALFORMED_FIELD` |
+| `author[i].given`, `family`, `name` | `CrossrefAuthorName.derive` (`crossref-author-name-v1`): given + U+0020 + family, family only, given only, or name only; parts exactly as returned. No present part: `BLANK_AUTHOR`; the author is never skipped |
+| `author[i].sequence` | Never an input; tallied only |
+| `author[i].ORCID` | An assertion on the MENTION at `author[i].ORCID`, normalized to the bare iD when it can be. A control character or an unpaired surrogate: `INVALID_TEXT`. Any other value source-identifier-assertion-v1 cannot hold, such as more than 512 units, is `SCHEMA_FAILURE` at the contract step (ruling R-C4-1) |
+| `author[i].authenticated-orcid` | Tallies only; never mapped, never a reject. Any non-boolean value, a string holding U+0000 or an unpaired surrogate included, counts `AUTHENTICATED_ORCID_UNREADABLE` (R-C6-1) |
+| `author[i].affiliation` | `affiliationsRaw` = the usable names in order (F-6). DEFENSIVE: an `id` entry with `id-type` exactly `ROR` and a string `id` gives a `ror` assertion on the MENTION at `author[i].affiliation[k].id[m].id`, with no normalized value (F-7). U+0000 or an unpaired surrogate in that `id`: `INVALID_TEXT`; any other value the assertion contract refuses: `SCHEMA_FAILURE` (R-C4-1) |
+| `author[i].role` | Tallied only |
+| `subject`, `reference`, `funder`, `license`, `abstract`, `link` | Not requested: `<KEY>_NOT_PROCESSED` when present. Never decoded or stored |
+| Any other key | `UNMAPPED_TOP_LEVEL_FIELD` or `UNMAPPED_NESTED_FIELD` |
+
+`arxivId`, `abstractTextRef` and `homonymSuffix` are None; `sourceUrls` and `sourceAuthorIds` are `[]`.
+
+**The year rule, with no fallback.** `year` comes only from `issued.date-parts[0][0]`: an integer of exactly 4 ASCII digits within 1000-9999. `[[null]]`: no year, `ISSUED_YEAR_NULL`. Absent or null `issued`: no year, with a tally. A month or day present: `ISSUED_DATE_PRECISION_DROPPED`. More than one inner array: `ISSUED_EXTRA_DATE_PARTS`, the year is still `[0][0]`. Any other integer: `INVALID_YEAR`. A string, a float, a missing `date-parts`, `[]` or `[[]]`: `MALFORMED_FIELD`. A `published-*` year is compared, never used: `YEAR_CONFLICT_PUBLISHED_PRINT`, `YEAR_CONFLICT_PUBLISHED_ONLINE`, and `YEAR_ONLY_IN_PUBLISHED_DATES` when the line has no year but a `published-*` year exists. An unreadable `published-*` shape is `NOT_STORED_FIELD_UNREADABLE`.
+
+**Rejects.** `source-reject-v1` is unchanged, with its 19 reasons and the precedence above. For CROSSREF: `source = CROSSREF`; `key` is the raw `DOI` when the line parsed and it is well formed and at most 512 units; **`excerpt` is always `""`**, whatever the line holds, and each reject counts the tally `REJECT_EXCERPT_SUPPRESSED`. `byteLength`, `sha256`, `offset`, `reason`, `fieldPath` and `key` still identify the line. Pre-count bounds: `TOO_MANY_AUTHORS` (`author`), `TOO_MANY_ARRAY_MEMBERS` (`title`, `container-title`, `ISSN`, `ISBN`, `issued.date-parts`, each author's `affiliation`, `role` and `affiliation[k].id`), `TOO_MANY_ASSERTIONS` (the DOI, ORCIDs and ROR ids). `TOO_MANY_ASSOCIATIONS` cannot occur. `SourceBounds.design` is reused unchanged.
+
+**Reducer rules.** `W|` groups as above: byte-equal bundles count `DUPLICATE`; differing bundles, for example two raw-case spellings of one DOI, all go to `conflicts`, count `CONFLICT` and `CONFLICT_BUNDLES`, and nothing of that work is published. A bundle that holds an association, or an assertion outside {doi, orcid, ror}, fails the job. The venue of a conflicted work is still published, because V groups are separate from W groups (the RR6 analogue): no work line of that work is published, and the venue's `works-by-venueId:<venueId>` pointer then resolves only to that work's `conflicts` lines (ruling R-C4-3). `V|venueId`: each distinct venue record is published to `venues`; more than one counts `VENUE_VARIANT`; no `DUPLICATE` is counted and no record is chosen. `stats` gains one `{"kind":"venue","key","values","distinct"}` line per V group. A counter is incremented only by a non-zero amount, so a counter whose total is 0 is absent from the job report.
+
+**Counters (42, at most 64).** `ScholarChainIngest`: `INPUT`, `ACCEPTED`, `REJECTED`, `DUPLICATE`, `CONFLICT`, `MISSING_KEY`, `SCHEMA_FAILURE`. `ScholarChainCrossref`: `REJECT_<reason>` for the 19 reasons, `NO_FINAL_NEWLINE`, `MENTIONS`, `ASSERTIONS_DOI`, `ASSERTIONS_ORCID`, `ASSERTIONS_ROR`, `YEAR_POPULATED`, `YEAR_ABSENT`, `VENUE_POPULATED`, `VENUE_ABSENT`, `AUTHORLESS_WORKS`, `PUBLISHED_WORKS`, `PUBLISHED_MENTIONS`, `PUBLISHED_ASSERTIONS`, `PUBLISHED_VENUES`, `CONFLICT_BUNDLES`, `VENUE_VARIANT`. The OpenAlex catalog is unchanged.
+
+**Driver invariants.** `INPUT = ACCEPTED + REJECTED = plan.recordCount`; `REJECTED = Σ REJECT_*`; `ACCEPTED = ASSERTIONS_DOI = PUBLISHED_WORKS + CONFLICT_BUNDLES + DUPLICATE = YEAR_POPULATED + YEAR_ABSENT = VENUE_POPULATED + VENUE_ABSENT`. A failure is FAILED before publication.
+
+**Field tallies (106, at most 128, `CrossrefFieldTally`).** `FIELD_MISSING_<F>` and `FIELD_NULL_<F>` for `CONTAINER_TITLE`, `AUTHOR`, `ISSUED`, `TYPE`, `PUBLISHED_PRINT`, `PUBLISHED_ONLINE`, `CREATED`, `DEPOSITED`, `INDEXED`, `MEMBER`, `PREFIX`, `PUBLISHER`, `ISSN`, `ISBN`, `IS_REFERENCED_BY_COUNT`, `GIVEN`, `FAMILY`, `SEQUENCE`, `AFFILIATION`, `ROLE`, `ORCID`, `AUTHENTICATED_ORCID`, `AFFILIATION_NAME`; `FIELD_NULL_NAME`; `FIELD_BLANK_<F>` for `CONTAINER_TITLE`, `TYPE`, `GIVEN`, `FAMILY`, `NAME`, `SEQUENCE`, `ORCID`, `AFFILIATION_NAME`, `AFFILIATION_ID`; the nine `NULL_MEMBER_*` and `BLANK_MEMBER_*` tallies of `TITLE`, `CONTAINER_TITLE`, `ISSN`, `ISBN` and `NULL_MEMBER_AFFILIATION`; and the 41 named tallies of 16 §5. Units (17 §8): `NOT_STORED_FIELD` +1 per present read-only key per line; `ISSN_NOT_STORED` and `ISBN_NOT_STORED` per value; `ROLE_NOT_STORED` and `SEQUENCE_NOT_STORED` per author whose key is present; `NAME_PARTS_NOT_STORED` per GIVEN_FAMILY author; `FIELD_MISSING_<KEY>` per line, or per author for author sub-keys (ORCID and AUTHENTICATED_ORCID included); `ZERO_AUTHOR_WORK` in addition to `FIELD_MISSING_AUTHOR`. Tallies count every visited line, rejected lines included up to the rejecting field. Zero tallies are absent.
+
+**Gates and the downstream barrier.** `openSource` accepts CROSSREF. `openSourceEvidence`, the only way J03 and the candidate run read J02, stays OPENALEX-only, so a CROSSREF run bound as `SOURCE_NORMALIZE` is REFUSED `UPSTREAM_REFUSED` with `WRONG_SOURCE`, whatever its evidence class. A forged OPENALEX completion and outcome over Crossref records is FAILED INTEGRITY `UPSTREAM_SOURCE_MISMATCH` by J03's record check. The SOURCE_NORMALIZE accepted evidence classes are pinned to the explicit set {`REAL_API_SAMPLE`, `SYNTHETIC`}; the candidate reader inherits it. Crossref J03 to J06 integration is out of scope.
+
+**Determinism.** The classes C1 to C4 above hold for CROSSREF runs (`CrossrefDeterminismSpec`, on the tracked part-01 file). A run-ID mask replaces the run's own RunId with `<RUN_ID>`.
+
+**Limitations.**
+- The venue is the first `container-title` member. On all 5 observed multi-member records that member is the series, so the venue is the series, not the book (H-G3).
+- ISSN and ISBN are counted losses (H-G1): the data never says which `container-title` member an ISSN belongs to, and a chapter's ISBN is its book's.
+- `deposited.date-time` is not persisted (H-G2); persisting it needs a later contract.
+- Family-only names keep the provider's order, which differs between records; the ER name-key concern is carried to entity resolution.
+- An `affiliation[k].id` that is null, and an `issued` key other than `date-parts`, are not tallied.
+
+**Running locally.** As above, with `--source CROSSREF --snapshot crossref-doi-cohort-YYYY-MM-DD`.
 
 ## J03 ExactIdentifierIndexJob and J04 ExactIdentifierJoinJob (Phase 4D)
 

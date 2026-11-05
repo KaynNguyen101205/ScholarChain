@@ -92,7 +92,8 @@ object UpstreamRoles {
       // identifier or candidate inputs in 4F, so they are refused here (phase-4f/39 R-3c).
       case UpstreamRole.DblpExtract =>
         Set(EvidenceClass.RealReserialized.wire, EvidenceClass.Synthetic.wire)
-      case UpstreamRole.SourceNormalize => SourceEvidenceClass.values.map(_.wire).toSet
+      case UpstreamRole.SourceNormalize =>
+        Set(SourceEvidenceClass.RealApiSample.wire, SourceEvidenceClass.Synthetic.wire)
     }
 
   /** The J03 job-completion inputs that the consumed outputs of one upstream give: each listed file

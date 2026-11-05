@@ -84,10 +84,12 @@ class SourceGateSpec extends AnyFunSuite {
     assert(output.paths(SourceOutputs.Rejects).nonEmpty)
   }
 
-  test("refused: a source other than OPENALEX, before any read") {
-    assertResult(PublicationRefusal.WrongSource)(refusal(copy("crossref"), SourceType.Crossref))
+  test("refused: a source other than OPENALEX or CROSSREF, before any read") {
     assertResult(PublicationRefusal.WrongSource)(
-      refusal(freshRoot("no-such-run"), SourceType.Crossref)
+      refusal(copy("opencitations"), SourceType.OpenCitations)
+    )
+    assertResult(PublicationRefusal.WrongSource)(
+      refusal(freshRoot("no-such-run"), SourceType.OpenCitations)
     )
   }
 

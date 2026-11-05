@@ -245,8 +245,10 @@ class ArtifactReferencesAndProvenance(unittest.TestCase):
         self.assertEqual("OBSERVED_INHERITED", dblp["schema_version"]["status"])
         # Phase 3G: the one derived DBLP real subset. Phase 3H stage B adds two minimized LIVE_API samples cut from the executed API batch.
         # Phase 4F step 1b adds the verbatim raw DBLP subset exported from the one full-stream pass.
+        # Phase 4G A4 adds the one part of minimized Crossref records cut from the executed crossref-doi-cohort batch (LIVE_API).
         self.assertEqual(
-            ["dblp-real-prefix-subset-v2", "api-pilot-openalex-minimized-2026-11-02-b1", "api-pilot-crossref-minimized-2026-11-02-b1", "orcid-csv-lookup-2026-11-02-b1", "dblp-raw-verbatim-subset-v1"],
+            ["dblp-real-prefix-subset-v2", "api-pilot-openalex-minimized-2026-11-02-b1", "api-pilot-crossref-minimized-2026-11-02-b1", "orcid-csv-lookup-2026-11-02-b1", "dblp-raw-verbatim-subset-v1",
+             "crossref-doi-cohort-2026-11-04-b1-part-01"],
             [item["sample_id"] for item in doc["real_samples"]],
         )
         for source in ("openalex", "crossref", "orcid"):

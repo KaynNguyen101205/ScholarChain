@@ -1,0 +1,59 @@
+Human order for Phase 4G Stage 4G-A, received 2026-11-04 (verbatim; pasted by the human)
+
+Approve H-CR-1 through H-CR-9 with the final values in
+next-slice-4g/08-review-and-final-decisions.md.
+
+Authorize all of Stage 4G-A, A1 through A5, including the single
+Crossref capture after the required pre-execution gates pass.
+This does not authorize 4G-B, 4G-C or ORCID acquisition.
+
+Use 08 as the authority for acquisition values; retain the applicable
+work-order requirements from 05 and its amendments.
+
+Before execution, implement and test these clarifications:
+
+1. Malformed JSON, invalid response envelopes, missing/non-string DOI,
+   connection/TLS/protocol errors and truncated bodies stop the batch.
+   Record the outcome and skipped remainder, with no retry, and preserve
+   the 33-DOI accounting identity. Distinguish these from valid NO_MATCH.
+
+2. Enforce byte allowances before every read, including partial bytes
+   received before an error. No uncounted lookahead or decompression
+   may exceed the approved caps. Test exact-cap and over-cap boundaries,
+   including responses without Content-Length.
+
+3. Create the exclusive attempt marker before any network operation.
+   An interruption or failure consumes this execution. Do not remove
+   the marker, resume network requests or start another batch.
+   Offline finalization from this batch's retained artifacts is allowed.
+
+Keep the public pool, no contact address, exact cohort/hash and
+17-field select list, all caps, stop rules and tracked-output budgets
+from 08. Keep existing batch ceilings and readiness unchanged.
+
+Also record two planning clarifications without rewriting historical
+evidence:
+- blocking, identifier grouping and candidate generation require the
+  relevant design/policy decisions, not blanket completion of Phase 5;
+- future 4G preservation must reject label changes. The 4F comparator's
+  label normalization must not silently permit them; require a negative
+  test before using that comparator in 4G-C.
+
+Dataset-engineer owns the tooling, validator, tests and dataset records.
+Run the dataset suite and validator, verify preservation, and obtain
+code-reviewer APPROVE before the one capture. Resolve in-scope repairs
+without another authorization request. After capture, finalize the
+bounded records and obtain the A5 review.
+
+Report attempts, every outcome, stop reason, bytes, kept/excluded/skipped
+counts, field-presence counts for matching responses and kept records,
+hashes, gate results and limitations. Fields excluded from select must
+be reported as "not requested."
+
+Stop after A5 for my evidence-sufficiency decision. No normalizer,
+core/Hadoop implementation, sbt/Hadoop jobs, unrelated cache access,
+public data file, AWS, staging, commit, push or cleanup.
+
+---
+Orchestrator observation at receipt: HEAD f529c2beafe9487f9ffb14d689ad8dc97168b265 on main; the only untracked path is
+docs/agent-runs/phase-04/next-slice-4g/ (the planning package 00-08).

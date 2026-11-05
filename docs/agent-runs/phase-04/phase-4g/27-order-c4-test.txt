@@ -1,0 +1,34 @@
+WORK ORDER 4G-C4 (test-engineer): Crossref adversarial validation, the C2 consumer spec, re-targets.
+Build variant: tests/adversarial compiles into sbt project `hadoop` (Scala 3, against `core`). No production edits.
+
+AUTHORITY: human order phase-4g/20; frozen design phase-4g/16 as amended by 17 then 18; the rulings in 23 (the 19
+REJECT_<reason> names; FIELD_MISSING_ORCID / _AUTHENTICATED_ORCID per author; the <RUN_ID> mask; zero counters and zero
+tallies ABSENT, a listed 0 satisfied only by absence); the C3 report (record 28, written by the orchestrator after C3).
+
+DO (tests/** only, closed list 16 §8 row test-engineer as amended):
+1. CrossrefDemoAdversarialSpec.scala: run J02 --source CROSSREF over the tracked part-01 (REAL_API_SAMPLE, snapshot
+   crossref-doi-cohort-2026-11-04, R=1 and R=2) and compare with tests/adversarial/hadoop/src/test/resources/expected/
+   crossref-demo.expected.json (hash ffab569c…83c7, recorded in gates/c2-record; it must not change): every named output
+   as a multiset after <RUN_ID> substitution, every counter by the 23 OQ-C2-4 rule, outcome SUCCEEDED. Assert the
+   expected file's SHA-256 first.
+2. The 16 §7 adversarial matrix, split and labelled OBSERVED (anchored on the real-sample run) vs DEFENSIVE (synthetic
+   spec-built lines only), including the discriminating `[[null]]` with a published-print year (no year), the
+   DEFENSIVE outcomes of 17 §10, the not-requested sentinel (no output byte, rejects included), excerpt "" for every
+   Crossref reject, unexpected keys, Unicode cases, the inherited J02 framing suite under CROSSREF, mislabelled sources,
+   the gate matrix, catalog sizes (42 counters, 106 tallies), provenance on every record (DOI, run ID,
+   crossref-slice-v1, the snapshot, never the batch ID).
+3. Re-targets to OPENCITATIONS: SourceLineAdversarialSpec:227-232 (keep "no run directory, no jobs");
+   SourcePublicationAdversarialSpec:294 (keep "no read"), plus the new case CROSSREF against an OpenAlex run gives
+   WRONG_SOURCE after the read; plus a loop over SourceType.values minus {OPENALEX, CROSSREF} asserting each refused.
+4. HadoopTestWiringSpec: list entries for the new specs only.
+Never weaken an assertion; a production defect is BLOCKED-ON hadoop-engineer with file:line (do not fix production).
+Do not modify the C2 tool or expected file; a disagreement with them is reported, not edited.
+
+GATES (unique; never overwrite): G=docs/agent-runs/phase-04/phase-4f/tools/gate-hash.sh; D=modules/hadoop/target/4g/c4
+  bash $G $D/hashes c4-focused pre; ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "hadoop/testOnly scholarchain.adversarial.*" > $D/c4-focused.out.txt 2>&1; echo "exit=$?" > $D/c4-focused.exit.txt; bash $G $D/hashes c4-focused post
+  bash $G $D/hashes c4-check pre; ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > $D/c4-check.out.txt 2>&1; echo "exit=$?" > $D/c4-check.exit.txt; bash $G $D/hashes c4-check post
+Both must exit 0.
+
+CONSTRAINTS: no network, AWS, datasets/cache; no production edits; no staging, commit, push or cleanup.
+REPORT: docs/agents.md contract; per-project test counts; the spec list with OBSERVED vs DEFENSIVE counts; the C2
+comparison result (0 differences required); re-target details; SHA-256 of every new/changed file.

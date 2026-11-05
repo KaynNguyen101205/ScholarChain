@@ -1,0 +1,31 @@
+Read-only review order 4G-C6-REVIEW (code-reviewer): the final review of Stage 4G-C.
+
+Authority: human order phase-4g/20 (H-G0..H-G5); frozen design phase-4g/16 as amended by 17 then 18; rulings 23, 29,
+30. Build variants: shared modules/core as `core` (Scala 3) and `core212` (Scala 2.12); modules/hadoop and tests/** are
+Scala 3; contractTests runs against `core`.
+
+SCOPE: the 4G-C delta against HEAD f529c2b outside datasets/** (4G-A was reviewed at A2/A5 and is unchanged since —
+verify by the sample, capture-script and transport hashes in 22): modules/core (C1), tests/contracts (C1-T),
+modules/hadoop (C3, C3-R1), tests/adversarial (C2, C4, C4-R1); the orchestrator tools in phase-4g/tools/; records 20-32.
+C1 was already APPROVED (26); re-check only that it is unchanged since (gates/c1-check vs the C6 snapshot).
+
+CHECK IN PARTICULAR
+1. C3/C3-R1 implement 16 §2-§6 and §8 as amended by 17/18 and the rulings 23/29/30 exactly: the mapping table, the
+   year rule with no fallback, the 42-counter and 106-tally catalogs and their exact triggers/units (17 §8), excerpt "",
+   the snapshot refusal, the dispatch, the CROSSREF-only venues output, openSource {OPENALEX, CROSSREF},
+   openSourceEvidence OpenAlex-only, the evidence-class pin, R-C4-1/R-C4-2/R-C4-3. Read-only fields and the visit
+   order. The C3 interpretations listed in 28 — accept or flag each.
+2. Scope: every changed file and hunk is on the closed list (16 §8 as amended by 17 §5 and 18 §2-§5). OpenAlex code
+   paths and catalogs byte-unchanged; no Spark, build or ER-policy change; the capture tooling and samples unchanged.
+3. Independence: C1-T and C2 hashes recorded before comparison (gates/c1t-record, gates/c2-record; 23) and unchanged;
+   C3 did not read them; C2's input set is the bound set.
+4. Tests: all eight refusal tests T-R1..T-R8 present and meaningful; OBSERVED vs DEFENSIVE labelling honest; no
+   assertion weakened in C4-R1; the re-targets keep their original intent.
+5. Evidence: C0 strict-comparator self-test (22: n1-n6 fail at the label site with 0 rule-A problems; the 4F control
+   passes n1 and n6); C5 and C5-2 (0 differences against C2 at R=1 and R=2; strict preservation 0 problems, no label
+   masking); the C6 final check (32).
+6. Claims: nothing claims coverage beyond the 28-record, non-representative cohort; DEFENSIVE rules are not claimed
+   validated on real data; the series-selection limitation (H-G3) and ISSN/ISBN counted loss (H-G1) are documented.
+
+Write nothing; read nothing under datasets/cache/**. End with the docs/agents.md report contract, then VERDICT (APPROVE
+or REQUEST_CHANGES) and numbered FINDINGS with severity, file:line, failure scenario and owner.

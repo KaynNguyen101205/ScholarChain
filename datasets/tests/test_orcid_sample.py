@@ -328,7 +328,7 @@ class UnregisteredOrcidFileThroughProductionPath(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         root = Path(self.tmp)
-        for name in ("fixtures", "dblp-real", "api-pilot", "orcid-csv", "dblp-raw"):
+        for name in ("fixtures", "dblp-real", "api-pilot", "orcid-csv", "dblp-raw", "crossref-doi-cohort"):  # Phase 4G A4 adds the last
             shutil.copytree(REPO / "datasets" / "samples" / name, root / "datasets" / "samples" / name)
         self.discovered = self.vm.load_sample_tree(root)
 

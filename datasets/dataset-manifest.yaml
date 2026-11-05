@@ -133,6 +133,11 @@ synthetic_fixtures:
 #    traffic, not a linkage yield. The pass measurement, bundle and extract stay untracked in the ignored cache and are recorded in
 #    its provenance by path and SHA-256 only. Work order: docs/agent-runs/phase-04/phase-4f/10-dataset-order-1b.txt (authority:
 #    docs/agent-runs/phase-04/phase-4f/00-order.txt). Rules: sample_kind VERBATIM_RAW_XML_RECORDS_SAMPLE in manifest-schema.md.
+#  - Phase 4G A4 addition, crossref-doi-cohort-2026-11-04-b1-part-01 (LIVE_API): the 28 Crossref work items, minimized to the 17
+#    requested select names, returned by the ONE executed crossref-doi-cohort batch (api_capture_batches, EXECUTED, CONSUMED), in one
+#    part file, with its compact meta.json and provenance.jsonl. Not representative, not DBLP-derived, not a linkage yield. Work
+#    order: docs/agent-runs/phase-04/phase-4g/08-a3-execution-and-a4-order.md (authority: docs/agent-runs/phase-04/phase-4g/00-order.txt,
+#    H-CR-5). Rules: sample_kind LIVE_API_CROSSREF_DOI_COHORT_SAMPLE in manifest-schema.md.
 # The synthetic fixtures stay separate and keep counts_as_real_linkage false.
 real_samples:
   - sample_id: dblp-real-prefix-subset-v2
@@ -423,6 +428,48 @@ real_samples:
         - {path: docs/agent-runs/phase-04/next-slice-4f/08-decisions-and-summary.md, section: "1. Decision texts (H1 item 4, Git retention)", observed_at: "2026-11-04", verification: RECORDED_GATE_EVIDENCE}
         - {path: docs/agent-runs/phase-04/phase-4f/09-code-reviewer-1a-report-2.md, section: "4F step 1a gate: code-reviewer delta re-review (APPROVE)", observed_at: "2026-11-04", verification: RECORDED_GATE_EVIDENCE}
 
+  - sample_id: crossref-doi-cohort-2026-11-04-b1-part-01
+    path: datasets/samples/crossref-doi-cohort/crossref-doi-cohort-2026-11-04-b1.part-01.jsonl
+    sidecar_path: datasets/samples/crossref-doi-cohort/crossref-doi-cohort-2026-11-04-b1.meta.json
+    provenance_path: datasets/samples/crossref-doi-cohort/crossref-doi-cohort-2026-11-04-b1.provenance.jsonl
+    source: crossref
+    classification: REAL_SOURCE_SAMPLE
+    sample_kind: LIVE_API_CROSSREF_DOI_COHORT_SAMPLE
+    label: REAL_CROSSREF_DOI_COHORT_MINIMIZED_SAMPLE
+    synthetic: false
+    representative: false
+    counts_as_real_linkage: false
+    counts_as_acquisition_traffic: false
+    dblp_derived: false
+    acquisition_mode: LIVE_API
+    description: "Minimized live-API sample, Phase 4G A4: the 28 Crossref work items (message.items[0]) returned with a matching DOI by the ONE executed crossref-doi-cohort batch, one compact JSON line each in cohort order, limited to the 17 requested select names in the source's key order, with nothing added. 5 of the 33 cohort DOIs returned HTTP 200 with zero items (NO_MATCH, listed in the sidecar). subject, reference, funder, license, abstract and link were not requested. Not representative, not DBLP-derived, not a coverage, match-rate or linkage-yield measurement."
+    provenance:
+      capture_batch_id: crossref-doi-cohort-2026-11-04-b1
+      part_index: 1
+      part_sha256: 0835aa5058077e2ebfcfbf87b3a10bb7f21973e2f5c84935a4f98d8cfd4b28ea
+      part_bytes: 29311
+      part_records: 28
+      sidecar_sha256: 1af57d810542685235bf1ec0805e5c23cb2193754ceda439fa20d5e2a1f0a132
+      provenance_sha256: 0d931f369655eeb403471f899442bd378cef6761e1928ad48691cf4ae0b4ef2f
+      batch_record_sha256: 89a8d0ddb778feb7bd0fb25ab3cd9336d9cc2f2d3f88a3b57083af9c81a1ab7f
+      policy_sha256: f5d0b0128c28f9554344e504edaed4b22fb876548280f5bd149a5f591f1a5a13
+      order_sha256: 3b35881cf8ec93a8a98c15f1451b26805c2480bb7e9882769ebc8e983a097f59
+      script_sha256: 28b848f1d02c1d4dc9aca4c833ae4611cc685f6a229bdda741256ce83f19752d
+      transport_sha256: 6feee7b0addc03b945b62851c7172a96031448d29ba2d8b40c39704f767b16ea
+      requests_jsonl_sha256: b2a945e8b38e502e75bde2d9067080bf33ee0bc1e10ec3aac56e4b80f44933ec
+      endpoint_template: "https://api.crossref.org/works?filter=doi:{doi}&rows=1&select={select}"
+      license_spdx: NOASSERTION
+      attribution: "Bibliographic metadata from Crossref (https://www.crossref.org) via its public REST API, captured under batch crossref-doi-cohort-2026-11-04-b1 (order crossref-doi-cohort-2026-11-04). Abstracts are not included. No attribution duty was found on the pages read."
+      not_measured: "Corpus-wide or provider-wide coverage, DOI match rate, linkage yield and researcher identity (a DOI match is a source-record observation only); subject, reference, funder, license, abstract and link (not requested); ORCID record content (an ORCID string is a deposit assertion); representativeness (the cohort is the DOIs of two small tracked DBLP samples)."
+    redistribution_review:
+      status: DECIDED
+      basis: "HUMAN WORK ORDER (Phase 4G, docs/agent-runs/phase-04/phase-4g/00-order.txt) approves H-CR-1 through H-CR-9 with the final values in docs/agent-runs/phase-04/next-slice-4g/08-review-and-final-decisions.md. H-CR-5 authorizes retention and redistribution of the minimized records that are kept, with the attribution text; raw bodies stay in the ignored cache only. Registered here: 28 records in one 29,311-byte part (within the 114,688-byte record budget and the 65,536-byte per-file cap), with a 7,023-byte meta.json and a 10,082-byte provenance.jsonl (17,105 bytes, within the 49,152-byte sidecar budget). The records are limited to the 17 requested select names; no abstract, reference, funder, license, link or subject was requested or kept. Crossref reuse basis is descriptive (NOASSERTION), as recorded in datasets/LICENSES.md. This registration changes no readiness decision."
+      evidence: {path: docs/agent-runs/phase-04/phase-4g/00-order.txt, section: "Approve H-CR-1 through H-CR-9 with the final values in next-slice-4g/08", observed_at: "2026-11-04", verification: HUMAN_WORK_ORDER}
+      additional_evidence:
+        - {path: docs/agent-runs/phase-04/next-slice-4g/08-review-and-final-decisions.md, section: "Final Crossref acquisition values (H-CR-1 to H-CR-9) (H-CR-5 and the tracked-output rule)", observed_at: "2026-11-04", verification: RECORDED_GATE_EVIDENCE}
+        - {path: docs/agent-runs/phase-04/phase-4g/07-code-reviewer-a2-report-02.md, section: "4G-A2: code-reviewer re-review 02, APPROVE", observed_at: "2026-11-04", verification: RECORDED_GATE_EVIDENCE}
+        - {path: docs/agent-runs/phase-04/phase-4g/08-a3-execution-and-a4-order.md, section: "A3 (gates copied to gates/a3/)", observed_at: "2026-11-05", verification: RECORDED_GATE_EVIDENCE}
+
 # Phase 3H API pilot (work order docs/agent-runs/phase-03/phase-3h-enrichment/00-work-order.txt): ONE bounded LIVE_API batch,
 # recorded separately from every bulk release, from the consumed DBLP order, and from stage.authorized_limits. Its responses are
 # live API captures with a capture batch id and no release or provider-snapshot attribution, and they are NOT DBLP-derived: only the
@@ -510,6 +557,94 @@ api_capture_batches:
       - "Not counted in stage.authorized_limits or in the consumed DBLP order's ceilings, and neither is changed by this record."
       - "A DOI match or an ORCID string in a response is a source-record linkage observation, not a researcher-identity decision and not a corpus-wide yield."
     note: "The order record keeps order_status ISSUED. Its consumed state is derived from the batch directory in the ignored cache. The batch record file is in the ignored cache and default tests never read it: the manifest records its sha256 and the validator checks that value's form only."
+
+  # Phase 4G Stage 4G-A (human order docs/agent-runs/phase-04/phase-4g/00-order.txt; final values in
+  # docs/agent-runs/phase-04/next-slice-4g/08-review-and-final-decisions.md, H-CR-1..9): ONE bounded Crossref REST-by-DOI batch of
+  # the new batch kind crossref-doi-cohort, with its own coded ceilings (validator constants CR_*). It ran ONCE (A3, orchestrator,
+  # 2026-11-05, exit 0, after the code-reviewer APPROVE of the A1 tooling, H-CR-7; docs/agent-runs/phase-04/phase-4g/08-a3-execution-and-a4-order.md)
+  # and is EXECUTED and CONSUMED: no retry, resume or second batch is authorized by it. It makes no route READY, clears no
+  # readiness blocker, and is not counted in stage.authorized_limits. The validator never reads the batch record in the ignored
+  # cache; its sha256 is recorded only. Rules: datasets/schemas/manifest-schema.md section "Crossref DOI-cohort batches".
+  - id: crossref-doi-cohort-2026-11-04-b1
+    batch_kind: crossref-doi-cohort
+    mode: LIVE_API
+    source: crossref
+    batch_state: EXECUTED
+    batch_record: {path: datasets/cache/crossref/crossref-doi-cohort-2026-11-04-b1/batch-record.json, sha256: 89a8d0ddb778feb7bd0fb25ab3cd9336d9cc2f2d3f88a3b57083af9c81a1ab7f}
+    execution:
+      started_at: "2026-11-05T01:30:24Z"
+      finished_at: "2026-11-05T01:33:19Z"
+      consumed_state: CONSUMED
+      run_state: COMPLETE
+      stop_reason: NONE
+      get_attempts: 33
+      cumulative_body_bytes: 35567
+      body_bytes_unit: "application-level HTTP body bytes returned by read(n) calls, not TCP or TLS traffic"
+      accounting: {records_kept: 28, record_over_part_cap: 0, tracked_cap_excluded: 0, no_match: 5, not_found: 0, stopped: 0, skipped: 0}
+      script_sha256: 28b848f1d02c1d4dc9aca4c833ae4611cc685f6a229bdda741256ce83f19752d
+      transport_sha256: 6feee7b0addc03b945b62851c7172a96031448d29ba2d8b40c39704f767b16ea
+      requests_jsonl_sha256: b2a945e8b38e502e75bde2d9067080bf33ee0bc1e10ec3aac56e4b80f44933ec
+      attempt_marker_sha256: 602ef23d8c469e5f6af06cce37f936057a4fff321e4c53f7b3c5b01ea9e554c5
+      note: "Observed by the orchestrator (docs/agent-runs/phase-04/phase-4g/08-a3-execution-and-a4-order.md) and re-derived offline by --finalize from the retained artifacts only: 33 of 33 GET attempts, all HTTP 200; 28 OK_RECORDED (200 with 1 item whose DOI matched case-insensitively) and 5 NO_MATCH (200 with 0 items); no stop, no retry, no redirect. 35,567 application-level body bytes of the 4,194,304 allowed. No contact address and no mailto was sent. Accounting identity: 28 + 0 + 0 + 5 + 0 + 0 + 0 = 33."
+    order: {path: datasets/acquisition-orders/crossref-doi-cohort-2026-11-04.yaml, sha256: 3b35881cf8ec93a8a98c15f1451b26805c2480bb7e9882769ebc8e983a097f59}
+    work_order: {path: docs/agent-runs/phase-04/phase-4g/00-order.txt, sha256: 1681cae33c3fa92a38dd19f16d4fbcd51891ec9646be03b11305427af77baaf5}
+    authority: {path: docs/agent-runs/phase-04/next-slice-4g/08-review-and-final-decisions.md, sha256: e4730a5ac0f09a5e4afad94cc0e4db3451f938864bb115b31a81729082d36e4d}
+    policy: {path: datasets/sampling-policy/crossref-doi-cohort-v1.json, sha256: f5d0b0128c28f9554344e504edaed4b22fb876548280f5bd149a5f591f1a5a13}
+    inputs:
+      - sample_id: dblp-raw-verbatim-subset-v1
+        path: datasets/samples/dblp-raw/dblp-raw-subset-v1.part-01.xml
+        sha256: 5a13aa9d6f497bae89e678d176ca6e90cec5072a7c149c6b3701de76731ef34d
+        role: "DOI cohort source only (29 DOIs, decoded as ISO-8859-1). The script re-derives the cohort at run time and refuses on any difference."
+      - sample_id: dblp-real-prefix-subset-v2
+        path: datasets/samples/dblp-real/dblp-real-sample.xml
+        sha256: 93917f5d48e8355e7e6448ccaf649a227d14e0a7630dffb0053d4466094bc2a4
+        role: "DOI cohort source only (5 DOIs, decoded as UTF-8, less the one already answered). The script re-derives the cohort at run time and refuses on any difference."
+    cohort:
+      size: 33
+      sha256: 98fda0e0f12e77678493131d1eb8e46d794d8a93684f643da7af26308270e673
+      excluded_doi: 10.1145/3489517.3530546
+      rule: "Every <ee> element, typed or untyped, whose text starts with https://doi.org/; the text after the prefix, lowercased; deduplicated; the excluded DOI removed; sorted by code point; joined with LF with a final LF for the SHA-256. The list is in the policy file."
+    request:
+      host: api.crossref.org
+      endpoint_template: "https://api.crossref.org/works?filter=doi:{doi}&rows=1&select={select}"
+      select: [DOI, title, container-title, author, issued, type, published-print, published-online, created, deposited, indexed, member, prefix, publisher, ISSN, ISBN, is-referenced-by-count]
+      not_requested: [subject, reference, funder, license, abstract, link]
+      access: "public pool: no mailto parameter, no contact address, no token. The polite pool is not used."
+      contact_address_sent: false
+      mailto_used: false
+    bounds:
+      max_dois: 33
+      max_get_attempts: 33
+      retries: 0
+      concurrency: 1
+      follow_redirects: false
+      pagination: false
+      min_seconds_between_request_starts: 5.0
+      connect_timeout_seconds: 15.0
+      read_timeout_seconds: 30.0
+      max_body_bytes_per_request: 262144
+      max_cumulative_body_bytes: 4194304
+      doi_comparison: doi_equals_request_ci
+      unit: "application-level HTTP body bytes returned by read(n) calls, the allowance computed before every read; not TCP or TLS traffic"
+    tracked_output:
+      max_bytes_per_file: 65536
+      max_record_part_bytes_total: 114688
+      max_sidecar_bytes_total: 49152
+      max_total_bytes: 163840
+      max_records: 33
+    cache_dir: datasets/cache/crossref/crossref-doi-cohort-2026-11-04-b1/
+    dblp_derived: false
+    bulk_extract_batch: false
+    counts_as_dblp_acquisition_traffic: false
+    counts_against_stage_authorized_limits: false
+    counts_as_real_linkage_yield: false
+    statements:
+      - "Live API captures from the Crossref public pool, not a bulk release, and not DBLP-derived: only the 33-DOI cohort comes from two registered DBLP samples."
+      - "No contact address and no mailto is sent, stored or inferred (H-CR-2)."
+      - "Not representative and not a coverage, match-rate or linkage-yield measurement."
+      - "subject, reference, funder, license, abstract and link are not requested and are reported as not requested."
+      - "Not counted in stage.authorized_limits or in any consumed order's ceilings, and neither is changed by this record."
+    note: "EXECUTED and CONSUMED (A4). The order record keeps order_status ISSUED; the consumed state is derived from the attempt marker in cache_dir, and --execute refuses because this entry is no longer ISSUED and the batch directory exists. The minimized records are registered under real_samples as crossref-doi-cohort-2026-11-04-b1-part-01."
 
 # Phase 3I ORCID CSV lookup (work order docs/agent-runs/phase-03/phase-3i-closure/00-work-order.txt, section 5): ONE public CSV-search GET
 # for EXACTLY the iD 0000-0002-3950-3209, re-derived at run time from the registered DBLP subset. It is its own record class, separate

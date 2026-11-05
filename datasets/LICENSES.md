@@ -77,6 +77,8 @@ Phase 3I: the current Crossref retrieve-metadata page (Licensing section, as rea
 
 Unresolved: which contact address, if any, may be used for the polite pool. None is stored here, and the Phase 3H pilot did not use the polite pool. The deprecated-README reuse statement for the REST API came from a deprecated document through a summarizing tool (historical; see the Phase 3I section for the current main reference). Author ORCID strings that Crossref might assert were absent from the one record captured.
 
+Repository sample (Phase 4G A4, H-CR-5): `datasets/samples/crossref-doi-cohort/` redistributes 28 Crossref work items from the ONE executed batch `crossref-doi-cohort-2026-11-04-b1`, minimized to the 17 requested select names and WITHOUT abstracts. subject, reference, funder, license, abstract and link were not requested, so none is present. Basis: the human order `docs/agent-runs/phase-04/phase-4g/00-order.txt` approves H-CR-5 as given in `docs/agent-runs/phase-04/next-slice-4g/08-review-and-final-decisions.md`: retention and redistribution of the minimized kept records, with the attribution text, while raw bodies stay in the ignored cache only. The reuse basis is the descriptive Crossref statement above (`NOASSERTION`; no SPDX identifier is forced). Emitted attribution (H-CR-5): "Bibliographic metadata from Crossref (https://www.crossref.org) via its public REST API, captured under batch crossref-doi-cohort-2026-11-04-b1 (order crossref-doi-cohort-2026-11-04). Abstracts are not included. No attribution duty was found on the pages read." The records include author names, published affiliation names and 2 author ORCID strings (deposit assertions, not ORCID evidence). Those ORCID strings are not in `schemas/orcid-sample-inventory.md`, which covers `samples/api-pilot/` only. The privacy-page clause on third-party restrictions cannot be evaluated from the kept records: they hold no license, link, funder or other rights field, because none was requested. This is a license record, not a legal conclusion.
+
 ## ORCID
 
 The Public Data File and the API have separate terms. Neither set extends to the other. A record obtained through the API does not inherit the file's CC0 grant.
@@ -128,10 +130,11 @@ The human work order `docs/agent-runs/phase-03/phase-3i-closure/00-work-order.tx
 
 ## Repository samples
 
-`datasets/samples/` holds five kinds of file, and only one is synthetic:
+`datasets/samples/` holds six kinds of file, and only one is synthetic:
 
 - `fixtures/` is synthetic and copies no source record, so these source terms do not license it. The fixtures make no claim about any real person or record.
 - `dblp-real/` redistributes 10 real DBLP records under the CC0-1.0 grant described in the DBLP section.
 - `api-pilot/` redistributes 5 OpenAlex works and 1 Crossref work, minimized, under the OpenAlex and Crossref sections above. These are live API captures, not a bulk release, with no release or snapshot attribution, and they are not DBLP-derived.
 - `orcid-csv/` holds the 63 response bytes of the one public ORCID CSV-search lookup (three public fields for one iD), under the ORCID CSV lookup section above (`NOASSERTION`). It is not an authenticated identity and not a researcher-match verdict.
 - `dblp-raw/` redistributes 40 verbatim DBLP records under the CC0-1.0 grant described in the DBLP section. It also holds the declarations file derived from the DBLP DTD, which has an open, non-blocking license note there, and the export sidecar.
+- `crossref-doi-cohort/` redistributes 28 minimized Crossref work items, with a compact `meta.json` and a `provenance.jsonl`, under the Crossref section above (`NOASSERTION`, H-CR-5). These are live API captures, not a bulk release, not DBLP-derived and not representative.

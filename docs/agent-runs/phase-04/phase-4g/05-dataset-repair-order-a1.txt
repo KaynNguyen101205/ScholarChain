@@ -1,0 +1,25 @@
+WORK ORDER 4G-A1-R1 (dataset-engineer): repair of the A1 tooling for review findings F1-F5 in phase-4g/04. NO NETWORK.
+Authority: phase-4g/00 (in-scope repairs authorized), next-slice-4g/08, order 01 (all of it still applies).
+
+F1 (required): an outcome that stores no body must carry rawBodySha256 = null and rawBodyByteLength = null, whatever
+   was read before the failure (clear them when the final outcome is not a stored-body outcome; the counted bytes still
+   go into the cumulative total and are recorded separately, e.g. bytesReceived). A KeyboardInterrupt or other
+   BaseException in response.close() must not skip the outcome line (record it, then re-raise as interruption). The
+   finalizer must finalize consistently when: the last attempt has no outcome line (treat it as INTERRUPTED, body-less,
+   STOPPED); batch-record.json is missing or empty (derive from the log; the record's cumulative bytes are at least the
+   log's sum); or the log's last line is torn. Tests: KeyboardInterrupt and OSError raised from store_body and from
+   the fsync, for a 200 and for a 404; an interrupt in response.close(); an empty batch-record.json; each then
+   --finalize succeeds with the identity = 33 and the 20 earlier records kept.
+F2: set the socket timeout to min(30 s, remaining per-request deadline) before every read, so the 120 s deadline holds
+   across one buffered read; test a slow-drip fake.
+F3: take the spacing clock immediately before transport.request (after the start-event fsync); test with a slow
+   fsync fake that the gap between request calls is >= 5 s.
+F4: a 404 body that parses as JSON is inspected for forbidden keys (FORBIDDEN_KEY stops; body not stored); a non-JSON
+   404 body is stored as before; tests for both.
+F5: a test that drives HttpsTransport.request against a mocked HTTPSConnection and pins host api.crossref.org, port
+   443, the exact path, exactly the headers sent, settimeout, no redirect following, and close on error.
+
+Re-run the A1 gates in a NEW directory D=modules/hadoop/target/4g/a1-2 (same commands as order 01: hash bracket, dataset
+suite, validator, --plan). Pass as in order 01; the validator output must stay byte-identical to gates/g0-start.
+Constraints as in order 01: no network, no --execute, no datasets/cache access, datasets/** only, no sbt, no staging,
+commit, push or cleanup. Report: report contract, files changed with SHA-256, tests added mapped to F1-F5, gate results.

@@ -205,18 +205,27 @@ object SourcePipeline {
     private def checkParameters(): Step[Unit] =
       if (!DblpPipeline.isSafeLabel(params.snapshot))
         Left(refuse("the snapshot label must be a token that is safe in a path"))
-      else if (params.source != SourceType.OpenAlex)
+      else if (!SourceDispatch.isSupported(params.source))
         Left(
           Stop(
             RunOutcome.Refused,
-            "only OPENALEX is read in this slice",
+            "only OPENALEX and CROSSREF are read in this slice",
             Some(
               SourceRefusal(
                 SourceRefusal.UnsupportedSource,
                 0L,
-                "only OPENALEX is read in this slice"
+                "only OPENALEX and CROSSREF are read in this slice"
               )
             )
+          )
+        )
+      else if (
+        params.source == SourceType.Crossref &&
+        scholarchain.domain.CrossrefSnapshot.problem(params.snapshot).isDefined
+      )
+        Left(
+          refuse(
+            "the CROSSREF snapshot must be a crossref-doi-cohort-YYYY-MM-DD label, not a batch ID"
           )
         )
       else if (params.evidenceClass == null) Left(refuse("the evidence class is required"))
@@ -384,6 +393,7 @@ object SourcePipeline {
       FileOutputFormat.setOutputPath(hadoopJob, output)
       val conf = hadoopJob.getConfiguration
       conf.set(JobKeys.Snapshot, params.snapshot)
+      conf.set(SourceJobKeys.SourceTypeKey, params.source.wire)
       conf.set(JobKeys.RunIdKey, params.runId.value)
       conf.set(JobKeys.SignalsDir, signalsDir.toString)
       hadoopJob.setInputFormatClass(classOf[JsonLinesInputFormat])
@@ -397,7 +407,7 @@ object SourcePipeline {
       conf.setInt(SourceJobKeys.MaxGroupValues, bounds.maxGroupValues)
       conf.setLong(SourceJobKeys.MaxGroupBytes, bounds.maxGroupBytes)
       SourceJobKeys.setLimits(conf, bounds.lines, bounds.records)
-      LocalJobConfig.addNamedOutputs(hadoopJob, SourceOutputs.All)
+      LocalJobConfig.addNamedOutputs(hadoopJob, SourceOutputs.of(params.source))
       hadoopJob
     }
 
@@ -406,10 +416,26 @@ object SourcePipeline {
       val input = report.counter(SourceCounters.Input)
       val accepted = report.counter(SourceCounters.Accepted)
       val rejected = report.counter(SourceCounters.Rejected)
-      val doi = SourceCounters.DoiOutcomes.map(report.counter).sum
-      val published = report.counter(SourceCounters.PublishedWorks) +
-        report.counter(SourceCounters.ConflictBundles) + report.counter(SourceCounters.Duplicate)
-      val rejects = SourceRejectReason.values.map(r => report.counter(SourceCounters.reject(r))).sum
+      // Per source (phase-4g/16 §5): CROSSREF has no DOI outcomes; its DOI is the record's key, so
+      // ASSERTIONS_DOI = ACCEPTED takes their place, and the year and venue sums are added.
+      val crossref = params.source == SourceType.Crossref
+      val C = CrossrefCounters
+      val doi =
+        if (crossref) report.counter(C.AssertionsDoi)
+        else SourceCounters.DoiOutcomes.map(report.counter).sum
+      val published =
+        if (crossref)
+          report.counter(C.PublishedWorks) + report.counter(C.ConflictBundles) +
+            report.counter(C.Duplicate)
+        else
+          report.counter(SourceCounters.PublishedWorks) +
+            report.counter(SourceCounters.ConflictBundles) +
+            report.counter(SourceCounters.Duplicate)
+      val rejects = SourceRejectReason.values
+        .map(r => report.counter(if (crossref) C.reject(r) else SourceCounters.reject(r)))
+        .sum
+      val years = report.counter(C.YearPopulated) + report.counter(C.YearAbsent)
+      val venues = report.counter(C.VenuePopulated) + report.counter(C.VenueAbsent)
       if (input != accepted + rejected)
         Left(fail(s"INPUT $input is not ACCEPTED $accepted + REJECTED $rejected"))
       else if (input != plan.recordCount)
@@ -420,7 +446,12 @@ object SourcePipeline {
           )
         )
       else if (accepted != doi)
-        Left(fail(s"ACCEPTED $accepted is not the sum of the DOI outcomes, $doi"))
+        Left(
+          fail(
+            if (crossref) s"ACCEPTED $accepted is not ASSERTIONS_DOI, $doi"
+            else s"ACCEPTED $accepted is not the sum of the DOI outcomes, $doi"
+          )
+        )
       else if (accepted != published)
         Left(
           fail(
@@ -429,6 +460,10 @@ object SourcePipeline {
         )
       else if (rejected != rejects)
         Left(fail(s"REJECTED $rejected is not the sum of REJECT_*, $rejects"))
+      else if (crossref && accepted != years)
+        Left(fail(s"ACCEPTED $accepted is not YEAR_POPULATED + YEAR_ABSENT, $years"))
+      else if (crossref && accepted != venues)
+        Left(fail(s"ACCEPTED $accepted is not VENUE_POPULATED + VENUE_ABSENT, $venues"))
       else Right(())
     }
 
@@ -628,7 +663,7 @@ object SourcePipeline {
             "parameters" -> parameters,
             "normalizationVersion" -> Enc.str(TextNormalization.Version),
             "identifierNormalizationVersion" -> Enc.str(SourceIdentifierNormalization.Version),
-            "policyVersion" -> Enc.str(OpenAlexWorkAssembly.PolicyVersion),
+            "policyVersion" -> Enc.str(SourceDispatch.policyVersion(params.source)),
             "baseCommit" -> Enc.str(params.baseCommit),
             "treeStatement" -> Enc.str(params.treeStatement),
             "startedAt" -> Enc.str(started.toString)

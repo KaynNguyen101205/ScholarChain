@@ -84,12 +84,12 @@ object SourceRejectReason extends WireEnumCompanion[SourceRejectReason]("SourceR
   *   `sha256:<64 hex>` of the line's full bytes
   * @param excerpt
   *   the line's leading bytes, decoded as UTF-8 with replacement, bounded by
-  *   `maxRejectExcerptBytes`
+  *   `maxRejectExcerptBytes`; for CROSSREF, always `""` (`crossref-slice-v1`)
   * @param fieldPath
   *   the selected field that failed, built only from fixed names and indexes, when one did
   * @param key
-  *   the raw top-level `id` string, when the line parsed and it is well formed and at most
-  *   `Limits.MaxTokenLength` long
+  *   the raw top-level `id` string, or the raw `DOI` for CROSSREF, when the line parsed and it is
+  *   well formed and at most `Limits.MaxTokenLength` long
   */
 sealed abstract case class SourceRejectRecord(
     reason: SourceRejectReason,

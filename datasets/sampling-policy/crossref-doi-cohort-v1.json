@@ -1,0 +1,246 @@
+{
+  "policy_version": "crossref-doi-cohort-v1",
+  "batch_kind": "crossref-doi-cohort",
+  "kind": "ONE bounded Crossref REST-by-DOI batch over a fixed 33-DOI cohort; live API captures, NOT a bulk release, NOT DBLP-derived, NOT representative",
+  "order_id": "crossref-doi-cohort-2026-11-04",
+  "batch_id": "crossref-doi-cohort-2026-11-04-b1",
+  "order_date_label": "crossref-doi-cohort-2026-11-04",
+  "order_date_label_note": "D-C9: the order and date label crossref-doi-cohort-YYYY-MM-DD, distinct from the batch ID crossref-doi-cohort-YYYY-MM-DD-bN",
+  "authority": {
+    "human_order": {
+      "path": "docs/agent-runs/phase-04/phase-4g/00-order.txt",
+      "sha256": "1681cae33c3fa92a38dd19f16d4fbcd51891ec9646be03b11305427af77baaf5"
+    },
+    "final_values": {
+      "path": "docs/agent-runs/phase-04/next-slice-4g/08-review-and-final-decisions.md",
+      "sha256": "e4730a5ac0f09a5e4afad94cc0e4db3451f938864bb115b31a81729082d36e4d"
+    },
+    "note": "08 is the single source of the final values. Superseded figures (96 KiB per part, the 1 MiB per-body branch, subject in the select list) are not coded."
+  },
+  "inputs": [
+    {
+      "sample_id": "dblp-raw-verbatim-subset-v1",
+      "path": "datasets/samples/dblp-raw/dblp-raw-subset-v1.part-01.xml",
+      "digest_key": "part_sha256",
+      "decoding": "iso-8859-1"
+    },
+    {
+      "sample_id": "dblp-real-prefix-subset-v2",
+      "path": "datasets/samples/dblp-real/dblp-real-sample.xml",
+      "digest_key": "subset_sha256",
+      "decoding": "utf-8"
+    }
+  ],
+  "cohort": {
+    "rule": [
+      "every <ee> element, typed (type=\"oa\") or untyped, whose text starts with https://doi.org/",
+      "the raw subset decoded as ISO-8859-1 and the real sample as UTF-8",
+      "the DOI is the text after the prefix, lowercased",
+      "deduplicate",
+      "remove 10.1145/3489517.3530546, the record already answered",
+      "sort by code point",
+      "join with LF, with a final LF; the SHA-256 is over those UTF-8 bytes"
+    ],
+    "excluded_doi": "10.1145/3489517.3530546",
+    "size": 33,
+    "sha256": "98fda0e0f12e77678493131d1eb8e46d794d8a93684f643da7af26308270e673",
+    "dois": [
+      "10.1007/0-387-23483-7",
+      "10.1007/978-0-387-31439-6",
+      "10.1007/978-0-387-31439-6_100117",
+      "10.1007/978-0-387-31439-6_100189",
+      "10.1007/978-0-387-31439-6_100229",
+      "10.1007/978-0-387-31439-6_559",
+      "10.1007/978-1-4419-5906-5",
+      "10.1007/978-1-4419-5906-5_423",
+      "10.1007/978-1-4419-5906-5_48",
+      "10.1007/978-1-4614-7320-6",
+      "10.1007/978-1-4614-8495-0",
+      "10.1007/978-1-4899-7687-1_100239",
+      "10.1007/978-3-319-20883-1",
+      "10.1007/978-3-319-24499-0",
+      "10.1007/978-3-642-05085-5",
+      "10.1007/978-3-642-31674-6_1",
+      "10.1007/978-3-642-31674-6_12",
+      "10.1007/978-3-642-31674-6_19",
+      "10.1007/978-3-642-31674-6_20",
+      "10.1007/978-981-19-9601-6",
+      "10.1109/igarss.2002.1026518",
+      "10.1109/igarss.2007.4422913",
+      "10.1109/igarss.2017.8127922",
+      "10.1145/1065579.1065685",
+      "10.1145/154630.154641",
+      "10.3217/4pk9w-pc814",
+      "10.3233/ssw200006-mono",
+      "10.3390/s18020464",
+      "10.4108/icst.valuetools.2014.258172",
+      "10.5281/zenodo.17393835",
+      "10.5281/zenodo.17893153",
+      "10.5281/zenodo.18005929",
+      "10.5281/zenodo.18610844"
+    ]
+  },
+  "request": {
+    "method": "GET",
+    "host": "api.crossref.org",
+    "endpoint_template": "https://api.crossref.org/works?filter=doi:{doi}&rows=1&select={select}",
+    "doi_encoding": "percent-encoded UTF-8 except unreserved characters and / ( )",
+    "select": [
+      "DOI",
+      "title",
+      "container-title",
+      "author",
+      "issued",
+      "type",
+      "published-print",
+      "published-online",
+      "created",
+      "deposited",
+      "indexed",
+      "member",
+      "prefix",
+      "publisher",
+      "ISSN",
+      "ISBN",
+      "is-referenced-by-count"
+    ],
+    "not_requested": [
+      "subject",
+      "reference",
+      "funder",
+      "license",
+      "abstract",
+      "link"
+    ],
+    "not_requested_report": "not requested",
+    "headers": {
+      "Accept": "application/json",
+      "Accept-Encoding": "identity",
+      "User-Agent": "ScholarChain-course-project-metadata-capture/1 (non-commercial university course project)"
+    },
+    "access": "public pool (H-CR-2): no contact address is sent, stored or inferred; no mailto parameter; no token",
+    "contact_address_sent": false,
+    "mailto_used": false
+  },
+  "bounds": {
+    "max_dois": 33,
+    "max_get_attempts": 33,
+    "retries": 0,
+    "concurrency": 1,
+    "follow_redirects": false,
+    "pagination": false,
+    "min_seconds_between_request_starts": 5.0,
+    "connect_timeout_seconds": 15.0,
+    "read_timeout_seconds": 30.0,
+    "request_deadline_seconds": 120.0,
+    "request_deadline_note": "not an 08 value: a stricter per-request deadline across all reads of one body; it can only stop earlier, as TIMEOUT. Before every read the socket timeout is min(30 s, the remaining deadline), and each read makes at most one receive",
+    "max_body_bytes_per_request": 262144,
+    "max_cumulative_body_bytes": 4194304,
+    "read_chunk_bytes": 65536,
+    "read_size_rule": "before every read: min(remaining per-body allowance, remaining cumulative allowance, 65536); partial bytes delivered with an error are counted; no read ahead",
+    "cumulative_precheck": "before every request: stop (CUMULATIVE_CAP_PRECHECK, no request sent) when cumulative bytes received + 262144 > 4194304",
+    "doi_comparison": "doi_equals_request_ci",
+    "unit": "application-level HTTP body bytes returned by read(n) calls, not TCP or TLS traffic"
+  },
+  "continue_on": [
+    "OK_RECORDED: HTTP 200, envelope status ok with message.items a list, exactly 1 item whose DOI string equals the requested DOI case-insensitively",
+    "NO_MATCH: HTTP 200, envelope status ok with message.items a list, 0 items",
+    "NOT_FOUND: HTTP 404 (a body that parses as JSON is checked for forbidden keys; a body that does not is kept as is)"
+  ],
+  "stop_on": {
+    "HTTP_STATUS_STOP": "any other status (1xx, 2xx other than 200, 3xx not followed, other 4xx including 429, 5xx); body not read",
+    "TIMEOUT": "connect or read timeout, or the per-request deadline",
+    "BODY_OVER_CAP": "a declared or received body over the per-body cap, or a body that fills the cap without an established end",
+    "FORBIDDEN_KEY": "a forbidden key anywhere in the response (a 404 body that parses as JSON included), or a forbidden top-level item key; the body is not stored",
+    "MULTIPLE_ITEMS": "HTTP 200 with 2 or more items",
+    "DOI_MISMATCH": "HTTP 200 with 1 item whose DOI differs case-insensitively; recorded, not kept",
+    "MALFORMED_JSON": "a body that is not strict UTF-8 JSON (duplicate keys, non-finite numbers and lone surrogates included)",
+    "INVALID_ENVELOPE": "not status ok, or message.items not a list of objects",
+    "MISSING_OR_NON_STRING_DOI": "1 item without a string DOI",
+    "CONNECTION_ERROR": "a connection, DNS or TLS error",
+    "PROTOCOL_ERROR": "an HTTP protocol error, an invalid or exceeded Content-Length, a compressed body, or a transport over-delivery",
+    "TRUNCATED_BODY": "the body ended before its declared length",
+    "INTERRUPTED": "the operator interrupted the request in flight",
+    "INTERNAL_ERROR": "an unexpected error in this script during the request",
+    "CUMULATIVE_CAP_PRECHECK": "no request is sent; that DOI and every later one are skipped; STOPPED is 0"
+  },
+  "stop_effect": "the first stop records its outcome and marks every remaining cohort DOI skipped; no retry, no second batch",
+  "body_storage": {
+    "stored_in_cache": [
+      "OK_RECORDED",
+      "NO_MATCH",
+      "NOT_FOUND",
+      "MULTIPLE_ITEMS",
+      "DOI_MISMATCH",
+      "MALFORMED_JSON",
+      "INVALID_ENVELOPE",
+      "MISSING_OR_NON_STRING_DOI"
+    ],
+    "not_stored": [
+      "HTTP_STATUS_STOP",
+      "TIMEOUT",
+      "BODY_OVER_CAP",
+      "FORBIDDEN_KEY",
+      "CONNECTION_ERROR",
+      "PROTOCOL_ERROR",
+      "TRUNCATED_BODY",
+      "INTERRUPTED",
+      "INTERNAL_ERROR"
+    ],
+    "note": "raw bodies stay in the ignored cache only (H-CR-5); an outcome that stores no body has null raw_body_sha256 and raw_body_byte_length, whatever was read before it failed; the bytes received are still counted"
+  },
+  "tracked_output": {
+    "directory": "datasets/samples/crossref-doi-cohort/",
+    "record_parts": "datasets/samples/crossref-doi-cohort/crossref-doi-cohort-2026-11-04-b1.part-NN.jsonl",
+    "meta": "datasets/samples/crossref-doi-cohort/crossref-doi-cohort-2026-11-04-b1.meta.json",
+    "provenance": "datasets/samples/crossref-doi-cohort/crossref-doi-cohort-2026-11-04-b1.provenance.jsonl",
+    "caps": {
+      "max_bytes_per_file": 65536,
+      "max_record_part_bytes_total": 114688,
+      "max_sidecar_bytes_total": 49152,
+      "max_total_bytes": 163840,
+      "max_records": 33
+    },
+    "record_line": "compact JSON of message.items[0] limited to the 17 select names, in the source's key order, no added field, UTF-8, one record per LF-terminated line",
+    "kept_line_sha256": "SHA-256 of the record line's UTF-8 bytes without its LF",
+    "rule": [
+      "records are placed in cohort order",
+      "a minimized record over 65536 B by itself (line plus LF) is excluded with reason RECORD_OVER_PART_CAP; later records are still considered",
+      "a record that would push the record budget past 114688 B is excluded with reason TRACKED_CAP_EXCLUDED, and so is every later record",
+      "a part is closed when the next record would push it past 65536 B",
+      "if the sidecar (meta.json plus provenance.jsonl) would exceed 49152 B, finalization fails; no record or field is silently dropped",
+      "no record is truncated or edited"
+    ],
+    "zero_kept_rule": "when no record is kept, no tracked file is written and the meta and provenance content is printed for the evidence record"
+  },
+  "provenance_line_fields": [
+    "doi",
+    "outcome",
+    "http_status",
+    "retrieved_at",
+    "raw_body_sha256",
+    "raw_body_byte_length",
+    "kept_line_sha256"
+  ],
+  "provenance_line_rule": "one compact line per attempted cohort DOI, in cohort order; the request URL is derived from the template and the DOI and is not stored",
+  "accounting_identity": "records kept + RECORD_OVER_PART_CAP + TRACKED_CAP_EXCLUDED + NO_MATCH + NOT_FOUND + STOPPED + skipped = 33; STOPPED is 0 or 1",
+  "field_presence": "reported twice: over every 200 response with 1 matching item (from the raw bodies) and over the kept tracked records; fields not requested are reported as not requested",
+  "cache": {
+    "batch_dir": "datasets/cache/crossref/crossref-doi-cohort-2026-11-04-b1/",
+    "attempt_marker": "attempt-started.json",
+    "requests_jsonl": "requests.jsonl",
+    "batch_record": "batch-record.json",
+    "body_files": "NN.body for the request with seq NN",
+    "attempt_marker_rule": "created with O_EXCL before any socket or DNS operation; never removed; its existence consumes the execution"
+  },
+  "license_spdx": "NOASSERTION",
+  "attribution": "Bibliographic metadata from Crossref (https://www.crossref.org) via its public REST API, captured under batch crossref-doi-cohort-2026-11-04-b1 (order crossref-doi-cohort-2026-11-04). Abstracts are not included. No attribution duty was found on the pages read.",
+  "statements": [
+    "Live API captures from the Crossref public pool, not a bulk release, and not DBLP-derived: only the DOI cohort comes from two registered DBLP samples.",
+    "No contact address and no mailto was sent, stored or inferred.",
+    "Not representative and not a coverage, match-rate or linkage-yield measurement: 33 DOIs from two small tracked samples.",
+    "subject, reference, funder, license, abstract and link were not requested; their counts are reported as not requested.",
+    "Application-level body-byte accounting, not TCP or TLS traffic accounting.",
+    "A DOI equality is a source-record observation, not a researcher-identity decision."
+  ]
+}

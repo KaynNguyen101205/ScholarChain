@@ -1,0 +1,1705 @@
+{
+ "generator": "tests/adversarial/hadoop/tools/expected_crossref_demo.py",
+ "command": "python3 -I -B tests/adversarial/hadoop/tools/expected_crossref_demo.py",
+ "workOrder": "4G-C C2",
+ "authority": "phase-4g 16 (frozen design) as amended by 17 then 18, the later winning; order 21 section C2",
+ "evidenceClass": "REAL_API_SAMPLE",
+ "allowedInputs": [
+  {
+   "path": "datasets/samples/crossref-doi-cohort/crossref-doi-cohort-2026-11-04-b1.part-01.jsonl",
+   "sha256": "0835aa5058077e2ebfcfbf87b3a10bb7f21973e2f5c84935a4f98d8cfd4b28ea",
+   "supplies": "the 28 records; the only data input",
+   "verifiedByTool": true
+  },
+  {
+   "path": "datasets/samples/crossref-doi-cohort/crossref-doi-cohort-2026-11-04-b1.meta.json",
+   "sha256": "1af57d810542685235bf1ec0805e5c23cb2193754ceda439fa20d5e2a1f0a132",
+   "supplies": "part hash and field_presence counts, used only as a cross-check",
+   "verifiedByTool": true
+  },
+  {
+   "path": "datasets/samples/crossref-doi-cohort/crossref-doi-cohort-2026-11-04-b1.provenance.jsonl",
+   "sha256": "0d931f369655eeb403471f899442bd378cef6761e1928ad48691cf4ae0b4ef2f",
+   "supplies": "hash-bound only; no value below is taken from it",
+   "verifiedByTool": true
+  },
+  {
+   "path": "docs/agent-runs/phase-04/phase-4g/16-design-freeze.md",
+   "sha256": "b1da49d2e7a24c01478bde75a5dd2d958d9fac17c547e2aa64b75cb157e08a99",
+   "supplies": "the frozen design: rules, catalogs (s5), bounds",
+   "verifiedByTool": true
+  },
+  {
+   "path": "docs/agent-runs/phase-04/phase-4g/17-design-addendum-1.md",
+   "sha256": "e06c167b9f18432cd61400ac878a9a9ebcc4c46c662bb1255a28678e14109979",
+   "supplies": "the input set (s1), Crossref wire facts, exact tally rules (s8), DEFENSIVE outcomes (s10)",
+   "verifiedByTool": true
+  },
+  {
+   "path": "docs/agent-runs/phase-04/phase-4g/18-design-addendum-2.md",
+   "sha256": "cfdf38c2588c755626b79a306bfd57f4d7ad4b83f9e612a80c2426d9f6d83290",
+   "supplies": "who supplies which wire form (s1)",
+   "verifiedByTool": true
+  },
+  {
+   "path": "tests/contracts/tools/gen_id_vectors.py",
+   "sha256": "2691df19a73c91234e1bce7f7f736ece96c937544750c62b4f823d859b226248",
+   "supplies": "IdHash framing (:31), tag then v1, mnt1 and scv1 (scholarchain.venue, :265)",
+   "verifiedByTool": true
+  },
+  {
+   "path": "tests/contracts/tools/gen_source_assertion_vectors.py",
+   "sha256": "089df5a74120b14bdd502aa21a640eee8bc34a291a980d319a83709f067b2fc6",
+   "supplies": "sia1 preimage (:90-91); assertion and provenance wire text (:347-371); ORCID check",
+   "verifiedByTool": true
+  },
+  {
+   "path": "tests/contracts/tools/gen_text_normalization_vectors.py",
+   "sha256": "24e1ff410fd429dfa304db034c41e0669e3f47a9e84cf79dcbed3d05cdedb0c6",
+   "supplies": "whitespace set (:40-46), collapse, canonical, folded (:110-112), lexicalDoi (:144)",
+   "verifiedByTool": true
+  },
+  {
+   "path": "tests/adversarial/hadoop/tools/expected_dblp_types.py",
+   "sha256": "d4045d6fd762872e288e1b273f1927d5a48d22ccd446c15a2398d34d0e0c4b2f",
+   "supplies": "work-v1, author-mention-v1, provenance-v1 rendering (:1226-1252); venue-v1 and the venue stats line (:1286-1308)",
+   "verifiedByTool": true
+  },
+  {
+   "path": "git show f529c2b:modules/hadoop/JOBS.md",
+   "sha256": "301c6324f21cfd22201f8020c5e580f730c6ef9b0daad25b6bcb273edca3061f",
+   "supplies": "field-tallies line (:527); J02 work stats line (:529-531); source-reject-v1 order (:508-514)",
+   "verifiedByTool": false,
+   "note": "SHA-256 of the exact command output, recorded by test-engineer at C2; this tool does not run git"
+  }
+ ],
+ "metaCrossCheck": "PASS: 31 part-01 facts agree with meta.json",
+ "run": {
+  "job": "SourceNormalizeJob",
+  "source": "CROSSREF",
+  "snapshot": "crossref-doi-cohort-2026-11-04",
+  "policyVersion": "crossref-slice-v1",
+  "runIdMask": "<RUN_ID>",
+  "batchIdInNoLine": "crossref-doi-cohort-2026-11-04-b1",
+  "otherRunParameters": "design bounds; any reducer count and split size (no value below depends on them)"
+ },
+ "matching": "each named output is a multiset of lines across its part files, compared after the run ID is replaced by <RUN_ID>; lines are listed in unsigned UTF-8 byte order and no part placement is predicted; an output with 0 lines has no part file",
+ "namedOutputLineCounts": {
+  "works": 28,
+  "mentions": 47,
+  "assertions": 30,
+  "associations": 0,
+  "institutions": 0,
+  "topics": 0,
+  "venues": 14,
+  "conflicts": 0,
+  "rejects": 0,
+  "stats": 42,
+  "field-tallies": 23
+ },
+ "namedOutputs": {
+  "works": [
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/0-387-23483-7\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/0-387-23483-7\",\"title\":\"Encyclopedia of Cryptography and Security\",\"normalizedTitle\":\"encyclopedia of cryptography and security\",\"year\":2005,\"venueId\":null,\"doi\":\"10.1007/0-387-23483-7\",\"arxivId\":null,\"recordType\":\"reference-book\",\"sourceUrls\":[],\"authors\":[],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/0-387-23483-7\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/978-0-387-31439-6\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/978-0-387-31439-6\",\"title\":\"Computer Vision\",\"normalizedTitle\":\"computer vision\",\"year\":2014,\"venueId\":null,\"doi\":\"10.1007/978-0-387-31439-6\",\"arxivId\":null,\"recordType\":\"reference-book\",\"sourceUrls\":[],\"authors\":[],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-0-387-31439-6\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/978-0-387-31439-6_100117\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/978-0-387-31439-6_100117\",\"title\":\"Curvedness\",\"normalizedTitle\":\"curvedness\",\"year\":2014,\"venueId\":\"scv1:4159537a0b3306ba35bbd33012d23f8b\",\"doi\":\"10.1007/978-0-387-31439-6_100117\",\"arxivId\":null,\"recordType\":\"book-chapter\",\"sourceUrls\":[],\"authors\":[],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-0-387-31439-6_100117\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/978-0-387-31439-6_100189\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/978-0-387-31439-6_100189\",\"title\":\"Appearance Scanning\",\"normalizedTitle\":\"appearance scanning\",\"year\":2014,\"venueId\":\"scv1:4159537a0b3306ba35bbd33012d23f8b\",\"doi\":\"10.1007/978-0-387-31439-6_100189\",\"arxivId\":null,\"recordType\":\"book-chapter\",\"sourceUrls\":[],\"authors\":[],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-0-387-31439-6_100189\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/978-0-387-31439-6_100229\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/978-0-387-31439-6_100229\",\"title\":\"Surface Orientation Histogram (Discrete Version of EGI)\",\"normalizedTitle\":\"surface orientation histogram (discrete version of egi)\",\"year\":2014,\"venueId\":\"scv1:4159537a0b3306ba35bbd33012d23f8b\",\"doi\":\"10.1007/978-0-387-31439-6_100229\",\"arxivId\":null,\"recordType\":\"book-chapter\",\"sourceUrls\":[],\"authors\":[],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-0-387-31439-6_100229\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/978-0-387-31439-6_559\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/978-0-387-31439-6_559\",\"title\":\"Transparency and Translucency\",\"normalizedTitle\":\"transparency and translucency\",\"year\":2014,\"venueId\":\"scv1:4159537a0b3306ba35bbd33012d23f8b\",\"doi\":\"10.1007/978-0-387-31439-6_559\",\"arxivId\":null,\"recordType\":\"book-chapter\",\"sourceUrls\":[],\"authors\":[{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:d4497ebb8aa7225d4abb3bde0473a494\",\"workId\":\"crossref:10.1007/978-0-387-31439-6_559\",\"position\":0,\"rawName\":\"Manish Singh\",\"normalizedName\":\"manish singh\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-0-387-31439-6_559\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-0-387-31439-6_559\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/978-1-4419-5906-5\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/978-1-4419-5906-5\",\"title\":\"Encyclopedia of Cryptography and Security\",\"normalizedTitle\":\"encyclopedia of cryptography and security\",\"year\":2011,\"venueId\":null,\"doi\":\"10.1007/978-1-4419-5906-5\",\"arxivId\":null,\"recordType\":\"reference-book\",\"sourceUrls\":[],\"authors\":[],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-1-4419-5906-5\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/978-1-4419-5906-5_423\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/978-1-4419-5906-5_423\",\"title\":\"O-Notation\",\"normalizedTitle\":\"o-notation\",\"year\":2011,\"venueId\":\"scv1:03e626818e5f13d7b662fefb62151b92\",\"doi\":\"10.1007/978-1-4419-5906-5_423\",\"arxivId\":null,\"recordType\":\"book-chapter\",\"sourceUrls\":[],\"authors\":[{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:15acabfb8b373cf604f3635e20f1115a\",\"workId\":\"crossref:10.1007/978-1-4419-5906-5_423\",\"position\":0,\"rawName\":\"Burt Kaliski\",\"normalizedName\":\"burt kaliski\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-1-4419-5906-5_423\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-1-4419-5906-5_423\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/978-1-4419-5906-5_48\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/978-1-4419-5906-5_48\",\"title\":\"2 k -AryExponentiation\",\"normalizedTitle\":\"2 k -aryexponentiation\",\"year\":2011,\"venueId\":\"scv1:03e626818e5f13d7b662fefb62151b92\",\"doi\":\"10.1007/978-1-4419-5906-5_48\",\"arxivId\":null,\"recordType\":\"book-chapter\",\"sourceUrls\":[],\"authors\":[{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:a19bc4d427e52af024678bbc6c78292b\",\"workId\":\"crossref:10.1007/978-1-4419-5906-5_48\",\"position\":0,\"rawName\":\"Bodo M\u00f6ller\",\"normalizedName\":\"bodo m\u00f6ller\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-1-4419-5906-5_48\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-1-4419-5906-5_48\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/978-1-4614-7320-6\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/978-1-4614-7320-6\",\"title\":\"Encyclopedia of Computational Neuroscience\",\"normalizedTitle\":\"encyclopedia of computational neuroscience\",\"year\":2013,\"venueId\":null,\"doi\":\"10.1007/978-1-4614-7320-6\",\"arxivId\":null,\"recordType\":\"book\",\"sourceUrls\":[],\"authors\":[],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-1-4614-7320-6\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/978-1-4614-8495-0\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/978-1-4614-8495-0\",\"title\":\"Handbook of Medical and Healthcare Technologies\",\"normalizedTitle\":\"handbook of medical and healthcare technologies\",\"year\":2013,\"venueId\":null,\"doi\":\"10.1007/978-1-4614-8495-0\",\"arxivId\":null,\"recordType\":\"book\",\"sourceUrls\":[],\"authors\":[],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-1-4614-8495-0\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/978-1-4899-7687-1_100239\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/978-1-4899-7687-1_100239\",\"title\":\"L1-Distance\",\"normalizedTitle\":\"l1-distance\",\"year\":2017,\"venueId\":\"scv1:4cf39503f8a6a6638a29002fb2273278\",\"doi\":\"10.1007/978-1-4899-7687-1_100239\",\"arxivId\":null,\"recordType\":\"book-chapter\",\"sourceUrls\":[],\"authors\":[],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-1-4899-7687-1_100239\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/978-3-319-20883-1\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/978-3-319-20883-1\",\"title\":\"Handbook of Genetic Programming Applications\",\"normalizedTitle\":\"handbook of genetic programming applications\",\"year\":2015,\"venueId\":null,\"doi\":\"10.1007/978-3-319-20883-1\",\"arxivId\":null,\"recordType\":\"book\",\"sourceUrls\":[],\"authors\":[],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-319-20883-1\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/978-3-319-24499-0\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/978-3-319-24499-0\",\"title\":\"Intelligent Decision Making in Quality Management\",\"normalizedTitle\":\"intelligent decision making in quality management\",\"year\":2016,\"venueId\":\"scv1:4bf09b931813382e4d2382cecc42b0cc\",\"doi\":\"10.1007/978-3-319-24499-0\",\"arxivId\":null,\"recordType\":\"book\",\"sourceUrls\":[],\"authors\":[],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-319-24499-0\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/978-3-642-05085-5\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/978-3-642-05085-5\",\"title\":\"Semantic Methods for Execution-level Business Process Modeling\",\"normalizedTitle\":\"semantic methods for execution-level business process modeling\",\"year\":2009,\"venueId\":\"scv1:92da814236eb14454e920a1146dcc50c\",\"doi\":\"10.1007/978-3-642-05085-5\",\"arxivId\":null,\"recordType\":\"book\",\"sourceUrls\":[],\"authors\":[{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:1f606ef432ff0464c8430eb8f550931b\",\"workId\":\"crossref:10.1007/978-3-642-05085-5\",\"position\":0,\"rawName\":\"Ingo M. Weber\",\"normalizedName\":\"ingo m. weber\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-05085-5\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-05085-5\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/978-3-642-31674-6_1\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/978-3-642-31674-6_1\",\"title\":\"Machine Mentality?\",\"normalizedTitle\":\"machine mentality?\",\"year\":2013,\"venueId\":\"scv1:536fd6839c98476bae93bafb68a756f3\",\"doi\":\"10.1007/978-3-642-31674-6_1\",\"arxivId\":null,\"recordType\":\"book-chapter\",\"sourceUrls\":[],\"authors\":[{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:aa3f8aa5365395cb81ba3d864e48d53d\",\"workId\":\"crossref:10.1007/978-3-642-31674-6_1\",\"position\":0,\"rawName\":\"Istvan S. N. Berkeley\",\"normalizedName\":\"istvan s. n. berkeley\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-31674-6_1\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:51fd96ff78d43fec3236f6b980859d42\",\"workId\":\"crossref:10.1007/978-3-642-31674-6_1\",\"position\":1,\"rawName\":\"Claiborne Rice\",\"normalizedName\":\"claiborne rice\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-31674-6_1\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-31674-6_1\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/978-3-642-31674-6_12\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/978-3-642-31674-6_12\",\"title\":\"Practical Introspection as Inspiration for AI\",\"normalizedTitle\":\"practical introspection as inspiration for ai\",\"year\":2013,\"venueId\":\"scv1:536fd6839c98476bae93bafb68a756f3\",\"doi\":\"10.1007/978-3-642-31674-6_12\",\"arxivId\":null,\"recordType\":\"book-chapter\",\"sourceUrls\":[],\"authors\":[{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:7053198d67ed58da060eb0e10eb0ef7e\",\"workId\":\"crossref:10.1007/978-3-642-31674-6_12\",\"position\":0,\"rawName\":\"Sam Freed\",\"normalizedName\":\"sam freed\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-31674-6_12\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-31674-6_12\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/978-3-642-31674-6_19\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/978-3-642-31674-6_19\",\"title\":\"Feasibility of Whole Brain Emulation\",\"normalizedTitle\":\"feasibility of whole brain emulation\",\"year\":2013,\"venueId\":\"scv1:536fd6839c98476bae93bafb68a756f3\",\"doi\":\"10.1007/978-3-642-31674-6_19\",\"arxivId\":null,\"recordType\":\"book-chapter\",\"sourceUrls\":[],\"authors\":[{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:2b49e7e6188738ce65f1056b18fb66ab\",\"workId\":\"crossref:10.1007/978-3-642-31674-6_19\",\"position\":0,\"rawName\":\"Anders Sandberg\",\"normalizedName\":\"anders sandberg\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-31674-6_19\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-31674-6_19\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/978-3-642-31674-6_20\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/978-3-642-31674-6_20\",\"title\":\"C.S. Peirce and Artificial Intelligence: Historical Heritage and (New) Theoretical Stakes\",\"normalizedTitle\":\"c.s. peirce and artificial intelligence: historical heritage and (new) theoretical stakes\",\"year\":2013,\"venueId\":\"scv1:536fd6839c98476bae93bafb68a756f3\",\"doi\":\"10.1007/978-3-642-31674-6_20\",\"arxivId\":null,\"recordType\":\"book-chapter\",\"sourceUrls\":[],\"authors\":[{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:a90b71582002ba0bdc5359c3bfd1d49b\",\"workId\":\"crossref:10.1007/978-3-642-31674-6_20\",\"position\":0,\"rawName\":\"Pierre Steiner\",\"normalizedName\":\"pierre steiner\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-31674-6_20\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-31674-6_20\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1007/978-981-19-9601-6\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1007/978-981-19-9601-6\",\"title\":\"Challenges of Software Verification\",\"normalizedTitle\":\"challenges of software verification\",\"year\":2023,\"venueId\":\"scv1:4bf09b931813382e4d2382cecc42b0cc\",\"doi\":\"10.1007/978-981-19-9601-6\",\"arxivId\":null,\"recordType\":\"book\",\"sourceUrls\":[],\"authors\":[],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-981-19-9601-6\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1109/igarss.2002.1026518\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1109/igarss.2002.1026518\",\"title\":\"Proposal of renewal system for barrier-free map by using remote sensing and RTK-GPS\",\"normalizedTitle\":\"proposal of renewal system for barrier-free map by using remote sensing and rtk-gps\",\"year\":null,\"venueId\":\"scv1:100cabfca92570fa9bd7c85a89f2e62c\",\"doi\":\"10.1109/igarss.2002.1026518\",\"arxivId\":null,\"recordType\":\"proceedings-article\",\"sourceUrls\":[],\"authors\":[{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:dd7701e02e5d4147f5401865f874ee33\",\"workId\":\"crossref:10.1109/igarss.2002.1026518\",\"position\":0,\"rawName\":\"N. Matsuda\",\"normalizedName\":\"n. matsuda\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2002.1026518\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:d9d8e32d60c6359252d202e667a47f1e\",\"workId\":\"crossref:10.1109/igarss.2002.1026518\",\"position\":1,\"rawName\":\"C. Arai\",\"normalizedName\":\"c. arai\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2002.1026518\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:4cc73e1d9baa22baf7e80f95a4977ccd\",\"workId\":\"crossref:10.1109/igarss.2002.1026518\",\"position\":2,\"rawName\":\"M. Shikada\",\"normalizedName\":\"m. shikada\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2002.1026518\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2002.1026518\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1109/igarss.2007.4422913\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1109/igarss.2007.4422913\",\"title\":\"TAIC algorithm for the visibility of the elliptical orbits&amp;#x2019; satellites\",\"normalizedTitle\":\"taic algorithm for the visibility of the elliptical orbits&amp;#x2019; satellites\",\"year\":2007,\"venueId\":\"scv1:9be171bdf3016f77d483cad624540a25\",\"doi\":\"10.1109/igarss.2007.4422913\",\"arxivId\":null,\"recordType\":\"proceedings-article\",\"sourceUrls\":[],\"authors\":[{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:8ba0d5743a6336a9a5fe2afe8ae0870e\",\"workId\":\"crossref:10.1109/igarss.2007.4422913\",\"position\":0,\"rawName\":\"Rongfu Tang\",\"normalizedName\":\"rongfu tang\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2007.4422913\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:e918d0c125113764388dc88b1958006d\",\"workId\":\"crossref:10.1109/igarss.2007.4422913\",\"position\":1,\"rawName\":\"Dongyun Yi\",\"normalizedName\":\"dongyun yi\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2007.4422913\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:df33a2a9a27f588cdd9ecb6791e8a613\",\"workId\":\"crossref:10.1109/igarss.2007.4422913\",\"position\":2,\"rawName\":\"Jubo Zhu\",\"normalizedName\":\"jubo zhu\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2007.4422913\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:5f09ea55c6cc4a47fdb53a2e64b1a1fc\",\"workId\":\"crossref:10.1109/igarss.2007.4422913\",\"position\":3,\"rawName\":\"Qiang Luo\",\"normalizedName\":\"qiang luo\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2007.4422913\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:e3a57919988228a2c653171f15340eac\",\"workId\":\"crossref:10.1109/igarss.2007.4422913\",\"position\":4,\"rawName\":\"Jing Yao\",\"normalizedName\":\"jing yao\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2007.4422913\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2007.4422913\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1109/igarss.2017.8127922\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1109/igarss.2017.8127922\",\"title\":\"Reprocessing of Suomi NPP CrIS sensor data records and impacts on radiometric and spectral long-term accuracy and stability\",\"normalizedTitle\":\"reprocessing of suomi npp cris sensor data records and impacts on radiometric and spectral long-term accuracy and stability\",\"year\":2017,\"venueId\":\"scv1:17731e590d5f46a9e5418fddc2d0e689\",\"doi\":\"10.1109/igarss.2017.8127922\",\"arxivId\":null,\"recordType\":\"proceedings-article\",\"sourceUrls\":[],\"authors\":[{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:3d97b64c733556a474509074976f530a\",\"workId\":\"crossref:10.1109/igarss.2017.8127922\",\"position\":0,\"rawName\":\"Yong Chen\",\"normalizedName\":\"yong chen\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2017.8127922\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:74ffb9e63c42e56bb6fa95eeadf22ef9\",\"workId\":\"crossref:10.1109/igarss.2017.8127922\",\"position\":1,\"rawName\":\"Yong Han\",\"normalizedName\":\"yong han\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2017.8127922\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:b5b9fb7463b160fc99cde3ad967c8712\",\"workId\":\"crossref:10.1109/igarss.2017.8127922\",\"position\":2,\"rawName\":\"Fuzhong Weng\",\"normalizedName\":\"fuzhong weng\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2017.8127922\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2017.8127922\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1145/1065579.1065685\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1145/1065579.1065685\",\"title\":\"Simulation of the effects of timing jitter in track-and-hold and sample-and-hold circuits\",\"normalizedTitle\":\"simulation of the effects of timing jitter in track-and-hold and sample-and-hold circuits\",\"year\":2005,\"venueId\":\"scv1:4947956b9ba6f8398d5a3eb49b402c2a\",\"doi\":\"10.1145/1065579.1065685\",\"arxivId\":null,\"recordType\":\"proceedings-article\",\"sourceUrls\":[],\"authors\":[{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:4217c9b1ea6c05e99782b88df50411bb\",\"workId\":\"crossref:10.1145/1065579.1065685\",\"position\":0,\"rawName\":\"V. Vasudevan\",\"normalizedName\":\"v. vasudevan\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1145/1065579.1065685\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1145/1065579.1065685\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.1145/154630.154641\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.1145/154630.154641\",\"title\":\"Groundness analysis for Prolog\",\"normalizedTitle\":\"groundness analysis for prolog\",\"year\":1993,\"venueId\":\"scv1:e3b78d40d53e014bdd6376cabc851466\",\"doi\":\"10.1145/154630.154641\",\"arxivId\":null,\"recordType\":\"proceedings-article\",\"sourceUrls\":[],\"authors\":[{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:63a7aa35c44112b866f44ab796811bd3\",\"workId\":\"crossref:10.1145/154630.154641\",\"position\":0,\"rawName\":\"Baudouin Le Charlier\",\"normalizedName\":\"baudouin le charlier\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1145/154630.154641\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:2adeea2f9179b517f0224b3cf2d67f12\",\"workId\":\"crossref:10.1145/154630.154641\",\"position\":1,\"rawName\":\"Pascal van Hentenryck\",\"normalizedName\":\"pascal van hentenryck\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1145/154630.154641\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1145/154630.154641\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.3233/ssw200006-mono\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.3233/ssw200006-mono\",\"title\":\"Neural Generation of Textual Summaries from Knowledge Base Triples\",\"normalizedTitle\":\"neural generation of textual summaries from knowledge base triples\",\"year\":2020,\"venueId\":\"scv1:88b115b7acc9443c23846571d59cee9b\",\"doi\":\"10.3233/ssw200006-mono\",\"arxivId\":null,\"recordType\":\"book-chapter\",\"sourceUrls\":[],\"authors\":[{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:0a5254cdcc48527b63f32fdbe7754937\",\"workId\":\"crossref:10.3233/ssw200006-mono\",\"position\":0,\"rawName\":\"Vougiouklis Pavlos\",\"normalizedName\":\"vougiouklis pavlos\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3233/ssw200006-mono\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3233/ssw200006-mono\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.3390/s18020464\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.3390/s18020464\",\"title\":\"Foil Strain Gauges Using Piezoresistive Carbon Nanotube Yarn: Fabrication and Calibration\",\"normalizedTitle\":\"foil strain gauges using piezoresistive carbon nanotube yarn: fabrication and calibration\",\"year\":2018,\"venueId\":\"scv1:1efd9e46ac91b53a1a030eaacee33cd1\",\"doi\":\"10.3390/s18020464\",\"arxivId\":null,\"recordType\":\"journal-article\",\"sourceUrls\":[],\"authors\":[{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:004e3d9b31e745c675f143faecac246f\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":0,\"rawName\":\"Jandro L. Abot\",\"normalizedName\":\"jandro l. abot\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechanical Engineering, The Catholic University of America, 620 Michigan Ave. NE, Washington, DC 20064, USA\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:0da4e0ae060122563fc4550a549f665e\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":1,\"rawName\":\"M\u00e1rio R. G\u00f3ngora-Rubio\",\"normalizedName\":\"m\u00e1rio r. g\u00f3ngora-rubio\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Institute of Technological Research, Bionanomanufacturing Group, Av. Prof. Almeida Prado, 532, S\u00e3o Paulo SP-05508-901, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:69422561cab3fe1083df36e86ab399f8\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":2,\"rawName\":\"Jude C. Anike\",\"normalizedName\":\"jude c. anike\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechanical Engineering, The Catholic University of America, 620 Michigan Ave. NE, Washington, DC 20064, USA\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:1a1b89885e4a8f5c0626301a4b84bbb4\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":3,\"rawName\":\"C\u00e9sar Y. Kiyono\",\"normalizedName\":\"c\u00e9sar y. kiyono\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechatronics Engineering and Mechanical Systems, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Mello Moraes, 2231, S\u00e3o Paulo SP-05508-900, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:0116cc15ccd1519f6a94912dcfdec124\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":4,\"rawName\":\"Luis A. M. Mello\",\"normalizedName\":\"luis a. m. mello\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Institute of Technological Research, Bionanomanufacturing Group, Av. Prof. Almeida Prado, 532, S\u00e3o Paulo SP-05508-901, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:1cbf58ef45d80d43158c3245792980a7\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":5,\"rawName\":\"Valtemar F. Cardoso\",\"normalizedName\":\"valtemar f. cardoso\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Electrical Engineering, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Luciano Gualberto, 158, S\u00e3o Paulo SP-05508-010, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:682b524361ebba31d8a6cbcfb0a86b47\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":6,\"rawName\":\"Reinaldo L. S. Rosa\",\"normalizedName\":\"reinaldo l. s. rosa\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Electrical Engineering, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Luciano Gualberto, 158, S\u00e3o Paulo SP-05508-010, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:1e7460ecfc96a845ada0f9f9dd5e5f70\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":7,\"rawName\":\"Derek A. Kuebler\",\"normalizedName\":\"derek a. kuebler\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechanical Engineering, The Catholic University of America, 620 Michigan Ave. NE, Washington, DC 20064, USA\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:29cd7c1d6fe74158d0eaa1833ae440b3\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":8,\"rawName\":\"Grace E. Brodeur\",\"normalizedName\":\"grace e. brodeur\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechanical Engineering, The Catholic University of America, 620 Michigan Ave. NE, Washington, DC 20064, USA\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:dce937c14a2c5f49bfbb0339a93bab13\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":9,\"rawName\":\"Amani H. Alotaibi\",\"normalizedName\":\"amani h. alotaibi\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechanical Engineering, The Catholic University of America, 620 Michigan Ave. NE, Washington, DC 20064, USA\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:fce24d40454aab03c71c3a82f9653bb0\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":10,\"rawName\":\"Marisa P. Coene\",\"normalizedName\":\"marisa p. coene\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechanical Engineering, The Catholic University of America, 620 Michigan Ave. NE, Washington, DC 20064, USA\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:29cc6c24b575acec37621605453c2803\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":11,\"rawName\":\"Lauren M. Coene\",\"normalizedName\":\"lauren m. coene\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechanical Engineering, The Catholic University of America, 620 Michigan Ave. NE, Washington, DC 20064, USA\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:c66b6a880f3a0a3880e94fead4b319fb\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":12,\"rawName\":\"Elizabeth Jean\",\"normalizedName\":\"elizabeth jean\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechanical Engineering, The Catholic University of America, 620 Michigan Ave. NE, Washington, DC 20064, USA\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:808003cc08c54cb76d980c7ea5ff57ec\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":13,\"rawName\":\"Rafael C. Santiago\",\"normalizedName\":\"rafael c. santiago\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechatronics Engineering and Mechanical Systems, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Mello Moraes, 2231, S\u00e3o Paulo SP-05508-900, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:0a01c9774fc77cacc4f9f9e28db6a581\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":14,\"rawName\":\"Francisco H. A. Oliveira\",\"normalizedName\":\"francisco h. a. oliveira\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechatronics Engineering and Mechanical Systems, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Mello Moraes, 2231, S\u00e3o Paulo SP-05508-900, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:6a83dbb6de1b2c59f64e595145b4b1f3\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":15,\"rawName\":\"Ricardo Rangel\",\"normalizedName\":\"ricardo rangel\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Electrical Engineering, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Luciano Gualberto, 158, S\u00e3o Paulo SP-05508-010, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:53c5ac26b8923a98463bb996d438858f\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":16,\"rawName\":\"Gilles P. Thomas\",\"normalizedName\":\"gilles p. thomas\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechatronics Engineering and Mechanical Systems, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Mello Moraes, 2231, S\u00e3o Paulo SP-05508-900, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:fbc64e4fc2820b69e677a12d785a0a6c\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":17,\"rawName\":\"Kalayu Belay\",\"normalizedName\":\"kalayu belay\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Physics, Florida Agricultural and Mechanical University, 2077 East Paul Dirac Dr., Tallahassee, FL 32310, USA\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:3bb6450a432709be551032df97a7cf5e\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":18,\"rawName\":\"Luciana W. Da Silva\",\"normalizedName\":\"luciana w. da silva\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Institute of Technological Research, Bionanomanufacturing Group, Av. Prof. Almeida Prado, 532, S\u00e3o Paulo SP-05508-901, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:2e4e96a4275ec39ddf39ae6f32679c55\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":19,\"rawName\":\"Rafael T. Moura\",\"normalizedName\":\"rafael t. moura\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechatronics Engineering and Mechanical Systems, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Mello Moraes, 2231, S\u00e3o Paulo SP-05508-900, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:0c1a41a9624652a8b925784f7ec8e9f2\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":20,\"rawName\":\"Antonio C. Seabra\",\"normalizedName\":\"antonio c. seabra\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Electrical Engineering, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Luciano Gualberto, 158, S\u00e3o Paulo SP-05508-010, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}},{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:ec712c63d2903220d047aa4590c1662a\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":21,\"rawName\":\"Em\u00edlio C. N. Silva\",\"normalizedName\":\"em\u00edlio c. n. silva\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechatronics Engineering and Mechanical Systems, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Mello Moraes, 2231, S\u00e3o Paulo SP-05508-900, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"work-v1\",\"workId\":\"crossref:10.4108/icst.valuetools.2014.258172\",\"source\":\"CROSSREF\",\"sourceRecordId\":\"10.4108/icst.valuetools.2014.258172\",\"title\":\"An interactive visualization framework for performance analysis\",\"normalizedTitle\":\"an interactive visualization framework for performance analysis\",\"year\":2015,\"venueId\":\"scv1:66ea403390225c8afc71342e287f1b41\",\"doi\":\"10.4108/icst.valuetools.2014.258172\",\"arxivId\":null,\"recordType\":\"proceedings-article\",\"sourceUrls\":[],\"authors\":[{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:1fca78f8718803af414c50b4f48d1721\",\"workId\":\"crossref:10.4108/icst.valuetools.2014.258172\",\"position\":0,\"rawName\":\"Emilio Coppa\",\"normalizedName\":\"emilio coppa\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.4108/icst.valuetools.2014.258172\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}],\"abstractTextRef\":null,\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.4108/icst.valuetools.2014.258172\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}"
+  ],
+  "mentions": [
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:004e3d9b31e745c675f143faecac246f\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":0,\"rawName\":\"Jandro L. Abot\",\"normalizedName\":\"jandro l. abot\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechanical Engineering, The Catholic University of America, 620 Michigan Ave. NE, Washington, DC 20064, USA\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:0116cc15ccd1519f6a94912dcfdec124\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":4,\"rawName\":\"Luis A. M. Mello\",\"normalizedName\":\"luis a. m. mello\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Institute of Technological Research, Bionanomanufacturing Group, Av. Prof. Almeida Prado, 532, S\u00e3o Paulo SP-05508-901, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:0a01c9774fc77cacc4f9f9e28db6a581\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":14,\"rawName\":\"Francisco H. A. Oliveira\",\"normalizedName\":\"francisco h. a. oliveira\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechatronics Engineering and Mechanical Systems, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Mello Moraes, 2231, S\u00e3o Paulo SP-05508-900, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:0a5254cdcc48527b63f32fdbe7754937\",\"workId\":\"crossref:10.3233/ssw200006-mono\",\"position\":0,\"rawName\":\"Vougiouklis Pavlos\",\"normalizedName\":\"vougiouklis pavlos\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3233/ssw200006-mono\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:0c1a41a9624652a8b925784f7ec8e9f2\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":20,\"rawName\":\"Antonio C. Seabra\",\"normalizedName\":\"antonio c. seabra\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Electrical Engineering, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Luciano Gualberto, 158, S\u00e3o Paulo SP-05508-010, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:0da4e0ae060122563fc4550a549f665e\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":1,\"rawName\":\"M\u00e1rio R. G\u00f3ngora-Rubio\",\"normalizedName\":\"m\u00e1rio r. g\u00f3ngora-rubio\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Institute of Technological Research, Bionanomanufacturing Group, Av. Prof. Almeida Prado, 532, S\u00e3o Paulo SP-05508-901, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:15acabfb8b373cf604f3635e20f1115a\",\"workId\":\"crossref:10.1007/978-1-4419-5906-5_423\",\"position\":0,\"rawName\":\"Burt Kaliski\",\"normalizedName\":\"burt kaliski\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-1-4419-5906-5_423\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:1a1b89885e4a8f5c0626301a4b84bbb4\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":3,\"rawName\":\"C\u00e9sar Y. Kiyono\",\"normalizedName\":\"c\u00e9sar y. kiyono\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechatronics Engineering and Mechanical Systems, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Mello Moraes, 2231, S\u00e3o Paulo SP-05508-900, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:1cbf58ef45d80d43158c3245792980a7\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":5,\"rawName\":\"Valtemar F. Cardoso\",\"normalizedName\":\"valtemar f. cardoso\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Electrical Engineering, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Luciano Gualberto, 158, S\u00e3o Paulo SP-05508-010, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:1e7460ecfc96a845ada0f9f9dd5e5f70\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":7,\"rawName\":\"Derek A. Kuebler\",\"normalizedName\":\"derek a. kuebler\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechanical Engineering, The Catholic University of America, 620 Michigan Ave. NE, Washington, DC 20064, USA\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:1f606ef432ff0464c8430eb8f550931b\",\"workId\":\"crossref:10.1007/978-3-642-05085-5\",\"position\":0,\"rawName\":\"Ingo M. Weber\",\"normalizedName\":\"ingo m. weber\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-05085-5\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:1fca78f8718803af414c50b4f48d1721\",\"workId\":\"crossref:10.4108/icst.valuetools.2014.258172\",\"position\":0,\"rawName\":\"Emilio Coppa\",\"normalizedName\":\"emilio coppa\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.4108/icst.valuetools.2014.258172\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:29cc6c24b575acec37621605453c2803\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":11,\"rawName\":\"Lauren M. Coene\",\"normalizedName\":\"lauren m. coene\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechanical Engineering, The Catholic University of America, 620 Michigan Ave. NE, Washington, DC 20064, USA\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:29cd7c1d6fe74158d0eaa1833ae440b3\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":8,\"rawName\":\"Grace E. Brodeur\",\"normalizedName\":\"grace e. brodeur\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechanical Engineering, The Catholic University of America, 620 Michigan Ave. NE, Washington, DC 20064, USA\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:2adeea2f9179b517f0224b3cf2d67f12\",\"workId\":\"crossref:10.1145/154630.154641\",\"position\":1,\"rawName\":\"Pascal van Hentenryck\",\"normalizedName\":\"pascal van hentenryck\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1145/154630.154641\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:2b49e7e6188738ce65f1056b18fb66ab\",\"workId\":\"crossref:10.1007/978-3-642-31674-6_19\",\"position\":0,\"rawName\":\"Anders Sandberg\",\"normalizedName\":\"anders sandberg\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-31674-6_19\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:2e4e96a4275ec39ddf39ae6f32679c55\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":19,\"rawName\":\"Rafael T. Moura\",\"normalizedName\":\"rafael t. moura\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechatronics Engineering and Mechanical Systems, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Mello Moraes, 2231, S\u00e3o Paulo SP-05508-900, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:3bb6450a432709be551032df97a7cf5e\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":18,\"rawName\":\"Luciana W. Da Silva\",\"normalizedName\":\"luciana w. da silva\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Institute of Technological Research, Bionanomanufacturing Group, Av. Prof. Almeida Prado, 532, S\u00e3o Paulo SP-05508-901, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:3d97b64c733556a474509074976f530a\",\"workId\":\"crossref:10.1109/igarss.2017.8127922\",\"position\":0,\"rawName\":\"Yong Chen\",\"normalizedName\":\"yong chen\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2017.8127922\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:4217c9b1ea6c05e99782b88df50411bb\",\"workId\":\"crossref:10.1145/1065579.1065685\",\"position\":0,\"rawName\":\"V. Vasudevan\",\"normalizedName\":\"v. vasudevan\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1145/1065579.1065685\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:4cc73e1d9baa22baf7e80f95a4977ccd\",\"workId\":\"crossref:10.1109/igarss.2002.1026518\",\"position\":2,\"rawName\":\"M. Shikada\",\"normalizedName\":\"m. shikada\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2002.1026518\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:51fd96ff78d43fec3236f6b980859d42\",\"workId\":\"crossref:10.1007/978-3-642-31674-6_1\",\"position\":1,\"rawName\":\"Claiborne Rice\",\"normalizedName\":\"claiborne rice\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-31674-6_1\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:53c5ac26b8923a98463bb996d438858f\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":16,\"rawName\":\"Gilles P. Thomas\",\"normalizedName\":\"gilles p. thomas\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechatronics Engineering and Mechanical Systems, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Mello Moraes, 2231, S\u00e3o Paulo SP-05508-900, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:5f09ea55c6cc4a47fdb53a2e64b1a1fc\",\"workId\":\"crossref:10.1109/igarss.2007.4422913\",\"position\":3,\"rawName\":\"Qiang Luo\",\"normalizedName\":\"qiang luo\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2007.4422913\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:63a7aa35c44112b866f44ab796811bd3\",\"workId\":\"crossref:10.1145/154630.154641\",\"position\":0,\"rawName\":\"Baudouin Le Charlier\",\"normalizedName\":\"baudouin le charlier\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1145/154630.154641\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:682b524361ebba31d8a6cbcfb0a86b47\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":6,\"rawName\":\"Reinaldo L. S. Rosa\",\"normalizedName\":\"reinaldo l. s. rosa\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Electrical Engineering, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Luciano Gualberto, 158, S\u00e3o Paulo SP-05508-010, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:69422561cab3fe1083df36e86ab399f8\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":2,\"rawName\":\"Jude C. Anike\",\"normalizedName\":\"jude c. anike\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechanical Engineering, The Catholic University of America, 620 Michigan Ave. NE, Washington, DC 20064, USA\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:6a83dbb6de1b2c59f64e595145b4b1f3\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":15,\"rawName\":\"Ricardo Rangel\",\"normalizedName\":\"ricardo rangel\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Electrical Engineering, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Luciano Gualberto, 158, S\u00e3o Paulo SP-05508-010, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:7053198d67ed58da060eb0e10eb0ef7e\",\"workId\":\"crossref:10.1007/978-3-642-31674-6_12\",\"position\":0,\"rawName\":\"Sam Freed\",\"normalizedName\":\"sam freed\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-31674-6_12\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:74ffb9e63c42e56bb6fa95eeadf22ef9\",\"workId\":\"crossref:10.1109/igarss.2017.8127922\",\"position\":1,\"rawName\":\"Yong Han\",\"normalizedName\":\"yong han\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2017.8127922\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:808003cc08c54cb76d980c7ea5ff57ec\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":13,\"rawName\":\"Rafael C. Santiago\",\"normalizedName\":\"rafael c. santiago\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechatronics Engineering and Mechanical Systems, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Mello Moraes, 2231, S\u00e3o Paulo SP-05508-900, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:8ba0d5743a6336a9a5fe2afe8ae0870e\",\"workId\":\"crossref:10.1109/igarss.2007.4422913\",\"position\":0,\"rawName\":\"Rongfu Tang\",\"normalizedName\":\"rongfu tang\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2007.4422913\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:a19bc4d427e52af024678bbc6c78292b\",\"workId\":\"crossref:10.1007/978-1-4419-5906-5_48\",\"position\":0,\"rawName\":\"Bodo M\u00f6ller\",\"normalizedName\":\"bodo m\u00f6ller\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-1-4419-5906-5_48\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:a90b71582002ba0bdc5359c3bfd1d49b\",\"workId\":\"crossref:10.1007/978-3-642-31674-6_20\",\"position\":0,\"rawName\":\"Pierre Steiner\",\"normalizedName\":\"pierre steiner\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-31674-6_20\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:aa3f8aa5365395cb81ba3d864e48d53d\",\"workId\":\"crossref:10.1007/978-3-642-31674-6_1\",\"position\":0,\"rawName\":\"Istvan S. N. Berkeley\",\"normalizedName\":\"istvan s. n. berkeley\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-31674-6_1\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:b5b9fb7463b160fc99cde3ad967c8712\",\"workId\":\"crossref:10.1109/igarss.2017.8127922\",\"position\":2,\"rawName\":\"Fuzhong Weng\",\"normalizedName\":\"fuzhong weng\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2017.8127922\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:c66b6a880f3a0a3880e94fead4b319fb\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":12,\"rawName\":\"Elizabeth Jean\",\"normalizedName\":\"elizabeth jean\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechanical Engineering, The Catholic University of America, 620 Michigan Ave. NE, Washington, DC 20064, USA\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:d4497ebb8aa7225d4abb3bde0473a494\",\"workId\":\"crossref:10.1007/978-0-387-31439-6_559\",\"position\":0,\"rawName\":\"Manish Singh\",\"normalizedName\":\"manish singh\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-0-387-31439-6_559\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:d9d8e32d60c6359252d202e667a47f1e\",\"workId\":\"crossref:10.1109/igarss.2002.1026518\",\"position\":1,\"rawName\":\"C. Arai\",\"normalizedName\":\"c. arai\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2002.1026518\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:dce937c14a2c5f49bfbb0339a93bab13\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":9,\"rawName\":\"Amani H. Alotaibi\",\"normalizedName\":\"amani h. alotaibi\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechanical Engineering, The Catholic University of America, 620 Michigan Ave. NE, Washington, DC 20064, USA\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:dd7701e02e5d4147f5401865f874ee33\",\"workId\":\"crossref:10.1109/igarss.2002.1026518\",\"position\":0,\"rawName\":\"N. Matsuda\",\"normalizedName\":\"n. matsuda\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2002.1026518\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:df33a2a9a27f588cdd9ecb6791e8a613\",\"workId\":\"crossref:10.1109/igarss.2007.4422913\",\"position\":2,\"rawName\":\"Jubo Zhu\",\"normalizedName\":\"jubo zhu\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2007.4422913\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:e3a57919988228a2c653171f15340eac\",\"workId\":\"crossref:10.1109/igarss.2007.4422913\",\"position\":4,\"rawName\":\"Jing Yao\",\"normalizedName\":\"jing yao\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2007.4422913\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:e918d0c125113764388dc88b1958006d\",\"workId\":\"crossref:10.1109/igarss.2007.4422913\",\"position\":1,\"rawName\":\"Dongyun Yi\",\"normalizedName\":\"dongyun yi\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2007.4422913\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:ec712c63d2903220d047aa4590c1662a\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":21,\"rawName\":\"Em\u00edlio C. N. Silva\",\"normalizedName\":\"em\u00edlio c. n. silva\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechatronics Engineering and Mechanical Systems, School of Engineering, University of S\u00e3o Paulo, Av. Prof. Mello Moraes, 2231, S\u00e3o Paulo SP-05508-900, Brazil\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:fbc64e4fc2820b69e677a12d785a0a6c\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":17,\"rawName\":\"Kalayu Belay\",\"normalizedName\":\"kalayu belay\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Physics, Florida Agricultural and Mechanical University, 2077 East Paul Dirac Dr., Tallahassee, FL 32310, USA\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"author-mention-v1\",\"mentionId\":\"mnt1:fce24d40454aab03c71c3a82f9653bb0\",\"workId\":\"crossref:10.3390/s18020464\",\"position\":10,\"rawName\":\"Marisa P. Coene\",\"normalizedName\":\"marisa p. coene\",\"homonymSuffix\":null,\"sourceAuthorIds\":[],\"affiliationsRaw\":[\"Department of Mechanical Engineering, The Catholic University of America, 620 Michigan Ave. NE, Washington, DC 20064, USA\"],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}"
+  ],
+  "assertions": [
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:00c4c08a0b19110286aec50183f1bfd1\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1109/igarss.2017.8127922\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1109/igarss.2017.8127922\",\"normalizedValue\":\"10.1109/igarss.2017.8127922\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2017.8127922\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:0471d85231fe4b67353dbcfad788dabe\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/978-3-642-31674-6_1\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/978-3-642-31674-6_1\",\"normalizedValue\":\"10.1007/978-3-642-31674-6_1\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-31674-6_1\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:05deff2d2c9b449c4da43c795dbf43b8\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/978-1-4419-5906-5\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/978-1-4419-5906-5\",\"normalizedValue\":\"10.1007/978-1-4419-5906-5\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-1-4419-5906-5\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:0610266b61578c13c03ef5d88281dd9d\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/978-981-19-9601-6\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/978-981-19-9601-6\",\"normalizedValue\":\"10.1007/978-981-19-9601-6\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-981-19-9601-6\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:07a6cda61ae7ada249ab0548a27d2348\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/0-387-23483-7\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/0-387-23483-7\",\"normalizedValue\":\"10.1007/0-387-23483-7\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/0-387-23483-7\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:19acfa826414c14336b1d3b940f166c3\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.3390/s18020464\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.3390/s18020464\",\"normalizedValue\":\"10.3390/s18020464\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:266acc09e7a3a4c8fd72ce3b8f7cc1bd\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/978-3-319-24499-0\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/978-3-319-24499-0\",\"normalizedValue\":\"10.1007/978-3-319-24499-0\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-319-24499-0\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:2bb339439a7ae870a91f8a7775f4bf60\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1109/igarss.2002.1026518\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1109/igarss.2002.1026518\",\"normalizedValue\":\"10.1109/igarss.2002.1026518\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2002.1026518\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:3b44c05e1a8d7dfa98b443e169216cc6\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/978-0-387-31439-6_100189\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/978-0-387-31439-6_100189\",\"normalizedValue\":\"10.1007/978-0-387-31439-6_100189\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-0-387-31439-6_100189\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:407406fe84b0d0874af8f5326a35a213\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/978-0-387-31439-6\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/978-0-387-31439-6\",\"normalizedValue\":\"10.1007/978-0-387-31439-6\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-0-387-31439-6\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:49ed6f8652e48795e856b5dca399dbb5\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/978-0-387-31439-6_559\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/978-0-387-31439-6_559\",\"normalizedValue\":\"10.1007/978-0-387-31439-6_559\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-0-387-31439-6_559\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:7ad9f8d912b3a6fe7dd25d1806d1503b\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/978-3-642-31674-6_19\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/978-3-642-31674-6_19\",\"normalizedValue\":\"10.1007/978-3-642-31674-6_19\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-31674-6_19\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:84e5615364a0eff25aa5f405176616b2\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1145/1065579.1065685\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1145/1065579.1065685\",\"normalizedValue\":\"10.1145/1065579.1065685\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1145/1065579.1065685\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:900f26cd7a01617437084d22c4599d4d\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1109/igarss.2007.4422913\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1109/igarss.2007.4422913\",\"normalizedValue\":\"10.1109/igarss.2007.4422913\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1109/igarss.2007.4422913\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:93d4710fb8803efb7a541539c2d86a3f\",\"subjectKind\":\"MENTION\",\"subjectId\":\"mnt1:69422561cab3fe1083df36e86ab399f8\",\"namespace\":\"orcid\",\"sourcePath\":\"author[2].ORCID\",\"rawValue\":\"https://orcid.org/0000-0002-1129-5815\",\"normalizedValue\":\"0000-0002-1129-5815\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:944c55c21dea4c43ddf32ff82d848105\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/978-3-642-05085-5\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/978-3-642-05085-5\",\"normalizedValue\":\"10.1007/978-3-642-05085-5\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-05085-5\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:9ba334312111dc8fd26942319998aa8c\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/978-1-4614-7320-6\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/978-1-4614-7320-6\",\"normalizedValue\":\"10.1007/978-1-4614-7320-6\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-1-4614-7320-6\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:9e42af289a24283119d31ef9358bbc3d\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/978-3-642-31674-6_12\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/978-3-642-31674-6_12\",\"normalizedValue\":\"10.1007/978-3-642-31674-6_12\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-31674-6_12\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:9f75e26b390b032518d9433d1b0c2cf9\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.4108/icst.valuetools.2014.258172\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.4108/icst.valuetools.2014.258172\",\"normalizedValue\":\"10.4108/icst.valuetools.2014.258172\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.4108/icst.valuetools.2014.258172\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:abe8f55228a9e2eda5bc20cebdee52f2\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/978-1-4419-5906-5_423\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/978-1-4419-5906-5_423\",\"normalizedValue\":\"10.1007/978-1-4419-5906-5_423\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-1-4419-5906-5_423\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:b4619486191e8a37a9362aef3acde29c\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1145/154630.154641\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1145/154630.154641\",\"normalizedValue\":\"10.1145/154630.154641\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1145/154630.154641\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:b89415eac4edcf066a30033e3991fb4f\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/978-1-4419-5906-5_48\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/978-1-4419-5906-5_48\",\"normalizedValue\":\"10.1007/978-1-4419-5906-5_48\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-1-4419-5906-5_48\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:c4db93b72e69588cb93709d9b337ccdf\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.3233/ssw200006-mono\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.3233/ssw200006-mono\",\"normalizedValue\":\"10.3233/ssw200006-mono\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3233/ssw200006-mono\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:cee6cb130bc012369e7438a4a8661e4f\",\"subjectKind\":\"MENTION\",\"subjectId\":\"mnt1:004e3d9b31e745c675f143faecac246f\",\"namespace\":\"orcid\",\"sourcePath\":\"author[0].ORCID\",\"rawValue\":\"https://orcid.org/0000-0002-7935-7322\",\"normalizedValue\":\"0000-0002-7935-7322\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.3390/s18020464\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:e10f24ea8ffdff71d96b891f5eab45ac\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/978-3-319-20883-1\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/978-3-319-20883-1\",\"normalizedValue\":\"10.1007/978-3-319-20883-1\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-319-20883-1\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:e56f5cfb8432426d3784a5001d8aa386\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/978-1-4899-7687-1_100239\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/978-1-4899-7687-1_100239\",\"normalizedValue\":\"10.1007/978-1-4899-7687-1_100239\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-1-4899-7687-1_100239\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:e9c19944445050611ec0711f31ad2310\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/978-1-4614-8495-0\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/978-1-4614-8495-0\",\"normalizedValue\":\"10.1007/978-1-4614-8495-0\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-1-4614-8495-0\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:eb50f657ef069bfc3f23a0d1093df6ef\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/978-0-387-31439-6_100117\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/978-0-387-31439-6_100117\",\"normalizedValue\":\"10.1007/978-0-387-31439-6_100117\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-0-387-31439-6_100117\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:f44c188b569b67c467e8146e74b04d76\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/978-0-387-31439-6_100229\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/978-0-387-31439-6_100229\",\"normalizedValue\":\"10.1007/978-0-387-31439-6_100229\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-0-387-31439-6_100229\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"source-identifier-assertion-v1\",\"assertionId\":\"sia1:ff390e59738f045c177f5fe1cc29efdb\",\"subjectKind\":\"WORK\",\"subjectId\":\"crossref:10.1007/978-3-642-31674-6_20\",\"namespace\":\"doi\",\"sourcePath\":\"DOI\",\"rawValue\":\"10.1007/978-3-642-31674-6_20\",\"normalizedValue\":\"10.1007/978-3-642-31674-6_20\",\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[{\"sourceType\":\"CROSSREF\",\"snapshot\":\"crossref-doi-cohort-2026-11-04\",\"recordId\":\"10.1007/978-3-642-31674-6_20\"}],\"sourcesPointer\":null,\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}"
+  ],
+  "associations": [],
+  "institutions": [],
+  "topics": [],
+  "venues": [
+   "{\"schemaVersion\":\"venue-v1\",\"venueId\":\"scv1:03e626818e5f13d7b662fefb62151b92\",\"name\":\"Encyclopedia of Cryptography and Security\",\"normalizedName\":\"encyclopedia of cryptography and security\",\"venueType\":null,\"externalIds\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[],\"sourcesPointer\":\"works-by-venueId:scv1:03e626818e5f13d7b662fefb62151b92\",\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"venue-v1\",\"venueId\":\"scv1:100cabfca92570fa9bd7c85a89f2e62c\",\"name\":\"IEEE International Geoscience and Remote Sensing Symposium\",\"normalizedName\":\"ieee international geoscience and remote sensing symposium\",\"venueType\":null,\"externalIds\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[],\"sourcesPointer\":\"works-by-venueId:scv1:100cabfca92570fa9bd7c85a89f2e62c\",\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"venue-v1\",\"venueId\":\"scv1:17731e590d5f46a9e5418fddc2d0e689\",\"name\":\"2017 IEEE International Geoscience and Remote Sensing Symposium (IGARSS)\",\"normalizedName\":\"2017 ieee international geoscience and remote sensing symposium (igarss)\",\"venueType\":null,\"externalIds\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[],\"sourcesPointer\":\"works-by-venueId:scv1:17731e590d5f46a9e5418fddc2d0e689\",\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"venue-v1\",\"venueId\":\"scv1:1efd9e46ac91b53a1a030eaacee33cd1\",\"name\":\"Sensors\",\"normalizedName\":\"sensors\",\"venueType\":null,\"externalIds\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[],\"sourcesPointer\":\"works-by-venueId:scv1:1efd9e46ac91b53a1a030eaacee33cd1\",\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"venue-v1\",\"venueId\":\"scv1:4159537a0b3306ba35bbd33012d23f8b\",\"name\":\"Computer Vision\",\"normalizedName\":\"computer vision\",\"venueType\":null,\"externalIds\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[],\"sourcesPointer\":\"works-by-venueId:scv1:4159537a0b3306ba35bbd33012d23f8b\",\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"venue-v1\",\"venueId\":\"scv1:4947956b9ba6f8398d5a3eb49b402c2a\",\"name\":\"Proceedings of the 42nd annual conference on Design automation  - DAC '05\",\"normalizedName\":\"proceedings of the 42nd annual conference on design automation - dac '05\",\"venueType\":null,\"externalIds\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[],\"sourcesPointer\":\"works-by-venueId:scv1:4947956b9ba6f8398d5a3eb49b402c2a\",\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"venue-v1\",\"venueId\":\"scv1:4bf09b931813382e4d2382cecc42b0cc\",\"name\":\"Intelligent Systems Reference Library\",\"normalizedName\":\"intelligent systems reference library\",\"venueType\":null,\"externalIds\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[],\"sourcesPointer\":\"works-by-venueId:scv1:4bf09b931813382e4d2382cecc42b0cc\",\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"venue-v1\",\"venueId\":\"scv1:4cf39503f8a6a6638a29002fb2273278\",\"name\":\"Encyclopedia of Machine Learning and Data Mining\",\"normalizedName\":\"encyclopedia of machine learning and data mining\",\"venueType\":null,\"externalIds\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[],\"sourcesPointer\":\"works-by-venueId:scv1:4cf39503f8a6a6638a29002fb2273278\",\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"venue-v1\",\"venueId\":\"scv1:536fd6839c98476bae93bafb68a756f3\",\"name\":\"Studies in Applied Philosophy, Epistemology and Rational Ethics\",\"normalizedName\":\"studies in applied philosophy, epistemology and rational ethics\",\"venueType\":null,\"externalIds\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[],\"sourcesPointer\":\"works-by-venueId:scv1:536fd6839c98476bae93bafb68a756f3\",\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"venue-v1\",\"venueId\":\"scv1:66ea403390225c8afc71342e287f1b41\",\"name\":\"Proceedings of the 8th International Conference on Performance Evaluation Methodologies and Tools\",\"normalizedName\":\"proceedings of the 8th international conference on performance evaluation methodologies and tools\",\"venueType\":null,\"externalIds\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[],\"sourcesPointer\":\"works-by-venueId:scv1:66ea403390225c8afc71342e287f1b41\",\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"venue-v1\",\"venueId\":\"scv1:88b115b7acc9443c23846571d59cee9b\",\"name\":\"Studies on the Semantic Web\",\"normalizedName\":\"studies on the semantic web\",\"venueType\":null,\"externalIds\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[],\"sourcesPointer\":\"works-by-venueId:scv1:88b115b7acc9443c23846571d59cee9b\",\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"venue-v1\",\"venueId\":\"scv1:92da814236eb14454e920a1146dcc50c\",\"name\":\"Lecture Notes in Business Information Processing\",\"normalizedName\":\"lecture notes in business information processing\",\"venueType\":null,\"externalIds\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[],\"sourcesPointer\":\"works-by-venueId:scv1:92da814236eb14454e920a1146dcc50c\",\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"venue-v1\",\"venueId\":\"scv1:9be171bdf3016f77d483cad624540a25\",\"name\":\"2007 IEEE International Geoscience and Remote Sensing Symposium\",\"normalizedName\":\"2007 ieee international geoscience and remote sensing symposium\",\"venueType\":null,\"externalIds\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[],\"sourcesPointer\":\"works-by-venueId:scv1:9be171bdf3016f77d483cad624540a25\",\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}",
+   "{\"schemaVersion\":\"venue-v1\",\"venueId\":\"scv1:e3b78d40d53e014bdd6376cabc851466\",\"name\":\"Proceedings of the 1993 ACM SIGPLAN symposium on Partial evaluation and semantics-based program manipulation  - PEPM '93\",\"normalizedName\":\"proceedings of the 1993 acm sigplan symposium on partial evaluation and semantics-based program manipulation - pepm '93\",\"venueType\":null,\"externalIds\":[],\"provenance\":{\"schemaVersion\":\"provenance-v1\",\"producer\":\"SourceNormalizeJob\",\"sources\":[],\"sourcesPointer\":\"works-by-venueId:scv1:e3b78d40d53e014bdd6376cabc851466\",\"runId\":\"<RUN_ID>\",\"policyVersion\":\"crossref-slice-v1\",\"modelVersion\":null,\"promptVersion\":null,\"textHash\":null}}"
+  ],
+  "conflicts": [],
+  "rejects": [],
+  "stats": [
+   "{\"kind\":\"venue\",\"key\":\"V|scv1:03e626818e5f13d7b662fefb62151b92\",\"values\":2,\"distinct\":1}",
+   "{\"kind\":\"venue\",\"key\":\"V|scv1:100cabfca92570fa9bd7c85a89f2e62c\",\"values\":1,\"distinct\":1}",
+   "{\"kind\":\"venue\",\"key\":\"V|scv1:17731e590d5f46a9e5418fddc2d0e689\",\"values\":1,\"distinct\":1}",
+   "{\"kind\":\"venue\",\"key\":\"V|scv1:1efd9e46ac91b53a1a030eaacee33cd1\",\"values\":1,\"distinct\":1}",
+   "{\"kind\":\"venue\",\"key\":\"V|scv1:4159537a0b3306ba35bbd33012d23f8b\",\"values\":4,\"distinct\":1}",
+   "{\"kind\":\"venue\",\"key\":\"V|scv1:4947956b9ba6f8398d5a3eb49b402c2a\",\"values\":1,\"distinct\":1}",
+   "{\"kind\":\"venue\",\"key\":\"V|scv1:4bf09b931813382e4d2382cecc42b0cc\",\"values\":2,\"distinct\":1}",
+   "{\"kind\":\"venue\",\"key\":\"V|scv1:4cf39503f8a6a6638a29002fb2273278\",\"values\":1,\"distinct\":1}",
+   "{\"kind\":\"venue\",\"key\":\"V|scv1:536fd6839c98476bae93bafb68a756f3\",\"values\":4,\"distinct\":1}",
+   "{\"kind\":\"venue\",\"key\":\"V|scv1:66ea403390225c8afc71342e287f1b41\",\"values\":1,\"distinct\":1}",
+   "{\"kind\":\"venue\",\"key\":\"V|scv1:88b115b7acc9443c23846571d59cee9b\",\"values\":1,\"distinct\":1}",
+   "{\"kind\":\"venue\",\"key\":\"V|scv1:92da814236eb14454e920a1146dcc50c\",\"values\":1,\"distinct\":1}",
+   "{\"kind\":\"venue\",\"key\":\"V|scv1:9be171bdf3016f77d483cad624540a25\",\"values\":1,\"distinct\":1}",
+   "{\"kind\":\"venue\",\"key\":\"V|scv1:e3b78d40d53e014bdd6376cabc851466\",\"values\":1,\"distinct\":1}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/0-387-23483-7\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":0,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/978-0-387-31439-6\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":0,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/978-0-387-31439-6_100117\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":0,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/978-0-387-31439-6_100189\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":0,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/978-0-387-31439-6_100229\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":0,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/978-0-387-31439-6_559\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":1,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/978-1-4419-5906-5\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":0,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/978-1-4419-5906-5_423\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":1,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/978-1-4419-5906-5_48\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":1,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/978-1-4614-7320-6\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":0,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/978-1-4614-8495-0\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":0,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/978-1-4899-7687-1_100239\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":0,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/978-3-319-20883-1\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":0,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/978-3-319-24499-0\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":0,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/978-3-642-05085-5\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":1,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/978-3-642-31674-6_1\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":2,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/978-3-642-31674-6_12\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":1,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/978-3-642-31674-6_19\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":1,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/978-3-642-31674-6_20\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":1,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1007/978-981-19-9601-6\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":0,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1109/igarss.2002.1026518\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":3,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1109/igarss.2007.4422913\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":5,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1109/igarss.2017.8127922\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":3,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1145/1065579.1065685\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":1,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.1145/154630.154641\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":2,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.3233/ssw200006-mono\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":1,\"assertions\":1,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.3390/s18020464\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":22,\"assertions\":3,\"associations\":0}",
+   "{\"kind\":\"work\",\"key\":\"W|crossref:10.4108/icst.valuetools.2014.258172\",\"values\":1,\"distinct\":1,\"conflict\":false,\"authors\":1,\"assertions\":1,\"associations\":0}"
+  ],
+  "field-tallies": [
+   "{\"tally\":\"AUTHENTICATED_ORCID_FALSE\",\"count\":2}",
+   "{\"tally\":\"CONTAINER_TITLE_EXTRA_MEMBER\",\"count\":5}",
+   "{\"tally\":\"FAMILY_ONLY_NAME\",\"count\":6}",
+   "{\"tally\":\"FIELD_MISSING_AUTHENTICATED_ORCID\",\"count\":45}",
+   "{\"tally\":\"FIELD_MISSING_AUTHOR\",\"count\":12}",
+   "{\"tally\":\"FIELD_MISSING_CONTAINER_TITLE\",\"count\":6}",
+   "{\"tally\":\"FIELD_MISSING_GIVEN\",\"count\":6}",
+   "{\"tally\":\"FIELD_MISSING_ISBN\",\"count\":8}",
+   "{\"tally\":\"FIELD_MISSING_ISSN\",\"count\":19}",
+   "{\"tally\":\"FIELD_MISSING_ORCID\",\"count\":45}",
+   "{\"tally\":\"FIELD_MISSING_PUBLISHED_ONLINE\",\"count\":22}",
+   "{\"tally\":\"FIELD_MISSING_PUBLISHED_PRINT\",\"count\":2}",
+   "{\"tally\":\"ISBN_NOT_STORED\",\"count\":38}",
+   "{\"tally\":\"ISSN_NOT_STORED\",\"count\":16}",
+   "{\"tally\":\"ISSUED_DATE_PRECISION_DROPPED\",\"count\":2}",
+   "{\"tally\":\"ISSUED_YEAR_NULL\",\"count\":1}",
+   "{\"tally\":\"NAME_PARTS_NOT_STORED\",\"count\":41}",
+   "{\"tally\":\"NOT_STORED_FIELD\",\"count\":228}",
+   "{\"tally\":\"NO_FIRST_SEQUENCE_AUTHOR\",\"count\":1}",
+   "{\"tally\":\"ROLE_NOT_STORED\",\"count\":47}",
+   "{\"tally\":\"SEQUENCE_NOT_STORED\",\"count\":47}",
+   "{\"tally\":\"YEAR_CONFLICT_PUBLISHED_ONLINE\",\"count\":4}",
+   "{\"tally\":\"ZERO_AUTHOR_WORK\",\"count\":12}"
+  ]
+ },
+ "counters": {
+  "ScholarChainIngest": {
+   "INPUT": 28,
+   "ACCEPTED": 28,
+   "REJECTED": 0,
+   "DUPLICATE": 0,
+   "CONFLICT": 0,
+   "MISSING_KEY": 0,
+   "SCHEMA_FAILURE": 0
+  },
+  "ScholarChainCrossref": {
+   "REJECT_RECORD_TOO_LARGE": 0,
+   "REJECT_BLANK_LINE": 0,
+   "REJECT_INVALID_ENCODING": 0,
+   "REJECT_JSON_TOO_DEEP": 0,
+   "REJECT_MALFORMED_JSON": 0,
+   "REJECT_NOT_A_JSON_OBJECT": 0,
+   "REJECT_TOO_MANY_AUTHORS": 0,
+   "REJECT_TOO_MANY_ARRAY_MEMBERS": 0,
+   "REJECT_TOO_MANY_ASSERTIONS": 0,
+   "REJECT_MALFORMED_FIELD": 0,
+   "REJECT_INVALID_TEXT": 0,
+   "REJECT_MISSING_ID": 0,
+   "REJECT_INVALID_ANCHOR": 0,
+   "REJECT_MISSING_TITLE": 0,
+   "REJECT_INVALID_YEAR": 0,
+   "REJECT_BLANK_AUTHOR": 0,
+   "REJECT_SCHEMA_FAILURE": 0,
+   "REJECT_BUNDLE_TOO_LARGE": 0,
+   "REJECT_TOO_MANY_ASSOCIATIONS": 0,
+   "NO_FINAL_NEWLINE": 0,
+   "MENTIONS": 47,
+   "ASSERTIONS_DOI": 28,
+   "ASSERTIONS_ORCID": 2,
+   "ASSERTIONS_ROR": 0,
+   "YEAR_POPULATED": 27,
+   "YEAR_ABSENT": 1,
+   "VENUE_POPULATED": 22,
+   "VENUE_ABSENT": 6,
+   "AUTHORLESS_WORKS": 12,
+   "PUBLISHED_WORKS": 28,
+   "PUBLISHED_MENTIONS": 47,
+   "PUBLISHED_ASSERTIONS": 30,
+   "PUBLISHED_VENUES": 14,
+   "CONFLICT_BUNDLES": 0,
+   "VENUE_VARIANT": 0
+  }
+ },
+ "counterCount": 42,
+ "tallies": {
+  "FIELD_MISSING_CONTAINER_TITLE": 6,
+  "FIELD_MISSING_AUTHOR": 12,
+  "FIELD_MISSING_ISSUED": 0,
+  "FIELD_MISSING_TYPE": 0,
+  "FIELD_MISSING_PUBLISHED_PRINT": 2,
+  "FIELD_MISSING_PUBLISHED_ONLINE": 22,
+  "FIELD_MISSING_CREATED": 0,
+  "FIELD_MISSING_DEPOSITED": 0,
+  "FIELD_MISSING_INDEXED": 0,
+  "FIELD_MISSING_MEMBER": 0,
+  "FIELD_MISSING_PREFIX": 0,
+  "FIELD_MISSING_PUBLISHER": 0,
+  "FIELD_MISSING_ISSN": 19,
+  "FIELD_MISSING_ISBN": 8,
+  "FIELD_MISSING_IS_REFERENCED_BY_COUNT": 0,
+  "FIELD_MISSING_GIVEN": 6,
+  "FIELD_MISSING_FAMILY": 0,
+  "FIELD_MISSING_SEQUENCE": 0,
+  "FIELD_MISSING_AFFILIATION": 0,
+  "FIELD_MISSING_ROLE": 0,
+  "FIELD_MISSING_ORCID": 45,
+  "FIELD_MISSING_AUTHENTICATED_ORCID": 45,
+  "FIELD_MISSING_AFFILIATION_NAME": 0,
+  "FIELD_NULL_CONTAINER_TITLE": 0,
+  "FIELD_NULL_AUTHOR": 0,
+  "FIELD_NULL_ISSUED": 0,
+  "FIELD_NULL_TYPE": 0,
+  "FIELD_NULL_PUBLISHED_PRINT": 0,
+  "FIELD_NULL_PUBLISHED_ONLINE": 0,
+  "FIELD_NULL_CREATED": 0,
+  "FIELD_NULL_DEPOSITED": 0,
+  "FIELD_NULL_INDEXED": 0,
+  "FIELD_NULL_MEMBER": 0,
+  "FIELD_NULL_PREFIX": 0,
+  "FIELD_NULL_PUBLISHER": 0,
+  "FIELD_NULL_ISSN": 0,
+  "FIELD_NULL_ISBN": 0,
+  "FIELD_NULL_IS_REFERENCED_BY_COUNT": 0,
+  "FIELD_NULL_GIVEN": 0,
+  "FIELD_NULL_FAMILY": 0,
+  "FIELD_NULL_SEQUENCE": 0,
+  "FIELD_NULL_AFFILIATION": 0,
+  "FIELD_NULL_ROLE": 0,
+  "FIELD_NULL_ORCID": 0,
+  "FIELD_NULL_AUTHENTICATED_ORCID": 0,
+  "FIELD_NULL_AFFILIATION_NAME": 0,
+  "FIELD_NULL_NAME": 0,
+  "FIELD_BLANK_CONTAINER_TITLE": 0,
+  "FIELD_BLANK_TYPE": 0,
+  "FIELD_BLANK_GIVEN": 0,
+  "FIELD_BLANK_FAMILY": 0,
+  "FIELD_BLANK_NAME": 0,
+  "FIELD_BLANK_SEQUENCE": 0,
+  "FIELD_BLANK_ORCID": 0,
+  "FIELD_BLANK_AFFILIATION_NAME": 0,
+  "FIELD_BLANK_AFFILIATION_ID": 0,
+  "NULL_MEMBER_TITLE": 0,
+  "BLANK_MEMBER_TITLE": 0,
+  "NULL_MEMBER_CONTAINER_TITLE": 0,
+  "BLANK_MEMBER_CONTAINER_TITLE": 0,
+  "NULL_MEMBER_ISSN": 0,
+  "BLANK_MEMBER_ISSN": 0,
+  "NULL_MEMBER_ISBN": 0,
+  "BLANK_MEMBER_ISBN": 0,
+  "NULL_MEMBER_AFFILIATION": 0,
+  "DOI_RAW_DIFFERS_FROM_NORMALIZED": 0,
+  "TITLE_EXTRA_MEMBER": 0,
+  "CONTAINER_TITLE_EXTRA_MEMBER": 5,
+  "ISSUED_YEAR_NULL": 1,
+  "ISSUED_DATE_PRECISION_DROPPED": 2,
+  "ISSUED_EXTRA_DATE_PARTS": 0,
+  "YEAR_CONFLICT_PUBLISHED_PRINT": 0,
+  "YEAR_CONFLICT_PUBLISHED_ONLINE": 4,
+  "YEAR_ONLY_IN_PUBLISHED_DATES": 0,
+  "NOT_STORED_FIELD": 228,
+  "NOT_STORED_FIELD_UNREADABLE": 0,
+  "ISBN_NOT_STORED": 38,
+  "ISSN_NOT_STORED": 16,
+  "ZERO_AUTHOR_WORK": 12,
+  "FAMILY_ONLY_NAME": 6,
+  "GIVEN_ONLY_NAME": 0,
+  "ORGANIZATION_NAME_AUTHOR": 0,
+  "NAME_WITH_GIVEN_OR_FAMILY": 0,
+  "NAME_PARTS_NOT_STORED": 41,
+  "SEQUENCE_NOT_STORED": 47,
+  "SEQUENCE_UNKNOWN_VALUE": 0,
+  "NO_FIRST_SEQUENCE_AUTHOR": 1,
+  "MULTIPLE_FIRST_SEQUENCE": 0,
+  "FIRST_SEQUENCE_NOT_AT_POSITION_0": 0,
+  "ORCID_NOT_NORMALIZED": 0,
+  "AUTHENTICATED_ORCID_TRUE": 0,
+  "AUTHENTICATED_ORCID_FALSE": 2,
+  "AUTHENTICATED_ORCID_UNREADABLE": 0,
+  "AUTHENTICATED_ORCID_WITHOUT_ORCID": 0,
+  "ROLE_NOT_STORED": 47,
+  "ROLE_NOT_AUTHOR": 0,
+  "AFFILIATION_ID_OTHER_TYPE": 0,
+  "UNMAPPED_TOP_LEVEL_FIELD": 0,
+  "UNMAPPED_NESTED_FIELD": 0,
+  "SUBJECT_NOT_PROCESSED": 0,
+  "REFERENCE_NOT_PROCESSED": 0,
+  "FUNDER_NOT_PROCESSED": 0,
+  "LICENSE_NOT_PROCESSED": 0,
+  "ABSTRACT_NOT_PROCESSED": 0,
+  "LINK_NOT_PROCESSED": 0,
+  "REJECT_EXCERPT_SUPPRESSED": 0
+ },
+ "tallyCount": 106,
+ "nonZeroTallies": 23,
+ "lines": [
+  {
+   "line": 1,
+   "offset": 0,
+   "byteLength": 598,
+   "sha256": "ed23ee1828389e8714857e27a5721ba77964c22987f8541fd5838d2b55ce3ca5",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/0-387-23483-7",
+   "workId": "crossref:10.1007/0-387-23483-7",
+   "recordType": "reference-book",
+   "year": 2005,
+   "venueId": null,
+   "authors": [],
+   "assertionIds": [
+    "sia1:07a6cda61ae7ada249ab0548a27d2348"
+   ]
+  },
+  {
+   "line": 2,
+   "offset": 599,
+   "byteLength": 595,
+   "sha256": "584e5adeb57feef6f1c0969e3de565b05d1deca67d44f18ab98971a02aa600f3",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/978-0-387-31439-6",
+   "workId": "crossref:10.1007/978-0-387-31439-6",
+   "recordType": "reference-book",
+   "year": 2014,
+   "venueId": null,
+   "authors": [],
+   "assertionIds": [
+    "sia1:407406fe84b0d0874af8f5326a35a213"
+   ]
+  },
+  {
+   "line": 3,
+   "offset": 1195,
+   "byteLength": 678,
+   "sha256": "cbbe20f69f3b8b9d2970e296572fe1b6692ce549cf3ad55f4408a47887fad895",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/978-0-387-31439-6_100117",
+   "workId": "crossref:10.1007/978-0-387-31439-6_100117",
+   "recordType": "book-chapter",
+   "year": 2014,
+   "venueId": "scv1:4159537a0b3306ba35bbd33012d23f8b",
+   "authors": [],
+   "assertionIds": [
+    "sia1:eb50f657ef069bfc3f23a0d1093df6ef"
+   ]
+  },
+  {
+   "line": 4,
+   "offset": 1874,
+   "byteLength": 687,
+   "sha256": "6d8f3039f2e75f4e5d33e3556577dd5821af850aa48b986f786d721e9e05c94d",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/978-0-387-31439-6_100189",
+   "workId": "crossref:10.1007/978-0-387-31439-6_100189",
+   "recordType": "book-chapter",
+   "year": 2014,
+   "venueId": "scv1:4159537a0b3306ba35bbd33012d23f8b",
+   "authors": [],
+   "assertionIds": [
+    "sia1:3b44c05e1a8d7dfa98b443e169216cc6"
+   ]
+  },
+  {
+   "line": 5,
+   "offset": 2562,
+   "byteLength": 723,
+   "sha256": "6abfce09df7924e18c336fb2dd4d4e4a20f09024d672b3bf75cded31fa3e0316",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/978-0-387-31439-6_100229",
+   "workId": "crossref:10.1007/978-0-387-31439-6_100229",
+   "recordType": "book-chapter",
+   "year": 2014,
+   "venueId": "scv1:4159537a0b3306ba35bbd33012d23f8b",
+   "authors": [],
+   "assertionIds": [
+    "sia1:f44c188b569b67c467e8146e74b04d76"
+   ]
+  },
+  {
+   "line": 6,
+   "offset": 3286,
+   "byteLength": 828,
+   "sha256": "8eae68feb71fbf59eb9b9d025368066593c01333a1014fd13109ce12796215e2",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/978-0-387-31439-6_559",
+   "workId": "crossref:10.1007/978-0-387-31439-6_559",
+   "recordType": "book-chapter",
+   "year": 2014,
+   "venueId": "scv1:4159537a0b3306ba35bbd33012d23f8b",
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Manish Singh",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "first",
+     "mentionId": "mnt1:d4497ebb8aa7225d4abb3bde0473a494"
+    }
+   ],
+   "assertionIds": [
+    "sia1:49ed6f8652e48795e856b5dca399dbb5"
+   ]
+  },
+  {
+   "line": 7,
+   "offset": 4115,
+   "byteLength": 623,
+   "sha256": "9204fe8e3e3222a73e7215371dd821d8a716ba8ef8ec53a5b1afbee44c8d5564",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/978-1-4419-5906-5",
+   "workId": "crossref:10.1007/978-1-4419-5906-5",
+   "recordType": "reference-book",
+   "year": 2011,
+   "venueId": null,
+   "authors": [],
+   "assertionIds": [
+    "sia1:05deff2d2c9b449c4da43c795dbf43b8"
+   ]
+  },
+  {
+   "line": 8,
+   "offset": 4739,
+   "byteLength": 790,
+   "sha256": "ebcc52e90a414fabaab7e6640fe998b886a66662157a93044b56a875cc316dd9",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/978-1-4419-5906-5_423",
+   "workId": "crossref:10.1007/978-1-4419-5906-5_423",
+   "recordType": "book-chapter",
+   "year": 2011,
+   "venueId": "scv1:03e626818e5f13d7b662fefb62151b92",
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Burt Kaliski",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "first",
+     "mentionId": "mnt1:15acabfb8b373cf604f3635e20f1115a"
+    }
+   ],
+   "assertionIds": [
+    "sia1:abe8f55228a9e2eda5bc20cebdee52f2"
+   ]
+  },
+  {
+   "line": 9,
+   "offset": 5530,
+   "byteLength": 801,
+   "sha256": "be2dc446bdeb5ddc1abd30c75faaac84bc163c5ac4c25a1d72685252b07c7806",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/978-1-4419-5906-5_48",
+   "workId": "crossref:10.1007/978-1-4419-5906-5_48",
+   "recordType": "book-chapter",
+   "year": 2011,
+   "venueId": "scv1:03e626818e5f13d7b662fefb62151b92",
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Bodo M\u00f6ller",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "first",
+     "mentionId": "mnt1:a19bc4d427e52af024678bbc6c78292b"
+    }
+   ],
+   "assertionIds": [
+    "sia1:b89415eac4edcf066a30033e3991fb4f"
+   ]
+  },
+  {
+   "line": 10,
+   "offset": 6332,
+   "byteLength": 599,
+   "sha256": "09e75badb8c6d5a0ccbbe4d4753d87312c536f85006de7907e628946923b7d49",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/978-1-4614-7320-6",
+   "workId": "crossref:10.1007/978-1-4614-7320-6",
+   "recordType": "book",
+   "year": 2013,
+   "venueId": null,
+   "authors": [],
+   "assertionIds": [
+    "sia1:9ba334312111dc8fd26942319998aa8c"
+   ]
+  },
+  {
+   "line": 11,
+   "offset": 6932,
+   "byteLength": 622,
+   "sha256": "b40c6a6ff49802608cad13926b31fd0e364e2901fc0f17322a9dc042c2eea191",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/978-1-4614-8495-0",
+   "workId": "crossref:10.1007/978-1-4614-8495-0",
+   "recordType": "book",
+   "year": 2013,
+   "venueId": null,
+   "authors": [],
+   "assertionIds": [
+    "sia1:e9c19944445050611ec0711f31ad2310"
+   ]
+  },
+  {
+   "line": 12,
+   "offset": 7555,
+   "byteLength": 714,
+   "sha256": "b2bee20f3dd8fdb5a009ca5871c341be73d6aa46284e305d6b264de02e40b83d",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/978-1-4899-7687-1_100239",
+   "workId": "crossref:10.1007/978-1-4899-7687-1_100239",
+   "recordType": "book-chapter",
+   "year": 2017,
+   "venueId": "scv1:4cf39503f8a6a6638a29002fb2273278",
+   "authors": [],
+   "assertionIds": [
+    "sia1:e56f5cfb8432426d3784a5001d8aa386"
+   ]
+  },
+  {
+   "line": 13,
+   "offset": 8270,
+   "byteLength": 634,
+   "sha256": "b6e65dce7701358bfa3c767e7ddb7390658b17d646c23bfbc9e25fffc69b39f7",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/978-3-319-20883-1",
+   "workId": "crossref:10.1007/978-3-319-20883-1",
+   "recordType": "book",
+   "year": 2015,
+   "venueId": null,
+   "authors": [],
+   "assertionIds": [
+    "sia1:e10f24ea8ffdff71d96b891f5eab45ac"
+   ]
+  },
+  {
+   "line": 14,
+   "offset": 8905,
+   "byteLength": 732,
+   "sha256": "f7ddf79a2364b96b0163d3cf351c2ec9a214616a1b6ed5e9766cdc9222d5d15c",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/978-3-319-24499-0",
+   "workId": "crossref:10.1007/978-3-319-24499-0",
+   "recordType": "book",
+   "year": 2016,
+   "venueId": "scv1:4bf09b931813382e4d2382cecc42b0cc",
+   "authors": [],
+   "assertionIds": [
+    "sia1:266acc09e7a3a4c8fd72ce3b8f7cc1bd"
+   ]
+  },
+  {
+   "line": 15,
+   "offset": 9638,
+   "byteLength": 885,
+   "sha256": "77c0321a5c17cc4a6b9fd2b4130309922b09fab5b56b2133480068633a16c04b",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/978-3-642-05085-5",
+   "workId": "crossref:10.1007/978-3-642-05085-5",
+   "recordType": "book",
+   "year": 2009,
+   "venueId": "scv1:92da814236eb14454e920a1146dcc50c",
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Ingo M. Weber",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "first",
+     "mentionId": "mnt1:1f606ef432ff0464c8430eb8f550931b"
+    }
+   ],
+   "assertionIds": [
+    "sia1:944c55c21dea4c43ddf32ff82d848105"
+   ]
+  },
+  {
+   "line": 16,
+   "offset": 10524,
+   "byteLength": 1052,
+   "sha256": "8c3e75054f3c999ed2603f6e288ff271948086ffc8fb6005e302d7c43ccb5001",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/978-3-642-31674-6_1",
+   "workId": "crossref:10.1007/978-3-642-31674-6_1",
+   "recordType": "book-chapter",
+   "year": 2013,
+   "venueId": "scv1:536fd6839c98476bae93bafb68a756f3",
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Istvan S. N. Berkeley",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "first",
+     "mentionId": "mnt1:aa3f8aa5365395cb81ba3d864e48d53d"
+    },
+    {
+     "position": 1,
+     "rawName": "Claiborne Rice",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:51fd96ff78d43fec3236f6b980859d42"
+    }
+   ],
+   "assertionIds": [
+    "sia1:0471d85231fe4b67353dbcfad788dabe"
+   ]
+  },
+  {
+   "line": 17,
+   "offset": 11577,
+   "byteLength": 939,
+   "sha256": "e2f2c5afe2e9c3ff339e2d13de5cbf28a50c867adad62e4b7eef8e349229875c",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/978-3-642-31674-6_12",
+   "workId": "crossref:10.1007/978-3-642-31674-6_12",
+   "recordType": "book-chapter",
+   "year": 2013,
+   "venueId": "scv1:536fd6839c98476bae93bafb68a756f3",
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Sam Freed",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "first",
+     "mentionId": "mnt1:7053198d67ed58da060eb0e10eb0ef7e"
+    }
+   ],
+   "assertionIds": [
+    "sia1:9e42af289a24283119d31ef9358bbc3d"
+   ]
+  },
+  {
+   "line": 18,
+   "offset": 12517,
+   "byteLength": 935,
+   "sha256": "65f8ce2c0e29af0035565308e368d8c3a3aa0bceefb8c7d6fe470b1d2f052d18",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/978-3-642-31674-6_19",
+   "workId": "crossref:10.1007/978-3-642-31674-6_19",
+   "recordType": "book-chapter",
+   "year": 2013,
+   "venueId": "scv1:536fd6839c98476bae93bafb68a756f3",
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Anders Sandberg",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "first",
+     "mentionId": "mnt1:2b49e7e6188738ce65f1056b18fb66ab"
+    }
+   ],
+   "assertionIds": [
+    "sia1:7ad9f8d912b3a6fe7dd25d1806d1503b"
+   ]
+  },
+  {
+   "line": 19,
+   "offset": 13453,
+   "byteLength": 989,
+   "sha256": "c3b42d741840d039ea02f4ffe4063ff27e948a88f12d23a876ba6855cbbdf535",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/978-3-642-31674-6_20",
+   "workId": "crossref:10.1007/978-3-642-31674-6_20",
+   "recordType": "book-chapter",
+   "year": 2013,
+   "venueId": "scv1:536fd6839c98476bae93bafb68a756f3",
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Pierre Steiner",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "first",
+     "mentionId": "mnt1:a90b71582002ba0bdc5359c3bfd1d49b"
+    }
+   ],
+   "assertionIds": [
+    "sia1:ff390e59738f045c177f5fe1cc29efdb"
+   ]
+  },
+  {
+   "line": 20,
+   "offset": 14443,
+   "byteLength": 709,
+   "sha256": "af5d1eece72a8a77d513d52d4bce9178140b43a37cce3a8923fd7d5b95b22621",
+   "decision": "ACCEPTED",
+   "doi": "10.1007/978-981-19-9601-6",
+   "workId": "crossref:10.1007/978-981-19-9601-6",
+   "recordType": "book",
+   "year": 2023,
+   "venueId": "scv1:4bf09b931813382e4d2382cecc42b0cc",
+   "authors": [],
+   "assertionIds": [
+    "sia1:0610266b61578c13c03ef5d88281dd9d"
+   ]
+  },
+  {
+   "line": 21,
+   "offset": 15153,
+   "byteLength": 1038,
+   "sha256": "a8a165c7a3aaa915d7ca24866c9d268dab7d6f1dfcc24abea1758770bc1a9a60",
+   "decision": "ACCEPTED",
+   "doi": "10.1109/igarss.2002.1026518",
+   "workId": "crossref:10.1109/igarss.2002.1026518",
+   "recordType": "proceedings-article",
+   "year": null,
+   "venueId": "scv1:100cabfca92570fa9bd7c85a89f2e62c",
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "N. Matsuda",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "first",
+     "mentionId": "mnt1:dd7701e02e5d4147f5401865f874ee33"
+    },
+    {
+     "position": 1,
+     "rawName": "C. Arai",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:d9d8e32d60c6359252d202e667a47f1e"
+    },
+    {
+     "position": 2,
+     "rawName": "M. Shikada",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:4cc73e1d9baa22baf7e80f95a4977ccd"
+    }
+   ],
+   "assertionIds": [
+    "sia1:2bb339439a7ae870a91f8a7775f4bf60"
+   ]
+  },
+  {
+   "line": 22,
+   "offset": 16192,
+   "byteLength": 1285,
+   "sha256": "59070ae3f8dcd4c5dc8a0e53d4f585b437db2b48093a326572c0f8dcc7ecccfc",
+   "decision": "ACCEPTED",
+   "doi": "10.1109/igarss.2007.4422913",
+   "workId": "crossref:10.1109/igarss.2007.4422913",
+   "recordType": "proceedings-article",
+   "year": 2007,
+   "venueId": "scv1:9be171bdf3016f77d483cad624540a25",
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Rongfu Tang",
+     "basis": "FAMILY_ONLY",
+     "sequence": "first",
+     "mentionId": "mnt1:8ba0d5743a6336a9a5fe2afe8ae0870e"
+    },
+    {
+     "position": 1,
+     "rawName": "Dongyun Yi",
+     "basis": "FAMILY_ONLY",
+     "sequence": "additional",
+     "mentionId": "mnt1:e918d0c125113764388dc88b1958006d"
+    },
+    {
+     "position": 2,
+     "rawName": "Jubo Zhu",
+     "basis": "FAMILY_ONLY",
+     "sequence": "additional",
+     "mentionId": "mnt1:df33a2a9a27f588cdd9ecb6791e8a613"
+    },
+    {
+     "position": 3,
+     "rawName": "Qiang Luo",
+     "basis": "FAMILY_ONLY",
+     "sequence": "additional",
+     "mentionId": "mnt1:5f09ea55c6cc4a47fdb53a2e64b1a1fc"
+    },
+    {
+     "position": 4,
+     "rawName": "Jing Yao",
+     "basis": "FAMILY_ONLY",
+     "sequence": "additional",
+     "mentionId": "mnt1:e3a57919988228a2c653171f15340eac"
+    }
+   ],
+   "assertionIds": [
+    "sia1:900f26cd7a01617437084d22c4599d4d"
+   ]
+  },
+  {
+   "line": 23,
+   "offset": 17478,
+   "byteLength": 1142,
+   "sha256": "7aab65fefe0ae584b0b151f1e38c62dabd2992a3988c56950f68b222a60a0974",
+   "decision": "ACCEPTED",
+   "doi": "10.1109/igarss.2017.8127922",
+   "workId": "crossref:10.1109/igarss.2017.8127922",
+   "recordType": "proceedings-article",
+   "year": 2017,
+   "venueId": "scv1:17731e590d5f46a9e5418fddc2d0e689",
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Yong Chen",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "first",
+     "mentionId": "mnt1:3d97b64c733556a474509074976f530a"
+    },
+    {
+     "position": 1,
+     "rawName": "Yong Han",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:74ffb9e63c42e56bb6fa95eeadf22ef9"
+    },
+    {
+     "position": 2,
+     "rawName": "Fuzhong Weng",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:b5b9fb7463b160fc99cde3ad967c8712"
+    }
+   ],
+   "assertionIds": [
+    "sia1:00c4c08a0b19110286aec50183f1bfd1"
+   ]
+  },
+  {
+   "line": 24,
+   "offset": 18621,
+   "byteLength": 855,
+   "sha256": "b068f95192bbbc07c597e63b81c4dec5bd79eae015322bcb9410210d08ebee1d",
+   "decision": "ACCEPTED",
+   "doi": "10.1145/1065579.1065685",
+   "workId": "crossref:10.1145/1065579.1065685",
+   "recordType": "proceedings-article",
+   "year": 2005,
+   "venueId": "scv1:4947956b9ba6f8398d5a3eb49b402c2a",
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "V. Vasudevan",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "first",
+     "mentionId": "mnt1:4217c9b1ea6c05e99782b88df50411bb"
+    }
+   ],
+   "assertionIds": [
+    "sia1:84e5615364a0eff25aa5f405176616b2"
+   ]
+  },
+  {
+   "line": 25,
+   "offset": 19477,
+   "byteLength": 986,
+   "sha256": "faaf048c267cefb0dc7ea907a43c96b7d2be823b526d61a67c3e602a66040536",
+   "decision": "ACCEPTED",
+   "doi": "10.1145/154630.154641",
+   "workId": "crossref:10.1145/154630.154641",
+   "recordType": "proceedings-article",
+   "year": 1993,
+   "venueId": "scv1:e3b78d40d53e014bdd6376cabc851466",
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Baudouin Le Charlier",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "first",
+     "mentionId": "mnt1:63a7aa35c44112b866f44ab796811bd3"
+    },
+    {
+     "position": 1,
+     "rawName": "Pascal van Hentenryck",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:2adeea2f9179b517f0224b3cf2d67f12"
+    }
+   ],
+   "assertionIds": [
+    "sia1:b4619486191e8a37a9362aef3acde29c"
+   ]
+  },
+  {
+   "line": 26,
+   "offset": 20464,
+   "byteLength": 871,
+   "sha256": "e17a867cf0988d6255d75f12545be64ac91fcfebeeebddc69c8db2e7c8f30492",
+   "decision": "ACCEPTED",
+   "doi": "10.3233/ssw200006-mono",
+   "workId": "crossref:10.3233/ssw200006-mono",
+   "recordType": "book-chapter",
+   "year": 2020,
+   "venueId": "scv1:88b115b7acc9443c23846571d59cee9b",
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Vougiouklis Pavlos",
+     "basis": "FAMILY_ONLY",
+     "sequence": "additional",
+     "mentionId": "mnt1:0a5254cdcc48527b63f32fdbe7754937"
+    }
+   ],
+   "assertionIds": [
+    "sia1:c4db93b72e69588cb93709d9b337ccdf"
+   ]
+  },
+  {
+   "line": 27,
+   "offset": 21336,
+   "byteLength": 7111,
+   "sha256": "354fb39eb2370dc14fd18fae3c72f46c212145d284f8fa878a2ccf9b824c571d",
+   "decision": "ACCEPTED",
+   "doi": "10.3390/s18020464",
+   "workId": "crossref:10.3390/s18020464",
+   "recordType": "journal-article",
+   "year": 2018,
+   "venueId": "scv1:1efd9e46ac91b53a1a030eaacee33cd1",
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Jandro L. Abot",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "first",
+     "mentionId": "mnt1:004e3d9b31e745c675f143faecac246f"
+    },
+    {
+     "position": 1,
+     "rawName": "M\u00e1rio R. G\u00f3ngora-Rubio",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:0da4e0ae060122563fc4550a549f665e"
+    },
+    {
+     "position": 2,
+     "rawName": "Jude C. Anike",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:69422561cab3fe1083df36e86ab399f8"
+    },
+    {
+     "position": 3,
+     "rawName": "C\u00e9sar Y. Kiyono",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:1a1b89885e4a8f5c0626301a4b84bbb4"
+    },
+    {
+     "position": 4,
+     "rawName": "Luis A. M. Mello",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:0116cc15ccd1519f6a94912dcfdec124"
+    },
+    {
+     "position": 5,
+     "rawName": "Valtemar F. Cardoso",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:1cbf58ef45d80d43158c3245792980a7"
+    },
+    {
+     "position": 6,
+     "rawName": "Reinaldo L. S. Rosa",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:682b524361ebba31d8a6cbcfb0a86b47"
+    },
+    {
+     "position": 7,
+     "rawName": "Derek A. Kuebler",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:1e7460ecfc96a845ada0f9f9dd5e5f70"
+    },
+    {
+     "position": 8,
+     "rawName": "Grace E. Brodeur",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:29cd7c1d6fe74158d0eaa1833ae440b3"
+    },
+    {
+     "position": 9,
+     "rawName": "Amani H. Alotaibi",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:dce937c14a2c5f49bfbb0339a93bab13"
+    },
+    {
+     "position": 10,
+     "rawName": "Marisa P. Coene",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:fce24d40454aab03c71c3a82f9653bb0"
+    },
+    {
+     "position": 11,
+     "rawName": "Lauren M. Coene",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:29cc6c24b575acec37621605453c2803"
+    },
+    {
+     "position": 12,
+     "rawName": "Elizabeth Jean",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:c66b6a880f3a0a3880e94fead4b319fb"
+    },
+    {
+     "position": 13,
+     "rawName": "Rafael C. Santiago",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:808003cc08c54cb76d980c7ea5ff57ec"
+    },
+    {
+     "position": 14,
+     "rawName": "Francisco H. A. Oliveira",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:0a01c9774fc77cacc4f9f9e28db6a581"
+    },
+    {
+     "position": 15,
+     "rawName": "Ricardo Rangel",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:6a83dbb6de1b2c59f64e595145b4b1f3"
+    },
+    {
+     "position": 16,
+     "rawName": "Gilles P. Thomas",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:53c5ac26b8923a98463bb996d438858f"
+    },
+    {
+     "position": 17,
+     "rawName": "Kalayu Belay",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:fbc64e4fc2820b69e677a12d785a0a6c"
+    },
+    {
+     "position": 18,
+     "rawName": "Luciana W. Da Silva",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:3bb6450a432709be551032df97a7cf5e"
+    },
+    {
+     "position": 19,
+     "rawName": "Rafael T. Moura",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:2e4e96a4275ec39ddf39ae6f32679c55"
+    },
+    {
+     "position": 20,
+     "rawName": "Antonio C. Seabra",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:0c1a41a9624652a8b925784f7ec8e9f2"
+    },
+    {
+     "position": 21,
+     "rawName": "Em\u00edlio C. N. Silva",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "additional",
+     "mentionId": "mnt1:ec712c63d2903220d047aa4590c1662a"
+    }
+   ],
+   "assertionIds": [
+    "sia1:19acfa826414c14336b1d3b940f166c3",
+    "sia1:cee6cb130bc012369e7438a4a8661e4f",
+    "sia1:93d4710fb8803efb7a541539c2d86a3f"
+   ]
+  },
+  {
+   "line": 28,
+   "offset": 28448,
+   "byteLength": 862,
+   "sha256": "0fddc598618f634b86bb9355b2fd5eb2cb1df22bcdf34d25082292b283944bab",
+   "decision": "ACCEPTED",
+   "doi": "10.4108/icst.valuetools.2014.258172",
+   "workId": "crossref:10.4108/icst.valuetools.2014.258172",
+   "recordType": "proceedings-article",
+   "year": 2015,
+   "venueId": "scv1:66ea403390225c8afc71342e287f1b41",
+   "authors": [
+    {
+     "position": 0,
+     "rawName": "Emilio Coppa",
+     "basis": "GIVEN_FAMILY",
+     "sequence": "first",
+     "mentionId": "mnt1:1fca78f8718803af414c50b4f48d1721"
+    }
+   ],
+   "assertionIds": [
+    "sia1:9f75e26b390b032518d9433d1b0c2cf9"
+   ]
+  }
+ ],
+ "venueGroups": [
+  {
+   "venueId": "scv1:03e626818e5f13d7b662fefb62151b92",
+   "values": 2,
+   "distinct": 1
+  },
+  {
+   "venueId": "scv1:100cabfca92570fa9bd7c85a89f2e62c",
+   "values": 1,
+   "distinct": 1
+  },
+  {
+   "venueId": "scv1:17731e590d5f46a9e5418fddc2d0e689",
+   "values": 1,
+   "distinct": 1
+  },
+  {
+   "venueId": "scv1:1efd9e46ac91b53a1a030eaacee33cd1",
+   "values": 1,
+   "distinct": 1
+  },
+  {
+   "venueId": "scv1:4159537a0b3306ba35bbd33012d23f8b",
+   "values": 4,
+   "distinct": 1
+  },
+  {
+   "venueId": "scv1:4947956b9ba6f8398d5a3eb49b402c2a",
+   "values": 1,
+   "distinct": 1
+  },
+  {
+   "venueId": "scv1:4bf09b931813382e4d2382cecc42b0cc",
+   "values": 2,
+   "distinct": 1
+  },
+  {
+   "venueId": "scv1:4cf39503f8a6a6638a29002fb2273278",
+   "values": 1,
+   "distinct": 1
+  },
+  {
+   "venueId": "scv1:536fd6839c98476bae93bafb68a756f3",
+   "values": 4,
+   "distinct": 1
+  },
+  {
+   "venueId": "scv1:66ea403390225c8afc71342e287f1b41",
+   "values": 1,
+   "distinct": 1
+  },
+  {
+   "venueId": "scv1:88b115b7acc9443c23846571d59cee9b",
+   "values": 1,
+   "distinct": 1
+  },
+  {
+   "venueId": "scv1:92da814236eb14454e920a1146dcc50c",
+   "values": 1,
+   "distinct": 1
+  },
+  {
+   "venueId": "scv1:9be171bdf3016f77d483cad624540a25",
+   "values": 1,
+   "distinct": 1
+  },
+  {
+   "venueId": "scv1:e3b78d40d53e014bdd6376cabc851466",
+   "values": 1,
+   "distinct": 1
+  }
+ ],
+ "observedMaxima": {
+  "lineBytes": 7111,
+  "jsonDepth": 5,
+  "authorsPerWork": 22,
+  "assertionsPerWork": 3,
+  "inputBytes": 29311
+ },
+ "predictionCrossCheck": [
+  {
+   "name": "REJECTED",
+   "kind": "counter",
+   "predicted": 0,
+   "derived": 0,
+   "agrees": true,
+   "citation": "16 s7 'the consults expect 0 rejects'"
+  },
+  {
+   "name": "MENTIONS",
+   "kind": "counter",
+   "predicted": 47,
+   "derived": 47,
+   "agrees": true,
+   "citation": "16 s2 author row"
+  },
+  {
+   "name": "AUTHORLESS_WORKS",
+   "kind": "counter",
+   "predicted": 12,
+   "derived": 12,
+   "agrees": true,
+   "citation": "16 s2 author row"
+  },
+  {
+   "name": "VENUE_ABSENT",
+   "kind": "counter",
+   "predicted": 6,
+   "derived": 6,
+   "agrees": true,
+   "citation": "16 s2 container-title row"
+  },
+  {
+   "name": "YEAR_ABSENT",
+   "kind": "counter",
+   "predicted": 1,
+   "derived": 1,
+   "agrees": true,
+   "citation": "16 s3 L21"
+  },
+  {
+   "name": "ASSERTIONS_ORCID",
+   "kind": "counter",
+   "predicted": 2,
+   "derived": 2,
+   "agrees": true,
+   "citation": "16 s1 D-C4"
+  },
+  {
+   "name": "ASSERTIONS_ROR",
+   "kind": "counter",
+   "predicted": 0,
+   "derived": 0,
+   "agrees": true,
+   "citation": "16 s2 affiliation[k].id row"
+  },
+  {
+   "name": "NOT_STORED_FIELD",
+   "kind": "tally",
+   "predicted": 228,
+   "derived": 228,
+   "agrees": true,
+   "citation": "17 s8"
+  },
+  {
+   "name": "ISSN_NOT_STORED",
+   "kind": "tally",
+   "predicted": 16,
+   "derived": 16,
+   "agrees": true,
+   "citation": "17 s8"
+  },
+  {
+   "name": "ISBN_NOT_STORED",
+   "kind": "tally",
+   "predicted": 38,
+   "derived": 38,
+   "agrees": true,
+   "citation": "17 s8"
+  },
+  {
+   "name": "ROLE_NOT_STORED",
+   "kind": "tally",
+   "predicted": 47,
+   "derived": 47,
+   "agrees": true,
+   "citation": "17 s8"
+  },
+  {
+   "name": "SEQUENCE_NOT_STORED",
+   "kind": "tally",
+   "predicted": 47,
+   "derived": 47,
+   "agrees": true,
+   "citation": "17 s8"
+  },
+  {
+   "name": "NAME_PARTS_NOT_STORED",
+   "kind": "tally",
+   "predicted": 41,
+   "derived": 41,
+   "agrees": true,
+   "citation": "17 s8"
+  },
+  {
+   "name": "FIELD_MISSING_AUTHOR",
+   "kind": "tally",
+   "predicted": 12,
+   "derived": 12,
+   "agrees": true,
+   "citation": "17 s8"
+  },
+  {
+   "name": "FIELD_MISSING_CONTAINER_TITLE",
+   "kind": "tally",
+   "predicted": 6,
+   "derived": 6,
+   "agrees": true,
+   "citation": "17 s8"
+  },
+  {
+   "name": "FIELD_MISSING_PUBLISHED_PRINT",
+   "kind": "tally",
+   "predicted": 2,
+   "derived": 2,
+   "agrees": true,
+   "citation": "17 s8"
+  },
+  {
+   "name": "FIELD_MISSING_PUBLISHED_ONLINE",
+   "kind": "tally",
+   "predicted": 22,
+   "derived": 22,
+   "agrees": true,
+   "citation": "17 s8"
+  },
+  {
+   "name": "FIELD_MISSING_ISSN",
+   "kind": "tally",
+   "predicted": 19,
+   "derived": 19,
+   "agrees": true,
+   "citation": "17 s8"
+  },
+  {
+   "name": "FIELD_MISSING_ISBN",
+   "kind": "tally",
+   "predicted": 8,
+   "derived": 8,
+   "agrees": true,
+   "citation": "17 s8"
+  },
+  {
+   "name": "FIELD_MISSING_GIVEN",
+   "kind": "tally",
+   "predicted": 6,
+   "derived": 6,
+   "agrees": true,
+   "citation": "17 s8"
+  },
+  {
+   "name": "ZERO_AUTHOR_WORK",
+   "kind": "tally",
+   "predicted": 12,
+   "derived": 12,
+   "agrees": true,
+   "citation": "17 s8"
+  },
+  {
+   "name": "FAMILY_ONLY_NAME",
+   "kind": "tally",
+   "predicted": 6,
+   "derived": 6,
+   "agrees": true,
+   "citation": "16 s2 author sub-keys"
+  },
+  {
+   "name": "NO_FIRST_SEQUENCE_AUTHOR",
+   "kind": "tally",
+   "predicted": 1,
+   "derived": 1,
+   "agrees": true,
+   "citation": "16 s2 sequence row"
+  },
+  {
+   "name": "AUTHENTICATED_ORCID_FALSE",
+   "kind": "tally",
+   "predicted": 2,
+   "derived": 2,
+   "agrees": true,
+   "citation": "16 s2 authenticated-orcid row"
+  },
+  {
+   "name": "CONTAINER_TITLE_EXTRA_MEMBER",
+   "kind": "tally",
+   "predicted": 5,
+   "derived": 5,
+   "agrees": true,
+   "citation": "16 s2 container-title row"
+  },
+  {
+   "name": "ISSUED_YEAR_NULL",
+   "kind": "tally",
+   "predicted": 1,
+   "derived": 1,
+   "agrees": true,
+   "citation": "16 s3"
+  },
+  {
+   "name": "ISSUED_DATE_PRECISION_DROPPED",
+   "kind": "tally",
+   "predicted": 2,
+   "derived": 2,
+   "agrees": true,
+   "citation": "16 s3"
+  },
+  {
+   "name": "YEAR_CONFLICT_PUBLISHED_PRINT",
+   "kind": "tally",
+   "predicted": 0,
+   "derived": 0,
+   "agrees": true,
+   "citation": "16 s2 published-print row"
+  },
+  {
+   "name": "YEAR_CONFLICT_PUBLISHED_ONLINE",
+   "kind": "tally",
+   "predicted": 4,
+   "derived": 4,
+   "agrees": true,
+   "citation": "16 s2 published-online row"
+  },
+  {
+   "name": "DOI_RAW_DIFFERS_FROM_NORMALIZED",
+   "kind": "tally",
+   "predicted": 0,
+   "derived": 0,
+   "agrees": true,
+   "citation": "16 s2 DOI row"
+  }
+ ],
+ "interpretations": [
+  {
+   "id": "I-01",
+   "reading": "Every one of the 28 lines passes the line-level, pre-count and field checks, so INPUT 28, ACCEPTED 28, REJECTED 0 and the rejects output is empty. Derived by this tool, which raises instead of predicting on any reject or DEFENSIVE path.",
+   "citation": "16 s4 precedence 1-4; 16 s7 'C2 must derive this independently'; 17 s10"
+  },
+  {
+   "id": "I-02",
+   "reading": "Named outputs for CROSSREF: works, mentions, assertions, associations, institutions, topics, conflicts, rejects, stats, field-tallies, plus venues. associations, institutions and topics have no Crossref producer and are 0 lines; with LazyOutputFormat an output with 0 lines has no part file.",
+   "citation": "16 s6 'Outputs'; 16 s0 F-4, F-6; JOBS.md@f529c2b :380-381"
+  },
+  {
+   "id": "I-03",
+   "reading": "Line rendering is compact JSON in declaration order with non-ASCII written as UTF-8 (no \\u escapes), as expected_dblp_types.py jdump renders J01 lines. Every rendered string is checked to need no JSON escape, so only the key order and the UTF-8 choice matter.",
+   "citation": "18 s1 rows 4 and 5; expected_dblp_types.py :1226-1308"
+  },
+  {
+   "id": "I-04",
+   "reading": "work-v1 field values: workId crossref:<recordId>; source CROSSREF; sourceRecordId and doi are recordId (F-1); title raw first non-blank member with no entity decoding; normalizedTitle folded; year from issued only; venueId from the first container-title member or null; recordType the raw type; arxivId, abstractTextRef null; sourceUrls []; authors embeds the full author-mention-v1 objects in position order.",
+   "citation": "16 s1 D-C1 binding invariants; 16 s2 table and 'Fixed values'; 16 s3; 18 s1 row 4"
+  },
+  {
+   "id": "I-05",
+   "reading": "author-mention-v1: position is the author[] index; rawName and basis per crossref-author-name-v1 (given + U+0020 + family, or family only); normalizedName folded(rawName); homonymSuffix null; sourceAuthorIds []; affiliationsRaw the affiliation names in order ([] for affiliation []).",
+   "citation": "16 s1 D-C2 and 'Mention identity'; 16 s0 F-6; 16 s2 affiliation row"
+  },
+  {
+   "id": "I-06",
+   "reading": "Provenance on works, mentions and assertions: producer SourceNormalizeJob, sources [{CROSSREF, crossref-doi-cohort-2026-11-04, recordId}], sourcesPointer null, policyVersion crossref-slice-v1, modelVersion, promptVersion and textHash null. The batch ID appears in no line (checked).",
+   "citation": "17 s1 Crossref wire facts; 16 s1 D-C9; gen_source_assertion_vectors.py :347-354"
+  },
+  {
+   "id": "I-07",
+   "reading": "Assertions: one doi assertion per work (subject WORK, sourcePath DOI, rawValue the DOI as returned, normalizedValue the recordId) and one orcid assertion per ORCID-bearing author (subject MENTION, sourcePath author[i].ORCID, rawValue the URL as returned, normalizedValue the bare checksum-valid iD). assertionId sia1 over (CROSSREF, snapshot, recordId, sourcePath, namespace). No ror assertion (OBSERVED 0 affiliation ids).",
+   "citation": "16 s1 D-C1, D-C4, D-C9; 16 s2 ORCID and affiliation[k].id rows; gen_source_assertion_vectors.py :90-91, :248-257, :357-371"
+  },
+  {
+   "id": "I-08",
+   "reading": "Venues: venue-v1 in the J01 form with venueType null, externalIds [], producer SourceNormalizeJob, sources [] and sourcesPointer works-by-venueId:<venueId>; venueId scv1 over (CROSSREF, folded name). Each accepted work with a venue gives one V|<venueId> value, so the venue stats 'values' is the number of works naming that venue and 'distinct' the number of distinct venue lines.",
+   "citation": "16 s0 F-3, F-4; 16 s2 container-title row; 16 s4 'Venue groups'; 17 s1 venue facts; expected_dblp_types.py :1286-1308"
+  },
+  {
+   "id": "I-09",
+   "reading": "Work stats line: {kind work, key W|<workId>, values 1, distinct 1, conflict false, authors = mentions, assertions = assertions in the bundle, associations 0}, one per W group. No stats line for R or F groups.",
+   "citation": "17 s1 'Work stats lines: the existing J02 form'; JOBS.md@f529c2b :527-531"
+  },
+  {
+   "id": "I-10",
+   "reading": "field-tallies: one {\"tally\":name,\"count\":n} line per catalog tally whose total is above 0.",
+   "citation": "18 s1 JOBS row; JOBS.md@f529c2b :527"
+  },
+  {
+   "id": "I-11",
+   "reading": "NOT_STORED_FIELD is +1 per present key per record for the 9 listed keys; ISSN_NOT_STORED and ISBN_NOT_STORED +1 per array value; ROLE_NOT_STORED and SEQUENCE_NOT_STORED +1 per author whose key is present; NAME_PARTS_NOT_STORED +1 per GIVEN_FAMILY author; ZERO_AUTHOR_WORK in addition to FIELD_MISSING_AUTHOR.",
+   "citation": "17 s8 table"
+  },
+  {
+   "id": "I-12",
+   "reading": "FIELD_MISSING_<KEY> is +1 per record, or per author for author sub-keys, where the key is absent, for every <KEY> the 16 s5 catalog lists. So FIELD_MISSING_ORCID and FIELD_MISSING_AUTHENTICATED_ORCID are each 45 (47 authors, 2 with the key), though the 17 s8 prediction column does not list them. See OQ-C2-2.",
+   "citation": "17 s8 FIELD_MISSING_<KEY> row and 'C2 derives every value independently'"
+  },
+  {
+   "id": "I-13",
+   "reading": "The author 'name' key is absent on all 47 authors, but the catalog has no FIELD_MISSING_NAME (only FIELD_NULL_NAME and FIELD_BLANK_NAME), so absence of 'name' tallies nothing; an unknown tally name would be a J02 integrity failure.",
+   "citation": "16 s5 tally catalog; 16 s4 FAILED row 'an unknown tally name'"
+  },
+  {
+   "id": "I-14",
+   "reading": "affiliation [] (25 authors) is neither missing nor null, and the catalog has no blank or empty tally for it, so it tallies nothing and gives affiliationsRaw [].",
+   "citation": "16 s2 affiliation row; 16 s5 catalog"
+  },
+  {
+   "id": "I-15",
+   "reading": "ISSUED_DATE_PRECISION_DROPPED is +1 per record whose date-parts[0] holds more than the year (L23 [[2017,7]], L27 [[2018,2,5]]). YEAR_CONFLICT_* compare the published-* year with a non-null issued year only; L21's [[null]] has no published-* key, so YEAR_ONLY_IN_PUBLISHED_DATES is 0.",
+   "citation": "16 s3; 17 s10 issued and published-* rules"
+  },
+  {
+   "id": "I-16",
+   "reading": "NO_FIRST_SEQUENCE_AUTHOR is per record with at least one author and no 'first' (L26); authorless records do not count it.",
+   "citation": "16 s2 sequence row 'OBSERVED 1, L26'"
+  },
+  {
+   "id": "I-17",
+   "reading": "UNMAPPED_NESTED_FIELD applies to author keys; the role entries {vocabulary, role} and affiliation {name} are read by their own rows. No author has another key, so it is 0. Read-only objects (created, indexed, deposited, published-*) are not visited inside beyond the stated date-time and date-parts.",
+   "citation": "16 s2 author sub-keys table, last row; 17 s10 read-only types"
+  },
+  {
+   "id": "I-18",
+   "reading": "Counters count accepted lines unless the name says otherwise; PUBLISHED_VENUES is the number of lines in venues; VENUE_VARIANT counts V groups with more than one distinct line; MENTIONS and PUBLISHED_MENTIONS count mentions; ASSERTIONS_* count assertions by namespace on accepted lines; PUBLISHED_ASSERTIONS the lines in assertions.",
+   "citation": "16 s5 counters and driver invariants; 17 s8 'Counting unit and scope'; 16 s4"
+  },
+  {
+   "id": "I-19",
+   "reading": "Run ID masking: every line is given with the runId value replaced by the literal <RUN_ID>. The run ID occurs only as provenance.runId in these outputs (rejects, which also carry runId, are empty). Compare an actual line after replacing its run's ID text with <RUN_ID>.",
+   "citation": "21 C2 'per-named-output line multisets, with the run ID masked'; 16 s9 Crossref runs. See OQ-C2-3"
+  },
+  {
+   "id": "I-20",
+   "reading": "Results do not depend on the interpreter's Unicode tables: every string this tool folds or normalizes is checked to be NFC already and to hold only ASCII and Latin-1 letters (here U+00E1, U+00E3, U+00E9, U+00ED, U+00F3, U+00F6), whose toLowerCase(Locale.ROOT) and Python lower() agree.",
+   "citation": "21 C2 'no interpreter or unicodedata version embedded'; 16 s1 D-C2 OBSERVED NFC names"
+  },
+  {
+   "id": "I-21",
+   "reading": "Bounds: the largest line is 7,111 bytes, JSON depth at most 5, at most 22 authors and at most 22 array members (an author list; the bounded arrays of 17 s11 reach 2), at most 3 assertions per work, and the input is 29,311 bytes, all inside SourceBounds.design. BUNDLE_TOO_LARGE is not reached: the bundle wire (source-bundle-v1) is outside the allowed set, but its rendered records here are a few KiB.",
+   "citation": "16 s4 bounds table; 17 s11"
+  }
+ ],
+ "openQuestions": [
+  {
+   "id": "OQ-C2-1",
+   "question": "16 s5 names the 19 REJECT_<reason> counters only as 'the 19 existing source-reject-v1 reasons'. 18 of them are named in 16 s2-s4 and 17 s10. The 19th, TOO_MANY_ASSOCIATIONS, is named only in JOBS.md@f529c2b :500, and 17 s1 says catalog names come only from 16 s5. This file lists it as REJECT_TOO_MANY_ASSOCIATIONS with value 0. Every REJECT_* value is 0 whatever the name. The orchestrator should confirm the 19th name."
+  },
+  {
+   "id": "OQ-C2-2",
+   "question": "17 s8 makes FIELD_MISSING_<KEY> exact for author sub-keys, which gives FIELD_MISSING_ORCID 45 and FIELD_MISSING_AUTHENTICATED_ORCID 45. The 17 s8 prediction column lists FIELD_MISSING_* values for AUTHOR, CONTAINER_TITLE, PUBLISHED_PRINT, PUBLISHED_ONLINE, ISSN, ISBN and GIVEN only. This file follows the rule. The orchestrator should confirm before C3 that C3 tallies both."
+  },
+  {
+   "id": "OQ-C2-3",
+   "question": "The run ID mask form (the <RUN_ID> literal at provenance.runId) is this file's convention. 16 s9 cites the phase-4f/56 s2.1 wording, which is outside the C2 input set. The C4 consuming spec must apply the same substitution."
+  },
+  {
+   "id": "OQ-C2-4",
+   "question": "Counter presence: the frozen text does not say whether a zero-valued J02 counter appears in the job's counter report or is absent. This file gives every one of the 42 values; a listed 0 is satisfied by an absent counter only if the orchestrator rules so."
+  }
+ ]
+}

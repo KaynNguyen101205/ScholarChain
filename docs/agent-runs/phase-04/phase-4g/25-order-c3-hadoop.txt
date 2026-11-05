@@ -1,0 +1,43 @@
+WORK ORDER 4G-C3 (hadoop-engineer): Crossref J02 (`crossref-slice-v1`), the downstream barrier, refusal tests.
+Build variant: modules/hadoop, Scala 3 against `core`. Consume the C1 core API as is (phase-4g/24 "API as implemented"):
+CrossrefDoi.recordId, StableIds.crossrefWorkId, CrossrefAuthorName.derive (named result; backticked `given`),
+CrossrefSnapshot.problem. No change to modules/core, core212, Spark or the build; anything needed there is BLOCKED-ON.
+
+AUTHORITY, highest first: human order phase-4g/20 (H-G0; H-G1 ISSN/ISBN counted loss; H-G2 sourceUpdatedAt not
+persisted; H-G3 first non-blank container-title; H-G4 the CROSSREF-only `venues` output); the frozen design phase-4g/16
+as amended by 17, then 18 (later wins); the rulings in phase-4g/23 (the 19 REJECT_<reason> names = the existing
+SourceRejectReason wire values; FIELD_MISSING_<KEY> per author for author sub-keys incl. ORCID and AUTHENTICATED_ORCID;
+zero counters and zero tallies are absent). Your consult (C-H2) is summarized in phase-4g/15.
+
+IMPLEMENT exactly 16 §2-§6 and §8 as amended: CrossrefWorkAssembly.scala (new); source dispatch by the job key
+`scholarchain.source.type`; the `venues` output for CROSSREF only; the 42-counter and 106-tally catalogs literally as
+16 §5 (+ 23 rulings), OpenAlex catalogs byte-unchanged; the year rule (16 §3, 17 §10) with no fallback; the exact
+tally triggers and units of 17 §8; every DEFENSIVE outcome of 17 §10; excerpt "" for every Crossref reject (17 §7);
+CrossrefSnapshot.problem in checkParameters (17 §4, refuse() path, no run directory); openSource accepting
+{OPENALEX, CROSSREF}; openSourceEvidence unchanged; the SOURCE_NORMALIZE evidence-class pin (16 §6); JOBS.md only at
+the places in 17 §5 / 18 §2; SourceRejectRecord.scala :85-92 scaladoc only (18 §4); the closed list of 16 §8 as
+amended by 17 §5 and 18 §2-§5. Any other line or file: stop and report BLOCKED-ON naming it.
+
+TESTS (module-local, yours): the new specs of 16 §8 (CrossrefFieldRulesSpec, CrossrefTrackedInputsSpec,
+CrossrefCounterBudgetSpec, CrossrefDispatchSpec, CrossrefDownstreamRefusalSpec, SourceEvidencePinSpec,
+CrossrefDeterminismSpec, CrossrefSentinelSpec, CrossrefTestSupport) with ALL EIGHT refusal tests T-R1..T-R8 (16 §6 +
+17 §4), the authenticated-orcid invariance test and the sentinel test; re-targets SourceFinalizationSpec:126 and
+SourceGateSpec:88-91 to OPENCITATIONS (keep SourceGateSpec:111). Label each test OBSERVED (tracked sample) or
+DEFENSIVE (synthetic). CrossrefTrackedInputsSpec may run the tracked part-01 but must assert only your own expectations.
+
+INDEPENDENCE: do NOT read tests/adversarial/hadoop/tools/expected_crossref_demo.py,
+tests/adversarial/hadoop/src/test/resources/expected/crossref-demo.expected.json, or tests/contracts Crossref files
+(hash-recorded in gates/c1t-record and gates/c2-record). Edit nothing under tests/**.
+
+CONSTRAINTS: no network, AWS, datasets/cache; no datasets/** change; capture tooling untouched; no staging, commit,
+push or cleanup; sbt only via offline-sbt.sh, one at a time; temporary files under modules/hadoop/target/4g/.
+
+GATES (unique; never overwrite): G=docs/agent-runs/phase-04/phase-4f/tools/gate-hash.sh; D=modules/hadoop/target/4g/c3
+  bash $G $D/hashes c3-focused pre; ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "hadoop/testOnly scholarchain.hadoop.*" > $D/c3-focused.out.txt 2>&1; echo "exit=$?" > $D/c3-focused.exit.txt; bash $G $D/hashes c3-focused post
+  bash $G $D/hashes c3-check pre; ./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh check > $D/c3-check.out.txt 2>&1; echo "exit=$?" > $D/c3-check.exit.txt; bash $G $D/hashes c3-check post
+c3-focused must exit 0. c3-check may fail ONLY in the C4 re-targets (SourceLineAdversarialSpec CROSSREF-unsupported
+case; SourcePublicationAdversarialSpec:294 case); report every failing test by suite and name.
+
+REPORT: docs/agents.md contract; files with SHA-256 and line counts; the counter and tally catalogs as implemented
+(names and counts); every refusal test name and result; the closed-list hunks of SourcePipeline, PublicationGate,
+IdentifierPublication, SourceRejectRecord and JOBS.md (line ranges); gate results; any deviation from 16/17/18/23.

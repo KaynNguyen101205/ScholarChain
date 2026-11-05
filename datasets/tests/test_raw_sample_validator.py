@@ -108,6 +108,11 @@ class Base(unittest.TestCase):
 
     def build(self):
         self.doc["real_samples"] = [e for e in self.doc["real_samples"] if e.get("sample_kind") != vm.RAW_SAMPLE_KIND]
+        # Phase 4G: the crossref-doi-cohort batch is bound to the registered raw subset that this fixture replaces with
+        # synthetic parts, so the in-memory copy drops that batch too (it would correctly report an unregistered input), and
+        # since A4 also the batch's registered sample (which would then name no batch). Its files are hidden by the test wrapper.
+        self.doc[vm.API_BATCH_KEY] = [b for b in self.doc[vm.API_BATCH_KEY] if b.get("batch_kind") != vm.CR_BATCH_KIND]
+        self.doc["real_samples"] = [e for e in self.doc["real_samples"] if e.get("sample_kind") != vm.CR_SAMPLE_KIND]
         review = next(e for e in self.doc["real_samples"] if e.get("sample_kind") == vm.PREFIX_SAMPLE_KIND)["redistribution_review"]
         self.raw_entries = entries(self.meta, self.files, review)
         self.doc["real_samples"].extend(self.raw_entries)

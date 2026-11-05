@@ -224,12 +224,30 @@ class SourceLineAdversarialSpec extends AnyFunSuite {
     val root = freshWorkDir("j02-missing")
     val missing = SourcePipeline.run(paramsFor(root, root.resolve("absent.jsonl")))
     assertResult(RunOutcome.Refused)(missing.outcome)
-    val (root2, input) = stage("j02-crossref", utf8(work(7200000103L) + "\n"))
-    val crossref = SourcePipeline.run(paramsFor(root2, input, source = SourceType.Crossref))
-    assertResult(RunOutcome.Refused)(crossref.outcome)
-    assertResult(Some("UNSUPPORTED_SOURCE"))(crossref.refusal.map(_.code))
-    assert(!Files.exists(crossref.runDir), "an unsupported source wrote its run directory")
-    assertResult(Vector.empty)(crossref.jobs)
+    // Re-targeted in 4G-C4 (phase-4g/16 §7): CROSSREF is now read, so OPENCITATIONS stands in.
+    val (root2, input) = stage("j02-opencitations", utf8(work(7200000103L) + "\n"))
+    val unsupported =
+      SourcePipeline.run(paramsFor(root2, input, source = SourceType.OpenCitations))
+    assertResult(RunOutcome.Refused)(unsupported.outcome)
+    assertResult(Some("UNSUPPORTED_SOURCE"))(unsupported.refusal.map(_.code))
+    assert(!Files.exists(unsupported.runDir), "an unsupported source wrote its run directory")
+    assertResult(Vector.empty)(unsupported.jobs)
+  }
+
+  test("every source but OPENALEX and CROSSREF is REFUSED as UNSUPPORTED_SOURCE, writing nothing") {
+    val others =
+      SourceType.values.filterNot(t => t == SourceType.OpenAlex || t == SourceType.Crossref)
+    assertResult(SourceType.values.size - 2)(others.size)
+    others.foreach { t =>
+      val (root, input) =
+        stage("j02-unsupported-" + t.wire.toLowerCase, utf8(work(7200000104L) + "\n"))
+      val r = SourcePipeline.run(paramsFor(root, input, source = t))
+      assertResult(RunOutcome.Refused, t.wire)(r.outcome)
+      assertResult(Some("UNSUPPORTED_SOURCE"), t.wire)(r.refusal.map(_.code))
+      assert(!Files.exists(r.runDir), t.wire + " wrote its run directory")
+      assertResult(Vector.empty, t.wire)(r.jobs)
+      assertResult(false, t.wire)(r.sourcePublished)
+    }
   }
 
   test("every split size frames each line exactly once and publishes the same bytes") {

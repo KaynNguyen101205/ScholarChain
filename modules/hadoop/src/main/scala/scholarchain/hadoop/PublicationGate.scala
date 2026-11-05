@@ -646,7 +646,7 @@ object PublicationGate {
     * make. It reads only the final `source-run-completion.json` (never the staged or revoked
     * names), J02's `_SUCCESS`, its `job-completion.json`, every listed file and the output's
     * listing, and refuses unless all of these hold:
-    *   1. the requested source is one this slice reads (OPENALEX);
+    *   1. the requested source is one this slice reads (OPENALEX or CROSSREF);
     *   1. the completion exists at its final name and reads strictly as source-run-completion-v1;
     *   1. it names this run, snapshot and source, and the job `SourceNormalizeJob`;
     *   1. every rule of [[openJob]] holds for `<runDir>/SourceNormalizeJob/output`;
@@ -662,8 +662,8 @@ object PublicationGate {
       snapshot: String,
       source: SourceType
   ): Gate[PublishedOutput] =
-    if (source != SourceType.OpenAlex)
-      refuse(PublicationRefusal.WrongSource, "only OPENALEX is read in this slice")
+    if (source != SourceType.OpenAlex && source != SourceType.Crossref)
+      refuse(PublicationRefusal.WrongSource, "only OPENALEX and CROSSREF are read in this slice")
     else
       guarded {
         val fs = PublicationIo.raw(fileSystem)

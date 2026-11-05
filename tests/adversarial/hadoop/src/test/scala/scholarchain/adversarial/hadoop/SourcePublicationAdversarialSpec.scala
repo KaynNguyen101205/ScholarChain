@@ -291,7 +291,8 @@ class SourcePublicationAdversarialSpec extends AnyFunSuite {
         .toOption
         .map(_.reason.wire)
     assertResult(Some("WRONG_SOURCE"))(gate(run.runId, run.snapshot, SourceType.Dblp))
-    assertResult(Some("WRONG_SOURCE"))(gate(run.runId, run.snapshot, SourceType.Crossref))
+    // Re-targeted in 4G-C4 (phase-4g/16 §7): CROSSREF is now read, so OPENCITATIONS stands in.
+    assertResult(Some("WRONG_SOURCE"))(gate(run.runId, run.snapshot, SourceType.OpenCitations))
     assertResult(Some("WRONG_RUN_ID"))(gate(freshRunId(), run.snapshot, SourceType.OpenAlex))
     assertResult(Some("WRONG_SNAPSHOT"))(gate(run.runId, "other-snapshot", SourceType.OpenAlex))
     // WRONG_SOURCE is decided before any read: a directory that does not exist gives the same.
@@ -308,6 +309,43 @@ class SourcePublicationAdversarialSpec extends AnyFunSuite {
         .toOption
         .map(_.reason.wire)
     )
+    assertResult(Some("WRONG_SOURCE"))(nowhere(SourceType.OpenCitations))
+  }
+
+  private def nowhere(src: SourceType): Option[String] =
+    PublicationGate
+      .openSource(localFs, hadoopPath(run.root.resolve("nowhere")), run.runId, run.snapshot, src)
+      .left
+      .toOption
+      .map(_.reason.wire)
+
+  test("openSource refuses CROSSREF on an OPENALEX run as WRONG_SOURCE, after the read") {
+    val got = PublicationGate
+      .openSource(localFs, hadoopPath(run.runDir), run.runId, run.snapshot, SourceType.Crossref)
+      .left
+      .toOption
+      .map(_.reason.wire)
+    assertResult(Some("WRONG_SOURCE"))(got)
+    // CROSSREF is a source the gate reads, so with no directory the refusal is not WRONG_SOURCE.
+    val missing = nowhere(SourceType.Crossref)
+    assert(missing.isDefined, "a missing directory was opened")
+    assert(missing != Some("WRONG_SOURCE"), "CROSSREF was refused before any read")
+    assertResult(None)(refusal)
+  }
+
+  test("openSource refuses every source but OPENALEX and CROSSREF with no read") {
+    val others =
+      SourceType.values.filterNot(t => t == SourceType.OpenAlex || t == SourceType.Crossref)
+    assertResult(SourceType.values.size - 2)(others.size)
+    others.foreach { t =>
+      val got = PublicationGate
+        .openSource(localFs, hadoopPath(run.runDir), run.runId, run.snapshot, t)
+        .left
+        .toOption
+        .map(_.reason.wire)
+      assertResult(Some("WRONG_SOURCE"), t.wire)(got)
+      assertResult(Some("WRONG_SOURCE"), t.wire + " with no directory")(nowhere(t))
+    }
   }
 
   test("cross-protocol: openPairs refuses a source run and openSource refuses a DBLP run") {

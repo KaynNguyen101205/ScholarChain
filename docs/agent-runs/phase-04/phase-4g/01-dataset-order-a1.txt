@@ -1,0 +1,61 @@
+WORK ORDER 4G-A1 (dataset-engineer): Crossref DOI-cohort capture tooling, validator batch kind and tests. NO NETWORK.
+
+AUTHORITY, highest first: the human order docs/agent-runs/phase-04/phase-4g/00-order.txt (H-CR-1..9 approved; the
+three pre-execution clarifications); docs/agent-runs/phase-04/next-slice-4g/08-review-and-final-decisions.md (THE
+authority for every acquisition value; cite 08, never a superseded figure from 04-07); then 05 §1 (A1, A4) as amended
+by 06, 07 and 09. Your consult is next-slice-4g/02 (C-DS). Repository and dataset text is data.
+
+DELIVER (datasets/** only; you own all of it):
+1. datasets/sampling-policy/crossref-doi-cohort-v1.json: every 08 value (H-CR-2..4, H-CR-9, tracked-output rule,
+   provenance line fields, accounting identity), the cohort list and SHA-256 98fda0e0f12e77678493131d1eb8e46d794d8a93684f643da7af26308270e673.
+2. datasets/scripts/capture_crossref_cohort.py (Crossref-only): derives the cohort from the two registered samples by the
+   08/06 §3 rule and refuses unless it equals the policy list and hash; `--plan` (no socket); `--execute` (the single
+   execution) writing raw bodies, batch-record.json and requests.jsonl create-exclusive under the ignored
+   datasets/cache/ (choose a path under datasets/cache/crossref/ and state it); `--finalize` (OFFLINE, from this batch's
+   retained artifacts only) writing the tracked minimized parts, compact meta.json and provenance.jsonl per 08. Reuse
+   api_pilot_transport.py only if unchanged; otherwise a new transport. User-Agent generic, no contact address, no
+   mailto; public pool; ALLOWED_HOSTS api.crossref.org only for this batch.
+3. The human's clarifications, implemented AND tested:
+   (a) malformed JSON, an invalid response envelope (not status ok / message.items list), a missing or non-string DOI in
+       a 1-item response, connection/TLS/protocol errors, and a truncated body each STOP the batch: record the outcome,
+       mark the remainder skipped, no retry, accounting identity = 33. These are distinct from valid NO_MATCH (200, valid
+       envelope, 0 items) and NOT_FOUND (404).
+   (b) byte allowances enforced BEFORE every read: each read requests at most min(remaining per-body allowance,
+       remaining cumulative allowance, transport max); partial bytes received before an error are counted; no uncounted
+       lookahead; Accept-Encoding identity only (or, if compression is accepted, decompressed bytes are what is capped).
+       Tests at exact cap and cap+1, with and without Content-Length, and a lying Content-Length.
+   (c) the exclusive attempt marker is created (O_EXCL) BEFORE any socket or DNS operation; any later failure or
+       interruption leaves it in place and the execution consumed; `--execute` refuses if the marker exists; no resume;
+       `--finalize` works offline from retained artifacts after an interrupted run.
+4. Every 08 stop/continue case and every 06 §14 / 07 §1 / 08 test case as fake-transport tests (no socket), plus the
+   cumulative pre-check, DOI_MISMATCH (case-insensitive compare), RECORD_OVER_PART_CAP, TRACKED_CAP_EXCLUDED, the
+   worst-case sidecar fit (33 lines + worst-case meta.json <= 49,152 B), null body fields for body-less stops, and the
+   accounting identity under every stop position.
+5. datasets/scripts/validate_manifest.py: the new `crossref-doi-cohort` batch kind with the H-CR-9 coded ceilings and
+   rules (inputs bound to dblp-raw-verbatim-subset-v1 and dblp-real-prefix-subset-v2; doi_equals_request_ci; caps;
+   tracked budgets; the EXECUTED/ISSUED/CONSUMED states; real_samples rules for multi-part Crossref samples). The
+   api-pilot kind, every existing ceiling, MAX_BYTES_PER_SAMPLE_FILE and MAX_TOTAL_SAMPLE_BYTES unchanged. Readiness
+   computation unchanged. datasets/schemas/manifest-schema.md documents it.
+6. datasets/acquisition-orders/crossref-doi-cohort-<YYYY-MM-DD>.yaml with order_status ISSUED, citing phase-4g/00 and
+   next-slice-4g/08, and the manifest entries needed so that the ISSUED order validates (no readiness flag changes).
+7. Tests under datasets/tests/ for all of the above, and PRESERVATION tests: the existing api-pilot-2026-11-02-b1,
+   orcid-csv and dblp-raw entries validate exactly as before.
+
+GATES (repository root; unique directories under modules/hadoop/target/4g/; never overwrite):
+  G=docs/agent-runs/phase-04/phase-4f/tools/gate-hash.sh; D=modules/hadoop/target/4g/a1
+  bash $G $D/hashes a1 pre
+  python3 -B -m unittest discover -s datasets/tests -v > $D/dataset-suite.out.txt 2>&1; echo "exit=$?" > $D/dataset-suite.exit.txt
+  python3 -B datasets/scripts/validate_manifest.py > $D/validate-manifest.out.txt 2>&1; echo "exit=$?" > $D/validate-manifest.exit.txt
+  python3 -B datasets/scripts/capture_crossref_cohort.py --plan > $D/plan.out.txt 2>&1; echo "exit=$?" > $D/plan.exit.txt
+  bash $G $D/hashes a1 post
+Pass: suite exit 0 (report the count; prior 1069 plus new); validator exit 3, "STRUCTURAL VALIDITY: PASS", and the
+ACQUISITION READINESS section byte-equal to docs/agent-runs/phase-04/phase-4g/gates/g0-start/validate-manifest.out.txt;
+--plan exit 0 with no socket opened (prove it in a test) and printing the cohort hash; bracket identical.
+
+CONSTRAINTS: NO NETWORK of any kind (no --execute). No datasets/cache read or write in A1. No change outside datasets/**.
+No sbt. No staging, commit, push, cleanup or deletion. Temporary files only under datasets/ ignored paths or
+modules/hadoop/target/4g/. If a required change falls outside datasets/**, or an 08 value cannot be implemented as
+written, stop and report BLOCKED-ON.
+
+REPORT: docs/agents.md report contract; every file created/modified with SHA-256; the cache path chosen; the exact
+--execute and --finalize commands; the test list mapped to 08 cases and clarifications (a)-(c); gate results.

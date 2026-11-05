@@ -478,6 +478,151 @@ RAW_SAMPLE_DIGESTS = (
 RAW_PART_SUFFIX = b"\n</dblp>\n"
 RAW_ENTITY_RE = re.compile(r'<!ENTITY[ \t\r\n]+([A-Za-z_:][A-Za-z0-9._:-]*)[ \t\r\n]+"([^"<%]*)"[ \t\r\n]*>')
 RAW_CHAR_REF_RE = re.compile(r"&#(?:([0-9]{1,8})|x([0-9A-Fa-f]{1,8}));")
+# Phase 4G (H-CR-9, docs/agent-runs/phase-04/next-slice-4g/08-review-and-final-decisions.md): a new Crossref-only batch kind,
+# recorded in api_capture_batches with batch_kind crossref-doi-cohort, with its OWN coded ceilings. The api-pilot kind (a batch
+# without batch_kind), every existing ceiling, MAX_BYTES_PER_SAMPLE_FILE and MAX_TOTAL_SAMPLE_BYTES are unchanged. Every rule is
+# structural: none grants authorization and none changes readiness. Editing the manifest cannot relax these values.
+CR_BATCH_KIND = "crossref-doi-cohort"
+CR_BATCH_ID_RE = re.compile(r"^crossref-doi-cohort-[0-9]{4}-[0-9]{2}-[0-9]{2}-b[0-9]+$")
+CR_BATCH_STATES = ("ISSUED", "EXECUTED")
+CR_HOST = "api.crossref.org"
+CR_ENDPOINT_TEMPLATE = "https://api.crossref.org/works?filter=doi:{doi}&rows=1&select={select}"
+CR_SELECT = (
+    "DOI", "title", "container-title", "author", "issued", "type", "published-print", "published-online",
+    "created", "deposited", "indexed", "member", "prefix", "publisher", "ISSN", "ISBN", "is-referenced-by-count",
+)
+CR_NOT_REQUESTED = ("subject", "reference", "funder", "license", "abstract", "link")
+# The two registered inputs, in this order, with the manifest provenance key that records each file's SHA-256 and the decoding
+# the cohort rule (06 section 3, cited by 08 H-CR-4) prescribes.
+CR_INPUTS = (
+    ("dblp-raw-verbatim-subset-v1", "part_sha256", "iso-8859-1"),
+    ("dblp-real-prefix-subset-v2", "subset_sha256", "utf-8"),
+)
+CR_COHORT_EXCLUDED_DOI = "10.1145/3489517.3530546"
+CR_COHORT_SIZE = 33
+CR_COHORT_SHA256 = "98fda0e0f12e77678493131d1eb8e46d794d8a93684f643da7af26308270e673"
+CR_DOI_URL_PREFIX = "https://doi.org/"
+CR_EE_RE = re.compile(r"<ee(?:[ \t\r\n][^<>]*)?>([^<]*)</ee>")
+CR_CEILINGS = {"max_dois": 33, "max_get_attempts": 33, "max_body_bytes_per_request": 262144, "max_cumulative_body_bytes": 4194304}
+CR_MIN_INTERVAL_SECONDS = 5.0
+CR_MAX_TIMEOUTS = {"connect_timeout_seconds": 15.0, "read_timeout_seconds": 30.0}
+CR_DOI_COMPARISON = "doi_equals_request_ci"
+CR_TRACKED_CAPS = {
+    "max_bytes_per_file": 65536,
+    "max_record_part_bytes_total": 114688,
+    "max_sidecar_bytes_total": 49152,
+    "max_total_bytes": 163840,
+    "max_records": 33,
+}
+CR_CACHE_PREFIX = "datasets/cache/crossref/"
+CR_BATCH_KEYS = {
+    "id", "batch_kind", "mode", "source", "batch_state", "order", "work_order", "authority", "policy", "inputs", "cohort",
+    "request", "bounds", "tracked_output", "cache_dir", "dblp_derived", "bulk_extract_batch", "counts_as_dblp_acquisition_traffic",
+    "counts_against_stage_authorized_limits", "counts_as_real_linkage_yield", "statements", "note", "batch_record", "execution",
+}
+CR_EXECUTION_KEYS = {
+    "started_at", "finished_at", "consumed_state", "run_state", "stop_reason", "get_attempts", "cumulative_body_bytes",
+    "body_bytes_unit", "accounting", "script_sha256", "transport_sha256", "requests_jsonl_sha256", "attempt_marker_sha256", "note",
+}
+CR_RUN_STATES = ("COMPLETE", "STOPPED", "INTERRUPTED")
+CR_PRECHECK_STOP = "CUMULATIVE_CAP_PRECHECK"
+# Outcomes of an attempted request that stop the provider (08 H-CR-4, plus the human's clarification 1 in phase-4g/00).
+CR_BODYLESS_STOPS = (
+    "HTTP_STATUS_STOP", "TIMEOUT", "BODY_OVER_CAP", "FORBIDDEN_KEY", "CONNECTION_ERROR", "PROTOCOL_ERROR", "TRUNCATED_BODY",
+    "INTERRUPTED", "INTERNAL_ERROR",
+)
+CR_BODY_STOPS = ("MULTIPLE_ITEMS", "DOI_MISMATCH", "MALFORMED_JSON", "INVALID_ENVELOPE", "MISSING_OR_NON_STRING_DOI")
+CR_ATTEMPT_STOPS = CR_BODYLESS_STOPS + CR_BODY_STOPS
+CR_STOP_REASONS = CR_ATTEMPT_STOPS + (CR_PRECHECK_STOP,)
+# The accounting outcome of every attempted cohort DOI, as it appears on a provenance line.
+CR_KEPT = "RECORD_KEPT"
+CR_RECORD_OUTCOMES = (CR_KEPT, "RECORD_OVER_PART_CAP", "TRACKED_CAP_EXCLUDED")
+CR_CONTINUE_OUTCOMES = CR_RECORD_OUTCOMES + ("NO_MATCH", "NOT_FOUND")
+CR_PROVENANCE_OUTCOMES = CR_CONTINUE_OUTCOMES + CR_ATTEMPT_STOPS
+CR_ACCOUNTING_KEYS = ("records_kept", "record_over_part_cap", "tracked_cap_excluded", "no_match", "not_found", "stopped", "skipped")
+CR_ACCOUNTING_OF = {
+    CR_KEPT: "records_kept", "RECORD_OVER_PART_CAP": "record_over_part_cap", "TRACKED_CAP_EXCLUDED": "tracked_cap_excluded",
+    "NO_MATCH": "no_match", "NOT_FOUND": "not_found",
+}
+CR_PROVENANCE_FIELDS = ("doi", "outcome", "http_status", "retrieved_at", "raw_body_sha256", "raw_body_byte_length", "kept_line_sha256")
+# Multi-part minimized samples cut from an EXECUTED crossref-doi-cohort batch. One real_samples entry per part file; every
+# entry names the shared compact meta.json sidecar and the one provenance.jsonl.
+CR_SAMPLE_KIND = "LIVE_API_CROSSREF_DOI_COHORT_SAMPLE"
+CR_SAMPLE_LABEL = "REAL_CROSSREF_DOI_COHORT_MINIMIZED_SAMPLE"
+CR_SAMPLE_SIDECAR_SCHEMA = "crossref-doi-cohort-meta-v1"
+CR_SAMPLES_PREFIX = "datasets/samples/crossref-doi-cohort/"
+CR_SAMPLE_DIGESTS = (
+    "part_sha256", "sidecar_sha256", "provenance_sha256", "policy_sha256", "order_sha256", "script_sha256", "transport_sha256",
+    "requests_jsonl_sha256",
+)
+CR_PART_RE = re.compile(r"^part-([0-9]{2})$")
+
+
+def crossref_cohort_dois(raw_part: bytes, real_sample: bytes) -> list[str]:
+    """The 33-DOI cohort rule of 06 section 3 (cited by 08 H-CR-4), as a pure function of the two registered input files.
+
+    Every <ee> element (typed or untyped) whose text starts with https://doi.org/; the raw subset decoded as ISO-8859-1 and
+    the real sample as UTF-8; the text after the prefix, lowercased; deduplicated; the already-answered DOI removed; sorted
+    by code point. An <ee> text holding '&' (an entity or character reference) is refused, because its DOI would be ambiguous.
+    """
+    found: set[str] = set()
+    for data, encoding in ((raw_part, CR_INPUTS[0][2]), (real_sample, CR_INPUTS[1][2])):
+        text = data.decode(encoding)
+        for match in CR_EE_RE.finditer(text):
+            value = match.group(1)
+            if value.startswith(CR_DOI_URL_PREFIX):
+                if "&" in value:
+                    raise ValueError("an <ee> DOI URL holds an entity or character reference")
+                doi = value[len(CR_DOI_URL_PREFIX):].lower()
+                if doi:
+                    found.add(doi)
+    found.discard(CR_COHORT_EXCLUDED_DOI)
+    return sorted(found)
+
+
+def crossref_cohort_text(dois: list[str]) -> bytes:
+    """The hashed form of the cohort: the DOIs joined with LF, with a final LF, as UTF-8."""
+    return ("\n".join(dois) + "\n").encode("utf-8")
+
+
+CR_EARLIER_ORDERS = (
+    DBLP_ORDER_PATH, "datasets/acquisition-orders/api-pilot-2026-11-02.yaml", "datasets/acquisition-orders/orcid-csv-2026-11-02.yaml",
+)
+
+
+def crossref_accounting_problems(accounting: dict, run_state: Any, stop: Any, attempts: Any, size: int) -> list[str]:
+    """The 08 accounting identity and the stop rules, as a list of problems (empty when consistent).
+
+    records kept + RECORD_OVER_PART_CAP + TRACKED_CAP_EXCLUDED + NO_MATCH + NOT_FOUND + STOPPED + skipped = the cohort size.
+    STOPPED is 0 or 1. A cumulative-cap pre-check stop sends no request, so STOPPED is 0 and that DOI is skipped.
+    """
+    problems: list[str] = []
+    total = sum(accounting[key] for key in CR_ACCOUNTING_KEYS)
+    if total != size:
+        problems.append(f"the accounting identity sums to {total}, not the cohort size {size}")
+    stopped, skipped = accounting["stopped"], accounting["skipped"]
+    if stopped not in (0, 1):
+        problems.append("stopped is 0 or 1: at most one attempted request stops the provider")
+    if type(attempts) is int and attempts != total - skipped:
+        problems.append("get_attempts must equal kept + over-part-cap + tracked-cap-excluded + no-match + not-found + stopped")
+    if run_state == "COMPLETE":
+        if stop != "NONE" or stopped or skipped:
+            problems.append("a COMPLETE run has stop_reason NONE, stopped 0 and skipped 0")
+    elif run_state == "STOPPED":
+        if stop == CR_PRECHECK_STOP:
+            if stopped != 0 or skipped < 1:
+                problems.append("a cumulative-cap pre-check stop sends no request: stopped 0 and at least one DOI skipped")
+        elif stop in CR_ATTEMPT_STOPS and stop != "INTERRUPTED":
+            if stopped != 1:
+                problems.append(f"a run stopped by {stop} records exactly one STOPPED attempt")
+        else:
+            problems.append("a STOPPED run names its stop reason")
+    elif run_state == "INTERRUPTED":
+        if stop != "INTERRUPTED":
+            problems.append("an INTERRUPTED run has stop_reason INTERRUPTED")
+    return problems
+
+
 DESTINATION_KINDS = ("LOCAL_CACHE", "S3")
 DEFAULT_DESTINATION_KIND = "S3"
 LOCAL_CACHE_ROOT = "datasets/cache/"
@@ -1786,6 +1931,11 @@ class _Checker:
                     if name not in entry:
                         self.add("MISSING_FIELD", f"{where}.{name}", "API capture provenance needs this field")
                 self.check_digest(entry, "raw_body_sha256", where)
+        elif mode == "LIVE_API" and record.get("sample_kind") == CR_SAMPLE_KIND:
+            # Phase 4G: a multi-record part holds one capture time and one raw-body hash per record, in its provenance.jsonl.
+            self.reject_release_attribution(record, path)
+            if "capture_batch_id" not in provenance:
+                self.add("MISSING_FIELD", f"{path}.provenance.capture_batch_id", "API capture provenance needs this field")
         elif mode == "LIVE_API":
             self.reject_release_attribution(record, path)
             for name in ("capture_batch_id", "retrieved_at", "raw_body_sha256"):
@@ -2414,6 +2564,11 @@ class _Checker:
                 reason = self.orcid_sample_lookup_problem(item)
                 if reason:
                     self.add("REAL_SAMPLE_BEFORE_EXECUTION", path, reason)
+            elif isinstance(item, dict) and item.get("sample_kind") == CR_SAMPLE_KIND:
+                # Phase 4G: a Crossref DOI-cohort part is judged against its own EXECUTED crossref-doi-cohort batch.
+                reason = self.crossref_sample_batch_problem(item)
+                if reason:
+                    self.add("REAL_SAMPLE_BEFORE_EXECUTION", path, reason)
             elif _get(self.doc, "stage.acquisition_execution") != "IMPLEMENTED":
                 self.add("REAL_SAMPLE_BEFORE_EXECUTION", path, "a real sample needs an acquisition that can have made it")
             if not isinstance(item, dict):
@@ -2459,7 +2614,11 @@ class _Checker:
             self.check_raw_sample_kind_binding(item, path)
             if item.get("sample_kind") == RAW_SAMPLE_KIND:
                 registered |= self.check_raw_sample(item, path)
+            self.check_crossref_sample_kind_binding(item, path)
+            if item.get("sample_kind") == CR_SAMPLE_KIND:
+                registered |= self.check_crossref_sample(item, path)
         self.check_raw_sample_totals(samples)
+        self.check_crossref_sample_totals(samples)
         return registered
 
     def derived_source_problem(self, item: dict, datasets: dict) -> str | None:
@@ -2830,6 +2989,8 @@ class _Checker:
         batch = self.api_batch_of(item)
         if batch is None:
             return "the sample names no capture batch recorded in api_capture_batches"
+        if batch.get("batch_kind") == CR_BATCH_KIND:
+            return "its capture batch is a crossref-doi-cohort batch, whose samples have their own kind"
         if batch.get("batch_state") != "EXECUTED":
             return "its capture batch is not recorded as EXECUTED"
         if not isinstance(batch.get("batch_record"), dict):
@@ -2847,6 +3008,8 @@ class _Checker:
             return
         if item.get("sample_kind") == ORCID_SAMPLE_KIND:
             return
+        if item.get("sample_kind") == CR_SAMPLE_KIND:
+            return  # Phase 4G: bound by check_crossref_sample_kind_binding
         if in_orcid_dir or item.get("label") == ORCID_SAMPLE_LABEL:
             self.add("ORCID_SAMPLE_MISLABELLED", f"{path}.sample_kind", f"a file under {ORCID_SAMPLES_PREFIX} needs sample_kind {ORCID_SAMPLE_KIND}")
             return
@@ -3391,6 +3554,10 @@ class _Checker:
             self.check_api_batch(batch, path)
 
     def check_api_batch(self, batch: dict, path: str) -> None:
+        if batch.get("batch_kind") == CR_BATCH_KIND:
+            # Phase 4G (H-CR-9): its own kind with its own coded ceilings. A batch without batch_kind keeps the api-pilot rules.
+            self.check_crossref_batch(batch, path)
+            return
         for key in sorted(set(map(str, batch)) - API_BATCH_KEYS):
             if not RELEASE_KEY.search(key):
                 self.add("API_BATCH_UNKNOWN_KEY", f"{path}.{key}", "not a field of an API capture batch, so nothing validates it")
@@ -3550,6 +3717,586 @@ class _Checker:
             self.add("MISSING_REASON", f"{path}.reason", "a blocked ORCID state needs its reason")
         if "requests" in orcid or orcid.get("planned_requests") not in (None, 0):
             self.add("API_BATCH_ORCID_REQUESTED", path, "a BLOCKED ORCID state has no requests")
+
+    # Phase 4G (H-CR-9): the crossref-doi-cohort batch kind in api_capture_batches. Every rule is structural: none grants
+    # authorization, none changes readiness, and the api-pilot rules above are not used or changed for this kind.
+
+    def crossref_registered_input(self, sample_id: str) -> Optional[dict]:
+        items = self.doc.get("real_samples")
+        for item in items if isinstance(items, list) else ():
+            if isinstance(item, dict) and item.get("sample_id") == sample_id:
+                return item
+        return None
+
+    def crossref_cohort_from_samples(self) -> Optional[list[str]]:
+        """The cohort derived from the two registered input files, or None if an input is absent or not its registered bytes."""
+        contents: list[bytes] = []
+        for sample_id, digest_key, _encoding in CR_INPUTS:
+            item = self.crossref_registered_input(sample_id)
+            if item is None or not isinstance(item.get("path"), str):
+                return None
+            content = self.samples.get(item["path"])
+            if content is None or hashlib.sha256(content).hexdigest() != _mapping(item.get("provenance")).get(digest_key):
+                return None
+            contents.append(content)
+        try:
+            return crossref_cohort_dois(contents[0], contents[1])
+        except (UnicodeDecodeError, ValueError):
+            return []
+
+    def check_crossref_batch(self, batch: dict, path: str) -> None:
+        for key in sorted(set(map(str, batch)) - CR_BATCH_KEYS):
+            if not RELEASE_KEY.search(key):
+                self.add("API_BATCH_UNKNOWN_KEY", f"{path}.{key}", "not a field of a crossref-doi-cohort batch, so nothing validates it")
+        self.reject_release_attribution(batch, path, "API_BATCH_RELEASE_ATTRIBUTION")
+        identifier = batch.get("id")
+        if not (isinstance(identifier, str) and CR_BATCH_ID_RE.match(identifier)):
+            self.add("API_BATCH_BAD_ID", f"{path}.id", "must look like crossref-doi-cohort-YYYY-MM-DD-bN")
+            identifier = None
+        if batch.get("mode") != "LIVE_API":
+            self.add("API_BATCH_BAD_MODE", f"{path}.mode", "an API capture batch is LIVE_API, never BULK_EXTRACT")
+        if batch.get("source") != "crossref":
+            self.add("API_BATCH_BAD_PROVIDER", f"{path}.source", "a crossref-doi-cohort batch requests Crossref only")
+        for flag in API_BATCH_FALSE_FLAGS:
+            if flag not in batch:
+                self.add("MISSING_FIELD", f"{path}.{flag}", "the distinctness label is required")
+            elif batch[flag] is not False:
+                code = "API_BATCH_DBLP_DERIVED" if flag in ("dblp_derived", "counts_as_dblp_acquisition_traffic") else "API_BATCH_BAD_LABEL"
+                self.add(code, f"{path}.{flag}", "must be false: this batch is separate from the DBLP order, bulk releases, and stage limits")
+        for name, prefix, suffix in (
+            ("order", "datasets/acquisition-orders/", ".yaml"),
+            ("policy", "datasets/sampling-policy/", ".json"),
+            ("work_order", "docs/agent-runs/", ""),
+            ("authority", "docs/agent-runs/", ""),
+        ):
+            reference = batch.get(name)
+            if not isinstance(reference, dict):
+                self.add("MISSING_FIELD" if name not in batch else "WRONG_TYPE", f"{path}.{name}", "needs a mapping with path and sha256")
+                continue
+            self.check_api_file_ref(reference, f"{path}.{name}", prefix, suffix=suffix)
+            if name == "order" and reference.get("path") in CR_EARLIER_ORDERS:
+                self.add("CROSSREF_BATCH_BAD_ORDER", f"{path}.order.path", "a consumed earlier order cannot authorize this batch")
+        size = self.check_crossref_inputs_and_cohort(batch, path)
+        self.check_crossref_request(batch.get("request"), f"{path}.request")
+        self.check_crossref_bounds(batch.get("bounds"), f"{path}.bounds", size)
+        self.check_crossref_tracked_output(batch.get("tracked_output"), f"{path}.tracked_output")
+        wanted_cache = f"{CR_CACHE_PREFIX}{identifier}/" if identifier else None
+        if wanted_cache is None or batch.get("cache_dir") != wanted_cache or local_cache_path_problem(wanted_cache):
+            self.add("BAD_PATH", f"{path}.cache_dir", f"must be {CR_CACHE_PREFIX}<batch id>/ in the ignored local cache")
+        statements = batch.get("statements")
+        if not (isinstance(statements, list) and statements and all(_nonblank(item) for item in statements)):
+            self.add("MISSING_FIELD", f"{path}.statements", "needs a non-empty list of distinctness statements")
+        state = batch.get("batch_state")
+        if state not in CR_BATCH_STATES:
+            self.add("API_BATCH_BAD_STATE", f"{path}.batch_state", f"must be one of {list(CR_BATCH_STATES)}")
+        if state == "EXECUTED":
+            if "execution" not in batch:
+                self.add("API_BATCH_EXECUTION_MISSING", f"{path}.execution", "an EXECUTED batch must record its execution outcomes")
+            else:
+                self.check_crossref_execution(batch["execution"], f"{path}.execution", size)
+            record = batch.get("batch_record")
+            run_state = _mapping(batch.get("execution")).get("run_state")
+            if isinstance(record, dict):
+                # The record lives in the ignored cache, so its hash is recorded and never verified from here.
+                self.check_api_file_ref(record, f"{path}.batch_record", wanted_cache or CR_CACHE_PREFIX, verify=False)
+            elif "batch_record" in batch:
+                self.add("WRONG_TYPE", f"{path}.batch_record", "needs a mapping with path and sha256")
+            elif run_state != "INTERRUPTED":
+                self.add("MISSING_FIELD", f"{path}.batch_record", "an EXECUTED batch records its batch-record path and sha256 (only an INTERRUPTED run may lack one)")
+        else:
+            for name in ("batch_record", "execution"):
+                if name in batch:
+                    self.add("API_BATCH_BAD_STATE", f"{path}.{name}", f"only an EXECUTED batch has {name}")
+
+    def check_crossref_inputs_and_cohort(self, batch: dict, path: str) -> Optional[int]:
+        """Bind the inputs to the two registered samples and the cohort to the coded hash. Return the cohort size when well formed."""
+        inputs = batch.get("inputs")
+        expected_ids = [sample_id for sample_id, _key, _encoding in CR_INPUTS]
+        if not (isinstance(inputs, list) and [item.get("sample_id") if isinstance(item, dict) else None for item in inputs] == expected_ids):
+            self.add("CROSSREF_BATCH_BAD_INPUT", f"{path}.inputs", f"must list exactly the registered samples {expected_ids}, in that order")
+        else:
+            for index, (item, (sample_id, digest_key, _encoding)) in enumerate(zip(inputs, CR_INPUTS)):
+                where = f"{path}.inputs[{index}]"
+                registered = self.crossref_registered_input(sample_id)
+                if registered is None:
+                    self.add("API_BATCH_UNREGISTERED_INPUT", f"{where}.sample_id", "the cohort source must be a registered real sample")
+                    continue
+                digest = item.get("sha256")
+                if not (isinstance(digest, str) and SHA256_RE.match(digest)) or digest != _mapping(registered.get("provenance")).get(digest_key):
+                    self.add("CROSSREF_BATCH_BAD_INPUT", f"{where}.sha256", f"must equal the registered provenance.{digest_key} of {sample_id}")
+                if item.get("path") != registered.get("path"):
+                    self.add("CROSSREF_BATCH_BAD_INPUT", f"{where}.path", f"must equal the registered path of {sample_id}")
+                if not _nonblank(item.get("role")):
+                    self.add("MISSING_FIELD", f"{where}.role", "needs a role statement")
+        cohort = batch.get("cohort")
+        if not isinstance(cohort, dict):
+            self.add("MISSING_FIELD" if cohort is None else "WRONG_TYPE", f"{path}.cohort", "needs the cohort size, sha256, excluded DOI and rule")
+            return None
+        size = cohort.get("size")
+        if type(size) is not int or size != CR_COHORT_SIZE:
+            self.add("CROSSREF_BATCH_COHORT_MISMATCH", f"{path}.cohort.size", f"must be the integer {CR_COHORT_SIZE}")
+            size = None
+        if cohort.get("sha256") != CR_COHORT_SHA256:
+            self.add("CROSSREF_BATCH_COHORT_MISMATCH", f"{path}.cohort.sha256", "must equal the coded cohort SHA-256 of 08 H-CR-4")
+        if cohort.get("excluded_doi") != CR_COHORT_EXCLUDED_DOI:
+            self.add("CROSSREF_BATCH_COHORT_MISMATCH", f"{path}.cohort.excluded_doi", f"must be {CR_COHORT_EXCLUDED_DOI}")
+        if not _nonblank(cohort.get("rule")):
+            self.add("MISSING_FIELD", f"{path}.cohort.rule", "needs the derivation rule")
+        derived = self.crossref_cohort_from_samples()
+        if derived is not None and (len(derived) != CR_COHORT_SIZE or hashlib.sha256(crossref_cohort_text(derived)).hexdigest() != CR_COHORT_SHA256):
+            self.add("CROSSREF_BATCH_COHORT_MISMATCH", f"{path}.cohort", "the cohort derived from the registered input files differs from the coded cohort")
+        return size
+
+    def check_crossref_request(self, request: Any, path: str) -> None:
+        if not isinstance(request, dict):
+            self.add("MISSING_FIELD" if request is None else "WRONG_TYPE", path, "needs the fixed request record")
+            return
+        if request.get("host") != CR_HOST:
+            self.add("API_BATCH_BAD_HOST", f"{path}.host", f"must be {CR_HOST}")
+        if request.get("endpoint_template") != CR_ENDPOINT_TEMPLATE:
+            self.add("API_BATCH_BAD_HOST", f"{path}.endpoint_template", f"must be exactly {CR_ENDPOINT_TEMPLATE}")
+        select = request.get("select")
+        if isinstance(select, list):
+            for field_name in select:
+                if isinstance(field_name, str) and field_name.lower() in API_FORBIDDEN_FIELDS | {"subject"}:
+                    self.add("API_BATCH_FORBIDDEN_FIELD", f"{path}.select", f"{field_name} must never be requested")
+        if select != list(CR_SELECT):
+            self.add("CROSSREF_BATCH_BAD_SELECT", f"{path}.select", "must be exactly the 17 pilot select names of 08 H-CR-3, in order")
+        if request.get("not_requested") != list(CR_NOT_REQUESTED):
+            self.add("CROSSREF_BATCH_BAD_SELECT", f"{path}.not_requested", f"must be exactly {list(CR_NOT_REQUESTED)}")
+        for name in ("contact_address_sent", "mailto_used"):
+            if request.get(name) is not False:
+                self.add("CROSSREF_BATCH_CONTACT_ADDRESS", f"{path}.{name}", "must be false: the public pool, no contact address sent, stored or inferred (H-CR-2)")
+        if not _nonblank(request.get("access")):
+            self.add("MISSING_FIELD", f"{path}.access", "needs the access statement")
+
+    def check_crossref_bounds(self, bounds: Any, path: str, size: Optional[int]) -> None:
+        if not isinstance(bounds, dict):
+            self.add("MISSING_FIELD" if bounds is None else "WRONG_TYPE", path, "needs the numeric bounds")
+            return
+        for name, ceiling in CR_CEILINGS.items():
+            value = bounds.get(name)
+            if type(value) is not int or value <= 0:
+                self.add("API_BATCH_BOUND_MISSING", f"{path}.{name}", "needs a positive integer")
+            elif value > ceiling:
+                self.add("API_BATCH_BOUND_OVER_CEILING", f"{path}.{name}", f"{value} exceeds the H-CR-9 ceiling {ceiling}")
+        if size is not None and type(bounds.get("max_dois")) is int and bounds["max_dois"] < size:
+            self.add("API_BATCH_BOUND_MISMATCH", f"{path}.max_dois", "is below the cohort size")
+        interval = bounds.get("min_seconds_between_request_starts")
+        if type(interval) not in (int, float) or interval < CR_MIN_INTERVAL_SECONDS:
+            self.add("API_BATCH_BOUND_MISSING", f"{path}.min_seconds_between_request_starts", f"needs a number of at least {CR_MIN_INTERVAL_SECONDS}")
+        for name, ceiling in CR_MAX_TIMEOUTS.items():
+            value = bounds.get(name)
+            if type(value) not in (int, float) or not (0 < value <= ceiling):
+                self.add("API_BATCH_BOUND_OVER_CEILING", f"{path}.{name}", f"needs a finite timeout above 0 and at most {ceiling}")
+        for name in ("follow_redirects", "pagination"):
+            if bounds.get(name) is not False:
+                self.add("API_BATCH_BOUND_MISSING", f"{path}.{name}", "must be false")
+        for name, required in (("retries", 0), ("concurrency", 1)):
+            if bounds.get(name) != required or type(bounds.get(name)) is not int:
+                self.add("API_BATCH_BOUND_MISSING", f"{path}.{name}", f"must be the integer {required}")
+        if bounds.get("doi_comparison") != CR_DOI_COMPARISON:
+            self.add("CROSSREF_BATCH_DOI_COMPARISON", f"{path}.doi_comparison", f"must be {CR_DOI_COMPARISON}")
+        if not _nonblank(bounds.get("unit")):
+            self.add("MISSING_FIELD", f"{path}.unit", "must state that the unit is application-level body bytes")
+
+    def check_crossref_tracked_output(self, node: Any, path: str) -> None:
+        if not isinstance(node, dict):
+            self.add("MISSING_FIELD" if node is None else "WRONG_TYPE", path, "needs the tracked-output budgets")
+            return
+        for name, ceiling in CR_TRACKED_CAPS.items():
+            value = node.get(name)
+            if type(value) is not int or value <= 0:
+                self.add("API_BATCH_BOUND_MISSING", f"{path}.{name}", "needs a positive integer")
+            elif value > ceiling:
+                self.add("API_BATCH_BOUND_OVER_CEILING", f"{path}.{name}", f"{value} exceeds the H-CR-9 ceiling {ceiling}")
+        records, sidecar, total = (node.get(name) for name in ("max_record_part_bytes_total", "max_sidecar_bytes_total", "max_total_bytes"))
+        if all(type(value) is int for value in (records, sidecar, total)) and records + sidecar > total:
+            self.add("API_BATCH_BOUND_MISMATCH", path, "the record and sidecar budgets exceed the total budget")
+
+    def check_crossref_execution(self, execution: Any, path: str, size: Optional[int]) -> None:
+        """The recorded outcome of an EXECUTED crossref-doi-cohort batch, including the 08 accounting identity."""
+        if not isinstance(execution, dict):
+            self.add("WRONG_TYPE", path, "must be a mapping")
+            return
+        for key in sorted(set(map(str, execution)) - CR_EXECUTION_KEYS):
+            if not RELEASE_KEY.search(key):
+                self.add("API_BATCH_UNKNOWN_KEY", f"{path}.{key}", "not a field of an execution record")
+        if execution.get("consumed_state") != "CONSUMED":
+            self.add("API_BATCH_BAD_STATE", f"{path}.consumed_state", "an EXECUTED batch is CONSUMED: no second batch is authorized by it")
+        run_state = execution.get("run_state")
+        if run_state not in CR_RUN_STATES:
+            self.add("API_BATCH_BAD_STATE", f"{path}.run_state", f"must be one of {list(CR_RUN_STATES)}")
+        for name in ("started_at", "finished_at"):
+            value = execution.get(name)
+            if not (isinstance(value, str) and UTC_TIME_RE.match(value)):
+                self.add("BAD_EVIDENCE", f"{path}.{name}", "must be a UTC YYYY-MM-DDTHH:MM:SSZ string")
+        for name in ("script_sha256", "transport_sha256", "requests_jsonl_sha256", "attempt_marker_sha256"):
+            value = execution.get(name)
+            if not (isinstance(value, str) and SHA256_RE.match(value)):
+                self.add("MALFORMED_INTEGRITY", f"{path}.{name}", "needs 64 lowercase hex characters")
+        if not _nonblank(execution.get("body_bytes_unit")):
+            self.add("MISSING_FIELD", f"{path}.body_bytes_unit", "must state that the unit is application-level body bytes")
+        attempts, total = execution.get("get_attempts"), execution.get("cumulative_body_bytes")
+        if type(attempts) is not int or attempts < 0:
+            self.add("API_BATCH_BOUND_MISSING", f"{path}.get_attempts", "needs a non-negative integer")
+            attempts = None
+        elif attempts > CR_CEILINGS["max_get_attempts"]:
+            self.add("API_BATCH_BOUND_OVER_CEILING", f"{path}.get_attempts", "exceeds the attempt ceiling")
+        if type(total) is not int or total < 0:
+            self.add("API_BATCH_BOUND_MISSING", f"{path}.cumulative_body_bytes", "needs a non-negative integer")
+        elif total > CR_CEILINGS["max_cumulative_body_bytes"]:
+            self.add("API_BATCH_BOUND_OVER_CEILING", f"{path}.cumulative_body_bytes", "exceeds the cumulative body ceiling")
+        stop = execution.get("stop_reason")
+        accounting = execution.get("accounting")
+        if not (isinstance(accounting, dict) and set(accounting) == set(CR_ACCOUNTING_KEYS)
+                and all(type(accounting[key]) is int and accounting[key] >= 0 for key in CR_ACCOUNTING_KEYS)):
+            self.add("CROSSREF_BATCH_ACCOUNTING", f"{path}.accounting", f"needs exactly the non-negative integers {list(CR_ACCOUNTING_KEYS)}")
+            return
+        for problem in crossref_accounting_problems(accounting, run_state, stop, attempts, size or CR_COHORT_SIZE):
+            self.add("CROSSREF_BATCH_ACCOUNTING", f"{path}.accounting", problem)
+
+    # Phase 4G: multi-part minimized samples of an EXECUTED crossref-doi-cohort batch.
+
+    def crossref_batch_of(self, item: dict) -> Optional[dict]:
+        batch_id = _mapping(item.get("provenance")).get("capture_batch_id")
+        batches = self.doc.get(API_BATCH_KEY)
+        for batch in batches if isinstance(batches, list) else ():
+            if isinstance(batch, dict) and _nonblank(batch_id) and batch.get("id") == batch_id and batch.get("batch_kind") == CR_BATCH_KIND:
+                return batch
+        return None
+
+    def crossref_sample_batch_problem(self, item: dict) -> Optional[str]:
+        batch = self.crossref_batch_of(item)
+        if batch is None:
+            return "the sample names no crossref-doi-cohort batch recorded in api_capture_batches"
+        if batch.get("batch_state") != "EXECUTED":
+            return "its crossref-doi-cohort batch is not recorded as EXECUTED"
+        if not isinstance(batch.get("execution"), dict):
+            return "its crossref-doi-cohort batch records no execution outcomes"
+        return None
+
+    def check_crossref_sample_kind_binding(self, item: dict, path: str) -> None:
+        sample_path = item.get("path")
+        under = isinstance(sample_path, str) and sample_path.startswith(CR_SAMPLES_PREFIX)
+        if item.get("sample_kind") == CR_SAMPLE_KIND and not under:
+            self.add("CROSSREF_SAMPLE_MISLABELLED", f"{path}.path", f"a {CR_SAMPLE_KIND} part lives under {CR_SAMPLES_PREFIX}")
+        elif (under or item.get("label") == CR_SAMPLE_LABEL) and item.get("sample_kind") != CR_SAMPLE_KIND:
+            self.add("CROSSREF_SAMPLE_MISLABELLED", f"{path}.sample_kind", f"a file under {CR_SAMPLES_PREFIX} needs sample_kind {CR_SAMPLE_KIND}")
+
+    def check_crossref_sample(self, item: dict, path: str) -> set[str]:
+        """Rules for one part file. The rules across parts, the sidecar and the provenance file are in check_crossref_sample_totals."""
+        registered: set[str] = set()
+        for name in ("counts_as_real_linkage", "counts_as_acquisition_traffic", "representative", "synthetic"):
+            if item.get(name) is not False:
+                self.add("CROSSREF_SAMPLE_MISLABELLED", f"{path}.{name}", "must be boolean false")
+        if item.get("dblp_derived") is not False:
+            self.add("API_SAMPLE_DBLP_DERIVED", f"{path}.dblp_derived", "must be boolean false: the sample is cut from live API responses, not from DBLP")
+        if item.get("label") != CR_SAMPLE_LABEL:
+            self.add("CROSSREF_SAMPLE_MISLABELLED", f"{path}.label", f"must be {CR_SAMPLE_LABEL}")
+        if item.get("acquisition_mode") != "LIVE_API":
+            self.add("CROSSREF_SAMPLE_MISLABELLED", f"{path}.acquisition_mode", "must be LIVE_API")
+        if item.get("source") != "crossref":
+            self.add("CROSSREF_SAMPLE_MISLABELLED", f"{path}.source", "must be crossref")
+        provenance = _mapping(item.get("provenance"))
+        for name in sorted(API_SAMPLE_DBLP_KEYS & set(map(str, provenance))):
+            self.add("API_SAMPLE_DBLP_DERIVED", f"{path}.provenance.{name}", "DBLP sampling provenance cannot sit on a Crossref cohort sample")
+        for name in CR_SAMPLE_DIGESTS:
+            value = provenance.get(name)
+            if not (isinstance(value, str) and SHA256_RE.match(value)):
+                self.add("MALFORMED_INTEGRITY", f"{path}.provenance.{name}", "needs 64 lowercase hex characters")
+        for name in ("capture_batch_id", "endpoint_template", "license_spdx", "attribution", "not_measured"):
+            if not _nonblank(provenance.get(name)):
+                self.add("MISSING_FIELD", f"{path}.provenance.{name}", "Crossref cohort sample provenance needs this field")
+        batch_id = provenance.get("capture_batch_id")
+        index = provenance.get("part_index")
+        sample_path, sidecar_path, provenance_path = item.get("path"), item.get("sidecar_path"), item.get("provenance_path")
+        if not (isinstance(batch_id, str) and CR_BATCH_ID_RE.match(batch_id)) or type(index) is not int or not 1 <= index <= 99:
+            self.add("CROSSREF_SAMPLE_BAD_PATH", f"{path}.provenance.part_index", "needs a part_index from 1 to 99 and a crossref-doi-cohort capture_batch_id")
+        else:
+            base = f"{CR_SAMPLES_PREFIX}{batch_id}"
+            for name, value, wanted in (
+                ("path", sample_path, f"{base}.part-{index:02d}.jsonl"),
+                ("sidecar_path", sidecar_path, f"{base}.meta.json"),
+                ("provenance_path", provenance_path, f"{base}.provenance.jsonl"),
+            ):
+                if value != wanted:
+                    self.add("CROSSREF_SAMPLE_BAD_PATH", f"{path}.{name}", f"must be {wanted}")
+        for name, value in (("sidecar_path", sidecar_path), ("provenance_path", provenance_path)):
+            if isinstance(value, str):
+                registered.add(value)
+                if value not in self.samples:
+                    self.add("MISSING_FILE", f"{path}.{name}", f"{value} is absent")
+            else:
+                self.add("MISSING_FIELD", f"{path}.{name}", "the shared sidecar and provenance files must be registered")
+        batch = self.crossref_batch_of(item)
+        if batch is not None:
+            execution = _mapping(batch.get("execution"))
+            for name, value in (
+                ("policy_sha256", _mapping(batch.get("policy")).get("sha256")),
+                ("order_sha256", _mapping(batch.get("order")).get("sha256")),
+                ("script_sha256", execution.get("script_sha256")),
+                ("transport_sha256", execution.get("transport_sha256")),
+                ("requests_jsonl_sha256", execution.get("requests_jsonl_sha256")),
+                ("endpoint_template", _mapping(batch.get("request")).get("endpoint_template")),
+                ("batch_record_sha256", _mapping(batch.get("batch_record")).get("sha256")),
+            ):
+                if provenance.get(name) != value:
+                    self.add("CROSSREF_SAMPLE_BATCH_DISAGREES", f"{path}.provenance.{name}", "differs from the crossref-doi-cohort batch record")
+        content = self.samples.get(sample_path) if isinstance(sample_path, str) else None
+        if content is not None:
+            if hashlib.sha256(content).hexdigest() != provenance.get("part_sha256"):
+                self.add("CROSSREF_SAMPLE_HASH_MISMATCH", f"{path}.provenance.part_sha256", "does not match the part bytes")
+            if len(content) != provenance.get("part_bytes"):
+                self.add("CROSSREF_SAMPLE_HASH_MISMATCH", f"{path}.provenance.part_bytes", f"actual size is {len(content)}")
+            if len(content) > CR_TRACKED_CAPS["max_bytes_per_file"]:
+                self.add("CROSSREF_SAMPLE_OVER_CAP", f"{path}.path", f"{len(content)} bytes exceed {CR_TRACKED_CAPS['max_bytes_per_file']} per file")
+            select = _mapping(batch.get("request") if batch else None).get("select")
+            lines = self.check_crossref_part_lines(content, select, path)
+            if lines is not None and len(lines) != provenance.get("part_records"):
+                self.add("CROSSREF_SAMPLE_HASH_MISMATCH", f"{path}.provenance.part_records", f"actual count is {len(lines)}")
+        return registered
+
+    @staticmethod
+    def crossref_lines(content: bytes) -> Optional[list[bytes]]:
+        """The lines of LF-terminated content, or None unless it is a non-empty run of non-blank LF-terminated lines."""
+        if not content.endswith(b"\n"):
+            return None
+        lines = content[:-1].split(b"\n")
+        if any(not line.strip() for line in lines):
+            return None
+        return lines
+
+    def check_crossref_part_lines(self, content: bytes, select: Any, path: str) -> Optional[list[bytes]]:
+        lines = self.crossref_lines(content)
+        if lines is None:
+            self.add("EMPTY_REAL_SAMPLE", f"{path}.path", "a part holds one compact JSON record per LF-terminated line, with no blank line")
+            return None
+        text = content.decode("utf-8", errors="replace")
+        for marker in API_SAMPLE_FIXTURE_MARKERS:
+            if marker in text:
+                self.add("SYNTHETIC_LABELLED_REAL", f"{path}.path", f"the content carries the fixture namespace marker {marker!r}")
+        for number, line in enumerate(lines, start=1):
+            where = f"{path}.path line {number}"
+            try:
+                record = json.loads(line.decode("utf-8"))
+            except (UnicodeDecodeError, ValueError) as exc:
+                self.add("CROSSREF_SAMPLE_BAD_RECORD", where, f"not UTF-8 JSON: {exc}")
+                continue
+            if not isinstance(record, dict) or not record:
+                self.add("CROSSREF_SAMPLE_BAD_RECORD", where, "must be a nonempty JSON object")
+                continue
+            found: set[str] = set()
+            releases: set[str] = set()
+            self.api_walk_keys(record, found, releases)
+            for name in sorted(found):
+                self.add("API_SAMPLE_FORBIDDEN_FIELD", where, f"{name} must never appear in a sample")
+            for name in sorted(releases):
+                self.add("API_SAMPLE_RELEASE_ATTRIBUTION", where, f"key {name} cannot attribute a sample to a release or snapshot")
+            for key in record:
+                if str(key).lower() in API_SAMPLE_FORBIDDEN_TOP:
+                    self.add("API_SAMPLE_FORBIDDEN_FIELD", where, f"top-level {key} must never appear in a sample")
+                elif isinstance(select, list) and key not in select:
+                    self.add("API_SAMPLE_UNEXPECTED_FIELD", where, f"{key} is outside the request select list")
+            if not isinstance(record.get("DOI"), str):
+                self.add("CROSSREF_SAMPLE_BAD_RECORD", where, "a kept record carries its returned DOI string")
+        return lines
+
+    def check_crossref_sample_totals(self, samples: list) -> None:
+        """Across the parts of one batch: contiguous parts, shared files, the H-CR-9 budgets, the sidecar and the provenance lines."""
+        groups: dict[str, list[dict]] = {}
+        for item in samples:
+            if isinstance(item, dict) and item.get("sample_kind") == CR_SAMPLE_KIND:
+                groups.setdefault(str(_mapping(item.get("provenance")).get("capture_batch_id")), []).append(item)
+
+        def index_of(item: dict) -> int:
+            value = _mapping(item.get("provenance")).get("part_index")
+            return value if type(value) is int else 0
+
+        for batch_id, entries in sorted(groups.items()):
+            where = f"real_samples ({CR_SAMPLE_KIND} {batch_id})"
+            entries = sorted(entries, key=index_of)
+            if [index_of(item) for item in entries] != list(range(1, len(entries) + 1)):
+                self.add("CROSSREF_SAMPLE_INCONSISTENT", where, "part_index values must run 1..N with no gap or repeat")
+            shared = {
+                (item.get("sidecar_path"), item.get("provenance_path"), _mapping(item.get("provenance")).get("sidecar_sha256"), _mapping(item.get("provenance")).get("provenance_sha256"))
+                for item in entries
+            }
+            if len(shared) != 1:
+                self.add("CROSSREF_SAMPLE_INCONSISTENT", where, "every part names the same sidecar and provenance files and hashes")
+                continue
+            sidecar_path, provenance_path, sidecar_sha, provenance_sha = next(iter(shared))
+            parts = [self.samples.get(item.get("path")) if isinstance(item.get("path"), str) else None for item in entries]
+            meta = self.samples.get(sidecar_path) if isinstance(sidecar_path, str) else None
+            lines_file = self.samples.get(provenance_path) if isinstance(provenance_path, str) else None
+            if any(part is None for part in parts) or meta is None or lines_file is None:
+                continue  # MISSING_FILE is reported per entry
+            if hashlib.sha256(meta).hexdigest() != sidecar_sha:
+                self.add("CROSSREF_SAMPLE_HASH_MISMATCH", f"{where}.sidecar_sha256", "does not match the sidecar bytes")
+            if hashlib.sha256(lines_file).hexdigest() != provenance_sha:
+                self.add("CROSSREF_SAMPLE_HASH_MISMATCH", f"{where}.provenance_sha256", "does not match the provenance bytes")
+            record_bytes = sum(len(part) for part in parts)
+            sidecar_bytes = len(meta) + len(lines_file)
+            for size, cap, label in (
+                (record_bytes, CR_TRACKED_CAPS["max_record_part_bytes_total"], "record part bytes"),
+                (sidecar_bytes, CR_TRACKED_CAPS["max_sidecar_bytes_total"], "sidecar bytes (meta.json plus provenance.jsonl)"),
+                (record_bytes + sidecar_bytes, CR_TRACKED_CAPS["max_total_bytes"], "tracked bytes"),
+                (len(meta), CR_TRACKED_CAPS["max_bytes_per_file"], "meta.json bytes"),
+                (len(lines_file), CR_TRACKED_CAPS["max_bytes_per_file"], "provenance.jsonl bytes"),
+            ):
+                if size > cap:
+                    self.add("CROSSREF_SAMPLE_OVER_CAP", where, f"{size} {label} exceed {cap}")
+            kept = [line for part in parts for line in (self.crossref_lines(part) or [])]
+            if len(kept) > CR_TRACKED_CAPS["max_records"]:
+                self.add("CROSSREF_SAMPLE_OVER_CAP", where, f"{len(kept)} records exceed {CR_TRACKED_CAPS['max_records']}")
+            self.check_crossref_sidecar_files(meta, lines_file, entries, parts, kept, self.crossref_batch_of(entries[0]), where)
+
+    def check_crossref_sidecar_files(self, meta_bytes: bytes, lines_file: bytes, entries: list, parts: list, kept: list, batch: Optional[dict], where: str) -> None:
+        cohort = self.crossref_cohort_from_samples()
+        provenance_lines = self.check_crossref_provenance_lines(lines_file, cohort, kept, where)
+        try:
+            meta = json.loads(meta_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError) as exc:
+            self.add("BAD_SIDECAR", f"{where}.sidecar_path", f"not JSON: {exc}")
+            return
+        if not isinstance(meta, dict):
+            self.add("BAD_SIDECAR", f"{where}.sidecar_path", "must be a JSON object")
+            return
+        if meta.get("sidecar_schema") != CR_SAMPLE_SIDECAR_SCHEMA:
+            self.add("BAD_SIDECAR", f"{where}.sidecar_path", f"needs sidecar_schema {CR_SAMPLE_SIDECAR_SCHEMA}")
+        if meta.get("label") != CR_SAMPLE_LABEL or any(meta.get(name) is not False for name in ("synthetic", "dblp_derived", "representative", "counts_as_real_linkage")):
+            self.add("CROSSREF_SAMPLE_MISLABELLED", f"{where}.sidecar_path", f"needs label {CR_SAMPLE_LABEL} and synthetic, dblp_derived, representative and counts_as_real_linkage false")
+        self.reject_release_attribution(meta, f"{where}.sidecar_path", "API_SAMPLE_RELEASE_ATTRIBUTION")
+        statements = meta.get("statements")
+        if not (isinstance(statements, list) and statements and all(_nonblank(entry) for entry in statements)):
+            self.add("MISSING_FIELD", f"{where}.sidecar_path", "the sidecar needs a non-empty statements list")
+        first = _mapping(entries[0].get("provenance"))
+        checks = (
+            ("batch_kind", CR_BATCH_KIND),
+            ("batch_id", first.get("capture_batch_id")),
+            ("cohort.size", CR_COHORT_SIZE),
+            ("cohort.sha256", CR_COHORT_SHA256),
+            ("policy.sha256", first.get("policy_sha256")),
+            ("order.sha256", first.get("order_sha256")),
+            ("script_sha256", first.get("script_sha256")),
+            ("transport_sha256", first.get("transport_sha256")),
+            ("requests_jsonl_sha256", first.get("requests_jsonl_sha256")),
+            ("request.endpoint_template", first.get("endpoint_template")),
+            ("license.spdx", first.get("license_spdx")),
+            ("attribution", first.get("attribution")),
+            ("provenance_file.path", entries[0].get("provenance_path")),
+            ("provenance_file.sha256", first.get("provenance_sha256")),
+            ("provenance_file.bytes", len(lines_file)),
+            ("provenance_file.lines", len(provenance_lines) if provenance_lines is not None else None),
+        )
+        for dotted, expected in checks:
+            if _get(meta, dotted) != expected:
+                self.add("PROVENANCE_DISAGREES_WITH_SIDECAR", f"{where}.sidecar_path", f"{dotted} disagrees with the manifest or the files")
+        listed_parts = [
+            {"path": item.get("path"), "sha256": _mapping(item.get("provenance")).get("part_sha256"), "bytes": len(part), "records": len(self.crossref_lines(part) or [])}
+            for item, part in zip(entries, parts)
+        ]
+        if meta.get("parts") != listed_parts:
+            self.add("PROVENANCE_DISAGREES_WITH_SIDECAR", f"{where}.sidecar_path", "parts must list every registered part (path, sha256, bytes, records) in index order")
+        accounting = meta.get("accounting")
+        if not (isinstance(accounting, dict) and set(accounting) == set(CR_ACCOUNTING_KEYS) | {"total"}
+                and all(type(accounting[key]) is int and accounting[key] >= 0 for key in accounting)):
+            self.add("CROSSREF_SAMPLE_ACCOUNTING", f"{where}.sidecar_path", f"accounting needs exactly {list(CR_ACCOUNTING_KEYS) + ['total']} as non-negative integers")
+            return
+        counts = {key: accounting[key] for key in CR_ACCOUNTING_KEYS}
+        run = _mapping(meta.get("run"))
+        attempts = run.get("get_attempts") if type(run.get("get_attempts")) is int else None
+        for problem in crossref_accounting_problems(counts, run.get("run_state"), run.get("stop_reason"), attempts, CR_COHORT_SIZE):
+            self.add("CROSSREF_SAMPLE_ACCOUNTING", f"{where}.sidecar_path", problem)
+        if accounting["total"] != CR_COHORT_SIZE:
+            self.add("CROSSREF_SAMPLE_ACCOUNTING", f"{where}.sidecar_path", f"accounting.total must be {CR_COHORT_SIZE}")
+        if counts["records_kept"] != len(kept):
+            self.add("CROSSREF_SAMPLE_ACCOUNTING", f"{where}.sidecar_path", "records_kept must equal the record lines over all parts")
+        if provenance_lines is not None:
+            counted = {key: 0 for key in CR_ACCOUNTING_KEYS}
+            for line in provenance_lines:
+                counted[CR_ACCOUNTING_OF.get(line.get("outcome"), "stopped")] += 1
+            counted["skipped"] = CR_COHORT_SIZE - len(provenance_lines)
+            if counted != counts:
+                self.add("CROSSREF_SAMPLE_ACCOUNTING", f"{where}.sidecar_path", "the accounting disagrees with the provenance lines")
+            if attempts is not None and attempts != len(provenance_lines):
+                self.add("CROSSREF_SAMPLE_ACCOUNTING", f"{where}.sidecar_path", "run.get_attempts must equal the provenance lines")
+            covered = {line.get("doi") for line in provenance_lines if line.get("outcome") == CR_KEPT}
+            not_covered = meta.get("not_covered")
+            listed = [entry.get("doi") if isinstance(entry, dict) else None for entry in not_covered] if isinstance(not_covered, list) else None
+            if listed is None or (cohort is not None and listed != [doi for doi in cohort if doi not in covered]):
+                self.add("PROVENANCE_DISAGREES_WITH_SIDECAR", f"{where}.sidecar_path", "not_covered must list every cohort DOI without a kept record, in cohort order")
+        if batch is not None:
+            execution = _mapping(batch.get("execution"))
+            if execution.get("accounting") != counts:
+                self.add("CROSSREF_SAMPLE_BATCH_DISAGREES", f"{where}.sidecar_path", "the sidecar accounting differs from the batch execution accounting")
+            for name in ("get_attempts", "run_state", "stop_reason", "cumulative_body_bytes"):
+                if run.get(name) != execution.get(name):
+                    self.add("CROSSREF_SAMPLE_BATCH_DISAGREES", f"{where}.sidecar_path", f"run.{name} differs from the batch execution record")
+
+    def check_crossref_provenance_lines(self, content: bytes, cohort: Optional[list[str]], kept: list, where: str) -> Optional[list[dict]]:
+        """One compact line per attempted cohort DOI, in cohort order, with exactly the 08 field set."""
+        if content == b"":
+            return []  # no request was attempted (the cumulative pre-check stopped the run before the first)
+        lines = self.crossref_lines(content)
+        if lines is None:
+            self.add("CROSSREF_SAMPLE_PROVENANCE_DISAGREES", f"{where}.provenance_path", "needs one LF-terminated JSON line per attempted DOI")
+            return None
+        parsed: list[dict] = []
+        for number, line in enumerate(lines, start=1):
+            at = f"{where}.provenance_path line {number}"
+            try:
+                record = json.loads(line.decode("utf-8"))
+            except (UnicodeDecodeError, ValueError):
+                self.add("CROSSREF_SAMPLE_PROVENANCE_DISAGREES", at, "not UTF-8 JSON")
+                return None
+            if not isinstance(record, dict) or list(record) != list(CR_PROVENANCE_FIELDS):
+                self.add("CROSSREF_SAMPLE_PROVENANCE_DISAGREES", at, f"needs exactly the fields {list(CR_PROVENANCE_FIELDS)}, in that order")
+                return None
+            parsed.append(record)
+        if cohort is not None and [line["doi"] for line in parsed] != cohort[: len(parsed)]:
+            self.add("CROSSREF_SAMPLE_PROVENANCE_DISAGREES", f"{where}.provenance_path", "the lines must be the first attempted cohort DOIs, in cohort order")
+        line_hashes = []
+        for number, line in enumerate(parsed, start=1):
+            at = f"{where}.provenance_path line {number}"
+            outcome = line["outcome"]
+            if outcome not in CR_PROVENANCE_OUTCOMES:
+                self.add("CROSSREF_SAMPLE_PROVENANCE_DISAGREES", at, f"outcome must be one of {list(CR_PROVENANCE_OUTCOMES)}")
+                continue
+            if not (isinstance(line["retrieved_at"], str) and UTC_TIME_RE.match(line["retrieved_at"])):
+                self.add("BAD_EVIDENCE", at, "retrieved_at must be a UTC YYYY-MM-DDTHH:MM:SSZ string")
+            status = line["http_status"]
+            if status is not None and type(status) is not int:
+                self.add("CROSSREF_SAMPLE_PROVENANCE_DISAGREES", at, "http_status must be an integer or null")
+            if outcome in CR_RECORD_OUTCOMES + ("NO_MATCH",) + CR_BODY_STOPS and status != 200:
+                self.add("CROSSREF_SAMPLE_PROVENANCE_DISAGREES", at, f"{outcome} comes from an HTTP 200 response")
+            if outcome == "NOT_FOUND" and status != 404:
+                self.add("CROSSREF_SAMPLE_PROVENANCE_DISAGREES", at, "NOT_FOUND comes from an HTTP 404 response")
+            bodyless = outcome in CR_BODYLESS_STOPS
+            digest, length = line["raw_body_sha256"], line["raw_body_byte_length"]
+            if bodyless and (digest is not None or length is not None):
+                self.add("CROSSREF_SAMPLE_PROVENANCE_DISAGREES", at, f"{outcome} stores no body, so raw_body_sha256 and raw_body_byte_length are null")
+            if not bodyless and not (isinstance(digest, str) and SHA256_RE.match(digest) and type(length) is int and 0 <= length <= CR_CEILINGS["max_body_bytes_per_request"]):
+                self.add("CROSSREF_SAMPLE_PROVENANCE_DISAGREES", at, f"{outcome} records a 64-hex raw_body_sha256 and a raw_body_byte_length within the per-body cap")
+            kept_hash = line["kept_line_sha256"]
+            if outcome == CR_KEPT:
+                line_hashes.append(kept_hash)
+            elif kept_hash is not None:
+                self.add("CROSSREF_SAMPLE_PROVENANCE_DISAGREES", at, "only a RECORD_KEPT line names a kept_line_sha256")
+            if outcome in CR_ATTEMPT_STOPS and number != len(parsed):
+                self.add("CROSSREF_SAMPLE_PROVENANCE_DISAGREES", at, "a stopping outcome is the last attempted line: the rest are skipped")
+        if line_hashes != [hashlib.sha256(line).hexdigest() for line in kept]:
+            self.add("CROSSREF_SAMPLE_PROVENANCE_DISAGREES", f"{where}.provenance_path", "the RECORD_KEPT lines must name the SHA-256 of each part line (without its LF), in order")
+        else:
+            kept_lines = [line for line in parsed if line["outcome"] == CR_KEPT]
+            for record_line, provenance in zip(kept, kept_lines):
+                try:
+                    returned = json.loads(record_line.decode("utf-8")).get("DOI")
+                except (UnicodeDecodeError, ValueError, AttributeError):
+                    continue
+                if not (isinstance(returned, str) and isinstance(provenance["doi"], str) and returned.lower() == provenance["doi"].lower()):
+                    self.add("CROSSREF_SAMPLE_PROVENANCE_DISAGREES", f"{where}.provenance_path", f"the kept record for {provenance['doi']} does not carry that DOI ({CR_DOI_COMPARISON})")
+        return parsed
 
     # Phase 3I: ONE public ORCID CSV-search lookup. Optional list. Every rule is structural, none grants authorization.
 

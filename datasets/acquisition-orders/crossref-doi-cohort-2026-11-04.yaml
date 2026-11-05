@@ -1,0 +1,43 @@
+# Execution record for ONE bounded Crossref REST-by-DOI batch (Phase 4G Stage 4G-A, H-CR-1). It is SEPARATE from the consumed
+# DBLP order (dblp-2026-10-03.yaml), the consumed Phase 3H API pilot order (api-pilot-2026-11-02.yaml) and the consumed Phase 3I
+# ORCID order (orcid-csv-2026-11-02.yaml): it does not reuse, raise or extend any of them, their ceilings, or stage limits.
+# Issued by the human through docs/agent-runs/phase-04/phase-4g/00-order.txt, which approves H-CR-1 through H-CR-9 with the final
+# values in docs/agent-runs/phase-04/next-slice-4g/08-review-and-final-decisions.md (the single source of every value below) and
+# authorizes the single capture only after the required pre-execution gates pass, including the code-reviewer APPROVE of the A1
+# tooling (H-CR-7, gate A2). This record cannot check that APPROVE; the orchestrator runs the capture only after it.
+# CONSUMED STATE IS DERIVED, NOT EDITED: this file stays order_status ISSUED after issuance. The execution is consumed once the
+# attempt marker in the destination exists (created with O_EXCL before any network operation and never removed). The script
+# refuses a second execution, a resume, or another batch.
+# Format: datasets/schemas/manifest-schema.md (api_capture_batches, batch_kind crossref-doi-cohort).
+order_schema_version: crossref-doi-cohort-order-v1
+order_id: crossref-doi-cohort-2026-11-04
+batch_kind: crossref-doi-cohort
+batch_id: crossref-doi-cohort-2026-11-04-b1
+mode: live_api
+sources: [crossref]
+hosts: [api.crossref.org]
+issued_by: human
+order_status: ISSUED
+authorization_evidence:
+  path: docs/agent-runs/phase-04/phase-4g/00-order.txt
+  sha256: 1681cae33c3fa92a38dd19f16d4fbcd51891ec9646be03b11305427af77baaf5
+authority:
+  path: docs/agent-runs/phase-04/next-slice-4g/08-review-and-final-decisions.md
+  sha256: e4730a5ac0f09a5e4afad94cc0e4db3451f938864bb115b31a81729082d36e4d
+policy:
+  path: datasets/sampling-policy/crossref-doi-cohort-v1.json
+  sha256: f5d0b0128c28f9554344e504edaed4b22fb876548280f5bd149a5f591f1a5a13
+authorized:
+  max_dois: 33
+  max_get_attempts: 33
+  retries: 0
+  concurrency: 1
+  max_body_bytes_per_request: 262144
+  max_cumulative_body_bytes: 4194304
+  min_seconds_between_request_starts: 5.0
+  cohort_sha256: 98fda0e0f12e77678493131d1eb8e46d794d8a93684f643da7af26308270e673
+access: "Public pool (H-CR-2). No contact address is sent, stored or inferred; no mailto parameter; no token."
+destination: datasets/cache/crossref/crossref-doi-cohort-2026-11-04-b1/
+consumed_state_rule: "Consumed once datasets/cache/crossref/crossref-doi-cohort-2026-11-04-b1/attempt-started.json exists, whatever the outcome. The result record is batch-record.json in that directory; after an interruption, offline finalization works from the retained artifacts."
+not_authorized: "A retry, a resume, a second batch, any other provider or host, the public data file (H-CR-8), 4G-B, 4G-C and ORCID acquisition."
+note: "Application-level body-byte bounds, not TCP or TLS traffic bounds. Another batch needs a new human work order and a new order record."

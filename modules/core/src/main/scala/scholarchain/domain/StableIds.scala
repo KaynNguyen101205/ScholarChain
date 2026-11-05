@@ -21,7 +21,8 @@ package scholarchain.domain
   * `md1:H(sourceId, targetId, policyVersion, runId)` venue, institution, topic (no source ID)
   * `scv1:`, `sci1:`, `sct1:` + `H(source, normalizedName)` journal venue (no source ID)
   * `scv1:H(source, normalizedName)` under the tag `scholarchain.venue-journal` dataset snapshot
-  * node `dss1:H(source, snapshot)`
+  * node `dss1:H(source, snapshot)` Crossref work `crossref:<CrossrefDoi.recordId(raw DOI)>`, the
+  * authoritative form, no new hash
   *
   * A researcher is never identified by a name. The only anchor input is an AnchorKey, which is a
   * source-assigned author key, and there is no overload that accepts a name.
@@ -696,4 +697,12 @@ object StableIds {
       )
     )
   }
+
+  // ---- Phase 4G addition (additive only) --------------------------------------------------------
+
+  /** `crossref:<recordId>` for the raw `DOI` of a Crossref works record, where `recordId` is
+    * `CrossrefDoi.recordId(raw)`. No new hash and no new prefix: the existing authoritative form.
+    */
+  def crossrefWorkId(raw: String): Either[Vector[ValidationError], WorkId] =
+    CrossrefDoi.recordId(raw).flatMap(workId(SourceType.Crossref, _))
 }

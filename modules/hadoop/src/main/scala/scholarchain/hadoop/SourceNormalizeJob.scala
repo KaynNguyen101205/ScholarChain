@@ -13,12 +13,15 @@ import scholarchain.domain.{
   Enc,
   SourceAssociation,
   SourceIdentifierAssertion,
+  SourceType,
   WorkRecord
 }
 
-// J02 SourceNormalizeJob, OpenAlex only. Its full contract is the J02 section of
-// modules/hadoop/JOBS.md. The mapper and reducer are top-level with a public no-argument
-// constructor, because Hadoop creates them by reflection.
+// J02 SourceNormalizeJob, OpenAlex and (Phase 4G) Crossref. Its full contract is the J02 section
+// of modules/hadoop/JOBS.md, with its Crossref subsection. The mapper and reducer are top-level
+// with a public no-argument constructor, because Hadoop creates them by reflection. The source is
+// carried to every task by the job key `scholarchain.source.type`; a missing or unknown value
+// fails the task, so the run is FAILED and nothing is published.
 
 /** J02's name. It is also the `producer` of its records and the name of its directory. */
 object SourceJobNames {
@@ -48,12 +51,26 @@ object SourceJobKeys {
   val MaxGroupValues: String = Prefix + "max.group.values"
   val MaxGroupBytes: String = Prefix + "max.group.bytes"
 
+  /** The source of the run, as its SourceType wire value: OPENALEX or CROSSREF (phase-4g/16 §6). */
+  val SourceTypeKey: String = Prefix + "type"
+
   private def required(conf: Configuration, key: String): String =
     Option(conf.get(key)).getOrElse(throw new IllegalStateException("missing job setting " + key))
 
   def string(conf: Configuration, key: String): String = required(conf, key)
   def long(conf: Configuration, key: String): Long = required(conf, key).toLong
   def int(conf: Configuration, key: String): Int = required(conf, key).toInt
+
+  /** The source a task reads. A missing key, or a value that is not a source J02 reads, is a defect
+    * that fails the task.
+    */
+  def source(conf: Configuration): SourceType = {
+    val wire = required(conf, SourceTypeKey)
+    SourceType
+      .fromWire(wire)
+      .filter(SourceDispatch.isSupported)
+      .getOrElse(throw new IllegalStateException("job setting " + SourceTypeKey + " is unknown"))
+  }
 
   def setLimits(conf: Configuration, lines: JsonLinesLimits, records: OpenAlexLimits): Unit = {
     conf.setLong(MaxDecompressedBytes, lines.maxDecompressedBytes)
@@ -89,6 +106,23 @@ object SourceJobKeys {
     )
 }
 
+/** The sources J02 reads, and what each source selects (phase-4g/16 §6). */
+object SourceDispatch {
+
+  /** The sources J02 reads. Any other is refused before any write as `UNSUPPORTED_SOURCE`. */
+  val Supported: Vector[SourceType] = Vector(SourceType.OpenAlex, SourceType.Crossref)
+
+  def isSupported(source: SourceType): Boolean = source != null && Supported.contains(source)
+
+  /** The policy label of a supported source, for the run manifest and every record. */
+  def policyVersion(source: SourceType): String =
+    source match {
+      case SourceType.Crossref => CrossrefWorkAssembly.PolicyVersion
+      case SourceType.OpenAlex => OpenAlexWorkAssembly.PolicyVersion
+      case other => throw new IllegalStateException("J02 does not read " + String.valueOf(other))
+    }
+}
+
 /** A run limit found inside a J02 task. `MAX_GROUP_VALUES` has the wire value of
   * [[BoundKind.GroupValues]].
   */
@@ -110,6 +144,10 @@ object SourceOutputs {
   val Stats: NamedOutput = NamedOutput("stats")
   val FieldTallies: NamedOutput = NamedOutput("field-tallies")
 
+  /** CROSSREF only (F-4, H-G4): venue-v1 records named by `container-title`. */
+  val Venues: NamedOutput = NamedOutput("venues")
+
+  /** The OPENALEX named outputs. Unchanged. */
   val All: Vector[NamedOutput] = Vector(
     Works,
     Mentions,
@@ -122,6 +160,13 @@ object SourceOutputs {
     Stats,
     FieldTallies
   )
+
+  /** The CROSSREF named outputs: the OPENALEX set plus `venues`. */
+  val CrossrefAll: Vector[NamedOutput] = All :+ Venues
+
+  /** The named outputs of one supported source. */
+  def of(source: SourceType): Vector[NamedOutput] =
+    if (source == SourceType.Crossref) CrossrefAll else All
 
   def rejectKey(reject: SourceRejectRecord): String =
     "R|" + reject.offset + "|" + reject.reason.wire
@@ -174,32 +219,40 @@ final class SourceGroupValues(maxDistinct: Int, maxBytes: Long) {
 }
 
 /** J02 mapper. Input: `(offset, FramedLine)`. Output, as `(Text, Text)`:
-  *   - an accepted line: `(W|workId, source-bundle-v1)`, and each distinct `(I|institutionId,
-  *     institution-v1)` and `(T|topicId, topic-v1)`;
+  *   - an accepted OPENALEX line: `(W|workId, source-bundle-v1)`, and each distinct
+  *     `(I|institutionId, institution-v1)` and `(T|topicId, topic-v1)`;
+  *   - an accepted CROSSREF line: `(W|workId, source-bundle-v1)`, and `(V|venueId, venue-v1)` when
+  *     it has a venue;
   *   - a rejected line: `(R|offset|reason, source-reject-v1)`;
   *   - in cleanup, `(F|name, partial count)` for each nonzero field tally of the task.
   *
-  * Every line gives exactly one outcome, and it applies that outcome's counters.
+  * The assembler is chosen by the job key `scholarchain.source.type`. Every line gives exactly one
+  * outcome, and it applies that outcome's counters.
   */
 class SourceNormalizeMapper extends Mapper[LongWritable, FramedLine, Text, Text] {
   private type Context = Mapper[LongWritable, FramedLine, Text, Text]#Context
 
   private var assembler: OpenAlexWorkAssembler = null
+  private var crossref: CrossrefWorkAssembler = null
   private val tallies = new FieldTallies
+  private val crossrefTallies = new CrossrefFieldTallies
   private val outKey = new Text
   private val outValue = new Text
 
   override protected def setup(context: Context): Unit = {
     val conf = context.getConfiguration
+    val source = SourceJobKeys.source(conf)
     val plan = JsonLinesInputFormat.storedPlan(conf)
-    assembler = SourceAssemblyContext.create(
+    SourceAssemblyContext.create(
       SourceJobNames.Normalize,
       JobKeys.string(conf, JobKeys.Snapshot),
       JobKeys.runId(conf),
       plan.offsetBasis,
       SourceJobKeys.recordLimits(conf)
     ) match {
-      case Right(value)  => new OpenAlexWorkAssembler(value)
+      case Right(value) =>
+        if (source == SourceType.Crossref) crossref = new CrossrefWorkAssembler(value)
+        else assembler = new OpenAlexWorkAssembler(value)
       case Left(message) => throw new IllegalStateException(message)
     }
   }
@@ -210,22 +263,36 @@ class SourceNormalizeMapper extends Mapper[LongWritable, FramedLine, Text, Text]
     context.write(outKey, outValue)
   }
 
-  override protected def map(offset: LongWritable, line: FramedLine, context: Context): Unit = {
-    val outcome = assembler.assemble(line, tallies)
+  override protected def map(offset: LongWritable, line: FramedLine, context: Context): Unit =
+    if (crossref != null) mapCrossref(line, context)
+    else {
+      val outcome = assembler.assemble(line, tallies)
+      outcome match {
+        case AcceptedWork(workKey, bundle, institutions, topics, _) =>
+          emit(workKey, bundle, context)
+          institutions.foreach { case (k, v) => emit(k, v, context) }
+          topics.foreach { case (k, v) => emit(k, v, context) }
+        case RejectedLine(reject, _) =>
+          emit(SourceOutputs.rejectKey(reject), SourceRejectRecord.write(reject), context)
+      }
+      TaskCounters(outcome.counters, name => context.getCounter(name.group, name.name))
+    }
+
+  private def mapCrossref(line: FramedLine, context: Context): Unit = {
+    val outcome = crossref.assemble(line, crossrefTallies)
     outcome match {
-      case AcceptedWork(workKey, bundle, institutions, topics, _) =>
+      case CrossrefAccepted(workKey, bundle, venue, _) =>
         emit(workKey, bundle, context)
-        institutions.foreach { case (k, v) => emit(k, v, context) }
-        topics.foreach { case (k, v) => emit(k, v, context) }
-      case RejectedLine(reject, _) =>
+        venue.foreach { case (k, v) => emit(k, v, context) }
+      case CrossrefRejected(reject, _) =>
         emit(SourceOutputs.rejectKey(reject), SourceRejectRecord.write(reject), context)
     }
     TaskCounters(outcome.counters, name => context.getCounter(name.group, name.name))
   }
 
   override protected def cleanup(context: Context): Unit =
-    tallies.nonZero.foreach { case (name, count) =>
-      emit(SourceOutputs.tallyKey(name), count.toString, context)
+    (if (crossref != null) crossrefTallies.nonZero else tallies.nonZero).foreach {
+      case (name, count) => emit(SourceOutputs.tallyKey(name), count.toString, context)
     }
 }
 
@@ -242,6 +309,14 @@ class SourceNormalizeMapper extends Mapper[LongWritable, FramedLine, Text, Text]
   *
   * `stats` gets one line per W, I and T group, a pure function of the group. A group above
   * `maxGroupValues` distinct values or `maxGroupBytes` bytes fails the job as BOUND_EXCEEDED.
+  *
+  * CROSSREF runs (job key `scholarchain.source.type`) use the Crossref catalogs, increment a
+  * counter only by a non-zero amount, and add:
+  *   - `V|`: each distinct venue record is published to `venues`. More than one counts
+  *     VENUE_VARIANT; no DUPLICATE is counted and no record is chosen. One `stats` line
+  *     `{"kind":"venue","key","values","distinct"}` per group;
+  *   - a W bundle that holds an association, or an assertion outside {doi, orcid, ror}, fails the
+  *     job, as does a tally name outside the Crossref catalog.
   */
 class SourceNormalizeReducer extends Reducer[Text, Text, NullWritable, Text] {
   private type Context = Reducer[Text, Text, NullWritable, Text]#Context
@@ -249,8 +324,10 @@ class SourceNormalizeReducer extends Reducer[Text, Text, NullWritable, Text] {
   private var outputs: MultipleOutputs[NullWritable, Text] = null
   private var maxGroupValues = 0
   private var maxGroupBytes = 0L
+  private var crossref = false
 
   override protected def setup(context: Context): Unit = {
+    crossref = SourceJobKeys.source(context.getConfiguration) == SourceType.Crossref
     outputs = new MultipleOutputs(context)
     maxGroupValues = SourceJobKeys.int(context.getConfiguration, SourceJobKeys.MaxGroupValues)
     maxGroupBytes = SourceJobKeys.long(context.getConfiguration, SourceJobKeys.MaxGroupBytes)
@@ -258,6 +335,10 @@ class SourceNormalizeReducer extends Reducer[Text, Text, NullWritable, Text] {
 
   private def count(context: Context, name: CounterName, amount: Long): Unit =
     context.getCounter(name.group, name.name).increment(amount)
+
+  // CROSSREF: a counter is created only by a non-zero amount (phase-4g/23 OQ-C2-4).
+  private def countNonZero(context: Context, name: CounterName, amount: Long): Unit =
+    if (amount != 0L) count(context, name, amount)
 
   private def collect(
       key: String,
@@ -334,6 +415,74 @@ class SourceNormalizeReducer extends Reducer[Text, Text, NullWritable, Text] {
     )
   }
 
+  private def crossrefWork(key: String, group: SourceGroupValues, context: Context): Unit = {
+    countNonZero(context, CrossrefCounters.Duplicate, group.totalValues - group.distinctValues)
+    val conflicted = group.distinctValues > 1
+    val (authors, assertions) = group.sorted match {
+      case Vector((line, _)) =>
+        val parsed = SourceBundle.read(line) match {
+          case Right(value)  => value
+          case Left(message) =>
+            throw new IllegalStateException("a bundle line did not read back: " + message)
+        }
+        val ids = parsed.assertions.map(_.assertionId.value)
+        if (ids.distinct.size != ids.size)
+          throw new IllegalStateException("a bundle holds one assertion ID twice: " + key)
+        if (parsed.associations.nonEmpty)
+          throw new IllegalStateException("a Crossref bundle holds an association: " + key)
+        parsed.assertions.foreach { a =>
+          if (CrossrefCounters.assertions(a.namespace).isEmpty)
+            throw new IllegalStateException(
+              "a Crossref bundle holds an assertion outside {doi, orcid, ror}: " + key
+            )
+        }
+        SourceOutputs.Works.write(outputs, WorkRecord.write(parsed.work))
+        parsed.work.authors.foreach(a =>
+          SourceOutputs.Mentions.write(outputs, AuthorMention.write(a))
+        )
+        parsed.assertions.foreach(a =>
+          SourceOutputs.Assertions.write(outputs, SourceIdentifierAssertion.write(a))
+        )
+        countNonZero(context, CrossrefCounters.PublishedWorks, 1L)
+        countNonZero(context, CrossrefCounters.PublishedMentions, parsed.work.authors.size.toLong)
+        countNonZero(context, CrossrefCounters.PublishedAssertions, parsed.assertions.size.toLong)
+        (parsed.work.authors.size.toLong, parsed.assertions.size.toLong)
+      case differing =>
+        differing.foreach { case (line, _) => SourceOutputs.Conflicts.write(outputs, line) }
+        countNonZero(context, CrossrefCounters.Conflict, 1L)
+        countNonZero(context, CrossrefCounters.ConflictBundles, differing.size.toLong)
+        (0L, 0L)
+    }
+    SourceOutputs.Stats.write(
+      outputs,
+      JobFailure.line(
+        "kind" -> Enc.str("work"),
+        "key" -> Enc.str(key),
+        "values" -> Enc.long(group.totalValues),
+        "distinct" -> Enc.int(group.distinctValues),
+        "conflict" -> Enc.bool(conflicted),
+        "authors" -> Enc.long(authors),
+        "assertions" -> Enc.long(assertions),
+        "associations" -> Enc.long(0L)
+      )
+    )
+  }
+
+  private def venue(key: String, group: SourceGroupValues, context: Context): Unit = {
+    group.sorted.foreach { case (line, _) => SourceOutputs.Venues.write(outputs, line) }
+    countNonZero(context, CrossrefCounters.PublishedVenues, group.distinctValues.toLong)
+    if (group.distinctValues > 1) countNonZero(context, CrossrefCounters.VenueVariant, 1L)
+    SourceOutputs.Stats.write(
+      outputs,
+      JobFailure.line(
+        "kind" -> Enc.str("venue"),
+        "key" -> Enc.str(key),
+        "values" -> Enc.long(group.totalValues),
+        "distinct" -> Enc.int(group.distinctValues)
+      )
+    )
+  }
+
   private def entity(
       kind: String,
       key: String,
@@ -369,7 +518,7 @@ class SourceNormalizeReducer extends Reducer[Text, Text, NullWritable, Text] {
   // Summed while streaming: F| groups are exempt from the distinct-value buffer.
   private def tally(key: String, values: java.lang.Iterable[Text]): Unit = {
     val name = key.substring(2)
-    if (!FieldTally.isKnown(name))
+    if (!(if (crossref) CrossrefFieldTally.isKnown(name) else FieldTally.isKnown(name)))
       throw new IllegalStateException("a field tally outside the catalog: " + name)
     var sum = 0L
     val iterator = values.iterator()
@@ -384,7 +533,13 @@ class SourceNormalizeReducer extends Reducer[Text, Text, NullWritable, Text] {
   ): Unit = {
     val text = key.toString
     if (text.startsWith("F|")) tally(text, values)
-    else {
+    else if (crossref) {
+      val group = collect(text, values, context)
+      if (text.startsWith("W|")) crossrefWork(text, group, context)
+      else if (text.startsWith("V|")) venue(text, group, context)
+      else if (text.startsWith("R|")) rejects(group)
+      else throw new IllegalStateException("a Crossref J02 key with no known form: " + text)
+    } else {
       val group = collect(text, values, context)
       if (text.startsWith("W|")) work(text, group, context)
       else if (text.startsWith("I|"))

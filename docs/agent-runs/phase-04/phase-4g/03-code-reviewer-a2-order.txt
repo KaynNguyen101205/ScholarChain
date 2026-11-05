@@ -1,0 +1,30 @@
+Read-only review order 4G-A2 (code-reviewer): gate H-CR-7 before the single Crossref execution.
+
+Authority: the human order phase-4g/00 (H-CR-1..9 approved with the 08 values; clarifications 1-3 must be implemented and
+tested before execution); next-slice-4g/08 (the only authority for acquisition values); 05 §1 as amended by 06, 07, 09.
+
+Review the A1 delivery (report phase-4g/02; gates in phase-4g/gates/a1/):
+  datasets/sampling-policy/crossref-doi-cohort-v1.json
+  datasets/acquisition-orders/crossref-doi-cohort-2026-11-04.yaml
+  datasets/scripts/capture_crossref_cohort.py
+  datasets/scripts/crossref_cohort_transport.py
+  datasets/scripts/validate_manifest.py (the crossref-doi-cohort batch kind; the api-pilot path and readiness unchanged)
+  datasets/dataset-manifest.yaml (the ISSUED batch entry), datasets/schemas/manifest-schema.md, datasets/README.md
+  datasets/tests/crossref_cohort_fixtures.py, test_crossref_cohort.py, test_crossref_cohort_validator.py, and the three
+  adjusted test-support files (dataset_test_support.py, test_cli_and_offline.py, test_raw_sample_validator.py)
+
+Check in particular, against 08 exactly: the public pool and no contact address anywhere (headers, URL, logs); the
+exact 17-name select and the URL template; the cohort derivation, list and SHA-256; at most 33 GETs, 0 retries,
+concurrency 1, no redirects, >= 5 s spacing, timeouts; the per-body (262,144 B) and cumulative (4,194,304 B) caps
+enforced BEFORE every read with the pre-request check; the continue set and every stop case, including clarification
+(a); clarification (b) byte accounting (no uncounted lookahead, partial bytes counted, no Content-Length, exact cap and
+cap+1); clarification (c) the O_EXCL attempt marker before any socket or DNS, never removed, no resume, offline
+finalize only from retained artifacts; the tracked-output budgets, overflow reasons, provenance line, null body fields
+and the accounting identity = 33; the validator's coded H-CR-9 ceilings and that existing ceilings, sample caps and
+readiness are unchanged; that the tests actually exercise these (not only assert constants); that the assumptions in
+02 (exact-cap without Content-Length => BODY_OVER_CAP; an added 120 s per-request deadline) only ever stop earlier;
+that nothing in the script can contact a host other than api.crossref.org or run more than once.
+
+Write nothing; read nothing under datasets/cache/** (it should not exist yet). End with the docs/agents.md report
+contract, then VERDICT (APPROVE or REQUEST_CHANGES) and numbered FINDINGS with severity, file:line, failure scenario
+and owner. APPROVE here is the authorization gate for the single network execution.
