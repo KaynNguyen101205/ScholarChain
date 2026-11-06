@@ -1,0 +1,15 @@
+ORCID WORKS PILOT PLAN (offline). No socket is opened, no name is resolved, and datasets/cache/ is not read.
+Batch orcid-works-pilot-2026-11-05-b1 (kind orcid-works-pilot); order record datasets/acquisition-orders/orcid-works-pilot-2026-11-05.yaml; policy datasets/sampling-policy/orcid-works-pilot-v1.json.
+Request: GET https://pub.orcid.org/v3.0/{orcid}/works with Accept application/vnd.orcid+json; anonymous; official support UNCONFIRMED.
+Bounds: at most 2 GETs (1 per slot, A then B), 0 retries, no redirect, >= 5.0 s between starts, timeouts 15.0 s connect, 30.0 s read, 60.0 s per request; 1048576 B per body, 2097152 B cumulative.
+Slots: A (T1), B (T3-B)
+Cohort SHA-256 bf0020a7f9bb776156c81e81b94f19538f2ca465e036fb8afe10eb8f9410ddfe (ratified bf0020a7f9bb776156c81e81b94f19538f2ca465e036fb8afe10eb8f9410ddfe)
+Policy sha256 961e171834de6ba995c5e25fe88f9b71fc6014f85ade8b1d23d03c971fefe442; order sha256 70a2c64f1acec6440ad05a360fbafefb0f8785348fa67ea58443ebf7cea01818
+Script hashes: body_rules 178aa6ffd7be0eb7606bafc6208c0ae74be5a9bfd7c75650aed5dc463d659511, script f74fe206e4cc28258537ffbfd78fee4d87ad24480d49b3ab21cb1f4cef6264c2, selector b32639c8bca2f801da3a8daf08d83eea106657b5223270fcc97801c84df2035b, transport 80a1ee836fa1c4186da7c1a2a2d4f9a1d3fdb20b2ac39971907b18b896fb5802
+--execute would be REFUSED before anything is created, because:
+  - order order_status is not ISSUED: only the human issues this order, after the I2 APPROVE and the human decisions
+  - order retention.period is not set: D-5c (retention period and deletion trigger) is the human's decision
+  - order retention.deletion_trigger is not set: D-5c (retention period and deletion trigger) is the human's decision
+  - order retention.decided_by must be human
+  - order retention.decision_record must name a docs/agent-runs/ record with its sha256
+  - the manifest batch is not ISSUED (PREPARED is not executable)

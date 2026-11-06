@@ -29,7 +29,7 @@ These are proposals, not accepted. They set no thresholds and no match policy, w
 |---|---|---|
 | `ASSERTED_ID` | iD copied from DBLP, OpenAlex, or Crossref | No. It is that source's claim |
 | `ORCID_RECORD_FOUND` | Record obtained from ORCID itself | Partly. The iD exists, nothing more |
-| `ORCID_WORK_CONFIRMED` | The ORCID record lists a DOI that matches the DBLP work | Yes |
+| `ORCID_WORK_LISTED` | Provider-asserted listing: the ORCID public works list, obtained from ORCID itself, lists a DOI that matches the DBLP work as a work's own DOI (relationship `self`), per `orcid-works-listing-v1`. It is what that list said at retrieval, not a confirmation, verification or identity statement | Not decided here. Whether a listing counts as linkage is left to a Phase 5 entity-resolution policy. The Phase 4I pilot measures listings only, under `orcid-works-listing-v1` (measurement only, no linkage). Renamed from `ORCID_WORK_CONFIRMED` (Phase 4I, D-9 part 2) |
 | `ORCID_CONFLICT` | The record contradicts the assertion | No. Route to CONFLICT |
 
 Synthetic fixtures test parsers only, and they never count toward real linkage.

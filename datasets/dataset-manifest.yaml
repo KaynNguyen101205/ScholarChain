@@ -53,13 +53,20 @@ human_decisions:
   DEC-3-ORCID-SAMPLE-ROUTE:
     status: PENDING
     applies_to: [orcid]
-    statement: "Which route supplies the real ORCID sample, API capture or the file route. Not fully made. SCOPED CHOICE recorded in scoped_choice (Phase 3H work order, section 3): a small anonymous or public-API ORCID pilot for this non-commercial course project, NOT the annual public-file route, and NOT blanket approval of every ORCID operation. PHASE 3I UPDATE (human work order docs/agent-runs/phase-03/phase-3i-closure/00-work-order.txt, section 5): exactly ONE public CSV-search lookup (one GET, at most 262144 body bytes) is now authorized for the single iD 0000-0002-3950-3209, only after an official code-reviewer APPROVE; it is recorded in orcid_csv_lookups and HAS RUN once (2026-11-02, HTTP 200, OK_RECORDED, EXECUTED and CONSUMED; no further request is authorized). That one observation does not confirm ORCID access generally: the choice for any other ORCID request stays BLOCKED, no credential, token or other iD is authorized, and no caching or storage clause was found. The status stays PENDING, so no readiness blocker is cleared."
+    statement: "Which route supplies the real ORCID sample, API capture or the file route. Not fully made. SCOPED CHOICE recorded in scoped_choice (Phase 3H work order, section 3): a small anonymous or public-API ORCID pilot for this non-commercial course project, NOT the annual public-file route, and NOT blanket approval of every ORCID operation. PHASE 3I UPDATE (human work order docs/agent-runs/phase-03/phase-3i-closure/00-work-order.txt, section 5): exactly ONE public CSV-search lookup (one GET, at most 262144 body bytes) is now authorized for the single iD 0000-0002-3950-3209, only after an official code-reviewer APPROVE; it is recorded in orcid_csv_lookups and HAS RUN once (2026-11-02, HTTP 200, OK_RECORDED, EXECUTED and CONSUMED; no further request is authorized). That one observation does not confirm ORCID access generally: the choice for any other ORCID request stays BLOCKED, no credential, token or other iD is authorized, and no caching or storage clause was found. The status stays PENDING, so no readiness blocker is cleared. PHASE 4I UPDATE (recorded in works_pilot below; human orders docs/agent-runs/phase-04/phase-4i/00-order.txt D-1 and 07-order-3.txt): the human extended cohort-selection scope to the S1 raw subset and the 4G Crossref cohort within five pinned tracked samples, and selected the anonymous production ORCID v3.0 public /works route for a two-iD pilot. Official support for anonymous reads is unconfirmed and the route is not authenticated. PHASE 4I ISSUANCE (human order docs/agent-runs/phase-04/phase-4i/10-order-4.txt; decisions in 11-human-decision-record.md): under D-5a the human accepted the scoped anonymous route for this non-revenue course pilot; official endpoint support remains unconfirmed. The pilot batch was ISSUED for the human's own single run. PHASE 4I POST-RUN (human order 5, redacted copy docs/agent-runs/phase-04/phase-4i/13-order-5-redacted.txt): the human ran the single run, and the batch is EXECUTED and CONSUMED (UTC retrieval date 2026-11-06). G2 status is recorded per D-G2: G2-W closure for the observed works-summary shape (n ≤ 2 retrieved records); G2-R open; G2 partially closed. access_state stays BLOCKED for every other ORCID request and the status stays PENDING."
     scoped_choice:
       route: "small anonymous or public-API pilot, public works metadata only, for iDs actually present in the registered DBLP subset or in captured OpenAlex or Crossref metadata (at most two checksum-valid iDs)"
       excluded: "the annual public-file route, contact details, biographies, linked documents, accounts, credentials, tokens, emails, and any invented contact address"
       access_state: BLOCKED
       single_lookup: "Phase 3I: exactly one public CSV-search lookup for 0000-0002-3950-3209 is authorized by the human work order (section 5) and registered in orcid_csv_lookups; it ran once and is EXECUTED and CONSUMED (HTTP 200, one data row, OK_RECORDED). It is not a general ORCID access confirmation, not an authenticated identity and not a researcher-match verdict. access_state describes every other ORCID request and stays BLOCKED."
       access_blocker: "Not confirmed from an official ORCID page: the exact anonymous endpoint, an anonymous token-free read, and the applicable terms. No caching or storage clause was found and none is claimed. Basis: docs/agent-runs/phase-03/phase-3h-enrichment/02-documentation-research.md, section ORCID, which was fetched by the orchestrator through a summarizing tool from URLs ChatGPT supplied; no local capture exists."
+      works_pilot:
+        scope_extension: "D-1 (human, docs/agent-runs/phase-04/phase-4i/00-order.txt; recorded in phase-4i/01-scoped-decisions.md): cohort selection may use the S1 raw subset dblp-raw-verbatim-subset-v1 and the 4G Crossref cohort crossref-doi-cohort-2026-11-04-b1, within the five pinned tracked samples of next-slice-4i/03 section 3 rule 1 as amended by 05 B-3. This extends the Phase 3 wording of scoped_choice.route."
+        route_selection: "The human selected the anonymous production ORCID v3.0 public /works route, GET https://pub.orcid.org/v3.0/{iD}/works with Accept application/vnd.orcid+json and no credentials (docs/agent-runs/phase-04/phase-4i/07-order-3.txt; 08-route-decision-and-i1-orders.md)."
+        official_support: "UNCONFIRMED. ORCID documents an Anonymous API tier and its quota, but not the anonymous request form; the documented read needs a /read-public token (docs/agent-runs/phase-04/phase-4i/03-documentation-evidence.md)."
+        authenticated: "No. The route sends no credential, token or cookie. An HTTP 401 or 403 is a stop, reported as an authentication refusal; the human then decides on the registered Public API route, and no agent obtains credentials."
+        batch: "api_capture_batches entry orcid-works-pilot-2026-11-05-b1 (batch kind orcid-works-pilot), ISSUED by the human (10-order-4.txt, 11-human-decision-record.md) for the human's own single run; cohort SHA-256 bf0020a7f9bb776156c81e81b94f19538f2ca465e036fb8afe10eb8f9410ddfe, N = 2, slot A then the DBLP-only slot B. Post-run (human order 5, 13-order-5-redacted.txt): the human ran the single run, and the batch is EXECUTED and CONSUMED (UTC retrieval date 2026-11-06). G2 status is recorded per D-G2: G2-W closure for the observed works-summary shape (n ≤ 2 retrieved records); G2-R open; G2 partially closed."
+        effect_on_readiness: "None. access_state stays BLOCKED, the status stays PENDING, and no route becomes READY."
     owner: human
     next_step: "The ONE authorized public CSV lookup has run and is consumed. Decide DEC-3 through a new human work order. Works-by-DOI, other iDs, rate behaviour and general ORCID access are unconfirmed. Any other ORCID request needs the exact anonymous endpoint and terms confirmed from an official page without credentials. Until then ORCID stays BLOCKED for every other request and the file route is not selected."
 
@@ -645,10 +652,76 @@ api_capture_batches:
       - "subject, reference, funder, license, abstract and link are not requested and are reported as not requested."
       - "Not counted in stage.authorized_limits or in any consumed order's ceilings, and neither is changed by this record."
     note: "EXECUTED and CONSUMED (A4). The order record keeps order_status ISSUED; the consumed state is derived from the attempt marker in cache_dir, and --execute refuses because this entry is no longer ISSUED and the batch directory exists. The minimized records are registered under real_samples as crossref-doi-cohort-2026-11-04-b1-part-01."
+  # Phase 4I I1-DS item 6 (human order docs/agent-runs/phase-04/phase-4i/07-order-3.txt; route decision and work order
+  # docs/agent-runs/phase-04/phase-4i/08-route-decision-and-i1-orders.md): ONE bounded ORCID public /works pilot of the batch kind
+  # orcid-works-pilot (D-7), at most 2 GETs, slot A then slot B, over the ratified cohort. ISSUED by the human (order
+  # docs/agent-runs/phase-04/phase-4i/10-order-4.txt; decisions in 11-human-decision-record.md), with the D-5c retention set in the
+  # order. Live execution was the human's only. 4I post-run (human order 5, redacted copy
+  # docs/agent-runs/phase-04/phase-4i/13-order-5-redacted.txt): the human ran the single run, and the batch is EXECUTED and CONSUMED
+  # (UTC retrieval date 2026-11-06). G2 status is recorded per D-G2: G2-W closure for the observed works-summary shape
+  # (n ≤ 2 retrieved records); G2-R open; G2 partially closed. Closure (human order 6,
+  # docs/agent-runs/phase-04/phase-4i/15-order-6.txt) records that status in the fixed-vocabulary field g2_status.
+  # No deletion is recorded: I6 is a later, human-approved step.
+  # This entry holds ONLY the 07 section E-C C.4 items (06 C-4): never a per-request
+  # outcome, raw iD, iD hash, name, per-body hash, time of day or per-slot figure. It makes no route READY and clears no readiness
+  # blocker. Rules: datasets/schemas/manifest-schema.md section "ORCID works-pilot batches".
+  - id: orcid-works-pilot-2026-11-05-b1
+    batch_kind: orcid-works-pilot
+    mode: LIVE_API
+    source: orcid
+    batch_state: EXECUTED
+    order: {path: datasets/acquisition-orders/orcid-works-pilot-2026-11-05.yaml, sha256: bca8245e6001b399dde17f1a2e38710d899782807a25356d59d3736752942d30}
+    policy: {path: datasets/sampling-policy/orcid-works-pilot-v1.json, sha256: 8abd98b26e9228619f487adc37d934f527b68ab59036490561ffeeff326e9b7b}
+    work_order: {path: docs/agent-runs/phase-04/phase-4i/07-order-3.txt, sha256: 8ead6959b87079cfd09cd39a9d8a424149a0c3b9ceea8a659cdfd2f523a144a4}
+    authority: {path: docs/agent-runs/phase-04/phase-4i/08-route-decision-and-i1-orders.md, sha256: 23538725eae0c1d25bcf025145430871e764f5f1dcdb4223b997b407acff4ca2}
+    er_policy: {path: modules/entity-resolution/policy/orcid-works-listing-v1.md, sha256: 2e213e31ba6ba9d794c3507a3517ae60fe3bf7df133e2e80b4f5d3c60585951b, label: orcid-works-listing-v1}
+    cohort: {sha256: bf0020a7f9bb776156c81e81b94f19538f2ca465e036fb8afe10eb8f9410ddfe, size: 2, slot_order: [A, B]}
+    request:
+      method: GET
+      host: pub.orcid.org
+      url_template: "https://pub.orcid.org/v3.0/{iD}/works"
+      accept: application/vnd.orcid+json
+      credentials: false
+      cookies: false
+      authenticated: false
+      official_support: UNCONFIRMED
+    bounds:
+      n: 2
+      max_get_attempts: 2
+      gets_per_slot: 1
+      retries: 0
+      concurrency: 1
+      follow_redirects: false
+      min_seconds_between_request_starts: 5.0
+      connect_timeout_seconds: 15.0
+      read_timeout_seconds: 30.0
+      request_deadline_seconds: 60.0
+      max_body_bytes_per_request: 1048576
+      max_cumulative_body_bytes: 2097152
+    cache_dir: datasets/cache/orcid/orcid-works-pilot-2026-11-05-b1/
+    dblp_derived: false
+    bulk_extract_batch: false
+    counts_as_dblp_acquisition_traffic: false
+    counts_against_stage_authorized_limits: false
+    counts_as_real_linkage_yield: false
+    statements:
+      - "The human selected the anonymous production ORCID v3.0 public /works route (07-order-3). Official support for anonymous reads is unconfirmed, and the route is not authenticated."
+      - "Live API captures, not a bulk release, and not DBLP-derived: only the two-iD cohort comes from five pinned tracked samples."
+      - "Not representative and not a coverage, identity, match-rate or linkage-yield measurement."
+      - "Every per-request and per-slot result stays outside Git (07 section E-C C.4) unless D-8 names it."
+      - "Not counted in stage.authorized_limits or in any consumed order's ceilings, and neither is changed by this record."
+    note: "EXECUTED and CONSUMED: per-request and per-slot results stay outside Git; only the G2 closure status may enter Git (D-8), under D-G2. Separate from the consumed Phase 3H batch and from the consumed Phase 3I CSV lookup, whose rules are unchanged."
+    execution:
+      date: "2026-11-06"
+      consumed_state: CONSUMED
+      closure_note: "The 4I execution order was run. G2-W closes only after a successful cohort retrieval has been parsed and assessed against the required works shape and the evidence reviewed; G2-R stays open; G2 is reported as partially closed at most."
+    batch_record: {path: datasets/cache/orcid/orcid-works-pilot-2026-11-05-b1/batch-record.json, sha256: db83200ebd9d6cd400399ec439c80a3e95ff1c1d81ce9c45eb22f5d8a966f0c9}
+    g2_status: {g2_w: CLOSED_OBSERVED_SHAPE, g2_r: OPEN, g2: PARTIALLY_CLOSED}
 
 # Phase 3I ORCID CSV lookup (work order docs/agent-runs/phase-03/phase-3i-closure/00-work-order.txt, section 5): ONE public CSV-search GET
 # for EXACTLY the iD 0000-0002-3950-3209, re-derived at run time from the registered DBLP subset. It is its own record class, separate
-# from api_capture_batches (whose ORCID state stays BLOCKED with 0 attempts), from the consumed Phase 3H batch (its unused requests are
+# from api_capture_batches (whose api-pilot ORCID state stays BLOCKED with 0 attempts; the Phase 4I orcid-works-pilot kind there
+# has its own rules), from the consumed Phase 3H batch (its unused requests are
 # NOT reusable permission), from the consumed DBLP order, and from stage.authorized_limits. lookup_state is now EXECUTED: the one lookup ran
 # (2026-11-02, exit 0, OK_RECORDED) and is CONSUMED, so no further request is authorized. The result is a public-registry CSV search, NOT
 # an authenticated identity and NOT a researcher-match verdict. Rules: datasets/schemas/manifest-schema.md section "ORCID CSV lookups".
@@ -1549,7 +1622,7 @@ datasets:
       cadence: {status: OBSERVED_INHERITED, value: "Annual, around October, at least annually. The ORCID integration guide still lists 2025 as newest, and figshare group 8907 is where the 2026 file appeared.", evidence: {path: docs/agent-runs/phase-03/phase-3a/03-dataset-engineer-report.md, section: "ORCID, item 5", observed_at: "2026-11-01", verification: INHERITED_PHASE_3A_NOT_REVERIFIED_IN_3B}}
     observed_downloaded_size:
       status: PENDING_ACQUISITION
-      next_step: "Record bytes transferred and retained after an approved route. Nothing from ORCID has been downloaded or stored: the Phase 3H batch made no ORCID request, and the single Phase 3I public CSV lookup (orcid_csv_lookups) has run once and is EXECUTED and CONSUMED; its 63 response bytes are a repository sample under real_samples, not a bulk artifact."
+      next_step: "Record bytes transferred and retained after an approved route. No ORCID bulk artifact has been downloaded or stored: the Phase 3H batch made no ORCID request; the single Phase 3I public CSV lookup (orcid_csv_lookups) has run once and is EXECUTED and CONSUMED, and its 63 response bytes are a repository sample under real_samples, not a bulk artifact; and the Phase 4I works pilot, api_capture_batches entry orcid-works-pilot-2026-11-05-b1 (EXECUTED and CONSUMED), is retained privately in the git-ignored cache under D-5c, is not a bulk artifact, and has no real sample registered."
     integrity:
       published_source_metadata:
         - {artifact: summaries, kind: MD5, value: a55a16fe0b292bda03cc6016546c8984, status: OBSERVED_INHERITED, evidence: {path: docs/agent-runs/phase-03/phase-3a/03-dataset-engineer-report.md, section: "ORCID 2026 MD5 values", observed_at: "2026-11-01", verification: INHERITED_PHASE_3A_NOT_REVERIFIED_IN_3B}}

@@ -1,0 +1,233 @@
+{
+  "policy_version": "orcid-works-pilot-v1",
+  "batch_kind": "orcid-works-pilot",
+  "kind": "ONE bounded ORCID public /works pilot over a fixed two-iD cohort (slot A then slot B); live API captures, NOT a bulk release, NOT DBLP-derived, NOT representative",
+  "order_id": "orcid-works-pilot-2026-11-05",
+  "batch_id": "orcid-works-pilot-2026-11-05-b1",
+  "authority": {
+    "human_order": {
+      "path": "docs/agent-runs/phase-04/phase-4i/07-order-3.txt",
+      "sha256": "8ead6959b87079cfd09cd39a9d8a424149a0c3b9ceea8a659cdfd2f523a144a4"
+    },
+    "route_decision_and_work_order": {
+      "path": "docs/agent-runs/phase-04/phase-4i/08-route-decision-and-i1-orders.md",
+      "sha256": "23538725eae0c1d25bcf025145430871e764f5f1dcdb4223b997b407acff4ca2"
+    },
+    "scoped_decisions": {
+      "path": "docs/agent-runs/phase-04/phase-4i/01-scoped-decisions.md",
+      "sha256": "d85e53ca0b7dcd5920296bc9ff2c503e58741a1b8ede0ff205fa3879a30cca0f"
+    },
+    "planning_package": [
+      "docs/agent-runs/phase-04/next-slice-4i/03-plan.md (section 3 selection; section 5 lines 119-132 limits; section 7 reporting)",
+      "docs/agent-runs/phase-04/next-slice-4i/04-addendum-1.md (A-6, A-7, A-10, A-12)",
+      "docs/agent-runs/phase-04/next-slice-4i/05-addendum-2.md (B-3)",
+      "docs/agent-runs/phase-04/next-slice-4i/07-addendum-4-consolidated.md (section E-C C.1 to C.4)",
+      "docs/agent-runs/phase-04/next-slice-4i/08-addendum-5.md (F-1, F-2, F-3)",
+      "docs/agent-runs/phase-04/next-slice-4i/09-review-approve-and-final-package.md (carry-forwards 1 to 5)"
+    ],
+    "documentation_evidence": [
+      "docs/agent-runs/phase-04/phase-4i/03-documentation-evidence.md",
+      "docs/agent-runs/phase-04/phase-4i/06-documentation-evidence-2.md"
+    ]
+  },
+  "er_policy": {
+    "path": "modules/entity-resolution/policy/orcid-works-listing-v1.md",
+    "sha256": "2e213e31ba6ba9d794c3507a3517ae60fe3bf7df133e2e80b4f5d3c60585951b",
+    "label": "orcid-works-listing-v1"
+  },
+  "cohort": {
+    "inputs": [
+      {
+        "role": "S1",
+        "sample_id": "dblp-raw-verbatim-subset-v1",
+        "path": "datasets/samples/dblp-raw/dblp-raw-subset-v1.part-01.xml",
+        "manifest_provenance_key": "part_sha256",
+        "sha256": "5a13aa9d6f497bae89e678d176ca6e90cec5072a7c149c6b3701de76731ef34d"
+      },
+      {
+        "role": "S2",
+        "sample_id": "dblp-real-prefix-subset-v2",
+        "path": "datasets/samples/dblp-real/dblp-real-sample.xml",
+        "manifest_provenance_key": "subset_sha256",
+        "sha256": "93917f5d48e8355e7e6448ccaf649a227d14e0a7630dffb0053d4466094bc2a4"
+      },
+      {
+        "role": "CROSSREF_PART",
+        "sample_id": "crossref-doi-cohort-2026-11-04-b1-part-01",
+        "path": "datasets/samples/crossref-doi-cohort/crossref-doi-cohort-2026-11-04-b1.part-01.jsonl",
+        "manifest_provenance_key": "part_sha256",
+        "sha256": "0835aa5058077e2ebfcfbf87b3a10bb7f21973e2f5c84935a4f98d8cfd4b28ea"
+      },
+      {
+        "role": "CROSSREF_PROVENANCE",
+        "sample_id": "crossref-doi-cohort-2026-11-04-b1-part-01",
+        "path": "datasets/samples/crossref-doi-cohort/crossref-doi-cohort-2026-11-04-b1.provenance.jsonl",
+        "manifest_provenance_key": "provenance_sha256",
+        "sha256": "0d931f369655eeb403471f899442bd378cef6761e1928ad48691cf4ae0b4ef2f"
+      },
+      {
+        "role": "OPENALEX",
+        "sample_id": "api-pilot-openalex-minimized-2026-11-02-b1",
+        "path": "datasets/samples/api-pilot/openalex/openalex-works.minimized.jsonl",
+        "manifest_provenance_key": "sample_sha256",
+        "sha256": "e42f707710333f3a2ebdeca930b29b93f89952ac59dc153c4d7a21dec3b2df1f"
+      }
+    ],
+    "excluded_inputs": [
+      "datasets/samples/api-pilot/crossref/crossref-works.minimized.jsonl",
+      "datasets/samples/orcid-csv/orcid-csv-lookup.csv"
+    ],
+    "rules": [
+      "rule 1: only the five pinned inputs, each re-hashed against its manifest pin and the pin fixed in the selection script; refuse on any difference (03 section 3 as amended by 04 A-10 and 05 B-3)",
+      "rule 2: DBLP orcid attribute verbatim; OpenAlex and Crossref only from the exact https://orcid.org/ form; upper-case X; the iD shape; ISO 7064 mod 11-2; duplicates collapsed by normalized iD, every assertion kept as provenance",
+      "rule 3: exclude documentation, synthetic and fixture values, checksum-invalid values, editor attributes, non-accepted record types (data), records with zero or two or more DOIs, any iD at a work and position where a source asserts a different iD, any iD that is one of two or more candidates for one author anywhere, and any iD whose assertions fall into two tiers",
+      "rule 4: T1 DBLP and Crossref agree at the same work and position; T2 DBLP and OpenAlex agree as the sole candidate; T3-B DBLP-only on a DOI-joined work whose Crossref record carries no ORCID",
+      "rule 5: slot A is the lowest full SHA-256 in T1; slot B is the lowest full SHA-256 in T3-B; no substitution across tiers",
+      "rule 6: refuse on an empty tier, a wrong member count, a hash collision, an input hash difference, or a recomputed digest that differs from the ratified one",
+      "cohort file: each normalized iD (upper case, hyphens) followed by LF, in request order A then B; its SHA-256 is the cohort digest (04 A-12)"
+    ],
+    "size": 2,
+    "slot_order": [
+      "A",
+      "B"
+    ],
+    "slot_tiers": {
+      "A": "T1",
+      "B": "T3-B"
+    },
+    "ratified_sha256": "bf0020a7f9bb776156c81e81b94f19538f2ca465e036fb8afe10eb8f9410ddfe",
+    "printing": "the selection script has three modes: the default prints only the recomputed and ratified digests and MATCH (safe as gate evidence); --json prints the aggregate funnel counts, the digest, the match flag and each slot's tier, with no iD hash, work key, DOI, position or line number; --private-detail prints the per-slot detail (iD hash prefixes, work keys, DOIs, positions) for the human's terminal ONLY, never for Git, a gate log or a report unless D-8 names it. A raw iD is never printed in any mode or written outside the request"
+  },
+  "request": {
+    "method": "GET",
+    "host": "pub.orcid.org",
+    "url_template": "https://pub.orcid.org/v3.0/{orcid}/works",
+    "headers": {
+      "Accept": "application/vnd.orcid+json",
+      "Accept-Encoding": "identity",
+      "User-Agent": "ScholarChain-course-project-metadata-pilot/1 (non-commercial university course project)"
+    },
+    "access": "anonymous: no credentials, no token, no cookies, no contact address (the human's route selection, 07-order-3)",
+    "official_support": "UNCONFIRMED: the anonymous request form is not documented by ORCID (phase-4i/03)",
+    "authenticated": false,
+    "route_switch": "never: the transport refuses every URL outside https://pub.orcid.org/v3.0/<iD>/works"
+  },
+  "bounds": {
+    "n": 2,
+    "max_get_attempts": 2,
+    "gets_per_slot": 1,
+    "retries": 0,
+    "concurrency": 1,
+    "follow_redirects": false,
+    "pagination": false,
+    "cookies": false,
+    "credentials": false,
+    "min_seconds_between_request_starts": 5.0,
+    "connect_timeout_seconds": 15.0,
+    "read_timeout_seconds": 30.0,
+    "request_deadline_seconds": 60.0,
+    "max_body_bytes_per_request": 1048576,
+    "max_cumulative_body_bytes": 2097152,
+    "read_chunk_bytes": 65536,
+    "read_size_rule": "before every read: min(remaining per-body allowance, remaining cumulative allowance, 65536); the socket timeout is min(30 s, the remaining 60 s deadline)",
+    "cumulative_precheck": "before every request: SKIPPED (CUMULATIVE_CAP_PRECHECK, nothing sent) when cumulative bytes + 1048576 > 2097152",
+    "unit": "application-level HTTP body bytes returned by read(n) calls, not TCP or TLS traffic",
+    "deadline_rule": "the 60 s budget runs from the attempt boundary and is enforced before the body too: the transport bounds each TCP connect and the TLS handshake by min(15 s, remaining) and sets the socket timeout to min(30 s, remaining) before the request is sent and before the response is awaited; a budget spent before the connection is made is CONNECT_TIMEOUT, after it TIMEOUT",
+    "header_phase_note": "per-receive limit: while the request is sent and the status line and headers are read, the socket timeout bounds each receive, not the header phase as a whole, so a server that trickles header bytes can extend that phase; the capture checks the 60 s budget as soon as the response headers are returned and stops with TIMEOUT if it is spent, and every body read is bounded by the remaining budget",
+    "dns_timeout_note": "getaddrinfo has no timeout parameter, so name resolution itself is not bounded by the budget; the budget is checked as soon as it returns"
+  },
+  "outcomes": {
+    "attempted": "a request for which a connection attempt to the ORCID host began: DNS resolution of the host or a TCP connect started (07 E-C C.1, 06 C-1)",
+    "ok_recorded": "attempted; HTTP 200; Content-Type application/vnd.orcid+json; a body within the per-body cap; a strict JSON object; not an error envelope; the iD echo equal to the requested iD; no forbidden key. Only this body is stored",
+    "stop_precedence": [
+      "DNS_FAILED",
+      "CONNECT_FAILED",
+      "CONNECT_TIMEOUT",
+      "TLS_VERIFY_FAILED",
+      "INTERRUPTED",
+      "INTERNAL_ERROR",
+      "TIMEOUT",
+      "PROTOCOL_ERROR",
+      "TRUNCATED_BODY",
+      "HTTP_STATUS_STOP",
+      "BODY_OVER_CAP",
+      "WRONG_MEDIA_TYPE",
+      "MALFORMED_JSON",
+      "NON_OBJECT_TOP_LEVEL",
+      "ERROR_ENVELOPE",
+      "ID_MISMATCH",
+      "FORBIDDEN_KEY"
+    ],
+    "stop_effect": "STOPPED is run-level, 0 or 1. The first stop ends the run; every later request is SKIPPED with AFTER_STOP",
+    "skipped_reasons": [
+      "CUMULATIVE_CAP_PRECHECK",
+      "INTERRUPTED_BEFORE_CONNECT",
+      "INTERNAL_ERROR_BEFORE_CONNECT",
+      "AFTER_STOP"
+    ],
+    "skipped_note": "a pre-check or pre-connect refusal also ends the run (AFTER_STOP for later requests) and leaves STOPPED unchanged (07 E-2)",
+    "accounting_identity": "OK_RECORDED + STOPPED + SKIPPED = N; attempted = OK_RECORDED + STOPPED; attempted and skipped are always reported separately (FC-5)",
+    "authentication_refusal": "HTTP 401 or 403 is HTTP_STATUS_STOP, reported as an authentication refusal; the human decides on the registered Public API route; no agent creates an account or obtains credentials",
+    "group_1_connect_stage": "DNS_FAILED, CONNECT_FAILED (TCP connect failed, or a TLS handshake failure other than verification), CONNECT_TIMEOUT, TLS_VERIFY_FAILED",
+    "group_2_transport": "INTERRUPTED, INTERNAL_ERROR, TIMEOUT (read timeout or the 60 s deadline), PROTOCOL_ERROR (an HTTP protocol error, a transport failure after the connection, a bad or exceeded Content-Length, a compressed body, an over-delivery), TRUNCATED_BODY (the body ended before its declared length)",
+    "http_status_stop": "any status other than 200, including 3xx not followed; the body is not read",
+    "body_over_cap": "a declared Content-Length over the per-body cap, or a body that fills the allowance without an established end",
+    "wrong_media_type": "a Content-Type other than application/vnd.orcid+json with at most the parameter charset=utf-8",
+    "malformed_json": "not strict UTF-8 JSON: duplicate keys, NaN or Infinity, lone surrogates or nesting deeper than 200 included",
+    "non_object_top_level": "the top level is not a JSON object",
+    "valid_works_response": "a JSON object whose path equals /{iD}/works (the iD echo) and whose group is absent or a list; an empty or absent group is a valid empty works list (I1-DS item 5 (i); replaces the 08 F-1 interim rule)",
+    "error_envelope": "positively: the documented error fields response-code and/or developer-message at the top level (the field names are documented for XML only, so this is DEFENSIVE); any other shape that is not a valid works response is also ERROR_ENVELOPE (fail closed, DEFENSIVE)",
+    "id_mismatch": "a valid works shape whose path names a different iD",
+    "forbidden_key": "a visibility value other than public anywhere (documented enumeration: private, limited, public, registered-only); a /record-only top-level key (orcid-identifier, preferences, history, person, activities-summary); a person-section key anywhere (DEFENSIVE); a credential or token key anywhere (DEFENSIVE)"
+  },
+  "storage": {
+    "batch_dir": "datasets/cache/orcid/orcid-works-pilot-2026-11-05-b1/",
+    "attempt_marker": "attempt-started.json",
+    "attempt_marker_rule": "created with O_EXCL before any name resolution or socket; never removed; its existence consumes the execution",
+    "requests_jsonl": "requests.jsonl",
+    "batch_record": "batch-record.json",
+    "listing_record": "listing-record.json",
+    "body_files": "slot-A.body and slot-B.body; written only for OK_RECORDED",
+    "no_store": "a stopped request's body is never stored; an outcome that stores no body records no body hash or length",
+    "names": "no raw iD and no iD hash in any cache path or in any non-body cache file; an undocumented top-level key is recorded as a count only, never by name",
+    "partial_body_rule": "if writing a body file fails, the partial file is removed and the request is INTERNAL_ERROR (no body stored)",
+    "batch_record_contents": "a random 128-bit nonce, exact timestamps, per-slot outcomes, HTTP status, the SHA-256 and length of every stored body (outside Git only), the accounting, and the order, policy and script hashes"
+  },
+  "git_rule": {
+    "default": [
+      "The 4I execution order was run; closure status recorded outside Git (08 F-3)",
+      "the cohort SHA-256, and the order and policy hashes",
+      "dates only, with no times or durations",
+      "one hash of the outside-Git batch record",
+      "at stage I6, the deletion confirmation (date, approver) with that same hash"
+    ],
+    "only_if_d8_names_it": "(a) the G2 closure status; (b) the shape skeleton; (c) any C1 to C7 figure, per-term accounting value or exact time",
+    "d8_decision": "D-8 (record 11): only (a), the G2 closure status, may enter Git; (b) and (c), raw payloads and individual results stay outside Git",
+    "g2_closure_rule": "D-G2 (record 11): G2-W closes only after a successful cohort retrieval has been parsed and assessed against the required works shape and the resulting evidence has been reviewed; the evidenced scope is the works-summary shape observed for n <= 2 retrieved records; G2-R stays open; G2 is reported as partially closed",
+    "never": "a raw iD, any name, title, URL or put-code, contributor or affiliation content, a raw body, a per-body hash, any per-slot figure not named under D-8"
+  },
+  "sequencing": [
+    "the human issues the order (status ISSUED, D-5c retention set); an authorized manifest update then sets the batch entry ISSUED and pins the order's new sha256",
+    "after the single run, the manifest batch entry is updated to EXECUTED (the C.4 items only) BEFORE any stage I6 deletion of the batch directory",
+    "--execute refuses when the manifest batch entry is EXECUTED or records CONSUMED, and whenever the batch directory exists"
+  ],
+  "retention": null,
+  "retention_note": "null until the human decides D-5c. The decided period and deletion trigger are set by the human in the order record's retention block, which --execute requires; this block may stay null or must then equal it",
+  "exit_codes": {
+    "0": "every slot OK_RECORDED",
+    "2": "usage",
+    "4": "refused before anything was created",
+    "5": "interrupted, an internal failure, or a pre-connect refusal after the marker (CONSUMED)",
+    "6": "STOPPED, not an authentication refusal",
+    "7": "STOPPED on an authentication refusal (401 or 403)",
+    "8": "ended by the cumulative-cap pre-check only (CUMULATIVE_CAP_PRECHECK, STOPPED 0)"
+  },
+  "statements": [
+    "Anonymous production ORCID v3.0 public /works route, selected by the human (07-order-3). Official support for anonymous reads is unconfirmed; the route is not authenticated.",
+    "Live API captures, not a bulk release, and not DBLP-derived: only the two-iD cohort comes from five pinned tracked samples.",
+    "No credential, token, cookie or contact address is sent, stored or inferred.",
+    "Not representative and not a coverage, match-rate, identity or linkage-yield measurement (N = 2).",
+    "Application-level body-byte accounting, not TCP or TLS traffic accounting.",
+    "The non-cohort diagnostic of 2026-11-05 is not a pilot observation and is kept separate from every cohort result."
+  ]
+}

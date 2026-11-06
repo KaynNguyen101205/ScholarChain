@@ -623,6 +623,93 @@ def crossref_accounting_problems(accounting: dict, run_state: Any, stop: Any, at
     return problems
 
 
+# Phase 4I I1-DS item 6 (docs/agent-runs/phase-04/phase-4i/08-route-decision-and-i1-orders.md; D-7 as recommended in
+# docs/agent-runs/phase-04/next-slice-4i/09): the orcid-works-pilot batch kind in api_capture_batches. Its manifest entry holds ONLY
+# the 07 section E-C C.4 default items (B-1 and 06 C-4 on every tracked surface): the cohort SHA-256, the order and policy hashes,
+# dates only, one batch-record hash, the fixed-vocabulary G2 closure status (D-8, human order 6), and at stage I6 the deletion
+# confirmation. It never holds a per-request outcome, a raw iD, an iD hash, a name, a per-body hash, a time of day or any per-slot
+# figure. Every rule is structural: none grants authorization, none changes readiness, and the api-pilot rules (including
+# API_BATCH_ORCID_REQUESTED) and the ORCID CSV lookup rules (including ORCID_LOOKUP_SECOND_REQUEST) are not used or changed for
+# this kind.
+OW_BATCH_KIND = "orcid-works-pilot"
+OW_BATCH_ID_RE = re.compile(r"^orcid-works-pilot-[0-9]{4}-[0-9]{2}-[0-9]{2}-b[0-9]+$")
+OW_BATCH_STATES = ("PREPARED", "ISSUED", "EXECUTED")
+OW_COHORT = {"sha256": "bf0020a7f9bb776156c81e81b94f19538f2ca465e036fb8afe10eb8f9410ddfe", "size": 2, "slot_order": ["A", "B"]}
+OW_REQUEST = {
+    "method": "GET",
+    "host": "pub.orcid.org",
+    "url_template": "https://pub.orcid.org/v3.0/{iD}/works",
+    "accept": "application/vnd.orcid+json",
+    "credentials": False,
+    "cookies": False,
+    "authenticated": False,
+    "official_support": "UNCONFIRMED",
+}
+OW_BOUNDS = {
+    "n": 2, "max_get_attempts": 2, "gets_per_slot": 1, "retries": 0, "concurrency": 1, "follow_redirects": False,
+    "min_seconds_between_request_starts": 5.0, "connect_timeout_seconds": 15.0, "read_timeout_seconds": 30.0,
+    "request_deadline_seconds": 60.0, "max_body_bytes_per_request": 1048576, "max_cumulative_body_bytes": 2097152,
+}
+OW_ER_POLICY = {
+    "path": "modules/entity-resolution/policy/orcid-works-listing-v1.md",
+    "sha256": "2e213e31ba6ba9d794c3507a3517ae60fe3bf7df133e2e80b4f5d3c60585951b",
+    "label": "orcid-works-listing-v1",
+}
+OW_CACHE_PREFIX = "datasets/cache/orcid/"
+# D-G2 and D-8 (docs/agent-runs/phase-04/phase-4i/11-human-decision-record.md): only the G2 closure status may enter Git, and
+# G2-W closes only after the cohort retrieval's shape evidence is parsed, assessed and reviewed; G2-R stays open.
+OW_CLOSURE_NOTE = ("The 4I execution order was run. G2-W closes only after a successful cohort retrieval has been parsed and assessed "
+                   "against the required works shape and the evidence reviewed; G2-R stays open; G2 is reported as partially closed at most.")
+OW_BATCH_KEYS = {
+    "id", "batch_kind", "mode", "source", "batch_state", "order", "policy", "work_order", "authority", "er_policy", "cohort",
+    "request", "bounds", "cache_dir", "dblp_derived", "bulk_extract_batch", "counts_as_dblp_acquisition_traffic",
+    "counts_against_stage_authorized_limits", "counts_as_real_linkage_yield", "statements", "note", "execution", "batch_record",
+    "deletion", "g2_status",
+}
+OW_EXECUTION_KEYS = {"date", "consumed_state", "closure_note"}
+OW_DELETION_KEYS = {"date", "approver", "batch_record_sha256"}
+# Human order 6 (docs/agent-runs/phase-04/phase-4i/15-order-6.txt; D-G2 and D-8 in 11-human-decision-record.md; the accepted
+# disposition in 14-post-run-review-summary.md): the fixed-vocabulary G2 closure status, the one G2 fact D-8 admits to Git. Required on
+# an EXECUTED entry and refused on PREPARED and ISSUED. G2-W closes only for the observed works-summary shape. This kind cannot close
+# G2-R: that would need a separately authorized /record read. g2 is derived from the two and is never set independently.
+OW_G2_KEYS = {"g2_w", "g2_r", "g2"}
+OW_G2_W_VALUES = ("OPEN", "CLOSED_OBSERVED_SHAPE")
+OW_G2_R_VALUES = ("OPEN",)
+OW_G2_DERIVED = {("OPEN", "OPEN"): "OPEN", ("CLOSED_OBSERVED_SHAPE", "OPEN"): "PARTIALLY_CLOSED"}
+# The only places a 64-hex value may sit in the entry: file pins and the cohort and batch-record hashes.
+OW_HASH_PATHS = re.compile(r"\.(order|policy|work_order|authority|er_policy|cohort|batch_record)\.sha256$|\.deletion\.batch_record_sha256$")
+# Review 4I-I2 F4: free prose cannot carry a per-request result. statements and note are fixed texts (note per state), the
+# approver is a name pattern, and every other string is scanned: hex runs of 11 or more in either case, three-digit HTTP status
+# codes, "slot A" or "slot B", times of day and durations.
+OW_STATEMENTS = (
+    "The human selected the anonymous production ORCID v3.0 public /works route (07-order-3). Official support for anonymous reads is unconfirmed, and the route is not authenticated.",
+    "Live API captures, not a bulk release, and not DBLP-derived: only the two-iD cohort comes from five pinned tracked samples.",
+    "Not representative and not a coverage, identity, match-rate or linkage-yield measurement.",
+    "Every per-request and per-slot result stays outside Git (07 section E-C C.4) unless D-8 names it.",
+    "Not counted in stage.authorized_limits or in any consumed order's ceilings, and neither is changed by this record.",
+)
+_OW_NOTE_TAIL = " Separate from the consumed Phase 3H batch and from the consumed Phase 3I CSV lookup, whose rules are unchanged."
+OW_NOTES = {
+    "PREPARED": "PREPARED: no request has been made." + _OW_NOTE_TAIL,
+    "ISSUED": ("ISSUED by the human (order 4 and its decision record): no cohort request has been sent; the earlier non-cohort "
+               "diagnostic is not part of this batch and is not a pilot observation." + _OW_NOTE_TAIL),
+    "EXECUTED": ("EXECUTED and CONSUMED: per-request and per-slot results stay outside Git; only the G2 closure status may enter Git "
+                 "(D-8), under D-G2." + _OW_NOTE_TAIL),
+}
+OW_APPROVER_RE = re.compile(r"[A-Za-z][A-Za-z .'-]{0,63}")
+OW_HEX_RE = re.compile(r"(?<![0-9A-Fa-f])[0-9A-Fa-f]{11,}(?![0-9A-Fa-f])")
+# Single-letter and ms units are case-sensitive (so "Phase 3H" is not a duration); unit words are case-insensitive.
+OW_TIME_RE = re.compile(r"\d{1,2}:\d{2}|\b\d+(?:\.\d+)?\s*(?:ms|s|h|(?i:secs?|seconds?|mins?|minutes?|hrs?|hours?))\b")
+OW_STATUS_RE = re.compile(r"(?<![0-9A-Za-z.-])[1-5][0-9]{2}(?![0-9A-Za-z])")
+OW_SLOT_PROSE_RE = re.compile(r"(?i)\bslot\s*[ab]\b")
+# Outcome, skipped-reason and listing-class vocabulary: a per-request or per-slot result, which never enters Git by default.
+OW_RESULT_WORDS = re.compile(
+    r"\b(OK_RECORDED|DNS_FAILED|CONNECT_FAILED|CONNECT_TIMEOUT|TLS_VERIFY_FAILED|INTERRUPTED|INTERNAL_ERROR|TIMEOUT|PROTOCOL_ERROR|"
+    r"TRUNCATED_BODY|HTTP_STATUS_STOP|BODY_OVER_CAP|WRONG_MEDIA_TYPE|MALFORMED_JSON|NON_OBJECT_TOP_LEVEL|ERROR_ENVELOPE|"
+    r"ID_MISMATCH|FORBIDDEN_KEY|CUMULATIVE_CAP_PRECHECK|INTERRUPTED_BEFORE_CONNECT|INTERNAL_ERROR_BEFORE_CONNECT|AFTER_STOP|"
+    r"LISTED_AS_OWN_DOI|LISTED_ONLY_AS_RELATED_DOI|RETRIEVED_DOI_NOT_LISTED|NOT_RETRIEVED)\b"
+)
+
 DESTINATION_KINDS = ("LOCAL_CACHE", "S3")
 DEFAULT_DESTINATION_KIND = "S3"
 LOCAL_CACHE_ROOT = "datasets/cache/"
@@ -3558,6 +3645,10 @@ class _Checker:
             # Phase 4G (H-CR-9): its own kind with its own coded ceilings. A batch without batch_kind keeps the api-pilot rules.
             self.check_crossref_batch(batch, path)
             return
+        if batch.get("batch_kind") == OW_BATCH_KIND:
+            # Phase 4I (D-7): its own kind, holding only the section E-C C.4 items. The api-pilot rules are not used for it.
+            self.check_orcid_works_batch(batch, path)
+            return
         for key in sorted(set(map(str, batch)) - API_BATCH_KEYS):
             if not RELEASE_KEY.search(key):
                 self.add("API_BATCH_UNKNOWN_KEY", f"{path}.{key}", "not a field of an API capture batch, so nothing validates it")
@@ -3610,6 +3701,141 @@ class _Checker:
         statements = batch.get("statements")
         if not (isinstance(statements, list) and statements and all(_nonblank(item) for item in statements)):
             self.add("MISSING_FIELD", f"{path}.statements", "needs a non-empty list of distinctness statements")
+
+    # Phase 4I (I1-DS item 6): the orcid-works-pilot batch kind. Structural only; the entry holds only section E-C C.4 items.
+
+    def check_orcid_works_batch(self, batch: dict, path: str) -> None:
+        for key in sorted(set(map(str, batch)) - OW_BATCH_KEYS):
+            self.add("ORCID_WORKS_UNKNOWN_KEY", f"{path}.{key}", "not a field of an orcid-works-pilot batch: the entry holds only the section E-C C.4 items")
+        self.reject_release_attribution(batch, path, "API_BATCH_RELEASE_ATTRIBUTION")
+        identifier = batch.get("id")
+        if not (isinstance(identifier, str) and OW_BATCH_ID_RE.match(identifier)):
+            self.add("API_BATCH_BAD_ID", f"{path}.id", "must look like orcid-works-pilot-YYYY-MM-DD-bN")
+            identifier = None
+        if batch.get("mode") != "LIVE_API":
+            self.add("API_BATCH_BAD_MODE", f"{path}.mode", "an API capture batch is LIVE_API, never BULK_EXTRACT")
+        if batch.get("source") != "orcid":
+            self.add("API_BATCH_BAD_PROVIDER", f"{path}.source", "an orcid-works-pilot batch requests ORCID only")
+        for flag in API_BATCH_FALSE_FLAGS:
+            if flag not in batch:
+                self.add("MISSING_FIELD", f"{path}.{flag}", "the distinctness label is required")
+            elif batch[flag] is not False:
+                self.add("API_BATCH_BAD_LABEL", f"{path}.{flag}", "must be false: this batch is separate from the DBLP order, bulk releases, and stage limits")
+        for name, prefix, suffix in (
+            ("order", "datasets/acquisition-orders/", ".yaml"),
+            ("policy", "datasets/sampling-policy/", ".json"),
+            ("work_order", "docs/agent-runs/", ""),
+            ("authority", "docs/agent-runs/", ""),
+            ("er_policy", "modules/entity-resolution/policy/", ".md"),
+        ):
+            reference = batch.get(name)
+            if not isinstance(reference, dict):
+                self.add("MISSING_FIELD" if name not in batch else "WRONG_TYPE", f"{path}.{name}", "needs a mapping with path and sha256")
+                continue
+            self.check_api_file_ref(reference, f"{path}.{name}", prefix, suffix=suffix)
+        er_policy = batch.get("er_policy")
+        if isinstance(er_policy, dict) and _canonical_json(er_policy) != _canonical_json(OW_ER_POLICY):
+            self.add("ORCID_WORKS_BAD_ER_POLICY", f"{path}.er_policy", "must pin orcid-works-listing-v1 by its recorded path, sha256 and label")
+        if _canonical_json(batch.get("cohort")) != _canonical_json(OW_COHORT):
+            self.add("ORCID_WORKS_BAD_COHORT", f"{path}.cohort", "must be the ratified cohort: its SHA-256, size 2 and slot order A then B, and nothing else")
+        if _canonical_json(batch.get("request")) != _canonical_json(OW_REQUEST):
+            self.add("ORCID_WORKS_BAD_REQUEST", f"{path}.request", "must be the human's selected anonymous /works route exactly")
+        if _canonical_json(batch.get("bounds")) != _canonical_json(OW_BOUNDS):
+            self.add("ORCID_WORKS_BAD_BOUNDS", f"{path}.bounds", "must repeat the 03 section 5 limits exactly")
+        wanted_cache = f"{OW_CACHE_PREFIX}{identifier}/" if identifier else None
+        if wanted_cache is None or batch.get("cache_dir") != wanted_cache or local_cache_path_problem(wanted_cache):
+            self.add("BAD_PATH", f"{path}.cache_dir", f"must be {OW_CACHE_PREFIX}<batch id>/ in the ignored local cache")
+        if batch.get("statements") != list(OW_STATEMENTS):
+            self.add("ORCID_WORKS_BAD_PROSE", f"{path}.statements", "must be exactly the fixed distinctness statements (no free prose can carry a result)")
+        state = batch.get("batch_state")
+        if state not in OW_BATCH_STATES:
+            self.add("API_BATCH_BAD_STATE", f"{path}.batch_state", f"must be one of {list(OW_BATCH_STATES)}")
+        if "note" in batch and batch.get("note") != OW_NOTES.get(state):
+            self.add("ORCID_WORKS_BAD_PROSE", f"{path}.note", "must be exactly the fixed note for the batch state (no free prose can carry a result)")
+        if state == "EXECUTED":
+            self.check_orcid_works_execution(batch, path, wanted_cache)
+        else:
+            for name in ("execution", "batch_record", "deletion"):
+                if name in batch:
+                    self.add("API_BATCH_BAD_STATE", f"{path}.{name}", f"only an EXECUTED batch has {name}")
+            if "g2_status" in batch:
+                self.add("ORCID_WORKS_BAD_G2_STATUS", f"{path}.g2_status", "only an EXECUTED batch records a G2 closure status (D-G2)")
+        self.check_orcid_works_git_surface(batch, path)
+
+    def check_orcid_works_execution(self, batch: dict, path: str, wanted_cache: Optional[str]) -> None:
+        execution = batch.get("execution")
+        if not isinstance(execution, dict):
+            self.add("API_BATCH_EXECUTION_MISSING", f"{path}.execution", "an EXECUTED batch records its date, consumed state and closure note")
+        else:
+            for key in sorted(set(map(str, execution)) - OW_EXECUTION_KEYS):
+                self.add("ORCID_WORKS_PER_REQUEST_FIELD", f"{path}.execution.{key}", "the execution record holds only the date, the consumed state and the closure note")
+            if not (isinstance(execution.get("date"), str) and DATE_RE.match(execution["date"])):
+                self.add("ORCID_WORKS_NOT_A_DATE", f"{path}.execution.date", "a date only (YYYY-MM-DD), with no time or duration")
+            if execution.get("consumed_state") != "CONSUMED":
+                self.add("API_BATCH_BAD_STATE", f"{path}.execution.consumed_state", "an EXECUTED batch is CONSUMED")
+            if execution.get("closure_note") != OW_CLOSURE_NOTE:
+                self.add("ORCID_WORKS_BAD_CLOSURE_NOTE", f"{path}.execution.closure_note", f"must read exactly: {OW_CLOSURE_NOTE}")
+        record = batch.get("batch_record")
+        if not isinstance(record, dict) or set(record) != {"path", "sha256"}:
+            self.add("MISSING_FIELD", f"{path}.batch_record", "an EXECUTED batch records only its batch-record path and sha256")
+        else:
+            # The record lives in the ignored cache: its hash is recorded and never verified from here.
+            self.check_api_file_ref(record, f"{path}.batch_record", wanted_cache or OW_CACHE_PREFIX, verify=False)
+        deletion = batch.get("deletion")
+        if deletion is not None:
+            if not isinstance(deletion, dict) or set(deletion) != OW_DELETION_KEYS:
+                self.add("ORCID_WORKS_BAD_DELETION", f"{path}.deletion", "the I6 confirmation holds only the date, the approver and the batch-record hash")
+            else:
+                if not (isinstance(deletion["date"], str) and DATE_RE.match(deletion["date"])):
+                    self.add("ORCID_WORKS_NOT_A_DATE", f"{path}.deletion.date", "a date only (YYYY-MM-DD)")
+                if not (isinstance(deletion["approver"], str) and OW_APPROVER_RE.fullmatch(deletion["approver"])):
+                    self.add("MISSING_FIELD", f"{path}.deletion.approver", "the human who approved the deletion: a name only (letters, spaces, . ' -)")
+                if not isinstance(record, dict) or deletion["batch_record_sha256"] != record.get("sha256"):
+                    self.add("ORCID_WORKS_BAD_DELETION", f"{path}.deletion.batch_record_sha256", "must equal the batch-record hash")
+        self.check_orcid_works_g2_status(batch, path)
+
+    def check_orcid_works_g2_status(self, batch: dict, path: str) -> None:
+        """EXECUTED only: the fixed-vocabulary G2 closure status (human order 6; D-G2, D-8). Structural: it grants and clears nothing."""
+        where = f"{path}.g2_status"
+        if "g2_status" not in batch:
+            self.add("ORCID_WORKS_BAD_G2_STATUS", where, "an EXECUTED batch records its G2 closure status: g2_w, g2_r and the derived g2 (D-G2)")
+            return
+        status = batch["g2_status"]
+        if not isinstance(status, dict) or set(status) != OW_G2_KEYS:
+            self.add("ORCID_WORKS_BAD_G2_STATUS", where, "must be a mapping with exactly the keys g2_w, g2_r and g2")
+            return
+        g2_w, g2_r, g2 = status["g2_w"], status["g2_r"], status["g2"]
+        valid_w = isinstance(g2_w, str) and g2_w in OW_G2_W_VALUES
+        valid_r = isinstance(g2_r, str) and g2_r in OW_G2_R_VALUES
+        if not valid_w:
+            self.add("ORCID_WORKS_BAD_G2_STATUS", f"{where}.g2_w", f"must be one of {list(OW_G2_W_VALUES)} (G2-W closes only for the observed works-summary shape)")
+        if not valid_r:
+            self.add("ORCID_WORKS_BAD_G2_STATUS", f"{where}.g2_r", "must be OPEN: this batch kind cannot close G2-R, which needs a separately authorized /record read")
+        if not (isinstance(g2, str) and g2 in set(OW_G2_DERIVED.values())):
+            self.add("ORCID_WORKS_BAD_G2_STATUS", f"{where}.g2", f"must be one of {sorted(set(OW_G2_DERIVED.values()))}")
+        elif valid_w and valid_r and g2 != OW_G2_DERIVED[(g2_w, g2_r)]:
+            self.add("ORCID_WORKS_BAD_G2_STATUS", f"{where}.g2", "is derived: PARTIALLY_CLOSED when g2_w is CLOSED_OBSERVED_SHAPE and g2_r is OPEN, OPEN when both are OPEN")
+
+    def check_orcid_works_git_surface(self, node: Any, path: str) -> None:
+        """Every string in the entry: no raw iD, no hash outside the pin fields, no per-request or per-slot result, no time."""
+        if isinstance(node, dict):
+            for key, child in node.items():
+                if NAME_KEY_RE.search(str(key)):
+                    self.add("ORCID_WORKS_NAME_FIELD", f"{path}.{key}", "no name field may enter Git")
+                self.check_orcid_works_git_surface(child, f"{path}.{key}")
+        elif isinstance(node, list):
+            for index, child in enumerate(node):
+                self.check_orcid_works_git_surface(child, f"{path}[{index}]")
+        elif isinstance(node, str):
+            if ORCID_SHAPE_RE.search(node):
+                self.add("ORCID_WORKS_RAW_ID", path, "a raw iD never enters Git")
+            pin = OW_HASH_PATHS.search(path) and SHA256_RE.fullmatch(node)
+            if OW_HEX_RE.search(node) and not pin:
+                self.add("ORCID_WORKS_HASH_NOT_ALLOWED", path, "only the file pins, the cohort hash and the batch-record hash may enter Git (no iD hash, no per-body hash)")
+            if OW_RESULT_WORDS.search(node) or OW_SLOT_PROSE_RE.search(node) or (not pin and OW_STATUS_RE.search(node)):
+                self.add("ORCID_WORKS_PER_REQUEST_FIELD", path, "a per-request outcome, HTTP status or per-slot result never enters Git unless D-8 names it")
+            if OW_TIME_RE.search(node) and not path.endswith(".url_template"):
+                self.add("ORCID_WORKS_TIME_IN_GIT", path, "dates only: no time of day or duration in Git")
 
     def check_api_file_ref(self, reference: dict, path: str, prefix: str, suffix: str = "", verify: bool = True) -> None:
         file_path, digest = reference.get("path"), reference.get("sha256")
@@ -4534,6 +4760,14 @@ class _Checker:
                     f"datasets.{source}.acquisition_readiness.declared",
                     f"declared {declared}, but the manifest facts compute {computed[source].state}",
                 )
+
+
+def _canonical_json(value: Any) -> str:
+    """A type-exact canonical form: 5 and 5.0 differ, so a bound must keep its recorded number type."""
+    try:
+        return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    except (TypeError, ValueError):
+        return f"<unserializable {type(value).__name__}>"
 
 
 def _nonblank(value: Any) -> bool:
