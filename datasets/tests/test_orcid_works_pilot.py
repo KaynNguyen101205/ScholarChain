@@ -837,26 +837,34 @@ class Execute(Guarded):
         self.assertFalse(os.path.lexists(ws.batch_dir))
         self.assertEqual([], transport.calls)
 
+    def test_the_real_entry_with_its_deletion_block_still_refuses_plan(self):
+        """I6 recorded (human order 9): the real manifest entry, with its deletion block, still makes the real --plan refuse with
+        exactly one reason, the EXECUTED or CONSUMED one. --plan is offline: it opens no socket and reads no cache file."""
+        entry = _entry(support.real_manifest())
+        self.assertEqual(entry["batch_record"]["sha256"], entry["deletion"]["batch_record_sha256"])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cap.main(["--plan"], script_path=support.SCRIPTS_DIR / "capture_orcid_works_pilot.py")
+        self.assertEqual(0, code)
+        self.assertEqual([PLAN_REFUSAL_HEADER, f"  - {EXECUTED_REASON}"], out.getvalue().splitlines()[-2:])
+        self.assertNotIn("Offline gates are clear", out.getvalue())
+
     def test_i6_post_deletion_state_still_refuses_plan_and_execute(self):
-        """I6 rehearsal (human order 6), fixture workspaces only; the real manifest and the real cache are never touched.
+        """I6 (human orders 6 and 9), fixture workspaces only; the real manifest and the real cache are never touched.
 
         After I6 the batch directory and its sibling review directory are gone, so the batch-directory gate can no longer refuse.
         The manifest entry stays EXECUTED and CONSUMED, with or without a valid deletion block, and that state alone must still
         refuse: --plan names the EXECUTED or CONSUMED reason, and --execute exits 4, creates nothing and calls no transport. The
-        validator accepts each post-deletion entry shape. Variants: deletion block absent or present; the datasets/cache/orcid/
-        parent absent or left behind empty.
+        validator accepts each post-deletion entry shape. Variants: deletion block removed, or the tracked deletion block as
+        copied; the datasets/cache/orcid/ parent absent or left behind empty.
         """
         for with_deletion in (False, True):
             for parent_left in (False, True):
                 with self.subTest(deletion=with_deletion, empty_parent=parent_left):
                     ws = fx.Workspace(tracked=True)
                     self.addCleanup(ws.close)
-                    if with_deletion:
-                        def add_deletion(doc):
-                            entry = ws.batch_entry(doc)
-                            entry["deletion"] = {"date": "2026-12-01", "approver": "human",
-                                                 "batch_record_sha256": entry["batch_record"]["sha256"]}
-                        ws.edit_manifest(add_deletion)
+                    if not with_deletion:
+                        ws.edit_manifest(lambda doc: ws.batch_entry(doc).pop("deletion"))
                     if parent_left:
                         ws.batch_dir.parent.mkdir(parents=True)
                     doc = ws.read_yaml("datasets/dataset-manifest.yaml")
@@ -1140,8 +1148,10 @@ class Validator(unittest.TestCase):
         self.assertEqual({"path", "sha256"}, set(record))
         self.assertEqual(entry["cache_dir"] + "batch-record.json", record["path"])
         self.assertRegex(record["sha256"], r"^[0-9a-f]{64}$")
-        self.assertNotIn("deletion", entry, "deletion is the later, human-approved I6 step")
-        self.assertEqual(vm.OW_BATCH_KEYS - {"deletion"}, set(entry))
+        # I6 (human order 9): the deletion block is exactly this, and its hash equals the batch-record hash.
+        self.assertEqual({"date": "2026-11-06", "approver": "human project owner", "batch_record_sha256": record["sha256"]},
+                         entry["deletion"])
+        self.assertEqual(vm.OW_BATCH_KEYS, set(entry))
         self.assertEqual(list(vm.OW_STATEMENTS), entry["statements"])
         self.assertEqual(vm.OW_COHORT, entry["cohort"])
         self.assertEqual(vm.OW_REQUEST, entry["request"])

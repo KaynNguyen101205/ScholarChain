@@ -661,7 +661,10 @@ api_capture_batches:
   # (UTC retrieval date 2026-11-06). G2 status is recorded per D-G2: G2-W closure for the observed works-summary shape
   # (n ≤ 2 retrieved records); G2-R open; G2 partially closed. Closure (human order 6,
   # docs/agent-runs/phase-04/phase-4i/15-order-6.txt) records that status in the fixed-vocabulary field g2_status.
-  # No deletion is recorded: I6 is a later, human-approved step.
+  # I6 (human order 9, docs/agent-runs/phase-04/phase-4i/19-order-9.txt): the human accepted Phase 4I within its recorded scope,
+  # which triggered the human's D-5c retention decision, and approved the I6 deletions. The raw batch directory and its private
+  # review directory were deleted on 2026-11-06 (UTC); the deletion block records that. The entry stays EXECUTED and CONSUMED,
+  # which still refuses any second run.
   # This entry holds ONLY the 07 section E-C C.4 items (06 C-4): never a per-request
   # outcome, raw iD, iD hash, name, per-body hash, time of day or per-slot figure. It makes no route READY and clears no readiness
   # blocker. Rules: datasets/schemas/manifest-schema.md section "ORCID works-pilot batches".
@@ -716,6 +719,7 @@ api_capture_batches:
       consumed_state: CONSUMED
       closure_note: "The 4I execution order was run. G2-W closes only after a successful cohort retrieval has been parsed and assessed against the required works shape and the evidence reviewed; G2-R stays open; G2 is reported as partially closed at most."
     batch_record: {path: datasets/cache/orcid/orcid-works-pilot-2026-11-05-b1/batch-record.json, sha256: db83200ebd9d6cd400399ec439c80a3e95ff1c1d81ce9c45eb22f5d8a966f0c9}
+    deletion: {date: "2026-11-06", approver: "human project owner", batch_record_sha256: db83200ebd9d6cd400399ec439c80a3e95ff1c1d81ce9c45eb22f5d8a966f0c9}
     g2_status: {g2_w: CLOSED_OBSERVED_SHAPE, g2_r: OPEN, g2: PARTIALLY_CLOSED}
 
 # Phase 3I ORCID CSV lookup (work order docs/agent-runs/phase-03/phase-3i-closure/00-work-order.txt, section 5): ONE public CSV-search GET
@@ -1622,7 +1626,7 @@ datasets:
       cadence: {status: OBSERVED_INHERITED, value: "Annual, around October, at least annually. The ORCID integration guide still lists 2025 as newest, and figshare group 8907 is where the 2026 file appeared.", evidence: {path: docs/agent-runs/phase-03/phase-3a/03-dataset-engineer-report.md, section: "ORCID, item 5", observed_at: "2026-11-01", verification: INHERITED_PHASE_3A_NOT_REVERIFIED_IN_3B}}
     observed_downloaded_size:
       status: PENDING_ACQUISITION
-      next_step: "Record bytes transferred and retained after an approved route. No ORCID bulk artifact has been downloaded or stored: the Phase 3H batch made no ORCID request; the single Phase 3I public CSV lookup (orcid_csv_lookups) has run once and is EXECUTED and CONSUMED, and its 63 response bytes are a repository sample under real_samples, not a bulk artifact; and the Phase 4I works pilot, api_capture_batches entry orcid-works-pilot-2026-11-05-b1 (EXECUTED and CONSUMED), is retained privately in the git-ignored cache under D-5c, is not a bulk artifact, and has no real sample registered."
+      next_step: "Record bytes transferred and retained after an approved route. No ORCID bulk artifact has been downloaded or stored: the Phase 3H batch made no ORCID request; the single Phase 3I public CSV lookup (orcid_csv_lookups) has run once and is EXECUTED and CONSUMED, and its 63 response bytes are a repository sample under real_samples, not a bulk artifact; and the Phase 4I works pilot, api_capture_batches entry orcid-works-pilot-2026-11-05-b1 (EXECUTED and CONSUMED), was retained privately in the git-ignored cache under the human's D-5c decision until I6: after the human accepted Phase 4I, its raw batch directory and private review directory were deleted on 2026-11-06 (UTC) (human order 9). It is not a bulk artifact, has no real sample registered, and stays EXECUTED and CONSUMED, which still refuses any second run."
     integrity:
       published_source_metadata:
         - {artifact: summaries, kind: MD5, value: a55a16fe0b292bda03cc6016546c8984, status: OBSERVED_INHERITED, evidence: {path: docs/agent-runs/phase-03/phase-3a/03-dataset-engineer-report.md, section: "ORCID 2026 MD5 values", observed_at: "2026-11-01", verification: INHERITED_PHASE_3A_NOT_REVERIFIED_IN_3B}}
