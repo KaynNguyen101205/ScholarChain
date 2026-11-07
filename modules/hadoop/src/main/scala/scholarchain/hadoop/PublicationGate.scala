@@ -8,6 +8,7 @@ import org.apache.hadoop.fs.{FileSystem, LocalFileSystem, Path}
 
 import scholarchain.domain.{Enc, IdHash, RunId, WireJson, WireValue}
 import scholarchain.domain.SourceType
+import scholarchain.domain.{GraphExportCanonical, GraphExportFile, GraphExportManifest}
 
 // Publication semantics, design section 7. A failed run may leave temporary or partial physical
 // files. Nothing here deletes them, and nothing claims they are absent. A reader decides what to
@@ -63,6 +64,67 @@ enum PublicationRefusal(val wire: String) {
     * completion.
     */
   case OutcomeNotSucceeded extends PublicationRefusal("OUTCOME_NOT_SUCCEEDED")
+
+  // ---- Phase 4J additions (additive only; the cases above are unchanged) -----------------------
+
+  /** Output of J09 `GraphCandidateExportJob` asked for through `open`. A graph export is read only
+    * through `openGraphExport`.
+    */
+  case GraphExportGateRequired extends PublicationRefusal("GRAPH_EXPORT_GATE_REQUIRED")
+
+  /** J09's opener: `run-completion.json` or `run-outcome.json` differs, on re-read, from the text
+    * the first gate step hashed, or a J07 or J08 completion is not the one the run completion names
+    * (19 S-7 items 1, 2, 3 and 5).
+    */
+  case UpstreamChangedDuringGate extends PublicationRefusal("UPSTREAM_CHANGED_DURING_GATE")
+
+  /** J09's opener: J07's inputs are not J01's published `works`, or J08's inputs are not J07's
+    * published `teams`.
+    */
+  case ChainMismatch extends PublicationRefusal("CHAIN_MISMATCH")
+
+  /** J09's opener: the upstream `run-manifest.json` is absent. */
+  case MissingRunManifest extends PublicationRefusal("MISSING_RUN_MANIFEST")
+
+  /** J09's opener: `run-manifest.json` is not a strict `run-manifest-v1` record for this run and
+    * snapshot.
+    */
+  case RunManifestMismatch extends PublicationRefusal("RUN_MANIFEST_MISMATCH")
+
+  /** J09's opener: the run manifest's evidence class differs from the outcome's. */
+  case EvidenceClassMismatch extends PublicationRefusal("EVIDENCE_CLASS_MISMATCH")
+
+  /** J09's opener: the run manifest's `policyVersion` is not an accepted DBLP label. */
+  case UnsupportedUpstreamPolicy extends PublicationRefusal("UNSUPPORTED_UPSTREAM_POLICY")
+
+  /** `openGraphExport` G1: no `graph-export-manifest.json` at its final name. */
+  case NotPublished extends PublicationRefusal("NOT_PUBLISHED")
+
+  /** `openGraphExport` G2: the final manifest has a staged or revoked sibling. */
+  case AmbiguousCompletion extends PublicationRefusal("AMBIGUOUS_COMPLETION")
+
+  /** `openGraphExport` G3: the manifest does not parse, decode or validate. */
+  case ExportManifestMalformed extends PublicationRefusal("EXPORT_MANIFEST_MALFORMED")
+
+  /** `openGraphExport` G4: the run outcome is absent, not strict, or not a committed success. */
+  case ExportNotCommitted extends PublicationRefusal("EXPORT_NOT_COMMITTED")
+
+  /** `openGraphExport` G5: the manifest is not the one the outcome names, or names another run or
+    * snapshot.
+    */
+  case ExportManifestMismatch extends PublicationRefusal("EXPORT_MANIFEST_MISMATCH")
+
+  /** `openGraphExport` G6: the listed file sizes sum above 64 MiB, or overflow. */
+  case ExportLimitExceeded extends PublicationRefusal("EXPORT_LIMIT_EXCEEDED")
+
+  /** `openGraphExport` G8: a listed file is absent, or differs in size or SHA-256. */
+  case ExportFileMismatch extends PublicationRefusal("EXPORT_FILE_MISMATCH")
+
+  /** `openGraphExport` G9: a partition's LF count differs from its listed row count. */
+  case ExportCountMismatch extends PublicationRefusal("EXPORT_COUNT_MISMATCH")
+
+  /** `openGraphExport` G10: a table's recomputed masked digest differs from the listed one. */
+  case ExportDigestMismatch extends PublicationRefusal("EXPORT_DIGEST_MISMATCH")
 }
 
 final case class PublicationRefused(reason: PublicationRefusal, detail: String)
@@ -543,6 +605,11 @@ object PublicationGate {
       )
     else if (job == SourceJobNames.Normalize)
       refuse(PublicationRefusal.SourceGateRequired, "read a source run through openSource")
+    else if (job == GraphExportJobNames.Export)
+      refuse(
+        PublicationRefusal.GraphExportGateRequired,
+        "read a graph export through openGraphExport"
+      )
     else if (job != JobNames.Pairs) openJob(fileSystem, output, job, runId, snapshot)
     else {
       // A directory path built from a URI may end in '/', and then its last name is empty.
@@ -863,7 +930,8 @@ object PublicationGate {
   /** [[openDblpExtractEvidence]] with the outcome's evidence class checked against `accepted`
     * instead of the pinned `UpstreamRoles.evidenceClasses(DBLP_EXTRACT)` (`06` A-1). Every other
     * rule is the same, in the same order. Called only by [[openIdentifierUpstream]], with
-    * `UpstreamRoles.identifierEvidenceClasses(DBLP_EXTRACT)`; the candidate run and
+    * `UpstreamRoles.identifierEvidenceClasses(DBLP_EXTRACT)`, and (Phase 4J) by J09's opener
+    * [[openDblpRunForExport]], with `GraphExportUpstream.EvidenceClasses`; the candidate run and
     * [[openDblpExtract]] keep the pinned set.
     */
   private[hadoop] def openDblpExtractEvidenceAccepting(
@@ -1145,4 +1213,471 @@ object PublicationGate {
         ).map(_ => published)
       }
     }
+
+  // ---- Phase 4J additions (additive only; the functions above are unchanged) --------------------
+
+  /** The J07 or J08 job-completion inputs that one named output of a predecessor gives, exactly as
+    * the DBLP driver writes them: `<job>/<path below the output>`, with the listed size and hash.
+    */
+  private def chainInputs(
+      predecessor: PublishedOutput,
+      job: String,
+      output: NamedOutput
+  ): Vector[InputDigest] =
+    predecessor.completion.files
+      .filter(_.path.startsWith(output.directory + "/"))
+      .map(file => InputDigest(job + "/" + file.path, file.bytes, file.sha256))
+
+  /** Reads a control file again and requires the hash the first gate step recorded. */
+  private def reread(fs: FileSystem, file: Path, expected: String, name: String): Gate[String] =
+    if (!fs.exists(file))
+      refuse(PublicationRefusal.UpstreamChangedDuringGate, name + " is gone on re-read")
+    else {
+      val text = PublicationIo.readText(fs, file)
+      if (IdHash.textHash(text) == expected) Right(text)
+      else
+        refuse(
+          PublicationRefusal.UpstreamChangedDuringGate,
+          name + " differs on re-read from the text the gate hashed"
+        )
+    }
+
+  /** J09's opener of its one DBLP upstream (12 section 2.2, 16 C-3, 19 S-7). `private[hadoop]`:
+    * only `GraphExportPipeline` calls it, at U1, U2 and U3. Each step runs only if every earlier
+    * one passed, and the first failure is the only reason:
+    *   1. [[openDblpExtractEvidenceAccepting]] with `GraphExportUpstream.EvidenceClasses`,
+    *      unchanged: MISSING_RUN_COMPLETION, MALFORMED_RUN_COMPLETION, WRONG_RUN_ID,
+    *      WRONG_SNAPSHOT, COMPLETION_MISMATCH, the J01 `openJob` reasons, then
+    *      OUTCOME_NOT_SUCCEEDED (outcome or class);
+    *   1. `run-completion.json` again: absent, or a hash other than the one step 1 recorded,
+    *      UPSTREAM_CHANGED_DURING_GATE;
+    *   1. J07: every `openJob` rule, then its `completionSha256` against the completion's digest
+    *      (UPSTREAM_CHANGED_DURING_GATE); then J08 the same way. This re-verifies the J07 and J08
+    *      files, which step 1 does not;
+    *   1. CHAIN_MISMATCH: J07's inputs are J01's published `works`, and J08's inputs J07's
+    *      published `teams`;
+    *   1. `run-outcome.json` again: absent, or a hash other than step 1's,
+    *      UPSTREAM_CHANGED_DURING_GATE;
+    *   1. OUTCOME_NOT_SUCCEEDED: `jobs[]` holds exactly J01, J07 and J08, each SUCCEEDED, with
+    *      count-valued counters;
+    *   1. MISSING_RUN_MANIFEST, then RUN_MANIFEST_MISMATCH (not strict `run-manifest-v1`, or
+    *      another run or snapshot), then EVIDENCE_CLASS_MISMATCH (its class is not the outcome's),
+    *      then UNSUPPORTED_UPSTREAM_POLICY (its `policyVersion` is not in
+    *      `DblpFieldAssembly.AcceptedPolicyVersions`).
+    */
+  private[hadoop] def openDblpRunForExport(
+      fileSystem: FileSystem,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String
+  ): Gate[GraphExportUpstreamEvidence] =
+    openDblpExtractEvidenceAccepting(
+      fileSystem,
+      runDir,
+      runId,
+      snapshot,
+      GraphExportUpstream.EvidenceClasses
+    ).flatMap { evidence =>
+      guarded {
+        val fs = PublicationIo.raw(fileSystem)
+        val changed = PublicationRefusal.UpstreamChangedDuringGate
+        val manifestFile = new Path(runDir, DblpPipeline.RunManifestFile)
+        val three = Set(JobNames.Extract, JobNames.Team, JobNames.Pairs)
+        for {
+          completionText <- reread(
+            fs,
+            new Path(runDir, PublicationLayout.RunCompletionFile),
+            evidence.runCompletionSha256,
+            PublicationLayout.RunCompletionFile
+          )
+          // Defensive only: `reread` returned a text with the hash of the one step 1 parsed, so
+          // this parse cannot fail without a SHA-256 collision, and no test reaches it.
+          completion <- RunCompletionCodec
+            .parse(completionText)
+            .toRight(PublicationRefused(changed, "run-completion.json no longer reads strictly"))
+          digests = completion.jobs.toMap
+          teams <- openJob(
+            fs,
+            PublicationLayout.outputOf(runDir, JobNames.Team),
+            JobNames.Team,
+            runId,
+            snapshot
+          )
+          _ <- check(digests.get(JobNames.Team).contains(teams.completionSha256), changed, "J07")
+          pairs <- openJob(
+            fs,
+            PublicationLayout.outputOf(runDir, JobNames.Pairs),
+            JobNames.Pairs,
+            runId,
+            snapshot
+          )
+          _ <- check(digests.get(JobNames.Pairs).contains(pairs.completionSha256), changed, "J08")
+          _ <- check(
+            teams.completion.inputs == chainInputs(
+              evidence.output,
+              JobNames.Extract,
+              ExtractOutputs.Works
+            ),
+            PublicationRefusal.ChainMismatch,
+            "J07's inputs are not J01's published works"
+          )
+          _ <- check(
+            pairs.completion.inputs == chainInputs(teams, JobNames.Team, TeamOutputs.Teams),
+            PublicationRefusal.ChainMismatch,
+            "J08's inputs are not J07's published teams"
+          )
+          outcomeText <- reread(
+            fs,
+            new Path(runDir, DblpPipeline.RunOutcomeFile),
+            evidence.runOutcomeSha256,
+            DblpPipeline.RunOutcomeFile
+          )
+          facts <- DblpOutcomeFacts
+            .read(outcomeText)
+            .filter(f =>
+              f.jobs.size == 3 && f.jobs.map(_.job).toSet == three &&
+                f.jobs.forall(_.finalState == RunOutcome.Succeeded.wire)
+            )
+            .toRight(
+              PublicationRefused(
+                PublicationRefusal.OutcomeNotSucceeded,
+                "the run outcome's jobs are not exactly J01, J07 and J08, each SUCCEEDED"
+              )
+            )
+          _ <- check(
+            fs.exists(manifestFile),
+            PublicationRefusal.MissingRunManifest,
+            DblpPipeline.RunManifestFile + " is missing"
+          )
+          manifestText = PublicationIo.readText(fs, manifestFile)
+          read <- DblpRunManifestReader
+            .read(manifestText, runId, snapshot)
+            .toRight(
+              PublicationRefused(
+                PublicationRefusal.RunManifestMismatch,
+                "not a strict run-manifest-v1 record for this run and snapshot"
+              )
+            )
+          _ <- check(
+            read._1 == evidence.evidenceClass,
+            PublicationRefusal.EvidenceClassMismatch,
+            "the run manifest's evidence class is not the outcome's"
+          )
+          _ <- check(
+            DblpFieldAssembly.AcceptedPolicyVersions.contains(read._2),
+            PublicationRefusal.UnsupportedUpstreamPolicy,
+            "the run manifest's policyVersion is not an accepted DBLP label"
+          )
+        } yield GraphExportUpstreamEvidence(
+          evidence,
+          teams,
+          pairs,
+          completion,
+          facts,
+          IdHash.textHash(manifestText),
+          read._2
+        )
+      }
+    }
+
+  /** The manifest bytes `openGraphExport` read at G3, their SHA-256 and the decoded manifest. */
+  private final case class ExportManifestRead(sha256: String, manifest: GraphExportManifest)
+
+  /** One listed file as G8 read it: its LF-terminated lines (None for a line that is not UTF-8) and
+    * whether bytes follow its last LF.
+    */
+  private final case class ListedRead(
+      entry: GraphExportFile,
+      lines: Vector[Option[String]],
+      trailing: Boolean
+  )
+
+  // Reads 64 KiB chunks until the end of the file or until more than `cap` bytes are held, so the
+  // result holds at most `cap` + 65,536 bytes. A caller compares its length with the listed size.
+  private def readBytes(fs: FileSystem, path: Path, cap: Long): Array[Byte] = {
+    val stream = fs.open(path)
+    try {
+      val out = new java.io.ByteArrayOutputStream
+      val buffer = new Array[Byte](64 * 1024)
+      var total = 0L
+      var n = stream.read(buffer)
+      while (n >= 0 && total <= cap) {
+        out.write(buffer, 0, n)
+        total += n.toLong
+        if (total <= cap) n = stream.read(buffer)
+      }
+      out.toByteArray
+    } finally stream.close()
+  }
+
+  private def strictUtf8(bytes: Array[Byte], from: Int, until: Int): Option[String] =
+    try
+      Some(
+        StandardCharsets.UTF_8
+          .newDecoder()
+          .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+          .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+          .decode(java.nio.ByteBuffer.wrap(bytes, from, until - from))
+          .toString
+      )
+    catch { case _: java.nio.charset.CharacterCodingException => None }
+
+  private def sha256Of(bytes: Array[Byte]): String = "sha256:" + IdHash.hex(IdHash.sha256(bytes))
+
+  // G1 to G3.
+  private def exportManifest(fs: FileSystem, runDir: Path): Gate[ExportManifestRead] = {
+    val root = GraphExportLayout.exportRoot(runDir)
+    val manifest = new Path(root, GraphExportLayout.ManifestFile)
+    if (!fs.exists(manifest))
+      refuse(PublicationRefusal.NotPublished, "no graph-export-manifest.json at its final name")
+    else if (
+      fs.exists(new Path(root, GraphExportLayout.StagedManifestFile)) ||
+      fs.exists(new Path(root, GraphExportLayout.RevokedManifestFile))
+    )
+      refuse(
+        PublicationRefusal.AmbiguousCompletion,
+        "the final manifest has a staged or revoked sibling"
+      )
+    else {
+      val bytes = readBytes(fs, manifest, Long.MaxValue - 1L)
+      strictUtf8(bytes, 0, bytes.length).flatMap(t => GraphExportManifest.read(t).toOption) match {
+        case None =>
+          refuse(
+            PublicationRefusal.ExportManifestMalformed,
+            "graph-export-manifest.json does not parse, decode and validate"
+          )
+        case Some(decoded) => Right(ExportManifestRead(sha256Of(bytes), decoded))
+      }
+    }
+  }
+
+  // G4: the manifest SHA-256 the committed outcome names.
+  private def exportOutcome(
+      fs: FileSystem,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String
+  ): Gate[String] = {
+    val file = new Path(runDir, DblpPipeline.RunOutcomeFile)
+    if (!fs.exists(file))
+      refuse(PublicationRefusal.ExportNotCommitted, "run-outcome.json is missing")
+    else
+      GraphExportRunOutcomeCodec
+        .readCommitted(PublicationIo.readText(fs, file), runId, snapshot)
+        .left
+        .map(problem => PublicationRefused(PublicationRefusal.ExportNotCommitted, problem))
+  }
+
+  // G7: the 14 B-7 (a) allow-list, by listing names only, in name order.
+  private def exportAllowList(fs: FileSystem, root: Path, m: GraphExportManifest): Gate[Unit] = {
+    def crc(name: String): String = "." + name + ".crc"
+    def unlisted(at: String): Gate[Unit] = refuse(PublicationRefusal.UnlistedFile, at)
+    def sorted(dir: Path) = fs.listStatus(dir).toVector.sortBy(_.getPath.getName)
+    val files = m.run.files
+    val tables: Map[String, Vector[GraphExportFile]] = files.groupBy(_.table.wire)
+    val rootFiles = Set(
+      GraphExportLayout.ManifestFile,
+      PublicationLayout.JobCompletionFile,
+      PublicationLayout.SuccessMarker
+    )
+    val rootAllowed = rootFiles ++ rootFiles.map(crc)
+    def partitions(table: String): Map[String, Vector[GraphExportFile]] =
+      tables(table).groupBy(f => f.path.split("/", -1)(1))
+    def checkPartition(table: String, dir: String, at: Path): Gate[Unit] = {
+      val names = partitions(table)(dir).map(_.path.split("/", -1)(2)).toSet
+      sorted(at).iterator
+        .map { status =>
+          val name = status.getPath.getName
+          if (names(name) || names.exists(n => crc(n) == name)) Right(())
+          else unlisted(table + "/" + dir + "/" + name)
+        }
+        .collectFirst { case Left(r) => r }
+        .fold[Gate[Unit]](Right(()))(Left(_))
+    }
+    def checkTable(table: String, at: Path): Gate[Unit] =
+      sorted(at).iterator
+        .map { status =>
+          val name = status.getPath.getName
+          if (status.isDirectory && partitions(table).contains(name))
+            checkPartition(table, name, status.getPath)
+          else unlisted(table + "/" + name)
+        }
+        .collectFirst { case Left(r) => r }
+        .fold[Gate[Unit]](Right(()))(Left(_))
+    sorted(root).iterator
+      .map { status =>
+        val name = status.getPath.getName
+        if (tables.contains(name))
+          if (status.isDirectory) checkTable(name, status.getPath) else unlisted(name)
+        else if (rootAllowed(name)) Right(())
+        else unlisted(name)
+      }
+      .collectFirst { case Left(r) => r }
+      .fold[Gate[Unit]](Right(()))(Left(_))
+  }
+
+  // G8: one capped streaming read per listed file, in manifest order.
+  private def exportRead(
+      fs: FileSystem,
+      root: Path,
+      m: GraphExportManifest
+  ): Gate[Vector[ListedRead]] =
+    m.run.files.foldLeft[Gate[Vector[ListedRead]]](Right(Vector.empty)) { (earlier, f) =>
+      earlier.flatMap { done =>
+        val path = new Path(root, f.path)
+        val mismatch = PublicationRefusal.ExportFileMismatch
+        if (!fs.exists(path) || !fs.getFileStatus(path).isFile)
+          refuse(mismatch, f.path + " is absent")
+        else if (fs.getFileStatus(path).getLen != f.bytes)
+          refuse(mismatch, f.path + " differs in size from its listing")
+        else {
+          val bytes = readBytes(fs, path, f.bytes)
+          if (bytes.length.toLong != f.bytes || sha256Of(bytes) != f.sha256)
+            refuse(mismatch, f.path + " differs in bytes or SHA-256 from its listing")
+          else {
+            val lines = Vector.newBuilder[Option[String]]
+            var start = 0
+            var i = 0
+            while (i < bytes.length) {
+              if (bytes(i) == '\n'.toByte) {
+                lines += strictUtf8(bytes, start, i)
+                start = i + 1
+              }
+              i += 1
+            }
+            Right(done :+ ListedRead(f, lines.result(), start < bytes.length))
+          }
+        }
+      }
+    }
+
+  // G9: tables in manifest order, partitions ascending.
+  private def exportCounts(m: GraphExportManifest, read: Vector[ListedRead]): Gate[Unit] =
+    m.content.tables.iterator
+      .flatMap(t => t.partitions.iterator.map(p => (t, p)))
+      .map { case (t, p) =>
+        val of = read.filter(r => r.entry.table == t.name && r.entry.partitionValue == p.value)
+        val lines = of.map(_.lines.size.toLong).sum
+        check(
+          !of.exists(_.trailing) && lines == p.rowCount,
+          PublicationRefusal.ExportCountMismatch,
+          t.name.wire + "/year=" + p.value + " holds " + lines + " LF-terminated lines" +
+            (if (of.exists(_.trailing)) " and bytes after its last LF" else "") + ", listed " +
+            p.rowCount
+        )
+      }
+      .collectFirst { case Left(r) => r }
+      .fold[Gate[Unit]](Right(()))(Left(_))
+
+  // G10: each table's masked digest, recomputed from the G8 lines.
+  private def exportDigests(m: GraphExportManifest, read: Vector[ListedRead]): Gate[Unit] =
+    m.content.tables.iterator
+      .map { t =>
+        val lines = read.filter(_.entry.table == t.name).flatMap(_.lines)
+        val digest =
+          if (lines.exists(_.isEmpty)) None
+          else GraphExportCanonical.digest(t.name, lines.flatten).toOption
+        check(
+          digest.contains(t.maskedDigest),
+          PublicationRefusal.ExportDigestMismatch,
+          t.name.wire + ": the recomputed masked digest is not the listed one"
+        )
+      }
+      .collectFirst { case Left(r) => r }
+      .fold[Gate[Unit]](Right(()))(Left(_))
+
+  // G5 to G10, given the manifest SHA-256 the run committed to.
+  private def exportBody(
+      fs: FileSystem,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String,
+      read: ExportManifestRead,
+      expectedSha256: String
+  ): Gate[GraphExportPublished] = {
+    val root = GraphExportLayout.exportRoot(runDir)
+    val m = read.manifest
+    for {
+      _ <- check(
+        read.sha256 == expectedSha256,
+        PublicationRefusal.ExportManifestMismatch,
+        "the manifest is not the one the run outcome names"
+      )
+      _ <- check(
+        m.run.exportRunId.value == runId.value && m.content.snapshot == snapshot,
+        PublicationRefusal.ExportManifestMismatch,
+        "the manifest names another run or snapshot"
+      )
+      _ <- check(
+        GraphExportLimits.withinLimit(
+          m.run.files.map(_.bytes),
+          GraphExportLimits.MaxListedExportBytes
+        ),
+        PublicationRefusal.ExportLimitExceeded,
+        "the listed files sum above " + GraphExportLimits.MaxListedExportBytes + " bytes"
+      )
+      _ <- exportAllowList(fs, root, m)
+      listed <- exportRead(fs, root, m)
+      _ <- exportCounts(m, listed)
+      _ <- exportDigests(m, listed)
+    } yield new GraphExportPublished(root, m, read.sha256)
+  }
+
+  /** The public J09 gate (12 section 6.2, 16 C-1, 19 S-1). It is the one way a Hadoop-side consumer
+    * reads a graph export. Each step runs only if every earlier step passed, and the first failure
+    * is the only code; an I/O exception no step maps is READ_FAILED:
+    *   - G1 NOT_PUBLISHED: no `graph-export-manifest.json` in the export root, whatever siblings
+    *     exist, also when the root or `runDir` is absent;
+    *   - G2 AMBIGUOUS_COMPLETION: `_graph-export-manifest.json.tmp` or `.revoked` beside it;
+    *   - G3 EXPORT_MANIFEST_MALFORMED: the manifest, read once, does not parse, decode and validate
+    *     (decoding includes the validator);
+    *   - G4 EXPORT_NOT_COMMITTED: `run-outcome.json` is absent, not strict
+    *     `graph-export-run-outcome-v1`, names another run or snapshot, or is not SUCCEEDED with
+    *     exit 0 and `exportRunCompletion` COMMITTED;
+    *   - G5 EXPORT_MANIFEST_MISMATCH: the SHA-256 of the G3 bytes is not the outcome's
+    *     `exportManifestSha256`, or the manifest names another run or snapshot;
+    *   - G6 EXPORT_LIMIT_EXCEEDED: the listed `files[].bytes` sum, with `Math.addExact`, is above
+    *     67,108,864 or overflows; exactly 67,108,864 is accepted; no listed file is opened before;
+    *   - G7 UNLISTED_FILE: a name outside the 14 B-7 (a) allow-list, by listing names only;
+    *   - G8 EXPORT_FILE_MISMATCH: in manifest order, a listed file is absent or differs in size, or
+    *     its one read differs in byte count or SHA-256. The read is in 64 KiB chunks and stops at
+    *     the end of the file or after the first chunk that takes it past `bytes`, so it holds at
+    *     most `bytes` + 65,536 bytes; any count other than `bytes` is a mismatch;
+    *   - G9 EXPORT_COUNT_MISMATCH: in manifest order, partitions ascending, a partition's LF count
+    *     is not its `rowCount`, or bytes follow a file's last LF;
+    *   - G10 EXPORT_DIGEST_MISMATCH: in manifest order, `GraphExportCanonical` over a table's G8
+    *     lines is Left or not its `maskedDigest`.
+    *
+    * It sorts each table's masked lines in memory, within the G6 bound (H-C (5), R-4J-A-1). It does
+    * not re-check the upstream after the export's success (H-C (2)).
+    */
+  def openGraphExport(
+      fileSystem: FileSystem,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String
+  ): Gate[GraphExportPublished] = guarded {
+    val fs = PublicationIo.raw(fileSystem)
+    for {
+      read <- exportManifest(fs, runDir)
+      sha <- exportOutcome(fs, runDir, runId, snapshot)
+      published <- exportBody(fs, runDir, runId, snapshot, read, sha)
+    } yield published
+  }
+
+  /** The in-run J09 check, used only by the driver after its commit, before its outcome exists:
+    * [[openGraphExport]] with G4 replaced by the manifest SHA-256 the driver staged.
+    */
+  private[hadoop] def openGraphExportInRun(
+      fileSystem: FileSystem,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String,
+      expectedManifestSha256: String
+  ): Gate[GraphExportPublished] = guarded {
+    val fs = PublicationIo.raw(fileSystem)
+    exportManifest(fs, runDir).flatMap(read =>
+      exportBody(fs, runDir, runId, snapshot, read, expectedManifestSha256)
+    )
+  }
 }

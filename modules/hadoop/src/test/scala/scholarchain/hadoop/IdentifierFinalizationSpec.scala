@@ -2,13 +2,10 @@ package scholarchain.hadoop
 
 import java.nio.file.{Files, Path}
 
-import scala.jdk.CollectionConverters.*
-import scala.util.Using
-
 import org.scalatest.funsuite.AnyFunSuite
 
 import DblpTestSupport.utf8
-import PipelineTestSupport.regularFiles
+import PipelineTestSupport.{settledRun, Settle}
 import IdentifierTestSupport.*
 
 // The identifier run's finalization (04 §5), re-proved and not assumed from DBLP or J02: I-G1 (a
@@ -30,24 +27,14 @@ class IdentifierFinalizationSpec extends AnyFunSuite {
 
   private def upstreams = Vector(upstream(dblp), upstream(openAlex))
 
-  private def walk(root: Path): Long =
-    Using.resource(Files.walk(root)) {
-      _.iterator.asScala.filter(Files.isRegularFile(_)).map(Files.size(_)).sum
-    }
+  // The run directory's total after the run, once no cleanup target is left (4J-0, E2).
+  private def walk(runDir: Path): Long = settledRun(runDir).walk.regularFileBytes
 
-  private def settled(runDir: Path): Long = {
-    val scratch = runDir.resolve(LocalJobConfig.ScratchDirName)
-    val until = System.nanoTime + 120L * 1000000000L
-    var result = -1L
-    while (result < 0L && System.nanoTime < until)
-      if (regularFiles(scratch).isEmpty) {
-        val first = walk(runDir)
-        val second = walk(runDir)
-        if (first == second && regularFiles(scratch).isEmpty) result = second
-      }
-    if (result < 0L) throw new IllegalStateException("the run directory did not settle")
-    result
-  }
+  // The run directory's total once Hadoop's own cleanup is over: the scratch holds no file before
+  // and after two equal walks. The walks are tolerant (4J-0, E1), and a walk that meets a vanish
+  // fails its attempt.
+  private def settled(runDir: Path): Long =
+    settledRun(runDir, Settle.ScratchEmpty).walk.regularFileBytes
 
   private val limit = 4L * 1024 * 1024
 

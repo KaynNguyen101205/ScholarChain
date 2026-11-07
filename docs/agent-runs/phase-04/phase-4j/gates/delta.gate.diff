@@ -1,0 +1,1373 @@
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateFinalizationSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateFinalizationSpec.scala
+index 4d42b07..efa2bc9 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateFinalizationSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateFinalizationSpec.scala
+@@ -2,15 +2,12 @@ package scholarchain.hadoop
+ 
+ import java.nio.file.{Files, Path}
+ 
+-import scala.jdk.CollectionConverters.*
+-import scala.util.Using
+-
+ import org.scalatest.funsuite.AnyFunSuite
+ 
+ import scholarchain.domain.SourceSubjectKind
+ 
+ import DblpTestSupport.utf8
+-import PipelineTestSupport.regularFiles
++import PipelineTestSupport.{settledRun, Settle}
+ import CandidateTestSupport.*
+ 
+ // The candidate run's finalization (12 §5.4), re-proved and not assumed from 4D: C-G1 (a success
+@@ -22,24 +19,14 @@ class CandidateFinalizationSpec extends AnyFunSuite {
+ 
+   private val open = Blocking(1000, 1000, 100)
+ 
+-  private def walk(root: Path): Long =
+-    Using.resource(Files.walk(root)) {
+-      _.iterator.asScala.filter(Files.isRegularFile(_)).map(Files.size(_)).sum
+-    }
++  // The run directory's total after the run, once no cleanup target is left (4J-0, E2).
++  private def walk(runDir: Path): Long = settledRun(runDir).walk.regularFileBytes
+ 
+-  private def settled(runDir: Path): Long = {
+-    val scratch = runDir.resolve(LocalJobConfig.ScratchDirName)
+-    val until = System.nanoTime + 120L * 1000000000L
+-    var result = -1L
+-    while (result < 0L && System.nanoTime < until)
+-      if (regularFiles(scratch).isEmpty) {
+-        val first = walk(runDir)
+-        val second = walk(runDir)
+-        if (first == second && regularFiles(scratch).isEmpty) result = second
+-      }
+-    if (result < 0L) throw new IllegalStateException("the run directory did not settle")
+-    result
+-  }
++  // The run directory's total once Hadoop's own cleanup is over: the scratch holds no file before
++  // and after two equal walks. The walks are tolerant (4J-0, E1), and a walk that meets a vanish
++  // fails its attempt.
++  private def settled(runDir: Path): Long =
++    settledRun(runDir, Settle.ScratchEmpty).walk.regularFileBytes
+ 
+   private val limit = 16L * 1024 * 1024
+ 
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/CrossrefDownstreamRefusalSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/CrossrefDownstreamRefusalSpec.scala
+index c5c1d68..1391f4b 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/CrossrefDownstreamRefusalSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/CrossrefDownstreamRefusalSpec.scala
+@@ -38,12 +38,17 @@ class CrossrefDownstreamRefusalSpec extends AnyFunSuite {
+   private def asUpstream(r: SourceRunResult, dir: Path = null): UpstreamRun =
+     UpstreamRun(UpstreamRole.SourceNormalize, if (dir == null) r.runDir else dir, r.runId, snapshot)
+ 
+-  /** Every file below a run directory with its SHA-256, to show it was not changed. */
+-  private def digest(dir: Path): Vector[(String, String)] =
++  /** Every file below a run directory with its SHA-256, to show it was not changed. Each digest
++    * first waits until the run's local-runner cleanup is over (4J-0, E5). `dir` is always a run
++    * directory a pipeline ran in, never a copy.
++    */
++  private def digest(dir: Path): Vector[(String, String)] = {
++    PipelineTestSupport.settledRun(dir)
+     PipelineTestSupport
+       .regularFiles(dir)
+       .map(f => dir.relativize(f).toString -> IdHash.hex(IdHash.sha256(Files.readAllBytes(f))))
+       .sortBy(_._1)
++  }
+ 
+   private def assertJ03Refused(r: IdentifierRunResult): Unit = {
+     assertResult(RunOutcome.Refused, r.detail)(r.outcome)
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/CrossrefTestSupport.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/CrossrefTestSupport.scala
+index ea01e3c..0fbb31c 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/CrossrefTestSupport.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/CrossrefTestSupport.scala
+@@ -199,12 +199,16 @@ object CrossrefTestSupport {
+       .flatMap { case (g, cs) => cs.map { case (n, v) => (g, n) -> v } }
+       .toMap
+ 
+-  /** Every byte under the run directory, as text, for a sentinel search. */
+-  def allRunText(r: SourceRunResult): String =
++  /** Every byte under the run directory, as text, for a sentinel search. It first waits until the
++    * run's local-runner cleanup is over (4J-0, E6).
++    */
++  def allRunText(r: SourceRunResult): String = {
++    PipelineTestSupport.settledRun(r.runDir)
+     PipelineTestSupport
+       .regularFiles(r.runDir)
+       .map(f => new String(Files.readAllBytes(f), StandardCharsets.UTF_8))
+       .mkString("\n")
++  }
+ 
+   def field(line: String, name: String): Option[WireValue] =
+     WireJson.parse(line).toOption.flatMap {
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/FinalizationProtocolSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/FinalizationProtocolSpec.scala
+index 4bd6ed5..458cf41 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/FinalizationProtocolSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/FinalizationProtocolSpec.scala
+@@ -3,9 +3,6 @@ package scholarchain.hadoop
+ import java.nio.charset.StandardCharsets
+ import java.nio.file.{Files, Path}
+ 
+-import scala.jdk.CollectionConverters.*
+-import scala.util.Using
+-
+ import org.apache.hadoop.mapreduce.Job
+ import org.scalatest.funsuite.AnyFunSuite
+ 
+@@ -17,29 +14,16 @@ import PipelineTestSupport.*
+ // Hadoop scratch holds no file and two walks agree, so the arithmetic holds without a race.
+ class FinalizationProtocolSpec extends AnyFunSuite {
+ 
+-  private def walk(root: Path): Long =
+-    Using.resource(Files.walk(root)) {
+-      _.iterator.asScala.filter(Files.isRegularFile(_)).map(Files.size(_)).sum
+-    }
+-
+   // The run directory's total once Hadoop's post-completion cleanup is over. The order matters: the
+   // scratch must hold no file before the two walks, and still none after them. Walking first and
+   // checking the scratch afterwards can return a total that counts files deleted in between, which
+-  // made this spec flaky in gate x2-check.
+-  private def settled(runDir: Path): Long = {
+-    val scratch = runDir.resolve(LocalJobConfig.ScratchDirName)
+-    val until = System.nanoTime + 120L * 1000000000L
+-    var result = -1L
+-    while (result < 0L && System.nanoTime < until) {
+-      if (regularFiles(scratch).isEmpty) {
+-        val first = walk(runDir)
+-        val second = walk(runDir)
+-        if (first == second && regularFiles(scratch).isEmpty) result = second
+-      }
+-    }
+-    if (result < 0L) throw new IllegalStateException("the run directory did not settle")
+-    result
+-  }
++  // made this spec flaky in gate x2-check. The walks are tolerant (4J-0, E1), and a walk that meets
++  // a vanish fails its attempt.
++  private def settled(runDir: Path): Long =
++    settledRun(runDir, Settle.ScratchEmpty).walk.regularFileBytes
++
++  // The run directory's total after the run, once no cleanup target is left (4J-0, E2).
++  private def walk(runDir: Path): Long = settledRun(runDir).walk.regularFileBytes
+ 
+   // What the run directory held when the filler was written, for a failure message.
+   @volatile private var atFill: Vector[(String, Long)] = Vector.empty
+@@ -66,11 +50,8 @@ class FinalizationProtocolSpec extends AnyFunSuite {
+             if (ok && !filled && job.getJobName == JobNames.Pairs) {
+               filled = true
+               val size = limit - margin - settled(runDir)
+-              atFill = Using.resource(Files.walk(runDir)) {
+-                _.iterator.asScala
+-                  .filter(Files.isRegularFile(_))
+-                  .map(f => runDir.relativize(f).toString -> Files.size(f))
+-                  .toVector
++              atFill = walkTolerant(runDir).regularFileSizes.map { case (f, bytes) =>
++                runDir.relativize(f).toString -> bytes
+               }
+               Files.write(runDir.resolve("filler.bin"), new Array[Byte](size.toInt))
+             }
+@@ -130,12 +111,7 @@ class FinalizationProtocolSpec extends AnyFunSuite {
+   test("a breach by the completions themselves is seen by the final sample, with no commit") {
+     val limit = 4L * 1024 * 1024
+     val result = filledRun("completions", limit, 64L)
+-    val now = Using.resource(Files.walk(result.runDir)) {
+-      _.iterator.asScala
+-        .filter(Files.isRegularFile(_))
+-        .map(f => result.runDir.relativize(f).toString)
+-        .toSet
+-    }
++    val now = walkTolerant(result.runDir).files.map(f => result.runDir.relativize(f).toString).toSet
+     val vanished = atFill.filterNot { case (name, _) => now.contains(name) }
+     assertResult(RunOutcome.BoundExceeded, s"${result.detail}; vanished after the fill: $vanished")(
+       result.outcome
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/IdentifierFinalizationSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/IdentifierFinalizationSpec.scala
+index 7d8657c..c018c06 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/IdentifierFinalizationSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/IdentifierFinalizationSpec.scala
+@@ -2,13 +2,10 @@ package scholarchain.hadoop
+ 
+ import java.nio.file.{Files, Path}
+ 
+-import scala.jdk.CollectionConverters.*
+-import scala.util.Using
+-
+ import org.scalatest.funsuite.AnyFunSuite
+ 
+ import DblpTestSupport.utf8
+-import PipelineTestSupport.regularFiles
++import PipelineTestSupport.{settledRun, Settle}
+ import IdentifierTestSupport.*
+ 
+ // The identifier run's finalization (04 §5), re-proved and not assumed from DBLP or J02: I-G1 (a
+@@ -30,24 +27,14 @@ class IdentifierFinalizationSpec extends AnyFunSuite {
+ 
+   private def upstreams = Vector(upstream(dblp), upstream(openAlex))
+ 
+-  private def walk(root: Path): Long =
+-    Using.resource(Files.walk(root)) {
+-      _.iterator.asScala.filter(Files.isRegularFile(_)).map(Files.size(_)).sum
+-    }
++  // The run directory's total after the run, once no cleanup target is left (4J-0, E2).
++  private def walk(runDir: Path): Long = settledRun(runDir).walk.regularFileBytes
+ 
+-  private def settled(runDir: Path): Long = {
+-    val scratch = runDir.resolve(LocalJobConfig.ScratchDirName)
+-    val until = System.nanoTime + 120L * 1000000000L
+-    var result = -1L
+-    while (result < 0L && System.nanoTime < until)
+-      if (regularFiles(scratch).isEmpty) {
+-        val first = walk(runDir)
+-        val second = walk(runDir)
+-        if (first == second && regularFiles(scratch).isEmpty) result = second
+-      }
+-    if (result < 0L) throw new IllegalStateException("the run directory did not settle")
+-    result
+-  }
++  // The run directory's total once Hadoop's own cleanup is over: the scratch holds no file before
++  // and after two equal walks. The walks are tolerant (4J-0, E1), and a walk that meets a vanish
++  // fails its attempt.
++  private def settled(runDir: Path): Long =
++    settledRun(runDir, Settle.ScratchEmpty).walk.regularFileBytes
+ 
+   private val limit = 4L * 1024 * 1024
+ 
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/IdentifierPostCommitWithdrawalSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/IdentifierPostCommitWithdrawalSpec.scala
+index 8592a30..7c60d87 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/IdentifierPostCommitWithdrawalSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/IdentifierPostCommitWithdrawalSpec.scala
+@@ -298,12 +298,15 @@ class IdentifierPostCommitWithdrawalSpec extends AnyFunSuite {
+     val (copy, ups) = dblpCopy("ig13")
+     val r = runIdentifier("ig13-run", ups)
+     assertResult(RunOutcome.Succeeded, r.detail)(r.outcome)
++    // Each snapshot waits until the run's local-runner cleanup is over (4J-0, E5).
++    PipelineTestSupport.settledRun(r.runDir)
+     val before =
+       PipelineTestSupport.regularFiles(r.runDir).map(p => p -> Files.readAllBytes(p).toVector)
+     assert(openIdentifier(r).isRight)
+     revokeDblp(copy)
+     val refused = openIdentifier(r).left.map(_.reason)
+     assertResult(Left(PublicationRefusal.UpstreamRefused))(refused)
++    PipelineTestSupport.settledRun(r.runDir)
+     assertResult(before, "the identifier run's own files are untouched")(
+       PipelineTestSupport.regularFiles(r.runDir).map(p => p -> Files.readAllBytes(p).toVector)
+     )
+@@ -316,8 +319,11 @@ class IdentifierPostCommitWithdrawalSpec extends AnyFunSuite {
+   }
+ 
+   test("I-G7: no upstream byte changes during a run") {
+-    def snapshot(dir: Path) =
++    // Each snapshot waits until the upstream run's local-runner cleanup is over (4J-0, E5).
++    def snapshot(dir: Path) = {
++      PipelineTestSupport.settledRun(dir)
+       PipelineTestSupport.regularFiles(dir).map(p => p -> Files.readAllBytes(p).toVector)
++    }
+     val before = (snapshot(dblp.runDir), snapshot(openAlex.runDir))
+     val r = runIdentifier("ig7", upstreams)
+     assertResult(RunOutcome.Succeeded, r.detail)(r.outcome)
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineBoundsSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineBoundsSpec.scala
+index 587d5c8..6c0f057 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineBoundsSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineBoundsSpec.scala
+@@ -153,10 +153,15 @@ class PipelineBoundsSpec extends AnyFunSuite {
+     val input = writeInput(root, "input.xml", utf8(small))
+     val first = params(root, input)
+     assertResult(RunOutcome.Succeeded)(DblpPipeline.run(first).outcome)
++    // Each snapshot waits until the first run's local-runner cleanup is over (4J-0, E5).
++    val firstRunDir =
++      first.runRoot.resolve("snapshot=" + first.snapshot).resolve("run=" + first.runId.value)
++    settledRun(firstRunDir)
+     val before = regularFiles(root.resolve("runs")).map(_.toString).toSet
+     val second = DblpPipeline.run(first)
+     assertOutcome(second, RunOutcome.Refused, 2)
+     assert(second.detail.contains("already holds output"), second.detail)
++    settledRun(firstRunDir)
+     assertResult(before)(regularFiles(root.resolve("runs")).map(_.toString).toSet)
+   }
+ 
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineJobsSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineJobsSpec.scala
+index c93b638..4e3b043 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineJobsSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineJobsSpec.scala
+@@ -4,9 +4,6 @@ import java.nio.charset.StandardCharsets
+ import java.nio.file.{Files, Path, Paths}
+ import java.util.Locale
+ 
+-import scala.jdk.CollectionConverters.*
+-import scala.util.Using
+-
+ import org.scalatest.funsuite.AnyFunSuite
+ import scholarchain.domain.{
+   AuthorMention,
+@@ -412,12 +409,17 @@ class PipelineJobsSpec extends AnyFunSuite {
+ 
+   // ---- scratch and manifests ---------------------------------------------------------------------
+ 
++  // A tolerant walk (4J-0, E4): an entry that vanishes below the run's scratch, or below
++  // /tmp/hadoop when that is the root, is counted and skipped; any other failure is rethrown.
++  // The re-stat (4J-0-HE-3) follows links, as `Files.isDirectory` did, and counts a walked entry
++  // that vanished before it under the same rule, as one `op=restat` line; else it rethrows.
+   private def directories(root: Path): Set[String] =
+     if (!Files.exists(root)) Set.empty
+-    else
+-      Using.resource(Files.walk(root)) {
+-        _.iterator.asScala.filter(Files.isDirectory(_)).map(_.toString).toSet
+-      }
++    else {
++      val (live, vanished) = liveDirectories(root, walkTolerant(root))
++      reportVanished("restat", vanished)
++      live.iterator.map(_.toString).toSet
++    }
+ 
+   test("the real jobs keep their scratch in the run directory, and add nothing to /tmp/hadoop") {
+     val shared = Paths.get("/tmp/hadoop")
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineTestSupport.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineTestSupport.scala
+index f981feb..9d3860e 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineTestSupport.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineTestSupport.scala
+@@ -1,12 +1,23 @@
+ package scholarchain.hadoop
+ 
++import java.io.{IOException, UncheckedIOException}
+ import java.nio.charset.StandardCharsets
+-import java.nio.file.{Files, LinkOption, Path, Paths, StandardOpenOption}
++import java.nio.file.{
++  DirectoryIteratorException,
++  FileVisitResult,
++  Files,
++  LinkOption,
++  NoSuchFileException,
++  Path,
++  Paths,
++  SimpleFileVisitor,
++  StandardOpenOption
++}
++import java.nio.file.attribute.BasicFileAttributes
+ import java.util.concurrent.atomic.AtomicLong
+ 
+ import scala.concurrent.duration.*
+ import scala.jdk.CollectionConverters.*
+-import scala.util.Using
+ 
+ import org.apache.hadoop.conf.Configuration
+ import org.apache.hadoop.fs.{FileSystem, Path => HadoopPath}
+@@ -161,12 +172,269 @@ object PipelineTestSupport {
+     DblpPipeline.run(params(root, writeInput(root, "input.xml", utf8(xml)), bounds), seams)
+   }
+ 
++  // ---- tolerant walks of live run directories (work order 4J-0, H1) ------------------------------
++  //
++  // Hadoop's local runner sets a job's terminal state before its cleanup deletes the job's staging
++  // directory and its local job file, both under the run's `hadoop-tmp` (`phase-4j/02`). A walk of
++  // a run directory in that window can meet an entry that vanishes between the directory read and
++  // the per-entry read, and a bare `Files.walk` then throws (R4, `phase-4j/01`).
++  //
++  // The tolerance rule: only a `NoSuchFileException`, bare or as the cause of an
++  // `UncheckedIOException` or a `DirectoryIteratorException`, is counted and skipped, and only when
++  // the path, and the file the exception names, lie strictly below a run's `hadoop-tmp` at, below
++  // or above the walked root, or strictly below `/tmp/hadoop` when the walked root is there. Every
++  // other exception, and any vanish outside those roots, is rethrown. A count above 0 prints one
++  // greppable `HADOOP-WALK-VANISHED` line naming the calling site.
++
++  /** The local runner's default scratch directory, outside any run. */
++  val SharedLocalRunnerTmp: Path = Paths.get("/tmp/hadoop")
++
++  enum EntryKind {
++    case Directory, RegularFile, Other
++  }
++
++  /** One entry a walk visited, with the kind and size its attributes reported at that moment. */
++  final case class WalkEntry(path: Path, kind: EntryKind, size: Long)
++
++  /** The entries one walk visited, in `Files.walk` order, and how many vanished on the way. */
++  final case class TreeWalk(entries: Vector[WalkEntry], vanished: Long) {
++    def files: Vector[Path] = entries.collect { case WalkEntry(p, EntryKind.RegularFile, _) => p }
++    def directories: Vector[Path] =
++      entries.collect { case WalkEntry(p, EntryKind.Directory, _) => p }
++    def regularFileSizes: Vector[(Path, Long)] =
++      entries.collect { case WalkEntry(p, EntryKind.RegularFile, size) => p -> size }
++    def regularFileBytes: Long = regularFileSizes.iterator.map(_._2).sum
++  }
++
++  private def normal(path: Path): Path = path.toAbsolutePath.normalize
++
++  /** The nearest ancestor of `path`, itself excluded, named as a run's Hadoop scratch. */
++  private def scratchAbove(path: Path): Option[Path] =
++    Iterator
++      .iterate(normal(path).getParent)(_.getParent)
++      .takeWhile(_ != null)
++      .find(a => a.getFileName != null && a.getFileName.toString == LocalJobConfig.ScratchDirName)
++
++  /** True when `path` may vanish during a walk rooted at `root` (the tolerance rule above). */
++  def vanishable(path: Path, root: Path): Boolean = {
++    val p = normal(path)
++    val r = normal(root)
++    scratchAbove(p).exists(s => s.startsWith(r) || r.startsWith(s)) ||
++    (r.startsWith(SharedLocalRunnerTmp) && p.startsWith(SharedLocalRunnerTmp) &&
++      p != SharedLocalRunnerTmp)
++  }
++
++  private def missing(error: Throwable): Option[NoSuchFileException] = error match {
++    case e: NoSuchFileException  => Some(e)
++    case e: UncheckedIOException => Option(e.getCause).collect { case n: NoSuchFileException => n }
++    case e: DirectoryIteratorException =>
++      Option(e.getCause).collect { case n: NoSuchFileException => n }
++    case _ => None
++  }
++
++  /** The tolerance rule: `error` is a vanish of `path` that a walk rooted at `root` may skip. */
++  def vanishedUnder(error: Throwable, path: Path, root: Path): Boolean =
++    missing(error).exists { e =>
++      vanishable(path, root) && Option(e.getFile).forall(f => vanishable(Paths.get(f), root))
++    }
++
++  /** The calling site as `File:line`: the first frame of this package outside the shared support
++    * objects; else the first outside this object.
++    */
++  private def callSite(): String = {
++    val ours = new Throwable().getStackTrace.toVector
++      .filter(_.getClassName.startsWith("scholarchain.hadoop."))
++    def support(f: StackTraceElement): Boolean =
++      Option(f.getFileName).exists(_.endsWith("TestSupport.scala"))
++    ours
++      .find(f => !support(f))
++      .orElse(ours.find(f => !Option(f.getFileName).contains("PipelineTestSupport.scala")))
++      .map(f => s"${f.getFileName}:${f.getLineNumber}")
++      .getOrElse("unknown:0")
++  }
++
++  /** Prints the greppable vanish line of one operation, when it counted any. */
++  def reportVanished(op: String, count: Long): Unit =
++    if (count > 0L) println(s"HADOOP-WALK-VANISHED op=$op site=${callSite()} count=$count")
++
++  private def kindOf(attributes: BasicFileAttributes): EntryKind =
++    if (attributes.isDirectory) EntryKind.Directory
++    else if (attributes.isRegularFile) EntryKind.RegularFile
++    else EntryKind.Other
++
++  /** The visitor of one tolerant walk. A vanish, in `visitFileFailed` or `postVisitDirectory`, is
++    * counted and the walk continues; any other failure is rethrown. `afterFile` runs after each
++    * non-directory entry is recorded; only `TolerantWalkSpec` passes one.
++    */
++  final class TolerantVisitor(root: Path, afterFile: Path => Unit = _ => ())
++      extends SimpleFileVisitor[Path] {
++    private val entries = Vector.newBuilder[WalkEntry]
++    private var vanished = 0L
++
++    def result: TreeWalk = TreeWalk(entries.result(), vanished)
++
++    private def tolerate(path: Path, error: IOException): FileVisitResult =
++      if (vanishedUnder(error, path, root)) {
++        vanished += 1L
++        FileVisitResult.CONTINUE
++      } else throw error
++
++    override def preVisitDirectory(dir: Path, attributes: BasicFileAttributes): FileVisitResult = {
++      entries += WalkEntry(dir, EntryKind.Directory, attributes.size)
++      FileVisitResult.CONTINUE
++    }
++
++    override def visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult = {
++      entries += WalkEntry(file, kindOf(attributes), attributes.size)
++      afterFile(file)
++      FileVisitResult.CONTINUE
++    }
++
++    override def visitFileFailed(file: Path, error: IOException): FileVisitResult =
++      tolerate(file, error)
++
++    override def postVisitDirectory(dir: Path, error: IOException): FileVisitResult =
++      if (error == null) FileVisitResult.CONTINUE else tolerate(dir, error)
++  }
++
++  /** One `walkFileTree` of `root`, links not followed, under the tolerance rule. Prints nothing. */
++  def scanTolerant(root: Path, afterFile: Path => Unit = _ => ()): TreeWalk = {
++    val visitor = new TolerantVisitor(root, afterFile)
++    Files.walkFileTree(root, visitor)
++    visitor.result
++  }
++
++  /** `scanTolerant`, with any vanish count printed for the calling site. */
++  def walkTolerant(root: Path): TreeWalk = {
++    val walk = scanTolerant(root)
++    reportVanished("walk", walk.vanished)
++    walk
++  }
++
+   def regularFiles(root: Path): Vector[Path] =
+     if (!Files.exists(root)) Vector.empty
+-    else
+-      Using.resource(Files.walk(root)) {
+-        _.iterator.asScala.filter(Files.isRegularFile(_, LinkOption.NOFOLLOW_LINKS)).toVector
++    else walkTolerant(root).files
++
++  /** The entries of `walk`, a walk rooted at `root`, that are directories when re-statted with
++    * links followed (`Files.isDirectory`), in walk order, and how many of them vanished between the
++    * walk and the re-stat (work order 4J-0-HE-3). A walked directory or link that is no longer a
++    * directory is re-statted without following links. If it is gone under the tolerance rule it is
++    * counted and left out. If it is gone anywhere else, or that stat fails another way, the failure
++    * is rethrown. One still present, such as a link whose target is not a directory, is left out
++    * uncounted. A walked regular file is never re-statted. Prints nothing.
++    */
++  def liveDirectories(root: Path, walk: TreeWalk): (Vector[Path], Long) = {
++    var vanished = 0L
++    val directories = walk.entries.filter { entry =>
++      val path = entry.path
++      Files.isDirectory(path) || {
++        if (entry.kind != EntryKind.RegularFile)
++          try {
++            Files.readAttributes(path, classOf[BasicFileAttributes], LinkOption.NOFOLLOW_LINKS)
++            ()
++          } catch {
++            case e: NoSuchFileException if vanishedUnder(e, path, root) => vanished += 1L
++          }
++        false
+       }
++    }
++    (directories.map(_.path), vanished)
++  }
++
++  /** How `settledRun` decides that a run's scratch is done. */
++  enum Settle {
++
++    /** No regular file under the scratch: the rule the finalization specs' fill already used. */
++    case ScratchEmpty
++
++    /** No file under the scratch that the local runner's post-completion cleanup deletes. */
++    case CleanupDone
++  }
++
++  /** Regular files under `scratch` that the local runner's post-completion cleanup deletes
++    * (`phase-4j/02`, Hadoop 3.4.2): anything in a job's staging directory
++    * `staging/<user><id>/.staging/<job>/`, and the local job file
++    * `local/localRunner/<user>/<job>/<job>.xml` with its `.crc`. A failed attempt's leftovers are
++    * not deleted by that cleanup.
++    */
++  def pendingCleanup(scratch: Path, walk: TreeWalk): Vector[Path] =
++    walk.files.filter { f =>
++      val names = scratch.relativize(f).iterator.asScala.map(_.toString).toVector
++      val staged = names.headOption.contains("staging") && names.contains(".staging")
++      val localJobFile = names.size == 5 && names(0) == "local" && names(1) == "localRunner" &&
++        (names(4) == names(3) + ".xml" || names(4) == "." + names(3) + ".xml.crc")
++      staged || localJobFile
++    }
++
++  /** How a settle ended: the last of the two agreeing run-directory walks, the attempts it took,
++    * and the vanishes its walks counted on the way.
++    */
++  final case class Settled(walk: TreeWalk, attempts: Int, vanished: Long)
++
++  /** Waits until the scratch of `runDir` meets `settle` with no vanish, two consecutive walks of
++    * the run directory agree entry for entry with no vanish, and the scratch still meets `settle`.
++    * A failed attempt restarts from the first step after 10 ms. After `bound` it throws "the run
++    * directory did not settle". Use it only on a run directory a pipeline ran in, never on a copy.
++    *
++    * `onAttempt` is a test hook, called with the attempt number after each unsettled attempt that
++    * is followed by another, before the pause and the next attempt. The default does nothing. An
++    * exception it throws propagates to the caller.
++    */
++  def settledRun(
++      runDir: Path,
++      settle: Settle = Settle.CleanupDone,
++      bound: FiniteDuration = 120.seconds,
++      onAttempt: Int => Unit = _ => ()
++  ): Settled = {
++    val scratch = runDir.resolve(LocalJobConfig.ScratchDirName)
++    var vanished = 0L
++    def quiet(root: Path): Option[TreeWalk] = {
++      val walk = scanTolerant(root)
++      vanished += walk.vanished
++      Some(walk).filter(_.vanished == 0L)
++    }
++    def scratchDone: Boolean =
++      if (!Files.exists(scratch)) true
++      else
++        quiet(scratch).exists { walk =>
++          settle match {
++            case Settle.ScratchEmpty => walk.files.isEmpty
++            case Settle.CleanupDone  => pendingCleanup(scratch, walk).isEmpty
++          }
++        }
++    def signature(walk: TreeWalk): Vector[(Path, EntryKind, Long)] =
++      walk.entries.map(e => (e.path, e.kind, if (e.kind == EntryKind.Directory) 0L else e.size))
++    def once(): Option[TreeWalk] =
++      if (!scratchDone) None
++      else
++        (quiet(runDir), quiet(runDir)) match {
++          case (Some(first), Some(second))
++              if signature(first) == signature(second) && scratchDone =>
++            Some(second)
++          case _ => None
++        }
++    val until = System.nanoTime + bound.toNanos
++    var attempts = 1
++    var settled = once()
++    while (settled.isEmpty && System.nanoTime - until < 0L) {
++      onAttempt(attempts)
++      Thread.sleep(10L)
++      attempts += 1
++      settled = once()
++    }
++    reportVanished("settle", vanished)
++    settled match {
++      case Some(walk) => Settled(walk, attempts, vanished)
++      case None       =>
++        val left =
++          if (!Files.exists(scratch)) Vector.empty
++          else scanTolerant(scratch).files.map(scratch.relativize(_).toString)
++        throw new IllegalStateException(
++          s"the run directory did not settle in ${bound.toSeconds} s after $attempts attempts: " +
++            s"settle=$settle, vanished=$vanished, scratchFiles=$left"
++        )
++    }
++  }
+ 
+   def outputDir(result: PipelineResult, job: String): Path =
+     result.runDir.resolve(job).resolve(PublicationLayout.OutputDirName)
+@@ -204,15 +472,31 @@ object PipelineTestSupport {
+ 
+   def hadoopPath(path: Path): HadoopPath = new HadoopPath(path.toUri)
+ 
+-  /** Copies a directory tree, so one published run can be tampered with many ways. */
++  /** Copies a directory tree, so one published run can be tampered with many ways. The walk and
++    * each copy follow the tolerance rule: an entry that vanished below the run's scratch is counted
++    * and skipped, and any other failure is rethrown.
++    */
+   def copyTree(from: Path, to: Path): Unit =
+-    Using.resource(Files.walk(from)) {
+-      _.iterator.asScala.foreach { source =>
+-        val target = to.resolve(from.relativize(source).toString)
+-        if (Files.isDirectory(source)) Files.createDirectories(target)
+-        else Files.copy(source, target)
+-      }
++    copyEntries(from, to, walkTolerant(from))
++
++  /** The copy step of `copyTree`, over a walk already taken. Returns the entries it skipped. */
++  def copyEntries(from: Path, to: Path, walk: TreeWalk): Long = {
++    var skipped = 0L
++    walk.entries.foreach { entry =>
++      val source = entry.path
++      val target = to.resolve(from.relativize(source).toString)
++      if (entry.kind == EntryKind.Directory) Files.createDirectories(target)
++      else
++        try {
++          if (Files.isDirectory(source)) Files.createDirectories(target)
++          else Files.copy(source, target)
++        } catch {
++          case e: IOException if vanishedUnder(e, source, from) => skipped += 1L
++        }
+     }
++    reportVanished("copy", skipped)
++    skipped
++  }
+ 
+   def outcomeFile(result: PipelineResult): String =
+     new String(
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/SourceFinalizationSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/SourceFinalizationSpec.scala
+index 6f49fdf..ae827ad 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/SourceFinalizationSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/SourceFinalizationSpec.scala
+@@ -2,15 +2,12 @@ package scholarchain.hadoop
+ 
+ import java.nio.file.{Files, Path}
+ 
+-import scala.jdk.CollectionConverters.*
+-import scala.util.Using
+-
+ import org.scalatest.funsuite.AnyFunSuite
+ 
+ import scholarchain.domain.SourceType
+ 
+ import DblpTestSupport.{snapshot, utf8}
+-import PipelineTestSupport.{freshRoot, regularFiles, writeInput}
++import PipelineTestSupport.{freshRoot, settledRun, Settle, writeInput}
+ import SourceTestSupport.*
+ 
+ // The source run's finalization (04 §5), re-proved and not assumed from DBLP: G1 (success and its
+@@ -20,26 +17,14 @@ import SourceTestSupport.*
+ // arithmetic holds with no race.
+ class SourceFinalizationSpec extends AnyFunSuite {
+ 
+-  private def walk(root: Path): Long =
+-    Using.resource(Files.walk(root)) {
+-      _.iterator.asScala.filter(Files.isRegularFile(_)).map(Files.size(_)).sum
+-    }
++  // The run directory's total after the run, once no cleanup target is left (4J-0, E2).
++  private def walk(runDir: Path): Long = settledRun(runDir).walk.regularFileBytes
+ 
+   // The run directory's total once Hadoop's own cleanup is over: the scratch holds no file before
+-  // and after two equal walks. No sleep.
+-  private def settled(runDir: Path): Long = {
+-    val scratch = runDir.resolve(LocalJobConfig.ScratchDirName)
+-    val until = System.nanoTime + 120L * 1000000000L
+-    var result = -1L
+-    while (result < 0L && System.nanoTime < until)
+-      if (regularFiles(scratch).isEmpty) {
+-        val first = walk(runDir)
+-        val second = walk(runDir)
+-        if (first == second && regularFiles(scratch).isEmpty) result = second
+-      }
+-    if (result < 0L) throw new IllegalStateException("the run directory did not settle")
+-    result
+-  }
++  // and after two equal walks. The walks are tolerant (4J-0, E1), and a walk that meets a vanish
++  // fails its attempt.
++  private def settled(runDir: Path): Long =
++    settledRun(runDir, Settle.ScratchEmpty).walk.regularFileBytes
+ 
+   private val limit = 4L * 1024 * 1024
+ 
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/AdversarialHadoopSupport.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/AdversarialHadoopSupport.scala
+index 6c4665d..9e72b06 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/AdversarialHadoopSupport.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/AdversarialHadoopSupport.scala
+@@ -4,8 +4,6 @@ import java.nio.charset.StandardCharsets
+ import java.nio.file.{Files, Path, Paths}
+ import java.util.UUID
+ 
+-import scala.jdk.CollectionConverters._
+-
+ // Helpers for the independent Hadoop tests. Nothing here comes from the spike or its spec.
+ //
+ // Directories under modules/hadoop/target/ are never deleted by these tests. Each test takes a
+@@ -34,13 +32,10 @@ object AdversarialHadoopSupport {
+     base.resolve(s"$label-${UUID.randomUUID}")
+   }
+ 
++  // A listing that tolerates a vanish only under the directory's own run scratch or /tmp/hadoop
++  // (VanishTolerance, 4J-0 G-3); anywhere else a vanished directory is still a failure.
+   def entryNames(directory: Path): Set[String] =
+-    if (!Files.isDirectory(directory)) Set.empty
+-    else {
+-      val listing = Files.list(directory)
+-      try listing.iterator.asScala.map(_.getFileName.toString).toSet
+-      finally listing.close()
+-    }
++    VanishTolerance.listNamesTolerant(directory, VanishTolerance.vanishableRootOf(directory))
+ 
+   // The names Hadoop's job machinery shows to a reader: hidden .crc files are not output.
+   def visibleEntryNames(directory: Path): Set[String] =
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/CandidateCapAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/CandidateCapAdversarialSpec.scala
+index b95b047..c30ed7a 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/CandidateCapAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/CandidateCapAdversarialSpec.scala
+@@ -221,6 +221,8 @@ class CandidateCapAdversarialSpec extends AnyFunSuite {
+ 
+   test("P2 does not alter J08: the DBLP upstream, its coauthor pairs included, is byte-identical") {
+     val up = upstreams("cand-cap-j08", p2Dblp, p2OpenAlex)
++    // The run's own post-completion cleanup must be over before the first snapshot (4J-0 G-3).
++    VanishTolerance.awaitScratchSettled(up.dblp.runDir)
+     val before = DblpAdversarialSupport.treeDigest(up.dblp.runDir)
+     val pairsBefore = DblpAdversarialSupport.publishedPairLines(up.dblp)
+     assert(pairsBefore.nonEmpty, "the DBLP upstream has J08 coauthor pairs")
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/CandidateUpstreamAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/CandidateUpstreamAdversarialSpec.scala
+index eaf4fd6..7f47db3 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/CandidateUpstreamAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/CandidateUpstreamAdversarialSpec.scala
+@@ -193,6 +193,8 @@ class CandidateUpstreamAdversarialSpec extends AnyFunSuite {
+   }
+ 
+   test("C-G7: a full run changes no byte of any of its three upstream trees") {
++    // Each upstream's own post-completion cleanup must be over before the first snapshot (4J-0).
++    p2.runs.foreach(u => VanishTolerance.awaitScratchSettled(u.runDir))
+     val before = p2.runs.map(u => DblpAdversarialSupport.treeDigest(u.runDir))
+     val r = go("cand-up-cg7", p2.runs)
+     assertResult(RunOutcome.Succeeded, r.describe)(r.outcome)
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/CrossrefRunAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/CrossrefRunAdversarialSpec.scala
+index 33899ec..43469e5 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/CrossrefRunAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/CrossrefRunAdversarialSpec.scala
+@@ -170,8 +170,13 @@ class CrossrefRunAdversarialSpec extends AnyFunSuite {
+   test("DEFENSIVE: the not-requested sentinel is in no byte of the run, rejects included") {
+     val files = regularFiles(run.runDir)
+     assert(files.exists(_.toString.contains("rejects")))
++    // A file deleted under the run's hadoop-tmp between the walk and its read is counted and left
++    // out (4J-0 G-3): its bytes are no longer in the run. Every other read failure is rethrown.
++    val vanishable = VanishTolerance.vanishableRootOf(run.runDir)
+     val hits = files.filter(f =>
+-      new String(Files.readAllBytes(f), StandardCharsets.ISO_8859_1).contains(Sentinel)
++      VanishTolerance
++        .readTolerant(f, vanishable)
++        .exists(bytes => new String(bytes, StandardCharsets.ISO_8859_1).contains(Sentinel))
+     )
+     assertResult(Vector.empty)(hits)
+     val t = tallies(crPublished(run, SourceOutputs.FieldTallies))
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpAdversarialSupport.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpAdversarialSupport.scala
+index d648ee1..65accfd 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpAdversarialSupport.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpAdversarialSupport.scala
+@@ -2,12 +2,10 @@ package scholarchain.adversarial.hadoop
+ 
+ import java.io.ByteArrayOutputStream
+ import java.nio.charset.StandardCharsets
+-import java.nio.file.{Files, LinkOption, Path}
++import java.nio.file.{Files, Path}
+ import java.security.MessageDigest
+ import java.util.zip.GZIPOutputStream
+ 
+-import scala.jdk.CollectionConverters._
+-
+ import org.apache.hadoop.conf.Configuration
+ import org.apache.hadoop.fs.{FileSystem, Path => HadoopPath}
+ import scholarchain.domain.{RunId, RunIdAllocator, WireJson, WireValue}
+@@ -206,13 +204,13 @@ object DblpAdversarialSupport {
+       case Right(out)    => out.paths(PairOutputs.Pairs).flatMap(p => linesOf(localOf(p)))
+     }
+ 
++  /** Regular files below `root`, links not followed, in `Files.walk` order. An entry that vanishes
++    * under the run's `hadoop-tmp` while it is walked is counted and skipped (4J-0 G-3); a vanish
++    * anywhere else, and every other error, is rethrown.
++    */
+   def regularFiles(root: Path): Vector[Path] =
+     if (!Files.exists(root)) Vector.empty
+-    else {
+-      val walk = Files.walk(root)
+-      try walk.iterator.asScala.filter(Files.isRegularFile(_, LinkOption.NOFOLLOW_LINKS)).toVector
+-      finally walk.close()
+-    }
++    else VanishTolerance.walkTolerant(root, VanishTolerance.vanishableRootOf(root)).files
+ 
+   /** Physical part files of one named output, whether or not anything published them. */
+   def physicalPartFiles(run: Run, job: String, output: String): Vector[Path] =
+@@ -223,11 +221,17 @@ object DblpAdversarialSupport {
+   def physicalLines(run: Run, job: String, output: String): Vector[String] =
+     physicalPartFiles(run, job, output).flatMap(linesOf)
+ 
+-  /** Every file below `root`, relative, with its SHA-256. */
+-  def treeDigest(root: Path): Map[String, String] =
+-    regularFiles(root).map { f =>
+-      root.relativize(f).toString -> sha256Hex(Files.readAllBytes(f))
++  /** Every file below `root`, relative, with its SHA-256. A file that vanishes under the run's
++    * `hadoop-tmp` between the walk and its read is counted and left out.
++    */
++  def treeDigest(root: Path): Map[String, String] = {
++    val vanishable = VanishTolerance.vanishableRootOf(root)
++    regularFiles(root).flatMap { f =>
++      VanishTolerance
++        .readTolerant(f, vanishable)
++        .map(bytes => root.relativize(f).toString -> sha256Hex(bytes))
+     }.toMap
++  }
+ 
+   // ---- JSON -------------------------------------------------------------------------------------
+ 
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpFinalizationBreachAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpFinalizationBreachAdversarialSpec.scala
+index 470498c..79bb272 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpFinalizationBreachAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpFinalizationBreachAdversarialSpec.scala
+@@ -1,10 +1,10 @@
+ package scholarchain.adversarial.hadoop
+ 
+-import java.io.IOException
+-import java.nio.file.{FileVisitResult, Files, Path, SimpleFileVisitor}
+-import java.nio.file.attribute.BasicFileAttributes
++import java.nio.file.{Files, Path}
+ import java.util.concurrent.atomic.AtomicLong
+ 
++import scala.util.control.NonFatal
++
+ import org.scalatest.funsuite.AnyFunSuite
+ import scholarchain.hadoop._
+ 
+@@ -21,15 +21,23 @@ import DblpAdversarialSupport._
+   * post-completion cleanup deletes; two consecutive walks agree; and the scratch is still empty.
+   * Because the scratch is empty before the walks, no cleanup can delete counted bytes after them,
+   * so the arithmetic below holds without a race.
++  *
++  * Every walk here tolerates an entry that the local runner's cleanup deletes under the run's
++  * `hadoop-tmp` while it is walked (4J-0 G-3). In a settle attempt such a vanish fails the attempt,
++  * which then starts over; `vanishedAtSettle` counts them. If the fill throws for any other reason,
++  * the exception is recorded in `problem` and `fillError` and rethrown, so the driver's handling of
++  * a throwing control is what the run then shows.
+   */
+ final class FillBeforeFinalCheckControl(inner: JobControl, runDir: Path, limit: Long, margin: Long)
+     extends JobControl {
+   val beforeFill = new AtomicLong(-1L)
+   val fillerBytes = new AtomicLong(-1L)
+   val afterFill = new AtomicLong(-1L)
++  val vanishedAtSettle = new AtomicLong(0L)
+   @volatile var filesAtFill: Set[String] = Set.empty
+   @volatile var settleAttempts: Int = 0
+   @volatile var problem: Option[String] = None
++  @volatile var fillError: Option[String] = None
+   val fillerName = "adversarial-finalization-filler.bin"
+ 
+   def submit(): Unit = inner.submit()
+@@ -45,19 +53,46 @@ final class FillBeforeFinalCheckControl(inner: JobControl, runDir: Path, limit:
+     ok
+   }
+ 
++  // One walk of a settle attempt. A walk that met a vanished entry is no settled reading.
++  private def quiet(root: Path): Option[VanishTolerance.Scan] =
++    if (!Files.exists(root)) Some(VanishTolerance.Scan(Vector.empty, 0L))
++    else {
++      val s = FillBeforeFinalCheckControl.scan(root)
++      vanishedAtSettle.addAndGet(s.vanished)
++      Option.when(s.vanished == 0L)(s)
++    }
++
++  private def scratchEmpty(scratch: Path): Boolean = quiet(scratch).exists(_.files.isEmpty)
++
+   // One settle attempt, in an order with no window for a stale total: the scratch is already
+   // empty, so the local runner's cleanup has nothing left to delete before either walk; two
+   // walks then agree; and the scratch is still empty after them, so nothing reappeared. Any
+-  // failed step makes the attempt fail, and the caller starts over from the first step.
++  // failed step, a walk that met a vanished entry included, makes the attempt fail, and the
++  // caller starts over from the first step.
+   private def settledTotal(scratch: Path): Option[Long] =
+-    if (regularFiles(scratch).nonEmpty) None
++    if (!scratchEmpty(scratch)) None
+     else {
+-      val first = FillBeforeFinalCheckControl.walk(runDir)
+-      val second = FillBeforeFinalCheckControl.walk(runDir)
+-      if (first != second || regularFiles(scratch).nonEmpty) None else Some(second)
++      val first = quiet(runDir).map(_.nonDirectoryBytes)
++      val second = quiet(runDir).map(_.nonDirectoryBytes)
++      if (first.isEmpty || first != second || !scratchEmpty(scratch)) None else second
+     }
+ 
+-  private def fill(): Unit = {
++  private def masked(text: String): String =
++    text.replace(runDir.toString, "<run>").replace(repositoryRoot.toString, "<repo>")
++
++  // Any non-fatal exception is recorded, then rethrown unchanged to the driver that called
++  // `succeeded`, so the production path for a throwing control is not altered here.
++  private def fill(): Unit =
++    try fillOnce()
++    catch {
++      case NonFatal(e) =>
++        val described = FillBeforeFinalCheckControl.describe(e, masked)
++        fillError = Some(described)
++        problem = Some(problem.fold("")(_ + "; ") + "the fill threw: " + described)
++        throw e
++    }
++
++  private def fillOnce(): Unit = {
+     val scratch = runDir.resolve(LocalJobConfig.ScratchDirName)
+     val until = System.nanoTime + 120L * 1000000000L
+     var attempts = 1
+@@ -86,26 +121,47 @@ final class FillBeforeFinalCheckControl(inner: JobControl, runDir: Path, limit:
+ 
+ object FillBeforeFinalCheckControl {
+ 
++  /** A walk of `root`, which is a run directory or lies in one, tolerant under the run's
++    * `hadoop-tmp` only (4J-0 G-3). Nothing is printed.
++    */
++  def scan(root: Path): VanishTolerance.Scan =
++    VanishTolerance.scan(root, VanishTolerance.vanishableRootOf(root))
++
+   /** The total size of every file below `root`, summed the way a polled walk of a directory does:
+-    * one `size` per visited file, directories not counted.
++    * one `size` per visited file, directories not counted. An entry that vanishes under the run's
++    * `hadoop-tmp` while it is walked is counted at the calling site and adds nothing; every other
++    * failure, `visitFileFailed` and `postVisitDirectory` alike, is rethrown.
+     */
+-  def walk(root: Path): Long = {
+-    val total = new AtomicLong(0L)
+-    Files.walkFileTree(
+-      root,
+-      new SimpleFileVisitor[Path] {
+-        override def visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult = {
+-          total.addAndGet(attributes.size)
+-          FileVisitResult.CONTINUE
+-        }
+-        override def visitFileFailed(file: Path, e: IOException): FileVisitResult =
+-          FileVisitResult.CONTINUE
+-      }
+-    )
+-    total.get
++  def walk(root: Path): Long =
++    VanishTolerance.walkTolerant(root, VanishTolerance.vanishableRootOf(root)).nonDirectoryBytes
++
++  private def frames(t: Throwable): String =
++    t.getStackTrace
++      .take(8)
++      .map(f => s"${f.getClassName}.${f.getMethodName}:${f.getLineNumber}")
++      .mkString(" | ")
++
++  /** An exception's class, cause class, masked messages and top stack frames, for a report. */
++  def describe(t: Throwable, masked: String => String): String = {
++    val cause = Option(t.getCause)
++    s"exception=${t.getClass.getName} message=${masked(String.valueOf(t.getMessage))} " +
++      s"cause=${cause.map(_.getClass.getName).getOrElse("none")} " +
++      s"causeMessage=${cause.map(c => masked(String.valueOf(c.getMessage))).getOrElse("none")} " +
++      s"stack=[${frames(t)}] causeStack=[${cause.map(frames).getOrElse("")}]"
+   }
+ 
+   def files(root: Path): Set[String] = regularFiles(root).map(root.relativize(_).toString).toSet
++
++  /** Each regular file below `root`, relative, with the size the tolerant walk's own attributes
++    * gave when it visited the file: no second per-entry `size`, so a file that vanishes under the
++    * run's `hadoop-tmp` after the walk cannot make this throw (4J-0 G-3). For a report only.
++    */
++  def fileSizes(root: Path): Map[String, Long] =
++    VanishTolerance
++      .walkTolerant(root, VanishTolerance.vanishableRootOf(root))
++      .regularFileSizes
++      .map { case (file, size) => root.relativize(file).toString -> size }
++      .toMap
+ }
+ 
+ // EXT-1, deterministic, on real jobs through DblpPipeline.run.
+@@ -155,10 +211,17 @@ class DblpFinalizationBreachAdversarialSpec extends AnyFunSuite {
+       }
+     )
+     val run = runParams(root, params, seams)
+-    val finalTotal = FillBeforeFinalCheckControl.walk(run.runDir)
+-    val after = FillBeforeFinalCheckControl.files(run.runDir)
+-    val written = (after -- control.filesAtFill).toVector.sorted
+-      .map(rel => rel + "=" + Files.size(run.runDir.resolve(rel)))
++    // The post-run walks, with their vanishes summed here and printed per site below.
++    // Each size in `written` is the one the after-run walk read, with no second stat (4J-0 E5).
++    val ((finalTotal, afterSizes), afterRunSites) = VanishTolerance.collecting(
++      (
++        FillBeforeFinalCheckControl.walk(run.runDir),
++        FillBeforeFinalCheckControl.fileSizes(run.runDir)
++      )
++    )
++    afterRunSites.foreach { case (site, n) => VanishTolerance.printSite(site, n) }
++    val written = (afterSizes -- control.filesAtFill).toVector.sorted
++      .map { case (rel, size) => rel + "=" + size }
+     val outcomeBytes = Files.size(run.runDir.resolve(DblpPipeline.RunOutcomeFile))
+     measure(
+       s"ext1 margin=$margin limit=$limit beforeFill=${control.beforeFill.get} filler=${control.fillerBytes.get} " +
+@@ -166,14 +229,21 @@ class DblpFinalizationBreachAdversarialSpec extends AnyFunSuite {
+         s"finalTotalWithoutRunOutcome=${finalTotal - outcomeBytes} writtenAfterFill=$written " +
+         s"peak=${run.result.peakWorkDirBytes} overshoot=${run.result.workDirOvershootBytes} " +
+         s"outcome=${run.outcome.wire} exit=${run.outcome.exitCode} detail=${run.result.detail} " +
+-        s"pairsPublished=${run.result.pairsPublished} problem=${control.problem}"
++        s"pairsPublished=${run.result.pairsPublished} " +
++        s"vanishedAtSettle=${control.vanishedAtSettle.get} " +
++        s"vanishedAfterRun=${afterRunSites.values.sum} fillError=${control.fillError} " +
++        s"problem=${control.problem}"
+     )
+     Observed(run, control)
+   }
+ 
+   private def assertTriggerHeld(o: Observed, margin: Long): Unit = {
+     assertResult(None, "the trigger could not be set up")(o.control.problem)
+-    assert(o.control.fillerBytes.get >= 0L, "J08 never reported success, so no filler was written")
++    assert(
++      o.control.fillerBytes.get >= 0L,
++      "no filler was written: J08 never reported success to the control, or the control's fill " +
++        s"stopped before its write; fillError=${o.control.fillError}"
++    )
+     // Exactly limit - margin at the driver's last job-level check: no breach was there to see.
+     assertResult(limit - margin)(o.control.afterFill.get)
+   }
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpManifestSchemaAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpManifestSchemaAdversarialSpec.scala
+index 1f25655..106970a 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpManifestSchemaAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpManifestSchemaAdversarialSpec.scala
+@@ -83,12 +83,16 @@ class DblpManifestSchemaAdversarialSpec extends AnyFunSuite {
+       .resolve("runs")
+       .resolve("snapshot=" + base.snapshot)
+       .resolve("run=" + base.runId.value)
++    // A file the local runner deletes under the base run's hadoop-tmp during the copy is counted
++    // and left out (4J-0 G-3); every other read failure is rethrown.
++    val vanishable = VanishTolerance.vanishableRootOf(base.runDir)
+     regularFiles(base.runDir).foreach { file =>
+       val rel = base.runDir.relativize(file).toString
+-      val bytes = Files.readAllBytes(file)
+-      val out = target.resolve(rel)
+-      Files.createDirectories(out.getParent)
+-      Files.write(out, edits.get(rel).map(_(bytes)).getOrElse(bytes))
++      VanishTolerance.readTolerant(file, vanishable).foreach { bytes =>
++        val out = target.resolve(rel)
++        Files.createDirectories(out.getParent)
++        Files.write(out, edits.get(rel).map(_(bytes)).getOrElse(bytes))
++      }
+     }
+     target
+   }
+@@ -207,14 +211,14 @@ class DblpManifestSchemaAdversarialSpec extends AnyFunSuite {
+       .resolve("snapshot=" + base.snapshot)
+       .resolve("run=" + base.runId.value)
+     val out = s"$j01/${PublicationLayout.OutputDirName}/"
++    val vanishable = VanishTolerance.vanishableRootOf(base.runDir)
+     regularFiles(base.runDir).foreach { file =>
+       val rel = base.runDir.relativize(file).toString
+       val keep =
+         !rel.startsWith(out) || rel == out + PublicationLayout.SuccessMarker || rel == manifestRel(
+           j01
+         )
+-      if (keep) {
+-        val bytes = Files.readAllBytes(file)
++      if (keep) VanishTolerance.readTolerant(file, vanishable).foreach { bytes =>
+         val o = target.resolve(rel)
+         Files.createDirectories(o.getParent)
+         Files.write(
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpOutcomeAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpOutcomeAdversarialSpec.scala
+index 24a8d54..dc546c9 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpOutcomeAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpOutcomeAdversarialSpec.scala
+@@ -75,6 +75,8 @@ class DblpOutcomeAdversarialSpec extends AnyFunSuite {
+   test("REFUSED: existing output is refused and left byte for byte as it was") {
+     val (first, _) = run("out-existing")
+     assertResult(RunOutcome.Succeeded, first.describe)(first.outcome)
++    // The run's own post-completion cleanup must be over before the first snapshot (4J-0 G-3).
++    VanishTolerance.awaitScratchSettled(first.runDir)
+     val before = treeDigest(first.runDir)
+     val second = runParams(first.root, first.params)
+     everyResult.add(second.result)
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpPostCommitFailureAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpPostCommitFailureAdversarialSpec.scala
+index cf7bc7e..60fafa6 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpPostCommitFailureAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpPostCommitFailureAdversarialSpec.scala
+@@ -339,12 +339,15 @@ class DblpPostCommitFailureAdversarialSpec extends AnyFunSuite {
+         .resolve("runs")
+         .resolve("snapshot=" + Snapshot)
+         .resolve("run=" + r.runId.value)
++      // A file deleted under the run's hadoop-tmp during the copy is counted and left out (4J-0
++      // G-3); every other read failure is rethrown.
++      val vanishable = VanishTolerance.vanishableRootOf(r.runDir)
+       regularFiles(r.runDir).foreach { f =>
+         val fr = r.runDir.relativize(f).toString
+-        if (fr != rel) {
++        if (fr != rel) VanishTolerance.readTolerant(f, vanishable).foreach { bytes =>
+           val o = copy.resolve(fr)
+           Files.createDirectories(o.getParent)
+-          Files.write(o, Files.readAllBytes(f))
++          Files.write(o, bytes)
+         }
+       }
+       val g = PublicationGate.openPairs(localFs, hadoopPath(copy), r.runId, Snapshot)
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpPublicationAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpPublicationAdversarialSpec.scala
+index 8ec658d..c7d78c4 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpPublicationAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpPublicationAdversarialSpec.scala
+@@ -50,10 +50,12 @@ class DblpPublicationAdversarialSpec extends AnyFunSuite {
+       .resolve("runs")
+       .resolve("snapshot=" + from.snapshot)
+       .resolve("run=" + from.runId.value)
++    // A file the local runner deletes under the source run's hadoop-tmp during the copy is counted
++    // and left out (4J-0 G-3); every other read failure is rethrown.
++    val vanishable = VanishTolerance.vanishableRootOf(from.runDir)
+     regularFiles(from.runDir).foreach { file =>
+       val rel = from.runDir.relativize(file).toString
+-      if (!skip(rel)) {
+-        val bytes = Files.readAllBytes(file)
++      if (!skip(rel)) VanishTolerance.readTolerant(file, vanishable).foreach { bytes =>
+         val out = target.resolve(rel)
+         Files.createDirectories(out.getParent)
+         Files.write(out, edit.lift(rel).map(_(bytes)).getOrElse(bytes))
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpScratchContainmentAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpScratchContainmentAdversarialSpec.scala
+index 1135bac..bcdab59 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpScratchContainmentAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/DblpScratchContainmentAdversarialSpec.scala
+@@ -2,8 +2,6 @@ package scholarchain.adversarial.hadoop
+ 
+ import java.nio.file.{Files, LinkOption, Path, Paths}
+ 
+-import scala.jdk.CollectionConverters._
+-
+ import org.apache.hadoop.security.UserGroupInformation
+ import org.scalatest.funsuite.AnyFunSuite
+ import scholarchain.hadoop._
+@@ -27,17 +25,16 @@ import DblpAdversarialSupport._
+ // difference names no culprit, but any job that is contained adds nothing to these places.
+ class DblpScratchContainmentAdversarialSpec extends AnyFunSuite {
+ 
++  // /tmp/hadoop is the local runner's shared scratch: an entry that vanishes under it while it is
++  // walked is counted and left out (4J-0 G-3). Any other error is rethrown.
+   private def listing(root: Path): Vector[String] =
+     if (!Files.exists(root, LinkOption.NOFOLLOW_LINKS)) Vector("absent")
+-    else {
+-      val walk = Files.walk(root)
+-      try
+-        walk.iterator.asScala
+-          .map(p => (if (Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS)) "d " else "f ") + p)
+-          .toVector
+-          .sorted
+-      finally walk.close()
+-    }
++    else
++      VanishTolerance
++        .walkTolerant(root, VanishTolerance.SharedLocalRunnerTmp)
++        .entries
++        .map(e => (if (e.kind == VanishTolerance.Kind.Directory) "d " else "f ") + e.path)
++        .sorted
+ 
+   private def hadoopNames(directory: String): Set[String] =
+     entryNames(Paths.get(directory)).filter(n => n.startsWith("hadoop") || n.startsWith("mapred"))
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/EnrichmentCandidateRefusalAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/EnrichmentCandidateRefusalAdversarialSpec.scala
+index 0fb4f8b..b4b256a 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/EnrichmentCandidateRefusalAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/EnrichmentCandidateRefusalAdversarialSpec.scala
+@@ -98,6 +98,8 @@ class EnrichmentCandidateRefusalAdversarialSpec extends AnyFunSuite {
+       code: String,
+       details: Seq[String]
+   ): cands.CRun = {
++    // Each upstream's own post-completion cleanup must be over before the first snapshot (4J-0).
++    ups.foreach(u => VanishTolerance.awaitScratchSettled(u.runDir))
+     val before = ups.map(u => ids.treeDigest(u.runDir))
+     val r = candidate(label, ups)
+     assertResult(RunOutcome.Refused, r.describe)(r.outcome)
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/HadoopTestWiringSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/HadoopTestWiringSpec.scala
+index 2675baa..59d321f 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/HadoopTestWiringSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/HadoopTestWiringSpec.scala
+@@ -122,7 +122,10 @@ class HadoopTestWiringSpec extends AnyFunSuite {
+       "CrossrefRunAdversarialSpec" -> "CrossrefRunAdversarialSpec.tasty",
+       "CrossrefEnrichmentAdversarialSpec" -> "CrossrefEnrichmentAdversarialSpec.tasty",
+       "EnrichmentCandidateRefusalAdversarialSpec" ->
+-        "EnrichmentCandidateRefusalAdversarialSpec.tasty"
++        "EnrichmentCandidateRefusalAdversarialSpec.tasty",
++      "VanishingEntryWalkMechanismSpec" -> "VanishingEntryWalkMechanismSpec.tasty",
++      "VanishTolerance" -> "VanishTolerance.tasty",
++      "VanishToleranceSpec" -> "VanishToleranceSpec.tasty"
+     )
+     assertResult(named.map(_._1).toSet)(sourceNames.toSet)
+     assertResult(Vector.empty)(named.filterNot { case (_, tasty) => tastyNames(tasty) })
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/IdentifierAdversarialSupport.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/IdentifierAdversarialSupport.scala
+index 63192e1..75f3e8c 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/IdentifierAdversarialSupport.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/IdentifierAdversarialSupport.scala
+@@ -1,10 +1,9 @@
+ package scholarchain.adversarial.hadoop
+ 
+ import java.nio.charset.StandardCharsets
+-import java.nio.file.{Files, LinkOption, Path, StandardCopyOption}
++import java.nio.file.{Files, Path, StandardCopyOption}
+ 
+ import scala.concurrent.duration._
+-import scala.jdk.CollectionConverters._
+ 
+ import org.apache.hadoop.mapreduce.{Job, Reducer}
+ import org.apache.hadoop.io.{NullWritable, Text}
+@@ -289,20 +288,24 @@ object IdentifierAdversarialSupport {
+ 
+   // ---- copies and hash-consistent tampering --------------------------------------------------------
+ 
+-  /** Copies a run tree to a fresh place, skipping files whose name is in `skip`. */
++  /** Copies a run tree to a fresh place, skipping files whose name is in `skip`. An entry under the
++    * source run's `hadoop-tmp` that vanishes during the copy is counted and left out (4J-0 G-3);
++    * every other failure is rethrown.
++    */
+   def copyRun(from: Path, label: String, skip: Set[String] = Set.empty): Path = {
+     val to = freshWorkDir(label).resolve("run")
+-    val walk = Files.walk(from)
+-    try
+-      walk.iterator.asScala.foreach { p =>
+-        val target = to.resolve(from.relativize(p).toString)
+-        if (Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS)) Files.createDirectories(target)
+-        else if (!skip(p.getFileName.toString)) {
+-          Files.createDirectories(target.getParent)
++    val vanishable = VanishTolerance.vanishableRootOf(from)
++    VanishTolerance.walkTolerant(from, vanishable).entries.foreach { e =>
++      val p = e.path
++      val target = to.resolve(from.relativize(p).toString)
++      if (e.kind == VanishTolerance.Kind.Directory) Files.createDirectories(target)
++      else if (!skip(p.getFileName.toString)) {
++        Files.createDirectories(target.getParent)
++        VanishTolerance.tolerating(p, vanishable)(
+           Files.copy(p, target, StandardCopyOption.COPY_ATTRIBUTES)
+-        }
++        )
+       }
+-    finally walk.close()
++    }
+     to
+   }
+ 
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/IdentifierUpstreamAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/IdentifierUpstreamAdversarialSpec.scala
+index dd1a163..20c0a01 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/IdentifierUpstreamAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/IdentifierUpstreamAdversarialSpec.scala
+@@ -185,6 +185,8 @@ class IdentifierUpstreamAdversarialSpec extends AnyFunSuite {
+     val r = runIdentifier("j03-up-withdrawn-after", Vector(dblpOf(d)))
+     assertResult(RunOutcome.Succeeded, r.describe)(r.outcome)
+     assert(openIdentifier(r).isRight)
++    // The run's own post-completion cleanup must be over before the first snapshot (4J-0 G-3).
++    VanishTolerance.awaitScratchSettled(r.runDir)
+     val before = treeDigest(r.runDir)
+     Files.move(
+       d.resolve(PublicationLayout.RunCompletionFile),
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/SourceAdversarialSupport.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/SourceAdversarialSupport.scala
+index c08831d..8950116 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/SourceAdversarialSupport.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/SourceAdversarialSupport.scala
+@@ -1,9 +1,7 @@
+ package scholarchain.adversarial.hadoop
+ 
+ import java.nio.charset.StandardCharsets
+-import java.nio.file.{Files, LinkOption, Path, Paths}
+-
+-import scala.jdk.CollectionConverters._
++import java.nio.file.{Files, Path, Paths}
+ 
+ import org.apache.hadoop.conf.Configuration
+ import org.apache.hadoop.fs.{FileSystem, Path => HadoopPath}
+@@ -195,13 +193,8 @@ object SourceAdversarialSupport {
+       case Right(out)    => out.paths(output).flatMap(p => linesOf(localOf(p)))
+     }
+ 
+-  def regularFiles(root: Path): Vector[Path] =
+-    if (!Files.exists(root)) Vector.empty
+-    else {
+-      val walk = Files.walk(root)
+-      try walk.iterator.asScala.filter(Files.isRegularFile(_, LinkOption.NOFOLLOW_LINKS)).toVector
+-      finally walk.close()
+-    }
++  /** The same tolerant walk as `DblpAdversarialSupport.regularFiles` (4J-0 G-3). */
++  def regularFiles(root: Path): Vector[Path] = DblpAdversarialSupport.regularFiles(root)
+ 
+   def physicalLines(run: SRun, output: String): Vector[String] =
+     regularFiles(run.outputDir.resolve(output))
+@@ -209,10 +202,7 @@ object SourceAdversarialSupport {
+       .sortBy(_.toString)
+       .flatMap(linesOf)
+ 
+-  def treeDigest(root: Path): Map[String, String] =
+-    regularFiles(root).map { f =>
+-      root.relativize(f).toString -> DblpAdversarialSupport.sha256Hex(Files.readAllBytes(f))
+-    }.toMap
++  def treeDigest(root: Path): Map[String, String] = DblpAdversarialSupport.treeDigest(root)
+ 
+   def jsonObject(text: String): Map[String, WireValue] =
+     WireJson.parse(text) match {
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/SourceWithdrawalAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/SourceWithdrawalAdversarialSpec.scala
+index dd18c5d..dee7e78 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/SourceWithdrawalAdversarialSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/SourceWithdrawalAdversarialSpec.scala
+@@ -58,7 +58,13 @@ class SourceWithdrawalAdversarialSpec extends AnyFunSuite {
+     // The reported peak covers the run directory's real final total, outcome bytes included, and
+     // the outcome file reports the same peak. (A peak is a maximum over the run; transient job
+     // files make it larger than the final total, so equality is not the reading taken here.)
+-    val total = regularFiles(r.runDir).map(Files.size).sum
++    // Each size is the one the walk read, so a file that the local runner deletes under the run's
++    // hadoop-tmp during the walk is counted at this site and adds nothing (4J-0 G-3).
++    val total = VanishTolerance
++      .walkTolerant(r.runDir, VanishTolerance.vanishableRootOf(r.runDir))
++      .regularFileSizes
++      .map(_._2)
++      .sum
+     assert(r.result.peakWorkDirBytes >= total, s"peak ${r.result.peakWorkDirBytes} < total $total")
+     assertResult(Some(r.result.peakWorkDirBytes))(num(o, "peakWorkDirBytes"))
+     measure(s"j02 G1 peak ${r.result.peakWorkDirBytes} final total $total")
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/SpikeScratchContainmentSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/SpikeScratchContainmentSpec.scala
+index e2b61f4..c9195e9 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/SpikeScratchContainmentSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/SpikeScratchContainmentSpec.scala
+@@ -2,8 +2,6 @@ package scholarchain.adversarial.hadoop
+ 
+ import java.nio.file.{Files, LinkOption, Path}
+ 
+-import scala.jdk.CollectionConverters._
+-
+ import org.apache.hadoop.security.UserGroupInformation
+ import org.scalatest.funsuite.AnyFunSuite
+ import scholarchain.hadoop.spike.{LocalJobSpike, SpikeOutcome, SpikeTokenMapper}
+@@ -26,11 +24,11 @@ class SpikeScratchContainmentSpec extends AnyFunSuite {
+   private def isRealDirectory(path: Path): Boolean =
+     Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)
+ 
+-  private def directoriesBelow(root: Path): Vector[Path] = {
+-    val walk = Files.walk(root)
+-    try walk.iterator.asScala.filter(isRealDirectory).toVector
+-    finally walk.close()
+-  }
++  // Every root walked here lies in a work directory's hadoop-tmp, where the local runner's cleanup
++  // can delete entries after the job's terminal state. Such a vanish is counted and left out (4J-0
++  // G-3); any other error is rethrown.
++  private def directoriesBelow(root: Path): Vector[Path] =
++    VanishTolerance.walkTolerant(root, VanishTolerance.vanishableRootOf(root)).directories
+ 
+   // A job's staging directory is named exactly <Hadoop user><local ID>. A suffix match is not enough:
+   // it would accept another job's <user><other digits><ID>, and a real ID ending in a fake one.

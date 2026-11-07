@@ -4,9 +4,6 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
 import java.util.Locale
 
-import scala.jdk.CollectionConverters.*
-import scala.util.Using
-
 import org.scalatest.funsuite.AnyFunSuite
 import scholarchain.domain.{
   AuthorMention,
@@ -412,12 +409,17 @@ class PipelineJobsSpec extends AnyFunSuite {
 
   // ---- scratch and manifests ---------------------------------------------------------------------
 
+  // A tolerant walk (4J-0, E4): an entry that vanishes below the run's scratch, or below
+  // /tmp/hadoop when that is the root, is counted and skipped; any other failure is rethrown.
+  // The re-stat (4J-0-HE-3) follows links, as `Files.isDirectory` did, and counts a walked entry
+  // that vanished before it under the same rule, as one `op=restat` line; else it rethrows.
   private def directories(root: Path): Set[String] =
     if (!Files.exists(root)) Set.empty
-    else
-      Using.resource(Files.walk(root)) {
-        _.iterator.asScala.filter(Files.isDirectory(_)).map(_.toString).toSet
-      }
+    else {
+      val (live, vanished) = liveDirectories(root, walkTolerant(root))
+      reportVanished("restat", vanished)
+      live.iterator.map(_.toString).toSet
+    }
 
   test("the real jobs keep their scratch in the run directory, and add nothing to /tmp/hadoop") {
     val shared = Paths.get("/tmp/hadoop")

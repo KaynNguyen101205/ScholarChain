@@ -1,0 +1,22 @@
+import java.nio.file.*;
+import java.nio.file.attribute.*;
+public class Probe {
+  public static void main(String[] a) throws Exception {
+    Path d = Paths.get(a[0]).resolve("locked");
+    Files.createDirectories(d);
+    Files.write(d.resolve("inside"), "x".getBytes());
+    Files.setPosixFilePermissions(d, PosixFilePermissions.fromString("---------"));
+    try {
+      System.out.println("isReadable=" + Files.isReadable(d));
+      try (DirectoryStream<Path> s = Files.newDirectoryStream(d)) { int n=0; for (Path p : s) n++; System.out.println("opened, entries=" + n); }
+      catch (Exception e) { System.out.println("open failed: " + e); }
+      Path f = d.getParent().resolve("plainfile"); Files.write(f, "y".getBytes());
+      try { Files.readAttributes(f.resolve("child"), BasicFileAttributes.class, LinkOption.NOFOLLOW_LINKS); }
+      catch (Exception e) { System.out.println("enotdir: " + e.getClass().getName() + " " + e.getMessage()); }
+      try { Files.readAllBytes(d.getParent()); }
+      catch (Exception e) { System.out.println("eisdir: " + e.getClass().getName() + " " + e.getMessage()); }
+      try { Files.walkFileTree(f.resolve("child"), new SimpleFileVisitor<Path>(){}); }
+      catch (Exception e) { System.out.println("walk enotdir: " + e.getClass().getName() + " " + e.getMessage()); }
+    } finally { Files.setPosixFilePermissions(d, PosixFilePermissions.fromString("rwx------")); }
+  }
+}

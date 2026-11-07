@@ -1,9 +1,7 @@
 package scholarchain.adversarial.hadoop
 
 import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, LinkOption, Path, Paths}
-
-import scala.jdk.CollectionConverters._
+import java.nio.file.{Files, Path, Paths}
 
 import org.apache.hadoop.conf.Configuration
 import org.apache.hadoop.fs.{FileSystem, Path => HadoopPath}
@@ -195,13 +193,8 @@ object SourceAdversarialSupport {
       case Right(out)    => out.paths(output).flatMap(p => linesOf(localOf(p)))
     }
 
-  def regularFiles(root: Path): Vector[Path] =
-    if (!Files.exists(root)) Vector.empty
-    else {
-      val walk = Files.walk(root)
-      try walk.iterator.asScala.filter(Files.isRegularFile(_, LinkOption.NOFOLLOW_LINKS)).toVector
-      finally walk.close()
-    }
+  /** The same tolerant walk as `DblpAdversarialSupport.regularFiles` (4J-0 G-3). */
+  def regularFiles(root: Path): Vector[Path] = DblpAdversarialSupport.regularFiles(root)
 
   def physicalLines(run: SRun, output: String): Vector[String] =
     regularFiles(run.outputDir.resolve(output))
@@ -209,10 +202,7 @@ object SourceAdversarialSupport {
       .sortBy(_.toString)
       .flatMap(linesOf)
 
-  def treeDigest(root: Path): Map[String, String] =
-    regularFiles(root).map { f =>
-      root.relativize(f).toString -> DblpAdversarialSupport.sha256Hex(Files.readAllBytes(f))
-    }.toMap
+  def treeDigest(root: Path): Map[String, String] = DblpAdversarialSupport.treeDigest(root)
 
   def jsonObject(text: String): Map[String, WireValue] =
     WireJson.parse(text) match {

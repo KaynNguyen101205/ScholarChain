@@ -1,0 +1,102 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[info] GraphExportGateSpec:
+[info] - an honest export passes, its allow-list holding _SUCCESS, job-completion.json and .crc
+[info] - F4: the manifest lists files in ascending unsigned UTF-8 path order, as written
+[info] - G1 NOT_PUBLISHED: no final manifest, whatever siblings exist; no export root; no runDir
+[info] - G2 AMBIGUOUS_COMPLETION: the final manifest with a staged or revoked sibling
+[info] - G3 EXPORT_MANIFEST_MALFORMED: not JSON, unsupported schema, invalid, not UTF-8
+[info] - G4 EXPORT_NOT_COMMITTED: the outcome absent, not strict, or not a committed success
+[info] - G5 EXPORT_MANIFEST_MISMATCH: a valid edit the outcome does not name (S-6 row 1)
+[info] - G7 UNLISTED_FILE: any name outside the allow-list, at every level
+[info] - G8 EXPORT_FILE_MISMATCH: absent, another size, another hash, or a rebound sha256 (S-6 row 3)
+[info] - G9 EXPORT_COUNT_MISMATCH: counts raised and rebound (S-6 row 2); bytes after the last LF
+[info] - G10 EXPORT_DIGEST_MISMATCH: a non-empty table's maskedDigest rebound (S-6 row 4)
+[info] - open refuses J09 output: GRAPH_EXPORT_GATE_REQUIRED
+[info] - I-G9 analog: no other protocol's gate takes a J09 run
+[info] GraphExportEvidencePinSpec:
+[info] - J09 accepts exactly {REAL_RESERIALIZED, SYNTHETIC, REAL_RAW_EXTRACT}
+[info] - every other evidence-class set is unchanged
+[info] - a REAL_RAW_EXTRACT run: J09's opener accepts it; the pinned readers still refuse it
+[info] - an export of a REAL_RAW_EXTRACT run carries that class
+[info] - a class outside the J09 set is refused by its opener: OUTCOME_NOT_SUCCEEDED
+[info] GraphExportJobSpec:
+[info] - exported rows are the upstream lines byte for byte, per table, as multisets
+[info] - every row lies in the partition of its own year; null years in the Hive null partition
+[info] - the map key keeps a work's rows contiguous and in the order work, team, authorships, pairs
+[info] - WorkScopePartitioner partitions on the work ID only
+[info] - the per-work checks accept an honest work and refuse each inconsistency
+[info] - DUPLICATE_ROW: an authorship line repeated in place of its neighbour, counts unchanged
+[info] - CONFLICTING_ROW: two different authorship lines for one (work, position)
+[info] - EXPORT_ROW_MISMATCH: an authorship whose year is not its work's
+[info] GraphExportBoundSpec:
+[info] - the shared summation: equality accepted, above refused, overflow refused
+[info] - G6: exactly 67,108,864 listed bytes passes G6 (and fails at G8); 67,108,865 does not
+[info] - G6 through a valid synthetic manifest: 1,024 x 2^53 overflows; 2 x 2^53 is above
+[info] - J09: maxExportBytes equal to the export's bytes succeeds; one byte less is BOUND_EXCEEDED
+[info] - J09: maxExportBytes above the gate's bound is REFUSED INVALID_PARAMETER, nothing written
+[info] GraphExportRefusalSpec:
+[info] - step 1 INVALID_PARAMETER, before an unsafe path, an occupied directory and the gate
+[info] - 19 S-5: maxExportBytes equal to the gate's bound passes step 1
+[info] - step 2 UNSAFE_RUN_PATH: the J09 root or the upstream with a space, comma or u-umlaut
+[info] - step 3 UPSTREAM_SET_INVALID: the J09 run inside the upstream, and the reverse
+[info] - step 4 RUN_DIRECTORY_OCCUPIED: any existing entry, empty or not, nothing changed
+[info] - 19 S-4: an existing leaf at creation is RUN_DIRECTORY_OCCUPIED; nothing is written in it
+[info] - 19 S-4: any other creation failure is FAILED RUN_DIRECTORY_CREATE_FAILED, no outcome
+[info] - step 5 (a) MISSING_RUN_COMPLETION: staged-only or revoked, and a non-DBLP directory
+[info] - step 5 (a) MALFORMED_RUN_COMPLETION, WRONG_RUN_ID, WRONG_SNAPSHOT
+[info] - step 5 (a) COMPLETION_MISMATCH, then the J01 openJob reasons, then the outcome rule
+[info] - step 5 (b) the J07 and J08 openJob reasons: files step (a) does not re-verify
+[info] - step 5 (b) CHAIN_MISMATCH: J07's inputs are not J01's published works
+[info] - step 5 (b) the jobs[] check, then the run manifest rules, in order
+[info] - step 6 UPSTREAM_DUPLICATE_PAIRS: J08 DUPLICATE is not 0 (duplicate layer 5)
+[info] - step 8 INPUT_LIMIT_EXCEEDED, judged from the listed sizes, before the pre-scan
+[info] - step 9 the pre-scan codes, in order
+[info] - a refusal writes no outcome, so the J09 gate says NOT_PUBLISHED
+[info] GraphExportCountIdentitySpec:
+[info] - C1_BUDGET_EMITTED: completion pairBudget is not emittedPairs
+[info] - C2_OUTCOME_BUDGET: the outcome's top-level pairBudget is null, or another count
+[info] - C3_EMITTED_PAIR: J08 EMITTED_PAIR is not the completion's emittedPairs
+[info] - C4_TEAMS_WORKS: tampered upstream counts, J01 PUBLISHED_WORKS + 1 (17 I1)
+[info] - C5_OUTCOME_TEAMS: the outcome's top-level teams is null; null is never read as 0
+[info] - C6_SOLO_ZERO: TEAMS_SOLO + TEAMS_ZERO_AUTHOR above TEAMS
+[info] - L1_WORKS: a works line dropped, chain restored
+[info] - L2_TEAMS: a teams line dropped, chain restored
+[info] - L3_AUTHORSHIPS: an authorships line dropped, chain restored
+[info] - duplicate layer 3: a pairs line repeated, chain restored, outcome untouched: L4_PAIRS_LINES
+[info] - duplicate layer 4: layer 3 with every count raised consistently: L5_PAIRS_REDERIVED
+[info] - L6_SOLO and L7_ZERO: counters that disagree with the teams rows
+[info] - an honest run with an absent TEAMS_ZERO_AUTHOR counter succeeds, reading it as 0
+[info] - controls: zero pairs, and zero works, succeed with empty tables and the empty digest
+[info] GraphExportDeterminismSpec:
+[info] - (b) reducers 1 and 2: equal line multisets per table and partition, byte-equal content
+[info] - (c) repeated with equal reducers: byte-identical part files, files list and job completion
+[info] GraphExportPublicationSpec:
+[info] - E-G1: a success commits by the rename and accounts for every byte exactly
+[info] - E-G5: a breach seen by the final sample commits nothing; the staged manifest stays
+[info] - consumers before the commit: NOT_PUBLISHED at afterJob, beforeStage, beforeFinalSample
+[info] - E-G3: a post-commit in-run check failure is withdrawn: REVOKED; both consumers refuse
+[info] - E-G4 and E-G17: a revocation that cannot happen is REVOCATION_FAILED and still refused *** FAILED ***
+[info]   Expected "REVO[CATION_FAIL]ED", but got "REVO[K]ED" (GraphExportPublicationSpec.scala:157)
+[info] - E-G6: a final manifest this run did not commit is reported, and refused
+[info] - E-G7: nothing is deleted or overwritten; the upstream tree is unchanged
+[info] - E-G8: no non-fatal exception escapes; a throwing seam is FAILED with an outcome
+[info] - E-G10: a failed job's partial files are refused
+[info] - E-G12: an upstream changed or withdrawn during the run is FAILED UPSTREAM_CHANGED
+[info] - the commit refuses to replace a manifest, and a revoke keeps the bytes aside
+[info] - the run manifest and outcome bind the upstream; the export root holds no stats or rejects
+[info] Run completed in 25 seconds, 788 milliseconds.
+[info] Total number of tests run: 76
+[info] Suites: completed 8, aborted 0
+[info] Tests: succeeded 75, failed 1, canceled 0, ignored 0, pending 0
+[info] *** 1 TEST FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.hadoop.GraphExportPublicationSpec
+[error] (hadoop / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 27 s, completed Nov 6, 2026, 1:53:07 PM

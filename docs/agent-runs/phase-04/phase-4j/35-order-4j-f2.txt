@@ -1,0 +1,22 @@
+Human order for Phase 4J: bounded final repair before acceptance (stage 4J-F2), received 2026-11-06 (verbatim; pasted by the human)
+
+Authorize a bounded final repair before Phase 4J acceptance. Fix LOW-1 and LOW-2, assign owners to the H-C residuals, then rerun the final gate and obtain a focused re-review. Phase 4J acceptance and commit authorization remain pending.
+
+1. Verify main at c356db28efa23894bf61fb4f7a0a6973a3db1968, the empty index, and the full recorded hashes for record 34’s cumulative delta, final tree, frozen expectations, fixtures and handoff package.
+
+2. LOW-1: have hadoop-engineer and test-engineer add targeted Hadoop tests for the author-row rejection at GraphExportJob.scala:315-316. Exercise each prohibited field identified by the design through the real J09 code. Ensure an earlier validator does not satisfy the test accidentally. Include a valid control and demonstrate that removing or bypassing this specific guard makes the targeted test fail. Keep any temporary mutation isolated and restore the production source before final verification. If the guard cannot be reached through the supported entry path, report the evidence before changing production behavior.
+
+3. LOW-2: have hadoop-engineer correct JOBS.md and the GraphExportDeterminismSpec header. Identify the actual specs supporting the fixed-run-ID reducer comparison and the alternate-run-ID masked comparison. Preserve the precise claims in record 34, including the two manifest hash differences that were observed rather than asserted.
+
+4. Assign explicit owners to every H-C residual using its existing identifier:
+   - hadoop-engineer leads R-4J-A-1 and the export sorting scalability prerequisite, consulting spark-engineer.
+   - spark-engineer owns Spark’s unsigned-manifest trust and masked-digest verification limitations.
+   - hadoop-engineer owns upstream-refusal observability and other J09 publication-side residuals.
+   Resolve any remaining ownership from the responsible component.
+   Record each item’s current disposition, trigger and existing exit criterion. Mark an unspecified exit criterion as requiring future design. Preserve the accepted boundaries. N-1 remains owned by spark-engineer and blocks Phase 6 and the 100k run.
+
+5. Run focused tests, then one isolated full sbt check on the final pinned tree. Preserve failed attempts and report the canceled permission test separately. Have code-reviewer re-review the repairs and confirm their effect on the existing 15-criterion assessment. Reuse valid evidence from the whole-slice review.
+
+Stop at an updated acceptance handoff with full hashes, gate results, reviewer verdict and the residual-owner table. Keep historical pins and records intact, and identify superseded paths explicitly.
+
+Scope is tests, documentation and review records. No permanent production-code change, N-1 implementation, fixture or frozen-oracle rewrite, network, dataset-cache traversal, acquisition, AWS, Terraform apply, 100k run, cleanup, staging, commit or push.

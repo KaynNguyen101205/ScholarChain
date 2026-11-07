@@ -479,7 +479,9 @@ object RunOutcomeReader {
     )
 
   /** [[dblp]] with the evidence class checked against `accepted` (4H, `06` A-1). Called only by
-    * `PublicationGate.openDblpExtractEvidenceAccepting`; [[dblp]] keeps the pinned set.
+    * `PublicationGate.openDblpExtractEvidenceAccepting`, whose callers are `openIdentifierUpstream`
+    * and (Phase 4J) J09's opener `openDblpRunForExport`, each with its own explicit set; [[dblp]]
+    * keeps the pinned set.
     */
   def dblpAccepting(
       text: String,

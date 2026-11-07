@@ -1,0 +1,11 @@
+// Determinism of J09 (12 section 6.3), for the two variants this module performs. (a), two
+// upstream RunIds with one label, is compared by masked digests in GraphExportExpectedSpec and in
+// 4J-E. Pinned RunIds throughout; SYNTHETIC seed fixture.
+//   (b) reducers 1 and 2 for both the upstream and J09: the unmasked sorted line multisets of every
+//       table and partition are equal, `content` is byte-equal, and `run` is compared for shape.
+//   (c) the same run repeated with equal reducer counts: as (b), and every part file is
+//       byte-identical, with an equal `files` list and job-completion hash.
+// Fields not compared byte for byte, and why: `run.upstream.runOutcomeSha256` and
+// `run.upstream.runManifestSha256` (the upstream outcome and manifest hold clock values and run
+// paths), and in (b) `run.files` (the part-file split depends on the reducer count).
+class GraphExportDeterminismSpec extends AnyFunSuite {

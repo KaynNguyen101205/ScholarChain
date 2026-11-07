@@ -50,10 +50,12 @@ class DblpPublicationAdversarialSpec extends AnyFunSuite {
       .resolve("runs")
       .resolve("snapshot=" + from.snapshot)
       .resolve("run=" + from.runId.value)
+    // A file the local runner deletes under the source run's hadoop-tmp during the copy is counted
+    // and left out (4J-0 G-3); every other read failure is rethrown.
+    val vanishable = VanishTolerance.vanishableRootOf(from.runDir)
     regularFiles(from.runDir).foreach { file =>
       val rel = from.runDir.relativize(file).toString
-      if (!skip(rel)) {
-        val bytes = Files.readAllBytes(file)
+      if (!skip(rel)) VanishTolerance.readTolerant(file, vanishable).foreach { bytes =>
         val out = target.resolve(rel)
         Files.createDirectories(out.getParent)
         Files.write(out, edit.lift(rel).map(_(bytes)).getOrElse(bytes))

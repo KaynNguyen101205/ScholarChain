@@ -298,12 +298,15 @@ class IdentifierPostCommitWithdrawalSpec extends AnyFunSuite {
     val (copy, ups) = dblpCopy("ig13")
     val r = runIdentifier("ig13-run", ups)
     assertResult(RunOutcome.Succeeded, r.detail)(r.outcome)
+    // Each snapshot waits until the run's local-runner cleanup is over (4J-0, E5).
+    PipelineTestSupport.settledRun(r.runDir)
     val before =
       PipelineTestSupport.regularFiles(r.runDir).map(p => p -> Files.readAllBytes(p).toVector)
     assert(openIdentifier(r).isRight)
     revokeDblp(copy)
     val refused = openIdentifier(r).left.map(_.reason)
     assertResult(Left(PublicationRefusal.UpstreamRefused))(refused)
+    PipelineTestSupport.settledRun(r.runDir)
     assertResult(before, "the identifier run's own files are untouched")(
       PipelineTestSupport.regularFiles(r.runDir).map(p => p -> Files.readAllBytes(p).toVector)
     )
@@ -316,8 +319,11 @@ class IdentifierPostCommitWithdrawalSpec extends AnyFunSuite {
   }
 
   test("I-G7: no upstream byte changes during a run") {
-    def snapshot(dir: Path) =
+    // Each snapshot waits until the upstream run's local-runner cleanup is over (4J-0, E5).
+    def snapshot(dir: Path) = {
+      PipelineTestSupport.settledRun(dir)
       PipelineTestSupport.regularFiles(dir).map(p => p -> Files.readAllBytes(p).toVector)
+    }
     val before = (snapshot(dblp.runDir), snapshot(openAlex.runDir))
     val r = runIdentifier("ig7", upstreams)
     assertResult(RunOutcome.Succeeded, r.detail)(r.outcome)

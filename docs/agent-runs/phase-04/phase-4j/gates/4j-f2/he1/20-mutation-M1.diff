@@ -1,0 +1,11 @@
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/GraphExportJob.scala
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/GraphExportJob.scala
+@@ -312,8 +312,6 @@
+               else if (a.mentionId != t.mentionIds(a.position))
+                 mismatch("an authorship's mention ID is not the team's at its position")
+               else if (a.year != w.year) mismatch("an authorship's year is not the work's")
+-              else if (a.researcherId.isDefined || a.resolution.isDefined || a.confidence.isDefined)
+-                mismatch("an authorship carries a researcherId, resolution or confidence")
+               else { nextPosition += 1; ok }
+             case _ => mismatch("an authorship with no work and team before it")
+           }

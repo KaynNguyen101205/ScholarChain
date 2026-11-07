@@ -38,12 +38,17 @@ class CrossrefDownstreamRefusalSpec extends AnyFunSuite {
   private def asUpstream(r: SourceRunResult, dir: Path = null): UpstreamRun =
     UpstreamRun(UpstreamRole.SourceNormalize, if (dir == null) r.runDir else dir, r.runId, snapshot)
 
-  /** Every file below a run directory with its SHA-256, to show it was not changed. */
-  private def digest(dir: Path): Vector[(String, String)] =
+  /** Every file below a run directory with its SHA-256, to show it was not changed. Each digest
+    * first waits until the run's local-runner cleanup is over (4J-0, E5). `dir` is always a run
+    * directory a pipeline ran in, never a copy.
+    */
+  private def digest(dir: Path): Vector[(String, String)] = {
+    PipelineTestSupport.settledRun(dir)
     PipelineTestSupport
       .regularFiles(dir)
       .map(f => dir.relativize(f).toString -> IdHash.hex(IdHash.sha256(Files.readAllBytes(f))))
       .sortBy(_._1)
+  }
 
   private def assertJ03Refused(r: IdentifierRunResult): Unit = {
     assertResult(RunOutcome.Refused, r.detail)(r.outcome)

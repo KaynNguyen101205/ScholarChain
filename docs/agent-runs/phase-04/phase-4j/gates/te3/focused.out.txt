@@ -1,0 +1,52 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] compiling 2 Scala sources to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/test-classes ...
+[info] done compiling
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[info] HadoopTestWiringSpec:
+[info] - this source file exists in tests/adversarial/hadoop and declares this class
+[info] - this class was loaded from the hadoop project's Test output
+[info] - this class shares its Test output with the module's own spike classes
+[info] - the compiled TASTy of every class here names a source under tests/adversarial/hadoop
+[info] - every source file in this tree has a compiled class beside the others
+[info] - the sources are discovered once: this package has no copy under modules/hadoop/src
+[info] - no adversarial class reaches the hadoop project's main output
+[info] - the target derived here equals the one the spike derives
+ADVERSARIAL-MEASURE vanish site=VanishToleranceSpec.scala:178 count=1
+ADVERSARIAL-MEASURE ext1 margin=64 limit=4194304 beforeFill=16914 filler=4177326 afterFill=4194240 settleAttempts=1 finalTotal=4199856 finalTotalWithoutRunOutcome=4195320 writtenAfterFill=Vector(CoauthorPairExpansionJob/output/job-completion.json=560, _run-completion.json.tmp=520, run-outcome.json=4536) peak=4195320 overshoot=1016 outcome=BOUND_EXCEEDED exit=4 detail=the work directory passed maxWorkDirBytes 4194304 before the commit, at 4195320 bytes; the run completion was not committed and stays staged at file:/home/namkhanh/ScholarChain/modules/hadoop/target/adversarial-hadoop/ext1-breach-1e686829-7783-4949-8843-7f34039d2a2e/runs/snapshot=adv-synthetic/run=run-ce399d7af25c0212dd30ee17e5db0409/_run-completion.json.tmp pairsPublished=false vanishedAtSettle=0 vanishedAfterRun=0 fillError=None problem=None
+[info] VanishToleranceSpec:
+[info] - on a static tree, the tolerant walk gives Files.walk's entries, in Files.walk's order
+[info] - the vanishable root is the nearest hadoop-tmp, /tmp/hadoop, or the run's own hadoop-tmp
+[info] - only a NoSuchFileException under the root, bare or as a cause, counts as a vanish
+[info] - a root that vanished under the vanishable root is counted; outside it, it is rethrown
+[info] - an unreadable directory is rethrown, even under the vanishable root !!! CANCELED !!!
+[info]   java.nio.file.Files.isReadable(locked) was false, but VanishToleranceSpec.this.opens(locked) was true this process can read a mode-000 directory it owns (root or kept capabilities) (VanishToleranceSpec.scala:127)
+[info] - a non-vanish I/O failure under the vanishable root is rethrown, with no permission needed
+[info] - a read or other operation tolerates only a vanish under the root
+[info] - a listing gives the entry names, and nothing for a missing directory
+[info] - pending cleanup is the staging job tree and the local job file, not attempt output
+[info] - a settled run directory settles at once; a leftover attempt file does not hold it up
+[info] - settling waits for the pending cleanup to finish
+[info] - a run directory whose cleanup never finishes fails loudly at the bound
+ADVERSARIAL-MEASURE ext1 margin=1048576 limit=4194304 beforeFill=16916 filler=3128812 afterFill=3145728 settleAttempts=1 finalTotal=3150969 finalTotalWithoutRunOutcome=3146808 writtenAfterFill=Vector(CoauthorPairExpansionJob/output/job-completion.json=560, run-completion.json=520, run-outcome.json=4161) peak=3150969 overshoot=0 outcome=SUCCEEDED exit=0 detail= pairsPublished=true vanishedAtSettle=0 vanishedAfterRun=0 fillError=None problem=None
+[info] DblpFinalizationBreachAdversarialSpec:
+[info] - a breach caused only by finalization after J08's last check is BOUND_EXCEEDED, with no pairs
+[info] - control: the same trigger with a 1 MiB margin stays under the limit and succeeds
+ADVERSARIAL-MEASURE r4 case=regularFiles trialCap=1000 timeCapSeconds=10 trials=407 elapsedMs=10023 walks=2574 concurrentWalks=2167 partialWalks=1605 vanished=507 setupProblem=None firstThrowTrial=none
+ADVERSARIAL-MEASURE vanish site=VanishingEntryWalkMechanismSpec.scala:67 count=507
+ADVERSARIAL-MEASURE r4 case=fillWalk trialCap=1000 timeCapSeconds=10 trials=451 elapsedMs=10008 walks=2906 concurrentWalks=2455 partialWalks=1867 vanished=544 setupProblem=None firstThrowTrial=none
+ADVERSARIAL-MEASURE vanish site=VanishingEntryWalkMechanismSpec.scala:84 count=544
+[info] VanishingEntryWalkMechanismSpec:
+[info] - R4 case 1: regularFiles never throws while LocalFileSystem.delete removes scratch
+[info] - R4 case 2: FillBeforeFinalCheckControl.walk never throws while scratch is deleted
+[info] Run completed in 21 seconds, 988 milliseconds.
+[info] Total number of tests run: 23
+[info] Suites: completed 4, aborted 0
+[info] Tests: succeeded 23, failed 0, canceled 1, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 35 s, completed Nov 6, 2026, 2:50:21 AM

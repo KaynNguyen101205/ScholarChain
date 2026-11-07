@@ -1,0 +1,18 @@
+#!/bin/sh
+# G-1 preflight: refuse to start while any sbt or sbt-server JVM is running, then run one offline sbt.
+# Copied from docs/agent-runs/phase-04/phase-4j/gates/4j-f/te1/run-sbt.sh for work order 4J-F2-TE-1.
+# Usage: run-sbt.sh <log-prefix> <sbt args...>
+prefix="$1"; shift
+others=$(pgrep -af 'sbt-launch|xsbt.boot|sbt\.ForkMain|java .*sbt' | grep -v pgrep || true)
+if [ -n "$others" ]; then
+  { echo "PREFLIGHT: another sbt is running; refusing"; echo "$others"; } > "$prefix.preflight.txt"
+  exit 97
+fi
+echo "PREFLIGHT: no sbt process found" > "$prefix.preflight.txt"
+date -u +%FT%TZ > "$prefix.start.txt"
+cd /home/namkhanh/ScholarChain || exit 98
+SBT_TIMEOUT="${SBT_TIMEOUT:-1800}" /home/namkhanh/ScholarChain/docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "$@" > "$prefix.out.txt" 2>&1
+rc=$?
+echo "$rc" > "$prefix.exit.txt"
+date -u +%FT%TZ > "$prefix.end.txt"
+exit $rc

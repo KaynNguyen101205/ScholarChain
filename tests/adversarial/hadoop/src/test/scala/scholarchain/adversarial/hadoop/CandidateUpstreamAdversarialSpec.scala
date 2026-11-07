@@ -193,6 +193,8 @@ class CandidateUpstreamAdversarialSpec extends AnyFunSuite {
   }
 
   test("C-G7: a full run changes no byte of any of its three upstream trees") {
+    // Each upstream's own post-completion cleanup must be over before the first snapshot (4J-0).
+    p2.runs.foreach(u => VanishTolerance.awaitScratchSettled(u.runDir))
     val before = p2.runs.map(u => DblpAdversarialSupport.treeDigest(u.runDir))
     val r = go("cand-up-cg7", p2.runs)
     assertResult(RunOutcome.Succeeded, r.describe)(r.outcome)

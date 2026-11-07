@@ -1,0 +1,36 @@
+literal pattern (git grep -E / grep -E, case-sensitive; 34 C-5 terms from 16 C-5):
+\b(collect|collectAsList|collectAsMap|collectAsync|toLocalIterator|take|takeAsync|takeOrdered|takeSample|top|first|head|tail|show|isEmpty|countByKey|countByValue|countApprox|countApproxDistinct|lookup|reduce|fold|aggregate|treeReduce|treeAggregate|max|min|sum|mean|stats|histogram|zipWithIndex|sortBy|sortByKey)\b
+$ git grep -n -E '<pattern above>' -- modules/spark/src/main
+exit 1
+$ git grep --untracked -n -E '<pattern above>' -- modules/spark/src/main
+modules/spark/src/main/scala/scholarchain/spark/GraphExportReader.scala:56:  * Fail-closed, in this order; each stage runs only if every earlier stage passed, and the first
+modules/spark/src/main/scala/scholarchain/spark/GraphExportReader.scala:668:    * counting and hashing the same bytes, then emits the file's `FileDigest` first and its rows
+modules/spark/src/main/scala/scholarchain/spark/GraphExportReader.scala:828:    // counts sum to each table's rowCount and its six graph counts are tied to those rowCounts.
+exit 0
+$ grep -rn -E '<pattern above>' modules/spark/src/main/scala/scholarchain/spark/GraphExportReader.scala
+56:  * Fail-closed, in this order; each stage runs only if every earlier stage passed, and the first
+668:    * counting and hashing the same bytes, then emits the file's `FileDigest` first and its rows
+828:    // counts sum to each table's rowCount and its six graph counts are tied to those rowCounts.
+exit 0
+$ git grep --untracked -n scholarchain.hadoop -- modules/spark
+modules/spark/src/test/scala/scholarchain/spark/GraphExportReaderSpec.scala:31:  val HadoopGateClass: String = "scholarchain.hadoop.PublicationGate"
+exit 0
+$ grep -n 'count()' modules/spark/src/main/scala/scholarchain/spark/GraphExportReader.scala
+45:  * NO COLLECT. The only driver-returning action is `count()`, and every Spark job the reader runs
+485:        .count()
+794:    val decodeFailures = rows.filter(_.outcome == DecodeFailed).count()
+798:      val partitionMismatches = rows.filter(_.outcome == PartitionMismatch).count()
+805:        val notMention = rows.filter(_.outcome == NotMention).count()
+852:      .count()
+859:  // Stage 6: cross-table checks. Each is one count() that must be 0.
+879:  /** The six stage-6 checks, in order; each is one count() that must be 0. */
+909:      "works and teams workId sets" -> (() => bothWays(workIds, teamIds).count()),
+911:        (() => bothWays(workTriples, teamTriples).count()),
+913:        (() => bothWays(teamTriples, authorshipTriples).count()),
+915:        (() => bothWays(teams.flatMap(pairsOf), pairTuples).count()),
+917:        (() => keys.map(k => (k, 1L)).reduceByKey(_ + _).filter(_._2 > 1L).count()),
+920:          otherYears.subtract(workYears).union(workYears.subtract(teamYears)).distinct().count()
+exit 0
+$ grep -n 'sparkAnalytics\|core212' build.sbt (read-only)
+3:179:  .dependsOn(core212 % "compile->compile;test->test")
+exit 0

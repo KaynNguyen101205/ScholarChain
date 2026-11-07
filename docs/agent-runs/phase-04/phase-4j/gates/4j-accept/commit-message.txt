@@ -1,0 +1,22 @@
+phase-04: add accepted 4J mention-level graph export (J09) and Spark reader
+
+- J09 GraphCandidateExportJob: standalone, DBLP-only, mention-level
+  export of work, authorship, team and coauthor-pair candidate rows,
+  partitioned by year and published by an atomic manifest rename
+  (graph-export-manifest-v1); openGraphExport gate G1-G10.
+- core/core212: graph-export-manifest-v1 contract and canonical masked
+  digest (5 runId mask sites, unsigned UTF-8 order, SHA-256), checked
+  against independent contract vectors in both variants.
+- sparkAnalytics: GraphExportReader validates a published export
+  without collect; S2 and S1 (REAL_RAW_EXTRACT) fixtures with
+  provenance under H-A and D-J4.
+- Tests: frozen independent oracle, fixture parity, adversarial table,
+  masked determinism, mention-level guard tests; 4J-0 test-harness
+  hardening (tolerant walks).
+- Acceptance: 11 MET, 4 MET WITH LIMITS (2, 5, 8, 15). N-1 blocks
+  Phase 6 and the 100k run; the export-sorting prerequisite (R-4J-A-1)
+  blocks the 100k run. Spark trusts the unsigned manifest and does not
+  verify masked digests.
+- 12 raw sbt logs over 1 MiB stay outside Git with verifiable summaries.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

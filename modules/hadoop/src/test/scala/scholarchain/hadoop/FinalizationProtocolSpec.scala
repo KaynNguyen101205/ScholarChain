@@ -3,9 +3,6 @@ package scholarchain.hadoop
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path}
 
-import scala.jdk.CollectionConverters.*
-import scala.util.Using
-
 import org.apache.hadoop.mapreduce.Job
 import org.scalatest.funsuite.AnyFunSuite
 
@@ -17,29 +14,16 @@ import PipelineTestSupport.*
 // Hadoop scratch holds no file and two walks agree, so the arithmetic holds without a race.
 class FinalizationProtocolSpec extends AnyFunSuite {
 
-  private def walk(root: Path): Long =
-    Using.resource(Files.walk(root)) {
-      _.iterator.asScala.filter(Files.isRegularFile(_)).map(Files.size(_)).sum
-    }
-
   // The run directory's total once Hadoop's post-completion cleanup is over. The order matters: the
   // scratch must hold no file before the two walks, and still none after them. Walking first and
   // checking the scratch afterwards can return a total that counts files deleted in between, which
-  // made this spec flaky in gate x2-check.
-  private def settled(runDir: Path): Long = {
-    val scratch = runDir.resolve(LocalJobConfig.ScratchDirName)
-    val until = System.nanoTime + 120L * 1000000000L
-    var result = -1L
-    while (result < 0L && System.nanoTime < until) {
-      if (regularFiles(scratch).isEmpty) {
-        val first = walk(runDir)
-        val second = walk(runDir)
-        if (first == second && regularFiles(scratch).isEmpty) result = second
-      }
-    }
-    if (result < 0L) throw new IllegalStateException("the run directory did not settle")
-    result
-  }
+  // made this spec flaky in gate x2-check. The walks are tolerant (4J-0, E1), and a walk that meets
+  // a vanish fails its attempt.
+  private def settled(runDir: Path): Long =
+    settledRun(runDir, Settle.ScratchEmpty).walk.regularFileBytes
+
+  // The run directory's total after the run, once no cleanup target is left (4J-0, E2).
+  private def walk(runDir: Path): Long = settledRun(runDir).walk.regularFileBytes
 
   // What the run directory held when the filler was written, for a failure message.
   @volatile private var atFill: Vector[(String, Long)] = Vector.empty
@@ -66,11 +50,8 @@ class FinalizationProtocolSpec extends AnyFunSuite {
             if (ok && !filled && job.getJobName == JobNames.Pairs) {
               filled = true
               val size = limit - margin - settled(runDir)
-              atFill = Using.resource(Files.walk(runDir)) {
-                _.iterator.asScala
-                  .filter(Files.isRegularFile(_))
-                  .map(f => runDir.relativize(f).toString -> Files.size(f))
-                  .toVector
+              atFill = walkTolerant(runDir).regularFileSizes.map { case (f, bytes) =>
+                runDir.relativize(f).toString -> bytes
               }
               Files.write(runDir.resolve("filler.bin"), new Array[Byte](size.toInt))
             }
@@ -130,12 +111,7 @@ class FinalizationProtocolSpec extends AnyFunSuite {
   test("a breach by the completions themselves is seen by the final sample, with no commit") {
     val limit = 4L * 1024 * 1024
     val result = filledRun("completions", limit, 64L)
-    val now = Using.resource(Files.walk(result.runDir)) {
-      _.iterator.asScala
-        .filter(Files.isRegularFile(_))
-        .map(f => result.runDir.relativize(f).toString)
-        .toSet
-    }
+    val now = walkTolerant(result.runDir).files.map(f => result.runDir.relativize(f).toString).toSet
     val vanished = atFill.filterNot { case (name, _) => now.contains(name) }
     assertResult(RunOutcome.BoundExceeded, s"${result.detail}; vanished after the fill: $vanished")(
       result.outcome

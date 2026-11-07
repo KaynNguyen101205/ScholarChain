@@ -1,0 +1,187 @@
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineTestSupport.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineTestSupport.scala
+@@ -6,6 +6,7 @@
+   DirectoryIteratorException,
+   FileVisitResult,
+   Files,
++  LinkOption,
+   NoSuchFileException,
+   Path,
+   Paths,
+@@ -314,6 +315,32 @@
+     if (!Files.exists(root)) Vector.empty
+     else walkTolerant(root).files
+ 
++  /** The entries of `walk`, a walk rooted at `root`, that are directories when re-statted with
++    * links followed (`Files.isDirectory`), in walk order, and how many of them vanished between the
++    * walk and the re-stat (work order 4J-0-HE-3). A walked directory or link that is no longer a
++    * directory is re-statted without following links. If it is gone under the tolerance rule it is
++    * counted and left out. If it is gone anywhere else, or that stat fails another way, the failure
++    * is rethrown. One still present, such as a link whose target is not a directory, is left out
++    * uncounted. A walked regular file is never re-statted. Prints nothing.
++    */
++  def liveDirectories(root: Path, walk: TreeWalk): (Vector[Path], Long) = {
++    var vanished = 0L
++    val directories = walk.entries.filter { entry =>
++      val path = entry.path
++      Files.isDirectory(path) || {
++        if (entry.kind != EntryKind.RegularFile)
++          try {
++            Files.readAttributes(path, classOf[BasicFileAttributes], LinkOption.NOFOLLOW_LINKS)
++            ()
++          } catch {
++            case e: NoSuchFileException if vanishedUnder(e, path, root) => vanished += 1L
++          }
++        false
++      }
++    }
++    (directories.map(_.path), vanished)
++  }
++
+   /** How `settledRun` decides that a run's scratch is done. */
+   enum Settle {
+ 
+@@ -348,11 +375,16 @@
+     * the run directory agree entry for entry with no vanish, and the scratch still meets `settle`.
+     * A failed attempt restarts from the first step after 10 ms. After `bound` it throws "the run
+     * directory did not settle". Use it only on a run directory a pipeline ran in, never on a copy.
++    *
++    * `onAttempt` is a test hook, called with the attempt number after each unsettled attempt that
++    * is followed by another, before the pause and the next attempt. The default does nothing. An
++    * exception it throws propagates to the caller.
+     */
+   def settledRun(
+       runDir: Path,
+       settle: Settle = Settle.CleanupDone,
+-      bound: FiniteDuration = 120.seconds
++      bound: FiniteDuration = 120.seconds,
++      onAttempt: Int => Unit = _ => ()
+   ): Settled = {
+     val scratch = runDir.resolve(LocalJobConfig.ScratchDirName)
+     var vanished = 0L
+@@ -385,6 +417,7 @@
+     var attempts = 1
+     var settled = once()
+     while (settled.isEmpty && System.nanoTime - until < 0L) {
++      onAttempt(attempts)
+       Thread.sleep(10L)
+       attempts += 1
+       settled = once()
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineJobsSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineJobsSpec.scala
+@@ -411,14 +411,15 @@
+ 
+   // A tolerant walk (4J-0, E4): an entry that vanishes below the run's scratch, or below
+   // /tmp/hadoop when that is the root, is counted and skipped; any other failure is rethrown.
++  // The re-stat (4J-0-HE-3) follows links, as `Files.isDirectory` did, and counts a walked entry
++  // that vanished before it under the same rule, as one `op=restat` line; else it rethrows.
+   private def directories(root: Path): Set[String] =
+     if (!Files.exists(root)) Set.empty
+-    else
+-      walkTolerant(root).entries.iterator
+-        .map(_.path)
+-        .filter(Files.isDirectory(_))
+-        .map(_.toString)
+-        .toSet
++    else {
++      val (live, vanished) = liveDirectories(root, walkTolerant(root))
++      reportVanished("restat", vanished)
++      live.iterator.map(_.toString).toSet
++    }
+ 
+   test("the real jobs keep their scratch in the run directory, and add nothing to /tmp/hadoop") {
+     val shared = Paths.get("/tmp/hadoop")
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/TolerantWalkSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/TolerantWalkSpec.scala
+@@ -247,26 +247,48 @@
+     assertResult(1)(settledRun(bare, Settle.ScratchEmpty).attempts)
+   }
+ 
+-  test("a settle waits for a pending cleanup that another thread finishes") {
++  test("a settle waits for a pending cleanup that finishes after its first attempt") {
+     val runDir = plainRun("tw-settle-wait")
+-    val job = runDir.resolve(scratchName).resolve("staging/u1/.staging/job_local1_0001")
+-    put(job.resolve("job.xml"))
+-    put(job.resolve(".job.xml.crc"))
+-    val deleter = new Thread(() => {
+-      Thread.sleep(500L)
+-      localFileSystem.delete(hadoopPath(job), true)
+-      ()
+-    })
+-    deleter.start()
+-    val settled =
+-      try settledRun(runDir, Settle.CleanupDone, 30.seconds)
+-      finally deleter.join()
++    val scratch = runDir.resolve(scratchName)
++    val job = scratch.resolve("staging/u1/.staging/job_local1_0001")
++    val targets = Set(put(job.resolve("job.xml")), put(job.resolve(".job.xml.crc")))
++    // The hook stands in for the runner's cleanup, with the same receiver and delete method. It
++    // runs on the test thread after an unsettled attempt and deletes the job tree after attempt 1
++    // only, so the settle meets the target pending once and deleted afterwards, by construction
++    // and with no dependence on wall-clock timing.
++    val seen = Vector.newBuilder[(Int, Set[Path])]
++    val settled = settledRun(
++      runDir,
++      Settle.CleanupDone,
++      30.seconds,
++      onAttempt = attempt => {
++        seen += attempt -> pendingCleanup(scratch, scanTolerant(scratch)).toSet
++        if (attempt == 1) assert(localFileSystem.delete(hadoopPath(job), true))
++      }
++    )
+     assert(settled.attempts > 1, settled)
++    assertResult(Vector(1 -> targets))(seen.result())
++    assertResult(Vector.empty)(pendingCleanup(scratch, scanTolerant(scratch)))
++    assertResult(0L)(settled.vanished)
+     assertResult(Vector.empty)(pendingCleanup(runDir.resolve(scratchName), settled.walk))
+     assert(!Files.exists(job))
+     assertResult(regularFiles(runDir))(settled.walk.files)
+   }
+ 
++  test("the settle hook runs only between unsettled attempts, and what it throws propagates") {
++    val calls = Vector.newBuilder[Int]
++    val quiet = settledRun(plainRun("tw-hook-quiet"), onAttempt = n => { calls += n; () })
++    assertResult(1)(quiet.attempts)
++    assertResult(Vector.empty)(calls.result())
++    val runDir = plainRun("tw-hook-throws")
++    put(runDir.resolve(scratchName).resolve("staging/u1/.staging/job_1/job.xml"))
++    val boom = new IllegalStateException("hook")
++    val thrown = intercept[IllegalStateException](
++      settledRun(runDir, Settle.CleanupDone, 30.seconds, _ => throw boom)
++    )
++    assert(thrown eq boom, thrown)
++  }
++
+   test("a settle that cannot finish fails loudly at its bound, naming what is left") {
+     val runDir = plainRun("tw-settle-bound")
+     val leftover =
+@@ -281,6 +303,29 @@
+     intercept[NoSuchFileException](settledRun(runDir.resolveSibling("absent")))
+   }
+ 
++  test("the re-stat keeps linked directories, and counts a vanish below the scratch only") {
++    val runDir = staticRun("tw-restat")
++    val scratch = runDir.resolve(scratchName)
++    Files.createSymbolicLink(runDir.resolve("link-to-output"), runDir.resolve("j01/output"))
++    val job = scratch.resolve("staging/u1/.staging/job_1")
++    put(job.resolve("job.xml"))
++    put(job.resolve(".job.xml.crc"))
++    val sub = runDir.resolve("j02/output/sub")
++    Files.createDirectories(sub)
++    val headDirectories = plainWalk(runDir).filter(Files.isDirectory(_))
++    assert(headDirectories.contains(runDir.resolve("link-to-output")), headDirectories)
++    assertResult((headDirectories, 0L))(liveDirectories(runDir, walkTolerant(runDir)))
++    val walk = walkTolerant(runDir)
++    // The deletions of this test: a job tree and a directory it created in its own freshRoot.
++    assert(localFileSystem.delete(hadoopPath(job), true))
++    val (live, vanished) = liveDirectories(runDir, walk)
++    assertResult(1L, "the job directory, not its two files")(vanished)
++    assertResult(headDirectories.filter(_ != job))(live)
++    Files.delete(sub)
++    val error = intercept[NoSuchFileException](liveDirectories(runDir, walk))
++    assertResult(sub.toString)(error.getFile)
++  }
++
+   private def contents(root: Path): Vector[(String, String, Vector[Byte])] =
+     plainWalk(root)
+       .map { p =>

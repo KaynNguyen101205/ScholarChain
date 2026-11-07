@@ -153,10 +153,15 @@ class PipelineBoundsSpec extends AnyFunSuite {
     val input = writeInput(root, "input.xml", utf8(small))
     val first = params(root, input)
     assertResult(RunOutcome.Succeeded)(DblpPipeline.run(first).outcome)
+    // Each snapshot waits until the first run's local-runner cleanup is over (4J-0, E5).
+    val firstRunDir =
+      first.runRoot.resolve("snapshot=" + first.snapshot).resolve("run=" + first.runId.value)
+    settledRun(firstRunDir)
     val before = regularFiles(root.resolve("runs")).map(_.toString).toSet
     val second = DblpPipeline.run(first)
     assertOutcome(second, RunOutcome.Refused, 2)
     assert(second.detail.contains("already holds output"), second.detail)
+    settledRun(firstRunDir)
     assertResult(before)(regularFiles(root.resolve("runs")).map(_.toString).toSet)
   }
 

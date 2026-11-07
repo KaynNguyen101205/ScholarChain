@@ -1,0 +1,173 @@
+Looking for unformatted files...
+[2KLooking for unformatted files... [          ]
+[2K[2K  out 0.0% 0, fmt 0.0% 0, in 0.0% 0 todo=17
+--- a/home/namkhanh/ScholarChain/modules/hadoop/src/test/scala/scholarchain/hadoop/GraphExportExpectedSpec.scala
++++ b/home/namkhanh/ScholarChain/modules/hadoop/src/test/scala/scholarchain/hadoop/GraphExportExpectedSpec.scala
+@@ -210,3 +210,5 @@
+         .map(l => GraphExportRow.decode(ExportTable.Works, l).toOption.get)
+-        .collectFirst { case GraphExportRow.Work(w) if w.workId.value == string(field(m, "workId")) => w }
++        .collectFirst {
++          case GraphExportRow.Work(w) if w.workId.value == string(field(m, "workId")) => w
++        }
+         .get
+@@ -220,3 +222,7 @@
+     assertResult(2)(authorships.size)
+-    assert(authorships.forall(a => a.researcherId.isEmpty && a.resolution.isEmpty && a.confidence.isEmpty))
++    assert(
++      authorships.forall(a =>
++        a.researcherId.isEmpty && a.resolution.isEmpty && a.confidence.isEmpty
++      )
++    )
+     val between = allLines(p, ExportTable.Pairs)
+@@ -224,4 +230,3 @@
+       .collect {
+-        case GraphExportRow.Pair(x)
+-            if Set(x.mentionIdA.value, x.mentionIdB.value) == ids.toSet =>
++        case GraphExportRow.Pair(x) if Set(x.mentionIdA.value, x.mentionIdB.value) == ids.toSet =>
+           x
+--- a/home/namkhanh/ScholarChain/modules/hadoop/src/main/scala/scholarchain/hadoop/GraphExportJob.scala
++++ b/home/namkhanh/ScholarChain/modules/hadoop/src/main/scala/scholarchain/hadoop/GraphExportJob.scala
+@@ -95,4 +95,4 @@
+ 
+-  /** A driver output invariant failed: counters, per-table or per-partition line counts, the
+-    * export file layout, or the exported lines against the pre-scanned upstream lines.
++  /** A driver output invariant failed: counters, per-table or per-partition line counts, the export
++    * file layout, or the exported lines against the pre-scanned upstream lines.
+     */
+@@ -115,3 +115,9 @@
+   val TaskReasons: Vector[GraphExportFailure] =
+-    Vector(UpstreamDecodeFailed, UpstreamSourceMismatch, DuplicateRow, ConflictingRow, ExportRowMismatch)
++    Vector(
++      UpstreamDecodeFailed,
++      UpstreamSourceMismatch,
++      DuplicateRow,
++      ConflictingRow,
++      ExportRowMismatch
++    )
+ 
+@@ -218,12 +224,16 @@
+     }
+-    works.orElse(row.provenances.iterator.map { p =>
+-      if (p.runId.value != runId) Some("a provenance names another RunId")
+-      else if (!p.policyVersion.contains(policy)) Some("a provenance names another policy")
+-      else if (p.sources.isEmpty) Some("a provenance names no source")
+-      else if (p.sources.exists(_.sourceType != SourceType.Dblp))
+-        Some("a source reference is not DBLP")
+-      else if (p.sources.exists(_.snapshot != snapshot))
+-        Some("a source reference names another snapshot")
+-      else None
+-    }.collectFirst { case Some(problem) => problem })
++    works.orElse(
++      row.provenances.iterator
++        .map { p =>
++          if (p.runId.value != runId) Some("a provenance names another RunId")
++          else if (!p.policyVersion.contains(policy)) Some("a provenance names another policy")
++          else if (p.sources.isEmpty) Some("a provenance names no source")
++          else if (p.sources.exists(_.sourceType != SourceType.Dblp))
++            Some("a source reference is not DBLP")
++          else if (p.sources.exists(_.snapshot != snapshot))
++            Some("a source reference names another snapshot")
++          else None
++        }
++        .collectFirst { case Some(problem) => problem }
++    )
+   }
+@@ -283,5 +293,5 @@
+           work match {
+-            case None                    => mismatch("a team with no work row before it")
++            case None                      => mismatch("a team with no work row before it")
+             case Some(_) if team.isDefined => mismatch("a second team row")
+-            case Some(w)                 =>
++            case Some(w)                   =>
+               val ids = t.mentionIds
+@@ -313,3 +323,4 @@
+               val n = t.teamSize
+-              def at(position: Int) = if (position >= 0 && position < n) Some(t.mentionIds(position)) else None
++              def at(position: Int) =
++                if (position >= 0 && position < n) Some(t.mentionIds(position)) else None
+               if (nextPosition != n) mismatch("a pair before every authorship")
+@@ -317,3 +328,5 @@
+               else if (p.positionA == p.positionB) mismatch("a pair joins one position to itself")
+-              else if (!at(p.positionA).contains(p.mentionIdA) || !at(p.positionB).contains(p.mentionIdB))
++              else if (
++                !at(p.positionA).contains(p.mentionIdA) || !at(p.positionB).contains(p.mentionIdB)
++              )
+                 mismatch("a pair's endpoints are not the team's mentions at its positions")
+@@ -343,3 +356,4 @@
+   */
+-abstract class GraphExportMapper(table: ExportTable) extends Mapper[LongWritable, Text, Text, Text] {
++abstract class GraphExportMapper(table: ExportTable)
++    extends Mapper[LongWritable, Text, Text, Text] {
+   private type Context = Mapper[LongWritable, Text, Text, Text]#Context
+@@ -372,3 +386,4 @@
+       case Right(value)  => value
+-      case Left(problem) => integrity(context, GraphExportFailure.UpstreamDecodeFailed, at + " " + problem)
++      case Left(problem) =>
++        integrity(context, GraphExportFailure.UpstreamDecodeFailed, at + " " + problem)
+     }
+@@ -379,3 +394,5 @@
+     context.write(outKey, line)
+-    context.getCounter(GraphExportCounters.Input.group, GraphExportCounters.Input.name).increment(1L)
++    context
++      .getCounter(GraphExportCounters.Input.group, GraphExportCounters.Input.name)
++      .increment(1L)
+     val input = GraphExportCounters.input(table)
+@@ -446,3 +463,7 @@
+ 
+-  override protected def reduce(key: Text, values: java.lang.Iterable[Text], context: Context): Unit = {
++  override protected def reduce(
++      key: Text,
++      values: java.lang.Iterable[Text],
++      context: Context
++  ): Unit = {
+     val bytes = key.getBytes
+@@ -473,3 +494,6 @@
+     val t = table.getOrElse(
+-      fail(context, (GraphExportFailure.ExportRowMismatch, "work " + workId + ": a key with no table tag"))
++      fail(
++        context,
++        (GraphExportFailure.ExportRowMismatch, "work " + workId + ": a key with no table tag")
++      )
+     )
+@@ -483,5 +507,8 @@
+       .flatMap(GraphExportRow.decode(t, _)) match {
+-      case Right(value) => value
++      case Right(value)  => value
+       case Left(problem) =>
+-        fail(context, (GraphExportFailure.UpstreamDecodeFailed, "work " + workId + ": a row " + problem))
++        fail(
++          context,
++          (GraphExportFailure.UpstreamDecodeFailed, "work " + workId + ": a row " + problem)
++        )
+     }
+@@ -489,3 +516,3 @@
+     val label = GraphExportRow.partition(row) match {
+-      case Right(value) => value
++      case Right(value)  => value
+       case Left(problem) =>
+--- a/home/namkhanh/ScholarChain/modules/hadoop/src/test/scala/scholarchain/hadoop/GraphExportTestSupport.scala
++++ b/home/namkhanh/ScholarChain/modules/hadoop/src/test/scala/scholarchain/hadoop/GraphExportTestSupport.scala
+@@ -174,5 +174,3 @@
+       .map { case (label, files) =>
+-        label -> files.flatMap(f =>
+-          lfLines(Path.of(p.exportRoot.toUri).resolve(f.path))
+-        )
++        label -> files.flatMap(f => lfLines(Path.of(p.exportRoot.toUri).resolve(f.path)))
+       }
+@@ -183,5 +181,3 @@
+       .filter(_.table == table)
+-      .flatMap(f =>
+-        lfLines(Path.of(p.exportRoot.toUri).resolve(f.path))
+-      )
++      .flatMap(f => lfLines(Path.of(p.exportRoot.toUri).resolve(f.path)))
+ 
+@@ -195,5 +191,3 @@
+       .filter(_.path.startsWith(output.directory + "/"))
+-      .flatMap(f =>
+-        lfLines(out.resolve(f.path))
+-      )
++      .flatMap(f => lfLines(out.resolve(f.path)))
+   }
+[2KLooking for unformatted files... [########--]
+[2K[2K  out 82.4% 14/3, fmt 100.0% 17, in 100.0% 17
+error: --test failed

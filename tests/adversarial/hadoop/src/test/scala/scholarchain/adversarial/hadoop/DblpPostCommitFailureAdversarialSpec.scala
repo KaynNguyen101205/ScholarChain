@@ -339,12 +339,15 @@ class DblpPostCommitFailureAdversarialSpec extends AnyFunSuite {
         .resolve("runs")
         .resolve("snapshot=" + Snapshot)
         .resolve("run=" + r.runId.value)
+      // A file deleted under the run's hadoop-tmp during the copy is counted and left out (4J-0
+      // G-3); every other read failure is rethrown.
+      val vanishable = VanishTolerance.vanishableRootOf(r.runDir)
       regularFiles(r.runDir).foreach { f =>
         val fr = r.runDir.relativize(f).toString
-        if (fr != rel) {
+        if (fr != rel) VanishTolerance.readTolerant(f, vanishable).foreach { bytes =>
           val o = copy.resolve(fr)
           Files.createDirectories(o.getParent)
-          Files.write(o, Files.readAllBytes(f))
+          Files.write(o, bytes)
         }
       }
       val g = PublicationGate.openPairs(localFs, hadoopPath(copy), r.runId, Snapshot)

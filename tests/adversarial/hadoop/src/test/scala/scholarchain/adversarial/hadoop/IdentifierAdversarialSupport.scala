@@ -1,10 +1,9 @@
 package scholarchain.adversarial.hadoop
 
 import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, LinkOption, Path, StandardCopyOption}
+import java.nio.file.{Files, Path, StandardCopyOption}
 
 import scala.concurrent.duration._
-import scala.jdk.CollectionConverters._
 
 import org.apache.hadoop.mapreduce.{Job, Reducer}
 import org.apache.hadoop.io.{NullWritable, Text}
@@ -289,20 +288,24 @@ object IdentifierAdversarialSupport {
 
   // ---- copies and hash-consistent tampering --------------------------------------------------------
 
-  /** Copies a run tree to a fresh place, skipping files whose name is in `skip`. */
+  /** Copies a run tree to a fresh place, skipping files whose name is in `skip`. An entry under the
+    * source run's `hadoop-tmp` that vanishes during the copy is counted and left out (4J-0 G-3);
+    * every other failure is rethrown.
+    */
   def copyRun(from: Path, label: String, skip: Set[String] = Set.empty): Path = {
     val to = freshWorkDir(label).resolve("run")
-    val walk = Files.walk(from)
-    try
-      walk.iterator.asScala.foreach { p =>
-        val target = to.resolve(from.relativize(p).toString)
-        if (Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS)) Files.createDirectories(target)
-        else if (!skip(p.getFileName.toString)) {
-          Files.createDirectories(target.getParent)
+    val vanishable = VanishTolerance.vanishableRootOf(from)
+    VanishTolerance.walkTolerant(from, vanishable).entries.foreach { e =>
+      val p = e.path
+      val target = to.resolve(from.relativize(p).toString)
+      if (e.kind == VanishTolerance.Kind.Directory) Files.createDirectories(target)
+      else if (!skip(p.getFileName.toString)) {
+        Files.createDirectories(target.getParent)
+        VanishTolerance.tolerating(p, vanishable)(
           Files.copy(p, target, StandardCopyOption.COPY_ATTRIBUTES)
-        }
+        )
       }
-    finally walk.close()
+    }
     to
   }
 

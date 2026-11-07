@@ -1,0 +1,11 @@
+--- /home/namkhanh/ScholarChain/modules/hadoop/target/4j-f2/he1/GraphExportJob.scala.orig	2026-11-06 14:31:18.698757344 -0600
++++ /home/namkhanh/ScholarChain/modules/hadoop/src/main/scala/scholarchain/hadoop/GraphExportJob.scala	2026-11-06 19:55:23.202795632 -0600
+@@ -312,7 +312,7 @@
+               else if (a.mentionId != t.mentionIds(a.position))
+                 mismatch("an authorship's mention ID is not the team's at its position")
+               else if (a.year != w.year) mismatch("an authorship's year is not the work's")
+-              else if (a.researcherId.isDefined || a.resolution.isDefined || a.confidence.isDefined)
++              else if (a.researcherId.isDefined || a.confidence.isDefined)
+                 mismatch("an authorship carries a researcherId, resolution or confidence")
+               else { nextPosition += 1; ok }
+             case _ => mismatch("an authorship with no work and team before it")

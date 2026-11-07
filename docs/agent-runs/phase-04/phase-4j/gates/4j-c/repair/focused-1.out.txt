@@ -1,0 +1,61 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] compiling 4 Scala sources to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/classes ...
+[info] done compiling
+[info] compiling 12 Scala sources to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/test-classes ...
+[info] done compiling
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[info] GraphExportRaceSpec:
+[info] - an honest pass through the test file system is accepted, so each case changes one read
+[info] - run-completion.json re-read: gone, or other bytes, is UPSTREAM_CHANGED_DURING_GATE
+[info] - J07 and J08: a job completion that changes before openJob is UPSTREAM_CHANGED_DURING_GATE
+[info] - run-outcome.json re-read: gone, or other bytes, is UPSTREAM_CHANGED_DURING_GATE
+[info] GraphExportJobSpec:
+[info] - exported rows are the upstream lines byte for byte, per table, as multisets
+[info] - every row lies in the partition of its own year; null years in the Hive null partition
+[info] - the map key keeps a work's rows contiguous and in the order work, team, authorships, pairs
+[info] - WorkScopePartitioner partitions on the work ID only
+[info] - the per-work checks accept an honest work and refuse each inconsistency
+[info] - DUPLICATE_ROW: an authorship line repeated in place of its neighbour, counts unchanged
+[info] - CONFLICTING_ROW: two different authorship lines for one (work, position)
+[info] - EXPORT_ROW_MISMATCH: an authorship whose year is not its work's
+[info] - a MultipleOutputs write that throws mid-work fails the run, never as EXPORT_ROW_MISMATCH
+[info] GraphExportBoundSpec:
+[info] - the shared summation: equality accepted, above refused, overflow refused
+[info] - G6: exactly 67,108,864 listed bytes passes G6 (and fails at G8); 67,108,865 does not
+[info] - G6 before G7: an unlisted name and an above-bound listed sum give EXPORT_LIMIT_EXCEEDED
+[info] - G6 through a valid synthetic manifest: 1,024 x 2^53 overflows; 2 x 2^53 is above
+[info] - J09: maxExportBytes equal to the export's bytes succeeds; one byte less is BOUND_EXCEEDED
+[info] - J09: maxExportBytes above the gate's bound is REFUSED INVALID_PARAMETER, nothing written
+[info] GraphExportRefusalSpec:
+[info] - step 1 INVALID_PARAMETER, before an unsafe path, an occupied directory and the gate
+[info] - INFO-5: an unexpected exception before creation is PRECONDITION_FAILED, nothing written
+[info] - 19 S-5: maxExportBytes equal to the gate's bound passes step 1
+[info] - step 2 UNSAFE_RUN_PATH: the J09 root or the upstream with a space, comma or u-umlaut
+[info] - step 3 UPSTREAM_SET_INVALID: the J09 run inside the upstream, and the reverse
+[info] - step 4 RUN_DIRECTORY_OCCUPIED: any existing entry, empty or not, nothing changed
+[info] - 19 S-4: an existing leaf at creation is RUN_DIRECTORY_OCCUPIED; nothing is written in it
+[info] - 19 S-4: any other creation failure is FAILED RUN_DIRECTORY_CREATE_FAILED, no outcome
+[info] - step 5 (a) MISSING_RUN_COMPLETION: staged-only or revoked, and a non-DBLP directory
+[info] - step 5 (a) MALFORMED_RUN_COMPLETION, WRONG_RUN_ID, WRONG_SNAPSHOT
+[info] - step 5 (a) COMPLETION_MISMATCH, then the J01 openJob reasons, then the outcome rule
+[info] - step 5 (b) the J07 and J08 openJob reasons: files step (a) does not re-verify
+[info] - step 5 (b) CHAIN_MISMATCH: J07's inputs are not J01's published works
+[info] - step 5 (b) the jobs[] check, then the run manifest rules, in order
+[info] - LOW-4: tracked dblp-slice-v1 run manifests read under the strict 28-field set
+[info] - step 6 UPSTREAM_DUPLICATE_PAIRS: J08 DUPLICATE is not 0 (duplicate layer 5)
+[info] - step 8 INPUT_LIMIT_EXCEEDED, judged from the listed sizes, before the pre-scan
+[info] - step 9 the pre-scan codes, in order
+[info] - step 9 pre-scan UPSTREAM_CHANGED: a file changed after U1, same size or another size
+[info] - a refusal writes no outcome, so the J09 gate says NOT_PUBLISHED
+[info] Run completed in 10 seconds, 892 milliseconds.
+[info] Total number of tests run: 39
+[info] Suites: completed 4, aborted 0
+[info] Tests: succeeded 39, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 32 s, completed Nov 6, 2026, 2:35:28 PM

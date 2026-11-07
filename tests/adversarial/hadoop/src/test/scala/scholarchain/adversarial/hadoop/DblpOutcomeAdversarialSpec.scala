@@ -75,6 +75,8 @@ class DblpOutcomeAdversarialSpec extends AnyFunSuite {
   test("REFUSED: existing output is refused and left byte for byte as it was") {
     val (first, _) = run("out-existing")
     assertResult(RunOutcome.Succeeded, first.describe)(first.outcome)
+    // The run's own post-completion cleanup must be over before the first snapshot (4J-0 G-3).
+    VanishTolerance.awaitScratchSettled(first.runDir)
     val before = treeDigest(first.runDir)
     val second = runParams(first.root, first.params)
     everyResult.add(second.result)

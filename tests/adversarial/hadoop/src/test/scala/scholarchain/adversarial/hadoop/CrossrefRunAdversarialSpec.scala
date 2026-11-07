@@ -170,8 +170,13 @@ class CrossrefRunAdversarialSpec extends AnyFunSuite {
   test("DEFENSIVE: the not-requested sentinel is in no byte of the run, rejects included") {
     val files = regularFiles(run.runDir)
     assert(files.exists(_.toString.contains("rejects")))
+    // A file deleted under the run's hadoop-tmp between the walk and its read is counted and left
+    // out (4J-0 G-3): its bytes are no longer in the run. Every other read failure is rethrown.
+    val vanishable = VanishTolerance.vanishableRootOf(run.runDir)
     val hits = files.filter(f =>
-      new String(Files.readAllBytes(f), StandardCharsets.ISO_8859_1).contains(Sentinel)
+      VanishTolerance
+        .readTolerant(f, vanishable)
+        .exists(bytes => new String(bytes, StandardCharsets.ISO_8859_1).contains(Sentinel))
     )
     assertResult(Vector.empty)(hits)
     val t = tallies(crPublished(run, SourceOutputs.FieldTallies))

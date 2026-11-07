@@ -1,0 +1,16 @@
+Human order for Phase 4J: 4J-C acceptance and 4J-D authorization, received 2026-11-06 (verbatim; pasted by the human)
+
+I accept 4J-C within the scope of record 26 and authorize 4J-D only. Have spark-engineer implement the Scala 2.12 reader and reader spec, and copy the approved S2 and S1 fixtures. Stop at the reviewed 4J-D handoff.
+
+1. Verify main at c356db28efa23894bf61fb4f7a0a6973a3db1968, the empty index, the 4J-0/B/C delta pins, the governing design, the frozen expectations, the 4J-C handoff and the fixture-runs pin. Use the pinned pre-repair fixture runs. Preserve their provenance. Stop if a required file is missing or mismatched; do not regenerate or silently substitute a run.
+
+2. Copy only the design’s closed file set into modules/spark/src/test/resources/graph-export/ (S2) and graph-export-s1/ (S1). Verify exact destination membership and source-to-copy byte equality. The 96-file run inventory is for verification, not permission to copy all 96 files. Exclude the upstream and export drivers’ run-manifest.json and run-outcome.json, which contain absolute paths. Distinguish those from the graph-export manifest the reader needs.
+
+3. Implement the reader under the frozen contract using core212 and the approved Spark APIs. Exercise its normal entry point against both fixtures. Check the following counts against the frozen expectations, in order: works, mention nodes, mention-to-work edges, mention-pair edges.
+   S2: 10, 25, 25, 38.
+   S1: 32, 43, 43, 239.
+   Preserve the per-work mention semantics. Use distributed counts or aggregations for the assertions. Apply the approved no-collect call-site check with its positive control and the prescribed class-load probe for the ScholarChain Hadoop module.
+
+4. Run the prescribed 4J-D gates, with sbt runs isolated. Report which manifest and file checks the reader actually performs. Retain the H-C limits on manifest trust and masked-digest verification. Leave F1 due before 4J-F, and leave F5 and the masked-field determinism comparison to 4J-E.
+
+Obtain code-reviewer’s verdict on the final delta. Report changed paths, fixture-copy hashes, reader results, gate outcomes and any residuals. Preserve the accepted unstaged work, the frozen oracle and the 626 excluded files. No Hadoop reruns, network, dataset-cache traversal, acquisition, AWS, Terraform apply, 100k run, cleanup, staging, commit or push.

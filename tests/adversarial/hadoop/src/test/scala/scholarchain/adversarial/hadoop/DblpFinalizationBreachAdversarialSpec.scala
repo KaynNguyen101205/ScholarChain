@@ -1,9 +1,9 @@
 package scholarchain.adversarial.hadoop
 
-import java.io.IOException
-import java.nio.file.{FileVisitResult, Files, Path, SimpleFileVisitor}
-import java.nio.file.attribute.BasicFileAttributes
+import java.nio.file.{Files, Path}
 import java.util.concurrent.atomic.AtomicLong
+
+import scala.util.control.NonFatal
 
 import org.scalatest.funsuite.AnyFunSuite
 import scholarchain.hadoop._
@@ -21,15 +21,23 @@ import DblpAdversarialSupport._
   * post-completion cleanup deletes; two consecutive walks agree; and the scratch is still empty.
   * Because the scratch is empty before the walks, no cleanup can delete counted bytes after them,
   * so the arithmetic below holds without a race.
+  *
+  * Every walk here tolerates an entry that the local runner's cleanup deletes under the run's
+  * `hadoop-tmp` while it is walked (4J-0 G-3). In a settle attempt such a vanish fails the attempt,
+  * which then starts over; `vanishedAtSettle` counts them. If the fill throws for any other reason,
+  * the exception is recorded in `problem` and `fillError` and rethrown, so the driver's handling of
+  * a throwing control is what the run then shows.
   */
 final class FillBeforeFinalCheckControl(inner: JobControl, runDir: Path, limit: Long, margin: Long)
     extends JobControl {
   val beforeFill = new AtomicLong(-1L)
   val fillerBytes = new AtomicLong(-1L)
   val afterFill = new AtomicLong(-1L)
+  val vanishedAtSettle = new AtomicLong(0L)
   @volatile var filesAtFill: Set[String] = Set.empty
   @volatile var settleAttempts: Int = 0
   @volatile var problem: Option[String] = None
+  @volatile var fillError: Option[String] = None
   val fillerName = "adversarial-finalization-filler.bin"
 
   def submit(): Unit = inner.submit()
@@ -45,19 +53,46 @@ final class FillBeforeFinalCheckControl(inner: JobControl, runDir: Path, limit: 
     ok
   }
 
+  // One walk of a settle attempt. A walk that met a vanished entry is no settled reading.
+  private def quiet(root: Path): Option[VanishTolerance.Scan] =
+    if (!Files.exists(root)) Some(VanishTolerance.Scan(Vector.empty, 0L))
+    else {
+      val s = FillBeforeFinalCheckControl.scan(root)
+      vanishedAtSettle.addAndGet(s.vanished)
+      Option.when(s.vanished == 0L)(s)
+    }
+
+  private def scratchEmpty(scratch: Path): Boolean = quiet(scratch).exists(_.files.isEmpty)
+
   // One settle attempt, in an order with no window for a stale total: the scratch is already
   // empty, so the local runner's cleanup has nothing left to delete before either walk; two
   // walks then agree; and the scratch is still empty after them, so nothing reappeared. Any
-  // failed step makes the attempt fail, and the caller starts over from the first step.
+  // failed step, a walk that met a vanished entry included, makes the attempt fail, and the
+  // caller starts over from the first step.
   private def settledTotal(scratch: Path): Option[Long] =
-    if (regularFiles(scratch).nonEmpty) None
+    if (!scratchEmpty(scratch)) None
     else {
-      val first = FillBeforeFinalCheckControl.walk(runDir)
-      val second = FillBeforeFinalCheckControl.walk(runDir)
-      if (first != second || regularFiles(scratch).nonEmpty) None else Some(second)
+      val first = quiet(runDir).map(_.nonDirectoryBytes)
+      val second = quiet(runDir).map(_.nonDirectoryBytes)
+      if (first.isEmpty || first != second || !scratchEmpty(scratch)) None else second
     }
 
-  private def fill(): Unit = {
+  private def masked(text: String): String =
+    text.replace(runDir.toString, "<run>").replace(repositoryRoot.toString, "<repo>")
+
+  // Any non-fatal exception is recorded, then rethrown unchanged to the driver that called
+  // `succeeded`, so the production path for a throwing control is not altered here.
+  private def fill(): Unit =
+    try fillOnce()
+    catch {
+      case NonFatal(e) =>
+        val described = FillBeforeFinalCheckControl.describe(e, masked)
+        fillError = Some(described)
+        problem = Some(problem.fold("")(_ + "; ") + "the fill threw: " + described)
+        throw e
+    }
+
+  private def fillOnce(): Unit = {
     val scratch = runDir.resolve(LocalJobConfig.ScratchDirName)
     val until = System.nanoTime + 120L * 1000000000L
     var attempts = 1
@@ -86,26 +121,47 @@ final class FillBeforeFinalCheckControl(inner: JobControl, runDir: Path, limit: 
 
 object FillBeforeFinalCheckControl {
 
-  /** The total size of every file below `root`, summed the way a polled walk of a directory does:
-    * one `size` per visited file, directories not counted.
+  /** A walk of `root`, which is a run directory or lies in one, tolerant under the run's
+    * `hadoop-tmp` only (4J-0 G-3). Nothing is printed.
     */
-  def walk(root: Path): Long = {
-    val total = new AtomicLong(0L)
-    Files.walkFileTree(
-      root,
-      new SimpleFileVisitor[Path] {
-        override def visitFile(file: Path, attributes: BasicFileAttributes): FileVisitResult = {
-          total.addAndGet(attributes.size)
-          FileVisitResult.CONTINUE
-        }
-        override def visitFileFailed(file: Path, e: IOException): FileVisitResult =
-          FileVisitResult.CONTINUE
-      }
-    )
-    total.get
+  def scan(root: Path): VanishTolerance.Scan =
+    VanishTolerance.scan(root, VanishTolerance.vanishableRootOf(root))
+
+  /** The total size of every file below `root`, summed the way a polled walk of a directory does:
+    * one `size` per visited file, directories not counted. An entry that vanishes under the run's
+    * `hadoop-tmp` while it is walked is counted at the calling site and adds nothing; every other
+    * failure, `visitFileFailed` and `postVisitDirectory` alike, is rethrown.
+    */
+  def walk(root: Path): Long =
+    VanishTolerance.walkTolerant(root, VanishTolerance.vanishableRootOf(root)).nonDirectoryBytes
+
+  private def frames(t: Throwable): String =
+    t.getStackTrace
+      .take(8)
+      .map(f => s"${f.getClassName}.${f.getMethodName}:${f.getLineNumber}")
+      .mkString(" | ")
+
+  /** An exception's class, cause class, masked messages and top stack frames, for a report. */
+  def describe(t: Throwable, masked: String => String): String = {
+    val cause = Option(t.getCause)
+    s"exception=${t.getClass.getName} message=${masked(String.valueOf(t.getMessage))} " +
+      s"cause=${cause.map(_.getClass.getName).getOrElse("none")} " +
+      s"causeMessage=${cause.map(c => masked(String.valueOf(c.getMessage))).getOrElse("none")} " +
+      s"stack=[${frames(t)}] causeStack=[${cause.map(frames).getOrElse("")}]"
   }
 
   def files(root: Path): Set[String] = regularFiles(root).map(root.relativize(_).toString).toSet
+
+  /** Each regular file below `root`, relative, with the size the tolerant walk's own attributes
+    * gave when it visited the file: no second per-entry `size`, so a file that vanishes under the
+    * run's `hadoop-tmp` after the walk cannot make this throw (4J-0 G-3). For a report only.
+    */
+  def fileSizes(root: Path): Map[String, Long] =
+    VanishTolerance
+      .walkTolerant(root, VanishTolerance.vanishableRootOf(root))
+      .regularFileSizes
+      .map { case (file, size) => root.relativize(file).toString -> size }
+      .toMap
 }
 
 // EXT-1, deterministic, on real jobs through DblpPipeline.run.
@@ -155,10 +211,17 @@ class DblpFinalizationBreachAdversarialSpec extends AnyFunSuite {
       }
     )
     val run = runParams(root, params, seams)
-    val finalTotal = FillBeforeFinalCheckControl.walk(run.runDir)
-    val after = FillBeforeFinalCheckControl.files(run.runDir)
-    val written = (after -- control.filesAtFill).toVector.sorted
-      .map(rel => rel + "=" + Files.size(run.runDir.resolve(rel)))
+    // The post-run walks, with their vanishes summed here and printed per site below.
+    // Each size in `written` is the one the after-run walk read, with no second stat (4J-0 E5).
+    val ((finalTotal, afterSizes), afterRunSites) = VanishTolerance.collecting(
+      (
+        FillBeforeFinalCheckControl.walk(run.runDir),
+        FillBeforeFinalCheckControl.fileSizes(run.runDir)
+      )
+    )
+    afterRunSites.foreach { case (site, n) => VanishTolerance.printSite(site, n) }
+    val written = (afterSizes -- control.filesAtFill).toVector.sorted
+      .map { case (rel, size) => rel + "=" + size }
     val outcomeBytes = Files.size(run.runDir.resolve(DblpPipeline.RunOutcomeFile))
     measure(
       s"ext1 margin=$margin limit=$limit beforeFill=${control.beforeFill.get} filler=${control.fillerBytes.get} " +
@@ -166,14 +229,21 @@ class DblpFinalizationBreachAdversarialSpec extends AnyFunSuite {
         s"finalTotalWithoutRunOutcome=${finalTotal - outcomeBytes} writtenAfterFill=$written " +
         s"peak=${run.result.peakWorkDirBytes} overshoot=${run.result.workDirOvershootBytes} " +
         s"outcome=${run.outcome.wire} exit=${run.outcome.exitCode} detail=${run.result.detail} " +
-        s"pairsPublished=${run.result.pairsPublished} problem=${control.problem}"
+        s"pairsPublished=${run.result.pairsPublished} " +
+        s"vanishedAtSettle=${control.vanishedAtSettle.get} " +
+        s"vanishedAfterRun=${afterRunSites.values.sum} fillError=${control.fillError} " +
+        s"problem=${control.problem}"
     )
     Observed(run, control)
   }
 
   private def assertTriggerHeld(o: Observed, margin: Long): Unit = {
     assertResult(None, "the trigger could not be set up")(o.control.problem)
-    assert(o.control.fillerBytes.get >= 0L, "J08 never reported success, so no filler was written")
+    assert(
+      o.control.fillerBytes.get >= 0L,
+      "no filler was written: J08 never reported success to the control, or the control's fill " +
+        s"stopped before its write; fillError=${o.control.fillError}"
+    )
     // Exactly limit - margin at the driver's last job-level check: no breach was there to see.
     assertResult(limit - margin)(o.control.afterFill.get)
   }

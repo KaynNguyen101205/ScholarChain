@@ -1,0 +1,79 @@
+# 4J-0-HE-3 assertion record. Pattern (grep -n -E): \b(assert|assertResult|assertThrows|intercept|assume|cancel|fail|pending)[[:space:]]*(\[|\()
+# before = the pre-HE-3 tree (he3/before.sha256; these 3 files also match gates/delta.pregate.sha256); after = the he3 tree. HEAD = c356db2.
+# before text reconstructed by reversing the HE-3 edits; each reconstruction's SHA-256 equals its before pin.
+=== PipelineTestSupport.scala
+--- before count=0
+--- after count=0
+--- text-only diff of matching lines (line numbers stripped): '<' removed, '>' added
+--- removed-statement check: before lines absent after (multiset): 0
+--- throw statements before=5 after=5
+=== PipelineJobsSpec.scala
+--- before count=119
+--- after count=119
+--- text-only diff of matching lines (line numbers stripped): '<' removed, '>' added
+--- removed-statement check: before lines absent after (multiset): 0
+--- throw statements before=0 after=0
+=== TolerantWalkSpec.scala
+--- before count=82
+--- after count=97
+--- text-only diff of matching lines (line numbers stripped): '<' removed, '>' added
+18a19
+> assert(headDirectories.contains(runDir.resolve("link-to-output")), headDirectories)
+24a26
+> assert(localFileSystem.delete(hadoopPath(job), true))
+28a31
+> assert(thrown eq boom, thrown)
+35a39,40
+> assertResult((headDirectories, 0L))(liveDirectories(runDir, walkTolerant(runDir)))
+> assertResult(0L)(settled.vanished)
+38a44
+> assertResult(1)(quiet.attempts)
+43a50
+> assertResult(1L, "the job directory, not its two files")(vanished)
+49a57,58
+> assertResult(Vector(1 -> targets))(seen.result())
+> assertResult(Vector.empty)(calls.result())
+50a60
+> assertResult(Vector.empty)(pendingCleanup(scratch, scanTolerant(scratch)))
+58a69
+> assertResult(headDirectories.filter(_ != job))(live)
+66a78
+> assertResult(sub.toString)(error.getFile)
+70a83
+> if (attempt == 1) assert(localFileSystem.delete(hadoopPath(job), true))
+79a93
+> val error = intercept[NoSuchFileException](liveDirectories(runDir, walk))
+82a97
+> val thrown = intercept[IllegalStateException](
+--- removed-statement check: before lines absent after (multiset): 0
+--- throw statements before=1 after=2
+=== full assertion lines, after (TolerantWalkSpec, settle tests)
+266:        if (attempt == 1) assert(localFileSystem.delete(hadoopPath(job), true))
+269:    assert(settled.attempts > 1, settled)
+270:    assertResult(Vector(1 -> targets))(seen.result())
+271:    assertResult(Vector.empty)(pendingCleanup(scratch, scanTolerant(scratch)))
+272:    assertResult(0L)(settled.vanished)
+273:    assertResult(Vector.empty)(pendingCleanup(runDir.resolve(scratchName), settled.walk))
+274:    assert(!Files.exists(job))
+275:    assertResult(regularFiles(runDir))(settled.walk.files)
+281:    assertResult(1)(quiet.attempts)
+282:    assertResult(Vector.empty)(calls.result())
+286:    val thrown = intercept[IllegalStateException](
+289:    assert(thrown eq boom, thrown)
+295:      intercept[IllegalStateException](settledRun(runDir, Settle.ScratchEmpty, 1.second))
+296:    assert(leftover.getMessage.startsWith("the run directory did not settle in 1 s"), leftover)
+297:    assert(leftover.getMessage.contains("settle=ScratchEmpty"), leftover)
+298:    assert(leftover.getMessage.contains(attemptFile), leftover)
+300:    val pending = intercept[IllegalStateException](settledRun(runDir, Settle.CleanupDone, 1.second))
+301:    assert(pending.getMessage.startsWith("the run directory did not settle in 1 s"), pending)
+302:    assert(pending.getMessage.contains("staging/u1/.staging/job_1/job.xml"), pending)
+303:    intercept[NoSuchFileException](settledRun(runDir.resolveSibling("absent")))
+316:    assert(headDirectories.contains(runDir.resolve("link-to-output")), headDirectories)
+317:    assertResult((headDirectories, 0L))(liveDirectories(runDir, walkTolerant(runDir)))
+320:    assert(localFileSystem.delete(hadoopPath(job), true))
+322:    assertResult(1L, "the job directory, not its two files")(vanished)
+323:    assertResult(headDirectories.filter(_ != job))(live)
+325:    val error = intercept[NoSuchFileException](liveDirectories(runDir, walk))
+326:    assertResult(sub.toString)(error.getFile)
+342:    assertResult(contents(runDir))(contents(to))
+343:    assertResult(Vector.empty)(vanishLines(out))

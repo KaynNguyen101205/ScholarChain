@@ -199,12 +199,16 @@ object CrossrefTestSupport {
       .flatMap { case (g, cs) => cs.map { case (n, v) => (g, n) -> v } }
       .toMap
 
-  /** Every byte under the run directory, as text, for a sentinel search. */
-  def allRunText(r: SourceRunResult): String =
+  /** Every byte under the run directory, as text, for a sentinel search. It first waits until the
+    * run's local-runner cleanup is over (4J-0, E6).
+    */
+  def allRunText(r: SourceRunResult): String = {
+    PipelineTestSupport.settledRun(r.runDir)
     PipelineTestSupport
       .regularFiles(r.runDir)
       .map(f => new String(Files.readAllBytes(f), StandardCharsets.UTF_8))
       .mkString("\n")
+  }
 
   def field(line: String, name: String): Option[WireValue] =
     WireJson.parse(line).toOption.flatMap {

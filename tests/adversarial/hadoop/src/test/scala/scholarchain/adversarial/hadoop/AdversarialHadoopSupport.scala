@@ -4,8 +4,6 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, Path, Paths}
 import java.util.UUID
 
-import scala.jdk.CollectionConverters._
-
 // Helpers for the independent Hadoop tests. Nothing here comes from the spike or its spec.
 //
 // Directories under modules/hadoop/target/ are never deleted by these tests. Each test takes a
@@ -34,13 +32,10 @@ object AdversarialHadoopSupport {
     base.resolve(s"$label-${UUID.randomUUID}")
   }
 
+  // A listing that tolerates a vanish only under the directory's own run scratch or /tmp/hadoop
+  // (VanishTolerance, 4J-0 G-3); anywhere else a vanished directory is still a failure.
   def entryNames(directory: Path): Set[String] =
-    if (!Files.isDirectory(directory)) Set.empty
-    else {
-      val listing = Files.list(directory)
-      try listing.iterator.asScala.map(_.getFileName.toString).toSet
-      finally listing.close()
-    }
+    VanishTolerance.listNamesTolerant(directory, VanishTolerance.vanishableRootOf(directory))
 
   // The names Hadoop's job machinery shows to a reader: hidden .crc files are not output.
   def visibleEntryNames(directory: Path): Set[String] =

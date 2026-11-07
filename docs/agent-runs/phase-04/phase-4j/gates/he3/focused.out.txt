@@ -1,0 +1,155 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] compiling 3 Scala sources to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/test-classes ...
+[info] done compiling
+[info] compiling 8 Scala sources to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/test-classes ...
+[info] done compiling
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[info] TolerantWalkSpec:
+[info] - on a static tree, the tolerant walk gives Files.walk's entries, in Files.walk's order
+[info] - only a NoSuchFileException strictly below a run's scratch, bare or as a cause, vanishes
+[info] - a root that vanished below the scratch is counted and printed; elsewhere it is rethrown
+[info] - entries deleted mid-walk below the scratch are counted, and above it are rethrown
+[info] - a non-vanish I/O failure below the scratch is rethrown, with no permission needed
+[info] - the visitor's two failure callbacks count a vanish and rethrow anything else
+[info] - pending cleanup is the staging job tree and the local job file, not attempt output
+[info] - a settle passes at once on a quiet run, attempt leftovers included
+[info] - a settle waits for a pending cleanup that finishes after its first attempt
+[info] - the settle hook runs only between unsettled attempts, and what it throws propagates
+[info] - a settle that cannot finish fails loudly at its bound, naming what is left
+[info] - the re-stat keeps linked directories, and counts a vanish below the scratch only
+[info] - copyTree gives a byte-identical copy of a static tree
+[info] - a copy skips and counts a file that vanished below the scratch, and rethrows the rest
+[info] SourceFinalizationSpec:
+[info] - G1: a success commits, passes openSource, and accounts for every byte exactly
+[info] - G5: a breach by the staged completion itself is seen by the final sample; no commit
+[info] - G5: a breach that only the outcome file would cause is refused before the commit
+[info] - G2: an empty input is REFUSED, EMPTY_INPUT, with no job and no completion
+[info] - G2: refusals before planning write nothing but the outcome, or nothing at all
+[info] - G2: an occupied run directory is refused before anything is written
+[info] - an unsafe input path is refused as UNSAFE_RUN_PATH before any write
+[info] - the commit refuses to replace a completion, and a revoke keeps the bytes aside
+[info] - the evidence class and the snapshot label reach the manifest and outcome
+[info] CrossrefSentinelSpec:
+[info] - DEFENSIVE: a not-requested sentinel appears in no output byte, rejects included
+[info] - DEFENSIVE: authenticated-orcid true, false or absent changes no record byte
+[info] FinalizationProtocolSpec:
+[info] - a breach that only the outcome file would cause is refused before the commit
+[info] - a breach by the completions themselves is seen by the final sample, with no commit
+[info] - a success accounts for every byte, the outcome file included, and reports it exactly
+[info] - a commit refuses to replace a run completion, and a revoke renames it aside
+[info] IdentifierFinalizationSpec:
+[info] - I-G1: a success commits, passes both gates, and accounts for every byte exactly
+[info] - I-G5: a breach by the staged completion itself is seen by the final sample; no commit
+[info] - I-G5: a breach only the outcome file would cause is refused before the commit
+[info] - I-G2: every refusal ends with no job and no staged or final completion
+[info] - the commit refuses to replace a completion, and a revoke keeps the bytes aside
+[info] - the manifest and completion bind each upstream: run, snapshot, hashes, policy, class
+[info] CrossrefDownstreamRefusalSpec:
+[info] - T-R1 OBSERVED input: J03 bound to a committed Crossref J02 run as CROSSREF is SUCCEEDED
+[info] - T-R1b OBSERVED input: J03 bound to the Crossref run as OPENALEX is REFUSED, WRONG_SOURCE
+[info] - T-R2 OBSERVED input: a candidate run with a Crossref source run is REFUSED
+[info] - T-R2 OBSERVED input: reopenUpstreams refuses a completion that names a Crossref run
+[info] - T-R3 DEFENSIVE: a SYNTHETIC Crossref run is read by J03 as CROSSREF, refused by J05/J06
+[info] - T-R4: a forged OPENALEX completion and outcome over Crossref records is FAILED INTEGRITY
+[info] - T-R4 mirror: a forged CROSSREF completion and outcome over OpenAlex records is FAILED
+[info] - policy forgery: Crossref records relabelled openalex-slice-v1 are FAILED, policy
+[info] - S3: a candidate run with an OpenAlex source and a Crossref-bound identifier run is REFUSED
+[info] - T-R5: the SOURCE_NORMALIZE evidence classes are exactly {REAL_API_SAMPLE, SYNTHETIC}
+[info] PipelineBoundsSpec:
+[info] - each outcome has the design's exit code
+[info] - REFUSED: an input above maxInputBytes, before planning, with no job
+[info] - REFUSED: a framing failure, typed, with its offset, and no job exists
+[info] - REFUSED: each planning bound, and an unsupported encoding, compression and entity table
+[info] - REFUSED: an unsupported compression
+[info] - REFUSED: DECOMPRESSED_LIMIT_EXCEEDED on a .gz input
+[info] - REFUSED: existing output, with nothing written, and a new attempt needs a new run ID
+[info] - REFUSED: a snapshot label that is not safe, a missing input, and bad numbers
+[info] - FAILED: a job failure, exit 3, and nothing downstream runs
+[info] - BOUND_EXCEEDED: maxGroupValues, from the J01 reducer, naming the key
+[info] - maxGroupValues itself passes
+[info] - BOUND_EXCEEDED: maxPairsTotal from J07 stats, and J08 is never submitted
+[info] - maxPairsTotal itself passes
+[info] - BOUND_EXCEEDED: maxPairsPerTask, from the J08 mapper, naming the work and team size
+[info] - maxPairsPerTask itself passes
+[info] - BOUND_EXCEEDED: the watchdog requests a kill, with peak and overshoot recorded
+[info] - BOUND_EXCEEDED: a job that ends between polls is caught after it, and not published
+[info] - TIMED_OUT: the deadline passes and the job acknowledges the kill, which is not confirmed
+[info] - TIMED_OUT_KILL_UNCONFIRMED: no acknowledgement within killGrace
+[info] - a kill request that itself fails is unconfirmed, not a crash
+[info] - submission is bounded on its own thread, and the clock started before it
+[info] - a submission that returns after its bound kills the job it started
+[info] - a client failure is FAILED, typed, and not a stack trace
+[info] - a reader that sees the input change after planning fails the run through a signal
+[info] - what a refusal writes: nothing before the run directory, then run-outcome.json alone
+[info] - F2: a record added after planning is a plan mismatch, and nothing is published
+[info] - F2: a same-length change after hashing is caught by the second hash, before publishing
+[info] - F2: a change after J01 has read the input is caught too
+[info] - the submission guard gives the kill to exactly one side, in either order
+[info] - the planning scan runs once: a second getSplits finds the stored plan
+[info] - a refusal from getSplits is typed
+[info] - a plan survives the job configuration, down to a root key with unusual bytes
+[info] IdentifierPostCommitWithdrawalSpec:
+[info] - I-G3: an in-run gate refusal after the commit revokes, keeping every byte
+[info] - I-G3: an outcome file that cannot be written after the commit revokes, and says so
+[info] - I-G3 and I-G8: an exception after the commit is caught, and revokes
+[info] - I-G3: a breach after the commit is BOUND_EXCEEDED and revoked
+[info] - I-G4 and I-G17: a failed revocation is reported, and the public gate still refuses
+[info] - I-G17: a fatal error after the commit leaves no outcome, and the public gate refuses
+[info] - I-G6: a valid completion this run did not commit is reported with the check's answer
+[info] - I-G6: an invalid foreign completion is reported as refused
+[info] - I-G8: an exception from the job control becomes a FAILED result, never a throw
+[info] - I-G10: a J04 failure after J03 was published leaves nothing a gate accepts
+[info] - I-G12: an upstream revoked after J03 is FAILED UPSTREAM_CHANGED, with no commit
+[info] - I-G12: an upstream changed before staging is FAILED UPSTREAM_CHANGED, with no commit
+[info] - I-G16: an upstream revoked right after the commit makes the run REVOKED
+[info] - I-G16: with the revoked name occupied, it is REVOCATION_FAILED and still refused publicly
+[info] - I-G13: an upstream withdrawn after a success makes the public gate refuse, fail closed
+[info] - I-G7: no upstream byte changes during a run
+[info] PipelineJobsSpec:
+[info] - the real sample runs to the design's expected values
+[info] - the fixture runs to the design's expected values
+[info] - every output line reads back through its contract, and holds no path
+[info] - provenance names each job, its run and the policy
+[info] - a venue has one line per distinct name, and a pointer in place of sources
+[info] - a venue used by many works buffers one value, far below maxGroupValues
+[info] - attributes are counted, except key on the record and orcid on an author
+[info] - a split-size matrix reads every record exactly once on real jobs
+[info] - a record that straddles a split target is read once, by the split with its first byte
+[info] - a .gz input is one split and gives the plain input's works
+[info] - rejects reach the rejects output, sorted by their key, and count once
+[info] - a duplicate key with equal content keeps one work and counts the repeats
+[info] - a duplicate key with differing content goes to conflicts only, with no winner
+[info] - pair counts are 0, 1, 3 and 10 for teams of 1, 2, 3 and 5, and 0 for no authors
+[info] - zero-author and solo teams are counted, and all sizes sum to the budget
+[info] - a pair holds canonical IDs, with positions following their mentions
+[info] - a team above the report threshold is reported, and never truncated
+[info] - a document with no works publishes empty outputs through every job
+[info] - a document with no records at all succeeds with nothing published but markers
+[info] - map output compression with DefaultCodec is active, shown by its counters
+[info] - repeatability: the same run ID in a new directory gives byte-identical part files
+[info] - repeatability: a different split size gives an equal line multiset
+[info] - repeatability: reducer counts 1, 2 and 4 give an equal line multiset
+[info] - repeatability: a new run ID changes only the run ID fields
+[info] - the real jobs keep their scratch in the run directory, and add nothing to /tmp/hadoop
+[info] - the run manifest holds what the design lists, and the outcome file its result
+[info] - job-completion and run-completion exist only after a good run, and name their files
+[info] CandidateFinalizationSpec:
+[info] - C-G1: a success commits, passes both gates, and accounts for every byte exactly
+[info] - a success publishes exactly the expected candidates of the SYNTHETIC fixture
+[info] - C-G5: a breach by the staged completion itself is seen by the final sample; no commit
+[info] - C-G5: a breach only the outcome file would cause is refused before the commit
+[info] - C-G2: a refusal writes nothing at all: no run directory, no job, no completion
+[info] - the commit refuses to replace a completion, and a revoke keeps the bytes aside
+[info] - C-G3: an in-run check refusal after the commit revokes, and the gate refuses
+[info] Run completed in 53 seconds, 623 milliseconds.
+[info] Total number of tests run: 127
+[info] Suites: completed 10, aborted 0
+[info] Tests: succeeded 127, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 73 s (0:01:13.0), completed Nov 6, 2026, 3:27:22 AM

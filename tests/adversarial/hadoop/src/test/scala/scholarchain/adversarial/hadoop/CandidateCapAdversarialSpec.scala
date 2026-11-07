@@ -221,6 +221,8 @@ class CandidateCapAdversarialSpec extends AnyFunSuite {
 
   test("P2 does not alter J08: the DBLP upstream, its coauthor pairs included, is byte-identical") {
     val up = upstreams("cand-cap-j08", p2Dblp, p2OpenAlex)
+    // The run's own post-completion cleanup must be over before the first snapshot (4J-0 G-3).
+    VanishTolerance.awaitScratchSettled(up.dblp.runDir)
     val before = DblpAdversarialSupport.treeDigest(up.dblp.runDir)
     val pairsBefore = DblpAdversarialSupport.publishedPairLines(up.dblp)
     assert(pairsBefore.nonEmpty, "the DBLP upstream has J08 coauthor pairs")

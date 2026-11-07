@@ -2,8 +2,6 @@ package scholarchain.adversarial.hadoop
 
 import java.nio.file.{Files, LinkOption, Path, Paths}
 
-import scala.jdk.CollectionConverters._
-
 import org.apache.hadoop.security.UserGroupInformation
 import org.scalatest.funsuite.AnyFunSuite
 import scholarchain.hadoop._
@@ -27,17 +25,16 @@ import DblpAdversarialSupport._
 // difference names no culprit, but any job that is contained adds nothing to these places.
 class DblpScratchContainmentAdversarialSpec extends AnyFunSuite {
 
+  // /tmp/hadoop is the local runner's shared scratch: an entry that vanishes under it while it is
+  // walked is counted and left out (4J-0 G-3). Any other error is rethrown.
   private def listing(root: Path): Vector[String] =
     if (!Files.exists(root, LinkOption.NOFOLLOW_LINKS)) Vector("absent")
-    else {
-      val walk = Files.walk(root)
-      try
-        walk.iterator.asScala
-          .map(p => (if (Files.isDirectory(p, LinkOption.NOFOLLOW_LINKS)) "d " else "f ") + p)
-          .toVector
-          .sorted
-      finally walk.close()
-    }
+    else
+      VanishTolerance
+        .walkTolerant(root, VanishTolerance.SharedLocalRunnerTmp)
+        .entries
+        .map(e => (if (e.kind == VanishTolerance.Kind.Directory) "d " else "f ") + e.path)
+        .sorted
 
   private def hadoopNames(directory: String): Set[String] =
     entryNames(Paths.get(directory)).filter(n => n.startsWith("hadoop") || n.startsWith("mapred"))

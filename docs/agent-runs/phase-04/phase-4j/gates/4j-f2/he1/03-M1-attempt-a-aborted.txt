@@ -1,0 +1,8 @@
+Attempt 03a (M1), ABORTED before sbt started: harness error, not a test result.
+Cause: mutate-run.sh was called with an absolute log prefix, and the script prepends the log
+directory, so every redirect named a nonexistent path ("Directory nonexistent"). run-sbt.sh's sbt
+command carried such a redirect, so the shell never ran sbt (exit 2). The mutant was copied in and
+the trap-free restore path copied .orig back; the source sha256 was checked right after (below).
+Classification (G-2): invocation error in the harness; no product or test signal. Rerun as 03b with
+a relative prefix.
+post-abort source sha256: 54f601ef2615b215484666ed65dd054d11996b523c5ea25bc69416babef7c936

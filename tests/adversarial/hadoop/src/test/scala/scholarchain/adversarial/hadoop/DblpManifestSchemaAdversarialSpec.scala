@@ -83,12 +83,16 @@ class DblpManifestSchemaAdversarialSpec extends AnyFunSuite {
       .resolve("runs")
       .resolve("snapshot=" + base.snapshot)
       .resolve("run=" + base.runId.value)
+    // A file the local runner deletes under the base run's hadoop-tmp during the copy is counted
+    // and left out (4J-0 G-3); every other read failure is rethrown.
+    val vanishable = VanishTolerance.vanishableRootOf(base.runDir)
     regularFiles(base.runDir).foreach { file =>
       val rel = base.runDir.relativize(file).toString
-      val bytes = Files.readAllBytes(file)
-      val out = target.resolve(rel)
-      Files.createDirectories(out.getParent)
-      Files.write(out, edits.get(rel).map(_(bytes)).getOrElse(bytes))
+      VanishTolerance.readTolerant(file, vanishable).foreach { bytes =>
+        val out = target.resolve(rel)
+        Files.createDirectories(out.getParent)
+        Files.write(out, edits.get(rel).map(_(bytes)).getOrElse(bytes))
+      }
     }
     target
   }
@@ -207,14 +211,14 @@ class DblpManifestSchemaAdversarialSpec extends AnyFunSuite {
       .resolve("snapshot=" + base.snapshot)
       .resolve("run=" + base.runId.value)
     val out = s"$j01/${PublicationLayout.OutputDirName}/"
+    val vanishable = VanishTolerance.vanishableRootOf(base.runDir)
     regularFiles(base.runDir).foreach { file =>
       val rel = base.runDir.relativize(file).toString
       val keep =
         !rel.startsWith(out) || rel == out + PublicationLayout.SuccessMarker || rel == manifestRel(
           j01
         )
-      if (keep) {
-        val bytes = Files.readAllBytes(file)
+      if (keep) VanishTolerance.readTolerant(file, vanishable).foreach { bytes =>
         val o = target.resolve(rel)
         Files.createDirectories(o.getParent)
         Files.write(

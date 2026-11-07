@@ -1,6 +1,6 @@
 # ScholarChain Hadoop jobs (Phase 4B2, local mode)
 
-This file describes what exists in `modules/hadoop` today: J01 `DblpExtractJob`, J07 `PublicationTeamJob` and J08 `CoauthorPairExpansionJob`, the driver `DblpPipeline`, the publication gate and the local harness. Local mode only (`mapreduce.framework.name=local`). Nothing here has run on EMR. J02 to J06 and J09 do not exist.
+This file describes what exists in `modules/hadoop` today: J01 `DblpExtractJob`, J07 `PublicationTeamJob` and J08 `CoauthorPairExpansionJob`, the driver `DblpPipeline`, the publication gate and the local harness. Local mode only (`mapreduce.framework.name=local`). Nothing here has run on EMR. The sections below add J02 (Phase 4C, 4G), J03 and J04 (Phase 4D, 4H), J05 and J06 (Phase 4E) and J09 `GraphCandidateExportJob` (Phase 4J), each with its own driver, completion and gate.
 
 All bounds below are unevaluated values for bounded local testing. G1 (raw DBLP shapes) and G2 (ORCID) stay open. The real sample is a re-serialized subset, so it is not evidence of raw DBLP shapes, and synthetic inputs are never evidence of any upstream shape.
 
@@ -341,7 +341,7 @@ Neither manifest is signed or authenticated. These rules are structure, not trus
 
 A failed run may hold temporary or partial physical files, including complete pair part files with `_SUCCESS`. Nothing deletes them, and nothing claims they are absent. When a task fails, Hadoop's own job abort removed the `_temporary` tree in the tests, and this module deleted nothing.
 
-Spark cannot use this Hadoop-local gate. That is a gap for Phase 6, and no core contract was added for it.
+Spark cannot use this Hadoop-local gate. For the J09 graph export (Phase 4J) the gap is narrowed by the core contract `graph-export-manifest-v1` (`modules/core`, compiled in `core` and `core212`): a Spark reader checks the manifest, the per-file SHA-256 values, the rows and the counts, without this gate (see the J09 section). For J01, J07 and J08 output no core contract exists, and the gap stays for Phase 6.
 
 ## Running locally
 
@@ -755,7 +755,7 @@ Added in Phase 4H (human order `docs/agent-runs/phase-04/phase-4h/00-order.txt`,
 - Crossref assertions are observed exactly as OpenAlex ones: `doi` on the WORK and `orcid` on the MENTION are indexable; a `ror` assertion has no normalized value and counts `NOT_NORMALIZED_ROR`. As for OpenAlex, `MISSING_KEY` and `MENTIONS_WITHOUT_IDENTIFIER` are not measured for Crossref, and J02 `sourceAuthorIds` are always empty, so Crossref ORCIDs reach J03 only as assertions.
 - An OPENALEX identifier run is unchanged: no record, completion, manifest, outcome or counter differs.
 
-**Raw-subset DBLP input, identifier runs only (H-2, H-3).** `UpstreamRoles.identifierEvidenceClasses(DBLP_EXTRACT)` is {`REAL_RESERIALIZED`, `SYNTHETIC`, `REAL_RAW_EXTRACT`}. It is read only by `openIdentifierUpstream` (through `openDblpExtractEvidenceAccepting` and `RunOutcomeReader.dblpAccepting`) and by the identifier completion codec. `UpstreamRoles.evidenceClasses`, `RunOutcomeReader.dblp`, `openDblpExtractEvidence`, `openDblpExtract` and `openUpstream` keep the pinned {`REAL_RESERIALIZED`, `SYNTHETIC`}, so the public `openDblpExtract` and the candidate run still refuse a `REAL_RAW_EXTRACT` J01 run. An identifier run over one is `REAL_SAMPLE_DERIVED` by the unchanged derivation, and its completion and manifest record the upstream's own class.
+**Raw-subset DBLP input, identifier runs only (H-2, H-3).** `UpstreamRoles.identifierEvidenceClasses(DBLP_EXTRACT)` is {`REAL_RESERIALIZED`, `SYNTHETIC`, `REAL_RAW_EXTRACT`}. It is read only by `openIdentifierUpstream` (through `openDblpExtractEvidenceAccepting` and `RunOutcomeReader.dblpAccepting`) and by the identifier completion codec. Since 4J, `openDblpExtractEvidenceAccepting` and `RunOutcomeReader.dblpAccepting` have a second caller, J09's opener `openDblpRunForExport`, which passes its own explicit set `GraphExportUpstream.EvidenceClasses`, not this one (J09 section). `UpstreamRoles.evidenceClasses`, `RunOutcomeReader.dblp`, `openDblpExtractEvidence`, `openDblpExtract` and `openUpstream` keep the pinned {`REAL_RESERIALIZED`, `SYNTHETIC`}, so the public `openDblpExtract` and the candidate run still refuse a `REAL_RAW_EXTRACT` J01 run. An identifier run over one is `REAL_SAMPLE_DERIVED` by the unchanged derivation, and its completion and manifest record the upstream's own class.
 
 **Supersedes, for J03 and J04 only:** the 4G barrier sentence in the CROSSREF subsection above ("`openSourceEvidence`, the only way J03 and the candidate run read J02, stays OPENALEX-only …") no longer holds for J03 and J04, which now read a Crossref run through `openIdentifierUpstream`. It still holds for the candidate run, which keeps calling the unchanged `openUpstream` and `openSourceEvidence`.
 
@@ -777,7 +777,7 @@ Added in Phase 4H (human order `docs/agent-runs/phase-04/phase-4h/00-order.txt`,
 | `DBLP_EXTRACT` | `PublicationGate.openDblpExtract` | J01 `works` (work-v1, mentions inside) | J01 `mentions` (line count) |
 | `SOURCE_NORMALIZE` | `openSource` as the bound source (OPENALEX or CROSSREF) plus the outcome rule | J02 `assertions` (source-identifier-assertion-v1) | — |
 
-`openDblpExtract(fs, runDir, runId, snapshot)` refuses unless: the final `run-completion.json` reads strictly and names this run and snapshot; its `jobs` name exactly J01, J07 and J08, and each digest is the hash of that job's `job-completion.json` text; every `openJob` rule holds for J01, and the J01 digest is the hash of the same text `openJob` read; and `run-outcome.json` reads strictly as `run-outcome-v1` for this run and snapshot, with `outcome = SUCCEEDED`, `exitCode = 0`, `runCompletion = COMMITTED`, `pairsPublished = true` and `evidenceClass` in {`REAL_RESERIALIZED`, `SYNTHETIC`} (`OUTCOME_NOT_SUCCEEDED` otherwise). A `REAL_RAW_EXTRACT` run is refused by `openDblpExtract`, with the detail "its evidence class REAL_RAW_EXTRACT is not accepted as a downstream input". Since 4H the identifier run opens DBLP through `openDblpExtractEvidenceAccepting`, the same rules with `REAL_RAW_EXTRACT` also accepted (H-2, above). It does **not** re-verify the J08 pair files, so it may accept a run whose pair files would fail `openPairs` (08 §2 L3).
+`openDblpExtract(fs, runDir, runId, snapshot)` refuses unless: the final `run-completion.json` reads strictly and names this run and snapshot; its `jobs` name exactly J01, J07 and J08, and each digest is the hash of that job's `job-completion.json` text; every `openJob` rule holds for J01, and the J01 digest is the hash of the same text `openJob` read; and `run-outcome.json` reads strictly as `run-outcome-v1` for this run and snapshot, with `outcome = SUCCEEDED`, `exitCode = 0`, `runCompletion = COMMITTED`, `pairsPublished = true` and `evidenceClass` in {`REAL_RESERIALIZED`, `SYNTHETIC`} (`OUTCOME_NOT_SUCCEEDED` otherwise). A `REAL_RAW_EXTRACT` run is refused by `openDblpExtract`, with the detail "its evidence class REAL_RAW_EXTRACT is not accepted as a downstream input". Since 4H the identifier run opens DBLP through `openDblpExtractEvidenceAccepting`, the same rules with `REAL_RAW_EXTRACT` also accepted (H-2, above); since 4J J09's opener `openDblpRunForExport` is its second caller. It does **not** re-verify the J08 pair files, so it may accept a run whose pair files would fail `openPairs` (08 §2 L3). J09's opener closes that gap for J09 only: it runs `openJob` on J07 and J08 after it.
 
 The **outcome rule** for a source run is the same, on `source-run-outcome-v1` with `sourceRunCompletion = COMMITTED`, `sourcePublished = true` and `source` equal to the bound source (`OPENALEX`, or since 4H `CROSSREF`). The outcome rule refuses a run whose revocation failed and a run stopped after its commit before its outcome was written, so neither exposure reaches J03.
 
@@ -1191,3 +1191,192 @@ All three upstreams, `--snapshot`, `--config`, `--base-commit` and `--tree-state
 - **R-13.** A subject in more than about 38 exact groups and conflicts makes a candidate line pass `maxCandidateLineBytes` and fails the run BOUND_EXCEEDED `CANDIDATE_LINE_TOO_LARGE`; `exactGroupIds` and `exactConflictIds` stay inline (14 A-6).
 - **R-14 = RR-4E-1, residual risk (14 A-13): construction instead of resolution.** Candidate `blockIds` and `exactGroupIds` are not re-resolved at rest against the full `blocks` and J04 sets. Their correctness rests on the hash-chained `block-input` lines and J05i attachments, the per-part merges of the in-run check, and tests. The same holds for a published link's `family` and `level`: they come from the J06a fragment and are not checked against the link's `blockId`, neither by the `candidate-block-link-v1` record nor by the in-run merge, which checks only the link's `candidateId`, count and block digest. A later bounded-memory join that resolves these IDs could retire it.
 - **Carried.** G1, G2, G11, F5, R1, R3, and RR1 to RR18; F7 and F8 were closed in 4F. The `scholarchain.candidate.*` run-parameter keys are not D4 keys except the three `blocking.*` ones (as RR9).
+
+## J09 GraphCandidateExportJob: the mention-level graph export (Phase 4J, DBLP only)
+
+**Authority:** `docs/agent-runs/phase-04/phase-4j/12` as amended by `14`, `16`, `17` §2 and `19` (corrected by `20`); human decisions H-A, H-B and H-C in `18`. The manifest contract `graph-export-manifest-v1` and its canonical masked digest are the 4J-B core contract (`modules/core/.../GraphExport.scala`), reused unchanged.
+
+**Mention level only; not identity.** The export holds work nodes, mention nodes (one author slot each), one mention-to-work edge per mention, and mention-pair edges within one work. The mention-level coauthor graph is a disjoint union of per-work cliques (H-B): a team of n gives K_n, a solo work one isolated mention, a zero-author work no mention node. The same name, homonym suffix or DBLP-asserted ORCID on two works gives two distinct mention nodes with no edge, merge or shared derived key. A repeated name inside one work gives two mentions that J08 pairs; no flag is added. `researcherId`, `resolution` and `confidence` are null, meaning "not evaluated". `content.matchDecisions` is `NONE`. No `coauthor-edge-v1`, `graph-edge-v1`, `match-decision-v1` or `researcher-v1` line is written. The words researcher, author, coauthor and collaboration are never used for a count.
+
+### Run shape and layout
+
+J09 is a standalone run with its own driver, `GraphExportPipeline`, RunId, run directory, `run-manifest.json` (`graph-export-run-manifest-v1`), `run-outcome.json` (`graph-export-run-outcome-v1`, Hadoop-local) and commit. It reads exactly one committed DBLP pipeline run (J01, J07, J08); `run-completion-v1` is unchanged. `PublicationGate.open` refuses the J09 job name with `GRAPH_EXPORT_GATE_REQUIRED`.
+
+```text
+<runRoot>/snapshot=<label>/run=<runId>/
+  run-manifest.json, run-outcome.json, hadoop-tmp/ (scratch)
+  GraphCandidateExportJob/signals/
+  GraphCandidateExportJob/output/                  <- the export root
+    authorships|pairs|teams|works/year=<YYYY | __HIVE_DEFAULT_PARTITION__>/part-r-NNNNN
+    graph-export-manifest.json   (the commit; staged as _graph-export-manifest.json.tmp)
+    job-completion.json, _SUCCESS, .<name>.crc sidecars
+```
+
+Parameters: `GraphExportParams(upstream, snapshot, runId, runRoot, baseCommit, treeStatement, splitBytes, reducers, bounds)`. `upstream` is one `ExportUpstreamRun(runDir, runId)`; its snapshot is J09's own `snapshot`, passed to the gate, so it must equal the upstream's label. `runId` is injectable. There is no evidence-class parameter. `baseCommit` must be 40 lowercase hex: it is the manifest's `producingCommit`. Paths are absolutized first.
+
+### Inputs and the J09 opener
+
+| Upstream artifact | Use |
+|---|---|
+| J01 `works` (`work-v1`) | exported rows, table `works` |
+| J07 `teams` (`publication-team-v1`) | exported rows, table `teams` |
+| J07 `authorships` (`authorship-v1`) | exported rows, table `authorships` |
+| J08 `pairs` (`coauthor-pair-candidate-v1`) | exported rows, table `pairs` |
+| J01 `mentions` | line count only (L3); not exported |
+| `run-completion.json`, the three `job-completion.json`, `run-outcome.json`, `run-manifest.json` | verified; their SHA-256 values recorded in `run.upstream` |
+
+Not read: venues, conflicts, rejects, `stats`, `oversize-teams`.
+
+**Evidence classes.** `GraphExportUpstream.EvidenceClasses` = {`REAL_RESERIALIZED`, `SYNTHETIC`, `REAL_RAW_EXTRACT`}, an explicit list read only by the opener (D-J2). `UpstreamRoles.evidenceClasses`, `identifierEvidenceClasses`, `RunOutcomeReader.dblp`, `openDblpExtract`, `openDblpExtractEvidence`, `openUpstream` and `CandidateUpstreams.evidenceClasses` are unchanged (`GraphExportEvidencePinSpec`).
+
+**`PublicationGate.openDblpRunForExport(fs, runDir, runId, snapshot)`** (`private[hadoop]`), in order; the first failure is the only reason:
+1. the unchanged `openDblpExtractEvidenceAccepting` with the J09 set: `MISSING_RUN_COMPLETION`, `MALFORMED_RUN_COMPLETION`, `WRONG_RUN_ID`, `WRONG_SNAPSHOT`, `COMPLETION_MISMATCH` (job list, J07 and J08 completion texts), the J01 `openJob` reasons, then `OUTCOME_NOT_SUCCEEDED` (outcome or class);
+2. `run-completion.json` re-read: absent or another hash, `UPSTREAM_CHANGED_DURING_GATE`;
+3. J07 `openJob` (its reasons), then its `completionSha256` against the completion's digest (`UPSTREAM_CHANGED_DURING_GATE`); then J08 the same way. This re-verifies the J07 and J08 files;
+4. `CHAIN_MISMATCH`: J07's inputs are J01's `works` listing, J08's inputs J07's `teams` listing;
+5. `run-outcome.json` re-read: absent or another hash, `UPSTREAM_CHANGED_DURING_GATE`;
+6. `OUTCOME_NOT_SUCCEEDED`: `jobs[]` holds exactly J01, J07 and J08, each SUCCEEDED, with count-valued counters;
+7. `MISSING_RUN_MANIFEST`; 8. `RUN_MANIFEST_MISMATCH` (not strict `run-manifest-v1`: the exact 28-field DBLP set of `DblpRunManifestReader.Fields`, schema, runId, snapshot); 9. `EVIDENCE_CLASS_MISMATCH` (manifest class is not the outcome's); 10. `UNSUPPORTED_UPSTREAM_POLICY` (manifest `policyVersion` not in {`dblp-slice-v1`, `dblp-slice-v2`}).
+
+**Accepted run manifests (LOW-4).** Acceptance is by the exact 28-field set, whatever the policy label; there is no per-era field set. Every tracked DBLP `run-manifest-v1`, `dblp-slice-v1` (from 4B2 on) and `dblp-slice-v2` alike, has exactly that set. `GraphExportRefusalSpec` reads two tracked `dblp-slice-v1` manifests by explicit path, pinned by SHA-256 (`phase-4b2/raw/final-runs/fixture/.../run=run-d8870ad44cc98f2571b75bced50cd093/run-manifest.json`, SYNTHETIC; `phase-4f/raw/baseline/real-r1/.../run=run-4f000000000000000000000000000a01/run-manifest.json`, REAL_RESERIALIZED), and accepts both. A manifest of any era with another field set, one field more or one fewer, is refused `RUN_MANIFEST_MISMATCH`.
+
+`UPSTREAM_CHANGED_DURING_GATE` is reachable only by a change between two reads of one gate call. `GraphExportRaceSpec` constructs that change deterministically, with a test-only `FilterFileSystem` that makes the file absent at, or serves other bytes from, the last read an honest pass measured: the `run-completion.json` re-read (gone; other bytes), the J07 and J08 completion hashes after `openJob` (another valid completion), and the `run-outcome.json` re-read (gone; other bytes). The strict re-parse of the re-read run completion is defensive: its text has the hash of the text step 1 parsed, so it cannot fail without a SHA-256 collision, and no test reaches it.
+
+**Binding.** The upstream is opened at U1 (before the run directory exists), U2 (after the job) and U3 (before staging). At U2 and U3 any opener refusal, or any differing hash of the run completion, the J01, J07 and J08 job completions, the outcome or the run manifest, is FAILED `UPSTREAM_CHANGED` (the opener's reason in `innerReason`), with nothing committed.
+
+### Job contract
+
+| Item | Value |
+|---|---|
+| Input format | `MultipleInputs`, one `PublishedLinesInputFormat` path per listed part file of the four tables, each with its table's mapper (`WorksExportMapper`, `TeamsExportMapper`, `AuthorshipsExportMapper`, `PairsExportMapper`). Mentions are not job input. No listed file: no split |
+| Map key | `workId NUL tag NUL subkey` as `Text`. Tags: `1` work, `2` team, `3` authorship (subkey: the position, 10 digits), `4` pair (subkey: `mentionIdA NUL mentionIdB`). A work's keys are contiguous and sorted: work, team, authorships by position, pairs by IDs |
+| Map value | the upstream line, byte for byte. The mapper decodes it (strict UTF-8, the table's core codec, canonical re-encode) and checks every provenance's RunId, policy, source DBLP and source snapshot against the upstream; a failure is an INTEGRITY signal (`UPSTREAM_DECODE_FAILED`, `UPSTREAM_SOURCE_MISMATCH`), never a dropped line |
+| Combiner | none |
+| Partitioner | `WorkScopePartitioner`: the stable SHA-256 partition of `StableKeyPartitioner` over the bytes before the first NUL (the work ID), so a work's rows reach one reducer |
+| Reducer contract | `GraphExportReducer`, streaming per work through `GraphExportWorkScope`: exactly one work; one team with the work's year and the work's mention IDs in author order (distinct, `teamSize` of them); exactly `teamSize` authorships at positions 0..n-1 matching the team, with null `researcherId`, `resolution`, `confidence`; exactly n(n-1)/2 pairs whose endpoints and positions match the team and whose `teamSize` is the team's; every row's year is the work's. A key with more than one value is `DUPLICATE_ROW` (all byte-equal) or `CONFLICTING_ROW`; any other inconsistency `EXPORT_ROW_MISMATCH`. Each value is written unchanged |
+| Outputs | `<table>/year=<label>/part-r-NNNNN` through `MultipleOutputs` and `LazyOutputFormat`: only non-empty partitions, so a table with no rows has no directory. Null year: `year=__HIVE_DEFAULT_PARTITION__`. No `stats`, `rejects` or other directory under the export root |
+| Reducer count | `reducers` parameter, default 2 in the runner. Speculation off. `LocalJobConfig.forRun`: scratch under the run directory |
+| Compression | map output `DefaultCodec`; final output uncompressed JSONL, UTF-8, no BOM, one object per LF-terminated line (D-J3) |
+| Counters | `ScholarChainIngest` `INPUT`; `ScholarChainExport` `INPUT_<T>`, `EXPORTED_<T>` (T = AUTHORSHIPS, PAIRS, TEAMS, WORKS), `MENTIONS_IN_TEAMS`, `TEAMS_ZERO_AUTHOR`, `TEAMS_SOLO`, `NULL_YEAR_WORKS`: 13, closed. Per-partition counts come from line counts of hash-verified files, never from counters |
+| Rejects | none. Every inconsistency is a typed REFUSED or FAILED; exported rows equal upstream rows |
+| S3 prefixes | not set. Local mode only; no S3, EMR or AWS path exists in this slice |
+| Idempotency | an occupied run directory is refused; the leaf is created fail-if-exists; a new attempt needs a new RunId; nothing deletes anything |
+| Test fixtures | the tracked seed fixture and in-memory documents (SYNTHETIC) in the module specs; S2, S1, the 4J-B synthetic XML and the seed in `GraphExportExpectedSpec` against the frozen `graph-export.expected.json`; the pinned S2 and S1 fixture runs of 4J-C under `modules/hadoop/target/4j/fixture-runs/` (copied into `modules/spark` by spark-engineer in 4J-D) |
+
+### Tables, units and counts
+
+| Table | Record | Graph role | Row unit | Key; multiplicity |
+|---|---|---|---|---|
+| `works` | `work-v1` | work nodes | one DBLP work | `workId`; unique |
+| `authorships` | `authorship-v1` | mention nodes and each mention's one mention-to-work edge | one author slot | `mentionId`; unique |
+| `teams` | `publication-team-v1` | per-work team, mention IDs in author order | one work | `workId`; unique |
+| `pairs` | `coauthor-pair-candidate-v1` | mention-pair edges, undirected, `mentionIdA < mentionIdB` | one unordered pair of mentions on one work | `(mentionIdA, mentionIdB)`; multiplicity 1 |
+
+Manifest counts: `workNodeCount` (works) = works lines = teams lines; `mentionNodeCount` = `authoredEdgeCount` = authorships lines = Σ `teamSize`; `mentionPairEdgeCount` = pairs lines = Σ n(n-1)/2 re-derived from teams; `isolatedMentionCount` = teams rows of size 1 (= J07 `TEAMS_SOLO`); `zeroAuthorWorkCount` = teams rows of size 0 (= J07 `TEAMS_ZERO_AUTHOR`). Rows keep their upstream provenance (source record, upstream RunId, upstream policy, producer); J09's own RunId and `exportPolicyVersion` `graph-export-v1` appear only in the manifest. `nonIdentityFields` is the pinned core list: names and their folding are DBLP source text, not an identity; `sourceAuthorIds` are DBLP-asserted ORCID tokens, never a researcherId; `homonymSuffix` is always null; the authorship identity fields are null, meaning "not evaluated"; a `mentionId` is one occurrence, never a person ID.
+
+### Refusals, before the run directory exists
+
+Every refusal is decided before the run directory is created, so a refused run creates no run directory and writes nothing under it, and the J09 driver writes no file (14 B-6, 16 C-2): the typed result is returned and no outcome is written. This does not cover the local runner's own logs: `LocalGraphExportRunner` writes them to `--log-dir` (default `<run-root>/supervisor-logs/<runId>`, outside the J09 run directory), refused run or not. In order; each step runs only if the previous passed (14 B-8, 16 C-3, C-4, C-9, 19 S-4, S-5, S-7). Within step 9, `UPSTREAM_CHANGED` (a file whose one read differs from its listed size or hash, after U1 read it) wins, then the rest in the order listed:
+
+| Step | Code (`refusal`) | Typed detail |
+|---|---|---|
+| 1 | `INVALID_PARAMETER` | an upstream, RunId, run root, safe snapshot, 40-hex `baseCommit`, tree statement, positive split, reducers and bounds; `maxExportBytes` above 64 MiB |
+| 2 | `UNSAFE_RUN_PATH` | the J09 run directory or the upstream run directory |
+| 3 | `UPSTREAM_SET_INVALID` | the two directories contain each other |
+| 4 | `RUN_DIRECTORY_OCCUPIED` | `Files.exists(runDir, NOFOLLOW_LINKS)`, no exemption |
+| 5 | `UPSTREAM_REFUSED` | `innerReason` = the opener's reason (above); an I/O failure reading the upstream is `READ_FAILED` |
+| 6 | `UPSTREAM_DUPLICATE_PAIRS` | the J08 `DUPLICATE` counter is not 0 (J01's own `DUPLICATE` is not refused) |
+| 7 | `UPSTREAM_COUNT_MISMATCH` | `identity` in order: `C1_BUDGET_EMITTED` (completion `pairBudget` = `emittedPairs`), `C2_OUTCOME_BUDGET` (outcome `pairBudget` = completion's), `C3_EMITTED_PAIR` (J08 `EMITTED_PAIR` = `emittedPairs`), `C4_TEAMS_WORKS` (J07 `TEAMS` = J01 `PUBLISHED_WORKS`), `C5_OUTCOME_TEAMS` (outcome `teams` = J07 `TEAMS`), `C6_SOLO_ZERO` (`TEAMS_SOLO` + `TEAMS_ZERO_AUTHOR` ≤ `TEAMS`) |
+| 8 | `INPUT_LIMIT_EXCEEDED` | the listed sizes of the consumed files above `maxInputBytes` |
+| 9 | the pre-scan: `UPSTREAM_CHANGED`, `RECORD_LIMIT_EXCEEDED`, `UPSTREAM_LINE_TOO_LARGE`, `UPSTREAM_DECODE_FAILED`, `UPSTREAM_SOURCE_MISMATCH`, `PARTITION_LIMIT_EXCEEDED` | one read per consumed file against its listed size and hash; records are the four tables' lines; every table line is decoded strictly and canonically and its provenance checked; the partition limit counts distinct year labels |
+| 10 | `UPSTREAM_COUNT_MISMATCH` | `identity` in order: `L1_WORKS`, `L2_TEAMS`, `L3_AUTHORSHIPS` (authorships = Σ `teamSize` = `PUBLISHED_MENTIONS` = mentions lines), `L4_PAIRS_LINES` (= `emittedPairs`), `L5_PAIRS_REDERIVED` (= Σ n(n-1)/2), `L6_SOLO`, `L7_ZERO` |
+| any | `PRECONDITION_FAILED` | outside the order: an unexpected non-fatal exception before the run directory is created that no step maps (an upstream read failure is step 5's `READ_FAILED`); the detail names the exception class; nothing is written |
+
+Absent job counters read as 0 (14 B-3). A null top-level `teams` or `pairBudget` fails C5 or C2; an absent one is refused by the outcome rule at step 5 (`OUTCOME_NOT_SUCCEEDED`). Duplicate layer 3 (a pairs line repeated, chain restored) reports `L4_PAIRS_LINES`; layer 4 (every count raised too) `L5_PAIRS_REDERIVED`.
+
+**Creation (19 S-4).** `Files.createDirectories(parent)` and the leaf `Files.createDirectory(runDir)` run separately. Only a `FileAlreadyExistsException` from the leaf is REFUSED `RUN_DIRECTORY_OCCUPIED`; any other failure is FAILED `RUN_DIRECTORY_CREATE_FAILED`, with no outcome (no run directory exists). The local runner never creates the run directory.
+
+### After the run directory exists: failures, bounds and publication
+
+Order: run manifest; the job; counter invariants; seam `afterJob`; U2; export verification; masked digests; `job-completion.json`; seam `beforeStage`; U3; stage the manifest; seam `beforeFinalSample`; final watchdog sample; render the success outcome to a stable length and check `maxWorkDirBytes`; **the commit, the single atomic rename** `_graph-export-manifest.json.tmp` → `graph-export-manifest.json`; seam `afterCommit`; the in-run check (`openGraphExport` with G4 replaced by the staged manifest hash); write the counted outcome text.
+
+| Outcome | `failureReason` / `boundKind` | When |
+|---|---|---|
+| FAILED | `UPSTREAM_DECODE_FAILED`, `UPSTREAM_SOURCE_MISMATCH`, `DUPLICATE_ROW`, `CONFLICTING_ROW`, `EXPORT_ROW_MISMATCH` | a task's INTEGRITY signal |
+| FAILED | none | the job failed with no INTEGRITY signal, for example a reducer whose `MultipleOutputs` write threw. The reducer marks itself failed on any `Throwable` in `reduce`, so its cleanup does not finish the open work and never turns such a failure into `EXPORT_ROW_MISMATCH` |
+| FAILED | `INVARIANT_MISMATCH` | a counter (`INPUT`, `INPUT_<T>`, `EXPORTED_<T>`, `MENTIONS_IN_TEAMS`, `TEAMS_SOLO`, `TEAMS_ZERO_AUTHOR`, `NULL_YEAR_WORKS`) differs from the pre-scan; an export file outside `<table>/year=<label>/part-r-NNNNN`; per-table or per-partition line counts not the pre-scan's; bytes after a last LF; the exported lines' multiset fingerprint not the upstream lines'; a manifest that does not validate |
+| FAILED | `UPSTREAM_CHANGED` | U2 or U3 |
+| FAILED | `EXPORT_CHECK_REFUSED` | the in-run check refused the committed export (`innerReason` = its code); the commit is withdrawn |
+| BOUND_EXCEEDED (exit 4) | `MAX_EXPORT_BYTES` | the export files' bytes, summed with `Math.addExact` after the line-count invariants and before the masked digest, above `maxExportBytes` (exactly equal is accepted); nothing staged (19 S-5, 20 E3) |
+| BOUND_EXCEEDED | `MAX_WORK_DIR_BYTES` | the watchdog, the final sample, or the outcome's own bytes |
+| TIMED_OUT, TIMED_OUT_KILL_UNCONFIRMED | | the deadline |
+
+Final states (`exportRunCompletion`): `NOT_STAGED`, `STAGED_NOT_COMMITTED`, `COMMITTED`, `REVOKED`, `REVOCATION_FAILED`. Every unsuccessful path settles: a committed manifest is renamed to `_graph-export-manifest.json.revoked` and the withdrawal verified (`REVOKED`), or reported `REVOCATION_FAILED`; a final manifest this run did not commit is reported, and the public gate refuses it. **`graph-export-run-outcome-v1`** fields: `schemaVersion`, `runId`, `snapshot`, `evidenceClass`, `outcome`, `exitCode`, `detail`, `failureReason`, `innerReason`, `boundKind`, `killStates`, `peakWorkDirBytes`, `maxWorkDirBytes`, `overshootBytes`, `exportBytes`, `maxExportBytes`, `exportPublished`, `exportRunCompletion`, `stagedExportManifest`, `exportManifestSha256`, `manifestWritten`, `upstream` (`runId`, `snapshot`), `jobs`, `startedAt`, `endedAt`.
+
+**The manifest** is `graph-export-manifest-v1`, written compact with no trailing LF. J09 computes each table's masked digest on the driver from a second, hash-checked read of the export files, sorting masked lines in memory within `maxExportBytes` (R-4J-A-1). `run.files` is written in ascending unsigned UTF-8 path order (F4).
+
+### Bounds
+
+| Bound | Default | Exceeded |
+|---|---|---|
+| `maxInputBytes` | 64 MiB of listed consumed files | REFUSED `INPUT_LIMIT_EXCEEDED` |
+| `maxInputRecords` | 2,000,000 table lines | REFUSED `RECORD_LIMIT_EXCEEDED` |
+| `maxRecordBytes` | 8 MiB per line | REFUSED `UPSTREAM_LINE_TOO_LARGE` |
+| `maxPartitions` | 1,024 distinct year labels | REFUSED `PARTITION_LIMIT_EXCEEDED` |
+| `maxExportBytes` | 64 MiB = `GraphExportLimits.MaxListedExportBytes`; a larger value is REFUSED `INVALID_PARAMETER` | BOUND_EXCEEDED `MAX_EXPORT_BYTES` |
+| `maxWorkDirBytes` | 256 MiB | BOUND_EXCEEDED `MAX_WORK_DIR_BYTES` |
+| `deadline`, `killGrace`, `watchdogInterval` | 180 s, 10 s, 250 ms | TIMED_OUT outcomes |
+
+None is evaluated for corpus scale. The 100k run needs a separate scalability decision.
+
+### The public gate `PublicationGate.openGraphExport(fs, runDir, runId, snapshot)`
+
+The one way a Hadoop-side consumer reads an export (19 S-1). Each step runs only if every earlier one passed; an unmapped I/O exception is `READ_FAILED`:
+
+| Step | Code | Rule |
+|---|---|---|
+| G1 | `NOT_PUBLISHED` | no `graph-export-manifest.json` at the export root, whatever siblings exist, also when the root or `runDir` is absent |
+| G2 | `AMBIGUOUS_COMPLETION` | `_graph-export-manifest.json.tmp` or `.revoked` beside the final manifest |
+| G3 | `EXPORT_MANIFEST_MALFORMED` | the manifest bytes, read once, are not strict UTF-8 or do not parse, decode and validate |
+| G4 | `EXPORT_NOT_COMMITTED` | `run-outcome.json` absent, not strict `graph-export-run-outcome-v1`, another run or snapshot, not SUCCEEDED, exit not 0, or `exportRunCompletion` not COMMITTED |
+| G5 | `EXPORT_MANIFEST_MISMATCH` | the manifest SHA-256 is not the outcome's `exportManifestSha256`; or `run.exportRunId` / `content.snapshot` are not `runId` / `snapshot` |
+| G6 | `EXPORT_LIMIT_EXCEEDED` | listed `files[].bytes` summed with `Math.addExact` above 67,108,864, or overflowing; exactly 67,108,864 accepted; nothing opened yet |
+| G7 | `UNLISTED_FILE` | a name outside the allow-list: at the root, the table directories that hold a listed file, the manifest, `job-completion.json`, `_SUCCESS` and their `.crc`; inside a table, only `year=` directories holding a listed file; inside those, only listed part files and their `.crc` |
+| G8 | `EXPORT_FILE_MISMATCH` | in manifest order: a listed file absent, of another size, or whose one read has another byte count or SHA-256. The read is in 64 KiB chunks and stops at the end of the file or after the first chunk that takes it past `bytes`, so it holds at most `bytes` + 65,536 bytes |
+| G9 | `EXPORT_COUNT_MISMATCH` | tables in manifest order, partitions ascending: LF count not the listed `rowCount`, or bytes after a file's last LF |
+| G10 | `EXPORT_DIGEST_MISMATCH` | `GraphExportCanonical` over a table's G8 lines is Left or not its `maskedDigest` |
+
+Consumers before the commit see `NOT_PUBLISHED` at `afterJob`, `beforeStage` and `beforeFinalSample`, and `EXPORT_NOT_COMMITTED` at `afterCommit` and for `REVOCATION_FAILED`. The gate does not re-check the upstream after the export's success.
+
+**Spark (4J-D) cannot read the Hadoop-local outcome**: it trusts the manifest at its final name with no staged or revoked sibling, the exact layout, the per-file SHA-256 values, the rows and the counts, using only `core212` contracts.
+
+### Guarantees, re-proved with seams and no sleep
+
+`GraphExportPublicationSpec`, `GraphExportRefusalSpec`, `GraphExportCountIdentitySpec`, `GraphExportGateSpec`, `GraphExportJobSpec`, `GraphExportBoundSpec`, `GraphExportRaceSpec` and `LocalGraphExportRunnerSpec` re-prove the J09 analogs of I-G1 (success and exact accounting), I-G2 (refusals write nothing: the runRoot listing is unchanged and the run directory absent), I-G3 (an in-run check failure after the commit revokes), I-G4 (a revocation that cannot happen is reported), I-G5 (no commit: the gate refuses and the staged file stays), I-G6 (a foreign final name is reported), I-G7 (nothing deleted or overwritten, the upstream included), I-G8 (no non-fatal exception escapes), I-G9 (no other gate takes a J09 run), I-G10 (partial files of a failed run are refused), I-G12 (an upstream changed or withdrawn during the run is FAILED `UPSTREAM_CHANGED`; with `GraphExportRaceSpec` and the `beforePrescan` seam, a change between two reads of one gate call is `UPSTREAM_CHANGED_DURING_GATE`, and a change between U1 and the pre-scan REFUSED `UPSTREAM_CHANGED`), I-G14 (an uncommitted or non-SUCCEEDED upstream is refused before any job), I-G15 (the chain and line counts are bound) and I-G17 (a `REVOCATION_FAILED` run, and a run stopped after its commit with no outcome, are refused). I-G11 (a crash after the commit; the concurrent-reader window) and the window between U3 and the commit stay documented only.
+
+### Determinism
+
+The masked comparison uses the core mask set (5 `provenance.runId` paths). `GraphExportDeterminismSpec` performs (b), the fixed-RunId reducer comparison, on the seed fixture: reducers 1 and 2 for both the upstream and J09 with pinned RunIds (equal unmasked line multisets per table and partition, byte-equal `content`, `run` by shape), and (c) a repeat with equal reducers (byte-identical part files, equal `files` and job-completion hash). Not compared byte for byte: `run.upstream.runOutcomeSha256` and `runManifestSha256` (clock values and paths), and in (b) `run.files`. Variant (a), the alternate-RunId masked comparison, is test-engineer's `GraphExportMaskedDeterminismAdversarialSpec` (4J-E, with the 4J-F F-2 checks): for S2, S1 and the synthetic input it runs two upstream RunIds, and two J09 RunIds, with one snapshot label and 2 reducers, and asserts equality after masking the 5 sites, with the unmasked rows differing only at those sites. A changed works title still changes the masked digest, and the two manifests are asserted to differ. Masked equality is not byte identity. `GraphExportExpectedSpec` performs no determinism variant: it runs each of four inputs once with the pinned RunIds of `22` and compares the output with the frozen oracle (counts, per-table and per-partition row counts, unmasked line multisets and digests, masked digests, and the predicted `content` text). Fixture parity is a separate claim: the repaired J09 reproduced the fixture part files and `files[]` byte for byte, which `GraphExportFixtureParitySpec` asserts; two manifest hash fields, `run.upstream.runOutcomeSha256` and `run.upstream.runManifestSha256`, differed, observed in measure lines and not asserted.
+
+### Running locally
+
+```text
+./docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh "export hadoop/Test/fullClasspath"
+java -cp <that class path> scholarchain.hadoop.LocalGraphExportRunner \
+  --upstream-run-dir <committed DBLP run dir> --upstream-run-id <id> --snapshot <the upstream's label> \
+  --base-commit <40-hex sha> --tree-statement <text> \
+  --run-root <dir under modules/hadoop/target> [--run-id <id>] [--reducers <n>] \
+  [--log-dir <dir under modules/hadoop/target, outside the run directory>] [--max-export-bytes <n>]
+```
+
+`LocalGraphExportRunner` is on the Test classpath and reuses `LocalRunSupervisor` unchanged. Unlike the other runners, its child's temporary and working directory is `<log-dir>/jvm-tmp`, and `--log-dir` must lie outside the J09 run directory (16 C-2, 17 M1), so a refused run leaves no path under the run directory. Exit codes are the child's, or 7 and 8 from the harness.
+
+### Residuals (H-C, as accepted in `18`, and carried)
+
+1. Spark cannot see `REVOCATION_FAILED` (the I-G11 class).
+2. No post-success upstream re-check (the I-G13 analog); an upstream withdrawn right after the commit, and the U3-to-commit window, are not detected (the I-G16 analog).
+3. The pre-existing `run-outcome.json` binding gap: the upstream outcome's class and counters rest on its text, recorded by hash and cross-checked against the run manifest, completion and line counts.
+4. J09's driver and `openGraphExport` sort masked lines in memory, within a 64 MiB bound on listed export bytes; heap use is a multiple of that (R-4J-A-1, to change before the 100k run).
+5. Upstream refusals leave no run-directory record.
+6. Spark's trust anchor is the unsigned manifest; Spark does not verify `maskedDigest`, and a consistent rewrite of files plus manifest is undetectable by Spark.
+7. The occupancy race is closed by fail-if-exists.

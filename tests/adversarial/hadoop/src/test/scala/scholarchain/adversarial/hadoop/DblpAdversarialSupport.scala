@@ -2,11 +2,9 @@ package scholarchain.adversarial.hadoop
 
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
-import java.nio.file.{Files, LinkOption, Path}
+import java.nio.file.{Files, Path}
 import java.security.MessageDigest
 import java.util.zip.GZIPOutputStream
-
-import scala.jdk.CollectionConverters._
 
 import org.apache.hadoop.conf.Configuration
 import org.apache.hadoop.fs.{FileSystem, Path => HadoopPath}
@@ -206,13 +204,13 @@ object DblpAdversarialSupport {
       case Right(out)    => out.paths(PairOutputs.Pairs).flatMap(p => linesOf(localOf(p)))
     }
 
+  /** Regular files below `root`, links not followed, in `Files.walk` order. An entry that vanishes
+    * under the run's `hadoop-tmp` while it is walked is counted and skipped (4J-0 G-3); a vanish
+    * anywhere else, and every other error, is rethrown.
+    */
   def regularFiles(root: Path): Vector[Path] =
     if (!Files.exists(root)) Vector.empty
-    else {
-      val walk = Files.walk(root)
-      try walk.iterator.asScala.filter(Files.isRegularFile(_, LinkOption.NOFOLLOW_LINKS)).toVector
-      finally walk.close()
-    }
+    else VanishTolerance.walkTolerant(root, VanishTolerance.vanishableRootOf(root)).files
 
   /** Physical part files of one named output, whether or not anything published them. */
   def physicalPartFiles(run: Run, job: String, output: String): Vector[Path] =
@@ -223,11 +221,17 @@ object DblpAdversarialSupport {
   def physicalLines(run: Run, job: String, output: String): Vector[String] =
     physicalPartFiles(run, job, output).flatMap(linesOf)
 
-  /** Every file below `root`, relative, with its SHA-256. */
-  def treeDigest(root: Path): Map[String, String] =
-    regularFiles(root).map { f =>
-      root.relativize(f).toString -> sha256Hex(Files.readAllBytes(f))
+  /** Every file below `root`, relative, with its SHA-256. A file that vanishes under the run's
+    * `hadoop-tmp` between the walk and its read is counted and left out.
+    */
+  def treeDigest(root: Path): Map[String, String] = {
+    val vanishable = VanishTolerance.vanishableRootOf(root)
+    regularFiles(root).flatMap { f =>
+      VanishTolerance
+        .readTolerant(f, vanishable)
+        .map(bytes => root.relativize(f).toString -> sha256Hex(bytes))
     }.toMap
+  }
 
   // ---- JSON -------------------------------------------------------------------------------------
 

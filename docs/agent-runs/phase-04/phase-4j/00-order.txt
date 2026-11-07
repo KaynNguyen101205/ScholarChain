@@ -1,0 +1,25 @@
+Human order for Phase 4J (plan acceptance, D-J1 to D-J6, and 4J-0 execution), received 2026-11-06 (verbatim; pasted by the human)
+
+I accept the reviewed 4J plan as the basis for the next slice. Authorize execution of 4J-0 now. Stop at its reviewed handoff before implementing J09.
+
+Verify main at c356db28efa23894bf61fb4f7a0a6973a3db1968, the empty index, the tracked working tree and planning-package.sha256. Follow the reading order in next-slice-4j/11 §3. Leave the 626 excluded files untouched.
+
+My decisions for the J09 design are:
+
+D-J1. Approve the offline, DBLP-only, mention-level export. Label node and edge counts at that level. Defer researcher-level edges and enrichment tables.
+
+D-J2. Choose option (ii). Allow REAL_RAW_EXTRACT at the J09 gate as specified in the plan. This permission is specific to J09. Preserve the existing gates for other consumers. The 100,000-work run is a later experiment.
+
+D-J3. Approve JSONL as specified in the reviewed plan.
+
+D-J4. Approve the bounded S2 and S1 export fixtures specified in the plan. Limit tracked content to the reviewed fields derived from those tracked DBLP samples. Preserve source attribution for DBLP-asserted ORCID iDs. This permission does not extend to ORCID pilot data or additional run trees.
+
+D-J5. Ratify G-1 through G-3 and authorize the 4J-0 work orders and local runs. Follow the approved stress limit of one run per pinned tree, at most three total.
+
+D-J6. Leave the excluded I6 raw log unopened. DEC-3 remains pending. No change to DEC-1, D-5b or D-8.
+
+For 4J-0, have test-engineer lead with hadoop-engineer consulting. Write the mechanism test first and record its result on the pre-fix tree. If it fails for an unrelated reason or does not exercise the proposed race, report that before changing the harness. Trace the exposed file walks through their callers and repair them within the approved test scope. Preserve every assertion. Keep genuine I/O failures visible. If the evidence points to production code, stop and report the specific finding before editing it.
+
+Run the approved gate sequence: 20 consecutive isolated passes, then three consecutive green sbt check runs, one at a time. Record failures and follow the plan's stop rules. Distinguish what the mechanism test demonstrates from what is known about the historical I6 failure.
+
+Obtain code-reviewer’s verdict on the final delta. Report the changed files, gate results, remaining uncertainty and whether J09 can start. No J09 implementation, acquisition, dataset-cache access, AWS, Terraform apply, cleanup, staging, commit or push.

@@ -98,6 +98,8 @@ class EnrichmentCandidateRefusalAdversarialSpec extends AnyFunSuite {
       code: String,
       details: Seq[String]
   ): cands.CRun = {
+    // Each upstream's own post-completion cleanup must be over before the first snapshot (4J-0).
+    ups.foreach(u => VanishTolerance.awaitScratchSettled(u.runDir))
     val before = ups.map(u => ids.treeDigest(u.runDir))
     val r = candidate(label, ups)
     assertResult(RunOutcome.Refused, r.describe)(r.outcome)

@@ -122,7 +122,16 @@ class HadoopTestWiringSpec extends AnyFunSuite {
       "CrossrefRunAdversarialSpec" -> "CrossrefRunAdversarialSpec.tasty",
       "CrossrefEnrichmentAdversarialSpec" -> "CrossrefEnrichmentAdversarialSpec.tasty",
       "EnrichmentCandidateRefusalAdversarialSpec" ->
-        "EnrichmentCandidateRefusalAdversarialSpec.tasty"
+        "EnrichmentCandidateRefusalAdversarialSpec.tasty",
+      "VanishingEntryWalkMechanismSpec" -> "VanishingEntryWalkMechanismSpec.tasty",
+      "VanishTolerance" -> "VanishTolerance.tasty",
+      "VanishToleranceSpec" -> "VanishToleranceSpec.tasty",
+      "GraphExportIndependentOracle" -> "GraphExportIndependentOracle.tasty",
+      "GraphExportAdversarialSupport" -> "GraphExportAdversarialSupport.tasty",
+      "GraphExportFixtureParitySpec" -> "GraphExportFixtureParitySpec.tasty",
+      "GraphExportMaskedDeterminismAdversarialSpec" ->
+        "GraphExportMaskedDeterminismAdversarialSpec.tasty",
+      "GraphCandidateExportAdversarialSpec" -> "GraphCandidateExportAdversarialSpec.tasty"
     )
     assertResult(named.map(_._1).toSet)(sourceNames.toSet)
     assertResult(Vector.empty)(named.filterNot { case (_, tasty) => tastyNames(tasty) })

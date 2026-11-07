@@ -2,8 +2,6 @@ package scholarchain.adversarial.hadoop
 
 import java.nio.file.{Files, LinkOption, Path}
 
-import scala.jdk.CollectionConverters._
-
 import org.apache.hadoop.security.UserGroupInformation
 import org.scalatest.funsuite.AnyFunSuite
 import scholarchain.hadoop.spike.{LocalJobSpike, SpikeOutcome, SpikeTokenMapper}
@@ -26,11 +24,11 @@ class SpikeScratchContainmentSpec extends AnyFunSuite {
   private def isRealDirectory(path: Path): Boolean =
     Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)
 
-  private def directoriesBelow(root: Path): Vector[Path] = {
-    val walk = Files.walk(root)
-    try walk.iterator.asScala.filter(isRealDirectory).toVector
-    finally walk.close()
-  }
+  // Every root walked here lies in a work directory's hadoop-tmp, where the local runner's cleanup
+  // can delete entries after the job's terminal state. Such a vanish is counted and left out (4J-0
+  // G-3); any other error is rethrown.
+  private def directoriesBelow(root: Path): Vector[Path] =
+    VanishTolerance.walkTolerant(root, VanishTolerance.vanishableRootOf(root)).directories
 
   // A job's staging directory is named exactly <Hadoop user><local ID>. A suffix match is not enough:
   // it would accept another job's <user><other digits><ID>, and a real ID ending in a fake one.

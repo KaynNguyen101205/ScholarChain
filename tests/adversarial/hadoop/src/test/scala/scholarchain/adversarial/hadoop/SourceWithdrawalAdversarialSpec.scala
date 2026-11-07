@@ -58,7 +58,13 @@ class SourceWithdrawalAdversarialSpec extends AnyFunSuite {
     // The reported peak covers the run directory's real final total, outcome bytes included, and
     // the outcome file reports the same peak. (A peak is a maximum over the run; transient job
     // files make it larger than the final total, so equality is not the reading taken here.)
-    val total = regularFiles(r.runDir).map(Files.size).sum
+    // Each size is the one the walk read, so a file that the local runner deletes under the run's
+    // hadoop-tmp during the walk is counted at this site and adds nothing (4J-0 G-3).
+    val total = VanishTolerance
+      .walkTolerant(r.runDir, VanishTolerance.vanishableRootOf(r.runDir))
+      .regularFileSizes
+      .map(_._2)
+      .sum
     assert(r.result.peakWorkDirBytes >= total, s"peak ${r.result.peakWorkDirBytes} < total $total")
     assertResult(Some(r.result.peakWorkDirBytes))(num(o, "peakWorkDirBytes"))
     measure(s"j02 G1 peak ${r.result.peakWorkDirBytes} final total $total")

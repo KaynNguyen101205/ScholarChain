@@ -1,0 +1,23 @@
+$ git grep -n -E "<deny-list>" -- modules/spark/src/main   (verbatim, prescribed)
+exit 1
+$ same with --untracked (the new file is untracked)
+exit 1
+$ grep -n -E (same) on the file directly
+exit 1
+$ git grep -n "scholarchain.hadoop" -- modules/spark   (verbatim)
+exit 1
+$ same with --untracked
+modules/spark/src/test/scala/scholarchain/spark/GraphExportReaderSpec.scala:31:  val HadoopGateClass: String = "scholarchain.hadoop.PublicationGate"
+exit 0
+$ count() call sites in main
+436:        .count()
+674:    val decodeFailures = decoded.filter(_.outcome == DecodeFailed).count()
+678:      val partitionMismatches = decoded.filter(_.outcome == PartitionMismatch).count()
+685:        val notMention = decoded.filter(_.outcome == NotMention).count()
+732:      .count()
+785:      "works and teams workId sets" -> (() => bothWays(workIds, teamIds).count()),
+787:        (() => bothWays(workTriples, teamTriples).count()),
+789:        (() => bothWays(teamTriples, authorshipTriples).count()),
+791:        (() => bothWays(teams.flatMap(pairsOf), pairTuples).count()),
+793:        (() => keys.map(k => (k, 1L)).reduceByKey(_ + _).filter(_._2 > 1L).count()),
+796:          otherYears.subtract(workYears).union(workYears.subtract(teamYears)).distinct().count()

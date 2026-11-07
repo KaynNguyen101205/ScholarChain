@@ -185,6 +185,8 @@ class IdentifierUpstreamAdversarialSpec extends AnyFunSuite {
     val r = runIdentifier("j03-up-withdrawn-after", Vector(dblpOf(d)))
     assertResult(RunOutcome.Succeeded, r.describe)(r.outcome)
     assert(openIdentifier(r).isRight)
+    // The run's own post-completion cleanup must be over before the first snapshot (4J-0 G-3).
+    VanishTolerance.awaitScratchSettled(r.runDir)
     val before = treeDigest(r.runDir)
     Files.move(
       d.resolve(PublicationLayout.RunCompletionFile),
