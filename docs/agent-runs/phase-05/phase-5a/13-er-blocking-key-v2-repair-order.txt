@@ -1,0 +1,25 @@
+WORK ORDER 5A-ER-P1-R1: repair blocking-key-v2 and candidate-features-v2 DRAFTS per code-reviewer 5A-CR-2 (record 12)
+
+Owner: entity-resolution-engineer. You own both files. Baseline main 6a4182d921fed1d625607a66621ff443b14a51db.
+Files and current sha256 (verify before editing; stop if different):
+  modules/entity-resolution/policy/blocking-key-v2.md        7ddd6ad20edd31dc38de3dcccef7273b6b639cea467308f5eabf99d6af75e490
+  modules/entity-resolution/policy/candidate-features-v2.md  ec3d0571c4a32365831b69c8b2076b563a0182e484834459df1e8aa57520fbe6
+Build variants: policy text only; the code is shared modules/core source for core (Scala 3) and core212 (Scala 2.12).
+Fold in the reviewer's advisory (check 4) that all-Nd and ordinal checks iterate code points, never UTF-16 chars.
+
+Fix every finding 1-6 in docs/agent-runs/phase-05/phase-5a/12-code-reviewer-blocking-key-v2-report-01.md:
+1 (MEDIUM) BK2 §5.5: MISSING only when VN is absent; no VS / no year are NO_KEY for WV only; features follow CF2 §4.
+  Make BK2 V5 and CF2 F6 agree.
+2 (MEDIUM) Qualify BK2 :254 to records both labels accept; name the v2-only J02 rejects; require H5/H6 to measure
+  added pairs inside the v2 run (candidates whose citing blocks are all WV or RA) and to report J02 v2 vs v1 reject
+  counts; adjust §11 exit evidence wording accordingly.
+3 (LOW) State that v1-labelled records encode/decode byte-identically and whether schema versions stay -v1 (decide;
+  domain-engineer will implement whichever you specify).
+4 (LOW) v2 J05 catalog is 54 (incl. KEYS_WV, KEYS_RA); v1 catalog stays exactly 46; fix H4 and consult point 7.
+5 (LOW) and 6 (LOW) as described.
+Do not touch any other file (researcher-resolution-v1.md is under a separate repair by another agent). Keep both
+headers DRAFT. v1 policy files must stay byte-identical.
+
+GATE: sha256 of v1 files unchanged; git status shows only your two files changed; re-verify V5/F6 and any example you
+touched. Report with the docs/agents.md contract: a finding-by-finding disposition table with section:line of each fix,
+and the new sha256 and line counts.

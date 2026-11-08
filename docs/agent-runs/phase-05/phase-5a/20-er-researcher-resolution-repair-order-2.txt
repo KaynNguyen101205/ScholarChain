@@ -1,0 +1,22 @@
+WORK ORDER 5A-ER-P2-R2: second repair of researcher-resolution-v1 DRAFT per record 19
+
+Owner: entity-resolution-engineer. Baseline main 6a4182d921fed1d625607a66621ff443b14a51db.
+File: modules/entity-resolution/policy/researcher-resolution-v1.md, current sha256
+9381261843768632685cf29215e8297ce9fb138552580c44f217c62804b9ed22 (verify before editing; stop if different).
+Build variants: policy text only; proposed contracts are shared modules/core source for core (Scala 3) and core212
+(Scala 2.12).
+
+Fix N1, N2, N3 and also N4 and N5 (both cheap) from docs/agent-runs/phase-05/phase-5a/19-code-reviewer-researcher-resolution-report-02.md:
+N1 define "fires" as blocking; under E6.2-B C-5 holds without firing and is recorded only through §4.5.
+N2 state that C-4, C-5, C-7 compare normalized J03 values only; non-normalizing values are excluded and counted at
+   run level; surface NOT_NORMALIZED_ORCID and NOT_NORMALIZED_OPENALEX_AUTHOR in the table header.
+N3 require per-researcher anchor provenance: rulesFired (rung and basis) and sorted J03 observation IDs carrying the
+   anchor value, with J04 group IDs cited where one exists; state the deviation from record 02's "cited group ID".
+N4 add the mentionsInComponentsMergingOpenAlexAuthorIds invariant to T-7.
+N5 add an optional diagnostic column for an OpenAlex author ID split across minted researchers under E6.1-B.
+Do not change any rule beyond these; keep every human-gated item an option; keep DRAFT. Touch no other file (another
+ER agent is concurrently editing blocking-key-v2.md and candidate-features-v2.md; test-engineer is writing under
+tests/**). Re-verify the §10 combined example and X8 if any touched text affects them.
+
+GATE: git status shows only this file changed among yours. Report with the docs/agents.md contract, disposition per
+N1-N5 with section:line, new sha256 and line count.

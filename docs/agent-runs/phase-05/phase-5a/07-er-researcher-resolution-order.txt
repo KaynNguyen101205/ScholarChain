@@ -1,0 +1,34 @@
+WORK ORDER 5A-ER-P2: author policy draft researcher-resolution-v1 (obligation #4)
+
+Owner: entity-resolution-engineer. Authority: human order 00 §3 (#4), consult record 02, your scoping record 04 §B-C.
+Baseline: main 6a4182d921fed1d625607a66621ff443b14a51db.
+Build variants: policy text only. Contracts it calls for (researcher-v2, researcher-membership-v1,
+match-decision-v2, researcher-count-v1) are domain-engineer work in shared modules/core source for both core (Scala 3)
+and core212 (Scala 2.12); name them as proposals, do not define their Scala.
+
+WRITE (new file only; you own it): modules/entity-resolution/policy/researcher-resolution-v1.md
+DO NOT modify any other file. A parallel ER order is writing blocking-key-v2.md and candidate-features-v2.md; do not
+touch them. Header status: DRAFT, pending human decisions listed in it, code-reviewer review and human acceptance.
+
+CONTENT:
+1. Scope and binding (record 04 B.2 step 1): one resolution run binds exactly one decision run and policy version.
+2. Clustering rule over ACCEPTED MENTION-MENTION decisions only; duplicate links; transitive closure; the
+   contradiction checks that block minting (REJECT/CONFLICT inside a component, same-work different-position, two
+   ORCIDs, two OpenAlex author IDs, oversize bound); abstain-not-merge; never split by heuristic.
+3. Stable researcher ID derivation, reproducible, never from a name, no runId: the anchor ladder and the proposed
+   scc1 cluster ID. Where a step depends on a human decision, write it as an explicit HUMAN-GATED OPTION with the
+   alternatives and the consequence of each, not as a settled rule: E5 (may a source-asserted DBLP/OpenAlex ORCID
+   anchor identity; orcid-doi-listing-join-v1 I-3), E6 (ORCID-then-OpenAlex precedence; two OpenAlex author IDs =
+   CONFLICT), E7 (scc1 anchorless IDs and researcher-v2 yes/no). ORCID listing outputs are NOT used (record 02).
+4. The exclusive mention partition (MAPPED, CONFLICT, UNRESOLVED, COVERED_ALL_REJECTED, UNCOVERED(reason)) and the
+   rule that unlinked mentions are never counted as researchers.
+5. The researcher-count-v1 table: header (snapshots, run IDs and completion hashes, labels, identity rule, evidence
+   class), denominator and unit (author slot), rows, columns, invariants, traceable membership file.
+6. The k=2000 units stated exactly as record 04 B.6 verified them (12,027 works; 21,387 mentions; 32,287 J08
+   within-work coauthor pairs, which are not ER candidates), and what the table would read under current policies.
+7. What match-decision-v1 cannot represent (record 04 C.1) and what this policy needs from match-decision-v2.
+8. Worked synthetic examples: a clean 2-source cluster, a transitive chain broken by a REJECT, two ORCIDs, same-work
+   repeated name, duplicate decisions with different outcomes, an unlinked mention, an uncovered mention.
+
+GATE: git status shows only your one new file added by you. Report with the docs/agents.md contract, including its
+sha256.

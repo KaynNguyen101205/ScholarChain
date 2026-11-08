@@ -4,6 +4,8 @@ import java.text.Normalizer
 
 // Policy blocking-key-v1, sections 2 to 5 and candidate-features-v1 section 2.4: the character
 // classes, the blocking text transform `bt`, tokens, names, titles and the Levenshtein distance.
+// Policy blocking-key-v2 section 5.3 adds the venue tokens, the numeric-token rule and the venue
+// stoplist (modules/entity-resolution/policy/blocking-key-v2.md); every v1 rule is unchanged.
 // The only specification is modules/entity-resolution/policy/blocking-key-v1.md (owner
 // entity-resolution-engineer). This file implements it and decides nothing.
 //
@@ -41,8 +43,20 @@ final case class TitleParts(
     s1: Option[String]
 )
 
-/** The text rules of `blocking-key-v1`. Pure: no clock, locale, environment or corpus state. Every
-  * function takes non-null, well-formed text; the records validate text before it reaches here.
+/** The venue values of `blocking-key-v2` section 5.3, for a stored folded venue name `VN`. `tokens`
+  * is `tokens(VN)`; `significant` is `venueSignificant`, after numeric-token, title stopword and
+  * venue-stoplist removal, in order with duplicates kept; `vs` is `VS`, its first three elements
+  * joined by U+0020, absent exactly when `significant` is empty.
+  */
+final case class VenueParts(
+    tokens: Vector[String],
+    significant: Vector[String],
+    vs: Option[String]
+)
+
+/** The text rules of `blocking-key-v1` and `blocking-key-v2`. Pure: no clock, locale, environment
+  * or corpus state. Every function takes non-null, well-formed text; the records validate text
+  * before it reaches here.
   */
 object BlockingText {
 
@@ -198,6 +212,57 @@ object BlockingText {
 
   /** True when every code point of a non-empty `s` is a digit (Nd). */
   def isAllDigits(s: String): Boolean = s.nonEmpty && codePoints(s).forall(isDigit)
+
+  /** The 14-entry venue stoplist of `blocking-key-v2` section 5.3 (PC-26), sorted under
+    * UnsignedUtf8 and compared by exact string equality. A policy constant of that label.
+    */
+  val VenueStoplist: Vector[String] = Vector(
+    "annual",
+    "conf",
+    "conference",
+    "int",
+    "international",
+    "intl",
+    "j",
+    "journal",
+    "proc",
+    "proceedings",
+    "symp",
+    "symposium",
+    "workshop",
+    "workshops"
+  )
+
+  /** The two-code-point ordinal suffixes `st`, `nd`, `rd` and `th`, as code point pairs. */
+  private val OrdinalSuffixes: Vector[(Int, Int)] =
+    Vector((0x0073, 0x0074), (0x006e, 0x0064), (0x0072, 0x0064), (0x0074, 0x0068))
+
+  /** An ordinal token (`blocking-key-v2` section 5.3): one or more Nd code points followed by
+    * exactly one of `st`, `nd`, `rd`, `th`, and nothing else. Iterates code points, never UTF-16
+    * units: a supplementary Nd code point is one digit.
+    */
+  def isOrdinal(token: String): Boolean = {
+    val cps = codePoints(token)
+    val n = cps.size
+    n >= 3 && OrdinalSuffixes.contains((cps(n - 2), cps(n - 1))) &&
+    cps.take(n - 2).forall(isDigit)
+  }
+
+  /** A numeric venue token (PC-25): all digits (every code point Nd), or an ordinal. */
+  def isNumericVenueToken(token: String): Boolean = isAllDigits(token) || isOrdinal(token)
+
+  /** `blocking-key-v2` section 5.3, for a stored folded venue name `v`, used as it is. */
+  def venue(v: String): VenueParts = {
+    val all = tokens(v)
+    val significant = all
+      .filterNot(isNumericVenueToken)
+      .filterNot(tok => Stopwords.contains(tok) || VenueStoplist.contains(tok))
+    VenueParts(
+      all,
+      significant,
+      if (significant.isEmpty) None else Some(significant.take(3).mkString(" "))
+    )
+  }
 
   /** `tokens(x)` without the tokens whose code points are all digits. */
   def nameTokens(x: String): Vector[String] = tokens(x).filterNot(isAllDigits)

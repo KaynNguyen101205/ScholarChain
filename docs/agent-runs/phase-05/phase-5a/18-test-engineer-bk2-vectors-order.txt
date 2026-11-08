@@ -1,0 +1,33 @@
+WORK ORDER 5A-TE-1: independent reference and vectors for blocking-key-v2 and candidate-features-v2 (obligation #3,
+BK2 §16 T1-T3)
+
+Owner: test-engineer. Territory: tests/** only. Baseline main 6a4182d921fed1d625607a66621ff443b14a51db.
+Build variants: the code under test will be shared modules/core source in core (Scala 3) and core212 (Scala 2.12);
+no core implementation of v2 exists yet. Your reference must be independent of any Scala code.
+
+INPUTS (read): modules/entity-resolution/policy/blocking-key-v2.md and candidate-features-v2.md (DRAFTS; a small
+text-only repair by entity-resolution-engineer is running concurrently, limited to implementation-routing wording; key
+texts, feature definitions and worked examples are not changing). Record the sha256 of both files at the moment you
+read them, and re-check at the end; if a key or feature rule changed, say so. Also read blocking-key-v1.md and
+candidate-features-v1.md (pinned) and the existing tests/contracts/tools/candidate_expected.py to follow its harness
+conventions (JDK 17 / Unicode 13.0 rule, code points recorded per BK1 §2 and closure record 01).
+Context: docs/agent-runs/phase-05/phase-5a/{00-order.txt §3, 12, 14, 16}.
+
+DELIVER under tests/contracts/** (follow existing layout; new files only, do not modify existing expected files or
+pinned tools):
+1. An independent Python reference (python3 -I -B, stdlib only) for the v2 WV and RA key texts at every level, the
+   rootKeyText layouts, the venue stoplist, digit/ordinal rules iterating code points, and the CF2 venue.* and
+   affiliation.institutionInter features with their MISSING_LEFT/RIGHT/BOTH statuses.
+2. A vectors file (clearly labelled SYNTHETIC) covering every BK2 §14 and CF2 §9 worked example, reproduced exactly,
+   plus adversarial cases: abbreviation vs full name, series vs book, a 2,001-work venue at L0 (oversize/ladder), one-
+   sided venue, institutions above maxKeysPerSubject, an F10 folded-name collision of two S-ids, '|' in a name-derived
+   component, supplementary-Nd (U+1D7CE) and ordinal edge cases, a year-null work, VN with only stopwords, and v1
+   regression (the seven v1 families' key texts for the same inputs equal v1 vectors).
+3. A self-test runnable now with python3 that checks the reference against every worked example in the two policies
+   and reports exact pass/fail counts. Any disagreement between your derivation and a policy example is a finding to
+   report, not something to paper over.
+Do NOT add a Scala spec that would fail before the domain implementation exists, and do not change anything that sbt
+check runs today. A Scala contract spec binding the vectors comes in a later order after domain-engineer delivers.
+
+GATE: run your self-test and report exact pass/fail counts with the command; git status shows only your new files under
+tests/**. Report with the docs/agents.md contract, including sha256 of each new file and of both policy files as read.

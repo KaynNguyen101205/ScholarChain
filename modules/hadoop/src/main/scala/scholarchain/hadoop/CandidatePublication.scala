@@ -5,7 +5,7 @@ import java.nio.charset.StandardCharsets
 
 import org.apache.hadoop.fs.{FileSystem, Path}
 
-import scholarchain.blocking.{BlockingPolicy, CandidateFeatures}
+import scholarchain.blocking.CandidateFeatures
 import scholarchain.domain.{
   BlockDisposition,
   CandidateBlock,
@@ -13,7 +13,7 @@ import scholarchain.domain.{
   CandidateCoverage,
   CandidateDigest,
   CandidateOverflow,
-  CandidateSide,
+  CandidateSides,
   Enc,
   IdHash,
   MatchCandidate,
@@ -173,16 +173,27 @@ final case class CandidateRunCompletion(
 /** What each upstream role of a candidate run is, and the job-completion inputs of every job. */
 object CandidateUpstreams {
 
-  /** The upstream policy labels a role accepts. The DBLP label a run records is the one its driver
-    * observed in the pre-scan (4F `22` §4), never a constant.
+  /** The upstream policy labels a role accepts under a blocking label. The DBLP label a run records
+    * is the one its driver observed in the pre-scan (4F `22` §4), never a constant. The OpenAlex
+    * pin is per blocking label (BK2 section 10, PC-23): `blocking-key-v1` accepts
+    * `openalex-slice-v1` only (4C-HE-1) and `blocking-key-v2` accepts `openalex-slice-v2` only.
     */
-  def acceptedPolicies(role: CandidateRole): Set[String] =
+  def acceptedPolicies(role: CandidateRole, label: CandidateLabel): Set[String] =
     role match {
-      case CandidateRole.DblpExtract => DblpFieldAssembly.AcceptedPolicyVersions
-      // openalex-slice-v1 only (4C-HE-1); widening it needs an entity-resolution-engineer review.
-      case CandidateRole.SourceNormalize => Set(OpenAlexWorkAssembly.CandidatePolicyVersion)
+      case CandidateRole.DblpExtract     => DblpFieldAssembly.AcceptedPolicyVersions
+      case CandidateRole.SourceNormalize => Set(label.openAlexPin)
       case CandidateRole.Identifier      => Set(IdentifierJobNames.PolicyVersion)
     }
+
+  /** The upstream policy labels a role accepts under `blocking-key-v1`, unchanged. */
+  def acceptedPolicies(role: CandidateRole): Set[String] =
+    acceptedPolicies(role, CandidateLabel.V1)
+
+  /** The labels a role accepts under any supported blocking label: a completion record's upstream
+    * is read against this first, then against its own blocking label's set.
+    */
+  def anyAcceptedPolicy(role: CandidateRole): Set[String] =
+    CandidateLabel.supported.flatMap(l => acceptedPolicies(role, l)).toSet
 
   def evidenceClasses(role: CandidateRole): Set[String] =
     role match {
@@ -191,19 +202,39 @@ object CandidateUpstreams {
     }
 
   /** The consumed outputs of a role, per upstream job: read (works, observations, groups,
-    * conflicts) and counted (mentions).
+    * conflicts) and counted (mentions). Under `blocking-key-v2` J05s also reads the J01 and J02
+    * `venues` and the J02 `associations` (BK2 section 4, H3); under `blocking-key-v1` nothing new.
     */
-  def consumed(role: CandidateRole): Vector[(String, Vector[NamedOutput])] =
+  def consumed(role: CandidateRole, label: CandidateLabel): Vector[(String, Vector[NamedOutput])] =
     role match {
       case CandidateRole.DblpExtract =>
-        Vector(JobNames.Extract -> Vector(ExtractOutputs.Works, ExtractOutputs.Mentions))
+        Vector(
+          JobNames.Extract -> (Vector(ExtractOutputs.Works, ExtractOutputs.Mentions) ++
+            (if (label.isV2) Vector(ExtractOutputs.Venues) else Vector.empty))
+        )
       case CandidateRole.SourceNormalize =>
-        Vector(SourceJobNames.Normalize -> Vector(SourceOutputs.Works, SourceOutputs.Mentions))
+        Vector(
+          SourceJobNames.Normalize -> (Vector(SourceOutputs.Works, SourceOutputs.Mentions) ++
+            (if (label.isV2) Vector(SourceOutputs.Venues, SourceOutputs.Associations)
+             else Vector.empty))
+        )
       case CandidateRole.Identifier =>
         Vector(
           IdentifierJobNames.Index -> Vector(IdentifierOutputs.Observations),
           IdentifierJobNames.Join -> Vector(IdentifierOutputs.Groups, IdentifierOutputs.Conflicts)
         )
+    }
+
+  /** The consumed outputs of a role under `blocking-key-v1`, unchanged. */
+  def consumed(role: CandidateRole): Vector[(String, Vector[NamedOutput])] =
+    consumed(role, CandidateLabel.V1)
+
+  /** The upstream outputs J05s reads only under `blocking-key-v2`, per role (H3). */
+  def subjectsV2Inputs(role: CandidateRole): Vector[NamedOutput] =
+    role match {
+      case CandidateRole.DblpExtract     => Vector(ExtractOutputs.Venues)
+      case CandidateRole.SourceNormalize => Vector(SourceOutputs.Venues, SourceOutputs.Associations)
+      case CandidateRole.Identifier      => Vector.empty
     }
 
   /** The listed files of `outputs` in `output`, as job-completion inputs named
@@ -229,25 +260,37 @@ object CandidateUpstreams {
   def upstreamInputs(
       role: CandidateRole,
       outputs: String => PublishedOutput,
-      only: Option[NamedOutput] = None
+      only: Option[NamedOutput] = None,
+      label: CandidateLabel = CandidateLabel.V1
   ): Vector[InputDigest] =
-    consumed(role).flatMap { case (job, named) =>
+    consumed(role, label).flatMap { case (job, named) =>
       val chosen = only.fold(named)(o => named.filter(_ == o))
       digests(role.wire + "/" + job, outputs(job), chosen)
     }
 
-  /** The files a job of this run lists as its inputs, from the gated outputs. */
+  /** The files a job of this run lists as its inputs, from the gated outputs. Under
+    * `blocking-key-v2` J05s also lists the J01 and J02 `venues` and the J02 `associations` it reads
+    * (H3); under `blocking-key-v1` every job's list is unchanged.
+    */
   def jobInputs(
       job: String,
       upstream: CandidateRole => (String => PublishedOutput),
       own: String => PublishedOutput,
-      overflowSet: => InputDigest
+      overflowSet: => InputDigest,
+      label: CandidateLabel = CandidateLabel.V1
   ): Vector[InputDigest] =
     sorted(job match {
       case CandidateJobNames.Attach =>
         upstreamInputs(CandidateRole.Identifier, upstream(CandidateRole.Identifier))
       case CandidateJobNames.Subjects =>
-        upstreamInputs(
+        val v2 =
+          if (!label.isV2) Vector.empty[InputDigest]
+          else
+            Vector(CandidateRole.DblpExtract, CandidateRole.SourceNormalize).flatMap { role =>
+              subjectsV2Inputs(role)
+                .flatMap(o => upstreamInputs(role, upstream(role), Some(o), label))
+            }
+        v2 ++ upstreamInputs(
           CandidateRole.DblpExtract,
           upstream(CandidateRole.DblpExtract),
           Some(ExtractOutputs.Works)
@@ -409,7 +452,7 @@ object CandidateRunCompletionCodec {
       if jobs.size == CandidateUpstreams.consumed(role).size
       runOutcome <- StrictJson.textHash(fields("runOutcomeSha256"))
       policy <- StrictJson.string(fields("policyVersion"))
-      if CandidateUpstreams.acceptedPolicies(role).contains(policy)
+      if CandidateUpstreams.anyAcceptedPolicy(role).contains(policy)
       evidence <- StrictJson.string(fields("evidenceClass"))
       if CandidateUpstreams.evidenceClasses(role)(evidence)
     } yield CandidateUpstreamRecord(
@@ -431,7 +474,10 @@ object CandidateRunCompletionCodec {
     *   - `upstreams` exactly the three roles, sorted by role, each with exactly [[UpstreamFields]],
     *     a policy its role accepts and one of its role's evidence classes;
     *   - `recorded` exactly the fields of [[CandidateRecorded]], the integers at least 1;
-    *   - both labels on their allowlists;
+    *   - the two labels one allowed pair (`CandidateFeatures.isLabelPair`): (`blocking-key-v1`,
+    *     `candidate-features-v1`) or (`blocking-key-v2`, `candidate-features-v2`), never a mixed
+    *     pair, and every upstream's policy one its role accepts under that blocking label (the
+    *     OpenAlex pin of BK2 section 10);
     *   - the counts digit-only non-negative Longs, with `rejects = 0` and
     *     `identifierRejectedRecords = 0` (P4).
     */
@@ -448,9 +494,10 @@ object CandidateRunCompletionCodec {
       if upstreams.map(_.role) == CandidateRole.values.toVector.sortBy(_.wire)
       recorded <- CandidateRecorded.fromWire(fields("recorded"))
       blocking <- StrictJson.string(fields("blockingPolicyVersion"))
-      if BlockingPolicy.supported.contains(blocking)
       features <- StrictJson.string(fields("featureSetVersion"))
-      if CandidateFeatures.supported.contains(features)
+      if CandidateFeatures.isLabelPair(blocking, features)
+      label <- CandidateLabel.parse(blocking)
+      if upstreams.forall(u => CandidateUpstreams.acceptedPolicies(u.role, label)(u.policyVersion))
       blocks <- StrictJson.count(fields("blocks"))
       coverage <- StrictJson.count(fields("coverage"))
       candidates <- StrictJson.count(fields("candidates"))
@@ -717,7 +764,13 @@ object CandidateGate {
       }
       _ <- CandidateJobNames.All.foldLeft[Gate[Unit]](Right(())) { (earlier, job) =>
         earlier.flatMap { _ =>
-          val expected = CandidateUpstreams.jobInputs(job, upstreamOutputs, jobs, overflowSet)
+          val expected = CandidateUpstreams.jobInputs(
+            job,
+            upstreamOutputs,
+            jobs,
+            overflowSet,
+            CandidateLabel.parse(parsed.blockingPolicyVersion).get
+          )
           check(
             jobs(job).completion.inputs == expected,
             if (job == CandidateJobNames.Attach || job == CandidateJobNames.Subjects)
@@ -901,13 +954,40 @@ object CandidateGate {
     try { body; Right(()) }
     catch { case m: MergeFailure => refuse(PublicationRefusal.CompletionMismatch, m.getMessage) }
 
+  /** Fails unless a record carries the completion's labels (5A-HE-2): its blocking label, and its
+    * feature label when the record has one.
+    */
+  private def requireLabels(
+      what: => String,
+      blocking: String,
+      features: Option[String],
+      completion: CandidateRunCompletion
+  ): Unit =
+    if (
+      blocking != completion.blockingPolicyVersion ||
+      features.exists(_ != completion.featureSetVersion)
+    )
+      fail(
+        what + " carries the labels (" + (blocking +: features.toVector).mkString(", ") +
+          "), and the run is (" + completion.blockingPolicyVersion + ", " +
+          completion.featureSetVersion + ")"
+      )
+
   /** The A-5 level merge of one part: every block's membership lines precede it in `coverage`,
     * their count equals `memberCount` and their streamed digest equals `memberDigest`; the
     * `block-input` lines are exactly that part's EXPANDED mixed-source blocks, in order, with the
     * block's members; what follows the last block in `coverage` is no-block lines only. O(1) state
-    * per part beyond one block.
+    * per part beyond one block. Every block and coverage line carries the completion's blocking
+    * label; every `block-input` line names a family of the run's label, and each of its sides
+    * carries the run's label pair (5A-HE-2).
     */
-  private def mergeLevel(fs: FileSystem, output: PublishedOutput, level: Int): Unit = {
+  private def mergeLevel(
+      fs: FileSystem,
+      output: PublishedOutput,
+      level: Int,
+      completion: CandidateRunCompletion,
+      label: CandidateLabel
+  ): Unit = {
     val blocks = parts(output, CandidateBlockOutputs.Blocks)
     val coverage = parts(output, CandidateBlockOutputs.Coverage)
     val input = parts(output, CandidateBlockOutputs.BlockInput)
@@ -920,6 +1000,12 @@ object CandidateGate {
           val block = CandidateBlock
             .read(b.next())
             .fold(e => fail("a block does not decode: " + CandidateTask.first(e)), identity)
+          requireLabels(
+            "block " + block.blockId.value,
+            block.blockingPolicyVersion,
+            None,
+            completion
+          )
           if (block.level != level) fail("a block of level " + block.level + " in level " + level)
           val digest = CandidateDigest.blockMembersBuilder()
           var n = 0L
@@ -932,6 +1018,12 @@ object CandidateGate {
                 e => fail("a coverage line does not decode: " + CandidateTask.first(e)),
                 identity
               )
+            requireLabels(
+              "a coverage line of " + line.subjectId,
+              line.blockingPolicyVersion,
+              None,
+              completion
+            )
             if (!line.blockId.contains(block.blockId) || line.outcome != block.disposition)
               fail("a coverage line before block " + block.blockId.value + " is not its membership")
             if (!block.oversize) {
@@ -957,9 +1049,18 @@ object CandidateGate {
           if (mixed) {
             if (!i.hasNext) fail("block " + block.blockId.value + " has no block-input line")
             val in = BlockInputCodec.parse(i.next()).getOrElse(fail("a block-input line"))
-            val ids = (in.dblp ++ in.openAlex).map(v =>
-              CandidateSide.decode(v).fold(e => fail(CandidateTask.first(e)), _.subjectId)
-            )
+            if (!label.has(in.family))
+              fail(
+                "the block-input line of " + in.blockId + " names " + in.family.wire +
+                  ", which is not a family of " + label.blocking
+              )
+            val ids = (in.dblp ++ in.openAlex).map { v =>
+              val side = CandidateSides.decode(v).fold(e => fail(CandidateTask.first(e)), identity)
+              CandidateTask
+                .labelProblem(side, label)
+                .foreach(p => fail("a block-input side of " + in.blockId + " " + p))
+              side.subjectId
+            }
             if (
               in.blockId != block.blockId.value || ids.sorted(
                 scholarchain.domain.UnsignedUtf8.ordering
@@ -972,6 +1073,12 @@ object CandidateGate {
           val line = CandidateCoverage
             .read(c.next())
             .fold(e => fail("a coverage line does not decode: " + CandidateTask.first(e)), identity)
+          requireLabels(
+            "a coverage line of " + line.subjectId,
+            line.blockingPolicyVersion,
+            None,
+            completion
+          )
           if (!line.outcome.isInstanceOf[NoBlockOutcome] || line.level != level)
             fail("a membership line follows the last block of its part")
         }
@@ -982,9 +1089,16 @@ object CandidateGate {
 
   /** The A-1 J06b merge of one part: every link names the pointer-form candidate before it, every
     * pointer-form candidate has exactly `blockCount` links, and their digest equals `blockDigest`;
-    * an inline candidate has no link. Overflow records decode.
+    * an inline candidate has no link. Overflow records decode. Every candidate and overflow record
+    * carries the completion's label pair (5A-HE-2), and every link the completion's blocking label
+    * in its `provenance.policyVersion` (5A-HE-3).
     */
-  private def mergeCap(fs: FileSystem, output: PublishedOutput, maxInline: Int): Unit = {
+  private def mergeCap(
+      fs: FileSystem,
+      output: PublishedOutput,
+      maxInline: Int,
+      completion: CandidateRunCompletion
+  ): Unit = {
     val candidates = parts(output, CandidateJoinOutputs.Candidates)
     val links = parts(output, CandidateJoinOutputs.Links)
     (candidates.keySet ++ links.keySet).toVector.sorted.foreach { part =>
@@ -994,6 +1108,12 @@ object CandidateGate {
         while (c.hasNext) {
           val candidate =
             MatchCandidate.read(c.next()).fold(e => fail(CandidateTask.first(e)), identity)
+          requireLabels(
+            "candidate " + candidate.candidateId.value,
+            candidate.blockingPolicyVersion,
+            Some(candidate.featureSetVersion),
+            completion
+          )
           val form = MatchCandidate.formProblems(candidate, maxInline)
           if (form.nonEmpty)
             fail("candidate " + candidate.candidateId.value + ": " + CandidateTask.first(form))
@@ -1005,6 +1125,14 @@ object CandidateGate {
                 fail("candidate " + candidate.candidateId.value + " has too few links")
               val link =
                 CandidateBlockLink.read(l.next()).fold(e => fail(CandidateTask.first(e)), identity)
+              // A link's blocking label is its provenance.policyVersion, which core requires and
+              // checks against its family (5A-HE-3).
+              requireLabels(
+                "a link of " + link.candidateId.value + " to " + link.blockId.value,
+                link.provenance.policyVersion.mkString,
+                None,
+                completion
+              )
               if (link.candidateId != candidate.candidateId)
                 fail("a link of another candidate follows " + candidate.candidateId.value)
               digest.add(link.blockId.value).fold(e => fail(CandidateTask.first(e)), identity)
@@ -1018,20 +1146,31 @@ object CandidateGate {
       } finally { c.close(); l.close() }
     }
     output.paths(CandidateJoinOutputs.Overflow).foreach { p =>
-      forEachLine(fs, p)(line =>
-        CandidateOverflow.read(line).fold(e => fail(CandidateTask.first(e)), identity)
-      )
+      forEachLine(fs, p) { line =>
+        val o = CandidateOverflow.read(line).fold(e => fail(CandidateTask.first(e)), identity)
+        requireLabels(
+          "the overflow record of " + o.subjectId,
+          o.blockingPolicyVersion,
+          Some(o.featureSetVersion),
+          completion
+        )
+      }
     }
   }
 
   /** The J05s binding stream (17 risk): each part's mention sides follow their work side, with its
     * source and work context.
     */
-  private def mergeSubjects(fs: FileSystem, output: PublishedOutput): Unit =
+  private def mergeSubjects(
+      fs: FileSystem,
+      output: PublishedOutput,
+      label: CandidateLabel
+  ): Unit =
     output.paths(CandidateSubjectOutputs.Subjects).foreach { p =>
       val stream = new CandidateBinding.StreamCheck
       forEachLine(fs, p) { line =>
-        val side = CandidateSide.read(line).fold(e => fail(CandidateTask.first(e)), identity)
+        val side = CandidateSides.read(line).fold(e => fail(CandidateTask.first(e)), identity)
+        CandidateTask.labelProblem(side, label).foreach(problem => fail("side " + problem))
         stream.add(side).foreach(problem => fail("SIDE_BINDING_MISMATCH: " + problem))
       }
       stream.finish().foreach(problem => fail("SIDE_BINDING_MISMATCH: " + problem))
@@ -1039,7 +1178,11 @@ object CandidateGate {
 
   /** The in-run candidate check, used only by the driver after its commit, before the outcome
     * exists: every rule of [[baseRules]], plus the streaming merges of 14 A-5 and A-1 and the J05s
-    * binding stream, each with O(1) state per part.
+    * binding stream, each with O(1) state per part. Every labelled record the merges read is held
+    * to the completion's labels: sides, candidates and overflow records to the pair; blocks,
+    * coverage lines and links (by `provenance.policyVersion`) to the blocking label (5A-HE-2,
+    * 5A-HE-3). A `block-input` line has no label field of its own; its family and its sides are
+    * checked.
     */
   private[hadoop] def openCandidateInRun(
       fileSystem: FileSystem,
@@ -1050,17 +1193,23 @@ object CandidateGate {
     baseRules(fileSystem, runDir, runId, snapshot).flatMap { published =>
       guarded {
         val fs = PublicationIo.raw(fileSystem)
+        val completion = published.completion
+        // The strict completion parse admits only a supported label pair, so this parse succeeds.
+        val label = CandidateLabel.parse(completion.blockingPolicyVersion).get
         for {
-          _ <- merged(mergeSubjects(fs, published.jobs(CandidateJobNames.Subjects)))
+          _ <- merged(mergeSubjects(fs, published.jobs(CandidateJobNames.Subjects), label))
           _ <- CandidateJobNames.Levels.zipWithIndex.foldLeft[Gate[Unit]](Right(())) {
             case (earlier, (job, level)) =>
-              earlier.flatMap(_ => merged(mergeLevel(fs, published.jobs(job), level)))
+              earlier.flatMap(_ =>
+                merged(mergeLevel(fs, published.jobs(job), level, completion, label))
+              )
           }
           _ <- merged(
             mergeCap(
               fs,
               published.jobs(CandidateJobNames.Cap),
-              published.completion.recorded.maxInlineBlockIds
+              completion.recorded.maxInlineBlockIds,
+              completion
             )
           )
         } yield published

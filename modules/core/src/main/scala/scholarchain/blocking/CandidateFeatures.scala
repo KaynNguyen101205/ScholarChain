@@ -3,6 +3,7 @@ package scholarchain.blocking
 import scholarchain.domain.{
   CandidateFeature,
   CandidateSide,
+  CandidateSideV2,
   ExactConflictId,
   ExactConflictKind,
   ExactGroupId,
@@ -21,6 +22,13 @@ import scholarchain.domain.{
 // modules/entity-resolution/policy/candidate-features-v1.md (owner entity-resolution-engineer).
 // This file implements it; a change of a name, kind, definition, allowed status or missing rule
 // needs a new label and an entity-resolution-engineer consult review.
+//
+// Policy candidate-features-v2 (modules/entity-resolution/policy/candidate-features-v2.md, ACCEPTED
+// by human order phase-5a/68 at SHA-256 38ff0bb9...7fd8, work order 5A-DOM-1): MENTION entry 1
+// `affiliation.institutionInter` is redefined (MISSING by side, then the shared institution count),
+// and WORK gains `venue.nameEqual`, `venue.nameTokenInter` and `venue.nameTokenUnion`. Every other
+// entry, and the whole v1 catalog, is unchanged. A side's own label pair decides which catalog it
+// gets.
 //
 // CANDIDATE GENERATION ONLY; NOT IDENTITY, NOT A MATCH. A feature is a measured fact about two
 // records that a blocking key brought together. It is not a score, a similarity judgement, a
@@ -55,11 +63,24 @@ final case class FeatureSpec(name: String, kind: FeatureKind, allowed: Vector[Fe
   */
 object CandidateFeatures {
 
-  /** The label of this feature set. Records carry it as `featureSetVersion`. */
+  /** The label `candidate-features-v1`. Records carry it as `featureSetVersion`. */
   val Version: String = "candidate-features-v1"
 
+  /** The label `candidate-features-v2` (ACCEPTED by human order phase-5a/68). */
+  val VersionV2: String = "candidate-features-v2"
+
   /** The exact allowlist of feature labels a record may carry. */
-  val supported: Vector[String] = Vector(Version)
+  val supported: Vector[String] = Vector(Version, VersionV2)
+
+  /** The only allowed (blockingPolicyVersion, featureSetVersion) pairs (`candidate-features-v2`
+    * section 10). A record or side with any other pair is invalid.
+    */
+  def labelPairs: Vector[(String, String)] =
+    Vector(BlockingPolicy.Version -> Version, BlockingPolicy.VersionV2 -> VersionV2)
+
+  /** True when (blocking, features) is one of [[labelPairs]]. */
+  def isLabelPair(blockingPolicyVersion: String, featureSetVersion: String): Boolean =
+    labelPairs.contains((blockingPolicyVersion, featureSetVersion))
 
   /** The policy constant of section 2.4: a family longer than this many code points is not measured
     * by `name.familyEditDistance`.
@@ -74,6 +95,20 @@ object CandidateFeatures {
       "candidate-side" -> CandidateSide.schemaVersion,
       "blocking-key" -> BlockingPolicy.Version
     )
+
+  /** The binding of a supported feature label, or None. `candidate-features-v1` is [[binding]],
+    * unchanged; `candidate-features-v2` pins `candidate-side-v2` and `blocking-key-v2` (section 7).
+    */
+  def bindingFor(featureSetVersion: String): Option[Vector[(String, String)]] =
+    if (featureSetVersion == Version) Some(binding)
+    else if (featureSetVersion == VersionV2)
+      Some(
+        Vector(
+          "candidate-side" -> CandidateSideV2.schemaVersion,
+          "blocking-key" -> BlockingPolicy.VersionV2
+        )
+      )
+    else None
 
   private def bySide: Vector[FeatureStatus] =
     Vector(
@@ -142,7 +177,9 @@ object CandidateFeatures {
       spec("year.distance", FeatureKind.Distance, bySide)
     )
 
-  /** The closed catalog of a subject kind: MENTION or WORK. Empty for any other kind. */
+  /** The closed `candidate-features-v1` catalog of a subject kind: MENTION or WORK. Empty for any
+    * other kind.
+    */
   def catalog(kind: SourceSubjectKind): Vector[FeatureSpec] =
     kind match {
       case SourceSubjectKind.Mention => mentionCatalog
@@ -150,9 +187,32 @@ object CandidateFeatures {
       case _                         => Vector.empty
     }
 
+  /** The 22 MENTION entries of `candidate-features-v2` section 3, in name order: the v1 catalog
+    * with entry 1 redefined.
+    */
+  def mentionCatalogV2: Vector[FeatureSpec] =
+    mentionCatalog.updated(0, spec("affiliation.institutionInter", FeatureKind.Count, bySide))
+
+  /** The 21 WORK entries of `candidate-features-v2` section 4, in name order: the v1 catalog with
+    * entries 18 to 20 inserted after `venue.equal`.
+    */
+  def workCatalogV2: Vector[FeatureSpec] =
+    workCatalog.take(17) ++ Vector(
+      spec("venue.nameEqual", FeatureKind.Flag, bySide),
+      spec("venue.nameTokenInter", FeatureKind.Count, bySide),
+      spec("venue.nameTokenUnion", FeatureKind.Count, bySide)
+    ) ++ workCatalog.drop(17)
+
   /** The catalog of a supported feature label, or None for an unsupported one. */
   def catalog(featureSetVersion: String, kind: SourceSubjectKind): Option[Vector[FeatureSpec]] =
-    if (featureSetVersion == Version) Some(catalog(kind)) else None
+    if (featureSetVersion == Version) Some(catalog(kind))
+    else if (featureSetVersion == VersionV2)
+      Some(kind match {
+        case SourceSubjectKind.Mention => mentionCatalogV2
+        case SourceSubjectKind.Work    => workCatalogV2
+        case _                         => Vector.empty[FeatureSpec]
+      })
+    else None
 
   // ---- shared definitions (section 2) --------------------------------------------------------------
 
@@ -196,6 +256,17 @@ object CandidateFeatures {
         .toSet
 
     val conflictCount: Long = side.conflictIds.distinct.size.toLong
+
+    /** `VN(w)`: the stored folded venue name (candidate-features-v2 section 2). */
+    val venueName: Option[String] = side.venueName
+
+    /** `VT(w)`: the distinct `venueSignificant` tokens, all of them (PC-31). Defined when VN is. */
+    val venueTokens: Option[Set[String]] =
+      side.venueName.map(v => BlockingText.venue(v).significant.toSet)
+
+    /** `IA(m)`: the distinct (namespace, value) institution pairs. */
+    val institutions: Set[(String, String)] =
+      side.institutions.map(i => (i.namespace.wire, i.value)).toSet
   }
 
   private def flag(b: Boolean): Long = if (b) 1L else 0L
@@ -305,6 +376,29 @@ object CandidateFeatures {
     )
   }
 
+  /** candidate-features-v2 section 3, entry 1, redefined: MISSING by side for an empty IA. */
+  private def institutionInter(l: SideValues, r: SideValues): Computed =
+    missingBySide(l.institutions.isEmpty, r.institutions.isEmpty)(
+      (l.institutions intersect r.institutions).size.toLong
+    )
+
+  private def mentionValuesV2(l: SideValues, r: SideValues): Vector[Computed] =
+    mentionValues(l, r).updated(0, institutionInter(l, r))
+
+  /** candidate-features-v2 section 4, entries 18 to 20: MISSING by side for an absent VN only. */
+  private def workValuesV2(l: SideValues, r: SideValues): Vector[Computed] = {
+    val lMissing = l.venueName.isEmpty
+    val rMissing = r.venueName.isEmpty
+    val lt = l.venueTokens.getOrElse(Set.empty[String])
+    val rt = r.venueTokens.getOrElse(Set.empty[String])
+    val v1 = workValues(l, r)
+    v1.take(17) ++ Vector(
+      missingBySide(lMissing, rMissing)(flag(l.venueName == r.venueName)),
+      missingBySide(lMissing, rMissing)((lt intersect rt).size.toLong),
+      missingBySide(lMissing, rMissing)((lt union rt).size.toLong)
+    ) ++ v1.drop(17)
+  }
+
   private def pairProblems(left: CandidateSide, right: CandidateSide): Vector[ValidationError] =
     if (left == null || right == null) Vector(ValidationError("$", "both sides are required"))
     else {
@@ -319,16 +413,27 @@ object CandidateFeatures {
         b += ValidationError("right.subjectId", m)
       }
       Vector(left -> "left", right -> "right").foreach { case (s, p) =>
-        if (s.featureSetVersion != Version)
-          b += ValidationError(p + ".featureSetVersion", "must be " + Version)
-        if (!BlockingPolicy.supported.contains(s.blockingPolicyVersion))
-          b += ValidationError(p + ".blockingPolicyVersion", "is not a supported blocking label")
+        if (!isLabelPair(s.blockingPolicyVersion, s.featureSetVersion))
+          b += ValidationError(
+            p + ".featureSetVersion",
+            "the label pair (" + s.blockingPolicyVersion + ", " + s.featureSetVersion +
+              ") is not one of " + labelPairs.mkString("[", ", ", "]")
+          )
       }
+      if (
+        left.blockingPolicyVersion != right.blockingPolicyVersion ||
+        left.featureSetVersion != right.featureSetVersion
+      )
+        b += ValidationError(
+          "right.featureSetVersion",
+          "both sides must carry the same blockingPolicyVersion and featureSetVersion"
+        )
       b.result()
     }
 
-  /** Every feature of the catalog of the pair's kind, in name order. `left` and `right` must be in
-    * `PairOrder` canonical order: `left.subjectId < right.subjectId` under UnsignedUtf8.
+  /** Every feature of the catalog of the pair's kind and label, in name order. Both sides must
+    * carry the same allowed label pair. `left` and `right` must be in `PairOrder` canonical order:
+    * `left.subjectId < right.subjectId` under UnsignedUtf8.
     */
   def compute(
       left: CandidateSide,
@@ -339,9 +444,13 @@ object CandidateFeatures {
     else {
       val l = new SideValues(left)
       val r = new SideValues(right)
-      val specs = catalog(left.subjectKind)
+      val v2 = left.featureSetVersion == VersionV2
+      val specs = catalog(left.featureSetVersion, left.subjectKind).getOrElse(Vector.empty)
       val computed =
-        if (left.subjectKind == SourceSubjectKind.Mention) mentionValues(l, r) else workValues(l, r)
+        if (left.subjectKind == SourceSubjectKind.Mention)
+          if (v2) mentionValuesV2(l, r) else mentionValues(l, r)
+        else if (v2) workValuesV2(l, r)
+        else workValues(l, r)
       val built = specs.zip(computed).map { case (s, c) =>
         CandidateFeature.create(s.name, c.status, c.value)
       }

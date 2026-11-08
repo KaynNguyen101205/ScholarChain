@@ -1,0 +1,11 @@
+# Record 50: entity-resolution-engineer confirmation 5A-ER-C3 (regenerated v2 vectors) — CONFIRMED
+
+Stored by the orchestrator. Order `49`. Read-only; scratchpad files only (`er-c3/diff_tree.py`, `er-c3/selftest.out`).
+
+**Verdict: CONFIRMED.** Nothing blocks.
+
+1. **Only two code-point lists changed.** Hashes match record 48 (old vectors `3cea3dcf…`, new `3d79b781…`; tool `b00acde3…`; spec `d2f68a51…`; BK2 `e4a7a63e…`, CF2 `910ecd01…`; HEAD `234cc8cc…`). The owner's independent tree comparison (its own script, not test-engineer's `compare.py`): 2 differing paths, both `codePoints` (`cf2-9.1-F7`, `-F8`: 0 → 11, none removed; U+0061 0062 0063 0066 0069 006D 006E 006F 0072 0073 0074, all in the table), 0 other paths. Byte `diff`: only lines 11559 and 11577. Unicode table equal (120). Rerun from scratchpad: `--check` identical, exit 0; selftest 644/644 (worked 55/55, v1 regression 497/0); both new checks pass.
+2. **IA code points — the policy decides it:** MENTION `affiliation.institutionInter` entries need no recorded code points. CF2 §2 records only code points passed to `bt` or `tokens`; BK2 §2's input list is closed (venue name text, RA mention name, `rootKeyText` inputs) and omits IA; IA pairs compare as literals (CF2 §2, entry 1); BK2 §6.1 builds IA by a literal `openalex:` + `I` + ASCII-digit check, so malformed non-ASCII digits (`openalex:I٩`, `openalex:I９０`) are caught by vector values (e.g. `malformed-ids-missing` MISSING_RIGHT), not by the code-point record. Where IA feeds a key it is already recorded (42 RA `rootKeyText` entries; RA mention name in keySets). Under 4C-ER-C1 an empty record is conforming; the harness `entryInputs` agrees. Optional wording for the pre-freeze batch: CF2 §3 entry 1 says IA pairs are compared as literals and record no code points.
+3. **`key_set` fix consistent** with 4C-ER-C1 points 1, 2, 4, BK1 §2 line 43 and BK2 §2 (coauthor names analysed and recorded even when the mention has no family; K stays `[]` per BK1 §8). **Not exercised by any vector:** the only no-family mentions (`default-mention-M0001-0`, `default-mention-MNOFAM-0`) are sole authors. Adding a no-family mention with coauthors is test-engineer's optional call (it would change the SHA).
+
+Metrics N/A (vector check, not match evaluation). contractTests 932/932 is record 48's result, not re-observed by the owner.

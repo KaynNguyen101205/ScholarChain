@@ -1,0 +1,26 @@
+WORK ORDER 5A-ER-P1-R2: second repair of blocking-key-v2 and candidate-features-v2 DRAFTS per record 16
+
+Owner: entity-resolution-engineer. Baseline main 6a4182d921fed1d625607a66621ff443b14a51db.
+Files and current sha256 (verify before editing; stop if different):
+  modules/entity-resolution/policy/blocking-key-v2.md        c31ee4f6101f19d0c2277cdf8ac6b9bc794a206e66af1e2f5162500fd09234ab
+  modules/entity-resolution/policy/candidate-features-v2.md  512e52d2fc1167e1ede666650c9d91f8873db810a5e10a2d6c4f7c3d50246f10
+Build variants: policy text only; the code is shared modules/core source for core (Scala 3) and core212 (Scala 2.12).
+
+Fix new findings 1-4 in docs/agent-runs/phase-05/phase-5a/16-code-reviewer-blocking-key-v2-report-02.md:
+1 Name key evaluation (CandidateBlockJobs.scala:243), BlockingFamily.forKind (BlockingPolicy.scala:47, :52-53) and
+  the level-0 invariant (CandidatePipeline.scala:370-371) in §8 and D1; state that decoding may resolve the union of
+  all labels' families while every iteration and validation uses the label's own list; D6 test that under v1 the list
+  and forKind still equal the current seven (3 MENTION, 4 WORK).
+2 Mixed labels: D1a and D4 require overflow and match-candidate codecs to reject label pairs outside CF2 §10,
+  side-v1 to accept only the v1 pair and side-v2 only the v2 pair, fromSides to require equal labels on both sides;
+  a negative test for each in D6.
+3 Correct BK2 :266 per JOBS.md :512-514 and name BUNDLE_TOO_LARGE as a possible v2-only reject and as a reason that
+  can change to MALFORMED_FIELD.
+4 CF2 :16 add "except §2.8".
+Change nothing else: key texts, feature definitions and §14/§9 vectors must stay byte-identical in meaning (an
+independent test-engineer derivation from them is running now). Keep DRAFT headers; v1 files byte-identical; touch no
+other file.
+
+GATE: v1 hashes unchanged; git status shows only your two files changed. Report with the docs/agents.md contract,
+finding-by-finding disposition with section:line, new sha256 and line counts, and an explicit statement that no key
+text, feature definition or worked-example value changed.

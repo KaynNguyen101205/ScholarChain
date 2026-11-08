@@ -1,0 +1,28 @@
+WORK ORDER 5A-CR-5: read-only final delta review of the pre-freeze batch (human order 68)
+
+Owner: code-reviewer. Write nothing. Baseline main 234cc8ccafaa29a6a35791bcc91c0465b687d8df. The reviewed tree at gate-3
+(record 67) is the comparison point; this order reviews ONLY what changed after it.
+Build variants: modules/core shared source (core Scala 3, core212 Scala 2.12): comment-only edits; modules/hadoop
+(Scala 3): comment and JOBS.md edits; tests/contracts (Scala 3, against core).
+
+DELTA (records in /home/namkhanh/ScholarChain/docs/agent-runs/phase-05/phase-5a/):
+1 Policies (record 72; diff 72-policy-prefreeze.diff, sha256 31270061…8fb4): blocking-key-v2.md a742dfcb…428a,
+  candidate-features-v2.md 38ff0bb9…7fd8. 18 edits.
+2 modules/core comments (records 77, 81): BlockingPolicy.scala :24-30 and :201, CandidateFeatures.scala :26-31 and :69,
+  MatchCandidates.scala :23-27, BlockingPolicyV2Spec.scala :10-16, CandidateFeaturesV2Spec.scala :10-15.
+3 modules/hadoop (records 76, 83A): JOBS.md :1372 and :1374; CandidateLabels.scala:74; CandidateBlockingV2Spec.scala:28-30.
+4 tests/contracts (records 83B and the order-84 report, which the orchestrator will append as record 86): tool, vectors
+  JSON, CandidateV2VectorContractSpec.scala — pins, anchor, metadata, wv-max-keys-zero entry.
+
+CHECK:
+A Human order 68 HARD RULE: for EACH of the 18 policy edits, rule "wording-only" or "changes observable behaviour, a key,
+  a feature, a missing-value rule, a bound or a wire contract". Give explicit rulings on test-engineer's doubts F1 (BK2
+  §6.1 provenance scope), F2 (BK2 §10 pt 1 bundle mechanism and "never smaller in bytes" — verify against
+  SourceBundle.render and the label lengths), F4 (BK2 §4 provenance reads by integrity checks), and on BK2 §0's "each run
+  parameter ≥ 1" (edit 2). For each, compare with the implementation you already reviewed (records 46, 58, 62, 66) and
+  say whether the text now matches reviewed behaviour or changes it. An edit that changes behaviour must be listed for
+  return to the human.
+B Items 2 and 3 are comment/doc only (no code token changed) and their text is accurate.
+C Item 4: only pins, the one anchor, the metadata and the wv-max-keys-zero entry changed; v1 artifacts untouched;
+  the wv-max-keys-zero change matches BK2 §0 and record 43 OQ-V2-2.
+Return APPROVE or REQUEST_CHANGES with numbered verified findings, plus the per-edit ruling table for A.

@@ -79,9 +79,11 @@ object IdentifierObservations {
   val CrossrefPolicy: String = CrossrefWorkAssembly.PolicyVersion
   val OrcidPolicy: String = OrcidWorksAssembly.PolicyVersion
 
-  /** The candidate run's pin (Phase 4E): DBLP policies, or `openalex-slice-v1` for
-    * SOURCE_NORMALIZE. Since 4H the identifier run no longer reads it; it uses [[policiesFor]]. The
-    * pin stays at `openalex-slice-v1` after the v2 label was added (4C-HE-1).
+  /** The Phase 4E candidate pin, which is the `blocking-key-v1` pin: DBLP policies, or
+    * `openalex-slice-v1` for SOURCE_NORMALIZE (4C-HE-1). Neither run reads it: since 4H the
+    * identifier run uses [[policiesFor]], and since 5A-HE-1 the candidate run takes its OpenAlex
+    * pin per blocking label from `CandidateLabel.openAlexPin` (`openalex-slice-v2` under
+    * `blocking-key-v2`, BK2 section 10), also through `CandidateUpstreams.acceptedPolicies`.
     */
   def acceptedPolicies(role: UpstreamRole): Set[String] =
     role match {

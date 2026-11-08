@@ -1,0 +1,41 @@
+WORK ORDER 5A-ER-P1: author policy drafts blocking-key-v2 and candidate-features-v2 (obligation #3)
+
+Owner: entity-resolution-engineer. Authority: human order 00 §3 (#3), consult record 02, your scoping record 04 §A.
+Baseline: main 6a4182d921fed1d625607a66621ff443b14a51db.
+Build variants: policy text only. The code it specifies will be shared modules/core source compiled as core (Scala 3)
+and core212 (Scala 2.12); write nothing that needs a version-specific root, and say so in the text.
+
+WRITE (new files only; you own them):
+  modules/entity-resolution/policy/blocking-key-v2.md
+  modules/entity-resolution/policy/candidate-features-v2.md
+DO NOT modify blocking-key-v1.md or candidate-features-v1.md (SHA pinned: 3699513d… and the CF pin) or any other file.
+Header status: DRAFT, pending code-reviewer review and human acceptance; not frozen.
+
+CONTENT (complete enough that domain-engineer can implement and test-engineer can derive vectors independently):
+1. Scope: candidate generation only, not identity; the vocabulary ban of v1 carries forward. Fold in the 4C-ER-C1
+   §2 reading (phase-4-closure/01:26-33) as text.
+2. v1 families unchanged with identical key texts; explicit statement that v1 stays producible byte-identical by
+   label and that mc1/cbk1 change under v2 (label in preimage); gold and packets key on the semantic pair.
+3. New families per record 04 A.2: WV (venue name ladder L0..L2 with year at L0, venue stoplist as a listed policy
+   constant, token rules by reference to BK v1 §2/§4) and RA (provider institution IDs by namespace only; name-derived
+   affiliation keys deferred). For each: source fields per source and per policy label (DBLP journal/booktitle,
+   OpenAlex primary_location display name under openalex-slice-v2 only, none under v1; Crossref and ORCID out of scope
+   as the candidate run refuses them), applicability, missing values, one-sided evidence, conflicting and multi-valued
+   values, namespaces and R15 F10 (folded-name venueId is never identity; provider S-id not emitted), bounds (reuse BK
+   §12, maxKeysPerSubject, maxKeyBytes), oversize behaviour.
+4. A section separating blocking opportunity from identity evidence: no v2 key or feature alone suffices for ACCEPT;
+   venue/affiliation disagreement is never negative evidence.
+5. The OpenAlex pin rule under v2 (accept openalex-slice-v2 for a v2 chain; v1 chain stays pinned to v1), with the
+   seven review points of record 02 item 5 each answered.
+6. candidate-features-v2: candidate-side-v2 fields; venue.nameTokenInter/Union/nameEqual and
+   affiliation.institutionInter with MISSING_LEFT/RIGHT/BOTH rules, never imputed; all v1 features unchanged;
+   correct the "§17" citation confusion by naming WORK catalog entry 17 explicitly.
+7. A "what current inputs can demonstrate" section (record 04 A.3): implementation vs real-data coverage, RA real
+   yield structurally 0 under P1 with the reason.
+8. Worked examples (synthetic, clearly labelled) for every new key level and feature status, including: abbreviation
+   vs full name, series vs book, one-sided venue, F10 folded-name collision, '|' in a component, too many institutions.
+9. A list of implementation work items per owner (domain both variants, hadoop, test-engineer) and the consult points
+   you will check in review.
+
+GATE: self-check that v1 files are byte-unchanged (sha256sum before/after) and that git status shows only your two new
+files added by you. Report with the docs/agents.md contract, including sha256 of both new files.

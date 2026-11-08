@@ -1,0 +1,25 @@
+WORK ORDER 5A-HE-3: hadoop repair for record 62 (link label in the in-run gate; outcome NIT)
+
+Owner: hadoop-engineer. Territory: modules/hadoop/** only. Baseline main 234cc8ccafaa29a6a35791bcc91c0465b687d8df.
+Build variant: hadoop (Scala 3) against core (Scala 3) only; never core212; no modules/core edit. JDK 17:
+`-java-home /usr/lib/jvm/java-17-openjdk-amd64`.
+
+BEFORE EDITING: snapshot the current modules/hadoop working tree (excluding target) to your session scratchpad so you
+can produce a repair-only diff.
+
+FIX:
+1 Record 62 Finding 1 (MEDIUM): in CandidatePublication.mergeCap require every decoded CandidateBlockLink's
+  provenance.policyVersion to equal completion.blockingPolicyVersion (reuse requireLabels; refusal COMPLETION_MISMATCH).
+  Add CandidateInRunLabelSpec cases for both run labels using a run that produces a pointer-form candidate (a v2 link in
+  a v1 run with family WV; a v1 link in a v2 run), plus a control. Correct JOBS.md:1392 and the CandidatePublication.scala
+  :1172-1173 comment; keep R-14 only for the separate family/level-vs-blockId risk (JOBS.md:1367).
+2 Record 62 Finding 2 (NIT): an outcome-level assertion that a run refused for an unsupported label writes a null
+  featureSetVersion.
+3 Sweep once: list every record type the in-run merges decode, and confirm each now has its label checked against the
+  completion, or name why it carries none.
+Change nothing else. Re-run the H5(a) replay into a NEW root target/5a/he3/ and show it still matches committed
+candidate-a (35/38, run-level files only).
+
+GATE (observed): `sbt -batch -java-home … hadoop/scalafmtCheckAll hadoop/test` exact counts; a mutation check that
+removing the new link check fails the new cases; the H5(a) comparison. Do not run sbt check. Report with the
+docs/agents.md contract and a repair-only unified diff (scratchpad path and sha256).

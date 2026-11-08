@@ -1,0 +1,52 @@
+WORK ORDER 5A-ER-C1: read-only consult on Phase 5 consumption of J04, J05 and J06 records
+
+Owner: entity-resolution-engineer. READ ONLY: write no file anywhere in the repository, run no sbt. You may use Read,
+Grep, Glob and read-only shell (git show, git log, sha256sum, wc, python3 -I -B scripts kept in your own scratchpad).
+Return your full answer as your final report; the orchestrator stores it as record 02 in this directory.
+Authority: human Phase 5 order 00 in this directory, section 1. This consult gates every Phase 5 consumption of
+J04, J05 or J06 records. Record phase-4-closure/01 (the blocking-key-v1 §2 reading) does NOT answer this question.
+Baseline: main 6a4182d921fed1d625607a66621ff443b14a51db; c3 and R15 APPROVE accepted.
+Build variants: this consult touches no code. Any code change it proposes in modules/core targets both core (Scala 3)
+and core212 (Scala 2.12); shared source must compile and pass tests in both.
+
+READ
+  docs/agent-runs/phase-05/phase-5a/00-order.txt (the human order)
+  modules/entity-resolution/policy/{blocking-key-v1,candidate-features-v1,orcid-works-listing-v1,
+    orcid-doi-listing-join-v1,dblp-crossref-field-comparison-v1}.md
+  modules/core/src/main/scala/scholarchain/domain/MatchCandidates.scala, RuntimeRecords.scala, SourceRecords.scala
+    and whatever defines match-candidate-v1, match-decision-v1 and the canonical researcher records (grep for them)
+  modules/hadoop/JOBS.md (J03/J04 :835-1128, candidate run :1130-1368, J09 :1370-1557; JOBS:955 consumption rule)
+  docs/phase-04-hadoop-report.md §5, §8, §9
+  docs/agent-runs/phase-04/next-slice-4e/09-reconsult-entity-resolution.md (the 4E consumption sentence at :73)
+  docs/agent-runs/phase-04/phase-4-closure/{02-row-dispositions,03-closure-handoff-and-commit-proposal,
+    04-acceptance-and-commit}.md
+  any earlier dispositions you find for Crossref, ORCID, restricted copies and REAL_RAW_EXTRACT (cite them)
+
+ANSWER, each item with file:line citations
+1. Disposition per record family, kept distinct:
+   (a) J04 identifier agreement and conflict records (groups, conflicts, orcid-doi-listings);
+   (b) J05 blocking, coverage and overflow records (blocks, coverage, oversize-keys, overflow);
+   (c) J06 published candidates (CandidateCapJob/output/candidates and links).
+   For each: PERMITTED uses in Phase 5 (e.g. candidate population for human review, exact-identifier rule inputs,
+   conflict detection inputs, coverage denominators, feature inputs), EXCLUDED uses, and why. State explicitly that
+   none of them supplies a gold label, and what each one may and may not be read as (identity, match, evidence).
+2. Reusable artifacts: which policies, schemas, gates, source restrictions and provenance requirements Phase 5 reuses
+   unchanged: blocking-key-v1, candidate-features-v1 INCLUDING §17, match-candidate-v1, match-decision-v1, the two
+   ORCID listing policies. Name what each lacks for Phase 5 (scoring, thresholds, four decision outputs, conflicts,
+   LLM adjudication, researcher identity).
+3. Source restrictions that carry forward unchanged: Crossref, ORCID (holder iD handling, G2-R), restricted copies,
+   REAL_RAW_EXTRACT. Quote the governing disposition and say what Phase 5 may do with each.
+4. Human blind-review lane (order section 2): may the published J06 candidates of the 4E demo
+   (docs/agent-runs/phase-04/phase-4e/raw/demo/candidate-a/ and its replays in 4F/4G) be shown to the human as blind
+   review cards? Which source fields may a card show (titles, author names and positions, venue, year, DOI, external
+   IDs), and which are excluded (scores, features, match paths, agreement flags, system decisions)? May an ORCID iD
+   or a Crossref field appear on a card? Are J04 identifier groups without a published eligible candidate excluded?
+   Are synthetic fixtures and J08 coauthor pairs excluded? Where should human labels live so that no matcher,
+   threshold tuning, prompt example or development fixture can read them (propose a path and say who owns it, or name
+   it an ownership gap)?
+5. OpenAlex policy pin: confirm explicit openalex-slice-v1 for baseline reproduction, and list what a v2 widening
+   review must cover (both policies, missing-value semantics, R15 F10 venue IDs derived from folded names).
+6. UNRESOLVED QUESTIONS that need a human decision or a later ER label, each with the smallest decision that unblocks it.
+
+Use the standard report contract from docs/agents.md, with STATUS COMPLETE, a one-line VERDICT
+(PERMITTED WITH CONDITIONS | NOT PERMITTED | NEEDS HUMAN DECISION) at the top, and FILES CREATED/MODIFIED: none.

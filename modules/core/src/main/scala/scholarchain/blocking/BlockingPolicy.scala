@@ -4,6 +4,7 @@ import upickle.default.ReadWriter
 
 import scholarchain.domain.{
   CandidateSide,
+  CandidateSideV2,
   IdentifierNamespace,
   NoBlockOutcome,
   SourceSubjectKind,
@@ -20,14 +21,30 @@ import scholarchain.domain.{
 // file implements it; a change of any rule needs a new label and an entity-resolution-engineer
 // consult review.
 //
+// Policy blocking-key-v2 (modules/entity-resolution/policy/blocking-key-v2.md, ACCEPTED by human
+// order phase-5a/68 at SHA-256 a742dfcb...428a, work order 5A-DOM-1) adds the families WV (venue
+// name, WORK) and RA (provider institution ID, MENTION). Families are LABEL-SCOPED (v2 sections 3,
+// 7 and 8): `values` and the one-argument `forKind` stay exactly the seven v1 families, every v2
+// iteration takes the label's list (`forLabel`, `forKind(label, kind)`), and only wire-name
+// resolution uses the union of all labels' families (`BlockingFamily.AllLabels`). Every v1 key text
+// and function is unchanged.
+//
+// PC-35 exception to the header rule of WireEnums.scala ("adding a member is a contract change
+// and needs a new schema version for every record that carries the enum"): `BlockingFamily` gains
+// WV and RA under the new policy label `blocking-key-v2`, not under new schema versions. The
+// published candidate schemas keep their `-v1` names and bytes, and every record validates its
+// decoded family against its own label, so a `blocking-key-v1` record naming WV or RA is still
+// rejected. Only the never-published side codec has a new version, `candidate-side-v2`.
+//
 // CANDIDATE GENERATION ONLY; NOT IDENTITY, NOT A MATCH. A shared key says only that two records
 // are worth comparing. Nothing here is a score, a threshold, a decision, a ranking or a cluster.
 //
 // Build compatibility: shared source for `core` (Scala 3) and `core212` (Scala 2.12). Sealed
 // abstract classes, case objects and pattern-match tables only.
 
-/** A blocking family of `blocking-key-v1` (policy section 8). `lastLevel` is the top of its strict
-  * ladder. Adding a member needs a new policy label.
+/** A blocking family (`blocking-key-v1` section 8, `blocking-key-v2` section 7). `lastLevel` is the
+  * top of its strict ladder. Which families a label has is label-scoped: see
+  * [[BlockingFamily.forLabel]]. Adding a member needs a new policy label.
   */
 sealed abstract class BlockingFamily(
     val wire: String,
@@ -44,13 +61,62 @@ object BlockingFamily extends WireEnumCompanion[BlockingFamily]("BlockingFamily"
   case object W3 extends BlockingFamily("W3", SourceSubjectKind.Work, 1)
   case object WX extends BlockingFamily("WX", SourceSubjectKind.Work, 0)
 
+  /** `blocking-key-v2` only: the venue-name family (section 5). */
+  case object WV extends BlockingFamily("WV", SourceSubjectKind.Work, 2)
+
+  /** `blocking-key-v2` only: the provider-institution family (section 6). */
+  case object RA extends BlockingFamily("RA", SourceSubjectKind.Mention, 0)
+
+  /** The seven families of `blocking-key-v1`, in policy order. This is the v1 list: it never holds
+    * WV or RA, so every v1 iteration over it (counter catalogs, key evaluation, sums) is unchanged.
+    * `fromWire` and `parse` resolve against it alone; use [[AllLabels]] to resolve any label's
+    * name.
+    */
   val values: Vector[BlockingFamily] = Vector(R1, RX, RW, W1, W2, W3, WX)
+
+  /** The seven families of `blocking-key-v1`, in policy order (the same list as `values`). */
+  def v1: Vector[BlockingFamily] = values
+
+  /** The nine families of `blocking-key-v2`, in the order of its section 7. */
+  def v2: Vector[BlockingFamily] = Vector(R1, RX, RW, RA, W1, W2, W3, WX, WV)
 
   implicit val rw: ReadWriter[BlockingFamily] = readWriter
 
-  /** The families of one subject kind, in policy order. Empty for any other kind. */
+  /** The family list of a blocking label, or None for an unsupported label. */
+  def forLabel(blockingPolicyVersion: String): Option[Vector[BlockingFamily]] =
+    if (blockingPolicyVersion == BlockingPolicy.Version) Some(v1)
+    else if (blockingPolicyVersion == BlockingPolicy.VersionV2) Some(v2)
+    else None
+
+  /** True when `family` is a family of the (supported) label. */
+  def belongsTo(blockingPolicyVersion: String, family: BlockingFamily): Boolean =
+    forLabel(blockingPolicyVersion).exists(_.contains(family))
+
+  /** The `blocking-key-v1` families of one subject kind, in policy order: R1, RX, RW for MENTION
+    * and W1, W2, W3, WX for WORK. Empty for any other kind. Unchanged by `blocking-key-v2`.
+    */
   def forKind(kind: SourceSubjectKind): Vector[BlockingFamily] =
     values.filter(_.subjectKind == kind)
+
+  /** The families of one subject kind under a label, in that label's order, or None for an
+    * unsupported label (as [[forLabel]]), so an unvalidated label cannot pass as zero families.
+    * Under a supported label the vector is empty only for a kind with no family. Under
+    * `blocking-key-v1` it equals the one-argument `forKind`; under `blocking-key-v2` it is R1, RX,
+    * RW, RA for MENTION and W1, W2, W3, WX, WV for WORK.
+    */
+  def forKind(
+      blockingPolicyVersion: String,
+      kind: SourceSubjectKind
+  ): Option[Vector[BlockingFamily]] =
+    forLabel(blockingPolicyVersion).map(_.filter(_.subjectKind == kind))
+
+  /** Wire-name resolution against the union of every label's families (`blocking-key-v2` section 8,
+    * "Decoding is not iteration"). Resolving a name is not acceptance: every record validation then
+    * checks the decoded family against that record's own label. Never iterate this list.
+    */
+  object AllLabels extends WireEnumCompanion[BlockingFamily]("BlockingFamily") {
+    def values: Vector[BlockingFamily] = BlockingFamily.values ++ Vector(WV, RA)
+  }
 
   /** The level tag, the first component of every key text of (family, level). */
   def tag(family: BlockingFamily, level: Int): Option[String] =
@@ -69,10 +135,16 @@ object BlockingFamily extends WireEnumCompanion[BlockingFamily]("BlockingFamily"
       case (W3, 0) => Some("W3")
       case (W3, 1) => Some("W3T")
       case (WX, 0) => Some("WX")
+      case (WV, 0) => Some("WV")
+      case (WV, 1) => Some("WVA")
+      case (WV, 2) => Some("WVAT")
+      case (RA, 0) => Some("RA")
       case _       => None
     }
 
-  /** True for RX, RW and WX, the families whose blocks may cite a J04 group (policy section 13). */
+  /** True for RX, RW and WX, the families whose blocks may cite a J04 group (policy section 13). WV
+    * and RA cite none (`blocking-key-v2` section 6.2: J04 indexes no `openalex-institution`).
+    */
   def citesExactGroup(family: BlockingFamily): Boolean =
     family == RX || family == RW || family == WX
 }
@@ -117,25 +189,54 @@ object KeyResult {
   final case class NoBlock(outcome: NoBlockOutcome, keyCount: Long) extends KeyResult
 }
 
-/** The pure functions of `blocking-key-v1`. They read the `candidate-side-v1` values only, and no
-  * clock, randomness, locale, environment or corpus statistic.
+/** The pure functions of `blocking-key-v1` and `blocking-key-v2`. They read the candidate side
+  * values only, and no clock, randomness, locale, environment or corpus statistic. A side's own
+  * `blockingPolicyVersion` decides which families it has.
   */
 object BlockingPolicy {
 
-  /** The label of this policy. Records carry it as `blockingPolicyVersion`. */
+  /** The label `blocking-key-v1`. Records carry it as `blockingPolicyVersion`. */
   val Version: String = "blocking-key-v1"
 
-  /** The exact allowlist of blocking labels a record may carry. */
-  val supported: Vector[String] = Vector(Version)
+  /** The label `blocking-key-v2` (ACCEPTED by human order phase-5a/68). */
+  val VersionV2: String = "blocking-key-v2"
 
-  /** What this label is bound to. Changing any bound value needs a new label. */
+  /** The exact allowlist of blocking labels a record may carry. */
+  val supported: Vector[String] = Vector(Version, VersionV2)
+
+  /** The OpenAlex upstream label that `blocking-key-v2` is bound to (section 10, PC-23). */
+  val OpenAlexSliceV2: String = "openalex-slice-v2"
+
+  /** What `blocking-key-v1` is bound to. Unchanged by v2. Changing any bound value needs a new
+    * label.
+    */
   def binding: Vector[(String, String)] =
     Vector(
       "unicode" -> BlockingText.UnicodeVersion,
       "candidate-side" -> CandidateSide.schemaVersion
     )
 
-  /** `lastLevel(family)`: R1 2, W1 2, W2 2, W3 1, RX 0, RW 0, WX 0. */
+  /** What a supported label is bound to, or None. `blocking-key-v1` is [[binding]], unchanged.
+    * `blocking-key-v2` records Unicode 13.0, the side codec `candidate-side-v2` and its OpenAlex
+    * pin `openalex-slice-v2` (sections 10 and 16 D3).
+    */
+  def bindingFor(blockingPolicyVersion: String): Option[Vector[(String, String)]] =
+    if (blockingPolicyVersion == Version) Some(binding)
+    else if (blockingPolicyVersion == VersionV2)
+      Some(
+        Vector(
+          "unicode" -> BlockingText.UnicodeVersion,
+          "candidate-side" -> CandidateSideV2.schemaVersion,
+          "openalex-slice" -> OpenAlexSliceV2
+        )
+      )
+    else None
+
+  /** The family list of a label: [[BlockingFamily.forLabel]]. */
+  def families(blockingPolicyVersion: String): Option[Vector[BlockingFamily]] =
+    BlockingFamily.forLabel(blockingPolicyVersion)
+
+  /** `lastLevel(family)`: R1 2, W1 2, W2 2, W3 1, RX 0, RW 0, WX 0; under v2 also WV 2, RA 0. */
   def lastLevel(family: BlockingFamily): Int = family.lastLevel
 
   /** The levels of a family, 0 to `lastLevel`. */
@@ -143,6 +244,19 @@ object BlockingPolicy {
 
   private def fail[A](path: String, message: String): Either[Vector[ValidationError], A] =
     Left(Vector(ValidationError(path, message)))
+
+  /** None when `family` is a family of the supported label, otherwise the reason. */
+  private def labelProblem(label: String, family: BlockingFamily): Option[ValidationError] =
+    if (label == null || !supported.contains(label))
+      Some(
+        ValidationError(
+          "blockingPolicyVersion",
+          "unsupported blocking label; supported: " + supported.mkString("[", ", ", "]")
+        )
+      )
+    else if (family != null && !BlockingFamily.belongsTo(label, family))
+      Some(ValidationError("family", family.wire + " is not a family of " + label))
+    else None
 
   private def checkLevel(family: BlockingFamily, level: Int): Option[ValidationError] =
     if (family == null) Some(ValidationError("family", "must not be null"))
@@ -208,6 +322,13 @@ object BlockingPolicy {
                 "RW|" + ns + "|" + f + "|" + orUnderscore(np.i1) + "|" + v
               }
             )
+          case (BlockingFamily.RA, 0) =>
+            // blocking-key-v2 section 6.2: one key per (ns, value) of IA(m).
+            np.family.toVector.flatMap(f =>
+              side.institutions.map(i =>
+                "RA|" + i.namespace.wire + "|" + f + "|" + orUnderscore(np.i1) + "|" + i.value
+              )
+            )
           case _ => Vector.empty
         }
       case _ => Vector.empty
@@ -234,13 +355,25 @@ object BlockingPolicy {
         (for { f <- ff; yy <- y; s1 <- tp.s1 } yield "W3T|" + f + "|" + yy + "|" + s1).toVector
       case (BlockingFamily.WX, 0) =>
         values(side, IdentifierNamespace.Doi).map(v => "WX|doi|" + v)
+      case (BlockingFamily.WV, l) =>
+        // blocking-key-v2 section 5.4: VN, VS and Y are all required at every level.
+        (for {
+          vn <- side.venueName
+          vs <- BlockingText.venue(vn).vs
+          yy <- y
+        } yield l match {
+          case 0 => "WV|" + vs + "|" + yy
+          case 1 => "WVA|" + vs + "|" + yy + "|" + orUnderscore(ff)
+          case _ => "WVAT|" + vs + "|" + yy + "|" + orUnderscore(ff) + "|" + orUnderscore(tp.s1)
+        }).toVector
       case _ => Vector.empty
     }
   }
 
   /** The key set `K(subject, family, level)` of policy section 8: the distinct key texts, sorted
     * ascending under UnsignedUtf8. Empty exactly when the level's key is undefined. A Left when the
-    * family does not belong to the side's kind or the level is outside its ladder.
+    * family does not belong to the side's kind or to the side's own blocking label, or the level is
+    * outside its ladder.
     */
   def keys(
       side: CandidateSide,
@@ -258,6 +391,8 @@ object BlockingPolicy {
               family.wire + " is a " + family.subjectKind.wire + " family, not " +
                 side.subjectKind.wire
             )
+          else if (labelProblem(side.blockingPolicyVersion, family).isDefined)
+            Left(labelProblem(side.blockingPolicyVersion, family).toVector)
           else if (side.subjectKind == SourceSubjectKind.Mention)
             Right(sortedDistinct(mentionKeys(side, family, level)))
           else Right(sortedDistinct(workKeys(side, family, level)))
@@ -326,7 +461,19 @@ object BlockingPolicy {
       case (BlockingFamily.W3, 0) => Vector(tag, TokenPart, YearPart)
       case (BlockingFamily.W3, 1) => Vector(tag, TokenPart, YearPart, TokenPart)
       case (BlockingFamily.WX, 0) => Vector(tag, Literal("doi"), ValuePart)
-      case _                      => Vector.empty
+      case (BlockingFamily.WV, 0) => Vector(tag, ShortListPart, YearPart)
+      case (BlockingFamily.WV, 1) => Vector(tag, ShortListPart, YearPart, OrUnderscore(TokenPart))
+      case (BlockingFamily.WV, 2) =>
+        Vector(tag, ShortListPart, YearPart, OrUnderscore(TokenPart), OrUnderscore(TokenPart))
+      case (BlockingFamily.RA, 0) =>
+        Vector(
+          tag,
+          Literal(IdentifierNamespace.OpenAlexInstitution.wire),
+          TokenPart,
+          OrUnderscore(CodePointPart),
+          ValuePart
+        )
+      case _ => Vector.empty
     }
   }
 
@@ -358,7 +505,7 @@ object BlockingPolicy {
         val prefix = "WX|doi|"
         if (keyText.startsWith(prefix)) Some(Vector("WX", "doi", keyText.substring(prefix.length)))
         else None
-      case BlockingFamily.RW =>
+      case BlockingFamily.RW | BlockingFamily.RA =>
         var bars = 0
         var fourth = -1
         var i = 0
@@ -413,17 +560,30 @@ object BlockingPolicy {
       case OrUnderscore(inner) => "'_' or " + describe(inner)
     }
 
-  /** The component texts of a key text that has the layout of (family, level), or the reasons it
-    * has not (policy section 10, steps 1 to 6). Shape only: stopwords, letter presence, `bt`
-    * invariance, the year range, identifier grammar and consistency between components are not
-    * checked.
+  /** The component texts of a key text that has the layout of (family, level) under
+    * `blocking-key-v1`, or the reasons it has not (policy section 10, steps 1 to 6). Unchanged by
+    * v2: WV and RA are not v1 families, so they have no v1 layout.
     */
   def components(
       family: BlockingFamily,
       level: Int,
       keyText: String
   ): Either[Vector[ValidationError], Vector[String]] =
-    checkLevel(family, level) match {
+    components(Version, family, level, keyText)
+
+  /** The component texts of a key text that has the layout of (family, level) under the label, or
+    * the reasons it has not (`blocking-key-v1` section 10, `blocking-key-v2` section 9). Shape
+    * only: stopwords, the venue stoplist, numeric-token removal, letter presence, `bt` invariance,
+    * the year range, identifier grammar and consistency between components are not checked. A
+    * family that is not one of the label's has no layout.
+    */
+  def components(
+      blockingPolicyVersion: String,
+      family: BlockingFamily,
+      level: Int,
+      keyText: String
+  ): Either[Vector[ValidationError], Vector[String]] =
+    labelProblem(blockingPolicyVersion, family).orElse(checkLevel(family, level)) match {
       case Some(error) => Left(Vector(error))
       case None        =>
         if (keyText == null) fail("keyText", "must not be null")
@@ -452,15 +612,27 @@ object BlockingPolicy {
         }
     }
 
-  /** `rootKeyText(family, level, keyText)`: the key text of the level-0 root. It has a value
-    * exactly when the key text has the layout of (family, level); otherwise a Left, never a guess.
+  /** `rootKeyText(family, level, keyText)` under `blocking-key-v1`: the key text of the level-0
+    * root. It has a value exactly when the key text has the layout of (family, level); otherwise a
+    * Left, never a guess. Unchanged by v2.
     */
   def rootKeyText(
       family: BlockingFamily,
       level: Int,
       keyText: String
   ): Either[Vector[ValidationError], String] =
-    components(family, level, keyText).map { cs =>
+    rootKeyText(Version, family, level, keyText)
+
+  /** `rootKeyText(family, level, keyText)` under the label (`blocking-key-v2` section 9): a value
+    * exactly when the key text has the layout of (family, level) under that label.
+    */
+  def rootKeyText(
+      blockingPolicyVersion: String,
+      family: BlockingFamily,
+      level: Int,
+      keyText: String
+  ): Either[Vector[ValidationError], String] =
+    components(blockingPolicyVersion, family, level, keyText).map { cs =>
       if (level == 0) keyText
       else
         family match {
@@ -468,6 +640,7 @@ object BlockingPolicy {
             "R1|" + cs(1) + "|" + (if (cs(2) == "_") "_" else BlockingText.firstCodePoint(cs(2)))
           case BlockingFamily.W1 => "W1|" + cs(1)
           case BlockingFamily.W2 => "W2|" + cs(1)
+          case BlockingFamily.WV => "WV|" + cs(1) + "|" + cs(2)
           case _                 => "W3|" + cs(1) + "|" + cs(2)
         }
     }

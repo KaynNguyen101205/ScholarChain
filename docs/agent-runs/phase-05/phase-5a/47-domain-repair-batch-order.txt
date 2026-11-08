@@ -1,0 +1,22 @@
+WORK ORDER 5A-DOM-2: domain repair batch for 5A-DOM-1 (records 43 and 46)
+
+Owner: domain-engineer. Territory: modules/core/** only. Baseline main 234cc8ccafaa29a6a35791bcc91c0465b687d8df.
+BUILD VARIANTS AND COMPATIBILITY: shared modules/core source compiled as core (Scala 3) and core212 (Scala 2.12); every
+change compiles and passes the same tests in both; no version-specific root; no enum, given/using or 2.13-only API.
+JDK 17: `-java-home /usr/lib/jvm/java-17-openjdk-amd64`.
+
+FIX (all non-blocking review items; both reviews APPROVED the diff):
+- Record 43 Finding 1 (LOW): tests that CandidateSide.read(CandidateSide.write(v2Side)),
+  CandidateSides.read(CandidateSide.write(v2Side)) and CandidateSideV2.read(CandidateSideV2.write(v1Side)) are Left.
+- Record 43 Finding 2 (NIT): note the PC-35 exception to the WireEnums.scala:9-10 header rule for BlockingFamily (e.g.
+  in the BlockingPolicy.scala header). No behaviour change.
+- Record 46 Finding 1 (LOW): BlockingFamily.forKind(label, kind) must not fail open on an unsupported label: return
+  Option/Either as forLabel does (preferred), updating callers and tests; the 1-argument v1 forKind stays byte-identical.
+- Record 46 Finding 2 (NIT): correct the MatchCandidateSpec.scala:643-644 comment, and add the case it describes (golden
+  candidate-block with both labels v2: rejected only by the blockId check).
+- Record 46 Finding 3 (NIT): assert the fromSides guard's own error (path `$`, its message) in CandidateLabelScopeSpec.
+Change nothing else. v1 byte-identity must hold as before.
+
+GATE (observed): `sbt -batch -java-home … core/scalafmtCheckAll core/test core212/test` with exact counts (baseline
+1782/1782 each). Do not run contractTests or sbt check (test-engineer and the orchestrator run those). Report with the
+docs/agents.md contract, including the forKind API change and every caller touched.

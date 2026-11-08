@@ -1,0 +1,16 @@
+WORK ORDER 5A-DOM-3: comment-only re-pin of the accepted v2 policies in modules/core (record 72)
+
+Owner: domain-engineer. Territory: modules/core/** only. Baseline main 234cc8ccafaa29a6a35791bcc91c0465b687d8df.
+Build variants: shared modules/core source (core Scala 3, core212 Scala 2.12); comment-only edits, no behaviour change.
+
+The policies are now ACCEPTED (human order 68) at:
+  blocking-key-v2.md        a742dfcbe525f81a7f90dcecd13b2262e987849feb2362618e4bba383260428a
+  candidate-features-v2.md  38ff0bb993788d711de74dacdb0df11c7bacd529782263c33f6f2fdf10497fd8
+Update ONLY the comments that cite them as DRAFT with the old hashes: BlockingPolicy.scala:25, CandidateFeatures.scala:27,
+BlockingPolicyV2Spec.scala:10, CandidateFeaturesV2Spec.scala:10 (say ACCEPTED by human order phase-5a/68 and give the
+new hash prefixes in the same style). Change no code.
+
+Do NOT run sbt (test-engineer is running contractTests). Check formatting with the standalone CLI if present
+(`scalafmt --config .scalafmt.conf --check <the four files>`); if no standalone scalafmt is available, say so (the
+orchestrator's integrated sbt check runs scalafmtCheckAll). Report with the docs/agents.md contract and the exact
+before/after of each comment line.

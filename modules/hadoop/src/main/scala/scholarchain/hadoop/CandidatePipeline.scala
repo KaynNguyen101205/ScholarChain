@@ -14,7 +14,7 @@ import org.apache.hadoop.mapreduce.{Job, Mapper}
 import org.apache.hadoop.mapreduce.lib.input.MultipleInputs
 import org.apache.hadoop.mapreduce.lib.output.FileOutputFormat
 
-import scholarchain.blocking.{BlockingFamily, BlockingPolicy, BlockingText, CandidateFeatures}
+import scholarchain.blocking.{BlockingFamily, BlockingPolicy, BlockingText}
 import scholarchain.config.{Component, ConfigLoader, HadoopConfig}
 import scholarchain.domain.{
   BlockDisposition,
@@ -136,7 +136,12 @@ object CandidateBounds {
 
 /** One candidate run's parameters. `configPath` is the Hadoop configuration file the driver loads
   * once, with `environment` injected (D4): nothing reads the process environment. `snapshot` labels
-  * only the run directory; every record keeps its upstream snapshot.
+  * only the run directory; every record keeps its upstream snapshot. `blockingPolicyVersion` is the
+  * run's blocking label (work order 5A-HE-1, H1): `blocking-key-v1` by default, so every committed
+  * reproduction command keeps its meaning, or `blocking-key-v2`; any other value is REFUSED
+  * INVALID_PARAMETER before any write. The feature label, the side codec and the OpenAlex pin
+  * follow from it ([[CandidateLabel]]), and it is recorded in the manifest, the outcome and
+  * `candidate-run-completion-v1`.
   */
 final case class CandidateRunParams(
     upstreams: Vector[CandidateUpstreamRun],
@@ -149,7 +154,8 @@ final case class CandidateRunParams(
     treeStatement: String,
     splitBytes: Long,
     reducers: Int,
-    bounds: CandidateBounds
+    bounds: CandidateBounds,
+    blockingPolicyVersion: String = BlockingPolicy.Version
 )
 
 /** The JVM facts `blocking-key-v1` depends on (BK §2: Unicode 13.0, the data of JDK 17). */
@@ -286,7 +292,11 @@ object CandidateInvariants {
     Check("J05i EMITTED_PAIR = 0", 0L, c(C.EmittedPair))
   )
 
-  def subjects(c: Counters, f: Map[String, Long]): Vector[Check] = Vector(
+  def subjects(
+      c: Counters,
+      f: Map[String, Long],
+      label: CandidateLabel = CandidateLabel.V1
+  ): Vector[Check] = Vector(
     Check("J05s INPUT_ATTACHED = J05i ACCEPTED", f("attach.accepted"), c(C.InputAttached)),
     Check(
       "J05s INPUT_CONFLICTS_S = J05i SKIPPED_CONFLICTS_S",
@@ -311,19 +321,49 @@ object CandidateInvariants {
       c(C.SidesWork) + c(C.SidesMention),
       f("subjects.lines")
     ),
-    Check(
-      "J05s INPUT = works + attached + identifier conflicts",
-      f("dblp.works") + f("source.works") + f("attach.accepted") + f("identifier.conflicts"),
-      c(C.Input)
-    ),
+    if (!label.isV2)
+      Check(
+        "J05s INPUT = works + attached + identifier conflicts",
+        f("dblp.works") + f("source.works") + f("attach.accepted") + f("identifier.conflicts"),
+        c(C.Input)
+      )
+    else
+      Check(
+        "J05s INPUT = works + attached + identifier conflicts + associations",
+        f("dblp.works") + f("source.works") + f("attach.accepted") + f("identifier.conflicts") +
+          f("source.associations"),
+        c(C.Input)
+      ),
     Check("J05s SCHEMA_FAILURE = 0", 0L, c(C.SchemaFailure)),
     Check("J05s EMITTED_PAIR = 0", 0L, c(C.EmittedPair))
-  )
+  ) ++ (if (!label.isV2) Vector.empty
+        else
+          Vector(
+            Check(
+              "J05s INPUT_ASSOCIATIONS = J02 associations lines (blocking-key-v2)",
+              f("source.associations"),
+              c(C.InputAssociations)
+            ),
+            Check(
+              "J05s INPUT_ASSOCIATIONS = SKIPPED_ASSOCIATIONS + INPUT_MENTION_INSTITUTIONS",
+              c(C.InputAssociations),
+              c(C.SkippedAssociations) + c(C.InputMentionInstitutions)
+            )
+          ))
 
-  private def noBlocks(c: Counters): Long = C.NoBlockNames.map(c).sum
+  private def noBlocks(c: Counters, label: CandidateLabel): Long =
+    C.noBlockNames(label).map(c).sum
 
-  def level(level: Int, c: Counters, f: Map[String, Long]): Vector[Check] = {
-    val keys = BlockingFamily.values.map(fam => c(C.keys(fam))).sum
+  /** The J05-Li checks of a label. Every sum iterates the label's own family list (BK2 section 8):
+    * under `blocking-key-v1` the checks, names and values are those of Phase 4E.
+    */
+  def level(
+      level: Int,
+      c: Counters,
+      f: Map[String, Long],
+      label: CandidateLabel = CandidateLabel.V1
+  ): Vector[Check] = {
+    val keys = label.families.map(fam => c(C.keys(fam))).sum
     val dispositions = BlockDisposition.values.map(d => c(C.blocks(d))).sum
     val p = s"J05-L$level "
     val base = Vector(
@@ -331,7 +371,7 @@ object CandidateInvariants {
       Check(p + "Σ KEYS = Σ block members", f("level.members"), keys),
       Check(
         p + "coverage lines = memberships + no-block lines",
-        keys + noBlocks(c),
+        keys + noBlocks(c, label),
         f("level.coverage")
       ),
       Check(p + "blocks lines = Σ BLOCKS_<DISPOSITION>", dispositions, f("level.blocks")),
@@ -350,16 +390,25 @@ object CandidateInvariants {
       ),
       Check(
         p + "MISSING_KEY = Σ NOBLOCK_NO_KEY",
-        BlockingFamily.values.map(fam => c(C.noBlock(NoBlockOutcome.NoKey, fam))).sum,
+        label.families.map(fam => c(C.noBlock(NoBlockOutcome.NoKey, fam))).sum,
         c(C.MissingKey)
       ),
-      Check(
-        p + "no TOO_MANY_KEYS at W1, W2 or W3 (21 finding 4)",
-        0L,
-        Vector(BlockingFamily.W1, BlockingFamily.W2, BlockingFamily.W3)
-          .map(fam => c(C.noBlock(NoBlockOutcome.TooManyKeys, fam)))
-          .sum
-      ),
+      if (!label.isV2)
+        Check(
+          p + "no TOO_MANY_KEYS at W1, W2 or W3 (21 finding 4)",
+          0L,
+          Vector(BlockingFamily.W1, BlockingFamily.W2, BlockingFamily.W3)
+            .map(fam => c(C.noBlock(NoBlockOutcome.TooManyKeys, fam)))
+            .sum
+        )
+      else
+        Check(
+          p + "no TOO_MANY_KEYS at W1, W2, W3 or WV (21 finding 4, BK2 section 5.5)",
+          0L,
+          Vector(BlockingFamily.W1, BlockingFamily.W2, BlockingFamily.W3, BlockingFamily.WV)
+            .map(fam => c(C.noBlock(NoBlockOutcome.TooManyKeys, fam)))
+            .sum
+        ),
       Check(p + "SCHEMA_FAILURE = 0", 0L, c(C.SchemaFailure)),
       Check(p + "EMITTED_PAIR = 0", 0L, c(C.EmittedPair))
     )
@@ -367,9 +416,9 @@ object CandidateInvariants {
       base ++ Vector(
         Check(
           p + "PARENTS_WITH_KEYS + Σ NOBLOCK = Σ sides × families of their kind",
-          f("sides.work") * BlockingFamily.forKind(SourceSubjectKind.Work).size +
-            f("sides.mention") * BlockingFamily.forKind(SourceSubjectKind.Mention).size,
-          c(C.ParentsWithKeys) + noBlocks(c)
+          f("sides.work") * label.familiesOf(SourceSubjectKind.Work).size +
+            f("sides.mention") * label.familiesOf(SourceSubjectKind.Mention).size,
+          c(C.ParentsWithKeys) + noBlocks(c, label)
         ),
         Check(p + "PARENT_MEMBERSHIPS_IN = 0", 0L, c(C.ParentMembershipsIn))
       )
@@ -383,12 +432,12 @@ object CandidateInvariants {
         Check(
           p + "PARENT_MEMBERSHIPS_IN = PARENTS_WITH_KEYS + Σ NOBLOCK",
           c(C.ParentMembershipsIn),
-          c(C.ParentsWithKeys) + noBlocks(c)
+          c(C.ParentsWithKeys) + noBlocks(c, label)
         ),
         Check(
           p + "no NO_KEY above level 0",
           0L,
-          BlockingFamily.values.map(fam => c(C.noBlock(NoBlockOutcome.NoKey, fam))).sum
+          label.families.map(fam => c(C.noBlock(NoBlockOutcome.NoKey, fam))).sum
         )
       )
   }
@@ -487,6 +536,13 @@ object CandidatePipeline {
   val CommittedState: String = DblpPipeline.CommittedState
   val RevokedState: String = DblpPipeline.RevokedState
   val RevocationFailedState: String = DblpPipeline.RevocationFailedState
+
+  /** The feature label an outcome records: the run label's pair, or None, written as null, when no
+    * label was bound because the run was refused for an unsupported one. A run never records a
+    * feature label it did not bind (consult 5A-ER-C4 NIT 5).
+    */
+  private[hadoop] def recordedFeatureLabel(label: CandidateLabel): Option[String] =
+    Option(label).map(_.features)
 
   /** Refusal codes of a candidate run. Each is decided before any write. */
   object Refusal {
@@ -636,6 +692,9 @@ object CandidatePipeline {
     private var scanned = Vector.empty[Scanned]
     private var observedDblpPolicy: Option[String] = None
 
+    // The run's blocking label (H1), set by `checkParameters` before anything else reads it.
+    private var label: CandidateLabel = null
+
     // The policy label of each role: the DBLP label the pre-scan observed (4F `22` §4).
     private def policyOf(role: CandidateRole): String =
       role match {
@@ -643,10 +702,11 @@ object CandidatePipeline {
           observedDblpPolicy.getOrElse(
             throw new IllegalStateException("no DBLP label was observed")
           )
-        // The candidate pin stays at openalex-slice-v1 (4C-HE-1): candidate-features-v1 §17 assumes
-        // an OpenAlex venueId of None, so an identifier run that recorded openalex-slice-v2 is
-        // REFUSED UPSTREAM_SET_INCONSISTENT at binding, before any write.
-        case CandidateRole.SourceNormalize => OpenAlexWorkAssembly.CandidatePolicyVersion
+        // The OpenAlex pin is per blocking label (BK2 section 10, PC-23): blocking-key-v1 stays on
+        // openalex-slice-v1 (4C-HE-1) and blocking-key-v2 accepts openalex-slice-v2 only. An
+        // identifier run that recorded another label is REFUSED UPSTREAM_SET_INCONSISTENT at
+        // binding, before any write.
+        case CandidateRole.SourceNormalize => label.openAlexPin
         case CandidateRole.Identifier      => IdentifierJobNames.PolicyVersion
       }
     private var evidenceClass: Option[IdentifierEvidenceClass] = None
@@ -676,7 +736,15 @@ object CandidatePipeline {
 
     private def checkParameters(): Step[Unit] = {
       val bad = CandidateBounds.named(bounds).collectFirst { case (n, v) if v <= 0L => n }
-      if (!DblpPipeline.isSafeLabel(params.snapshot))
+      label = CandidateLabel.parse(params.blockingPolicyVersion).orNull
+      if (label == null)
+        Left(
+          refuse(
+            Refusal.InvalidParameter,
+            "the blocking label must be one of " + BlockingPolicy.supported.mkString(", ")
+          )
+        )
+      else if (!DblpPipeline.isSafeLabel(params.snapshot))
         Left(
           refuse(
             Refusal.InvalidParameter,
@@ -710,7 +778,7 @@ object CandidatePipeline {
           Left(
             refuse(
               Refusal.UnsupportedJvm,
-              "blocking-key-v1 is defined by Unicode 13.0, the data of JDK 17; this JVM is " +
+              label.blocking + " is defined by Unicode 13.0, the data of JDK 17; this JVM is " +
                 "java.specification.version " + jvm.specificationVersion + ". A later JVM needs a new label " +
                 "or an entity-resolution consult"
             )
@@ -917,7 +985,7 @@ object CandidatePipeline {
     private def prescan(fs: FileSystem): Step[Unit] = {
       val labels = new DblpLabelCollector
       val total = CandidateRole.values.toVector
-        .flatMap(r => CandidateUpstreams.upstreamInputs(r, bound.outputs(r)))
+        .flatMap(r => CandidateUpstreams.upstreamInputs(r, bound.outputs(r), None, label))
         .map(_.bytes)
         .sum
       if (total > bounds.maxInputBytes)
@@ -930,7 +998,7 @@ object CandidatePipeline {
       else {
         val raw = PublicationIo.raw(fs)
         scanned = CandidateRole.values.toVector.sortBy(_.wire).flatMap { role =>
-          CandidateUpstreams.consumed(role).flatMap { case (job, named) =>
+          CandidateUpstreams.consumed(role, label).flatMap { case (job, named) =>
             val output = bound.outputs(role)(job)
             named.flatMap { o =>
               output.completion.files.filter(_.path.startsWith(o.directory + "/")).map { file =>
@@ -1182,6 +1250,7 @@ object CandidatePipeline {
       conf.setLong(CandidateJobKeys.MaxLinkLineBytes, bounds.maxLinkLineBytes)
       conf.setLong(CandidateJobKeys.MaxPairsPerTask, bounds.maxPairsPerTask)
       conf.setInt(CandidateJobKeys.SideInputCount, 0)
+      conf.set(CandidateJobKeys.BlockingPolicyVersion, label.blocking)
       upstreams.foreach { u =>
         conf.set(CandidateJobKeys.runIdKey(u.role), u.runId.value)
         conf.set(CandidateJobKeys.snapshotKey(u.role), u.snapshot)
@@ -1235,11 +1304,41 @@ object CandidatePipeline {
             .map(_ -> classOf[AttachmentSubjectMapper]) ++
           scannedPaths(CandidateRole.Identifier, IdentifierOutputs.Conflicts).map(
             _ -> classOf[ConflictSubjectMapper]
-          )
+          ) ++
+          (if (!label.isV2) Vector.empty
+           else
+             scannedPaths(CandidateRole.SourceNormalize, SourceOutputs.Associations)
+               .map(_ -> classOf[AssociationSubjectMapper]))
       )
       j.setReducerClass(classOf[SubjectReducer])
+      if (label.isV2)
+        CandidateJobKeys.setVenueInputs(
+          j.getConfiguration,
+          venueInputs.map(s => (s.role, s.path.toString, s.sha256))
+        )
       LocalJobConfig.addNamedOutputs(j, CandidateSubjectOutputs.Summary)
       j
+    }
+
+    // `blocking-key-v2` only (H3): the J01 and J02 `venues` files, as J05s's side inputs.
+    private def venueInputs: Vector[Scanned] =
+      scanned.filter(s =>
+        (s.role == CandidateRole.DblpExtract && s.output == ExtractOutputs.Venues) ||
+          (s.role == CandidateRole.SourceNormalize && s.output == SourceOutputs.Venues)
+      )
+
+    // Before J05s under `blocking-key-v2`: every reducer holds the venue names of both upstreams,
+    // so their files are bounded by maxSideInputBytes (BOUND_EXCEEDED MAX_SIDE_INPUT_BYTES).
+    private def venueBounds(): Step[Unit] = {
+      val bytes = venueInputs.map(_.bytes).sum
+      if (bytes > bounds.maxSideInputBytes)
+        Left(
+          exceeded(
+            CandidateBoundKind.SideInputBytes,
+            s"the venue files J05s holds have $bytes bytes, above maxSideInputBytes ${bounds.maxSideInputBytes}"
+          )
+        )
+      else Right(())
     }
 
     private def levelJob(
@@ -1392,7 +1491,7 @@ object CandidatePipeline {
         overflow: => InputDigest
     ): Step[PublishedOutput] = {
       val output = PublicationLayout.outputOf(hadoopRunDir, job)
-      val inputs = CandidateUpstreams.jobInputs(job, bound.outputs, published, overflow)
+      val inputs = CandidateUpstreams.jobInputs(job, bound.outputs, published, overflow, label)
       PublicationWriter.writeJobCompletion(fs, output, job, params.runId, params.snapshot, inputs)
       PublicationGate
         .openJob(fs, output, job, params.runId, params.snapshot)
@@ -1465,10 +1564,14 @@ object CandidatePipeline {
         val stream = new CandidateBinding.StreamCheck
         PublicationIo.forEachLine(PublicationIo.raw(fs), p) { line =>
           if (problem.isEmpty)
-            scholarchain.domain.CandidateSide.read(line) match {
+            scholarchain.domain.CandidateSides.read(line) match {
               case Left(errors) =>
                 problem = Some("a side does not decode: " + CandidateTask.first(errors))
-              case Right(side) => problem = stream.add(side)
+              case Right(side) =>
+                problem = CandidateTask
+                  .labelProblem(side, label)
+                  .map("a side " + _)
+                  .orElse(stream.add(side))
             }
         }
         if (problem.isEmpty) problem = stream.finish()
@@ -1491,6 +1594,12 @@ object CandidatePipeline {
         fs: FileSystem,
         attach: (PublishedOutput, JobReport)
     ): Step[(PublishedOutput, JobReport)] =
+      venueBounds().flatMap(_ => stageSubjects(fs, attach))
+
+    private def stageSubjects(
+        fs: FileSystem,
+        attach: (PublishedOutput, JobReport)
+    ): Step[(PublishedOutput, JobReport)] =
       stage(
         fs,
         CandidateJobNames.Subjects,
@@ -1502,6 +1611,10 @@ object CandidatePipeline {
               CandidateInvariants.subjects(
                 counters(r),
                 identifierFacts ++ Map(
+                  "source.associations" -> linesOf(
+                    CandidateRole.SourceNormalize,
+                    SourceOutputs.Associations
+                  ),
                   "attach.accepted" -> attach._2.counter(CandidateCounters.Accepted),
                   "attach.skippedS" -> attach._2.counter(CandidateCounters.SkippedConflictsS),
                   "dblp.works" -> linesOf(CandidateRole.DblpExtract, ExtractOutputs.Works),
@@ -1516,7 +1629,8 @@ object CandidatePipeline {
                     CandidateJobNames.Subjects,
                     CandidateSubjectOutputs.Subjects
                   )
-                )
+                ),
+                label
               )
             )
             _ <- checkBindingStream(fs)
@@ -1582,7 +1696,8 @@ object CandidatePipeline {
                   "level.oversizeKeys" -> lines(fs, job, CandidateBlockOutputs.OversizeKeys),
                   "below.rekeyedMembers" -> (if (level == 0) 0L
                                              else levelStats(level - 1).rekeyedMembers)
-                )
+                ),
+                label
               )
             )
           }
@@ -1812,8 +1927,8 @@ object CandidatePipeline {
         CandidateJobNames.All.map(j => j -> published(j).completionSha256),
         bound.records(policyOf),
         recorded.get,
-        BlockingPolicy.Version,
-        CandidateFeatures.Version,
+        label.blocking,
+        label.features,
         total(CandidateBlockOutputs.Blocks, CandidateJobNames.Levels),
         total(CandidateBlockOutputs.Coverage, CandidateJobNames.Levels),
         lines(fs, CandidateJobNames.Cap, CandidateJoinOutputs.Candidates),
@@ -1951,19 +2066,19 @@ object CandidatePipeline {
               "component" -> Enc.str(Component.Hadoop.wire)
             ),
             "parameters" -> parameters,
-            "blockingPolicyVersion" -> Enc.str(BlockingPolicy.Version),
-            "featureSetVersion" -> Enc.str(CandidateFeatures.Version),
+            "blockingPolicyVersion" -> Enc.str(label.blocking),
+            "featureSetVersion" -> Enc.str(label.features),
             "policyBindings" -> Enc.obj(
-              "blocking" -> Enc.array(BlockingPolicy.binding) { case (k, v) =>
+              "blocking" -> Enc.array(label.blockingBinding) { case (k, v) =>
                 Enc.obj(k -> Enc.str(v))
               },
-              "features" -> Enc.array(CandidateFeatures.binding) { case (k, v) =>
+              "features" -> Enc.array(label.featureBinding) { case (k, v) =>
                 Enc.obj(k -> Enc.str(v))
               }
             ),
             "recordSchemas" -> Enc.array(CandidateContracts.schemaVersions)(Enc.str),
             "internalSchemas" -> Enc.array(
-              CandidateContracts.internalSchemaVersions ++ Vector(
+              label.internalSideSchemas ++ Vector(
                 IdentifierAttachmentCodec.SchemaVersion,
                 OversizeKeyCodec.SchemaVersion,
                 BlockInputCodec.SchemaVersion,
@@ -2033,8 +2148,10 @@ object CandidatePipeline {
         "peakWorkDirBytes" -> Enc.long(peak),
         "maxWorkDirBytes" -> Enc.long(bounds.maxWorkDirBytes),
         "overshootBytes" -> Enc.long(Math.max(0L, peak - bounds.maxWorkDirBytes)),
-        "blockingPolicyVersion" -> Enc.str(BlockingPolicy.Version),
-        "featureSetVersion" -> Enc.str(CandidateFeatures.Version),
+        "blockingPolicyVersion" -> Enc.str(
+          Option(label).fold(params.blockingPolicyVersion)(_.blocking)
+        ),
+        "featureSetVersion" -> Enc.optional(CandidatePipeline.recordedFeatureLabel(label))(Enc.str),
         "recorded" -> Enc.optional(recorded)(CandidateRecorded.toWire),
         "largestBlockPerLevel" -> Enc.array(levelStats)(s => Enc.long(s.largest)),
         "maxCandidateLineBytes" -> Enc.long(maxCandidateLine),

@@ -1,0 +1,1032 @@
+diff -ruN a/modules/hadoop/JOBS.md b/modules/hadoop/JOBS.md
+--- a/modules/hadoop/JOBS.md	2026-11-08 11:16:05.000000000 -0600
++++ b/modules/hadoop/JOBS.md	2026-11-08 12:03:54.000000000 -0600
+@@ -1371,7 +1371,7 @@
+ 
+ Work order `docs/agent-runs/phase-05/phase-5a/40-hadoop-blocking-key-v2-order.txt`, items H1 to H7 of `modules/entity-resolution/policy/blocking-key-v2.md` §16 (BK2), with `candidate-features-v2.md` (CF2). Both policies are **DRAFTS pending human acceptance** (SHA-256 `e4a7a63e…929a` and `910ecd01…3606`): until they are accepted, no `blocking-key-v2` run is accepted evidence. Keys, features and the side codecs come from `modules/core` (`BlockingPolicy`, `CandidateFeatures`, `CandidateSides`, consumed from the `core` build only, never `core212`); this module changes no key or feature semantics. **Candidate generation only; not identity, not a match.** A shared `WV` or `RA` key, `venue.nameEqual = 1` or `affiliation.institutionInter > 0` is never identity evidence, and venue or affiliation disagreement or absence is never negative evidence (BK2 §13).
+ 
+-**H1, the label parameter.** `CandidateRunParams.blockingPolicyVersion` (runner flag `--blocking-policy`) is `blocking-key-v1` by default, so every committed reproduction command keeps its meaning, or `blocking-key-v2`. Anything else (another label, surrounding space, another case, empty, null) is REFUSED `INVALID_PARAMETER` before any write. `CandidateLabel` (`CandidateLabels.scala`) derives everything else from the one label: the feature label of its pair (`candidate-features-v1` or `-v2`), the OpenAlex pin, the side codec, and the families per kind from core `BlockingFamily.forKind(label, kind)`, whose None is a refusal and never "no families". The label reaches tasks as the job key `scholarchain.candidate.blocking.policy.version`; every mapper and reducer reads it from there. The label pair is recorded in the manifest (with `policyBindings` from `BlockingPolicy.bindingFor` and `CandidateFeatures.bindingFor`, and the side schema of the label in `internalSchemas`), the outcome and `candidate-run-completion-v1`. The strict completion reading now requires the two labels to be one allowed pair (`CandidateFeatures.isLabelPair`), never a mixed pair, and every upstream's policy to be one its role accepts under that blocking label.
++**H1, the label parameter.** `CandidateRunParams.blockingPolicyVersion` (runner flag `--blocking-policy`) is `blocking-key-v1` by default, so every committed reproduction command keeps its meaning, or `blocking-key-v2`. Anything else (another label, surrounding space, another case, empty, null) is REFUSED `INVALID_PARAMETER` before any write. `CandidateLabel` (`CandidateLabels.scala`) derives everything else from the one label: the feature label of its pair (`candidate-features-v1` or `-v2`), the OpenAlex pin (`openalex-slice-v1` for `blocking-key-v1`, explicitly; otherwise the `openalex-slice` entry of `BlockingPolicy.bindingFor`, and a label whose binding lacks it is refused), the side codec, and the families per kind from core `BlockingFamily.forKind(label, kind)`, whose None is a refusal and never "no families". The label reaches tasks as the job key `scholarchain.candidate.blocking.policy.version`; every mapper and reducer reads it from there. The label pair is recorded in the manifest (with `policyBindings` from `BlockingPolicy.bindingFor` and `CandidateFeatures.bindingFor`, and the side schema of the label in `internalSchemas`), the outcome and `candidate-run-completion-v1`; an outcome never records a feature label the run did not bind (`featureSetVersion` is null when no label was bound). The strict completion reading now requires the two labels to be one allowed pair (`CandidateFeatures.isLabelPair`), never a mixed pair, and every upstream's policy to be one its role accepts under that blocking label.
+ 
+ **H2, the per-label OpenAlex pin (BK2 §10, PC-23).** `blocking-key-v1` accepts `openalex-slice-v1` only, unchanged; `blocking-key-v2` accepts `openalex-slice-v2` only (`BlockingPolicy.bindingFor`, key `openalex-slice`). Any other combination is REFUSED `UPSTREAM_SET_INCONSISTENT` before any write, by the existing binding check of the identifier run's recorded upstream labels. `CandidateOpenAlexPinSpec` keeps its v1 cases and adds: a v2 chain on `openalex-slice-v2` succeeds; a v2 run on an `openalex-slice-v1` chain is refused with nothing written; a v1 run on an `openalex-slice-v2` chain is still refused.
+ 
+@@ -1387,13 +1387,15 @@
+ | Counters, v2 only | `INPUT_ASSOCIATIONS` (lines read, also in `INPUT`), `SKIPPED_ASSOCIATIONS`, `INPUT_MENTION_INSTITUTIONS`, `UNKEYED_INSTITUTIONS`, `WORK_SIDES_WITH_VENUE_NAME`, `MENTION_SIDES_WITH_INSTITUTIONS`. Catalog 22 (v1 stays 16) |
+ | Driver invariants, v2 only | `INPUT = works + attached + identifier conflicts + associations`; `INPUT_ASSOCIATIONS` = the pre-scanned J02 `associations` lines; `INPUT_ASSOCIATIONS = SKIPPED_ASSOCIATIONS + INPUT_MENTION_INSTITUTIONS`. Every v1 check is unchanged |
+ 
+-**Every side read is label-directed.** J05-Li, J06a, J06b, the binding stream and the in-run merges read sides through `CandidateSides.read` / `decode` (the codec its schema version names) and require the run's label pair (`UNSUPPORTED_UPSTREAM_POLICY` in a task, a refusal in a gate). A wire family name (oversize keys, block-input, fragments, block keys) resolves through `BlockingFamily.AllLabels` and must then be a family of the run's label; resolving a name is not acceptance (BK2 §8).
++**Every side read is label-directed.** Every reader of a side decodes it through `CandidateSides.read` / `decode` (the codec its schema version names) and requires the run's label pair (`CandidateTask.labelProblem`). In a task (J05-Li `BlockKeyMapper` and `BlockKeyReducer`; J06a `PairMapper` on `block-input` sides and `PairReducer` on fragment sides; J06b `CapSubjectMapper`) a side that does not decode is INTEGRITY `UPSTREAM_DECODE_FAILED` and a side of another pair is INTEGRITY `UNSUPPORTED_UPSTREAM_POLICY`; in the driver's J05s binding check either is INTEGRITY `SIDE_BINDING_MISMATCH`. A wire family name resolves through `BlockingFamily.AllLabels` and must then be a family of the run's label, or the task fails INTEGRITY: `SIDE_INPUT_CHANGED` for an oversize key, `KEY_RULE_VIOLATED` for a block key, `SCHEMA_FAILURE` for a `block-input` line or a fragment. Resolving a name is not acceptance (BK2 §8).
++
++**The in-run check holds every record it streams to the completion's labels (5A-HE-2).** `CandidateGate.openCandidateInRun` refuses COMPLETION_MISMATCH unless: in the J05s binding stream, every side carries the run's label pair; in each level merge (`mergeLevel`), every block and every coverage line, membership and no-block, carries the completion's `blockingPolicyVersion`, every `block-input` line names a family of the run's label (`CandidateLabel.has`), and each of its sides carries the run's label pair; in the J06b merge (`mergeCap`), every candidate and every overflow record carries the completion's `blockingPolicyVersion` and `featureSetVersion`. A link carries no label field; its `family` and `level` stay unchecked (R-14). `openCandidate` does not repeat these merges: it binds the published bytes to the content the in-run check verified. `CandidateInRunLabelSpec` changes one label in a committed run of each label, rechains the hashes and expects the refusal.
+ 
+ **H4, label-scoped iteration and counters (BK2 §8).** Key evaluation in `BlockKeyMapper` iterates the run label's families of the side's kind; `WV` is a single-key family at every level for the TOO_MANY_KEYS and KEY_TOO_LONG in-run invariant. Blocks, coverage, provenance, `cbk1` and overflow records carry the run's label. The J05-Li catalog is `levelCatalog(label)`: 46 names under v1, exactly as before in names and order, and 54 under v2 (9 + `KEYS_<F>` × 9 with `KEYS_WV` and `KEYS_RA` + 29 `NOBLOCK_*` + 4 + 3). The J05-Li invariants (Σ `KEYS`, Σ `NOBLOCK`, `MISSING_KEY`, the level-0 invariant `PARENTS_WITH_KEYS + Σ NOBLOCK = works × |WORK families| + mentions × |MENTION families|`, i.e. × 4 and × 3 under v1 and × 5 and × 4 under v2, and "no NO_KEY above level 0") iterate the label's list; under v2 the no-TOO_MANY_KEYS check also covers `WV`. The J06a fragment bound adds `maxKeysPerSubject` (RA) and 1 (WV) under v2 only. `CandidateCounterBudgetSpec` measures both labels on a broad run.
+ 
+ **Not identity; RA's structural zero.** Under P1 every pair has one DBLP member, and every DBLP mention has an empty `IA`, so an `RA` block holds OpenAlex mentions only, forms within-source pairs (counted, never emitted) and no candidate: real cross-source `RA` pair yield is 0 by construction (BK2 §11). Whether a DBLP booktitle and an OpenAlex display name share a `VS` is data-dependent; abbreviations against full names often do not, and that is a recall limit, never negative evidence.
+ 
+-**Tests.** `CandidateBlockingV2Spec` (labels, the default, refusals, the strict completion pairs, J05s inputs and sides, WV and RA blocks, the WV-only added pair, catalogs, the fragment bound, v2 determinism, the venue and institution joins), `CandidateBlockingV2SeamSpec` (SIDE_INPUT_CHANGED, VENUE_JOIN_FAILED, UPSTREAM_SOURCE_MISMATCH, ASSOCIATION_NOT_IN_RECORD, DBLP_INSTITUTION_PRESENT, v1 with venue inputs), `CandidateOpenAlexPinSpec`, `CandidateCounterBudgetSpec`. All SYNTHETIC.
++**Tests.** `CandidateBlockingV2Spec` (labels, the default, refusals, the strict completion pairs, J05s inputs and sides, WV and RA blocks, the WV-only added pair, catalogs, the fragment bound, v2 determinism, the venue and institution joins), `CandidateBlockingV2SeamSpec` (SIDE_INPUT_CHANGED, VENUE_JOIN_FAILED, UPSTREAM_SOURCE_MISMATCH, ASSOCIATION_NOT_IN_RECORD, DBLP_INSTITUTION_PRESENT, v1 with venue inputs; since 5A-HE-2 also `AssociationSubjectMapper` refusing under v1, a venue of another run (UPSTREAM_SOURCE_MISMATCH) or label (UNSUPPORTED_UPSTREAM_POLICY) at reducer setup, two distinct names for one `venueId` through the reducer, and an association of a record with no work line), `CandidateInRunLabelSpec` (5A-HE-2: the in-run label checks, for a run of each label), `CandidateOpenAlexPinSpec`, `CandidateCounterBudgetSpec`. All SYNTHETIC.
+ 
+ **Running a v2 chain locally.** J02 under `openalex-slice-v2` (`LocalSourceRunner --openalex-policy openalex-slice-v2`, the J02 default), an identifier run over it and a DBLP run, then `LocalCandidateRunner … --blocking-policy blocking-key-v2`. Frozen v1 evidence is reproduced with `--openalex-policy openalex-slice-v1` for J02 and no `--blocking-policy` flag (or `--blocking-policy blocking-key-v1`).
+ 
+diff -ruN a/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidateLabels.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidateLabels.scala
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidateLabels.scala	2026-11-08 10:58:19.000000000 -0600
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidateLabels.scala	2026-11-08 11:55:43.000000000 -0600
+@@ -79,25 +79,31 @@
+ 
+   /** The label `blocking`, or None when core does not support it: an unknown label, a label with
+     * leading or trailing space, another case, empty or null. None is a refusal, never "no
+-    * families".
++    * families". A label with no OpenAlex pin ([[openAlexPinOf]] None) is refused too.
+     */
+   def parse(blocking: String): Option[CandidateLabel] =
+     for {
+       _ <- Option(blocking).filter(BlockingPolicy.supported.contains)
+       features <- CandidateFeatures.labelPairs.collectFirst { case (b, f) if b == blocking => f }
+       binding <- BlockingPolicy.bindingFor(blocking)
++      pin <- openAlexPinOf(blocking, binding)
+       mention <- BlockingFamily.forKind(blocking, SourceSubjectKind.Mention)
+       work <- BlockingFamily.forKind(blocking, SourceSubjectKind.Work)
+       if mention.nonEmpty && work.nonEmpty
+-    } yield CandidateLabel(
+-      blocking,
+-      features,
+-      binding
+-        .collectFirst { case ("openalex-slice", pin) => pin }
+-        .getOrElse(OpenAlexWorkAssembly.CandidatePolicyVersion),
+-      mention,
+-      work
+-    )
++    } yield CandidateLabel(blocking, features, pin, mention, work)
++
++  /** The one OpenAlex upstream label a blocking label accepts (BK2 section 10, PC-23):
++    * `blocking-key-v1` maps explicitly to `openalex-slice-v1` (4C-HE-1; its binding has no
++    * `openalex-slice` entry), and any other label to the `openalex-slice` entry of its binding.
++    * None, a refusal, for any other label whose binding lacks that entry: a future label never
++    * falls back to `openalex-slice-v1` (consult 5A-ER-C4 NIT 6).
++    */
++  private[hadoop] def openAlexPinOf(
++      blocking: String,
++      binding: Vector[(String, String)]
++  ): Option[String] =
++    if (blocking == BlockingPolicy.Version) Some(OpenAlexWorkAssembly.CandidatePolicyVersion)
++    else binding.collectFirst { case ("openalex-slice", pin) => pin }
+ 
+   /** The label a task of this run reads from its job configuration. A missing or unsupported label
+     * is an IllegalStateException: the driver refuses such a run before any job exists, so a task
+diff -ruN a/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidatePipeline.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidatePipeline.scala
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidatePipeline.scala	2026-11-08 11:10:03.000000000 -0600
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidatePipeline.scala	2026-11-08 12:00:16.000000000 -0600
+@@ -14,7 +14,7 @@
+ import org.apache.hadoop.mapreduce.lib.input.MultipleInputs
+ import org.apache.hadoop.mapreduce.lib.output.FileOutputFormat
+ 
+-import scholarchain.blocking.{BlockingFamily, BlockingPolicy, BlockingText, CandidateFeatures}
++import scholarchain.blocking.{BlockingFamily, BlockingPolicy, BlockingText}
+ import scholarchain.config.{Component, ConfigLoader, HadoopConfig}
+ import scholarchain.domain.{
+   BlockDisposition,
+@@ -537,6 +537,13 @@
+   val RevokedState: String = DblpPipeline.RevokedState
+   val RevocationFailedState: String = DblpPipeline.RevocationFailedState
+ 
++  /** The feature label an outcome records: the run label's pair, or None, written as null, when no
++    * label was bound because the run was refused for an unsupported one. A run never records a
++    * feature label it did not bind (consult 5A-ER-C4 NIT 5).
++    */
++  private[hadoop] def recordedFeatureLabel(label: CandidateLabel): Option[String] =
++    Option(label).map(_.features)
++
+   /** Refusal codes of a candidate run. Each is decided before any write. */
+   object Refusal {
+     val InvalidParameter = "INVALID_PARAMETER"
+@@ -2144,7 +2151,7 @@
+         "blockingPolicyVersion" -> Enc.str(
+           Option(label).fold(params.blockingPolicyVersion)(_.blocking)
+         ),
+-        "featureSetVersion" -> Enc.str(Option(label).fold(CandidateFeatures.Version)(_.features)),
++        "featureSetVersion" -> Enc.optional(CandidatePipeline.recordedFeatureLabel(label))(Enc.str),
+         "recorded" -> Enc.optional(recorded)(CandidateRecorded.toWire),
+         "largestBlockPerLevel" -> Enc.array(levelStats)(s => Enc.long(s.largest)),
+         "maxCandidateLineBytes" -> Enc.long(maxCandidateLine),
+diff -ruN a/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidatePublication.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidatePublication.scala
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidatePublication.scala	2026-11-08 11:10:03.000000000 -0600
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidatePublication.scala	2026-11-08 12:03:39.000000000 -0600
+@@ -954,13 +954,40 @@
+     try { body; Right(()) }
+     catch { case m: MergeFailure => refuse(PublicationRefusal.CompletionMismatch, m.getMessage) }
+ 
++  /** Fails unless a record carries the completion's labels (5A-HE-2): its blocking label, and its
++    * feature label when the record has one.
++    */
++  private def requireLabels(
++      what: => String,
++      blocking: String,
++      features: Option[String],
++      completion: CandidateRunCompletion
++  ): Unit =
++    if (
++      blocking != completion.blockingPolicyVersion ||
++      features.exists(_ != completion.featureSetVersion)
++    )
++      fail(
++        what + " carries the labels (" + (blocking +: features.toVector).mkString(", ") +
++          "), and the run is (" + completion.blockingPolicyVersion + ", " +
++          completion.featureSetVersion + ")"
++      )
++
+   /** The A-5 level merge of one part: every block's membership lines precede it in `coverage`,
+     * their count equals `memberCount` and their streamed digest equals `memberDigest`; the
+     * `block-input` lines are exactly that part's EXPANDED mixed-source blocks, in order, with the
+     * block's members; what follows the last block in `coverage` is no-block lines only. O(1) state
+-    * per part beyond one block.
++    * per part beyond one block. Every block and coverage line carries the completion's blocking
++    * label; every `block-input` line names a family of the run's label, and each of its sides
++    * carries the run's label pair (5A-HE-2).
+     */
+-  private def mergeLevel(fs: FileSystem, output: PublishedOutput, level: Int): Unit = {
++  private def mergeLevel(
++      fs: FileSystem,
++      output: PublishedOutput,
++      level: Int,
++      completion: CandidateRunCompletion,
++      label: CandidateLabel
++  ): Unit = {
+     val blocks = parts(output, CandidateBlockOutputs.Blocks)
+     val coverage = parts(output, CandidateBlockOutputs.Coverage)
+     val input = parts(output, CandidateBlockOutputs.BlockInput)
+@@ -973,6 +1000,12 @@
+           val block = CandidateBlock
+             .read(b.next())
+             .fold(e => fail("a block does not decode: " + CandidateTask.first(e)), identity)
++          requireLabels(
++            "block " + block.blockId.value,
++            block.blockingPolicyVersion,
++            None,
++            completion
++          )
+           if (block.level != level) fail("a block of level " + block.level + " in level " + level)
+           val digest = CandidateDigest.blockMembersBuilder()
+           var n = 0L
+@@ -985,6 +1018,12 @@
+                 e => fail("a coverage line does not decode: " + CandidateTask.first(e)),
+                 identity
+               )
++            requireLabels(
++              "a coverage line of " + line.subjectId,
++              line.blockingPolicyVersion,
++              None,
++              completion
++            )
+             if (!line.blockId.contains(block.blockId) || line.outcome != block.disposition)
+               fail("a coverage line before block " + block.blockId.value + " is not its membership")
+             if (!block.oversize) {
+@@ -1010,9 +1049,18 @@
+           if (mixed) {
+             if (!i.hasNext) fail("block " + block.blockId.value + " has no block-input line")
+             val in = BlockInputCodec.parse(i.next()).getOrElse(fail("a block-input line"))
+-            val ids = (in.dblp ++ in.openAlex).map(v =>
+-              CandidateSides.decode(v).fold(e => fail(CandidateTask.first(e)), _.subjectId)
+-            )
++            if (!label.has(in.family))
++              fail(
++                "the block-input line of " + in.blockId + " names " + in.family.wire +
++                  ", which is not a family of " + label.blocking
++              )
++            val ids = (in.dblp ++ in.openAlex).map { v =>
++              val side = CandidateSides.decode(v).fold(e => fail(CandidateTask.first(e)), identity)
++              CandidateTask
++                .labelProblem(side, label)
++                .foreach(p => fail("a block-input side of " + in.blockId + " " + p))
++              side.subjectId
++            }
+             if (
+               in.blockId != block.blockId.value || ids.sorted(
+                 scholarchain.domain.UnsignedUtf8.ordering
+@@ -1025,6 +1073,12 @@
+           val line = CandidateCoverage
+             .read(c.next())
+             .fold(e => fail("a coverage line does not decode: " + CandidateTask.first(e)), identity)
++          requireLabels(
++            "a coverage line of " + line.subjectId,
++            line.blockingPolicyVersion,
++            None,
++            completion
++          )
+           if (!line.outcome.isInstanceOf[NoBlockOutcome] || line.level != level)
+             fail("a membership line follows the last block of its part")
+         }
+@@ -1035,9 +1089,15 @@
+ 
+   /** The A-1 J06b merge of one part: every link names the pointer-form candidate before it, every
+     * pointer-form candidate has exactly `blockCount` links, and their digest equals `blockDigest`;
+-    * an inline candidate has no link. Overflow records decode.
++    * an inline candidate has no link. Overflow records decode. Every candidate and overflow record
++    * carries the completion's label pair (5A-HE-2).
+     */
+-  private def mergeCap(fs: FileSystem, output: PublishedOutput, maxInline: Int): Unit = {
++  private def mergeCap(
++      fs: FileSystem,
++      output: PublishedOutput,
++      maxInline: Int,
++      completion: CandidateRunCompletion
++  ): Unit = {
+     val candidates = parts(output, CandidateJoinOutputs.Candidates)
+     val links = parts(output, CandidateJoinOutputs.Links)
+     (candidates.keySet ++ links.keySet).toVector.sorted.foreach { part =>
+@@ -1047,6 +1107,12 @@
+         while (c.hasNext) {
+           val candidate =
+             MatchCandidate.read(c.next()).fold(e => fail(CandidateTask.first(e)), identity)
++          requireLabels(
++            "candidate " + candidate.candidateId.value,
++            candidate.blockingPolicyVersion,
++            Some(candidate.featureSetVersion),
++            completion
++          )
+           val form = MatchCandidate.formProblems(candidate, maxInline)
+           if (form.nonEmpty)
+             fail("candidate " + candidate.candidateId.value + ": " + CandidateTask.first(form))
+@@ -1071,9 +1137,15 @@
+       } finally { c.close(); l.close() }
+     }
+     output.paths(CandidateJoinOutputs.Overflow).foreach { p =>
+-      forEachLine(fs, p)(line =>
+-        CandidateOverflow.read(line).fold(e => fail(CandidateTask.first(e)), identity)
+-      )
++      forEachLine(fs, p) { line =>
++        val o = CandidateOverflow.read(line).fold(e => fail(CandidateTask.first(e)), identity)
++        requireLabels(
++          "the overflow record of " + o.subjectId,
++          o.blockingPolicyVersion,
++          Some(o.featureSetVersion),
++          completion
++        )
++      }
+     }
+   }
+ 
+@@ -1097,7 +1169,8 @@
+ 
+   /** The in-run candidate check, used only by the driver after its commit, before the outcome
+     * exists: every rule of [[baseRules]], plus the streaming merges of 14 A-5 and A-1 and the J05s
+-    * binding stream, each with O(1) state per part.
++    * binding stream, each with O(1) state per part. Every record the merges read is held to the
++    * completion's label pair (5A-HE-2).
+     */
+   private[hadoop] def openCandidateInRun(
+       fileSystem: FileSystem,
+@@ -1108,23 +1181,23 @@
+     baseRules(fileSystem, runDir, runId, snapshot).flatMap { published =>
+       guarded {
+         val fs = PublicationIo.raw(fileSystem)
++        val completion = published.completion
++        // The strict completion parse admits only a supported label pair, so this parse succeeds.
++        val label = CandidateLabel.parse(completion.blockingPolicyVersion).get
+         for {
+-          _ <- merged(
+-            mergeSubjects(
+-              fs,
+-              published.jobs(CandidateJobNames.Subjects),
+-              CandidateLabel.parse(published.completion.blockingPolicyVersion).get
+-            )
+-          )
++          _ <- merged(mergeSubjects(fs, published.jobs(CandidateJobNames.Subjects), label))
+           _ <- CandidateJobNames.Levels.zipWithIndex.foldLeft[Gate[Unit]](Right(())) {
+             case (earlier, (job, level)) =>
+-              earlier.flatMap(_ => merged(mergeLevel(fs, published.jobs(job), level)))
++              earlier.flatMap(_ =>
++                merged(mergeLevel(fs, published.jobs(job), level, completion, label))
++              )
+           }
+           _ <- merged(
+             mergeCap(
+               fs,
+               published.jobs(CandidateJobNames.Cap),
+-              published.completion.recorded.maxInlineBlockIds
++              completion.recorded.maxInlineBlockIds,
++              completion
+             )
+           )
+         } yield published
+diff -ruN a/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierObservations.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierObservations.scala
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierObservations.scala	2026-11-07 22:13:00.000000000 -0600
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/IdentifierObservations.scala	2026-11-08 11:55:59.000000000 -0600
+@@ -79,9 +79,11 @@
+   val CrossrefPolicy: String = CrossrefWorkAssembly.PolicyVersion
+   val OrcidPolicy: String = OrcidWorksAssembly.PolicyVersion
+ 
+-  /** The candidate run's pin (Phase 4E): DBLP policies, or `openalex-slice-v1` for
+-    * SOURCE_NORMALIZE. Since 4H the identifier run no longer reads it; it uses [[policiesFor]]. The
+-    * pin stays at `openalex-slice-v1` after the v2 label was added (4C-HE-1).
++  /** The Phase 4E candidate pin, which is the `blocking-key-v1` pin: DBLP policies, or
++    * `openalex-slice-v1` for SOURCE_NORMALIZE (4C-HE-1). Neither run reads it: since 4H the
++    * identifier run uses [[policiesFor]], and since 5A-HE-1 the candidate run takes its OpenAlex
++    * pin per blocking label from `CandidateLabel.openAlexPin` (`openalex-slice-v2` under
++    * `blocking-key-v2`, BK2 section 10), also through `CandidateUpstreams.acceptedPolicies`.
+     */
+   def acceptedPolicies(role: UpstreamRole): Set[String] =
+     role match {
+diff -ruN a/modules/hadoop/src/main/scala/scholarchain/hadoop/OpenAlexWorkAssembly.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/OpenAlexWorkAssembly.scala
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/OpenAlexWorkAssembly.scala	2026-11-07 22:13:00.000000000 -0600
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/OpenAlexWorkAssembly.scala	2026-11-08 12:00:16.000000000 -0600
+@@ -124,9 +124,10 @@
+   /** Every OpenAlex label J02 can produce and J03 accepts, oldest first. */
+   val PolicyVersions: Vector[String] = Vector(PolicyVersionV1, PolicyVersion)
+ 
+-  /** The one OpenAlex label the candidate run accepts. `candidate-features-v1` §17 assumes an
+-    * OpenAlex `venueId` of None, so the pin stays at v1 until an entity-resolution-engineer review
+-    * widens it.
++  /** The OpenAlex label a `blocking-key-v1` candidate run accepts: `candidate-features-v1` WORK
++    * catalog entry 17 (`venue.equal`) assumes an OpenAlex `venueId` of None, so the v1 pin stays at
++    * v1. A `blocking-key-v2` run accepts `openalex-slice-v2` only, the `openalex-slice` entry of
++    * `BlockingPolicy.bindingFor` (BK2 section 10, PC-23); see `CandidateLabel.openAlexPinOf`.
+     */
+   val CandidatePolicyVersion: String = PolicyVersionV1
+ 
+diff -ruN a/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateBlockingV2SeamSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateBlockingV2SeamSpec.scala
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateBlockingV2SeamSpec.scala	2026-11-08 11:13:48.000000000 -0600
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateBlockingV2SeamSpec.scala	2026-11-08 12:00:15.000000000 -0600
+@@ -1,11 +1,16 @@
+ package scholarchain.hadoop
+ 
++import java.nio.charset.StandardCharsets
++import java.nio.file.Files
++
++import org.apache.hadoop.conf.Configuration
+ import org.apache.hadoop.io.{LongWritable, Text}
+ import org.apache.hadoop.mapreduce.Job
++import org.apache.hadoop.mapreduce.lib.input.MultipleInputs
+ import org.scalatest.funsuite.AnyFunSuite
+ 
+ import scholarchain.blocking.BlockingPolicy
+-import scholarchain.domain.{SourceAssociation, SourceType}
++import scholarchain.domain.{IdHash, SourceAssociation, SourceAssociationKind, SourceType, Venue}
+ 
+ import CandidateTestSupport.*
+ 
+@@ -53,6 +58,32 @@
+   }
+ }
+ 
++/** SYNTHETIC fault (5A-HE-2): every institution association is keyed under the OpenAlex record W99,
++  * which has no published work.
++  */
++class OrphanRecordAssociationMapper extends AssociationSubjectMapper {
++  override protected def map(offset: LongWritable, line: Text, context: Ctx): Unit = {
++    val text = line.toString
++    val a = SourceAssociation.read(text).toOption.get
++    if (a.kind != SourceAssociationKind.MentionInstitution) super.map(offset, line, context)
++    else {
++      count(context, CandidateCounters.Input)
++      count(context, CandidateCounters.InputAssociations)
++      count(context, CandidateCounters.InputMentionInstitutions)
++      emit(
++        context,
++        CandidateKeys.Record,
++        text,
++        SourceType.OpenAlex.wire,
++        DblpTestSupport.snapshot,
++        "W99",
++        "3",
++        a.associationId.value
++      )
++    }
++  }
++}
++
+ object CandidateBlockingV2SeamSpec {
+ 
+   /** The mention ID of the first author of an OpenAlex work of the v2 fixture. */
+@@ -159,6 +190,115 @@
+     )
+   }
+ 
++  // ---- 5A-HE-2 (record 58 Finding 2): one seam case per rule, each failing without its rule ----
++
++  private def linesAt(conf: Configuration, path: String): Vector[String] = {
++    val p = new org.apache.hadoop.fs.Path(path)
++    val in = PublicationIo.raw(p.getFileSystem(conf)).open(p)
++    try
++      new String(in.readAllBytes(), StandardCharsets.UTF_8).split("\n").filter(_.nonEmpty).toVector
++    finally in.close()
++  }
++
++  /** Replaces the first non-empty SOURCE_NORMALIZE venues side input with an edited copy, listed
++    * with the copy's own SHA-256, so the reducer's re-hash passes and the next rule is reached.
++    */
++  private def venueFault(name: String)(edit: Vector[String] => Vector[String]): CandidateSeams =
++    onSubjects { j =>
++      val conf = j.getConfiguration
++      val dir = PipelineTestSupport.freshRoot(name)
++      Files.createDirectories(dir)
++      var done = false
++      CandidateJobKeys.setVenueInputs(
++        conf,
++        CandidateJobKeys.venueInputs(conf).map { case (role, path, sha) =>
++          val lines = linesAt(conf, path)
++          if (done || role != CandidateRole.SourceNormalize || lines.isEmpty) (role, path, sha)
++          else {
++            done = true
++            val edited = edit(lines)
++            assert(edited != lines, "the fault changes the venues")
++            val bytes = edited.map(_ + "\n").mkString.getBytes(StandardCharsets.UTF_8)
++            val file = dir.resolve("venues-part")
++            Files.write(file, bytes)
++            (role, file.toUri.toString, "sha256:" + IdHash.hex(IdHash.sha256(bytes)))
++          }
++        }
++      )
++      assert(done, "a non-empty SOURCE_NORMALIZE venues file")
++    }
++
++  test("AssociationSubjectMapper refuses to run under blocking-key-v1") {
++    val associations = PipelineTestSupport
++      .regularFiles(
++        v2Main.source.runDir
++          .resolve(SourceJobNames.Normalize)
++          .resolve(PublicationLayout.OutputDirName)
++          .resolve(SourceOutputs.Associations.directory)
++      )
++      .filter(p => p.getFileName.toString.startsWith("part-") && Files.size(p) > 0L)
++      .head
++    // Without the setup rule the mapper would read these lines of another OpenAlex run and fail
++    // UPSTREAM_SOURCE_MISMATCH.
++    val r = runCandidate(
++      "v1-seam-assoc-mapper",
++      main,
++      open,
++      seams = onSubjects(j =>
++        MultipleInputs.addInputPath(
++          j,
++          PipelineTestSupport.hadoopPath(associations),
++          classOf[PublishedLinesInputFormat],
++          classOf[AssociationSubjectMapper]
++        )
++      )
++    )
++    failedWith(r, CandidateIntegrityReason.UnsupportedUpstreamPolicy)
++  }
++
++  test("a venue of another run is FAILED UPSTREAM_SOURCE_MISMATCH at reducer setup") {
++    val own = "\"runId\":\"" + v2Main.source.runId.value + "\""
++    val other = "\"runId\":\"" + v2Main.dblp.runId.value + "\""
++    failedWith(
++      run("v2-seam-venue-run", venueFault("v2-seam-venue-run-file")(_.map(_.replace(own, other)))),
++      CandidateIntegrityReason.UpstreamSourceMismatch
++    )
++  }
++
++  test("a venue under another OpenAlex label is FAILED UNSUPPORTED_UPSTREAM_POLICY") {
++    val v2 = "\"policyVersion\":\"" + OpenAlexWorkAssembly.PolicyVersion + "\""
++    val v1 = "\"policyVersion\":\"" + OpenAlexWorkAssembly.PolicyVersionV1 + "\""
++    failedWith(
++      run(
++        "v2-seam-venue-policy",
++        venueFault("v2-seam-venue-policy-file")(_.map(_.replace(v2, v1)))
++      ),
++      CandidateIntegrityReason.UnsupportedUpstreamPolicy
++    )
++  }
++
++  test("a venueId with two distinct names is FAILED VENUE_JOIN_FAILED through the reducer") {
++    val r = run(
++      "v2-seam-venue-names",
++      venueFault("v2-seam-venue-names-file") { lines =>
++        val v = Venue.read(lines.head).toOption.get
++        lines :+ Venue
++          .write(v)
++          .replace("\"normalizedName\":\"" + v.normalizedName + "\"", "\"normalizedName\":\"zz\"")
++      }
++    )
++    failedWith(r, CandidateIntegrityReason.VenueJoinFailed)
++    assert(r.detail.contains("two distinct normalizedName values"), r.detail)
++  }
++
++  test("an association of a record with no work line is FAILED ASSOCIATION_NOT_IN_RECORD") {
++    // Without the rule in `finish` this group would fail ORPHAN_OBSERVATION.
++    failedWith(
++      run("v2-seam-assoc-orphan", swapMapper(classOf[OrphanRecordAssociationMapper])),
++      CandidateIntegrityReason.AssociationNotInRecord
++    )
++  }
++
+   test("venue inputs listed in a blocking-key-v1 run are FAILED") {
+     val r = runCandidate(
+       "v1-seam-venue-inputs",
+diff -ruN a/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateBlockingV2Spec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateBlockingV2Spec.scala
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateBlockingV2Spec.scala	2026-11-08 11:09:30.000000000 -0600
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateBlockingV2Spec.scala	2026-11-08 12:00:15.000000000 -0600
+@@ -143,6 +143,38 @@
+     }
+   }
+ 
++  test("5A-HE-2: the OpenAlex pin maps v1 explicitly and refuses a label with no openalex-slice") {
++    val v1Binding = BlockingPolicy.bindingFor(BlockingPolicy.Version).get
++    assert(!v1Binding.exists(_._1 == "openalex-slice"), "v1's binding has no openalex-slice entry")
++    assertResult(Some(OpenAlexWorkAssembly.PolicyVersionV1))(
++      CandidateLabel.openAlexPinOf(BlockingPolicy.Version, v1Binding)
++    )
++    assertResult(Some(OpenAlexWorkAssembly.PolicyVersion))(
++      CandidateLabel.openAlexPinOf(V2, BlockingPolicy.bindingFor(V2).get)
++    )
++    // A future label whose binding lacks openalex-slice never falls back to openalex-slice-v1.
++    assertResult(None)(CandidateLabel.openAlexPinOf("blocking-key-v9", v1Binding))
++    assertResult(None)(
++      CandidateLabel.openAlexPinOf("blocking-key-v9", BlockingPolicy.bindingFor(V2).get.init)
++    )
++    assertResult(Some("openalex-slice-v9"))(
++      CandidateLabel.openAlexPinOf(
++        "blocking-key-v9",
++        Vector("openalex-slice" -> "openalex-slice-v9")
++      )
++    )
++  }
++
++  test("5A-HE-2: an outcome records no feature label for a run that bound none") {
++    assertResult(None)(CandidatePipeline.recordedFeatureLabel(null))
++    assertResult(Some(CandidateFeatures.Version))(
++      CandidatePipeline.recordedFeatureLabel(CandidateLabel.V1)
++    )
++    assertResult(Some(CandidateFeatures.VersionV2))(
++      CandidatePipeline.recordedFeatureLabel(CandidateLabel.V2)
++    )
++  }
++
+   test("H1: the completion reads only the two label pairs, with the OpenAlex pin of its label") {
+     val t = text(committed(v1Run))
+     assert(CandidateRunCompletionCodec.parse(t).isDefined)
+diff -ruN a/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateInRunLabelSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateInRunLabelSpec.scala
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateInRunLabelSpec.scala	1969-12-31 18:00:00.000000000 -0600
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateInRunLabelSpec.scala	2026-11-08 11:58:41.000000000 -0600
+@@ -0,0 +1,460 @@
++package scholarchain.hadoop
++
++import java.nio.charset.StandardCharsets
++import java.nio.file.{Files, Path}
++
++import scala.jdk.CollectionConverters.*
++
++import org.scalatest.funsuite.AnyFunSuite
++
++import scholarchain.blocking.BlockingPolicy
++import scholarchain.domain.{
++  BlockDisposition,
++  CandidateBlock,
++  CandidateCoverage,
++  CandidateOverflow,
++  CandidateSide,
++  CandidateSides,
++  IdHash,
++  MatchCandidate,
++  Provenance,
++  ValidationError,
++  WireJson,
++  WireValue
++}
++
++import CandidateTestSupport.*
++
++// Work order 5A-HE-2 (record 58 Finding 1). SYNTHETIC. The in-run check holds every record it
++// streams to the completion's labels. Each case copies a committed run, changes the label of one
++// record (or the family of one block-input line) so that the record still decodes through core and
++// every other merge rule still holds, rechains the job completions and the run completion as a
++// writer who knows the protocol could, and expects `openCandidateInRun` to refuse
++// COMPLETION_MISMATCH with a detail naming the label. Each case would be accepted without its label
++// rule. The controls rechain an unchanged copy and are accepted. Candidate generation only; not
++// identity: a label here is a contract version, never a match signal.
++class CandidateInRunLabelSpec extends AnyFunSuite {
++
++  private val capped = Blocking(1000, 1, 100)
++
++  private lazy val v1Run: CandidateRunResult =
++    succeeded(runCandidate("inrun-label-v1", main, capped))
++
++  private lazy val v2Run: CandidateRunResult = succeeded(
++    runCandidate("inrun-label-v2", v2Main, capped, blockingPolicyVersion = BlockingPolicy.VersionV2)
++  )
++
++  // ---- building records of the other label through core ------------------------------------------
++
++  private def ok[A](result: Either[Vector[ValidationError], A]): A =
++    result.fold(e => throw new AssertionError(e.mkString("; ")), identity)
++
++  private def relabel(p: Provenance, to: CandidateLabel): Provenance =
++    ok(
++      Provenance.create(
++        p.producer,
++        p.sources,
++        p.sourcesPointer,
++        p.runId,
++        Some(to.blocking),
++        p.modelVersion,
++        p.promptVersion,
++        p.textHash
++      )
++    )
++
++  /** The same side under `to`'s label pair: a v1 side has no venue name and no institutions. */
++  private def relabel(s: CandidateSide, to: CandidateLabel): CandidateSide =
++    ok(
++      CandidateSide.create(
++        s.subjectKind,
++        s.subjectId,
++        s.normalizedName,
++        s.position,
++        s.normalizedTitle,
++        s.year,
++        s.authorNames,
++        s.identifiers,
++        s.conflictIds,
++        if (to.isV2) s.venueName else None,
++        if (to.isV2) s.institutions else Vector(),
++        to.blocking,
++        to.features,
++        relabel(s.provenance, to)
++      )
++    )
++
++  private def relabel(c: CandidateCoverage, to: CandidateLabel): CandidateCoverage =
++    ok(
++      CandidateCoverage.create(
++        c.subjectKind,
++        c.subjectId,
++        c.family,
++        c.level,
++        c.outcome,
++        c.blockId,
++        c.keyCount,
++        to.blocking,
++        relabel(c.provenance, to)
++      )
++    )
++
++  private def relabel(o: CandidateOverflow, to: CandidateLabel): CandidateOverflow =
++    ok(
++      CandidateOverflow.create(
++        o.subjectKind,
++        o.subjectId,
++        o.source,
++        o.distinctCandidates,
++        o.cap,
++        o.withheldPairs,
++        to.blocking,
++        to.features,
++        relabel(o.provenance, to)
++      )
++    )
++
++  /** The run's own label, read from its completion. */
++  private def own(r: CandidateRunResult): CandidateLabel =
++    CandidateRunCompletionCodec
++      .parse(text(committed(r)))
++      .flatMap(c => CandidateLabel.parse(c.blockingPolicyVersion))
++      .getOrElse(throw new AssertionError("a committed completion"))
++
++  /** The other supported label. */
++  private def other(r: CandidateRunResult): CandidateLabel =
++    if (own(r).isV2) CandidateLabel.V1 else CandidateLabel.V2
++
++  // ---- a committed copy, edited in place and rechained -------------------------------------------
++
++  private def outputOf(run: Path, job: String): Path =
++    run.resolve(job).resolve(PublicationLayout.OutputDirName)
++
++  private def partsOf(run: Path, job: String, output: NamedOutput): Vector[Path] =
++    PipelineTestSupport
++      .regularFiles(outputOf(run, job).resolve(output.directory))
++      .filter(_.getFileName.toString.startsWith("part-"))
++      .sortBy(_.getFileName.toString)
++
++  private def linesOf(p: Path): Vector[String] =
++    Files.readAllLines(p, StandardCharsets.UTF_8).asScala.toVector
++
++  private def allLines(run: Path, job: String, output: NamedOutput): Vector[String] =
++    partsOf(run, job, output).flatMap(linesOf)
++
++  private def copyOf(r: CandidateRunResult, name: String): Path = {
++    val to = PipelineTestSupport.freshRoot(name).resolve("run")
++    PipelineTestSupport.copyTree(r.runDir, to)
++    to
++  }
++
++  /** Rewrites a part file through Hadoop's checksummed local file system, so its `.crc` sidecar
++    * stays consistent.
++    */
++  private def rewritePart(path: Path, content: String): Unit = {
++    val stream =
++      PipelineTestSupport.localFileSystem.create(PipelineTestSupport.hadoopPath(path), true)
++    try stream.write(content.getBytes(StandardCharsets.UTF_8))
++    finally stream.close()
++  }
++
++  /** Maps every line of one output in place, keeping each line's part and position. Returns the
++    * number of lines changed.
++    */
++  private def edit(run: Path, job: String, output: NamedOutput)(f: String => String): Int =
++    partsOf(run, job, output).map { p =>
++      val before = linesOf(p)
++      val after = before.map(f)
++      if (after != before) rewritePart(p, after.map(_ + "\n").mkString)
++      before.zip(after).count { case (a, b) => a != b }
++    }.sum
++
++  /** Maps the first line `pick` selects, and no other. */
++  private def editFirst(run: Path, job: String, output: NamedOutput)(pick: String => Boolean)(
++      f: String => String
++  ): Int = {
++    var done = false
++    edit(run, job, output) { line =>
++      if (!done && pick(line)) { done = true; f(line) }
++      else line
++    }
++  }
++
++  private def sha(p: Path): String = "sha256:" + IdHash.hex(IdHash.sha256(Files.readAllBytes(p)))
++
++  private def write(p: Path, text: String): Unit = {
++    Files.write(p, text.getBytes(StandardCharsets.UTF_8))
++    ()
++  }
++
++  /** Makes an edited copy consistent again: every job completion lists its files, and every input
++    * read from another job of this run, with their current sizes and hashes; the run completion
++    * names the new job-completion hashes. Upstream inputs, the overflow set, the manifest and the
++    * outcome are not touched.
++    */
++  private def rechain(run: Path): Unit = {
++    val hashes = CandidateJobNames.All.map { job =>
++      val file = outputOf(run, job).resolve(PublicationLayout.JobCompletionFile)
++      val before = text(file)
++      val c = JobCompletionCodec
++        .parse(before)
++        .getOrElse(throw new AssertionError("a job completion of " + job))
++      val files = c.files.map { f =>
++        val p = outputOf(run, job).resolve(f.path)
++        PublishedFile(f.path, Files.size(p), sha(p))
++      }
++      val inputs = c.inputs.map { i =>
++        val slash = i.path.indexOf('/')
++        val local =
++          if (slash < 0 || !CandidateJobNames.All.contains(i.path.substring(0, slash))) None
++          else
++            Some(outputOf(run, i.path.substring(0, slash)).resolve(i.path.substring(slash + 1)))
++              .filter(Files.isRegularFile(_))
++        local.fold(i)(p => InputDigest(i.path, Files.size(p), sha(p)))
++      }
++      val after = JobCompletionCodec.render(c.copy(inputs = inputs, files = files)) +
++        (if (before.endsWith("\n")) "\n" else "")
++      write(file, after)
++      job -> IdHash.textHash(after)
++    }.toMap
++    val path = run.resolve(CandidatePublicationLayout.CompletionFile)
++    val before = text(path)
++    val c = CandidateRunCompletionCodec
++      .parse(before)
++      .getOrElse(throw new AssertionError("a candidate completion"))
++    write(
++      path,
++      CandidateRunCompletionCodec.render(
++        c.copy(jobs = c.jobs.map { case (j, _) => j -> hashes(j) })
++      ) +
++        (if (before.endsWith("\n")) "\n" else "")
++    )
++  }
++
++  private def inRun(r: CandidateRunResult, copy: Path) = openInRun(r.copy(runDir = copy))
++
++  private def refused(r: CandidateRunResult, copy: Path, expected: String*): Unit = {
++    rechain(copy)
++    inRun(r, copy) match {
++      case Right(_)      => fail("the in-run check accepted a record of another label")
++      case Left(refusal) =>
++        assertResult(PublicationRefusal.CompletionMismatch, refusal.detail)(refusal.reason)
++        expected.foreach(e => assert(refusal.detail.contains(e), refusal.detail))
++    }
++  }
++
++  private def labelsOf(to: CandidateLabel, features: Boolean): String =
++    "carries the labels (" + to.blocking + (if (features) ", " + to.features else "") + ")"
++
++  // ---- the cases, for a run of either label ------------------------------------------------------
++
++  private def level0 = CandidateJobNames.level(0)
++
++  private def blockInputSide(r: CandidateRunResult): Unit = {
++    val to = other(r)
++    val copy = copyOf(r, "inrun-label-side")
++    var blockId = ""
++    val n = editFirst(copy, level0, CandidateBlockOutputs.BlockInput)(_ => true) { line =>
++      val tree = ok(WireJson.parse(line))
++      val in = BlockInputCodec.parse(line).get
++      blockId = in.blockId
++      val swapped = ok(CandidateSides.decode(in.dblp.head))
++      val v = ok(WireJson.parse(CandidateSides.write(relabel(swapped, to))))
++      WireJson.render(tree match {
++        case WireValue.WObject(fields) =>
++          WireValue.WObject(fields.map {
++            case ("dblp", WireValue.WArray(items)) => "dblp" -> WireValue.WArray(v +: items.tail)
++            case kv                                => kv
++          })
++        case other => other
++      })
++    }
++    assertResult(1)(n)
++    refused(
++      r,
++      copy,
++      "a block-input side of " + blockId,
++      "carries the labels (" + to.blocking + ", " + to.features + ")"
++    )
++  }
++
++  private def block(r: CandidateRunResult): Unit = {
++    val to = other(r)
++    val copy = copyOf(r, "inrun-label-block")
++    val b = blocks(r, 0)
++      .find(b => b.disposition == BlockDisposition.Singleton && !b.oversize && to.has(b.family))
++      .getOrElse(fail("a level-0 SINGLETON block"))
++    val moved = ok(
++      CandidateBlock.fromMembers(
++        to.blocking,
++        b.family,
++        b.level,
++        b.keyText,
++        b.members,
++        b.maxBlockSize,
++        b.exactGroupId,
++        b.provenance.producer,
++        b.provenance.runId
++      )
++    )
++    assertResult(1)(edit(copy, level0, CandidateBlockOutputs.Blocks) { line =>
++      if (line == CandidateBlock.write(b)) CandidateBlock.write(moved) else line
++    })
++    // Its membership lines keep the run's label and name the block's new ID, so only the block's
++    // own label differs.
++    assertResult(b.memberCount.toInt)(edit(copy, level0, CandidateBlockOutputs.Coverage) { line =>
++      val c = ok(CandidateCoverage.read(line))
++      if (!c.blockId.contains(b.blockId)) line
++      else
++        CandidateCoverage.write(
++          ok(
++            CandidateCoverage.create(
++              c.subjectKind,
++              c.subjectId,
++              c.family,
++              c.level,
++              c.outcome,
++              Some(moved.blockId),
++              c.keyCount,
++              c.blockingPolicyVersion,
++              c.provenance
++            )
++          )
++        )
++    })
++    refused(r, copy, "block " + moved.blockId.value, labelsOf(to, features = false))
++  }
++
++  private def coverageLine(r: CandidateRunResult, membership: Boolean): Unit = {
++    val to = other(r)
++    val copy = copyOf(r, "inrun-label-coverage")
++    var subject = ""
++    val n = editFirst(copy, level0, CandidateBlockOutputs.Coverage) { line =>
++      val c = ok(CandidateCoverage.read(line))
++      c.blockId.isDefined == membership && to.has(c.family)
++    } { line =>
++      val c = ok(CandidateCoverage.read(line))
++      subject = c.subjectId
++      CandidateCoverage.write(relabel(c, to))
++    }
++    assertResult(1)(n)
++    refused(r, copy, "a coverage line of " + subject, labelsOf(to, features = false))
++  }
++
++  private def candidate(r: CandidateRunResult): Unit = {
++    val to = other(r)
++    val copy = copyOf(r, "inrun-label-candidate")
++    val sides = allLines(r.runDir, CandidateJobNames.Subjects, CandidateSubjectOutputs.Subjects)
++      .map(l => ok(CandidateSides.read(l)))
++      .map(s => s.subjectId -> s)
++      .toMap
++    val c = candidates(r).find(!_.isPointerForm).getOrElse(fail("an inline candidate"))
++    val moved = ok(
++      MatchCandidate.fromSides(
++        relabel(sides(c.leftId), to),
++        relabel(sides(c.rightId), to),
++        c.blockIds,
++        r.recorded.get.maxInlineBlockIds,
++        c.provenance.producer,
++        c.provenance.runId
++      )
++    )
++    assert(!moved.isPointerForm)
++    assertResult(1)(edit(copy, CandidateJobNames.Cap, CandidateJoinOutputs.Candidates) { line =>
++      if (line == MatchCandidate.write(c)) MatchCandidate.write(moved) else line
++    })
++    refused(r, copy, "candidate " + moved.candidateId.value, labelsOf(to, features = true))
++  }
++
++  private def overflowRecord(r: CandidateRunResult): Unit = {
++    val to = other(r)
++    val copy = copyOf(r, "inrun-label-overflow")
++    val o = overflow(r).headOption.getOrElse(fail("an overflow record"))
++    assertResult(1)(edit(copy, CandidateJobNames.Cap, CandidateJoinOutputs.Overflow) { line =>
++      if (line == CandidateOverflow.write(o)) CandidateOverflow.write(relabel(o, to)) else line
++    })
++    refused(r, copy, "the overflow record of " + o.subjectId, labelsOf(to, features = true))
++  }
++
++  private def control(r: CandidateRunResult): Unit = {
++    val copy = copyOf(r, "inrun-label-control")
++    rechain(copy)
++    assert(inRun(r, copy).isRight, inRun(r, copy))
++    assertResult(own(r).blocking)(inRun(r, copy).toOption.get.completion.blockingPolicyVersion)
++  }
++
++  // ---- blocking-key-v1 run --------------------------------------------------------------------
++
++  test("v1 control: a rechained unchanged copy passes the in-run check") { control(v1Run) }
++
++  test("v1: a candidate-side-v2 side in block-input is refused COMPLETION_MISMATCH") {
++    blockInputSide(v1Run)
++  }
++
++  test("v1: a block-input line of family WV is refused COMPLETION_MISMATCH") {
++    val copy = copyOf(v1Run, "inrun-label-wv")
++    var blockId = ""
++    assertResult(1)(editFirst(copy, level0, CandidateBlockOutputs.BlockInput)(_ => true) { line =>
++      blockId = BlockInputCodec.parse(line).get.blockId
++      val tree = ok(WireJson.parse(line))
++      WireJson.render(tree match {
++        case WireValue.WObject(fields) =>
++          WireValue.WObject(fields.map {
++            case ("family", _) => "family" -> WireValue.WString("WV")
++            case kv            => kv
++          })
++        case other => other
++      })
++    })
++    // The changed line still decodes: WV resolves through BlockingFamily.AllLabels.
++    val changed = allLines(copy, level0, CandidateBlockOutputs.BlockInput)
++      .find(l => BlockInputCodec.parse(l).exists(_.blockId == blockId))
++    assert(changed.flatMap(BlockInputCodec.parse).exists(_.family.wire == "WV"))
++    refused(
++      v1Run,
++      copy,
++      "the block-input line of " + blockId + " names WV",
++      "not a family of " + BlockingPolicy.Version
++    )
++  }
++
++  test("v1: a blocking-key-v2 block is refused COMPLETION_MISMATCH") { block(v1Run) }
++
++  test("v1: a blocking-key-v2 membership coverage line is refused COMPLETION_MISMATCH") {
++    coverageLine(v1Run, membership = true)
++  }
++
++  test("v1: a blocking-key-v2 no-block coverage line is refused COMPLETION_MISMATCH") {
++    coverageLine(v1Run, membership = false)
++  }
++
++  test("v1: a candidate of the v2 pair is refused COMPLETION_MISMATCH") { candidate(v1Run) }
++
++  test("v1: an overflow record of the v2 pair is refused COMPLETION_MISMATCH") {
++    overflowRecord(v1Run)
++  }
++
++  // ---- blocking-key-v2 run --------------------------------------------------------------------
++
++  test("v2 control: a rechained unchanged copy passes the in-run check") { control(v2Run) }
++
++  test("v2: a candidate-side-v1 side in block-input is refused COMPLETION_MISMATCH") {
++    blockInputSide(v2Run)
++  }
++
++  test("v2: a blocking-key-v1 block is refused COMPLETION_MISMATCH") { block(v2Run) }
++
++  test("v2: a blocking-key-v1 membership coverage line is refused COMPLETION_MISMATCH") {
++    coverageLine(v2Run, membership = true)
++  }
++
++  test("v2: a blocking-key-v1 no-block coverage line is refused COMPLETION_MISMATCH") {
++    coverageLine(v2Run, membership = false)
++  }
++
++  test("v2: a candidate of the v1 pair is refused COMPLETION_MISMATCH") { candidate(v2Run) }
++
++  test("v2: an overflow record of the v1 pair is refused COMPLETION_MISMATCH") {
++    overflowRecord(v2Run)
++  }
++}
+diff -ruN a/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateOpenAlexPinSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateOpenAlexPinSpec.scala
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateOpenAlexPinSpec.scala	2026-11-08 11:09:59.000000000 -0600
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateOpenAlexPinSpec.scala	2026-11-08 11:59:49.000000000 -0600
+@@ -81,6 +81,7 @@
+     val r = runCandidate("pin-v1-on-v2", v2Main, Blocking(1000, 1000, 100))
+     assertResult(RunOutcome.Refused, r.detail)(r.outcome)
+     assertResult(Some(CandidatePipeline.Refusal.UpstreamSetInconsistent), r.detail)(r.refusal)
++    assert(r.jobs.isEmpty)
+     assert(!Files.exists(r.runDir), "a refused run writes nothing")
+   }
+ }

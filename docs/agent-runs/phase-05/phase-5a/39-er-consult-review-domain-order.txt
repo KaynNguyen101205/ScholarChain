@@ -1,0 +1,24 @@
+WORK ORDER 5A-ER-C2: read-only consult review of the domain diff (5A-DOM-1) and the independent vectors (5A-TE-1)
+
+Owner: entity-resolution-engineer. READ ONLY: write no file; run no sbt. Authority: docs/agents.md path refinement
+("A change to key or feature behavior… needs an entity-resolution-engineer consult review before code-reviewer") and
+BK2 §16 consult points. Baseline main 234cc8ccafaa29a6a35791bcc91c0465b687d8df.
+Build variants: the diff is shared modules/core source compiled as core (Scala 3) and core212 (Scala 2.12); check
+consult point 11 (both variants, no version-specific root).
+
+Policies: blocking-key-v2.md e4a7a63e…929a, candidate-features-v2.md 910ecd01…3606 (verify).
+Diff: `git diff` of modules/core plus the four new test files listed in
+docs/agent-runs/phase-05/phase-5a/35-domain-blocking-key-v2-report.md. Gate evidence: record 36 §1.
+Vectors: record 33; tests/contracts/tools/candidate_v2_expected.py and the vectors JSON (read only).
+
+CHECK BK2 §16 consult points 1, 2, 3, 4, 5, 8, 10, 11 against the domain code (points 6, 7, 9 are hadoop-engineer's,
+later). Rule on the domain-engineer's own choices that the policy left open or that it flagged: the global v2 family
+order; binding key name `openalex-slice`; candidate-side-v2 field names and placement; `venueName` checked only as
+non-blank text (not as a folded value); `CandidateSide.write` on a v2 side producing an unreadable v1 header; a
+synthetic DBLP mention side with institutions being a valid codec value; `internal` vs `internalV2`; the three changed
+existing assertions (CandidateFeaturesSpec:46, :354; MatchCandidateSpec:638).
+Answer test-engineer's open questions OQ-V2-1 to OQ-V2-4 (record 33), each as "the policy decides it as follows" or
+"a policy clarification is needed" (describe it; do not edit).
+
+Return CONSULT-APPROVE or CONSULT-REQUEST-CHANGES with numbered findings (severity, file:line, fix owner). Report
+contract per docs/agents.md, FILES CREATED/MODIFIED: none.

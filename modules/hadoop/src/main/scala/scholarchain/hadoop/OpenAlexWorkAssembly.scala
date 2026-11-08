@@ -124,9 +124,10 @@ object OpenAlexWorkAssembly {
   /** Every OpenAlex label J02 can produce and J03 accepts, oldest first. */
   val PolicyVersions: Vector[String] = Vector(PolicyVersionV1, PolicyVersion)
 
-  /** The one OpenAlex label the candidate run accepts. `candidate-features-v1` §17 assumes an
-    * OpenAlex `venueId` of None, so the pin stays at v1 until an entity-resolution-engineer review
-    * widens it.
+  /** The OpenAlex label a `blocking-key-v1` candidate run accepts: `candidate-features-v1` WORK
+    * catalog entry 17 (`venue.equal`) assumes an OpenAlex `venueId` of None, so the v1 pin stays at
+    * v1. A `blocking-key-v2` run accepts `openalex-slice-v2` only, the `openalex-slice` entry of
+    * `BlockingPolicy.bindingFor` (BK2 section 10, PC-23); see `CandidateLabel.openAlexPinOf`.
     */
   val CandidatePolicyVersion: String = PolicyVersionV1
 

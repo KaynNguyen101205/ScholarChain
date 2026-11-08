@@ -348,22 +348,64 @@ class CandidateRecordContractSpec extends AnyFunSuite {
     }
     assert(block(BlockingFamily.R1, 0, "R1|muller|j", Vector(workD), 2).isLeft)
     assert(block(BlockingFamily.W1, 0, "W1|x", Vector(mD), 2).isLeft)
-    // an unsupported blocking label
-    assert(
-      CandidateBlock
-        .fromMembers(
-          "blocking-key-v2",
+    // An unsupported blocking label is refused. Work order 5A-TE-2: blocking-key-v2 became a
+    // supported label (blocking-key-v2 s3, s7, s16 D3), so the refusal is now asserted for every
+    // label outside the exact allowlist, for a v1-labelled block naming a v2-only family, and for a
+    // v2 block relabelled v1 on the wire. Until 5A-DOM-1 this asserted that a blocking-key-v2 R1
+    // block was refused.
+    def underLabel(label: String, f: BlockingFamily, key: String, ms: Vector[CandidateSide]) =
+      CandidateBlock.fromMembers(label, f, 0, key, ms.map(member), 2, None, producer, runId)
+    val r1 = "R1|muller|j"
+    val wv = "WV|systems|2021"
+    val ra = "RA|openalex-institution|muller|j|I9000001"
+    Vector(
+      "blocking-key-v3",
+      "blocking-key-v0",
+      "Blocking-Key-V2",
+      "blocking-key-v2 ",
+      "blocking-key",
+      "",
+      "candidate-features-v2"
+    ).foreach { l =>
+      assert(underLabel(l, BlockingFamily.R1, r1, Vector(mD)).isLeft, s"R1 under '$l'")
+      assert(underLabel(l, BlockingFamily.WV, wv, Vector(workD)).isLeft, s"WV under '$l'")
+      assert(underLabel(l, BlockingFamily.RA, ra, Vector(mD)).isLeft, s"RA under '$l'")
+    }
+    assert(underLabel(null, BlockingFamily.R1, r1, Vector(mD)).isLeft, "null label")
+    // a blocking-key-v1 block never names WV or RA (blocking-key-v2 s3, s7)
+    assert(underLabel(BlockingPolicy.Version, BlockingFamily.WV, wv, Vector(workD)).isLeft)
+    assert(underLabel(BlockingPolicy.Version, BlockingFamily.RA, ra, Vector(mD)).isLeft)
+    // a blocking-key-v2 R1 block is valid: same key text, its own label and block ID
+    val v2 = right(underLabel(BlockingPolicy.VersionV2, BlockingFamily.R1, r1, Vector(mD)))
+    assertResult(BlockingPolicy.VersionV2)(v2.blockingPolicyVersion)
+    assertResult(Some(BlockingPolicy.VersionV2))(v2.provenance.policyVersion)
+    assertResult(
+      right(
+        StableIds.candidateBlockId(
+          BlockingPolicy.VersionV2,
+          SourceSubjectKind.Mention,
           BlockingFamily.R1,
           0,
-          "R1|muller|j",
-          Vector(member(mD)),
-          2,
-          None,
-          producer,
-          runId
+          r1
         )
-        .isLeft
-    )
+      )
+    )(v2.blockId)
+    assert(v2.blockId != blockId(SourceSubjectKind.Mention, BlockingFamily.R1, 0, r1))
+    strict(CandidateBlock, v2)
+    // the v2-only families are valid under blocking-key-v2
+    val wvBlock = right(underLabel(BlockingPolicy.VersionV2, BlockingFamily.WV, wv, Vector(workD)))
+    val raBlock = right(underLabel(BlockingPolicy.VersionV2, BlockingFamily.RA, ra, Vector(mD)))
+    strict(CandidateBlock, wvBlock)
+    strict(CandidateBlock, raBlock)
+    // relabelling a v2 block on the wire is refused, whatever the target label
+    Vector(v2, wvBlock, raBlock).foreach { b =>
+      Vector(BlockingPolicy.Version, "blocking-key-v3").foreach { l =>
+        assert(
+          edited(CandidateBlock, b, "blockingPolicyVersion", ujson.Str(l)).isLeft,
+          s"${b.family.wire} relabelled $l"
+        )
+      }
+    }
   }
 
   test("block: an exact group is cited only by RX, RW and WX blocks") {
@@ -696,7 +738,58 @@ class CandidateRecordContractSpec extends AnyFunSuite {
       if n.toLowerCase.contains(b)
     } yield s"$n contains $b"
     assert(hits.isEmpty, hits.mkString("\n"))
-    assertResult(Vector("blocking-key-v1"))(BlockingPolicy.supported)
-    assertResult(Vector("candidate-features-v1"))(CandidateFeatures.supported)
+    // Work order 5A-TE-2. The label allowlists stay exact: until 5A-DOM-1 they were the v1 labels
+    // alone; blocking-key-v2 s16 D3 and candidate-features-v2 s10 add exactly the v2 labels, so
+    // any other label (a -v3, a mixed pair) is still outside them.
+    assertResult(Vector("blocking-key-v1", "blocking-key-v2"))(BlockingPolicy.supported)
+    assertResult(Vector("candidate-features-v1", "candidate-features-v2"))(
+      CandidateFeatures.supported
+    )
+    assertResult(
+      Vector(
+        "blocking-key-v1" -> "candidate-features-v1",
+        "blocking-key-v2" -> "candidate-features-v2"
+      )
+    )(CandidateFeatures.labelPairs)
+    for {
+      b <- Vector("blocking-key-v1", "blocking-key-v2", "blocking-key-v3")
+      f <- Vector("candidate-features-v1", "candidate-features-v2", "candidate-features-v3")
+    } assertResult(
+      (b, f) == ("blocking-key-v1", "candidate-features-v1") ||
+        (b, f) == ("blocking-key-v2", "candidate-features-v2"),
+      s"($b, $f)"
+    )(CandidateFeatures.isLabelPair(b, f))
+    assert(!BlockingPolicy.supported.contains("blocking-key-v3"))
+    assert(!CandidateFeatures.supported.contains("candidate-features-v3"))
+    assertResult(None)(BlockingFamily.forLabel("blocking-key-v3"))
+    assertResult(None)(CandidateFeatures.catalog("candidate-features-v3", SourceSubjectKind.Work))
+    // The same vocabulary rule over the full v2 catalog (candidate-features-v2 s8): 22 MENTION
+    // names, 21 WORK names, 9 families and 18 tags, plus the new literals and labels.
+    val v2Families = rightOpt(BlockingFamily.forLabel(BlockingPolicy.VersionV2))
+    val v2Tags = v2Families.flatMap(f => BlockingPolicy.levels(f).flatMap(BlockingFamily.tag(f, _)))
+    val v2Names =
+      CandidateFeatures.mentionCatalogV2.map(_.name) ++
+        CandidateFeatures.workCatalogV2.map(_.name) ++ v2Families.map(_.wire) ++ v2Tags ++
+        Vector(
+          IdentifierNamespace.OpenAlexInstitution.wire,
+          BlockingPolicy.VersionV2,
+          CandidateFeatures.VersionV2,
+          CandidateSideV2.schemaVersion
+        )
+    assertResult(22)(CandidateFeatures.mentionCatalogV2.size)
+    assertResult(21)(CandidateFeatures.workCatalogV2.size)
+    assertResult(Vector("R1", "RX", "RW", "RA", "W1", "W2", "W3", "WX", "WV"))(
+      v2Families.map(_.wire)
+    )
+    assertResult(18)(v2Tags.size)
+    assertResult(18)(v2Tags.distinct.size)
+    val v2Hits = for {
+      n <- v2Names
+      b <- banned
+      if n.toLowerCase.contains(b)
+    } yield s"$n contains $b"
+    assert(v2Hits.isEmpty, v2Hits.mkString("\n"))
   }
+
+  private def rightOpt[A](o: Option[A]): A = o.getOrElse(fail("expected Some, got None"))
 }

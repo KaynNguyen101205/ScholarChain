@@ -1,0 +1,55 @@
+WORK ORDER 5A-HE-1: hadoop items H1-H7 for blocking-key-v2, including the local v2 chain and the v1 byte-identical rerun
+
+Owner: hadoop-engineer. Territory: modules/hadoop/** only. Baseline main 234cc8ccafaa29a6a35791bcc91c0465b687d8df
+(verify with git rev-parse HEAD; a docs-only commit over 6a4182d).
+Build variants: hadoop is Scala 3 and depends on `core` (Scala 3) only. It consumes the shared modules/core v2 API that
+domain-engineer added (record 35); it must not depend on core212. Do not edit modules/core/** (report any core need as
+BLOCKED-ON domain-engineer).
+JDK: every sbt and runner invocation uses `-java-home /usr/lib/jvm/java-17-openjdk-amd64` (default JDK 21 fails two
+Unicode pins).
+
+AUTHORITY AND STATUS: human order 00 §3 (#3: "Route J05 jobs, bounds and local runs to hadoop-engineer"; exit evidence
+"a verified J05 run under v2"; "Keep implementation and real-data coverage separately visible"). Local only: no AWS,
+no acquisition, no new input data. Policies are code-reviewer APPROVED DRAFTS pending human acceptance (records 25):
+  blocking-key-v2.md        e4a7a63ef1d6d97bc1fb70eee883bd6c51868589f075aba672f16303b9f1929a
+  candidate-features-v2.md  910ecd01d855dc687230358c025d9d2fdc1f204840cbcb51ae6c10f4b9e63606
+Work is uncommitted and at risk of rework if the human amends PC-23..PC-35.
+
+READ: BK2 §8, §10, §11, §16 H1-H7; record 35 (domain API, design choice, and the hadoop follow-ups it lists: StrictJson
+decoders at CandidateBlockJobs:86, :144, CandidateJoinJobs:307 need AllLabels; every family iteration must take the run
+label's list; CandidatePublication.scala:451-453 must check CandidateFeatures.isLabelPair, failing CandidateGateSpec
+today); consult record 02 items 1 and 5 (gates, provenance, OpenAlex pin); record 05 (candidate-a identities).
+
+DO: H1-H7 exactly as BK2 §16 states, and:
+- H1: blocking-label run parameter; blocking-key-v1 stays the default (committed reproduction commands keep meaning);
+  completion parse rejects mixed label pairs (fixes CandidateGateSpec).
+- H5: run locally, under fresh run IDs and a run root outside every tracked path (e.g. modules/hadoop/target/5a/...):
+  (a) a blocking-key-v1 candidate rerun over the tracked 4E demo upstreams (explicit openalex-slice-v1 chain) whose
+      published outputs are byte-identical, part by part, to committed candidate-a
+      (docs/agent-runs/phase-04/phase-4e/raw/demo/candidate-a/, parts 2d11818d…6a26 and fa208936…c9d);
+  (b) the v2 chain: S2 DBLP (tracked d01), a NEW J02 run of the tracked OpenAlex pilot input under openalex-slice-v2,
+      an identifier run over both, and a candidate run under blocking-key-v2.
+  Never write into docs/agent-runs/** or over any committed run; preserve every run directory you create.
+- H6: report implementation lines and real-data coverage lines separately: EXPANDED WV blocks with at least one DBLP
+  and one OpenAlex member; added pairs counted inside the v2 run (candidates whose citing blocks are all WV or all RA);
+  RA = 0 with its structural reason; J02 reject counts by reason under v2 beside the v1 run (d02) over the same input,
+  plus every line whose reason changed and the complete list of v2-only reject paths.
+- H7: JOBS.md:1163 citation fix, plus the stale JOBS.md:955 "until D1 is ruled" (consult record 02 U8).
+- Add focused hadoop tests for every behaviour change.
+- ADDED BEFORE LAUNCH (records 43 Finding 3 and 46 Finding 4), all prerequisites before any v2 run:
+  * side codec: move every v1-only side read site to CandidateSides.read/decode (CandidateJoinJobs.scala:173, :313,
+    :505; CandidatePublication.scala:961, :1034; CandidatePipeline.scala:1468; CandidateBlockJobs.scala:231, :435) and
+    the write site CandidateSubjectJobs.scala:1016 to CandidateSides.write / codecFor(label) (CandidateSide.write drops
+    venueName and institutions);
+  * family decoding through BlockingFamily.AllLabels at CandidateBlockJobs.scala:86, :144, CandidateJoinJobs.scala:307;
+  * every family iteration from the run label's list (CandidateBlockJobs:243; CandidateCounters:287, :299;
+    CandidatePipeline:326, :353, :370-371, :391), using domain-engineer's forKind(label, kind), which order 47 changes
+    to fail closed (Option/Either) on an unsupported label — build against that API;
+  * CandidatePublication.scala:451-453 completion parse uses CandidateFeatures.isLabelPair;
+  * J05s copies the venue-v1 normalizedName into the side unchanged (ER condition, record 43);
+  * BK2 §6.1 DBLP-side IA integrity rule.
+  Error texts for invalid v1 input changed (record 46 INFO 5); fix any hadoop test or reject output that pins them.
+
+GATE (observed output only): `sbt -batch -java-home … hadoop/scalafmtCheckAll hadoop/test` with exact counts; the
+H5(a) byte comparison output (sha256 per part, both sides); the H5(b) run outcomes and completion hashes; H6 tables.
+Do not run full sbt check. Report with the docs/agents.md contract.

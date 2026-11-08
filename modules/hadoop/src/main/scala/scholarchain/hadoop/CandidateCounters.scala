@@ -41,7 +41,9 @@ object CandidateJobNames {
 
   val All: Vector[String] = Vector(Attach, Subjects, Level0, Level1, Level2, Join, Cap)
 
-  /** The highest blocking level of `blocking-key-v1` (R1, W1 and W2 end at 2). */
+  /** The highest blocking level of `blocking-key-v1` (R1, W1 and W2 end at 2), and of
+    * `blocking-key-v2` (WV also ends at 2).
+    */
   val MaxLevel: Int = 2
 
   def level(i: Int): String = Levels(i)
@@ -127,6 +129,23 @@ enum CandidateIntegrityReason(val wire: String) {
 
   /** An overflow subject whose staged candidates differ from its fanout. */
   case FanoutMismatch extends CandidateIntegrityReason("FANOUT_MISMATCH")
+
+  /** `blocking-key-v2` only (BK2 section 5.1): a work's `venueId` names no `venue-v1` record of its
+    * own bound run, or a `venueId` of the bound run carries two or more distinct `normalizedName`
+    * values. A run integrity failure, never a policy case.
+    */
+  case VenueJoinFailed extends CandidateIntegrityReason("VENUE_JOIN_FAILED")
+
+  /** `blocking-key-v2` only (BK2 section 6.1, consult 5A-ER-C2 OQ-V2-3): a `MENTION_INSTITUTION`
+    * association whose `fromId` is no mention of the record its `provenance.sources[0]` names, or
+    * whose record has no published work line.
+    */
+  case AssociationNotInRecord extends CandidateIntegrityReason("ASSOCIATION_NOT_IN_RECORD")
+
+  /** `blocking-key-v2` only (BK2 section 6.1, DBLP row): a DBLP mention side with a non-empty
+    * institution set `IA`. J01 writes no institution, so `IA` of every DBLP mention is empty.
+    */
+  case DblpInstitutionPresent extends CandidateIntegrityReason("DBLP_INSTITUTION_PRESENT")
 
   /** A driver invariant of 12 §5.5 (as amended) that does not hold. */
   case InvariantMismatch extends CandidateIntegrityReason("INVARIANT_MISMATCH")
@@ -262,15 +281,46 @@ object CandidateCounters {
     AttachedConflictS
   )
 
+  // J05s, `blocking-key-v2` only (H3). Absent from every `blocking-key-v1` catalog.
+  val InputAssociations: CounterName = candidate("INPUT_ASSOCIATIONS", "associations")
+  val SkippedAssociations: CounterName = candidate("SKIPPED_ASSOCIATIONS", "associations")
+  val InputMentionInstitutions: CounterName =
+    candidate("INPUT_MENTION_INSTITUTIONS", "associations")
+  val UnkeyedInstitutions: CounterName = candidate("UNKEYED_INSTITUTIONS", "associations")
+  val WorkSidesWithVenueName: CounterName = candidate("WORK_SIDES_WITH_VENUE_NAME", "sides")
+  val MentionSidesWithInstitutions: CounterName =
+    candidate("MENTION_SIDES_WITH_INSTITUTIONS", "sides")
+
+  /** The J05s v2-only counters, in catalog order. */
+  val SubjectsV2Only: Vector[CounterName] = Vector(
+    InputAssociations,
+    SkippedAssociations,
+    InputMentionInstitutions,
+    UnkeyedInstitutions,
+    WorkSidesWithVenueName,
+    MentionSidesWithInstitutions
+  )
+
+  /** The J05s catalog of a label: exactly [[SubjectsCatalog]] under `blocking-key-v1`, and the six
+    * v2-only counters after it under `blocking-key-v2`.
+    */
+  def subjectsCatalog(label: CandidateLabel): Vector[CounterName] =
+    if (label.isV2) SubjectsCatalog ++ SubjectsV2Only else SubjectsCatalog
+
   // J05-Li.
   def keys(family: BlockingFamily): CounterName =
     candidate("KEYS_" + family.wire, "memberships")
 
-  /** `NOBLOCK_<OUTCOME>_<F>`: the 23 names the outcome rules of BK §11 allow (14 A-4, A-15). */
+  /** `NOBLOCK_<OUTCOME>_<F>`: the names the outcome rules of BK §11 allow (14 A-4, A-15): 23 under
+    * `blocking-key-v1`, 29 under `blocking-key-v2` (BK2 section 8).
+    */
   def noBlock(outcome: NoBlockOutcome, family: BlockingFamily): CounterName =
     candidate("NOBLOCK_" + outcome.wire + "_" + family.wire, "subject-family-levels")
 
-  /** Whether `outcome` may occur at some level of `family` (BK §11, "Where each can occur"). */
+  /** Whether `outcome` may occur at some level of `family` (BK §11, "Where each can occur"; BK2
+    * section 8: WV and RA are "families other than R1", and neither has NO_FALLBACK_KEY or
+    * CONTEXT_KEY_OVERFLOW).
+    */
   def allowed(outcome: NoBlockOutcome, family: BlockingFamily): Boolean =
     outcome match {
       case NoBlockOutcome.NoKey         => true
@@ -281,12 +331,16 @@ object CandidateCounters {
       case NoBlockOutcome.ContextKeyOverflow => family == BlockingFamily.R1
     }
 
-  val NoBlockNames: Vector[CounterName] =
+  /** The `NOBLOCK_*` names of a label, iterating the label's own family list (BK2 section 8). */
+  def noBlockNames(label: CandidateLabel): Vector[CounterName] =
     for {
       outcome <- NoBlockOutcome.values
-      family <- BlockingFamily.values
+      family <- label.families
       if allowed(outcome, family)
     } yield noBlock(outcome, family)
+
+  /** The 23 `blocking-key-v1` names, unchanged in names and order. */
+  val NoBlockNames: Vector[CounterName] = noBlockNames(CandidateLabel.V1)
 
   def blocks(disposition: scholarchain.domain.BlockDisposition): CounterName =
     candidate("BLOCKS_" + disposition.wire, "blocks")
@@ -295,10 +349,17 @@ object CandidateCounters {
   val ParentsWithKeys: CounterName = candidate("PARENTS_WITH_KEYS", "subject-families")
   val SubjectsIn: CounterName = candidate("SUBJECTS_IN", "sides")
 
-  val LevelCatalog: Vector[CounterName] =
-    Ingest ++ BlockingFamily.values.map(keys) ++ NoBlockNames ++
+  /** The J05-Li catalog of a label, from the label's family list only (BK2 section 8, H4): 46 names
+    * under `blocking-key-v1` (9 + `KEYS_<F>` × 7 + 23 + 4 + 3) and 54 under `blocking-key-v2` (9 +
+    * `KEYS_<F>` × 9 + 29 + 4 + 3).
+    */
+  def levelCatalog(label: CandidateLabel): Vector[CounterName] =
+    Ingest ++ label.families.map(keys) ++ noBlockNames(label) ++
       scholarchain.domain.BlockDisposition.values.map(blocks) ++
       Vector(ParentMembershipsIn, ParentsWithKeys, SubjectsIn)
+
+  /** The `blocking-key-v1` J05-Li catalog: exactly the 46 names of Phase 4E, in their order. */
+  val LevelCatalog: Vector[CounterName] = levelCatalog(CandidateLabel.V1)
 
   // J06a.
   val PairFragments: CounterName = candidate("PAIR_FRAGMENTS", "fragments")
@@ -364,17 +425,24 @@ object CandidateCounters {
 
   val MaxUserCounters: Int = 64
 
-  def catalog(job: String): Vector[CounterName] =
+  /** The catalog of a job under a label. */
+  def catalog(job: String, label: CandidateLabel): Vector[CounterName] =
     job match {
       case CandidateJobNames.Attach   => AttachCatalog
-      case CandidateJobNames.Subjects => SubjectsCatalog
+      case CandidateJobNames.Subjects => subjectsCatalog(label)
       case CandidateJobNames.Join     => JoinCatalog
       case CandidateJobNames.Cap      => CapCatalog
-      case _                          => LevelCatalog
+      case _                          => levelCatalog(label)
     }
 
+  /** The catalog of a job under `blocking-key-v1`. */
+  def catalog(job: String): Vector[CounterName] = catalog(job, CandidateLabel.V1)
+
+  /** Every catalog of every supported label. */
   val Catalogs: Vector[Vector[CounterName]] =
-    Vector(AttachCatalog, SubjectsCatalog, LevelCatalog, JoinCatalog, CapCatalog)
+    CandidateLabel.supported.flatMap { l =>
+      Vector(AttachCatalog, subjectsCatalog(l), levelCatalog(l), JoinCatalog, CapCatalog)
+    }
 
   Catalogs.foreach { c =>
     require(c.size <= MaxUserCounters, "a candidate counter catalog passes its budget")
@@ -525,6 +593,33 @@ object CandidateJobKeys {
     * of the other roles. Tasks check set membership and equality with it.
     */
   def policyKey(role: CandidateRole): String = Prefix + role.wire + ".policy"
+
+  /** The run's blocking label (H1): `blocking-key-v1` or `blocking-key-v2`. */
+  val BlockingPolicyVersion: String = Prefix + "blocking.policy.version"
+
+  // `blocking-key-v2` only (H3): J05s's venue side inputs, each with its upstream role.
+  val VenueInputCount: String = Prefix + "venue.input.count"
+  def venueInputRole(i: Int): String = Prefix + "venue.input." + i + ".role"
+  def venueInputPath(i: Int): String = Prefix + "venue.input." + i + ".path"
+  def venueInputSha256(i: Int): String = Prefix + "venue.input." + i + ".sha256"
+
+  /** The listed venue files, as (role, path, sha256). None listed when the count key is absent. */
+  def venueInputs(conf: Configuration): Vector[(CandidateRole, String, String)] =
+    (0 until Option(conf.get(VenueInputCount)).map(_.toInt).getOrElse(0)).toVector.map { i =>
+      val role = CandidateRole
+        .fromWire(required(conf, venueInputRole(i)))
+        .getOrElse(throw new IllegalStateException("a venue input names no candidate role"))
+      (role, required(conf, venueInputPath(i)), required(conf, venueInputSha256(i)))
+    }
+
+  def setVenueInputs(conf: Configuration, files: Vector[(CandidateRole, String, String)]): Unit = {
+    conf.setInt(VenueInputCount, files.size)
+    files.zipWithIndex.foreach { case ((role, path, sha), i) =>
+      conf.set(venueInputRole(i), role.wire)
+      conf.set(venueInputPath(i), path)
+      conf.set(venueInputSha256(i), sha)
+    }
+  }
 
   private def required(conf: Configuration, key: String): String =
     Option(conf.get(key)).getOrElse(throw new IllegalStateException("missing job setting " + key))

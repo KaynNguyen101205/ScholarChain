@@ -10,10 +10,23 @@ import CandidateTestSupport.*
 // The counter budget (12 §5.5, 14 A-4, A-15): every job has the nine README counters, closed
 // catalogs whose names come from code constants, and a MEASURED total of user counters per job
 // of at most 64. The J05-Li no-block names are derived from the BK §11 outcome table: 23 names.
+// Work order 5A-HE-1 (H4, BK2 section 8): the catalogs are label-scoped, and both labels are
+// measured: under `blocking-key-v1` J05-Li stays 46 and J05s 16, under `blocking-key-v2` J05-Li is
+// 54 and J05s 22.
 class CandidateCounterBudgetSpec extends AnyFunSuite {
 
   private lazy val result = succeeded(
     runCandidate("budget", main, Blocking(3, 1, 100), testBounds.copy(maxInlineBlockIds = 1))
+  )
+
+  private lazy val resultV2 = succeeded(
+    runCandidate(
+      "budget-v2",
+      v2Main,
+      Blocking(3, 1, 100),
+      testBounds.copy(maxInlineBlockIds = 1),
+      blockingPolicyVersion = scholarchain.blocking.BlockingPolicy.VersionV2
+    )
   )
 
   private def user(r: JobReport): Vector[(String, String)] =
@@ -52,5 +65,19 @@ class CandidateCounterBudgetSpec extends AnyFunSuite {
       assertResult(catalog.toSet, job)(measured.toSet)
       info(s"$job: ${measured.size} user counters (budget 64)")
     }
+  }
+
+  test("a broad blocking-key-v2 run reports, per job, exactly its v2 catalog, at most 64") {
+    CandidateJobNames.All.foreach { job =>
+      val measured = user(report(resultV2, job))
+      val catalog = CandidateCounters.catalog(job, CandidateLabel.V2).map(c => (c.group, c.name))
+      assert(measured.size <= 64, job + " " + measured.size)
+      assertResult(catalog.toSet, job)(measured.toSet)
+      info(s"$job: ${measured.size} user counters under blocking-key-v2 (budget 64)")
+    }
+    assertResult(54)(user(report(resultV2, CandidateJobNames.Level0)).size)
+    assertResult(46)(user(report(result, CandidateJobNames.Level0)).size)
+    assertResult(22)(user(report(resultV2, CandidateJobNames.Subjects)).size)
+    assertResult(16)(user(report(result, CandidateJobNames.Subjects)).size)
   }
 }

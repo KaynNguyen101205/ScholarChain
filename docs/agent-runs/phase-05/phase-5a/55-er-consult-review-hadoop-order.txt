@@ -1,0 +1,23 @@
+WORK ORDER 5A-ER-C4: read-only consult review of the hadoop diff 5A-HE-1 (blocking-key-v2 J05/J06 and local runs)
+
+Owner: entity-resolution-engineer. READ ONLY: write no file; run no sbt (the orchestrator's integrated sbt check is
+running). Read-only python3 -I -B over run outputs under modules/hadoop/target/5a/he1/ is allowed.
+Baseline main 234cc8ccafaa29a6a35791bcc91c0465b687d8df. Build variant: hadoop (Scala 3) against core (Scala 3).
+Policies: blocking-key-v2.md e4a7a63e…929a, candidate-features-v2.md 910ecd01…3606 (verify).
+Diff: `git diff -- modules/hadoop` plus the new files named in docs/agent-runs/phase-05/phase-5a/54-hadoop-blocking-key-v2-report.md.
+Runs: modules/hadoop/target/5a/he1/ (record 54 lists run IDs and completion hashes).
+
+CHECK BK2 §16 consult points 1 (candidate-a v1 rerun; record 54 shows the replay byte-identical and the fresh-RunId
+rerun equal under RunId masking — rule whether this meets point 1), 2, 6, 7, 9 and 10 against the hadoop code and the
+runs. Also rule on:
+- the owner's choices: integrity reason names; the six v2-only counter names; "an association naming no mention of its
+  record fails the run" (OQ-V2-3); a non-openalex:I toId counted, not failed; the v2 fragment bound
+  maxKeysPerSubject + 1; venues held per reducer bounded by maxSideInputBytes;
+- the ER conditions from record 43: VN copied verbatim from venue-v1 normalizedName; DBLP-side IA integrity rule;
+- whether the H6 real-data lines (WV 0 cross-source, RA structurally 0, added pairs 0) are measured as BK2 §11 requires
+  and reported without reading any key or feature as identity or negative evidence;
+- the reuse of committed RunId run-4e…d0a for the replay under target/5a (acceptable evidence practice or not);
+- the BK2 §10 bundle-wording NIT the owner raised (add to the pre-freeze batch or not).
+
+Return CONSULT-APPROVE or CONSULT-REQUEST-CHANGES with numbered findings (severity, file:line, fix owner). Report
+contract per docs/agents.md, FILES CREATED/MODIFIED: none.

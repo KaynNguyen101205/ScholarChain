@@ -8,13 +8,14 @@ import org.apache.hadoop.conf.Configuration
 import org.apache.hadoop.fs.Path
 import org.apache.hadoop.io.{LongWritable, Text}
 
-import scholarchain.blocking.{BlockingFamily, BlockingPolicy, CandidateFeatures}
+import scholarchain.blocking.BlockingFamily
 import scholarchain.domain.{
   CandidateBlockId,
   CandidateBlockLink,
   CandidateDigest,
   CandidateOverflow,
   CandidateSide,
+  CandidateSides,
   Enc,
   IdHash,
   MatchCandidate,
@@ -140,11 +141,18 @@ object OverflowSubjectCodec {
 }
 
 /** The derived fragment bound of 12 §5.2 item 4: max(1, context cap) for R1, plus
-  * `maxKeysPerSubject` for each of RX, RW and WX, plus 1 for each of W1, W2 and W3.
+  * `maxKeysPerSubject` for each of RX, RW and WX, plus 1 for each of W1, W2 and W3. Under
+  * `blocking-key-v2` (BK2 section 7) also `maxKeysPerSubject` for RA (one key per institution) and
+  * 1 for WV (one key per level, and only one level of a family can be EXPANDED for a subject).
   */
 object FragmentBound {
   def of(maxKeysPerSubject: Int, maxContextKeysPerMention: Int): Long =
     Math.max(1L, maxContextKeysPerMention.toLong) + 3L * maxKeysPerSubject.toLong + 3L
+
+  /** The bound of a label: [[of]] under `blocking-key-v1`, unchanged. */
+  def of(label: CandidateLabel, maxKeysPerSubject: Int, maxContextKeysPerMention: Int): Long =
+    if (label.isV2) of(maxKeysPerSubject, maxContextKeysPerMention) + maxKeysPerSubject.toLong + 1L
+    else of(maxKeysPerSubject, maxContextKeysPerMention)
 }
 
 /** J06a mapper. Input: `block-input` lines of the three levels. For each block it streams the D×O
@@ -157,10 +165,13 @@ object FragmentBound {
 class PairMapper extends CandidateMapper {
   private var maxPairsPerTask = 0L
   private var pairs = 0L
+  private var label: CandidateLabel = null
 
-  override protected def setup(context: Ctx): Unit =
+  override protected def setup(context: Ctx): Unit = {
     maxPairsPerTask =
       CandidateJobKeys.long(context.getConfiguration, CandidateJobKeys.MaxPairsPerTask)
+    label = runLabel(context)
+  }
 
   private final class Rendered(val side: CandidateSide, val json: String)
 
@@ -170,15 +181,7 @@ class PairMapper extends CandidateMapper {
       context: Ctx
   ): Vector[Rendered] =
     items.map { v =>
-      val side = CandidateSide.decode(v) match {
-        case Right(s)     => s
-        case Left(errors) =>
-          throw integrity(
-            context,
-            CandidateIntegrityReason.UpstreamDecodeFailed,
-            "a block-input side did not decode: " + CandidateTask.first(errors)
-          )
-      }
+      val side = runSide(context, label, "a block-input side")(CandidateSides.decode(v))
       if (side.source.sourceType != expected)
         throw integrity(
           context,
@@ -191,6 +194,7 @@ class PairMapper extends CandidateMapper {
   override protected def map(offset: LongWritable, line: Text, context: Ctx): Unit = {
     val input = BlockInputCodec
       .parse(line.toString)
+      .filter(i => label.has(i.family))
       .getOrElse(
         throw integrity(context, CandidateIntegrityReason.SchemaFailure, "a block-input line")
       )
@@ -273,6 +277,7 @@ class PairReducer extends CandidateReducer {
     maxCandidateLineBytes = CandidateJobKeys.long(conf, CandidateJobKeys.MaxCandidateLineBytes)
     maxLinkLineBytes = CandidateJobKeys.long(conf, CandidateJobKeys.MaxLinkLineBytes)
     fragmentBound = FragmentBound.of(
+      label,
       CandidateJobKeys.int(conf, CandidateJobKeys.MaxKeysPerSubject),
       CandidateJobKeys.int(conf, CandidateJobKeys.MaxContextKeysPerMention)
     )
@@ -304,13 +309,16 @@ class PairReducer extends CandidateReducer {
       tree <- WireJson.parse(text).toOption
       fields <- StrictJson.exactly(tree, FragmentFields)
       blockId <- StrictJson.string(fields("blockId"))
-      family <- StrictJson.string(fields("family")).flatMap(BlockingFamily.fromWire(_))
+      family <- StrictJson
+        .string(fields("family"))
+        .flatMap(BlockingFamily.AllLabels.fromWire(_))
+        .filter(label.has)
       level <- StrictJson.count(fields("level"))
     } yield new Fragment(blockId, family, level.toInt, fields("first"), fields("second")))
       .getOrElse(throw integrity(context, CandidateIntegrityReason.SchemaFailure, "a fragment"))
 
-  private def side(value: WireValue, context: Ctx): CandidateSide =
-    CandidateSide.decode(value) match {
+  private def side(value: WireValue, context: Ctx): CandidateSide = {
+    val s = CandidateSides.decode(value) match {
       case Right(s)     => s
       case Left(errors) =>
         throw integrity(
@@ -319,6 +327,15 @@ class PairReducer extends CandidateReducer {
           "a fragment side did not decode: " + CandidateTask.first(errors)
         )
     }
+    CandidateTask.labelProblem(s, label).foreach { p =>
+      throw integrity(
+        context,
+        CandidateIntegrityReason.UnsupportedUpstreamPolicy,
+        "a fragment side " + p
+      )
+    }
+    s
+  }
 
   override protected def reduce(
       key: Text,
@@ -501,16 +518,13 @@ class CapLinkMapper extends CandidateMapper {
 
 /** J06b mapper for J05s `subjects`: one marker per side, `(S␀subjectId␀0, {kind, source})`. */
 class CapSubjectMapper extends CandidateMapper {
+  private var label: CandidateLabel = null
+
+  override protected def setup(context: Ctx): Unit = label = runLabel(context)
+
   override protected def map(offset: LongWritable, line: Text, context: Ctx): Unit = {
-    val side = CandidateSide.read(line.toString) match {
-      case Right(s)     => s
-      case Left(errors) =>
-        throw integrity(
-          context,
-          CandidateIntegrityReason.UpstreamDecodeFailed,
-          "a J05s side did not decode in J06b: " + CandidateTask.first(errors)
-        )
-    }
+    val side =
+      runSide(context, label, "a J05s side in J06b")(CandidateSides.read(line.toString))
     emit(
       context,
       CandidateKeys.Subject,
@@ -698,8 +712,8 @@ class CapReducer extends CandidateReducer {
           source,
           partners,
           cap,
-          BlockingPolicy.Version,
-          CandidateFeatures.Version,
+          label.blocking,
+          label.features,
           CandidateJobNames.Cap,
           runId
         )

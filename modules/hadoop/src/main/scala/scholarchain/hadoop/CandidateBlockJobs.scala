@@ -18,6 +18,7 @@ import scholarchain.domain.{
   CandidateCoverage,
   CandidateDigest,
   CandidateSide,
+  CandidateSides,
   CandidateSourceCount,
   Enc,
   ExactGroupId,
@@ -83,7 +84,9 @@ object OversizeKeyCodec {
       tree <- WireJson.parse(text).toOption
       fields <- StrictJson.exactly(tree, Fields)
       version <- StrictJson.string(fields("schemaVersion")) if version == SchemaVersion
-      family <- StrictJson.string(fields("family")).flatMap(BlockingFamily.fromWire(_))
+      // Wire-name resolution against every label's families (BK2 section 8, "Decoding is not
+      // iteration"); the reader then checks the family against the run's label.
+      family <- StrictJson.string(fields("family")).flatMap(BlockingFamily.AllLabels.fromWire(_))
       level <- StrictJson.count(fields("level")) if level <= CandidateJobNames.MaxLevel
       keyText <- StrictJson.string(fields("keyText"))
       blockId <- StrictJson.string(fields("blockId")).flatMap(CandidateBlockId.parse(_).toOption)
@@ -141,7 +144,7 @@ object BlockInputCodec {
       fields <- StrictJson.exactly(tree, Fields)
       version <- StrictJson.string(fields("schemaVersion")) if version == SchemaVersion
       blockId <- StrictJson.string(fields("blockId"))
-      family <- StrictJson.string(fields("family")).flatMap(BlockingFamily.fromWire(_))
+      family <- StrictJson.string(fields("family")).flatMap(BlockingFamily.AllLabels.fromWire(_))
       level <- StrictJson.count(fields("level")) if level <= CandidateJobNames.MaxLevel
       _ <- StrictJson.string(fields("subjectKind"))
       dblp <- fields("dblp") match {
@@ -170,9 +173,11 @@ class BlockKeyMapper extends CandidateMapper {
   private val oversize = mutable.HashSet.empty[ByteBuffer]
   private var producer: String = null
   private var runId: scholarchain.domain.RunId = null
+  private var label: CandidateLabel = null
 
   override protected def setup(context: Ctx): Unit = {
     val conf = context.getConfiguration
+    label = runLabel(context)
     level = CandidateJobKeys.int(conf, CandidateJobKeys.Level)
     producer = CandidateJobNames.level(level)
     runId = JobKeys.runId(conf)
@@ -204,7 +209,7 @@ class BlockKeyMapper extends CandidateMapper {
         )
       new String(bytes, StandardCharsets.UTF_8).split("\n").filter(_.nonEmpty).foreach { line =>
         OversizeKeyCodec.parse(line) match {
-          case Some(k) if k.level == level - 1 =>
+          case Some(k) if k.level == level - 1 && label.has(k.family) =>
             oversize += OversizeKeyCodec.hash(k.family, k.level, k.keyText)
           case _ =>
             throw integrity(
@@ -217,30 +222,25 @@ class BlockKeyMapper extends CandidateMapper {
     }
 
   /** BK §11: TOO_MANY_KEYS never at W1, W2 or W3, and KEY_TOO_LONG with keyCount ≥ 2 only at a
-    * multi-key level (R1/2, RX, RW, WX). Optional in-run invariant of 21 finding 4.
+    * multi-key level (R1/2, RX, RW, WX; under v2 also RA). Optional in-run invariant of 21 finding
+    *   4. BK2 section 5.5: WV has one key per level, so it is a single-key family at every level.
     */
   private def singleKeyLevel(family: BlockingFamily, at: Int): Boolean =
     family match {
       case BlockingFamily.R1                                         => at < 2
       case BlockingFamily.W1 | BlockingFamily.W2 | BlockingFamily.W3 => true
+      case BlockingFamily.WV                                         => true
       case _                                                         => false
     }
 
   override protected def map(offset: LongWritable, line: Text, context: Ctx): Unit = {
     val text = line.toString
-    val side = CandidateSide.read(text) match {
-      case Right(s)     => s
-      case Left(errors) =>
-        throw integrity(
-          context,
-          CandidateIntegrityReason.UpstreamDecodeFailed,
-          "a J05s side did not decode: " + CandidateTask.first(errors)
-        )
-    }
+    val side = runSide(context, label, "a J05s side")(CandidateSides.read(text))
     count(context, CandidateCounters.Input)
     count(context, CandidateCounters.Accepted)
     count(context, CandidateCounters.SubjectsIn)
-    BlockingFamily.forKind(side.subjectKind).filter(_.lastLevel >= level).foreach { family =>
+    // The run label's families of the side's kind, never a global list (BK2 section 8).
+    label.familiesOf(side.subjectKind).filter(_.lastLevel >= level).foreach { family =>
       val reached =
         if (level == 0) 1
         else {
@@ -315,7 +315,7 @@ class BlockKeyMapper extends CandidateMapper {
           level,
           outcome,
           keyCount,
-          BlockingPolicy.Version,
+          label.blocking,
           producer,
           runId
         ) match {
@@ -354,7 +354,7 @@ class BlockKeyMapper extends CandidateMapper {
   * coverage lines are written as they come. No oversize scope is ever compared pairwise.
   */
 class BlockKeyReducer extends CandidateReducer {
-  protected def catalog: Vector[CounterName] = CandidateCounters.LevelCatalog
+  protected def catalog: Vector[CounterName] = CandidateCounters.levelCatalog(label)
 
   private var level = 0
   private var maxBlockSize = 0
@@ -399,7 +399,7 @@ class BlockKeyReducer extends CandidateReducer {
         Vector(source),
         None,
         runId,
-        Some(BlockingPolicy.Version),
+        Some(label.blocking),
         None,
         None,
         None
@@ -417,7 +417,7 @@ class BlockKeyReducer extends CandidateReducer {
         disposition(s),
         Some(id),
         None,
-        BlockingPolicy.Version,
+        label.blocking,
         provenance(m.source, context)
       )
     )
@@ -432,7 +432,7 @@ class BlockKeyReducer extends CandidateReducer {
     }
 
   private def add(s: BlockState, subjectId: String, line: String, context: Ctx): Unit = {
-    val side = CandidateSide.read(line) match {
+    val side = CandidateSides.read(line) match {
       case Right(value) => value
       case Left(errors) =>
         throw integrity(
@@ -440,6 +440,13 @@ class BlockKeyReducer extends CandidateReducer {
           CandidateIntegrityReason.UpstreamDecodeFailed,
           "a J05s side did not decode in a block: " + CandidateTask.first(errors)
         )
+    }
+    CandidateTask.labelProblem(side, label).foreach { p =>
+      throw integrity(
+        context,
+        CandidateIntegrityReason.UnsupportedUpstreamPolicy,
+        "a J05s side in a block " + p
+      )
     }
     if (side.subjectId != subjectId)
       throw integrity(
@@ -499,15 +506,16 @@ class BlockKeyReducer extends CandidateReducer {
         val f = CandidateKeys.fields(text)
         if (state == null || state.scope != here) {
           finish(context)
-          val family = BlockingFamily
+          val family = BlockingFamily.AllLabels
             .fromWire(f(0))
+            .filter(label.has)
             .getOrElse(
               throw integrity(context, CandidateIntegrityReason.KeyRuleViolated, "family " + f(0))
             )
           state = new BlockState(here, family, f(2))
           id = schema(context, "a block ID")(
             StableIds.candidateBlockId(
-              BlockingPolicy.Version,
+              label.blocking,
               family.subjectKind,
               family,
               level,
@@ -537,7 +545,7 @@ class BlockKeyReducer extends CandidateReducer {
         if (s.builder != null)
           schema(context, "an oversize block")(
             CandidateBlock.oversize(
-              BlockingPolicy.Version,
+              label.blocking,
               s.family,
               level,
               s.keyText,
@@ -564,7 +572,7 @@ class BlockKeyReducer extends CandidateReducer {
           )
           val built = schema(context, "a block")(
             CandidateBlock.fromMembers(
-              BlockingPolicy.Version,
+              label.blocking,
               s.family,
               level,
               s.keyText,

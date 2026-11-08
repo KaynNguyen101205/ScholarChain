@@ -43,7 +43,7 @@ class CandidateFeaturesSpec extends AnyFunSuite {
     assert(UnsignedUtf8.isStrictlyAscending(w))
     assertResult(m)(CandidateFeatures.catalog(SourceSubjectKind.Mention).map(_.name))
     assertResult(Vector.empty[FeatureSpec])(CandidateFeatures.catalog(SourceSubjectKind.Topic))
-    assertResult(None)(CandidateFeatures.catalog("candidate-features-v2", SourceSubjectKind.Work))
+    assertResult(None)(CandidateFeatures.catalog("candidate-features-v3", SourceSubjectKind.Work))
   }
 
   test("allowed statuses and kinds of every entry, as the policy tables give them") {
@@ -351,7 +351,9 @@ class CandidateFeaturesSpec extends AnyFunSuite {
     assertResult(
       Vector("candidate-side" -> "candidate-side-v1", "blocking-key" -> "blocking-key-v1")
     )(CandidateFeatures.binding)
-    assertResult(Vector("candidate-features-v1"))(CandidateFeatures.supported)
+    assertResult(Vector("candidate-features-v1", "candidate-features-v2"))(
+      CandidateFeatures.supported
+    )
     assertResult(128)(CandidateFeatures.FamilyLengthLimit)
   }
 }

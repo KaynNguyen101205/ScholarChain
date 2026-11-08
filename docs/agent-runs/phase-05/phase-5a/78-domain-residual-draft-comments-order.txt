@@ -1,0 +1,10 @@
+WORK ORDER 5A-DOM-4: comment-only — replace the residual "DRAFT" status of the v2 labels in modules/core (record 77)
+
+Owner: domain-engineer. Territory: modules/core/** only. Baseline main 234cc8ccafaa29a6a35791bcc91c0465b687d8df.
+Build variants: shared source (core Scala 3, core212 Scala 2.12); comments only, no behaviour change.
+
+Change "DRAFT" to "ACCEPTED by human order phase-5a/68" (or equivalent short form) in: BlockingPolicy.scala:201,
+CandidateFeatures.scala:69, MatchCandidates.scala:23-24, and any other modules/core comment that still calls
+blocking-key-v2, candidate-features-v2 or candidate-side-v2 DRAFT (grep). Change no code. Do NOT run sbt; check with the
+standalone `scalafmt --config .scalafmt.conf --check <files>`. Report the exact before/after lines and new sha256 of
+each changed file, per the docs/agents.md contract.

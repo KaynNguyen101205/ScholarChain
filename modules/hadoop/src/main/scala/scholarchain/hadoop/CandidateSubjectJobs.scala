@@ -11,6 +11,8 @@ import scholarchain.blocking.CandidateFeatures
 import scholarchain.domain.{
   CandidateSide,
   CandidateSideIdentifier,
+  CandidateSideInstitution,
+  CandidateSides,
   Enc,
   ExactConflictId,
   ExactConflictKind,
@@ -19,10 +21,13 @@ import scholarchain.domain.{
   ExactIdentifierGroup,
   ExactIdentifierObservation,
   RunId,
+  SourceAssociation,
+  SourceAssociationKind,
   SourceRef,
   SourceSubjectKind,
   SourceType,
   ValidationError,
+  Venue,
   WireJson,
   WireValue,
   WorkRecord
@@ -55,6 +60,16 @@ private[hadoop] object CandidateTask {
     errors.headOption.map(e => e.path + " " + e.message).getOrElse("no detail")
 
   def bytes(text: String): Long = text.getBytes(StandardCharsets.UTF_8).length.toLong
+
+  /** None when `side` carries exactly the label pair of the run, otherwise the problem. */
+  def labelProblem(side: CandidateSide, label: CandidateLabel): Option[String] =
+    if (side.blockingPolicyVersion == label.blocking && side.featureSetVersion == label.features)
+      None
+    else
+      Some(
+        "carries the labels (" + side.blockingPolicyVersion + ", " + side.featureSetVersion +
+          "), and the run is (" + label.blocking + ", " + label.features + ")"
+      )
 }
 
 /** The hadoop-local `identifier-attachment-v1`: one J03 observation with the J04 group of its key
@@ -194,6 +209,121 @@ object CandidateBinding {
   }
 }
 
+/** The venue-name join of `blocking-key-v2` section 5.1 (H3), as pure functions. `VN(w)` is the
+  * `normalizedName` of the `venue-v1` records of the work's own bound run whose `venueId` equals
+  * `w.venueId`, copied unchanged (consult 5A-ER-C2 condition). `venueId` is a join key inside one
+  * run only: the maps are per upstream role and are never compared across sources. The `S` ID,
+  * `venueType` and `recordType` are never read.
+  */
+object CandidateVenueJoin {
+
+  /** venueId to normalizedName, per upstream role (DBLP_EXTRACT or SOURCE_NORMALIZE). */
+  type Names = Map[CandidateRole, Map[String, String]]
+
+  val empty: Names = Map.empty
+
+  /** Adds one venue record of `role`. Two records of one `venueId` with one `normalizedName` are
+    * legal (the counted VENUE_NAME_VARIANT and VENUE_VARIANT cases); two distinct names are a run
+    * integrity failure.
+    */
+  def add(names: Names, role: CandidateRole, venue: Venue): Either[String, Names] = {
+    val of = names.getOrElse(role, Map.empty[String, String])
+    val id = venue.venueId.value
+    of.get(id) match {
+      case Some(name) if name != venue.normalizedName =>
+        Left(role.wire + " venue " + id + " carries two distinct normalizedName values")
+      case _ => Right(names.updated(role, of.updated(id, venue.normalizedName)))
+    }
+  }
+
+  /** The upstream role a work of `source` comes from. */
+  def roleOf(source: SourceType): Option[CandidateRole] =
+    source match {
+      case SourceType.Dblp     => Some(CandidateRole.DblpExtract)
+      case SourceType.OpenAlex => Some(CandidateRole.SourceNormalize)
+      case _                   => None
+    }
+
+  /** `VN(w)`: None when `w.venueId` is None; the joined name otherwise; Left when the present
+    * `venueId` names no venue record of the work's own run.
+    */
+  def nameOf(names: Names, work: WorkRecord): Either[String, Option[String]] =
+    work.venueId match {
+      case None     => Right(None)
+      case Some(id) =>
+        roleOf(work.source)
+          .flatMap(r => names.get(r).flatMap(_.get(id.value)))
+          .map(Some(_))
+          .toRight(
+            "work " + work.workId.value + " names venue " + id.value +
+              ", which no venue record of its own bound run has"
+          )
+    }
+}
+
+/** The institution value sets `IA(m)` of `blocking-key-v2` section 6.1 (H3), as pure functions,
+  * with the hadoop-engineer integrity rules (consult 5A-ER-C2 OQ-V2-3): every `MENTION_INSTITUTION`
+  * association whose `fromId` is a mention enters that mention's set, whatever its `toId`; one
+  * naming no mention of the record its provenance names is ASSOCIATION_NOT_IN_RECORD; a `toId` of
+  * any form other than `openalex:I<digits>` enters no key and is counted as unkeyed. A DBLP record
+  * never has one (DBLP_INSTITUTION_PRESENT): J01 writes no institution.
+  */
+object CandidateInstitutionJoin {
+
+  final case class Joined(byMention: Map[String, Vector[CandidateSideInstitution]], unkeyed: Long)
+
+  def join(
+      work: WorkRecord,
+      source: SourceRef,
+      associations: Vector[SourceAssociation]
+  ): Either[(CandidateIntegrityReason, String), Joined] = {
+    val mentions = work.authors.map(_.mentionId.value).toSet
+    if (work.source == SourceType.Dblp && associations.nonEmpty)
+      Left(
+        (
+          CandidateIntegrityReason.DblpInstitutionPresent,
+          "DBLP work " + work.workId.value + " has an institution association"
+        )
+      )
+    else
+      associations
+        .foldLeft[Either[(CandidateIntegrityReason, String), Joined]](
+          Right(Joined(Map.empty, 0L))
+        ) { (acc, a) =>
+          acc.flatMap { j =>
+            if (a.kind != SourceAssociationKind.MentionInstitution)
+              Left(
+                (
+                  CandidateIntegrityReason.SchemaFailure,
+                  "association " + a.associationId.value + " is not MENTION_INSTITUTION"
+                )
+              )
+            else if (!mentions(a.fromId) || a.provenance.sources.headOption != Some(source))
+              Left(
+                (
+                  CandidateIntegrityReason.AssociationNotInRecord,
+                  "association " + a.associationId.value + " names no mention of record " +
+                    source.recordId
+                )
+              )
+            else
+              CandidateSideInstitution.fromAssociationToId(a.toId) match {
+                case None    => Right(j.copy(unkeyed = j.unkeyed + 1L))
+                case Some(i) =>
+                  Right(
+                    j.copy(byMention =
+                      j.byMention.updated(
+                        a.fromId,
+                        j.byMention.getOrElse(a.fromId, Vector.empty) :+ i
+                      )
+                    )
+                  )
+              }
+          }
+        }
+  }
+}
+
 /** J05i's and J05s's named outputs. */
 object CandidateSubjectOutputs {
   val Attachments: NamedOutput = NamedOutput("attachments")
@@ -221,6 +351,31 @@ abstract class CandidateMapper extends Mapper[LongWritable, Text, Text, Text] {
 
   protected def count(context: Ctx, name: CounterName, amount: Long = 1L): Unit =
     context.getCounter(name.group, name.name).increment(amount)
+
+  /** The run's blocking label (H1), from the job configuration. */
+  protected def runLabel(context: Ctx): CandidateLabel =
+    CandidateLabel.fromConf(context.getConfiguration)
+
+  /** A side of this run: decoded by the codec its schema version names (`CandidateSides`), and
+    * carrying exactly the run's label pair; INTEGRITY otherwise.
+    */
+  protected def runSide(context: Ctx, label: CandidateLabel, what: String)(
+      result: Either[Vector[ValidationError], CandidateSide]
+  ): CandidateSide = {
+    val side = result match {
+      case Right(s)     => s
+      case Left(errors) =>
+        throw integrity(
+          context,
+          CandidateIntegrityReason.UpstreamDecodeFailed,
+          what + " did not decode: " + CandidateTask.first(errors)
+        )
+    }
+    CandidateTask.labelProblem(side, label).foreach { p =>
+      throw integrity(context, CandidateIntegrityReason.UnsupportedUpstreamPolicy, what + " " + p)
+    }
+    side
+  }
 
   protected def integrity(
       context: Ctx,
@@ -287,7 +442,10 @@ abstract class CandidateReducer extends Reducer[Text, Text, NullWritable, Text] 
   protected var outputs: MultipleOutputs[NullWritable, Text] = null
   protected var runId: RunId = null
 
-  /** The job's counter catalog, touched with 0 in setup. */
+  /** The run's blocking label, read in setup before the catalog is touched (H1). */
+  protected var label: CandidateLabel = null
+
+  /** The job's counter catalog, touched with 0 in setup. It may read [[label]]. */
   protected def catalog: Vector[CounterName]
 
   /** True once the reduce loop has thrown. Cleanup then finishes no half-built scope, so a typed
@@ -319,6 +477,7 @@ abstract class CandidateReducer extends Reducer[Text, Text, NullWritable, Text] 
   override protected def setup(context: Ctx): Unit = {
     outputs = new MultipleOutputs(context)
     runId = JobKeys.runId(context.getConfiguration)
+    label = CandidateLabel.fromConf(context.getConfiguration)
     CandidateCounters.touch(catalog, c => context.getCounter(c.group, c.name))
   }
 
@@ -678,10 +837,13 @@ class AttachReducer extends CandidateReducer {
 abstract class WorkSubjectMapper(role: CandidateRole) extends CandidateMapper {
   private val upstream: UpstreamRole = CandidateRole.upstreamRole(role).get
   private val source: SourceType = IdentifierObservations.expectedSource(upstream)
-  private val accepted: Set[String] = CandidateUpstreams.acceptedPolicies(role)
+  private var accepted: Set[String] = null
   private val counter: CounterName =
     if (role == CandidateRole.DblpExtract) CandidateCounters.InputDblpWorks
     else CandidateCounters.InputSourceWorks
+
+  override protected def setup(context: Ctx): Unit =
+    accepted = CandidateUpstreams.acceptedPolicies(role, runLabel(context))
 
   override protected def map(offset: LongWritable, line: Text, context: Ctx): Unit = {
     val text = line.toString
@@ -787,17 +949,98 @@ class ConflictSubjectMapper extends CandidateMapper {
   }
 }
 
+/** J05s mapper for J02 `associations`, `blocking-key-v2` only (H3). Every line decodes as
+  * `source-association-v1` (UPSTREAM_DECODE_FAILED), names the bound OpenAlex run and J02 as its
+  * producer, under the run's OpenAlex pin (UNSUPPORTED_UPSTREAM_POLICY), with exactly one SourceRef
+  * of the bound OpenAlex snapshot (UPSTREAM_SOURCE_MISMATCH). A `MENTION_INSTITUTION` association
+  * is keyed by that SourceRef, `(R␀OPENALEX␀snap␀recordId␀3␀associationId, line)`; any other kind
+  * is counted SKIPPED_ASSOCIATIONS and never emitted. Never wired under `blocking-key-v1`.
+  */
+class AssociationSubjectMapper extends CandidateMapper {
+  private var snapshot: String = null
+  private var runId: String = null
+  private var policy: String = null
+
+  override protected def setup(context: Ctx): Unit = {
+    val conf = context.getConfiguration
+    val role = CandidateRole.SourceNormalize
+    if (!runLabel(context).isV2)
+      throw integrity(
+        context,
+        CandidateIntegrityReason.UnsupportedUpstreamPolicy,
+        "J02 associations are read under blocking-key-v2 only"
+      )
+    snapshot = CandidateJobKeys.string(conf, CandidateJobKeys.snapshotKey(role))
+    runId = CandidateJobKeys.string(conf, CandidateJobKeys.runIdKey(role))
+    policy = CandidateJobKeys.string(conf, CandidateJobKeys.policyKey(role))
+  }
+
+  override protected def map(offset: LongWritable, line: Text, context: Ctx): Unit = {
+    val text = line.toString
+    val a = decoded(context, "a J02 association")(SourceAssociation.read(text))
+    val p = a.provenance
+    if (p.runId.value != runId || p.producer != SourceJobNames.Normalize)
+      throw integrity(
+        context,
+        CandidateIntegrityReason.UpstreamSourceMismatch,
+        "association " + a.associationId.value + " names another run or producer"
+      )
+    if (!p.policyVersion.contains(policy))
+      throw integrity(
+        context,
+        CandidateIntegrityReason.UnsupportedUpstreamPolicy,
+        "association " + a.associationId.value + " is not under " + policy
+      )
+    val s = p.sources match {
+      case Vector(only)
+          if p.sourcesPointer.isEmpty && only.sourceType == SourceType.OpenAlex &&
+            only.snapshot == snapshot =>
+        only
+      case _ =>
+        throw integrity(
+          context,
+          CandidateIntegrityReason.UpstreamSourceMismatch,
+          "association " + a.associationId.value + " does not carry exactly one SourceRef of " +
+            "the bound OpenAlex snapshot"
+        )
+    }
+    count(context, CandidateCounters.Input)
+    count(context, CandidateCounters.InputAssociations)
+    if (a.kind != SourceAssociationKind.MentionInstitution)
+      count(context, CandidateCounters.SkippedAssociations)
+    else {
+      emit(
+        context,
+        CandidateKeys.Record,
+        text,
+        s.sourceType.wire,
+        s.snapshot,
+        s.recordId,
+        "3",
+        a.associationId.value
+      )
+      count(context, CandidateCounters.InputMentionInstitutions)
+    }
+  }
+}
+
 /** J05s reducer. Input: `(key, line)` partitioned on (st, snap, recordId); in each record the work
-  * line comes first, then its S conflicts, then its attached observations. It buffers one record,
-  * at most `maxGroupBytes` (BOUND_EXCEEDED MAX_GROUP_BYTES), and writes `candidate-side-v1` lines
+  * line comes first, then its S conflicts, then its attached observations, then (under
+  * `blocking-key-v2` only) its `MENTION_INSTITUTION` associations. It buffers one record, at most
+  * `maxGroupBytes` (BOUND_EXCEEDED MAX_GROUP_BYTES), and writes the side lines of the run's label
   * to `subjects`: the work side, then one side per mention in position order, each built only
-  * through `CandidateSide.forWork` and `forMention` and checked against its work
-  * (SIDE_BINDING_MISMATCH). A side above `maxSummaryBytes` is BOUND_EXCEEDED. An observation or S
+  * through core (`CandidateSide.forWork` and `forMention` under v1, `forWorkV2` and `forMentionV2`
+  * under v2) and checked against its work (SIDE_BINDING_MISMATCH), and written by
+  * `CandidateSides.write`, so a v1 side is `candidate-side-v1`, byte for byte as before, and a v2
+  * side `candidate-side-v2`. A side above `maxSummaryBytes` is BOUND_EXCEEDED. An observation or S
   * conflict whose subject is not the work or one of its mentions is
-  * OBSERVATION_SUBJECT_NOT_IN_RECORD, and one with no work line is ORPHAN_OBSERVATION.
+  * OBSERVATION_SUBJECT_NOT_IN_RECORD, and one with no work line is ORPHAN_OBSERVATION. Under v2 it
+  * also loads the venue names of both upstreams from the listed side inputs (re-hashed,
+  * SIDE_INPUT_CHANGED) and applies the integrity rules of [[CandidateVenueJoin]] and
+  * [[CandidateInstitutionJoin]].
   */
 class SubjectReducer extends CandidateReducer {
-  protected def catalog: Vector[CounterName] = CandidateCounters.SubjectsCatalog
+  protected def catalog: Vector[CounterName] = CandidateCounters.subjectsCatalog(label)
 
   private var maxGroupBytes = 0L
   private var maxSummaryBytes = 0L
@@ -806,14 +1049,76 @@ class SubjectReducer extends CandidateReducer {
   private var work: WorkRecord = null
   private var conflicts = Vector.empty[ExactIdentifierConflict]
   private var attachments = Vector.empty[IdentifierAttachment]
+  private var associations = Vector.empty[SourceAssociation]
   private var buffered = 0L
+  private var venues: CandidateVenueJoin.Names = CandidateVenueJoin.empty
 
   override protected def setup(context: Ctx): Unit = {
     super.setup(context)
     val conf = context.getConfiguration
     maxGroupBytes = CandidateJobKeys.long(conf, CandidateJobKeys.MaxGroupBytes)
     maxSummaryBytes = CandidateJobKeys.long(conf, CandidateJobKeys.MaxSummaryBytes)
+    if (label.isV2) loadVenues(conf, context)
+    else if (CandidateJobKeys.venueInputs(conf).nonEmpty)
+      throw integrity(
+        context,
+        CandidateIntegrityReason.UnsupportedUpstreamPolicy,
+        "venue inputs are read under blocking-key-v2 only"
+      )
   }
+
+  private def expectedProducer(role: CandidateRole): String =
+    if (role == CandidateRole.DblpExtract) JobNames.Extract else SourceJobNames.Normalize
+
+  // BK2 section 5.1: the venue records of the two bound runs, each checked against its own run.
+  private def loadVenues(conf: Configuration, context: Ctx): Unit =
+    CandidateJobKeys.venueInputs(conf).foreach { case (role, path, sha) =>
+      val p = new org.apache.hadoop.fs.Path(path)
+      val fs = PublicationIo.raw(p.getFileSystem(conf))
+      val bytes = {
+        val in = fs.open(p)
+        try in.readAllBytes()
+        finally in.close()
+      }
+      if (
+        "sha256:" + scholarchain.domain.IdHash.hex(scholarchain.domain.IdHash.sha256(bytes)) != sha
+      )
+        throw integrity(
+          context,
+          CandidateIntegrityReason.SideInputChanged,
+          "a " + role.wire + " venues file differs from its listed hash"
+        )
+      val runId = CandidateJobKeys.string(conf, CandidateJobKeys.runIdKey(role))
+      val policy = CandidateJobKeys.string(conf, CandidateJobKeys.policyKey(role))
+      new String(bytes, StandardCharsets.UTF_8).split("\n").filter(_.nonEmpty).foreach { line =>
+        val v = Venue.read(line) match {
+          case Right(value) => value
+          case Left(errors) =>
+            throw integrity(
+              context,
+              CandidateIntegrityReason.UpstreamDecodeFailed,
+              "a " + role.wire + " venue did not decode: " + CandidateTask.first(errors)
+            )
+        }
+        if (v.provenance.runId.value != runId || v.provenance.producer != expectedProducer(role))
+          throw integrity(
+            context,
+            CandidateIntegrityReason.UpstreamSourceMismatch,
+            "venue " + v.venueId.value + " names another " + role.wire + " run or producer"
+          )
+        if (!v.provenance.policyVersion.contains(policy))
+          throw integrity(
+            context,
+            CandidateIntegrityReason.UnsupportedUpstreamPolicy,
+            "venue " + v.venueId.value + " is not under " + policy
+          )
+        venues = CandidateVenueJoin.add(venues, role, v) match {
+          case Right(next)   => next
+          case Left(message) =>
+            throw integrity(context, CandidateIntegrityReason.VenueJoinFailed, message)
+        }
+      }
+    }
 
   /** The MENTION side of the author at `position`. A seam for the binding specs only: production
     * builds it through `CandidateSide.forMention`, which binds the mention to its work's source.
@@ -883,7 +1188,7 @@ class SubjectReducer extends CandidateReducer {
               "an S conflict did not decode in J05s: " + CandidateTask.first(errors)
             )
         })
-      case _ =>
+      case "2" =>
         val line =
           only(context, values, CandidateIntegrityReason.DuplicateUpstreamRecord, "an observation")
         hold(line, context)
@@ -892,6 +1197,25 @@ class SubjectReducer extends CandidateReducer {
           case Left(message) =>
             throw integrity(context, CandidateIntegrityReason.SchemaFailure, message)
         })
+      case "3" if label.isV2 =>
+        val line =
+          only(context, values, CandidateIntegrityReason.DuplicateUpstreamRecord, "an association")
+        hold(line, context)
+        associations = associations :+ (SourceAssociation.read(line) match {
+          case Right(a)     => a
+          case Left(errors) =>
+            throw integrity(
+              context,
+              CandidateIntegrityReason.UpstreamDecodeFailed,
+              "an association did not decode in J05s: " + CandidateTask.first(errors)
+            )
+        })
+      case other =>
+        throw integrity(
+          context,
+          CandidateIntegrityReason.KeyRuleViolated,
+          "a J05s key of kind " + other + " under " + label.blocking
+        )
     }
   }
 
@@ -907,24 +1231,53 @@ class SubjectReducer extends CandidateReducer {
       val w = work
       val cs = conflicts
       val as = attachments
+      val links = associations
       scope = null
       work = null
       conflicts = Vector.empty
       attachments = Vector.empty
+      associations = Vector.empty
       buffered = 0L
-      if (w == null)
+      if (w == null) {
+        if (cs.isEmpty && as.isEmpty && links.nonEmpty)
+          throw integrity(
+            context,
+            CandidateIntegrityReason.AssociationNotInRecord,
+            "an institution association names a source record that no published work has"
+          )
         throw integrity(
           context,
           CandidateIntegrityReason.OrphanObservation,
           "an observation or S conflict names a source record that no published work has"
         )
-      build(w, cs, as, context)
+      }
+      build(w, cs, as, links, context)
     }
+
+  /** The `candidate-side-v2` MENTION side of the author at `position`, with its institution set. */
+  protected def mentionSideV2(
+      work: WorkRecord,
+      position: Int,
+      institutions: Vector[CandidateSideInstitution],
+      identifiers: Vector[CandidateSideIdentifier],
+      conflictIds: Vector[ExactConflictId],
+      runId: RunId
+  ): Either[Vector[ValidationError], CandidateSide] =
+    CandidateSide.forMentionV2(
+      work,
+      position,
+      institutions,
+      identifiers,
+      conflictIds,
+      CandidateJobNames.Subjects,
+      runId
+    )
 
   private def build(
       w: WorkRecord,
       cs: Vector[ExactIdentifierConflict],
       as: Vector[IdentifierAttachment],
+      links: Vector[SourceAssociation],
       context: Ctx
   ): Unit = {
     val src = CandidateBinding
@@ -975,28 +1328,74 @@ class SubjectReducer extends CandidateReducer {
         of.flatMap(a => a.conflictK.toVector ++ a.conflictM.toVector)
     val ownWork = as.filter(_.observation.subjectId == workId)
     val workIdentifiers = identifiers(ownWork)
+    // BK2 sections 5.1 and 6.1, v2 only: the venue name and the institution sets.
+    val venueName =
+      if (!label.isV2) None
+      else
+        CandidateVenueJoin.nameOf(venues, w) match {
+          case Right(name)   => name
+          case Left(message) =>
+            throw integrity(context, CandidateIntegrityReason.VenueJoinFailed, message)
+        }
+    val institutions =
+      if (!label.isV2) CandidateInstitutionJoin.Joined(Map.empty, 0L)
+      else
+        CandidateInstitutionJoin.join(w, src, links) match {
+          case Right(joined)           => joined
+          case Left((reason, message)) => throw integrity(context, reason, message)
+        }
     val workSide = schema(context, "a WORK side")(
-      CandidateSide.forWork(
-        w,
-        workIdentifiers,
-        conflictIds(workId, ownWork),
-        CandidateJobNames.Subjects,
-        runId
-      )
+      if (label.isV2)
+        CandidateSide.forWorkV2(
+          w,
+          venueName,
+          workIdentifiers,
+          conflictIds(workId, ownWork),
+          CandidateJobNames.Subjects,
+          runId
+        )
+      else
+        CandidateSide.forWork(
+          w,
+          workIdentifiers,
+          conflictIds(workId, ownWork),
+          CandidateJobNames.Subjects,
+          runId
+        )
     )
     write(workSide, w, None, context)
     count(context, CandidateCounters.SidesWork)
+    if (workSide.venueName.isDefined) count(context, CandidateCounters.WorkSidesWithVenueName)
     w.authors.indices.foreach { p =>
       val m = w.authors(p).mentionId.value
       val own = as.filter(a =>
         a.observation.subjectKind == SourceSubjectKind.Mention && a.observation.subjectId == m
       )
+      val ids = identifiers(own) ++ workIdentifiers
       val side = schema(context, "a MENTION side")(
-        mentionSide(w, p, identifiers(own) ++ workIdentifiers, conflictIds(m, own), runId)
+        if (label.isV2)
+          mentionSideV2(
+            w,
+            p,
+            institutions.byMention.getOrElse(m, Vector.empty),
+            ids,
+            conflictIds(m, own),
+            runId
+          )
+        else mentionSide(w, p, ids, conflictIds(m, own), runId)
       )
+      if (side.source.sourceType == SourceType.Dblp && side.institutions.nonEmpty)
+        throw integrity(
+          context,
+          CandidateIntegrityReason.DblpInstitutionPresent,
+          "DBLP mention side " + side.subjectId + " carries an institution"
+        )
       write(side, w, Some(p), context)
       count(context, CandidateCounters.SidesMention)
+      if (side.institutions.nonEmpty) count(context, CandidateCounters.MentionSidesWithInstitutions)
     }
+    if (institutions.unkeyed > 0L)
+      count(context, CandidateCounters.UnkeyedInstitutions, institutions.unkeyed)
     count(context, CandidateCounters.Accepted)
   }
 
@@ -1013,7 +1412,17 @@ class SubjectReducer extends CandidateReducer {
         side.subjectId + ": " + p
       )
     }
-    val line = CandidateSide.write(side)
+    CandidateTask.labelProblem(side, label).foreach { p =>
+      throw integrity(
+        context,
+        CandidateIntegrityReason.SchemaFailure,
+        "side " + side.subjectId + " " + p
+      )
+    }
+    // `CandidateSides.write`: a v1 side through `candidate-side-v1`, unchanged; a v2 side through
+    // `candidate-side-v2`, which keeps `venueName` and `institutions` (`CandidateSide.write` would
+    // drop them).
+    val line = CandidateSides.write(side)
     if (CandidateTask.bytes(line) > maxSummaryBytes)
       throw bound(
         context,

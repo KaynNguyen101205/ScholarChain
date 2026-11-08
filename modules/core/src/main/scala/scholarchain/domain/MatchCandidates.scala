@@ -20,7 +20,11 @@ import scholarchain.blocking.{BlockingFamily, BlockingPolicy, CandidateFeatures,
 //
 // Key and feature semantics come only from the frozen policy documents
 // modules/entity-resolution/policy/blocking-key-v1.md and candidate-features-v1.md (owner
-// entity-resolution-engineer), implemented in `scholarchain.blocking`. Record shapes follow
+// entity-resolution-engineer), implemented in `scholarchain.blocking`. The labels blocking-key-v2
+// and candidate-features-v2 (ACCEPTED by human order phase-5a/68; work order 5A-DOM-1, PC-35) reuse
+// every published schema unchanged: a v1-labelled record encodes and decodes byte-identically, and
+// validation of family, tag and feature catalog is scoped to each record's own label. Only the
+// internal side gets a new schema, `candidate-side-v2` ([[CandidateSideV2]]). Record shapes follow
 // docs/agent-runs/phase-04/next-slice-4e/12 section 4 as amended by 10 (A1 to A6), 14 (A-6) and the
 // approved P1 and P2 wording of 19.
 //
@@ -140,6 +144,37 @@ object CandidateRules {
         path,
         "unsupported feature label; supported: " +
           CandidateFeatures.supported.mkString("[", ", ", "]")
+      )
+
+  /** The label pair rule (`candidate-features-v2` section 10): a record that carries both labels
+    * carries one of `CandidateFeatures.labelPairs`. Checked only when both labels are supported, so
+    * an unsupported label is reported once, by its own allowlist check.
+    */
+  def labelPair(e: Errors, blockingPolicyVersion: String, featureSetVersion: String): Unit =
+    if (
+      blockingPolicyVersion != null && featureSetVersion != null &&
+      BlockingPolicy.supported.contains(blockingPolicyVersion) &&
+      CandidateFeatures.supported.contains(featureSetVersion)
+    )
+      e.when(
+        !CandidateFeatures.isLabelPair(blockingPolicyVersion, featureSetVersion),
+        "featureSetVersion",
+        "the label pair (" + blockingPolicyVersion + ", " + featureSetVersion +
+          ") is not allowed; allowed: " + CandidateFeatures.labelPairs.mkString("[", ", ", "]")
+      )
+
+  /** Label scoping (`blocking-key-v2` sections 3 and 7): the family must be one of the record's own
+    * label's families. Checked only for a supported label.
+    */
+  def familyOfLabel(e: Errors, blockingPolicyVersion: String, family: BlockingFamily): Unit =
+    if (
+      family != null && blockingPolicyVersion != null &&
+      BlockingPolicy.supported.contains(blockingPolicyVersion)
+    )
+      e.when(
+        !BlockingFamily.belongsTo(blockingPolicyVersion, family),
+        "family",
+        family.wire + " is not a family of " + blockingPolicyVersion
       )
 
   /** The provenance version rule: `policyVersion` is the record's blocking label, and no model or
@@ -438,7 +473,7 @@ object CandidateBlock extends WireCodec[CandidateBlock] {
     else if (level == 0) Right(None)
     else
       BlockingPolicy
-        .rootKeyText(family, level, keyText)
+        .rootKeyText(blockingPolicyVersion, family, level, keyText)
         .flatMap(root =>
           StableIds.candidateBlockId(blockingPolicyVersion, family.subjectKind, family, 0, root)
         )
@@ -602,6 +637,7 @@ object CandidateBlock extends WireCodec[CandidateBlock] {
     CandidateRules.blockingLabel(e, "blockingPolicyVersion", v.blockingPolicyVersion)
     CandidateRules.candidateKind(e, "subjectKind", v.subjectKind)
     e.when(v.family == null, "family", "must not be null")
+    CandidateRules.familyOfLabel(e, v.blockingPolicyVersion, v.family)
     if (v.family != null && v.subjectKind != null)
       e.when(
         v.family.subjectKind != v.subjectKind,
@@ -658,7 +694,7 @@ object CandidateBlock extends WireCodec[CandidateBlock] {
         "sourceCounts",
         "must sum to memberCount"
       )
-      BlockingPolicy.rootKeyText(v.family, v.level, v.keyText) match {
+      BlockingPolicy.rootKeyText(v.blockingPolicyVersion, v.family, v.level, v.keyText) match {
         case Left(errors) => e.addAll("keyText", errors.map(x => ValidationError("$", x.message)))
         case Right(_)     =>
           rootBlockIdOf(v.blockingPolicyVersion, v.family, v.level, v.keyText) match {
@@ -775,7 +811,7 @@ object CandidateBlock extends WireCodec[CandidateBlock] {
     val blockId = r.id("blockId", CandidateBlockId)
     val blockingPolicyVersion = r.string("blockingPolicyVersion")
     val subjectKind = r.enumValue("subjectKind", SourceSubjectKind)
-    val family = r.enumValue("family", BlockingFamily)
+    val family = r.enumValue("family", BlockingFamily.AllLabels)
     val level = r.int("level")
     val rootBlockId = r.optId("rootBlockId", CandidateBlockId)
     val keyText = r.string("keyText")
@@ -969,6 +1005,7 @@ object CandidateCoverage extends WireCodec[CandidateCoverage] {
     CandidateRules.candidateKind(e, "subjectKind", v.subjectKind)
     e.when(v.subjectId == null, "subjectId", "must not be null")
     e.when(v.family == null, "family", "must not be null")
+    CandidateRules.familyOfLabel(e, v.blockingPolicyVersion, v.family)
     if (v.family != null && v.subjectKind != null)
       e.when(
         v.family.subjectKind != v.subjectKind,
@@ -1036,7 +1073,7 @@ object CandidateCoverage extends WireCodec[CandidateCoverage] {
   protected def decodeFields(r: ObjReader): CandidateCoverage = {
     val subjectKind = r.enumValue("subjectKind", SourceSubjectKind)
     val subjectId = r.string("subjectId")
-    val family = r.enumValue("family", BlockingFamily)
+    val family = r.enumValue("family", BlockingFamily.AllLabels)
     val level = r.int("level")
     val outcome = r.enumValue("outcome", CoverageOutcome)
     val blockId = r.optId("blockId", CandidateBlockId)
@@ -1212,7 +1249,8 @@ object MatchCandidate extends WireCodec[MatchCandidate] {
 
   /** The candidate of two sides, in either order, with every block ID that produced the pair. The
     * features, `exactGroupIds` and `exactConflictIds` are computed from the sides. The form follows
-    * `maxInlineBlockIds`.
+    * `maxInlineBlockIds`. Both sides must carry equal `blockingPolicyVersion` and equal
+    * `featureSetVersion` (`blocking-key-v2` section 16 D4); otherwise a Left.
     */
   def fromSides(
       a: CandidateSide,
@@ -1227,6 +1265,18 @@ object MatchCandidate extends WireCodec[MatchCandidate] {
       Left(Vector(ValidationError("blockIds", "must not be null or contain null")))
     else if (maxInlineBlockIds < 0)
       Left(Vector(ValidationError("maxInlineBlockIds", "must not be negative")))
+    else if (
+      a.blockingPolicyVersion != b.blockingPolicyVersion ||
+      a.featureSetVersion != b.featureSetVersion
+    )
+      Left(
+        Vector(
+          ValidationError(
+            "$",
+            "both sides must carry the same blockingPolicyVersion and featureSetVersion"
+          )
+        )
+      )
     else
       PairOrder.canonicalize(a.subjectId, b.subjectId).flatMap { case (first, _) =>
         val (left, right) = if (first == a.subjectId) (a, b) else (b, a)
@@ -1373,6 +1423,7 @@ object MatchCandidate extends WireCodec[MatchCandidate] {
     if (v.features != null) e.distinct("features", v.features)
     CandidateRules.blockingLabel(e, "blockingPolicyVersion", v.blockingPolicyVersion)
     CandidateRules.featureLabel(e, "featureSetVersion", v.featureSetVersion)
+    CandidateRules.labelPair(e, v.blockingPolicyVersion, v.featureSetVersion)
     e.when(v.provenance == null, "provenance", "is required")
     if (v.blockingPolicyVersion != null)
       CandidateRules.versionRules(e, v.provenance, v.blockingPolicyVersion)
@@ -1584,6 +1635,7 @@ object CandidateBlockLink extends WireCodec[CandidateBlockLink] {
         e.add("provenance.policyVersion", "is required: the blocking label")
       else {
         CandidateRules.blockingLabel(e, "provenance.policyVersion", label.get)
+        CandidateRules.familyOfLabel(e, label.get, v.family)
         CandidateRules.versionRules(e, v.provenance, label.get)
       }
       e.when(
@@ -1620,7 +1672,7 @@ object CandidateBlockLink extends WireCodec[CandidateBlockLink] {
   protected def decodeFields(r: ObjReader): CandidateBlockLink = {
     val candidateId = r.id("candidateId", MatchCandidateId)
     val blockId = r.id("blockId", CandidateBlockId)
-    val family = r.enumValue("family", BlockingFamily)
+    val family = r.enumValue("family", BlockingFamily.AllLabels)
     val level = r.int("level")
     val provenance = r.record("provenance", Provenance)
     r.finish()
@@ -1750,6 +1802,7 @@ object CandidateOverflow extends WireCodec[CandidateOverflow] {
     )
     CandidateRules.blockingLabel(e, "blockingPolicyVersion", v.blockingPolicyVersion)
     CandidateRules.featureLabel(e, "featureSetVersion", v.featureSetVersion)
+    CandidateRules.labelPair(e, v.blockingPolicyVersion, v.featureSetVersion)
     e.when(v.provenance == null, "provenance", "is required")
     val source = CandidateRules.subjectSource(e, v.provenance)
     if (v.blockingPolicyVersion != null)
@@ -1854,10 +1907,84 @@ object CandidateSideIdentifier extends ValueCodec[CandidateSideIdentifier] {
   }
 }
 
-/** INTERNAL codec `candidate-side-v1`: exactly what `BlockingPolicy` and `CandidateFeatures` read
-  * for one subject, written by J05s and read by J05-L and J06a. It is never published and is never
-  * a consumer output. `CandidateFeatures.binding` pins its schema version, so changing a field
-  * needs a new feature label. Candidate generation only; not identity, not a match.
+/** One provider institution value of a MENTION side under `candidate-side-v2`
+  * (`candidate-features-v2` section 7, `blocking-key-v2` section 6.1): the namespace is exactly
+  * `openalex-institution` and the value is `I` followed by one or more ASCII digits. A nested value
+  * with no schema version. Not an identity: a shared value is never evidence of one.
+  */
+sealed abstract case class CandidateSideInstitution(namespace: IdentifierNamespace, value: String)
+
+object CandidateSideInstitution extends ValueCodec[CandidateSideInstitution] {
+  val typeName = "CandidateSideInstitution"
+
+  /** The `toId` prefix of a J02 `MENTION_INSTITUTION` association (`blocking-key-v2` section 6.1).
+    */
+  val AssociationPrefix: String = "openalex:"
+
+  /** `I` followed by one or more ASCII digits, checked per code point. */
+  def isValue(value: String): Boolean =
+    if (value == null || value.length < 2 || value.codePointAt(0) != 0x0049) false
+    else {
+      var i = 1
+      var digits = true
+      while (digits && i < value.length) {
+        val cp = value.codePointAt(i)
+        digits = cp >= 0x0030 && cp <= 0x0039
+        i += Character.charCount(cp)
+      }
+      digits
+    }
+
+  def create(
+      namespace: IdentifierNamespace,
+      value: String
+  ): Either[Vector[ValidationError], CandidateSideInstitution] =
+    Validated.build[CandidateSideInstitution](new CandidateSideInstitution(namespace, value) {})(
+      validate
+    )
+
+  /** The institution value of an association `toId` of the form `openalex:I<digits>`, or None for
+    * any other form, which enters no key (`blocking-key-v2` section 6.1).
+    */
+  def fromAssociationToId(toId: String): Option[CandidateSideInstitution] =
+    if (toId == null || !toId.startsWith(AssociationPrefix)) None
+    else
+      create(
+        IdentifierNamespace.OpenAlexInstitution,
+        toId.substring(AssociationPrefix.length)
+      ).toOption
+
+  def validate(v: CandidateSideInstitution): Vector[ValidationError] = {
+    val e = new Errors
+    if (v.namespace == null) e.add("namespace", "must not be null")
+    else
+      e.when(
+        v.namespace != IdentifierNamespace.OpenAlexInstitution,
+        "namespace",
+        "must be openalex-institution, got " + v.namespace.wire
+      )
+    if (v.value == null) e.add("value", "must not be null")
+    else e.when(!isValue(v.value), "value", "must be I followed by one or more ASCII digits")
+    e.result
+  }
+
+  protected def encodeFields(v: CandidateSideInstitution): Vector[(String, WireValue)] =
+    Vector("namespace" -> Enc.str(v.namespace.wire), "value" -> Enc.str(v.value))
+
+  protected def decodeFields(r: ObjReader): CandidateSideInstitution = {
+    val namespace = r.enumValue("namespace", IdentifierNamespace)
+    val value = r.string("value")
+    r.finish()
+    built(r)(create(namespace, value))
+  }
+}
+
+/** One candidate side: exactly what `BlockingPolicy` and `CandidateFeatures` read for one subject,
+  * written by J05s and read by J05-L and J06a. It is never published and is never a consumer
+  * output. Its codec follows its label pair: [[CandidateSide]] is `candidate-side-v1` for
+  * (`blocking-key-v1`, `candidate-features-v1`) and [[CandidateSideV2]] is `candidate-side-v2` for
+  * (`blocking-key-v2`, `candidate-features-v2`). No other label pair is valid. Candidate generation
+  * only; not identity, not a match.
   *
   *   - `subjectKind` is WORK or MENTION; `provenance.sources` is exactly the subject's source (a
   *     dataset source), with no pointer and `policyVersion = blockingPolicyVersion`; a WORK subject
@@ -1868,9 +1995,14 @@ object CandidateSideIdentifier extends ValueCodec[CandidateSideIdentifier] {
   *     `normalizedName`s of the (own) work's authors, in position order (index = position).
   *   - `identifiers`: the carried (namespace, normalizedValue) pairs, strictly ascending by
   *     (namespace, value), each with its J04 group when one exists. A WORK carries `doi` and
-  *     `openalex-work` (its `WV`); a MENTION also carries its own `orcid` and `openalex-author`
+  *     `openalex-work` (its `WIDV`); a MENTION also carries its own `orcid` and `openalex-author`
   *     values. Each value is a normalized key.
   *   - `conflictIds`: `C(x)`, the conflicts whose scope contains the subject, strictly ascending.
+  *   - `venueName` (`VN`, v2 only): the folded `normalizedName` of the work's venue, joined inside
+  *     the bound run; WORK sides only, absent when the work has no venue. Always None under v1.
+  *   - `institutions` (`IA`, v2 only): the mention's provider institution values, strictly
+  *     ascending by (namespace, value) under UnsignedUtf8, possibly empty; MENTION sides only.
+  *     Always empty under v1.
   */
 sealed abstract case class CandidateSide(
     subjectKind: SourceSubjectKind,
@@ -1882,20 +2014,32 @@ sealed abstract case class CandidateSide(
     authorNames: Vector[String],
     identifiers: Vector[CandidateSideIdentifier],
     conflictIds: Vector[ExactConflictId],
+    venueName: Option[String],
+    institutions: Vector[CandidateSideInstitution],
     blockingPolicyVersion: String,
     featureSetVersion: String,
     provenance: Provenance
 ) {
-  def schemaVersion: String = CandidateSide.schemaVersion
+
+  /** `candidate-side-v2` for the v2 label pair, otherwise `candidate-side-v1`. */
+  def schemaVersion: String =
+    if (blockingPolicyVersion == BlockingPolicy.VersionV2) CandidateSideV2.schemaVersion
+    else CandidateSide.schemaVersion
 
   /** The subject's single source record. */
   def source: SourceRef = provenance.sources.head
 }
 
+/** INTERNAL codec `candidate-side-v1`, unchanged: the twelve v1 fields, byte-identical to the codec
+  * before `blocking-key-v2`. It reads and writes only sides with the label pair (`blocking-key-v1`,
+  * `candidate-features-v1`); `CandidateFeatures.binding` pins its schema version. A v2 side goes
+  * through [[CandidateSideV2]] or [[CandidateSides]].
+  */
 object CandidateSide extends WireCodec[CandidateSide] {
   val typeName = "CandidateSide"
   val schemaVersion = "candidate-side-v1"
 
+  /** A side with no venue name and no institutions: the `candidate-side-v1` shape. */
   def create(
       subjectKind: SourceSubjectKind,
       subjectId: String,
@@ -1906,6 +2050,40 @@ object CandidateSide extends WireCodec[CandidateSide] {
       authorNames: Vector[String],
       identifiers: Vector[CandidateSideIdentifier],
       conflictIds: Vector[ExactConflictId],
+      blockingPolicyVersion: String,
+      featureSetVersion: String,
+      provenance: Provenance
+  ): Either[Vector[ValidationError], CandidateSide] =
+    create(
+      subjectKind,
+      subjectId,
+      normalizedName,
+      position,
+      normalizedTitle,
+      year,
+      authorNames,
+      identifiers,
+      conflictIds,
+      None,
+      Vector(),
+      blockingPolicyVersion,
+      featureSetVersion,
+      provenance
+    )
+
+  /** A side of either label pair, with its venue name and institutions. */
+  def create(
+      subjectKind: SourceSubjectKind,
+      subjectId: String,
+      normalizedName: Option[String],
+      position: Option[Int],
+      normalizedTitle: String,
+      year: Option[Int],
+      authorNames: Vector[String],
+      identifiers: Vector[CandidateSideIdentifier],
+      conflictIds: Vector[ExactConflictId],
+      venueName: Option[String],
+      institutions: Vector[CandidateSideInstitution],
       blockingPolicyVersion: String,
       featureSetVersion: String,
       provenance: Provenance
@@ -1921,6 +2099,8 @@ object CandidateSide extends WireCodec[CandidateSide] {
         authorNames,
         identifiers,
         conflictIds,
+        venueName,
+        institutions,
         blockingPolicyVersion,
         featureSetVersion,
         provenance
@@ -1933,6 +2113,11 @@ object CandidateSide extends WireCodec[CandidateSide] {
   private def compareIdentifiers(a: CandidateSideIdentifier, b: CandidateSideIdentifier): Int = {
     val n = UnsignedUtf8.compare(a.namespace.wire, b.namespace.wire)
     if (n != 0) n else UnsignedUtf8.compare(a.normalizedValue, b.normalizedValue)
+  }
+
+  private def compareInstitutions(a: CandidateSideInstitution, b: CandidateSideInstitution): Int = {
+    val n = UnsignedUtf8.compare(a.namespace.wire, b.namespace.wire)
+    if (n != 0) n else UnsignedUtf8.compare(a.value, b.value)
   }
 
   /** Sorts identifiers by (namespace, value) and drops byte-identical repeats. One key with two
@@ -1951,6 +2136,19 @@ object CandidateSide extends WireCodec[CandidateSide] {
         Left(Vector(ValidationError("identifiers", "one key carries two different groups")))
       else Right(sorted)
     }
+
+  /** Sorts institution values by (namespace, value) under UnsignedUtf8 and drops repeats. */
+  def sortedInstitutions(
+      institutions: Vector[CandidateSideInstitution]
+  ): Either[Vector[ValidationError], Vector[CandidateSideInstitution]] =
+    if (institutions == null || institutions.exists(_ == null))
+      Left(Vector(ValidationError("institutions", "must not be null or contain null")))
+    else
+      Right(
+        institutions.distinct.sorted(
+          Ordering.fromLessThan[CandidateSideInstitution]((a, b) => compareInstitutions(a, b) < 0)
+        )
+      )
 
   private def sortedConflicts(
       ids: Vector[ExactConflictId]
@@ -1972,6 +2170,10 @@ object CandidateSide extends WireCodec[CandidateSide] {
       position: Option[Int],
       identifiers: Vector[CandidateSideIdentifier],
       conflictIds: Vector[ExactConflictId],
+      venueName: Option[String],
+      institutions: Vector[CandidateSideInstitution],
+      blockingPolicyVersion: String,
+      featureSetVersion: String,
       producer: String,
       runId: RunId
   ): Either[Vector[ValidationError], CandidateSide] =
@@ -1979,7 +2181,8 @@ object CandidateSide extends WireCodec[CandidateSide] {
       src <- SourceAssertionRules.singleSource(work.provenance)
       ids <- sortedIdentifiers(identifiers)
       conflicts <- sortedConflicts(conflictIds)
-      prov <- CandidateRules.provenance(producer, Vector(src), None, runId, BlockingPolicy.Version)
+      insts <- sortedInstitutions(institutions)
+      prov <- CandidateRules.provenance(producer, Vector(src), None, runId, blockingPolicyVersion)
       side <- create(
         kind,
         subjectId,
@@ -1990,13 +2193,15 @@ object CandidateSide extends WireCodec[CandidateSide] {
         work.authors.map(_.normalizedName),
         ids,
         conflicts,
-        BlockingPolicy.Version,
-        CandidateFeatures.Version,
+        venueName,
+        insts,
+        blockingPolicyVersion,
+        featureSetVersion,
         prov
       )
     } yield side
 
-  /** The WORK side of `work`, whose single source is the subject's source. */
+  /** The `candidate-side-v1` WORK side of `work`, whose single source is the subject's source. */
   def forWork(
       work: WorkRecord,
       identifiers: Vector[CandidateSideIdentifier],
@@ -2014,16 +2219,96 @@ object CandidateSide extends WireCodec[CandidateSide] {
         None,
         identifiers,
         conflictIds,
+        None,
+        Vector(),
+        BlockingPolicy.Version,
+        CandidateFeatures.Version,
         producer,
         runId
       )
 
-  /** The MENTION side of the author at `position` of `work`. */
+  /** The `candidate-side-v1` MENTION side of the author at `position` of `work`. */
   def forMention(
       work: WorkRecord,
       position: Int,
       identifiers: Vector[CandidateSideIdentifier],
       conflictIds: Vector[ExactConflictId],
+      producer: String,
+      runId: RunId
+  ): Either[Vector[ValidationError], CandidateSide] =
+    mentionOf(
+      work,
+      position,
+      identifiers,
+      conflictIds,
+      Vector(),
+      BlockingPolicy.Version,
+      CandidateFeatures.Version,
+      producer,
+      runId
+    )
+
+  /** The `candidate-side-v2` WORK side of `work`, with its venue name `VN` (the folded
+    * `normalizedName` of the work's venue, joined inside the bound run by the caller), or None.
+    */
+  def forWorkV2(
+      work: WorkRecord,
+      venueName: Option[String],
+      identifiers: Vector[CandidateSideIdentifier],
+      conflictIds: Vector[ExactConflictId],
+      producer: String,
+      runId: RunId
+  ): Either[Vector[ValidationError], CandidateSide] =
+    if (work == null) Left(Vector(ValidationError("work", "must not be null")))
+    else
+      fromWork(
+        work,
+        SourceSubjectKind.Work,
+        work.workId.value,
+        None,
+        None,
+        identifiers,
+        conflictIds,
+        venueName,
+        Vector(),
+        BlockingPolicy.VersionV2,
+        CandidateFeatures.VersionV2,
+        producer,
+        runId
+      )
+
+  /** The `candidate-side-v2` MENTION side of the author at `position` of `work`, with its
+    * institution values `IA` (in any order; they are sorted and made distinct).
+    */
+  def forMentionV2(
+      work: WorkRecord,
+      position: Int,
+      institutions: Vector[CandidateSideInstitution],
+      identifiers: Vector[CandidateSideIdentifier],
+      conflictIds: Vector[ExactConflictId],
+      producer: String,
+      runId: RunId
+  ): Either[Vector[ValidationError], CandidateSide] =
+    mentionOf(
+      work,
+      position,
+      identifiers,
+      conflictIds,
+      institutions,
+      BlockingPolicy.VersionV2,
+      CandidateFeatures.VersionV2,
+      producer,
+      runId
+    )
+
+  private def mentionOf(
+      work: WorkRecord,
+      position: Int,
+      identifiers: Vector[CandidateSideIdentifier],
+      conflictIds: Vector[ExactConflictId],
+      institutions: Vector[CandidateSideInstitution],
+      blockingPolicyVersion: String,
+      featureSetVersion: String,
       producer: String,
       runId: RunId
   ): Either[Vector[ValidationError], CandidateSide] =
@@ -2040,6 +2325,10 @@ object CandidateSide extends WireCodec[CandidateSide] {
         Some(position),
         identifiers,
         conflictIds,
+        None,
+        institutions,
+        blockingPolicyVersion,
+        featureSetVersion,
         producer,
         runId
       )
@@ -2052,6 +2341,16 @@ object CandidateSide extends WireCodec[CandidateSide] {
         kind == SourceSubjectKind.Mention
       case _ => false
     }
+
+  /** True for the label pair of `candidate-side-v1`. */
+  private[domain] def isV1Pair(v: CandidateSide): Boolean =
+    v.blockingPolicyVersion == BlockingPolicy.Version &&
+      v.featureSetVersion == CandidateFeatures.Version
+
+  /** True for the label pair of `candidate-side-v2`. */
+  private[domain] def isV2Pair(v: CandidateSide): Boolean =
+    v.blockingPolicyVersion == BlockingPolicy.VersionV2 &&
+      v.featureSetVersion == CandidateFeatures.VersionV2
 
   def validate(v: CandidateSide): Vector[ValidationError] = {
     val e = new Errors
@@ -2066,8 +2365,12 @@ object CandidateSide extends WireCodec[CandidateSide] {
     e.when(v.conflictIds == null, "conflictIds", "must not be null")
     if (v.conflictIds != null) e.distinct("conflictIds", v.conflictIds)
     if (v.identifiers != null) e.distinct("identifiers", v.identifiers)
+    e.optText("venueName", v.venueName)
+    e.when(v.institutions == null, "institutions", "must not be null")
+    if (v.institutions != null) e.distinct("institutions", v.institutions)
     CandidateRules.blockingLabel(e, "blockingPolicyVersion", v.blockingPolicyVersion)
     CandidateRules.featureLabel(e, "featureSetVersion", v.featureSetVersion)
+    CandidateRules.labelPair(e, v.blockingPolicyVersion, v.featureSetVersion)
     e.when(v.provenance == null, "provenance", "is required")
     val source = CandidateRules.subjectSource(e, v.provenance)
     if (v.blockingPolicyVersion != null)
@@ -2111,9 +2414,48 @@ object CandidateSide extends WireCodec[CandidateSide] {
         "conflictIds",
         "must be strictly ascending under UnsignedUtf8"
       )
+      if (isV1Pair(v)) {
+        e.when(v.venueName.isDefined, "venueName", "must be null under blocking-key-v1")
+        e.when(v.institutions.nonEmpty, "institutions", "must be empty under blocking-key-v1")
+      } else {
+        // candidate-features-v2 section 7 and PC-33: VN on WORK sides only, IA on MENTION only.
+        if (v.subjectKind == SourceSubjectKind.Mention)
+          e.when(v.venueName.isDefined, "venueName", "must be null for a MENTION side")
+        else
+          e.when(v.institutions.nonEmpty, "institutions", "must be empty for a WORK side")
+        e.when(
+          v.institutions
+            .sliding(2)
+            .exists(p => p.size == 2 && compareInstitutions(p(0), p(1)) >= 0),
+          "institutions",
+          "must be strictly ascending by (namespace, value) under UnsignedUtf8"
+        )
+      }
     }
     e.result
   }
+
+  /** Fails unless the decoded side has the label pair of `candidate-side-v1`. */
+  private[domain] def onlyPair(
+      side: Either[Vector[ValidationError], CandidateSide],
+      v2: Boolean
+  ): Either[Vector[ValidationError], CandidateSide] =
+    side.flatMap { s =>
+      val ok = if (v2) isV2Pair(s) else isV1Pair(s)
+      if (ok) Right(s)
+      else
+        Left(
+          Vector(
+            ValidationError(
+              "blockingPolicyVersion",
+              (if (v2) CandidateSideV2.schemaVersion else schemaVersion) +
+                " carries only the label pair " +
+                (if (v2) (BlockingPolicy.VersionV2, CandidateFeatures.VersionV2)
+                 else (BlockingPolicy.Version, CandidateFeatures.Version))
+            )
+          )
+        )
+    }
 
   protected def encodeFields(v: CandidateSide): Vector[(String, WireValue)] =
     Vector(
@@ -2146,27 +2488,130 @@ object CandidateSide extends WireCodec[CandidateSide] {
     val provenance = r.record("provenance", Provenance)
     r.finish()
     built(r)(
-      create(
-        subjectKind,
-        subjectId,
-        normalizedName,
-        position,
-        normalizedTitle,
-        year,
-        authorNames,
-        identifiers,
-        conflictIds,
-        blockingPolicyVersion,
-        featureSetVersion,
-        provenance
+      onlyPair(
+        create(
+          subjectKind,
+          subjectId,
+          normalizedName,
+          position,
+          normalizedTitle,
+          year,
+          authorNames,
+          identifiers,
+          conflictIds,
+          blockingPolicyVersion,
+          featureSetVersion,
+          provenance
+        ),
+        v2 = false
       )
     )
   }
 }
 
+/** INTERNAL codec `candidate-side-v2` (`candidate-features-v2` section 7): the v1 fields plus
+  * `venueName` and `institutions`, inserted after `conflictIds`. It reads and writes only sides
+  * with the label pair (`blocking-key-v2`, `candidate-features-v2`). Never published. Candidate
+  * generation only; not identity, not a match.
+  */
+object CandidateSideV2 extends WireCodec[CandidateSide] {
+  val typeName = "CandidateSide"
+  val schemaVersion = "candidate-side-v2"
+
+  protected def encodeFields(v: CandidateSide): Vector[(String, WireValue)] =
+    Vector(
+      "subjectKind" -> Enc.str(v.subjectKind.wire),
+      "subjectId" -> Enc.str(v.subjectId),
+      "normalizedName" -> Enc.optional(v.normalizedName)(Enc.str),
+      "position" -> Enc.optional(v.position)(Enc.int),
+      "normalizedTitle" -> Enc.str(v.normalizedTitle),
+      "year" -> Enc.optional(v.year)(Enc.int),
+      "authorNames" -> Enc.strings(v.authorNames),
+      "identifiers" -> Enc.array(v.identifiers)(i => CandidateSideIdentifier.toWire(i)),
+      "conflictIds" -> Enc.ids(v.conflictIds),
+      "venueName" -> Enc.optional(v.venueName)(Enc.str),
+      "institutions" -> Enc.array(v.institutions)(i => CandidateSideInstitution.toWire(i)),
+      "blockingPolicyVersion" -> Enc.str(v.blockingPolicyVersion),
+      "featureSetVersion" -> Enc.str(v.featureSetVersion),
+      "provenance" -> Provenance.toWire(v.provenance)
+    )
+
+  protected def decodeFields(r: ObjReader): CandidateSide = {
+    val subjectKind = r.enumValue("subjectKind", SourceSubjectKind)
+    val subjectId = r.string("subjectId")
+    val normalizedName = r.optString("normalizedName")
+    val position = r.optInt("position")
+    val normalizedTitle = r.string("normalizedTitle")
+    val year = r.optInt("year")
+    val authorNames = r.stringVector("authorNames")
+    val identifiers = r.recordVector("identifiers", CandidateSideIdentifier)
+    val conflictIds = r.idVector("conflictIds", ExactConflictId)
+    val venueName = r.optString("venueName")
+    val institutions = r.recordVector("institutions", CandidateSideInstitution)
+    val blockingPolicyVersion = r.string("blockingPolicyVersion")
+    val featureSetVersion = r.string("featureSetVersion")
+    val provenance = r.record("provenance", Provenance)
+    r.finish()
+    built(r)(
+      CandidateSide.onlyPair(
+        CandidateSide.create(
+          subjectKind,
+          subjectId,
+          normalizedName,
+          position,
+          normalizedTitle,
+          year,
+          authorNames,
+          identifiers,
+          conflictIds,
+          venueName,
+          institutions,
+          blockingPolicyVersion,
+          featureSetVersion,
+          provenance
+        ),
+        v2 = true
+      )
+    )
+  }
+}
+
+/** Label-directed access to the two side codecs: a side is written by the codec of its label pair,
+  * and a side text is read by the codec its `schemaVersion` names. Nothing else is accepted.
+  */
+object CandidateSides {
+
+  /** The side codec of a blocking label, or None for an unsupported one. */
+  def codecFor(blockingPolicyVersion: String): Option[WireCodec[CandidateSide]] =
+    if (blockingPolicyVersion == BlockingPolicy.Version) Some(CandidateSide)
+    else if (blockingPolicyVersion == BlockingPolicy.VersionV2) Some(CandidateSideV2)
+    else None
+
+  /** The text of `side`, written by the codec of its label pair. */
+  def write(side: CandidateSide): String =
+    if (CandidateSide.isV2Pair(side)) CandidateSideV2.write(side) else CandidateSide.write(side)
+
+  /** Decodes a side by its `schemaVersion`: `candidate-side-v1` or `candidate-side-v2`. */
+  def decode(value: WireValue): Either[Vector[ValidationError], CandidateSide] =
+    value match {
+      case WireValue.WObject(fields) =>
+        fields.find(_._1 == "schemaVersion").map(_._2) match {
+          case Some(WireValue.WString(v)) if v == CandidateSideV2.schemaVersion =>
+            CandidateSideV2.decode(value)
+          case _ => CandidateSide.decode(value)
+        }
+      case _ => CandidateSide.decode(value)
+    }
+
+  def read(text: String): Either[Vector[ValidationError], CandidateSide] =
+    WireJson.parse(text).flatMap(decode)
+}
+
 /** The registry of the Phase 4E candidate records. It is separate from DomainContracts,
   * SourceAssertionContracts and ExactIdentifierContracts, which are unchanged. `records` are the
-  * five published records; `internal` is the side codec, which is never published.
+  * five published records; `internal` is the side codec, which is never published. `internalV2` is
+  * the `candidate-side-v2` codec of `blocking-key-v2`, also never published; it is listed apart so
+  * that `internal` keeps its v1 contents (PC-35, work order 5A-DOM-1).
   */
 object CandidateContracts {
   val records: Vector[WireCodec[_]] =
@@ -2177,4 +2622,8 @@ object CandidateContracts {
   val schemaVersions: Vector[String] = records.map(_.schemaVersion)
 
   val internalSchemaVersions: Vector[String] = internal.map(_.schemaVersion)
+
+  val internalV2: Vector[WireCodec[_]] = Vector(CandidateSideV2)
+
+  val internalV2SchemaVersions: Vector[String] = internalV2.map(_.schemaVersion)
 }

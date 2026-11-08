@@ -1,0 +1,21 @@
+WORK ORDER 5A-ER-C3: read-only confirmation of the regenerated v2 vectors (record 48) and ruling on the IA code-point
+assumption
+
+Owner: entity-resolution-engineer. READ ONLY: write no file; run no sbt (domain-engineer is running sbt). You may run
+python3 -I -B on the tool from a scratch directory. Baseline main 234cc8ccafaa29a6a35791bcc91c0465b687d8df.
+Build variants: no code change here; the vectors are bound to core (Scala 3) by contractTests; the same shared source
+compiles as core212 (Scala 2.12).
+
+CHECK:
+1 The regenerated vectors (sha256 3d79b7814e6dddaa7c888715a9c3159a19b9f5f92d1502efcdf24b9c2bafeddf) differ from the
+  consult-reviewed ones (3cea3dcf…cffce, record 43) only in the recorded code-point sets of cf2-9.1-F7 and -F8, as
+  record 48's structural comparison states. The old copy is in the session scratchpad
+  (/tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/old/). Re-derive the
+  comparison independently.
+2 Rule on test-engineer's assumption: MENTION feature entries (`affiliation.institutionInter`) record no code points
+  because IA values are never passed to bt or tokens (CF2 §2; BK2 §2). Answer "the policy decides it as follows" or
+  "a clarification is needed".
+3 The tool fix in key_set (R1 level-2 coauthors recorded when the mention has no family) is consistent with the
+  4C-ER-C1 reading and BK1/BK2 §2.
+
+Return CONFIRMED or NOT-CONFIRMED with findings. Report contract per docs/agents.md, FILES CREATED/MODIFIED: none.

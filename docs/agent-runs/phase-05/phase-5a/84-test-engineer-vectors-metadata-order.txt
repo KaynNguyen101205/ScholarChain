@@ -1,0 +1,16 @@
+WORK ORDER 5A-TE-6: vectors metadata cleanup for the accepted v2 policies (record 83 findings F3, F5)
+
+Owner: test-engineer. Territory: tests/** only. Baseline main 234cc8ccafaa29a6a35791bcc91c0465b687d8df.
+Build variant: contractTests (Scala 3) against core. JDK 17 (`-java-home /usr/lib/jvm/java-17-openjdk-amd64`).
+
+DO:
+- F5: update the generated vectors metadata so nothing ships stale: policyStatus → ACCEPTED by human order phase-5a/68
+  (frozen, record 72 hashes); openQuestions OQ-V2-1, -2, -3 → answered (cite records 43 and 72); workOrder → record the
+  lineage (5A-TE-1, repaired 5A-TE-3, re-pinned 5A-TE-5, metadata 5A-TE-6).
+- F3: align the `wv-max-keys-zero` entry with accepted BK2 §0 / record 43 OQ-V2-2: maxKeysPerSubject = 0 is outside the
+  domain, so the entry must claim no key verdict (record only that the bounds are refused), consistent with the v1 OQ-2
+  ruling and with what CandidateV2VectorContractSpec already expects. Do not change any other entry.
+- Regenerate; re-pin VECTORS_SHA256 in the tool and the spec. Produce the structural comparison (current e6aeb31b…16a4
+  vs new) listing every changed path; allowed: the metadata fields above and the wv-max-keys-zero entry only.
+GATE: selftest and --check; frozen v1 --check; `sbt -batch -java-home … contractTests/scalafmtCheckAll contractTests/test`
+exact counts. Report old/new sha256 and the comparison output, per the docs/agents.md contract.

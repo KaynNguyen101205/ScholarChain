@@ -1,0 +1,22 @@
+WORK ORDER 5A-TE-5: independent re-pin and verification of the accepted v2 policies (records 68, 72)
+
+Owner: test-engineer. Territory: tests/** only. Baseline main 234cc8ccafaa29a6a35791bcc91c0465b687d8df.
+Build variant: contractTests (Scala 3) against core. JDK 17: `-java-home /usr/lib/jvm/java-17-openjdk-amd64`.
+
+The policies are now ACCEPTED (human order 68), changed by a wording-only batch (record 72; diff
+docs/agent-runs/phase-05/phase-5a/72-policy-prefreeze.diff):
+  blocking-key-v2.md        e4a7a63e…929a → a742dfcbe525f81a7f90dcecd13b2262e987849feb2362618e4bba383260428a
+  candidate-features-v2.md  910ecd01…3606 → 38ff0bb993788d711de74dacdb0df11c7bacd529782263c33f6f2fdf10497fd8
+
+DO, independently of the ER owner's claims:
+1 Read the diff yourself and confirm from the text that no key text, feature definition, status rule, missing-value
+  rule, bound, catalog, worked-example value or wire contract changed. Any doubt is a finding (do not resolve it).
+2 Re-pin: candidate_v2_expected.py (V2_PINNED, DRAFT header wording), the vectors JSON's policySha256 fields
+  (regenerate), and CandidateV2VectorContractSpec.scala (policy pins and the new vectors SHA). Update any selftest anchor
+  whose transcribed policy text the batch changed, and list each.
+3 Prove with a structural comparison (old vectors 3d79b781…feddf vs new) that only the policy-hash fields changed.
+4 v1 pins and frozen v1 reference outputs must stay byte-identical: run the frozen v1 tool --check and confirm
+  candidate_expected.py and every frozen v1 artifact are unchanged.
+GATE: python selftest and --check; `sbt -batch -java-home … contractTests/scalafmtCheckAll contractTests/test` exact
+counts. You are the only agent running sbt. Report with the docs/agents.md contract: old/new sha256 of every changed
+file, the structural comparison output, anchor changes, and any finding.

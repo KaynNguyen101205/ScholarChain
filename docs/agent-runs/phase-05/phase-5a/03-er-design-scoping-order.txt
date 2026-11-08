@@ -1,0 +1,51 @@
+WORK ORDER 5A-ER-S1: read-only design scoping for obligations #3, #4 and #1-2 (record 03 §5 numbering)
+
+Owner: entity-resolution-engineer. READ ONLY: write no file in the repository, run no sbt. Read, Grep, Glob and
+read-only shell only (python3 -I -B scripts in your own scratchpad). Your final report is stored by the orchestrator
+as record 04 in this directory. This runs in parallel with consult 5A-ER-C1 (record 01/02). Until that consult is
+recorded, do NOT open J04, J05 or J06 record files (groups, conflicts, listings, blocks, coverage, oversize-keys,
+overflow, candidates, links); read contracts, policy, code, JOBS.md, report text and run manifests/counters only.
+Baseline: main 6a4182d921fed1d625607a66621ff443b14a51db.
+Build variants: no code here. Every modules/core change you propose targets BOTH core (Scala 3) and core212 (Scala
+2.12) from one shared source set; say where a version-specific root would be genuinely needed, if anywhere.
+
+READ: docs/agent-runs/phase-05/phase-5a/00-order.txt section 3; record 03 §5 and record 02 rows 5, 6, 24 under
+docs/agent-runs/phase-04/phase-4-closure/; modules/entity-resolution/policy/*.md; modules/core/src/main/scala/
+scholarchain/{blocking,domain}/** (MatchCandidates, RuntimeRecords, SourceRecords, Ids, StableIds, GraphExport);
+modules/hadoop/JOBS.md (candidate run and J09); modules/spark GraphExportReader; docs/phase-04-hadoop-report.md §5-§9;
+~/cs441-reference/course-project/README.md lines 1130-1330 (A: line refs).
+
+DELIVER, with file:line citations, as a proposal (nothing is approved by this record):
+
+A. Obligation #3, blocking-key-v2 policy OUTLINE (you will author the full text later under a separate order):
+   source fields per source (DBLP venue/booktitle/journal, OpenAlex host venue under v1 and v2, Crossref container,
+   affiliations from OpenAlex institutions/ORCID employment where present); applicability; missing and conflicting
+   values; namespaces (provider venue ID vs folded-name venue ID, R15 F10); bounds (block size caps, levels, overflow);
+   behavior when only one side has venue/affiliation evidence; how v2 keys sit beside the unchanged v1 families.
+   Separate "blocking opportunity" from "evidence sufficient for an identity decision". From the run manifests and
+   counters (not record files), state what the current local inputs can actually demonstrate for venue and for
+   affiliation, and what they cannot. List the work items per owner: ER (policy), domain-engineer (shared key and
+   feature code, both variants), hadoop-engineer (J05 jobs, bounds, local run), test-engineer (independent vectors and
+   adversarial cases under tests/**), code-reviewer (after your consult review).
+B. Obligation #4, distinct authors: inspect the existing decision and canonical-researcher contracts. Specify how
+   accepted identity decisions produce reproducible researcher IDs: clustering rule (transitive closure over accepted
+   MENTION links?), the stable ID derivation, contradictory authoritative IDs (two ORCIDs in one cluster), transitive
+   merges that a REJECT or CONFLICT edge contradicts, duplicate links, unresolved mentions, and unlinked mentions
+   (singletons vs uncovered). Give the researcher-count table schema scoped to a named snapshot and run, with separate
+   counts for mentions, mentions mapped through accepted resolution, distinct resolved researchers, unresolved and
+   uncovered mentions, the identity rule and the denominator. Keep the k=2000 units intact: 12,027 works, 21,387
+   mentions, 32,287 within-work mention-pair candidates (verify those numbers against the report and say where).
+C. Obligations #1-2, J09/Spark producer and consumer contract proposal: starting from match-decision-v1, list the
+   fields and relationships it cannot represent (researcher clusters, mention-to-researcher mapping, work-to-work
+   accepted links, decision provenance: source records, run ID, policy and model version). For #1 specify the J09
+   matchDecisions input binding (which committed run, which gate, which files) and the Spark reader invariants. For #2
+   follow record 02 row 24: human scope -> attachment label (e.g. dblp-openalex-doi-attachment-v1) -> versioned
+   graph-export-manifest expansion in both variants -> Hadoop J09 change -> Scala 2.12 reader. Topics attach only
+   through accepted WORK links; institutions only through supported author links; a J04 DOI group alone authorizes
+   nothing.
+D. The remaining official Phase 5 deliverables (versioned scoring, accepted/rejected/unresolved/conflict outputs,
+   bounded LLM adjudication with abstention and cache keys, per-type and per-path metrics, threshold sensitivity, error
+   analysis, review queue): for each, the owner, the contract it needs, and the smallest first slice.
+E. Ownership gaps and human decisions, each with the smallest unblocking decision.
+
+End with the standard report contract from docs/agents.md, FILES CREATED/MODIFIED: none.

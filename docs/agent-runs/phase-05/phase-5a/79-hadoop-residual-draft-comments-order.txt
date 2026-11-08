@@ -1,0 +1,10 @@
+WORK ORDER 5A-HE-5: comment-only — replace the residual "DRAFT" status of the v2 policies in modules/hadoop (record 77)
+
+Owner: hadoop-engineer. Territory: modules/hadoop/** only. Baseline main 234cc8ccafaa29a6a35791bcc91c0465b687d8df.
+Build variant: hadoop (Scala 3); comments only, no behaviour change.
+
+Change the DRAFT status to "ACCEPTED by human order phase-5a/68" in CandidateLabels.scala:74,
+CandidateBlockingV2Spec.scala:28, and any other modules/hadoop source comment that still calls blocking-key-v2 or
+candidate-features-v2 DRAFT (grep). Change no code. Do NOT run sbt; check with the standalone
+`scalafmt --config .scalafmt.conf --check <files>`. Report the exact before/after lines and new sha256 of each changed
+file, per the docs/agents.md contract.

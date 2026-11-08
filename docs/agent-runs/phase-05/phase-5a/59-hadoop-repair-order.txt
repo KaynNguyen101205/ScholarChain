@@ -1,0 +1,33 @@
+WORK ORDER 5A-HE-2: hadoop repair for records 58 (code-reviewer 5A-CR-4) and 56 (ER consult NITs 5-7)
+
+Owner: hadoop-engineer. Territory: modules/hadoop/** only. Baseline main 234cc8ccafaa29a6a35791bcc91c0465b687d8df.
+Build variant: hadoop (Scala 3) against core (Scala 3) only; never core212; no modules/core edit. JDK 17:
+`-java-home /usr/lib/jvm/java-17-openjdk-amd64`.
+
+BEFORE EDITING: save `git diff -- modules/hadoop` and copies of your new untracked hadoop files to your session
+scratchpad, so you can produce a repair-only diff at the end.
+
+FIX:
+1 Record 58 Finding 1 (MEDIUM): restore and strengthen the in-run gate label checks in CandidatePublication.scala:
+  pass the run label into mergeLevel (and mergeCap if needed); filter block-input families with label.has and apply
+  CandidateTask.labelProblem to every block-input side; compare CandidateBlock, CandidateCoverage, MatchCandidate and
+  CandidateOverflow labels with the completion's labels. Add tests: a committed v1 run with one label changed (a v2 side
+  in block-input; a WV family; a v2-labelled block, coverage line, candidate and overflow record) is refused by
+  openCandidateInRun (COMPLETION_MISMATCH or the existing reason the code uses), and the same for a v2 run with a v1
+  element. Make JOBS.md:1390 match the code exactly.
+2 Record 58 Finding 2 (LOW): seam tests that fail if each rule is removed: AssociationSubjectMapper.setup refusing
+  under v1; loadVenues UPSTREAM_SOURCE_MISMATCH and UNSUPPORTED_UPSTREAM_POLICY; finish ASSOCIATION_NOT_IN_RECORD;
+  two distinct venue names end to end through the reducer.
+3 Record 56 NITs 5-7: a run refused for an unsupported label records no featureSetVersion it never bound (null or
+  omitted); CandidateLabels.scala:94-97 maps v1 explicitly and refuses a label whose binding lacks openalex-slice;
+  stale comments OpenAlexWorkAssembly.scala:127-130 and IdentifierObservations.scala:82-84; add r.jobs.isEmpty to the
+  CandidateOpenAlexPinSpec "v1 on openalex-slice-v2 with venues" case.
+Change nothing else. v1 behaviour stays byte-identical: rerun the H5(a) replay (same RunId, into a NEW root such as
+target/5a/he2/, never over he1) and show all published parts and job-completions byte-identical to committed
+candidate-a again. Do not rerun the v2 chain unless your change touches its outputs; if it does, rerun into he2 and
+report the completion hash.
+
+GATE (observed): `sbt -batch -java-home … hadoop/scalafmtCheckAll hadoop/test` exact counts; the H5(a) comparison.
+Do not run full sbt check (the orchestrator will). Report with the docs/agents.md contract and a repair-only unified
+diff (old = your pre-edit scratchpad copies, new = working tree), written to your session scratchpad, with its path
+and sha256.

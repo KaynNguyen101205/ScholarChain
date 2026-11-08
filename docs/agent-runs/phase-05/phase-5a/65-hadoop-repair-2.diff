@@ -1,0 +1,177 @@
+--- a/modules/hadoop/JOBS.md
++++ b/modules/hadoop/JOBS.md
+@@ -1364,7 +1364,7 @@
+ - **R-11.** One coverage line per subject × family × level reached and one SINGLETON block per singleton key: both grow linearly; the projection does not count them, the watchdog does.
+ - **R-12.** A team so large that a side passes `maxSummaryBytes` makes the run BOUND_EXCEEDED.
+ - **R-13.** A subject in more than about 38 exact groups and conflicts makes a candidate line pass `maxCandidateLineBytes` and fails the run BOUND_EXCEEDED `CANDIDATE_LINE_TOO_LARGE`; `exactGroupIds` and `exactConflictIds` stay inline (14 A-6).
+-- **R-14 = RR-4E-1, residual risk (14 A-13): construction instead of resolution.** Candidate `blockIds` and `exactGroupIds` are not re-resolved at rest against the full `blocks` and J04 sets. Their correctness rests on the hash-chained `block-input` lines and J05i attachments, the per-part merges of the in-run check, and tests. The same holds for a published link's `family` and `level`: they come from the J06a fragment and are not checked against the link's `blockId`, neither by the `candidate-block-link-v1` record nor by the in-run merge, which checks only the link's `candidateId`, count and block digest. A later bounded-memory join that resolves these IDs could retire it.
++- **R-14 = RR-4E-1, residual risk (14 A-13): construction instead of resolution.** Candidate `blockIds` and `exactGroupIds` are not re-resolved at rest against the full `blocks` and J04 sets. Their correctness rests on the hash-chained `block-input` lines and J05i attachments, the per-part merges of the in-run check, and tests. The same holds for a published link's `family` and `level`: they come from the J06a fragment and are not checked against the link's `blockId`, neither by the `candidate-block-link-v1` record nor by the in-run merge, which checks the link's `candidateId`, count, block digest and blocking label (5A-HE-3), but not its `family` and `level` against its `blockId`. A later bounded-memory join that resolves these IDs could retire it.
+ - **Carried.** G1, G2, G11, and RR1 to RR18; F7 and F8 were closed in 4F, and F5, R1 and R3 in 4C-HE-1. The `scholarchain.candidate.*` run-parameter keys are not D4 keys except the three `blocking.*` ones (as RR9).
+ 
+ ### `blocking-key-v2` (Phase 5A, work order 5A-HE-1)
+@@ -1389,7 +1389,7 @@
+ 
+ **Every side read is label-directed.** Every reader of a side decodes it through `CandidateSides.read` / `decode` (the codec its schema version names) and requires the run's label pair (`CandidateTask.labelProblem`). In a task (J05-Li `BlockKeyMapper` and `BlockKeyReducer`; J06a `PairMapper` on `block-input` sides and `PairReducer` on fragment sides; J06b `CapSubjectMapper`) a side that does not decode is INTEGRITY `UPSTREAM_DECODE_FAILED` and a side of another pair is INTEGRITY `UNSUPPORTED_UPSTREAM_POLICY`; in the driver's J05s binding check either is INTEGRITY `SIDE_BINDING_MISMATCH`. A wire family name resolves through `BlockingFamily.AllLabels` and must then be a family of the run's label, or the task fails INTEGRITY: `SIDE_INPUT_CHANGED` for an oversize key, `KEY_RULE_VIOLATED` for a block key, `SCHEMA_FAILURE` for a `block-input` line or a fragment. Resolving a name is not acceptance (BK2 §8).
+ 
+-**The in-run check holds every record it streams to the completion's labels (5A-HE-2).** `CandidateGate.openCandidateInRun` refuses COMPLETION_MISMATCH unless: in the J05s binding stream, every side carries the run's label pair; in each level merge (`mergeLevel`), every block and every coverage line, membership and no-block, carries the completion's `blockingPolicyVersion`, every `block-input` line names a family of the run's label (`CandidateLabel.has`), and each of its sides carries the run's label pair; in the J06b merge (`mergeCap`), every candidate and every overflow record carries the completion's `blockingPolicyVersion` and `featureSetVersion`. A link carries no label field; its `family` and `level` stay unchecked (R-14). `openCandidate` does not repeat these merges: it binds the published bytes to the content the in-run check verified. `CandidateInRunLabelSpec` changes one label in a committed run of each label, rechains the hashes and expects the refusal.
++**The in-run check holds every record it streams to the completion's labels (5A-HE-2).** `CandidateGate.openCandidateInRun` refuses COMPLETION_MISMATCH unless: in the J05s binding stream, every side carries the run's label pair; in each level merge (`mergeLevel`), every block and every coverage line, membership and no-block, carries the completion's `blockingPolicyVersion`, every `block-input` line names a family of the run's label (`CandidateLabel.has`), and each of its sides carries the run's label pair; in the J06b merge (`mergeCap`), every candidate and every overflow record carries the completion's `blockingPolicyVersion` and `featureSetVersion`, and every link carries the completion's `blockingPolicyVersion` as its `provenance.policyVersion`, the link's blocking label, which core requires and against which it checks the link's `family` (5A-HE-3). Whether a link's `family` and `level` match its `blockId` stays unchecked (R-14). `openCandidate` does not repeat these merges: it binds the published bytes to the content the in-run check verified. `CandidateInRunLabelSpec` changes one label in a committed run of each label, rechains the hashes and expects the refusal; the link cases use a run with pointer-form candidates (`maxInlineBlockIds` 1).
+ 
+ **H4, label-scoped iteration and counters (BK2 §8).** Key evaluation in `BlockKeyMapper` iterates the run label's families of the side's kind; `WV` is a single-key family at every level for the TOO_MANY_KEYS and KEY_TOO_LONG in-run invariant. Blocks, coverage, provenance, `cbk1` and overflow records carry the run's label. The J05-Li catalog is `levelCatalog(label)`: 46 names under v1, exactly as before in names and order, and 54 under v2 (9 + `KEYS_<F>` × 9 with `KEYS_WV` and `KEYS_RA` + 29 `NOBLOCK_*` + 4 + 3). The J05-Li invariants (Σ `KEYS`, Σ `NOBLOCK`, `MISSING_KEY`, the level-0 invariant `PARENTS_WITH_KEYS + Σ NOBLOCK = works × |WORK families| + mentions × |MENTION families|`, i.e. × 4 and × 3 under v1 and × 5 and × 4 under v2, and "no NO_KEY above level 0") iterate the label's list; under v2 the no-TOO_MANY_KEYS check also covers `WV`. The J06a fragment bound adds `maxKeysPerSubject` (RA) and 1 (WV) under v2 only. `CandidateCounterBudgetSpec` measures both labels on a broad run.
+ 
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidatePublication.scala
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/CandidatePublication.scala
+@@ -1090,7 +1090,8 @@
+   /** The A-1 J06b merge of one part: every link names the pointer-form candidate before it, every
+     * pointer-form candidate has exactly `blockCount` links, and their digest equals `blockDigest`;
+     * an inline candidate has no link. Overflow records decode. Every candidate and overflow record
+-    * carries the completion's label pair (5A-HE-2).
++    * carries the completion's label pair (5A-HE-2), and every link the completion's blocking label
++    * in its `provenance.policyVersion` (5A-HE-3).
+     */
+   private def mergeCap(
+       fs: FileSystem,
+@@ -1124,6 +1125,14 @@
+                 fail("candidate " + candidate.candidateId.value + " has too few links")
+               val link =
+                 CandidateBlockLink.read(l.next()).fold(e => fail(CandidateTask.first(e)), identity)
++              // A link's blocking label is its provenance.policyVersion, which core requires and
++              // checks against its family (5A-HE-3).
++              requireLabels(
++                "a link of " + link.candidateId.value + " to " + link.blockId.value,
++                link.provenance.policyVersion.mkString,
++                None,
++                completion
++              )
+               if (link.candidateId != candidate.candidateId)
+                 fail("a link of another candidate follows " + candidate.candidateId.value)
+               digest.add(link.blockId.value).fold(e => fail(CandidateTask.first(e)), identity)
+@@ -1169,8 +1178,11 @@
+ 
+   /** The in-run candidate check, used only by the driver after its commit, before the outcome
+     * exists: every rule of [[baseRules]], plus the streaming merges of 14 A-5 and A-1 and the J05s
+-    * binding stream, each with O(1) state per part. Every record the merges read is held to the
+-    * completion's label pair (5A-HE-2).
++    * binding stream, each with O(1) state per part. Every labelled record the merges read is held
++    * to the completion's labels: sides, candidates and overflow records to the pair; blocks,
++    * coverage lines and links (by `provenance.policyVersion`) to the blocking label (5A-HE-2,
++    * 5A-HE-3). A `block-input` line has no label field of its own; its family and its sides are
++    * checked.
+     */
+   private[hadoop] def openCandidateInRun(
+       fileSystem: FileSystem,
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateInRunLabelSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/CandidateInRunLabelSpec.scala
+@@ -7,10 +7,11 @@
+ 
+ import org.scalatest.funsuite.AnyFunSuite
+ 
+-import scholarchain.blocking.BlockingPolicy
++import scholarchain.blocking.{BlockingFamily, BlockingPolicy}
+ import scholarchain.domain.{
+   BlockDisposition,
+   CandidateBlock,
++  CandidateBlockLink,
+   CandidateCoverage,
+   CandidateOverflow,
+   CandidateSide,
+@@ -32,7 +33,8 @@
+ // writer who knows the protocol could, and expects `openCandidateInRun` to refuse
+ // COMPLETION_MISMATCH with a detail naming the label. Each case would be accepted without its label
+ // rule. The controls rechain an unchanged copy and are accepted. Candidate generation only; not
+-// identity: a label here is a contract version, never a match signal.
++// identity: a label here is a contract version, never a match signal. Work order 5A-HE-3 (record 62
++// Finding 1) adds the link cases, on runs whose candidates are pointer-form (maxInlineBlockIds 1).
+ class CandidateInRunLabelSpec extends AnyFunSuite {
+ 
+   private val capped = Blocking(1000, 1, 100)
+@@ -44,6 +46,23 @@
+     runCandidate("inrun-label-v2", v2Main, capped, blockingPolicyVersion = BlockingPolicy.VersionV2)
+   )
+ 
++  // Pointer-form candidates, so the cap job publishes links (5A-HE-3).
++  private val pointer = testBounds.copy(maxInlineBlockIds = 1)
++  private val open = Blocking(1000, 1000, 100)
++
++  private lazy val v1PointerRun: CandidateRunResult =
++    succeeded(runCandidate("inrun-label-v1-links", main, open, pointer))
++
++  private lazy val v2PointerRun: CandidateRunResult = succeeded(
++    runCandidate(
++      "inrun-label-v2-links",
++      v2Main,
++      open,
++      pointer,
++      blockingPolicyVersion = BlockingPolicy.VersionV2
++    )
++  )
++
+   // ---- building records of the other label through core ------------------------------------------
+ 
+   private def ok[A](result: Either[Vector[ValidationError], A]): A =
+@@ -376,6 +395,38 @@
+     refused(r, copy, "the overflow record of " + o.subjectId, labelsOf(to, features = true))
+   }
+ 
++  /** Replaces one published link by the same link (candidate, block, level) under the other label:
++    * with `family` when given, else its own family, which must be one of the other label's. The new
++    * link decodes through core, and the candidate's link count and block digest are unchanged.
++    */
++  private def link(r: CandidateRunResult, family: Option[BlockingFamily]): Unit = {
++    val to = other(r)
++    val copy = copyOf(r, "inrun-label-link")
++    assert(candidates(r).exists(_.isPointerForm), "the run publishes a pointer-form candidate")
++    val l = links(r)
++      .find(l => family.forall(f => l.level <= f.lastLevel) && to.has(family.getOrElse(l.family)))
++      .getOrElse(fail("a link to move"))
++    val moved = ok(
++      CandidateBlockLink.create(
++        l.candidateId,
++        l.blockId,
++        family.getOrElse(l.family),
++        l.level,
++        relabel(l.provenance, to)
++      )
++    )
++    assertResult(Some(to.blocking))(moved.provenance.policyVersion)
++    assertResult(1)(edit(copy, CandidateJobNames.Cap, CandidateJoinOutputs.Links) { line =>
++      if (line == CandidateBlockLink.write(l)) CandidateBlockLink.write(moved) else line
++    })
++    refused(
++      r,
++      copy,
++      "a link of " + l.candidateId.value + " to " + l.blockId.value,
++      labelsOf(to, features = false)
++    )
++  }
++
+   private def control(r: CandidateRunResult): Unit = {
+     val copy = copyOf(r, "inrun-label-control")
+     rechain(copy)
+@@ -434,6 +485,15 @@
+     overflowRecord(v1Run)
+   }
+ 
++  test("v1 links control: a rechained unchanged copy of a run with links passes") {
++    assert(links(v1PointerRun).nonEmpty)
++    control(v1PointerRun)
++  }
++
++  test("v1: a blocking-key-v2 link of family WV is refused COMPLETION_MISMATCH") {
++    link(v1PointerRun, Some(BlockingFamily.WV))
++  }
++
+   // ---- blocking-key-v2 run --------------------------------------------------------------------
+ 
+   test("v2 control: a rechained unchanged copy passes the in-run check") { control(v2Run) }
+@@ -457,4 +517,11 @@
+   test("v2: an overflow record of the v1 pair is refused COMPLETION_MISMATCH") {
+     overflowRecord(v2Run)
+   }
++
++  test("v2 links control: a rechained unchanged copy of a run with links passes") {
++    assert(links(v2PointerRun).nonEmpty)
++    control(v2PointerRun)
++  }
++
++  test("v2: a blocking-key-v1 link is refused COMPLETION_MISMATCH") { link(v2PointerRun, None) }
+ }

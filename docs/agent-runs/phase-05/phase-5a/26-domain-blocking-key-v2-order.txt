@@ -1,0 +1,32 @@
+WORK ORDER 5A-DOM-1: implement blocking-key-v2 / candidate-features-v2 shared core items D1-D6 (obligation #3)
+
+Owner: domain-engineer. Territory: modules/core/** only (shared source and tests for both variants).
+Baseline main 6a4182d921fed1d625607a66621ff443b14a51db.
+
+BUILD VARIANTS AND COMPATIBILITY (required statement, CLAUDE.md Scala compatibility): this order targets the one
+shared source set of modules/core, compiled as sbt project `core` (Scala 3) and `core212` (Scala 2.12). Every change
+must compile and pass the same tests in both variants. No version-specific root (none is needed, record 25 check 4).
+No Scala 3 enum, no given/using, no 2.13-only API. Code-point iteration via String.codePoints / codePointAt with
+Character.charCount; never Char loops or StringOps.forall(_.isDigit) (BK2 §5.3).
+
+AUTHORITY AND STATUS: human order 00 §3 (#3) and §4 ("proceed with authorized local engineering… continue independent
+local work while [human gates] are pending"). The policies are code-reviewer APPROVED (record 25) but still DRAFT
+pending human acceptance of PC-23..PC-35; this implementation is local, uncommitted, and at risk of rework if the human
+amends a policy choice. Implement exactly the approved bytes:
+  modules/entity-resolution/policy/blocking-key-v2.md        e4a7a63ef1d6d97bc1fb70eee883bd6c51868589f075aba672f16303b9f1929a
+  modules/entity-resolution/policy/candidate-features-v2.md  910ecd01d855dc687230358c025d9d2fdc1f204840cbcb51ae6c10f4b9e63606
+Verify both hashes first; stop and report if either differs. Also read record 25 (its check 4 lists two designs that
+work identically in both variants for the family-list/decoding question, and its NIT 1: if `values` becomes the
+union, the vocabulary test BlockingPolicySpec.scala:357-385 (:372-380) moves to the v1 list as well as :205-239).
+
+DO: BK2 §16 items D1, D1a, D2, D3, D4, D5, D6 exactly as written there, plus the CF2 catalog. v1 must stay byte-
+identical: every existing v1 vector, codec test and SHA-256 pin passes unchanged (tests/contracts pins included; do not
+edit anything under tests/**, which is test-engineer's).
+DO NOT: touch modules/hadoop/** (hadoop-engineer's H1-H7 follow), modules/spark/**, tests/**, the policies, or
+build files. Do not implement researcher-resolution-v1 contracts (that policy is still under review).
+
+GATE (focused, observed output only): `sbt core/test core212/test` both green, with exact pass/fail/canceled counts per
+project quoted from output. Also `sbt contractTests/test` to show the existing v1 contract pins still pass (read-only
+for you). Do not run the full `sbt check` (the orchestrator runs the integrated gate later). Report with the
+docs/agents.md contract: files changed with purpose, the design chosen for D1 decoding vs iteration and why, the v1
+byte-identity evidence, every D6 test name, and any policy ambiguity found (report it; do not resolve it yourself).

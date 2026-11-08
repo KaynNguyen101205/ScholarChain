@@ -152,6 +152,130 @@ object CandidateTestSupport {
   /** The shared main fixture, built once per test JVM. */
   lazy val main: Upstreams = upstreams("cand-main")
 
+  // ---- blocking-key-v2 (work order 5A-HE-1), SYNTHETIC -----------------------------------------
+
+  /** A DBLP `inproceedings` with a `booktitle`, so J01 writes its venue. */
+  def venueDblpWork(
+      key: String,
+      booktitle: String,
+      title: String,
+      year: Int,
+      authors: Vector[String],
+      dois: Vector[String]
+  ): String =
+    DblpTestSupport.inproceedings(
+      key,
+      authors.map(name => s"<author>$name</author>").mkString +
+        s"<title>$title</title><year>$year</year><booktitle>$booktitle</booktitle>" +
+        dois.map(d => s"<ee>https://doi.org/$d</ee>").mkString
+    )
+
+  /** An OpenAlex work line with `primary_location.source` (the `openalex-slice-v2` venue) and
+    * authorships `(name, institution IDs)`. Every ID is an invented token.
+    */
+  def venueOpenAlexWork(
+      id: String,
+      title: String,
+      year: Int,
+      doi: Option[String],
+      venue: Option[(String, String)],
+      authors: Vector[(String, Vector[String])]
+  ): String = {
+    val authorships = authors.map { case (name, institutions) =>
+      val inst = institutions
+        .map(i => s"""{"id":"https://openalex.org/$i","display_name":"Inst $i"}""")
+        .mkString(",")
+      s"""{"author":{},"raw_author_name":"$name","institutions":[$inst]}"""
+    }
+    val doiField = doi.map(d => s""","doi":"https://doi.org/$d"""").getOrElse("")
+    val location = venue
+      .map { case (sid, name) =>
+        s""","primary_location":{"source":{"id":"https://openalex.org/$sid","display_name":"$name"}}"""
+      }
+      .getOrElse("")
+    s"""{"id":"https://openalex.org/$id","title":"$title","publication_year":$year$doiField""" +
+      s"""$location,"authorships":[${authorships.mkString(",")}]}"""
+  }
+
+  /** The v2 fixture. Work pairs: (conf/v/1, W11) share DOI, title and the venue key `WV|gdc|2019`;
+    * (conf/v/2, W12) share only `WV|gdc|2020` (W12's name `GDC 2020` loses its year token), so WV
+    * alone forms it. conf/v/3's booktitle `Proceedings` is all stoplist: present venue name, no
+    * `VS`, NO_KEY for WV. W13 has no venue. Mentions: the two OpenAlex `Bob Jones` mentions share
+    * institution I2, so the RA block `RA|openalex-institution|jones|b|I2` holds two OpenAlex
+    * members and no DBLP member: no RA pair can form (P1).
+    */
+  val v2DblpWorks: Vector[String] = Vector(
+    venueDblpWork(
+      "conf/v/1",
+      "GDC",
+      "Graph Databases in Practice.",
+      2019,
+      Vector("Alice Smith", "Bob Jones"),
+      Vector("10.5555/v1")
+    ),
+    venueDblpWork(
+      "conf/v/2",
+      "GDC",
+      "Learning Index Structures.",
+      2020,
+      Vector("Carol White"),
+      Vector()
+    ),
+    venueDblpWork("conf/v/3", "Proceedings", "Quantum Widgets.", 2018, Vector("Zed Zulu"), Vector())
+  )
+
+  val v2OpenAlexWorks: Vector[String] = Vector(
+    venueOpenAlexWork(
+      "W11",
+      "Graph Databases in Practice",
+      2019,
+      Some("10.5555/v1"),
+      Some("S901" -> "GDC"),
+      Vector("A. Smith" -> Vector("I1"), "Bob Jones" -> Vector("I1", "I2"))
+    ),
+    venueOpenAlexWork(
+      "W12",
+      "Adaptive Sketches for Streams",
+      2020,
+      None,
+      Some("S902" -> "GDC 2020"),
+      Vector("Dan Brown" -> Vector("I3"))
+    ),
+    venueOpenAlexWork(
+      "W13",
+      "Another Unrelated Paper",
+      2017,
+      None,
+      None,
+      Vector("Bob Jones" -> Vector("I2"))
+    )
+  )
+
+  /** Upstreams with the OpenAlex run under `openalex-slice-v2` (the `blocking-key-v2` pin). */
+  def v2Upstreams(
+      name: String,
+      dblp: Vector[String] = v2DblpWorks,
+      openAlex: Vector[String] = v2OpenAlexWorks
+  ): Upstreams = {
+    val d = dblpRun(name + "-dblp", dblp*)
+    val s = IdentifierTestSupport.sourceRunUnder(
+      OpenAlexWorkAssembly.PolicyVersion,
+      name + "-openalex",
+      openAlex*
+    )
+    val i = IdentifierTestSupport.runIdentifier(
+      name + "-identifier",
+      Vector(upstream(d), upstream(s)),
+      IdentifierTestSupport.testBounds
+    )
+    if (i.outcome != RunOutcome.Succeeded)
+      throw new AssertionError("the identifier upstream did not succeed: " + i.detail)
+    Upstreams(d, s, i)
+  }
+
+  /** The shared v2 fixture, built once per test JVM. */
+  lazy val v2Main: Upstreams = v2Upstreams("cand-v2-main")
+
   // ---- configuration --------------------------------------------------------------------------
 
   /** A Hadoop configuration text with the three blocking values given explicitly, and nothing else
@@ -189,7 +313,8 @@ object CandidateTestSupport {
       run: RunId,
       splitBytes: Long,
       reducers: Int,
-      environment: Map[String, String] = Map.empty
+      environment: Map[String, String] = Map.empty,
+      blockingPolicyVersion: String = scholarchain.blocking.BlockingPolicy.Version
   ): CandidateRunParams =
     CandidateRunParams(
       up,
@@ -202,7 +327,8 @@ object CandidateTestSupport {
       PipelineTestSupport.treeStatement,
       splitBytes,
       reducers,
-      bounds
+      bounds,
+      blockingPolicyVersion
     )
 
   def runCandidate(
@@ -214,12 +340,23 @@ object CandidateTestSupport {
       run: RunId = new RunIdAllocator().allocate(),
       splitBytes: Long = 1L << 30,
       reducers: Int = 2,
-      order: Vector[CandidateUpstreamRun] => Vector[CandidateUpstreamRun] = identity
+      order: Vector[CandidateUpstreamRun] => Vector[CandidateUpstreamRun] = identity,
+      blockingPolicyVersion: String = scholarchain.blocking.BlockingPolicy.Version
   ): CandidateRunResult = {
     val root = PipelineTestSupport.freshRoot(name)
     val config = writeConfig(root, blocking.text)
     CandidatePipeline.run(
-      params(root, order(up.runs), config, bounds, run, splitBytes, reducers),
+      params(
+        root,
+        order(up.runs),
+        config,
+        bounds,
+        run,
+        splitBytes,
+        reducers,
+        Map.empty,
+        blockingPolicyVersion
+      ),
       seams
     )
   }

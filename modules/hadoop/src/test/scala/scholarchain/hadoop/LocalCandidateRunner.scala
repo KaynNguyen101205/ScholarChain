@@ -13,7 +13,9 @@ import scholarchain.domain.{RunId, RunIdAllocator}
   * `--base-commit` and `--tree-statement`. `--process-limit-seconds` defaults to the design value
   * 1,500 s (12 §6): seven jobs at 180 s each exceed the 600 s of the other harnesses. The evidence
   * class is not an argument: it comes from the upstream outcomes. The blocking values are not
-  * arguments either: they come only from the configuration file (D4).
+  * arguments either: they come only from the configuration file (D4). `--blocking-policy` names the
+  * run's blocking label (work order 5A-HE-1, H1) and defaults to `blocking-key-v1`, so every
+  * committed reproduction command keeps its meaning; the driver refuses any unsupported label.
   */
 final case class CandidateRunnerArguments(
     upstreams: Vector[CandidateUpstreamRun],
@@ -27,7 +29,8 @@ final case class CandidateRunnerArguments(
     reducers: Int,
     logDir: Path,
     processLimit: FiniteDuration,
-    killGrace: FiniteDuration
+    killGrace: FiniteDuration,
+    blockingPolicyVersion: String = scholarchain.blocking.BlockingPolicy.Version
 ) {
 
   def bounds: CandidateBounds = CandidateBounds.design.copy(killGrace = killGrace)
@@ -47,7 +50,8 @@ final case class CandidateRunnerArguments(
       treeStatement,
       splitBytes,
       reducers,
-      bounds
+      bounds,
+      blockingPolicyVersion
     )
 
   private def upstreamArguments(u: CandidateUpstreamRun): Vector[String] = {
@@ -86,7 +90,9 @@ final case class CandidateRunnerArguments(
       "--process-limit-seconds",
       processLimit.toSeconds.toString,
       "--kill-grace-seconds",
-      killGrace.toSeconds.toString
+      killGrace.toSeconds.toString,
+      "--blocking-policy",
+      blockingPolicyVersion
     )
 }
 
@@ -166,6 +172,13 @@ object CandidateRunnerArguments {
         .map(absolute)
         .getOrElse(runRoot.resolve("supervisor-logs").resolve(runId.value))
       _ <- Either.cond(logDir.startsWith(targetRoot), (), "--log-dir must lie under " + targetRoot)
+      blocking = pairs.getOrElse("--blocking-policy", scholarchain.blocking.BlockingPolicy.Version)
+      _ <- Either.cond(
+        CandidateLabel.parse(blocking).isDefined,
+        (),
+        "--blocking-policy must be one of " +
+          scholarchain.blocking.BlockingPolicy.supported.mkString(", ")
+      )
     } yield CandidateRunnerArguments(
       Vector(dblp, identifier, source),
       snapshot,
@@ -178,7 +191,8 @@ object CandidateRunnerArguments {
       reducers,
       logDir,
       limitSeconds.seconds,
-      graceSeconds.seconds
+      graceSeconds.seconds,
+      blocking
     )
   }
 }

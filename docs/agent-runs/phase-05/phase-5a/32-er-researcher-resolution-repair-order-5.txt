@@ -1,0 +1,30 @@
+WORK ORDER 5A-ER-P2-R5: fifth repair of researcher-resolution-v1 DRAFT per record 31, with a byte-form sweep
+
+Owner: entity-resolution-engineer. Baseline main 6a4182d921fed1d625607a66621ff443b14a51db.
+File: modules/entity-resolution/policy/researcher-resolution-v1.md, current sha256
+19c1d30f8f1d84b700f74c1664b07849158a8e386df145fe47f42bd8f5a4407a (verify before editing; stop if different).
+Build variants: policy text only; proposed contracts are shared modules/core source for core (Scala 3) and core212
+(Scala 2.12).
+
+Before editing, save an exact copy of the current file to your session scratchpad (outside the repository) and, when
+done, produce a unified diff (diff -u old new) of your changes and include it in your report, so the reviewer can see
+every changed line.
+
+Fix record 31 (docs/agent-runs/phase-05/phase-5a/31-code-reviewer-researcher-resolution-report-05.md):
+1 Finding 1: take option (b), the text-only route: the UNCOVERED membership reason becomes a single run-level-only
+  marker; T-1's per-mention reason recomputation is restricted to classes 1-4; the by-reason UNCOVERED split is stated
+  for the ALL row only and checked through T-3; adjust §6.1 :189, §6.3 :206, §7.3 :237 accordingly. Record option (a)
+  as a possible later label (needs a new upstream output from hadoop-engineer and domain-engineer).
+2 Finding 2: pin the scc1 field order under a2 and that the version is the bound string verbatim (inside :161).
+3 NIT 1: pin the exact byte form of COMPONENT_CONTRADICTION when several checks fire, and the value of blockingChecks
+  outside a blocked component.
+4 NIT 2: "distinct normalized" at :106.
+5 SWEEP (one pass, to end this class of finding): list every value this policy emits or hashes (IDs, reason tokens,
+  rulesFired, membership fields, table columns, digests, review-item fields) and confirm each has a pinned byte form
+  and is derivable only from the inputs §2 permits. Fix any gap in the same pass and list each fix; if a gap needs a
+  new input or a human choice, record it as an open item instead of inventing one.
+Change nothing else; keep options as options and the DRAFT header (you may append R5 to the status line :7). Touch no
+other file.
+
+GATE: git status shows only this file changed among yours. Report with the docs/agents.md contract, disposition per
+item with section:line, the sweep table, the unified diff, new sha256 and line count.

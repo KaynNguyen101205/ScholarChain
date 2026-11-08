@@ -1,0 +1,13 @@
+WORK ORDER 5A-TE-4: adapt CandidateV2VectorContractSpec to forKind(label, kind): Option[...] (record 51)
+
+Owner: test-engineer. Territory: tests/** only. Baseline main 234cc8ccafaa29a6a35791bcc91c0465b687d8df.
+Build variant: contractTests (Scala 3) against core. JDK 17: `-java-home /usr/lib/jvm/java-17-openjdk-amd64`.
+
+domain-engineer changed `BlockingFamily.forKind(label, kind)` to return Option[Vector[BlockingFamily]] (None for an
+unsupported label). Update the two call sites in
+tests/contracts/src/test/scala/scholarchain/contracts/CandidateV2VectorContractSpec.scala (:369-371 and :526) so that
+None is a test failure, never an empty list (e.g. `.getOrElse(fail(...))`), and add one assertion that forKind returns
+None for an unsupported label (e.g. "blocking-key-v3"). Change nothing else; the vectors file and its pin stay as is.
+
+GATE: `sbt -batch -java-home … contractTests/test` with exact counts (expected 932 + any added test, 0 failed). Do not
+run sbt check (the orchestrator will). Report with the docs/agents.md contract, including the new spec sha256.

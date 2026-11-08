@@ -1,0 +1,30 @@
+WORK ORDER 5A-TE-2: update the two tests/contracts assertions broken by D3, and bind the independent v2 vectors to core
+
+Owner: test-engineer. Territory: tests/** only. Baseline main 234cc8ccafaa29a6a35791bcc91c0465b687d8df.
+Build variants: contractTests is a Scala 3 project depending on `core` only (CLAUDE.md module table). The shared core
+source it exercises also compiles as core212 (Scala 2.12), where domain-engineer's own module tests pass 1782/1782;
+you do not touch core212.
+JDK: run sbt with `-java-home /usr/lib/jvm/java-17-openjdk-amd64` (default JDK 21 fails two Unicode pins at HEAD).
+
+CONTEXT: records 33 (your vectors), 35 (domain report) and 36 §1 (orchestrator gate: contractTests 910/2 failed) in
+docs/agent-runs/phase-05/phase-5a/. Policies (DRAFT, code-reviewer APPROVED, pinned): blocking-key-v2.md
+e4a7a63ef1d6d97bc1fb70eee883bd6c51868589f075aba672f16303b9f1929a, candidate-features-v2.md
+910ecd01d855dc687230358c025d9d2fdc1f204840cbcb51ae6c10f4b9e63606.
+
+DO:
+1 CandidateRecordContractSpec.scala :351-366 and :699-700. Decide independently from the policies whether each
+  assertion's intent should now be: (a) blocking-key-v2 is a supported label; (b) an R1 block under blocking-key-v2 is
+  valid; and (c) what still must be refused (e.g. a v1-labelled block naming WV/RA, mixed label pairs, a -v3 label).
+  Rewrite each so the original intent (refusal of unsupported/invalid labels) is kept, not deleted. Report the before
+  and after of each assertion.
+2 A new Scala contract spec under tests/contracts/** that reads your independent vectors file
+  (candidate-v2-vectors.synthetic.independent.json, sha256 3cea3dcf…cffce) and checks core's v2 key texts, rootKeyText,
+  venue tokens and v2 features against it, plus the v1-regression entries, following the CandidateVectorContractSpec
+  conventions (policy SHA-256 pins, JDK Unicode harness). Any mismatch between your reference and core is a finding:
+  report it with the exact vector, do not adjust either side to agree.
+3 Also include the JDK-side Unicode harness check your record 33 risk named (reference runs unidata 15.0.0; confirm
+  every recorded code point's category/normalization on JDK 17 agrees, or list disagreements).
+DO NOT edit modules/** or the policies, or frozen v1 expectations/pins.
+
+GATE: `sbt -batch -java-home /usr/lib/jvm/java-17-openjdk-amd64 contractTests/test` with exact counts quoted; your
+python selftest still 642/642 (or the new total). Report with the docs/agents.md contract. Do not run full sbt check.

@@ -635,11 +635,30 @@ class MatchCandidateSpec extends AnyFunSuite {
     assert(
       has(
         errors(CandidateBlock, "candidate-block")(o =>
-          replacing(o, "blockingPolicyVersion", WString("blocking-key-v2"))
+          replacing(o, "blockingPolicyVersion", WString("blocking-key-v3"))
         ),
         "blockingPolicyVersion"
       )
     )
+    // 5A-DOM-1: blocking-key-v2 is a supported label, so relabelling a v1 block is not rejected by
+    // the allowlist. Relabelling only blockingPolicyVersion is rejected by the provenance label;
+    // the cbk1 recompute runs only after every earlier rule passes, so it is not reached here.
+    val relabelled = errors(CandidateBlock, "candidate-block")(o =>
+      replacing(o, "blockingPolicyVersion", WString("blocking-key-v2"))
+    )
+    assert(has(relabelled, "provenance.policyVersion"))
+    // Relabelling both blockingPolicyVersion and provenance.policyVersion passes every other rule
+    // (a level-0 WX block, no rootBlockId) and is rejected only by the recomputed cbk1, whose
+    // preimage holds the label.
+    val relabelledBoth = errors(CandidateBlock, "candidate-block")(o =>
+      ExactSamples.withProvenance(
+        replacing(o, "blockingPolicyVersion", WString("blocking-key-v2")),
+        "policyVersion",
+        WString("blocking-key-v2")
+      )
+    )
+    assertResult(Vector("blockId"))(relabelledBoth.map(_.path))
+    assert(relabelledBoth.head.message.startsWith("does not match cbk1:"))
     assert(
       has(
         errors(CandidateBlock, "candidate-block")(o =>

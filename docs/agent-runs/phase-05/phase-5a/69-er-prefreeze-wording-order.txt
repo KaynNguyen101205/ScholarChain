@@ -1,0 +1,40 @@
+WORK ORDER 5A-ER-P3: wording-only pre-freeze batch for blocking-key-v2 and candidate-features-v2 (human order 68)
+
+Owner: entity-resolution-engineer. Baseline main 234cc8ccafaa29a6a35791bcc91c0465b687d8df.
+Files (verify before editing; stop if different):
+  modules/entity-resolution/policy/blocking-key-v2.md        e4a7a63ef1d6d97bc1fb70eee883bd6c51868589f075aba672f16303b9f1929a
+  modules/entity-resolution/policy/candidate-features-v2.md  910ecd01d855dc687230358c025d9d2fdc1f204840cbcb51ae6c10f4b9e63606
+Build variants: policy text only; the code it governs is shared modules/core (core Scala 3, core212 Scala 2.12) and
+hadoop (Scala 3). Nothing here may require a code change.
+
+AUTHORITY: human order 68 accepts the reviewed behaviour of both policies including PC-23..PC-35 and authorizes a
+WORDING-ONLY batch. HARD RULE: if any edit would change observable behaviour, a key text, a feature definition or
+status rule, a missing-value rule, a bound, a counter catalog or a wire contract, do NOT make it — list it separately
+as "RETURNED FOR HUMAN DECISION" with the reason. Do not renumber sections or worked examples. Do not touch v1 files
+(blocking-key-v1.md 3699513d…, candidate-features-v1.md 6069a14b…) or researcher-resolution-v1.md (stays DRAFT).
+
+BEFORE EDITING: copy both files to your session scratchpad; at the end produce a unified diff (old copy vs new).
+
+EDITS (each from a reviewed record in docs/agent-runs/phase-05/phase-5a/):
+- Header status of both files: DRAFT → ACCEPTED by human order 68 (date 2026-11-08), behaviour as reviewed in records
+  25 and 66; frozen: any behaviour change needs a new label. Keep the existing change rule wording consistent.
+- Record 56 F3: BK2 §10 point 1 (:274-275) bundle mechanism: the v2 work line carries a non-null venueId; the venue
+  record is not rendered into the bundle (SourceBundle.render, OpenAlexWorkAssembly.scala:1053-1055). This supersedes
+  record 25 NIT 2.
+- Record 56 F4: BK2 §4 (:70-72): clarify that the list says what keys and features read, and that run-integrity and
+  binding checks may read venue/association provenance and record IDs.
+- Record 43 F4 / OQ-V2-1: CF2 §9.2 "computed from the two works' VN" → neither work has a venue, so the three
+  venue.name* entries read MISSING_BOTH.
+- Record 43 F4 / OQ-V2-2: BK2 §0: each run parameter is ≥ 1 (restating the v1 domain; no new rule).
+- Record 43 F4 / OQ-V2-3: BK2 §6.1 provenance-check scope sentence as proposed in record 43.
+- Record 50 (optional wording): CF2 §3 entry 1: IA pairs compare as literals and record no code points.
+- Record 25 NIT 1: BK2 D6 test-move clause — reword to describe the implemented design (values unchanged; a separate
+  union decode table) or state both alternatives accurately; NIT 3: BK2 H6 restates "every line whose reason changed
+  between the labels".
+- Any other stale wording you find that the reviewed implementation contradicts (e.g. D-items now implemented): fix
+  only if it is wording; otherwise return it.
+
+GATE: v1 hashes unchanged; only the two files changed; produce the unified diff. Report with the docs/agents.md
+contract: a before/after table per edit (section:line), the list of RETURNED FOR HUMAN DECISION items (may be empty),
+old and new sha256 of both files, and an explicit statement that no key text, feature definition, status rule,
+missing-value rule, bound, catalog or wire contract changed.

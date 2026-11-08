@@ -1,0 +1,20 @@
+WORK ORDER 5A-TE-3: repair F-1 in the independent v2 vectors (record 44)
+
+Owner: test-engineer. Territory: tests/** only. Baseline main 234cc8ccafaa29a6a35791bcc91c0465b687d8df.
+Build variant: contractTests (Scala 3) against core. JDK 17: `-java-home /usr/lib/jvm/java-17-openjdk-amd64`.
+
+RULING (record 44): the harness obligation is the gate (phase-4-closure record 01); CF2 §4 entries 18-20 name both VNs
+as inputs, so every present VN's code points (input, NFD, NFC) must be recorded even when the feature status is MISSING
+on the other side. Do not relax the harness test.
+
+DO:
+1 Fix the reference so every feature entry records the code points of every present input named by the policy
+  (check all features entries, not only F7/F8, and every other section for the same short-circuit pattern).
+2 Regenerate the vectors file; re-pin its SHA in CandidateV2VectorContractSpec.scala and in the tool; keep every
+  non-codepoint value byte-identical. Produce a structural comparison old vs new (a short python3 -I -B script in your
+  session scratchpad) proving that only `codePoints` arrays (and the unicode table, if it grows) changed, with counts.
+3 Rerun: python selftest and --check; `sbt -batch -java-home … contractTests/test`.
+Change nothing outside tests/**; do not touch frozen v1 artifacts.
+
+GATE: exact observed counts (contractTests must be 932/932 or the new total, 0 failed). Report with the docs/agents.md
+contract: old and new vectors SHA, the structural comparison output, every entry whose codePoints changed.
