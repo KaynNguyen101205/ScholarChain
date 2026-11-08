@@ -116,6 +116,12 @@ CROSSREF_COHORT_TRANSPORT = "crossref_cohort_transport.py"
 ORCID_WORKS_CORE = "capture_orcid_works_pilot.py"
 ORCID_WORKS_TRANSPORT = "orcid_works_transport.py"
 ORCID_WORKS_OFFLINE = ("select_orcid_works_cohort.py", "orcid_works_body.py", "finalize_orcid_works_pilot.py")
+# Phase 4K (4K-C-DSE-1): the anchor-batch capture is network-free like the 4I capture it extends and reaches the network only
+# through the unchanged 4I transport, built after the attempt marker exists. The cohort selector and the projection tool read
+# tracked files (and, for the projection, the private bodies when the human runs it) and hold no network or process import.
+# 4K-ATTR-DSE-9: the pair counter reads the five pinned tracked inputs through the selector only.
+ORCID_ANCHOR_CORE = "capture_orcid_anchor_batch.py"
+ORCID_ANCHOR_OFFLINE = ("select_orcid_anchor_cohort.py", "project_orcid_anchor.py", "count_orcid_anchor_pairs.py")
 # Phase 4F: the DBLP raw-evidence tools read the held DTD or dump once (step 1b) or derived files only, and write derived
 # or tracked sample files. Like the samplers they are network-free and hold no network or process import.
 RAW_EVIDENCE_TOOLS = (
@@ -142,7 +148,8 @@ def network_free_script_paths():
         support.SCRIPTS_DIR / ORCID_INVENTORY,
         support.SCRIPTS_DIR / CROSSREF_COHORT_CORE,
         support.SCRIPTS_DIR / ORCID_WORKS_CORE,
-    ] + [support.SCRIPTS_DIR / name for name in RAW_EVIDENCE_TOOLS + ORCID_WORKS_OFFLINE]
+        support.SCRIPTS_DIR / ORCID_ANCHOR_CORE,
+    ] + [support.SCRIPTS_DIR / name for name in RAW_EVIDENCE_TOOLS + ORCID_WORKS_OFFLINE + ORCID_ANCHOR_OFFLINE]
 
 
 class NetworkInspection(unittest.TestCase):
@@ -151,10 +158,11 @@ class NetworkInspection(unittest.TestCase):
             sorted(
                 (DOWNLOADER_CORE, SAMPLER, SAMPLER_V2, TRANSPORT_MODULE, API_PILOT_CORE, API_PILOT_TRANSPORT, API_PILOT_EXPORT,
                  ORCID_CSV_CORE, ORCID_CSV_TRANSPORT, ORCID_INVENTORY, CROSSREF_COHORT_CORE, CROSSREF_COHORT_TRANSPORT,
-                 ORCID_WORKS_CORE, ORCID_WORKS_TRANSPORT)
+                 ORCID_WORKS_CORE, ORCID_WORKS_TRANSPORT, ORCID_ANCHOR_CORE)
                 + DRY_RUN_SCRIPTS
                 + RAW_EVIDENCE_TOOLS
                 + ORCID_WORKS_OFFLINE
+                + ORCID_ANCHOR_OFFLINE
             ),
             sorted(path.name for path in support.SCRIPTS_DIR.glob("*.py")),
         )

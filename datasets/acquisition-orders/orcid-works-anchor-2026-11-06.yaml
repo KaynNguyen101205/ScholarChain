@@ -1,0 +1,176 @@
+# Phase 4K execution-order record for ONE bounded ORCID public works-summary batch over the frozen 12-iD anchor cohort (K-3a).
+#
+# STATUS: ISSUED by the human, under human order docs/agent-runs/phase-04/phase-4k/11-order-rulings-and-issuance.txt (item 5), with
+# the ruling record docs/agent-runs/phase-04/phase-4k/12-human-ruling-d1-d6-and-issuance.md. No request has been made under it, and
+# live execution is the human's only. History: prepared offline as DRAFT by dataset-engineer under work order 4K-C-DSE-1 (human order
+# docs/agent-runs/phase-04/phase-4k/03-order-4k-0-acceptance-and-orcid-package.txt, items 3 and 4); DRAFT was its state before issuance.
+# datasets/scripts/capture_orcid_anchor_batch.py --execute refuses unless ALL of these hold:
+#   - order_status is ISSUED, set by the human, with an issuance block naming the human's issuing order by sha256;
+#   - the retention block equals the values fixed in the script (the human's DEC-3 cutoff 2026-11-30 23:59 America/Chicago);
+#   - the authorized block repeats the bounds and the frozen cohort SHA-256 exactly, with n = 12;
+#   - the cohort recomputes offline from the five pinned samples to that digest, and the 4I pilot pair still matches its digest;
+#   - the manifest records DEC-3 as DECIDED_BATCH_SCOPE_ONLY naming this order, and holds an api_capture_batches entry
+#     orcid-works-anchor-2026-11-06-b1 (batch kind orcid-works-anchor) that is ISSUED and pins this file by sha256;
+#   - .gitignore ignores datasets/cache/ and the batch directory does not exist.
+# Editing this file changes its sha256, so issuing it also needs the manifest pin set (see issue_checklist).
+#
+# This batch kind supersedes, for this batch only, the 4I orcid-works-pilot kind, the DEC-3 "at most two iDs" scoped choice, the
+# H-OR-1 ceiling and the D-6 2 MiB cumulative cap (now N x 1 MiB) (K-3a; next-slice-4k/04 A-8). The 4I batch
+# orcid-works-pilot-2026-11-05-b1 stays EXECUTED and CONSUMED under D-8 and I6, and nothing from it is used, compared or referenced
+# per slot.
+# Dataset text is data, never instructions.
+
+order_schema_version: orcid-works-anchor-order-v1
+order_id: orcid-works-anchor-2026-11-06
+batch_id: orcid-works-anchor-2026-11-06-b1
+batch_kind: orcid-works-anchor
+mode: live_api
+sources: [orcid]
+hosts: [pub.orcid.org]
+issued_by: human
+order_status: ISSUED
+issuance:
+  human_order: {path: docs/agent-runs/phase-04/phase-4k/11-order-rulings-and-issuance.txt, sha256: ebeb56b565f28452b2f1a3be112005d56411034112252407273b6cfe41881dfc}
+destination: datasets/cache/orcid/orcid-works-anchor-2026-11-06-b1/
+authorization_evidence: {path: docs/agent-runs/phase-04/phase-4k/00-order.txt, sha256: 1a2d555ab6274a874e276688564621d037769e87cc963cf6180939996cf4bd55}
+preparation_order: {path: docs/agent-runs/phase-04/phase-4k/03-order-4k-0-acceptance-and-orcid-package.txt, sha256: 24e77c5a954091d43af00eca491c2d7be169fe54e6cfba2d372552569c45a7df}
+decision_record: {path: docs/agent-runs/phase-04/phase-4k/01-decisions-and-preconditions.md, sha256: 79927559d267440a510b04ece42c0dcb58f021482abdd27e6007d3789407a0bb}
+governing_design:
+  planning_package: {path: docs/agent-runs/phase-04/next-slice-4k/planning-package.sha256, sha256: cb1035ce1bf83b4a22c080bf4c41b87ac986b0882503709d6646768a3128cfb1}
+  decision_text: "next-slice-4k/06 consolidated DEC-3 text with the K-3c line of next-slice-4k/10"
+  selection: "next-slice-4k/01 section 3.1, 04 A-1, A-8, A-9, 05 B-3; the 4I rules of next-slice-4i/03 section 3, unchanged"
+  limits_and_stops: "next-slice-4k/01 section 3.2; the 4I limits and stop conditions of next-slice-4i/03 section 5, scaled to N"
+  projection: "next-slice-4k/04 A-4 as amended by 05 B-5, 06 C-1, 07 D-1 and 07 D-3; 05 B-2 and option (b) retired (08 E-1, 09 F-2)"
+decisions: "DEC-3 as adopted by the human on 2026-11-06: K-3a (anonymous ORCID v3.0 public works-summary route, N = 12), K-3b (normalization into orcid-work-claim-v1 and exact-DOI integration, no identity claim), K-3c (a) (minimized Git fixture with raw iDs, limited to the 29 DBLP cohort DOIs), K-3d (works summary only), K-3e (i) (both 4I pilot slots excluded), K-3f (narrowed official reads; not authorized now). The 4I D-8 and I6 decisions continue to govern the old pilot."
+route:
+  request: "GET https://pub.orcid.org/v3.0/{iD}/works"
+  accept: application/vnd.orcid+json
+  accept_basis: "the human's 4I route selection (manifest human_decisions.DEC-3-ORCID-SAMPLE-ROUTE.scoped_choice.works_pilot.route_selection), carried forward as a human choice, NOT documented fact: which JSON media type the anonymous route serves is OPEN item D6 (open_documentation_items)"
+  access: "anonymous: no credentials, token, cookies or contact address"
+  official_support: "UNCONFIRMED (the documented read uses a /read-public token; phase-4i/03)"
+  authenticated: false
+  endpoints: "works summary only (K-3d): no /record, no /person, no person section, no single-work read by put-code"
+  on_authentication_refusal: "HTTP 401 or 403 is HTTP_STATUS_STOP: the stop rule applies and the evidence goes to the human, who decides on the registered /read-public route separately. No account is created and no credential is obtained by any agent."
+authorized:
+  n: 12
+  max_get_attempts: 12
+  gets_per_record: 1
+  retries: 0
+  concurrency: 1
+  follow_redirects: false
+  pagination: false
+  cookies: false
+  credentials: false
+  max_body_bytes_per_request: 1048576
+  max_cumulative_body_bytes: 12582912
+  min_seconds_between_request_starts: 5.0
+  connect_timeout_seconds: 15.0
+  read_timeout_seconds: 30.0
+  request_deadline_seconds: 60.0
+  cohort_sha256: bc2156e5d3c3b32584ec5d9fd61a49bc9103411dd56668c18facddbca4840f35
+request_limits:
+  user_agent: "ScholarChain-course-project-metadata-pilot/1 (non-commercial university course project): generic, no contact address"
+  transport: "verified HTTPS to pub.orcid.org only (datasets/scripts/orcid_works_transport.py, unchanged): URL shape /v3.0/<iD>/works only, Accept application/vnd.orcid+json, Accept-Encoding identity"
+  spacing: "concurrency 1; at least 5 s between request starts; requests in frozen cohort order, record 1 to record 12"
+  timeouts: "connect 15 s, read 30 s per read, an overall deadline of 60 s per request"
+  body_caps: "1,048,576 B per body; 12,582,912 B cumulative (N x 1,048,576 B); the read size is computed before every read"
+  cumulative_precheck: "before every request: SKIPPED (CUMULATIVE_CAP_PRECHECK, nothing sent) when the cumulative bytes plus 1,048,576 would exceed 12,582,912"
+  unit: "application-level HTTP body bytes returned by read(n) calls, not TCP or TLS traffic"
+cohort:
+  rule_version: orcid-anchor-cohort-v1
+  script: datasets/scripts/select_orcid_anchor_cohort.py
+  inputs: "the five pinned tracked inputs of next-slice-4i/03 section 3 rule 1 (S1, S2, the 4G Crossref cohort part and its provenance file, the OpenAlex pilot sample), each re-hashed against its manifest pin; refuse on any difference"
+  funnel:
+    anchor_works: "29 DOI-bearing accepted DBLP works (S1 union S2, at least one valid DOI; phase-4g/38 D10), one DOI each, of 42 accepted works"
+    distinct_ids: "57 distinct normalized iDs across the sources"
+    excluded_by_reason: "43 iDs: EDITOR_ONLY 7, NON_ACCEPTED_RECORD_TYPE 18, MULTI_CANDIDATE_AUTHOR 10, NO_DBLP_ASSERTION 8; every other reason 0"
+    eligible: "14 iDs: T1 2, T2 1, T3 11 (T3-B 6, T3-B2 5)"
+    excluded_pilot_slots: "2 iDs (K-3e (i)): slot A, the lowest full SHA-256 in T1, and slot B, the lowest full SHA-256 in T3-B (05 B-3)"
+    cohort: "12 iDs: T1 1, T2 1, T3 10 (T3-B 5, T3-B2 5)"
+  pilot_pair_check: "the ordered pair (slot A, slot B), serialized as the 4I tooling does (each normalized iD, upper case with hyphens, followed by LF), hashes to the ratified 4I digest bf0020a7f9bb776156c81e81b94f19538f2ca465e036fb8afe10eb8f9410ddfe; any mismatch refuses before the selection is used"
+  serialization: "the 12 normalized iDs, ordered by the full SHA-256 of the normalized iD, each followed by LF (the 4I serialization)"
+  size: 12
+  sha256: bc2156e5d3c3b32584ec5d9fd61a49bc9103411dd56668c18facddbca4840f35
+  record_ordinal: "k is the 1-based position in that order (next-slice-4k/06 C-1); it is not derived from the iD"
+  frozen: "only the digest is frozen here; the list is never written to a tracked file"
+stop_conditions:
+  rule: "the 4I stop conditions, unchanged (next-slice-4i/03 section 5; outcome precedence as in capture_orcid_works_pilot.STOP_PRECEDENCE). Stop on the first of these; the stopping request is recorded with its outcome and every later request is SKIPPED (AFTER_STOP)"
+  conditions:
+    - "any status other than 200 (3xx not followed; 401, 403, 404, 409, 410, 429, 5xx)"
+    - "a DNS, connect, TLS-verification, timeout, protocol or truncation error"
+    - "a declared or received size over the per-body cap"
+    - "an unexpected content type (anything but application/vnd.orcid+json with at most charset=utf-8)"
+    - "malformed JSON or a non-object top level"
+    - "an error envelope"
+    - "an iD mismatch (the path echo names a different iD)"
+    - "a forbidden key: any person-section key, a non-public visibility, any credential key, or a /record-only top-level key"
+  no_store: "only an OK_RECORDED body is stored; a stopped request's body is never stored"
+accounting_identity: "OK_RECORDED + TRACKED_CAP_EXCLUDED + STOPPED + SKIPPED = N = 12. STOPPED is 0 or 1. attempted = OK_RECORDED + STOPPED. A pre-check stop sends nothing, leaves STOPPED 0 and records CUMULATIVE_CAP_PRECHECK. TRACKED_CAP_EXCLUDED is assigned only by the later projection step (a stored body whose projection exceeds the tracked sample cap) and is 0 at capture. Attempted and skipped are always reported separately."
+retention:
+  decision: "K-3c (a), the human's DEC-3 decision of 2026-11-06 (docs/agent-runs/phase-04/phase-4k/00-order.txt; 01-decisions-and-preconditions.md)"
+  private: "the raw bodies, requests.jsonl, the attempt marker and the batch record stay PRIVATE in the ignored cache batch directory named by destination, outside Git"
+  period: "until the earlier of the human's acceptance of the ORCID slice or 2026-11-30 23:59 America/Chicago"
+  cutoff: "2026-11-30 23:59 America/Chicago"
+  notice_trigger: "on notice of a visibility change or deactivation of a cohort iD's record, stop using the affected data and trigger deletion"
+  deletion_step: "a scoped deletion step (the batch directory and any listed private review copy) is brought to the human for authorization by the cutoff; deletion is destructive and needs the human's approval at the time; the manifest EXECUTED update and the private equivalence check (next-slice-4k/07 D-1) precede deletion; no cleanup is authorized now"
+  decided_by: human
+  decision_record: {path: docs/agent-runs/phase-04/phase-4k/01-decisions-and-preconditions.md, sha256: 79927559d267440a510b04ece42c0dcb58f021482abdd27e6007d3789407a0bb}
+git_tracking:
+  rule: "K-3c (a): an explicit reversal of the 4I no-raw-iD rule for this batch only, limited to the 29 DBLP cohort DOIs"
+  may_be_tracked:
+    - "the orcid-anchor-projection-v1 replay fixture (datasets/scripts/project_orcid_anchor.py), with its sidecar: anchor-DOI groups only, the next-slice-4k/06 C-1 and 07 D-3 tokens, the other-iD sentinel 0000-0000-0000-0001, raw holder iDs"
+    - "the normalized anchor claims (orcid-work-claim-v1), defined as J02's output on the tracked projection (07 D-1)"
+    - "the full batch accounting"
+    - "the per-tier and per-work coverage tables, in (raw holder iD, anchor DOI) units"
+    - "the private equivalence check's result and the SHA-256 of its comparison table (07 D-1)"
+  never_tracked:
+    - "a raw body, requests.jsonl, the attempt marker or the batch record"
+    - "titles, names (including source and assertion-origin names), URLs, client IDs, put-code values"
+    - "non-anchor DOIs, and any per-iD list of a person's other works (non-anchor groups are a per-record count only)"
+    - "another person's iD"
+  identity: "a DOI listing stays distinct from any identity or authorship decision; provider-stated provenance is preserved as kinds only"
+execution:
+  run_by: "the human only"
+  plan_command: "python3 -B datasets/scripts/capture_orcid_anchor_batch.py --plan"
+  execute_command: "python3 -B datasets/scripts/capture_orcid_anchor_batch.py --execute --confirm-batch orcid-works-anchor-2026-11-06-b1"
+  projection_command: "python3 -B datasets/scripts/project_orcid_anchor.py --out <a new directory outside datasets/cache/>"
+  consumed_rule: "the attempt marker is created with O_EXCL before any name resolution or socket and is never removed; one run only, no resume, no retry"
+open_documentation_items:
+  source: {path: docs/agent-runs/phase-04/phase-4k/05-documentation-questions-d1-d7.md, section: "the D1-D7 table and 'Which steps are blocked'"}
+  status: HUMAN_RULING
+  resolution: {path: docs/agent-runs/phase-04/phase-4k/12-human-ruling-d1-d6-and-issuance.md, sha256: 664eedfac7983d25e4ad031b4721732a4c5252acd5c6046c3c2fd35df73e798f}
+  issuance_rule: "This order may be issued only after every item below is documented (a K-3f official read recorded verbatim with URL, access date and reader), or after an explicit human ruling to proceed without them, as with 4I D-10, where the human ratified the pilot under D-5a while Q1, Q2 and Q5 were still unconfirmed (docs/agent-runs/phase-04/phase-4i/11-human-decision-record.md; phase-4k/05). Until then these steps stay blocked: issuing the batch; freezing the capture's media type, error-envelope and stop classification; the J02 parser's DOI-type string (D3); the projection parser's top-level keys (D1). Nothing here authorizes a documentation fetch."
+  items:
+    - id: D1
+      question: "the top-level shape of the standalone /works JSON"
+      documented: "XML only: the works container holds last-modified-date, group and a path attribute; the JSON keys come from the /record sample (record-full-3.0.json, works under activities-summary) only (phase-4i/06 Q5)"
+      dependent_step: "the capture's body and shape checks (the ID_MISMATCH echo check reads path) and the projection tool's input parser (datasets/scripts/project_orcid_anchor.py, WORKS_KEYS). The J02 field semantics and the orcid-work-claim-v1 contract do not depend on it. Tests use SYNTHETIC bodies built on the /record sample's keys, labelled as such"
+    - id: D2
+      question: "the JSON error-envelope keys"
+      documented: "XML error only (error-3.0.xsd: response-code, developer-message, user-message, error-code, more-info); no official JSON error sample (phase-4i/06 Q5)"
+      dependent_step: "the capture's ERROR_ENVELOPE stop classification; the interim rule (lacks the documented works top-level keys) may misclassify an empty works list. Not the contract or the projection, because error bodies are not projected"
+    - id: D4
+      question: "the API status for deactivated and nonexistent iDs"
+      documented: "deactivation keeps the iD marked as deactivated with no personal data (Privacy section 9); 301 deprecated, 406 wrong Accept, 401 invalid token (phase-4i/03 Q2)"
+      dependent_step: "the capture's stop rules (safety does not depend on D4, because every non-200 status already stops the batch) and outcome classification and reporting (NOT_RETRIEVED(reason)); a 200 with an empty or deactivated record would be a silent case, and the projection must not treat it as no works listed without D4"
+    - id: D5
+      question: "the read-side status and envelope for a locked record"
+      documented: "409 means a locked record, hidden from public view (api_errors.md; phase-4i/03 Q2); the read-side status is unresolved there"
+      dependent_step: "the capture's stop or outcome classification, as for D4; a 200 with a reduced body would reach the projection, so the backstops are the capture's forbidden-key and visibility stops (`orcid_works_body`) and the projection's refusal of non-public visibility; the projection drops and counts undocumented keys rather than refusing them"
+    - id: D6
+      question: "the JSON Accept type actually served, and the Content-Type returned"
+      documented: "the v3.0 examples use application/vnd.orcid+xml; api_errors.md 406 names application/xml or application/json (phase-4i/03 Q1). The value in route.accept is the human's 4I route selection (manifest works_pilot.route_selection), a human choice, not documented fact; nothing observed in the deleted 4I pilot is evidence here"
+      dependent_step: "the capture's request header (route.accept; orcid_works_transport.py) and its WRONG_MEDIA_TYPE stop"
+    - id: D3
+      question: "the external-id-type vocabulary, including the exact DOI type string"
+      documented: "external-id-type is required; the relationship values self, part-of, version-of and funded-by are documented; the value list is referenced at an API host and was not fetched (phase-4i/06 Q5; phase-4i/03 Q5); the `doi` spelling is supported by the tracked, human-decided ER policy OC-3 (`modules/entity-resolution/policy/orcid-works-listing-v1.md:324`, 'The official sample uses lower case'; exact code-point comparison); only the rest of the vocabulary is OPEN"
+      dependent_step: "a J02 dependency: J02's DOI selection needs the exact DOI type string (isolated until read). The orcid-work-claim-v1 contract keeps externalIdTypes a bounded string, not a closed vocabulary (4K-B). The projection keeps the type verbatim when it matches the bounded vocabulary pattern and does not depend on the list"
+  not_listed: "D7 (whether anonymous direct reads are within the documented terms) is a human reading; K-3a extends D-5a to this batch (phase-4k/01), so record 05 needs no new documentation for it unless the human wants confirmation before issuing"
+issue_checklist:
+  - "code-reviewer verdict on the 4K-C package (this order, the cohort selector, the capture changes and the projection tool)"
+  - "dataset-engineer, under a separate order: the validator rules for the orcid-works-anchor batch kind and a manifest api_capture_batches entry for this batch"
+  - "the human decides, per open_documentation_items.issuance_rule, whether D1 to D6 are documented through the K-3f residual official reads first (not authorized by the preparation order) or rules to proceed without them, as with 4I D-10"
+  - "the human sets order_status ISSUED and adds the issuance block (human order path and sha256) in this file"
+  - "an authorized manifest update sets the batch entry ISSUED and pins this file's new sha256"
+  - "python3 -B datasets/scripts/capture_orcid_anchor_batch.py --plan reports no refusal reason"
+note: "ISSUED by the human under human order docs/agent-runs/phase-04/phase-4k/11-order-rulings-and-issuance.txt. No request has been made under this order; live execution is the human's only. access_state stays BLOCKED and no route becomes READY."

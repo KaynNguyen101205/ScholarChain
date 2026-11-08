@@ -19,10 +19,17 @@ class IdentifierSourcePairingSpec extends AnyFunSuite {
 
   // ---- the sets -----------------------------------------------------------------------------------
 
-  test("acceptedSources: DBLP for DBLP_EXTRACT; OPENALEX and CROSSREF for SOURCE_NORMALIZE") {
+  // Re-targeted in 4K (work order 4K-J34-HE-1, record 21 R-2): the role ORCID_CLAIMS accepts ORCID
+  // only, and SOURCE_NORMALIZE still does not accept ORCID.
+  test(
+    "acceptedSources: DBLP; OPENALEX and CROSSREF for SOURCE_NORMALIZE; ORCID for ORCID_CLAIMS"
+  ) {
     assertResult(Set(SourceType.Dblp))(IdentifierObservations.acceptedSources(Dblp))
     assertResult(Set(SourceType.OpenAlex, SourceType.Crossref))(
       IdentifierObservations.acceptedSources(Sn)
+    )
+    assertResult(Set(SourceType.Orcid))(
+      IdentifierObservations.acceptedSources(UpstreamRole.OrcidClaims)
     )
   }
 
@@ -32,6 +39,7 @@ class IdentifierSourcePairingSpec extends AnyFunSuite {
         case (UpstreamRole.DblpExtract, SourceType.Dblp) => Set("dblp-slice-v1", "dblp-slice-v2")
         case (UpstreamRole.SourceNormalize, SourceType.OpenAlex) => Set("openalex-slice-v1")
         case (UpstreamRole.SourceNormalize, SourceType.Crossref) => Set("crossref-slice-v1")
+        case (UpstreamRole.OrcidClaims, SourceType.Orcid)        => Set("orcid-works-slice-v1")
         case _                                                   => Set.empty[String]
       }
       assertResult(expected, s"${role.wire} ${source.wire}")(
@@ -105,7 +113,14 @@ class IdentifierSourcePairingSpec extends AnyFunSuite {
 
   test("codec: every (role, source, policy) pairing is accepted exactly when it is paired") {
     val policies =
-      Vector("dblp-slice-v1", "dblp-slice-v2", "openalex-slice-v1", "crossref-slice-v1", "other")
+      Vector(
+        "dblp-slice-v1",
+        "dblp-slice-v2",
+        "openalex-slice-v1",
+        "crossref-slice-v1",
+        "orcid-works-slice-v1",
+        "other"
+      )
     for (role <- UpstreamRole.values; source <- SourceType.values; policy <- policies) {
       val evidence = if (role == Dblp) "SYNTHETIC" else "REAL_API_SAMPLE"
       val accepted = IdentifierObservations.policiesFor(role, source).contains(policy)

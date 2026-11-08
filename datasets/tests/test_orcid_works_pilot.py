@@ -1310,7 +1310,9 @@ class Validator(unittest.TestCase):
         # Every other existing entry still validates with no G2 status: without the works-pilot entry the manifest is clean.
         others = support.real_manifest()
         others[vm.API_BATCH_KEY] = [item for item in others[vm.API_BATCH_KEY] if item.get("batch_kind") != vm.OW_BATCH_KIND]
-        self.assertEqual(2, len(others[vm.API_BATCH_KEY]))
+        # 4K-VAL-DSE-5: the orcid-works-anchor entry (ISSUED since 4K-ISSUE-DSE-7) is the third other entry; it too has no G2 status and
+        # validates clean.
+        self.assertEqual([None, "crossref-doi-cohort", vm.OA_BATCH_KIND], [item.get("batch_kind") for item in others[vm.API_BATCH_KEY]])
         self.assertTrue(all("g2_status" not in item for item in others[vm.API_BATCH_KEY]))
         self.assertEqual([], _codes(others))
         # Other kinds keep their own unknown-key rule: a g2_status there is unknown, never checked as a G2 status.
@@ -1342,9 +1344,9 @@ class Validator(unittest.TestCase):
     def test_preservation_the_orcid_works_entry_never_triggers_the_api_pilot_rules(self):
         self.assertNotIn("API_BATCH_ORCID_REQUESTED", _codes(support.real_manifest()))
 
-    def test_dec3_records_the_route_selection_and_stays_pending_and_blocked(self):
+    def test_dec3_records_the_route_selection_is_decided_batch_scope_only_and_stays_blocked(self):
         decision = support.real_manifest()["human_decisions"]["DEC-3-ORCID-SAMPLE-ROUTE"]
-        self.assertEqual("PENDING", decision["status"])
+        self.assertEqual("DECIDED_BATCH_SCOPE_ONLY", decision["status"])  # Phase 4K; clears nothing
         self.assertEqual("BLOCKED", decision["scoped_choice"]["access_state"])
         pilot = decision["scoped_choice"]["works_pilot"]
         self.assertIn("UNCONFIRMED", pilot["official_support"])

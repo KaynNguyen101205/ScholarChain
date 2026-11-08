@@ -209,12 +209,12 @@ object SourcePipeline {
         Left(
           Stop(
             RunOutcome.Refused,
-            "only OPENALEX and CROSSREF are read in this slice",
+            "only OPENALEX, CROSSREF and ORCID are read in this slice",
             Some(
               SourceRefusal(
                 SourceRefusal.UnsupportedSource,
                 0L,
-                "only OPENALEX and CROSSREF are read in this slice"
+                "only OPENALEX, CROSSREF and ORCID are read in this slice"
               )
             )
           )
@@ -411,8 +411,69 @@ object SourcePipeline {
       hadoopJob
     }
 
-    // The driver's invariants (08 §5), all checked before J02 is published.
-    private def checkInvariants(report: JobReport, plan: JsonLinesPlan): Step[Unit] = {
+    // The driver's invariants (08 §5), all checked before J02 is published. ORCID runs (Phase 4K)
+    // have their own catalog and invariants; the OPENALEX and CROSSREF checks are unchanged.
+    private def checkInvariants(report: JobReport, plan: JsonLinesPlan): Step[Unit] =
+      if (params.source == SourceType.Orcid) checkOrcidInvariants(report, plan)
+      else checkProviderInvariants(report, plan)
+
+    // ORCID: INPUT = ACCEPTED + REJECTED = plan.recordCount; REJECTED = sum of REJECT_*; ACCEPTED =
+    // PUBLISHED_RECORDS + CONFLICT_BUNDLES + DUPLICATE; CLAIMS = sum of DOI_STATUS_*; and
+    // EMPTY_WORKS_LIST <= ACCEPTED, REDACTED_DOI <= DOI_STATUS_ONE, PUBLISHED_CLAIMS <= CLAIMS, the
+    // sum of REFUSED_* <= REJECTED; and, when DUPLICATE and CONFLICT are both 0, every claim of an
+    // accepted record was published: PUBLISHED_CLAIMS = CLAIMS.
+    private def checkOrcidInvariants(report: JobReport, plan: JsonLinesPlan): Step[Unit] = {
+      val O = OrcidCounters
+      val input = report.counter(O.Input)
+      val accepted = report.counter(O.Accepted)
+      val rejected = report.counter(O.Rejected)
+      val rejects = SourceRejectReason.values.map(r => report.counter(O.reject(r))).sum
+      val records = report.counter(O.PublishedRecords) + report.counter(O.ConflictBundles) +
+        report.counter(O.Duplicate)
+      val claims = report.counter(O.Claims)
+      val statuses = O.DoiStatuses.map(report.counter).sum
+      val causes = O.RefusalCauses.map(report.counter).sum
+      if (input != accepted + rejected)
+        Left(fail(s"INPUT $input is not ACCEPTED $accepted + REJECTED $rejected"))
+      else if (input != plan.recordCount)
+        Left(
+          fail(
+            s"PLAN_RECORD_MISMATCH: $job framed $input lines, and the planning scan " +
+              s"${plan.recordCount}"
+          )
+        )
+      else if (rejected != rejects)
+        Left(fail(s"REJECTED $rejected is not the sum of REJECT_*, $rejects"))
+      else if (accepted != records)
+        Left(
+          fail(
+            s"ACCEPTED $accepted is not PUBLISHED_RECORDS + CONFLICT_BUNDLES + DUPLICATE, $records"
+          )
+        )
+      else if (claims != statuses)
+        Left(fail(s"CLAIMS $claims is not the sum of DOI_STATUS_*, $statuses"))
+      else if (report.counter(O.EmptyWorksList) > accepted)
+        Left(fail("EMPTY_WORKS_LIST is above ACCEPTED"))
+      else if (report.counter(O.RedactedDoi) > report.counter(O.DoiStatusOne))
+        Left(fail("REDACTED_DOI is above DOI_STATUS_ONE"))
+      else if (report.counter(O.PublishedClaims) > claims)
+        Left(fail("PUBLISHED_CLAIMS is above CLAIMS"))
+      else if (
+        report.counter(O.Duplicate) == 0L && report.counter(O.Conflict) == 0L &&
+        report.counter(O.PublishedClaims) != claims
+      )
+        Left(
+          fail(
+            s"PUBLISHED_CLAIMS ${report.counter(O.PublishedClaims)} is not CLAIMS $claims, with " +
+              "no DUPLICATE and no CONFLICT"
+          )
+        )
+      else if (causes > rejected)
+        Left(fail("the sum of REFUSED_* is above REJECTED"))
+      else Right(())
+    }
+
+    private def checkProviderInvariants(report: JobReport, plan: JsonLinesPlan): Step[Unit] = {
       val input = report.counter(SourceCounters.Input)
       val accepted = report.counter(SourceCounters.Accepted)
       val rejected = report.counter(SourceCounters.Rejected)

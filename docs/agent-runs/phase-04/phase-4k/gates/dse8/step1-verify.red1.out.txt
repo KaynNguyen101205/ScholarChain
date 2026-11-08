@@ -1,0 +1,109 @@
+file sha256 and sizes (private files, values are hashes only):
+  batch-record.json: sha256 54eca6fc373b767245d848f54eb0b071460c86c419538672b84ea5595643520f bytes 10078
+  requests.jsonl: sha256 966a9309e6207dbaa1bed683ab1d784d949e5b02bfd74c946c694f9574ce027a bytes 2508
+  attempt-started.json: sha256 e20819a4a8d4dfbac8463a73b8f7619458a3829a2b553fa75edd3ac2d7c51228 bytes 621
+  record-01.body: sha256 cd5a269905b0c5b60d67979496f772dca9f172f0da5b03396cb60808a5c9f44c bytes 11188
+
+(a) batch record hash
+  [OK] batch-record.json sha256 equals the human-reported value: 54eca6fc373b767245d848f54eb0b071460c86c419538672b84ea5595643520f
+  batch-record top-level keys: ['accounting', 'accountingProblems', 'attemptMarker', 'authenticationRefusal', 'batchId', 'batchKind', 'bodyPins', 'cohort', 'contactAddressSent', 'cookiesSent', 'credentialsSent', 'cumulativeBodyBytes', 'endedBy', 'failure', 'finishedAt', 'nonce', 'order', 'orderId', 'recordType', 'records', 'requestHeadersSent', 'requestsJsonl', 'retention', 'runState', 'scriptHashes', 'startedAt', 'statements']
+  marker keys: ['batchId', 'cohortSha256', 'createdAt', 'note', 'orderSha256', 'recordType', 'scriptSha256', 'transportSha256']
+
+(b) pins in the batch record and the marker against the tracked files
+  [OK] tracked order sha256 equals the issued pin: 8bf5dcda14a059c30cbd2904f8a05b5185cca9fee8393c3581f5f0cdcbb45e6b
+  [OK] batch record order.sha256: 8bf5dcda14a059c30cbd2904f8a05b5185cca9fee8393c3581f5f0cdcbb45e6b
+  [OK] batch record order.path
+  [OK] batch record cohort.sha256: bc2156e5d3c3b32584ec5d9fd61a49bc9103411dd56668c18facddbca4840f35
+  [OK] batch record cohort.size: 12
+  [OK] batch record batchId: orcid-works-anchor-2026-11-06-b1
+  [OK] batch record batchKind: orcid-works-anchor
+  [OK] batch record orderId: orcid-works-anchor-2026-11-06
+  [OK] batch record recordType: orcid-works-anchor-batch-record-v1
+  [OK] batch record scriptHashes.script equals the tracked file: 7cab3fa3d4a80b7cb7efa914ce86c44dfb43dabbc1a3896e7a6699a97980f851
+  [OK] batch record scriptHashes.transport equals the tracked file: ae647640868f0594e9e1af5d02989538aacb2b73b54e389e759441f2719ea0f6
+  [OK] batch record scriptHashes.body_rules equals the tracked file: 178aa6ffd7be0eb7606bafc6208c0ae74be5a9bfd7c75650aed5dc463d659511
+  [OK] batch record scriptHashes.pilot_capture equals the tracked file: 7d7bcd3c0dce60e91f56d9603d3c931407f806c521f05f64736e1356e87c39d7
+  [OK] batch record scriptHashes.selector equals the tracked file: 963bede05da8b53a57cbede45d33ef41ad04655b12d160ad724a4cef4606feed
+  [OK] batch record scriptHashes.pilot_selector equals the tracked file: b32639c8bca2f801da3a8daf08d83eea106657b5223270fcc97801c84df2035b
+  [OK] batch record scriptHashes has no unexpected key: []
+  [OK] marker recordType: orcid-works-anchor-attempt-marker-v1
+  [OK] marker batchId: orcid-works-anchor-2026-11-06-b1
+  [OK] marker orderSha256: 8bf5dcda14a059c30cbd2904f8a05b5185cca9fee8393c3581f5f0cdcbb45e6b
+  [OK] marker cohortSha256: bc2156e5d3c3b32584ec5d9fd61a49bc9103411dd56668c18facddbca4840f35
+  [OK] marker scriptSha256: 7cab3fa3d4a80b7cb7efa914ce86c44dfb43dabbc1a3896e7a6699a97980f851
+  [OK] marker transportSha256: ae647640868f0594e9e1af5d02989538aacb2b73b54e389e759441f2719ea0f6
+  [INFO] marker bodyRulesSha256: ABSENT (the marker form does not carry it)
+  [INFO] marker pilotCaptureSha256: ABSENT (the marker form does not carry it)
+  [INFO] marker selectorSha256: ABSENT (the marker form does not carry it)
+  [OK] batch record attemptMarker.sha256 equals the marker file
+  [OK] batch record attemptMarker.file
+  [OK] marker createdAt equals batch startedAt
+  [INFO] batch startedAt UTC date 2026-11-07; finishedAt UTC date 2026-11-07
+
+(c) accounting
+  accounting: {"attempted": 2, "n": 12, "ok_recorded": 1, "skipped": 10, "stopped": 1, "tracked_cap_excluded": 0}
+  [OK] identity OK + TCE + STOPPED + SKIPPED = 12
+  [OK] 1 + 0 + 1 + 10 as reported
+  [OK] attempted = 2
+  [OK] accountingProblems empty: []
+  [OK] runState STOPPED: STOPPED
+  [OK] endedBy BODY_OVER_CAP: BODY_OVER_CAP
+  [OK] failure null: None
+  [OK] authenticationRefusal false
+  [OK] 12 per-record entries: 12
+  [OK] slots 01..12 in order
+  [OK] record 01 event outcome, OK_RECORDED, attempted
+  [OK] record 01 bodyFile record-01.body
+  [INFO] record 01 httpStatus 200 contentType-kind vnd.orcid+json emptyWorksList False unexpectedTopLevelKeyCount 0 offendingKeys 0
+  [OK] record 02 event outcome, BODY_OVER_CAP, attempted: outcome/BODY_OVER_CAP/True
+  [OK] record 02 has no stored body (bodyFile, rawBodySha256 and rawBodyByteLength null)
+  [INFO] record 02 httpStatus 200 bodyBytesCounted 1048576 detail-kind allowance filled
+  [OK] record 03 SKIPPED AFTER_STOP, not attempted
+  [OK] record 04 SKIPPED AFTER_STOP, not attempted
+  [OK] record 05 SKIPPED AFTER_STOP, not attempted
+  [OK] record 06 SKIPPED AFTER_STOP, not attempted
+  [OK] record 07 SKIPPED AFTER_STOP, not attempted
+  [OK] record 08 SKIPPED AFTER_STOP, not attempted
+  [OK] record 09 SKIPPED AFTER_STOP, not attempted
+  [OK] record 10 SKIPPED AFTER_STOP, not attempted
+  [OK] record 11 SKIPPED AFTER_STOP, not attempted
+  [OK] record 12 SKIPPED AFTER_STOP, not attempted
+  [OK] bodyPins holds exactly record 01: [(1, 'record-01.body')]
+  [OK] no record names a body for 02..12
+  [INFO] cumulativeBodyBytes 1059764
+  [OK] requests.jsonl sha256 equals batch record requestsJsonl.sha256: 966a9309e6207dbaa1bed683ab1d784d949e5b02bfd74c946c694f9574ce027a
+  [OK] requests.jsonl line count equals requestsJsonl.lines: 14 lines
+  [OK] requests.jsonl event sequence start/outcome 01, start/outcome 02, skip 03..12
+  [OK] every jsonl line names this batch
+  [OK] jsonl outcome 01 agrees with the batch record
+  [OK] jsonl outcome 02 agrees with the batch record
+  [OK] jsonl skip 03 agrees with the batch record
+  [OK] jsonl skip 04 agrees with the batch record
+  [OK] jsonl skip 05 agrees with the batch record
+  [OK] jsonl skip 06 agrees with the batch record
+  [OK] jsonl skip 07 agrees with the batch record
+  [OK] jsonl skip 08 agrees with the batch record
+  [OK] jsonl skip 09 agrees with the batch record
+  [OK] jsonl skip 10 agrees with the batch record
+  [OK] jsonl skip 11 agrees with the batch record
+  [OK] jsonl skip 12 agrees with the batch record
+  [OK] jsonl start times equal the outcome startedAt
+  [OK] requests.jsonl holds no iD-shaped string
+  [MISMATCH] requests.jsonl holds no URL
+
+(d) body integrity and the approved classification
+  [OK] record-01.body sha256 equals bodyPins: cd5a269905b0c5b60d67979496f772dca9f172f0da5b03396cb60808a5c9f44c
+  [OK] record-01.body length equals bodyPins: 11188
+  [OK] record-01.body sha256 equals records[01].rawBodySha256
+  [OK] record-01.body length equals records[01].rawBodyByteLength
+  [OK] record-01.body sha256 and length equal requests.jsonl
+  [OK] record-01 body under the per-body cap
+  [OK] cohort recomputes to the frozen digest with 12 members
+  [OK] orcid_works_body.classify_body gives OK_RECORDED: OK_RECORDED
+  [INFO] classification emptyWorksList False; unexpectedTopLevelKeyCount 0
+  [OK] re-classified emptyWorksList equals the recorded flag
+  [OK] re-classified unexpectedTopLevelKeyCount equals the recorded count
+  [INFO] record 01 group count 4; work-summary count 4
+
+RESULT: FAIL (1 mismatches)
+  mismatch: requests.jsonl holds no URL

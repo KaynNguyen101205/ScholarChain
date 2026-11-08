@@ -82,4 +82,32 @@ class IdentifierCounterBudgetSpec extends AnyFunSuite {
       assert(total <= 120, total)
     }
   }
+
+  // Phase 4K (work order 4K-J34-HE-1). SYNTHETIC: an identifier run with an ORCID_CLAIMS upstream
+  // stays within the same budgets, and every counter it reports is in its job's catalog.
+  test("a run with an ORCID upstream reports at most 64 user counters per job, from its catalog") {
+    val orcid = OrcidIdentifierTestSupport.succeeded(
+      OrcidIdentifierTestSupport.identifier("budget-orcid", OrcidIdentifierTestSupport.withOrcid())
+    )
+    Vector(
+      IdentifierJobNames.Index -> IdentifierCounters.IndexCatalog,
+      IdentifierJobNames.Join -> IdentifierCounters.JoinCatalog
+    ).foreach { case (job, catalog) =>
+      val r = report(orcid, job)
+      val user = r.counters
+        .filter { case (g, _) =>
+          g == DblpCounters.IngestGroup || g == IdentifierCounters.IdentifierGroup
+        }
+        .toVector
+        .flatMap { case (g, names) => names.keys.map(n => (g, n)) }
+      assert(user.size <= 64, user)
+      val known = catalog.map(c => (c.group, c.name)).toSet
+      assertResult(Vector.empty, job)(user.filterNot(known))
+      val total = r.counters.values.map(_.size).sum
+      info(
+        s"$job with ORCID: ${user.size} user counters, $total counters in all; catalog ${catalog.size}"
+      )
+      assert(total <= 120, total)
+    }
+  }
 }

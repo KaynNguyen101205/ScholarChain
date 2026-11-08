@@ -88,13 +88,19 @@ class CrossrefDispatchSpec extends AnyFunSuite {
     assert(userCounters(o).keys.forall(k => k._1 != CrossrefCounters.Group))
     assertResult(SourceOutputs.All)(SourceOutputs.of(SourceType.OpenAlex))
     assertResult(SourceOutputs.All :+ SourceOutputs.Venues)(SourceOutputs.of(SourceType.Crossref))
-    assertResult(Vector(SourceType.OpenAlex, SourceType.Crossref))(SourceDispatch.Supported)
+    // Re-targeted in 4K-J02-HE-1: ORCID is now read by J02 (phase-4k/17 Order A).
+    assertResult(Vector(SourceType.OpenAlex, SourceType.Crossref, SourceType.Orcid))(
+      SourceDispatch.Supported
+    )
   }
 
-  test("every source other than OPENALEX and CROSSREF is refused before any write") {
+  // Re-targeted in 4K-J02-HE-1: ORCID is now read by J02, so it leaves the refused set.
+  test("every source other than OPENALEX, CROSSREF and ORCID is refused before any write") {
     val root = freshRoot("dispatch-unsupported")
     val input = writeInput(root, "in.jsonl", SourceTestSupport.jsonl(line()))
-    val others = SourceType.values.filterNot(Set(SourceType.OpenAlex, SourceType.Crossref))
+    val others = SourceType.values.filterNot(
+      Set(SourceType.OpenAlex, SourceType.Crossref, SourceType.Orcid)
+    )
     assert(others.nonEmpty)
     others.foreach { source =>
       val r = SourcePipeline.run(params(root, input, label = "fixture-synthetic", source = source))

@@ -1,0 +1,70 @@
+  # Phase 4I I1-DS item 6 (human order docs/agent-runs/phase-04/phase-4i/07-order-3.txt; route decision and work order
+  # docs/agent-runs/phase-04/phase-4i/08-route-decision-and-i1-orders.md): ONE bounded ORCID public /works pilot of the batch kind
+  # orcid-works-pilot (D-7), at most 2 GETs, slot A then slot B, over the ratified cohort. ISSUED by the human (order
+  # docs/agent-runs/phase-04/phase-4i/10-order-4.txt; decisions in 11-human-decision-record.md), with the D-5c retention set in the
+  # order. Live execution was the human's only. 4I post-run (human order 5, redacted copy
+  # docs/agent-runs/phase-04/phase-4i/13-order-5-redacted.txt): the human ran the single run, and the batch is EXECUTED and CONSUMED
+  # (UTC retrieval date 2026-11-06). G2 status is recorded per D-G2: G2-W closure for the observed works-summary shape
+  # (n ≤ 2 retrieved records); G2-R open; G2 partially closed. Closure (human order 6,
+  # docs/agent-runs/phase-04/phase-4i/15-order-6.txt) records that status in the fixed-vocabulary field g2_status.
+  # I6 (human order 9, docs/agent-runs/phase-04/phase-4i/19-order-9.txt): the human accepted Phase 4I within its recorded scope,
+  # which triggered the human's D-5c retention decision, and approved the I6 deletions. The raw batch directory and its private
+  # review directory were deleted on 2026-11-06 (UTC); the deletion block records that. The entry stays EXECUTED and CONSUMED,
+  # which still refuses any second run.
+  # This entry holds ONLY the 07 section E-C C.4 items (06 C-4): never a per-request
+  # outcome, raw iD, iD hash, name, per-body hash, time of day or per-slot figure. It makes no route READY and clears no readiness
+  # blocker. Rules: datasets/schemas/manifest-schema.md section "ORCID works-pilot batches".
+  - id: orcid-works-pilot-2026-11-05-b1
+    batch_kind: orcid-works-pilot
+    mode: LIVE_API
+    source: orcid
+    batch_state: EXECUTED
+    order: {path: datasets/acquisition-orders/orcid-works-pilot-2026-11-05.yaml, sha256: bca8245e6001b399dde17f1a2e38710d899782807a25356d59d3736752942d30}
+    policy: {path: datasets/sampling-policy/orcid-works-pilot-v1.json, sha256: 8abd98b26e9228619f487adc37d934f527b68ab59036490561ffeeff326e9b7b}
+    work_order: {path: docs/agent-runs/phase-04/phase-4i/07-order-3.txt, sha256: 8ead6959b87079cfd09cd39a9d8a424149a0c3b9ceea8a659cdfd2f523a144a4}
+    authority: {path: docs/agent-runs/phase-04/phase-4i/08-route-decision-and-i1-orders.md, sha256: 23538725eae0c1d25bcf025145430871e764f5f1dcdb4223b997b407acff4ca2}
+    er_policy: {path: modules/entity-resolution/policy/orcid-works-listing-v1.md, sha256: 2e213e31ba6ba9d794c3507a3517ae60fe3bf7df133e2e80b4f5d3c60585951b, label: orcid-works-listing-v1}
+    cohort: {sha256: bf0020a7f9bb776156c81e81b94f19538f2ca465e036fb8afe10eb8f9410ddfe, size: 2, slot_order: [A, B]}
+    request:
+      method: GET
+      host: pub.orcid.org
+      url_template: "https://pub.orcid.org/v3.0/{iD}/works"
+      accept: application/vnd.orcid+json
+      credentials: false
+      cookies: false
+      authenticated: false
+      official_support: UNCONFIRMED
+    bounds:
+      n: 2
+      max_get_attempts: 2
+      gets_per_slot: 1
+      retries: 0
+      concurrency: 1
+      follow_redirects: false
+      min_seconds_between_request_starts: 5.0
+      connect_timeout_seconds: 15.0
+      read_timeout_seconds: 30.0
+      request_deadline_seconds: 60.0
+      max_body_bytes_per_request: 1048576
+      max_cumulative_body_bytes: 2097152
+    cache_dir: datasets/cache/orcid/orcid-works-pilot-2026-11-05-b1/
+    dblp_derived: false
+    bulk_extract_batch: false
+    counts_as_dblp_acquisition_traffic: false
+    counts_against_stage_authorized_limits: false
+    counts_as_real_linkage_yield: false
+    statements:
+      - "The human selected the anonymous production ORCID v3.0 public /works route (07-order-3). Official support for anonymous reads is unconfirmed, and the route is not authenticated."
+      - "Live API captures, not a bulk release, and not DBLP-derived: only the two-iD cohort comes from five pinned tracked samples."
+      - "Not representative and not a coverage, identity, match-rate or linkage-yield measurement."
+      - "Every per-request and per-slot result stays outside Git (07 section E-C C.4) unless D-8 names it."
+      - "Not counted in stage.authorized_limits or in any consumed order's ceilings, and neither is changed by this record."
+    note: "EXECUTED and CONSUMED: per-request and per-slot results stay outside Git; only the G2 closure status may enter Git (D-8), under D-G2. Separate from the consumed Phase 3H batch and from the consumed Phase 3I CSV lookup, whose rules are unchanged."
+    execution:
+      date: "2026-11-06"
+      consumed_state: CONSUMED
+      closure_note: "The 4I execution order was run. G2-W closes only after a successful cohort retrieval has been parsed and assessed against the required works shape and the evidence reviewed; G2-R stays open; G2 is reported as partially closed at most."
+    batch_record: {path: datasets/cache/orcid/orcid-works-pilot-2026-11-05-b1/batch-record.json, sha256: db83200ebd9d6cd400399ec439c80a3e95ff1c1d81ce9c45eb22f5d8a966f0c9}
+    deletion: {date: "2026-11-06", approver: "human project owner", batch_record_sha256: db83200ebd9d6cd400399ec439c80a3e95ff1c1d81ce9c45eb22f5d8a966f0c9}
+    g2_status: {g2_w: CLOSED_OBSERVED_SHAPE, g2_r: OPEN, g2: PARTIALLY_CLOSED}
+

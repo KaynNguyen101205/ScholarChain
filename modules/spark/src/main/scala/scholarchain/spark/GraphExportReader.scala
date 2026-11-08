@@ -51,7 +51,9 @@ import scholarchain.domain.WireValue.{WObject, WString}
   * rows and computes its byte count and SHA-256 over exactly the bytes it framed. The result is
   * persisted, and stages 3 to 6 all run on it, so the rows that pass are the rows of the hashed
   * bytes. A re-read (a lost cached block) recomputes and re-compares the digest, and a changed file
-  * then fails the job instead of yielding rows (see `ValidatedExport`).
+  * then fails the job instead of yielding rows (see `ValidatedExport`). The read is bounded (4K-0,
+  * N-1): it obtains at most the listed byte count + 1 from the `FileSystem.open` stream, and a file
+  * whose digest does not match the manifest contributes its digest and no row.
   *
   * Fail-closed, in this order; each stage runs only if every earlier stage passed, and the first
   * failure is the only result:
@@ -527,6 +529,52 @@ object GraphExportReader {
     def sha256(): String = "sha256:" + IdHash.hex(sha.digest())
   }
 
+  /** How many bytes `decodeFile` may obtain from a listed file of `bytes` listed bytes: one more
+    * than listed, so that a longer file is seen to be longer, saturating instead of overflowing
+    * (4K-0, K-N1; 04 A-6 (b)).
+    */
+  private[spark] def readAllowance(bytes: Long): Long =
+    if (bytes < 0L) 0L else if (bytes == Long.MaxValue) Long.MaxValue else bytes + 1L
+
+  /** Delivers at most `allowance` bytes of `in`, then end of stream (4K-0, N-1). It never asks `in`
+    * for more than the remaining allowance, so a file longer than listed is read no further than
+    * listed + 1 bytes at the `FileSystem.open` stream. `skip`, `mark` and `reset` are refused or
+    * inert so that no byte can bypass the count above it.
+    */
+  private[spark] final class BoundedStream(in: InputStream, allowance: Long)
+      extends FilterInputStream(in) {
+    require(allowance >= 0L, "negative allowance")
+    private var remaining = allowance
+
+    override def read(): Int =
+      if (remaining <= 0L) -1
+      else {
+        val b = in.read()
+        if (b >= 0) remaining -= 1L
+        b
+      }
+
+    override def read(buffer: Array[Byte]): Int = read(buffer, 0, buffer.length)
+
+    override def read(buffer: Array[Byte], offset: Int, length: Int): Int =
+      if (offset < 0 || length < 0 || length > buffer.length - offset)
+        throw new IndexOutOfBoundsException("offset " + offset + ", length " + length)
+      else if (length == 0) 0
+      else if (remaining <= 0L) -1
+      else {
+        val n = in.read(buffer, offset, math.min(length.toLong, remaining).toInt)
+        if (n > 0) remaining -= n.toLong
+        n
+      }
+
+    override def available(): Int = math.min(in.available().toLong, remaining).toInt
+
+    override def skip(n: Long): Long = throw new UnsupportedOperationException("skip")
+    override def markSupported(): Boolean = false
+    override def mark(readLimit: Int): Unit = ()
+    override def reset(): Unit = throw new java.io.IOException("reset is not supported")
+  }
+
   /** The digest value of a part file whose Hadoop checksum sidecar disagrees with its bytes. No
     * manifest entry can hold it.
     */
@@ -664,11 +712,18 @@ object GraphExportReader {
     }
   }
 
-  /** The single read of one listed file. It frames the file into LF lines and decodes them while
-    * counting and hashing the same bytes, then emits the file's `FileDigest` first and its rows
-    * after it. `expected` is the manifest's (bytes, sha256) per relative path, captured at `open`.
-    * A Hadoop checksum sidecar that disagrees with the bytes (ChecksumException) gives a digest no
-    * manifest entry can hold and no row. Every other exception propagates and fails the job.
+  /** The single read of one listed file. It frames the file into LF lines while counting and
+    * hashing the same bytes, then emits the file's `FileDigest` first and, only if that digest
+    * equals the manifest entry, its decoded rows after it. `expected` is the manifest's (bytes,
+    * sha256) per relative path, captured at `open`.
+    *
+    * The read is bounded (4K-0, N-1): at most `readAllowance(bytes)` bytes are obtained from the
+    * `FileSystem.open` stream, and 0 for a path with no expected entry. A file longer than listed
+    * therefore yields a digest over listed + 1 bytes, which cannot match. A file whose digest does
+    * not match yields its `FileDigest` alone and no row; stage 3 refuses it before anything
+    * consumes rows, so refusal codes and their order are unchanged. A Hadoop checksum sidecar that
+    * disagrees with the bytes (ChecksumException) gives a digest no manifest entry can hold and no
+    * row. Every other exception propagates and fails the job.
     */
   private[spark] def decodeFile(
       rootText: String,
@@ -683,9 +738,13 @@ object GraphExportReader {
       if (segments.size == 3 && segments(1).startsWith(yearPrefix))
         ExportTable.values.find(_.wire == segments(0))
       else None
+    val allowance = expected.get(rel) match {
+      case Some((bytes, _)) => readAllowance(bytes)
+      case None             => 0L
+    }
     val read: Option[(Long, String, Vector[Option[String]])] =
       try {
-        val in = new DigestingStream(stream.open())
+        val in = new DigestingStream(new BoundedStream(stream.open(), allowance))
         try {
           val lines = framedLines(in, MaxRowBytes)
           Some((in.bytes, in.sha256(), lines))
@@ -696,17 +755,21 @@ object GraphExportReader {
     read match {
       case None                      => Vector(FileDigest(rel, -1L, ChecksumSidecarMismatch, false))
       case Some((bytes, sha, lines)) =>
-        val digest = FileDigest(rel, bytes, sha, expected.get(rel).contains((bytes, sha)))
-        val rows: Vector[Row] = table match {
-          case None    => Vector(FailedRow("<unknown>", "<unknown>", DecodeFailed))
-          case Some(t) =>
-            val partition = segments(1).substring(yearPrefix.length)
-            lines.map {
-              case Some(line) => decodeLine(t, partition, line)
-              case None       => FailedRow(t.wire, partition, DecodeFailed)
-            }
+        val matches = expected.get(rel).contains((bytes, sha))
+        val digest = FileDigest(rel, bytes, sha, matches)
+        if (!matches) Vector(digest)
+        else {
+          val rows: Vector[Row] = table match {
+            case None    => Vector(FailedRow("<unknown>", "<unknown>", DecodeFailed))
+            case Some(t) =>
+              val partition = segments(1).substring(yearPrefix.length)
+              lines.map {
+                case Some(line) => decodeLine(t, partition, line)
+                case None       => FailedRow(t.wire, partition, DecodeFailed)
+              }
+          }
+          digest +: rows
         }
-        digest +: rows
     }
   }
 
@@ -728,7 +791,7 @@ object GraphExportReader {
   }
 
   /** The rows of the single read, guarded: a file whose digest differs from the manifest throws
-    * before any of its rows is yielded, because its `FileDigest` precedes them. During validation
+    * when its `FileDigest` is reached; `decodeFile` emits no row for such a file. During validation
     * stage 3 has already refused such a file, so the guard can fire only on a re-read.
     */
   private[spark] def verified(decoded: RDD[Element]): RDD[Row] =

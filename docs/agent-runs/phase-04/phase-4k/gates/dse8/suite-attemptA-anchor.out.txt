@@ -1,0 +1,637 @@
+.F......F..............FF.F..............................FFF..FFF.F.FF.FFFFFFFFFFFFFFFFFF..FFFFF.FF.....FFFFFFFF..F......FF..FFFF.....FFF..
+======================================================================
+FAIL: test_execute_refuses_a_draft_order_even_when_every_other_gate_holds (test_orcid_anchor_batch.CaptureRefusal.test_execute_refuses_a_draft_order_even_when_every_other_gate_holds)
+The DRAFT state refuses: the manifest entry and every other capture-side gate are satisfied in this temporary copy.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_batch.py", line 334, in test_execute_refuses_a_draft_order_even_when_every_other_gate_holds
+    self.assertTrue(len(gates["reasons"]) > 1 and all(reason.startswith(cap.VERDICT_PREFIX) for reason in gates["reasons"][1:]),
+AssertionError: False is not true : a non-verdict gate also refuses <no values>
+
+======================================================================
+FAIL: test_positive_control_an_issued_workspace_reaches_the_stub_transport (test_orcid_anchor_batch.CaptureRefusal.test_positive_control_an_issued_workspace_reaches_the_stub_transport)
+Discriminating control: with every gate satisfied (in a temporary copy only), the same call proceeds.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_batch.py", line 356, in test_positive_control_an_issued_workspace_reaches_the_stub_transport
+    self.assertTrue(code == cap.EXIT_OK, "the capture did not exit 0 <no values>")
+AssertionError: False is not true : the capture did not exit 0 <no values>
+
+======================================================================
+FAIL: test_a_projection_over_the_tracked_cap_is_excluded_and_counted (test_orcid_anchor_batch.EndToEnd.test_a_projection_over_the_tracked_cap_is_excluded_and_counted)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_batch.py", line 723, in test_a_projection_over_the_tracked_cap_is_excluded_and_counted
+    ws = self.captured_workspace(sorted(afx.selection().anchors))
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_batch.py", line 719, in captured_workspace
+    self.assertTrue(code == cap.EXIT_OK, "the stub capture did not exit 0 <no values>")
+AssertionError: False is not true : the stub capture did not exit 0 <no values>
+
+======================================================================
+FAIL: test_stub_capture_then_projection_keeps_only_the_anchor_claims (test_orcid_anchor_batch.EndToEnd.test_stub_capture_then_projection_keeps_only_the_anchor_claims)
+Temporary workspace only: a stub transport answers SYNTHETIC bodies that list one real anchor DOI each.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_batch.py", line 734, in test_stub_capture_then_projection_keeps_only_the_anchor_claims
+    ws = self.captured_workspace(anchors)
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_batch.py", line 719, in captured_workspace
+    self.assertTrue(code == cap.EXIT_OK, "the stub capture did not exit 0 <no values>")
+AssertionError: False is not true : the stub capture did not exit 0 <no values>
+
+======================================================================
+FAIL: test_the_manifest_records_dec3_with_the_new_status_and_the_issued_batch_entry (test_orcid_anchor_batch.IssuedOrder.test_the_manifest_records_dec3_with_the_new_status_and_the_issued_batch_entry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_batch.py", line 238, in test_the_manifest_records_dec3_with_the_new_status_and_the_issued_batch_entry
+    self.assertEqual((cap.BATCH_KIND, "ISSUED"), (entries[0]["batch_kind"], entries[0]["batch_state"]))
+AssertionError: Tuples differ: ('orcid-works-anchor', 'ISSUED') != ('orcid-works-anchor', 'EXECUTED')
+
+First differing element 1:
+'ISSUED'
+'EXECUTED'
+
+- ('orcid-works-anchor', 'ISSUED')
+?                         ^^^
+
++ ('orcid-works-anchor', 'EXECUTED')
+?                         ^^^^ +
+
+
+======================================================================
+FAIL: test_the_real_cohort_and_tracked_samples_do_not_collide_with_the_sentinel (test_orcid_anchor_batch.ProjectionRefusals.test_the_real_cohort_and_tracked_samples_do_not_collide_with_the_sentinel)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_batch.py", line 668, in test_the_real_cohort_and_tracked_samples_do_not_collide_with_the_sentinel
+    self.assertTrue([] == proj.sentinel_problems(afx.selection().members, tracked), "a sentinel problem <no values>")
+AssertionError: False is not true : a sentinel problem <no values>
+
+======================================================================
+FAIL: test_a_cap_mismatch_in_the_entry_refuses_naming_the_validator_blocker (test_orcid_anchor_capture_verdict.BatchSpecificBlocker.test_a_cap_mismatch_in_the_entry_refuses_naming_the_validator_blocker)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 267, in test_a_cap_mismatch_in_the_entry_refuses_naming_the_validator_blocker
+    self.assert_only_verdict_reasons(ws)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 103, in assert_only_verdict_reasons
+    self.assertTrue(reasons and all(reason.startswith(cap.VERDICT_PREFIX) for reason in reasons),
+AssertionError: False is not true : a non-verdict gate also refuses this fixture <no values>
+
+======================================================================
+FAIL: test_open_documentation_items_refuse_naming_the_validator_blocker (test_orcid_anchor_capture_verdict.BatchSpecificBlocker.test_open_documentation_items_refuse_naming_the_validator_blocker)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 253, in test_open_documentation_items_refuse_naming_the_validator_blocker
+    reasons = self.assert_only_verdict_reasons(ws)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 103, in assert_only_verdict_reasons
+    self.assertTrue(reasons and all(reason.startswith(cap.VERDICT_PREFIX) for reason in reasons),
+AssertionError: False is not true : a non-verdict gate also refuses this fixture <no values>
+
+======================================================================
+FAIL: test_plan_names_the_validator_verdict_refusal (test_orcid_anchor_capture_verdict.DraftInAWorkspace.test_plan_names_the_validator_verdict_refusal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 200, in test_plan_names_the_validator_verdict_refusal
+    self.assertTrue(f"  - {DRAFT_VERDICT_REASON}" in out, "no verdict refusal in the plan <no values>")
+AssertionError: False is not true : no verdict refusal in the plan <no values>
+
+======================================================================
+FAIL: test_the_cli_execute_exits_4_naming_the_validator_verdict (test_orcid_anchor_capture_verdict.DraftInAWorkspace.test_the_cli_execute_exits_4_naming_the_validator_verdict)
+The runpy CLI path with its defaults, rooted at the DRAFT workspace through the validator's REPO_ROOT.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 219, in test_the_cli_execute_exits_4_naming_the_validator_verdict
+    self.assertTrue(f"  - {reason}" in err.getvalue(), "a refusal reason is missing <no values>")
+AssertionError: False is not true : a refusal reason is missing <no values>
+
+======================================================================
+FAIL: test_the_gates_add_the_validator_verdict_to_the_two_draft_reasons (test_orcid_anchor_capture_verdict.DraftInAWorkspace.test_the_gates_add_the_validator_verdict_to_the_two_draft_reasons)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 191, in test_the_gates_add_the_validator_verdict_to_the_two_draft_reasons
+    self.assertTrue(gates["reasons"] == [DRAFT_ORDER_REASON, DRAFT_ENTRY_REASON, DRAFT_VERDICT_REASON], "the reasons differ <no values>")
+AssertionError: False is not true : the reasons differ <no values>
+
+======================================================================
+FAIL: test_a_duplicate_verdict_refuses (test_orcid_anchor_capture_verdict.IndeterminateVerdict.test_a_duplicate_verdict_refuses)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 438, in test_a_duplicate_verdict_refuses
+    self.refuses([mock.patch.object(vm, "compute_batch_readiness", return_value=[_record(), _record()])],
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 411, in refuses
+    self.assert_only_verdict_reasons(ws)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 103, in assert_only_verdict_reasons
+    self.assertTrue(reasons and all(reason.startswith(cap.VERDICT_PREFIX) for reason in reasons),
+AssertionError: False is not true : a non-verdict gate also refuses this fixture <no values>
+
+======================================================================
+FAIL: test_a_missing_verdict_refuses (test_orcid_anchor_capture_verdict.IndeterminateVerdict.test_a_missing_verdict_refuses)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 429, in test_a_missing_verdict_refuses
+    self.refuses([mock.patch.object(vm, "compute_batch_readiness", return_value=[])],
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 411, in refuses
+    self.assert_only_verdict_reasons(ws)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 103, in assert_only_verdict_reasons
+    self.assertTrue(reasons and all(reason.startswith(cap.VERDICT_PREFIX) for reason in reasons),
+AssertionError: False is not true : a non-verdict gate also refuses this fixture <no values>
+
+======================================================================
+FAIL: test_a_non_result_from_the_validator_refuses (test_orcid_anchor_capture_verdict.IndeterminateVerdict.test_a_non_result_from_the_validator_refuses)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 469, in test_a_non_result_from_the_validator_refuses
+    self.refuses([mock.patch.object(vm, "validate_text", return_value=None)],
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 411, in refuses
+    self.assert_only_verdict_reasons(ws)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 103, in assert_only_verdict_reasons
+    self.assertTrue(reasons and all(reason.startswith(cap.VERDICT_PREFIX) for reason in reasons),
+AssertionError: False is not true : a non-verdict gate also refuses this fixture <no values>
+
+======================================================================
+FAIL: test_a_verdict_for_another_batch_only_refuses_as_missing (test_orcid_anchor_capture_verdict.IndeterminateVerdict.test_a_verdict_for_another_batch_only_refuses_as_missing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 434, in test_a_verdict_for_another_batch_only_refuses_as_missing
+    self.refuses([mock.patch.object(vm, "compute_batch_readiness", return_value=[other])],
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 411, in refuses
+    self.assert_only_verdict_reasons(ws)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 103, in assert_only_verdict_reasons
+    self.assertTrue(reasons and all(reason.startswith(cap.VERDICT_PREFIX) for reason in reasons),
+AssertionError: False is not true : a non-verdict gate also refuses this fixture <no values>
+
+======================================================================
+FAIL: test_an_error_the_validator_absorbs_refuses_as_structural_fail_and_missing (test_orcid_anchor_capture_verdict.IndeterminateVerdict.test_an_error_the_validator_absorbs_refuses_as_structural_fail_and_missing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 424, in test_an_error_the_validator_absorbs_refuses_as_structural_fail_and_missing
+    err = self.refuses([mock.patch.object(vm, "compute_batch_readiness", side_effect=ValueError("SYNTHETIC failure"))],
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 411, in refuses
+    self.assert_only_verdict_reasons(ws)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 103, in assert_only_verdict_reasons
+    self.assertTrue(reasons and all(reason.startswith(cap.VERDICT_PREFIX) for reason in reasons),
+AssertionError: False is not true : a non-verdict gate also refuses this fixture <no values>
+
+======================================================================
+FAIL: test_an_exception_inside_the_batch_rules_refuses (test_orcid_anchor_capture_verdict.IndeterminateVerdict.test_an_exception_inside_the_batch_rules_refuses)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 420, in test_an_exception_inside_the_batch_rules_refuses
+    self.refuses([mock.patch.object(vm, "compute_batch_readiness", side_effect=RuntimeError("SYNTHETIC failure"))],
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 411, in refuses
+    self.assert_only_verdict_reasons(ws)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 103, in assert_only_verdict_reasons
+    self.assertTrue(reasons and all(reason.startswith(cap.VERDICT_PREFIX) for reason in reasons),
+AssertionError: False is not true : a non-verdict gate also refuses this fixture <no values>
+
+======================================================================
+FAIL: test_an_exception_inside_the_validator_refuses (test_orcid_anchor_capture_verdict.IndeterminateVerdict.test_an_exception_inside_the_validator_refuses)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 416, in test_an_exception_inside_the_validator_refuses
+    self.refuses([mock.patch.object(vm, "validate_text", side_effect=RuntimeError("SYNTHETIC failure"))],
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 411, in refuses
+    self.assert_only_verdict_reasons(ws)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 103, in assert_only_verdict_reasons
+    self.assertTrue(reasons and all(reason.startswith(cap.VERDICT_PREFIX) for reason in reasons),
+AssertionError: False is not true : a non-verdict gate also refuses this fixture <no values>
+
+======================================================================
+FAIL: test_controls_the_same_patches_with_a_valid_record_proceed (test_orcid_anchor_capture_verdict.IndeterminateVerdict.test_controls_the_same_patches_with_a_valid_record_proceed)
+Discriminating control: an executable record through the same patch point proceeds.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 482, in test_controls_the_same_patches_with_a_valid_record_proceed
+    self.assertTrue((code, factory.calls, len(transport.calls), self.network_attempts()) == (cap.EXIT_OK, 1, 12, 0), "<no values>")
+AssertionError: False is not true : <no values>
+
+======================================================================
+FAIL: test_unknown_and_inconsistent_states_refuse (test_orcid_anchor_capture_verdict.IndeterminateVerdict.test_unknown_and_inconsistent_states_refuse) (case='unknown state')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 466, in test_unknown_and_inconsistent_states_refuse
+    self.refuses([mock.patch.object(vm, "compute_batch_readiness", return_value=[record])])
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 411, in refuses
+    self.assert_only_verdict_reasons(ws)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 103, in assert_only_verdict_reasons
+    self.assertTrue(reasons and all(reason.startswith(cap.VERDICT_PREFIX) for reason in reasons),
+AssertionError: False is not true : a non-verdict gate also refuses this fixture <no values>
+
+======================================================================
+FAIL: test_unknown_and_inconsistent_states_refuse (test_orcid_anchor_capture_verdict.IndeterminateVerdict.test_unknown_and_inconsistent_states_refuse) (case='executable with a blocker')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 466, in test_unknown_and_inconsistent_states_refuse
+    self.refuses([mock.patch.object(vm, "compute_batch_readiness", return_value=[record])])
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 411, in refuses
+    self.assert_only_verdict_reasons(ws)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 103, in assert_only_verdict_reasons
+    self.assertTrue(reasons and all(reason.startswith(cap.VERDICT_PREFIX) for reason in reasons),
+AssertionError: False is not true : a non-verdict gate also refuses this fixture <no values>
+
+======================================================================
+FAIL: test_unknown_and_inconsistent_states_refuse (test_orcid_anchor_capture_verdict.IndeterminateVerdict.test_unknown_and_inconsistent_states_refuse) (case='blocked with zero blockers')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 466, in test_unknown_and_inconsistent_states_refuse
+    self.refuses([mock.patch.object(vm, "compute_batch_readiness", return_value=[record])])
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 411, in refuses
+    self.assert_only_verdict_reasons(ws)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 103, in assert_only_verdict_reasons
+    self.assertTrue(reasons and all(reason.startswith(cap.VERDICT_PREFIX) for reason in reasons),
+AssertionError: False is not true : a non-verdict gate also refuses this fixture <no values>
+
+======================================================================
+FAIL: test_unknown_and_inconsistent_states_refuse (test_orcid_anchor_capture_verdict.IndeterminateVerdict.test_unknown_and_inconsistent_states_refuse) (case='executable while not ISSUED')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 466, in test_unknown_and_inconsistent_states_refuse
+    self.refuses([mock.patch.object(vm, "compute_batch_readiness", return_value=[record])])
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 411, in refuses
+    self.assert_only_verdict_reasons(ws)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 103, in assert_only_verdict_reasons
+    self.assertTrue(reasons and all(reason.startswith(cap.VERDICT_PREFIX) for reason in reasons),
+AssertionError: False is not true : a non-verdict gate also refuses this fixture <no values>
+
+======================================================================
+FAIL: test_unknown_and_inconsistent_states_refuse (test_orcid_anchor_capture_verdict.IndeterminateVerdict.test_unknown_and_inconsistent_states_refuse) (case='unreadable blocker list')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 466, in test_unknown_and_inconsistent_states_refuse
+    self.refuses([mock.patch.object(vm, "compute_batch_readiness", return_value=[record])])
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 411, in refuses
+    self.assert_only_verdict_reasons(ws)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 103, in assert_only_verdict_reasons
+    self.assertTrue(reasons and all(reason.startswith(cap.VERDICT_PREFIX) for reason in reasons),
+AssertionError: False is not true : a non-verdict gate also refuses this fixture <no values>
+
+======================================================================
+FAIL: test_unknown_and_inconsistent_states_refuse (test_orcid_anchor_capture_verdict.IndeterminateVerdict.test_unknown_and_inconsistent_states_refuse) (case='non-blocker item')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 466, in test_unknown_and_inconsistent_states_refuse
+    self.refuses([mock.patch.object(vm, "compute_batch_readiness", return_value=[record])])
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 411, in refuses
+    self.assert_only_verdict_reasons(ws)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 103, in assert_only_verdict_reasons
+    self.assertTrue(reasons and all(reason.startswith(cap.VERDICT_PREFIX) for reason in reasons),
+AssertionError: False is not true : a non-verdict gate also refuses this fixture <no values>
+
+======================================================================
+FAIL: test_plan_reports_clear_gates_and_the_executable_verdict (test_orcid_anchor_capture_verdict.IssuedOnTheRealTree.test_plan_reports_clear_gates_and_the_executable_verdict)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 160, in test_plan_reports_clear_gates_and_the_executable_verdict
+    self.assertTrue(PLAN_CLEAR in text, "the plan does not report clear gates <no values>")
+AssertionError: False is not true : the plan does not report clear gates <no values>
+
+======================================================================
+FAIL: test_the_cli_plan_on_the_real_tree_reports_clear_gates (test_orcid_anchor_capture_verdict.IssuedOnTheRealTree.test_the_cli_plan_on_the_real_tree_reports_clear_gates)
+The runpy CLI path on the real tree, with --plan only (it replaces the earlier real-tree --execute CLI test).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 176, in test_the_cli_plan_on_the_real_tree_reports_clear_gates
+    self.assertTrue(PLAN_CLEAR in out.getvalue(), "<no values>")
+AssertionError: False is not true : <no values>
+
+======================================================================
+FAIL: test_the_real_tree_gates_are_clear_with_an_executable_verdict (test_orcid_anchor_capture_verdict.IssuedOnTheRealTree.test_the_real_tree_gates_are_clear_with_an_executable_verdict)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 147, in test_the_real_tree_gates_are_clear_with_an_executable_verdict
+    self.assertTrue(gates["reasons"] == [], "a gate refuses the issued real tree <no values>")
+AssertionError: False is not true : a gate refuses the issued real tree <no values>
+
+======================================================================
+FAIL: test_a_broken_4i_pilot_entry_refuses_this_batch (test_orcid_anchor_capture_verdict.StructuralFailureElsewhere.test_a_broken_4i_pilot_entry_refuses_this_batch)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 313, in test_a_broken_4i_pilot_entry_refuses_this_batch
+    self.check(break_pilot, "ORCID_WORKS_BAD_BOUNDS")
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 300, in check
+    self.assertEqual([("NO_VALIDATOR_BLOCKER", 0)], [(record.state, len(record.blockers)) for record in result.batch_readiness])
+AssertionError: Lists differ: [('NO_VALIDATOR_BLOCKER', 0)] != [('NOT_EXECUTABLE', 1)]
+
+First differing element 0:
+('NO_VALIDATOR_BLOCKER', 0)
+('NOT_EXECUTABLE', 1)
+
+- [('NO_VALIDATOR_BLOCKER', 0)]
++ [('NOT_EXECUTABLE', 1)]
+
+======================================================================
+FAIL: test_a_missing_dataset_field_refuses_this_batch (test_orcid_anchor_capture_verdict.StructuralFailureElsewhere.test_a_missing_dataset_field_refuses_this_batch)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 316, in test_a_missing_dataset_field_refuses_this_batch
+    self.check(lambda manifest: manifest["datasets"]["openalex"].pop("license_or_reuse_terms"), "MISSING_FIELD")
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 300, in check
+    self.assertEqual([("NO_VALIDATOR_BLOCKER", 0)], [(record.state, len(record.blockers)) for record in result.batch_readiness])
+AssertionError: Lists differ: [('NO_VALIDATOR_BLOCKER', 0)] != [('NOT_EXECUTABLE', 1)]
+
+First differing element 0:
+('NO_VALIDATOR_BLOCKER', 0)
+('NOT_EXECUTABLE', 1)
+
+- [('NO_VALIDATOR_BLOCKER', 0)]
++ [('NOT_EXECUTABLE', 1)]
+
+======================================================================
+FAIL: test_main_proceeds_to_the_stub_transport (test_orcid_anchor_capture_verdict.ValidIssuedFixture.test_main_proceeds_to_the_stub_transport)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 368, in test_main_proceeds_to_the_stub_transport
+    self.assert_ready_but_sources_blocked(ws)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 327, in assert_ready_but_sources_blocked
+    self.assertTrue(result.structural_pass)
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_the_cli_proceeds_to_the_stub_transport (test_orcid_anchor_capture_verdict.ValidIssuedFixture.test_the_cli_proceeds_to_the_stub_transport)
+The runpy CLI path with its defaults: repo_root is the validator's REPO_ROOT, rooted at the workspace.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 380, in test_the_cli_proceeds_to_the_stub_transport
+    self.assert_ready_but_sources_blocked(ws)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_capture_verdict.py", line 327, in assert_ready_but_sources_blocked
+    self.assertTrue(result.structural_pass)
+AssertionError: False is not true
+
+======================================================================
+FAIL: test_an_empty_existing_batch_directory_also_refuses (test_orcid_anchor_preserved_checks.ExistingBatchDirectory.test_an_empty_existing_batch_directory_also_refuses)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_preserved_checks.py", line 176, in test_an_empty_existing_batch_directory_also_refuses
+    self.assert_refused_without_writes(ws, code, err, factory, transport, before, created, CONSUMED_DIR_REASON)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_preserved_checks.py", line 150, in assert_refused_without_writes
+    self.assertTrue(f"  - {reason}" in err, "the preserved reason is not named <no values>")
+AssertionError: False is not true : the preserved reason is not named <no values>
+
+======================================================================
+FAIL: test_control_without_the_directory_the_same_workspace_proceeds (test_orcid_anchor_preserved_checks.ExistingBatchDirectory.test_control_without_the_directory_the_same_workspace_proceeds)
+Discriminating control: the identical ISSUED fixture with no batch directory reaches the stub transport.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_preserved_checks.py", line 205, in test_control_without_the_directory_the_same_workspace_proceeds
+    self.assertTrue((code, factory.calls, len(transport.calls), self.network_attempts()) == (cap.EXIT_OK, 1, 12, 0), "<no values>")
+AssertionError: False is not true : <no values>
+
+======================================================================
+FAIL: test_main_refuses_when_the_batch_directory_exists_and_overwrites_nothing (test_orcid_anchor_preserved_checks.ExistingBatchDirectory.test_main_refuses_when_the_batch_directory_exists_and_overwrites_nothing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_preserved_checks.py", line 164, in test_main_refuses_when_the_batch_directory_exists_and_overwrites_nothing
+    self.assertTrue(ws.gates()["reasons"] == [], "the ISSUED fixture is not otherwise clear <no values>")
+AssertionError: False is not true : the ISSUED fixture is not otherwise clear <no values>
+
+======================================================================
+FAIL: test_the_cli_refuses_when_the_batch_directory_exists (test_orcid_anchor_preserved_checks.ExistingBatchDirectory.test_the_cli_refuses_when_the_batch_directory_exists)
+The runpy CLI path with its defaults: repo_root is the validator's REPO_ROOT, rooted at the workspace (never the real tree).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_preserved_checks.py", line 195, in test_the_cli_refuses_when_the_batch_directory_exists
+    self.assert_refused_without_writes(ws, raised.exception.code, err.getvalue(), factory, factory.transport, before, created,
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_preserved_checks.py", line 150, in assert_refused_without_writes
+    self.assertTrue(f"  - {reason}" in err, "the preserved reason is not named <no values>")
+AssertionError: False is not true : the preserved reason is not named <no values>
+
+======================================================================
+FAIL: test_the_second_run_is_refused_and_the_marker_is_unchanged (test_orcid_anchor_preserved_checks.SecondRunAfterAFullRun.test_the_second_run_is_refused_and_the_marker_is_unchanged)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_preserved_checks.py", line 289, in test_the_second_run_is_refused_and_the_marker_is_unchanged
+    self.assertTrue((code, factory.calls, len(first.calls), self.network_attempts()) == (cap.EXIT_OK, 1, 12, 0), "<no values>")
+AssertionError: False is not true : <no values>
+
+======================================================================
+FAIL: test_the_pin_check_refuses_on_its_own_with_a_clean_verdict (test_orcid_anchor_preserved_checks.StaleOrderPin.test_the_pin_check_refuses_on_its_own_with_a_clean_verdict) (case='pin replaced')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_preserved_checks.py", line 272, in test_the_pin_check_refuses_on_its_own_with_a_clean_verdict
+    self.assertTrue(ws.gates()["reasons"] == [STALE_PIN_REASON], "a reason other than the preserved one <no values>")
+AssertionError: False is not true : a reason other than the preserved one <no values>
+
+======================================================================
+FAIL: test_the_pin_check_refuses_on_its_own_with_a_clean_verdict (test_orcid_anchor_preserved_checks.StaleOrderPin.test_the_pin_check_refuses_on_its_own_with_a_clean_verdict) (case='order edited after pinning')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_preserved_checks.py", line 272, in test_the_pin_check_refuses_on_its_own_with_a_clean_verdict
+    self.assertTrue(ws.gates()["reasons"] == [STALE_PIN_REASON], "a reason other than the preserved one <no values>")
+AssertionError: False is not true : a reason other than the preserved one <no values>
+
+======================================================================
+FAIL: test_plan_names_the_draft_reasons_and_opens_nothing (test_orcid_anchor_validator.DraftRefusalInADraftWorkspace.test_plan_names_the_draft_reasons_and_opens_nothing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_validator.py", line 696, in test_plan_names_the_draft_reasons_and_opens_nothing
+    self.assertTrue(f"  - {reason}" in text, "a DRAFT reason is missing in the plan <no values>")
+AssertionError: False is not true : a DRAFT reason is missing in the plan <no values>
+
+======================================================================
+FAIL: test_the_cli_execute_refuses_before_any_connection (test_orcid_anchor_validator.DraftRefusalInADraftWorkspace.test_the_cli_execute_refuses_before_any_connection)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_validator.py", line 671, in test_the_cli_execute_refuses_before_any_connection
+    self.assertTrue(reason in err.getvalue(), "a DRAFT reason is missing <no values>")
+AssertionError: False is not true : a DRAFT reason is missing <no values>
+
+======================================================================
+FAIL: test_the_gates_name_the_two_draft_reasons_and_the_validator_verdict (test_orcid_anchor_validator.DraftRefusalInADraftWorkspace.test_the_gates_name_the_two_draft_reasons_and_the_validator_verdict)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_validator.py", line 677, in test_the_gates_name_the_two_draft_reasons_and_the_validator_verdict
+    self.assertTrue(gates["reasons"] == [DRAFT_ORDER_REASON, DRAFT_ENTRY_REASON, DRAFT_VERDICT_REASON], "the reasons differ <no values>")
+AssertionError: False is not true : the reasons differ <no values>
+
+======================================================================
+FAIL: test_discriminating_control_the_draft_entry_alone_refuses (test_orcid_anchor_validator.DraftRefusalInATemporaryCopy.test_discriminating_control_the_draft_entry_alone_refuses)
+In a temporary copy only: with the order ISSUED and every other capture-side gate clear, the DRAFT entry still refuses.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_validator.py", line 712, in test_discriminating_control_the_draft_entry_alone_refuses
+    self.assertTrue(gates["reasons"][:1] == [DRAFT_ENTRY_REASON], "the DRAFT entry does not refuse first <no values>")
+AssertionError: False is not true : the DRAFT entry does not refuse first <no values>
+
+======================================================================
+FAIL: test_plan_names_no_reason_and_opens_nothing (test_orcid_anchor_validator.IssuedRealTreeIsOnlyPlanned.test_plan_names_no_reason_and_opens_nothing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_validator.py", line 639, in test_plan_names_no_reason_and_opens_nothing
+    self.assertTrue(PLAN_CLEAR in text, "no clear-gates line in the plan <no values>")
+AssertionError: False is not true : no clear-gates line in the plan <no values>
+
+======================================================================
+FAIL: test_the_cli_plan_reports_clear_gates (test_orcid_anchor_validator.IssuedRealTreeIsOnlyPlanned.test_the_cli_plan_reports_clear_gates)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_validator.py", line 619, in test_the_cli_plan_reports_clear_gates
+    self.assertTrue(PLAN_CLEAR in out.getvalue(), "the plan does not report clear gates <no values>")
+AssertionError: False is not true : the plan does not report clear gates <no values>
+
+======================================================================
+FAIL: test_the_gates_are_clear_on_the_issued_tree (test_orcid_anchor_validator.IssuedRealTreeIsOnlyPlanned.test_the_gates_are_clear_on_the_issued_tree)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_validator.py", line 627, in test_the_gates_are_clear_on_the_issued_tree
+    self.assertTrue(gates["reasons"] == [], "a gate refuses the issued tree <no values>")
+AssertionError: False is not true : a gate refuses the issued tree <no values>
+
+======================================================================
+FAIL: test_source_readiness_and_other_entries_are_unchanged_by_the_new_entry (test_orcid_anchor_validator.Preservation.test_source_readiness_and_other_entries_are_unchanged_by_the_new_entry)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_validator.py", line 570, in test_source_readiness_and_other_entries_are_unchanged_by_the_new_entry
+    self.assertEqual([], _codes(without))
+AssertionError: Lists differ: [] != ['REAL_SAMPLE_BEFORE_EXECUTION']
+
+Second list contains 1 additional elements.
+First extra element 0:
+'REAL_SAMPLE_BEFORE_EXECUTION'
+
+- []
++ ['REAL_SAMPLE_BEFORE_EXECUTION']
+
+======================================================================
+FAIL: test_without_the_new_entry_the_report_equals_the_reviewed_r2_baseline (test_orcid_anchor_validator.Preservation.test_without_the_new_entry_the_report_equals_the_reviewed_r2_baseline)
+The ONLY report changes are the new executability section and, since 4K-ISSUE-DSE-7, the DEC-3 next_step line: drop the
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_validator.py", line 553, in test_without_the_new_entry_the_report_equals_the_reviewed_r2_baseline
+    self.assertEqual(len(baseline), len(current))
+AssertionError: 91 != 92
+
+======================================================================
+FAIL: test_an_order_record_that_disagrees_is_refused (test_orcid_anchor_validator.Refusals.test_an_order_record_that_disagrees_is_refused)
+The order's executable fields are cross-checked, so a re-pinned order cannot silently change them.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_validator.py", line 380, in test_an_order_record_that_disagrees_is_refused
+    self.assertEqual([], _codes_with_order(copy.deepcopy(draft_doc), copy.deepcopy(draft_order)))
+AssertionError: Lists differ: [] != ['API_BATCH_BAD_STATE', 'ORCID_ANCHOR_DECI[42 chars]ION']
+
+Second list contains 3 additional elements.
+First extra element 0:
+'API_BATCH_BAD_STATE'
+
+- []
++ ['API_BATCH_BAD_STATE',
++  'ORCID_ANCHOR_DECISION_MISMATCH',
++  'REAL_SAMPLE_BEFORE_EXECUTION']
+
+======================================================================
+FAIL: test_an_unknown_key_is_refused (test_orcid_anchor_validator.Refusals.test_an_unknown_key_is_refused) (case='execution')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_validator.py", line 243, in assert_refused
+    self.assertIn(code, _codes(doc))
+AssertionError: 'ORCID_ANCHOR_UNKNOWN_KEY' not found in ['MISSING_FIELD', 'ORCID_ANCHOR_BAD_ACCOUNTING', 'ORCID_ANCHOR_BAD_EXECUTION', 'ORCID_PROJECTION_DISAGREES_WITH_BATCH']
+
+======================================================================
+FAIL: test_issued_is_reachable_only_with_every_issuance_field (test_orcid_anchor_validator.Refusals.test_issued_is_reachable_only_with_every_issuance_field) (items_state='HUMAN_RULING')
+In memory only: the full ISSUED form passes, and removing any one of its fields refuses again.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_validator.py", line 460, in test_issued_is_reachable_only_with_every_issuance_field
+    self.assertEqual([], [issue.code for issue in result.issues])
+AssertionError: Lists differ: [] != ['REAL_SAMPLE_BEFORE_EXECUTION', 'API_BATC[65 chars]TCH']
+
+Second list contains 4 additional elements.
+First extra element 0:
+'REAL_SAMPLE_BEFORE_EXECUTION'
+
+- []
++ ['REAL_SAMPLE_BEFORE_EXECUTION',
++  'API_BATCH_BAD_STATE',
++  'API_BATCH_BAD_STATE',
++  'ORCID_ANCHOR_DECISION_MISMATCH']
+
+======================================================================
+FAIL: test_issued_is_reachable_only_with_every_issuance_field (test_orcid_anchor_validator.Refusals.test_issued_is_reachable_only_with_every_issuance_field) (items_state='DOCUMENTED')
+In memory only: the full ISSUED form passes, and removing any one of its fields refuses again.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_validator.py", line 460, in test_issued_is_reachable_only_with_every_issuance_field
+    self.assertEqual([], [issue.code for issue in result.issues])
+AssertionError: Lists differ: [] != ['REAL_SAMPLE_BEFORE_EXECUTION', 'API_BATC[65 chars]TCH']
+
+Second list contains 4 additional elements.
+First extra element 0:
+'REAL_SAMPLE_BEFORE_EXECUTION'
+
+- []
++ ['REAL_SAMPLE_BEFORE_EXECUTION',
++  'API_BATCH_BAD_STATE',
++  'API_BATCH_BAD_STATE',
++  'ORCID_ANCHOR_DECISION_MISMATCH']
+
+======================================================================
+FAIL: test_issued_without_the_issuance_fields_is_refused (test_orcid_anchor_validator.Refusals.test_issued_without_the_issuance_fields_is_refused) (case='EXECUTED not admissible')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_validator.py", line 409, in assert_refused_from_draft
+    self.assertIn(code, _codes_with_order(doc, order))
+AssertionError: 'API_BATCH_BAD_STATE' not found in ['ORCID_ANCHOR_BAD_PROSE', 'ORCID_ANCHOR_DECISION_MISMATCH', 'ORCID_ANCHOR_ISSUANCE_MISSING', 'ORCID_ANCHOR_OPEN_ITEMS_UNRULED', 'ORCID_ANCHOR_ORDER_BINDING']
+
+======================================================================
+FAIL: test_issued_without_the_issuance_fields_is_refused (test_orcid_anchor_validator.Refusals.test_issued_without_the_issuance_fields_is_refused) (case='tracked ISSUED, EXECUTED not admissible')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_validator.py", line 243, in assert_refused
+    self.assertIn(code, _codes(doc))
+AssertionError: 'API_BATCH_BAD_STATE' not found in []
+
+======================================================================
+FAIL: test_the_draft_form_is_reported_not_executable_while_the_items_are_open (test_orcid_anchor_validator.Registration.test_the_draft_form_is_reported_not_executable_while_the_items_are_open)
+In memory only: the DRAFT form (the tracked state before 4K-ISSUE-DSE-7) keeps its two blockers.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_validator.py", line 224, in test_the_draft_form_is_reported_not_executable_while_the_items_are_open
+    self.assertEqual([], [issue.code for issue in result.issues])
+AssertionError: Lists differ: [] != ['REAL_SAMPLE_BEFORE_EXECUTION', 'API_BATC[65 chars]TCH']
+
+Second list contains 4 additional elements.
+First extra element 0:
+'REAL_SAMPLE_BEFORE_EXECUTION'
+
+- []
++ ['REAL_SAMPLE_BEFORE_EXECUTION',
++  'API_BATCH_BAD_STATE',
++  'API_BATCH_BAD_STATE',
++  'ORCID_ANCHOR_DECISION_MISMATCH']
+
+======================================================================
+FAIL: test_the_entry_is_issued_and_repeats_every_coded_value (test_orcid_anchor_validator.Registration.test_the_entry_is_issued_and_repeats_every_coded_value)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_validator.py", line 159, in test_the_entry_is_issued_and_repeats_every_coded_value
+    self.assertEqual(vm.OA_REQUIRED_KEYS | {"issuance"}, set(entry))
+AssertionError: Items in the second set but not the first:
+'batch_record'
+'execution'
+
+======================================================================
+FAIL: test_the_issued_entry_is_reported_with_no_validator_blocker (test_orcid_anchor_validator.Registration.test_the_issued_entry_is_reported_with_no_validator_blocker)
+4K-ISSUE-DSE-7: the tracked ISSUED entry with HUMAN_RULING items has zero validator blockers (never authorization).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_validator.py", line 217, in test_the_issued_entry_is_reported_with_no_validator_blocker
+    self.assertEqual([(BATCH, "ISSUED", "NO_VALIDATOR_BLOCKER", 0)], [(r.batch_id, r.batch_state, r.state, len(r.blockers)) for r in records])
+AssertionError: Lists differ: [('orcid-works-anchor-2026-11-06-b1', 'ISSUED', 'NO_VALIDATOR_BLOCKER', 0)] != [('orcid-works-anchor-2026-11-06-b1', 'EXECUTED', 'NOT_EXECUTABLE', 1)]
+
+First differing element 0:
+('orcid-works-anchor-2026-11-06-b1', 'ISSUED', 'NO_VALIDATOR_BLOCKER', 0)
+('orcid-works-anchor-2026-11-06-b1', 'EXECUTED', 'NOT_EXECUTABLE', 1)
+
+- [('orcid-works-anchor-2026-11-06-b1', 'ISSUED', 'NO_VALIDATOR_BLOCKER', 0)]
+?                                        ^^^          ^ --------  --- -   ^
+
++ [('orcid-works-anchor-2026-11-06-b1', 'EXECUTED', 'NOT_EXECUTABLE', 1)]
+?                                        ^^^^ +        + ^^^^^^       ^
+
+
+----------------------------------------------------------------------
+Ran 131 tests in 135.774s
+
+FAILED (failures=57)

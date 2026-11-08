@@ -1,0 +1,9 @@
+4K-C-DSE-2 attempt classification (dataset-engineer)
+validator-after-attempt1: exit 3; diff vs docs/agent-runs/phase-04/phase-4g/gates/c6-2/validate-manifest.out.txt = line 63 only (DEC-3). GREEN for the rule.
+focused-attempt1 (test_orcid_anchor_batch.py): 58 tests, OK. GREEN. (G-1 waited once, 60 s, for a parallel sbt.)
+suite-attempt1 (discover test*.py): 1371 tests, FAILED (failures=1). RED, classified SELF-INFLICTED WORKSPACE ARTIFACT, not a code defect:
+  test_cli_and_offline.NetworkInspection.test_the_scripts_directory_holds_only_python found the extra entry '__pycache__'.
+  Cause: dataset-engineer ran `python3 -B -m py_compile datasets/scripts/project_orcid_anchor.py` as a syntax check; py_compile writes
+  datasets/scripts/__pycache__/project_orcid_anchor.cpython-312.pyc regardless of -B (sha256 52720b16c8ac6c673ea521c1b31db3c4d09c77304d2c5ee13b3a1727e7517e44).
+  The work order forbids deletion, so the directory was left in place. No rerun is meaningful until a human removes it.
+  1370 of 1371 tests passed; no other failure or error.

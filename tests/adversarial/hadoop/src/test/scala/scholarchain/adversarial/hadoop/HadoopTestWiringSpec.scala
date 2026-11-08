@@ -131,7 +131,15 @@ class HadoopTestWiringSpec extends AnyFunSuite {
       "GraphExportFixtureParitySpec" -> "GraphExportFixtureParitySpec.tasty",
       "GraphExportMaskedDeterminismAdversarialSpec" ->
         "GraphExportMaskedDeterminismAdversarialSpec.tasty",
-      "GraphCandidateExportAdversarialSpec" -> "GraphCandidateExportAdversarialSpec.tasty"
+      "GraphCandidateExportAdversarialSpec" -> "GraphCandidateExportAdversarialSpec.tasty",
+      "OrcidClaimExpectationAdversarialSpec" -> "OrcidClaimExpectationAdversarialSpec.tasty",
+      // 4K-J34-TE-2: ORCID in J03/J04 and the coverage table.
+      "OrcidIdentifierAdversarialSupport" -> "OrcidIdentifierAdversarialSupport.tasty",
+      "OrcidIdentifierRealAdversarialSpec" -> "OrcidRealUpstreams.tasty",
+      "OrcidIdentifierSyntheticAdversarialSpec" -> "OrcidIdentifierSyntheticAdversarialSpec.tasty",
+      "OrcidIdentifierGateAdversarialSpec" -> "OrcidIdentifierGateAdversarialSpec.tasty",
+      "OrcidDownstreamBoundaryAdversarialSpec" -> "OrcidDownstreamBoundaryAdversarialSpec.tasty",
+      "OrcidCoverageAdversarialSpec" -> "OrcidCoverageAdversarialSpec.tasty"
     )
     assertResult(named.map(_._1).toSet)(sourceNames.toSet)
     assertResult(Vector.empty)(named.filterNot { case (_, tasty) => tastyNames(tasty) })

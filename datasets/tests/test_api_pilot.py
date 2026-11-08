@@ -1237,7 +1237,7 @@ class ManifestExtension(unittest.TestCase):
         readiness = validate(doc).readiness
         self.assertEqual({"dblp", "openalex", "crossref", "orcid"}, set(readiness))
         self.assertEqual({"BLOCKED"}, {item.state for item in readiness.values()})
-        self.assertEqual("PENDING", doc["human_decisions"]["DEC-3-ORCID-SAMPLE-ROUTE"]["status"])
+        self.assertEqual("DECIDED_BATCH_SCOPE_ONLY", doc["human_decisions"]["DEC-3-ORCID-SAMPLE-ROUTE"]["status"])  # Phase 4K; clears nothing
         scoped = doc["human_decisions"]["DEC-3-ORCID-SAMPLE-ROUTE"]["scoped_choice"]
         self.assertEqual("BLOCKED", scoped["access_state"])
         self.assertIn("NOT the annual public-file route", doc["human_decisions"]["DEC-3-ORCID-SAMPLE-ROUTE"]["statement"])

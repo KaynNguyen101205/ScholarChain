@@ -17,11 +17,11 @@ import scholarchain.domain.{
   WorkRecord
 }
 
-// J02 SourceNormalizeJob, OpenAlex and (Phase 4G) Crossref. Its full contract is the J02 section
-// of modules/hadoop/JOBS.md, with its Crossref subsection. The mapper and reducer are top-level
-// with a public no-argument constructor, because Hadoop creates them by reflection. The source is
-// carried to every task by the job key `scholarchain.source.type`; a missing or unknown value
-// fails the task, so the run is FAILED and nothing is published.
+// J02 SourceNormalizeJob, OpenAlex, (Phase 4G) Crossref and (Phase 4K) ORCID. Its full contract
+// is the J02 section of modules/hadoop/JOBS.md, with its Crossref and ORCID subsections. The mapper
+// and reducer are top-level with a public no-argument constructor, because Hadoop creates them by
+// reflection. The source is carried to every task by the job key `scholarchain.source.type`; a
+// missing or unknown value fails the task, so the run is FAILED and nothing is published.
 
 /** J02's name. It is also the `producer` of its records and the name of its directory. */
 object SourceJobNames {
@@ -51,7 +51,9 @@ object SourceJobKeys {
   val MaxGroupValues: String = Prefix + "max.group.values"
   val MaxGroupBytes: String = Prefix + "max.group.bytes"
 
-  /** The source of the run, as its SourceType wire value: OPENALEX or CROSSREF (phase-4g/16 §6). */
+  /** The source of the run, as its SourceType wire value: OPENALEX or CROSSREF (phase-4g/16 §6), or
+    * ORCID (Phase 4K).
+    */
   val SourceTypeKey: String = Prefix + "type"
 
   private def required(conf: Configuration, key: String): String =
@@ -109,8 +111,11 @@ object SourceJobKeys {
 /** The sources J02 reads, and what each source selects (phase-4g/16 §6). */
 object SourceDispatch {
 
-  /** The sources J02 reads. Any other is refused before any write as `UNSUPPORTED_SOURCE`. */
-  val Supported: Vector[SourceType] = Vector(SourceType.OpenAlex, SourceType.Crossref)
+  /** The sources J02 reads. Any other is refused before any write as `UNSUPPORTED_SOURCE`. ORCID
+    * was added in Phase 4K.
+    */
+  val Supported: Vector[SourceType] =
+    Vector(SourceType.OpenAlex, SourceType.Crossref, SourceType.Orcid)
 
   def isSupported(source: SourceType): Boolean = source != null && Supported.contains(source)
 
@@ -119,6 +124,7 @@ object SourceDispatch {
     source match {
       case SourceType.Crossref => CrossrefWorkAssembly.PolicyVersion
       case SourceType.OpenAlex => OpenAlexWorkAssembly.PolicyVersion
+      case SourceType.Orcid    => OrcidWorksAssembly.PolicyVersion
       case other => throw new IllegalStateException("J02 does not read " + String.valueOf(other))
     }
 }
@@ -164,9 +170,18 @@ object SourceOutputs {
   /** The CROSSREF named outputs: the OPENALEX set plus `venues`. */
   val CrossrefAll: Vector[NamedOutput] = All :+ Venues
 
+  /** ORCID only (Phase 4K): `orcid-work-claim-v1` records, one per work summary. */
+  val Claims: NamedOutput = NamedOutput("claims")
+
+  /** The ORCID named outputs: `claims`, `conflicts` (orcid-claim-bundle-v1), `rejects`, `stats`.
+    */
+  val OrcidAll: Vector[NamedOutput] = Vector(Claims, Conflicts, Rejects, Stats)
+
   /** The named outputs of one supported source. */
   def of(source: SourceType): Vector[NamedOutput] =
-    if (source == SourceType.Crossref) CrossrefAll else All
+    if (source == SourceType.Crossref) CrossrefAll
+    else if (source == SourceType.Orcid) OrcidAll
+    else All
 
   def rejectKey(reject: SourceRejectRecord): String =
     "R|" + reject.offset + "|" + reject.reason.wire
@@ -224,7 +239,9 @@ final class SourceGroupValues(maxDistinct: Int, maxBytes: Long) {
   *   - an accepted CROSSREF line: `(W|workId, source-bundle-v1)`, and `(V|venueId, venue-v1)` when
   *     it has a venue;
   *   - a rejected line: `(R|offset|reason, source-reject-v1)`;
-  *   - in cleanup, `(F|name, partial count)` for each nonzero field tally of the task.
+  *   - in cleanup, `(F|name, partial count)` for each nonzero field tally of the task;
+  *   - an accepted ORCID line: `(O|holder iD, orcid-claim-bundle-v1)` only. ORCID has no field
+  *     tallies, so an ORCID task emits no `F|` key.
   *
   * The assembler is chosen by the job key `scholarchain.source.type`. Every line gives exactly one
   * outcome, and it applies that outcome's counters.
@@ -234,6 +251,7 @@ class SourceNormalizeMapper extends Mapper[LongWritable, FramedLine, Text, Text]
 
   private var assembler: OpenAlexWorkAssembler = null
   private var crossref: CrossrefWorkAssembler = null
+  private var orcid: OrcidWorksAssembler = null
   private val tallies = new FieldTallies
   private val crossrefTallies = new CrossrefFieldTallies
   private val outKey = new Text
@@ -252,6 +270,7 @@ class SourceNormalizeMapper extends Mapper[LongWritable, FramedLine, Text, Text]
     ) match {
       case Right(value) =>
         if (source == SourceType.Crossref) crossref = new CrossrefWorkAssembler(value)
+        else if (source == SourceType.Orcid) orcid = new OrcidWorksAssembler(value)
         else assembler = new OpenAlexWorkAssembler(value)
       case Left(message) => throw new IllegalStateException(message)
     }
@@ -264,7 +283,8 @@ class SourceNormalizeMapper extends Mapper[LongWritable, FramedLine, Text, Text]
   }
 
   override protected def map(offset: LongWritable, line: FramedLine, context: Context): Unit =
-    if (crossref != null) mapCrossref(line, context)
+    if (orcid != null) mapOrcid(line, context)
+    else if (crossref != null) mapCrossref(line, context)
     else {
       val outcome = assembler.assemble(line, tallies)
       outcome match {
@@ -290,10 +310,21 @@ class SourceNormalizeMapper extends Mapper[LongWritable, FramedLine, Text, Text]
     TaskCounters(outcome.counters, name => context.getCounter(name.group, name.name))
   }
 
-  override protected def cleanup(context: Context): Unit =
-    (if (crossref != null) crossrefTallies.nonZero else tallies.nonZero).foreach {
-      case (name, count) => emit(SourceOutputs.tallyKey(name), count.toString, context)
+  private def mapOrcid(line: FramedLine, context: Context): Unit = {
+    val outcome = orcid.assemble(line)
+    outcome match {
+      case OrcidAccepted(recordKey, bundle, _, _) => emit(recordKey, bundle, context)
+      case OrcidRejected(reject, _)               =>
+        emit(SourceOutputs.rejectKey(reject), SourceRejectRecord.write(reject), context)
     }
+    TaskCounters(outcome.counters, name => context.getCounter(name.group, name.name))
+  }
+
+  override protected def cleanup(context: Context): Unit =
+    if (orcid == null)
+      (if (crossref != null) crossrefTallies.nonZero else tallies.nonZero).foreach {
+        case (name, count) => emit(SourceOutputs.tallyKey(name), count.toString, context)
+      }
 }
 
 /** J02 reducer. Input: `(key, lines)`, grouped by `Text` bytes. Values are sorted by unsigned UTF-8
@@ -317,6 +348,15 @@ class SourceNormalizeMapper extends Mapper[LongWritable, FramedLine, Text, Text]
   *     `{"kind":"venue","key","values","distinct"}` per group;
   *   - a W bundle that holds an association, or an assertion outside {doi, orcid, ror}, fails the
   *     job, as does a tally name outside the Crossref catalog.
+  *
+  * ORCID runs (Phase 4K) use the ORCID catalog, increment a counter only by a non-zero amount, and
+  * read only two key forms:
+  *   - `O|holder`: one distinct bundle publishes its claims to `claims`, in ordinal order.
+  *     Byte-equal repeats count DUPLICATE. Differing bundles all go to `conflicts`, nothing of that
+  *     record is published, and the group counts CONFLICT. One `stats` line
+  *     `{"kind":"record","key","values","distinct","conflict","claims"}` per group;
+  *   - `R|`: every value goes to `rejects`.
+  * Any other key, `F|` included, fails the job. Failure messages never name a record key.
   */
 class SourceNormalizeReducer extends Reducer[Text, Text, NullWritable, Text] {
   private type Context = Reducer[Text, Text, NullWritable, Text]#Context
@@ -325,9 +365,12 @@ class SourceNormalizeReducer extends Reducer[Text, Text, NullWritable, Text] {
   private var maxGroupValues = 0
   private var maxGroupBytes = 0L
   private var crossref = false
+  private var orcid = false
 
   override protected def setup(context: Context): Unit = {
-    crossref = SourceJobKeys.source(context.getConfiguration) == SourceType.Crossref
+    val source = SourceJobKeys.source(context.getConfiguration)
+    crossref = source == SourceType.Crossref
+    orcid = source == SourceType.Orcid
     outputs = new MultipleOutputs(context)
     maxGroupValues = SourceJobKeys.int(context.getConfiguration, SourceJobKeys.MaxGroupValues)
     maxGroupBytes = SourceJobKeys.long(context.getConfiguration, SourceJobKeys.MaxGroupBytes)
@@ -340,10 +383,13 @@ class SourceNormalizeReducer extends Reducer[Text, Text, NullWritable, Text] {
   private def countNonZero(context: Context, name: CounterName, amount: Long): Unit =
     if (amount != 0L) count(context, name, amount)
 
+  // `shown` names the group in a bound signal. ORCID groups pass a fixed text, because an ORCID
+  // record key holds a holder iD.
   private def collect(
       key: String,
       values: java.lang.Iterable[Text],
-      context: Context
+      context: Context,
+      shown: Option[String] = None
   ): SourceGroupValues = {
     val group = new SourceGroupValues(maxGroupValues, maxGroupBytes)
     val iterator = values.iterator()
@@ -356,7 +402,7 @@ class SourceNormalizeReducer extends Reducer[Text, Text, NullWritable, Text] {
         throw TaskSignal.raise(
           context.getConfiguration,
           context.getTaskAttemptID.toString,
-          TaskSignal(bound.wire, "key " + key + " has more than " + limit)
+          TaskSignal(bound.wire, shown.getOrElse("key " + key) + " has more than " + limit)
         )
       }
     group
@@ -526,13 +572,57 @@ class SourceNormalizeReducer extends Reducer[Text, Text, NullWritable, Text] {
     if (sum > 0L) SourceOutputs.FieldTallies.write(outputs, SourceOutputs.tallyLine(name, sum))
   }
 
+  private def orcidRecord(key: String, group: SourceGroupValues, context: Context): Unit = {
+    countNonZero(context, OrcidCounters.Duplicate, group.totalValues - group.distinctValues)
+    val conflicted = group.distinctValues > 1
+    val claims = group.sorted match {
+      case Vector((line, _)) =>
+        val parsed = OrcidClaimBundle.read(line) match {
+          case Right(value)  => value
+          case Left(message) =>
+            throw new IllegalStateException("an ORCID claim bundle did not read back: " + message)
+        }
+        if (OrcidWorksAssembly.recordKey(parsed.orcid) != key)
+          throw new IllegalStateException("an ORCID claim bundle is under another record key")
+        parsed.claims.foreach(c =>
+          SourceOutputs.Claims.write(outputs, scholarchain.domain.OrcidWorkClaim.write(c))
+        )
+        countNonZero(context, OrcidCounters.PublishedRecords, 1L)
+        countNonZero(context, OrcidCounters.PublishedClaims, parsed.claims.size.toLong)
+        parsed.claims.size.toLong
+      case differing =>
+        differing.foreach { case (line, _) => SourceOutputs.Conflicts.write(outputs, line) }
+        countNonZero(context, OrcidCounters.Conflict, 1L)
+        countNonZero(context, OrcidCounters.ConflictBundles, differing.size.toLong)
+        0L
+    }
+    SourceOutputs.Stats.write(
+      outputs,
+      JobFailure.line(
+        "kind" -> Enc.str("record"),
+        "key" -> Enc.str(key),
+        "values" -> Enc.long(group.totalValues),
+        "distinct" -> Enc.int(group.distinctValues),
+        "conflict" -> Enc.bool(conflicted),
+        "claims" -> Enc.long(claims)
+      )
+    )
+  }
+
+  private def reduceOrcid(text: String, values: java.lang.Iterable[Text], context: Context): Unit =
+    if (text.startsWith("O|"))
+      orcidRecord(text, collect(text, values, context, Some("an ORCID record group")), context)
+    else if (text.startsWith("R|")) rejects(collect(text, values, context))
+    else throw new IllegalStateException("an ORCID J02 key with no known form")
+
   override protected def reduce(
       key: Text,
       values: java.lang.Iterable[Text],
       context: Context
   ): Unit = {
     val text = key.toString
-    if (text.startsWith("F|")) tally(text, values)
+    if (orcid) reduceOrcid(text, values, context)
+    else if (text.startsWith("F|")) tally(text, values)
     else if (crossref) {
       val group = collect(text, values, context)
       if (text.startsWith("W|")) crossrefWork(text, group, context)

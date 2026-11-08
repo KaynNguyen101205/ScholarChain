@@ -49,6 +49,11 @@ object IdentifierJobKeys {
   val MaxGroupBytes: String = Prefix + "max.group.bytes"
   val MemberLimit: String = Prefix + "max.group.observations"
 
+  /** Phase 4K: set to `true` only when the run binds an ORCID_CLAIMS upstream. Only then does the
+    * J04 observation mapper also emit the `L` family of `doi` observations.
+    */
+  val OrcidBound: String = Prefix + "orcid.bound"
+
   private def required(conf: Configuration, key: String): String =
     Option(conf.get(key)).getOrElse(throw new IllegalStateException("missing job setting " + key))
 
@@ -100,6 +105,18 @@ object IdentifierOutputs {
 
   val Index: Vector[NamedOutput] = Vector(Observations, Rejects, Stats)
   val Join: Vector[NamedOutput] = Vector(Groups, Conflicts, Stats)
+
+  /** Phase 4K, J03, ORCID_CLAIMS upstream only: `orcid-doi-index-v1` lines. */
+  val OrcidDoiIndex: NamedOutput = NamedOutput("orcid-doi-index")
+
+  /** Phase 4K, J04, ORCID_CLAIMS upstream only: `orcid-doi-listing-v1` lines. */
+  val OrcidDoiListings: NamedOutput = NamedOutput("orcid-doi-listings")
+
+  /** The named outputs a job registers when the run binds an ORCID_CLAIMS upstream, in addition to
+    * [[Index]] or [[Join]]. A run without one registers neither, so it is unchanged.
+    */
+  val OrcidIndex: Vector[NamedOutput] = Vector(OrcidDoiIndex)
+  val OrcidJoin: Vector[NamedOutput] = Vector(OrcidDoiListings)
 }
 
 private[hadoop] object IdentifierTask {
@@ -159,6 +176,8 @@ abstract class ObservationMapper(role: UpstreamRole)
             context
           )
         }
+      case ClaimOutcome(index, _) =>
+        index.foreach { case (mapKey, value) => emit(mapKey, value, context) }
       case RejectedObservationRecord(reject, _) =>
         emit(
           IdentifierKeys.key(IdentifierKeys.Reject, Vector(reject.lineSha256)),
@@ -188,6 +207,16 @@ class DblpObservationMapper extends ObservationMapper(UpstreamRole.DblpExtract) 
 class AssertionObservationMapper extends ObservationMapper(UpstreamRole.SourceNormalize) {
   protected def observe(line: String, context: UpstreamContext): ObservationOutcome =
     IdentifierObservations.assertion(line, context)
+}
+
+/** Phase 4K, J03 mapper for J02 `claims` lines (ORCID, `orcid-works-slice-v1`). An index-eligible
+  * claim emits `(L␀doi␀value␀holder␀ordinal, orcid-doi-index-v1 line)`; every other claim emits
+  * nothing and is counted by its DOI status. It never emits an `O`, `C` or `R` key, so no C5 output
+  * changes.
+  */
+class OrcidClaimMapper extends ObservationMapper(UpstreamRole.OrcidClaims) {
+  protected def observe(line: String, context: UpstreamContext): ObservationOutcome =
+    OrcidClaimObservations.claim(line, context)
 }
 
 /** J03 reducer. Input: `(key, lines)`, grouped by `Text` bytes, keys in byte order. Partitioned on
@@ -307,6 +336,23 @@ class ObservationIndexReducer extends Reducer[Text, Text, NullWritable, Text] {
         flush()
         val iterator = values.iterator()
         while (iterator.hasNext) IdentifierOutputs.Rejects.write(outputs, iterator.next())
+      case IdentifierKeys.Listing =>
+        // Phase 4K: one ORCID claim key. `L` sorts before `O`, so no `O` scope is pending here
+        // and the `stats` lines are written exactly as without ORCID.
+        flush()
+        val iterator = values.iterator()
+        val first = new Text(iterator.next())
+        if (iterator.hasNext)
+          throw IdentifierTask.raise(
+            context.getConfiguration,
+            context.getTaskAttemptID.toString,
+            IntegrityFailure(
+              IntegrityReason.OrcidClaimKeyCollision,
+              "one ORCID claim key reached J03 with more than one line"
+            )
+          )
+        IdentifierOutputs.OrcidDoiIndex.write(outputs, first)
+        count(context, IdentifierCounters.PublishedOrcidIndex, 1L)
       case other =>
         throw new IllegalStateException("a J03 key with no known family: " + other)
     }
@@ -334,6 +380,10 @@ class ObservationJoinMapper extends Mapper[LongWritable, Text, Text, Text] {
   private val outKey = new Text
   private val outValue = new Text
   private val empty = new Text
+  private var orcidBound = false
+
+  override protected def setup(context: Context): Unit =
+    orcidBound = context.getConfiguration.getBoolean(IdentifierJobKeys.OrcidBound, false)
 
   private def emit(key: String, value: Text, context: Context): Unit = {
     outKey.set(key)
@@ -373,9 +423,68 @@ class ObservationJoinMapper extends Mapper[LongWritable, Text, Text, Text] {
     if (ExactConflictKind.applies(ExactConflictKind.KeyOnMultipleSubjectsOfOneRecord, o.namespace))
       both(RecordSubjects, Vector(ns, v, st, snap, rec), Vector(subject))
     both(SubjectValues, Vector(ns, st, snap, rec, subject), Vector(v))
+    // Phase 4K: with an ORCID_CLAIMS upstream, every `doi` observation also reaches its listing
+    // scope, so a listing record can name the key's observations and its C5 group.
+    if (orcidBound && o.namespace == IdentifierNamespace.Doi) {
+      emit(key(Listing, Vector(ns, v, CountPass, "0", st, subject, id)), empty, context)
+      emit(key(Listing, Vector(ns, v, MemberPass, "0", id)), outValue, context)
+    }
     context.getCounter(IdentifierCounters.Input.group, IdentifierCounters.Input.name).increment(1L)
     context
       .getCounter(IdentifierCounters.Accepted.group, IdentifierCounters.Accepted.name)
+      .increment(1L)
+  }
+}
+
+/** Phase 4K, J04 mapper for J03 `orcid-doi-index` lines. Each index-eligible ORCID claim emits
+  * `(L␀doi␀value␀A␀1␀holder␀ordinal, empty)` and `(L␀doi␀value␀B␀1␀holder␀ordinal, index line)`. It
+  * counts ORCID_INDEX_READ only: J04's `INPUT` and `ACCEPTED` stay the observations read.
+  */
+class OrcidListingJoinMapper extends Mapper[LongWritable, Text, Text, Text] {
+  private type Context = Mapper[LongWritable, Text, Text, Text]#Context
+
+  private val outKey = new Text
+  private val empty = new Text
+  private var runId: RunId = null
+
+  override protected def setup(context: Context): Unit =
+    runId = JobKeys.runId(context.getConfiguration)
+
+  private def emit(key: String, value: Text, context: Context): Unit = {
+    outKey.set(key)
+    context.write(outKey, value)
+  }
+
+  override protected def map(offset: LongWritable, line: Text, context: Context): Unit = {
+    val record = OrcidDoiIndexRecord.read(line.toString) match {
+      case Right(value)  => value
+      case Left(problem) =>
+        throw IdentifierTask.raise(
+          context.getConfiguration,
+          context.getTaskAttemptID.toString,
+          IntegrityFailure(
+            IntegrityReason.UpstreamDecodeFailed,
+            "a J03 orcid-doi-index line did not decode: " + problem
+          )
+        )
+    }
+    if (record.provenance.runId != runId)
+      throw IdentifierTask.raise(
+        context.getConfiguration,
+        context.getTaskAttemptID.toString,
+        IntegrityFailure(
+          IntegrityReason.UpstreamSourceMismatch,
+          "a J03 orcid-doi-index line names another identifier run"
+        )
+      )
+    import IdentifierKeys.*
+    val scope = Vector(IdentifierNamespace.Doi.wire, record.normalizedValue)
+    val member =
+      Vector("1", record.claim.orcid, OrcidListingKeys.ordinal(record.claim.putCodeOrdinal))
+    emit(key(Listing, scope ++ Vector(CountPass) ++ member), empty, context)
+    emit(key(Listing, scope ++ Vector(MemberPass) ++ member), line, context)
+    context
+      .getCounter(IdentifierCounters.OrcidIndexRead.group, IdentifierCounters.OrcidIndexRead.name)
       .increment(1L)
   }
 }
@@ -515,6 +624,252 @@ class ObservationJoinReducer extends Reducer[Text, Text, NullWritable, Text] {
       context: Context
   ): Unit = {
     val text = key.toString
+    if (IdentifierKeys.family(text) == IdentifierKeys.Listing) {
+      finish(context)
+      listingReduce(text, values, context)
+    } else c5Reduce(text, values, context)
+  }
+
+  // ---- Phase 4K: the ORCID listing scope `L` (policy orcid-doi-listing-join-v1 §5) -------------
+
+  private final class ListingState(val scope: String, val value: String) {
+    var observations = 0L
+    var subjects = 0L
+    var lastSubject: String = null
+    var bySource = scala.collection.immutable.TreeMap.empty[String, (Long, Long)]
+    var listings = 0L
+    var holders = 0L
+    var lastHolder: String = null
+    var memberObservations = 0L
+    var memberListings = 0L
+    var decided = false
+    var oversize = false
+    var leastObservationId: String = null
+    var observationBuffer = Vector.empty[ListingObservation]
+    var listingBuffer = Vector.empty[ListingMember]
+    val group: ExactMemberDigest.Builder = ExactMemberDigest.groupBuilder()
+    val digest = new OrcidListingKeys.Digest
+  }
+
+  private var listing: ListingState = null
+
+  private def single(
+      values: java.lang.Iterable[Text],
+      reason: IntegrityReason,
+      context: Context
+  ): String = {
+    val iterator = values.iterator()
+    val first = iterator.next().toString
+    if (iterator.hasNext)
+      throw integrity(context, reason, "a listing-scope key reached J04 with more than one line")
+    first
+  }
+
+  private def listingReduce(
+      text: String,
+      values: java.lang.Iterable[Text],
+      context: Context
+  ): Unit = {
+    val scope = IdentifierKeys.scope(text)
+    val all = IdentifierKeys.fields(text)
+    if (listing == null || listing.scope != scope) {
+      finishListing(context)
+      listing = new ListingState(scope, all(1))
+    }
+    val s = listing
+    val pass = all(2)
+    val kind = all(3)
+    val reason =
+      if (kind == "0") IntegrityReason.ObservationIdCollision
+      else IntegrityReason.OrcidClaimKeyCollision
+    val line = single(values, reason, context)
+    (pass, kind) match {
+      case (IdentifierKeys.CountPass, "0") =>
+        s.observations += 1L
+        val st = all(4)
+        val subject = st + IdentifierKeys.Separator + all(5)
+        val (n, m) = s.bySource.getOrElse(st, (0L, 0L))
+        val fresh = subject != s.lastSubject
+        if (fresh) { s.subjects += 1L; s.lastSubject = subject }
+        s.bySource = s.bySource.updated(st, (if (fresh) n + 1L else n, m + 1L))
+      case (IdentifierKeys.CountPass, "1") =>
+        s.listings += 1L
+        if (all(4) != s.lastHolder) { s.holders += 1L; s.lastHolder = all(4) }
+      case (IdentifierKeys.MemberPass, _) if s.listings == 0L =>
+        // A key with no listing writes nothing. Its observations are still counted, so the scope's
+        // two passes can be checked against each other.
+        if (kind == "0") s.memberObservations += 1L else s.memberListings += 1L
+      case (IdentifierKeys.MemberPass, "0") =>
+        decide(s)
+        val o = ExactIdentifierObservation.read(line) match {
+          case Right(value) => value
+          case Left(errors) =>
+            throw integrity(
+              context,
+              IntegrityReason.UpstreamDecodeFailed,
+              "a J03 observation did not decode in a listing scope: " + IdentifierTask.first(errors)
+            )
+        }
+        s.memberObservations += 1L
+        s.group.add(o.observationId) match {
+          case Right(_)     => ()
+          case Left(errors) =>
+            throw integrity(
+              context,
+              IntegrityReason.SchemaFailure,
+              "the group digest refused an observation ID: " + IdentifierTask.first(errors)
+            )
+        }
+        s.digest.observation(o.observationId.value)
+        // Pass B delivers a key's observations in ascending observation-ID order, so the first is
+        // the least under UnsignedUtf8 (policy §5.1 N3).
+        if (s.leastObservationId == null) s.leastObservationId = o.observationId.value
+        if (!s.oversize)
+          s.observationBuffer = s.observationBuffer :+ ListingObservation(
+            o.observationId.value,
+            o.source.sourceType,
+            o.source.snapshot,
+            o.source.recordId,
+            o.subjectId,
+            o.originRunId,
+            o.originPolicyVersion
+          )
+      case (IdentifierKeys.MemberPass, "1") =>
+        decide(s)
+        val r = OrcidDoiIndexRecord.read(line) match {
+          case Right(value)  => value
+          case Left(problem) =>
+            throw integrity(
+              context,
+              IntegrityReason.UpstreamDecodeFailed,
+              "a J03 orcid-doi-index line did not decode in J04: " + problem
+            )
+        }
+        s.memberListings += 1L
+        val sha = OrcidListingKeys.lineSha256(line)
+        s.digest.listing(r.claim.orcid, r.claim.putCodeOrdinal, sha)
+        if (!s.oversize)
+          s.listingBuffer = s.listingBuffer :+ ListingMember(
+            r.claim.orcid,
+            r.claim.putCodeOrdinal,
+            r.source.snapshot,
+            r.claim.provenance.runId,
+            r.claim.provenance.policyVersion.getOrElse(""),
+            r.claim.sourceKind.wire,
+            r.claim.assertionOriginKind.wire,
+            r.claim.year,
+            sha
+          )
+      case _ => throw new IllegalStateException("a J04 listing key with no known pass")
+    }
+  }
+
+  private def decide(s: ListingState): Unit =
+    if (!s.decided) {
+      s.decided = true
+      s.oversize = s.observations + s.listings > memberLimit
+    }
+
+  private def finishListing(context: Context): Unit =
+    if (listing != null) {
+      val s = listing
+      listing = null
+      if (s.observations != s.memberObservations || s.listings != s.memberListings)
+        throw integrity(
+          context,
+          IntegrityReason.SchemaFailure,
+          s"a listing scope counted ${s.observations} observations and ${s.listings} listings, " +
+            s"and listed ${s.memberObservations} and ${s.memberListings}"
+        )
+      if (s.listings > 0L) writeListing(s, context)
+    }
+
+  private def writeListing(s: ListingState, context: Context): Unit = {
+    val memberDigest = s.digest.result
+    val groupId =
+      if (s.subjects < 2L) None
+      else
+        Some(
+          schema(context, "a listing's group ID") {
+            scholarchain.domain.StableIds.exactIdentifierGroupId(
+              IdentifierNamespace.Doi,
+              s.value,
+              s.observations,
+              s.group.result
+            )
+          }.value
+        )
+    val provenance = schema(context, "a listing provenance") {
+      if (s.oversize)
+        scholarchain.domain.Provenance.create(
+          IdentifierJobNames.Join,
+          Vector.empty,
+          Some(OrcidListingKeys.pointer(memberDigest)),
+          runId,
+          Some(IdentifierJobNames.ListingPolicyVersion),
+          None,
+          None,
+          None
+        )
+      else {
+        val refs = (s.observationBuffer.map(o =>
+          scholarchain.domain.SourceRef.create(o.sourceType, o.snapshot, o.recordId)
+        ) ++ s.listingBuffer.map(l =>
+          scholarchain.domain.SourceRef.create(SourceType.Orcid, l.snapshot, l.orcid)
+        )).map(r => schema(context, "a listing source reference")(r))
+        scholarchain.domain.Provenance.create(
+          IdentifierJobNames.Join,
+          scholarchain.domain.ExactIdentifierRules.sortedSources(refs),
+          None,
+          runId,
+          Some(IdentifierJobNames.ListingPolicyVersion),
+          None,
+          None,
+          None
+        )
+      }
+    }
+    val record = OrcidDoiListingRecord(
+      s.value,
+      s.listings,
+      s.holders,
+      s.observations,
+      s.subjects,
+      s.bySource.toVector.map { case (st, (n, m)) => ListingSourceCount(sourceOf(st), n, m) },
+      groupId,
+      if (s.subjects == 1L) Option(s.leastObservationId) else None,
+      memberLimit,
+      s.oversize,
+      memberDigest,
+      s.observationBuffer,
+      s.listingBuffer,
+      provenance
+    )
+    IdentifierOutputs.OrcidDoiListings.write(outputs, OrcidDoiListingRecord.write(record))
+    val dblp = s.bySource.contains(SourceType.Dblp.wire)
+    count(context, IdentifierCounters.OrcidDoiKeys, 1L)
+    count(context, IdentifierCounters.OrcidListingsJoined, s.listings)
+    if (dblp) count(context, IdentifierCounters.OrcidDoiKeysWithDblp, 1L)
+    if (s.bySource.contains(SourceType.Crossref.wire))
+      count(context, IdentifierCounters.OrcidDoiKeysWithCrossref, 1L)
+    if (s.bySource.contains(SourceType.OpenAlex.wire))
+      count(context, IdentifierCounters.OrcidDoiKeysWithOpenAlex, 1L)
+    if (s.observations == 0L) {
+      count(context, IdentifierCounters.OrcidOnlyDoiKeys, 1L)
+      count(context, IdentifierCounters.OrcidClaimsOrcidOnly, s.listings)
+    }
+    if (dblp) count(context, IdentifierCounters.OrcidClaimsWithDblpWork, s.listings)
+    if (s.holders >= 2L) count(context, IdentifierCounters.OrcidDoiKeysMultiHolder, 1L)
+    count(context, IdentifierCounters.OrcidRepeatListings, s.listings - s.holders)
+    if (s.oversize) count(context, IdentifierCounters.OversizeOrcidListing, 1L)
+  }
+
+  private def c5Reduce(
+      text: String,
+      values: java.lang.Iterable[Text],
+      context: Context
+  ): Unit = {
+    finishListing(context)
     val scope = IdentifierKeys.scope(text)
     if (state == null || state.scope != scope) {
       finish(context)
@@ -723,6 +1078,7 @@ class ObservationJoinReducer extends Reducer[Text, Text, NullWritable, Text] {
 
   override protected def cleanup(context: Context): Unit = {
     finish(context)
+    finishListing(context)
     outputs.close()
   }
 }

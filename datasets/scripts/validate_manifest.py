@@ -125,7 +125,17 @@ LICENSING_URL = "https://dblp.org/db/about/copyright.html"
 LICENSING_EXCERPT = "is released under the CC0 1.0 Public Domain Dedication license."
 RATE_PATH_RE = re.compile(r"^datasets\.dblp\.planned_acquisition_routes\.bulk_extract\.required_acquisition_evidence\[\d+\]$")
 HTTP_PATH_RE = re.compile(r"^datasets\.dblp\.planned_acquisition_routes\.bulk_extract\.distribution_routes\[\d+\]$")
-SPECIAL_STATUS_PATHS = {PROJECT_RISK_STATUS: RATE_PATH_RE, HTTP_METADATA_STATUS: HTTP_PATH_RE}
+# Phase 4K (work order 4K-C-DSE-1 item 1; human order docs/agent-runs/phase-04/phase-4k/00-order.txt): DECIDED_BATCH_SCOPE_ONLY
+# records a human decision taken for ONE bounded batch only. It is valid at exactly one place, the DEC-3 decision record, and
+# needs evidence. It is in no cleared set, so it clears no readiness blocker: the decision still blocks the source exactly as
+# PENDING did (_decision_blockers clears only DECIDED and, for DEC-1, APPROVED_CANDIDATE_SCOPE_ONLY).
+DECISION_BATCH_SCOPE_STATUS = "DECIDED_BATCH_SCOPE_ONLY"
+DECISION_BATCH_SCOPE_PATH_RE = re.compile(r"^human_decisions\.DEC-3-ORCID-SAMPLE-ROUTE$")
+SPECIAL_STATUS_PATHS = {
+    PROJECT_RISK_STATUS: RATE_PATH_RE,
+    HTTP_METADATA_STATUS: HTTP_PATH_RE,
+    DECISION_BATCH_SCOPE_STATUS: DECISION_BATCH_SCOPE_PATH_RE,
+}
 # The delegated decision cites this human supplementary work order by digest.
 RATE_DECISION_EVIDENCE_PATH = "docs/agent-runs/phase-03/phase-3e-supplement/00-work-order.txt"
 RATE_DECISION_EVIDENCE_SHA256 = "b6e893175b4361e22f78d7a136101b953ffdf49212ce889984dadbd6f4b896e7"
@@ -225,6 +235,7 @@ KNOWN_STATUSES = (
         CODE_PRESENT_STATUS,
         PROJECT_RISK_STATUS,
         HTTP_METADATA_STATUS,
+        DECISION_BATCH_SCOPE_STATUS,
     }
 )
 # Statuses that clear a required fact.
@@ -456,6 +467,25 @@ ORCID_SAMPLE_DIGESTS = (
     "batch_record_sha256", "order_sha256", "policy_sha256", "script_sha256", "transport_sha256", "requests_jsonl_sha256",
     "sample_sha256", "sidecar_sha256", "raw_body_sha256",
 )
+# Work order 4K-POST-DSE-8 (human order docs/agent-runs/phase-04/phase-4k/15-order-post-run.txt): the tracked replay fixture
+# orcid-anchor-projection-v1 of one record of the EXECUTED orcid-works-anchor batch, with the projection tool's sidecar (K-3c (a)).
+# It holds anchor-DOI groups only, the redaction tokens, the other-iD sentinel and the raw holder iD; every non-anchor group is a
+# per-record count only. One real_samples entry per projected record file; the entries share the one sidecar. Not an identity,
+# authorship or match decision, not linkage yield, not representative, not DBLP-derived.
+OP_SAMPLE_KIND = "LIVE_API_ORCID_ANCHOR_PROJECTION_SAMPLE"
+OP_SAMPLE_LABEL = "REAL_ORCID_ANCHOR_PROJECTION_FIXTURE"
+OP_SAMPLES_PREFIX = "datasets/samples/orcid-anchor/"
+OP_SAMPLE_DIGESTS = (
+    "batch_record_sha256", "order_sha256", "cohort_sha256", "anchor_doi_list_sha256", "projection_tool_sha256",
+    "private_body_sha256", "sample_sha256", "sidecar_sha256",
+)
+OP_SAMPLE_COUNTS = ("sample_bytes", "sidecar_bytes", "kept_group_count", "kept_work_summary_count", "non_anchor_group_count")
+OP_PROVENANCE_KEYS = set(OP_SAMPLE_DIGESTS) | set(OP_SAMPLE_COUNTS) | {
+    "capture_batch_id", "rule_version", "decision", "record_ordinal", "retrieval_date", "license_spdx", "attribution", "not_measured",
+}
+OP_SAMPLE_FLAGS = ("synthetic", "representative", "counts_as_real_linkage", "counts_as_acquisition_traffic", "dblp_derived",
+                   "is_authenticated_identity", "is_researcher_match_verdict")
+OP_TIME_RE = re.compile(r"\d{1,2}:\d{2}")
 # Phase 4F: verbatim raw DBLP XML records exported from the one bounded full-stream pass (policy dblp-raw-shape-pass-v1).
 # One real_samples entry per part file; every entry names the shared sidecar and the shared declarations file. The
 # kind-wide caps below are inside the unchanged hard caps (MAX_BYTES_PER_SAMPLE_FILE, MAX_TOTAL_SAMPLE_BYTES).
@@ -710,6 +740,137 @@ OW_RESULT_WORDS = re.compile(
     r"LISTED_AS_OWN_DOI|LISTED_ONLY_AS_RELATED_DOI|RETRIEVED_DOI_NOT_LISTED|NOT_RETRIEVED)\b"
 )
 
+# Phase 4K work order 4K-VAL-DSE-5 (human order docs/agent-runs/phase-04/phase-4k/07-order-docs-and-validator.txt item 3, under
+# record 06 and the ratified DEC-3 scope of phase-4k/00-order.txt): the orcid-works-anchor batch kind in api_capture_batches. It is
+# ONE fixed batch, so every value is coded here and the entry must repeat it exactly, as the 4I kind does. The order record is
+# bound by path and sha256 (verified, as for every earlier kind), and, new for this kind, its executable fields are cross-checked
+# against the same constants so a re-pinned order cannot silently change them. Admissible states now: DRAFT (not executable) and
+# ISSUED (only with the human's issuance block, equal in the order, and the open documentation items resolved by a recorded
+# documentation read or human ruling). Every rule is structural: none grants authorization, and source readiness is computed
+# exactly as before. The 4I orcid-works-pilot rules above are unchanged and are not used for this kind.
+# Work order 4K-POST-DSE-8 (human order docs/agent-runs/phase-04/phase-4k/15-order-post-run.txt): EXECUTED is now admissible, the
+# executed and CONSUMED record form after the human's single run, mirroring the 4I EXECUTED form (execution date, consumed state,
+# batch-record path and sha256). Unlike 4I, K-3c (a) lets the full batch accounting enter Git (the order's git_tracking), so the
+# execution block also records the run state, the stop reason, which records were recorded, stopped and skipped, and the
+# accounting identity, all in coded vocabulary and checked for consistency. The order itself stays ISSUED (as the 4I order did),
+# and an EXECUTED entry keeps its issuance block. It is never executable again: the readiness section reports it CONSUMED.
+OA_BATCH_KIND = "orcid-works-anchor"
+OA_ORDER_ID = "orcid-works-anchor-2026-11-06"
+OA_BATCH_ID = "orcid-works-anchor-2026-11-06-b1"
+OA_BATCH_ID_RE = re.compile(r"^orcid-works-anchor-[0-9]{4}-[0-9]{2}-[0-9]{2}-b[0-9]+$")
+OA_ORDER_PATH = "datasets/acquisition-orders/orcid-works-anchor-2026-11-06.yaml"
+OA_ORDER_SCHEMA = "orcid-works-anchor-order-v1"
+OA_BATCH_STATES = ("DRAFT", "ISSUED", "EXECUTED")
+OA_CACHE_DIR = f"{OW_CACHE_PREFIX}{OA_BATCH_ID}/"
+# 4K-POST-DSE-8: the EXECUTED record form. The vocabulary is the capture's (capture_orcid_works_pilot.Capture.run_state,
+# STOP_PRECEDENCE and SKIP_REASONS, reused unchanged by capture_orcid_anchor_batch.py); a test checks the two stay equal.
+OA_RUN_STATES = ("COMPLETE", "STOPPED", "ENDED_BY_SKIP", "INTERRUPTED_OR_FAILED")
+OA_STOP_OUTCOMES = (
+    "DNS_FAILED", "CONNECT_FAILED", "CONNECT_TIMEOUT", "TLS_VERIFY_FAILED", "INTERRUPTED", "INTERNAL_ERROR", "TIMEOUT",
+    "PROTOCOL_ERROR", "TRUNCATED_BODY", "HTTP_STATUS_STOP", "BODY_OVER_CAP", "WRONG_MEDIA_TYPE", "MALFORMED_JSON",
+    "NON_OBJECT_TOP_LEVEL", "ERROR_ENVELOPE", "ID_MISMATCH", "FORBIDDEN_KEY",
+)
+OA_SKIP_REASONS = ("CUMULATIVE_CAP_PRECHECK", "INTERRUPTED_BEFORE_CONNECT", "INTERNAL_ERROR_BEFORE_CONNECT", "AFTER_STOP")
+OA_EXECUTION_KEYS = {"date", "consumed_state", "run_state", "ended_by", "records", "accounting", "human_report"}
+OA_EXECUTION_RECORD_KEYS = {"ok_recorded", "stopped", "skipped"}
+OA_ACCOUNTING_KEYS = ("n", "ok_recorded", "tracked_cap_excluded", "stopped", "skipped", "attempted")
+OA_BATCH_RECORD_PATH = f"{OA_CACHE_DIR}batch-record.json"
+# The only paths where an outcome or skip word may sit in an EXECUTED entry: the coded stop reason and skip reason.
+OA_RESULT_PATHS = re.compile(r"\.execution\.(ended_by|records\.stopped\.outcome|records\.skipped\.reason)$")
+# The human orders and decision record the order names (phase-4k/00, 03, 01), each by its recorded sha256.
+OA_FIXED_REFS = {
+    "authorization_evidence": {"path": "docs/agent-runs/phase-04/phase-4k/00-order.txt",
+                               "sha256": "1a2d555ab6274a874e276688564621d037769e87cc963cf6180939996cf4bd55"},
+    "preparation_order": {"path": "docs/agent-runs/phase-04/phase-4k/03-order-4k-0-acceptance-and-orcid-package.txt",
+                          "sha256": "24e77c5a954091d43af00eca491c2d7be169fe54e6cfba2d372552569c45a7df"},
+    "decision_record": {"path": "docs/agent-runs/phase-04/phase-4k/01-decisions-and-preconditions.md",
+                        "sha256": "79927559d267440a510b04ece42c0dcb58f021482abdd27e6007d3789407a0bb"},
+}
+# K-3e (i): the frozen cohort of the 12 eligible iDs left after excluding both 4I pilot slots (select_orcid_anchor_cohort.py).
+OA_COHORT = {"sha256": "bc2156e5d3c3b32584ec5d9fd61a49bc9103411dd56668c18facddbca4840f35", "size": 12,
+             "rule_version": "orcid-anchor-cohort-v1"}
+# Both 4I pilot slots (A and B), whose pair hashes, in the 4I serialization, to the ratified 4I cohort digest (phase-4i/11 D-10).
+OA_PILOT_EXCLUSION = {"rule": "K-3e (i)", "size": 2, "pilot_pair_sha256": OW_COHORT["sha256"]}
+OA_REQUEST = dict(OW_REQUEST)
+# K-3a, scaled to N: 1 GET per iD, concurrency 1, 5.0 s spacing, timeouts 15.0, 30.0 and 60.0 s, 1 MiB per body, N x 1 MiB.
+OA_BOUNDS = {
+    "n": 12, "max_get_attempts": 12, "gets_per_record": 1, "retries": 0, "concurrency": 1, "follow_redirects": False,
+    "pagination": False, "min_seconds_between_request_starts": 5.0, "connect_timeout_seconds": 15.0, "read_timeout_seconds": 30.0,
+    "request_deadline_seconds": 60.0, "max_body_bytes_per_request": 1048576, "max_cumulative_body_bytes": 12582912,
+}
+# K-3c (a): the approved projection scope (project_orcid_anchor.py). The anchor list is the 29 normalized DOIs of the DOI-bearing
+# accepted DBLP works of S1 and S2 (select_orcid_anchor_cohort.anchor_dois), sorted by code point, each followed by LF.
+OA_PROJECTION = {
+    "rule_version": "orcid-anchor-projection-v1",
+    "decision": "K-3c (a)",
+    "anchor_dois": 29,
+    "anchor_doi_list_sha256": "4d1387f38e19dab6918a33bc739164cd27532969851533e988f857e85ab5c327",
+    "reserved_doi_prefix": "10.0000/scholarchain-redacted-v1.",
+    "sentinel": "0000-0000-0000-0001",
+}
+# The human's DEC-3 retention cutoff and notice trigger (phase-4k/01), worded exactly as the order's retention block.
+OA_RETENTION = {
+    "period": "until the earlier of the human's acceptance of the ORCID slice or 2026-11-30 23:59 America/Chicago",
+    "cutoff": "2026-11-30 23:59 America/Chicago",
+    "notice_trigger": "on notice of a visibility change or deactivation of a cohort iD's record, stop using the affected data and trigger deletion",
+    "decided_by": "human",
+}
+# The order's open_documentation_items (phase-4k/05): D1, D2, D4, D5, D6 and D3, in the order's order. OPEN admits no resolution;
+# DOCUMENTED (K-3f official reads recorded) and HUMAN_RULING (an explicit ruling to proceed, as with 4I D-10) each need a
+# resolution record under docs/agent-runs/ by path and sha256. Only a resolved state lets the entry be ISSUED. No waiver is
+# recorded by this rule: the tracked entry is OPEN.
+OA_DOC_ITEMS = ["D1", "D2", "D4", "D5", "D6", "D3"]
+OA_DOC_ITEMS_SOURCE = {"path": "docs/agent-runs/phase-04/phase-4k/05-documentation-questions-d1-d7.md",
+                       "sha256": "4f59e918d6d9948cfcff03a3daa8af3627590dbe331133586b9c64e6aa1cc1da"}
+OA_DOC_ITEMS_STATES = ("OPEN", "DOCUMENTED", "HUMAN_RULING")
+OA_DOC_ITEMS_RULE = ("The order's open_documentation_items.issuance_rule: the order may be issued only after every item is documented "
+                     "by a recorded K-3f official read, or after an explicit human ruling to proceed without them, as with 4I D-10.")
+OA_DOC_ITEMS_KEYS = {"source", "items", "items_state", "rule", "resolution"}
+OA_BATCH_KEYS = {
+    "id", "batch_kind", "order_id", "mode", "source", "batch_state", "order", "work_order", "authorization_evidence",
+    "preparation_order", "decision_record", "cohort", "excluded_pilot_slots", "request", "bounds", "projection", "retention",
+    "open_documentation_items", "cache_dir", "dblp_derived", "bulk_extract_batch", "counts_as_dblp_acquisition_traffic",
+    "counts_against_stage_authorized_limits", "counts_as_real_linkage_yield", "statements", "note", "issuance",
+    "execution", "batch_record", "deletion",
+}
+OA_REQUIRED_KEYS = OA_BATCH_KEYS - {"issuance", "execution", "batch_record", "deletion"}
+# Work order 4K-RET-DSE-11 (human order docs/agent-runs/phase-04/phase-4k/20-order-retention-close-and-j03-j04.txt item 1): an
+# EXECUTED entry may carry the optional deletion block, the human's confirmation of the scoped deletion under the order's
+# retention.deletion_step: the batch directory (cache_dir) and the listed private review copy (record phase-4k/19 section 3), and
+# nothing else. It has the 4I I6 form and rules exactly (OW_DELETION_KEYS): a date only, the approver's name, and
+# batch_record_sha256 equal to batch_record.sha256. The validator never reads the cache, so the block records the human's
+# confirmation; it is not evidence of absence, and it changes neither the CONSUMED blocker nor source readiness.
+OA_DELETION_KEYS = OW_DELETION_KEYS
+OA_STATEMENTS = (
+    "Anonymous production ORCID v3.0 public works-summary route (K-3a). Official support for anonymous reads is unconfirmed, and the route is not authenticated.",
+    "Live API captures, not a bulk release, and not DBLP-derived: only the 12-iD cohort comes from five pinned tracked samples.",
+    "Both 4I pilot iDs are excluded (K-3e (i)); nothing from the 4I batch is used, compared or referenced per record.",
+    "Not representative and not a coverage, identity, match-rate or linkage-yield measurement.",
+    "Not counted in stage.authorized_limits or in any consumed order's ceilings, and neither is changed by this record.",
+    "This record grants nothing: only the human issues the order and runs the batch, and the capture's own gates decide execution.",
+)
+_OA_NOTE_TAIL = " Separate from the executed 4I pilot batch, the consumed Phase 3H batch and the consumed Phase 3I CSV lookup, whose rules are unchanged."
+OA_NOTES = {
+    "DRAFT": "DRAFT: the order is not issued, and no request has been made or authorized. Not executable." + _OA_NOTE_TAIL,
+    "ISSUED": "ISSUED by the human: no request has been made. Live execution is the human's only." + _OA_NOTE_TAIL,
+    "EXECUTED": ("EXECUTED and CONSUMED: the human ran the single execution, and no second run, resume, retry or continuation is "
+                 "authorized. The raw bodies, request log, marker and batch record stay private in the ignored cache until the "
+                 "retention cutoff." + _OA_NOTE_TAIL),
+}
+# 4K-RET-DSE-11: with a deletion block, the EXECUTED note must say the private files are gone, so it cannot keep saying they stay.
+OA_DELETED_NOTE = ("EXECUTED and CONSUMED: the human ran the single execution, and no second run, resume, retry or continuation is "
+                   "authorized. The batch directory and the listed private review copy were deleted from the ignored cache under the "
+                   "human's scoped deletion order, as the deletion block records; no other deletion is recorded here." + _OA_NOTE_TAIL)
+# The only places a 64-hex value may sit in the entry: file pins, the cohort, pilot-pair and anchor-list digests, and (EXECUTED)
+# the batch-record hash, the human's post-run report and (4K-RET-DSE-11) the deletion block's copy of the batch-record hash.
+OA_HASH_PATHS = re.compile(
+    r"\.(order|work_order|authorization_evidence|preparation_order|decision_record|cohort|source|resolution|human_order"
+    r"|batch_record|human_report)\.sha256$"
+    r"|\.excluded_pilot_slots\.pilot_pair_sha256$|\.projection\.anchor_doi_list_sha256$|\.deletion\.batch_record_sha256$"
+)
+# The only strings that may carry a time of day: the retention cutoff and the period that repeats it.
+OA_TIME_PATHS = re.compile(r"\.retention\.(cutoff|period)$")
+
 DESTINATION_KINDS = ("LOCAL_CACHE", "S3")
 DEFAULT_DESTINATION_KIND = "S3"
 LOCAL_CACHE_ROOT = "datasets/cache/"
@@ -873,6 +1034,8 @@ REQUIRED_DECISIONS = {
 }
 SCOPE_DECISION = "DEC-1-PORTFOLIO"
 SCOPE_STATUS = "APPROVED_CANDIDATE_SCOPE_ONLY"
+# The one decision that may carry DECIDED_BATCH_SCOPE_ONLY (Phase 4K). It does not clear the decision blocker.
+BATCH_SCOPE_DECISION = "DEC-3-ORCID-SAMPLE-ROUTE"
 # The two exact sample paths that need no manifest entry.
 EXEMPT_SAMPLE_PATHS = {"datasets/samples/.gitkeep", "datasets/samples/README.md"}
 
@@ -949,11 +1112,22 @@ class SourceReadiness:
 
 
 @dataclass
+class BatchReadiness:
+    """Phase 4K: whether an orcid-works-anchor entry is past every validator blocker. Never authorization, never source readiness."""
+    batch_id: str
+    batch_state: str
+    state: str
+    blockers: list[Blocker] = field(default_factory=list)
+
+
+@dataclass
 class ValidationResult:
     issues: list[Issue]
     readiness: dict[str, SourceReadiness]
     # The stage's recorded execution state, for honest reporting. Empty when it cannot be read.
     stage_summary: str = ""
+    # Phase 4K: one record per orcid-works-anchor batch entry. It does not change exit_code or source readiness.
+    batch_readiness: list[BatchReadiness] = field(default_factory=list)
 
     @property
     def all_sources_evaluated(self) -> bool:
@@ -1163,6 +1337,19 @@ def repo_file_sha256(path: Any) -> Optional[str]:
             return None
         return hashlib.sha256(target.read_bytes()).hexdigest()
     except OSError:
+        return None
+
+
+def _repo_yaml(path: str) -> Any:
+    """The parsed YAML of a regular, non-link repository file, or None when it cannot be read or parsed."""
+    if not is_canonical_repo_path(path):
+        return None
+    target = REPO_ROOT / path
+    try:
+        if target.is_symlink() or not target.is_file():
+            return None
+        return load_yaml_strict(target.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
         return None
 
 
@@ -1441,6 +1628,18 @@ def _strings(value: Any) -> list[str]:
 
 def _mapping(value: Any) -> dict:
     return value if isinstance(value, dict) else {}
+
+
+def _orcid_checksum_valid(value: Any) -> bool:
+    """A bare 0000-0000-0000-000X iD whose last character is its ISO 7064 MOD 11-2 check character."""
+    if not (isinstance(value, str) and re.fullmatch(r"\d{4}-\d{4}-\d{4}-\d{3}[\dX]", value)):
+        return False
+    digits = value.replace("-", "")
+    total = 0
+    for char in digits[:-1]:
+        total = (total + int(char)) * 2
+    check = (12 - total % 11) % 11
+    return digits[-1] == ("X" if check == 10 else str(check))
 
 
 def load_sample_tree(root: Path = REPO_ROOT) -> dict[str, bytes]:
@@ -1809,6 +2008,8 @@ class _Checker:
                 continue
             status = _status(decision)
             allowed = ("PENDING", "DECIDED", SCOPE_STATUS) if identifier == SCOPE_DECISION else ("PENDING", "DECIDED")
+            if identifier == BATCH_SCOPE_DECISION:
+                allowed += (DECISION_BATCH_SCOPE_STATUS,)
             if status not in allowed:
                 self.add("BAD_STATUS", f"{path}.status", f"{decision.get('status')!r} is not allowed here")
             if "applies_to" not in decision:
@@ -2020,6 +2221,12 @@ class _Checker:
                 self.check_digest(entry, "raw_body_sha256", where)
         elif mode == "LIVE_API" and record.get("sample_kind") == CR_SAMPLE_KIND:
             # Phase 4G: a multi-record part holds one capture time and one raw-body hash per record, in its provenance.jsonl.
+            self.reject_release_attribution(record, path)
+            if "capture_batch_id" not in provenance:
+                self.add("MISSING_FIELD", f"{path}.provenance.capture_batch_id", "API capture provenance needs this field")
+        elif mode == "LIVE_API" and record.get("sample_kind") == OP_SAMPLE_KIND:
+            # 4K-POST-DSE-8: a projection of one private body. The body hash and the UTC retrieval DATE (never a time) are in
+            # provenance and the sidecar; check_orcid_projection_sample checks them.
             self.reject_release_attribution(record, path)
             if "capture_batch_id" not in provenance:
                 self.add("MISSING_FIELD", f"{path}.provenance.capture_batch_id", "API capture provenance needs this field")
@@ -2656,6 +2863,11 @@ class _Checker:
                 reason = self.crossref_sample_batch_problem(item)
                 if reason:
                     self.add("REAL_SAMPLE_BEFORE_EXECUTION", path, reason)
+            elif isinstance(item, dict) and item.get("sample_kind") == OP_SAMPLE_KIND:
+                # 4K-POST-DSE-8: the projection fixture is judged against its own EXECUTED orcid-works-anchor batch.
+                reason = self.orcid_projection_batch_problem(item)
+                if reason:
+                    self.add("REAL_SAMPLE_BEFORE_EXECUTION", path, reason)
             elif _get(self.doc, "stage.acquisition_execution") != "IMPLEMENTED":
                 self.add("REAL_SAMPLE_BEFORE_EXECUTION", path, "a real sample needs an acquisition that can have made it")
             if not isinstance(item, dict):
@@ -2704,6 +2916,9 @@ class _Checker:
             self.check_crossref_sample_kind_binding(item, path)
             if item.get("sample_kind") == CR_SAMPLE_KIND:
                 registered |= self.check_crossref_sample(item, path)
+            self.check_orcid_projection_kind_binding(item, path)
+            if item.get("sample_kind") == OP_SAMPLE_KIND:
+                registered |= self.check_orcid_projection_sample(item, path)
         self.check_raw_sample_totals(samples)
         self.check_crossref_sample_totals(samples)
         return registered
@@ -3097,6 +3312,8 @@ class _Checker:
             return
         if item.get("sample_kind") == CR_SAMPLE_KIND:
             return  # Phase 4G: bound by check_crossref_sample_kind_binding
+        if item.get("sample_kind") == OP_SAMPLE_KIND:
+            return  # 4K-POST-DSE-8: bound by check_orcid_projection_kind_binding
         if in_orcid_dir or item.get("label") == ORCID_SAMPLE_LABEL:
             self.add("ORCID_SAMPLE_MISLABELLED", f"{path}.sample_kind", f"a file under {ORCID_SAMPLES_PREFIX} needs sample_kind {ORCID_SAMPLE_KIND}")
             return
@@ -3366,6 +3583,161 @@ class _Checker:
         if execution.get("outcome") != "OK_RECORDED":
             return "its lookup outcome is not OK_RECORDED"
         return None
+
+    # 4K-POST-DSE-8: the orcid-anchor-projection-v1 fixture (OP_SAMPLE_KIND). Structural only; none grants authorization.
+
+    def orcid_anchor_batch_entry(self) -> Optional[dict]:
+        batches = self.doc.get(API_BATCH_KEY)
+        found = [b for b in batches or [] if isinstance(b, dict) and b.get("batch_kind") == OA_BATCH_KIND and b.get("id") == OA_BATCH_ID]
+        return found[0] if len(found) == 1 else None
+
+    def orcid_projection_batch_problem(self, item: dict) -> Optional[str]:
+        """None when the sample names the orcid-works-anchor batch and that batch is recorded EXECUTED, else the reason."""
+        if _mapping(item.get("provenance")).get("capture_batch_id") != OA_BATCH_ID:
+            return f"the sample must name the orcid-works-anchor batch {OA_BATCH_ID} in provenance.capture_batch_id"
+        batch = self.orcid_anchor_batch_entry()
+        if batch is None:
+            return f"no single api_capture_batches entry {OA_BATCH_ID} is recorded"
+        if batch.get("batch_state") != "EXECUTED":
+            return "its batch is not recorded as EXECUTED: a projection exists only after the human's single run"
+        return None
+
+    def check_orcid_projection_kind_binding(self, item: dict, path: str) -> None:
+        sample_path = item.get("path")
+        under = isinstance(sample_path, str) and sample_path.startswith(OP_SAMPLES_PREFIX)
+        if (under or item.get("label") == OP_SAMPLE_LABEL) and item.get("sample_kind") != OP_SAMPLE_KIND:
+            self.add("ORCID_PROJECTION_MISLABELLED", f"{path}.sample_kind", f"a file under {OP_SAMPLES_PREFIX} needs sample_kind {OP_SAMPLE_KIND}")
+
+    def check_orcid_projection_sample(self, item: dict, path: str) -> set[str]:
+        """Rules for one record file of the orcid-anchor-projection-v1 replay fixture, and the shared projection sidecar."""
+        registered: set[str] = set()
+        for name in OP_SAMPLE_FLAGS:
+            if item.get(name) is not False:
+                self.add("ORCID_PROJECTION_MISLABELLED", f"{path}.{name}", "must be boolean false")
+        for name, wanted in (("label", OP_SAMPLE_LABEL), ("acquisition_mode", "LIVE_API"), ("source", "orcid")):
+            if item.get(name) != wanted:
+                self.add("ORCID_PROJECTION_MISLABELLED", f"{path}.{name}", f"must be {wanted}")
+        self.reject_release_attribution(item, path, "API_BATCH_RELEASE_ATTRIBUTION")
+        sample_path, sidecar_path = item.get("path"), item.get("sidecar_path")
+        for name, value in (("path", sample_path), ("sidecar_path", sidecar_path)):
+            if not (isinstance(value, str) and value.startswith(OP_SAMPLES_PREFIX) and value.endswith(".json")):
+                self.add("ORCID_PROJECTION_BAD_PATH", f"{path}.{name}", f"must be a .json file under {OP_SAMPLES_PREFIX}")
+        if isinstance(sample_path, str) and sample_path == sidecar_path:
+            self.add("ORCID_PROJECTION_BAD_PATH", f"{path}.sidecar_path", "must differ from the sample path")
+        provenance = _mapping(item.get("provenance"))
+        where = f"{path}.provenance"
+        for key in sorted(set(map(str, provenance)) - OP_PROVENANCE_KEYS):
+            self.add("ORCID_PROJECTION_UNKNOWN_KEY", f"{where}.{key}", "not a field of a projection fixture's provenance")
+        for name in OP_SAMPLE_DIGESTS:
+            if not (isinstance(provenance.get(name), str) and SHA256_RE.match(provenance[name])):
+                self.add("MALFORMED_INTEGRITY", f"{where}.{name}", "needs 64 lowercase hex characters")
+        for name in OP_SAMPLE_COUNTS:
+            if type(provenance.get(name)) is not int or provenance[name] < 0:
+                self.add("EMPTY_REAL_SAMPLE" if name.endswith("bytes") else "WRONG_TYPE", f"{where}.{name}", "must be a non-negative integer")
+        for name in ("license_spdx", "attribution", "not_measured"):
+            if not _nonblank(provenance.get(name)):
+                self.add("MISSING_FIELD", f"{where}.{name}", "projection fixture provenance needs this field")
+        for name, wanted in (("rule_version", OA_PROJECTION["rule_version"]), ("decision", OA_PROJECTION["decision"]),
+                             ("cohort_sha256", OA_COHORT["sha256"]), ("anchor_doi_list_sha256", OA_PROJECTION["anchor_doi_list_sha256"])):
+            if provenance.get(name) != wanted:
+                self.add("ORCID_PROJECTION_BAD_SCOPE", f"{where}.{name}", f"must be the K-3c (a) value {wanted}")
+        ordinal = provenance.get("record_ordinal")
+        if not (type(ordinal) is int and 1 <= ordinal <= OA_BOUNDS["n"]):
+            self.add("WRONG_TYPE", f"{where}.record_ordinal", "must be the record ordinal, an integer from 1 to 12")
+            ordinal = None
+        if not (isinstance(provenance.get("retrieval_date"), str) and DATE_RE.match(provenance["retrieval_date"])):
+            self.add("ORCID_ANCHOR_TIME_IN_GIT", f"{where}.retrieval_date", "a UTC date only (YYYY-MM-DD), never a time of day")
+        self.check_orcid_projection_batch_agreement(provenance, ordinal, where)
+        content = self.samples.get(sample_path) if isinstance(sample_path, str) else None
+        sidecar_bytes = self.samples.get(sidecar_path) if isinstance(sidecar_path, str) else None
+        for name, data, digest, size in (("sample", content, "sample_sha256", "sample_bytes"),
+                                         ("sidecar", sidecar_bytes, "sidecar_sha256", "sidecar_bytes")):
+            if data is None:
+                continue
+            if hashlib.sha256(data).hexdigest() != provenance.get(digest):
+                self.add("ORCID_PROJECTION_HASH_MISMATCH", f"{where}.{digest}", f"does not match the {name} bytes")
+            if len(data) != provenance.get(size):
+                self.add("ORCID_PROJECTION_HASH_MISMATCH", f"{where}.{size}", f"actual {name} size is {len(data)}")
+        if not isinstance(sidecar_path, str):
+            self.add("MISSING_FIELD", f"{path}.sidecar_path", "the projection sidecar must be registered")
+        else:
+            registered.add(sidecar_path)
+            if sidecar_bytes is None:
+                self.add("MISSING_FILE", f"{path}.sidecar_path", f"{sidecar_path} is absent")
+        if content is not None and sidecar_bytes is not None:
+            self.check_orcid_projection_content(content, sidecar_bytes, provenance, ordinal, path)
+        return registered
+
+    def check_orcid_projection_batch_agreement(self, provenance: dict, ordinal: Optional[int], where: str) -> None:
+        batch = self.orcid_anchor_batch_entry()
+        if batch is None or batch.get("batch_state") != "EXECUTED":
+            return  # reported once, as REAL_SAMPLE_BEFORE_EXECUTION
+        execution = _mapping(batch.get("execution"))
+        for name, wanted in (("batch_record_sha256", _mapping(batch.get("batch_record")).get("sha256")),
+                             ("order_sha256", _mapping(batch.get("order")).get("sha256")),
+                             ("retrieval_date", execution.get("date"))):
+            if provenance.get(name) != wanted:
+                self.add("ORCID_PROJECTION_DISAGREES_WITH_BATCH", f"{where}.{name}", f"must equal the EXECUTED batch {OA_BATCH_ID}")
+        recorded = _mapping(execution.get("records")).get("ok_recorded")
+        if ordinal is not None and not (isinstance(recorded, list) and ordinal in recorded):
+            self.add("ORCID_PROJECTION_DISAGREES_WITH_BATCH", f"{where}.record_ordinal", "only a record the capture recorded (OK_RECORDED) has a body to project")
+
+    def check_orcid_projection_content(self, content: bytes, sidecar_bytes: bytes, provenance: dict, ordinal: Optional[int], path: str) -> None:
+        """The fixture and its sidecar against each other and the provenance: the K-3c (a) iD rule (the holder and the sentinel
+        only), no time of day, public visibility only, the recorded counts. The DOI rule (anchor DOIs only) needs the recomputed
+        anchor list, so the dataset tests check it, not this validator."""
+        try:
+            document = json.loads(content.decode("utf-8"))
+            sidecar = json.loads(sidecar_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            self.add("ORCID_PROJECTION_BAD_CONTENT", f"{path}.path", "the fixture and its sidecar must be UTF-8 JSON")
+            return
+        if not (isinstance(document, dict) and isinstance(sidecar, dict)):
+            self.add("ORCID_PROJECTION_BAD_CONTENT", f"{path}.path", "the fixture and its sidecar must be JSON objects")
+            return
+        problems: list[tuple[str, str]] = []
+        for key, wanted in (("ruleVersion", OA_PROJECTION["rule_version"]), ("cohortSha256", OA_COHORT["sha256"]),
+                            ("anchorDoiCount", OA_PROJECTION["anchor_dois"]), ("anchorDoiListSha256", OA_PROJECTION["anchor_doi_list_sha256"]),
+                            ("reservedPrefix", OA_PROJECTION["reserved_doi_prefix"]), ("sentinel", OA_PROJECTION["sentinel"])):
+            if not _same(sidecar.get(key), wanted):
+                problems.append(("sidecar_path", f"the sidecar's {key} must be the K-3c (a) value"))
+        if _canonical_json(sidecar.get("order")) != _canonical_json({"path": OA_ORDER_PATH, "sha256": provenance.get("order_sha256")}):
+            problems.append(("sidecar_path", "the sidecar's order must name the order with provenance.order_sha256"))
+        records = sidecar.get("records")
+        mine = [r for r in records if isinstance(r, dict) and r.get("recordOrdinal") == ordinal] if isinstance(records, list) else []
+        holder = mine[0].get("holder") if len(mine) == 1 else None
+        if len(mine) != 1:
+            problems.append(("sidecar_path", "the sidecar must hold exactly one record for provenance.record_ordinal"))
+        else:
+            record = mine[0]
+            for key, wanted in (("privateBodySha256", provenance.get("private_body_sha256")), ("retrievalDateUtc", provenance.get("retrieval_date")),
+                                ("keptGroupCount", provenance.get("kept_group_count")), ("keptWorkSummaryCount", provenance.get("kept_work_summary_count")),
+                                ("nonAnchorGroupCount", provenance.get("non_anchor_group_count")), ("trackedCapExcluded", False)):
+                if not _same(record.get(key), wanted):
+                    problems.append(("sidecar_path", f"the sidecar record's {key} must equal the provenance"))
+            if not _orcid_checksum_valid(holder) or holder == OA_PROJECTION["sentinel"]:
+                problems.append(("sidecar_path", "the sidecar record's holder must be a checksum-valid iD and never the sentinel"))
+                holder = None
+        allowed = {OA_PROJECTION["sentinel"]} | ({holder} if holder else set())
+        for name, data in (("path", content), ("sidecar_path", sidecar_bytes)):
+            text = data.decode("utf-8")
+            if any(found not in allowed for found in ORCID_SHAPE_RE.findall(text)):
+                problems.append((name, "an iD other than the record's holder and the sentinel is present (K-3c (a))"))
+            if OP_TIME_RE.search(text):
+                problems.append((name, "a time of day is present; the projection keeps UTC midnights and dates only"))
+        if holder and document.get("path") != f"/{holder}/works":
+            problems.append(("path", "the fixture's works path must name the sidecar record's holder"))
+        groups = document.get("group")
+        if not isinstance(groups, list) or any(not isinstance(g, dict) for g in groups):
+            problems.append(("path", "the fixture's group must be a list of objects"))
+        else:
+            summaries = [s for g in groups for s in (g.get("work-summary") or []) if isinstance(s, dict)]
+            if len(groups) != provenance.get("kept_group_count") or len(summaries) != provenance.get("kept_work_summary_count"):
+                problems.append(("path", "the fixture's group and work-summary counts must equal the provenance"))
+            if any(s.get("visibility") != "public" for s in summaries):
+                problems.append(("path", "every kept work summary is public"))
+        for name, message in problems:
+            self.add("ORCID_PROJECTION_BAD_CONTENT", f"{path}.{name}", message)
 
     def check_orcid_sample(self, item: dict, path: str) -> set[str]:
         """Rules for the exact-bytes CSV sample of the one ORCID lookup, and its sidecar."""
@@ -3649,6 +4021,10 @@ class _Checker:
             # Phase 4I (D-7): its own kind, holding only the section E-C C.4 items. The api-pilot rules are not used for it.
             self.check_orcid_works_batch(batch, path)
             return
+        if batch.get("batch_kind") == OA_BATCH_KIND:
+            # Phase 4K (4K-VAL-DSE-5): its own kind and its own coded values. Neither the api-pilot nor the 4I rules are used for it.
+            self.check_orcid_anchor_batch(batch, path)
+            return
         for key in sorted(set(map(str, batch)) - API_BATCH_KEYS):
             if not RELEASE_KEY.search(key):
                 self.add("API_BATCH_UNKNOWN_KEY", f"{path}.{key}", "not a field of an API capture batch, so nothing validates it")
@@ -3836,6 +4212,369 @@ class _Checker:
                 self.add("ORCID_WORKS_PER_REQUEST_FIELD", path, "a per-request outcome, HTTP status or per-slot result never enters Git unless D-8 names it")
             if OW_TIME_RE.search(node) and not path.endswith(".url_template"):
                 self.add("ORCID_WORKS_TIME_IN_GIT", path, "dates only: no time of day or duration in Git")
+
+    # Phase 4K (4K-VAL-DSE-5): the orcid-works-anchor batch kind. Structural only; one fixed batch with coded values.
+
+    def check_orcid_anchor_batch(self, batch: dict, path: str) -> None:
+        present = set(map(str, batch))
+        for key in sorted(present - OA_BATCH_KEYS):
+            self.add("ORCID_ANCHOR_UNKNOWN_KEY", f"{path}.{key}", "not a field of an orcid-works-anchor batch, so nothing validates it")
+        for key in sorted(OA_REQUIRED_KEYS - present):
+            self.add("MISSING_FIELD", f"{path}.{key}", "a required field of an orcid-works-anchor batch")
+        self.reject_release_attribution(batch, path, "API_BATCH_RELEASE_ATTRIBUTION")
+        identifier = batch.get("id")
+        if not (isinstance(identifier, str) and OA_BATCH_ID_RE.match(identifier)):
+            self.add("API_BATCH_BAD_ID", f"{path}.id", "must look like orcid-works-anchor-YYYY-MM-DD-bN")
+        elif identifier != OA_BATCH_ID:
+            self.add("ORCID_ANCHOR_ID_MISMATCH", f"{path}.id", f"this kind has exactly one batch, {OA_BATCH_ID}")
+        if "order_id" in batch and batch.get("order_id") != OA_ORDER_ID:
+            self.add("ORCID_ANCHOR_ID_MISMATCH", f"{path}.order_id", f"must be {OA_ORDER_ID}, the order this batch belongs to")
+        if batch.get("mode") != "LIVE_API":
+            self.add("API_BATCH_BAD_MODE", f"{path}.mode", "an API capture batch is LIVE_API, never BULK_EXTRACT")
+        if batch.get("source") != "orcid":
+            self.add("API_BATCH_BAD_PROVIDER", f"{path}.source", "an orcid-works-anchor batch requests ORCID only")
+        for flag in API_BATCH_FALSE_FLAGS:
+            if flag in batch and batch[flag] is not False:
+                self.add("API_BATCH_BAD_LABEL", f"{path}.{flag}", "must be false: this batch is separate from the DBLP order, bulk releases, and stage limits")
+        for name, prefix, suffix in (
+            ("order", "datasets/acquisition-orders/", ".yaml"),
+            ("work_order", "docs/agent-runs/", ""),
+            ("authorization_evidence", "docs/agent-runs/", ""),
+            ("preparation_order", "docs/agent-runs/", ""),
+            ("decision_record", "docs/agent-runs/", ""),
+        ):
+            reference = batch.get(name)
+            if name not in batch:
+                continue
+            if not isinstance(reference, dict) or set(reference) != {"path", "sha256"}:
+                self.add("WRONG_TYPE", f"{path}.{name}", "needs a mapping with exactly path and sha256")
+                continue
+            self.check_api_file_ref(reference, f"{path}.{name}", prefix, suffix=suffix)
+            if name in OA_FIXED_REFS and _canonical_json(reference) != _canonical_json(OA_FIXED_REFS[name]):
+                self.add("ORCID_ANCHOR_ORDER_BINDING", f"{path}.{name}", f"must name {OA_FIXED_REFS[name]['path']} with its recorded sha256")
+        if isinstance(batch.get("order"), dict) and batch["order"].get("path") != OA_ORDER_PATH:
+            self.add("ORCID_ANCHOR_ORDER_BINDING", f"{path}.order.path", f"must be {OA_ORDER_PATH}")
+        for name, expected, code, what in (
+            ("cohort", OA_COHORT, "ORCID_ANCHOR_BAD_COHORT", "the frozen K-3e (i) cohort: its SHA-256, size 12 and rule version, and nothing else"),
+            ("excluded_pilot_slots", OA_PILOT_EXCLUSION, "ORCID_ANCHOR_PILOT_NOT_EXCLUDED", "K-3e (i): both 4I pilot slots excluded, size 2, with the ratified 4I pilot-pair digest"),
+            ("request", OA_REQUEST, "ORCID_ANCHOR_BAD_REQUEST", "the human's selected anonymous /works route exactly"),
+            ("bounds", OA_BOUNDS, "ORCID_ANCHOR_BAD_BOUNDS", "the K-3a limits exactly, with their number types (1 GET per iD, concurrency 1, 5.0 s, 15.0, 30.0 and 60.0 s, 1,048,576 B and 12,582,912 B)"),
+            ("projection", OA_PROJECTION, "ORCID_ANCHOR_BAD_PROJECTION", "the K-3c (a) scope: orcid-anchor-projection-v1 over the 29 anchor DOIs (their list digest), the reserved prefix and the sentinel"),
+            ("retention", OA_RETENTION, "ORCID_ANCHOR_BAD_RETENTION", "the human's DEC-3 retention period, cutoff 2026-11-30 23:59 America/Chicago and notice trigger exactly"),
+        ):
+            if name in batch and _canonical_json(batch.get(name)) != _canonical_json(expected):
+                self.add(code, f"{path}.{name}", f"must be {what}")
+        if "cache_dir" in batch and (batch.get("cache_dir") != OA_CACHE_DIR or local_cache_path_problem(OA_CACHE_DIR)):
+            self.add("BAD_PATH", f"{path}.cache_dir", f"must be {OA_CACHE_DIR} in the ignored local cache")
+        if "statements" in batch and batch.get("statements") != list(OA_STATEMENTS):
+            self.add("ORCID_ANCHOR_BAD_PROSE", f"{path}.statements", "must be exactly the fixed distinctness statements")
+        state = batch.get("batch_state")
+        if state not in OA_BATCH_STATES:
+            self.add("API_BATCH_BAD_STATE", f"{path}.batch_state", f"must be one of {list(OA_BATCH_STATES)}")
+            state = None
+        elif "note" in batch and batch.get("note") != (OA_DELETED_NOTE if state == "EXECUTED" and "deletion" in batch else OA_NOTES[state]):
+            self.add("ORCID_ANCHOR_BAD_PROSE", f"{path}.note", "must be exactly the fixed note for the batch state (and, once EXECUTED, "
+                     "for whether a deletion block is recorded)")
+        items_state = self.check_orcid_anchor_doc_items(batch.get("open_documentation_items"), f"{path}.open_documentation_items")
+        if state in ("ISSUED", "EXECUTED"):
+            # 4K-POST-DSE-8: an EXECUTED batch was ISSUED first, so it keeps the issuance block and the ruled documentation items.
+            human_order = _mapping(batch.get("issuance")).get("human_order")
+            if not (isinstance(batch.get("issuance"), dict) and set(batch["issuance"]) == {"human_order"}
+                    and isinstance(human_order, dict) and set(human_order) == {"path", "sha256"}):
+                self.add("ORCID_ANCHOR_ISSUANCE_MISSING", f"{path}.issuance",
+                         f"an {state} batch needs exactly issuance.human_order, the human's issuing order by path and sha256")
+            else:
+                self.check_api_file_ref(human_order, f"{path}.issuance.human_order", "docs/agent-runs/")
+            if items_state not in ("DOCUMENTED", "HUMAN_RULING"):
+                self.add("ORCID_ANCHOR_OPEN_ITEMS_UNRULED", f"{path}.open_documentation_items.items_state",
+                         f"an {state} batch needs every open documentation item documented or an explicit human ruling (issuance_rule)")
+        elif state == "DRAFT" and "issuance" in batch:
+            self.add("API_BATCH_BAD_STATE", f"{path}.issuance", "only an ISSUED or EXECUTED batch has an issuance block")
+        if state == "EXECUTED":
+            self.check_orcid_anchor_execution(batch, path)
+            self.check_orcid_anchor_deletion(batch, path)
+        else:
+            for name in ("execution", "batch_record", "deletion"):
+                if name in batch:
+                    self.add("API_BATCH_BAD_STATE", f"{path}.{name}", f"only an EXECUTED batch has {name}")
+        self.check_orcid_anchor_order_binding(batch, path, state, items_state)
+        self.check_orcid_anchor_decision(batch, path, state)
+        self.check_orcid_anchor_git_surface(batch, path)
+
+    def check_orcid_anchor_execution(self, batch: dict, path: str) -> None:
+        """4K-POST-DSE-8: the EXECUTED and CONSUMED record. Coded vocabulary and integers only, checked for consistency: the
+        accounting identity, attempted = OK_RECORDED + STOPPED, STOPPED 0 or 1, and the recorded, stopped and skipped record
+        ordinals partitioning 1..n. A date only, never a time. Structural: it grants and clears nothing."""
+        where = f"{path}.execution"
+        execution = batch.get("execution")
+        if not isinstance(execution, dict):
+            self.add("API_BATCH_EXECUTION_MISSING", where, "an EXECUTED batch records its execution: date, consumed state, run state, "
+                     "stop reason, record ordinals, accounting and the human's post-run report")
+        else:
+            present = set(map(str, execution))
+            for key in sorted(present - OA_EXECUTION_KEYS):
+                self.add("ORCID_ANCHOR_UNKNOWN_KEY", f"{where}.{key}", "not a field of the execution record")
+            for key in sorted(OA_EXECUTION_KEYS - present):
+                self.add("MISSING_FIELD", f"{where}.{key}", "a required field of the execution record")
+            if "date" in execution and not (isinstance(execution["date"], str) and DATE_RE.match(execution["date"])):
+                self.add("ORCID_ANCHOR_TIME_IN_GIT", f"{where}.date", "a UTC date only (YYYY-MM-DD), with no time or duration")
+            if "consumed_state" in execution and execution["consumed_state"] != "CONSUMED":
+                self.add("API_BATCH_BAD_STATE", f"{where}.consumed_state", "an EXECUTED batch is CONSUMED")
+            run_state, ended_by = execution.get("run_state"), execution.get("ended_by")
+            if "run_state" in execution and run_state not in OA_RUN_STATES:
+                self.add("ORCID_ANCHOR_BAD_EXECUTION", f"{where}.run_state", f"must be one of {list(OA_RUN_STATES)}")
+            if "ended_by" in execution and ended_by not in OA_STOP_OUTCOMES + OA_SKIP_REASONS + ("NONE",):
+                self.add("ORCID_ANCHOR_BAD_EXECUTION", f"{where}.ended_by", "must be a capture stop outcome, a skip reason or NONE")
+            report = execution.get("human_report")
+            if "human_report" in execution:
+                if not (isinstance(report, dict) and set(report) == {"path", "sha256"}):
+                    self.add("WRONG_TYPE", f"{where}.human_report", "needs exactly the human's post-run report by path and sha256")
+                else:
+                    self.check_api_file_ref(report, f"{where}.human_report", "docs/agent-runs/")
+            accounting = self.check_orcid_anchor_accounting(execution.get("accounting"), f"{where}.accounting")
+            self.check_orcid_anchor_records(execution.get("records"), f"{where}.records", accounting, run_state, ended_by)
+        record = batch.get("batch_record")
+        if not (isinstance(record, dict) and set(record) == {"path", "sha256"}):
+            self.add("MISSING_FIELD", f"{path}.batch_record", "an EXECUTED batch records only its batch-record path and sha256")
+        elif record.get("path") != OA_BATCH_RECORD_PATH:
+            self.add("BAD_PATH", f"{path}.batch_record.path", f"must be {OA_BATCH_RECORD_PATH}")
+        else:
+            # The record lives in the ignored cache: its hash is recorded and never verified from here.
+            self.check_api_file_ref(record, f"{path}.batch_record", OA_CACHE_DIR, verify=False)
+
+    def check_orcid_anchor_deletion(self, batch: dict, path: str) -> None:
+        """4K-RET-DSE-11: the optional deletion block of an EXECUTED entry, with the 4I I6 form and rules. Structural only: the
+        cache is never read, so this checks the record of the human's confirmation, not the absence of the directories."""
+        if "deletion" not in batch:
+            return
+        where = f"{path}.deletion"
+        deletion = batch["deletion"]
+        if not (isinstance(deletion, dict) and set(map(str, deletion)) == OA_DELETION_KEYS):
+            self.add("ORCID_ANCHOR_BAD_DELETION", where, "the deletion confirmation holds exactly the date, the approver and the batch-record hash")
+            return
+        if not (isinstance(deletion["date"], str) and DATE_RE.match(deletion["date"])):
+            self.add("ORCID_ANCHOR_TIME_IN_GIT", f"{where}.date", "a date only (YYYY-MM-DD), with no time or duration")
+        if not (isinstance(deletion["approver"], str) and OW_APPROVER_RE.fullmatch(deletion["approver"])):
+            self.add("MISSING_FIELD", f"{where}.approver", "the human who approved the deletion: a name only (letters, spaces, . ' -)")
+        record = batch.get("batch_record")
+        if not (isinstance(record, dict) and isinstance(deletion["batch_record_sha256"], str)
+                and deletion["batch_record_sha256"] == record.get("sha256")):
+            self.add("ORCID_ANCHOR_BAD_DELETION", f"{where}.batch_record_sha256", "must equal the batch-record hash")
+
+    def check_orcid_anchor_accounting(self, node: Any, where: str) -> Optional[dict]:
+        if not (isinstance(node, dict) and set(node) == set(OA_ACCOUNTING_KEYS)
+                and all(type(node[key]) is int and node[key] >= 0 for key in OA_ACCOUNTING_KEYS)):
+            self.add("ORCID_ANCHOR_BAD_ACCOUNTING", where, f"must hold exactly the non-negative integers {list(OA_ACCOUNTING_KEYS)}")
+            return None
+        problems = []
+        if node["n"] != OA_BOUNDS["n"]:
+            problems.append(f"n must be N = {OA_BOUNDS['n']}")
+        if node["ok_recorded"] + node["tracked_cap_excluded"] + node["stopped"] + node["skipped"] != node["n"]:
+            problems.append("OK_RECORDED + TRACKED_CAP_EXCLUDED + STOPPED + SKIPPED must equal N")
+        if node["stopped"] not in (0, 1):
+            problems.append("STOPPED must be 0 or 1")
+        if node["attempted"] != node["ok_recorded"] + node["tracked_cap_excluded"] + node["stopped"]:
+            problems.append("attempted must equal the recorded (OK_RECORDED + TRACKED_CAP_EXCLUDED) plus STOPPED")
+        for problem in problems:
+            self.add("ORCID_ANCHOR_BAD_ACCOUNTING", where, problem)
+        return None if problems else node
+
+    def check_orcid_anchor_records(self, node: Any, where: str, accounting: Optional[dict], run_state: Any, ended_by: Any) -> None:
+        """Which records were recorded, which one stopped the batch and which were skipped: ordinals and coded words only."""
+        if not (isinstance(node, dict) and set(node) == OA_EXECUTION_RECORD_KEYS):
+            self.add("ORCID_ANCHOR_BAD_EXECUTION", where, f"must hold exactly {sorted(OA_EXECUTION_RECORD_KEYS)}")
+            return
+        n = OA_BOUNDS["n"]
+        ok, stopped, skipped = node["ok_recorded"], node["stopped"], node["skipped"]
+        ordinal = lambda value: type(value) is int and 1 <= value <= n  # noqa: E731
+        problems = []
+        if not (isinstance(ok, list) and all(ordinal(k) for k in ok) and ok == sorted(set(ok))):
+            problems.append(("ok_recorded", "must be the ascending, distinct ordinals (1 to 12) of the recorded records"))
+            ok = None
+        if stopped is not None and not (isinstance(stopped, dict) and set(stopped) == {"record", "outcome"} and ordinal(stopped["record"])
+                                        and stopped["outcome"] in OA_STOP_OUTCOMES):
+            problems.append(("stopped", "must be null or exactly {record, outcome}: the stopping record's ordinal and its stop outcome"))
+            stopped = False
+        if skipped is not None and not (isinstance(skipped, dict) and set(skipped) == {"first", "last", "reason"} and ordinal(skipped["first"])
+                                        and ordinal(skipped["last"]) and skipped["first"] <= skipped["last"]
+                                        and skipped["reason"] in OA_SKIP_REASONS):
+            problems.append(("skipped", "must be null or exactly {first, last, reason}: one contiguous range of ordinals and its skip reason"))
+            skipped = False
+        if ok is not None and stopped is not False and skipped is not False:
+            covered = list(ok) + ([stopped["record"]] if stopped else []) + (list(range(skipped["first"], skipped["last"] + 1)) if skipped else [])
+            if sorted(covered) != list(range(1, n + 1)):
+                problems.append(("", "the recorded, stopped and skipped ordinals must partition 1 to 12, each record once"))
+            if stopped and (any(k > stopped["record"] for k in ok) or (skipped and skipped["first"] != stopped["record"] + 1)):
+                problems.append(("", "records run in frozen order: every recorded record precedes the stop, and the skips follow it"))
+            if accounting is not None:
+                # ok_recorded lists every record the capture recorded; the projection may later count some TRACKED_CAP_EXCLUDED.
+                if (len(ok), 1 if stopped else 0,
+                        (skipped["last"] - skipped["first"] + 1) if skipped else 0) != (
+                        accounting["ok_recorded"] + accounting["tracked_cap_excluded"], accounting["stopped"], accounting["skipped"]):
+                    problems.append(("", "the record ordinals must agree with the accounting"))
+            # The capture's run_state is INTERRUPTED_OR_FAILED whenever a failure was recorded, whatever ended the run, so that
+            # state is admissible beside each of the three forms below.
+            if stopped:
+                if run_state not in ("STOPPED", "INTERRUPTED_OR_FAILED") or ended_by != stopped["outcome"]:
+                    problems.append(("", "a stopped record means run_state STOPPED (or INTERRUPTED_OR_FAILED) and ended_by equal to its outcome"))
+                if skipped and skipped["reason"] != "AFTER_STOP":
+                    problems.append(("skipped", "the records after a stop are skipped with reason AFTER_STOP"))
+            elif run_state == "STOPPED":
+                problems.append(("stopped", "a STOPPED run names its stopping record"))
+            elif skipped:
+                if run_state not in ("ENDED_BY_SKIP", "INTERRUPTED_OR_FAILED") or ended_by != skipped["reason"] or skipped["reason"] == "AFTER_STOP":
+                    problems.append(("", "a run ended by skips with no stop is ENDED_BY_SKIP (or INTERRUPTED_OR_FAILED), ended by its skip reason, never AFTER_STOP"))
+            elif run_state not in ("COMPLETE", "INTERRUPTED_OR_FAILED") or ended_by != "NONE":
+                problems.append(("", "a run with no stop and no skip is COMPLETE (or INTERRUPTED_OR_FAILED) and ended by NONE"))
+        for key, message in problems:
+            self.add("ORCID_ANCHOR_BAD_EXECUTION", f"{where}.{key}" if key else where, message)
+
+    def check_orcid_anchor_doc_items(self, node: Any, path: str) -> Optional[str]:
+        """The order's open documentation items, mirrored. Returns the items state when the block is well formed."""
+        if node is None:
+            return None
+        if not isinstance(node, dict):
+            self.add("WRONG_TYPE", path, "needs a mapping with source, items, items_state and rule")
+            return None
+        for key in sorted(set(map(str, node)) - OA_DOC_ITEMS_KEYS):
+            self.add("ORCID_ANCHOR_UNKNOWN_KEY", f"{path}.{key}", "not a field of the open documentation items")
+        problems = []
+        if _canonical_json(node.get("source")) != _canonical_json(OA_DOC_ITEMS_SOURCE):
+            problems.append(("source", "must name phase-4k/05-documentation-questions-d1-d7.md with its recorded sha256"))
+        else:
+            self.check_api_file_ref(node["source"], f"{path}.source", "docs/agent-runs/")
+        if node.get("items") != OA_DOC_ITEMS:
+            problems.append(("items", f"must list exactly {OA_DOC_ITEMS}, as the order does"))
+        if node.get("rule") != OA_DOC_ITEMS_RULE:
+            problems.append(("rule", "must restate the order's issuance rule exactly"))
+        state = node.get("items_state")
+        if state not in OA_DOC_ITEMS_STATES:
+            problems.append(("items_state", f"must be one of {list(OA_DOC_ITEMS_STATES)}"))
+            state = None
+        resolution = node.get("resolution")
+        if state == "OPEN" and "resolution" in node:
+            problems.append(("resolution", "an OPEN items state has no resolution: nothing is documented or ruled"))
+        elif state in ("DOCUMENTED", "HUMAN_RULING"):
+            if not (isinstance(resolution, dict) and set(resolution) == {"path", "sha256"}):
+                problems.append(("resolution", f"{state} needs the record of the reads or the human ruling, by path and sha256"))
+                state = None
+            else:
+                self.check_api_file_ref(resolution, f"{path}.resolution", "docs/agent-runs/")
+        for key, message in problems:
+            self.add("ORCID_ANCHOR_BAD_DOC_ITEMS", f"{path}.{key}", message)
+        return state if not problems else None
+
+    def check_orcid_anchor_order_binding(self, batch: dict, path: str, state: Optional[str], items_state: Optional[str]) -> None:
+        """The order record's executable fields against the coded values, and its state fields against the entry."""
+        reference = batch.get("order")
+        if not (isinstance(reference, dict) and reference.get("path") == OA_ORDER_PATH):
+            return
+        order = _repo_yaml(OA_ORDER_PATH)
+        where = f"{path}.order"
+        if not isinstance(order, dict):
+            self.add("ORCID_ANCHOR_ORDER_BINDING", where, "the order record cannot be read as a mapping")
+            return
+        route = _mapping(order.get("route"))
+        cohort = _mapping(order.get("cohort"))
+        retention = _mapping(order.get("retention"))
+        tracking = _mapping(order.get("git_tracking"))
+        tracked = tracking.get("may_be_tracked")
+        documentation = _mapping(order.get("open_documentation_items"))
+        authorized = dict(OA_BOUNDS, cookies=OA_REQUEST["cookies"], credentials=OA_REQUEST["credentials"], cohort_sha256=OA_COHORT["sha256"])
+        items = documentation.get("items")
+        expected: list[tuple[str, Any, Any]] = [
+            ("order_schema_version", order.get("order_schema_version"), OA_ORDER_SCHEMA),
+            ("order_id", order.get("order_id"), OA_ORDER_ID),
+            ("batch_id", order.get("batch_id"), OA_BATCH_ID),
+            ("batch_kind", order.get("batch_kind"), OA_BATCH_KIND),
+            ("mode", order.get("mode"), "live_api"),
+            ("sources", order.get("sources"), ["orcid"]),
+            ("hosts", order.get("hosts"), [OA_REQUEST["host"]]),
+            ("issued_by", order.get("issued_by"), "human"),
+            ("destination", order.get("destination"), OA_CACHE_DIR),
+            ("route.request", route.get("request"), f"{OA_REQUEST['method']} {OA_REQUEST['url_template']}"),
+            ("route.accept", route.get("accept"), OA_REQUEST["accept"]),
+            ("route.authenticated", route.get("authenticated"), OA_REQUEST["authenticated"]),
+            ("authorized", order.get("authorized"), authorized),
+            ("cohort.sha256", cohort.get("sha256"), OA_COHORT["sha256"]),
+            ("cohort.size", cohort.get("size"), OA_COHORT["size"]),
+            ("cohort.rule_version", cohort.get("rule_version"), OA_COHORT["rule_version"]),
+            ("retention.decision_record", retention.get("decision_record"), OA_FIXED_REFS["decision_record"]),
+            ("open_documentation_items.items", [_mapping(item).get("id") for item in items] if isinstance(items, list) else None, OA_DOC_ITEMS),
+            ("open_documentation_items.source.path", _mapping(documentation.get("source")).get("path"), OA_DOC_ITEMS_SOURCE["path"]),
+        ]
+        expected += [(name, order.get(name), value) for name, value in OA_FIXED_REFS.items()]
+        expected += [(f"retention.{key}", retention.get(key), value) for key, value in OA_RETENTION.items()]
+        if state is not None:
+            # 4K-POST-DSE-8: the order is the human's ISSUED order; an EXECUTED entry leaves it ISSUED, as the 4I order was left.
+            expected.append(("order_status", order.get("order_status"), "ISSUED" if state == "EXECUTED" else state))
+        if items_state is not None:
+            expected.append(("open_documentation_items.status", documentation.get("status"), items_state))
+        for field_name, actual, wanted in expected:
+            if _canonical_json(actual) != _canonical_json(wanted):
+                self.add("ORCID_ANCHOR_ORDER_BINDING", where, f"the order's {field_name} does not equal the coded or recorded value")
+        for field_name, text, needles in (
+            ("cohort.pilot_pair_check", cohort.get("pilot_pair_check"), (OA_PILOT_EXCLUSION["pilot_pair_sha256"],)),
+            ("cohort.funnel.excluded_pilot_slots", _mapping(cohort.get("funnel")).get("excluded_pilot_slots"),
+             (f"{OA_PILOT_EXCLUSION['size']} iDs", OA_PILOT_EXCLUSION["rule"])),
+            ("git_tracking.rule", tracking.get("rule"), (OA_PROJECTION["decision"], f"{OA_PROJECTION['anchor_dois']} DBLP cohort DOIs")),
+            ("git_tracking.may_be_tracked[0]", tracked[0] if isinstance(tracked, list) and tracked else None,
+             (OA_PROJECTION["rule_version"], OA_PROJECTION["sentinel"])),
+        ):
+            if not (isinstance(text, str) and all(needle in text for needle in needles)):
+                self.add("ORCID_ANCHOR_ORDER_BINDING", where, f"the order's {field_name} does not state the coded value")
+        if state in ("ISSUED", "EXECUTED"):
+            issuance = _mapping(order.get("issuance"))
+            if _canonical_json(issuance.get("human_order")) != _canonical_json(_mapping(batch.get("issuance")).get("human_order")):
+                self.add("ORCID_ANCHOR_ORDER_BINDING", where, "the order's issuance.human_order does not equal the entry's")
+        elif state == "DRAFT" and "issuance" in order:
+            self.add("ORCID_ANCHOR_ORDER_BINDING", where, "a DRAFT order has no issuance block")
+
+    def check_orcid_anchor_decision(self, batch: dict, path: str, state: Optional[str]) -> None:
+        """DEC-3 records this batch: DECIDED_BATCH_SCOPE_ONLY, and k3_decision.new_batch names the same order, batch and cohort."""
+        decision = _mapping(_mapping(self.doc.get("human_decisions")).get(BATCH_SCOPE_DECISION))
+        new_batch = _mapping(_mapping(_mapping(decision.get("scoped_choice")).get("k3_decision")).get("new_batch"))
+        wanted = {"order": OA_ORDER_PATH, "batch_id": OA_BATCH_ID, "batch_kind": OA_BATCH_KIND,
+                  "cohort_sha256": OA_COHORT["sha256"], "cohort_size": OA_COHORT["size"]}
+        if state is not None:
+            # 4K-POST-DSE-8: new_batch.order_status is the order's status (ISSUED once executed); new_batch.batch_state, required
+            # once EXECUTED and otherwise optional, is the entry's state.
+            wanted["order_status"] = "ISSUED" if state == "EXECUTED" else state
+            if state == "EXECUTED" or "batch_state" in new_batch:
+                wanted["batch_state"] = state
+        if decision.get("status") != DECISION_BATCH_SCOPE_STATUS:
+            self.add("ORCID_ANCHOR_DECISION_MISMATCH", f"human_decisions.{BATCH_SCOPE_DECISION}.status",
+                     f"{path} needs {BATCH_SCOPE_DECISION} recorded as {DECISION_BATCH_SCOPE_STATUS}")
+        where = f"human_decisions.{BATCH_SCOPE_DECISION}.scoped_choice.k3_decision.new_batch"
+        for key, value in wanted.items():
+            if not _same(new_batch.get(key), value):
+                self.add("ORCID_ANCHOR_DECISION_MISMATCH", f"{where}.{key}", f"must equal the value of {path}")
+
+    def check_orcid_anchor_git_surface(self, node: Any, path: str, root: str = "") -> None:
+        """Every string in the entry: no iD but the sentinel, no hash outside the pins, no per-request result, no time but the cutoff."""
+        root = root or path
+        if isinstance(node, dict):
+            for key, child in node.items():
+                if NAME_KEY_RE.search(str(key)):
+                    self.add("ORCID_ANCHOR_NAME_FIELD", f"{path}.{key}", "no name field may enter this entry")
+                self.check_orcid_anchor_git_surface(child, f"{path}.{key}", root)
+        elif isinstance(node, list):
+            for index, child in enumerate(node):
+                self.check_orcid_anchor_git_surface(child, f"{path}[{index}]", root)
+        elif isinstance(node, str):
+            sentinel = path == f"{root}.projection.sentinel" and node == OA_PROJECTION["sentinel"]
+            if ORCID_SHAPE_RE.search(node) and not sentinel:
+                self.add("ORCID_ANCHOR_RAW_ID", path, "no iD enters this entry; only the reserved sentinel, in projection.sentinel")
+            pin = OA_HASH_PATHS.search(path) and SHA256_RE.fullmatch(node)
+            if OW_HEX_RE.search(node) and not pin:
+                self.add("ORCID_ANCHOR_HASH_NOT_ALLOWED", path, "only the file pins and the cohort, pilot-pair and anchor-list digests may sit here")
+            # 4K-POST-DSE-8: an EXECUTED entry's coded stop and skip reasons (K-3c (a) admits the full batch accounting); the
+            # vocabulary is enforced by check_orcid_anchor_records, and every free-text field is still scanned.
+            coded = OA_RESULT_PATHS.search(path) and node in OA_STOP_OUTCOMES + OA_SKIP_REASONS + ("NONE",)
+            if (OW_RESULT_WORDS.search(node) and not coded) or OW_SLOT_PROSE_RE.search(node) or (not pin and not sentinel and OW_STATUS_RE.search(node)):
+                self.add("ORCID_ANCHOR_PER_REQUEST_FIELD", path, "a per-request outcome, HTTP status or per-record result never enters this entry")
+            if OW_TIME_RE.search(node) and not path.endswith(".url_template") and not OA_TIME_PATHS.search(path):
+                self.add("ORCID_ANCHOR_TIME_IN_GIT", path, "no time of day or duration here, except the retention cutoff")
 
     def check_api_file_ref(self, reference: dict, path: str, prefix: str, suffix: str = "", verify: bool = True) -> None:
         file_path, digest = reference.get("path"), reference.get("sha256")
@@ -5039,6 +5778,46 @@ def compute_readiness(doc: Any) -> dict[str, SourceReadiness]:
     return {str(source): _evaluate_source(doc, str(source), entry) for source, entry in datasets.items()}
 
 
+def compute_batch_readiness(doc: Any, issues: Iterable[Issue] = ()) -> list[BatchReadiness]:
+    """Phase 4K (4K-VAL-DSE-5): the validator-side blockers of each orcid-works-anchor entry, reported beside source readiness.
+
+    A DRAFT entry, an EXECUTED (CONSUMED) entry (4K-POST-DSE-8), an entry whose open documentation items are OPEN without a
+    recorded read or human ruling (the order's issuance_rule), and an entry that fails its structural rules are NOT_EXECUTABLE.
+    With none of these the state is
+    NO_VALIDATOR_BLOCKER, which is not authorization: the capture's own gates and the human decide. Source readiness and the exit
+    code are computed exactly as before."""
+    batches = doc.get(API_BATCH_KEY) if isinstance(doc, dict) else None
+    found = list(issues)
+    records: list[BatchReadiness] = []
+    for index, batch in enumerate(batches if isinstance(batches, list) else ()):
+        if not (isinstance(batch, dict) and batch.get("batch_kind") == OA_BATCH_KIND):
+            continue
+        prefix = f"{API_BATCH_KEY}[{index}]"
+        identifier = str(batch.get("id"))
+        state = batch.get("batch_state")
+        blockers: list[Blocker] = []
+        if any(issue.path == prefix or issue.path.startswith(prefix + ".") or issue.code.startswith("ORCID_ANCHOR_") for issue in found):
+            blockers.append(Blocker("STRUCTURAL", identifier, "The entry, or the order or decision it binds, fails structural validation.",
+                                    "Correct it under a reviewed order; the structural issues are listed above."))
+        if state == "EXECUTED":
+            # 4K-POST-DSE-8: the one execution is used. Never executable again: no second run, resume, retry or continuation.
+            blockers.append(Blocker("CONSUMED", identifier, "batch_state is EXECUTED and the execution is CONSUMED: the one execution is used.",
+                                    "Nothing: a consumed batch is never run again. Any further ORCID request needs a new human order and a new batch."))
+        elif state != "ISSUED":
+            blockers.append(Blocker("NOT_ISSUED", identifier, f"batch_state is {state}. Only the human issues the order; a DRAFT batch is never executable.",
+                                    "The human issues the order; an authorized manifest update then sets this entry ISSUED with its issuance block and re-pins the order."))
+        items = _mapping(batch.get("open_documentation_items"))
+        listed = items.get("items")
+        names = ", ".join(map(str, listed)) if isinstance(listed, list) and listed else "the open documentation items"
+        resolved = items.get("items_state") in ("DOCUMENTED", "HUMAN_RULING") and isinstance(items.get("resolution"), dict)
+        if not resolved:
+            blockers.append(Blocker("OPEN_DOCUMENTATION_ITEMS", "open_documentation_items",
+                                    f"{names}: items_state is {items.get('items_state')}, with no recorded documentation read or human ruling (the order's issuance_rule).",
+                                    "Record the K-3f official reads, or the human rules to proceed without them, as with 4I D-10. No waiver is recorded here."))
+        records.append(BatchReadiness(identifier, str(state), "NOT_EXECUTABLE" if blockers else "NO_VALIDATOR_BLOCKER", blockers))
+    return records
+
+
 def validate_document(
     doc: Any,
     samples: Optional[dict[str, bytes]] = None,
@@ -5055,11 +5834,13 @@ def validate_document(
     try:
         checker.run()
         readiness = compute_readiness(doc)
+        batch_readiness = compute_batch_readiness(doc, checker.issues)
     except (AttributeError, IndexError, KeyError, RecursionError, TypeError, ValueError) as exc:
         # A safety net only. Typed checks above are the real rules.
         checker.add("INTERNAL_VALIDATION_ERROR", "manifest", f"{type(exc).__name__}: {exc}")
         readiness = {}
-    return ValidationResult(checker.issues, readiness, _stage_summary(doc))
+        batch_readiness = []
+    return ValidationResult(checker.issues, readiness, _stage_summary(doc), batch_readiness)
 
 
 def _stage_summary(doc: dict) -> str:
@@ -5106,6 +5887,13 @@ def report(result: ValidationResult, stream: Any = None) -> None:
         for blocker in item.route_blockers:
             if blocker not in item.blockers:
                 print(f"    - (other mode, does not gate this source) {blocker}", file=out)
+    if result.batch_readiness:
+        # Phase 4K: printed only when an orcid-works-anchor entry exists, so every other manifest reports exactly as before.
+        print("ORCID ANCHOR BATCH EXECUTABILITY (computed, separate from structural validity and source readiness; never authorization):", file=out)
+        for record in result.batch_readiness:
+            print(f"  {record.batch_id}: {record.state} ({len(record.blockers)} blockers; batch_state={record.batch_state})", file=out)
+            for blocker in record.blockers:
+                print(f"    - {blocker}", file=out)
     summary = result.stage_summary or "stage state not readable"
     print(f"STAGE RECORD: {summary}. This validator never executes or downloads anything, and READY is not authorization.", file=out)
     print(f"EXIT CODE: {result.exit_code}", file=out)

@@ -1,0 +1,40 @@
+phase-04: add 4K ORCID anchor batch, J02 ORCID and offline J03/J04 ORCID integration
+
+- Planning and decisions: next-slice-4k planning package; DEC-3 recorded
+  for one bounded ORCID works-summary batch (K-3a to K-3f, K-3c (a),
+  K-3e (i)); records 00 to 24 under docs/agent-runs/phase-04/phase-4k.
+- Dataset: orcid-works-anchor-2026-11-06-b1 order, cohort, capture and
+  projection tooling; the human's single run is EXECUTED and CONSUMED
+  (STOPPED, BODY_OVER_CAP after record 01); registered K-3c (a)
+  projection and sidecar of record 01; pair rule orcid-anchor-pairs-v1;
+  validator support for the deletion block; retention closed: the batch
+  directory and its D-1 review copy were deleted by the human on
+  2026-11-08 (UTC) with the reviewed script (receipt in gates).
+- modules/core: new shared contract orcid-work-claim-v1
+  (OrcidWorkClaims.scala) with goldens and spec, compiled and tested in
+  both core (Scala 3) and core212 (Scala 2.12).
+- modules/spark: 4K-0 N-1 fix, GraphExportReader bounded per-file read,
+  with GraphExportReaderBoundSpec.
+- J02 ORCID (orcid-works-slice-v1) through the normal source-run entry
+  point; independent claim oracle; D-1 private comparison MATCH (record
+  19, counts-only receipt).
+- J03/J04 ORCID: upstream role ORCID_CLAIMS; hadoop-local
+  orcid-doi-index-v1 and orcid-doi-listing-v1; holder iD provenance only;
+  C5 outputs unchanged except J03 INPUT and ACCEPTED; candidate, J09 and
+  4H report refuse ORCID-bearing runs; no further modules/core change.
+- Policy orcid-doi-listing-join-v1 (provider-stated listing; not
+  identity, authorship or a match).
+- Coverage (by construction, not ORCID coverage of DBLP): 1 of 12 pairs
+  listed, 11 of 12 unresolved by acquisition; the joined claim adds
+  source evidence only, no newly supplied value, 0 conflicts.
+- Tests: frozen Layer A oracle, real-run tracking J02 -> J03 -> J04,
+  SYNTHETIC, gate, boundary and coverage-checker specs.
+- Gate r12: sbt check exit 0 (contractTests 912, core 1737, core212
+  1737, hadoop 1900, sparkAnalytics 97; 1 known canceled permission
+  test); dataset suite 1502 OK; validator STRUCTURAL PASS.
+
+Excluded and kept outside Git: the 644 prior exclusions; 17 new 4K
+exclusions (8 copies holding the holder iD, 9 raw logs over 1 MiB),
+listed with sha256 and size in gates/4k-commit.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

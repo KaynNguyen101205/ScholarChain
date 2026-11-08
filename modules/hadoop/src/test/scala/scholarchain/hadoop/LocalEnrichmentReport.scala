@@ -810,6 +810,13 @@ object EnrichmentInputs {
       outcome = PublicationIo.readText(fs, new HadoopPath(dir, IdentifierPipeline.RunOutcomeFile))
       evidence <- RunOutcomeReader.identifier(outcome, runId, snapshot).left.map(name + ": " + _)
       ups = published.completion.upstreams
+      // Phase 4K, record 21 R-7: the accepted 4H measurement never reads an identifier run that
+      // has an ORCID upstream, so it cannot change silently.
+      _ <- Either.cond(
+        !ups.exists(_.role == UpstreamRole.OrcidClaims),
+        (),
+        name + ": the run has an ORCID_CLAIMS upstream, which the 4H measurement does not read"
+      )
       dblpUp <- ups
         .find(u => u.role == UpstreamRole.DblpExtract && u.source == SourceType.Dblp)
         .toRight(name + ": no DBLP_EXTRACT upstream")

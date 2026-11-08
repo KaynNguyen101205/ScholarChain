@@ -1188,7 +1188,7 @@ class ManifestAndValidator(unittest.TestCase):
     def test_dec3_and_the_blocked_rules_are_intact_and_no_route_is_ready(self):
         doc = real_manifest()
         decision = doc["human_decisions"]["DEC-3-ORCID-SAMPLE-ROUTE"]
-        self.assertEqual("PENDING", decision["status"])
+        self.assertEqual("DECIDED_BATCH_SCOPE_ONLY", decision["status"])  # Phase 4K; clears nothing
         self.assertIn("exactly ONE public CSV-search lookup", decision["statement"])
         self.assertIn("HAS RUN once", decision["statement"])
         self.assertNotIn("has NOT run", decision["statement"])

@@ -43,11 +43,12 @@ class RealManifest(unittest.TestCase):
         for source in ("openalex", "crossref", "orcid"):
             self.assertEqual("BLOCKED", readiness[source].state)
 
-    def test_decision_two_is_delegated_and_three_stays_pending(self):
+    def test_decision_two_is_delegated_and_three_is_batch_scoped_only(self):
         decisions = manifest()["human_decisions"]
         self.assertEqual("DECIDED", decisions["DEC-2-DBLP-FULL-DUMP-PLAN"]["status"])
         self.assertEqual("HUMAN_WORK_ORDER", decisions["DEC-2-DBLP-FULL-DUMP-PLAN"]["evidence"]["verification"])
-        self.assertEqual("PENDING", decisions["DEC-3-ORCID-SAMPLE-ROUTE"]["status"])
+        # Phase 4K (4K-C-DSE-1): decided for one bounded batch only; the status clears no readiness blocker.
+        self.assertEqual("DECIDED_BATCH_SCOPE_ONLY", decisions["DEC-3-ORCID-SAMPLE-ROUTE"]["status"])
 
     def test_every_pending_artifact_command_is_marked_not_yet_run(self):
         doc = manifest()

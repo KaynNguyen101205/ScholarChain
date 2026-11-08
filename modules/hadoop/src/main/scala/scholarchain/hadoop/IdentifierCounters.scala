@@ -15,8 +15,14 @@ object IdentifierJobNames {
 
   val All: Vector[String] = Vector(Index, Join)
 
-  /** The `policyVersion` of every J03 and J04 record (10 N8). */
+  /** The `policyVersion` of every J03 and J04 C5 record (10 N8). */
   val PolicyVersion = "exact-identifier-v1"
+
+  /** The `policyVersion` of the Phase 4K ORCID records `orcid-doi-index-v1` (J03) and
+    * `orcid-doi-listing-v1` (J04): the entity-resolution policy that states what they mean,
+    * `modules/entity-resolution/policy/orcid-doi-listing-join-v1.md`.
+    */
+  val ListingPolicyVersion = "orcid-doi-listing-join-v1"
 }
 
 /** The role an upstream run plays in an identifier run. A closed set: one run per role at most. */
@@ -31,6 +37,12 @@ enum UpstreamRole(val wire: String) {
     * source and the outcome rule, under that source's paired policy: J02 `assertions`.
     */
   case SourceNormalize extends UpstreamRole("SOURCE_NORMALIZE")
+
+  /** Phase 4K (record 21 R-2): a committed ORCID source run, read through `openSource` as ORCID and
+    * the outcome rule, under `orcid-works-slice-v1`: J02 `claims` (`orcid-work-claim-v1`). Its
+    * claims become `orcid-doi-index-v1` and `orcid-doi-listing-v1` records only, never C5 records.
+    */
+  case OrcidClaims extends UpstreamRole("ORCID_CLAIMS")
 }
 
 object UpstreamRole {
@@ -51,6 +63,11 @@ enum IntegrityReason(val wire: String) {
 
   /** A contract `create` refused a record, for example a subject kind that does not match. */
   case SchemaFailure extends IntegrityReason("SCHEMA_FAILURE")
+
+  /** Phase 4K: one ORCID claim key `(DOI, holder, putCodeOrdinal)` reached J03, or one listing
+    * reached J04, with more than one line. One J02 run publishes each claim key once.
+    */
+  case OrcidClaimKeyCollision extends IntegrityReason("ORCID_CLAIM_KEY_COLLISION")
 }
 
 object IntegrityReason {
@@ -185,6 +202,49 @@ object IdentifierCounters {
   val OversizeExactConflict: CounterName = identifier("OVERSIZE_EXACT_CONFLICT", "conflicts")
   val SubjectKeys: CounterName = identifier("SUBJECT_KEYS", "keys")
 
+  // Phase 4K, J03 (ORCID_CLAIMS upstream only; JOBS.md "Phase 4K: ORCID claims"). Each is a count
+  // of published J02 claims read, or of index lines written.
+  val InputOrcidClaims: CounterName = identifier("INPUT_ORCID_CLAIMS", "claims")
+  val OrcidClaimsIndexed: CounterName = identifier("ORCID_CLAIMS_INDEXED", "claims")
+  val OrcidClaimsRedactedDoi: CounterName = identifier("ORCID_CLAIMS_REDACTED_DOI", "claims")
+  val OrcidClaimsDoiNone: CounterName = identifier("ORCID_CLAIMS_DOI_NONE", "claims")
+
+  /** The N-R part of ORCID_CLAIMS_DOI_NONE: NONE claims with `nonSelfDoiCount >= 1`. */
+  val OrcidClaimsDoiNoneNonSelf: CounterName =
+    identifier("ORCID_CLAIMS_DOI_NONE_NON_SELF", "claims")
+  val OrcidClaimsDoiMalformed: CounterName = identifier("ORCID_CLAIMS_DOI_MALFORMED", "claims")
+  val OrcidClaimsDoiConflict: CounterName = identifier("ORCID_CLAIMS_DOI_CONFLICT", "claims")
+
+  /** Claims of any status with `nonSelfDoiCount >= 1`. Information only (D-9 rule 2). */
+  val OrcidClaimsWithNonSelfDoi: CounterName =
+    identifier("ORCID_CLAIMS_WITH_NON_SELF_DOI", "claims")
+  val PublishedOrcidIndex: CounterName = identifier("PUBLISHED_ORCID_INDEX", "claims")
+
+  // Phase 4K, J04 (ORCID_CLAIMS upstream only).
+  /** `orcid-doi-index` lines J04 read. Not part of `INPUT`, which stays the observations read. */
+  val OrcidIndexRead: CounterName = identifier("ORCID_INDEX_READ", "claims")
+
+  /** Listings written inside `orcid-doi-listing-v1` records: the sum of their `listingCount`. */
+  val OrcidListingsJoined: CounterName = identifier("ORCID_LISTINGS_JOINED", "claims")
+
+  /** DOI keys with at least one listing: one `orcid-doi-listing-v1` record each. */
+  val OrcidDoiKeys: CounterName = identifier("ORCID_DOI_KEYS", "keys")
+  val OrcidDoiKeysWithDblp: CounterName = identifier("ORCID_DOI_KEYS_WITH_DBLP", "keys")
+  val OrcidDoiKeysWithCrossref: CounterName = identifier("ORCID_DOI_KEYS_WITH_CROSSREF", "keys")
+  val OrcidDoiKeysWithOpenAlex: CounterName = identifier("ORCID_DOI_KEYS_WITH_OPENALEX", "keys")
+
+  /** Listing keys with no observation of any source in the run (J-4, unjoined). */
+  val OrcidOnlyDoiKeys: CounterName = identifier("ORCID_ONLY_DOI_KEYS", "keys")
+
+  /** Listing keys with two or more distinct holders (J-2). */
+  val OrcidDoiKeysMultiHolder: CounterName = identifier("ORCID_DOI_KEYS_MULTI_HOLDER", "keys")
+
+  /** Listings beyond the first of one holder on one key (J-3). */
+  val OrcidRepeatListings: CounterName = identifier("ORCID_REPEAT_LISTINGS", "claims")
+  val OrcidClaimsWithDblpWork: CounterName = identifier("ORCID_CLAIMS_WITH_DBLP_WORK", "claims")
+  val OrcidClaimsOrcidOnly: CounterName = identifier("ORCID_CLAIMS_ORCID_ONLY", "claims")
+  val OversizeOrcidListing: CounterName = identifier("OVERSIZE_ORCID_LISTING", "keys")
+
   /** `CONFLICTS_<KIND>`, one per conflict record of the kind. */
   def conflicts(kind: ExactConflictKind): CounterName =
     identifier("CONFLICTS_" + kind.wire, "conflicts")
@@ -212,7 +272,18 @@ object IdentifierCounters {
       IdentifierNamespace.values
         .filterNot(scholarchain.domain.ExactIdentifierRules.isIndexable)
         .map(notIndexed) ++
-      Vector(RejectTooManyObservations, PublishedObservations, IdenticalRepeat)
+      Vector(RejectTooManyObservations, PublishedObservations, IdenticalRepeat) ++
+      Vector(
+        InputOrcidClaims,
+        OrcidClaimsIndexed,
+        OrcidClaimsRedactedDoi,
+        OrcidClaimsDoiNone,
+        OrcidClaimsDoiNoneNonSelf,
+        OrcidClaimsDoiMalformed,
+        OrcidClaimsDoiConflict,
+        OrcidClaimsWithNonSelfDoi,
+        PublishedOrcidIndex
+      )
 
   /** Every counter J04 may increment. */
   val JoinCatalog: Vector[CounterName] =
@@ -226,7 +297,21 @@ object IdentifierCounters {
         OversizeExactConflict,
         SubjectKeys,
         IdenticalRepeat
-      ) ++ ExactConflictKind.values.map(conflicts)
+      ) ++ ExactConflictKind.values.map(conflicts) ++
+      Vector(
+        OrcidIndexRead,
+        OrcidListingsJoined,
+        OrcidDoiKeys,
+        OrcidDoiKeysWithDblp,
+        OrcidDoiKeysWithCrossref,
+        OrcidDoiKeysWithOpenAlex,
+        OrcidOnlyDoiKeys,
+        OrcidDoiKeysMultiHolder,
+        OrcidRepeatListings,
+        OrcidClaimsWithDblpWork,
+        OrcidClaimsOrcidOnly,
+        OversizeOrcidListing
+      )
 
   val MaxUserCounters: Int = 64
 

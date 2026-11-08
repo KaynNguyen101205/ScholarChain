@@ -1,0 +1,60 @@
+test_an_executed_or_consumed_entry_refuses (test_orcid_anchor_preserved_checks.ExecutedOrConsumedEntry.test_an_executed_or_consumed_entry_refuses) ... ok
+test_the_preserved_check_refuses_on_its_own_with_a_clean_verdict (test_orcid_anchor_preserved_checks.ExecutedOrConsumedEntry.test_the_preserved_check_refuses_on_its_own_with_a_clean_verdict)
+Discriminating: the validator gate is replaced by a clean verdict, so ONLY the preserved manifest check can refuse. ... ok
+test_an_empty_existing_batch_directory_also_refuses (test_orcid_anchor_preserved_checks.ExistingBatchDirectory.test_an_empty_existing_batch_directory_also_refuses) ... FAIL
+test_control_without_the_directory_the_same_workspace_proceeds (test_orcid_anchor_preserved_checks.ExistingBatchDirectory.test_control_without_the_directory_the_same_workspace_proceeds)
+Discriminating control: the identical ISSUED fixture with no batch directory reaches the stub transport. ... ok
+test_main_refuses_when_the_batch_directory_exists_and_overwrites_nothing (test_orcid_anchor_preserved_checks.ExistingBatchDirectory.test_main_refuses_when_the_batch_directory_exists_and_overwrites_nothing) ... FAIL
+test_the_cli_refuses_when_the_batch_directory_exists (test_orcid_anchor_preserved_checks.ExistingBatchDirectory.test_the_cli_refuses_when_the_batch_directory_exists)
+The runpy CLI path with its defaults: repo_root is the validator's REPO_ROOT, rooted at the workspace (never the real tree). ... FAIL
+test_the_second_run_is_refused_and_the_marker_is_unchanged (test_orcid_anchor_preserved_checks.SecondRunAfterAFullRun.test_the_second_run_is_refused_and_the_marker_is_unchanged) ... FAIL
+test_a_stale_order_pin_refuses (test_orcid_anchor_preserved_checks.StaleOrderPin.test_a_stale_order_pin_refuses) ... ok
+test_the_pin_check_refuses_on_its_own_with_a_clean_verdict (test_orcid_anchor_preserved_checks.StaleOrderPin.test_the_pin_check_refuses_on_its_own_with_a_clean_verdict) ... ok
+
+======================================================================
+FAIL: test_an_empty_existing_batch_directory_also_refuses (test_orcid_anchor_preserved_checks.ExistingBatchDirectory.test_an_empty_existing_batch_directory_also_refuses)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_preserved_checks.py", line 176, in test_an_empty_existing_batch_directory_also_refuses
+    self.assert_refused_without_writes(ws, code, err, factory, transport, before, created, CONSUMED_DIR_REASON)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_preserved_checks.py", line 149, in assert_refused_without_writes
+    self.assertTrue(NOTICE in err, "no refusal notice <no values>")
+AssertionError: False is not true : no refusal notice <no values>
+
+======================================================================
+FAIL: test_main_refuses_when_the_batch_directory_exists_and_overwrites_nothing (test_orcid_anchor_preserved_checks.ExistingBatchDirectory.test_main_refuses_when_the_batch_directory_exists_and_overwrites_nothing)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_preserved_checks.py", line 167, in test_main_refuses_when_the_batch_directory_exists_and_overwrites_nothing
+    self.assert_refused_without_writes(ws, code, err, factory, transport, before, created, CONSUMED_DIR_REASON)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_preserved_checks.py", line 149, in assert_refused_without_writes
+    self.assertTrue(NOTICE in err, "no refusal notice <no values>")
+AssertionError: False is not true : no refusal notice <no values>
+
+======================================================================
+FAIL: test_the_cli_refuses_when_the_batch_directory_exists (test_orcid_anchor_preserved_checks.ExistingBatchDirectory.test_the_cli_refuses_when_the_batch_directory_exists)
+The runpy CLI path with its defaults: repo_root is the validator's REPO_ROOT, rooted at the workspace (never the real tree).
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_preserved_checks.py", line 195, in test_the_cli_refuses_when_the_batch_directory_exists
+    self.assert_refused_without_writes(ws, raised.exception.code, err.getvalue(), factory, factory.transport, before, created,
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_preserved_checks.py", line 149, in assert_refused_without_writes
+    self.assertTrue(NOTICE in err, "no refusal notice <no values>")
+AssertionError: False is not true : no refusal notice <no values>
+
+======================================================================
+FAIL: test_the_second_run_is_refused_and_the_marker_is_unchanged (test_orcid_anchor_preserved_checks.SecondRunAfterAFullRun.test_the_second_run_is_refused_and_the_marker_is_unchanged)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_preserved_checks.py", line 294, in test_the_second_run_is_refused_and_the_marker_is_unchanged
+    self.assert_refused_without_writes(ws, code, err, factory, transport, before, created, CONSUMED_DIR_REASON)
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_preserved_checks.py", line 149, in assert_refused_without_writes
+    self.assertTrue(NOTICE in err, "no refusal notice <no values>")
+AssertionError: False is not true : no refusal notice <no values>
+
+----------------------------------------------------------------------
+Ran 9 tests in 29.671s
+
+FAILED (failures=4)
+MUTATION no-cache-gate-lexists: ran 9, failures 4, errors 0
+exit 0

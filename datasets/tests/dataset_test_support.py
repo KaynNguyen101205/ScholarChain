@@ -18,6 +18,7 @@ API_SAMPLES_DIR = "datasets/samples/api-pilot/"
 ORCID_SAMPLES_DIR = "datasets/samples/orcid-csv/"
 RAW_SAMPLES_DIR = "datasets/samples/dblp-raw/"
 CROSSREF_COHORT_SAMPLES_DIR = "datasets/samples/crossref-doi-cohort/"
+ORCID_ANCHOR_SAMPLES_DIR = "datasets/samples/orcid-anchor/"
 SOURCES = ("dblp", "openalex", "crossref", "orcid")
 
 if str(SCRIPTS_DIR) not in sys.path:
@@ -94,6 +95,9 @@ def pre_closure_manifest() -> dict:
     doc["real_samples"] = [item for item in doc["real_samples"] if item.get("sample_kind") != vm.RAW_SAMPLE_KIND]
     # Phase 4G: a Crossref DOI-cohort sample is cut from a crossref-doi-cohort batch (dropped with api_capture_batches above).
     doc["real_samples"] = [item for item in doc["real_samples"] if item.get("sample_kind") != vm.CR_SAMPLE_KIND]
+    # 4K-POST-DSE-8: the ORCID anchor projection fixture is cut from the executed orcid-works-anchor batch (dropped with
+    # api_capture_batches above), so a state without the batch holds no such sample.
+    doc["real_samples"] = [item for item in doc["real_samples"] if item.get("sample_kind") != vm.OP_SAMPLE_KIND]
     return doc
 
 
@@ -239,6 +243,10 @@ def _without_underived_real_subset(real_validate_document):
     Phase 4G adds one more hiding rule of the same form. A document that registers no real sample of kind vm.CR_SAMPLE_KIND sees
     none of the files under datasets/samples/crossref-doi-cohort/ (none exist before the 4G-A capture is finalized). Nothing else is
     hidden, and a document that registers such a sample sees every file there.
+
+    4K-POST-DSE-8 adds one more hiding rule of the same form. A document that registers no real sample of kind vm.OP_SAMPLE_KIND
+    sees none of the files under datasets/samples/orcid-anchor/ (the projection fixture exists only after the executed
+    orcid-works-anchor batch). Nothing else is hidden, and a document that registers such a sample sees every file there.
     """
 
     def wrapper(doc, samples=None, path_exists=None):
@@ -256,6 +264,8 @@ def _without_underived_real_subset(real_validate_document):
             samples = {key: value for key, value in samples.items() if not key.startswith(RAW_SAMPLES_DIR)}
         if vm.CR_SAMPLE_KIND not in kinds:
             samples = {key: value for key, value in samples.items() if not key.startswith(CROSSREF_COHORT_SAMPLES_DIR)}
+        if vm.OP_SAMPLE_KIND not in kinds:
+            samples = {key: value for key, value in samples.items() if not key.startswith(ORCID_ANCHOR_SAMPLES_DIR)}
         return real_validate_document(doc, samples, path_exists)
 
     return wrapper

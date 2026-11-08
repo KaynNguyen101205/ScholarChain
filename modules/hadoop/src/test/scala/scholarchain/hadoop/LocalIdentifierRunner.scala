@@ -13,7 +13,8 @@ import scholarchain.domain.{RunId, RunIdAllocator, SourceType}
   * `--source-run-dir`, `--source-run-id`, `--source-snapshot` for SOURCE_NORMALIZE. At least one
   * upstream is required. The evidence class is not an argument: it comes from the upstream
   * outcomes. `--source-type` (4H) names the SOURCE_NORMALIZE source, `OPENALEX` (the default) or
-  * `CROSSREF`; any other value is refused.
+  * `CROSSREF`; any other value is refused. Since 4K, `--orcid-run-dir`, `--orcid-run-id` and
+  * `--orcid-snapshot` give the ORCID_CLAIMS upstream (record 21 R-2), whose source is always ORCID.
   */
 final case class IdentifierRunnerArguments(
     upstreams: Vector[UpstreamRun],
@@ -95,6 +96,7 @@ object IdentifierRunnerArguments {
     role match {
       case UpstreamRole.DblpExtract     => "dblp"
       case UpstreamRole.SourceNormalize => "source"
+      case UpstreamRole.OrcidClaims     => "orcid"
     }
 
   def parse(arguments: Array[String]): Either[String, IdentifierRunnerArguments] = {
@@ -132,7 +134,8 @@ object IdentifierRunnerArguments {
       _ <- Either.cond(arguments.length % 2 == 0, (), "arguments come in name and value pairs")
       dblp <- upstream(UpstreamRole.DblpExtract)
       source <- upstream(UpstreamRole.SourceNormalize)
-      ups = dblp.toVector ++ source.toVector
+      orcid <- upstream(UpstreamRole.OrcidClaims)
+      ups = dblp.toVector ++ source.toVector ++ orcid.toVector
       _ <- Either.cond(ups.nonEmpty, (), "at least one upstream run is required")
       snapshot <- required("--snapshot")
       _ <- Either.cond(
@@ -238,9 +241,9 @@ object LocalIdentifierChild {
   *
   * `java -cp <path> scholarchain.hadoop.LocalIdentifierRunner --dblp-run-dir <dir> --dblp-run-id
   * <id> --dblp-snapshot <label> --source-run-dir <dir> --source-run-id <id> --source-snapshot
-  * <label> [--source-type OPENALEX|CROSSREF] --snapshot <label> --base-commit <sha>
-  * --tree-statement <text> --run-root <under modules/hadoop/target> --log-dir <under
-  * modules/hadoop/target>`
+  * <label> [--source-type OPENALEX|CROSSREF] [--orcid-run-dir <dir> --orcid-run-id <id>
+  * --orcid-snapshot <label>] --snapshot <label> --base-commit <sha> --tree-statement <text>
+  * --run-root <under modules/hadoop/target> --log-dir <under modules/hadoop/target>`
   *
   * It reuses [[LocalRunSupervisor]] unchanged. Exit codes are the child's, or the harness codes 7
   * (process limit) and 8 (termination unconfirmed), as for [[LocalPipelineRunner]].

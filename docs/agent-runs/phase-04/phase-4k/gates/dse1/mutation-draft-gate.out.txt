@@ -1,0 +1,30 @@
+======================================================================
+FAIL: test_execute_refuses_a_draft_order_even_when_every_other_gate_holds (test_orcid_anchor_batch.CaptureRefusal.test_execute_refuses_a_draft_order_even_when_every_other_gate_holds)
+The DRAFT state alone refuses: the manifest entry and every other gate are satisfied in this temporary copy.
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_batch.py", line 282, in test_execute_refuses_a_draft_order_even_when_every_other_gate_holds
+    self.assertEqual(["order order_status is 'DRAFT', not ISSUED: only the human issues this order (a DRAFT order is never executable)"],
+AssertionError: Lists differ: ["order order_status is 'DRAFT', not ISSUE[68 chars]le)"] != []
+
+First list contains 1 additional elements.
+First extra element 0:
+"order order_status is 'DRAFT', not ISSUED: only the human issues this order (a DRAFT order is never executable)"
+
++ []
+- ["order order_status is 'DRAFT', not ISSUED: only the human issues this order "
+-  '(a DRAFT order is never executable)']
+
+======================================================================
+FAIL: test_execute_refuses_while_the_order_is_draft_and_no_transport_call_happens (test_orcid_anchor_batch.CaptureRefusal.test_execute_refuses_while_the_order_is_draft_and_no_transport_call_happens)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/datasets/tests/test_orcid_anchor_batch.py", line 270, in test_execute_refuses_while_the_order_is_draft_and_no_transport_call_happens
+    self.assertIn("order order_status is 'DRAFT', not ISSUED", err)
+AssertionError: "order order_status is 'DRAFT', not ISSUED" not found in 'REFUSED: the execution is not started. No marker was created, no name was resolved, no socket was opened.\n  - the manifest must record exactly one api_capture_batches entry orcid-works-anchor-2026-11-06-b1 (none exists while the order is DRAFT)\n'
+
+----------------------------------------------------------------------
+Ran 2 tests in 2.083s
+
+FAILED (failures=2)
+MUTATION (DRAFT gate removed): failures 2 errors 0 of 2

@@ -357,9 +357,9 @@ java -cp <that class path> scholarchain.hadoop.LocalPipelineRunner \
 
 `--evidence-class`, `--snapshot`, `--base-commit` and `--tree-statement` have no default. `--run-id`, `--split-bytes`, `--reducers`, `--declarations`, `--process-limit-seconds` and `--kill-grace-seconds` are optional.
 
-## J02 SourceNormalizeJob (Phase 4C, OpenAlex; Phase 4G, Crossref)
+## J02 SourceNormalizeJob (Phase 4C, OpenAlex; Phase 4G, Crossref; Phase 4K, ORCID)
 
-This section was added in Phase 4C. The sections above describe the DBLP chain and are unchanged apart from the 4F changes they record (the J01 types and counters, the evidence classes, F7 and F8). J02 is a separate run with its own driver, `SourcePipeline`. It normalizes provider JSONL to the core records, and it adds the two additive 4C contracts, `source-identifier-assertion-v1` and `source-association-v1`. It reads OpenAlex (ruling B3) and, from Phase 4G, Crossref, under its own rules described in [CROSSREF (Phase 4G, `crossref-slice-v1`)](#crossref-phase-4g-crossref-slice-v1); the rest of this section describes OpenAlex unless it says otherwise. Other sources are refused before any write as `UNSUPPORTED_SOURCE`.
+This section was added in Phase 4C. The sections above describe the DBLP chain and are unchanged apart from the 4F changes they record (the J01 types and counters, the evidence classes, F7 and F8). J02 is a separate run with its own driver, `SourcePipeline`. It normalizes provider JSONL to the core records, and it adds the two additive 4C contracts, `source-identifier-assertion-v1` and `source-association-v1`. It reads OpenAlex (ruling B3) and, from Phase 4G, Crossref, under its own rules described in [CROSSREF (Phase 4G, `crossref-slice-v1`)](#crossref-phase-4g-crossref-slice-v1); from Phase 4K it also reads ORCID works records, under the rules of [ORCID (Phase 4K, `orcid-works-slice-v1`)](#orcid-phase-4k-orcid-works-slice-v1). The rest of this section describes OpenAlex unless it says otherwise. Other sources are refused before any write as `UNSUPPORTED_SOURCE`.
 
 The design is frozen in `docs/agent-runs/phase-04/phase-4c/04-hadoop-design-report.md`, then `05`, then `08-frozen-design.md`, then `11-frozen-design-addendum-1.md`, and the later record wins. Local mode only. Nothing here has run on EMR.
 
@@ -599,7 +599,7 @@ Every unsuccessful path ends in `settle`:
 - If this run did not commit and a final-name completion is present anyway (G6), `settle` reports that completion and sets `sourcePublished` to the gate's answer.
 
 **`openSource(fs, runDir, runId, snapshot, source)`.** It reads only the final completion name, J02's `_SUCCESS`, `job-completion.json`, every listed file, and the output's listing. It refuses unless all of these hold:
-1. the source is OPENALEX or CROSSREF; otherwise `WRONG_SOURCE`, with no read. A CROSSREF run opened as OPENALEX, or the reverse, is `WRONG_SOURCE` by rule 3, after the read;
+1. the source is OPENALEX, CROSSREF or (from Phase 4K) ORCID; otherwise `WRONG_SOURCE`, with no read. A run opened as another of these three sources is `WRONG_SOURCE` by rule 3, after the read;
 2. the completion exists at its final name (`MISSING_RUN_COMPLETION`) and reads strictly (`MALFORMED_RUN_COMPLETION`);
 3. it names this run, snapshot, source and job (`WRONG_RUN_ID`, `WRONG_SNAPSHOT`, `WRONG_SOURCE`, `WRONG_JOB`);
 4. every `openJob` rule holds;
@@ -669,7 +669,7 @@ This subsection was added in Phase 4G. Everything above holds for CROSSREF runs 
 **Evidence.** The only real input is the 28 kept records of `datasets/samples/crossref-doi-cohort/crossref-doi-cohort-2026-11-04-b1.part-01.jsonl`, a small, non-representative DOI cohort, evidence class `REAL_API_SAMPLE`. Rules marked DEFENSIVE below were never observed in it and are tested on synthetic lines only. Nothing here establishes coverage, linkage yield or identity.
 
 **Dispatch.**
-- `checkParameters` accepts OPENALEX and CROSSREF; any other source is REFUSED before any write as `UNSUPPORTED_SOURCE`.
+- `checkParameters` accepts OPENALEX and CROSSREF (and, from Phase 4K, ORCID); any other source is REFUSED before any write as `UNSUPPORTED_SOURCE`.
 - For CROSSREF, the snapshot must be `crossref-doi-cohort-YYYY-MM-DD` (`CrossrefSnapshot.problem`, shape only). A batch ID such as `crossref-doi-cohort-2026-11-04-b1`, or any other label, is REFUSED before any write, with no run directory. The batch ID appears in no J02 record.
 - The job key `scholarchain.source.type` carries the source to every task. The mapper picks `OpenAlexWorkAssembler` or `CrossrefWorkAssembler`; the reducer and the driver pick the matching catalogs. A missing or unknown value fails the task, so the run is FAILED and nothing is published.
 - The run manifest's `policyVersion` is `crossref-slice-v1`.
@@ -731,9 +731,98 @@ This subsection was added in Phase 4G. Everything above holds for CROSSREF runs 
 
 **Running locally.** As above, with `--source CROSSREF --snapshot crossref-doi-cohort-YYYY-MM-DD`.
 
+### ORCID (Phase 4K, `orcid-works-slice-v1`)
+
+This subsection was added in Phase 4K, work order 4K-J02-HE-1, under the human order `docs/agent-runs/phase-04/phase-4k/17-order-j02-and-d1.txt`, Order A. Everything above holds for ORCID runs except what is stated here. The output record is the shared contract `orcid-work-claim-v1` (`modules/core/src/main/scala/scholarchain/domain/OrcidWorkClaims.scala`, owned by domain-engineer); J02 passes what it reads to the contract's classifiers and `OrcidWorkClaim.derive`, and restates none of its rules. The design is `next-slice-4k/01` §3.3-§3.5 as amended by `04` A-5, `06` C-1 and `07` D-1, D-3 and D-4, with the listing policy D-9 (`phase-4i/11`), the documented schema `phase-4i/06` Q5, and the dispositions `phase-4k/08` with the ruling `phase-4k/12`. Local mode only.
+
+**Evidence.** The only real input is the registered projection `datasets/samples/orcid-anchor/orcid-works-anchor-2026-11-06-b1.record-01.projection.json` (`orcid-anchor-projection-v1`: one record, one kept work summary), evidence class `REAL_API_SAMPLE`. Every other rule is tested on SYNTHETIC records only. Nothing here establishes coverage, linkage yield, authorship or identity.
+
+**What a claim is.** One claim says that one work summary appears in the holder's public ORCID works list, with what that summary states about itself. It is a provider-stated listing only (D-9 rule 6), never an identity, authorship, match or corroboration claim.
+
+**Dispatch.**
+- `checkParameters` accepts ORCID. Its snapshot is any safe label; no ORCID label shape is enforced. The specs use `orcid-works-anchor-2026-11-07`, the retrieval date, not the batch ID.
+- The mapper picks `OrcidWorksAssembler`; the reducer and the driver pick the ORCID catalog and invariants. The run manifest's `policyVersion` is `orcid-works-slice-v1`.
+- `openSource` accepts ORCID. An ORCID run bound as `SOURCE_NORMALIZE` is still refused `WRONG_SOURCE`, and the candidate run does not read ORCID runs (`openSourceEvidence` is unchanged). Since work order 4K-J34-HE-1, J03 and J04 read an ORCID run in its own role, `ORCID_CLAIMS`: see "Phase 4K: ORCID claims" in the J03/J04 section.
+
+**Input form, `orcid-works-input-v1`: how a record enters J02.** J02 reads JSON lines through the normal `JsonLinesInputFormat`, so one ORCID works record is one line:
+
+```text
+{"schemaVersion":"orcid-works-input-v1","orcid":"<holder iD>","works":<works body>}
+```
+
+- `orcid` is the holder: the iD the works list was requested for. It comes from the request (for the registered projection, the sidecar's `holder`), never from the body, because the body's iD echo is checked against it.
+- `works` is the `/works` body as a JSON value: the raw ORCID v3.0 works summary or its `orcid-anchor-projection-v1` form, which has the same shape. The same code reads both.
+- `OrcidWorksInput.line(holder, bodyBytes)` builds a line from a body file. It parses the body strictly (UTF-8 with no BOM, JSON with no duplicate key) and renders it compactly: member order, number text and string values are kept, and only insignificant whitespace goes. A body that does not parse cannot be embedded and is a Left, and so is a body or holder holding text that is not well formed (an unpaired surrogate, a JSON escape included), because rendering would replace it. The tracked projection and its sidecar are never modified: the specs build the line in memory and write it under `modules/hadoop/target`.
+
+**Job contract (differences).**
+
+| Field | ORCID value |
+|---|---|
+| Input | One JSONL file of `orcid-works-input-v1` lines, one ORCID works record per line |
+| Mapper | `SourceNormalizeMapper` through `OrcidWorksAssembler`. An accepted line emits `(O\|holder iD, orcid-claim-bundle-v1)`: every claim of the record, in ordinal order, as one value. An empty works list emits a bundle with no claim. A refused line emits only `(R\|offset\|reason, source-reject-v1)`. There are no field tallies, so no `F\|` key |
+| Reducer | `O\|`: one distinct bundle publishes its claims to `claims`; byte-equal repeats count `DUPLICATE`; differing bundles under one holder all go to `conflicts`, count `CONFLICT` and `CONFLICT_BUNDLES`, and nothing of that record is published. `R\|`: to `rejects`. Any other key fails the job. Failure messages never name a record key, because it holds an iD |
+| Outputs | `claims` (orcid-work-claim-v1), `conflicts` (orcid-claim-bundle-v1), `rejects` (source-reject-v1) and `stats` (one `{"kind":"record","key","values","distinct","conflict","claims"}` line per record). No `works`, `mentions`, `assertions`, `associations`, `institutions`, `topics`, `venues` or `field-tallies` |
+| Provenance | Every claim: `sources = [SourceRef(ORCID, snapshot, holder iD)]`, no `sourcesPointer`, producer `SourceNormalizeJob`, the run ID, and `policyVersion` `orcid-works-slice-v1` (the normalizer version) |
+
+**The record-to-claim rule.** A line gives either one claim per work summary or a counted reject; a record is accepted whole or refused whole. The checks run in this order, and the first failure wins:
+
+1. **Line level**, as for every source: `RECORD_TOO_LARGE`, `BLANK_LINE`, `INVALID_ENCODING`, `JSON_TOO_DEEP`, `MALFORMED_JSON` (a duplicate key included) and `NOT_A_JSON_OBJECT`. Then any key or string that is not well formed (an unpaired surrogate) is `INVALID_TEXT`.
+2. **Pre-count bounds**: `works.group`, each group's `work-summary` and each summary's `external-ids.external-id` above `maxArrayMembers` is `TOO_MANY_ARRAY_MEMBERS`.
+3. **The envelope**: `schemaVersion` other than `orcid-works-input-v1` is `MALFORMED_FIELD`. `orcid` absent is `MISSING_ID`; not a string, `MALFORMED_FIELD`; not a bare checksum-valid iD, or the sentinel `0000-0000-0000-0001`, `INVALID_ANCHOR`. `works` absent or not an object is `MALFORMED_FIELD`. Any other envelope member is `MALFORMED_FIELD` with no field path.
+4. **The works body**, in the order of `datasets/scripts/orcid_works_body.classify_body`:
+   - `response-code` or `developer-message` at its top is an error envelope: `MALFORMED_FIELD` at `works`, counted `REFUSED_ERROR_ENVELOPE`;
+   - `path` absent or not a string: `MALFORMED_FIELD` at `works.path`;
+   - `group` present and not an array, null included: `MALFORMED_FIELD` at `works.group`. An absent `group` is an empty list;
+   - **the iD echo**: `path` must equal `/{holder}/works` exactly, or the record is `INVALID_ANCHOR` at `works.path`, counted `REFUSED_ID_MISMATCH`;
+   - **forbidden keys**, the 4I rule of `orcid_works_body.forbidden_keys`: a `/record`-only key at the top (`orcid-identifier`, `preferences`, `history`, `person`, `activities-summary`), a person-section key anywhere, or a credential key anywhere (compared in lower case) is `SCHEMA_FAILURE` at `works`, counted `REFUSED_FORBIDDEN_KEY`. Otherwise a `visibility` anywhere whose value is not exactly the string `public` is `SCHEMA_FAILURE` at `works`, counted `REFUSED_NON_PUBLIC_VISIBILITY`.
+5. **Each work summary**, groups then summaries in document order, at `works.group[g].work-summary[s]`. A group or summary that is not an object, or a `work-summary` that is not an array, is `MALFORMED_FIELD`. Group-level external IDs are never read (D-9 rule 2).
+
+   | Key | Rule |
+   |---|---|
+   | `put-code` | Required (`MISSING_ID`), an integer of ASCII digits (`MALFORMED_FIELD`), and unique in the record (`INVALID_ANCHOR`, DEFENSIVE). Its value is never stored. `putCodeOrdinal` is its 1-based ordinal of first appearance in the line J02 reads, in document order |
+   | `path` | Optional. When present it must be a string (`MALFORMED_FIELD`) equal exactly to `/{holder}/work/{put-code}`, with the put-code text as read. This holds for the raw body and for the projection, which rewrites `put-code` and `path` consistently (`07` D-3). Another iD part is `INVALID_ANCHOR`, counted `REFUSED_ID_MISMATCH`; the holder's prefix with any other put-code part, an empty one included, is `INVALID_ANCHOR` with no `REFUSED_*` cause |
+   | `visibility` | Required and a string (`MALFORMED_FIELD`), passed to `OrcidVisibility.fromProvider`. Only `public` is admitted, and anything else was already refused in step 4 |
+   | `source` | Absent or null: neither party states anything. Otherwise an object (`MALFORMED_FIELD`). `source-client-id` and `assertion-origin-client-id` are stated when present and not null; their values are never read. `source-orcid` and `assertion-origin-orcid` give their `path` when present and not null (`MALFORMED_FIELD` when the branch is not an object or its `path` is not a string). A branch whose `path` is the holder is an iD echo: its `uri` must be exactly `https://orcid.org/{holder}` and its `host` exactly `orcid.org` (`01` §3.5, `07` D-3), or the record is `INVALID_ANCHOR` at that branch, counted `REFUSED_ID_MISMATCH`. Any other `path`, the sentinel included, is not an echo of the holder, and its `uri` and `host` are not read. `OrcidSourceKind.classify` gives `sourceKind`, and `OrcidAssertionOriginKind.classify` gives `assertionOriginKind`, which is IMPLIED when both assertion-origin identifier branches are absent or null (OC-4). A Left (both branches stated, or a path that is not a bare valid iD) is `SCHEMA_FAILURE` at `.source`. Names are never read |
+   | `external-ids.external-id` | Work-summary level only, in document order. Absent or null is no ID. Each entry is an object with a string `external-id-type` (`MALFORMED_FIELD`); `external-id-value` and `external-id-relationship` are strings, or None when absent or null (`MALFORMED_FIELD` otherwise). The entries go to `OrcidWorkClaim.derive` unchanged, so the contract decides the DOI status (only the exact type `doi` with the exact relationship `self` counts, giving NONE, ONE, CONFLICT or MALFORMED), the counts and `externalIdTypes` |
+   | `publication-date.year.value` | Absent or null at any level is no year. A `publication-date` or `year` that is not an object, or a `value` that is not a string, is `MALFORMED_FIELD`. The text goes to `OrcidPublicationYear.fromProvider`, and a Left is `INVALID_YEAR` |
+   | Any other key | Never read: title, URL, type, journal title, display index, dates, names and contributors |
+
+6. **The contract, then the bundle**: `OrcidWorkClaim.derive` per summary, and a Left is `SCHEMA_FAILURE` at that summary's path. Then the bundle is rendered within `maxBundleBytes`, or the record is `BUNDLE_TOO_LARGE`.
+
+A redacted DOI (the reserved prefix `10.0000/scholarchain-redacted-v1.`) is a valid DOI and is kept in `doi`. `joinableDoi` excludes it, and it is counted `REDACTED_DOI`. A malformed-class token stays MALFORMED.
+
+**The empty works list.** A `group` that is absent or `[]` gives an accepted record with 0 claims, counted `EMPTY_WORKS_LIST`. It is recorded as "empty works list, unresolved" (`phase-4k/12`): a genuinely empty public list and a deactivated record cannot be told apart. It is neither an error nor a reject. A non-empty `group` whose groups hold no summary also gives 0 claims, but is not counted `EMPTY_WORKS_LIST`.
+
+**Rejects.** `source-reject-v1` is unchanged, with its 19 reasons. For ORCID, `source` is `ORCID`, and **`excerpt` is always `""`**, because a works body is a person's record. `key` is the envelope's `orcid` only when it is a bare checksum-valid iD other than the sentinel, and null otherwise. `byteLength`, `sha256`, `offset`, `reason` and `fieldPath` still identify the line. The `REFUSED_*` counters separate the ORCID refusal causes that have no reason of their own (an iD mismatch, a forbidden key, a non-public visibility, an error envelope). A refused record emits no claim, and the run continues: for a line, the source-run convention is to refuse the record, not the run.
+
+**Counters (41, at most 64; `OrcidCounters`).** A counter is incremented only by a non-zero amount, so a counter whose total is 0 is absent from the job report. `ScholarChainIngest`: `INPUT` (records read), `ACCEPTED`, `REJECTED` (refused records), `DUPLICATE`, `CONFLICT`, `MISSING_KEY` and `SCHEMA_FAILURE`. `ScholarChainOrcid`:
+- `REJECT_<reason>` for the 19 reasons, and `NO_FINAL_NEWLINE`, in lines (one line is one record);
+- `CLAIMS` (claims of accepted records) and `EMPTY_WORKS_LIST` (records);
+- `DOI_STATUS_NONE`, `DOI_STATUS_ONE`, `DOI_STATUS_CONFLICT`, `DOI_STATUS_MALFORMED` and `REDACTED_DOI` (claims);
+- `REFUSED_ID_MISMATCH`, `REFUSED_FORBIDDEN_KEY`, `REFUSED_NON_PUBLIC_VISIBILITY` and `REFUSED_ERROR_ENVELOPE` (records, at most one per refused record);
+- reducer: `PUBLISHED_RECORDS`, `PUBLISHED_CLAIMS` (the lines of `claims`) and `CONFLICT_BUNDLES`.
+
+**Not acquisition accounting.** These counters say what J02 read and wrote. How many records a capture attempted, stopped or skipped, and why, belongs to the capture's batch record and the dataset manifest. No J02 counter, output or completion states it, and J02's `INPUT` is not a count of retrieved records.
+
+**Driver invariants.** `INPUT = ACCEPTED + REJECTED = plan.recordCount`; `REJECTED = Σ REJECT_*`; `ACCEPTED = PUBLISHED_RECORDS + CONFLICT_BUNDLES + DUPLICATE`; `CLAIMS = Σ DOI_STATUS_*`; `EMPTY_WORKS_LIST ≤ ACCEPTED`; `REDACTED_DOI ≤ DOI_STATUS_ONE`; `PUBLISHED_CLAIMS ≤ CLAIMS`; `Σ REFUSED_* ≤ REJECTED`; and, when `DUPLICATE` and `CONFLICT` are both 0, `PUBLISHED_CLAIMS = CLAIMS`. A failure is FAILED before publication.
+
+**Completion and gate.** As above. The `source-run-completion-v1` names `source` `ORCID`, and its `inputRecords`, `acceptedRecords` and `rejectedRecords` are records. Gate rule 7 counts the `rejects` lines.
+
+**Determinism.** C1 to C3 hold for ORCID runs (`OrcidRunSpec`, and C1 on the registered projection in `OrcidTrackedProjectionSpec`). `putCodeOrdinal` identifies a summary within one J02 input only: a real body and its projection number their summaries differently, so the D-1 comparison does not compare it.
+
+**Specs.** `OrcidFieldRulesSpec` (SYNTHETIC, without Hadoop), `OrcidRunSpec` (SYNTHETIC, through `SourcePipeline.run`) and `OrcidTrackedProjectionSpec` (the registered projection: 1 record read, the number of claims emitted, each decodable, and no expected field value encoded). Failure messages never repeat a holder iD.
+
+**Limitations.**
+- The input form `orcid-works-input-v1` and the bundle form `orcid-claim-bundle-v1` are local to `modules/hadoop`, like `source-bundle-v1`.
+- The JSON key spellings are the documented ones (`phase-4i/06` Q5, `phase-4k/08` D1), observed on one real record only.
+- The forbidden-key sets mirror the capture's classifier, so a change to one needs the same change to the other.
+- Only a branch's `path` decides a kind. Its `uri` and `host` are checked only when the `path` is the holder, against `https://orcid.org/{holder}` and `orcid.org`; for another iD or the sentinel they are not read.
+
+**Running locally.** As above, with `--source ORCID --snapshot <label>` on a file of `orcid-works-input-v1` lines.
+
 ## J03 ExactIdentifierIndexJob and J04 ExactIdentifierJoinJob (Phase 4D)
 
-This section was added in Phase 4D. The sections above are unchanged apart from the 4F changes they record. J03 and J04 make one identifier run, with their own driver, `IdentifierPipeline`, over committed upstream runs: at most one DBLP run (role `DBLP_EXTRACT`) and at most one source run (role `SOURCE_NORMALIZE`), OpenAlex or, since Phase 4H, Crossref. The design is frozen in `docs/agent-runs/phase-04/phase-4d/04-hadoop-design-report.md`, then `05`, `08-frozen-design.md`, `10-frozen-design-addendum-1.md`, `11` (H1) and `16` (K1); the later record wins. The records are the C5 contracts of `modules/core` (`ExactIdentifiers.scala`): `exact-identifier-observation-v1`, `exact-identifier-group-v1` and `exact-identifier-conflict-v1`. Local mode only. Nothing here has run on EMR. Every bound is an unevaluated value for bounded local testing.
+This section was added in Phase 4D. The sections above are unchanged apart from the 4F changes they record. J03 and J04 make one identifier run, with their own driver, `IdentifierPipeline`, over committed upstream runs: at most one DBLP run (role `DBLP_EXTRACT`), at most one source run (role `SOURCE_NORMALIZE`), OpenAlex or, since Phase 4H, Crossref, and since Phase 4K at most one ORCID run (role `ORCID_CLAIMS`, subsection "Phase 4K: ORCID claims"). The design is frozen in `docs/agent-runs/phase-04/phase-4d/04-hadoop-design-report.md`, then `05`, `08-frozen-design.md`, `10-frozen-design-addendum-1.md`, `11` (H1) and `16` (K1); the later record wins. The records are the C5 contracts of `modules/core` (`ExactIdentifiers.scala`): `exact-identifier-observation-v1`, `exact-identifier-group-v1` and `exact-identifier-conflict-v1`. Local mode only. Nothing here has run on EMR. Every bound is an unevaluated value for bounded local testing.
 
 **What the output means.** An observation says that one source record carried one normalized identifier at one path. A group says that two or more distinct subjects carried the same normalized identifier in one namespace. A conflict states a structural inconsistency among observations. **This is identifier agreement only.** A DOI group of a DBLP work and an OpenAlex work does not say they are one work, and an ORCID or OpenAlex-author group stays provider-asserted: a checksum or a shape is lexical. No record here is an identity, a match, a match candidate or a match decision; none names a researcher; no winner is chosen; and no candidate pair is emitted (`EMITTED_PAIR` is always 0).
 
@@ -903,7 +992,7 @@ Parameters are refused before any write: an unsafe label, a missing base commit 
 
 **Names.** `identifier-run-completion.json`, staged as `_identifier-run-completion.json.tmp` and withdrawn to `_identifier-run-completion.json.revoked`; `run-manifest.json` (`identifier-run-manifest-v1`) and `run-outcome.json` (`identifier-run-outcome-v1`, with `identifierPublished`, `identifierRunCompletion`, `evidenceClass` and `failureReason`). The names differ from the DBLP and source ones, so no gate takes another protocol's run.
 
-**`identifier-run-completion-v1`, read strictly.** Exactly `schemaVersion`, `runId`, `snapshot`, `jobs` (exactly J03 then J04, each with `completionSha256`), `upstreams` (one or two, sorted by role, distinct roles, each with exactly `role`, `source`, `runId`, `snapshot`, `runDir`, `runCompletionSha256`, `jobCompletionSha256`, `runOutcomeSha256`, `policyVersion` and `evidenceClass`, a source its role accepts and a policy paired with that source (for DBLP, `dblp-slice-v1` or `dblp-slice-v2`, the label the pre-scan observed; 4H table above), one of its role's identifier evidence classes, and an absolute `runDir`), `inputRecords = acceptedRecords + rejectedRecords`, `observations`, `groups`, `conflicts`, and `emittedPairs = 0`. One invalid member refuses the record. Neither signed nor authenticated.
+**`identifier-run-completion-v1`, read strictly.** Exactly `schemaVersion`, `runId`, `snapshot`, `jobs` (exactly J03 then J04, each with `completionSha256`), `upstreams` (one to three since Phase 4K, sorted by role, distinct roles, each with exactly `role`, `source`, `runId`, `snapshot`, `runDir`, `runCompletionSha256`, `jobCompletionSha256`, `runOutcomeSha256`, `policyVersion` and `evidenceClass`, a source its role accepts and a policy paired with that source (for DBLP, `dblp-slice-v1` or `dblp-slice-v2`, the label the pre-scan observed; 4H table above), one of its role's identifier evidence classes, and an absolute `runDir`), `inputRecords = acceptedRecords + rejectedRecords`, `observations`, `groups`, `conflicts`, and `emittedPairs = 0`. One invalid member refuses the record. Neither signed nor authenticated.
 
 **Finalization.** The accepted protocol, re-implemented on the reused primitives: J04 published, then U3, stage, stop the watchdog and take the final sample (a breach is BOUND_EXCEEDED, `STAGED_NOT_COMMITTED`), render the success outcome until its length is stable and refuse a commit that the outcome bytes would push past `maxWorkDirBytes`, **commit point** (rename of the staged name to the final name), the in-run check, the driver's last sample, and the counted outcome text. Every unsuccessful path ends in `settle`: withdraw this run's commit and report `REVOKED` only when the final name is gone and the in-run check refuses (otherwise `REVOCATION_FAILED`, with `identifierPublished = true`), or, with no commit of this run, report a foreign final completion with the in-run check's answer.
 
@@ -953,6 +1042,78 @@ At least one upstream is required; the three arguments of an upstream come toget
 - **RR17.** The public gate's refusal of a deleted upstream is permanent: an identifier run cannot outlive its upstreams.
 - **RR18.** `MAX_GROUP_VALUES` in J03 is defensive: a second distinct value under one observation ID is a collision first.
 - **Carried.** G1, G2, G11, F5, R1, R3 and RR1 to RR9. F7 and F8 were closed in 4F.
+
+### Phase 4K: ORCID claims
+
+Added in Phase 4K, work order 4K-J34-HE-1, under human order `docs/agent-runs/phase-04/phase-4k/20-order-retention-close-and-j03-j04.txt` item 2 and the orchestrator rulings `docs/agent-runs/phase-04/phase-4k/21-j03-j04-consults-and-rulings.md` (R-1 to R-10, R-1a, R-2a, R-8a). The policy is `modules/entity-resolution/policy/orcid-doi-listing-join-v1.md` (owner entity-resolution-engineer). It states what the records mean; their forms, the counters and the run topology are here. No `modules/core` contract changes. Everything above holds for a run without an ORCID upstream. Its output is checked against pre-4K behaviour by the unchanged frozen oracles `tests/adversarial/hadoop/tools/expected_identifier_demo.py --check` and `tests/adversarial/hadoop/tools/expected_crossref_enrichment.py --check` (test-engineer), and by the unchanged C5 specs `IdentifierIndexJobSpec`, `IdentifierJoinJobSpec`, `IdentifierDeterminismSpec` and `IdentifierRealSampleSpec`. `OrcidIdentifierSeparationSpec` proves a different, narrower fact: under the new code, a run with the ORCID upstream and the same run without it have byte-identical C5 outputs.
+
+**What the output means.** An ORCID claim is a **provider-stated listing**: one work summary appears in one holder's public ORCID works list, with its own DOI. Joining it to a DBLP, Crossref or OpenAlex work by normalized DOI is identifier agreement only. It is never an identity, authorship, match or corroboration statement, and no researcher ID is minted.
+
+**Role and gate (R-2).**
+- The new role `ORCID_CLAIMS` sits beside `DBLP_EXTRACT` and the one `SOURCE_NORMALIZE`. R5 holds: at most one run per role, so an identifier run has at most three upstreams. `acceptedSources(ORCID_CLAIMS)` is {`ORCID`}; ORCID is still refused under `SOURCE_NORMALIZE`.
+- `policiesFor(ORCID_CLAIMS, ORCID)` is {`orcid-works-slice-v1`}. Evidence classes: `REAL_API_SAMPLE` or `SYNTHETIC`.
+- The gate is `openIdentifierUpstream` with the role's branch to `openSourceEvidenceOf(…, ORCID)`: `openSource` as ORCID (strict completion, run ID, snapshot, `source = ORCID`, job, `openJob` hashes, one input, rejects count) and the outcome rule with `source = ORCID`. Every refusal maps as for the other roles: REFUSED `UPSTREAM_REFUSED` with the gate's refusal (`WRONG_SOURCE` for an OpenAlex or Crossref run bound as `ORCID_CLAIMS`, or an ORCID run bound as `SOURCE_NORMALIZE`); a repeated role is `UPSTREAM_SET_INVALID`; a change during the run is FAILED `UPSTREAM_CHANGED`; a later withdrawal makes `openIdentifier` refuse for good.
+- The candidate run's `openUpstream` refuses the role (`WRONG_SOURCE`), and `acceptedPolicies(ORCID_CLAIMS)` is empty.
+- J03 consumes and reads J02 `claims` only. `LocalIdentifierRunner` takes `--orcid-run-dir`, `--orcid-run-id` and `--orcid-snapshot`.
+
+**J03 (`OrcidClaimMapper`, `OrcidClaimObservations.claim`).**
+- Each `claims` line decodes as `orcid-work-claim-v1` (every contract rule re-applied) and passes the shared origin checks (ORCID SourceRef with the bound snapshot, the bound J02 RunId, `orcid-works-slice-v1`) plus producer `SourceNormalizeJob`. A failure is FAILED INTEGRITY: `UPSTREAM_DECODE_FAILED`, `UPSTREAM_SOURCE_MISMATCH` or `UNSUPPORTED_UPSTREAM_POLICY`. It is never an exclusion.
+- A claim with status ONE and a defined `joinableDoi` (a normalized key; otherwise FAILED `SCHEMA_FAILURE`) is **indexed**: key `L␀doi␀<joinableDoi>␀<holder>␀<putCodeOrdinal, 10 digits>`, scope `(doi, value)`, and one `orcid-doi-index-v1` line in the named output `orcid-doi-index`. The holder only orders claims within the DOI scope and is provenance; it is never an index key and never an `orcid` observation (R-4).
+- Every other claim is counted, never indexed and never rejected: NONE, MALFORMED, CONFLICT, and ONE with a redacted DOI.
+- Two lines under one claim key are FAILED `ORCID_CLAIM_KEY_COLLISION`. `L` sorts before `O`, so the C5 `stats` lines are unchanged.
+
+**`orcid-doi-index-v1`** (hadoop-local, `OrcidListingRecords.scala`). Exactly `schemaVersion`, `namespace` (`doi`), `normalizedValue`, `claim` (the `orcid-work-claim-v1` object), `claimLineSha256` (the J02 line), `originRunId`, `originPolicyVersion` and `provenance` (producer `ExactIdentifierIndexJob`, the claim's own ORCID SourceRef, the identifier RunId, policy `orcid-doi-listing-join-v1`). The strict reader re-checks all of it.
+
+**J04.**
+- Only with an ORCID upstream (job key `scholarchain.identifier.orcid.bound`): `ObservationJoinMapper` also emits each `doi` observation under `L` (pass A `0, sourceType, subjectId, observationId`; pass B `0, observationId`), and `OrcidListingJoinMapper` emits each index line (pass A `1, holder, ordinal`; pass B the same, with the line). The C5 families G, K, M and S are unchanged.
+- `ObservationJoinReducer` writes one `orcid-doi-listing-v1` record per DOI key with at least one listing to `orcid-doi-listings`. Listings are attachments, never group members or conflict subjects (J-1). A key with no listing writes nothing.
+- **The attachment (policy §5.1).** Two or more subjects: `exactGroupId` is the key's C5 `eig1` group ID, recomputed from the same observations (`StableIds.exactIdentifierGroupId`). Exactly one subject: `attachmentObservationId` is its least observation ID under UnsignedUtf8. No subject (J-4): neither.
+- **Bounded memory.** Pass A counts. In pass B at most `maxGroupObservations` members are buffered; past it (observations plus listings) the record is oversize, lists no member, keeps every count, and points to J03 by `sourcesPointer` `orcid-doi-index-by-key:<digest>`.
+
+**`orcid-doi-listing-v1`** (hadoop-local). Exactly `schemaVersion`, `namespace`, `normalizedValue`, `listingCount`, `holderCount`, `observationCount`, `subjectCount`, `sources` (per source type: subjects and observations), `exactGroupId`, `attachmentObservationId`, `memberLimit`, `oversize`, `memberDigest`, `observations` (each `observationId`, `sourceType`, `snapshot`, `recordId`, `subjectId`, `originRunId`, `originPolicyVersion`), `listings` (each holder, `putCodeOrdinal`, J02 snapshot and RunId, `orcid-works-slice-v1`, `sourceKind`, `assertionOriginKind`, `year`, `indexLineSha256`) and `provenance` (producer `ExactIdentifierJoinJob`, the identifier RunId, `orcid-doi-listing-join-v1`). Every count, the attachment and the oversize rule are re-checked by the strict reader. These records hold DOIs and holder iDs and stay in run trees under ignored `target/`.
+
+**Counters** (only with an ORCID upstream; `IdentifierCounterBudgetSpec` measured 20 user counters per job, 50 in all, on its ORCID run; catalogs 45 and 29).
+
+| Job | Counter | Unit |
+|---|---|---|
+| J03 | `INPUT_ORCID_CLAIMS` | claims read |
+| J03 | `ORCID_CLAIMS_INDEXED`, `ORCID_CLAIMS_REDACTED_DOI`, `ORCID_CLAIMS_DOI_NONE`, `ORCID_CLAIMS_DOI_MALFORMED`, `ORCID_CLAIMS_DOI_CONFLICT` | claims, by outcome |
+| J03 | `ORCID_CLAIMS_DOI_NONE_NON_SELF` (the N-R part of NONE), `ORCID_CLAIMS_WITH_NON_SELF_DOI` (any status) | claims |
+| J03 | `PUBLISHED_ORCID_INDEX` | index lines |
+| J04 | `ORCID_INDEX_READ`, `ORCID_LISTINGS_JOINED` | claims |
+| J04 | `ORCID_DOI_KEYS`, `ORCID_DOI_KEYS_WITH_DBLP`, `_WITH_CROSSREF`, `_WITH_OPENALEX`, `ORCID_ONLY_DOI_KEYS` (J-4), `ORCID_DOI_KEYS_MULTI_HOLDER` (J-2), `OVERSIZE_ORCID_LISTING` | keys |
+| J04 | `ORCID_REPEAT_LISTINGS` (J-3), `ORCID_CLAIMS_WITH_DBLP_WORK`, `ORCID_CLAIMS_ORCID_ONLY` | claims |
+
+ORCID claims count in J03 `INPUT` and `ACCEPTED` (one each per claim). No other C5 counter, and not J04 `INPUT` or `ACCEPTED`, changes.
+
+**Driver invariants**, before each job is published, a failure FAILED:
+- J03: `INPUT = INPUT_DBLP_WORKS + INPUT_SOURCE_ASSERTIONS + INPUT_ORCID_CLAIMS`; `INPUT_ORCID_CLAIMS` = the sum of the five outcomes = the pre-scanned `claims` lines; `PUBLISHED_ORCID_INDEX = ORCID_CLAIMS_INDEXED`; `ORCID_CLAIMS_DOI_NONE_NON_SELF <= ORCID_CLAIMS_DOI_NONE`.
+- J04: `ORCID_INDEX_READ` = J03 `PUBLISHED_ORCID_INDEX` = `ORCID_LISTINGS_JOINED`; every key count is at most `ORCID_DOI_KEYS`, which is at most `ORCID_LISTINGS_JOINED`; the J03/J04 C5 invariants are unchanged.
+
+**Completion and gates (R-1a).** `identifier-run-completion-v1` keeps its field set and admits one to three upstreams, one per role. Its counts are unchanged in meaning: `inputRecords` and `acceptedRecords` include the claims read, `observations`, `groups` and `conflicts` remain C5 counts. J04's job-completion inputs are J03's `observations` and `orcid-doi-index` files, and the in-run check requires exactly those; the new outputs are bound by their `openJob` hashes.
+
+**Candidate boundary (O-S3).** The candidate run refuses an identifier run with an ORCID upstream before any write: its recorded upstreams are not exactly the DBLP and OpenAlex runs, so it is `UPSTREAM_SET_INCONSISTENT` (`OrcidCandidateBoundarySpec`). No candidate code changed, and J05i never reads the ORCID outputs. **R-7:** `LocalEnrichmentReport` refuses an identifier run that has an ORCID upstream.
+
+**The counting runs (R-2, R-2a).** The real runs are IR-S1-CR-O (DBLP S1 `2026-10-03-raw-s1`, Crossref `crossref-doi-cohort-2026-11-04`, ORCID `orcid-works-anchor-2026-11-07`), IR-S2-CR-O (DBLP S2 `2026-10-03`, Crossref, ORCID) and IR-S2-OA-O (DBLP S2, OpenAlex `api-pilot-2026-11-02`, ORCID), with run labels `<dblp>__<source>__<orcid>`. For an S1 anchor every source counts in IR-S1-CR-O, where OpenAlex is `SOURCE_NOT_IN_RUN`. For an S2 anchor DBLP and Crossref count in IR-S2-CR-O, OpenAlex in IR-S2-OA-O, and the key once in IR-S2-CR-O. Other runs report per run and are never summed.
+
+**Coverage producer (test classpath).** `LocalOrcidCoverageReport` (`OrcidIdentifierTrackedSpec`) writes `coverage.json` with the policy §9.2 rows F-1 to F-26 (metric, unit, numerator, denominator, evidence: a counter with its run-outcome hash, a file with its SHA-256, or a manifest key), the §7 categories, the §9.1 pair states and the §9.3 identities. Its inputs, each read only through a gate or a pin:
+- the three runs and the ORCID J02 run, through `openIdentifier` and `openIdentifierUpstream`;
+- the projection and sidecar, by their pins;
+- the policy, by its pinned SHA-256 (R-1);
+- the anchor set, cohort order, pair set and the manifest entry's `execution.records` and `execution.accounting`, from the tracked tools run in a child `python3 -I -B` whose output stays in memory.
+
+It refuses by rule number only (R-1 to R-8), and it refuses (R-7) if its own text would hold a cohort iD, an anchor DOI or a Crossref subject ID. Nothing under `datasets/cache/` is read.
+
+The classifiers (pair states, year classes, `NEWLY_SUPPLIED`, `ORCID_INTERNAL_DIFFERS`, J-2 to J-4, the §7 categories and the §9.3 identities) are pure functions in `OrcidCoverageClassifiers` (work order 4K-J34-HE-2), which the producer calls on the gated REAL inputs and `LocalOrcidCoverageClassifiersSpec` drives on SYNTHETIC values. F-18 reports state 1 split by outcome, as `PAIR_NOT_RETRIEVED(<outcome>)`; F-10 is unchanged. Every row's `evidence` names an exact counter with its run-outcome hash, a part file with its SHA-256 and its job-completion hash, a tracked file or tool with its SHA-256, or a manifest key (4K-J34-HE-4). Each key in `keys[]` carries `j5`: the 4H J5 conditions (a) to (e) of `dblp-crossref-field-comparison-v1` §4.2 on its value, over IR-S1-CR-O and IR-S2-CR-O, as counts and a `j5Doi` flag, or `NOT_EVALUATED` with a reason when an oversize `doi` group or conflict lists no member (`OrcidCoverageClassifiers.j5`). A key's `reference` is the one ID: `eig1:…` for a group, `dblp:…` or `openalex:…` for a single DBLP or OpenAlex subject, and null otherwise (a single Crossref subject or none) (`OrcidCoverageClassifiers.keyReference`, 4K-J34-HE-3).
+
+**Specs.** `OrcidIdentifierFieldRulesSpec`, `OrcidIdentifierRunSpec`, `OrcidIdentifierSeparationSpec`, `OrcidCandidateBoundarySpec` and `LocalOrcidCoverageClassifiersSpec` are SYNTHETIC; `OrcidIdentifierTrackedSpec` is OBSERVED, on the registered projection and the tracked inputs. Re-targeted in 4K: `IdentifierSourcePairingSpec` (ORCID under `ORCID_CLAIMS`), `IdentifierCounterBudgetSpec` (an ORCID run).
+
+**Residuals.**
+- With an ORCID upstream, every `doi` observation reaches J04 twice more (the `L` family), even for keys with no listing.
+- The holder iD is in the run-tree records (J-6), as it is in J02's `claims`. Only `target/` holds them.
+- The coverage producer's REAL entry point is exercised on the real data only; its classifiers are exercised on SYNTHETIC values.
+- The producer refuses (R-3) a batch whose sidecar has more than one record, so the multi-line rule for §9.1 state 3 (no `stats` line, or `conflict` true) is reachable only through the pure classifier `OrcidCoverageClassifiers.pairState` and its SYNTHETIC cases, not through a REAL batch.
+- The coverage producer depends on `python3` and the tracked dataset tools at run time, and runs them inside the sbt test JVM's process tree (not the dataset suite).
 
 ## J05i, J05s, J05-L0/L1/L2, J06a and J06b: the candidate run (Phase 4E)
 

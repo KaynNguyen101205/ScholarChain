@@ -189,10 +189,11 @@ object LocalSourceChild {
 
 /** A supervised local source run, on the Test class path. Usage:
   *
-  * `java -cp <path> scholarchain.hadoop.LocalSourceRunner --input <file> --source OPENALEX|CROSSREF
-  * --evidence-class REAL_API_SAMPLE|SYNTHETIC --snapshot <label> --base-commit <sha>
-  * --tree-statement <text> --run-root <under modules/hadoop/target> --log-dir <under
-  * modules/hadoop/target>`. A CROSSREF snapshot is a `crossref-doi-cohort-YYYY-MM-DD` label.
+  * `java -cp <path> scholarchain.hadoop.LocalSourceRunner --input <file> --source
+  * OPENALEX|CROSSREF|ORCID --evidence-class REAL_API_SAMPLE|SYNTHETIC --snapshot <label>
+  * --base-commit <sha> --tree-statement <text> --run-root <under modules/hadoop/target> --log-dir
+  * <under modules/hadoop/target>`. A CROSSREF snapshot is a `crossref-doi-cohort-YYYY-MM-DD` label.
+  * An ORCID input is `orcid-works-input-v1` lines, built with `OrcidWorksInput.line`.
   *
   * It reuses [[LocalRunSupervisor]] unchanged. Exit codes are the child's, or the harness codes 7
   * (process limit) and 8 (termination unconfirmed), as for [[LocalPipelineRunner]].

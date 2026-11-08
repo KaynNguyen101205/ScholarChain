@@ -333,10 +333,27 @@ class SourcePublicationAdversarialSpec extends AnyFunSuite {
     assertResult(None)(refusal)
   }
 
-  test("openSource refuses every source but OPENALEX and CROSSREF with no read") {
-    val others =
-      SourceType.values.filterNot(t => t == SourceType.OpenAlex || t == SourceType.Crossref)
-    assertResult(SourceType.values.size - 2)(others.size)
+  // Re-targeted in 4K (4K-J02-TE-2, phase-4k/17 Order A): the gate now reads ORCID, so ORCID joins
+  // the read set beside OPENALEX and CROSSREF. Every other source keeps both assertions below.
+  test("openSource refuses ORCID on an OPENALEX run as WRONG_SOURCE, after the read") {
+    val got = PublicationGate
+      .openSource(localFs, hadoopPath(run.runDir), run.runId, run.snapshot, SourceType.Orcid)
+      .left
+      .toOption
+      .map(_.reason.wire)
+    assertResult(Some("WRONG_SOURCE"))(got)
+    // ORCID is a source the gate reads, so with no directory the refusal is not WRONG_SOURCE.
+    val missing = nowhere(SourceType.Orcid)
+    assert(missing.isDefined, "a missing directory was opened")
+    assert(missing != Some("WRONG_SOURCE"), "ORCID was refused before any read")
+    assertResult(None)(refusal)
+  }
+
+  test("openSource refuses every source but OPENALEX, CROSSREF and ORCID with no read") {
+    val readable = Set[SourceType](SourceType.OpenAlex, SourceType.Crossref, SourceType.Orcid)
+    val others = SourceType.values.filterNot(readable)
+    assertResult(SourceType.values.size - 3)(others.size)
+    assert(others.contains(SourceType.OpenCitations), "OPENCITATIONS must stay refused")
     others.foreach { t =>
       val got = PublicationGate
         .openSource(localFs, hadoopPath(run.runDir), run.runId, run.snapshot, t)

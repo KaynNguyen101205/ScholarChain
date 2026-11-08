@@ -68,15 +68,17 @@ object UpstreamRoles {
     role match {
       case UpstreamRole.DblpExtract     => JobNames.Extract
       case UpstreamRole.SourceNormalize => SourceJobNames.Normalize
+      case UpstreamRole.OrcidClaims     => SourceJobNames.Normalize
     }
 
   /** The outputs J03 consumes (10 L2): J01 `works` (read) and `mentions` (counted), J02
-    * `assertions` (read).
+    * `assertions` (read), and since 4K the ORCID J02 `claims` (read).
     */
   def consumed(role: UpstreamRole): Vector[NamedOutput] =
     role match {
       case UpstreamRole.DblpExtract     => Vector(ExtractOutputs.Works, ExtractOutputs.Mentions)
       case UpstreamRole.SourceNormalize => Vector(SourceOutputs.Assertions)
+      case UpstreamRole.OrcidClaims     => Vector(SourceOutputs.Claims)
     }
 
   /** The outputs whose lines J03's mappers read. */
@@ -84,6 +86,7 @@ object UpstreamRoles {
     role match {
       case UpstreamRole.DblpExtract     => ExtractOutputs.Works
       case UpstreamRole.SourceNormalize => SourceOutputs.Assertions
+      case UpstreamRole.OrcidClaims     => SourceOutputs.Claims
     }
 
   def evidenceClasses(role: UpstreamRole): Set[String] =
@@ -92,7 +95,7 @@ object UpstreamRoles {
       // identifier or candidate inputs in 4F, so they are refused here (phase-4f/39 R-3c).
       case UpstreamRole.DblpExtract =>
         Set(EvidenceClass.RealReserialized.wire, EvidenceClass.Synthetic.wire)
-      case UpstreamRole.SourceNormalize =>
+      case UpstreamRole.SourceNormalize | UpstreamRole.OrcidClaims =>
         Set(SourceEvidenceClass.RealApiSample.wire, SourceEvidenceClass.Synthetic.wire)
     }
 
@@ -109,7 +112,7 @@ object UpstreamRoles {
           EvidenceClass.Synthetic.wire,
           EvidenceClass.RealRawExtract.wire
         )
-      case UpstreamRole.SourceNormalize => evidenceClasses(role)
+      case UpstreamRole.SourceNormalize | UpstreamRole.OrcidClaims => evidenceClasses(role)
     }
 
   /** The J03 job-completion inputs that the consumed outputs of one upstream give: each listed file
@@ -124,10 +127,16 @@ object UpstreamRoles {
       .sortBy(_.path)
   }
 
-  /** The J04 job-completion inputs that J03's published `observations` give. */
+  /** The J04 job-completion inputs that J03's published `observations` give, and since 4K its
+    * `orcid-doi-index` files. A run with no ORCID_CLAIMS upstream publishes no `orcid-doi-index`
+    * file, so its J04 inputs are unchanged.
+    */
   def joinInputs(index: PublishedOutput): Vector[InputDigest] =
     index.completion.files
-      .filter(_.path.startsWith(IdentifierOutputs.Observations.directory + "/"))
+      .filter(f =>
+        f.path.startsWith(IdentifierOutputs.Observations.directory + "/") ||
+          f.path.startsWith(IdentifierOutputs.OrcidDoiIndex.directory + "/")
+      )
       .map(f => InputDigest(IdentifierJobNames.Index + "/" + f.path, f.bytes, f.sha256))
       .sortBy(_.path)
 }
@@ -237,7 +246,8 @@ object IdentifierRunCompletionCodec {
     *   - an object with exactly the fields of [[Fields]], and the schema version;
     *   - `runId` a RunId and `snapshot` a safe label;
     *   - `jobs` exactly J03 then J04, each with a `sha256:` hash;
-    *   - `upstreams` one or two members, sorted by role and with distinct roles, each with exactly
+    *   - `upstreams` one to three members (4K, record 21 R-1a: at most one per role, the role
+    *     ORCID_CLAIMS included), sorted by role and with distinct roles, each with exactly
     *     [[UpstreamFields]], a source its role accepts (`IdentifierObservations.acceptedSources`),
     *     a policy paired with that source (`IdentifierObservations.policiesFor`), and one of its
     *     role's identifier evidence classes (`UpstreamRoles.identifierEvidenceClasses`);

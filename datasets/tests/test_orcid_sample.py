@@ -93,7 +93,7 @@ class TrackedRegistration(unittest.TestCase):
     def test_nothing_is_cleared_and_dec3_stays_honest(self):
         doc = real_manifest()
         decision = doc["human_decisions"]["DEC-3-ORCID-SAMPLE-ROUTE"]
-        self.assertEqual("PENDING", decision["status"])
+        self.assertEqual("DECIDED_BATCH_SCOPE_ONLY", decision["status"])  # Phase 4K; clears nothing
         self.assertEqual("BLOCKED", decision["scoped_choice"]["access_state"])
         self.assertIn("does not confirm ORCID access generally", decision["statement"])
         self.assertEqual({"BLOCKED"}, {item.state for item in validate(doc).readiness.values()})
@@ -328,7 +328,7 @@ class UnregisteredOrcidFileThroughProductionPath(unittest.TestCase):
         self.tmp = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.tmp, True)
         root = Path(self.tmp)
-        for name in ("fixtures", "dblp-real", "api-pilot", "orcid-csv", "dblp-raw", "crossref-doi-cohort"):  # Phase 4G A4 adds the last
+        for name in ("fixtures", "dblp-real", "api-pilot", "orcid-csv", "dblp-raw", "crossref-doi-cohort", "orcid-anchor"):  # 4G A4, 4K-POST-DSE-8
             shutil.copytree(REPO / "datasets" / "samples" / name, root / "datasets" / "samples" / name)
         self.discovered = self.vm.load_sample_tree(root)
 

@@ -1,0 +1,69 @@
+files: record-01.projection.json sha256 5613beff2dc6c2b265f86b87ac9cf1795f73f7bdfd20e084de674ce77074219a bytes 3211; projection.sidecar.json sha256 eea61650ef65df8d3c5d3e57a5dae8ea86578784735051ae9eaad561816fc1d6 bytes 1341
+anchors: 29 distinct normalized DOIs; funnel anchor_works 29, anchor_dois 29
+
+(1) retention rules (order never_tracked), against the private body
+  [INFO] raw body: 21 distinct sensitive strings (titles, names, URLs, client IDs, display indexes); 4 put-codes; 1 distinct iD-shaped strings (0 not the holder); 4 distinct normalizing DOIs (1 anchor, 3 non-anchor)
+  [OK] no title, name, URL, client-ID or display-index value of the body appears (exact value, or substring for >= 8 chars): 0 found
+  [OK] no put-code value appears as an integer in the projection
+  [OK] no put-code value appears in any projection or sidecar string
+  [OK] iD-shaped strings in the projection are the holder and the sentinel only: 1 distinct
+  [OK] iD-shaped strings in the sidecar are the holder and the sentinel only: 2 distinct
+  [OK] no other person's iD from the body appears
+  [OK] no non-anchor DOI of the body appears (raw or normalized)
+  [INFO] every string in the projection, by kind:
+        1  REDACTED token:display-index
+        2  REDACTED token:external-id-value
+        1  REDACTED token:journal-title
+        1  REDACTED token:source-name
+        1  REDACTED token:title
+        4  REDACTED token:url
+        4  anchor DOI (bare)
+        2  external-id-type doi
+        1  external-id-type issn
+        1  holder work-summary path /{holder}/work/{n}
+        1  holder works path
+        1  host orcid.org
+        1  iD echo path (holder)
+        1  iD echo uri (holder)
+        1  relationship part-of
+        2  relationship self
+        1  visibility public
+        1  work type journal-article
+        1  year (4 digits)
+  [OK] every projection string has an admitted kind: 0 OTHER at paths []
+  [INFO] '://' strings: 1; of them iD echo uris (holder or sentinel, 07 D-3) 1; anchor DOI values in URL form 0
+  [OK] no URL other than the K-3c(a) iD echo uri or an anchor DOI value
+  [OK] sidecar keptGroupCount equals the projection's groups: 1
+  [OK] non-anchor groups appear only as the sidecar count (raw groups - kept groups): nonAnchorGroupCount 3 of 4 groups
+  [OK] sidecar privateBodySha256 equals the private body
+  [OK] sidecar retrievalDateUtc is a date only: 2026-11-07
+  [OK] sidecar has no time of day
+  [OK] projection has no time of day
+  [OK] sidecar record holder is the holder (K-3c(a)), never the sentinel
+  [OK] sidecar recordOrdinal 1 and trackedCapExcluded false
+  [OK] sidecar anchorDoiCount 29 and the manifest's anchor-list digest
+  [OK] sidecar pins the order and cohort
+  [INFO] sidecar record: keptGroupCount 1, keptWorkSummaryCount 1, nonAnchorGroupCount 3, droppedUndocumentedKeyCount 0
+  [OK] both files are within the 65,536 B per-file sample limit
+
+(2) orcid-work-claim-v1 conformance (contract rules of OrcidWorkClaims.scala; NOT J02)
+  [OK] claim orcid: the holder is a checksum-valid bare iD and not the sentinel
+  claim group[0].work-summary[0]: {"putCodeOrdinal": 1, "projectedPutCode": 1, "doiStatus": "ONE", "doiKind": "anchor", "selfDoiDistinctCount": 1, "selfDoiMalformedCount": 0, "nonSelfDoiCount": 0, "externalIdTypes": [], "sourceKind": "HOLDER_OWN_ID", "assertionOriginKind": "IMPLIED", "visibility": "public", "year": 2018, "problems": []}
+  [OK] every kept work summary yields an admissible orcid-work-claim-v1 field set: 1 claims
+  [OK] putCodeOrdinal equals the projection's put-code ordinal (1..n, first appearance)
+  [OK] provenance derivable: one ORCID SourceRef whose recordId is the holder (no sourcesPointer)
+
+(3) coverage
+  [OK] anchor DOIs map one-to-one to the 29 anchor DBLP works (29 works, one DOI each, 29 distinct DOIs)
+  retained claims: 1 admitted / 1 kept work summaries of record 01 (unit: work summary)
+  record-01 work summaries in the private body: 4 (unit: work summary; a count only)
+  distinct anchor DOIs matched by the projection keep rule (any external ID, any relationship): 1 / 29 (unit: anchor DOI)
+  distinct anchor DOIs as a claim doi (doiStatus ONE, self only, joinable): 1 / 29 (unit: anchor DOI)
+  distinct DBLP anchor works represented (keep rule): 1 / 29 (unit: DBLP anchor work)
+  distinct DBLP anchor works represented by a joinable claim doi: 1 / 29 (unit: DBLP anchor work)
+  (raw holder iD, anchor DOI) pairs: keep rule 1; joinable claim doi 1
+  record-01 non-anchor group count: 3 (unit: work group; a count only)
+  claim doiStatus counts: {"ONE": 1, "NONE": 0, "CONFLICT": 0, "MALFORMED": 0}
+  claim doi kinds: {"anchor": 1, "redacted": 0, "other": 0, "null": 0}
+
+RESULT: PASS (0 failures)

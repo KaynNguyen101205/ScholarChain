@@ -713,7 +713,8 @@ object PublicationGate {
     * make. It reads only the final `source-run-completion.json` (never the staged or revoked
     * names), J02's `_SUCCESS`, its `job-completion.json`, every listed file and the output's
     * listing, and refuses unless all of these hold:
-    *   1. the requested source is one this slice reads (OPENALEX or CROSSREF);
+    *   1. the requested source is one this slice reads (OPENALEX, CROSSREF or, from Phase 4K,
+    *      ORCID);
     *   1. the completion exists at its final name and reads strictly as source-run-completion-v1;
     *   1. it names this run, snapshot and source, and the job `SourceNormalizeJob`;
     *   1. every rule of [[openJob]] holds for `<runDir>/SourceNormalizeJob/output`;
@@ -729,8 +730,13 @@ object PublicationGate {
       snapshot: String,
       source: SourceType
   ): Gate[PublishedOutput] =
-    if (source != SourceType.OpenAlex && source != SourceType.Crossref)
-      refuse(PublicationRefusal.WrongSource, "only OPENALEX and CROSSREF are read in this slice")
+    if (
+      source != SourceType.OpenAlex && source != SourceType.Crossref && source != SourceType.Orcid
+    )
+      refuse(
+        PublicationRefusal.WrongSource,
+        "only OPENALEX, CROSSREF and ORCID are read in this slice"
+      )
     else
       guarded {
         val fs = PublicationIo.raw(fileSystem)
@@ -923,6 +929,9 @@ object PublicationGate {
     role match {
       case UpstreamRole.DblpExtract => openDblpExtractEvidence(fileSystem, runDir, runId, snapshot)
       case UpstreamRole.SourceNormalize => openSourceEvidence(fileSystem, runDir, runId, snapshot)
+      // Phase 4K: the candidate run never binds this role (record 21 R-2; JOBS.md S3).
+      case UpstreamRole.OrcidClaims =>
+        refuse(PublicationRefusal.WrongSource, "the candidate run does not read ORCID_CLAIMS")
     }
 
   // ---- Phase 4H additions (additive only; the functions above are unchanged) --------------------
@@ -1034,7 +1043,8 @@ object PublicationGate {
     *   - DBLP_EXTRACT: [[openDblpExtractEvidenceAccepting]] with
     *     `UpstreamRoles.identifierEvidenceClasses(DBLP_EXTRACT)`, which adds REAL_RAW_EXTRACT for
     *     identifier runs only (H-2);
-    *   - SOURCE_NORMALIZE: [[openSourceEvidenceOf]] as `source`, OPENALEX or CROSSREF.
+    *   - SOURCE_NORMALIZE: [[openSourceEvidenceOf]] as `source`, OPENALEX or CROSSREF;
+    *   - ORCID_CLAIMS (Phase 4K): [[openSourceEvidenceOf]] as ORCID.
     *
     * [[openUpstream]] is unchanged: the candidate run keeps opening DBLP with the pinned classes
     * and the source run as OPENALEX only.
@@ -1063,6 +1073,9 @@ object PublicationGate {
             UpstreamRoles.identifierEvidenceClasses(role)
           )
         case UpstreamRole.SourceNormalize =>
+          openSourceEvidenceOf(fileSystem, runDir, runId, snapshot, source)
+        // Phase 4K (record 21 R-2): an ORCID run, by the same source rules as ORCID.
+        case UpstreamRole.OrcidClaims =>
           openSourceEvidenceOf(fileSystem, runDir, runId, snapshot, source)
       }
 
@@ -1140,7 +1153,7 @@ object PublicationGate {
       _ <- check(
         join.completion.inputs == UpstreamRoles.joinInputs(index),
         PublicationRefusal.CompletionMismatch,
-        "J04's inputs are not J03's published observations"
+        "J04's inputs are not J03's published observations and ORCID index"
       )
       consumed <- parsed.upstreams.foldLeft[Gate[Vector[InputDigest]]](Right(Vector.empty)) {
         (earlier, u) =>

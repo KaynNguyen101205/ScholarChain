@@ -234,10 +234,15 @@ class SourceLineAdversarialSpec extends AnyFunSuite {
     assertResult(Vector.empty)(unsupported.jobs)
   }
 
-  test("every source but OPENALEX and CROSSREF is REFUSED as UNSUPPORTED_SOURCE, writing nothing") {
-    val others =
-      SourceType.values.filterNot(t => t == SourceType.OpenAlex || t == SourceType.Crossref)
-    assertResult(SourceType.values.size - 2)(others.size)
+  // Re-targeted in 4K (4K-J02-TE-2, phase-4k/17 Order A): ORCID is now read by J02, so it joins
+  // the supported set, as CROSSREF did in 4G-C4. Every other source keeps every assertion below.
+  test(
+    "every source but OPENALEX, CROSSREF and ORCID is REFUSED as UNSUPPORTED_SOURCE, writing nothing"
+  ) {
+    val supported = Set[SourceType](SourceType.OpenAlex, SourceType.Crossref, SourceType.Orcid)
+    val others = SourceType.values.filterNot(supported)
+    assertResult(SourceType.values.size - 3)(others.size)
+    assert(others.contains(SourceType.OpenCitations), "OPENCITATIONS must stay refused")
     others.foreach { t =>
       val (root, input) =
         stage("j02-unsupported-" + t.wire.toLowerCase, utf8(work(7200000104L) + "\n"))
@@ -248,6 +253,22 @@ class SourceLineAdversarialSpec extends AnyFunSuite {
       assertResult(Vector.empty, t.wire)(r.jobs)
       assertResult(false, t.wire)(r.sourcePublished)
     }
+  }
+
+  test("ORCID is dispatched, not refused: an OpenAlex-shaped line is one counted ORCID reject") {
+    val (root, input) = stage("j02-orcid-dispatched", utf8(work(7200000105L) + "\n"))
+    val r = SourcePipeline.run(paramsFor(root, input, source = SourceType.Orcid))
+    assert(r.refusal.isEmpty, "ORCID was refused before the run")
+    assertResult(RunOutcome.Succeeded)(r.outcome)
+    assert(Files.exists(r.runDir), "an ORCID run wrote no run directory")
+    val report = r.jobs.find(_.job == Job)
+    assert(report.isDefined, "ORCID ran no J02 job")
+    val count = (name: CounterName) => report.map(_.counter(name)).getOrElse(0L)
+    assertResult(1L)(count(OrcidCounters.Input))
+    assertResult(0L)(count(OrcidCounters.Accepted))
+    assertResult(1L)(count(OrcidCounters.Rejected))
+    assertResult(0L)(count(OrcidCounters.Claims))
+    assertResult(true)(r.sourcePublished)
   }
 
   test("every split size frames each line exactly once and publishes the same bytes") {

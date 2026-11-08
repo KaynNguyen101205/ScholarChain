@@ -148,9 +148,34 @@ class TrackedManifest(unittest.TestCase):
 
     @unittest.skipUnless(BASELINE.is_file(), "the 4G start baseline is not present")
     def test_the_report_is_byte_equal_to_the_4g_start_baseline(self):
+        """Byte-equal except the ONE DEC-3 blocker line, which Phase 4K changed on purpose (4K-C-DSE-1 item 1).
+
+        DEC-3 moved from PENDING to DECIDED_BATCH_SCOPE_ONLY with a new next_step. That status clears nothing, so the blocker stays,
+        with the same kind and identifier, at the same position; every other line, and the line count, stay byte-equal.
+
+        4K-VAL-DSE-5 adds one section, printed only when an orcid-works-anchor entry exists: its heading, one line per such entry and
+        that entry's blockers, between the source readiness and the STAGE RECORD line. It is removed here, and checked exactly, so
+        the rest of the report is still compared line by line."""
         out = fx._Capture()
         vm.report(vm.validate_text(support.manifest_text()), out)
-        self.assertEqual(BASELINE.read_text(encoding="utf-8"), out.text)
+        baseline = BASELINE.read_text(encoding="utf-8").split("\n")
+        current = out.text.split("\n")
+        heading = "ORCID ANCHOR BATCH EXECUTABILITY (computed, separate from structural validity and source readiness; never authorization):"
+        start = current.index(heading)
+        end = next(index for index in range(start + 1, len(current)) if current[index].startswith("STAGE RECORD: "))
+        section = current[start:end]
+        # 4K-ISSUE-DSE-7: the entry was ISSUED (heading and ONE line, NO_VALIDATOR_BLOCKER). 4K-POST-DSE-8: it is EXECUTED and
+        # CONSUMED, so the section is the heading, the NOT_EXECUTABLE line and its ONE blocker line, CONSUMED.
+        self.assertEqual(3, len(section))
+        self.assertEqual("  orcid-works-anchor-2026-11-06-b1: NOT_EXECUTABLE (1 blockers; batch_state=EXECUTED)", section[1])
+        self.assertTrue(section[2].startswith("    - CONSUMED orcid-works-anchor-2026-11-06-b1: "))
+        current = current[:start] + current[end:]
+        self.assertEqual(len(baseline), len(current))
+        differing = [index for index, (old, new) in enumerate(zip(baseline, current)) if old != new]
+        self.assertEqual(1, len(differing))
+        prefix = "    - PENDING_DECISION DEC-3-ORCID-SAMPLE-ROUTE: Decision status is "
+        self.assertTrue(baseline[differing[0]].startswith(prefix + "PENDING. Next step: "))
+        self.assertTrue(current[differing[0]].startswith(prefix + "DECIDED_BATCH_SCOPE_ONLY. Next step: DEC-3 is decided for ONE bounded"))
 
 
 # ---------------------------------------------------------------------------------------------

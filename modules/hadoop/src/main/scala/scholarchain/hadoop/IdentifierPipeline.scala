@@ -554,6 +554,7 @@ object IdentifierPipeline {
       role match {
         case UpstreamRole.DblpExtract     => SourceType.Dblp
         case UpstreamRole.SourceNormalize => params.sourceType
+        case UpstreamRole.OrcidClaims     => SourceType.Orcid
       }
 
     private def open(fs: FileSystem, u: UpstreamRun): Either[PublicationRefused, UpstreamEvidence] =
@@ -669,7 +670,7 @@ object IdentifierPipeline {
             b.run.role -> (b.run.role match {
               case UpstreamRole.DblpExtract => observed.get
               // The SOURCE_NORMALIZE set of a bound (accepted) source holds exactly one label.
-              case UpstreamRole.SourceNormalize =>
+              case UpstreamRole.SourceNormalize | UpstreamRole.OrcidClaims =>
                 IdentifierObservations.policiesFor(b.run.role, b.source).head
             })
           }.toMap
@@ -864,23 +865,53 @@ object IdentifierPipeline {
           val mapper = s.role match {
             case UpstreamRole.DblpExtract     => classOf[DblpObservationMapper]
             case UpstreamRole.SourceNormalize => classOf[AssertionObservationMapper]
+            case UpstreamRole.OrcidClaims     => classOf[OrcidClaimMapper]
           }
           MultipleInputs.addInputPath(hadoopJob, s.path, classOf[PublishedLinesInputFormat], mapper)
         }
       hadoopJob.setReducerClass(classOf[ObservationIndexReducer])
       LocalJobConfig.addNamedOutputs(hadoopJob, IdentifierOutputs.Index)
+      if (orcidBound) LocalJobConfig.addNamedOutputs(hadoopJob, IdentifierOutputs.OrcidIndex)
       hadoopJob
     }
 
+    /** Phase 4K: whether the run binds an ORCID_CLAIMS upstream. */
+    private def orcidBound: Boolean = upstreams.exists(_.role == UpstreamRole.OrcidClaims)
+
     private def joinJob(index: PublishedOutput): Job = {
       val hadoopJob = newJob(IdentifierJobNames.Join)
-      hadoopJob.setInputFormatClass(classOf[PublishedLinesInputFormat])
-      index
-        .paths(IdentifierOutputs.Observations)
-        .foreach(path => FileInputFormat.addInputPath(hadoopJob, path))
-      hadoopJob.setMapperClass(classOf[ObservationJoinMapper])
+      val listings = if (orcidBound) index.paths(IdentifierOutputs.OrcidDoiIndex) else Vector.empty
+      if (listings.isEmpty) {
+        hadoopJob.setInputFormatClass(classOf[PublishedLinesInputFormat])
+        index
+          .paths(IdentifierOutputs.Observations)
+          .foreach(path => FileInputFormat.addInputPath(hadoopJob, path))
+        hadoopJob.setMapperClass(classOf[ObservationJoinMapper])
+      } else {
+        // Phase 4K: the observations and the ORCID index lines, each through its own mapper.
+        index
+          .paths(IdentifierOutputs.Observations)
+          .foreach(path =>
+            MultipleInputs.addInputPath(
+              hadoopJob,
+              path,
+              classOf[PublishedLinesInputFormat],
+              classOf[ObservationJoinMapper]
+            )
+          )
+        listings.foreach(path =>
+          MultipleInputs.addInputPath(
+            hadoopJob,
+            path,
+            classOf[PublishedLinesInputFormat],
+            classOf[OrcidListingJoinMapper]
+          )
+        )
+      }
+      if (orcidBound) hadoopJob.getConfiguration.setBoolean(IdentifierJobKeys.OrcidBound, true)
       hadoopJob.setReducerClass(classOf[ObservationJoinReducer])
       LocalJobConfig.addNamedOutputs(hadoopJob, IdentifierOutputs.Join)
+      if (orcidBound) LocalJobConfig.addNamedOutputs(hadoopJob, IdentifierOutputs.OrcidJoin)
       hadoopJob
     }
 
@@ -906,9 +937,38 @@ object IdentifierPipeline {
       else if (rejected != c(IdentifierCounters.RejectTooManyObservations))
         Left(fail(s"REJECTED $rejected is not REJECT_TOO_MANY_OBSERVATIONS"))
       else if (
-        input != c(IdentifierCounters.InputDblpWorks) + c(IdentifierCounters.InputSourceAssertions)
+        input != c(IdentifierCounters.InputDblpWorks) + c(
+          IdentifierCounters.InputSourceAssertions
+        ) +
+          c(IdentifierCounters.InputOrcidClaims)
       )
-        Left(fail("INPUT is not INPUT_DBLP_WORKS + INPUT_SOURCE_ASSERTIONS"))
+        Left(fail("INPUT is not INPUT_DBLP_WORKS + INPUT_SOURCE_ASSERTIONS + INPUT_ORCID_CLAIMS"))
+      else if (
+        c(IdentifierCounters.InputOrcidClaims) != c(IdentifierCounters.OrcidClaimsIndexed) +
+          c(IdentifierCounters.OrcidClaimsRedactedDoi) + c(IdentifierCounters.OrcidClaimsDoiNone) +
+          c(IdentifierCounters.OrcidClaimsDoiMalformed) + c(
+            IdentifierCounters.OrcidClaimsDoiConflict
+          )
+      )
+        Left(fail("INPUT_ORCID_CLAIMS is not the sum of the ORCID claim outcomes"))
+      else if (
+        c(IdentifierCounters.InputOrcidClaims) != linesOf(
+          UpstreamRole.OrcidClaims,
+          SourceOutputs.Claims
+        )
+      )
+        Left(fail("INPUT_ORCID_CLAIMS is not the line count of the gated J02 claims"))
+      else if (
+        c(IdentifierCounters.PublishedOrcidIndex) != c(IdentifierCounters.OrcidClaimsIndexed)
+      )
+        Left(fail("PUBLISHED_ORCID_INDEX is not ORCID_CLAIMS_INDEXED"))
+      else if (
+        c(IdentifierCounters.OrcidClaimsDoiNoneNonSelf) > c(
+          IdentifierCounters.OrcidClaimsDoiNone
+        ) ||
+        c(IdentifierCounters.OrcidClaimsWithNonSelfDoi) > c(IdentifierCounters.InputOrcidClaims)
+      )
+        Left(fail("an ORCID non-self DOI count passes its total"))
       else if (
         c(IdentifierCounters.DblpMentionsSeen) != linesOf(
           UpstreamRole.DblpExtract,
@@ -945,6 +1005,24 @@ object IdentifierPipeline {
         Left(fail("GROUPS + SINGLE_SUBJECT_KEYS is not VALUE_KEYS"))
       else if (c(IdentifierCounters.Conflict) != kinds)
         Left(fail("CONFLICT is not the sum of CONFLICTS_<kind>"))
+      else if (
+        c(IdentifierCounters.OrcidIndexRead) != index.counter(
+          IdentifierCounters.PublishedOrcidIndex
+        )
+      )
+        Left(fail("J04 read ORCID index lines that J03 did not publish"))
+      else if (c(IdentifierCounters.OrcidListingsJoined) != c(IdentifierCounters.OrcidIndexRead))
+        Left(fail("ORCID_LISTINGS_JOINED is not ORCID_INDEX_READ"))
+      else if (
+        c(IdentifierCounters.OrcidClaimsWithDblpWork) + c(IdentifierCounters.OrcidClaimsOrcidOnly) >
+          c(IdentifierCounters.OrcidListingsJoined) ||
+          c(IdentifierCounters.OrcidOnlyDoiKeys) > c(IdentifierCounters.OrcidDoiKeys) ||
+          c(IdentifierCounters.OrcidDoiKeysWithDblp) > c(IdentifierCounters.OrcidDoiKeys) ||
+          c(IdentifierCounters.OrcidDoiKeysMultiHolder) > c(IdentifierCounters.OrcidDoiKeys) ||
+          c(IdentifierCounters.OrcidDoiKeys) > c(IdentifierCounters.OrcidListingsJoined) ||
+          c(IdentifierCounters.OrcidRepeatListings) > c(IdentifierCounters.OrcidListingsJoined)
+      )
+        Left(fail("an ORCID listing count passes its total"))
       else if (c(IdentifierCounters.SchemaFailure) != 0L) Left(fail("SCHEMA_FAILURE is not 0"))
       else Right(())
     }

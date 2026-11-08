@@ -1,0 +1,26 @@
+--- project_orcid_anchor.as-run.py	2026-11-07 12:57:44.808815997 -0600
++++ ../../../../scripts/project_orcid_anchor.py	2026-11-07 11:42:45.214754366 -0600
+@@ -125,12 +125,22 @@
+     return problems
+ 
+ 
++# 4K-POST-DSE-8: this tool's own tracked output (the registered orcid-anchor-projection-v1 fixture and its sidecar). It holds only
++# the holder iD, which is a cohort iD and is checked as one, and the sentinel itself, so it is not a source of colliding iDs.
++TRACKED_FIXTURE_DIR = "datasets/samples/orcid-anchor"
++
++
+ def tracked_sample_ids(repo_root: Path) -> frozenset:
+-    """Every iD-shaped string in the tracked files under datasets/samples/ (a superset of the pinned inputs' assertions)."""
++    """Every iD-shaped string in the tracked files under datasets/samples/ (a superset of the pinned inputs' assertions), except
++    this tool's own tracked fixture directory: its sidecar names the sentinel by design, which would otherwise make every later
++    replay refuse (4K-POST-DSE-8)."""
+     found: set = set()
+     shape = re.compile(r"(?<![0-9])[0-9]{4}-[0-9]{4}-[0-9]{4}-[0-9]{3}[0-9Xx](?![0-9A-Za-z])")
+     samples = repo_root / "datasets" / "samples"
++    own = repo_root / TRACKED_FIXTURE_DIR
+     for path in sorted(samples.rglob("*")) if samples.is_dir() else []:
++        if path.is_relative_to(own):
++            continue
+         if path.is_file() and not path.is_symlink():
+             text = path.read_bytes().decode("utf-8", "replace")
+             found.update(match.upper() for match in shape.findall(text))

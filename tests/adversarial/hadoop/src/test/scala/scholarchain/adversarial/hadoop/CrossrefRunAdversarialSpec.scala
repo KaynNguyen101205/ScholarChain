@@ -315,9 +315,26 @@ class CrossrefRunAdversarialSpec extends AnyFunSuite {
     assert(refusalOf(nowhere) != Some("WRONG_SOURCE"), "CROSSREF was refused before any read")
   }
 
+  // Re-targeted in 4K (4K-J02-TE-2, phase-4k/17 Order A): the gate now reads ORCID, so ORCID leaves
+  // the "other" set. A CROSSREF run opened as ORCID is WRONG_SOURCE only after the read (rule 3).
+  test("DEFENSIVE: gate matrix: a CROSSREF run opened as ORCID is WRONG_SOURCE after the read") {
+    assertResult(RunOutcome.Succeeded, run.describe)(run.outcome)
+    assertResult(Some("WRONG_SOURCE"))(refusalOf(openAs(run, SourceType.Orcid)))
+    val nowhere = PublicationGate.openSource(
+      localFs,
+      hadoopPath(run.root.resolve("nowhere")),
+      run.runId,
+      CrSnapshot,
+      SourceType.Orcid
+    )
+    assert(nowhere.isLeft)
+    assert(refusalOf(nowhere) != Some("WRONG_SOURCE"), "ORCID was refused before any read")
+  }
+
   test("DEFENSIVE: gate matrix: every other source is WRONG_SOURCE with no read") {
-    val others =
-      SourceType.values.filterNot(t => t == SourceType.OpenAlex || t == SourceType.Crossref)
+    val readable = Set[SourceType](SourceType.OpenAlex, SourceType.Crossref, SourceType.Orcid)
+    val others = SourceType.values.filterNot(readable)
+    assertResult(SourceType.values.size - 3)(others.size)
     assert(others.contains(SourceType.OpenCitations))
     others.foreach { t =>
       assertResult(Some("WRONG_SOURCE"), t.wire)(refusalOf(openAs(run, t)))
@@ -627,13 +644,32 @@ class CrossrefRunAdversarialSpec extends AnyFunSuite {
     labels.foreach(l => refusedBeforeWrite("j02-crossref-label", l, SourceType.Crossref))
   }
 
-  test("DEFENSIVE: every source but OPENALEX and CROSSREF is REFUSED as UNSUPPORTED_SOURCE") {
-    SourceType.values
-      .filterNot(t => t == SourceType.OpenAlex || t == SourceType.Crossref)
-      .foreach { t =>
-        val r = refusedBeforeWrite("j02-unsupported-" + t.wire.toLowerCase, CrSnapshot, t)
-        assertResult(Some("UNSUPPORTED_SOURCE"), t.wire)(r.refusal.map(_.code))
-      }
+  // Re-targeted in 4K (4K-J02-TE-2, phase-4k/17 Order A): ORCID is now read by J02, so it joins the
+  // supported set. Every other source is still REFUSED before any write, with every assertion of
+  // refusedBeforeWrite.
+  test(
+    "DEFENSIVE: every source but OPENALEX, CROSSREF and ORCID is REFUSED as UNSUPPORTED_SOURCE"
+  ) {
+    val supported = Set[SourceType](SourceType.OpenAlex, SourceType.Crossref, SourceType.Orcid)
+    val others = SourceType.values.filterNot(supported)
+    assertResult(SourceType.values.size - 3)(others.size)
+    assert(others.contains(SourceType.OpenCitations))
+    others.foreach { t =>
+      val r = refusedBeforeWrite("j02-unsupported-" + t.wire.toLowerCase, CrSnapshot, t)
+      assertResult(Some("UNSUPPORTED_SOURCE"), t.wire)(r.refusal.map(_.code))
+    }
+  }
+
+  test("DEFENSIVE: ORCID under the Crossref snapshot label is dispatched, not refused") {
+    val (root, input) = stage("j02-orcid-crossref-label", utf8(cr("10.5555/orcid-dispatch") + "\n"))
+    val r =
+      SourcePipeline.run(paramsFor(root, input, snapshot = CrSnapshot, source = SourceType.Orcid))
+    assert(r.refusal.isEmpty, "ORCID was refused before the run")
+    assertResult(RunOutcome.Succeeded)(r.outcome)
+    val report = r.jobs.find(_.job == Job)
+    assert(report.isDefined, "ORCID ran no J02 job")
+    assertResult(1L)(report.map(_.counter(OrcidCounters.Rejected)).getOrElse(0L))
+    assertResult(0L)(report.map(_.counter(OrcidCounters.Claims)).getOrElse(0L))
   }
 
   // ---- catalogs (16 §5, 23 OQ-C2-1) ---------------------------------------------------------------------

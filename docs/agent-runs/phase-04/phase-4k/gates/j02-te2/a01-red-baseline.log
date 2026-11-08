@@ -1,0 +1,90 @@
+# 2026-11-07T20:12:53Z preflight
+other sbt pids: []
+unittest discover pids: []
+PREFLIGHT OK; command: sbt -batch hadoop/testOnly scholarchain.adversarial.hadoop.SourceLineAdversarialSpec scholarchain.adversarial.hadoop.SourcePublicationAdversarialSpec scholarchain.adversarial.hadoop.CrossrefRunAdversarialSpec
+[info] welcome to sbt 1.13.1 (Ubuntu Java 21.0.12.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] compiling 3 Scala sources to /home/namkhanh/ScholarChain/project/target/scala-2.12/sbt-1.0/classes ...
+[info] done compiling
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] compiling 31 Scala sources to /home/namkhanh/ScholarChain/modules/core/target/scala-3.3.9/classes ...
+[info] done compiling
+[info] compiling 41 Scala sources to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/classes ...
+[info] done compiling
+[info] compiling 175 Scala sources to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/test-classes ...
+[info] done compiling
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+[info] SourcePublicationAdversarialSpec:
+[info] - the baseline run is published and holds one reject
+[info] - incomplete publication: a missing _SUCCESS, a missing or an extra part file are refused
+[info] - a staged-only or a revoked completion is never read: MISSING_RUN_COMPLETION
+[info] - source-run-completion tampered field by field is refused with the right reason
+[info] - RR3, a documented limit: a consistent tamper of inputRecords and acceptedRecords passes
+[info] - job-completion tampered field by field is refused; output bytes stay bound
+[info] - rule 6: a job completion naming two inputs is refused even with a matching completion hash
+[info] - rule 7: rejects lines counted from hashed bytes must equal rejectedRecords
+[info] - open() refuses SourceNormalizeJob with SOURCE_GATE_REQUIRED, even for a published run
+[info] - openSource refuses a wrong source with no read, a wrong run ID and a wrong snapshot
+[info] - openSource refuses CROSSREF on an OPENALEX run as WRONG_SOURCE, after the read
+[info] - openSource refuses every source but OPENALEX and CROSSREF with no read *** FAILED ***
+[info]   Expected Some("WRONG_SOURCE"), but got Some("MISSING_RUN_COMPLETION") ORCID with no directory (SourcePublicationAdversarialSpec.scala:347)
+[info] - cross-protocol: openPairs refuses a source run and openSource refuses a DBLP run
+[info] SourceLineAdversarialSpec:
+[info] - the batch run succeeds and every line has exactly one outcome
+[info] - each line gets the reason of the first failing line-level rule, at its offset
+[info] - an over-length line is framed in full: byteLength and sha256 cover every byte
+[info] - a CR before the LF is in the line's length and hash; reject records name the run
+[info] - a final line without LF is a record and counts NO_FINAL_NEWLINE once
+[info] - the completion's rejectedRecords equals the rejects lines, and INPUT the plan
+[info] - a reject excerpt is bounded by maxRejectExcerptBytes
+[info] - an empty input is REFUSED as EMPTY_INPUT before any job, with no completion
+[info] - a .gz input that yields 0 bytes is REFUSED as EMPTY_INPUT
+[info] - an input of one LF is one empty line, a BLANK_LINE reject; a trailing LF adds none
+[info] - a missing input and an unsupported source are REFUSED, and nothing is written
+[info] - every source but OPENALEX and CROSSREF is REFUSED as UNSUPPORTED_SOURCE, writing nothing *** FAILED ***
+[info]   Expected Refused, but got Succeeded ORCID (SourceLineAdversarialSpec.scala:245)
+[info] - every split size frames each line exactly once and publishes the same bytes
+[info] CrossrefRunAdversarialSpec:
+[info] - DEFENSIVE: a mixed CROSSREF batch succeeds and every line has exactly one outcome
+[info] - DEFENSIVE: each reject has its reason at its offset, the label, the run and the DOI key
+[info] - DEFENSIVE: every Crossref reject has excerpt "" and counts REJECT_EXCERPT_SUPPRESSED
+[info] - DEFENSIVE: the not-requested sentinel is in no byte of the run, rejects included
+[info] - DEFENSIVE: counters are the 42-name catalog only, and a 0 counter is absent (23 OQ-C2-4)
+[info] - DEFENSIVE: field tallies are catalog names with positive counts
+[info] - DEFENSIVE: provenance on every record: DOI, run ID, crossref-slice-v1, label, no batch ID
+[info] - DEFENSIVE: the CROSSREF outputs are the OPENALEX set plus venues; three stay empty
+[info] - DEFENSIVE: gate matrix: a CROSSREF run opens as CROSSREF only
+[info] - DEFENSIVE: gate matrix: an OPENALEX run opened as CROSSREF is WRONG_SOURCE after the read
+[info] - DEFENSIVE: gate matrix: every other source is WRONG_SOURCE with no read *** FAILED ***
+[info]   Expected Some("WRONG_SOURCE"), but got Some("MISSING_RUN_COMPLETION") ORCID (no directory) (CrossrefRunAdversarialSpec.scala:331)
+[info] - DEFENSIVE: a case-only DOI collision publishes nothing of that work and counts CONFLICT
+[info] - DEFENSIVE: byte-equal bundles publish one work and count DUPLICATE once; venues none
+[info] - DEFENSIVE: one venue ID with two distinct lines publishes both and counts VENUE_VARIANT
+[info] - DEFENSIVE: R-C4-3: a collision's venue is published; its pointer reaches only conflicts
+[info] - DEFENSIVE: framing under CROSSREF: each line gets the first failing line-level reason
+[info] - DEFENSIVE: framing under CROSSREF: byteLength and sha256 cover every byte; excerpt is ""
+[info] - DEFENSIVE: every split size frames each Crossref line once and publishes the same bytes
+[info] - DEFENSIVE: CROSSREF over the OpenAlex sample rejects all 5 lines as MISSING_ID, no excerpt
+[info] - DEFENSIVE: OPENALEX over the Crossref sample rejects all 28 lines as MISSING_ID
+[info] - DEFENSIVE: CROSSREF with the batch ID or a malformed label is REFUSED before any write
+[info] - DEFENSIVE: every source but OPENALEX and CROSSREF is REFUSED as UNSUPPORTED_SOURCE *** FAILED ***
+[info]   Expected Refused, but got Succeeded j02-unsupported-orcid: (CrossrefRunAdversarialSpec.scala:610)
+[info] - DEFENSIVE: the counter catalog is exactly the 42 names of 16 §5, in two groups
+[info] - DEFENSIVE: the tally catalog is exactly the 106 names of 16 §5, each at most 64 characters
+[info] - DEFENSIVE: the C2 expected file lists the same 42 counters and 106 tallies
+[info] Run completed in 20 seconds, 223 milliseconds.
+[info] Total number of tests run: 51
+[info] Suites: completed 3, aborted 0
+[info] Tests: succeeded 47, failed 4, canceled 0, ignored 0, pending 0
+[info] *** 4 TESTS FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.adversarial.hadoop.SourceLineAdversarialSpec
+[error] 	scholarchain.adversarial.hadoop.SourcePublicationAdversarialSpec
+[error] 	scholarchain.adversarial.hadoop.CrossrefRunAdversarialSpec
+[error] (hadoop / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 162 s (0:02:42.0), completed Nov 7, 2026, 2:16:05 PM
+# 2026-11-07T20:16:06Z exit=1

@@ -1,0 +1,87 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.20.1)
+[info] loading settings for project scholarchain-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain/)
+[info] compiling 2 Scala sources to /home/namkhanh/ScholarChain/modules/hadoop/target/scala-3.3.9/test-classes ...
+[info] done compiling
+SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+ADVERSARIAL-MEASURE 4K-J02-TE-2 cardinality INPUT=1 ACCEPTED=1 REJECTED=0 CLAIMS=1 PUBLISHED_CLAIMS=1 PUBLISHED_RECORDS=1 EMPTY_WORKS_LIST=0 claims lines=1 conflicts lines=0 rejects lines=0
+ADVERSARIAL-MEASURE 4K-J02-TE-2 wirePrefix MATCH
+ADVERSARIAL-MEASURE 4K-J02-TE-2 linePattern MATCH
+ADVERSARIAL-MEASURE 4K-J02-TE-2 fields schemaVersion=MATCH orcid=MATCH putCodeOrdinal=MATCH doiStatus=MATCH doi=MATCH selfDoiDistinctCount=MATCH selfDoiMalformedCount=MATCH nonSelfDoiCount=MATCH externalIdTypes=MATCH sourceKind=MATCH assertionOriginKind=MATCH visibility=MATCH year=MATCH
+ADVERSARIAL-MEASURE 4K-J02-TE-2 provenance keyOrder=MATCH schemaVersion=MATCH sourcesCount=MATCH sourceRefKeyOrder=MATCH sources[0].sourceType=MATCH sources[0].recordId=MATCH sourcesPointer=MATCH producer=MATCH sources[0].snapshot=MATCH runId=MATCH policyVersion=MATCH modelVersion=MATCH promptVersion=MATCH atLeastOneVersion=MATCH textHash=MATCH
+[info] OrcidFieldRulesSpec:
+[info] - SYNTHETIC: a summary with no DOI gives one claim with status NONE and no DOI
+[info] - SYNTHETIC: one self DOI gives ONE, in its normalized form
+[info] - SYNTHETIC: a self DOI that does not normalize, or has no value, gives MALFORMED
+[info] - SYNTHETIC: two distinct self DOIs give CONFLICT, and no DOI is chosen
+[info] - SYNTHETIC: normalized variants of one DOI are one value and never a CONFLICT
+[info] - SYNTHETIC: a part-of-only DOI is not listed: NONE, counted as non-self
+[info] - SYNTHETIC: group-level external IDs are never read
+[info] - SYNTHETIC: other self types are kept as types only, sorted; part-of types are not
+[info] - SYNTHETIC: an empty works list is accepted with 0 claims and counted, not an error
+[info] - SYNTHETIC: every source kind: CLIENT, HOLDER_OWN_ID, OTHER_ORCID_ID and ABSENT
+[info] - SYNTHETIC: an assertion origin with both branches absent or null is IMPLIED
+[info] - SYNTHETIC: a source stating both branches, or a malformed iD path, refuses the record
+[info] - SYNTHETIC: a non-public visibility refuses the whole record
+[info] - SYNTHETIC: an iD echo that is not the holder refuses the record
+[info] - SYNTHETIC: several summaries get ordinals 1 to n in document order, across groups
+[info] - SYNTHETIC: a repeated put-code, a missing one or a non-integer one refuses the record
+[info] - SYNTHETIC: a redacted DOI is kept in the claim but is never joinable
+[info] - SYNTHETIC: the year comes from publication-date.year.value only
+[info] - SYNTHETIC: a forbidden key anywhere refuses the record
+[info] - SYNTHETIC: an error envelope refuses the record
+[info] - SYNTHETIC: malformed lines and envelopes refuse the record with no claim
+[info] - SYNTHETIC: a reject keeps no excerpt, and its key is the holder only when valid
+[info] - SYNTHETIC: the pre-count bound refuses a record with too many members
+[info] - SYNTHETIC: every claim carries ORCID provenance: the holder, the run and the version
+[info] - SYNTHETIC: the bundle reads back strictly, and a changed bundle does not
+[info] - SYNTHETIC: the input builder compacts a pretty-printed raw body without changing it
+[info] - SYNTHETIC: unread keys of a raw summary change nothing
+[info] - SYNTHETIC: F1: a work-summary path must equal /{holder}/work/{put-code} exactly
+[info] - SYNTHETIC: F1: a stated holder iD branch must carry the holder's uri and host
+[info] - SYNTHETIC: F1: the sentinel and other-iD branches keep their rule; uri and host unread
+[info] - SYNTHETIC: F2: the input builder refuses text that is not well formed
+[info] OrcidClaimExpectationAdversarialSpec:
+[info] - (g) the pin file has its frozen SHA-256 and every file it lists still matches
+[info] - (a) J02 reads exactly 1 record and writes exactly 1 claim line, as frozen
+[info] - (b) the claim line decodes as orcid-work-claim-v1 through OrcidWorkClaim.read
+[info] - (c) the line starts with the frozen wirePrefix, byte for byte
+[info] - (d) the frozen linePattern matches the whole line
+[info] - (e) the key order and all 13 non-provenance fields equal the frozen values
+[info] - the comparators are not vacuous: each mutated copy of the J02 line is a MISMATCH
+[info] - (f) provenance holds the frozen fixed values and the frozen run-specific grammar
+[info] - (f) NOT FROZEN: runId and snapshot are this run's, producer and policy are JOBS.md's
+[info] - the registered inputs are unchanged by the run
+[info] OrcidTrackedProjectionSpec:
+[info] - OBSERVED: the registered projection and sidecar match their pins
+[info] - OBSERVED: J02 reads exactly 1 record from the projection and refuses none
+[info] - OBSERVED: J02 emits exactly the expected number of claims, each orcid-work-claim-v1
+[info] - OBSERVED: the projection's claims are byte-identical across runs with one run ID
+[info] OrcidRunSpec:
+[info] - SYNTHETIC: an ORCID run SUCCEEDS through SourcePipeline and counts every record
+[info] - SYNTHETIC: the claims output holds one decodable orcid-work-claim-v1 line per claim
+[info] - SYNTHETIC: refused records are counted rejects with no excerpt, and gate rule 7 holds
+[info] - SYNTHETIC: the run writes the ORCID outputs, manifest and completion, and no tallies
+[info] - SYNTHETIC: a repeated record is DUPLICATE, and differing records under one holder CONFLICT
+[info] - SYNTHETIC: C1 to C3: same input and run ID give identical bytes, whatever the splits
+[info] - SYNTHETIC: F5: a reducer that drops a claim fails PUBLISHED_CLAIMS = CLAIMS; no publish
+[info] CrossrefDispatchSpec:
+[info] - the job key scholarchain.source.type carries the source to every task
+[info] - DEFENSIVE: a missing or unknown source job key fails the run; nothing is published
+[info] - each source picks its assembler, outputs, catalogs and policy label
+[info] - every source other than OPENALEX, CROSSREF and ORCID is refused before any write
+[info] - T-R6: openSource accepts CROSSREF as CROSSREF and refuses every other pairing
+[info] - T-R7 OBSERVED: CROSSREF over the OpenAlex sample is 5 MISSING_ID rejects
+[info] - T-R7 OBSERVED: OPENALEX over the Crossref part-01 is 28 MISSING_ID rejects
+[info] - T-R8: a batch ID or a malformed CROSSREF label is REFUSED with no run directory
+[info] - DEFENSIVE: collisions, duplicates and venue variants in the CROSSREF reducer
+[info] Run completed in 5 seconds, 566 milliseconds.
+[info] Total number of tests run: 61
+[info] Suites: completed 5, aborted 0
+[info] Tests: succeeded 61, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 15 s, completed Nov 7, 2026, 3:04:30 PM

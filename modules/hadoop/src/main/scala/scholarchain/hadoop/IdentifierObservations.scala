@@ -7,6 +7,8 @@ import scholarchain.domain.{
   ExactIdentifierRules,
   IdHash,
   IdentifierNamespace,
+  OrcidDoiStatus,
+  OrcidWorkClaim,
   Provenance,
   RunId,
   SourceIdentifierAssertion,
@@ -55,6 +57,12 @@ final case class Observed(observations: Vector[ExactIdentifierObservation], tall
 final case class RejectedObservationRecord(reject: IdentifierRejectRecord, tally: CounterTally)
     extends ObservationOutcome
 
+/** Phase 4K: one J02 ORCID claim. `index` is the J03 key and `orcid-doi-index-v1` line of an
+  * index-eligible claim (policy §4.1), or None for a claim that is counted and not indexed (§4.2).
+  */
+final case class ClaimOutcome(index: Option[(String, String)], tally: CounterTally)
+    extends ObservationOutcome
+
 /** An upstream integrity failure: the run FAILS, typed, with nothing published (08 §4). */
 final case class IntegrityFailed(failure: IntegrityFailure) extends ObservationOutcome {
   def tally: CounterTally = CounterTally.empty
@@ -69,6 +77,7 @@ object IdentifierObservations {
   val DblpPolicies: Set[String] = DblpFieldAssembly.AcceptedPolicyVersions
   val OpenAlexPolicy: String = OpenAlexWorkAssembly.PolicyVersion
   val CrossrefPolicy: String = CrossrefWorkAssembly.PolicyVersion
+  val OrcidPolicy: String = OrcidWorksAssembly.PolicyVersion
 
   /** The candidate run's pin (Phase 4E): DBLP policies, or `openalex-slice-v1` for
     * SOURCE_NORMALIZE. Since 4H the identifier run no longer reads it; it uses [[policiesFor]].
@@ -77,6 +86,8 @@ object IdentifierObservations {
     role match {
       case UpstreamRole.DblpExtract     => DblpPolicies
       case UpstreamRole.SourceNormalize => Set(OpenAlexPolicy)
+      // The candidate run never binds this role (record 21 R-2; JOBS.md S3).
+      case UpstreamRole.OrcidClaims => Set.empty
     }
 
   /** The candidate run's pin (Phase 4E): DBLP, or OPENALEX for SOURCE_NORMALIZE. Since 4H the
@@ -86,15 +97,18 @@ object IdentifierObservations {
     role match {
       case UpstreamRole.DblpExtract     => SourceType.Dblp
       case UpstreamRole.SourceNormalize => SourceType.OpenAlex
+      case UpstreamRole.OrcidClaims     => SourceType.Orcid
     }
 
   /** The sources an identifier run accepts for a role (4H): DBLP for DBLP_EXTRACT; OPENALEX or
-    * CROSSREF for SOURCE_NORMALIZE. One run binds one source per role (R5).
+    * CROSSREF for SOURCE_NORMALIZE; and since 4K ORCID for ORCID_CLAIMS only (record 21 R-2), so an
+    * ORCID run bound as SOURCE_NORMALIZE is still refused. One run binds one source per role (R5).
     */
   def acceptedSources(role: UpstreamRole): Set[SourceType] =
     role match {
       case UpstreamRole.DblpExtract     => Set(SourceType.Dblp)
       case UpstreamRole.SourceNormalize => Set(SourceType.OpenAlex, SourceType.Crossref)
+      case UpstreamRole.OrcidClaims     => Set(SourceType.Orcid)
     }
 
   /** The upstream policies an identifier run accepts for a (role, source) pair (4H): each source is
@@ -106,10 +120,11 @@ object IdentifierObservations {
       case (UpstreamRole.DblpExtract, SourceType.Dblp)         => DblpPolicies
       case (UpstreamRole.SourceNormalize, SourceType.OpenAlex) => Set(OpenAlexPolicy)
       case (UpstreamRole.SourceNormalize, SourceType.Crossref) => Set(CrossrefPolicy)
+      case (UpstreamRole.OrcidClaims, SourceType.Orcid)        => Set(OrcidPolicy)
       case _                                                   => Set.empty
     }
 
-  private def failed(reason: IntegrityReason, detail: String): IntegrityFailed =
+  private[hadoop] def failed(reason: IntegrityReason, detail: String): IntegrityFailed =
     IntegrityFailed(IntegrityFailure(reason, detail))
 
   // Validation messages name paths and rules, never the input text.
@@ -141,7 +156,7 @@ object IdentifierObservations {
     * run, then its policy. The source is the one the run bound for the role (`context.sourceType`,
     * which must be one the role accepts), and the policy must be the label paired with it.
     */
-  private def checkOrigin(
+  private[hadoop] def checkOrigin(
       what: String,
       provenance: Provenance,
       context: UpstreamContext
@@ -371,6 +386,97 @@ object IdentifierObservations {
     }
 }
 
+/** Phase 4K: J03's rule for one J02 ORCID claim (policy `orcid-doi-listing-join-v1` §4). */
+object OrcidClaimObservations {
+
+  private def failed(reason: IntegrityReason, detail: String): IntegrityFailed =
+    IdentifierObservations.failed(reason, detail)
+
+  private def first(errors: Vector[scholarchain.domain.ValidationError]): String =
+    errors.headOption.map(e => e.path + " " + e.message).getOrElse("no detail")
+
+  /** One J02 `claims` line (`orcid-work-claim-v1`) under (ORCID, `orcid-works-slice-v1`). Decoding
+    * re-applies every contract rule (E-1, E-3). The origin checks are the shared ones plus the
+    * producer (E-2). An undecodable or foreign claim FAILS the run; it is never an exclusion. A
+    * claim is indexed only when its status is ONE and its `joinableDoi` is defined (E-4, E-5), and
+    * that DOI must be a normalized key (E-6). Every other claim is counted by its status (§4.2). No
+    * `orcid` observation is ever made (§4.3). Messages name rules only, never the holder or the
+    * DOI.
+    */
+  def claim(line: String, context: UpstreamContext): ObservationOutcome =
+    OrcidWorkClaim.read(line) match {
+      case Left(errors) =>
+        failed(
+          IntegrityReason.UpstreamDecodeFailed,
+          "a gated J02 claims line did not decode as orcid-work-claim-v1: " + first(errors)
+        )
+      case Right(c) =>
+        IdentifierObservations
+          .checkOrigin("J02 claim", c.provenance, context)
+          .orElse(
+            if (c.provenance.producer != SourceJobNames.Normalize)
+              Some(
+                failed(
+                  IntegrityReason.UpstreamSourceMismatch,
+                  "a J02 claim was not produced by " + SourceJobNames.Normalize
+                )
+              )
+            else None
+          )
+          .getOrElse(observeClaim(line, c, context))
+    }
+
+  private def observeClaim(
+      line: String,
+      c: OrcidWorkClaim,
+      context: UpstreamContext
+  ): ObservationOutcome = {
+    var tally = CounterTally.empty
+      .add(IdentifierCounters.Input)
+      .add(IdentifierCounters.Accepted)
+      .add(IdentifierCounters.InputOrcidClaims)
+    if (c.nonSelfDoiCount >= 1) tally = tally.add(IdentifierCounters.OrcidClaimsWithNonSelfDoi)
+    c.doiStatus match {
+      case OrcidDoiStatus.NoDoi =>
+        tally = tally.add(IdentifierCounters.OrcidClaimsDoiNone)
+        if (c.nonSelfDoiCount >= 1) tally = tally.add(IdentifierCounters.OrcidClaimsDoiNoneNonSelf)
+        ClaimOutcome(None, tally)
+      case OrcidDoiStatus.Malformed =>
+        ClaimOutcome(None, tally.add(IdentifierCounters.OrcidClaimsDoiMalformed))
+      case OrcidDoiStatus.Conflict =>
+        ClaimOutcome(None, tally.add(IdentifierCounters.OrcidClaimsDoiConflict))
+      case _ =>
+        c.joinableDoi match {
+          case None => ClaimOutcome(None, tally.add(IdentifierCounters.OrcidClaimsRedactedDoi))
+          case Some(doi)
+              if ExactIdentifierRules.keyProblem(IdentifierNamespace.Doi, doi).isDefined =>
+            failed(IntegrityReason.SchemaFailure, "a J02 claim's DOI is not a normalized key")
+          case Some(doi) =>
+            OrcidDoiIndexRecord.provenanceFor(c, context.identifierRunId) match {
+              case Left(problem) =>
+                failed(IntegrityReason.SchemaFailure, "an index provenance: " + problem)
+              case Right(provenance) =>
+                val record =
+                  OrcidDoiIndexRecord(doi, c, OrcidListingKeys.lineSha256(line), provenance)
+                val mapKey = IdentifierKeys.key(
+                  IdentifierKeys.Listing,
+                  Vector(
+                    IdentifierNamespace.Doi.wire,
+                    doi,
+                    c.orcid,
+                    OrcidListingKeys.ordinal(c.putCodeOrdinal)
+                  )
+                )
+                ClaimOutcome(
+                  Some(mapKey -> OrcidDoiIndexRecord.write(record)),
+                  tally.add(IdentifierCounters.OrcidClaimsIndexed)
+                )
+            }
+        }
+    }
+  }
+}
+
 /** The Hadoop map keys of J03 and J04 (08 §3 L4). Fields are separated by U+0000, which no token
   * contains and which is the smallest byte, so a key parses unambiguously and sorts as the tuple of
   * its fields under UnsignedUtf8. A key is a family letter, then its scope fields, then the fields
@@ -386,6 +492,13 @@ object IdentifierObservations {
   * | `K`    | namespace, value, sourceType, snapshot             | pass, ordering (J04) |
   * | `M`    | namespace, value, sourceType, snapshot, recordId   | pass, ordering (J04) |
   * | `S`    | namespace, sourceType, snapshot, recordId, subject | pass, ordering (J04) |
+  * | `L`    | `doi`, value                                       | see below (4K)       |
+  *
+  * Phase 4K: `L` carries ORCID listings. In J03 a key is `L, doi, value, holder, ordinal`, with the
+  * `orcid-doi-index-v1` line. In J04, only with an ORCID_CLAIMS upstream, pass `A` orders a key's
+  * observations by `0, sourceType, subjectId, observationId` and its listings by `1, holder,
+  * ordinal`, with empty values; pass `B` carries observation lines under `0, observationId` and
+  * index lines under `1, holder, ordinal`.
   *
   * In J04 each observation is emitted twice per family: pass `A`, ordered by the entity the scope
   * counts (so the count streams in constant memory), with an empty value; then pass `B`, ordered by
@@ -402,6 +515,7 @@ object IdentifierKeys {
   val Records = 'K'
   val RecordSubjects = 'M'
   val SubjectValues = 'S'
+  val Listing = 'L'
 
   val CountPass = "A"
   val MemberPass = "B"
@@ -416,6 +530,7 @@ object IdentifierKeys {
       case Records        => 4
       case RecordSubjects => 5
       case SubjectValues  => 5
+      case Listing        => 2
       case other          => throw new IllegalStateException("an identifier key family " + other)
     }
 

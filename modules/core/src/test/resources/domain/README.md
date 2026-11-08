@@ -229,3 +229,17 @@ not in this directory: the repository sample
 `datasets/samples/crossref-doi-cohort/crossref-doi-cohort-2026-11-04-b1.part-01.jsonl`, found from
 the repository root and checked against its SHA-256 before any assertion. It asserts properties
 only, in both variants. Exact values of that sample are checked in contractTests against `core`.
+
+## Phase 4K-B ORCID work claims (added; the files above are unchanged)
+
+Also synthetic. No real ORCID payload exists in Git and none was used. The holder iDs are the
+documented example `0000-0002-1825-0097` above and the fictional, checksum-valid
+`0000-0000-0000-0028`. The DOIs use the `10.5555` test prefix. The snapshot label is invented.
+
+- `orcid-work-claim.synthetic.golden.json` (doiStatus ONE, sourceKind CLIENT, assertionOriginKind
+  IMPLIED, year 2024) and `orcid-work-claim-conflict.synthetic.golden.json` (doiStatus CONFLICT,
+  doi null, sourceKind OTHER_ORCID_ID, year null): the exact codec text of `orcid-work-claim-v1`.
+
+They were written by hand from the rules in `OrcidWorkClaims.scala`; the record has no hashed ID,
+so there is no generator. A claim is a provider-stated listing only: not an identity, authorship or
+match claim.

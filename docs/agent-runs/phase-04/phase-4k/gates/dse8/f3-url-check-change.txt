@@ -1,0 +1,14 @@
+4K-POST-DSE-8 F3: the step-1 URL check, red run vs green run (verify_step1.py).
+
+Red run (logs step1-verify.red1.out.txt / .err.txt / .exit.txt, exit 1, 1 mismatch "requests.jsonl holds no URL"):
+  OLD condition:  check("requests.jsonl holds no URL", "http" not in line_text.lower())
+  Why it failed:  every requests.jsonl outcome line carries the KEY name "httpStatus", so the substring "http" is always present.
+                  It was a false positive of the harness's own extra check (not a work-order check), not a URL in the file.
+
+Green run (logs step1-verify.out.txt / .err.txt / .exit.txt, exit 0, 0 mismatches):
+  NEW condition:  check("requests.jsonl holds no URL", "://" not in line_text)
+  Added INFO:     print("requests.jsonl 'http' substrings are key names only:",
+                        line_text.lower().count('http') == line_text.count('httpStatus'))
+                  -> printed True: every "http" occurrence is the key name httpStatus.
+
+Nothing else in verify_step1.py changed between the two runs; the private files read were the same four, by explicit path.
