@@ -157,7 +157,7 @@ class IdentifierLabelPrescanSpec extends AnyFunSuite {
     val r = run("lp-v1-run", dir)
     assertResult(RunOutcome.Succeeded, r.detail)(r.outcome)
     val c = openIdentifier(r).fold(e => throw new AssertionError(e.toString), _.completion)
-    assertResult(Vector("dblp-slice-v1", "openalex-slice-v1"))(c.upstreams.map(_.policyVersion))
+    assertResult(Vector("dblp-slice-v1", "openalex-slice-v2"))(c.upstreams.map(_.policyVersion))
     assert(
       readText(manifest(r)).contains("\"policyVersion\":\"dblp-slice-v1\""),
       readText(manifest(r))
@@ -171,7 +171,7 @@ class IdentifierLabelPrescanSpec extends AnyFunSuite {
     val r = run("lp-v2-run", dblp.runDir)
     assertResult(RunOutcome.Succeeded, r.detail)(r.outcome)
     val c = openIdentifier(r).fold(e => throw new AssertionError(e.toString), _.completion)
-    assertResult(Vector("dblp-slice-v2", "openalex-slice-v1"))(c.upstreams.map(_.policyVersion))
+    assertResult(Vector("dblp-slice-v2", "openalex-slice-v2"))(c.upstreams.map(_.policyVersion))
     assert(
       observations(r)
         .filter(_.source.sourceType == SourceType.Dblp)
@@ -243,11 +243,11 @@ class IdentifierLabelPrescanSpec extends AnyFunSuite {
     assertResult(Some(IdentifierPipeline.Refusal.UpstreamSetInvalid), r.detail)(r.refusal)
   }
 
-  test("an OpenAlex-only identifier run stays legal, with the constant openalex-slice-v1") {
+  test("an OpenAlex-only identifier run stays legal, with the observed openalex-slice-v2") {
     val r = runIdentifier("lp-openalex-only", Vector(upstream(source)))
     assertResult(RunOutcome.Succeeded, r.detail)(r.outcome)
     val c = openIdentifier(r).fold(e => throw new AssertionError(e.toString), _.completion)
-    assertResult(Vector("openalex-slice-v1"))(c.upstreams.map(_.policyVersion))
+    assertResult(Vector("openalex-slice-v2"))(c.upstreams.map(_.policyVersion))
   }
 
   test("the identifier completion accepts either DBLP label, and no other") {

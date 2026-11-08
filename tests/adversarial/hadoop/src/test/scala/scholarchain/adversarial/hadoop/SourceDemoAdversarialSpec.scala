@@ -10,18 +10,31 @@ import AdversarialHadoopSupport._
 import SourceAdversarialSupport._
 
 // The demonstration input, the real OpenAlex API sample, run through LocalSourceRunner in a fresh
-// directory and compared with expected/openalex-demo.expected.json. That file is written by
+// directory and compared with an expected file written by
 // tests/adversarial/hadoop/tools/expected_openalex_demo.py (python3 -I -B, standard library only),
 // a second implementation of 08 and 11 that runs no Hadoop. Owner of any failure: hadoop-engineer,
 // unless the expected file's listed interpretation is shown wrong.
-class SourceDemoAdversarialSpec extends AnyFunSuite {
+//
+// 4C-TE-2: both OpenAlex labels are demonstrated on the same sample.
+//   - SourceDemoAdversarialSpec: the default run, no --openalex-policy, which must be
+//     openalex-slice-v2, against openalex-demo-v2.expected.json (v1 plus the venue, derived by the
+//     oracle from JOBS.md and the core contract only).
+//   - SourceDemoV1AdversarialSpec: --openalex-policy openalex-slice-v1 against
+//     openalex-demo.expected.json, byte-identical to the 4C file: no venue anywhere.
+abstract class SourceDemoChecks(
+    expectedName: String,
+    label: String,
+    policyArgument: Option[String]
+) extends AnyFunSuite {
 
   private lazy val expected: ujson.Value = {
     val path = repositoryRoot.resolve(
-      "tests/adversarial/hadoop/src/test/resources/expected/openalex-demo.expected.json"
+      "tests/adversarial/hadoop/src/test/resources/expected/" + expectedName
     )
     ujson.read(Files.readAllBytes(path))
   }
+
+  private val v2 = label == OpenAlexV2
 
   private lazy val sample = repositoryRoot.resolve(expected("input")("path").str)
 
@@ -54,7 +67,7 @@ class SourceDemoAdversarialSpec extends AnyFunSuite {
       root.resolve("logs").toString,
       "--run-id",
       runId.value
-    )
+    ) ++ policyArgument.toVector.flatMap(p => Vector("--openalex-policy", p))
     val arguments = SourceRunnerArguments.parse(args) match {
       case Right(a) => a
       case Left(m)  => throw new AssertionError(m)
@@ -125,7 +138,8 @@ class SourceDemoAdversarialSpec extends AnyFunSuite {
 
   test("every output has the expected line count") {
     val counts = expected("lineCounts").obj
-    val got = SourceOutputs.All.map(o => o.directory -> out(o).size.toLong).toMap
+    val outputs = SourceOutputs.All ++ (if (v2) Vector(SourceOutputs.Venues) else Vector.empty)
+    val got = outputs.map(o => o.directory -> out(o).size.toLong).toMap
     counts.foreach { case (name, n) => assertResult(n.num.toLong, name)(got(name)) }
     assertResult(counts.keySet.toSet)(got.keySet)
   }
@@ -209,7 +223,8 @@ class SourceDemoAdversarialSpec extends AnyFunSuite {
       assertResult(e("doi").strOpt)(w.doi)
       assertResult(e("recordType").strOpt)(w.recordType)
       assertResult(Some(e("year").num.toInt))(w.year)
-      assertResult(None)(w.venueId)
+      // 4C-TE-2: v1 expectations have no venueId (None); v2 name the venue's ID.
+      assertResult(e.obj.get("venueId").flatMap(_.strOpt))(w.venueId.map(_.value))
       assertResult(None)(w.arxivId)
       assertResult(Vector.empty)(w.sourceUrls)
       assertResult(e("authors").num.toInt)(w.authors.size)
@@ -266,6 +281,95 @@ class SourceDemoAdversarialSpec extends AnyFunSuite {
     assertResult(Some(0L))(num(c, "rejectedRecords"))
   }
 
+  test("the run, its manifest and every published record carry the run's one label") {
+    val manifest = ujson.read(fileText(demo.runDir.resolve(DblpPipeline.RunManifestFile)))
+    assertResult(label)(manifest("policyVersion").str)
+    val provenances =
+      out(SourceOutputs.Works).map(l => WorkRecord.read(l).toOption.get.provenance) ++
+        out(SourceOutputs.Mentions).map(l => AuthorMention.read(l).toOption.get.provenance) ++
+        out(SourceOutputs.Assertions).map(l =>
+          SourceIdentifierAssertion.read(l).toOption.get.provenance
+        ) ++
+        out(SourceOutputs.Associations).map(l =>
+          SourceAssociation.read(l).toOption.get.provenance
+        ) ++
+        out(SourceOutputs.Venues).map(l => Venue.read(l).toOption.get.provenance)
+    assert(provenances.nonEmpty)
+    assertResult(Set(Some(label)))(provenances.map(_.policyVersion).toSet)
+  }
+
+  test("venues: exactly the expected records under v2, and none under v1") {
+    val got = out(SourceOutputs.Venues).map(l =>
+      Venue.read(l) match {
+        case Right(v) => v
+        case Left(e)  => fail("a venue does not read: " + e)
+      }
+    )
+    if (!v2) {
+      assertResult(Vector.empty)(got)
+      assert(expected.obj.get("venues").isEmpty)
+    } else {
+      val want = expected("venues").arr.map { v =>
+        (
+          v("venueId").str,
+          v("name").str,
+          v("normalizedName").str,
+          v("venueType").strOpt,
+          v("externalIds").arr.map(x => x("namespace").str -> x("value").str).toVector
+        )
+      }.toSet
+      val have = got.map(v =>
+        (
+          v.venueId.value,
+          v.name,
+          v.normalizedName,
+          v.venueType,
+          v.externalIds.map(x => x.namespace -> x.value)
+        )
+      )
+      assertResult(have.size, "no repeated venue line")(have.toSet.size)
+      assertResult(Set.empty, "missing")(want -- have.toSet)
+      assertResult(Set.empty, "unexpected")(have.toSet -- want)
+      got.foreach { v =>
+        assertResult(Vector.empty)(v.provenance.sources)
+        assertResult(Some("works-by-venueId:" + v.venueId.value))(v.provenance.sourcesPointer)
+        assertResult("SourceNormalizeJob")(v.provenance.producer)
+      }
+      // Every work's venueId resolves to a published venue.
+      val ids = got.map(_.venueId.value).toSet
+      val works = out(SourceOutputs.Works).map(l => WorkRecord.read(l).toOption.get)
+      assertResult(Vector.empty)(works.flatMap(_.venueId).map(_.value).filterNot(ids))
+    }
+  }
+
+  test("the v2 driver invariant holds on the reported counters, and v1 reports no venue counter") {
+    def c(group: String, name: String) = counters.getOrElse((group, name), 0L)
+    val venueCounters =
+      Vector("VENUE_POPULATED", "VENUE_ABSENT", "PUBLISHED_VENUES", "VENUE_VARIANT")
+    if (v2) {
+      assertResult(c("ScholarChainIngest", "ACCEPTED"))(
+        c("ScholarChainOpenAlex", "VENUE_POPULATED") + c("ScholarChainOpenAlex", "VENUE_ABSENT")
+      )
+      assert(c("ScholarChainOpenAlex", "VENUE_POPULATED") > 0)
+    } else
+      assertResult(Vector.empty)(
+        venueCounters.filter(n => counters.contains(("ScholarChainOpenAlex", n)))
+      )
+  }
+}
+
+class SourceDemoAdversarialSpec
+    extends SourceDemoChecks("openalex-demo-v2.expected.json", OpenAlexV2, None) {
+
+  test("the v2 expectation names its label, and the default run is that label") {
+    // A run with no --openalex-policy is the production default; the expectation file says v2.
+    // The manifest check in the shared tests ties the run to OpenAlexV2.
+    val path = repositoryRoot.resolve(
+      "tests/adversarial/hadoop/src/test/resources/expected/openalex-demo-v2.expected.json"
+    )
+    assertResult(OpenAlexV2)(ujson.read(Files.readAllBytes(path))("policyVersion").str)
+  }
+
   test("the synthetic OpenAlex fixture is rejected line by line as INVALID_ANCHOR at id") {
     val bytes = Files.readAllBytes(
       repositoryRoot.resolve("datasets/samples/fixtures/openalex-works.synthetic.jsonl")
@@ -285,3 +389,6 @@ class SourceDemoAdversarialSpec extends AnyFunSuite {
     assertResult(4L)(run.counter(SourceCounters.reject(SourceRejectReason.InvalidAnchor)))
   }
 }
+
+class SourceDemoV1AdversarialSpec
+    extends SourceDemoChecks("openalex-demo.expected.json", OpenAlexV1, Some(OpenAlexV1))

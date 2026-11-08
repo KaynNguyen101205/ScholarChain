@@ -56,6 +56,20 @@ object SourceJobKeys {
     */
   val SourceTypeKey: String = Prefix + "type"
 
+  /** The OpenAlex policy label of the run (`openalex-slice-v1` or `openalex-slice-v2`). Set only
+    * for an OPENALEX run.
+    */
+  val OpenAlexPolicyKey: String = Prefix + "openalex.policy"
+
+  /** The OpenAlex label a task applies. A missing key, or a value J02 does not produce, is a defect
+    * that fails the task.
+    */
+  def openAlexPolicy(conf: Configuration): String = {
+    val label = required(conf, OpenAlexPolicyKey)
+    if (OpenAlexWorkAssembly.PolicyVersions.contains(label)) label
+    else throw new IllegalStateException("job setting " + OpenAlexPolicyKey + " is unknown")
+  }
+
   private def required(conf: Configuration, key: String): String =
     Option(conf.get(key)).getOrElse(throw new IllegalStateException("missing job setting " + key))
 
@@ -119,7 +133,9 @@ object SourceDispatch {
 
   def isSupported(source: SourceType): Boolean = source != null && Supported.contains(source)
 
-  /** The policy label of a supported source, for the run manifest and every record. */
+  /** The default policy label of a supported source. An OPENALEX run may select the older
+    * `openalex-slice-v1` (run parameter `openAlexPolicy`); see [[SourceRunParams.policyVersion]].
+    */
   def policyVersion(source: SourceType): String =
     source match {
       case SourceType.Crossref => CrossrefWorkAssembly.PolicyVersion
@@ -150,10 +166,12 @@ object SourceOutputs {
   val Stats: NamedOutput = NamedOutput("stats")
   val FieldTallies: NamedOutput = NamedOutput("field-tallies")
 
-  /** CROSSREF only (F-4, H-G4): venue-v1 records named by `container-title`. */
+  /** CROSSREF (F-4, H-G4): venue-v1 records named by `container-title`; and OPENALEX under
+    * `openalex-slice-v2`: venue-v1 records named by `primary_location.source.display_name`.
+    */
   val Venues: NamedOutput = NamedOutput("venues")
 
-  /** The OPENALEX named outputs. Unchanged. */
+  /** The OPENALEX named outputs under `openalex-slice-v1`. Unchanged. */
   val All: Vector[NamedOutput] = Vector(
     Works,
     Mentions,
@@ -177,10 +195,14 @@ object SourceOutputs {
     */
   val OrcidAll: Vector[NamedOutput] = Vector(Claims, Conflicts, Rejects, Stats)
 
-  /** The named outputs of one supported source. */
-  def of(source: SourceType): Vector[NamedOutput] =
+  /** The OPENALEX named outputs under `openalex-slice-v2`: the v1 set plus `venues`. */
+  val OpenAlexV2All: Vector[NamedOutput] = All :+ Venues
+
+  /** The named outputs of one supported source, under its policy label. */
+  def of(source: SourceType, policy: String): Vector[NamedOutput] =
     if (source == SourceType.Crossref) CrossrefAll
     else if (source == SourceType.Orcid) OrcidAll
+    else if (OpenAlexWorkAssembly.mapsVenue(policy)) OpenAlexV2All
     else All
 
   def rejectKey(reject: SourceRejectRecord): String =
@@ -235,7 +257,8 @@ final class SourceGroupValues(maxDistinct: Int, maxBytes: Long) {
 
 /** J02 mapper. Input: `(offset, FramedLine)`. Output, as `(Text, Text)`:
   *   - an accepted OPENALEX line: `(W|workId, source-bundle-v1)`, and each distinct
-  *     `(I|institutionId, institution-v1)` and `(T|topicId, topic-v1)`;
+  *     `(I|institutionId, institution-v1)` and `(T|topicId, topic-v1)`; under `openalex-slice-v2`
+  *     also `(V|venueId, venue-v1)` when it has a venue;
   *   - an accepted CROSSREF line: `(W|workId, source-bundle-v1)`, and `(V|venueId, venue-v1)` when
   *     it has a venue;
   *   - a rejected line: `(R|offset|reason, source-reject-v1)`;
@@ -271,7 +294,7 @@ class SourceNormalizeMapper extends Mapper[LongWritable, FramedLine, Text, Text]
       case Right(value) =>
         if (source == SourceType.Crossref) crossref = new CrossrefWorkAssembler(value)
         else if (source == SourceType.Orcid) orcid = new OrcidWorksAssembler(value)
-        else assembler = new OpenAlexWorkAssembler(value)
+        else assembler = new OpenAlexWorkAssembler(value, SourceJobKeys.openAlexPolicy(conf))
       case Left(message) => throw new IllegalStateException(message)
     }
   }
@@ -288,10 +311,11 @@ class SourceNormalizeMapper extends Mapper[LongWritable, FramedLine, Text, Text]
     else {
       val outcome = assembler.assemble(line, tallies)
       outcome match {
-        case AcceptedWork(workKey, bundle, institutions, topics, _) =>
+        case AcceptedWork(workKey, bundle, institutions, topics, _, venue) =>
           emit(workKey, bundle, context)
           institutions.foreach { case (k, v) => emit(k, v, context) }
           topics.foreach { case (k, v) => emit(k, v, context) }
+          venue.foreach { case (k, v) => emit(k, v, context) }
         case RejectedLine(reject, _) =>
           emit(SourceOutputs.rejectKey(reject), SourceRejectRecord.write(reject), context)
       }
@@ -335,6 +359,9 @@ class SourceNormalizeMapper extends Mapper[LongWritable, FramedLine, Text, Text]
   *     DUPLICATE. Differing bundles all go to `conflicts`, nothing of them is published, and the
   *     group counts CONFLICT. No winner is chosen.
   *   - `I|` and `T|`: each distinct record is published. More than one counts a VARIANT.
+  *   - `V|` (OPENALEX under `openalex-slice-v2` only): each distinct venue record is published to
+  *     `venues`, counting PUBLISHED_VENUES, and more than one counts VENUE_VARIANT. No record is
+  *     chosen. One `stats` line `{"kind":"venue","key","values","distinct"}` per group.
   *   - `R|`: every value goes to `rejects`.
   *   - `F|`: summed while streaming, in constant memory, and written to `field-tallies`.
   *
@@ -650,6 +677,16 @@ class SourceNormalizeReducer extends Reducer[Text, Text, NullWritable, Text] {
           SourceOutputs.Topics,
           SourceCounters.PublishedTopics,
           SourceCounters.TopicVariant,
+          context
+        )
+      else if (text.startsWith("V|"))
+        entity(
+          "venue",
+          text,
+          group,
+          SourceOutputs.Venues,
+          SourceCounters.PublishedVenues,
+          SourceCounters.VenueVariant,
           context
         )
       else if (text.startsWith("R|")) rejects(group)

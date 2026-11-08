@@ -280,8 +280,11 @@ class PipelineBoundsSpec extends AnyFunSuite {
     def counters: Map[String, Map[String, Long]] = Map.empty
   }
 
+  // F5: the sub-second deadlines below bound submission and waiting on a faked job. Planning a
+  // real split runs first and may take longer on a cold JVM, so the job deadline restarts after
+  // planning (a test-only seam); planning itself stays bounded by the full deadline.
   private def withControl(control: JobControl): PipelineSeams =
-    PipelineSeams.production.copy(control = (_: Job) => control)
+    PipelineSeams.production.copy(control = (_: Job) => control, deadlineAfterPlanning = true)
 
   test("TIMED_OUT_KILL_UNCONFIRMED: no acknowledgement within killGrace") {
     val control = new FakeControl

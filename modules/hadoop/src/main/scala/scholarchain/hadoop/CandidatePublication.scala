@@ -178,8 +178,9 @@ object CandidateUpstreams {
     */
   def acceptedPolicies(role: CandidateRole): Set[String] =
     role match {
-      case CandidateRole.DblpExtract     => DblpFieldAssembly.AcceptedPolicyVersions
-      case CandidateRole.SourceNormalize => Set(OpenAlexWorkAssembly.PolicyVersion)
+      case CandidateRole.DblpExtract => DblpFieldAssembly.AcceptedPolicyVersions
+      // openalex-slice-v1 only (4C-HE-1); widening it needs an entity-resolution-engineer review.
+      case CandidateRole.SourceNormalize => Set(OpenAlexWorkAssembly.CandidatePolicyVersion)
       case CandidateRole.Identifier      => Set(IdentifierJobNames.PolicyVersion)
     }
 

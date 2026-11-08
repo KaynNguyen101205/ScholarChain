@@ -33,9 +33,9 @@ object IdentifierJobKeys {
   def runIdKey(role: UpstreamRole): String = Prefix + role.wire + ".run.id"
   def snapshotKey(role: UpstreamRole): String = Prefix + role.wire + ".snapshot"
 
-  /** The upstream policy label of the run, run-scoped: the label the DBLP pre-scan observed, or the
-    * label paired with the bound SOURCE_NORMALIZE source (`openalex-slice-v1` or
-    * `crossref-slice-v1`).
+  /** The upstream policy label of the run, run-scoped: the label the DBLP pre-scan observed, or,
+    * for SOURCE_NORMALIZE, the bound source's label: the OPENALEX run's recorded
+    * `openalex-slice-v1` or `openalex-slice-v2`, or `crossref-slice-v1`.
     */
   def policyKey(role: UpstreamRole): String = Prefix + role.wire + ".policy"
 
@@ -202,7 +202,7 @@ class DblpObservationMapper extends ObservationMapper(UpstreamRole.DblpExtract) 
 }
 
 /** J03 mapper for J02 `assertions` lines, under the bound source and its paired policy: (OPENALEX,
-  * `openalex-slice-v1`) or (CROSSREF, `crossref-slice-v1`).
+  * the observed `openalex-slice-v1` or `openalex-slice-v2`) or (CROSSREF, `crossref-slice-v1`).
   */
 class AssertionObservationMapper extends ObservationMapper(UpstreamRole.SourceNormalize) {
   protected def observe(line: String, context: UpstreamContext): ObservationOutcome =

@@ -1,0 +1,31 @@
+Human order for Phase 4K, received 2026-11-08 UTC. Recorded verbatim as pasted by the human. It covers:
+- acceptance of 4K;
+- ratification of R-1 to R-10 and OJ-1 to OJ-9;
+- the whitespace exception;
+- staging and one local commit.
+
+The order was carried out as commit b0b05c77b9fe483aa518c2c7000783260a370f1f (parent 27ec5676). This file was written after that commit, so it is not part of it.
+
+I accept Phase 4K within the reviewed scope of record 24. I ratify R-1 through R-10, including R-1a, R-2a, R-2b, R-5a and R-8a, and OJ-1 through OJ-9 as recorded in §4. I confirm the reported pushes of 4G through 4J.
+
+I approve the 1,067-path allowlist and all 17 new exclusions. I approve exactly 950 whitespace findings in the 38 evidence files listed in whitespace-findings.txt: 949 trailing-whitespace findings and one new blank line at EOF at dse5/4i-entry.pre.txt:70. Preserve those evidence bytes.
+
+I authorize staging now and one local commit once the staged checks below match.
+
+1. Verify main at 27ec5676484d3271131636e5fd6297ff1f773872 with an empty index. Verify the final r12 pins and the approved package:
+
+   proposal-package.sha256  202623955cf63248eb79a082d97dcca6e2ce6094dcca47d02860e0dffb429615
+   allowlist.txt            61c36e2b0ffdb44d7eea02516ea40a08a88346f26c52b97f062d44b09c49018b
+   inventory.sha256         69e877351ae85a0a3f6c0183a331489114a49cc5abdadf754ef8ea8aeca2229d
+   commit-message.txt       2c48cc07cb16c2f2074292451bdca88a14ad762c1af8200068317e9d714b0070
+   Record 24                561424b2fd19d2b8a823a991493ce3839a4c4cd70dc8743c713e4e7abbd1f42f
+
+   Reuse r12 if its covered inputs match. Reconcile all 1,728 status entries against the allowlist and the 661 exclusions.
+
+2. Stage the literal allowlist only. Verify 36 modified, 1,031 added, zero deleted, and all 1,067 staged blobs using the 1,065 inventory entries and the separately pinned files. Close the reviewer's screening note by checking the staged content for the holder iD in both hyphenated and compact form, including URI occurrences. Use the authorized fixture as the reference. Report only counts and paths, keeping the identifier out of console output and new logs. Stop if a match falls outside the approved fixture set.
+
+3. Run git diff --cached --check with normal settings. Compare findings by path, line and type against whitespace-findings.txt. If they match exactly, report the actual nonzero exit as a failed check under the approved exception and proceed. Stop on any other mismatch.
+
+4. Make one normal local commit with hooks enabled using the exact approved commit-message.txt. Verify its sole parent, path set, all committed hashes, byte-identical message, empty index and the 661 local exclusions. Report the full commit hash.
+
+Leave remaining copies in place through commit verification. In the handoff, use the existing inventory to distinguish known holder-iD copies, size-only exclusions and locations whose contents are unverified. Keep any further deletion scoped to a separate decision. Stop before push.

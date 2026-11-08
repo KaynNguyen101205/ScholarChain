@@ -42,7 +42,8 @@ object SourceTestSupport {
       reducers: Int = 2,
       evidence: SourceEvidenceClass = SourceEvidenceClass.Synthetic,
       label: String = snapshot,
-      source: SourceType = SourceType.OpenAlex
+      source: SourceType = SourceType.OpenAlex,
+      openAlexPolicy: String = SourceRunParams.UnsetOpenAlexPolicy
   ): SourceRunParams =
     SourceRunParams(
       input,
@@ -55,7 +56,8 @@ object SourceTestSupport {
       PipelineTestSupport.treeStatement,
       splitBytes,
       reducers,
-      bounds
+      bounds,
+      openAlexPolicy
     )
 
   /** Runs one input through the real job, under a fresh root. */
@@ -67,11 +69,15 @@ object SourceTestSupport {
       name: String = "input.jsonl",
       splitBytes: Long = 1L << 30,
       reducers: Int = 2,
-      run: RunId = new RunIdAllocator().allocate()
+      run: RunId = new RunIdAllocator().allocate(),
+      openAlexPolicy: String = SourceRunParams.UnsetOpenAlexPolicy
   ): SourceRunResult = {
     val root = PipelineTestSupport.freshRoot(label)
     val input = PipelineTestSupport.writeInput(root, name, bytes)
-    SourcePipeline.run(params(root, input, bounds, run, splitBytes, reducers), seams)
+    SourcePipeline.run(
+      params(root, input, bounds, run, splitBytes, reducers, openAlexPolicy = openAlexPolicy),
+      seams
+    )
   }
 
   def outputDir(result: SourceRunResult): Path =
@@ -95,8 +101,13 @@ object SourceTestSupport {
       .sortBy(_._1)
   }
 
+  /** Every OPENALEX named output, `venues` included (empty under `openalex-slice-v1`). */
   def multisets(result: SourceRunResult): Map[String, Vector[String]] =
-    SourceOutputs.All.map(o => o.directory -> lines(result, o.directory).sorted).toMap
+    SourceOutputs.OpenAlexV2All.map { o =>
+      o.directory -> (if (Files.isDirectory(outputDir(result).resolve(o.directory)))
+                        lines(result, o.directory).sorted
+                      else Vector.empty)
+    }.toMap
 
   def report(result: SourceRunResult): JobReport =
     result.jobs.find(_.job == job).getOrElse(throw new AssertionError("no J02 report"))
@@ -193,32 +204,45 @@ object SourceTestSupport {
     )
   }
 
-  def assembler(limits: OpenAlexLimits = records): OpenAlexWorkAssembler =
+  def assembler(
+      limits: OpenAlexLimits = records,
+      policy: String = OpenAlexWorkAssembly.PolicyVersion
+  ): OpenAlexWorkAssembler =
     new OpenAlexWorkAssembler(
       SourceAssemblyContext
         .create(job, snapshot, fixedRunId, OffsetBasis.FileByte, limits)
-        .fold(m => throw new AssertionError(m), identity)
+        .fold(m => throw new AssertionError(m), identity),
+      policy
     )
 
   /** The outcome of one line of text, with the tallies it produced. */
   def assemble(
       text: String,
-      limits: OpenAlexLimits = records
+      limits: OpenAlexLimits = records,
+      policy: String = OpenAlexWorkAssembly.PolicyVersion
   ): (SourceOutcome, FieldTallies) = {
     val tallies = new FieldTallies
     val line = framed(utf8(text + "\n")).head
-    (assembler(limits).assemble(line, tallies), tallies)
+    (assembler(limits, policy).assemble(line, tallies), tallies)
   }
 
-  def accepted(text: String, limits: OpenAlexLimits = records): AcceptedWork =
-    assemble(text, limits)._1 match {
+  def accepted(
+      text: String,
+      limits: OpenAlexLimits = records,
+      policy: String = OpenAlexWorkAssembly.PolicyVersion
+  ): AcceptedWork =
+    assemble(text, limits, policy)._1 match {
       case a: AcceptedWork    => a
       case RejectedLine(r, _) =>
         throw new AssertionError(s"rejected ${r.reason.wire} at ${r.fieldPath}: $text")
     }
 
-  def rejected(text: String, limits: OpenAlexLimits = records): SourceRejectRecord =
-    assemble(text, limits)._1 match {
+  def rejected(
+      text: String,
+      limits: OpenAlexLimits = records,
+      policy: String = OpenAlexWorkAssembly.PolicyVersion
+  ): SourceRejectRecord =
+    assemble(text, limits, policy)._1 match {
       case RejectedLine(r, _) => r
       case a: AcceptedWork    => throw new AssertionError("accepted: " + text)
     }

@@ -139,7 +139,11 @@ class HadoopTestWiringSpec extends AnyFunSuite {
       "OrcidIdentifierSyntheticAdversarialSpec" -> "OrcidIdentifierSyntheticAdversarialSpec.tasty",
       "OrcidIdentifierGateAdversarialSpec" -> "OrcidIdentifierGateAdversarialSpec.tasty",
       "OrcidDownstreamBoundaryAdversarialSpec" -> "OrcidDownstreamBoundaryAdversarialSpec.tasty",
-      "OrcidCoverageAdversarialSpec" -> "OrcidCoverageAdversarialSpec.tasty"
+      "OrcidCoverageAdversarialSpec" -> "OrcidCoverageAdversarialSpec.tasty",
+      // 4C-TE-1: no global mutable state in hadoop and core main classes.
+      "SharedStateChecker" -> "SharedStateChecker.tasty",
+      "NoSharedStateFixtures" -> "NoSharedStateFixtures.tasty",
+      "NoSharedMutableStateAdversarialSpec" -> "NoSharedMutableStateAdversarialSpec.tasty"
     )
     assertResult(named.map(_._1).toSet)(sourceNames.toSet)
     assertResult(Vector.empty)(named.filterNot { case (_, tasty) => tastyNames(tasty) })

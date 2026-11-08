@@ -81,8 +81,15 @@ object IdentifierTestSupport {
     result
   }
 
-  def sourceRun(name: String, lines: String*): SourceRunResult = {
-    val result = SourceTestSupport.runBytes(name, SourceTestSupport.jsonl(lines*))
+  def sourceRun(name: String, lines: String*): SourceRunResult =
+    sourceRunUnder(OpenAlexWorkAssembly.PolicyVersion, name, lines*)
+
+  /** An OPENALEX J02 run under an explicit label, for example `openalex-slice-v1`, the one label
+    * the candidate run accepts.
+    */
+  def sourceRunUnder(policy: String, name: String, lines: String*): SourceRunResult = {
+    val result =
+      SourceTestSupport.runBytes(name, SourceTestSupport.jsonl(lines*), openAlexPolicy = policy)
     if (result.outcome != RunOutcome.Succeeded)
       throw new AssertionError("the source upstream did not succeed: " + result.detail)
     result

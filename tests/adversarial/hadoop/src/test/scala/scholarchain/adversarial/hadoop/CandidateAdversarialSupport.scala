@@ -137,8 +137,15 @@ object CandidateAdversarialSupport {
   ): Up = {
     val ids = IdentifierAdversarialSupport
     val d = ids.requireSucceeded(ids.dblpUpstream(label + "-dblp", dblp.map(dblpRecord), dblpSnap))
+    // Pinned to openalex-slice-v1 (4C-TE-2): the candidate run accepts only that label (JOBS.md,
+    // candidate run, "OpenAlex pin"), and every frozen candidate expectation was computed on v1.
     val s = ids.requireSucceeded(
-      ids.sourceUpstream(label + "-openalex", openAlex.map(openAlexLine), sourceSnap)
+      ids.sourceUpstream(
+        label + "-openalex",
+        openAlex.map(openAlexLine),
+        sourceSnap,
+        openAlexPolicy = Some(SourceAdversarialSupport.OpenAlexV1)
+      )
     )
     val i = ids.runIdentifier(
       label + "-identifier",

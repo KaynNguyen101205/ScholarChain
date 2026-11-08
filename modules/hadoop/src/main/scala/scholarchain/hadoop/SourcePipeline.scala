@@ -95,8 +95,33 @@ final case class SourceRunParams(
     treeStatement: String,
     splitBytes: Long,
     reducers: Int,
-    bounds: SourceBounds
-)
+    bounds: SourceBounds,
+    openAlexPolicy: String = SourceRunParams.UnsetOpenAlexPolicy
+) {
+
+  /** True when the caller set an OpenAlex label explicitly (4C-HE-2, F6). */
+  def openAlexPolicyGiven: Boolean = openAlexPolicy != SourceRunParams.UnsetOpenAlexPolicy
+
+  /** The policy label of the run, written to its manifest and every record. For an OPENALEX run it
+    * is `openAlexPolicy` when given (`openalex-slice-v1`, the rules without a venue, or
+    * `openalex-slice-v2`), and `openalex-slice-v2` when unset; for any other source it is that
+    * source's one label. Any OpenAlex label given for another source is refused, an explicit
+    * `openalex-slice-v2` included (4C-HE-2, F6).
+    */
+  def policyVersion: String =
+    if (source != SourceType.OpenAlex) SourceDispatch.policyVersion(source)
+    else if (openAlexPolicyGiven) openAlexPolicy
+    else OpenAlexWorkAssembly.PolicyVersion
+}
+
+object SourceRunParams {
+
+  /** The value of `openAlexPolicy` that means "not set": the run uses its source's default. It is
+    * never a policy label. A `String` with this marker, not an `Option`, keeps the field's type,
+    * which test code outside this module copies.
+    */
+  val UnsetOpenAlexPolicy: String = ""
+}
 
 /** The source driver's seams. Production uses [[SourceSeams.production]], where both hooks do
   * nothing. They exist so that a test can place a fault at an exact protocol step, with no sleep
@@ -228,6 +253,19 @@ object SourcePipeline {
             "the CROSSREF snapshot must be a crossref-doi-cohort-YYYY-MM-DD label, not a batch ID"
           )
         )
+      else if (
+        params.openAlexPolicy == null || params.source == SourceType.OpenAlex &&
+        params.openAlexPolicyGiven &&
+        !OpenAlexWorkAssembly.PolicyVersions.contains(params.openAlexPolicy)
+      )
+        Left(
+          refuse(
+            "the OpenAlex policy must be one of " +
+              OpenAlexWorkAssembly.PolicyVersions.mkString(", ")
+          )
+        )
+      else if (params.source != SourceType.OpenAlex && params.openAlexPolicyGiven)
+        Left(refuse("an OpenAlex policy is set for a run that does not read OPENALEX"))
       else if (params.evidenceClass == null) Left(refuse("the evidence class is required"))
       else if (params.baseCommit == null || params.baseCommit.isBlank)
         Left(refuse("the base commit is required"))
@@ -394,6 +432,8 @@ object SourcePipeline {
       val conf = hadoopJob.getConfiguration
       conf.set(JobKeys.Snapshot, params.snapshot)
       conf.set(SourceJobKeys.SourceTypeKey, params.source.wire)
+      if (params.source == SourceType.OpenAlex)
+        conf.set(SourceJobKeys.OpenAlexPolicyKey, params.policyVersion)
       conf.set(JobKeys.RunIdKey, params.runId.value)
       conf.set(JobKeys.SignalsDir, signalsDir.toString)
       hadoopJob.setInputFormatClass(classOf[JsonLinesInputFormat])
@@ -407,7 +447,10 @@ object SourcePipeline {
       conf.setInt(SourceJobKeys.MaxGroupValues, bounds.maxGroupValues)
       conf.setLong(SourceJobKeys.MaxGroupBytes, bounds.maxGroupBytes)
       SourceJobKeys.setLimits(conf, bounds.lines, bounds.records)
-      LocalJobConfig.addNamedOutputs(hadoopJob, SourceOutputs.of(params.source))
+      LocalJobConfig.addNamedOutputs(
+        hadoopJob,
+        SourceOutputs.of(params.source, params.policyVersion)
+      )
       hadoopJob
     }
 
@@ -478,8 +521,10 @@ object SourcePipeline {
       val accepted = report.counter(SourceCounters.Accepted)
       val rejected = report.counter(SourceCounters.Rejected)
       // Per source (phase-4g/16 §5): CROSSREF has no DOI outcomes; its DOI is the record's key, so
-      // ASSERTIONS_DOI = ACCEPTED takes their place, and the year and venue sums are added.
+      // ASSERTIONS_DOI = ACCEPTED takes their place, and the year and venue sums are added. An
+      // OPENALEX run under openalex-slice-v2 adds its own venue sum (4C-HE-1).
       val crossref = params.source == SourceType.Crossref
+      val openAlexVenue = !crossref && OpenAlexWorkAssembly.mapsVenue(params.policyVersion)
       val C = CrossrefCounters
       val doi =
         if (crossref) report.counter(C.AssertionsDoi)
@@ -496,7 +541,10 @@ object SourcePipeline {
         .map(r => report.counter(if (crossref) C.reject(r) else SourceCounters.reject(r)))
         .sum
       val years = report.counter(C.YearPopulated) + report.counter(C.YearAbsent)
-      val venues = report.counter(C.VenuePopulated) + report.counter(C.VenueAbsent)
+      val venues =
+        if (crossref) report.counter(C.VenuePopulated) + report.counter(C.VenueAbsent)
+        else
+          report.counter(SourceCounters.VenuePopulated) + report.counter(SourceCounters.VenueAbsent)
       if (input != accepted + rejected)
         Left(fail(s"INPUT $input is not ACCEPTED $accepted + REJECTED $rejected"))
       else if (input != plan.recordCount)
@@ -523,7 +571,7 @@ object SourcePipeline {
         Left(fail(s"REJECTED $rejected is not the sum of REJECT_*, $rejects"))
       else if (crossref && accepted != years)
         Left(fail(s"ACCEPTED $accepted is not YEAR_POPULATED + YEAR_ABSENT, $years"))
-      else if (crossref && accepted != venues)
+      else if ((crossref || openAlexVenue) && accepted != venues)
         Left(fail(s"ACCEPTED $accepted is not VENUE_POPULATED + VENUE_ABSENT, $venues"))
       else Right(())
     }
@@ -724,7 +772,7 @@ object SourcePipeline {
             "parameters" -> parameters,
             "normalizationVersion" -> Enc.str(TextNormalization.Version),
             "identifierNormalizationVersion" -> Enc.str(SourceIdentifierNormalization.Version),
-            "policyVersion" -> Enc.str(SourceDispatch.policyVersion(params.source)),
+            "policyVersion" -> Enc.str(params.policyVersion),
             "baseCommit" -> Enc.str(params.baseCommit),
             "treeStatement" -> Enc.str(params.treeStatement),
             "startedAt" -> Enc.str(started.toString)

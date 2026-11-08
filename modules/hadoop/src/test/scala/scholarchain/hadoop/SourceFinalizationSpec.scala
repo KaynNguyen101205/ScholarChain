@@ -55,9 +55,13 @@ class SourceFinalizationSpec extends AnyFunSuite {
     assert(openSource(result).isRight)
     val total = walk(result.runDir)
     assert(total <= limit)
-    assertResult(total, "the reported peak is the run directory's real final total")(
-      result.peakWorkDirBytes
-    )
+    // The reported peak is the largest total any sample saw (JOBS.md, J02 run protocol). It equals
+    // the settled final total here only because the filler outweighs the transient files that
+    // earlier samples could see; it is not, in general, the run directory's final total (4C L3).
+    assertResult(
+      total,
+      "the largest sampled total equals the settled final total, because the filler dominates"
+    )(result.peakWorkDirBytes)
     val outcome = outcomeText(result)
     assert(outcome.contains("\"peakWorkDirBytes\":" + total + ","), outcome)
     assert(outcome.contains("\"sourceRunCompletion\":\"COMMITTED\""), outcome)

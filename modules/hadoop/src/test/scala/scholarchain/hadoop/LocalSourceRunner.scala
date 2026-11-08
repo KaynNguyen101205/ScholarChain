@@ -8,7 +8,8 @@ import scala.concurrent.duration.*
 import scholarchain.domain.{RunId, RunIdAllocator, SourceType}
 
 /** The arguments of a local source run. `--source`, `--evidence-class`, `--snapshot`,
-  * `--base-commit` and `--tree-statement` are required and have no default.
+  * `--base-commit` and `--tree-statement` are required and have no default. `--openalex-policy`
+  * selects an OPENALEX run's label, `openalex-slice-v2` by default (4C-HE-1).
   */
 final case class SourceRunnerArguments(
     input: Path,
@@ -23,7 +24,8 @@ final case class SourceRunnerArguments(
     reducers: Int,
     logDir: Path,
     processLimit: FiniteDuration,
-    killGrace: FiniteDuration
+    killGrace: FiniteDuration,
+    openAlexPolicy: Option[String] = None
 ) {
 
   def bounds: SourceBounds = SourceBounds.design.copy(killGrace = killGrace)
@@ -40,7 +42,8 @@ final case class SourceRunnerArguments(
       treeStatement,
       splitBytes,
       reducers,
-      bounds
+      bounds,
+      openAlexPolicy.getOrElse(SourceRunParams.UnsetOpenAlexPolicy)
     )
 
   /** The arguments that rebuild this value in a child, with the run ID fixed. */
@@ -72,7 +75,7 @@ final case class SourceRunnerArguments(
       processLimit.toSeconds.toString,
       "--kill-grace-seconds",
       killGrace.toSeconds.toString
-    )
+    ) ++ openAlexPolicy.toVector.flatMap(p => Vector("--openalex-policy", p))
 }
 
 object SourceRunnerArguments {
@@ -130,6 +133,13 @@ object SourceRunnerArguments {
         .map(absolute)
         .getOrElse(runRoot.resolve("supervisor-logs").resolve(runId.value))
       _ <- Either.cond(logDir.startsWith(targetRoot), (), "--log-dir must lie under " + targetRoot)
+      // 4C-HE-3 C1: a present but empty or blank value is a usage error, never the unset marker,
+      // so an unset shell variable cannot slip past the F6 refusal or silently select the default.
+      _ <- Either.cond(
+        pairs.get("--openalex-policy").forall(v => !v.isBlank),
+        (),
+        "--openalex-policy must not be empty or blank; omit it to use the source's default"
+      )
     } yield SourceRunnerArguments(
       input,
       source,
@@ -143,7 +153,8 @@ object SourceRunnerArguments {
       reducers,
       logDir,
       limitSeconds.seconds,
-      graceSeconds.seconds
+      graceSeconds.seconds,
+      pairs.get("--openalex-policy")
     )
   }
 }

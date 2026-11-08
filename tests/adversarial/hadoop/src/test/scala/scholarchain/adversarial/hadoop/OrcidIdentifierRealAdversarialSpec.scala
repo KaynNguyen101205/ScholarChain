@@ -370,7 +370,12 @@ object OrcidRealUpstreams {
       input,
       snapshot = snapshot,
       source = source,
-      evidence = SourceEvidenceClass.RealApiSample
+      evidence = SourceEvidenceClass.RealApiSample,
+      // Pinned to openalex-slice-v1 (4C-TE-2): IR-S2-OA-O and the frozen Layer A
+      // orcid-identifier.expected.json were derived from a v1 OpenAlex run, and are not re-frozen.
+      // The pin is inert for the Crossref run.
+      openAlexPolicy =
+        if (source == SourceType.OpenAlex) Some(SourceAdversarialSupport.OpenAlexV1) else None
     )
     ids.requireSucceeded(SourceAdversarialSupport.runParams(root, params))
   }

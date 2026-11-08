@@ -41,8 +41,15 @@ class OrcidDownstreamBoundaryAdversarialSpec extends AnyFunSuite {
       )
     )
   }
+  // Pinned to openalex-slice-v1 (4C-TE-2): the SYNTHETIC candidate control needs a chain the
+  // candidate run accepts, and it accepts only v1.
   private lazy val openAlex = ids.requireSucceeded(
-    ids.sourceUpstream("orcid-bound-openalex", openAlexLines, cands.SourceSnap)
+    ids.sourceUpstream(
+      "orcid-bound-openalex",
+      openAlexLines,
+      cands.SourceSnap,
+      openAlexPolicy = Some(SourceAdversarialSupport.OpenAlexV1)
+    )
   )
   private lazy val orcid = orcidRun(
     "orcid-bound-j02",

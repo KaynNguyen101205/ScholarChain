@@ -7,6 +7,7 @@ import scala.collection.mutable.ArrayBuffer
 
 import scholarchain.domain.{
   AuthorMention,
+  ExternalId,
   IdentifierNamespace,
   Institution,
   InstitutionId,
@@ -28,6 +29,8 @@ import scholarchain.domain.{
   Topic,
   TopicId,
   ValidationError,
+  Venue,
+  VenueId,
   WireJson,
   WireValue,
   WorkId,
@@ -89,13 +92,16 @@ sealed trait SourceOutcome {
   def counters: CounterTally
 }
 
-/** An accepted line: its `W|` key and bundle, and its distinct `I|` and `T|` keys and lines. */
+/** An accepted line: its `W|` key and bundle, its distinct `I|` and `T|` keys and lines, and, under
+  * `openalex-slice-v2` only, its `V|` key and venue line when it has a venue.
+  */
 final case class AcceptedWork(
     workKey: String,
     bundle: String,
     institutions: Vector[(String, String)],
     topics: Vector[(String, String)],
-    counters: CounterTally
+    counters: CounterTally,
+    venue: Option[(String, String)] = None
 ) extends SourceOutcome
 
 final case class RejectedLine(reject: SourceRejectRecord, counters: CounterTally)
@@ -104,9 +110,34 @@ final case class RejectedLine(reject: SourceRejectRecord, counters: CounterTally
 /** Constants of the OpenAlex field rules. */
 object OpenAlexWorkAssembly {
 
-  /** The version label of these rules, written to every record's provenance. */
-  val PolicyVersion = "openalex-slice-v1"
+  /** The version label of the Phase 4C rules: no venue (`primary_location` is unmapped). It stays
+    * readable downstream, and it is still produced on request (run parameter `openAlexPolicy`),
+    * because the candidate run accepts only this label (Phase 4 closure, 4C-HE-1).
+    */
+  val PolicyVersionV1 = "openalex-slice-v1"
 
+  /** The version label of the current rules, written to every record's provenance: the v1 rules
+    * plus the venue from `primary_location.source` (Phase 4 closure, 4C-HE-1). The default.
+    */
+  val PolicyVersion = "openalex-slice-v2"
+
+  /** Every OpenAlex label J02 can produce and J03 accepts, oldest first. */
+  val PolicyVersions: Vector[String] = Vector(PolicyVersionV1, PolicyVersion)
+
+  /** The one OpenAlex label the candidate run accepts. `candidate-features-v1` §17 assumes an
+    * OpenAlex `venueId` of None, so the pin stays at v1 until an entity-resolution-engineer review
+    * widens it.
+    */
+  val CandidatePolicyVersion: String = PolicyVersionV1
+
+  /** True when `policy` maps the venue. */
+  def mapsVenue(policy: String): Boolean = policy == PolicyVersion
+
+  /** The top-level keys a policy reads; every other key is `UNMAPPED_TOP_LEVEL_FIELD`. */
+  def topLevelFields(policy: String): Set[String] =
+    if (mapsVenue(policy)) TopLevelFields + "primary_location" else TopLevelFields
+
+  /** The v1 top-level keys. */
   val TopLevelFields: Set[String] = Set(
     "id",
     "ids",
@@ -127,6 +158,35 @@ object OpenAlexWorkAssembly {
   val AuthorFields: Set[String] = Set("id", "display_name", "orcid", "observed_orcids")
   val InstitutionFields: Set[String] = Set("id", "ror", "display_name")
   val TopicFields: Set[String] = Set("id", "display_name", "score")
+
+  /** v2 only: the keys read in `primary_location` and in `primary_location.source`. */
+  val PrimaryLocationFields: Set[String] = Set("source")
+  val VenueSourceFields: Set[String] = Set("id", "display_name")
+
+  /** The URL prefix of an OpenAlex source ID, as observed in the tracked API sample. */
+  val SourceIdUrlPrefix: String = "https://openalex.org/"
+
+  /** The bare `S<digits>` token of an OpenAlex source ID, given in the bare form or after exactly
+    * [[SourceIdUrlPrefix]]. Anything else is None: `http`, another host, a trailing slash, a lower
+    * case `s` or any other letter. A hadoop-level rule for the venue's `externalIds` only; it is
+    * not an identifier assertion and not core normalization.
+    */
+  def sourceToken(raw: String): Option[String] = {
+    val bare =
+      if (raw.startsWith(SourceIdUrlPrefix)) raw.substring(SourceIdUrlPrefix.length) else raw
+    val shaped =
+      bare.length >= 2 && bare.length <= Limits.MaxTokenLength && bare.charAt(0) == 'S' &&
+        (1 until bare.length).forall { i =>
+          val c = bare.charAt(i)
+          c >= '0' && c <= '9'
+        }
+    if (shaped) Some(bare) else None
+  }
+
+  /** `sourcesPointer` of an OpenAlex venue: the join on `WorkRecord.venueId` in this run's `works`,
+    * or, for a venue seen only in conflicted works, in `conflicts`.
+    */
+  def venuePointer(id: VenueId): String = "works-by-venueId:" + id.value
 
   /** The key grammar of `SourcePath`. An `ids` key outside it cannot be kept in a path. */
   val IdsKey: scala.util.matching.Regex = "[A-Za-z_][A-Za-z0-9_-]{0,63}".r
@@ -210,10 +270,17 @@ private final class Rejection(val reason: SourceRejectReason, val fieldPath: Opt
   * Nothing here decides an identity. An ORCID, a DOI or an OpenAlex author ID is a provider
   * assertion, and no winner is chosen among candidates.
   */
-final class OpenAlexWorkAssembler(context: SourceAssemblyContext) {
+final class OpenAlexWorkAssembler(
+    context: SourceAssemblyContext,
+    policy: String = OpenAlexWorkAssembly.PolicyVersion
+) {
   import OpenAlexWorkAssembly.*
 
+  require(PolicyVersions.contains(policy), "not an OpenAlex J02 policy label")
+
   private val limits = context.limits
+  private val venueMapped = mapsVenue(policy)
+  private val topFields = topLevelFields(policy)
 
   private def fail(reason: SourceRejectReason, path: String = null): Nothing =
     throw new Rejection(reason, Option(path))
@@ -258,6 +325,8 @@ final class OpenAlexWorkAssembler(context: SourceAssemblyContext) {
     val authors = ArrayBuffer.empty[PendingAuthor]
     val institutions = ArrayBuffer.empty[(InstitutionId, String, String)]
     val topics = ArrayBuffer.empty[(TopicId, String, String)]
+    // v2: (display name, folded name, bare source token) of `primary_location.source`.
+    var venue: Option[(String, String, Option[String])] = None
   }
 
   /** The outcome of one line. It throws only on a defect in this code. */
@@ -472,7 +541,7 @@ final class OpenAlexWorkAssembler(context: SourceAssemblyContext) {
   ): Draft = {
     tallies.add(
       FieldTally.UnmappedTopLevelField,
-      root.count(f => !TopLevelFields(f._1)).toLong
+      root.count(f => !topFields(f._1)).toLong
     )
     // id: the work anchor. Only this field rejects on the provider grammar.
     val rawId = top.get("id") match {
@@ -607,6 +676,8 @@ final class OpenAlexWorkAssembler(context: SourceAssemblyContext) {
         }
       }
     }
+
+    if (venueMapped) visitPrimaryLocation(draft, tallies, top)
 
     top.get("abstract_inverted_index").foreach {
       case WNull => ()
@@ -783,6 +854,36 @@ final class OpenAlexWorkAssembler(context: SourceAssemblyContext) {
     }
   }
 
+  // v2 only. `primary_location` and its `source` are objects or null; the source `id` is ID class
+  // (its wrong type, blank and raw-value rules as for every ID field) and `display_name` text
+  // class. A usable display name gives the venue; the source ID gives its one `openalex`
+  // external ID, or, when it is absent, null, blank or not `S<digits>`, none, with the tally
+  // SOURCE_ID_MISSING_OR_MALFORMED. Nothing here rejects except a wrong type or bad text.
+  private def visitPrimaryLocation(
+      draft: Draft,
+      tallies: FieldTallies,
+      top: Map[String, WireValue]
+  ): Unit =
+    objectValue(tallies, top.get("primary_location"), "primary_location", "PRIMARY_LOCATION")
+      .foreach { location =>
+        unmapped(tallies, location, PrimaryLocationFields)
+        val path = "primary_location.source"
+        objectValue(tallies, location.toMap.get("source"), path, "PRIMARY_LOCATION_SOURCE")
+          .foreach { source =>
+            unmapped(tallies, source, VenueSourceFields)
+            val m = source.toMap
+            val token =
+              idValue(tallies, m.get("id"), path + ".id", "SOURCE_ID").flatMap(sourceToken)
+            textValue(tallies, m.get("display_name"), path + ".display_name", "SOURCE_DISPLAY_NAME")
+              .foreach { name =>
+                TextNormalization.folded(name).foreach { folded =>
+                  if (token.isEmpty) tallies.add(FieldTally.SourceIdMissingOrMalformed)
+                  draft.venue = Some((name, folded, token))
+                }
+              }
+          }
+      }
+
   private def visitTopic(
       draft: Draft,
       tallies: FieldTallies,
@@ -846,12 +947,30 @@ final class OpenAlexWorkAssembler(context: SourceAssemblyContext) {
         Vector(source),
         None,
         context.runId,
-        Some(PolicyVersion),
+        Some(policy),
         None,
         None,
         None
       )
     )
+    val venue = draft.venue.map { case (name, folded, token) =>
+      val id = schema(StableIds.venueIdFromName(SourceType.OpenAlex, folded))
+      val pointer = schema(
+        Provenance.create(
+          context.job,
+          Vector.empty,
+          Some(venuePointer(id)),
+          context.runId,
+          Some(policy),
+          None,
+          None,
+          None
+        )
+      )
+      val externalIds =
+        token.map(t => schema(ExternalId.create(ExternalId.OpenAlexNamespace, t))).toVector
+      schema(Venue.create(id, name, folded, None, externalIds, pointer))
+    }
     val mentions = draft.authors.toVector.zipWithIndex.map { case (a, i) =>
       val id = schema(StableIds.mentionId(draft.workId, i, a.rawName))
       schema(
@@ -877,7 +996,7 @@ final class OpenAlexWorkAssembler(context: SourceAssemblyContext) {
         draft.title,
         draft.normalizedTitle,
         draft.year,
-        None,
+        venue.map(_.venueId),
         doi match {
           case DoiOutcome.Populated(value) => Some(value)
           case _                           => None
@@ -913,7 +1032,7 @@ final class OpenAlexWorkAssembler(context: SourceAssemblyContext) {
           Vector.empty,
           Some(entityPointer(id)),
           context.runId,
-          Some(PolicyVersion),
+          Some(policy),
           None,
           None,
           None
@@ -948,7 +1067,20 @@ final class OpenAlexWorkAssembler(context: SourceAssemblyContext) {
       associations.groupBy(_.kind).foldLeft(counted) { case (tally, (kind, members)) =>
         tally.add(SourceCounters.associations(kind), members.size.toLong)
       }
-    AcceptedWork("W|" + draft.workId.value, bundle, institutions, topics, withAssociations)
+    val withVenue =
+      if (!venueMapped) withAssociations
+      else
+        withAssociations.add(
+          if (venue.isDefined) SourceCounters.VenuePopulated else SourceCounters.VenueAbsent
+        )
+    AcceptedWork(
+      "W|" + draft.workId.value,
+      bundle,
+      institutions,
+      topics,
+      withVenue,
+      venue.map(v => ("V|" + v.venueId.value) -> Venue.write(v))
+    )
   }
 
   // ---- rejects ----------------------------------------------------------------------------------

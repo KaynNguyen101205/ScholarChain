@@ -162,7 +162,7 @@ class IdentifierIndexJobSpec extends AnyFunSuite {
   test("an assertion under another policy is FAILED UNSUPPORTED_UPSTREAM_POLICY") {
     val run = tamperedSource("policy")(ls =>
       ls.map(l =>
-        if (l == doiLine(ls)) l.replace("\"openalex-slice-v1\"", "\"openalex-slice-v9\"") else l
+        if (l == doiLine(ls)) l.replace("\"openalex-slice-v2\"", "\"openalex-slice-v9\"") else l
       )
     )
     assertFailedClosed(

@@ -80,6 +80,16 @@ object SourceCounters {
   val InstitutionVariant: CounterName = openAlex("INSTITUTION_VARIANT", "groups")
   val TopicVariant: CounterName = openAlex("TOPIC_VARIANT", "groups")
 
+  /** `openalex-slice-v2` only: accepted lines with and without a venue; their sum is ACCEPTED. */
+  val VenuePopulated: CounterName = openAlex("VENUE_POPULATED", "works")
+  val VenueAbsent: CounterName = openAlex("VENUE_ABSENT", "works")
+
+  /** `openalex-slice-v2` only: distinct venue records written to `venues`, and each venue ID with
+    * more than one distinct record. No record is chosen.
+    */
+  val PublishedVenues: CounterName = openAlex("PUBLISHED_VENUES", "venues")
+  val VenueVariant: CounterName = openAlex("VENUE_VARIANT", "groups")
+
   /** Every counter J02 may increment. */
   val Catalog: Vector[CounterName] =
     Ingest ++
@@ -97,7 +107,11 @@ object SourceCounters {
         PublishedTopics,
         ConflictBundles,
         InstitutionVariant,
-        TopicVariant
+        TopicVariant,
+        VenuePopulated,
+        VenueAbsent,
+        PublishedVenues,
+        VenueVariant
       )
 
   /** The frozen budget for user counters. */
@@ -147,7 +161,12 @@ object FieldTally {
     "INSTITUTION_ROR",
     "INSTITUTION_DISPLAY_NAME",
     "TOPIC_ID",
-    "TOPIC_DISPLAY_NAME"
+    "TOPIC_DISPLAY_NAME",
+    // openalex-slice-v2 only (the venue).
+    "PRIMARY_LOCATION",
+    "PRIMARY_LOCATION_SOURCE",
+    "SOURCE_ID",
+    "SOURCE_DISPLAY_NAME"
   )
 
   /** Fields with a blank state: every ID-class field, and the text fields whose blank is a tally.
@@ -172,7 +191,10 @@ object FieldTally {
     "INSTITUTION_ROR",
     "INSTITUTION_DISPLAY_NAME",
     "TOPIC_ID",
-    "TOPIC_DISPLAY_NAME"
+    "TOPIC_DISPLAY_NAME",
+    // openalex-slice-v2 only (the venue).
+    "SOURCE_ID",
+    "SOURCE_DISPLAY_NAME"
   )
 
   /** Fields with a null state only: members of an `ids` object outside the named keys. */
@@ -202,6 +224,11 @@ object FieldTally {
   val UnmappedTopLevelField = "UNMAPPED_TOP_LEVEL_FIELD"
   val UnmappedNestedField = "UNMAPPED_NESTED_FIELD"
 
+  /** openalex-slice-v2 only: a venue was emitted with no `openalex` external ID, because
+    * `primary_location.source.id` was absent, null, blank or not `S<digits>`.
+    */
+  val SourceIdMissingOrMalformed = "SOURCE_ID_MISSING_OR_MALFORMED"
+
   private val Named: Vector[String] = Vector(
     IdsOpenAlexDiffers,
     IdsOpenAlexNotNormalized,
@@ -225,7 +252,8 @@ object FieldTally {
     XpacWork,
     XpacFlagUnreadable,
     UnmappedTopLevelField,
-    UnmappedNestedField
+    UnmappedNestedField,
+    SourceIdMissingOrMalformed
   )
 
   def missing(field: String): String = "FIELD_MISSING_" + field

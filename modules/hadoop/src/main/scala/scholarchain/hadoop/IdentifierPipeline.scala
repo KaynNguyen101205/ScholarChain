@@ -47,6 +47,15 @@ enum IdentifierEvidenceClass(val wire: String) {
   case Synthetic extends IdentifierEvidenceClass("SYNTHETIC")
 }
 
+object IdentifierEvidenceClass {
+
+  /** The one rule, used by the driver and re-applied by `PublicationGate.openIdentifier` (4D L3):
+    * SYNTHETIC when any upstream class is SYNTHETIC, otherwise REAL_SAMPLE_DERIVED.
+    */
+  def derive(upstreamClasses: Vector[String]): IdentifierEvidenceClass =
+    if (upstreamClasses.contains(EvidenceClass.Synthetic.wire)) Synthetic else RealSampleDerived
+}
+
 /** One upstream run an identifier run reads: its role, run directory, RunId and snapshot. */
 final case class UpstreamRun(role: UpstreamRole, runDir: Path, runId: RunId, snapshot: String)
 
@@ -581,11 +590,7 @@ object IdentifierPipeline {
           )
         case None =>
           bound = opened.collect { case (u, Right(e)) => Bound(u, sourceOf(u.role), e) }
-          evidenceClass = Some(
-            if (bound.exists(_.evidence.evidenceClass == EvidenceClass.Synthetic.wire))
-              IdentifierEvidenceClass.Synthetic
-            else IdentifierEvidenceClass.RealSampleDerived
-          )
+          evidenceClass = Some(IdentifierEvidenceClass.derive(bound.map(_.evidence.evidenceClass)))
           val total = bound.flatMap(_.inputs).map(_.bytes).sum
           if (total > bounds.maxInputBytes)
             Left(
@@ -665,16 +670,87 @@ object IdentifierPipeline {
                 )
               case DblpLabelDecision.Observed(label) => Right(Some(label))
             }
-        decided.map { observed =>
-          policies = bound.map { b =>
-            b.run.role -> (b.run.role match {
-              case UpstreamRole.DblpExtract => observed.get
-              // The SOURCE_NORMALIZE set of a bound (accepted) source holds exactly one label.
-              case UpstreamRole.SourceNormalize | UpstreamRole.OrcidClaims =>
-                IdentifierObservations.policiesFor(b.run.role, b.source).head
-            })
-          }.toMap
+        decided.flatMap { observed =>
+          sourceLabels(raw).map { sourced =>
+            policies = bound.map { b =>
+              b.run.role -> (b.run.role match {
+                case UpstreamRole.DblpExtract                                => observed.get
+                case UpstreamRole.SourceNormalize | UpstreamRole.OrcidClaims => sourced(b.run.role)
+              })
+            }.toMap
+          }
         }
+      }
+    }
+
+    // The label of each bound non-DBLP upstream. A source paired with exactly one label has that
+    // label. An OPENALEX run may carry `openalex-slice-v1` or `openalex-slice-v2` (4C-HE-1): its
+    // label is the `policyVersion` its own run manifest records, which must name this run and
+    // source and be an accepted label; anything else is FAILED INTEGRITY
+    // UNSUPPORTED_UPSTREAM_POLICY, driver-level, before the manifest, except that a manifest
+    // naming another source or run is UPSTREAM_SOURCE_MISMATCH, the reason J03's line check gives
+    // for the same forgery. J03 then holds every assertion line to that label.
+    private def sourceLabels(raw: FileSystem): Step[Map[UpstreamRole, String]] =
+      bound
+        .filter(_.run.role != UpstreamRole.DblpExtract)
+        .foldLeft[Step[Map[UpstreamRole, String]]](Right(Map.empty)) { (earlier, b) =>
+          earlier.flatMap { labels =>
+            val accepted = IdentifierObservations.policiesFor(b.run.role, b.source)
+            val label =
+              if (accepted.size == 1) Right(accepted.head) else recordedLabel(raw, b, accepted)
+            label.map(l => labels + (b.run.role -> l))
+          }
+        }
+
+    private def recordedLabel(raw: FileSystem, b: Bound, accepted: Set[String]): Step[String] = {
+      def integrity(
+          detail: String,
+          reason: IntegrityReason = IntegrityReason.UnsupportedUpstreamPolicy
+      ): Stop =
+        Stop(
+          RunOutcome.Failed,
+          s"${IntegrityFailure.Kind} ${reason.wire}: ${b.run.role.wire} pre-scan: $detail",
+          reason = Some(reason.wire)
+        )
+      val file = new HadoopPath(
+        new HadoopPath(b.run.runDir.toAbsolutePath.normalize.toUri),
+        RunManifestFile
+      )
+      // Left(true): the manifest names another source or run; Left(false): no readable label.
+      val recorded: Either[Boolean, String] =
+        if (!raw.exists(file)) Left(false)
+        else
+          WireJson.parse(PublicationIo.readText(raw, file)).toOption match {
+            case Some(WireValue.WObject(fields)) =>
+              val m = fields.toMap
+              (m.get("source"), m.get("runId"), m.get("policyVersion")) match {
+                case (Some(WireValue.WString(source)), Some(WireValue.WString(runId)), _)
+                    if source != b.source.wire || runId != b.run.runId.value =>
+                  Left(true)
+                case (_, _, Some(WireValue.WString(policy))) => Right(policy)
+                case _                                       => Left(false)
+              }
+            case _ => Left(false)
+          }
+      recorded match {
+        case Right(label) if accepted.contains(label) => Right(label)
+        case Right(label)                             =>
+          Left(
+            integrity(
+              s"the run manifest records label $label, not one of " +
+                accepted.toVector.sorted.mkString(", ")
+            )
+          )
+        case Left(true) =>
+          Left(
+            integrity(
+              "the run manifest names another source or run than the bound " + b.source.wire +
+                " upstream",
+              IntegrityReason.UpstreamSourceMismatch
+            )
+          )
+        case Left(false) =>
+          Left(integrity("the run manifest records no policyVersion for this run and source"))
       }
     }
 

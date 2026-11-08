@@ -50,7 +50,11 @@ class IdentifierDemoAdversarialSpec extends AnyFunSuite {
       root,
       input,
       snapshot = snaps("source").str,
-      evidence = SourceEvidenceClass.RealApiSample
+      evidence = SourceEvidenceClass.RealApiSample,
+      // Pinned to openalex-slice-v1 (4C-TE-2): identifier-demo.expected.json records
+      // originPolicyVersion openalex-slice-v1 and is not re-frozen. J03 accepting v2 is covered
+      // by IdentifierSyntheticAdversarialSpec and LabelPrescanAdversarialSpec.
+      openAlexPolicy = Some(SourceAdversarialSupport.OpenAlexV1)
     )
     requireSucceeded(SourceAdversarialSupport.runParams(root, params))
   }

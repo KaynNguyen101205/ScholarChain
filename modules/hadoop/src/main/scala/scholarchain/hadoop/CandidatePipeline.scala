@@ -643,7 +643,10 @@ object CandidatePipeline {
           observedDblpPolicy.getOrElse(
             throw new IllegalStateException("no DBLP label was observed")
           )
-        case CandidateRole.SourceNormalize => OpenAlexWorkAssembly.PolicyVersion
+        // The candidate pin stays at openalex-slice-v1 (4C-HE-1): candidate-features-v1 §17 assumes
+        // an OpenAlex venueId of None, so an identifier run that recorded openalex-slice-v2 is
+        // REFUSED UPSTREAM_SET_INCONSISTENT at binding, before any write.
+        case CandidateRole.SourceNormalize => OpenAlexWorkAssembly.CandidatePolicyVersion
         case CandidateRole.Identifier      => IdentifierJobNames.PolicyVersion
       }
     private var evidenceClass: Option[IdentifierEvidenceClass] = None

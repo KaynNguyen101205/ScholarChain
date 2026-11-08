@@ -105,12 +105,18 @@ object IdentifierAdversarialSupport {
       lines: Seq[String],
       snapshot: String = SourceSnap,
       seams: SourceSeams = SourceSeams.production,
-      reducers: Int = 2
+      reducers: Int = 2,
+      openAlexPolicy: Option[String] = None
   ): SourceAdversarialSupport.SRun = {
     val (root, input) =
       SourceAdversarialSupport.stage(label, utf8(lines.map(_ + "\n").mkString))
-    val params =
-      SourceAdversarialSupport.paramsFor(root, input, snapshot = snapshot, reducers = reducers)
+    val params = SourceAdversarialSupport.paramsFor(
+      root,
+      input,
+      snapshot = snapshot,
+      reducers = reducers,
+      openAlexPolicy = openAlexPolicy
+    )
     SourceAdversarialSupport.runParams(root, params, seams)
   }
 

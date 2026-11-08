@@ -96,7 +96,9 @@ class CandidateDeterminismSpec extends AnyFunSuite {
       "det-c6-openalex",
       SourceTestSupport.jsonl(openAlexWorks*),
       reducers = 1,
-      run = main.source.runId
+      run = main.source.runId,
+      // The candidate run accepts only openalex-slice-v1 (4C-HE-1), as the shared fixture uses.
+      openAlexPolicy = OpenAlexWorkAssembly.CandidatePolicyVersion
     )
     assertResult(RunOutcome.Succeeded, s.detail)(s.outcome)
     val i = IdentifierTestSupport.runIdentifier(

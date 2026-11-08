@@ -178,11 +178,30 @@ class HadoopJobControl(job: Job) extends JobControl {
   * @param beforeFinalSample
   *   after the run completion is staged, before the final sample, with the run directory. It
   *   defaults to doing nothing, so the two-argument form still builds the production seams.
+  * @param commit
+  *   the commit point, the atomic rename of the staged run completion. Production uses
+  *   `PublicationWriter.commitRunCompletion`; a test can place a fault inside it (4B2 R1).
+  * @param afterCommit
+  *   right after a successful commit, before the post-commit gate check, with the run directory
+  *   (4B2 R3). Defaults to doing nothing.
+  * @param targetExists
+  *   the existence check of `run-completion.json` that the commit step makes before and after the
+  *   commit. Production asks the raw file system; a test can make it throw (4C-HE-2, F5).
+  * @param deadlineAfterPlanning
+  *   test only (F5). When true, J01's job deadline restarts after planning, so a sub-second
+  *   deadline test that fakes the job measures submission and waiting, not planning time. Planning
+  *   itself stays bounded by the full deadline. Production is false: the J01 deadline covers
+  *   planning, submission and the job.
   */
 final case class PipelineSeams(
     control: Job => JobControl,
     customize: (String, Job) => Unit,
-    beforeFinalSample: Path => Unit = _ => ()
+    beforeFinalSample: Path => Unit = _ => (),
+    commit: (FileSystem, HadoopPath) => Unit = PublicationWriter.commitRunCompletion,
+    afterCommit: Path => Unit = _ => (),
+    deadlineAfterPlanning: Boolean = false,
+    targetExists: (FileSystem, HadoopPath) => Boolean = (fs, target) =>
+      PublicationIo.raw(fs).exists(target)
 )
 
 object PipelineSeams {
@@ -714,7 +733,10 @@ object DblpPipeline {
             DblpRecordInputFormat.storedPlan(job.getConfiguration)
           }
           _ = writeManifest(fs, plan, job)
-          report <- runJob(JobNames.Extract, job, deadline)
+          jobDeadline =
+            if (seams.deadlineAfterPlanning) System.nanoTime + bounds.deadline.toNanos
+            else deadline
+          report <- runJob(JobNames.Extract, job, jobDeadline)
           _ <- checkExtract(report)
           _ <- checkPlanAgreement(report, plan)
           _ <- recheckInput(fs)
@@ -893,8 +915,9 @@ object DblpPipeline {
             )
           )
         else {
-          PublicationWriter.commitRunCompletion(fs, hadoopRunDir)
+          commitDecidingState(fs)
           runCompletionState = CommittedState
+          seams.afterCommit(runDir)
           pendingOutcome = Some((text, total + length))
           PublicationGate
             .openPairs(fs, hadoopRunDir, params.runId, params.snapshot)
@@ -902,6 +925,38 @@ object DblpPipeline {
             .map(refused => fail("the finished run did not pass the gate: " + refused.reason.wire))
             .map(_ => ())
         }
+      }
+    }
+
+    // The commit (4B2 R1). The commit can throw after the target already exists, for example when a
+    // rename falls back to copy-then-delete and the delete fails. The state is then decided by
+    // whether the target exists: a target that was absent before the commit and is present after
+    // the throw is this run's commit, so the state becomes COMMITTED and `settle` withdraws it,
+    // instead of leaving it STAGED_NOT_COMMITTED with a live publication. A target already present
+    // before the commit is foreign (F7) and keeps the staged state. The exception is rethrown.
+    // Fail closed (4C-HE-2, F5): if the existence check before the commit itself fails, the run
+    // refuses to commit and stays STAGED_NOT_COMMITTED with no completion at the final name, because
+    // a later throw could not then be told apart from a foreign file. After a failed commit, an
+    // existence check that fails counts as present, so `settle` withdraws and verifies.
+    private def commitDecidingState(fs: FileSystem): Unit = {
+      val target = new HadoopPath(hadoopRunDir, PublicationLayout.RunCompletionFile)
+      val before =
+        try seams.targetExists(fs, target)
+        catch {
+          case NonFatal(e) =>
+            throw new IOException(
+              "refusing to commit: the existence of run-completion.json could not be checked " +
+                "before the commit (" + e.getClass.getSimpleName + ")"
+            )
+        }
+      def present: Boolean =
+        try seams.targetExists(fs, target)
+        catch { case NonFatal(_) => true }
+      try seams.commit(fs, hadoopRunDir)
+      catch {
+        case NonFatal(e) =>
+          if (!before && present) runCompletionState = CommittedState
+          throw e
       }
     }
 

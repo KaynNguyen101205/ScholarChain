@@ -194,7 +194,7 @@ class CrossrefCounterBudgetSpec extends AnyFunSuite {
     intercept[IllegalStateException](tallies.add("FIELD_MISSING_TITLE"))
   }
 
-  test("the OpenAlex counter catalog is byte-unchanged: the exact 56 names") {
+  test("the OpenAlex counter catalog is the 4C 56 names, then exactly the 4 v2 venue counters") {
     val expected = Vector(
       "ScholarChainIngest/INPUT",
       "ScholarChainIngest/ACCEPTED",
@@ -253,10 +253,18 @@ class CrossrefCounterBudgetSpec extends AnyFunSuite {
       "ScholarChainOpenAlex/INSTITUTION_VARIANT",
       "ScholarChainOpenAlex/TOPIC_VARIANT"
     )
-    assertResult(expected)(names(SourceCounters.Catalog))
+    assertResult(56)(expected.size)
+    // 4C-HE-1 (openalex-slice-v2): appended, never reordered.
+    val venue = Vector(
+      "ScholarChainOpenAlex/VENUE_POPULATED",
+      "ScholarChainOpenAlex/VENUE_ABSENT",
+      "ScholarChainOpenAlex/PUBLISHED_VENUES",
+      "ScholarChainOpenAlex/VENUE_VARIANT"
+    )
+    assertResult(expected ++ venue)(names(SourceCounters.Catalog))
   }
 
-  test("the OpenAlex tally catalog is byte-unchanged: the exact 100 names") {
+  test("the OpenAlex tally catalog is the 4C 100 names plus exactly the 11 v2 venue names") {
     val expected = Vector(
       "ABSTRACT_NOT_PROCESSED",
       "AUTHOR_ID_NOT_NORMALIZED",
@@ -359,7 +367,22 @@ class CrossrefCounterBudgetSpec extends AnyFunSuite {
       "XPAC_WORK",
       "ZERO_AUTHOR_WORK"
     )
-    assertResult(expected)(FieldTally.Catalog)
+    assertResult(100)(expected.size)
+    // 4C-HE-1 (openalex-slice-v2): the venue fields and SOURCE_ID_MISSING_OR_MALFORMED.
+    val venue = Vector(
+      "FIELD_MISSING_PRIMARY_LOCATION",
+      "FIELD_NULL_PRIMARY_LOCATION",
+      "FIELD_MISSING_PRIMARY_LOCATION_SOURCE",
+      "FIELD_NULL_PRIMARY_LOCATION_SOURCE",
+      "FIELD_MISSING_SOURCE_ID",
+      "FIELD_NULL_SOURCE_ID",
+      "FIELD_BLANK_SOURCE_ID",
+      "FIELD_MISSING_SOURCE_DISPLAY_NAME",
+      "FIELD_NULL_SOURCE_DISPLAY_NAME",
+      "FIELD_BLANK_SOURCE_DISPLAY_NAME",
+      "SOURCE_ID_MISSING_OR_MALFORMED"
+    )
+    assertResult((expected ++ venue).sorted)(FieldTally.Catalog)
     val tallies = new FieldTallies
     intercept[IllegalStateException](tallies.add("REJECT_EXCERPT_SUPPRESSED"))
   }

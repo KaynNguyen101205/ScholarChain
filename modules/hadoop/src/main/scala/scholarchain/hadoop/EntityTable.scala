@@ -4,6 +4,8 @@ import java.io.{IOException, InputStream}
 import java.nio.ByteBuffer
 import java.nio.charset.{CharacterCodingException, Charset, CodingErrorAction, StandardCharsets}
 
+import scala.collection.immutable.ArraySeq
+
 import scholarchain.domain.{IdHash, UnsignedUtf8, Utf8}
 
 /** One set of entity declarations: a document's internal subset, or a local declarations file. */
@@ -470,10 +472,10 @@ enum RewriteRefusal {
   */
 final class EntityRewriter(table: EntityTable, encoding: DocumentEncoding, maxRefs: Int) {
 
-  private def matches(bytes: Array[Byte], at: Int, word: Array[Byte]): Boolean =
+  private def matches(bytes: Array[Byte], at: Int, word: ArraySeq.ofByte): Boolean =
     at + word.length <= bytes.length && word.indices.forall(k => bytes(at + k) == word(k))
 
-  private def skipPast(bytes: Array[Byte], from: Int, end: Array[Byte]): Int = {
+  private def skipPast(bytes: Array[Byte], from: Int, end: ArraySeq.ofByte): Int = {
     var i = from
     while (i < bytes.length && !matches(bytes, i, end)) i += 1
     Math.min(i + end.length, bytes.length)
@@ -547,13 +549,18 @@ final class EntityRewriter(table: EntityTable, encoding: DocumentEncoding, maxRe
   }
 }
 
+// The markup delimiters, held immutable (4C-HE-1, no shared mutable state): a global object's
+// `Array` field is one mutable array shared by every task of the JVM, even if no code writes it.
+// `ArraySeq.ofByte` owns its array (no other reference exists) and reads it with an unboxed `apply`, so the scan loop
+// stays allocation-free.
 private object EntityRewriter {
-  private def ascii(s: String): Array[Byte] = s.getBytes(StandardCharsets.US_ASCII)
+  private def ascii(s: String): ArraySeq.ofByte =
+    new ArraySeq.ofByte(s.getBytes(StandardCharsets.US_ASCII))
 
-  val CommentOpen: Array[Byte] = ascii("<!--")
-  val CommentClose: Array[Byte] = ascii("-->")
-  val CdataOpen: Array[Byte] = ascii("<![CDATA[")
-  val CdataClose: Array[Byte] = ascii("]]>")
-  val PiOpen: Array[Byte] = ascii("<?")
-  val PiClose: Array[Byte] = ascii("?>")
+  val CommentOpen: ArraySeq.ofByte = ascii("<!--")
+  val CommentClose: ArraySeq.ofByte = ascii("-->")
+  val CdataOpen: ArraySeq.ofByte = ascii("<![CDATA[")
+  val CdataClose: ArraySeq.ofByte = ascii("]]>")
+  val PiOpen: ArraySeq.ofByte = ascii("<?")
+  val PiClose: ArraySeq.ofByte = ascii("?>")
 }

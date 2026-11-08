@@ -44,7 +44,7 @@ class IdentifierObservationSpec extends AnyFunSuite {
       sourceRunId,
       identifierRun,
       max,
-      "openalex-slice-v1"
+      OpenAlexWorkAssembly.PolicyVersion
     )
 
   private def work(xml: String): WorkRecord = DblpTestSupport.accepted(xml).work
@@ -389,7 +389,8 @@ class IdentifierObservationSpec extends AnyFunSuite {
     assertResult(IntegrityReason.UnsupportedUpstreamPolicy)(
       reason(
         IdentifierObservations.assertion(
-          text.replace("\"openalex-slice-v1\"", "\"openalex-slice-v2\""),
+          // 4C-HE-1: v1 is an accepted OpenAlex label, but not this run's observed v2.
+          text.replace("\"openalex-slice-v2\"", "\"openalex-slice-v1\""),
           sourceContext()
         )
       )

@@ -5,7 +5,7 @@ import java.nio.file.Files
 
 import org.scalatest.funsuite.AnyFunSuite
 
-import scholarchain.domain.RunIdAllocator
+import scholarchain.domain.{ExternalId, RunId, RunIdAllocator, Venue}
 
 import DblpTestSupport.repositoryRoot
 import PipelineTestSupport.freshRoot
@@ -40,6 +40,81 @@ class OpenAlexTrackedInputsSpec extends AnyFunSuite {
     assertResult(0L)(counter(r, SourceCounters.Rejected))
     assertResult(5)(lines(r, "works").size)
     assert(Files.exists(r.runDir.resolve(SourcePublicationLayout.CompletionFile)))
+  }
+
+  // ---- the OpenAlex venue, openalex-slice-v2 (work order 4C-HE-1) -------------------------------
+
+  private val pinnedRun: RunId = RunId.parse("run-4f000000000000000000000000000c01").toOption.get
+
+  private def realRun(name: String, reducers: Int, policy: String): SourceRunResult =
+    SourcePipeline.run(
+      params(
+        freshRoot(name),
+        real,
+        run = pinnedRun,
+        reducers = reducers,
+        evidence = SourceEvidenceClass.RealApiSample,
+        label = "api-pilot-2026-11-02",
+        openAlexPolicy = policy
+      )
+    )
+
+  test("v2 on the real sample: 5 venues populated, 2 venue lines, each with one openalex ID") {
+    val r = realRun("tracked-venue", 2, OpenAlexWorkAssembly.PolicyVersion)
+    assertResult(RunOutcome.Succeeded, r.detail)(r.outcome)
+    assertResult(5L)(counter(r, SourceCounters.VenuePopulated))
+    assertResult(0L)(counter(r, SourceCounters.VenueAbsent))
+    assertResult(2L)(counter(r, SourceCounters.PublishedVenues))
+    assertResult(0L)(counter(r, SourceCounters.VenueVariant))
+    val venues = lines(r, SourceOutputs.Venues.directory).map(l =>
+      Venue.read(l).fold(e => fail(e.mkString), identity)
+    )
+    assertResult(2)(venues.size)
+    venues.foreach { v =>
+      assertResult(1)(v.externalIds.size)
+      assertResult(ExternalId.OpenAlexNamespace)(v.externalIds.head.namespace)
+      assert(v.externalIds.head.value.matches("S[0-9]+"))
+      assertResult(None)(v.venueType)
+    }
+    val ids = venues.map(_.venueId.value).toSet
+    val works = lines(r, "works")
+    assertResult(5)(works.size)
+    assert(
+      works.forall(w => ids.exists(id => w.contains("\"venueId\":\"" + id + "\""))),
+      "every work names one of the published venues"
+    )
+    assertResult(20L)(tallies(r)(FieldTally.UnmappedTopLevelField))
+    // 196 as in 4C, plus 12 unread keys of each primary_location and 11 of each source.
+    assertResult(196L + 5 * 12 + 5 * 11)(tallies(r)(FieldTally.UnmappedNestedField))
+  }
+
+  test("v2 on the real sample is byte-identical across two runs, and across reducers 1 and 2") {
+    val a = realRun("tracked-det-a", 2, OpenAlexWorkAssembly.PolicyVersion)
+    val b = realRun("tracked-det-b", 2, OpenAlexWorkAssembly.PolicyVersion)
+    val c = realRun("tracked-det-c", 1, OpenAlexWorkAssembly.PolicyVersion)
+    Vector(a, b, c).foreach(r => assertResult(RunOutcome.Succeeded, r.detail)(r.outcome))
+    assertResult(partFiles(a))(partFiles(b))
+    assertResult(multisets(a))(multisets(c))
+    def bytes(r: SourceRunResult): Vector[Byte] =
+      partFiles(r).flatMap(_._2).sorted
+    assertResult(bytes(a), "the same bytes, whatever the part layout")(bytes(c))
+  }
+
+  test("v1 on the real sample is byte-identical to the tracked 4F baseline openalex-r1") {
+    val baseline = repositoryRoot.resolve(
+      "docs/agent-runs/phase-04/phase-4f/raw/baseline/openalex-r1/runs/" +
+        "snapshot=api-pilot-2026-11-02/run=run-4f000000000000000000000000000c01/" +
+        "SourceNormalizeJob/output"
+    )
+    val r = realRun("tracked-v1-baseline", 1, OpenAlexWorkAssembly.PolicyVersionV1)
+    assertResult(RunOutcome.Succeeded, r.detail)(r.outcome)
+    val expected = PipelineTestSupport
+      .regularFiles(baseline)
+      .filter(_.getFileName.toString.startsWith("part-"))
+      .map(f => baseline.relativize(f).toString -> Files.readAllBytes(f).toVector)
+      .sortBy(_._1)
+    assertResult(8)(expected.size)
+    assertResult(expected)(partFiles(r))
   }
 
   test("every line of the synthetic fixture is rejected as INVALID_ANCHOR") {

@@ -61,7 +61,10 @@ class CandidateExpectationAdversarialSpec extends AnyFunSuite {
           sRoot,
           sInput,
           snapshot = DemoSourceSnap,
-          evidence = SourceEvidenceClass.RealApiSample
+          evidence = SourceEvidenceClass.RealApiSample,
+          // Pinned to openalex-slice-v1 (4C-TE-2): the candidate run accepts only v1, and the
+          // frozen demo expectations were computed on a v1 source run.
+          openAlexPolicy = Some(SourceAdversarialSupport.OpenAlexV1)
         )
       )
     )

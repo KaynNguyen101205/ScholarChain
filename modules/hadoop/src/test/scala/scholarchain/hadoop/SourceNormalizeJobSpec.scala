@@ -238,7 +238,7 @@ class SourceNormalizeJobSpec extends AnyFunSuite {
       "UTF-8"
     )
     assert(manifest.contains("\"schemaVersion\":\"source-run-manifest-v1\""))
-    assert(manifest.contains("\"policyVersion\":\"openalex-slice-v1\""))
+    assert(manifest.contains("\"policyVersion\":\"openalex-slice-v2\""))
     assert(manifest.contains("\"maxAssertionsPerWork\":16"))
   }
 }

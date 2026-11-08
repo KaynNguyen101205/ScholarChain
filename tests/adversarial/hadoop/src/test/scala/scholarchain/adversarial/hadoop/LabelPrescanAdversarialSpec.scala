@@ -56,6 +56,17 @@ class LabelPrescanAdversarialSpec extends AnyFunSuite {
 
   private lazy val dblp = ids.requireSucceeded(ids.dblpUpstream("lp-dblp", dblpRecords))
   private lazy val source = ids.requireSucceeded(ids.sourceUpstream("lp-source", oaLines))
+  private lazy val sourceV1 = ids.requireSucceeded(
+    ids.sourceUpstream(
+      "lp-source-v1",
+      oaLines,
+      openAlexPolicy = Some(SourceAdversarialSupport.OpenAlexV1)
+    )
+  )
+
+  /** The label a J02 run recorded in its own run-manifest.json. */
+  private def sourceLabel(r: SourceAdversarialSupport.SRun): String =
+    ujson.read(fileText(r.runDir.resolve(DblpPipeline.RunManifestFile)))("policyVersion").str
 
   private def extractDir(run: Path, output: NamedOutput): Path =
     run.resolve(JobNames.Extract).resolve(PublicationLayout.OutputDirName).resolve(output.directory)
@@ -176,12 +187,35 @@ class LabelPrescanAdversarialSpec extends AnyFunSuite {
     assertResult(Some(V1), "the completion records the observed label")(
       completionUpstreamPolicy(ids.committed(r), "DBLP_EXTRACT")
     )
-    assertResult(Some("openalex-slice-v1"))(
+    // Re-targeted at 4C-TE-2: the OpenAlex upstream records the label its own run recorded, the
+    // production default openalex-slice-v2 here (both labels: the test below).
+    assertResult(Some(sourceLabel(source)))(
       completionUpstreamPolicy(ids.committed(r), "SOURCE_NORMALIZE")
     )
     val dblpObs = ids.observations(r).filter(_.source.sourceType == SourceType.Dblp)
     assert(dblpObs.nonEmpty)
     assertResult(Set(V1))(dblpObs.map(_.originPolicyVersion).toSet)
+  }
+
+  test("both OpenAlex labels are accepted; each is recorded as its own run recorded it (4C-TE-2)") {
+    assertResult(SourceAdversarialSupport.OpenAlexV2)(sourceLabel(source))
+    assertResult(SourceAdversarialSupport.OpenAlexV1)(sourceLabel(sourceV1))
+    for ((s, label) <- Vector(source -> "lp-oa-v2", sourceV1 -> "lp-oa-v1")) {
+      val want = sourceLabel(s)
+      val r = ids.runIdentifier(label, Vector(ids.up(dblp), ids.up(s)))
+      assertResult(RunOutcome.Succeeded, r.describe)(r.outcome)
+      assert(r.result.identifierPublished)
+      assertResult(Some(want), "manifest")(manifestUpstreamPolicy(r.runDir, "SOURCE_NORMALIZE"))
+      assertResult(Some(want), "completion")(
+        completionUpstreamPolicy(ids.committed(r), "SOURCE_NORMALIZE")
+      )
+      assertResult(Some(V2), "the DBLP label is independent")(
+        completionUpstreamPolicy(ids.committed(r), "DBLP_EXTRACT")
+      )
+      val oaObs = ids.observations(r).filter(_.source.sourceType == SourceType.OpenAlex)
+      assert(oaObs.nonEmpty)
+      assertResult(Set(want))(oaObs.map(_.originPolicyVersion).toSet)
+    }
   }
 
   test("mixed labels across records (one record all v1, one all v2) is FAILED INTEGRITY") {

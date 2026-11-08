@@ -12,6 +12,9 @@ import SourceRejectReason.*
 //   - R-C4-2: U+0000 or an unpaired surrogate in ANY string value the visit reads, read-only fields
 //     included, is reject INVALID_TEXT at that value's path (16 §2 "any text field"). A wrong type
 //     on a read-only field stays a tally. Keys that are never decoded are never checked.
+//   - R-C6-1, the one exception: `authenticated-orcid` never rejects. Any non-boolean value there,
+//     a string holding U+0000 or an unpaired surrogate included, is accepted and tallied
+//     AUTHENTICATED_ORCID_UNREADABLE.
 class CrossrefTextRepairSpec extends AnyFunSuite {
 
   // A JSON escape written as `~u0000`, so that no Scala literal can turn it into a raw character.
@@ -113,7 +116,10 @@ class CrossrefTextRepairSpec extends AnyFunSuite {
     check(line(rest = """"ISBN":["x~u0000",1]"""), MalformedField, Some("ISBN[1]"))
   }
 
-  test("DEFENSIVE R-C4-2: sequence, role entries, authenticated-orcid and affiliation id-type") {
+  test(
+    "DEFENSIVE R-C4-2: sequence, role entries and affiliation id-type reject; " +
+      "R-C6-1: authenticated-orcid is accepted and tallied"
+  ) {
     def a(fields: String) = authored("10.5555/r2", s"""{"family":"A",$fields}""")
     bad.foreach { b =>
       check(a(s""""sequence":"first$b""""), InvalidText, Some("author[0].sequence"))

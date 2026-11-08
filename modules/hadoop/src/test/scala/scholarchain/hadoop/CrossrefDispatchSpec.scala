@@ -83,11 +83,20 @@ class CrossrefDispatchSpec extends AnyFunSuite {
     assertResult(Some(2L))(userCounters(c).get((CrossrefCounters.Group, "PUBLISHED_WORKS")))
     SourceTestSupport.lines(c, "works").foreach(l => assert(l.contains("\"crossref-slice-v1\""), l))
     val o = openAlexRun
-    assert(manifest(o).contains("\"policyVersion\":\"openalex-slice-v1\""))
+    // 4C-HE-1: OPENALEX runs default to openalex-slice-v2; these works carry no
+    // primary_location, so no venue line is written and no venues directory exists.
+    assert(manifest(o).contains("\"policyVersion\":\"openalex-slice-v2\""))
     assert(!Files.exists(SourceTestSupport.outputDir(o).resolve("venues")))
     assert(userCounters(o).keys.forall(k => k._1 != CrossrefCounters.Group))
-    assertResult(SourceOutputs.All)(SourceOutputs.of(SourceType.OpenAlex))
-    assertResult(SourceOutputs.All :+ SourceOutputs.Venues)(SourceOutputs.of(SourceType.Crossref))
+    assertResult(SourceOutputs.All)(
+      SourceOutputs.of(SourceType.OpenAlex, OpenAlexWorkAssembly.PolicyVersionV1)
+    )
+    assertResult(SourceOutputs.All :+ SourceOutputs.Venues)(
+      SourceOutputs.of(SourceType.OpenAlex, OpenAlexWorkAssembly.PolicyVersion)
+    )
+    assertResult(SourceOutputs.All :+ SourceOutputs.Venues)(
+      SourceOutputs.of(SourceType.Crossref, CrossrefWorkAssembly.PolicyVersion)
+    )
     // Re-targeted in 4K-J02-HE-1: ORCID is now read by J02 (phase-4k/17 Order A).
     assertResult(Vector(SourceType.OpenAlex, SourceType.Crossref, SourceType.Orcid))(
       SourceDispatch.Supported

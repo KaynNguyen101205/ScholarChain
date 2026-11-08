@@ -165,11 +165,41 @@ class IdentifierIntegrityAdversarialSpec extends AnyFunSuite {
     )
   }
 
+  // Re-targeted at 4C-TE-2: the source upstream now runs under the production default label,
+  // openalex-slice-v2, so a forgery that rewrote only v1 text would change nothing. Each forgery
+  // below requires every assertion line to carry the run's own label and rewrites it there.
+  private def relabelEvery(from: String, to: String)(lines: Vector[String]): Vector[String] = {
+    val needle = "\"policyVersion\":\"" + from + "\""
+    assert(lines.nonEmpty)
+    lines.map { l =>
+      assertResult(1, l)(l.split(java.util.regex.Pattern.quote(needle), -1).length - 1)
+      l.replace(needle, "\"policyVersion\":\"" + to + "\"")
+    }
+  }
+
+  private def sourceLabel: String =
+    ujson.read(fileText(source.runDir.resolve("run-manifest.json")))("policyVersion").str
+
   test("an assertion under another policy is FAILED UNSUPPORTED_UPSTREAM_POLICY") {
+    assertResult(SourceAdversarialSupport.OpenAlexV2)(sourceLabel)
     val s = sourceCopy("pol-s")
-    tamperAssertions(s)(_.map(l => l.replace("\"openalex-slice-v1\"", "\"openalex-slice-v9\"")))
+    tamperAssertions(s)(relabelEvery(SourceAdversarialSupport.OpenAlexV2, "openalex-slice-v9"))
     failedWith(
       runIdentifier("j03-int-policy-assertion", Vector(sourceOf(s))),
+      "UNSUPPORTED_UPSTREAM_POLICY"
+    )
+  }
+
+  test("v2 assertion lines relabelled to the other accepted label, v1, are FAILED (4C-TE-2)") {
+    // openalex-slice-v1 is accepted by J03, but not on a run whose manifest records v2: every line
+    // must carry the run's own label (JOBS.md, J03 source and policy pairing).
+    assertResult(SourceAdversarialSupport.OpenAlexV2)(sourceLabel)
+    val s = sourceCopy("pol-cross-s")
+    tamperAssertions(s)(
+      relabelEvery(SourceAdversarialSupport.OpenAlexV2, SourceAdversarialSupport.OpenAlexV1)
+    )
+    failedWith(
+      runIdentifier("j03-int-policy-cross-label", Vector(sourceOf(s))),
       "UNSUPPORTED_UPSTREAM_POLICY"
     )
   }

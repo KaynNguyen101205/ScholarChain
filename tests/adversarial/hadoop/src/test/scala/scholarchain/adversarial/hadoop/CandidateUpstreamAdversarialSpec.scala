@@ -180,7 +180,10 @@ class CandidateUpstreamAdversarialSpec extends AnyFunSuite {
           )
           throw new RuntimeException("adversarial after commit")
         }
-      )
+      ),
+      // Pinned to openalex-slice-v1 (4C-TE-2), as the other candidate upstreams, so the refusal
+      // tested is the revocation state, not the label.
+      openAlexPolicy = Some(SourceAdversarialSupport.OpenAlexV1)
     )
     assertResult("REVOCATION_FAILED", rf.describe)(rf.result.sourceRunCompletion)
     assert(SourceAdversarialSupport.openSource(rf).isRight)

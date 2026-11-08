@@ -41,8 +41,17 @@ class EnrichmentCandidateRefusalAdversarialSpec extends AnyFunSuite {
     ids.requireSucceeded(DblpAdversarialSupport.runParams(root, params))
   }
 
+  // Pinned to openalex-slice-v1 (4C-TE-2): the candidate run accepts only v1, so the SUCCEEDED
+  // control needs a v1 chain; the refusals stay about the Crossref enrichment, not the label.
   private def openAlex(label: String): SourceAdversarialSupport.SRun =
-    ids.requireSucceeded(ids.sourceUpstream(label, openAlexLines, cands.SourceSnap))
+    ids.requireSucceeded(
+      ids.sourceUpstream(
+        label,
+        openAlexLines,
+        cands.SourceSnap,
+        openAlexPolicy = Some(SourceAdversarialSupport.OpenAlexV1)
+      )
+    )
 
   /** Synthetic Crossref lines under 10.5555/, under the shape-valid cohort snapshot label. */
   private def crossref(label: String): SourceAdversarialSupport.SRun = {

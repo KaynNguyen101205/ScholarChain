@@ -4,6 +4,8 @@ import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 
+import scala.collection.immutable.ArraySeq
+
 import scholarchain.domain.IdHash
 
 /** What one call of [[FramingScanner.step]] found. */
@@ -705,8 +707,10 @@ object FramingScanner {
   ): FramingScanner =
     new FramingScanner(limits, streamByteLimit, startOffset, Ctx.RootContent, rootKey)
 
-  private val CdataWord: Array[Int] = "CDATA[".toCharArray.map(_.toInt)
-  private val DoctypeWord: Array[Int] = "DOCTYPE".toCharArray.map(_.toInt)
+  // Immutable (4C-HE-1, no shared mutable state): `ArraySeq.ofInt` owns its array and reads it with
+  // an unboxed `apply`, so the per-byte loop stays allocation-free.
+  private val CdataWord: ArraySeq.ofInt = new ArraySeq.ofInt("CDATA[".toCharArray.map(_.toInt))
+  private val DoctypeWord: ArraySeq.ofInt = new ArraySeq.ofInt("DOCTYPE".toCharArray.map(_.toInt))
 
   private object Ctx {
     final val Prolog = 0

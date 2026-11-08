@@ -37,7 +37,8 @@ class IdentifierSourcePairingSpec extends AnyFunSuite {
     for (role <- UpstreamRole.values; source <- SourceType.values) {
       val expected = (role, source) match {
         case (UpstreamRole.DblpExtract, SourceType.Dblp) => Set("dblp-slice-v1", "dblp-slice-v2")
-        case (UpstreamRole.SourceNormalize, SourceType.OpenAlex) => Set("openalex-slice-v1")
+        case (UpstreamRole.SourceNormalize, SourceType.OpenAlex) =>
+          Set("openalex-slice-v1", "openalex-slice-v2")
         case (UpstreamRole.SourceNormalize, SourceType.Crossref) => Set("crossref-slice-v1")
         case (UpstreamRole.OrcidClaims, SourceType.Orcid)        => Set("orcid-works-slice-v1")
         case _                                                   => Set.empty[String]
@@ -47,10 +48,13 @@ class IdentifierSourcePairingSpec extends AnyFunSuite {
       )
     }
     assertResult(Set.empty)(IdentifierObservations.policiesFor(Sn, null))
-    // The driver's SOURCE_NORMALIZE label is J02's own label for the source.
+    // J02's default label for each source is among the accepted ones (4C-HE-1: OPENALEX also
+    // keeps openalex-slice-v1, which J02 still produces on request).
     for (source <- IdentifierObservations.acceptedSources(Sn))
-      assertResult(Set(SourceDispatch.policyVersion(source)))(
-        IdentifierObservations.policiesFor(Sn, source)
+      assert(
+        IdentifierObservations
+          .policiesFor(Sn, source)
+          .contains(SourceDispatch.policyVersion(source))
       )
   }
 
@@ -117,6 +121,7 @@ class IdentifierSourcePairingSpec extends AnyFunSuite {
         "dblp-slice-v1",
         "dblp-slice-v2",
         "openalex-slice-v1",
+        "openalex-slice-v2",
         "crossref-slice-v1",
         "orcid-works-slice-v1",
         "other"
@@ -191,7 +196,7 @@ class IdentifierSourcePairingSpec extends AnyFunSuite {
     oa.foreach(l =>
       assert(
         IdentifierObservations
-          .assertion(l, context(openAlexRun, SourceType.OpenAlex, "openalex-slice-v1", oaSnap))
+          .assertion(l, context(openAlexRun, SourceType.OpenAlex, "openalex-slice-v2", oaSnap))
           .isInstanceOf[Observed],
         "OPENALEX paired, unchanged"
       )
@@ -207,6 +212,9 @@ class IdentifierSourcePairingSpec extends AnyFunSuite {
       (cr, context(crossrefRun, SourceType.Crossref, "openalex-slice-v1", crSnap)) ->
         IntegrityReason.UnsupportedUpstreamPolicy,
       (oa, context(openAlexRun, SourceType.OpenAlex, "crossref-slice-v1", oaSnap)) ->
+        IntegrityReason.UnsupportedUpstreamPolicy,
+      // 4C-HE-1: an accepted OpenAlex label that is not the run's observed one still fails.
+      (oa, context(openAlexRun, SourceType.OpenAlex, "openalex-slice-v1", oaSnap)) ->
         IntegrityReason.UnsupportedUpstreamPolicy,
       // A source the role does not accept, and none at all.
       (cr, context(crossrefRun, SourceType.Dblp, "crossref-slice-v1", crSnap)) ->

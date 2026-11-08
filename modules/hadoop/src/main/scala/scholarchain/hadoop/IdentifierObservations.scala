@@ -75,17 +75,18 @@ object IdentifierObservations {
     * the run records that label, never a constant.
     */
   val DblpPolicies: Set[String] = DblpFieldAssembly.AcceptedPolicyVersions
-  val OpenAlexPolicy: String = OpenAlexWorkAssembly.PolicyVersion
+  val OpenAlexPolicies: Set[String] = OpenAlexWorkAssembly.PolicyVersions.toSet
   val CrossrefPolicy: String = CrossrefWorkAssembly.PolicyVersion
   val OrcidPolicy: String = OrcidWorksAssembly.PolicyVersion
 
   /** The candidate run's pin (Phase 4E): DBLP policies, or `openalex-slice-v1` for
-    * SOURCE_NORMALIZE. Since 4H the identifier run no longer reads it; it uses [[policiesFor]].
+    * SOURCE_NORMALIZE. Since 4H the identifier run no longer reads it; it uses [[policiesFor]]. The
+    * pin stays at `openalex-slice-v1` after the v2 label was added (4C-HE-1).
     */
   def acceptedPolicies(role: UpstreamRole): Set[String] =
     role match {
       case UpstreamRole.DblpExtract     => DblpPolicies
-      case UpstreamRole.SourceNormalize => Set(OpenAlexPolicy)
+      case UpstreamRole.SourceNormalize => Set(OpenAlexWorkAssembly.CandidatePolicyVersion)
       // The candidate run never binds this role (record 21 R-2; JOBS.md S3).
       case UpstreamRole.OrcidClaims => Set.empty
     }
@@ -112,13 +113,14 @@ object IdentifierObservations {
     }
 
   /** The upstream policies an identifier run accepts for a (role, source) pair (4H): each source is
-    * paired with its own label, OPENALEX with `openalex-slice-v1` and CROSSREF with
-    * `crossref-slice-v1`; DBLP with the DBLP policies. Any other pair, null included, is empty.
+    * paired with its own labels, OPENALEX with `openalex-slice-v1` or, since 4C-HE-1,
+    * `openalex-slice-v2`, and CROSSREF with `crossref-slice-v1`; DBLP with the DBLP policies. Any
+    * other pair, null included, is empty. A run records the one label its driver observed.
     */
   def policiesFor(role: UpstreamRole, source: SourceType): Set[String] =
     (role, source) match {
       case (UpstreamRole.DblpExtract, SourceType.Dblp)         => DblpPolicies
-      case (UpstreamRole.SourceNormalize, SourceType.OpenAlex) => Set(OpenAlexPolicy)
+      case (UpstreamRole.SourceNormalize, SourceType.OpenAlex) => OpenAlexPolicies
       case (UpstreamRole.SourceNormalize, SourceType.Crossref) => Set(CrossrefPolicy)
       case (UpstreamRole.OrcidClaims, SourceType.Orcid)        => Set(OrcidPolicy)
       case _                                                   => Set.empty
@@ -345,9 +347,10 @@ object IdentifierObservations {
     else IdentifierCounters.notNormalized(namespace)
 
   /** One J02 `assertions` line (source-identifier-assertion-v1), under the bound source and its
-    * paired policy: (OPENALEX, `openalex-slice-v1`) or, since 4H, (CROSSREF, `crossref-slice-v1`).
-    * Decoding goes through `create`, so a stored `normalizedValue` that is not the normalizer's
-    * result is refused here, as UPSTREAM_DECODE_FAILED (08 §4: no drift outcome).
+    * paired policy: (OPENALEX, the observed `openalex-slice-v1` or `openalex-slice-v2`) or, since
+    * 4H, (CROSSREF, `crossref-slice-v1`). Decoding goes through `create`, so a stored
+    * `normalizedValue` that is not the normalizer's result is refused here, as
+    * UPSTREAM_DECODE_FAILED (08 §4: no drift outcome).
     */
   def assertion(line: String, context: UpstreamContext): ObservationOutcome =
     SourceIdentifierAssertion.read(line) match {

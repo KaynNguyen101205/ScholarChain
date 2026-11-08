@@ -271,7 +271,7 @@ The publication commit point is the atomic rename of `_run-completion.json.tmp` 
 2. Stop the watchdog's polling and wait for its thread, then take one final sample. The run directory then holds every byte the run has written: every job's output and completion, `run-manifest.json`, J08's completion and the staged run completion.
 3. If any sample, this one or an earlier poll, saw more than `maxWorkDirBytes`, the run is `BOUND_EXCEEDED` and nothing is committed.
 4. Render the success `run-outcome.json` now. Its `peakWorkDirBytes` includes its own byte length, so it is rendered until that length is stable. If the final sample plus those exact bytes would pass `maxWorkDirBytes`, the run is `BOUND_EXCEEDED` and nothing is committed.
-5. Otherwise commit, and read the run back through `openPairs`. A refusal there is a failed run, settled as below.
+5. Otherwise commit, and read the run back through `openPairs`. A refusal there is a failed run, settled as below. If the existence check before the commit fails, the run refuses to commit and stays `STAGED_NOT_COMMITTED` (fail closed, 4C-HE-2 F5). If the commit itself throws (4B2 R1, closed in 4C-HE-1), the state is decided by whether `run-completion.json` exists: absent before the commit and present after the throw means this run's commit, so the state is `COMMITTED` and `settle` withdraws it; a file present before the commit is foreign (F7) and the state stays `STAGED_NOT_COMMITTED`. `PipelineSeams.targetExists`, `PipelineSeams.commit` and `PipelineSeams.afterCommit` are test seams at this step (`DblpPostCommitWithdrawalSpec`).
 6. After the driver stops, one more sample is taken. If it sees a breach, the run is `BOUND_EXCEEDED`, never `SUCCEEDED`. Nothing of the run writes between the commit and this sample, so only a writer outside the run could cause it.
 7. Write the rendered outcome text unchanged. Its bytes were counted in step 4. If the write fails, the run is not a success: it is `FAILED` and settled as below.
 
@@ -285,7 +285,7 @@ On a refusal at step 3 or 4, the staged `_run-completion.json.tmp` stays in plac
 
 ### Settling a failure after the commit
 
-Every unsuccessful path ends in one step, `settle`, before `DblpPipeline.run` returns. It covers a gate refusal at step 5, a breach at step 6, a failed outcome write at step 7, and any non-fatal exception. The driver catches every non-fatal exception (`scala.util.control.NonFatal`), so none escapes `DblpPipeline.run`, and the run returns a result with a nonzero exit code. A fatal throwable is not caught: see Crashes below.
+Every unsuccessful path ends in one step, `settle`, before `DblpPipeline.run` returns. It covers a gate refusal at step 5, a breach at step 6, a failed outcome write at step 7, and any non-fatal exception. A breach at step 6 is exercised end to end through the driver by `DblpPostCommitWithdrawalSpec` (4B2 R3, closed in 4C-HE-1). The driver catches every non-fatal exception (`scala.util.control.NonFatal`), so none escapes `DblpPipeline.run`, and the run returns a result with a nonzero exit code. A fatal throwable is not caught: see Crashes below.
 
 If the run completion was committed, `settle` withdraws it first: `run-completion.json` is renamed to `_run-completion.json.revoked`, keeping its bytes. An existing file at the revoked name is never replaced, and nothing is deleted or overwritten. The withdrawal is then checked: the run is reported as revoked only if `run-completion.json` is gone from its name and a fresh `openPairs` refuses. Otherwise the revocation failed, and that is reported, not hidden.
 
@@ -365,6 +365,8 @@ The design is frozen in `docs/agent-runs/phase-04/phase-4c/04-hadoop-design-repo
 
 Real evidence is five select-limited API records, `datasets/samples/api-pilot/openalex/`. It is not a snapshot. Nothing is established about snapshot shape, abstracts, XPAC, coverage, linkage yield or identity. Every bound is an unevaluated value for bounded local testing.
 
+**Two OpenAlex labels (Phase 4 closure, work order 4C-HE-1).** `openalex-slice-v2` is the default: the `openalex-slice-v1` rules below plus the venue from `primary_location.source` (rows marked v2). `openalex-slice-v1` is still produced on request through the run parameter `SourceRunParams.openAlexPolicy` (`LocalSourceRunner --openalex-policy`), byte-identical to the 4C rules, because the candidate run accepts only v1. A run carries exactly one label, in its `run-manifest.json` `policyVersion` and in every record's provenance; one label never gives two outputs for one input. Any other value is REFUSED before any write, as is any explicitly set OpenAlex label, `openalex-slice-v2` included, on a run of another source (4C-HE-2, F6: the parameter is unset by default; `""`, `SourceRunParams.UnsetOpenAlexPolicy`, is the programmatic unset marker, and `LocalSourceRunner` refuses an empty or blank `--openalex-policy` value as a usage error, 4C-HE-3 C1). The tracked v1 runs stay readable by J03/J04.
+
 ### Job contract
 
 | Field | Value |
@@ -372,12 +374,12 @@ Real evidence is five select-limited API records, `datasets/samples/api-pilot/op
 | Input format | `JsonLinesInputFormat` on one OpenAlex works JSONL file, plain or `.gz`. Hadoop's `LineRecordReader` is never used, because its `maxLineLength` drops a long line silently |
 | Input key, value | `LongWritable` line offset on the plan's offset basis (`FILE_BYTE`, or `DECOMPRESSED_STREAM` for `.gz`); `FramedLine`, which never leaves the task |
 | Splits | `getSplits` runs `JsonLinesPlanner` once and stores the plan, Base64 JSON, in the job configuration. The driver makes this first call before submission, inside J02's deadline. A range starts at a line start. A `.gz` input is one range |
-| Mapper | `SourceNormalizeMapper`: one outcome per line, through `OpenAlexWorkAssembler`. An accepted line emits `(W\|workId, source-bundle-v1)`, plus each distinct `(I\|institutionId, institution-v1)` and `(T\|topicId, topic-v1)`. A rejected line emits only `(R\|offset\|reason, source-reject-v1)`. In cleanup, each task emits `(F\|name, partial count)` for each nonzero field tally |
+| Mapper | `SourceNormalizeMapper`: one outcome per line, through `OpenAlexWorkAssembler`. An accepted line emits `(W\|workId, source-bundle-v1)`, plus each distinct `(I\|institutionId, institution-v1)` and `(T\|topicId, topic-v1)`, and under `openalex-slice-v2` its `(V\|venueId, venue-v1)` when it has a venue. A rejected line emits only `(R\|offset\|reason, source-reject-v1)`. In cleanup, each task emits `(F\|name, partial count)` for each nonzero field tally |
 | Combiner | None. Repeats must reach a reducer to be counted |
 | Partitioner | `StableKeyPartitioner` on the whole key |
 | Reducer input | `(key, values)` grouped by `Text` bytes. Values are sorted by unsigned UTF-8 bytes before any decision or write |
 | Reducer | `SourceNormalizeReducer`, rules below |
-| Outputs | `works` (work-v1), `mentions` (author-mention-v1), `assertions` (source-identifier-assertion-v1), `associations` (source-association-v1), `institutions` (institution-v1), `topics` (topic-v1), `conflicts` (source-bundle-v1), `rejects` (source-reject-v1), `stats`, and `field-tallies` |
+| Outputs | `works` (work-v1), `mentions` (author-mention-v1), `assertions` (source-identifier-assertion-v1), `associations` (source-association-v1), `institutions` (institution-v1), `topics` (topic-v1), `conflicts` (source-bundle-v1), `rejects` (source-reject-v1), `stats`, and `field-tallies`; under `openalex-slice-v2` also `venues` (venue-v1) |
 | Output format | `MultipleOutputs` with `LazyOutputFormat` over `TextOutputFormat[NullWritable, Text]`. A named output `x` lies in `output/x/part-r-NNNNN` |
 | Expected reducers | 2 by default. A run parameter. Output lines do not depend on it (C3) |
 | S3 input and output prefixes | Not yet set. Local paths only |
@@ -420,8 +422,8 @@ Real evidence is five select-limited API records, `datasets/samples/api-pilot/op
 | `maxAssociationsPerWork` | 25000 | Pre-count of institution members, topic members and `primary_topic` | Reject `TOO_MANY_ASSOCIATIONS` |
 | `maxBundleBytes` | 4 MiB | Bounded render: each record is rendered by its codec, and the UTF-8 length is tracked while appending | Reject `BUNDLE_TOO_LARGE` |
 | `maxRejectExcerptBytes` | 256 | Reject writer | Format |
-| `maxGroupValues` | 1024 distinct values | Reducer, W, I, T and R groups. F groups are exempt and summed while streaming | BOUND_EXCEEDED, signal `MAX_GROUP_VALUES` |
-| `maxGroupBytes` | 64 MiB of distinct-value bytes | Reducer, W, I, T and R groups | BOUND_EXCEEDED, signal `MAX_GROUP_BYTES` |
+| `maxGroupValues` | 1024 distinct values | Reducer, W, I, T, R and (v2) V groups. F groups are exempt and summed while streaming | BOUND_EXCEEDED, signal `MAX_GROUP_VALUES` |
+| `maxGroupBytes` | 64 MiB of distinct-value bytes | Reducer, W, I, T, R and (v2) V groups | BOUND_EXCEEDED, signal `MAX_GROUP_BYTES` |
 | `maxWorkDirBytes` | 256 MiB | Polled watchdog, a sample after the job, the final sample plus the exact outcome bytes, and the driver's last sample | BOUND_EXCEEDED |
 | `deadline` | 180 s, covering planning, submission and the job | Driver | TIMED_OUT or TIMED_OUT_KILL_UNCONFIRMED |
 | `killGrace` | 10 s | Driver and supervisor | — |
@@ -472,23 +474,28 @@ A module test runs one line at every bound together, under the test JVM heap, an
 | `institutions[j].ror` | Tally | Tally | — | Assertion `ror` on the INSTITUTION when the `id` normalized, otherwise on the MENTION. Never in `externalIds` |
 | `institutions[j].display_name` | No institution record; association kept; tally | Same | — | `institution-v1` record |
 | `topics`, `primary_topic` | Tally | — | — | A null `topics` member: tally, skipped |
-| `topics[k].id`, `primary_topic.id` | No record and no association; tally | Tally | Assertion on the WORK, no normalized value, no record, no association; tally `TOPIC_ID_NOT_NORMALIZED`, and `TOPIC_SCORE_DROPPED` when a score is present | Assertion on the TOPIC; association `WORK_TOPIC` at `topics[k]` (`sourceIndex` k), or `WORK_PRIMARY_TOPIC` at `primary_topic` (`sourceIndex` None) |
+| `topics[k].id`, `primary_topic.id` | No record and no association; tally, and `TOPIC_SCORE_DROPPED` when a score is present | Tally, and `TOPIC_SCORE_DROPPED` when a score is present | Assertion on the WORK, no normalized value, no record, no association; tally `TOPIC_ID_NOT_NORMALIZED`, and `TOPIC_SCORE_DROPPED` when a score is present | Assertion on the TOPIC; association `WORK_TOPIC` at `topics[k]` (`sourceIndex` k), or `WORK_PRIMARY_TOPIC` at `primary_topic` (`sourceIndex` None) |
 | topic `display_name` | No topic record; association kept; tally | Same | — | `topic-v1` record |
 | topic `score` | `score` null; tally | — | A number longer than 64 characters or outside `ScoreText`: `MALFORMED_FIELD` | The exact `WNumber` text, as a JSON string |
 | `abstract_inverted_index` | — | — | — | Tally `ABSTRACT_NOT_PROCESSED`; not stored |
-| `is_xpac` | — | — | Not a boolean: tally `XPAC_FLAG_UNREADABLE` | `true`: tally `XPAC_WORK`; the work is kept |
+| `primary_location` (v2) | No venue; tally `FIELD_MISSING_PRIMARY_LOCATION` or `FIELD_NULL_PRIMARY_LOCATION` | — | Not an object: `MALFORMED_FIELD` | Only `source` is read; every other key is `UNMAPPED_NESTED_FIELD`. Under v1 the whole key is `UNMAPPED_TOP_LEVEL_FIELD`, as in 4C |
+| `primary_location.source` (v2) | No venue; tally `FIELD_MISSING_PRIMARY_LOCATION_SOURCE` or `FIELD_NULL_PRIMARY_LOCATION_SOURCE` | — | Not an object: `MALFORMED_FIELD` | Only `id` and `display_name` are read; every other key, `type` included, is `UNMAPPED_NESTED_FIELD`. `venueType` is None |
+| `primary_location.source.id` (v2, ID class) | Tally; the venue, if any, has `externalIds` `[]` and tally `SOURCE_ID_MISSING_OR_MALFORMED` | Same | Not `S<digits>` after removing exactly `https://openalex.org/` (or bare): `externalIds` `[]`, tally `SOURCE_ID_MISSING_OR_MALFORMED`. Never a reject and never an assertion | `externalIds = [ExternalId("openalex", "S<digits>")]` on the venue |
+| `primary_location.source.display_name` (v2, text class) | No venue; tally | No venue; tally | — | The venue: `name` raw, `normalizedName` folded, `venueId = StableIds.venueIdFromName(OPENALEX, folded)` (the J01 and Crossref pattern), `venueType` None. `WorkRecord.venueId` is that ID |
+| `is_xpac` | Missing: nothing. JSON null: tally `XPAC_FLAG_UNREADABLE` | — | Not a boolean: tally `XPAC_FLAG_UNREADABLE` | `true`: tally `XPAC_WORK`; `false`: nothing; the work is kept either way |
 | Any other key | — | — | — | Tally `UNMAPPED_TOP_LEVEL_FIELD` or `UNMAPPED_NESTED_FIELD` |
 | Wrong JSON type anywhere above | — | — | — | Reject `MALFORMED_FIELD`, with `fieldPath` built only from fixed names and indexes |
 
 **Fixed values.**
-- `venueId`, `arxivId` and `abstractTextRef` are None.
+- `arxivId` and `abstractTextRef` are None. `venueId` is None under `openalex-slice-v1`; under `openalex-slice-v2` it is the venue's ID when `primary_location.source.display_name` is usable, otherwise None.
 - `sourceUrls` is `[]`.
 - `AuthorMention.sourceAuthorIds` is `[]`: the assertions are the single place author IDs live (R2). J01 is unchanged.
 - `institution-v1` and `topic-v1` records carry `externalIds` `[]`.
 
 **Provenance.**
-- Works, mentions, assertions and associations: `sources = [SourceRef(OPENALEX, snapshot, bare W)]`, producer `SourceNormalizeJob`, policyVersion `openalex-slice-v1`, no `textHash`. CROSSREF records use `SourceRef(CROSSREF, snapshot, recordId)` and `crossref-slice-v1` (Crossref subsection).
+- Works, mentions, assertions and associations: `sources = [SourceRef(OPENALEX, snapshot, bare W)]`, producer `SourceNormalizeJob`, policyVersion the run's label (`openalex-slice-v1` or `openalex-slice-v2`), no `textHash`. CROSSREF records use `SourceRef(CROSSREF, snapshot, recordId)` and `crossref-slice-v1` (Crossref subsection).
 - Institution and topic records: `sources = []` and `sourcesPointer = associations-by-toId:<id>`, as for J01 venues. So one entity seen under many works gives byte-identical values, and they collapse.
+- Venue records (v2): `sources = []` and `sourcesPointer = works-by-venueId:<venueId>`, as for J01 and Crossref venues. The venue of a conflicted work is still published (V groups are separate from W groups), and its pointer then resolves only to that work's `conflicts` lines.
 
 Nothing here decides an identity. An ORCID, a DOI or an OpenAlex author ID is a provider assertion, and no winner is chosen among candidates.
 
@@ -502,6 +509,7 @@ Exactly one rule decides: the first failure in this order wins.
    - top level: `id` (`MISSING_ID`, `INVALID_ANCHOR`), `ids` and its members, `title` (`MISSING_TITLE`), `display_name`, `type`, `publication_year` (`INVALID_YEAR`), `doi`;
    - `authorships` by index: `author`, `author.id`, `author.orcid`, `author.observed_orcids`, `raw_orcid`, `raw_author_name` and its fallback (`BLANK_AUTHOR`), `raw_affiliation_strings`, then `institutions` by index (`id`, `ror`, `display_name`);
    - `primary_topic`, then `topics` by index (`id`, `display_name`, `score`);
+   - v2 only: `primary_location`, then `primary_location.source`, then its `id` and `display_name`. It is visited after `topics`, so every v1 precedence is unchanged;
    - `abstract_inverted_index`, `is_xpac`.
 4. `SCHEMA_FAILURE`, from a contract `create`, then `BUNDLE_TOO_LARGE`. `SCHEMA_FAILURE` is defensive: every value is checked before its `create`, and no test reaches it.
 
@@ -515,7 +523,7 @@ Exactly one rule decides: the first failure in this order wins.
 
 It holds no path, clock or host value. `reject-v1` and `RejectRecord.scala` are untouched (ruling D-R). A reject-v1 decoder refuses a source reject by its version.
 
-A line emits `W|`, `I|` and `T|` values only after the whole bundle passes every check. A rejected line emits only `R|`.
+A line emits `W|`, `I|`, `T|` and (v2) `V|` values only after the whole bundle passes every check. A rejected line emits only `R|`.
 
 ### Reducer rules, duplicates and conflicts
 
@@ -523,23 +531,25 @@ A line emits `W|`, `I|` and `T|` values only after the whole bundle passes every
 |---|---|
 | `W\|workId` | One distinct bundle: its work goes to `works`, its mentions to `mentions`, its assertions to `assertions` and its associations to `associations`. Byte-equal repeats count `DUPLICATE`. Differing bundles all go to `conflicts`, nothing of them is published, the group counts `CONFLICT`, and `CONFLICT_BUNDLES` counts the distinct bundles. No winner is chosen. An assertion ID repeated inside one bundle is a code defect and fails the job |
 | `I\|id`, `T\|id` | Each distinct record is published. More than one counts `INSTITUTION_VARIANT` or `TOPIC_VARIANT`. No record is chosen. The ID is the provider's, so a variant can be a different name, not only a spelling |
+| `V\|venueId` (v2) | Each distinct venue record is published to `venues`, counting `PUBLISHED_VENUES`. More than one counts `VENUE_VARIANT`, for example two raw spellings with one folded name, or one name seen with and without its source ID. No record is chosen and no `DUPLICATE` is counted |
 | `R\|offset\|reason` | Every value goes to `rejects` |
 | `F\|name` | Summed while streaming, in constant memory, and exempt from the distinct-value buffer. One line `{"tally":"<name>","count":<n>}` goes to `field-tallies` when the total is above 0. No `stats` line |
 
-`stats` holds one line per W, I and T group, each a pure function of the group:
+`stats` holds one line per W, I, T and (v2) V group, each a pure function of the group:
 - a work: `{"kind":"work","key","values","distinct","conflict","authors","assertions","associations"}`;
-- an entity: `{"kind":"institution"|"topic","key","values","distinct"}`.
+- an entity: `{"kind":"institution"|"topic"|"venue","key","values","distinct"}`.
 
 The driver merges the largest `distinct` into `maxGroupDistinctValues`.
 
 **Driver invariants.** Each is checked before publication, and a failure is FAILED:
 - `INPUT = ACCEPTED + REJECTED = plan.recordCount`;
 - `ACCEPTED = Σ DOI outcomes = PUBLISHED_WORKS + CONFLICT_BUNDLES + DUPLICATE`;
-- `REJECTED = Σ REJECT_*`.
+- `REJECTED = Σ REJECT_*`;
+- under `openalex-slice-v2` only: `ACCEPTED = VENUE_POPULATED + VENUE_ABSENT`.
 
 ### Counters and field tallies
 
-Counters are a closed catalog of 56 names, every one from a code constant and at most 64 characters. A test asserts at most 64 user counters per job report. On the broad synthetic run it measured 48 user counters and 78 counters in all, framework counters included.
+Counters are a closed catalog of 60 names (56 in 4C, plus the four v2 venue counters), every one from a code constant and at most 64 characters. A test asserts at most 64 user counters per job report. On the broad synthetic run it measured, under `openalex-slice-v1` (4C), 48 user counters and 78 counters in all, framework counters included; under `openalex-slice-v2` (4C-HE-1, which adds `VENUE_ABSENT` on that run) the c1 gate recorded 49 and 79 (`SourceNormalizeJobSpec`).
 
 | Group | Counters |
 |---|---|
@@ -551,15 +561,17 @@ Counters are a closed catalog of 56 names, every one from a code constant and at
 | | `DOI_POPULATED`, `MULTI_DOI_WORK`, `DOI_ABOVE_TOKEN_LIMIT`, `DOI_CONTRACT_INVALID`, `DOI_NOT_SHAPED` |
 | | `PUBLISHED_WORKS`, `PUBLISHED_MENTIONS`, `PUBLISHED_ASSERTIONS`, `PUBLISHED_ASSOCIATIONS`, `PUBLISHED_INSTITUTIONS`, `PUBLISHED_TOPICS` |
 | | `CONFLICT_BUNDLES`, `INSTITUTION_VARIANT`, `TOPIC_VARIANT` |
+| | v2 only: `VENUE_POPULATED`, `VENUE_ABSENT` (works), `PUBLISHED_VENUES` (venues), `VENUE_VARIANT` (groups) |
 
-The mapper counts `MENTIONS`, `ASSERTIONS_*`, `ASSOCIATIONS_*` and the DOI outcomes on accepted lines. The reducer counts `PUBLISHED_*`, `DUPLICATE`, `CONFLICT`, `CONFLICT_BUNDLES` and the variants.
+The mapper counts `MENTIONS`, `ASSERTIONS_*`, `ASSOCIATIONS_*`, the DOI outcomes and (v2) `VENUE_POPULATED` or `VENUE_ABSENT` on accepted lines. The reducer counts `PUBLISHED_*`, `DUPLICATE`, `CONFLICT`, `CONFLICT_BUNDLES` and the variants. A v1 run increments no venue counter.
 
 **What a field tally means.** It counts how often a field state was seen on visited fields. Lines that were later rejected are included, up to the field where they were rejected, so a tally is not a count of accepted works. The vocabulary is a fixed catalog of at most 128 names, each at most 64 characters (`FieldTally.Catalog`):
 - `FIELD_MISSING_<F>`, `FIELD_NULL_<F>` and `FIELD_BLANK_<F>`;
 - `IDS_OPENALEX_DIFFERS` and `TITLE_DISPLAY_NAME_DIFFERS`;
 - the `*_NOT_NORMALIZED` tallies, the `NULL_MEMBER_*` and `BLANK_MEMBER_*` tallies;
 - `MULTI_ORCID_CANDIDATE`, `RAW_NAME_FALLBACK`, `ZERO_AUTHOR_WORK`, `TOPIC_SCORE_DROPPED`, `REPEATED_ASSOCIATION_TARGET`;
-- `ABSTRACT_NOT_PROCESSED`, `XPAC_WORK`, `XPAC_FLAG_UNREADABLE`, `UNMAPPED_TOP_LEVEL_FIELD` and `UNMAPPED_NESTED_FIELD`.
+- `ABSTRACT_NOT_PROCESSED`, `XPAC_WORK`, `XPAC_FLAG_UNREADABLE`, `UNMAPPED_TOP_LEVEL_FIELD` and `UNMAPPED_NESTED_FIELD`;
+- v2 only: `FIELD_MISSING|NULL_PRIMARY_LOCATION`, `FIELD_MISSING|NULL_PRIMARY_LOCATION_SOURCE`, `FIELD_MISSING|NULL|BLANK_SOURCE_ID`, `FIELD_MISSING|NULL|BLANK_SOURCE_DISPLAY_NAME` and `SOURCE_ID_MISSING_OR_MALFORMED` (a venue emitted with `externalIds` `[]`). The catalog holds 111 names.
 
 `REPEATED_ASSOCIATION_TARGET` counts one for each association target that repeats inside one array of one work, and only targets whose ID normalizes are counted:
 - a normalized institution ID seen again in the same `authorships[i].institutions` array;
@@ -643,10 +655,10 @@ No record output holds a path, clock or host value.
 java -cp <that class path> scholarchain.hadoop.LocalSourceRunner \
   --input <file> --source OPENALEX --evidence-class REAL_API_SAMPLE|SYNTHETIC --snapshot <label> \
   --base-commit <sha> --tree-statement <text> \
-  --run-root <dir under modules/hadoop/target> --log-dir <dir under modules/hadoop/target>
+  --run-root <dir under modules/hadoop/target> --log-dir <dir under modules/hadoop/target> [--openalex-policy openalex-slice-v1|openalex-slice-v2]
 ```
 
-`LocalSourceRunner` is on the Test classpath and reuses `LocalRunSupervisor` unchanged. `LocalPipelineRunner` changed only in its usage text in 4F. Exit codes 0 to 6 are pipeline outcomes, and 7 and 8 are the harness's.
+`LocalSourceRunner` is on the Test classpath and reuses `LocalRunSupervisor` unchanged. Since 4C-HE-1 it takes the optional `--openalex-policy` (default `openalex-slice-v2`; `openalex-slice-v1` gives the 4C rules); an OpenAlex label given for another source is REFUSED. `LocalPipelineRunner` changed only in its usage text in 4F. Exit codes 0 to 6 are pipeline outcomes, and 7 and 8 are the harness's.
 
 ### Residual risks
 
@@ -660,7 +672,7 @@ java -cp <that class path> scholarchain.hadoop.LocalSourceRunner \
 - **RR8.** DOI folding depends on the JDK's Unicode tables.
 - **RR9.** The `scholarchain.source.*` job-configuration keys, and the reused `scholarchain.dblp.snapshot`, `run.id` and `signals.dir` keys, carry run parameters to tasks. They are not D4 configuration keys.
 - **F7.** Low, DBLP, closed in 4F. If a `run-completion.json` that the run did not write appears before the DBLP commit, the commit refuses to replace it and the DBLP run ends FAILED, `STAGED_NOT_COMMITTED`. `settle` now applies the source protocol's G6 rule (`foreign`): the detail says whether `openPairs` accepts or refuses the foreign file, and `pairsPublished` is that answer (`PostCommitWithdrawalSpec`).
-- **Carried from earlier records.** F5, R1 and R3 from 4B2, and G1 and G2.
+- **Carried from earlier records.** G1 and G2. F5, R1 and R3 from 4B2 were closed in 4C-HE-1 (see [Phase 4 closure repairs](#phase-4-closure-repairs-4c-he-1)).
 
 ### CROSSREF (Phase 4G, `crossref-slice-v1`)
 
@@ -835,7 +847,7 @@ Added in Phase 4H (human order `docs/agent-runs/phase-04/phase-4h/00-order.txt`,
 | Role | Source | Policy |
 |---|---|---|
 | `DBLP_EXTRACT` | `DBLP` | `dblp-slice-v1` or `dblp-slice-v2`, the one label the pre-scan observed |
-| `SOURCE_NORMALIZE` | `OPENALEX` | `openalex-slice-v1` |
+| `SOURCE_NORMALIZE` | `OPENALEX` | `openalex-slice-v1` or, since 4C-HE-1, `openalex-slice-v2`: the one label the OpenAlex run's own `run-manifest.json` records, which must name that run and source; otherwise FAILED INTEGRITY `UNSUPPORTED_UPSTREAM_POLICY`, driver-level, before the manifest. Every J03 assertion line must then carry it |
 | `SOURCE_NORMALIZE` | `CROSSREF` | `crossref-slice-v1` |
 
 - The gate is `PublicationGate.openIdentifierUpstream(fs, role, source, …)`, used by the driver at U1 to U3, by the in-run check and so by `openIdentifier`. For SOURCE_NORMALIZE it is `openSource` as the bound source plus the outcome rule with that source (`openSourceEvidenceOf`). A run bound as OPENALEX over a Crossref run, or the reverse, is REFUSED `UPSTREAM_REFUSED` with `WRONG_SOURCE`.
@@ -863,18 +875,18 @@ Added in Phase 4H (human order `docs/agent-runs/phase-04/phase-4h/00-order.txt`,
 
 | Role | Gate | Read by J03 | Counted only |
 |---|---|---|---|
-| `DBLP_EXTRACT` | `PublicationGate.openDblpExtract` | J01 `works` (work-v1, mentions inside) | J01 `mentions` (line count) |
+| `DBLP_EXTRACT` | `PublicationGate.openDblpExtractEvidenceAccepting`, through `openIdentifierUpstream` | J01 `works` (work-v1, mentions inside) | J01 `mentions` (line count) |
 | `SOURCE_NORMALIZE` | `openSource` as the bound source (OPENALEX or CROSSREF) plus the outcome rule | J02 `assertions` (source-identifier-assertion-v1) | — |
 
 `openDblpExtract(fs, runDir, runId, snapshot)` refuses unless: the final `run-completion.json` reads strictly and names this run and snapshot; its `jobs` name exactly J01, J07 and J08, and each digest is the hash of that job's `job-completion.json` text; every `openJob` rule holds for J01, and the J01 digest is the hash of the same text `openJob` read; and `run-outcome.json` reads strictly as `run-outcome-v1` for this run and snapshot, with `outcome = SUCCEEDED`, `exitCode = 0`, `runCompletion = COMMITTED`, `pairsPublished = true` and `evidenceClass` in {`REAL_RESERIALIZED`, `SYNTHETIC`} (`OUTCOME_NOT_SUCCEEDED` otherwise). A `REAL_RAW_EXTRACT` run is refused by `openDblpExtract`, with the detail "its evidence class REAL_RAW_EXTRACT is not accepted as a downstream input". Since 4H the identifier run opens DBLP through `openDblpExtractEvidenceAccepting`, the same rules with `REAL_RAW_EXTRACT` also accepted (H-2, above); since 4J J09's opener `openDblpRunForExport` is its second caller. It does **not** re-verify the J08 pair files, so it may accept a run whose pair files would fail `openPairs` (08 §2 L3). J09's opener closes that gap for J09 only: it runs `openJob` on J07 and J08 after it.
 
 The **outcome rule** for a source run is the same, on `source-run-outcome-v1` with `sourceRunCompletion = COMMITTED`, `sourcePublished = true` and `source` equal to the bound source (`OPENALEX`, or since 4H `CROSSREF`). The outcome rule refuses a run whose revocation failed and a run stopped after its commit before its outcome was written, so neither exposure reaches J03.
 
-**Retained exposure (05 RR, new).** `PublicationGate.open` still reads DBLP J01 output with no run-level rule, because J07 depends on that inside the DBLP driver, which changed in 4F only for F7 and the evidence class. **Review rule:** J03 reads J01 only through `openDblpExtract`; no identifier code calls `open` for J01.
+**Retained exposure (05 RR, new).** `PublicationGate.open` still reads DBLP J01 output with no run-level rule, because J07 depends on that inside the DBLP driver, which changed in 4F only for F7 and the evidence class. **Review rule:** J03 reads J01 only through `openDblpExtractEvidenceAccepting` (by way of `openIdentifierUpstream`); no identifier code calls `open` for J01.
 
-**Binding.** At U1 the driver opens every upstream, records the hashes of the exact run-completion, J01 or J02 job-completion and outcome texts its gate accepted, and pre-scans every consumed file (size, SHA-256, line count, longest line). It opens every upstream again after J03 (U2) and before staging (U3); any difference is FAILED `UPSTREAM_CHANGED`. The upstreams, sorted by role, are recorded in the manifest and in `identifier-run-completion-v1` with role, source, RunId, snapshot, run directory, the three hashes, the upstream policy (for DBLP, the one label the pre-scan observed, `dblp-slice-v1` or `dblp-slice-v2`, never a constant; for OpenAlex, `openalex-slice-v1`; for Crossref, `crossref-slice-v1`) and the upstream outcome's evidence class. J03's job completion lists each consumed file as `<ROLE>/<job>/<path below the output>` with its size and hash, so it does not depend on where an upstream lies.
+**Binding.** At U1 the driver opens every upstream, records the hashes of the exact run-completion, J01 or J02 job-completion and outcome texts its gate accepted, and pre-scans every consumed file (size, SHA-256, line count, longest line). It opens every upstream again after J03 (U2) and before staging (U3); any difference is FAILED `UPSTREAM_CHANGED`. The upstreams, sorted by role, are recorded in the manifest and in `identifier-run-completion-v1` with role, source, RunId, snapshot, run directory, the three hashes, the upstream policy (for DBLP, the one label the pre-scan observed, `dblp-slice-v1` or `dblp-slice-v2`, never a constant; for OpenAlex, the one label its run manifest records, `openalex-slice-v1` or, since 4C-HE-1, `openalex-slice-v2`; for Crossref, `crossref-slice-v1`) and the upstream outcome's evidence class. J03's job completion lists each consumed file as `<ROLE>/<job>/<path below the output>` with its size and hash, so it does not depend on where an upstream lies.
 
-**DBLP label pre-scan (4F).** For a bound `DBLP_EXTRACT` upstream, the pre-scan decodes, inside its single hash-checked read, every J01 `works` line (`WorkRecord.read`) and every J01 `mentions` line (`AuthorMention.read`), strictly as UTF-8, and collects each `provenance.policyVersion`: the work's own, each embedded mention's and each mention line's. A line above `maxRecordBytes` is never decoded. The decision order, first match wins: (1) a file whose size or SHA-256 differs from its listing, FAILED `UPSTREAM_CHANGED`; (2) `RECORD_LIMIT_EXCEEDED`; (3) `UPSTREAM_LINE_TOO_LARGE`; (4) zero `works` lines, REFUSED `UPSTREAM_SET_INVALID` (no label can be observed); (5) a line that does not decode, FAILED INTEGRITY `UPSTREAM_DECODE_FAILED`; (6) a missing label, more than one distinct label, or a label outside {`dblp-slice-v1`, `dblp-slice-v2`}, FAILED INTEGRITY `UNSUPPORTED_UPSTREAM_POLICY`. Steps 4 to 6 are new in 4F and run before `run-manifest.json` is written; outcomes 4 to 6 write `run-outcome.json`, because the run directory already exists. Mention lines are checked here although no task reads them, so an undecodable or wrongly labelled `mentions` line now stops the run. The observed label reaches the tasks only as the run-scoped job key `scholarchain.identifier.DBLP_EXTRACT.policy`; the SOURCE_NORMALIZE key is the label paired with the bound source (`openalex-slice-v1` or `crossref-slice-v1`). An identifier run with only a SOURCE_NORMALIZE upstream has no DBLP pre-scan and stays legal. Each task still checks every record: a label in its role's accepted set AND equal to the observed label, otherwise INTEGRITY `UNSUPPORTED_UPSTREAM_POLICY`.
+**DBLP label pre-scan (4F).** For a bound `DBLP_EXTRACT` upstream, the pre-scan decodes, inside its single hash-checked read, every J01 `works` line (`WorkRecord.read`) and every J01 `mentions` line (`AuthorMention.read`), strictly as UTF-8, and collects each `provenance.policyVersion`: the work's own, each embedded mention's and each mention line's. A line above `maxRecordBytes` is never decoded. The decision order, first match wins: (1) a file whose size or SHA-256 differs from its listing, FAILED `UPSTREAM_CHANGED`; (2) `RECORD_LIMIT_EXCEEDED`; (3) `UPSTREAM_LINE_TOO_LARGE`; (4) zero `works` lines, REFUSED `UPSTREAM_SET_INVALID` (no label can be observed); (5) a line that does not decode, FAILED INTEGRITY `UPSTREAM_DECODE_FAILED`; (6) a missing label, more than one distinct label, or a label outside {`dblp-slice-v1`, `dblp-slice-v2`}, FAILED INTEGRITY `UNSUPPORTED_UPSTREAM_POLICY`. Steps 4 to 6 are new in 4F and run before `run-manifest.json` is written; outcomes 4 to 6 write `run-outcome.json`, because the run directory already exists. Mention lines are checked here although no task reads them, so an undecodable or wrongly labelled `mentions` line now stops the run. The observed label reaches the tasks only as the run-scoped job key `scholarchain.identifier.DBLP_EXTRACT.policy`; the SOURCE_NORMALIZE key is the bound source's label (for OpenAlex, the `openalex-slice-v1` or `openalex-slice-v2` its run manifest records; for Crossref, `crossref-slice-v1`). An identifier run with only a SOURCE_NORMALIZE upstream has no DBLP pre-scan and stays legal. Each task still checks every record: a label in its role's accepted set AND equal to the observed label, otherwise INTEGRITY `UNSUPPORTED_UPSTREAM_POLICY`.
 
 **Evidence class.** It is derived, never given: `SYNTHETIC` when any upstream outcome is `SYNTHETIC`, otherwise `REAL_SAMPLE_DERIVED`.
 
@@ -902,7 +914,7 @@ The **outcome rule** for a source run is the same, on `source-run-outcome-v1` wi
 
 **Observation rules.** Every contract rule is core's: J03 offers a value to `ExactIdentifierObservation.fromWorkField` or `fromAssertion` only when `ExactIdentifierRules.isEligible` holds, and counts everything else.
 - DBLP, under (DBLP, the run's observed `dblp-slice-v1` or `dblp-slice-v2`): each `sourceUrls[j]` as `doi`, subject the work; each `authors[i].sourceAuthorIds[k]` as `orcid`, subject the mention (the J01 policy puts only the DBLP `orcid` attribute there). Paths are relative to the work-v1 record.
-- OpenAlex, under (OPENALEX, `openalex-slice-v1`), and since 4H Crossref, under (CROSSREF, `crossref-slice-v1`): each assertion whose namespace is indexable and whose `normalizedValue` exists, with its `sia1` as `sourceAssertionId`.
+- OpenAlex, under (OPENALEX, the observed `openalex-slice-v1` or `openalex-slice-v2`), and since 4H Crossref, under (CROSSREF, `crossref-slice-v1`): each assertion whose namespace is indexable and whose `normalizedValue` exists, with its `sia1` as `sourceAssertionId`.
 - Indexable namespaces: `doi` and `openalex-work` (subject WORK), `orcid` and `openalex-author` (subject MENTION). A value with no normalized form counts `NOT_NORMALIZED_<NS>`; a value that normalizes in another namespace (`openalex-institution`, `openalex-topic`) counts `NOT_INDEXED_<NS>`. Core has no fixture predicate: fixture IDs never normalize, so they are counted as not normalized.
 - 10 N4, DBLP links: `lexicalDoi` Right with `hasDoiShape`, but `normalize(Doi)` None (for example a normalized value longer than 512 units), counts `NOT_NORMALIZED_DOI`; any other DBLP link with no DOI result counts `DBLP_LINKS_NOT_DOI`.
 - R3 cross-check, one way only (08 §2 M1): `doi = Some(d)` implies the work's DOI keys are exactly `{d}`, and two or more DOI keys imply `doi = None`. A violation is FAILED `DBLP_DOI_INCONSISTENT`. A DBLP multi-DOI work therefore appears as a visible `MULTIPLE_VALUES_ON_SUBJECT` conflict.
@@ -998,7 +1010,7 @@ Parameters are refused before any write: an unsafe label, a missing base commit 
 
 **The in-run check** (private, `openIdentifierInRun`, used only by the driver before the outcome exists) refuses unless: the final completion exists and reads strictly; it names this run and snapshot; `openJob` passes for J03 and J04 and each digest is the hash of the same text; J04's inputs are exactly J03's published `observations`; each upstream, opened again through `openIdentifierUpstream` with the recorded role, source, directory, RunId and snapshot, is accepted (`UPSTREAM_REFUSED`) with the recorded completion, job-completion and outcome hashes and evidence class (`UPSTREAM_MISMATCH`); J03's inputs are exactly the consumed files those gates list (`UPSTREAM_MISMATCH`); and the LF counts of J03 `rejects` and `observations` and J04 `groups` and `conflicts`, from bytes whose hash equals the listed one, equal the completion's counts (`COMPLETION_MISMATCH`). An IOException is `READ_FAILED`.
 
-**`openIdentifier(fs, runDir, runId, snapshot)`** is the one call a downstream reader may make. It applies every rule of the in-run check and also requires `run-outcome.json` to read strictly as `identifier-run-outcome-v1` for this run and snapshot with `outcome = SUCCEEDED`, `exitCode = 0`, `identifierRunCompletion = COMMITTED` and `identifierPublished = true`. So a `REVOCATION_FAILED` run, or a run stopped after its commit with no outcome, is refused. `open` refuses `ExactIdentifierIndexJob` and `ExactIdentifierJoinJob` as `IDENTIFIER_GATE_REQUIRED`.
+**`openIdentifier(fs, runDir, runId, snapshot)`** is the one call a downstream reader may make. It applies every rule of the in-run check and also requires `run-outcome.json` to read strictly as `identifier-run-outcome-v1` for this run and snapshot with `outcome = SUCCEEDED`, `exitCode = 0`, `identifierRunCompletion = COMMITTED` and `identifierPublished = true`. Since 4C-HE-1 (4D L3) it also re-derives the evidence class from the recorded upstream classes, each verified against its upstream by the in-run check, with the driver's one rule (`IdentifierEvidenceClass.derive`): an outcome class that differs is refused `EVIDENCE_CLASS_MISMATCH`. So a `REVOCATION_FAILED` run, or a run stopped after its commit with no outcome, is refused. `open` refuses `ExactIdentifierIndexJob` and `ExactIdentifierJoinJob` as `IDENTIFIER_GATE_REQUIRED`.
 
 **Fail closed on upstreams.** The public gate opens every upstream again at each read. An upstream that is later withdrawn, changed, moved or deleted (as the reboot did to `/tmp`) makes `openIdentifier` refuse for good. This is by design.
 
@@ -1019,20 +1031,20 @@ java -cp <that class path> scholarchain.hadoop.LocalIdentifierRunner \
   --run-root <dir under modules/hadoop/target> --log-dir <dir under modules/hadoop/target>
 ```
 
-At least one upstream is required; the three arguments of an upstream come together. There is no evidence-class argument. `--source-type` defaults to `OPENALEX`, so a 4D to 4G command is unchanged; any value other than `OPENALEX` or `CROSSREF` is refused. `LocalIdentifierRunner` is on the Test classpath and reuses `LocalRunSupervisor` unchanged; `LocalSourceRunner` is unchanged, and `LocalPipelineRunner` changed only in its usage text in 4F.
+At least one upstream is required; the three arguments of an upstream come together. There is no evidence-class argument. `--source-type` defaults to `OPENALEX`, so a 4D to 4G command is unchanged; any value other than `OPENALEX` or `CROSSREF` is refused. `LocalIdentifierRunner` is on the Test classpath and reuses `LocalRunSupervisor` unchanged; `LocalSourceRunner` gained only the optional `--openalex-policy` (4C-HE-1), and `LocalPipelineRunner` changed only in its usage text in 4F.
 
 ### Losses and gaps
 
 - **DBLP.** Only J01's published works are read: identifiers of rejected or conflicted J01 records are not observed. Whether a link came from `ee` or `url`, its XML position and exact repeats (counted at J01) are not in work-v1, so a DBLP path is a work-v1 path. A DOI in a URL form with no recognized wrapper (for example `dl.acm.org/doi/10…`) gives no DOI. The ORCID attribute's name is implied by `dblp-slice-v1` and `dblp-slice-v2` alike. ORCIDs on `person` and `www` records are not read (R1).
 - **OpenAlex and Crossref.** Only J02 `assertions` are read; the assertions of conflicted bundles are never published, so they are not observed.
 - **Not indexed.** `mag`, `pmid`, `pmcid`, `ror` and `openalex-ids-other` never normalize. `openalex-institution` and `openalex-topic` are excluded (a proposal): their subject ID is built from the value, so two subjects can never agree.
-- **Assignment step 3 is partly open:** there is no arXiv or Semantic Scholar data or namespace, so those indexes are absent. **Step 2 stays partly open:** OpenAlex (4C) and Crossref (4G) are normalized; abstracts are not, and venue is normalized for Crossref only (4G `venues`). Phase 4 remains open.
+- **Assignment step 3 is partly open:** there is no arXiv or Semantic Scholar data or namespace, so those indexes are absent. **Step 2 stays partly open:** OpenAlex (4C) and Crossref (4G) are normalized; abstracts are not. Venue is normalized for Crossref (4G `venues`) and, since 4C-HE-1, for OpenAlex under `openalex-slice-v2`. Phase 4 remains open.
 - **D1 and D4 are not resolved and do not block this slice:** no blocking key, feature, threshold, MatchCandidate or pair is introduced, and no `ConfigComponents` or C7 change is made. The `scholarchain.identifier.*` job-configuration keys carry run parameters to tasks and are not D4 keys (as RR9).
 - **Real evidence.** The tracked samples show logic only. The OpenAlex DOIs were allowlisted from these same DBLP records, and the Crossref cohort DOIs were drawn from the same DBLP works (4H, "J1 by construction"), so any agreement between them is by construction and is **not** linkage yield, coverage, precision or identity. Every other case is synthetic.
 
 ### Residual risks
 
-- **RR10.** `open` still reads an uncommitted DBLP J01 output; J03 uses only `openDblpExtract` (review rule).
+- **RR10.** `open` still reads an uncommitted DBLP J01 output; J03 uses only `openDblpExtractEvidenceAccepting` (review rule).
 - **RR11.** `openDblpExtract` does not re-verify J08 pair files (L3).
 - **RR12.** A final name placed by any local writer cannot be told from this run's commit, and the exists-then-rename race of commit and revoke is carried (as RR2). Neither manifest nor completion is signed.
 - **RR13.** U1 to U3 re-hash the upstream files before and after the jobs, not the bytes the tasks read: a file changed and restored during a job passes (as F2). The upstream files are read about five times, acceptable under local bounds and to be revisited at corpus scale.
@@ -1041,11 +1053,11 @@ At least one upstream is required; the three arguments of an upstream come toget
 - **RR16.** `eio1`, `eig1` and `exc1` are not reserved prefixes (as RR5). DOI keys depend on the JDK's Unicode tables (as RR8).
 - **RR17.** The public gate's refusal of a deleted upstream is permanent: an identifier run cannot outlive its upstreams.
 - **RR18.** `MAX_GROUP_VALUES` in J03 is defensive: a second distinct value under one observation ID is a collision first.
-- **Carried.** G1, G2, G11, F5, R1, R3 and RR1 to RR9. F7 and F8 were closed in 4F.
+- **Carried.** G1, G2, G11 and RR1 to RR9. F7 and F8 were closed in 4F; F5, R1 and R3 in 4C-HE-1.
 
 ### Phase 4K: ORCID claims
 
-Added in Phase 4K, work order 4K-J34-HE-1, under human order `docs/agent-runs/phase-04/phase-4k/20-order-retention-close-and-j03-j04.txt` item 2 and the orchestrator rulings `docs/agent-runs/phase-04/phase-4k/21-j03-j04-consults-and-rulings.md` (R-1 to R-10, R-1a, R-2a, R-8a). The policy is `modules/entity-resolution/policy/orcid-doi-listing-join-v1.md` (owner entity-resolution-engineer). It states what the records mean; their forms, the counters and the run topology are here. No `modules/core` contract changes. Everything above holds for a run without an ORCID upstream. Its output is checked against pre-4K behaviour by the unchanged frozen oracles `tests/adversarial/hadoop/tools/expected_identifier_demo.py --check` and `tests/adversarial/hadoop/tools/expected_crossref_enrichment.py --check` (test-engineer), and by the unchanged C5 specs `IdentifierIndexJobSpec`, `IdentifierJoinJobSpec`, `IdentifierDeterminismSpec` and `IdentifierRealSampleSpec`. `OrcidIdentifierSeparationSpec` proves a different, narrower fact: under the new code, a run with the ORCID upstream and the same run without it have byte-identical C5 outputs.
+Added in Phase 4K, work order 4K-J34-HE-1, under human order `docs/agent-runs/phase-04/phase-4k/20-order-retention-close-and-j03-j04.txt` item 2 and the orchestrator rulings `docs/agent-runs/phase-04/phase-4k/21-j03-j04-consults-and-rulings.md` (R-1 to R-10, R-1a, R-2a, R-8a). The policy is `modules/entity-resolution/policy/orcid-doi-listing-join-v1.md` (owner entity-resolution-engineer). It states what the records mean; their forms, the counters and the run topology are here. No `modules/core` contract changes. Everything above holds for a run without an ORCID upstream. Its output is checked against pre-4K behaviour by `IdentifierDemoAdversarialSpec` and `CrossrefEnrichmentAdversarialSpec` (test-engineer), which compare the actual output with the frozen oracle files written by `tests/adversarial/hadoop/tools/expected_identifier_demo.py` and `tests/adversarial/hadoop/tools/expected_crossref_enrichment.py` (each also has a `--check` mode), and by the unchanged C5 specs `IdentifierIndexJobSpec`, `IdentifierJoinJobSpec`, `IdentifierDeterminismSpec` and `IdentifierRealSampleSpec`. `OrcidIdentifierSeparationSpec` proves a different, narrower fact: under the new code, a run with the ORCID upstream and the same run without it have byte-identical C5 outputs.
 
 **What the output means.** An ORCID claim is a **provider-stated listing**: one work summary appears in one holder's public ORCID works list, with its own DOI. Joining it to a DBLP, Crossref or OpenAlex work by normalized DOI is identifier agreement only. It is never an identity, authorship, match or corroboration statement, and no researcher ID is minted.
 
@@ -1096,7 +1108,7 @@ ORCID claims count in J03 `INPUT` and `ACCEPTED` (one each per claim). No other 
 
 **The counting runs (R-2, R-2a).** The real runs are IR-S1-CR-O (DBLP S1 `2026-10-03-raw-s1`, Crossref `crossref-doi-cohort-2026-11-04`, ORCID `orcid-works-anchor-2026-11-07`), IR-S2-CR-O (DBLP S2 `2026-10-03`, Crossref, ORCID) and IR-S2-OA-O (DBLP S2, OpenAlex `api-pilot-2026-11-02`, ORCID), with run labels `<dblp>__<source>__<orcid>`. For an S1 anchor every source counts in IR-S1-CR-O, where OpenAlex is `SOURCE_NOT_IN_RUN`. For an S2 anchor DBLP and Crossref count in IR-S2-CR-O, OpenAlex in IR-S2-OA-O, and the key once in IR-S2-CR-O. Other runs report per run and are never summed.
 
-**Coverage producer (test classpath).** `LocalOrcidCoverageReport` (`OrcidIdentifierTrackedSpec`) writes `coverage.json` with the policy §9.2 rows F-1 to F-26 (metric, unit, numerator, denominator, evidence: a counter with its run-outcome hash, a file with its SHA-256, or a manifest key), the §7 categories, the §9.1 pair states and the §9.3 identities. Its inputs, each read only through a gate or a pin:
+**Coverage producer (test classpath).** `LocalOrcidCoverageReport` (`OrcidIdentifierTrackedSpec`) writes `coverage.json` with the policy §9.2 rows F-1 to F-26 (metric, unit, numerator, denominator, evidence: an exact counter with its run-outcome hash, a part file with its SHA-256 and its job-completion hash, a tracked file or tool with its SHA-256, or a manifest key), the §7 categories, the §9.1 pair states and the §9.3 identities. Its inputs, each read only through a gate or a pin:
 - the three runs and the ORCID J02 run, through `openIdentifier` and `openIdentifierUpstream`;
 - the projection and sidecar, by their pins;
 - the policy, by its pinned SHA-256 (R-1);
@@ -1137,7 +1149,7 @@ This section was added in Phase 4E. The sections above are unchanged apart from 
 | Role | Gate | Read | Counted only |
 |---|---|---|---|
 | `DBLP_EXTRACT` | `PublicationGate.openDblpExtract` (with the outcome rule) | J01 `works` | J01 `mentions` (line count) |
-| `SOURCE_NORMALIZE` | `openSource` plus the outcome rule | J02 `works` | J02 `mentions` (line count) |
+| `SOURCE_NORMALIZE` | `openSource` plus the outcome rule | J02 `works`, under `openalex-slice-v1` only | J02 `mentions` (line count) |
 | `IDENTIFIER` | `PublicationGate.openIdentifier` | J03 `observations`, J04 `groups` and `conflicts` | — |
 
 **Refusals, all before any write** (a refused run creates no run directory and writes no file; the result carries the code): `INVALID_PARAMETER` (an unsafe label, a missing base commit or tree statement, a non-positive split size, reducer count or run parameter); `UNSUPPORTED_JVM` (below); `UPSTREAM_SET_INVALID` (not exactly one run per role, an unsafe upstream label, upstream and run directories that contain each other or repeat; and, from the pre-scan, a DBLP upstream with zero `works` lines, so no label can be observed); `UNSAFE_RUN_PATH`; `CONFIG_REFUSED` and `CONFIG_CHANGED` (below); `RUN_DIR_OCCUPIED`; `UPSTREAM_REFUSED` (an upstream its gate refuses, with the gate's refusal in the detail); `IDENTIFIER_REJECTS_PRESENT` (P4); `UPSTREAM_SET_INCONSISTENT` (the identifier run's two recorded upstreams are not exactly the given DBLP and source runs, field by field: role, source, RunId, snapshot, normalized run directory, the three hashes and evidence class, checked before the pre-scan, and the policy, checked again after it against this run's observed DBLP label; an identifier run with one upstream is therefore refused); `INPUT_LIMIT_EXCEEDED`, `RECORD_LIMIT_EXCEEDED` and `UPSTREAM_LINE_TOO_LARGE` from the pre-scan.
@@ -1148,13 +1160,15 @@ This section was added in Phase 4E. The sections above are unchanged apart from 
 
 **Evidence class.** Derived, never given: `SYNTHETIC` when any upstream outcome is `SYNTHETIC`, otherwise `REAL_SAMPLE_DERIVED`.
 
+**OpenAlex pin (4C-HE-1).** The candidate run accepts only `openalex-slice-v1` (`OpenAlexWorkAssembly.CandidatePolicyVersion`). `candidate-features-v1` §17 assumes an OpenAlex `venueId` of None, so a chain built on an `openalex-slice-v2` run is refused at binding, before any write: the identifier run records `openalex-slice-v2` for its OpenAlex upstream, which is not the label this run expects, so the run is REFUSED `UPSTREAM_SET_INCONSISTENT` (`CandidateOpenAlexPinSpec`). **Carried:** widening the pin needs an entity-resolution-engineer review of `candidate-features-v1` §17 and `blocking-key-v1` first.
+
 **"Unmatched" records** means every published record (P3): nothing is matched before Phase 5.
 
 ### Configuration (D4) and the JVM guard
 
 - Only this driver loads configuration: once, on the client, through `ConfigLoader.loadComponentFile(Component.Hadoop, path, env)` with an **injected** environment map (`CandidateRunParams.environment`; the harness injects only `SCHOLARCHAIN_*` variables). `Component.Hadoop` interprets exactly `application`, `storage.rawBucket`, `storage.curatedBucket`, `matching.blockingMaxBlockSize`, `matching.blockingMaxCandidatesPerMention` and `matching.blockingMaxContextKeysPerMention`. **No blocking field has a default in any layer**, code and test helpers included.
 - The file's SHA-256 is taken before and after the load. Any load problem is REFUSED `CONFIG_REFUSED`, and a file that changed during the load is REFUSED `CONFIG_CHANGED`, both before the run directory exists. The report names configuration paths and variable names only (`ConfigProblem` never carries a value), never a value of a secret.
-- The three values reach tasks as run-scoped job keys `scholarchain.candidate.blocking.max.block.size`, `.max.candidates.per.mention` and `.max.context.keys.per.mention`. The DBLP, J02 and J03/J04 drivers load no configuration. J02's driver is unchanged; the DBLP driver changed in 4F for F7 and the evidence class, and the J03/J04 driver for the DBLP label pre-scan.
+- The three values reach tasks as run-scoped job keys `scholarchain.candidate.blocking.max.block.size`, `.max.candidates.per.mention` and `.max.context.keys.per.mention`. The DBLP, J02 and J03/J04 drivers load no configuration. Since 4C-HE-1 J02's driver takes the OpenAlex label as a run parameter (`openAlexPolicy`); the DBLP driver changed in 4F for F7 and the evidence class, and the J03/J04 driver for the DBLP label pre-scan.
 - **Recorded in BOTH the manifest (`recorded`) and the completion (`recorded`)**, and repeated in the outcome: `blockingMaxBlockSize`, `blockingMaxCandidatesPerMention`, `blockingMaxContextKeysPerMention`, `maxKeysPerSubject`, `maxKeyBytes`, `maxInlineBlockIds`, `configVersion`, `configSha256`, `baseCommit`, `javaVersion`, `javaSpecificationVersion` and `unicodeVersion`. `CandidateRecordingSpec` proves all eight required values and the JVM facts are in both files.
 - **`maxKeysPerSubject` and `maxKeyBytes` can REDUCE COVERAGE.** They are run parameters, not policy: a (subject, family, level) above them gets the coverage outcome `TOO_MANY_KEYS` or `KEY_TOO_LONG` and joins no block of that family and level, and the run continues. That is why both values are recorded.
 - **JVM guard.** `blocking-key-v1` is defined by Unicode 13.0, the data of the pinned JDK 17 (BK §2). The driver records `java.version`, `java.specification.version` and the Unicode version the specification version implies (17 → 13.0), and refuses the run before any write, `UNSUPPORTED_JVM`, when `java.specification.version` is not 17. **This is a guard, not policy:** a later JVM needs a new label or an `entity-resolution-engineer` consult, which is outside 4E.
@@ -1351,7 +1365,7 @@ All three upstreams, `--snapshot`, `--config`, `--base-commit` and `--tree-state
 - **R-12.** A team so large that a side passes `maxSummaryBytes` makes the run BOUND_EXCEEDED.
 - **R-13.** A subject in more than about 38 exact groups and conflicts makes a candidate line pass `maxCandidateLineBytes` and fails the run BOUND_EXCEEDED `CANDIDATE_LINE_TOO_LARGE`; `exactGroupIds` and `exactConflictIds` stay inline (14 A-6).
 - **R-14 = RR-4E-1, residual risk (14 A-13): construction instead of resolution.** Candidate `blockIds` and `exactGroupIds` are not re-resolved at rest against the full `blocks` and J04 sets. Their correctness rests on the hash-chained `block-input` lines and J05i attachments, the per-part merges of the in-run check, and tests. The same holds for a published link's `family` and `level`: they come from the J06a fragment and are not checked against the link's `blockId`, neither by the `candidate-block-link-v1` record nor by the in-run merge, which checks only the link's `candidateId`, count and block digest. A later bounded-memory join that resolves these IDs could retire it.
-- **Carried.** G1, G2, G11, F5, R1, R3, and RR1 to RR18; F7 and F8 were closed in 4F. The `scholarchain.candidate.*` run-parameter keys are not D4 keys except the three `blocking.*` ones (as RR9).
+- **Carried.** G1, G2, G11, and RR1 to RR18; F7 and F8 were closed in 4F, and F5, R1 and R3 in 4C-HE-1. The `scholarchain.candidate.*` run-parameter keys are not D4 keys except the three `blocking.*` ones (as RR9).
 
 ## J09 GraphCandidateExportJob: the mention-level graph export (Phase 4J, DBLP only)
 
@@ -1541,3 +1555,23 @@ java -cp <that class path> scholarchain.hadoop.LocalGraphExportRunner \
 5. Upstream refusals leave no run-directory record.
 6. Spark's trust anchor is the unsigned manifest; Spark does not verify `maskedDigest`, and a consistent rewrite of files plus manifest is undetectable by Spark.
 7. The occupancy race is closed by fail-if-exists.
+
+## Phase 4 closure repairs (4C-HE-1)
+
+Work order 4C-HE-1, under the human order `docs/agent-runs/phase-04/phase-4-closure/00-order.txt`, items 1 and 2. No `modules/core` change: neither `core` nor `core212` is touched.
+
+**OpenAlex venue (order item 2).** `openalex-slice-v2`, described in the J02 section: `venueId = StableIds.venueIdFromName(OPENALEX, folded primary_location.source.display_name)`, `venueType` None, and `externalIds = [ExternalId("openalex", "S<digits>")]` from `primary_location.source.id`. `ExternalId` accepts the token as opaque, so the source-specific ID is kept with no contract change. J03/J04 accept v1 and v2. The candidate run stays pinned to v1 (Candidate run, "OpenAlex pin"). Observed on the tracked five-record sample (`OpenAlexTrackedInputsSpec`): `VENUE_POPULATED` 5, `VENUE_ABSENT` 0, `PUBLISHED_VENUES` 2, `VENUE_VARIANT` 0, two `venues` lines, each with its one `openalex` external ID.
+
+**R14 owner repairs (order item 1).**
+- **4B2 R1.** A commit that throws after its target exists is decided by the target's existence and withdrawn (J01, "The commit point and the size policy", step 5).
+- **4B2 R3.** The withdrawal after a breach seen after the commit is exercised end to end through the DBLP driver (`DblpPostCommitWithdrawalSpec`).
+- **F5.** `PipelineSeams.deadlineAfterPlanning`, test only: the sub-second deadline tests of `PipelineBoundsSpec` restart J01's job deadline after planning, so they measure submission and waiting and not planning time. Production is unchanged: the J01 deadline covers planning, submission and the job.
+- **4D L3.** `openIdentifier` re-derives the evidence class from the upstreams (J03/J04, "Completion, gates and guarantees").
+- **4C L1.** The `topics[k].id` row now states `TOPIC_SCORE_DROPPED` for a missing, null or blank ID with a score, and the `is_xpac` row states that JSON null is tallied `XPAC_FLAG_UNREADABLE` (`OpenAlexWorkAssembly`, `visitTopic` and the `is_xpac` visit).
+- **4C L3.** The stale "real final total" message in `SourceFinalizationSpec` G1 now states what the equality shows. The poll is inherent and stays.
+- **4G.** `CrossrefTextRepairSpec`: the header and the test title now agree with the body (R-C6-1, `authenticated-orcid` is accepted and tallied).
+- **Review rule.** J03 reads J01 through `openDblpExtractEvidenceAccepting`, corrected here and in `IdentifierCounters.scala`.
+- **4K N-1, N-2.** The Phase 4K text names the comparing specs and the four evidence forms.
+- **No shared mutable state (addendum, regression finding of test-engineer's `NoSharedMutableStateAdversarialSpec`, work order 4C-TE-1).** Eight `Array` fields held as `val`s in global objects, which compile to `static final` arrays that every task of the local JVM shares, are now immutable `scala.collection.immutable.ArraySeq.ofByte` and `ArraySeq.ofInt` values with unboxed `apply`: `EntityRewriter` `CommentOpen`, `CommentClose`, `CdataOpen`, `CdataClose`, `PiOpen`, `PiClose` (`EntityTable.scala`), and `FramingScanner` `CdataWord`, `DoctypeWord`. They were read-only before; the bytes and the behaviour are unchanged. The spec reports 0 hadoop production findings.
+
+**Carried, not attempted here:** RR-4E-1, H-C (1) to (7), and the stack-trace retention for the breach spec. **New carried item:** widening the candidate run's OpenAlex pin past `openalex-slice-v1` needs an entity-resolution-engineer review first.

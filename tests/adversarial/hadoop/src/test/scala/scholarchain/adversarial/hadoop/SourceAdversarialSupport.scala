@@ -27,6 +27,12 @@ object SourceAdversarialSupport {
   val TreeStatement = "test-engineer adversarial J02 run on an uncommitted working tree"
   val Job: String = SourceJobNames.Normalize
 
+  // The two OpenAlex J02 labels (JOBS.md J02, "Two OpenAlex labels", 4C-HE-1), written as literals
+  // so that a test pinning one does not follow a change of the production default. A run built
+  // without `openAlexPolicy` uses the production default, `openalex-slice-v2` since 4C-HE-1.
+  val OpenAlexV1 = "openalex-slice-v1"
+  val OpenAlexV2 = "openalex-slice-v2"
+
   def freshRunId(): RunId = new RunIdAllocator().allocate()
   def localFs: FileSystem = FileSystem.getLocal(new Configuration())
   def hadoopPath(path: Path): HadoopPath = new HadoopPath(path.toUri)
@@ -118,9 +124,10 @@ object SourceAdversarialSupport {
       runId: RunId = freshRunId(),
       snapshot: String = Snapshot,
       source: SourceType = SourceType.OpenAlex,
-      evidence: SourceEvidenceClass = SourceEvidenceClass.Synthetic
-  ): SourceRunParams =
-    SourceRunParams(
+      evidence: SourceEvidenceClass = SourceEvidenceClass.Synthetic,
+      openAlexPolicy: Option[String] = None
+  ): SourceRunParams = {
+    val params = SourceRunParams(
       input,
       source,
       evidence,
@@ -133,6 +140,8 @@ object SourceAdversarialSupport {
       reducers,
       bounds
     )
+    openAlexPolicy.fold(params)(p => params.copy(openAlexPolicy = p))
+  }
 
   def runParams(
       root: Path,

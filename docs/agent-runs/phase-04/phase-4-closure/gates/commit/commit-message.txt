@@ -1,0 +1,37 @@
+phase-04: add integrated Phase 4 report and local closure work
+
+- Integrated Phase 4 report docs/phase-04-hadoop-report.md: job graph,
+  partitioning, state exchange, two traces, per-source integration and
+  coverage, graph-sample counts, reconciliation of outstanding items.
+  Accepted version adf8b12e preserved under
+  docs/agent-runs/phase-04/phase-4-closure; the closure update lists its
+  changes.
+- OpenAlex J02 venue under openalex-slice-v2: venueIdFromName(OPENALEX)
+  with the provider source ID kept as an openalex ExternalId; v1 output
+  still available and byte-identical to the 4F baseline; J03/J04 accept
+  v1 and v2; the candidate run stays pinned to v1. No modules/core change.
+- No-shared-mutable-state regression check (reflection over hadoop and
+  core main classes, 15 negative and 3 clean controls); it found 8 shared
+  static arrays, now immutable-typed ArraySeq.
+- R14 repairs: commit-state decision and fail-closed pre-commit check
+  (4B2 R1, R15 F5), driver-level post-commit withdrawal test (4B2 R3),
+  evidence-class re-derivation in openIdentifier (4D L3), J02 doc cells
+  (4C L1), stale test wording (4C L3, CrossrefTextRepairSpec), deadline
+  seam (F5), review-rule and evidence-list wording (4K N-1, N-2), manifest
+  and schema wording, .gitignore rule for Python bytecode; BK section 2
+  wording closed by a recorded entity-resolution consult.
+- Explicit OpenAlex labels on non-OpenAlex runs and empty runner values
+  are refused.
+- Adversarial suites retargeted; new v2 venue oracle; every frozen
+  expectation unchanged.
+- Dispositions of report rows 5-11, 19, 20 and 24 recorded with
+  milestones; instructor and Course HQ obligations stay open.
+- 4K post-commit records: the human acceptance order and the staging and
+  commit verification evidence.
+- R15 final Phase 4 review: APPROVE; local closure verdict YES, subject to
+  the human's acceptance of the carried residuals.
+- Gate c3: sbt check exit 0 (contractTests 912, core 1737, core212 1737,
+  hadoop 1979, sparkAnalytics 97; 1 known canceled permission test);
+  dataset suite 1502 OK; validator STRUCTURAL PASS.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

@@ -133,7 +133,12 @@ object CandidateTestSupport {
       identifierBounds: IdentifierBounds = IdentifierTestSupport.testBounds
   ): Upstreams = {
     val d = dblpRun(name + "-dblp", dblp*)
-    val s = sourceRun(name + "-openalex", openAlex*)
+    // The candidate run accepts only openalex-slice-v1 (4C-HE-1).
+    val s = IdentifierTestSupport.sourceRunUnder(
+      OpenAlexWorkAssembly.CandidatePolicyVersion,
+      name + "-openalex",
+      openAlex*
+    )
     val i = IdentifierTestSupport.runIdentifier(
       name + "-identifier",
       Vector(upstream(d), upstream(s)),

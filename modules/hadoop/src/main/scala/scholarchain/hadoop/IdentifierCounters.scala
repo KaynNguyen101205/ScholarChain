@@ -28,8 +28,8 @@ object IdentifierJobNames {
 /** The role an upstream run plays in an identifier run. A closed set: one run per role at most. */
 enum UpstreamRole(val wire: String) {
 
-  /** A committed DBLP run, read through `PublicationGate.openDblpExtract`: J01 `works`, plus the
-    * line count of J01 `mentions`.
+  /** A committed DBLP run, read through `PublicationGate.openDblpExtractEvidenceAccepting` (by way
+    * of `openIdentifierUpstream`): J01 `works`, plus the line count of J01 `mentions`.
     */
   case DblpExtract extends UpstreamRole("DBLP_EXTRACT")
 

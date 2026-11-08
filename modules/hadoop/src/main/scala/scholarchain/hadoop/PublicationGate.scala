@@ -1206,7 +1206,10 @@ object PublicationGate {
   /** Opens an identifier run's J03 and J04 output. This is the one call a downstream reader of an
     * identifier run may make. Every rule of the in-run check holds, and also `run-outcome.json`
     * reads strictly as identifier-run-outcome-v1 for this run and snapshot, with `outcome =
-    * SUCCEEDED`, `identifierRunCompletion = COMMITTED` and `identifierPublished = true`. So a run
+    * SUCCEEDED`, `identifierRunCompletion = COMMITTED` and `identifierPublished = true`, and its
+    * evidence class is the one the driver's rule derives from the recorded upstream classes, which
+    * the in-run check verified against each upstream (4D L3): SYNTHETIC when any upstream is
+    * SYNTHETIC, otherwise REAL_SAMPLE_DERIVED. Any other class is EVIDENCE_CLASS_MISMATCH. So a run
     * whose revocation failed, or one stopped after its commit before its outcome was written, is
     * refused. An upstream that was withdrawn, changed or deleted after the commit makes this gate
     * refuse for good (fail closed).
@@ -1223,7 +1226,15 @@ object PublicationGate {
           PublicationIo.raw(fileSystem),
           runDir,
           RunOutcomeReader.identifier(_, runId, snapshot)
-        ).map(_ => published)
+        ).flatMap { case (_, evidence) =>
+          val derived =
+            IdentifierEvidenceClass.derive(published.completion.upstreams.map(_.evidenceClass)).wire
+          check(
+            evidence == derived,
+            PublicationRefusal.EvidenceClassMismatch,
+            s"the outcome's evidence class $evidence is not $derived, the class its upstreams give"
+          ).map(_ => published)
+        }
       }
     }
 

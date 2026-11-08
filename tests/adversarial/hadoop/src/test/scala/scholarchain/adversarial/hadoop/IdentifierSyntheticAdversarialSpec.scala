@@ -4,6 +4,7 @@ import org.scalatest.funsuite.AnyFunSuite
 import scholarchain.domain._
 import scholarchain.hadoop._
 
+import AdversarialHadoopSupport.fileText
 import IdentifierAdversarialSupport._
 import SourceAdversarialSupport.{arr, author, authorship, institution, obj, s, work, workUrl}
 
@@ -150,6 +151,21 @@ class IdentifierSyntheticAdversarialSpec extends AnyFunSuite {
   private lazy val run = runIdentifier("j03-syn", Vector(up(dblp), up(source)))
   private lazy val obs = observations(run)
 
+  // 4C-TE-2: J03 accepts both OpenAlex labels. `source` runs under the production default,
+  // openalex-slice-v2; `sourceV1` is the same lines under openalex-slice-v1. Each observation must
+  // carry the label its own upstream run recorded.
+  private lazy val sourceV1 = requireSucceeded(
+    sourceUpstream(
+      "j03-syn-source-v1",
+      oaLines,
+      openAlexPolicy = Some(SourceAdversarialSupport.OpenAlexV1)
+    )
+  )
+  private lazy val runV1 = runIdentifier("j03-syn-v1", Vector(up(dblp), up(sourceV1)))
+
+  private def recordedLabel(r: SourceAdversarialSupport.SRun): String =
+    ujson.read(fileText(r.runDir.resolve("run-manifest.json")))("policyVersion").str
+
   private def dRef(rec: String) = SourceRef.create(SourceType.Dblp, DblpSnap, rec).toOption.get
   private def oRef(rec: String) =
     SourceRef.create(SourceType.OpenAlex, SourceSnap, rec).toOption.get
@@ -279,13 +295,36 @@ class IdentifierSyntheticAdversarialSpec extends AnyFunSuite {
         assertResult(None)(o.sourceAssertionId)
       } else {
         assertResult(ExactObservationOrigin.SourceAssertion)(o.originKind)
-        assertResult("openalex-slice-v1")(o.originPolicyVersion)
+        // Re-targeted at 4C-TE-2: the label the OpenAlex run recorded, v2 by default.
+        assertResult(recordedLabel(source))(o.originPolicyVersion)
         assertResult(source.runId)(o.originRunId)
         assertResult(
           StableIds.sourceIdentifierAssertionId(o.source, o.sourcePath, o.namespace).toOption
         )(o.sourceAssertionId)
       }
     }
+  }
+
+  test("both OpenAlex labels are accepted; each observation carries its own run's label") {
+    assertResult(SourceAdversarialSupport.OpenAlexV2)(recordedLabel(source))
+    assertResult(SourceAdversarialSupport.OpenAlexV1)(recordedLabel(sourceV1))
+    assertResult(RunOutcome.Succeeded, run.describe)(run.outcome)
+    assertResult(RunOutcome.Succeeded, runV1.describe)(runV1.outcome)
+    assert(openIdentifier(runV1).isRight, openIdentifier(runV1))
+    def openAlexObs(r: IRun) = observations(r).filter(_.source.sourceType == SourceType.OpenAlex)
+    def located(r: IRun) = openAlexObs(r)
+      .map(o => (o.observationId.value, o.sourcePath, o.namespace.wire, o.normalizedValue))
+      .toSet
+    assertResult(Set(SourceAdversarialSupport.OpenAlexV2))(
+      openAlexObs(run).map(_.originPolicyVersion).toSet
+    )
+    assertResult(Set(SourceAdversarialSupport.OpenAlexV1))(
+      openAlexObs(runV1).map(_.originPolicyVersion).toSet
+    )
+    assertResult(Set(sourceV1.runId))(openAlexObs(runV1).map(_.originRunId).toSet)
+    // The label changes provenance only: the same lines give the same observed locations.
+    assert(located(run).nonEmpty)
+    assertResult(located(run))(located(runV1))
   }
 
   test("preservation: every ineligible value is counted, in its own namespace counter") {
