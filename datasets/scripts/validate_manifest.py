@@ -871,6 +871,102 @@ OA_HASH_PATHS = re.compile(
 # The only strings that may carry a time of day: the retention cutoff and the period that repeats it.
 OA_TIME_PATHS = re.compile(r"\.retention\.(cutoff|period)$")
 
+# U4 option A2 (work order 94 under human order docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt,
+# preparation phase): the api_capture_batches kind openalex-venue-year, with its own coded values (OVY_*). It is checked by its
+# own rules; neither the api-pilot, Crossref nor ORCID rules are used for it. Every rule is structural and grants nothing. The
+# states are DRAFT and ISSUED only: the EXECUTED form is defined by a later reviewed change, as 4K-POST-DSE-8 did for 4K.
+# Rules: datasets/schemas/manifest-schema.md section "OpenAlex venue-year batches".
+OVY_BATCH_KIND = "openalex-venue-year"
+OVY_ORDER_ID = "openalex-venue-year-2026-11-08"
+OVY_BATCH_ID = "openalex-venue-year-2026-11-08-b1"
+OVY_BATCH_ID_RE = re.compile(r"^openalex-venue-year-[0-9]{4}-[0-9]{2}-[0-9]{2}-b[0-9]+$")
+OVY_ORDER_PATH = "datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml"
+OVY_ORDER_SCHEMA = "openalex-venue-year-order-v1"
+OVY_POLICY_PATH = "datasets/sampling-policy/openalex-venue-year-v1.json"
+OVY_POLICY_VERSION = "openalex-venue-year-v1"
+OVY_BATCH_STATES = ("DRAFT", "ISSUED")
+OVY_CACHE_DIR = f"datasets/cache/openalex/{OVY_BATCH_ID}/"
+OVY_FIXED_REFS = {
+    "work_order": {"path": "docs/agent-runs/phase-05/phase-5a/94-dataset-a2-preparation-order.txt",
+                   "sha256": "be6805fa4e7789dd011fe8f69c7619a8ff67a9db8b17e716e46fc9a9c232b706"},
+    "authorization_evidence": {"path": "docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt",
+                               "sha256": "198d3ab0eb5d91c62e24df9d665c8e230be4288d862f67e9b04819130d7de9bd"},
+    "proposal_record": {"path": "docs/agent-runs/phase-05/phase-5a/80-dataset-u4-expansion-proposal.md",
+                        "sha256": "ad7d327af7ac79c7ff7e921aace4b939bc78199525d598ee30f61bd635ebad2b"},
+}
+OVY_SELECT = ["id", "doi", "title", "display_name", "type", "publication_year", "publication_date", "ids", "authorships",
+              "primary_location", "primary_topic", "topics", "biblio", "created_date", "updated_date"]
+OVY_REQUEST = {
+    "method": "GET", "host": "api.openalex.org", "paths": ["/sources", "/works"], "api_key": False, "contact_address": False,
+    "credentials": False, "follow_redirects": False, "corpus": "core", "select": OVY_SELECT,
+}
+# Record 80 A2 with the documented per_page maximum of 100 (record datasets/schemas/openalex-venue-year-documentation-read.md,
+# OA-D3): at most 3 pages of 100 per stratum, so at most 90 list GETs; the confirmed plan fixes the exact number.
+OVY_BOUNDS = {
+    "stage_r_max_get_attempts": 6, "stage_f_max_list_get_attempts": 90, "stage_f_max_single_get_attempts": 10,
+    "max_records": 9000, "max_body_bytes_per_request": 4194304, "stage_r_max_cumulative_body_bytes": 8388608,
+    "stage_f_max_cumulative_body_bytes": 58720256, "min_seconds_between_request_starts": 1.0, "connect_timeout_seconds": 15.0,
+    "read_timeout_seconds": 30.0, "request_deadline_seconds": 60.0, "retries": 0, "concurrency": 1, "max_credits_total": 112,
+}
+# Repair 5A-DSE-3 (record 110 findings 1 and 11): the credit plan and the seed are coded too, so the policy, the capture and
+# the transport agree. Stage R 10 + 10 + 1 + 1 credits; Stage F 1 credit per list GET in either mode, 0 per single GET; the
+# ceiling 22 + 90 * 1 + 10 * 0 = 112 = max_credits_total. The sample template takes the seed from selection.seed.
+OVY_SEED = 20261108
+OVY_STAGE_R_CREDITS = [10, 10, 1, 1]
+OVY_STAGE_F_CREDITS = {"list": 1, "sample": 1, "single": 0}
+OVY_USD_PER_CREDIT = 0.0001
+OVY_STRATA = [1973, 1974, 1975, 1977, 1978, 1979, 1981, 1982, 1983, 1984, 1987, 1988, 1992, 1997, 1999, 2000, 2005, 2007, 2010,
+              2013, 2014, 2015, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025]
+OVY_STRATUM_LIST_SHA256 = "d777ed72d819c443c18f0789c8b55efc1fc5fef0f7470c09e91a7c1b7a662374"
+OVY_INPUT = {"private_artifact_id": "dblp-prefix-sample-v2-reserialized-100",
+             "sha256": "f0e835bbf6cda506856fb2f66f00aaa97eb8f903e16ff381d9fb719b4cdeb41d",
+             "stratum_count": 30, "stratum_list_sha256": OVY_STRATUM_LIST_SHA256}
+OVY_SOURCE_PIN_STATES = ("PIN_NOT_CONFIRMED", "CONFIRMED")
+OVY_SOURCE_ID_RE = re.compile(r"^S[0-9]{1,12}$")
+OVY_DOC_ITEMS = ["OA-D1", "OA-D2", "OA-D3", "OA-D4", "OA-D5", "OA-D6", "OA-D7"]
+OVY_ITEM_STATES = ("OPEN", "DOCUMENTED", "PARTIALLY_DOCUMENTED", "NOT_READ_OFF_DOCUMENTATION_HOST", "HUMAN_RULING")
+OVY_ITEMS_STATES = ("OPEN", "DOCUMENTED", "HUMAN_RULING")
+OVY_DOC_RECORD_PREFIX = "datasets/schemas/"
+OVY_BATCH_KEYS = {
+    "id", "batch_kind", "order_id", "mode", "source", "batch_state", "order", "policy", "work_order", "authorization_evidence",
+    "proposal_record", "input", "request", "bounds", "source_pin", "open_documentation_items", "retention", "cache_dir",
+    "dblp_derived", "bulk_extract_batch", "counts_as_dblp_acquisition_traffic", "counts_against_stage_authorized_limits",
+    "counts_as_real_linkage_yield", "statements", "note", "issuance",
+}
+OVY_REQUIRED_KEYS = OVY_BATCH_KEYS - {"issuance"}
+OVY_STATEMENTS = (
+    "Live API captures from api.openalex.org, keyless, not a bulk release, and not DBLP-derived: only the 30 (venue, year) strata come from the private DBLP export.",
+    "Stage R resolves sources and counts only and keeps no work record; Stage F runs only after the human confirms the pinned source IDs in writing.",
+    "Not representative and not a coverage, match-rate or linkage-yield measurement.",
+    "Not counted in stage.authorized_limits or in any consumed order's ceilings, and neither is changed by this record.",
+    "This record grants nothing: only the human issues the order, and the capture's own gates decide execution.",
+)
+_OVY_NOTE_TAIL = " Separate from every earlier batch, whose rules are unchanged."
+OVY_NOTES = {
+    "DRAFT": "DRAFT: the order is not issued, and no request has been made or authorized. Not executable." + _OVY_NOTE_TAIL,
+    "ISSUED": "ISSUED by the human: each stage runs at most once, and Stage F needs the confirmed source pin." + _OVY_NOTE_TAIL,
+}
+OVY_RETENTION_DELETION = "A separate human-approved step."
+OVY_UNSET = "NOT_SET_BY_HUMAN"
+# Repair 5A-DSE-4 (record 127 finding 7): the order names who runs the capture. An ISSUED order names exactly one of these;
+# a DRAFT order may still hold the fixed not-chosen text.
+OVY_EXECUTORS = ("human", "orchestrator")
+OVY_EXECUTOR_NOT_CHOSEN = "NOT_CHOSEN: the human chooses human or orchestrator at issuance"
+
+# U4 option A2: private derived artifacts. A file derived locally into the git-ignored cache (never tracked, never a registered
+# sample) is registered here by path and sha256, so a batch or job may bind it. The validator never reads the cache: it checks
+# the form of the hashes, and verifies only the tracked producer script, policy and authority records.
+PRIVATE_DERIVED_KEY = "private_derived_artifacts"
+PRIVATE_DERIVED_ID_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{2,80}$")
+PRIVATE_DERIVED_ROOT = "datasets/cache/derived/"
+PRIVATE_DERIVED_KINDS = ("PRIVATE_DERIVED_EXPORT",)
+PRIVATE_DERIVED_EVIDENCE_CLASSES = ("REAL_RESERIALIZED",)
+PRIVATE_DERIVED_KEYS = {
+    "id", "artifact_kind", "source", "evidence_class", "path", "sha256", "bytes", "records", "meta", "derived_from", "producer",
+    "authority", "tracked", "registered_sample", "representative", "counts_as_real_linkage", "statements",
+}
+PRIVATE_DERIVED_FALSE_FLAGS = ("tracked", "registered_sample", "representative", "counts_as_real_linkage")
+
 DESTINATION_KINDS = ("LOCAL_CACHE", "S3")
 DEFAULT_DESTINATION_KIND = "S3"
 LOCAL_CACHE_ROOT = "datasets/cache/"
@@ -1121,6 +1217,17 @@ class BatchReadiness:
 
 
 @dataclass
+class VenueYearReadiness:
+    """U4 A2: whether an openalex-venue-year entry is past every validator blocker, per stage. Never authorization."""
+    batch_id: str
+    batch_state: str
+    state: str
+    stage_r: str
+    stage_f: str
+    blockers: list[Blocker] = field(default_factory=list)
+
+
+@dataclass
 class ValidationResult:
     issues: list[Issue]
     readiness: dict[str, SourceReadiness]
@@ -1128,6 +1235,8 @@ class ValidationResult:
     stage_summary: str = ""
     # Phase 4K: one record per orcid-works-anchor batch entry. It does not change exit_code or source readiness.
     batch_readiness: list[BatchReadiness] = field(default_factory=list)
+    # U4 A2: one record per openalex-venue-year batch entry. It does not change exit_code or source readiness.
+    venue_year_readiness: list["VenueYearReadiness"] = field(default_factory=list)
 
     @property
     def all_sources_evaluated(self) -> bool:
@@ -1703,6 +1812,7 @@ class _Checker:
             self.add("ARTIFACT_EXCEEDS_LIMIT", "datasets", f"{self._artifact_bytes} artifact bytes exceed the limit")
         self.check_samples()
         self.check_api_capture_batches()
+        self.check_private_derived_artifacts()
         self.check_orcid_csv_lookups()
         self.check_readiness_declarations()
 
@@ -4025,6 +4135,10 @@ class _Checker:
             # Phase 4K (4K-VAL-DSE-5): its own kind and its own coded values. Neither the api-pilot nor the 4I rules are used for it.
             self.check_orcid_anchor_batch(batch, path)
             return
+        if batch.get("batch_kind") == OVY_BATCH_KIND:
+            # U4 A2 (work order 94): its own kind and its own coded values (OVY_*). No other kind's rules are used for it.
+            self.check_venue_year_batch(batch, path)
+            return
         for key in sorted(set(map(str, batch)) - API_BATCH_KEYS):
             if not RELEASE_KEY.search(key):
                 self.add("API_BATCH_UNKNOWN_KEY", f"{path}.{key}", "not a field of an API capture batch, so nothing validates it")
@@ -4575,6 +4689,366 @@ class _Checker:
                 self.add("ORCID_ANCHOR_PER_REQUEST_FIELD", path, "a per-request outcome, HTTP status or per-record result never enters this entry")
             if OW_TIME_RE.search(node) and not path.endswith(".url_template") and not OA_TIME_PATHS.search(path):
                 self.add("ORCID_ANCHOR_TIME_IN_GIT", path, "no time of day or duration here, except the retention cutoff")
+
+    # U4 option A2: openalex-venue-year batches and private derived artifacts.
+
+    def check_venue_year_batch(self, batch: dict, path: str) -> None:
+        present = set(map(str, batch))
+        for key in sorted(present - OVY_BATCH_KEYS):
+            self.add("OPENALEX_VENUE_YEAR_UNKNOWN_KEY", f"{path}.{key}", "not a field of an openalex-venue-year batch, so nothing validates it")
+        for key in sorted(OVY_REQUIRED_KEYS - present):
+            self.add("MISSING_FIELD", f"{path}.{key}", "a required field of an openalex-venue-year batch")
+        self.reject_release_attribution(batch, path, "API_BATCH_RELEASE_ATTRIBUTION")
+        identifier = batch.get("id")
+        if not (isinstance(identifier, str) and OVY_BATCH_ID_RE.match(identifier)):
+            self.add("API_BATCH_BAD_ID", f"{path}.id", "must look like openalex-venue-year-YYYY-MM-DD-bN")
+        elif identifier != OVY_BATCH_ID:
+            self.add("OPENALEX_VENUE_YEAR_ID_MISMATCH", f"{path}.id", f"this kind has exactly one batch, {OVY_BATCH_ID}")
+        if "order_id" in batch and batch.get("order_id") != OVY_ORDER_ID:
+            self.add("OPENALEX_VENUE_YEAR_ID_MISMATCH", f"{path}.order_id", f"must be {OVY_ORDER_ID}")
+        if batch.get("mode") != "LIVE_API":
+            self.add("API_BATCH_BAD_MODE", f"{path}.mode", "an API capture batch is LIVE_API, never BULK_EXTRACT")
+        if batch.get("source") != "openalex":
+            self.add("API_BATCH_BAD_PROVIDER", f"{path}.source", "an openalex-venue-year batch requests OpenAlex only")
+        for flag in API_BATCH_FALSE_FLAGS:
+            if flag in batch and batch[flag] is not False:
+                self.add("API_BATCH_BAD_LABEL", f"{path}.{flag}", "must be false: this batch is separate from the DBLP order, bulk releases, and stage limits")
+        for name, prefix, suffix in (("order", "datasets/acquisition-orders/", ".yaml"), ("policy", "datasets/sampling-policy/", ".json"),
+                                     ("work_order", "docs/agent-runs/", ""), ("authorization_evidence", "docs/agent-runs/", ""),
+                                     ("proposal_record", "docs/agent-runs/", "")):
+            reference = batch.get(name)
+            if name not in batch:
+                continue
+            if not (isinstance(reference, dict) and set(reference) == {"path", "sha256"}):
+                self.add("WRONG_TYPE", f"{path}.{name}", "needs a mapping with exactly path and sha256")
+                continue
+            self.check_api_file_ref(reference, f"{path}.{name}", prefix, suffix=suffix)
+            if name in OVY_FIXED_REFS and _canonical_json(reference) != _canonical_json(OVY_FIXED_REFS[name]):
+                self.add("OPENALEX_VENUE_YEAR_BINDING", f"{path}.{name}", f"must name {OVY_FIXED_REFS[name]['path']} with its recorded sha256")
+        if isinstance(batch.get("order"), dict) and batch["order"].get("path") != OVY_ORDER_PATH:
+            self.add("OPENALEX_VENUE_YEAR_BINDING", f"{path}.order.path", f"must be {OVY_ORDER_PATH}")
+        if isinstance(batch.get("policy"), dict) and batch["policy"].get("path") != OVY_POLICY_PATH:
+            self.add("OPENALEX_VENUE_YEAR_BINDING", f"{path}.policy.path", f"must be {OVY_POLICY_PATH}")
+        for name, expected, code, what in (
+            ("input", OVY_INPUT, "OPENALEX_VENUE_YEAR_BAD_INPUT", "the registered private DBLP export, its sha256 and the 30-stratum list digest exactly"),
+            ("request", OVY_REQUEST, "OPENALEX_VENUE_YEAR_BAD_REQUEST", "the keyless GET route to api.openalex.org /sources and /works, corpus core and the 15 select fields exactly"),
+            ("bounds", OVY_BOUNDS, "OPENALEX_VENUE_YEAR_BAD_BOUNDS", "the coded A2 bounds exactly, with their number types"),
+        ):
+            if name in batch and _canonical_json(batch.get(name)) != _canonical_json(expected):
+                self.add(code, f"{path}.{name}", f"must be {what}")
+        if "cache_dir" in batch and (batch.get("cache_dir") != OVY_CACHE_DIR or local_cache_path_problem(OVY_CACHE_DIR)):
+            self.add("BAD_PATH", f"{path}.cache_dir", f"must be {OVY_CACHE_DIR} in the ignored local cache")
+        if "statements" in batch and batch.get("statements") != list(OVY_STATEMENTS):
+            self.add("OPENALEX_VENUE_YEAR_BAD_PROSE", f"{path}.statements", "must be exactly the fixed distinctness statements")
+        state = batch.get("batch_state")
+        if state not in OVY_BATCH_STATES:
+            self.add("API_BATCH_BAD_STATE", f"{path}.batch_state", f"must be one of {list(OVY_BATCH_STATES)} (the EXECUTED form is defined by a later reviewed change)")
+            state = None
+        elif "note" in batch and batch.get("note") != OVY_NOTES[state]:
+            self.add("OPENALEX_VENUE_YEAR_BAD_PROSE", f"{path}.note", "must be exactly the fixed note for the batch state")
+        self.check_venue_year_input_registered(batch, path)
+        pin_state = self.check_venue_year_source_pin(batch.get("source_pin"), f"{path}.source_pin")
+        items_state = self.check_venue_year_doc_items(batch.get("open_documentation_items"), f"{path}.open_documentation_items")
+        until = self.check_venue_year_retention(batch.get("retention"), f"{path}.retention")
+        if state == "ISSUED":
+            human_order = _mapping(batch.get("issuance")).get("human_order")
+            if not (isinstance(batch.get("issuance"), dict) and set(batch["issuance"]) == {"human_order"}
+                    and isinstance(human_order, dict) and set(human_order) == {"path", "sha256"}):
+                self.add("OPENALEX_VENUE_YEAR_ISSUANCE_MISSING", f"{path}.issuance", "an ISSUED batch needs exactly issuance.human_order by path and sha256")
+            else:
+                self.check_api_file_ref(human_order, f"{path}.issuance.human_order", "docs/agent-runs/")
+            if items_state not in ("DOCUMENTED", "HUMAN_RULING"):
+                self.add("OPENALEX_VENUE_YEAR_OPEN_ITEMS_UNRULED", f"{path}.open_documentation_items.items_state",
+                         "an ISSUED batch needs every documentation item documented or an explicit human ruling")
+            if until == OVY_UNSET:
+                self.add("OPENALEX_VENUE_YEAR_RETENTION_UNSET", f"{path}.retention.until", "an ISSUED batch needs the human's retention date")
+        elif state == "DRAFT" and "issuance" in batch:
+            self.add("API_BATCH_BAD_STATE", f"{path}.issuance", "only an ISSUED batch has an issuance block")
+        self.check_venue_year_policy(batch, path)
+        self.check_venue_year_order(batch, path, state, pin_state, items_state, until)
+        self.check_venue_year_git_surface(batch, path)
+
+    def check_venue_year_input_registered(self, batch: dict, path: str) -> None:
+        wanted = _mapping(batch.get("input"))
+        registered = self.doc.get(PRIVATE_DERIVED_KEY)
+        found = [item for item in (registered if isinstance(registered, list) else []) if isinstance(item, dict) and item.get("id") == wanted.get("private_artifact_id")]
+        if len(found) != 1 or found[0].get("sha256") != wanted.get("sha256") or found[0].get("evidence_class") != "REAL_RESERIALIZED":
+            self.add("OPENALEX_VENUE_YEAR_BAD_INPUT", f"{path}.input", f"must name exactly one {PRIVATE_DERIVED_KEY} entry with the same sha256 and evidence class REAL_RESERIALIZED")
+
+    def check_venue_year_source_pin(self, node: Any, path: str) -> Optional[str]:
+        if node is None:
+            return None
+        state = _mapping(node).get("state")
+        candidates = _mapping(node).get("candidates")
+        keys = {"state", "candidates"} | ({"pinned_source_ids", "confirmation"} if state == "CONFIRMED" else set())
+        problems = []
+        if not isinstance(node, dict) or set(map(str, node)) != keys:
+            problems.append(f"must hold exactly {sorted(keys)}")
+        if state not in OVY_SOURCE_PIN_STATES:
+            problems.append(f"state must be one of {list(OVY_SOURCE_PIN_STATES)}")
+        if not (isinstance(candidates, list) and candidates and all(isinstance(c, str) and OVY_SOURCE_ID_RE.match(c) for c in candidates)):
+            problems.append("candidates must be a non-empty list of OpenAlex source IDs (S followed by digits)")
+        if state == "CONFIRMED" and isinstance(node, dict):
+            pinned = node.get("pinned_source_ids")
+            if not (isinstance(pinned, list) and pinned and all(isinstance(c, str) and OVY_SOURCE_ID_RE.match(c) for c in pinned)
+                    and len(set(pinned)) == len(pinned)):
+                problems.append("pinned_source_ids must be distinct OpenAlex source IDs")
+            confirmation = node.get("confirmation")
+            if not (isinstance(confirmation, dict) and set(confirmation) == {"path", "sha256"}):
+                problems.append("confirmation needs the human's confirmation record by path and sha256")
+            else:
+                self.check_api_file_ref(confirmation, f"{path}.confirmation", "docs/agent-runs/")
+        for problem in problems:
+            self.add("OPENALEX_VENUE_YEAR_BAD_SOURCE_PIN", path, problem)
+        return None if problems else state
+
+    def check_venue_year_doc_items(self, node: Any, path: str) -> Optional[str]:
+        if node is None:
+            return None
+        if not isinstance(node, dict):
+            self.add("WRONG_TYPE", path, "needs a mapping with record, items, item_states and items_state")
+            return None
+        allowed = {"record", "items", "item_states", "items_state", "resolution"}
+        for key in sorted(set(map(str, node)) - allowed):
+            self.add("OPENALEX_VENUE_YEAR_UNKNOWN_KEY", f"{path}.{key}", "not a field of the documentation items")
+        problems = []
+        record = node.get("record")
+        if not (isinstance(record, dict) and set(record) == {"path", "sha256"}):
+            problems.append(("record", "needs the documentation-read record by path and sha256"))
+        else:
+            self.check_api_file_ref(record, f"{path}.record", OVY_DOC_RECORD_PREFIX, suffix=".md")
+        if node.get("items") != OVY_DOC_ITEMS:
+            problems.append(("items", f"must list exactly {OVY_DOC_ITEMS}"))
+        states = node.get("item_states")
+        if not (isinstance(states, dict) and list(states) == OVY_DOC_ITEMS and all(value in OVY_ITEM_STATES for value in states.values())):
+            problems.append(("item_states", f"must map each of {OVY_DOC_ITEMS}, in order, to one of {list(OVY_ITEM_STATES)}"))
+            states = None
+        state = node.get("items_state")
+        if state not in OVY_ITEMS_STATES:
+            problems.append(("items_state", f"must be one of {list(OVY_ITEMS_STATES)}"))
+            state = None
+        elif state == "DOCUMENTED" and states is not None and any(value != "DOCUMENTED" for value in states.values()):
+            problems.append(("items_state", "DOCUMENTED needs every item DOCUMENTED"))
+        elif state == "OPEN" and states is not None and all(value == "DOCUMENTED" for value in states.values()):
+            problems.append(("items_state", "every item is DOCUMENTED, so the state is DOCUMENTED, not OPEN"))
+        resolution = node.get("resolution")
+        if state == "HUMAN_RULING":
+            if not (isinstance(resolution, dict) and set(resolution) == {"path", "sha256"}):
+                problems.append(("resolution", "HUMAN_RULING needs the human's ruling record by path and sha256"))
+            else:
+                self.check_api_file_ref(resolution, f"{path}.resolution", "docs/agent-runs/")
+        elif "resolution" in node:
+            problems.append(("resolution", "only a HUMAN_RULING items state has a resolution"))
+        for key, message in problems:
+            self.add("OPENALEX_VENUE_YEAR_BAD_DOC_ITEMS", f"{path}.{key}", message)
+        return None if problems else state
+
+    def check_venue_year_retention(self, node: Any, path: str) -> Optional[str]:
+        if node is None:
+            return None
+        until = _mapping(node).get("until")
+        if not (isinstance(node, dict) and set(node) == {"until", "deletion"} and node.get("deletion") == OVY_RETENTION_DELETION
+                and (until == OVY_UNSET or (isinstance(until, str) and DATE_RE.match(until)))):
+            self.add("OPENALEX_VENUE_YEAR_BAD_RETENTION", path, f"must hold exactly until ({OVY_UNSET} or the human's YYYY-MM-DD date) and deletion ({OVY_RETENTION_DELETION!r})")
+            return None
+        return until
+
+    def check_venue_year_policy(self, batch: dict, path: str) -> None:
+        reference = batch.get("policy")
+        if not (isinstance(reference, dict) and reference.get("path") == OVY_POLICY_PATH):
+            return
+        try:
+            policy = json.loads((REPO_ROOT / OVY_POLICY_PATH).read_bytes())
+        except (OSError, ValueError):
+            self.add("OPENALEX_VENUE_YEAR_BINDING", f"{path}.policy", "the policy file cannot be read as JSON")
+            return
+        side, selection, bounds = _mapping(_mapping(policy).get("dblp_side")), _mapping(_mapping(policy).get("selection")), _mapping(_mapping(policy).get("bounds"))
+        requests = _mapping(_mapping(policy).get("requests"))
+        stage_r, sample_template = requests.get("stage_r"), requests.get("stage_f_sample")
+        strata = side.get("strata")
+        digest = hashlib.sha256("".join(f"conf/dac|{year}\n" for year in strata).encode("ascii")).hexdigest() if isinstance(strata, list) and all(type(y) is int for y in strata) else None
+        for field_name, actual, wanted in (
+            ("policy_version", _mapping(policy).get("policy_version"), OVY_POLICY_VERSION),
+            ("dblp_side.private_artifact_id", side.get("private_artifact_id"), OVY_INPUT["private_artifact_id"]),
+            ("dblp_side.sha256", side.get("sha256"), OVY_INPUT["sha256"]),
+            ("dblp_side.strata", strata, OVY_STRATA),
+            ("dblp_side.stratum_count", side.get("stratum_count"), OVY_INPUT["stratum_count"]),
+            ("dblp_side.stratum_list_sha256", side.get("stratum_list_sha256"), OVY_STRATUM_LIST_SHA256),
+            ("stratum list digest recomputed from dblp_side.strata", digest, OVY_STRATUM_LIST_SHA256),
+            ("selection.select", selection.get("select"), OVY_SELECT),
+            ("selection.corpus", selection.get("corpus"), OVY_REQUEST["corpus"]),
+            ("bounds (the coded keys)", {key: bounds.get(key) for key in OVY_BOUNDS}, OVY_BOUNDS),
+            ("selection.seed", selection.get("seed"), OVY_SEED),
+            ("requests.stage_r credits", [_mapping(item).get("credits") for item in stage_r] if isinstance(stage_r, list) else None, OVY_STAGE_R_CREDITS),
+            ("requests.stage_f_credits", requests.get("stage_f_credits"), OVY_STAGE_F_CREDITS),
+            ("credit_accounting.usd_per_credit", _mapping(_mapping(policy).get("credit_accounting")).get("usd_per_credit"), OVY_USD_PER_CREDIT),
+            ("requests.stage_f_sample takes the seed from selection.seed",
+             isinstance(sample_template, str) and "&seed={seed}&" in sample_template and str(OVY_SEED) not in sample_template, True),
+        ):
+            if _canonical_json(actual) != _canonical_json(wanted):
+                self.add("OPENALEX_VENUE_YEAR_BINDING", f"{path}.policy", f"the policy's {field_name} does not equal the coded value")
+
+    def check_venue_year_order(self, batch: dict, path: str, state: Optional[str], pin_state: Optional[str], items_state: Optional[str], until: Optional[str]) -> None:
+        reference = batch.get("order")
+        if not (isinstance(reference, dict) and reference.get("path") == OVY_ORDER_PATH):
+            return
+        order = _repo_yaml(OVY_ORDER_PATH)
+        where = f"{path}.order"
+        if not isinstance(order, dict):
+            self.add("OPENALEX_VENUE_YEAR_BINDING", where, "the order record cannot be read as a mapping")
+            return
+        route, pin, retention = _mapping(order.get("route")), _mapping(order.get("source_pin")), _mapping(order.get("retention"))
+        documentation = _mapping(order.get("open_documentation_items"))
+        items = documentation.get("items")
+        entry_items = _mapping(batch.get("open_documentation_items"))
+        expected: list[tuple[str, Any, Any]] = [
+            ("order_schema_version", order.get("order_schema_version"), OVY_ORDER_SCHEMA),
+            ("order_id", order.get("order_id"), OVY_ORDER_ID),
+            ("batch_id", order.get("batch_id"), OVY_BATCH_ID),
+            ("batch_kind", order.get("batch_kind"), OVY_BATCH_KIND),
+            ("mode", order.get("mode"), "live_api"),
+            ("sources", order.get("sources"), ["openalex"]),
+            ("hosts", order.get("hosts"), [OVY_REQUEST["host"]]),
+            ("paths", order.get("paths"), OVY_REQUEST["paths"]),
+            ("issued_by", order.get("issued_by"), "human"),
+            ("destination", order.get("destination"), OVY_CACHE_DIR),
+            ("policy", order.get("policy"), batch.get("policy")),
+            ("authorization_evidence", order.get("authorization_evidence"), OVY_FIXED_REFS["authorization_evidence"]),
+            ("preparation_order", order.get("preparation_order"), OVY_FIXED_REFS["work_order"]),
+            ("proposal_record", order.get("proposal_record"), OVY_FIXED_REFS["proposal_record"]),
+            ("route.method", route.get("method"), OVY_REQUEST["method"]),
+            ("route.follow_redirects", route.get("follow_redirects"), False),
+            ("route.corpus", route.get("corpus"), OVY_REQUEST["corpus"]),
+            ("route.select", route.get("select"), OVY_SELECT),
+            ("authorized", order.get("authorized"), dict(OVY_BOUNDS, stratum_list_sha256=OVY_STRATUM_LIST_SHA256)),
+            ("source_pin.candidates", pin.get("candidates"), _mapping(batch.get("source_pin")).get("candidates")),
+            ("open_documentation_items.record", documentation.get("record"), entry_items.get("record")),
+            ("open_documentation_items.items", [_mapping(item).get("id") for item in items] if isinstance(items, list) else None, OVY_DOC_ITEMS),
+            ("open_documentation_items item states", {_mapping(i).get("id"): _mapping(i).get("state") for i in items} if isinstance(items, list) else None,
+             entry_items.get("item_states")),
+            ("retention.deletion", retention.get("deletion"), OVY_RETENTION_DELETION),
+        ]
+        if state is not None:
+            expected.append(("order_status", order.get("order_status"), state))
+        if pin_state is not None:
+            expected.append(("source_pin.state", pin.get("state"), pin_state))
+        if items_state is not None:
+            expected.append(("open_documentation_items.status", documentation.get("status"), items_state))
+        if until is not None:
+            expected.append(("retention.until", retention.get("until"), until))
+        for field_name, actual, wanted in expected:
+            if _canonical_json(actual) != _canonical_json(wanted):
+                self.add("OPENALEX_VENUE_YEAR_BINDING", where, f"the order's {field_name} does not equal the coded or recorded value")
+        executor = order.get("executor")
+        if state == "ISSUED":
+            if _canonical_json(_mapping(order.get("issuance")).get("human_order")) != _canonical_json(_mapping(batch.get("issuance")).get("human_order")):
+                self.add("OPENALEX_VENUE_YEAR_BINDING", where, "the order's issuance.human_order does not equal the entry's")
+            if not (isinstance(executor, str) and executor in OVY_EXECUTORS):
+                self.add("OPENALEX_VENUE_YEAR_BINDING", where, f"an ISSUED order's executor must be one of {list(OVY_EXECUTORS)}")
+        elif state == "DRAFT":
+            if "issuance" in order:
+                self.add("OPENALEX_VENUE_YEAR_BINDING", where, "a DRAFT order has no issuance block")
+            if not (isinstance(executor, str) and (executor in OVY_EXECUTORS or executor == OVY_EXECUTOR_NOT_CHOSEN)):
+                self.add("OPENALEX_VENUE_YEAR_BINDING", where, f"a DRAFT order's executor must be one of {list(OVY_EXECUTORS)} or the fixed not-chosen text")
+
+    def check_venue_year_git_surface(self, node: Any, path: str) -> None:
+        """No iD, no name field, and no 64-hex value outside a sha256 key: the entry holds IDs, hashes, counts and digests only."""
+        if isinstance(node, dict):
+            for key, child in node.items():
+                if NAME_KEY_RE.search(str(key)):
+                    self.add("OPENALEX_VENUE_YEAR_NAME_FIELD", f"{path}.{key}", "no name field may enter this entry")
+                self.check_venue_year_git_surface(child, f"{path}.{key}")
+        elif isinstance(node, list):
+            for index, child in enumerate(node):
+                self.check_venue_year_git_surface(child, f"{path}[{index}]")
+        elif isinstance(node, str):
+            if ORCID_SHAPE_RE.search(node):
+                self.add("OPENALEX_VENUE_YEAR_RAW_ID", path, "no ORCID iD enters this entry")
+            if OW_HEX_RE.search(node) and not (path.endswith("sha256") and SHA256_RE.fullmatch(node)):
+                self.add("OPENALEX_VENUE_YEAR_HASH_NOT_ALLOWED", path, "a hash may sit only in a sha256 field")
+
+    def check_private_derived_artifacts(self) -> None:
+        if PRIVATE_DERIVED_KEY not in self.doc:
+            return
+        items = self.doc[PRIVATE_DERIVED_KEY]
+        if not isinstance(items, list) or not items:
+            self.add("WRONG_TYPE", PRIVATE_DERIVED_KEY, "must be a non-empty list of private derived artifact records")
+            return
+        samples = self.doc.get("real_samples")
+        sample_paths = {_get(item, "provenance.path") for item in (samples if isinstance(samples, list) else []) if isinstance(item, dict)}
+        seen: set[Any] = set()
+        for index, item in enumerate(items):
+            path = f"{PRIVATE_DERIVED_KEY}[{index}]"
+            if not isinstance(item, dict):
+                self.add("WRONG_TYPE", path, "a private derived artifact record must be a mapping")
+                continue
+            present = set(map(str, item))
+            for key in sorted(present - PRIVATE_DERIVED_KEYS):
+                self.add("PRIVATE_DERIVED_UNKNOWN_KEY", f"{path}.{key}", "not a field of a private derived artifact")
+            for key in sorted(PRIVATE_DERIVED_KEYS - present):
+                self.add("MISSING_FIELD", f"{path}.{key}", "a required field of a private derived artifact")
+            identifier = item.get("id")
+            if not (isinstance(identifier, str) and PRIVATE_DERIVED_ID_RE.match(identifier)):
+                self.add("PRIVATE_DERIVED_BAD_ID", f"{path}.id", "a lowercase id of letters, digits, dots and hyphens")
+            if identifier in seen:
+                self.add("PRIVATE_DERIVED_DUPLICATE_ID", f"{path}.id", "ids must be unique")
+            seen.add(identifier)
+            if "artifact_kind" in item and item["artifact_kind"] not in PRIVATE_DERIVED_KINDS:
+                self.add("PRIVATE_DERIVED_BAD_KIND", f"{path}.artifact_kind", f"must be one of {list(PRIVATE_DERIVED_KINDS)}")
+            if "evidence_class" in item and item["evidence_class"] not in PRIVATE_DERIVED_EVIDENCE_CLASSES:
+                self.add("PRIVATE_DERIVED_BAD_KIND", f"{path}.evidence_class", f"must be one of {list(PRIVATE_DERIVED_EVIDENCE_CLASSES)}")
+            if "source" in item and item["source"] not in REQUIRED_SOURCES:
+                self.add("PRIVATE_DERIVED_BAD_KIND", f"{path}.source", "must be one of the four candidate sources")
+            for flag in PRIVATE_DERIVED_FALSE_FLAGS:
+                if flag in item and item[flag] is not False:
+                    self.add("PRIVATE_DERIVED_TRACKED", f"{path}.{flag}", "a private derived artifact is never tracked, never a registered sample, not representative and not a linkage yield")
+            for name in ("bytes", "records"):
+                if name in item and not (type(item[name]) is int and item[name] > 0):
+                    self.add("WRONG_TYPE", f"{path}.{name}", "must be a positive integer")
+            self.check_private_cache_ref({"path": item.get("path"), "sha256": item.get("sha256")}, path, sample_paths)
+            for name in ("meta", "derived_from"):
+                node = item.get(name)
+                keys = {"path", "sha256"} | ({"policy"} if name == "derived_from" else set())
+                if name not in item:
+                    continue
+                if not (isinstance(node, dict) and set(node) == keys):
+                    self.add("WRONG_TYPE", f"{path}.{name}", f"needs exactly {sorted(keys)}")
+                    continue
+                self.check_private_cache_ref(node, f"{path}.{name}", sample_paths)
+                if name == "derived_from":
+                    policy = node.get("policy")
+                    if not (isinstance(policy, dict) and set(policy) == {"path", "sha256"}):
+                        self.add("WRONG_TYPE", f"{path}.derived_from.policy", "needs exactly path and sha256")
+                    else:
+                        self.check_api_file_ref(policy, f"{path}.derived_from.policy", "datasets/sampling-policy/", suffix=".json")
+            producer = item.get("producer")
+            if "producer" in item:
+                if not (isinstance(producer, dict) and set(producer) == {"path", "sha256"}):
+                    self.add("WRONG_TYPE", f"{path}.producer", "needs exactly the tracked producer script by path and sha256")
+                else:
+                    self.check_api_file_ref(producer, f"{path}.producer", RETRIEVAL_SCRIPT_PREFIX, suffix=".py")
+            authority = item.get("authority")
+            if "authority" in item:
+                if not (isinstance(authority, dict) and set(authority) == {"human_order", "work_order"}
+                        and all(isinstance(ref, dict) and set(ref) == {"path", "sha256"} for ref in authority.values())):
+                    self.add("WRONG_TYPE", f"{path}.authority", "needs exactly human_order and work_order, each by path and sha256")
+                else:
+                    for name, ref in authority.items():
+                        self.check_api_file_ref(ref, f"{path}.authority.{name}", "docs/agent-runs/")
+            statements = item.get("statements")
+            if "statements" in item and not (isinstance(statements, list) and statements and all(_nonblank(s) for s in statements)):
+                self.add("WRONG_TYPE", f"{path}.statements", "must be a non-empty list of statements")
+
+    def check_private_cache_ref(self, reference: dict, path: str, sample_paths: set) -> None:
+        """A path in the ignored derived cache and a well-formed sha256. The cache is never read from here."""
+        file_path, digest = reference.get("path"), reference.get("sha256")
+        if not (isinstance(file_path, str) and is_canonical_repo_path(file_path) and file_path.startswith(PRIVATE_DERIVED_ROOT)
+                and not local_cache_path_problem(file_path.rsplit("/", 1)[0] + "/")):
+            self.add("PRIVATE_DERIVED_NOT_IN_CACHE", f"{path}.path", f"must be a canonical file path under {PRIVATE_DERIVED_ROOT} (git-ignored)")
+        elif file_path in sample_paths or file_path.startswith(SAMPLES_PREFIX):
+            self.add("PRIVATE_DERIVED_TRACKED", f"{path}.path", "a private derived artifact is never a registered or tracked sample")
+        if not (isinstance(digest, str) and SHA256_RE.match(digest)):
+            self.add("MALFORMED_INTEGRITY", f"{path}.sha256", "needs 64 lowercase hex characters")
 
     def check_api_file_ref(self, reference: dict, path: str, prefix: str, suffix: str = "", verify: bool = True) -> None:
         file_path, digest = reference.get("path"), reference.get("sha256")
@@ -5818,6 +6292,51 @@ def compute_batch_readiness(doc: Any, issues: Iterable[Issue] = ()) -> list[Batc
     return records
 
 
+def compute_venue_year_readiness(doc: Any, issues: Iterable[Issue] = ()) -> list[VenueYearReadiness]:
+    """U4 A2: the validator-side blockers of each openalex-venue-year entry, per stage, reported beside source readiness.
+
+    Stage R is NOT_EXECUTABLE while any blocker other than PIN_NOT_CONFIRMED exists, and once the pin is CONFIRMED (the
+    confirmation names the completed Stage R report, so Stage R is consumed); Stage F while any blocker exists. A DRAFT
+    entry (NOT_ISSUED), an unset retention date, documentation items that are neither all DOCUMENTED nor ruled by the human,
+    and a structural failure all block both stages; an unconfirmed source pin blocks Stage F only. NO_VALIDATOR_BLOCKER is not
+    authorization: the capture's own gates and the human decide. Source readiness and the exit code are unchanged."""
+    batches = doc.get(API_BATCH_KEY) if isinstance(doc, dict) else None
+    found = list(issues)
+    records: list[VenueYearReadiness] = []
+    for index, batch in enumerate(batches if isinstance(batches, list) else ()):
+        if not (isinstance(batch, dict) and batch.get("batch_kind") == OVY_BATCH_KIND):
+            continue
+        prefix = f"{API_BATCH_KEY}[{index}]"
+        identifier = str(batch.get("id"))
+        state = batch.get("batch_state")
+        blockers: list[Blocker] = []
+        if any(issue.path == prefix or issue.path.startswith(prefix + ".") or issue.code.startswith(("OPENALEX_VENUE_YEAR_", "PRIVATE_DERIVED_"))
+               or issue.path.startswith(PRIVATE_DERIVED_KEY) for issue in found):
+            blockers.append(Blocker("STRUCTURAL", identifier, "The entry, or the order, policy or private artifact it binds, fails structural validation.",
+                                    "Correct it under a reviewed order; the structural issues are listed above."))
+        if state != "ISSUED":
+            blockers.append(Blocker("NOT_ISSUED", identifier, f"batch_state is {state}. Only the human issues the order; a DRAFT batch is never executable.",
+                                    "After an official code-reviewer APPROVE the human issues the order; a reviewed manifest update then sets this entry ISSUED with its issuance block and re-pins the order."))
+        if _mapping(batch.get("retention")).get("until") == OVY_UNSET or not isinstance(_mapping(batch.get("retention")).get("until"), str):
+            blockers.append(Blocker("RETENTION_NOT_SET", "retention.until", "The human has not set the private retention date for this batch.",
+                                    "The human sets the date in the issued order (record 80 section 3 text, item 3)."))
+        items = _mapping(batch.get("open_documentation_items"))
+        if items.get("items_state") not in ("DOCUMENTED", "HUMAN_RULING"):
+            states = items.get("item_states")
+            open_items = [key for key, value in states.items() if value != "DOCUMENTED"] if isinstance(states, dict) else ["unknown"]
+            blockers.append(Blocker("OPEN_DOCUMENTATION_ITEMS", "open_documentation_items",
+                                    f"{', '.join(map(str, open_items)) or 'none'} not DOCUMENTED, and no human ruling is recorded (items_state {items.get('items_state')}).",
+                                    "The human rules to proceed under the capture's guards, or authorizes a further documentation read. No waiver is recorded here."))
+        if _mapping(batch.get("source_pin")).get("state") != "CONFIRMED":
+            blockers.append(Blocker("PIN_NOT_CONFIRMED", "source_pin", "Stage F only: the human has not confirmed the pinned source IDs and the Stage F plan in writing.",
+                                    "After Stage R, the human writes the pin confirmation and a reviewed change records it as source_pin CONFIRMED."))
+        stage_r_consumed = _mapping(batch.get("source_pin")).get("state") == "CONFIRMED"
+        stage_r = "NOT_EXECUTABLE" if stage_r_consumed or any(b.kind != "PIN_NOT_CONFIRMED" for b in blockers) else "NO_VALIDATOR_BLOCKER"
+        stage_f = "NOT_EXECUTABLE" if blockers else "NO_VALIDATOR_BLOCKER"
+        records.append(VenueYearReadiness(identifier, str(state), "NOT_EXECUTABLE" if blockers else "NO_VALIDATOR_BLOCKER", stage_r, stage_f, blockers))
+    return records
+
+
 def validate_document(
     doc: Any,
     samples: Optional[dict[str, bytes]] = None,
@@ -5835,12 +6354,14 @@ def validate_document(
         checker.run()
         readiness = compute_readiness(doc)
         batch_readiness = compute_batch_readiness(doc, checker.issues)
+        venue_year_readiness = compute_venue_year_readiness(doc, checker.issues)
     except (AttributeError, IndexError, KeyError, RecursionError, TypeError, ValueError) as exc:
         # A safety net only. Typed checks above are the real rules.
         checker.add("INTERNAL_VALIDATION_ERROR", "manifest", f"{type(exc).__name__}: {exc}")
         readiness = {}
         batch_readiness = []
-    return ValidationResult(checker.issues, readiness, _stage_summary(doc), batch_readiness)
+        venue_year_readiness = []
+    return ValidationResult(checker.issues, readiness, _stage_summary(doc), batch_readiness, venue_year_readiness)
 
 
 def _stage_summary(doc: dict) -> str:
@@ -5892,6 +6413,14 @@ def report(result: ValidationResult, stream: Any = None) -> None:
         print("ORCID ANCHOR BATCH EXECUTABILITY (computed, separate from structural validity and source readiness; never authorization):", file=out)
         for record in result.batch_readiness:
             print(f"  {record.batch_id}: {record.state} ({len(record.blockers)} blockers; batch_state={record.batch_state})", file=out)
+            for blocker in record.blockers:
+                print(f"    - {blocker}", file=out)
+    if result.venue_year_readiness:
+        # U4 A2: printed only when an openalex-venue-year entry exists, so every other manifest reports exactly as before.
+        print("OPENALEX VENUE-YEAR BATCH EXECUTABILITY (computed, separate from structural validity and source readiness; never authorization):", file=out)
+        for record in result.venue_year_readiness:
+            print(f"  {record.batch_id}: {record.state} ({len(record.blockers)} blockers; batch_state={record.batch_state}; "
+                  f"stage_r={record.stage_r}; stage_f={record.stage_f})", file=out)
             for blocker in record.blockers:
                 print(f"    - {blocker}", file=out)
     summary = result.stage_summary or "stage state not readable"

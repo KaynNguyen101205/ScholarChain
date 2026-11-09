@@ -1,0 +1,27 @@
+WORK ORDER 5A-DSE-5: third narrow repair of the U4 A2 preparation package (record 143)
+
+Owner: dataset-engineer. Territory: datasets/** only. Baseline main 62fb992f99f510092292014d5237bf2a62145321. Local
+preparation only under human order 90 Option A2: NO network, never contact any host, no AWS, no key, no acquisition.
+Order stays DRAFT, NOT ISSUED. Start from the record 139 hashes (verify; stop if different).
+Scratchpad: take the pre-repair snapshot with Bash (cp/tar) into
+/tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/dse5/ ; do not use the Write
+or Edit tools outside the project (the guard blocks them for subagents). The orchestrator regenerates the diff.
+
+1 Finding 1 (blocking): make the stop definitions true to the code. Preferred: tag socket errors raised after the
+  request has started to be sent (send, or awaiting/reading headers) so they are recorded as PROTOCOL_ERROR, and keep
+  CONNECT_FAILED for DNS, connect and TLS before any request byte is sent; add tests for ConnectionResetError before the
+  status line and BrokenPipeError on send. If that is not cleanly possible, reword the four texts and the comment
+  instead and say why. Either way the order text, yaml, policy and docstring must state exactly what the code does,
+  including whether a request may have been sent (and billed) under each stop. Re-pin transport (if changed), policy
+  and order.
+2 NIT 2: Capture.begin refuses when the stage directory holds any file; correct "no local check could tell".
+3 NIT 3: make api-capture.md:125 and the code agree (keep the exception type name in detail, no message text from
+  responses, or change the doc).
+4 NIT 4: correct api-capture.md:116 to state the BaseException / failure-in-finish limit.
+5 NIT 5: state in order item (2) that R3/R4 depend on the undocumented nested group_by shape and the outer count, that
+  the 200-group page limit or a shape mismatch stops Stage R with INVALID_ENVELOPE after about 21 credits (consumed),
+  and that a wholly omitted outer group is not detected.
+Keep every stop named in docstring, policy, yaml and order text (repeat the ast/grep check). GATE: module tests and the
+full datasets suite in the foreground (exact counts), validator exit and batch line, capture --stage-r --execute refused
+before network, datasets/cache/openalex absent. Report per docs/agents.md with every changed file's sha256 and the
+corrected full executable order text.

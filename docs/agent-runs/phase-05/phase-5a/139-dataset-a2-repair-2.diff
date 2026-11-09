@@ -1,0 +1,536 @@
+--- a/datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml
++++ b/datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml
+@@ -4,11 +4,12 @@
+ # under work order docs/agent-runs/phase-05/phase-5a/94-dataset-a2-preparation-order.txt (human order
+ # docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt, U4, preparation phase only; proposal record
+ # docs/agent-runs/phase-05/phase-5a/80-dataset-u4-expansion-proposal.md sections 1 to 3, A2). Repaired offline under work order
+-# docs/agent-runs/phase-05/phase-5a/111-dataset-a2-repair-order.txt (code-reviewer findings, record 110): the stages, bounds and
+-# stops below are what the capture enforces in code.
++# docs/agent-runs/phase-05/phase-5a/111-dataset-a2-repair-order.txt (code-reviewer findings, record 110) and again under work order
++# docs/agent-runs/phase-05/phase-5a/128-dataset-a2-repair-2-order.txt (record 127): the stages, bounds and stops below are what
++# the capture enforces in code, and every stop the capture can record is named in stages.stops.
+ # Only the human issues this order, after an official code-reviewer APPROVE. Issuing it needs, in one reviewed change:
+ #   order_status ISSUED and an issuance block naming the human's issuing order by path and sha256; executor set to human or
+-#   orchestrator; retention.until set to a date; open_documentation_items ruled (OA-D2 and OA-D7 are still open); then the manifest
++#   orchestrator (the validator refuses an ISSUED order naming anything else); retention.until set to a date; open_documentation_items ruled (OA-D2 and OA-D7 are still open); then the manifest
+ #   entry openalex-venue-year-2026-11-08-b1 re-pinned to this file's new sha256 and set ISSUED. Stage F also needs the human's
+ #   written source-pin confirmation recorded in the manifest (source_pin.state CONFIRMED).
+ # datasets/scripts/capture_openalex_venue_year.py refuses before any network use unless the manifest entry is ISSUED and the
+@@ -28,7 +29,7 @@
+ order_status: DRAFT
+ executor: "NOT_CHOSEN: the human chooses human or orchestrator at issuance"
+ destination: datasets/cache/openalex/openalex-venue-year-2026-11-08-b1/
+-policy: {path: datasets/sampling-policy/openalex-venue-year-v1.json, sha256: aac636f04701b3ad5d7e21837bf4da556351a44d8d679ae905595de9e1abe5ff}
++policy: {path: datasets/sampling-policy/openalex-venue-year-v1.json, sha256: 09779f892bf565283f066ab276ef4391b5ea8fc9d278c67dc27c40ad6e0283c4}
+ authorization_evidence: {path: docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt, sha256: 198d3ab0eb5d91c62e24df9d665c8e230be4288d862f67e9b04819130d7de9bd}
+ preparation_order: {path: docs/agent-runs/phase-05/phase-5a/94-dataset-a2-preparation-order.txt, sha256: be6805fa4e7789dd011fe8f69c7619a8ff67a9db8b17e716e46fc9a9c232b706}
+ proposal_record: {path: docs/agent-runs/phase-05/phase-5a/80-dataset-u4-expansion-proposal.md, sha256: ad7d327af7ac79c7ff7e921aace4b939bc78199525d598ee30f61bd635ebad2b}
+@@ -41,10 +42,10 @@
+   forbidden_fields: [abstract_inverted_index]
+   transport: "datasets/scripts/openalex_venue_year_transport.py: HTTPS to api.openalex.org only, four fixed URL shapes, Accept-Encoding identity"
+ stages:
+-  stage_r: "At most 6 GETs (4 planned: R1 and R2 /sources searches for the two name patterns, per_page 50, each meta.count recorded and a search with more matches than results flagged incomplete; R3 and R4 two-level group_by counts over the 30 strata in the core and, for information only, the all corpus). The prior candidate is merged before the more-than-20-sources stop. No work record is requested or kept. It stops for the human's written confirmation of the pinned source IDs and the Stage F plan digest. Run at most once: refused when its ignored marker exists or once the manifest records the pin as CONFIRMED."
++  stage_r: "At most 6 GETs (4 planned: R1 and R2 /sources searches for the two name patterns, per_page 50, each meta.count recorded and a search with more matches than results flagged incomplete; R3 and R4 two-level group_by counts over the 30 strata in the core and, for information only, the all corpus). The prior candidate is merged before the more-than-20-sources stop. No work record is requested or kept. It stops for the human's written confirmation of the pinned source IDs and the Stage F plan digest. Run at most once: refused when its ignored marker, its stage-r-report.json or its request log exists, and once the manifest records the pin as CONFIRMED. If the marker, the report and the log were all deleted before the pin is CONFIRMED, no local check could tell; deleting them is not authorized."
+   stage_f: "The 30 DAC year strata of the private DBLP export (stratum-list sha256 d777ed72d819c443c18f0789c8b55efc1fc5fef0f7470c09e91a7c1b7a662374), at most 300 works per stratum (seeded sample=300 above 300, seed 20261108 from the policy's selection.seed), per_page 100, exactly the confirmed pages per stratum (at most 3), at most 90 list GETs plus at most 10 single GETs for bylines that may be truncated. There is no one-page sample mode. Records are published by the finalizer, with a per-record provenance sidecar, only when Stage F completed without a stop and every byline of 100 authorships was refetched."
+   credits: "At most 112 credits for the batch: Stage R plans 22 (search 10 + 10, group_by 1 + 1), Stage F plans 1 per list GET in either mode (at most 90) and 0 per single GET. Actual credits come from X-RateLimit-Credits-Used, else meta.cost_usd at $0.0001 per credit, summed over both stages. Stops: CREDIT_HEADER_MISSING or CREDIT_HEADER_UNPARSABLE (credits or X-RateLimit-Remaining absent or not an unsigned integer on an HTTP 200), CREDITS_OVER_PLAN (a request cost more than planned, e.g. a sampled page above 1 credit), CREDIT_CAP (spent plus still planned above 112, before and after every request), CREDIT_HEADROOM (X-RateLimit-Remaining below the credits the stage still plans). A request's price is known only after its answer, so the worst case is 112 plus the excess of the one request that stops the batch."
+-  stops: "REDIRECT_STOP (3xx); HTTP_STATUS_STOP (4xx including 401, 403 and 429, and 5xx); CONNECT_FAILED; TRANSPORT_REFUSED; PROTOCOL_ERROR; TIMEOUT (connect, response headers, a read, or the 60 s request deadline over connect, headers and body; DNS resolution is bounded only by the platform resolver); BODY_OVER_CAP; CUMULATIVE_CAP and CUMULATIVE_CAP_PRECHECK; GET_CAP; MALFORMED_JSON, NON_OBJECT_TOP_LEVEL and INVALID_ENVELOPE (including wrongly typed fields); FORBIDDEN_FIELD; RECORD_OUTSIDE_STRATUM; PAGE_SET_INCONSISTENT; PLAN_DRIFT (more pages than confirmed, an all stratum above 300, or a sample stratum below 300); TOO_MANY_SOURCES; SINGLE_GET_CAP; RECORD_CAP; ID_MISMATCH; the credit stops; INTERNAL_ERROR for any other error after a stage started. Every stop ends the stage, and a started stage is consumed: no retry, resume or continuation."
++  stops: "REDIRECT_STOP (3xx); HTTP_STATUS_STOP (4xx including 401, 403 and 429, and 5xx); WRONG_MEDIA_TYPE (an HTTP 200 whose Content-Type is not application/json); CONNECT_FAILED (DNS, connect or TLS); TRANSPORT_REFUSED; PROTOCOL_ERROR (a read failure or an HTTP protocol error, in the header phase or the body); TIMEOUT (connect, response headers, a read, or the 60 s request deadline over connect, headers and body; DNS resolution is bounded only by the platform resolver); BODY_OVER_CAP; CUMULATIVE_CAP and CUMULATIVE_CAP_PRECHECK; GET_CAP; MALFORMED_JSON, NON_OBJECT_TOP_LEVEL and INVALID_ENVELOPE (including wrongly typed fields and a Stage R source group whose count differs from the sum of its year counts); FORBIDDEN_FIELD; RECORD_OUTSIDE_STRATUM; PAGE_SET_INCONSISTENT; PLAN_DRIFT (more pages than confirmed, an all stratum above 300, or a sample stratum below 300); TOO_MANY_SOURCES; SINGLE_GET_CAP; RECORD_CAP; ID_MISMATCH; the credit stops (CREDIT_HEADER_MISSING, CREDIT_HEADER_UNPARSABLE, CREDITS_OVER_PLAN, CREDIT_CAP, CREDIT_HEADROOM); INTERNAL_ERROR for any other error after a stage started (logged as the outcome of the request it occurred in, otherwise recorded in the stage summary); PLAN_REFUSED when a plan check refuses after a stage started (a Stage F plan above the list-GET or record bound, or an invalid seed), unreachable under the bound policy (30 strata of at most 3 pages are 90 list GETs and at most 9,000 records, and the validator binds the seed). Every stop ends the stage, and a started stage is consumed: no retry, resume or continuation."
+ authorized:
+   stage_r_max_get_attempts: 6
+   stage_f_max_list_get_attempts: 90
+--- a/datasets/dataset-manifest.yaml
++++ b/datasets/dataset-manifest.yaml
+@@ -926,8 +926,8 @@
+     mode: LIVE_API
+     source: openalex
+     batch_state: DRAFT
+-    order: {path: datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml, sha256: 8913edf5d9937a95a261d34577fde49ac32799172c661ad8787d9e9956ea6906}
+-    policy: {path: datasets/sampling-policy/openalex-venue-year-v1.json, sha256: aac636f04701b3ad5d7e21837bf4da556351a44d8d679ae905595de9e1abe5ff}
++    order: {path: datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml, sha256: 887eccefd66fe9edd16567a1d0fa67cbc5ba1961a88583fc8b32c8109f5224eb}
++    policy: {path: datasets/sampling-policy/openalex-venue-year-v1.json, sha256: 09779f892bf565283f066ab276ef4391b5ea8fc9d278c67dc27c40ad6e0283c4}
+     work_order: {path: docs/agent-runs/phase-05/phase-5a/94-dataset-a2-preparation-order.txt, sha256: be6805fa4e7789dd011fe8f69c7619a8ff67a9db8b17e716e46fc9a9c232b706}
+     authorization_evidence: {path: docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt, sha256: 198d3ab0eb5d91c62e24df9d665c8e230be4288d862f67e9b04819130d7de9bd}
+     proposal_record: {path: docs/agent-runs/phase-05/phase-5a/80-dataset-u4-expansion-proposal.md, sha256: ad7d327af7ac79c7ff7e921aace4b939bc78199525d598ee30f61bd635ebad2b}
+--- a/datasets/sampling-policy/openalex-venue-year-v1.json
++++ b/datasets/sampling-policy/openalex-venue-year-v1.json
+@@ -110,7 +110,7 @@
+     "credit_basis": "help.openalex.org Example costs: list or filter 1 credit ($0.0001), search 10 credits ($0.001), group_by on a list 1 credit, single entity free; keyless daily budget $0.10",
+     "unit": "application-level HTTP body bytes returned by read(n) calls, the allowance computed before every read; not TCP or TLS traffic"
+   },
+-  "stops": ["any 3xx (REDIRECT_STOP)", "any 4xx including 401, 403 and 429, and any 5xx (HTTP_STATUS_STOP)", "DNS, connect or TLS failure (CONNECT_FAILED); a URL outside the transport shapes (TRANSPORT_REFUSED); a read or protocol failure (PROTOCOL_ERROR)", "timeout: connect, response headers, a read, or the 60 s request deadline over connect, headers and body (TIMEOUT); DNS resolution is bounded only by the platform resolver", "body over the per-request cap (BODY_OVER_CAP)", "cumulative cap and its precheck (CUMULATIVE_CAP, CUMULATIVE_CAP_PRECHECK)", "GET cap (GET_CAP)", "malformed JSON, a non-object top level, an envelope without meta.count and results (group_by for Stage R), or a wrongly typed field (MALFORMED_JSON, NON_OBJECT_TOP_LEVEL, INVALID_ENVELOPE)", "a forbidden field or a field outside select (FORBIDDEN_FIELD)", "a record outside its stratum, year or pinned source (RECORD_OUTSIDE_STRATUM)", "PAGE_SET_INCONSISTENT", "PLAN_DRIFT (plan_drift_rule)", "more than 20 sources after the merge (TOO_MANY_SOURCES)", "single-GET cap (SINGLE_GET_CAP)", "record cap (RECORD_CAP)", "a refetch with another work ID (ID_MISMATCH)", "the credit stops of credit_accounting (CREDIT_HEADER_MISSING, CREDIT_HEADER_UNPARSABLE, CREDITS_OVER_PLAN, CREDIT_CAP, CREDIT_HEADROOM)", "any other error after the stage started (INTERNAL_ERROR, recorded in the stage summary)"],
++  "stops": ["any 3xx (REDIRECT_STOP)", "any 4xx including 401, 403 and 429, and any 5xx (HTTP_STATUS_STOP)", "an HTTP 200 whose Content-Type is not application/json (WRONG_MEDIA_TYPE)", "DNS, connect or TLS failure (CONNECT_FAILED); a URL outside the transport shapes (TRANSPORT_REFUSED); a read failure or an HTTP protocol error, in the header phase or the body (PROTOCOL_ERROR)", "timeout: connect, response headers, a read, or the 60 s request deadline over connect, headers and body (TIMEOUT); DNS resolution is bounded only by the platform resolver", "body over the per-request cap (BODY_OVER_CAP)", "cumulative cap and its precheck (CUMULATIVE_CAP, CUMULATIVE_CAP_PRECHECK)", "GET cap (GET_CAP)", "malformed JSON, a non-object top level, an envelope without meta.count and results (group_by for Stage R), a wrongly typed field, or a Stage R source group whose count differs from the sum of its year counts (MALFORMED_JSON, NON_OBJECT_TOP_LEVEL, INVALID_ENVELOPE)", "a forbidden field or a field outside select (FORBIDDEN_FIELD)", "a record outside its stratum, year or pinned source (RECORD_OUTSIDE_STRATUM)", "PAGE_SET_INCONSISTENT", "PLAN_DRIFT (plan_drift_rule)", "more than 20 sources after the merge (TOO_MANY_SOURCES)", "single-GET cap (SINGLE_GET_CAP)", "record cap (RECORD_CAP)", "a refetch with another work ID (ID_MISMATCH)", "the credit stops of credit_accounting (CREDIT_HEADER_MISSING, CREDIT_HEADER_UNPARSABLE, CREDITS_OVER_PLAN, CREDIT_CAP, CREDIT_HEADROOM)", "any other error after the stage started (INTERNAL_ERROR: logged as the outcome of the request it occurred in, otherwise recorded in the stage summary)", "a plan check that refuses after the stage started: a Stage F plan above the list-GET or record bound, or an invalid seed (PLAN_REFUSED, recorded in the stage summary); unreachable under this policy, whose 30 strata of at most 3 pages are 90 list GETs and at most 9,000 records and whose seed the validator binds"],
+   "exclusions": {
+     "rule": "Downstream, any new pair equal to a pool-01 work pair (DBLP key, OpenAlex work ID) and any MENTION inside those work pairs is excluded from the new pool; Blind packet 01 and any packet 02 stay held out (record 80 section 1; human order 90). The capture itself fetches every stratum work and never reads labels.",
+     "pool_01_work_pairs": [
+--- a/datasets/schemas/api-capture.md
++++ b/datasets/schemas/api-capture.md
+@@ -105,14 +105,18 @@
+ `finalize_openalex_venue_year.py`) records list-response provenance, which the single-lookup pilot did not need. Everything
+ stays in `datasets/cache/openalex/<batch id>/`:
+ 
+-- `stage-r/` and `stage-f/`, each with `attempt-started.json` (the exclusive marker: a started stage is consumed),
++- `stage-r/` and `stage-f/`, each with `attempt-started.json` (the exclusive marker: a started stage is consumed; a stage
++  whose directory still holds its report or summary or `requests.jsonl` is refused too, so deleting the marker alone does
++  not reopen it),
+   `requests.jsonl` and `NNN.body` files. Each request line holds `seq`, `stage`, `name` (R1 to R4, `F-<year>-p<page>`,
+   `S-<work id>`), the full `url` (endpoint template plus parameters: filter, `select`, `per_page`, `page`, `sample`, `seed`,
+   `corpus`), `endpoint_template` (the policy template), `planned_credits`, UTC `retrieved_at`, `http_status`, `outcome`,
+   `raw_body_sha256`, `raw_body_byte_length`, `body_file`, `cumulative_body_bytes`, `credits_used_header`,
+   `remaining_header`, `credits_used` and `credits_source` (`header` or `meta.cost_usd`) and `credits_spent_total` (both
+-  stages). A content check that fails after an HTTP 200, including a wrongly typed field (INVALID_ENVELOPE) or an unexpected
+-  error (INTERNAL_ERROR), adds a separate line with `content_outcome`; nothing is rewritten.
++  stages). Every attempt has exactly one request line: an unexpected error inside a request is that line's `outcome`
++  INTERNAL_ERROR, and a header-phase HTTP protocol error is PROTOCOL_ERROR. A content check that fails after an HTTP 200,
++  including a wrongly typed field or a source group whose count differs from the sum of its year counts (INVALID_ENVELOPE)
++  or an unexpected error (INTERNAL_ERROR), adds a separate line with `content_outcome`; nothing is rewritten.
+ - `stage-r/stage-r-report.json`: candidates (source ID, display name, type, matched pattern), `source_searches` (per search
+   `meta_count`, results returned, `complete`) and `source_search_complete`, the core and all-corpus (source, year) counts,
+   the plan for all candidates (with `planned_credits`), `credits_used_total` and `stopped_by`. No work record.
+@@ -120,8 +124,8 @@
+   membership digest (sorted work IDs, LF-terminated); the batch membership digest; `credits_before`, `credits_used`,
+   `credits_total_both_stages`; `stopped_by` (with `detail` for INTERNAL_ERROR).
+ - From the finalizer, only when Stage F completed (no stop in the summary or the log, and every byline of 100 authorships
+-  refetched): `<batch id>.minimized.jsonl` (the 15 select fields; a truncated byline replaced by its single-entity refetch)
+-  and `<batch id>.provenance.jsonl`. Always: `batch-record.json` (accounting and credits re-derived from the retained
++  refetched): `<batch id>.provenance.jsonl`, then `<batch id>.minimized.jsonl` (the 15 select fields; a truncated byline
++  replaced by its single-entity refetch), so the records never exist without their sidecar. Always: `batch-record.json` (accounting and credits re-derived from the retained
+   bodies, hashes and digests, and `stage_f.publication` PUBLISHED, or REFUSED with the reasons).
+ 
+ Per-record provenance for downstream jobs is the sidecar `<batch id>.provenance.jsonl`: one line per minimized record, same
+--- a/datasets/schemas/manifest-schema.md
++++ b/datasets/schemas/manifest-schema.md
+@@ -576,7 +576,8 @@
+ - `batch_state` is DRAFT or ISSUED. ISSUED needs `issuance.human_order`, ruled items and a retention date. The EXECUTED form is
+   defined by a later reviewed change. Fixed `statements` and per-state `note`.
+ - The order file's executable fields equal the coded values and its state fields equal the entry's (order status, pin state
+-  and candidates, item states, retention date, issuance).
++  and candidates, item states, retention date, issuance). Its `executor` is `human` or `orchestrator` once ISSUED; a DRAFT
++  order may still hold the fixed text `NOT_CHOSEN: the human chooses human or orchestrator at issuance`.
+ - Git surface: no name-keyed field, no ORCID-shaped string, and a 64-hex value only in a `sha256` field.
+ 
+ Executability (`OPENALEX VENUE-YEAR BATCH EXECUTABILITY`, printed only when such an entry exists; it changes neither source
+--- a/datasets/scripts/capture_openalex_venue_year.py
++++ b/datasets/scripts/capture_openalex_venue_year.py
+@@ -16,7 +16,11 @@
+     information only, the all corpus. No work record is requested or kept. It writes stage-r-report.json with the
+     candidates, the counts, the credits used and the Stage F plan for the candidates, then STOPS for the human's written
+     confirmation. Stage R is refused once the manifest records the pin as CONFIRMED (the confirmation names the completed
+-    Stage R report, so Stage R is consumed in tracked state as well as by its ignored marker).
++    Stage R report, so Stage R is consumed in tracked state as well as by its ignored marker). Either stage is also refused
++    when its directory already holds its report (stage-r-report.json) or summary (stage-f-summary.json) or a request log, so
++    deleting only the ignored marker does not make a stage runnable again. LIMIT: if the marker, the report or summary and
++    the request log are all deleted before the pin is CONFIRMED, no local check can tell that Stage R ran; the order forbids
++    deleting them.
+   Stage F (--stage-f --execute --confirmation FILE): only with the human's confirmation file naming the pinned source IDs,
+     the Stage R report hash and the Stage F plan hash, and only when the manifest entry records the pin as CONFIRMED. Per
+     stratum (pinned sources OR-ed, publication_year = stratum year, corpus core) it pages per_page=100 over every work when
+@@ -26,16 +30,25 @@
+ 
+ Fixed for every request: host api.openalex.org, paths /sources and /works only, GET, keyless (no api_key), no contact
+ address, no mailto, no cookie, no credential, no redirect followed, sequential, at least 1.0 s between request starts, no
+-retry. Stops: any 3xx, 4xx (401, 403, 429 included) or 5xx; DNS, connect, TLS, read or protocol failure; timeout or the
+-request deadline (connect, headers and body); a body over 4 MiB; the cumulative cap and its precheck; the GET cap; malformed
+-JSON or a wrong envelope or a wrongly typed field (INVALID_ENVELOPE); a forbidden field or a field outside select; a record
+-outside its stratum; an inconsistent page set; plan drift (a stratum needing more pages, an "all" stratum whose meta.count
+-exceeds 300, or a "sample" stratum whose meta.count fell below 300); the single-GET or record cap; and the credit stops:
+-CREDIT_HEADER_MISSING and CREDIT_HEADER_UNPARSABLE (no parsable X-RateLimit-Credits-Used header or meta.cost_usd, or no
+-parsable X-RateLimit-Remaining header, on an HTTP 200), CREDITS_DISAGREE (header and meta.cost_usd differ), CREDITS_OVER_PLAN
+-(a request cost more credits than planned for it), CREDIT_CAP (credits spent by both stages plus the credits still planned
+-exceed max_credits_total, 112) and CREDIT_HEADROOM (the remaining-credit header below the credits still planned). Any other
+-exception after the marker is recorded as INTERNAL_ERROR in the stage summary.
++retry. Stops (each coded name is what the log and the stage summary record): any 3xx (REDIRECT_STOP); any 4xx (401, 403,
++429 included) or 5xx (HTTP_STATUS_STOP); an HTTP 200 whose Content-Type is not application/json (WRONG_MEDIA_TYPE); a DNS,
++connect or TLS failure (CONNECT_FAILED); a URL outside the transport shapes (TRANSPORT_REFUSED); a read failure or an HTTP
++protocol error, in the header phase or the body (PROTOCOL_ERROR); a timeout of connect, headers or a read, or the request
++deadline over connect, headers and body (TIMEOUT); a body over 4 MiB (BODY_OVER_CAP); the cumulative cap and its precheck
++(CUMULATIVE_CAP, CUMULATIVE_CAP_PRECHECK); the GET cap (GET_CAP); malformed JSON (MALFORMED_JSON), a non-object top level
++(NON_OBJECT_TOP_LEVEL), a wrong envelope, a wrongly typed field, or a two-level group_by whose source count differs from the
++sum of its year counts (INVALID_ENVELOPE); a forbidden field or a field outside select (FORBIDDEN_FIELD); a record outside its
++stratum (RECORD_OUTSIDE_STRATUM); an inconsistent page set (PAGE_SET_INCONSISTENT); plan drift (PLAN_DRIFT: a stratum needing
++more pages, an "all" stratum whose meta.count exceeds 300, or a "sample" stratum whose meta.count fell below 300); more than
++20 sources after the merge (TOO_MANY_SOURCES); the single-GET cap (SINGLE_GET_CAP); the record cap (RECORD_CAP); a refetch
++with another work ID (ID_MISMATCH); and the credit stops: CREDIT_HEADER_MISSING and CREDIT_HEADER_UNPARSABLE (no parsable
++X-RateLimit-Credits-Used header or meta.cost_usd, or no parsable X-RateLimit-Remaining header, on an HTTP 200),
++CREDITS_OVER_PLAN (a request cost more credits than planned for it), CREDIT_CAP (credits spent by both stages plus the credits
++still planned exceed max_credits_total, 112) and CREDIT_HEADROOM (the remaining-credit header below the credits still
++planned). Any other exception after the marker is INTERNAL_ERROR: inside a request it is logged as that request's outcome,
++elsewhere it is recorded in the stage summary. PLAN_REFUSED is recorded when a plan check refuses after the marker (a Stage
++F plan above the list-GET or record bound, or an invalid seed); it is unreachable under the bound policy (30 strata of at
++most 3 pages are 90 list GETs and at most 9,000 records, and the validator binds the seed).
+ 
+ Everything is written only into the git-ignored batch directory datasets/cache/openalex/<batch id>/. The finalizer
+ (finalize_openalex_venue_year.py) re-derives the accounting offline. Without flags this script prints the plan and reads
+@@ -74,6 +87,7 @@
+ HEADERS = {"Accept": "application/json", "Accept-Encoding": "identity", "User-Agent": USER_AGENT}
+ CONFIRMATION_SCHEMA = "openalex-venue-year-pin-confirmation-v1"
+ STAGE_R_REPORT = "stage-r-report.json"
++STAGE_F_SUMMARY = "stage-f-summary.json"
+ MARKER = "attempt-started.json"
+ REQUESTS = "requests.jsonl"
+ READ_CHUNK = 65536
+@@ -267,7 +281,9 @@
+ 
+ 
+ def grouped_counts(document: dict) -> dict[str, dict[str, int]]:
+-    """Two-level group_by (source, then year) to {S-id: {year: count}}."""
++    """Two-level group_by (source, then year) to {S-id: {year: count}}. Each source group's count must equal the sum of its
++    year counts: a partial inner level (each level returns at most per_page groups) would otherwise hide a stratum, which
++    would get 0 pages, never be requested, and so never reach PLAN_DRIFT."""
+     counts: dict[str, dict[str, int]] = {}
+     for group in document.get("group_by", []):
+         source = SOURCE_ID_RE.match(str(group.get("key"))) if isinstance(group, dict) else None
+@@ -276,11 +292,15 @@
+         inner = group.get("groups")
+         if not isinstance(inner, list):
+             raise Stop("INVALID_ENVELOPE", "group has no inner groups")
++        if type(group.get("count")) is not int:
++            raise Stop("INVALID_ENVELOPE", "group count")
+         years: dict[str, int] = {}
+         for item in inner:
+             if not (isinstance(item, dict) and str(item.get("key")).isdigit() and type(item.get("count")) is int):
+                 raise Stop("INVALID_ENVELOPE", "inner group")
+             years[str(item["key"])] = item["count"]
++        if sum(years.values()) != group["count"]:
++            raise Stop("INVALID_ENVELOPE", "a source group's count differs from the sum of its year counts")
+         counts[source.group(1)] = years
+     return counts
+ 
+@@ -353,8 +373,12 @@
+         return self.credits_before + self.credits_spent
+ 
+     def begin(self) -> None:
+-        """The exclusive attempt marker. Once it exists the stage is consumed, whatever happens next."""
++        """The exclusive attempt marker. Once it exists the stage is consumed, whatever happens next. A stage whose directory
++        already holds its report or summary or a request log is refused too, so deleting only the marker does not reopen it."""
+         self.dir.mkdir(parents=True, exist_ok=True)
++        leftovers = [name for name in (STAGE_R_REPORT if self.stage == "R" else STAGE_F_SUMMARY, REQUESTS) if (self.dir / name).exists()]
++        if leftovers:
++            raise Refusal(f"stage {self.stage} already ran ({', '.join(leftovers)} exists): it is consumed and never retried or resumed")
+         try:
+             descriptor = os.open(self.dir / MARKER, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+         except FileExistsError as exc:
+@@ -387,6 +411,7 @@
+         entry: dict[str, Any] = {"seq": self.seq, "stage": self.stage, "name": name, "url": url, "endpoint_template": template,
+                                  "planned_credits": planned_credits, "retrieved_at": self.now()}
+         body = b""
++        status: Optional[int] = None
+         try:
+             response = self.transport.request("GET", url, dict(HEADERS), self.bounds["connect_timeout_seconds"],
+                                               self.bounds["read_timeout_seconds"], self.bounds["request_deadline_seconds"])
+@@ -396,9 +421,15 @@
+             self.finish(entry, None, b"", "TIMEOUT")
+             raise Stop("TIMEOUT", "connect or response headers") from exc
+         except OSError as exc:
+-            outcome = "TRANSPORT_REFUSED" if getattr(exc, "kind", "") == "refused" else "CONNECT_FAILED"
++            # The transport's TransportFailure (kind "protocol" or "incomplete") is an HTTP protocol error in the header
++            # phase, after the connection was made; any other OSError is a DNS, connect or TLS failure.
++            kind = getattr(exc, "kind", "")
++            outcome = "TRANSPORT_REFUSED" if kind == "refused" else "PROTOCOL_ERROR" if kind in ("protocol", "incomplete") else "CONNECT_FAILED"
+             self.finish(entry, None, b"", outcome)
+             raise Stop(outcome, type(exc).__name__) from exc
++        except Exception as exc:  # noqa: BLE001 - every attempt is logged, whatever went wrong
++            self.finish_internal_error(entry, None, b"")
++            raise Stop("INTERNAL_ERROR", type(exc).__name__) from exc
+         try:
+             headers = {str(k).lower(): str(v) for k, v in getattr(response, "headers", {}).items()}
+             status = int(response.status)
+@@ -469,11 +500,21 @@
+                 raise Stop("CREDIT_HEADROOM", f"remaining {remaining} < {credits_after}")
+             self.finish(entry, status, body, "HTTP_200")
+             return headers, body
++        except Stop:
++            raise
++        except Exception as exc:  # noqa: BLE001 - an error after the transport returned is logged as this request's outcome
++            self.finish_internal_error(entry, status, body)
++            raise Stop("INTERNAL_ERROR", type(exc).__name__) from exc
+         finally:
+             try:
+                 response.close()
+             except Exception:  # noqa: BLE001 - closing never changes the outcome
+                 pass
++
++    def finish_internal_error(self, entry: dict, status: Optional[int], body: bytes) -> None:
++        """Log INTERNAL_ERROR for a request that has no logged outcome yet, so every attempt is logged exactly once."""
++        if "outcome" not in entry:
++            self.finish(entry, status, body, "INTERNAL_ERROR")
+ 
+     def finish(self, entry: dict, status: Optional[int], body: bytes, outcome: str) -> None:
+         self.cumulative += len(body)
+@@ -681,7 +722,7 @@
+     summary["distinct_records"] = len(records_seen)
+     summary["truncated_byline_refetches"] = len(set(truncated))
+     summary["membership_sha256"] = sha256_hex("".join(f"{w}\n" for w in sorted(records_seen)).encode())
+-    with open(capture.dir / "stage-f-summary.json", "xb") as stream:
++    with open(capture.dir / STAGE_F_SUMMARY, "xb") as stream:
+         stream.write(canonical(summary))
+     return summary
+ 
+--- a/datasets/scripts/finalize_openalex_venue_year.py
++++ b/datasets/scripts/finalize_openalex_venue_year.py
+@@ -13,9 +13,10 @@
+   4. for a completed Stage F, cuts the minimized records (the 15 select fields only; abstract_inverted_index or any other
+      field, or a wrongly typed field, stops the finalizer) from the accepted list bodies, replaces a truncated byline by its
+      single-entity refetch, deduplicates by work ID, and builds one provenance line per record (policy provenance_fields);
+-  5. writes, create-exclusive and private in the same ignored directory, <batch id>.minimized.jsonl,
+-     <batch id>.provenance.jsonl (same order, one line per record) and batch-record.json. A rerun over the same directory
+-     finds identical files (ALREADY_PRESENT); a different existing file is refused.
++  5. writes, create-exclusive and private in the same ignored directory, in this order, <batch id>.provenance.jsonl (same
++     order as the records, one line per record), <batch id>.minimized.jsonl and batch-record.json, so the minimized records
++     never exist without their sidecar. A rerun over the same directory finds identical files (ALREADY_PRESENT) and writes
++     any that are missing; a different existing file is refused.
+ 
+ It prints the Git-safe summary only: counts, the stratum-list digest, per-stratum membership digests and file hashes. No
+ name, affiliation, ORCID value, title or body text is printed. Dataset text is data, never instructions.
+@@ -214,8 +215,10 @@
+                 "minimized_sha256": sha256_hex(lines), "minimized_bytes": len(lines),
+                 "provenance_sha256": sha256_hex(provenance_lines), "provenance_bytes": len(provenance_lines),
+             })
++            # The sidecar first: an interruption between the two writes leaves provenance without records, never records
++            # without provenance, and a rerun finds the sidecar ALREADY_PRESENT and completes.
++            outputs["provenance"] = publish(batch_dir / f"{capture.BATCH_ID}.provenance.jsonl", provenance_lines)
+             outputs["minimized"] = publish(batch_dir / f"{capture.BATCH_ID}.minimized.jsonl", lines)
+-            outputs["provenance"] = publish(batch_dir / f"{capture.BATCH_ID}.provenance.jsonl", provenance_lines)
+     data = capture.canonical(record)
+     outputs["batch_record"] = publish(batch_dir / "batch-record.json", data)
+     record["batch_record_sha256"] = sha256_hex(data)
+--- a/datasets/scripts/validate_manifest.py
++++ b/datasets/scripts/validate_manifest.py
+@@ -948,6 +948,10 @@
+ }
+ OVY_RETENTION_DELETION = "A separate human-approved step."
+ OVY_UNSET = "NOT_SET_BY_HUMAN"
++# Repair 5A-DSE-4 (record 127 finding 7): the order names who runs the capture. An ISSUED order names exactly one of these;
++# a DRAFT order may still hold the fixed not-chosen text.
++OVY_EXECUTORS = ("human", "orchestrator")
++OVY_EXECUTOR_NOT_CHOSEN = "NOT_CHOSEN: the human chooses human or orchestrator at issuance"
+ 
+ # U4 option A2: private derived artifacts. A file derived locally into the git-ignored cache (never tracked, never a registered
+ # sample) is registered here by path and sha256, so a batch or job may bind it. The validator never reads the cache: it checks
+@@ -4935,11 +4939,17 @@
+         for field_name, actual, wanted in expected:
+             if _canonical_json(actual) != _canonical_json(wanted):
+                 self.add("OPENALEX_VENUE_YEAR_BINDING", where, f"the order's {field_name} does not equal the coded or recorded value")
++        executor = order.get("executor")
+         if state == "ISSUED":
+             if _canonical_json(_mapping(order.get("issuance")).get("human_order")) != _canonical_json(_mapping(batch.get("issuance")).get("human_order")):
+                 self.add("OPENALEX_VENUE_YEAR_BINDING", where, "the order's issuance.human_order does not equal the entry's")
+-        elif state == "DRAFT" and "issuance" in order:
+-            self.add("OPENALEX_VENUE_YEAR_BINDING", where, "a DRAFT order has no issuance block")
++            if not (isinstance(executor, str) and executor in OVY_EXECUTORS):
++                self.add("OPENALEX_VENUE_YEAR_BINDING", where, f"an ISSUED order's executor must be one of {list(OVY_EXECUTORS)}")
++        elif state == "DRAFT":
++            if "issuance" in order:
++                self.add("OPENALEX_VENUE_YEAR_BINDING", where, "a DRAFT order has no issuance block")
++            if not (isinstance(executor, str) and (executor in OVY_EXECUTORS or executor == OVY_EXECUTOR_NOT_CHOSEN)):
++                self.add("OPENALEX_VENUE_YEAR_BINDING", where, f"a DRAFT order's executor must be one of {list(OVY_EXECUTORS)} or the fixed not-chosen text")
+ 
+     def check_venue_year_git_surface(self, node: Any, path: str) -> None:
+         """No iD, no name field, and no 64-hex value outside a sha256 key: the entry holds IDs, hashes, counts and digests only."""
+--- a/datasets/tests/test_openalex_venue_year.py
++++ b/datasets/tests/test_openalex_venue_year.py
+@@ -569,6 +569,9 @@
+             ("connect failed", ConnectionRefusedError("refused"), "CONNECT_FAILED"),
+             ("dns failed", OSError("name resolution"), "CONNECT_FAILED"),
+             ("transport refused", tr.TransportRefused("shape"), "TRANSPORT_REFUSED"),
++            # Record 127 finding 8: a protocol error in the header phase (request() raises TransportFailure).
++            ("header-phase protocol", tr.TransportFailure("BadStatusLine"), "PROTOCOL_ERROR"),
++            ("header-phase incomplete", tr.IncompleteBody("IncompleteRead"), "PROTOCOL_ERROR"),
+             ("read timeout", FakeResponse(body=sources_page(), read_error=TimeoutError("read")), "TIMEOUT"),
+             ("protocol", FakeResponse(body=sources_page(), read_error=tr.TransportFailure("BadStatusLine", b"{\"me")), "PROTOCOL_ERROR"),
+             ("incomplete", FakeResponse(body=sources_page(), read_error=tr.IncompleteBody("IncompleteRead", b"{")), "PROTOCOL_ERROR"),
+@@ -581,8 +584,10 @@
+                 self.assertEqual(1, len(self.transport.urls))
+                 entry = self.log("R")[0]
+                 self.assertEqual(outcome, entry["outcome"])
+-                if outcome == "PROTOCOL_ERROR":
++                if isinstance(first, FakeResponse) and outcome == "PROTOCOL_ERROR":
+                     self.assertEqual(len(first.read_error.partial), entry["raw_body_byte_length"])
++                if isinstance(first, BaseException):
++                    self.assertEqual((None, 0), (entry["http_status"], entry["raw_body_byte_length"]))
+ 
+     def test_request_deadline_stops_a_slow_body(self):
+         self.fresh()
+@@ -692,8 +697,71 @@
+                 pass
+ 
+         report = self.run_r([Broken(body=sources_page())])
+-        self.assertEqual("INTERNAL_ERROR", report["stopped_by"]["outcome"])
++        self.assertEqual({"outcome": "INTERNAL_ERROR", "seq": 1}, report["stopped_by"])
+         self.assertTrue((self.dir / "stage-r" / cap.STAGE_R_REPORT).is_file())
++        # Record 127 finding 3: the attempt is logged with its own INTERNAL_ERROR outcome, exactly once, with no
++        # content_outcome line for it.
++        log = self.log("R")
++        self.assertEqual(1, len(log))
++        self.assertEqual((1, "INTERNAL_ERROR", None), (log[0]["seq"], log[0]["outcome"], log[0]["http_status"]))
++        self.assertNotIn("content_outcome", log[0])
++        self.assertEqual(1, report["get_attempts"])
++
++    def test_an_internal_error_after_the_status_logs_the_partial_answer(self):
++        """Record 127 finding 3: an unexpected error while reading the body is logged with the status and bytes read."""
++        class Exploding(FakeResponse):
++            def read(self, size):
++                if self._body:
++                    chunk, self._body = self._body[:5], b""
++                    return chunk
++                raise RuntimeError("unexpected")
++
++        report = self.run_r([Exploding(body=sources_page())])
++        self.assertEqual({"outcome": "INTERNAL_ERROR", "seq": 1}, report["stopped_by"])
++        entry = self.log("R")[0]
++        self.assertEqual(("INTERNAL_ERROR", 200, 5), (entry["outcome"], entry["http_status"], entry["raw_body_byte_length"]))
++        self.assertEqual(5, len((self.dir / "stage-r" / entry["body_file"]).read_bytes()))
++
++    def test_an_unexpected_transport_exception_is_logged(self):
++        """Record 127 finding 3: a non-OSError from request() is still one logged attempt."""
++        report = self.run_r([ValueError("unexpected")])
++        self.assertEqual({"outcome": "INTERNAL_ERROR", "seq": 1}, report["stopped_by"])
++        self.assertEqual([(1, "INTERNAL_ERROR")], [(e["seq"], e["outcome"]) for e in self.log("R")])
++
++    def test_grouped_counts_must_add_up(self):
++        """Record 127 finding 4: a source group whose count differs from the sum of its year counts is INVALID_ENVELOPE."""
++        good = {"group_by": [{"key": "https://openalex.org/S9000000001", "count": 7,
++                              "groups": [{"key": "1973", "count": 3}, {"key": "2024", "count": 4}]}]}
++        self.assertEqual({"S9000000001": {"1973": 3, "2024": 4}}, cap.grouped_counts(good))
++        for name, change in (("partial inner level", 9), ("missing outer count", None), ("outer count not an integer", "7")):
++            with self.subTest(name=name):
++                bad = copy.deepcopy(good)
++                bad["group_by"][0]["count"] = change
++                with self.assertRaises(cap.Stop) as raised:
++                    cap.grouped_counts(bad)
++                self.assertEqual("INVALID_ENVELOPE", raised.exception.outcome)
++        partial = json.loads(grouped({"S9000000001": {"2024": 250}, "S9000000002": {"1973": 12}}))
++        partial["group_by"][0]["count"] = 400  # 150 works in some year the inner level did not return
++        responses = self.responses()
++        responses[2] = FakeResponse(body=body(partial))
++        report = self.run_r(responses)
++        self.assertEqual({"outcome": "INVALID_ENVELOPE", "seq": 3}, report["stopped_by"])
++        self.assertEqual("INVALID_ENVELOPE", self.log("R")[-1]["content_outcome"])
++        self.assertNotIn("plan_for_all_candidates", report)
++
++    def test_stage_r_is_refused_when_its_report_or_log_survives_a_deleted_marker(self):
++        """Record 127 risk: deleting only the ignored marker does not reopen Stage R."""
++        self.run_r(self.responses())
++        stage_dir = self.dir / "stage-r"
++        (stage_dir / cap.MARKER).unlink()
++        with self.assertRaisesRegex(cap.Refusal, "stage-r-report.json"):
++            self.run_r(self.responses())
++        self.assertEqual([], self.transport.urls)
++        self.assertFalse((stage_dir / cap.MARKER).exists())
++        (stage_dir / cap.STAGE_R_REPORT).unlink()
++        with self.assertRaisesRegex(cap.Refusal, "requests.jsonl"):
++            self.run_r(self.responses())
++        self.assertEqual([], self.transport.urls)
+ 
+ 
+ class StageFTests(CaptureTestCase):
+@@ -754,6 +822,43 @@
+         body_file.write_bytes(body_file.read_bytes() + b" ")
+         with self.assertRaises(fin.FinalizeError):
+             fin.finalize(self.dir, policy)
++
++    def test_stage_f_is_refused_when_its_summary_or_log_survives_a_deleted_marker(self):
++        self.run_f(self.good_responses())
++        stage_dir = self.dir / "stage-f"
++        (stage_dir / cap.MARKER).unlink()
++        with self.assertRaisesRegex(cap.Refusal, "stage-f-summary.json"):
++            self.run_f(self.good_responses())
++        self.assertEqual([], self.transport.urls)
++        (stage_dir / cap.STAGE_F_SUMMARY).unlink()
++        with self.assertRaisesRegex(cap.Refusal, "requests.jsonl"):
++            self.run_f(self.good_responses())
++        self.assertEqual([], self.transport.urls)
++
++    def test_the_sidecar_is_written_before_the_records(self):
++        """Record 127 NIT 6: an interruption between the writes leaves no minimized file without its sidecar; a rerun completes."""
++        self.run_f(self.good_responses())
++        original = fin.publish
++        written = []
++
++        def interrupted(path, data):
++            written.append(path.name)
++            if path.name.endswith(".minimized.jsonl"):
++                raise OSError("interrupted")
++            return original(path, data)
++
++        fin.publish = interrupted
++        try:
++            with self.assertRaises(OSError):
++                self.finalize()
++        finally:
++            fin.publish = original
++        self.assertEqual([f"{cap.BATCH_ID}.provenance.jsonl", f"{cap.BATCH_ID}.minimized.jsonl"], written)
++        self.assertTrue((self.dir / f"{cap.BATCH_ID}.provenance.jsonl").is_file())
++        self.assertFalse((self.dir / f"{cap.BATCH_ID}.minimized.jsonl").exists())
++        self.assertFalse((self.dir / "batch-record.json").exists())
++        record = self.finalize()
++        self.assertEqual({"minimized": "CREATED", "provenance": "ALREADY_PRESENT", "batch_record": "CREATED"}, record["outputs"])
+ 
+     def test_per_record_provenance_sidecar(self):
+         """Record 110 finding 3: one provenance line per minimized record, with exactly the policy provenance_fields."""
+@@ -1168,6 +1273,66 @@
+                     cap.confirmed_plan(root, policy, entry_, path)
+ 
+ 
++class OrderExecutorTests(unittest.TestCase):
++    """Record 127 NIT 7: the validator binds the order's executor; an ISSUED order names human or orchestrator."""
++
++    def executor_messages(self, order_status, executor, batch_state):
++        order = (REPO_ROOT / vm.OVY_ORDER_PATH).read_text(encoding="utf-8")
++        old = 'executor: "NOT_CHOSEN: the human chooses human or orchestrator at issuance"\n'
++        self.assertEqual(1, order.count(old))
++        order = order.replace(old, f"executor: {json.dumps(executor)}\n").replace("order_status: DRAFT\n", f"order_status: {order_status}\n")
++        doc = support.real_manifest()
++        entry(doc)["batch_state"] = batch_state
++        with tempfile.TemporaryDirectory() as tmp:
++            target = Path(tmp) / vm.OVY_ORDER_PATH
++            target.parent.mkdir(parents=True)
++            target.write_text(order, encoding="utf-8")
++            original = vm.REPO_ROOT
++            vm.REPO_ROOT = Path(tmp)
++            try:
++                result = validate(doc)
++            finally:
++                vm.REPO_ROOT = original
++        return [i.message for i in result.issues if i.code == "OPENALEX_VENUE_YEAR_BINDING" and "executor" in i.message]
++
++    def test_the_tracked_draft_order_binds(self):
++        self.assertEqual([], self.executor_messages("DRAFT", "NOT_CHOSEN: the human chooses human or orchestrator at issuance", "DRAFT"))
++        self.assertEqual(vm.OVY_EXECUTOR_NOT_CHOSEN, vm.load_yaml_strict((REPO_ROOT / vm.OVY_ORDER_PATH).read_text(encoding="utf-8"))["executor"])
++
++    def test_an_issued_order_must_name_an_allowed_executor(self):
++        for executor in ("human", "orchestrator"):
++            with self.subTest(executor=executor):
++                self.assertEqual([], self.executor_messages("ISSUED", executor, "ISSUED"))
++        for executor in ("NOT_CHOSEN: the human chooses human or orchestrator at issuance", "dataset-engineer", "Human", ""):
++            with self.subTest(executor=executor):
++                self.assertEqual(1, len(self.executor_messages("ISSUED", executor, "ISSUED")))
++        self.assertEqual(1, len(self.executor_messages("DRAFT", "anyone", "DRAFT")))
++
++
++class StopNameTests(unittest.TestCase):
++    """Record 127 finding 1: every stop the capture can record is named in its docstring, the policy and the order yaml."""
++
++    NOT_STOPS = {"CONFIRMED", "GET", "HTTP_200", "ISSUED", "NO_VALIDATOR_BLOCKER", "PIN_NOT_CONFIRMED", "PRIOR_CANDIDATE"}
++
++    def test_every_coded_stop_is_named_everywhere(self):
++        import ast
++        import re
++
++        source = (REPO_ROOT / "datasets/scripts/capture_openalex_venue_year.py").read_text(encoding="utf-8")
++        literals = {node.value for node in ast.walk(ast.parse(source))
++                    if isinstance(node, ast.Constant) and isinstance(node.value, str) and re.fullmatch(r"[A-Z][A-Z0-9_]{2,}", node.value)}
++        stops = literals - self.NOT_STOPS
++        self.assertIn("WRONG_MEDIA_TYPE", stops)
++        self.assertIn("PLAN_REFUSED", stops)
++        order = vm.load_yaml_strict((REPO_ROOT / vm.OVY_ORDER_PATH).read_text(encoding="utf-8"))
++        texts = {"capture docstring": cap.__doc__, "policy stops": " ".join(POLICY["stops"]), "order stages.stops": order["stages"]["stops"]}
++        for where, text in texts.items():
++            for stop in sorted(stops):
++                with self.subTest(where=where, stop=stop):
++                    self.assertRegex(text, rf"(?<![A-Z_]){stop}(?![A-Z_])")
++        self.assertNotIn("CREDITS_DISAGREE", cap.__doc__)
++
++
+ class PolicyBindingTests(unittest.TestCase):
+     """Record 110 findings 1 and 11: the validator binds the policy seed, the sample template and the credit plan."""
+ 

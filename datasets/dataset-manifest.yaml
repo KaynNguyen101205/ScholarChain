@@ -912,6 +912,71 @@ api_capture_batches:
       human_report: {path: docs/agent-runs/phase-04/phase-4k/15-order-post-run.txt, sha256: 2acee95f5d3555b31134653cff1ae2474fe20fc4bc54da57a1c13dfae574592d}
     batch_record: {path: datasets/cache/orcid/orcid-works-anchor-2026-11-06-b1/batch-record.json, sha256: 54eca6fc373b767245d848f54eb0b071460c86c419538672b84ea5595643520f}
     deletion: {date: "2026-11-08", approver: "human project owner", batch_record_sha256: 54eca6fc373b767245d848f54eb0b071460c86c419538672b84ea5595643520f}
+  # U4 option A2 (work order docs/agent-runs/phase-05/phase-5a/94-dataset-a2-preparation-order.txt under human order
+  # docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt, U4 preparation phase only): ONE bounded OpenAlex
+  # venue-year batch of the new batch kind openalex-venue-year, registered as DRAFT. Its order
+  # datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml is DRAFT and NOT ISSUED; no request has been made or authorized.
+  # The validator reports it NOT_EXECUTABLE (NOT_ISSUED, RETENTION_NOT_SET, OPEN_DOCUMENTATION_ITEMS; Stage F also
+  # PIN_NOT_CONFIRMED). It makes no route READY, clears no readiness blocker (OpenAlex stays BLOCKED), and is not counted in
+  # stage.authorized_limits. The source-pin candidate is derived from local data only and needs Stage R confirmation.
+  # Rules: datasets/schemas/manifest-schema.md section "OpenAlex venue-year batches".
+  - id: openalex-venue-year-2026-11-08-b1
+    batch_kind: openalex-venue-year
+    order_id: openalex-venue-year-2026-11-08
+    mode: LIVE_API
+    source: openalex
+    batch_state: DRAFT
+    order: {path: datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml, sha256: dda08b497e11f583805cafe72c4e5b78cfb667fd733169c588df929390ab2ddf}
+    policy: {path: datasets/sampling-policy/openalex-venue-year-v1.json, sha256: 1c010d5caea3e2e41fbd445b051771981316bfdd46d136226c54139c9ead9ef8}
+    work_order: {path: docs/agent-runs/phase-05/phase-5a/94-dataset-a2-preparation-order.txt, sha256: be6805fa4e7789dd011fe8f69c7619a8ff67a9db8b17e716e46fc9a9c232b706}
+    authorization_evidence: {path: docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt, sha256: 198d3ab0eb5d91c62e24df9d665c8e230be4288d862f67e9b04819130d7de9bd}
+    proposal_record: {path: docs/agent-runs/phase-05/phase-5a/80-dataset-u4-expansion-proposal.md, sha256: ad7d327af7ac79c7ff7e921aace4b939bc78199525d598ee30f61bd635ebad2b}
+    input: {private_artifact_id: dblp-prefix-sample-v2-reserialized-100, sha256: f0e835bbf6cda506856fb2f66f00aaa97eb8f903e16ff381d9fb719b4cdeb41d, stratum_count: 30, stratum_list_sha256: d777ed72d819c443c18f0789c8b55efc1fc5fef0f7470c09e91a7c1b7a662374}
+    request:
+      method: GET
+      host: api.openalex.org
+      paths: [/sources, /works]
+      api_key: false
+      contact_address: false
+      credentials: false
+      follow_redirects: false
+      corpus: core
+      select: [id, doi, title, display_name, type, publication_year, publication_date, ids, authorships, primary_location, primary_topic, topics, biblio, created_date, updated_date]
+    bounds:
+      stage_r_max_get_attempts: 6
+      stage_f_max_list_get_attempts: 90
+      stage_f_max_single_get_attempts: 10
+      max_records: 9000
+      max_body_bytes_per_request: 4194304
+      stage_r_max_cumulative_body_bytes: 8388608
+      stage_f_max_cumulative_body_bytes: 58720256
+      min_seconds_between_request_starts: 1.0
+      connect_timeout_seconds: 15.0
+      read_timeout_seconds: 30.0
+      request_deadline_seconds: 60.0
+      retries: 0
+      concurrency: 1
+      max_credits_total: 112
+    source_pin: {state: PIN_NOT_CONFIRMED, candidates: [S4210231368]}
+    open_documentation_items:
+      record: {path: datasets/schemas/openalex-venue-year-documentation-read.md, sha256: 6597432be5f83f6b73493f10f9619c5c56900f7a9ef1efcf120e1e601c242adc}
+      items: [OA-D1, OA-D2, OA-D3, OA-D4, OA-D5, OA-D6, OA-D7]
+      item_states: {OA-D1: DOCUMENTED, OA-D2: PARTIALLY_DOCUMENTED, OA-D3: DOCUMENTED, OA-D4: DOCUMENTED, OA-D5: DOCUMENTED, OA-D6: DOCUMENTED, OA-D7: OPEN}
+      items_state: OPEN
+    retention: {until: NOT_SET_BY_HUMAN, deletion: "A separate human-approved step."}
+    cache_dir: datasets/cache/openalex/openalex-venue-year-2026-11-08-b1/
+    dblp_derived: false
+    bulk_extract_batch: false
+    counts_as_dblp_acquisition_traffic: false
+    counts_against_stage_authorized_limits: false
+    counts_as_real_linkage_yield: false
+    statements:
+      - "Live API captures from api.openalex.org, keyless, not a bulk release, and not DBLP-derived: only the 30 (venue, year) strata come from the private DBLP export."
+      - "Stage R resolves sources and counts only and keeps no work record; Stage F runs only after the human confirms the pinned source IDs in writing."
+      - "Not representative and not a coverage, match-rate or linkage-yield measurement."
+      - "Not counted in stage.authorized_limits or in any consumed order's ceilings, and neither is changed by this record."
+      - "This record grants nothing: only the human issues the order, and the capture's own gates decide execution."
+    note: "DRAFT: the order is not issued, and no request has been made or authorized. Not executable. Separate from every earlier batch, whose rules are unchanged."
 
 # Phase 3I ORCID CSV lookup (work order docs/agent-runs/phase-03/phase-3i-closure/00-work-order.txt, section 5): ONE public CSV-search GET
 # for EXACTLY the iD 0000-0002-3950-3209, re-derived at run time from the registered DBLP subset. It is its own record class, separate
@@ -993,6 +1058,37 @@ orcid_csv_lookups:
       requests_jsonl_sha256: 7a3baf10dc2175bc372b992d53838fb2f1874b00f2904007afcc30bcc4e75429
       note: "Orchestrator-observed (docs/agent-runs/phase-03/phase-3i-closure/09-batch-record.json, 09-requests.jsonl, 09-batch-hashes.sha256): one data row whose orcid equals the requested iD. A public-registry observation, NOT an authenticated identity, NOT a researcher-match verdict and NOT linkage yield. The batch record itself stays in the ignored cache and default tests never read it."
     note: "EXECUTED and CONSUMED: the one authorized lookup ran (OK_RECORDED). No further request of any kind is authorized by this record. The repository sample of the result is the exact 63 response bytes, limited to the three selected public fields, registered under real_samples as orcid-csv-lookup-2026-11-02-b1."
+
+# U4 option A2 (work order docs/agent-runs/phase-05/phase-5a/94-dataset-a2-preparation-order.txt item 2, under human order 90):
+# private derived artifacts. A file derived locally into the git-ignored cache is registered here by path and sha256 so that a
+# batch or job can bind it. It is NEVER tracked, never a registered sample (real_samples), not representative and not a linkage
+# yield. The validator never reads the cache: it checks the hash forms and verifies the tracked producer script, policy and
+# authority records only. Rules: datasets/schemas/manifest-schema.md section "Private derived artifacts".
+private_derived_artifacts:
+  - id: dblp-prefix-sample-v2-reserialized-100
+    artifact_kind: PRIVATE_DERIVED_EXPORT
+    source: dblp
+    evidence_class: REAL_RESERIALIZED
+    path: datasets/cache/derived/dblp/2026-10-03-policy-v2/dblp-prefix-sample-v2.reserialized-100.xml
+    sha256: f0e835bbf6cda506856fb2f66f00aaa97eb8f903e16ff381d9fb719b4cdeb41d
+    bytes: 37944
+    records: 100
+    meta: {path: datasets/cache/derived/dblp/2026-10-03-policy-v2/dblp-prefix-sample-v2.reserialized-100.meta.json, sha256: d9ea9cfc56a15f3c8409b404153dcf3435d355f0a3e5dbd9fec7356cb22f3edb}
+    derived_from:
+      path: datasets/cache/derived/dblp/2026-10-03-policy-v2/dblp-prefix-sample-v2.sample.jsonl
+      sha256: 1acdb2718739299e7a2ae00395564e751c568cac6a76b2f442f572b871e02ac8
+      policy: {path: datasets/sampling-policy/dblp-prefix-sample-v2.json, sha256: cd32f0fee7f2252080352aeb45d91aded3dccc1fae8ea70a78403bd0e2bcf3b3}
+    producer: {path: datasets/scripts/export_dblp_private_reserialized.py, sha256: de0c5f53b4a7968b3fdc7bb8a68e6e6159c1e4a376f4d988e254db455949f1d6}
+    authority:
+      human_order: {path: docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt, sha256: 198d3ab0eb5d91c62e24df9d665c8e230be4288d862f67e9b04819130d7de9bd}
+      work_order: {path: docs/agent-runs/phase-05/phase-5a/94-dataset-a2-preparation-order.txt, sha256: be6805fa4e7789dd011fe8f69c7619a8ff67a9db8b17e716e46fc9a9c232b706}
+    tracked: false
+    registered_sample: false
+    representative: false
+    counts_as_real_linkage: false
+    statements:
+      - "All 100 records of the derived bundle, in bundle line order, serialized with the tracked 10-record subset's serializer; each tracked subset record serializes identically in it."
+      - "J01 input material of evidence class REAL_RESERIALIZED, held privately in the ignored cache. A bounded source-order prefix: not representative and not a linkage yield."
 
 datasets:
   dblp:
@@ -1431,7 +1527,7 @@ datasets:
           question: "Does OpenAlex's CC0 validly cover abstract reconstructions from third-party text?"
           next_step: "Human reviews. The 3A proposal excludes abstract_inverted_index from all repository samples."
         - status: UNVERIFIED
-          question: "The OpenAlex privacy policy is unread because https://openalex.org/privacy returned 403."
+          question: "The OpenAlex privacy policy is unread by Claude. HISTORY: https://openalex.org/privacy returned 403 in Phase 3A. On 2026-11-09 UTC (work order docs/agent-runs/phase-05/phase-5a/172-dataset-a2-docs-and-stage-r-order.txt, row 16 of datasets/schemas/openalex-venue-year-documentation-read.md) the one authorized GET returned HTTP 200 with a script-rendered page shell holding no policy text; its description names a PDF as the canonical version, and that PDF was not fetched."
           next_step: "A human reads the page in a browser and records the text."
     documented_upstream_release:
       release_label: "OpenAlex release 2026-10-14"
@@ -1478,7 +1574,7 @@ datasets:
       - {field: "raw_author_name, raw_orcid, institutions[].ror", kind: SOURCE_FIELD, status: OBSERVED_INHERITED, note: "Exact nesting of these fields under authorships is an open schema question.", evidence: {path: docs/agent-runs/phase-03/phase-3a/03-dataset-engineer-report.md, section: "OpenAlex, item 8", observed_at: "2026-11-01", verification: INHERITED_PHASE_3A_NOT_REVERIFIED_IN_3B}}
     privacy:
       - {status: OBSERVED_INHERITED, statement: "Personal data: names, raw affiliations, and iDs. Profiles can be suppressed on request.", evidence: {path: docs/agent-runs/phase-03/phase-3a/03-dataset-engineer-report.md, section: "OpenAlex, item 9", observed_at: "2026-11-01", verification: INHERITED_PHASE_3A_NOT_REVERIFIED_IN_3B}}
-      - {status: UNVERIFIED, statement_of_gap: "The privacy policy is unread (403).", next_step: "A human reads https://openalex.org/privacy in a browser."}
+      - {status: UNVERIFIED, statement_of_gap: "The privacy policy text is unread by Claude. HISTORY: https://openalex.org/privacy returned 403 in Phase 3A. On 2026-11-09 UTC (work order docs/agent-runs/phase-05/phase-5a/172-dataset-a2-docs-and-stage-r-order.txt, row 16 of datasets/schemas/openalex-venue-year-documentation-read.md) the one authorized GET returned HTTP 200 with a script-rendered page shell holding no policy text; its description names a PDF as the canonical version, and that PDF was not fetched.", next_step: "A human reads the canonical privacy policy (the PDF the page names) and records the text, or records a ruling without it."}
     known_limitations:
       - {status: OBSERVED_INHERITED, statement: "The snapshot keeps the first 5,000 authors per work, and authors_count caps at 5,000. List results show only the first 100 authorships.", evidence: {path: docs/agent-runs/phase-03/phase-3a/03-dataset-engineer-report.md, section: "OpenAlex, items 6 and 9", observed_at: "2026-11-01", verification: INHERITED_PHASE_3A_NOT_REVERIFIED_IN_3B}}
       - {status: OBSERVED_INHERITED, statement: "Author IDs are algorithmic. Release notes record 2.6 M splinter profiles merged on 2026-05-22 alone.", evidence: {path: docs/agent-runs/phase-03/phase-3a/03-dataset-engineer-report.md, section: "OpenAlex, item 9", observed_at: "2026-11-01", verification: INHERITED_PHASE_3A_NOT_REVERIFIED_IN_3B}}

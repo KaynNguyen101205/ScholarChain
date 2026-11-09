@@ -1,0 +1,17 @@
+WORK ORDER 5A-CR-26: read-only review of the A2 test changes, the issuance package and the final Stage-R-only text (record 193)
+
+Owner: code-reviewer. Write nothing. Baseline main 62fb992. Build variants: none.
+Inputs: docs/agent-runs/phase-05/phase-5a/193-dataset-a2-tests.diff (sha256 0d09287a…0452; manifest :1530 and five test
+files); docs/agent-runs/phase-05/phase-5a/a2-issuance/ (templates, issuance diffs, fill/build/gate-proof scripts, proof
+outputs; SHA256SUMS); record 193 (final text item (1); items (2)-(10) as record 185 with "besides the item (7) report" in
+(3)(a) and (9)); records 187 and 191.
+
+Confirm: (1) every safety assertion removed from a tracked-state test reappears with equal strength on a DRAFT or ISSUED
+copy, and `classify()` accepts exactly DRAFT or the reviewed issuance and nothing else (no way for an arbitrary manifest
+or order to pass); the overlay cannot leak into non-test code; (2) the 4G/R2 baseline relaxations allow exactly the
+named lines; (3) the issuance diffs change only what item (1)(b) lists, the ISSUED note equals the validator's fixed
+note, and the templates contain exactly the stated tokens and counts; (4) fill_issuance.py does exactly the fill
+procedure, with no other effect; (5) the proof outputs support the text's post-issuance claims; (6) item (1)(a)-(c) pins
+match the files, and the text with items (2)-(10) grants nothing beyond Stage R; (7) record 187 findings 1-5 closed.
+Block only on a weakened safety check, a wrong pin, an order/code mismatch, or a path by which issuance could differ from
+the reviewed change. Return APPROVE or REQUEST_CHANGES with numbered verified findings citing file:line.

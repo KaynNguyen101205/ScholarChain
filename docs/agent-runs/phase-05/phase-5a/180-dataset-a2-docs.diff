@@ -1,0 +1,185 @@
+--- a/datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml
++++ b/datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml
+@@ -6,7 +6,10 @@
+ # docs/agent-runs/phase-05/phase-5a/80-dataset-u4-expansion-proposal.md sections 1 to 3, A2). Repaired offline under work order
+ # docs/agent-runs/phase-05/phase-5a/111-dataset-a2-repair-order.txt (code-reviewer findings, record 110) and again under work order
+ # docs/agent-runs/phase-05/phase-5a/128-dataset-a2-repair-2-order.txt (record 127): the stages, bounds and stops below are what
+-# the capture enforces in code, and every stop the capture can record is named in stages.stops.
++# the capture enforces in code, and every stop the capture can record is named in stages.stops. Repaired again under work order
++# docs/agent-runs/phase-05/phase-5a/144-dataset-a2-repair-3-order.txt (record 143). Documentation findings (grouping comparison,
++# one privacy-page GET) recorded under work order docs/agent-runs/phase-05/phase-5a/172-dataset-a2-docs-and-stage-r-order.txt
++# (human order 168 section 4); bounds, stops and code unchanged.
+ # Only the human issues this order, after an official code-reviewer APPROVE. Issuing it needs, in one reviewed change:
+ #   order_status ISSUED and an issuance block naming the human's issuing order by path and sha256; executor set to human or
+ #   orchestrator (the validator refuses an ISSUED order naming anything else); retention.until set to a date; open_documentation_items ruled (OA-D2 and OA-D7 are still open); then the manifest
+@@ -42,7 +45,7 @@
+   forbidden_fields: [abstract_inverted_index]
+   transport: "datasets/scripts/openalex_venue_year_transport.py: HTTPS to api.openalex.org only, four fixed URL shapes, Accept-Encoding identity"
+ stages:
+-  stage_r: "At most 6 GETs (4 planned: R1 and R2 /sources searches for the two name patterns, per_page 50, each meta.count recorded and a search with more matches than results flagged incomplete; R3 and R4 two-level group_by counts over the 30 strata in the core and, for information only, the all corpus). The prior candidate is merged before the more-than-20-sources stop. No work record is requested or kept. It stops for the human's written confirmation of the pinned source IDs and the Stage F plan digest. Run at most once: refused when its directory holds any file (the ignored marker, stage-r-report.json, the request log or a body file), and once the manifest records the pin as CONFIRMED. If every file in that directory were deleted before the pin is CONFIRMED, no local check could tell; deleting them is not authorized. R3 and R4 depend on a nested group_by response shape that the documentation read does not show: an outer group per source with its own count and inner year groups, the outer count equal to the sum of the inner counts. A response in another shape, or one whose year groups are cut by the documented limit of 200 groups per page, stops Stage R with INVALID_ENVELOPE at R3 after about 21 credits (R4 after about 22), and Stage R is then consumed. A source group omitted wholly from the outer level is not detected."
++  stage_r: "At most 6 GETs (4 planned: R1 and R2 /sources searches for the two name patterns, per_page 50, each meta.count recorded and a search with more matches than results flagged incomplete; R3 and R4 two-level group_by counts over the 30 strata in the core and, for information only, the all corpus). The prior candidate is merged before the more-than-20-sources stop. No work record is requested or kept. It stops for the human's written confirmation of the pinned source IDs and the Stage F plan digest. Run at most once: refused when its directory holds any file (the ignored marker, stage-r-report.json, the request log or a body file), and once the manifest records the pin as CONFIRMED. If every file in that directory were deleted before the pin is CONFIRMED, no local check could tell; deleting them is not authorized. R3 and R4 use the documented two-field group_by shape (grouping page, documentation-read row 13): an outer group per source with its own count and its own inner groups, split by year. The documentation does not state that the outer count equals the sum of the inner counts, nor whether the limit of 200 groups per page counts inner groups; each level returns at most per_page (100) groups, and a two-field grouping cannot be paged. A response in another shape, a source group whose count differs from the sum of its year counts, or one whose year groups are cut, stops Stage R with INVALID_ENVELOPE at R3 after about 21 credits (R4 after about 22), and Stage R is then consumed. A source group omitted wholly from the outer level is not detected."
+   stage_f: "The 30 DAC year strata of the private DBLP export (stratum-list sha256 d777ed72d819c443c18f0789c8b55efc1fc5fef0f7470c09e91a7c1b7a662374), at most 300 works per stratum (seeded sample=300 above 300, seed 20261108 from the policy's selection.seed), per_page 100, exactly the confirmed pages per stratum (at most 3), at most 90 list GETs plus at most 10 single GETs for bylines that may be truncated. There is no one-page sample mode. Records are published by the finalizer, with a per-record provenance sidecar, only when Stage F completed without a stop and every byline of 100 authorships was refetched."
+   credits: "At most 112 credits for the batch: Stage R plans 22 (search 10 + 10, group_by 1 + 1), Stage F plans 1 per list GET in either mode (at most 90) and 0 per single GET. Actual credits come from X-RateLimit-Credits-Used, else meta.cost_usd at $0.0001 per credit, summed over both stages. Stops: CREDIT_HEADER_MISSING or CREDIT_HEADER_UNPARSABLE (credits or X-RateLimit-Remaining absent or not an unsigned integer on an HTTP 200), CREDITS_OVER_PLAN (a request cost more than planned, e.g. a sampled page above 1 credit), CREDIT_CAP (spent plus still planned above 112, before and after every request), CREDIT_HEADROOM (X-RateLimit-Remaining below the credits the stage still plans). A request's price is known only after its answer, so the worst case is 112 plus the excess of the one request that stops the batch."
+   stops: "REDIRECT_STOP (3xx); HTTP_STATUS_STOP (4xx including 401, 403 and 429, and 5xx); WRONG_MEDIA_TYPE (an HTTP 200 whose Content-Type is not application/json); CONNECT_FAILED (a DNS, TCP connect or TLS handshake failure, before any request byte is sent); TRANSPORT_REFUSED (refused before any connection); PROTOCOL_ERROR (once the request started to be sent, a socket error other than a timeout, such as a reset or a broken pipe, or an HTTP protocol error, while sending it, awaiting or reading the status line and headers, or reading the body); TIMEOUT (connect, send, response headers, a read, or the 60 s request deadline over connect, headers and body; DNS resolution is bounded only by the platform resolver); BODY_OVER_CAP; CUMULATIVE_CAP and CUMULATIVE_CAP_PRECHECK; GET_CAP; MALFORMED_JSON, NON_OBJECT_TOP_LEVEL and INVALID_ENVELOPE (including wrongly typed fields and a Stage R source group whose count differs from the sum of its year counts); FORBIDDEN_FIELD; RECORD_OUTSIDE_STRATUM; PAGE_SET_INCONSISTENT; PLAN_DRIFT (more pages than confirmed, an all stratum above 300, or a sample stratum below 300); TOO_MANY_SOURCES; SINGLE_GET_CAP; RECORD_CAP; ID_MISMATCH; the credit stops (CREDIT_HEADER_MISSING, CREDIT_HEADER_UNPARSABLE, CREDITS_OVER_PLAN, CREDIT_CAP, CREDIT_HEADROOM); INTERNAL_ERROR for any other error after a stage started (logged as the outcome of the request it occurred in, otherwise recorded in the stage summary); PLAN_REFUSED when a plan check refuses after a stage started (a Stage F plan above the list-GET or record bound, or an invalid seed), unreachable under the bound policy (30 strata of at most 3 pages are 90 list GETs and at most 9,000 records, and the validator binds the seed). Whether the stopping request was sent: TRANSPORT_REFUSED, CONNECT_FAILED, a TIMEOUT during connect, GET_CAP, CUMULATIVE_CAP_PRECHECK and a CREDIT_CAP before a request send no byte of it; PROTOCOL_ERROR, a TIMEOUT after connect and an INTERNAL_ERROR inside a request may follow a request that reached OpenAlex and was billed; every other stop logged for a request follows a received answer; TOO_MANY_SOURCES, PAGE_SET_INCONSISTENT, RECORD_CAP, SINGLE_GET_CAP and PLAN_REFUSED are checked between requests and send nothing. Credits are counted only from an answer that stated them before the stop, so a billed request that stopped with PROTOCOL_ERROR or TIMEOUT, or with INTERNAL_ERROR before its credits were read, is not counted. Every stop ends the stage, and a started stage is consumed: no retry, resume or continuation."
+@@ -77,7 +80,7 @@
+   deletion: "A separate human-approved step."
+   git: "Git holds only OpenAlex IDs, hashes, counts, stratum keys and membership digests."
+ open_documentation_items:
+-  record: {path: datasets/schemas/openalex-venue-year-documentation-read.md, sha256: 8ff4ec5a7a305ce6d8b17c2ef0611e6f37a26c7982e7ffdb300f79834b2183f7}
++  record: {path: datasets/schemas/openalex-venue-year-documentation-read.md, sha256: f5051a74af9751cc4267556d43550589f75bf2e013460f7ad2edd7e1a0e3c655}
+   status: OPEN
+   items:
+     - {id: OA-D1, state: DOCUMENTED, topic: "filter forms primary_location.source.id and publication_year"}
+@@ -86,7 +89,7 @@
+     - {id: OA-D4, state: DOCUMENTED, topic: "credit headers and the cost of list, sample, group_by and search calls"}
+     - {id: OA-D5, state: DOCUMENTED, topic: "100-authorship truncation in lists"}
+     - {id: OA-D6, state: DOCUMENTED, topic: "default expansion (XPAC) exclusion"}
+-    - {id: OA-D7, state: NOT_READ_OFF_DOCUMENTATION_HOST, topic: "the formal privacy policy at openalex.org/privacy"}
++    - {id: OA-D7, state: OPEN, topic: "the formal privacy policy; the one GET to openalex.org/privacy (work order 172) returned a script-rendered shell with no policy text, and the PDF it names canonical is unread"}
+   issuance_rule: "The order may be issued only when every item is DOCUMENTED or the human records an explicit ruling to proceed (HUMAN_RULING) for the rest."
+   oa_d2_rule: "The only OA-D2 ruling the capture implements is to proceed under PAGE_SET_INCONSISTENT, PLAN_DRIFT and the credit stops. A one-page sample mode is not implemented and is not an option."
+ exclusions:
+--- a/datasets/dataset-manifest.yaml
++++ b/datasets/dataset-manifest.yaml
+@@ -926,7 +926,7 @@
+     mode: LIVE_API
+     source: openalex
+     batch_state: DRAFT
+-    order: {path: datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml, sha256: 9f5002c685f26532e2545fc51e4651d5a33a32382a7a37a6e12c461fdf3d69f9}
++    order: {path: datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml, sha256: 85937e4cc9fc5299b602c09d59102b5253293468a785303986e1ecaa6b04494a}
+     policy: {path: datasets/sampling-policy/openalex-venue-year-v1.json, sha256: 1c010d5caea3e2e41fbd445b051771981316bfdd46d136226c54139c9ead9ef8}
+     work_order: {path: docs/agent-runs/phase-05/phase-5a/94-dataset-a2-preparation-order.txt, sha256: be6805fa4e7789dd011fe8f69c7619a8ff67a9db8b17e716e46fc9a9c232b706}
+     authorization_evidence: {path: docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt, sha256: 198d3ab0eb5d91c62e24df9d665c8e230be4288d862f67e9b04819130d7de9bd}
+@@ -959,9 +959,9 @@
+       max_credits_total: 112
+     source_pin: {state: PIN_NOT_CONFIRMED, candidates: [S4210231368]}
+     open_documentation_items:
+-      record: {path: datasets/schemas/openalex-venue-year-documentation-read.md, sha256: 8ff4ec5a7a305ce6d8b17c2ef0611e6f37a26c7982e7ffdb300f79834b2183f7}
++      record: {path: datasets/schemas/openalex-venue-year-documentation-read.md, sha256: f5051a74af9751cc4267556d43550589f75bf2e013460f7ad2edd7e1a0e3c655}
+       items: [OA-D1, OA-D2, OA-D3, OA-D4, OA-D5, OA-D6, OA-D7]
+-      item_states: {OA-D1: DOCUMENTED, OA-D2: PARTIALLY_DOCUMENTED, OA-D3: DOCUMENTED, OA-D4: DOCUMENTED, OA-D5: DOCUMENTED, OA-D6: DOCUMENTED, OA-D7: NOT_READ_OFF_DOCUMENTATION_HOST}
++      item_states: {OA-D1: DOCUMENTED, OA-D2: PARTIALLY_DOCUMENTED, OA-D3: DOCUMENTED, OA-D4: DOCUMENTED, OA-D5: DOCUMENTED, OA-D6: DOCUMENTED, OA-D7: OPEN}
+       items_state: OPEN
+     retention: {until: NOT_SET_BY_HUMAN, deletion: "A separate human-approved step."}
+     cache_dir: datasets/cache/openalex/openalex-venue-year-2026-11-08-b1/
+--- a/datasets/schemas/openalex-venue-year-documentation-read.md
++++ b/datasets/schemas/openalex-venue-year-documentation-read.md
+@@ -4,6 +4,11 @@
+ to `help.openalex.org`, a documentation host. No request went to `api.openalex.org`, no redirect occurred (every answer was
+ HTTP 200 with no `Location`), no account, key, e-mail or contact address was used, and nothing was retried. A sixteenth
+ attempt was refused by the fetcher before any network use (`REFUSED: 15 GETs already logged; cap 15`).
++
++Later, under work order `docs/agent-runs/phase-05/phase-5a/172-dataset-a2-docs-and-stage-r-order.txt` (human order 168
++section 4), two further checks are recorded below: an offline comparison of the Stage R grouping parser against page 13
++(no new request), and ONE separately authorized GET to `https://openalex.org/privacy` (row 16). They are recorded in the
++sections "Grouping comparison" and "Privacy page read (row 16)".
+ 
+ Reader: dataset-engineer (Claude agent), 2026-11-08 UTC, with a one-GET-per-call fetcher (no redirect following, 4 MiB body
+ cap, host allowlist `help.openalex.org`, `docs.openalex.org`, `developers.openalex.org`; `api.openalex.org` refused by name).
+@@ -50,13 +55,16 @@
+ | OA-D4 credits and cost | DOCUMENTED | Per 1,000 calls: single entity Free; list + filter $0.10; search $1; group_by "$0.10 on a list, $1 on a search" (05). One credit = $0.0001: "A search costs 10 credits" (05); "A `group_by` costs what its query costs: 1 credit on a list, 10 on a search" (13). Keyless budget "$0.10/day" (02, 05); "429 on over-budget or over the per-second limit (10/s no key ...)" (02). Headers `X-RateLimit-Limit` (daily budget), `X-RateLimit-Remaining`, `X-RateLimit-Credits-Used` (cost of this request), `X-RateLimit-Reset` (seconds to midnight UTC) (04); `meta.cost_usd` per call (10). "A query that costs more than you have left today is refused before it runs, and refusals are free" (05). The pilot's `x-ratelimit-limit: 1000` with `x-ratelimit-limit-usd: 0.1` agrees: 1,000 keyless credits a day. |
+ | OA-D5 authorship truncation | DOCUMENTED | "a work in a list of works (filter, search and sample results) shows only its **first 100 authorships**, in byline order. The single-work endpoint ... and the snapshot show all of them, up to **5,000**" (07). |
+ | OA-D6 expansion (XPAC) | DOCUMENTED | "by default you only see the **core**. Every works query excludes the expansion unless you ask for it"; `corpus=core` (default), `expansion`, `all`; "a request that combines `corpus=` with either legacy control returns an error"; "The corpus selector applies to **works only** ... the other entity types reject it" (08; 02). The batch sends `corpus=core` explicitly on /works and nothing on /sources. |
+-| OA-D7 privacy policy | NOT_READ_OFF_DOCUMENTATION_HOST | The help page summarizes: profiles hold "only bibliographic facts that are already part of the public scholarly record: your name as printed on your papers, the affiliations listed on those papers, and public identifiers like your ORCID iD"; profiles are suppressed on a weighed request to privacy@openalex.org; "The formal version of this policy ... lives in the 'Personal Data in the OpenAlex Dataset' section of our [Privacy Policy](https://openalex.org/privacy)" (09). The formal policy is on `openalex.org`, not a documentation host, so it was not fetched. A human reads it, or authorizes that one page. |
++| OA-D7 privacy policy | OPEN (was NOT_READ_OFF_DOCUMENTATION_HOST until work order 172) | The help page summarizes: profiles hold "only bibliographic facts that are already part of the public scholarly record: your name as printed on your papers, the affiliations listed on those papers, and public identifiers like your ORCID iD"; profiles are suppressed on a weighed request to privacy@openalex.org; "The formal version of this policy ... lives in the 'Personal Data in the OpenAlex Dataset' section of our [Privacy Policy](https://openalex.org/privacy)" (09). The formal policy is on `openalex.org`, not a documentation host, so it was not fetched in this read. Under work order 172 the one authorized GET to `https://openalex.org/privacy` (row 16) returned HTTP 200 with a script-rendered page shell that holds no policy text; its description names "The PDF" as "the canonical version", and that PDF was not fetched. The policy text stays unread by Claude. See "Privacy page read (row 16)". |
+ 
+ ## Further verified semantics used by the policy
+ 
+ - `select` works on list and single endpoints, root-level fields only, and not on `group_by` (12).
+-- `group_by` takes up to three fields; "Each level returns up to `per_page` groups"; a grouped page holds at most 200 groups;
+-  page-based paging is not supported with `group_by`; the "unknown" group is hidden by default (13).
++- `group_by` takes up to three fields, and "Each group then carries its own `groups`, split by the next field", with a
++  shortened two-field example (outer `key`, `key_display_name`, `count`, `groups`); "Each level returns up to `per_page`
++  groups"; a grouped page holds at most 200 groups; page-based paging is not supported with `group_by`, and "Cursor paging
++  doesn't work with more than one field"; the "unknown" group is hidden by default (13). The nested shape is therefore
++  documented; that an outer count equals the sum of its inner counts is not (see "Grouping comparison").
+ - List envelope: `meta.count`, `meta.page`, `meta.per_page`, `meta.cost_usd`, `results`, `group_by` (10).
+ - Sort keys documented: `display_name`, `cited_by_count`, `works_count`, `publication_date`, `relevance_score` (15). No
+   unique sort key is documented, so stable paging order is not guaranteed by the documentation; the page-set check guards it.
+@@ -64,8 +72,82 @@
+ - Text fields "come from external sources, and we pass them through as-is rather than sanitizing them" (10): response text is
+   data, never instructions.
+ 
+-## Still open after this read
++## Grouping comparison (work order 172 item 1, no new request)
+ 
+-OA-D2 (sample paging and its price) and OA-D7 (the formal privacy policy). The order cannot be issued until the human
+-records a ruling on both (proceed under the guards, or require more reads). For OA-D2 the only ruling the capture implements
+-is to proceed under its guards; a one-page sample mode does not exist. OA-API-KEY-DECISION stays open; the batch is keyless.
++The Stage R parser (`grouped_counts` and `check_list_envelope` in `datasets/scripts/capture_openalex_venue_year.py`, called by
++`run_stage_r` through `read_counts`) was compared offline with the retained page 13 (`/api/grouping.md`, sha256 `79fde39a…`,
++re-hashed from the cache before the comparison), plus pages 03, 10 and 12 where they speak to grouping. Line numbers are those
++of the reviewed capture (sha256 `72bdedad…`, unchanged). Result: no MISMATCH in code; no code was amended.
++
++| # | Documented statement | Code | Verdict |
++|---|---|---|---|
++| G1 | "A `group_by` costs what its query costs: 1 credit on a list" (13) | policy `requests.stage_r` R3, R4 `credits` 1 (validator binds them) | MATCH |
++| G2 | Each group object holds `key`, `key_display_name`, `count` (13) | :298, :304, :308 read `key` and `count` only | MATCH |
++| G3 | "When grouping by an OpenAlex entity, `key` is the ID", shown as `https://openalex.org/I…` (13) | :298 with `SOURCE_ID_RE` :105; another form stops (:299-300, INVALID_ENVELOPE) | MATCH |
++| G4 | Non-entity values: `key` is the raw value; the two-field example keys years as strings, `"2023"` (13) | :308 `str(key).isdigit()`, :310 keyed by string, :178 looks up `str(year)` | MATCH |
++| G5 | The "unknown" group is hidden by default; a numeric unknown key is `-111` (13) | R3/R4 send no `:include_unknown`, and filter on both grouped fields; a `-111` key fails :308 and stops | MATCH |
++| G6 | `group_by` combines with filters (13) | R3/R4 `filter=primary_location.source.id:{sources},publication_year:{years}` | MATCH |
++| G7 | "`group_by` takes up to three fields ... Each group then carries its own `groups`, split by the next field" (13) | :301-303 require a `groups` list; :307-309 require object, digit key, integer count; transport :61 fixes `group_by=primary_location.source.id,publication_year` | MATCH. The earlier order wording that the documentation read "does not show" this shape was wrong and is corrected in the order. |
++| G8 | "Each level returns up to `per_page` groups" (13) | `per_page=100` in R3/R4 (policy, transport :61); at most 20 outer groups (:622, `max_matched_sources` 20); at most 30 year groups per source (30 strata) | MATCH |
++| G9 | Outer `count` equals the sum of its inner counts | :311-312 stop otherwise (INVALID_ENVELOPE) | NOT DOCUMENTED. The example is marked "shortened" (outer 13542, inner 7445 + 2133). The check is a guard. |
++| G10 | Topic-hierarchy and yes/no groupings "work only on their own" (13) | neither grouped field is one of them | MATCH |
++| G11 | Groups come back most entities first; the order applies at every level (13) | parsing into mappings is order-independent; no `sort` is sent | MATCH |
++| G12 | "A grouped response returns at most 200 groups per page" (13) | one response per request, no paging | MATCH for each level (at most 20 and 30). Whether the 200 counts inner groups too: NOT DOCUMENTED. If it does, k sources need up to 31k groups, within 200 only for k at most 6; a cut inner level stops at :311-312, but an outer group omitted wholly is not detected. |
++| G13 | Page paging "is not supported with `group_by`"; "Cursor paging doesn't work with more than one field" (13; 03 says cursor paging works with `group_by`) | R3/R4 send no `page` and no `cursor` (fixed transport shape :61) | MATCH. A two-field grouping cannot be paged, so completeness rests on G8 and G12. |
++| G14 | `meta.count`: "Total entities matching the filter" (13); list envelope (10) | `check_list_envelope` :283-289 requires a non-negative integer and a `group_by` list; not compared with the groups | MATCH as used. That the outer counts sum to `meta.count` is NOT DOCUMENTED; such a check would be a hardening against an omitted outer group, not a mismatch fix, and was not made. |
++| G15 | `meta.groups_count`: groups "in current page (or `null` if none)", current page only (13) | not read | MATCH (unused). Whether nested groups count: NOT DOCUMENTED. |
++| G16 | `select` does not apply to `group_by` (12) | R3/R4 send no `select` | MATCH |
++
++What the retained pages do not settle (G9, G12, G14, G15): no retained page states how the 200-group page limit and
++`groups_count` treat nested levels, or that counts add up across levels. A further documentation GET would need its own human
++authorization, a documentation host, and the same rules (one GET, no key, no contact address, no redirect, bounded size and
++time). No specific page is known to settle these points, so none was requested. Only a real response settles them, and Stage R
++itself stops (INVALID_ENVELOPE) on a cut inner level.
++
++## Privacy page read (row 16)
++
++ONE GET, authorized by human order 168 section 4 through work order 172 item 2, by dataset-engineer (Claude agent). Rules as
++above: one-GET fetcher with the cap written before the request, no redirect followed, no key, e-mail, contact address,
++cookie or credential, `Accept-Encoding: identity`, 4 MiB body cap, 30 s socket timeout and a 60 s overall deadline, no retry.
++Host `openalex.org` only; `api.openalex.org` and every other host were not contacted.
++
++| # | URL | Started (UTC) | Status | Final URL | Bytes | Body sha256 |
++|---|---|---|---|---|---|---|
++| 16 | https://openalex.org/privacy | 2026-11-09T02:14:56Z (finished 2026-11-09T02:14:56Z; server `Date` Mon, 09 Nov 2026 02:14:58 GMT) | 200 OK | https://openalex.org/privacy (no `Location`, no redirect) | 6418 | `bacb766fc2c5c33f75447ee6f23bd1a109d629da6bbbeda7fe782977a98548b3` |
++
++Response headers (retained verbatim): `Content-Type: text/html;charset=utf-8`, `Transfer-Encoding: chunked`, no
++`Content-Encoding`, no `Set-Cookie`, `Cache-Control: no-cache`, `Server: cloudflare`, `x-powered-by: Nuxt`, `via: 2.0
++heroku-router`. Private files in `datasets/cache/openalex-docs/oa-privacy-read-2026-11-08/` (git-ignored):
++
++| File | sha256 |
++|---|---|
++| `requests.jsonl` (one attempt line, written before the request) | `ee483b31e2d6281879ab5d1043da2e931a861666eec41927297071607243c340` |
++| `results.jsonl` (one result line) | `58876f8bbd9bd4494a132849df9f2cffaf1599ef21b86f13366be1a44ea32bd1` |
++| `response/01.body` (raw body) | `bacb766fc2c5c33f75447ee6f23bd1a109d629da6bbbeda7fe782977a98548b3` |
++| `response/01.headers.json` (status line and raw headers) | `6c4ce004c97bf7f202d684fbc38f50a4ce88d6cae590cca795d6dd14362b70bf` |
++| `docget-privacy.py.txt` (the fetcher, run once as `python3 -I -` from standard input) | `5018d9838dad8ea11ed950ba9c8b8c9275743eecd37a4d5388a10985e997f23c` |
++
++What the body holds, as data: an HTML shell of a script-rendered application (`data-ssr="false"`, an empty `<div id="app">`).
++It holds no policy text. Its only statements about the policy are the title "Privacy | OpenAlex" and the description "The
++OpenAlex privacy policy: what information we collect, how we use it, and the choices you have. The PDF is the canonical
++version." The PDF's URL is not in the body. A `<noscript>` paragraph says the site needs JavaScript and points to
++help.openalex.org for API use; page scripts (analytics, a support widget that reads a signed-in user's name and e-mail, a
++bot-check loader) were not run. Nothing in the body was followed.
++
++Finding: the body says nothing about data use, personal data, retention or redistribution, so it adds nothing to
++SP-PERSONAL-DATA-POSITION. Only page 09 (above) and the ChatGPT external read of the PDF recorded in `datasets/LICENSES.md`
++(Phase 3I, supplied research, not a local capture) speak to personal data. This record does not state that any human read or
++accepted the policy.
++
++OA-D7 is OPEN: the formal policy text is unread by Claude. Recommended disposition: an explicit human ruling at issuance
++(items state HUMAN_RULING, which OA-D2 needs in any case), stating its basis without claiming a read: OpenAlex data are CC0;
++page 09's summary; the private, git-ignored, batch-only retention until the human's date; Git holding only IDs, hashes,
++counts, stratum keys and digests; deletion a separate approved step. The alternative, one further GET to the canonical PDF,
++needs its URL from a human-supplied or documented source and a new authorization; the Phase 3H PDF fetch could not be decoded.
++
++## Still open after these reads
++
++OA-D2 (sample paging and its price) and OA-D7 (the formal privacy policy text; the page fetched under work order 172 holds
++none). The order cannot be issued until the human records a ruling on both (proceed under the guards, or require more reads).
++For OA-D2 the only ruling the capture implements is to proceed under its guards; a one-page sample mode does not exist.
++OA-API-KEY-DECISION stays open; the batch is keyless.

@@ -1,0 +1,51 @@
+--- datasets/dataset-manifest.yaml	2026-11-08 21:57:04.815831970 -0600
++++ datasets/target/5a-dse9/issuance/dataset-manifest.ISSUED.yaml	2026-11-08 21:57:15.354004641 -0600
+@@ -914,10 +914,10 @@
+     deletion: {date: "2026-11-08", approver: "human project owner", batch_record_sha256: 54eca6fc373b767245d848f54eb0b071460c86c419538672b84ea5595643520f}
+   # U4 option A2 (work order docs/agent-runs/phase-05/phase-5a/94-dataset-a2-preparation-order.txt under human order
+   # docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt, U4 preparation phase only): ONE bounded OpenAlex
+-  # venue-year batch of the new batch kind openalex-venue-year, registered as DRAFT. Its order
+-  # datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml is DRAFT and NOT ISSUED; no request has been made or authorized.
+-  # The validator reports it NOT_EXECUTABLE (NOT_ISSUED, RETENTION_NOT_SET, OPEN_DOCUMENTATION_ITEMS; Stage F also
+-  # PIN_NOT_CONFIRMED). It makes no route READY, clears no readiness blocker (OpenAlex stays BLOCKED), and is not counted in
++  # venue-year batch of the new batch kind openalex-venue-year, registered as DRAFT and then ISSUED by the human for Stage R only. Its order
++  # datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml is ISSUED for Stage R only by the record issuance.human_order names.
++  # The validator reports Stage R NO_VALIDATOR_BLOCKER (not authorization) and Stage F NOT_EXECUTABLE (PIN_NOT_CONFIRMED); Stage F
++  # also needs a separate human order. It makes no route READY, clears no readiness blocker (OpenAlex stays BLOCKED), and is not counted in
+   # stage.authorized_limits. The source-pin candidate is derived from local data only and needs Stage R confirmation.
+   # Rules: datasets/schemas/manifest-schema.md section "OpenAlex venue-year batches".
+   - id: openalex-venue-year-2026-11-08-b1
+@@ -925,8 +925,10 @@
+     order_id: openalex-venue-year-2026-11-08
+     mode: LIVE_API
+     source: openalex
+-    batch_state: DRAFT
+-    order: {path: datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml, sha256: dda08b497e11f583805cafe72c4e5b78cfb667fd733169c588df929390ab2ddf}
++    batch_state: ISSUED
++    order: {path: datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml, sha256: ISSUED_ORDER_SHA256}
++    issuance:
++      human_order: {path: HUMAN_ISSUANCE_RECORD_PATH, sha256: HUMAN_ISSUANCE_RECORD_SHA256}
+     policy: {path: datasets/sampling-policy/openalex-venue-year-v1.json, sha256: 1c010d5caea3e2e41fbd445b051771981316bfdd46d136226c54139c9ead9ef8}
+     work_order: {path: docs/agent-runs/phase-05/phase-5a/94-dataset-a2-preparation-order.txt, sha256: be6805fa4e7789dd011fe8f69c7619a8ff67a9db8b17e716e46fc9a9c232b706}
+     authorization_evidence: {path: docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt, sha256: 198d3ab0eb5d91c62e24df9d665c8e230be4288d862f67e9b04819130d7de9bd}
+@@ -962,8 +964,9 @@
+       record: {path: datasets/schemas/openalex-venue-year-documentation-read.md, sha256: 6597432be5f83f6b73493f10f9619c5c56900f7a9ef1efcf120e1e601c242adc}
+       items: [OA-D1, OA-D2, OA-D3, OA-D4, OA-D5, OA-D6, OA-D7]
+       item_states: {OA-D1: DOCUMENTED, OA-D2: PARTIALLY_DOCUMENTED, OA-D3: DOCUMENTED, OA-D4: DOCUMENTED, OA-D5: DOCUMENTED, OA-D6: DOCUMENTED, OA-D7: OPEN}
+-      items_state: OPEN
+-    retention: {until: NOT_SET_BY_HUMAN, deletion: "A separate human-approved step."}
++      items_state: HUMAN_RULING
++      resolution: {path: HUMAN_ISSUANCE_RECORD_PATH, sha256: HUMAN_ISSUANCE_RECORD_SHA256}
++    retention: {until: "2026-11-26", deletion: "A separate human-approved step."}
+     cache_dir: datasets/cache/openalex/openalex-venue-year-2026-11-08-b1/
+     dblp_derived: false
+     bulk_extract_batch: false
+@@ -976,7 +979,7 @@
+       - "Not representative and not a coverage, match-rate or linkage-yield measurement."
+       - "Not counted in stage.authorized_limits or in any consumed order's ceilings, and neither is changed by this record."
+       - "This record grants nothing: only the human issues the order, and the capture's own gates decide execution."
+-    note: "DRAFT: the order is not issued, and no request has been made or authorized. Not executable. Separate from every earlier batch, whose rules are unchanged."
++    note: "ISSUED by the human: each stage runs at most once, and Stage F needs the confirmed source pin. Separate from every earlier batch, whose rules are unchanged."
+ 
+ # Phase 3I ORCID CSV lookup (work order docs/agent-runs/phase-03/phase-3i-closure/00-work-order.txt, section 5): ONE public CSV-search GET
+ # for EXACTLY the iD 0000-0002-3950-3209, re-derived at run time from the registered DBLP subset. It is its own record class, separate

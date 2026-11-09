@@ -1,0 +1,26 @@
+WORK ORDER 5A-DSE-4: second narrow repair of the U4 A2 preparation package (record 127)
+
+Owner: dataset-engineer. Territory: datasets/** only (not datasets/cache/** contents). Baseline main
+62fb992f99f510092292014d5237bf2a62145321. Local preparation only, under human order 90 Option A2: NO network, never
+contact api.openalex.org or any other host, no AWS, no key, no acquisition. Order stays DRAFT, NOT ISSUED.
+Start from the current files (record 123 hashes); snapshot them in your scratchpad first and return a repair-only diff.
+
+1 Finding 1 (blocking): add WRONG_MEDIA_TYPE to the order yaml stops, the policy `stops`, and the capture docstring; add
+  one sentence on PLAN_REFUSED (reachable only if the plan exceeds the bound policy; unreachable under it). Re-pin the
+  policy and order wherever they are pinned (manifest, order yaml). Return a corrected full executable order text.
+2 Finding 2: remove CREDITS_DISAGREE from the docstring (do not implement it).
+3 Finding 3: catch-all inside Capture.get after the transport returns -> finish(entry, ..., "INTERNAL_ERROR") so every
+  attempt is logged; the test at :684-696 must assert the log line.
+4 Finding 4: in grouped_counts, stop INVALID_ENVELOPE when an outer group count differs from the sum of its inner year
+  counts; add a test. Add the stop to every list if its name is new (none expected).
+5 NITs 5-8: item (7) wording ("if Stage F started"); write the sidecar before the minimized file or document the window
+  (choose the simpler fail-closed form); bind `executor` in check_venue_year_order so an ISSUED order must name one of
+  the two allowed values; label header-phase TransportFailure as PROTOCOL_ERROR. Each code change gets a test.
+6 Order text item (1): state that the Stage R plan shows which strata are sampled, that the human may decline Stage F at
+  pin confirmation, and that a sample price above 1 credit consumes the batch unpublished. Do not reorder strata.
+7 Stage R re-run window (reviewer risk): either make the capture refuse Stage R when a stage-r-report already exists
+  for the batch, with a test, or state the limit in the order text. Prefer the code check.
+Every stop the code can reach must appear, by name, in the order yaml, the policy and the order text; state that you
+checked this by grep of every stop constant. GATE: new module tests and the full datasets suite (exact counts), the
+validator (exit code and batch line), capture --stage-r --execute refused before network, datasets/cache/openalex
+absent. Report per docs/agents.md with every changed file's sha256, the diff path and sha256.

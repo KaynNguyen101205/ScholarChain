@@ -59,8 +59,22 @@ Repository sample (Phase 3H stage B): `datasets/samples/api-pilot/openalex/` red
 
 Unresolved (items marked SUPERSEDED are answered for the six retained sample records by the Phase 3I scoped decision above; the original wording is kept as history):
 - Does OpenAlex's CC0 validly cover abstract reconstructions from third-party text? The proposal excludes `abstract_inverted_index` from every repository sample, and the Phase 3H samples never requested it.
-- HISTORICAL, partly superseded: `https://openalex.org/privacy` returned 403, and the privacy policy PDF fetched in Phase 3H could not be decoded, so the privacy policy was unread by Claude. ChatGPT's external read of the readable PDF version ("Last Revised: October 3, 2026", section Personal Data in the OpenAlex Dataset) is now cited in the Phase 3I section above; it is not a local capture.
+- HISTORICAL, partly superseded: `https://openalex.org/privacy` returned 403 (Phase 3A), and the privacy policy PDF fetched in Phase 3H could not be decoded, so the privacy policy was unread by Claude. ChatGPT's external read of the readable PDF version ("Last Revised: October 3, 2026", section Personal Data in the OpenAlex Dataset) is now cited in the Phase 3I section above; it is not a local capture. Later observation: on 2026-11-09 UTC, under work order `docs/agent-runs/phase-05/phase-5a/172-dataset-a2-docs-and-stage-r-order.txt`, the one authorized GET to `https://openalex.org/privacy` returned HTTP 200 with a script-rendered page shell and no policy text (its description names a PDF as the canonical version; that PDF was not fetched). Row 16 of `datasets/schemas/openalex-venue-year-documentation-read.md` records it. The policy text is still unread by Claude.
 - Author names and the ORCID strings OpenAlex asserts sit in the repository sample. They are treated as a source assertion inside CC0, factual bibliographic metadata, not as ORCID evidence. SUPERSEDED for the retained records: the Phase 3I work order, section 2, authorizes retaining them (including the candidate iDs under `author.observed_orcids`) in this private repository as source assertions. It is not a universal determination.
+
+### OpenAlex venue-year batch (U4 option A2): scoped retention, DRAFT
+
+Prepared under human order `docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt` (U4, preparation
+phase); not issued, and nothing has been requested. If the human issues the order, its text (record 80 section 3, A2 item 3)
+extends SP-PERSONAL-DATA-POSITION, for this batch only, to private local retention of OpenAlex names, affiliations and
+provider-asserted iDs in the git-ignored cache (`datasets/cache/openalex/openalex-venue-year-2026-11-08-b1/`) until the date
+the human sets; the order carries `retention.until: NOT_SET_BY_HUMAN` until then. Deletion is a separate human-approved step.
+Git holds only OpenAlex IDs, hashes, counts, stratum keys and membership digests; no raw body, minimized record, name,
+affiliation, ORCID value or title is tracked, and no repository sample is proposed (a tracked sample would need a decided
+redistribution review). The data are CC0 (above); the retention limit is a project privacy position, not a license term.
+OpenAlex's formal privacy policy (`https://openalex.org/privacy`) is still unread by Claude: the help page
+"Author profile privacy" (read 2026-11-08, `datasets/schemas/openalex-venue-year-documentation-read.md`, item OA-D7) says
+profiles hold only public bibliographic facts and points to that policy's section "Personal Data in the OpenAlex Dataset".
 
 ## Crossref
 

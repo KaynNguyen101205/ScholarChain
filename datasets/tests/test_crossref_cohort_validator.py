@@ -14,6 +14,7 @@ from unittest import mock
 
 import crossref_cohort_fixtures as fx
 import dataset_test_support as support
+import openalex_venue_year_states as venue_year_states
 from crossref_cohort_fixtures import BATCH, COHORT, FakeResponse, FakeTransport, Workspace, envelope, item
 from dataset_test_support import real_manifest, validate, vm
 
@@ -152,6 +153,7 @@ class TrackedManifest(unittest.TestCase):
 
         DEC-3 moved from PENDING to DECIDED_BATCH_SCOPE_ONLY with a new next_step. That status clears nothing, so the blocker stays,
         with the same kind and identifier, at the same position; every other line, and the line count, stay byte-equal.
+        5A-DSE-9 adds exactly one more differing line, the OpenAlex privacy question (manifest line 1530), checked exactly.
 
         4K-VAL-DSE-5 adds one section, printed only when an orcid-works-anchor entry exists: its heading, one line per such entry and
         that entry's blockers, between the source readiness and the STAGE RECORD line. It is removed here, and checked exactly, so
@@ -160,6 +162,22 @@ class TrackedManifest(unittest.TestCase):
         vm.report(vm.validate_text(support.manifest_text()), out)
         baseline = BASELINE.read_text(encoding="utf-8").split("\n")
         current = out.text.split("\n")
+        # U4 A2 (work order 94): one more section, printed only when an openalex-venue-year entry exists, after the ORCID section: its
+        # heading, the entry's NOT_EXECUTABLE line and its blocker lines. Removed first and checked exactly. 5A-DSE-9: exactly the
+        # tracked state's lines (states.classify accepts only the reviewed DRAFT or the reviewed issuance change): DRAFT, the line
+        # with batch_state=DRAFT and four blockers; ISSUED, the line with batch_state=ISSUED, stage_r=NO_VALIDATOR_BLOCKER and the
+        # one PIN_NOT_CONFIRMED blocker.
+        state = venue_year_states.tracked().state
+        heading = "OPENALEX VENUE-YEAR BATCH EXECUTABILITY (computed, separate from structural validity and source readiness; never authorization):"
+        self.assertEqual(venue_year_states.REPORT_HEADING, heading)
+        start = current.index(heading)
+        end = next(index for index in range(start + 1, len(current)) if current[index].startswith("STAGE RECORD: "))
+        section = current[start:end]
+        kinds = venue_year_states.REPORT_BLOCKER_KINDS[state]
+        self.assertEqual(2 + len(kinds), len(section))
+        self.assertEqual(venue_year_states.REPORT_ENTRY_LINE[state], section[1])
+        self.assertEqual(kinds, [line.split()[1] for line in section[2:]])
+        current = current[:start] + current[end:]
         heading = "ORCID ANCHOR BATCH EXECUTABILITY (computed, separate from structural validity and source readiness; never authorization):"
         start = current.index(heading)
         end = next(index for index in range(start + 1, len(current)) if current[index].startswith("STAGE RECORD: "))
@@ -172,7 +190,13 @@ class TrackedManifest(unittest.TestCase):
         current = current[:start] + current[end:]
         self.assertEqual(len(baseline), len(current))
         differing = [index for index, (old, new) in enumerate(zip(baseline, current)) if old != new]
-        self.assertEqual(1, len(differing))
+        # 5A-DSE-9 item 2: besides the DEC-3 line, exactly the OpenAlex privacy-question line (manifest datasets.openalex, line
+        # 1530) differs: the baseline's 403 wording, now the 403 as history plus the 2026-11-09 UTC observation. Both exact.
+        privacy = baseline.index(venue_year_states.PRIVACY_LINE_BEFORE)
+        self.assertEqual(venue_year_states.PRIVACY_LINE_AFTER, current[privacy])
+        self.assertEqual(2, len(differing))
+        self.assertIn(privacy, differing)
+        differing.remove(privacy)
         prefix = "    - PENDING_DECISION DEC-3-ORCID-SAMPLE-ROUTE: Decision status is "
         self.assertTrue(baseline[differing[0]].startswith(prefix + "PENDING. Next step: "))
         self.assertTrue(current[differing[0]].startswith(prefix + "DECIDED_BATCH_SCOPE_ONLY. Next step: DEC-3 is decided for ONE bounded"))

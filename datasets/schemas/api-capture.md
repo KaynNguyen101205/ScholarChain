@@ -97,3 +97,49 @@ Minimized repository samples cut from this batch (Phase 3H stage B) are register
 The one authorized ORCID public CSV-search lookup is NOT recorded here or under `api_capture_batches`. It has its own order (`datasets/acquisition-orders/orcid-csv-2026-11-02.yaml`), policy (`datasets/sampling-policy/orcid-csv-2026-11-02.json`), script (`datasets/scripts/capture_orcid_csv.py`), transport and manifest list (`orcid_csv_lookups`). Its cache is `datasets/cache/orcid-csv/<batch>/` with `01-orcid-csv.body` (only for a stored 200 body), `requests.jsonl` and `batch-record.json`; its provenance fields are the request (URL and parameters), UTC `retrievedAt`, HTTP status, `rawBodyByteLength`, `rawBodySha256`, content type, whitelisted response headers, the observed format (header row, column count), the script, policy and transport sha256, the order id and work-order sha256, and the bounds consumed. It is a LIVE_API request with no release or snapshot attribution, not DBLP-derived, not an authenticated identity and not a researcher-match verdict. Details: `datasets/schemas/orcid.md`.
 
 **Observed (2026-11-02, the one lookup, now consumed).** Batch `orcid-csv-2026-11-02-b1`: 1 GET attempt, 63 application-level body bytes, HTTP 200, `text/csv;charset=UTF-8`, header row present, 1 data row, 3 columns, outcome `OK_RECORDED`, `rawBodySha256` `f760836f14346761e661b8549313be6567c955724a5eb08c84dd4574967034cc`. The request record has `requestHeadersSent` (what was sent) and `responseHeaders` (the whitelisted headers that came back: `content-length`, `content-type`, `date`). There is NO field named `retainedHeaders`; `responseHeaders` is not null. The whitelist (`content-type`, `content-length`, `etag`, `last-modified`, `date`, `retry-after`, `x-rate-limit*`) kept three headers and the response carried none of the others that it covers, so no rate-limit header was seen. Anything else the server sent was dropped by design (no cookie or authorization is ever kept). The exact bytes are the repository sample `datasets/samples/orcid-csv/orcid-csv-lookup.csv` with a sidecar; registration rules are in `schemas/manifest-schema.md`.
+
+## OpenAlex venue-year batch (U4 option A2, DRAFT, not issued)
+
+Batch `openalex-venue-year-2026-11-08-b1` (kind `openalex-venue-year`, policy `datasets/sampling-policy/openalex-venue-year-v1.json`,
+capture `datasets/scripts/capture_openalex_venue_year.py`, transport `openalex_venue_year_transport.py`, finalizer
+`finalize_openalex_venue_year.py`) records list-response provenance, which the single-lookup pilot did not need. Everything
+stays in `datasets/cache/openalex/<batch id>/`:
+
+- `stage-r/` and `stage-f/`, each with `attempt-started.json` (the exclusive marker: a started stage is consumed; a stage
+  whose directory holds any file, such as its report or summary, `requests.jsonl` or an `NNN.body`, is refused too, so
+  deleting some of its files does not reopen it),
+  `requests.jsonl` and `NNN.body` files. Each request line holds `seq`, `stage`, `name` (R1 to R4, `F-<year>-p<page>`,
+  `S-<work id>`), the full `url` (endpoint template plus parameters: filter, `select`, `per_page`, `page`, `sample`, `seed`,
+  `corpus`), `endpoint_template` (the policy template), `planned_credits`, UTC `retrieved_at`, `http_status`, `outcome`,
+  `raw_body_sha256`, `raw_body_byte_length`, `body_file`, `cumulative_body_bytes`, `credits_used_header`,
+  `remaining_header`, `credits_used` and `credits_source` (`header` or `meta.cost_usd`) and `credits_spent_total` (both
+  stages). An attempt has one request line whenever the request ends by returning or by raising an `Exception`: an
+  unexpected error inside a request is that line's `outcome` INTERNAL_ERROR; a DNS, TCP connect or TLS handshake failure
+  (no request byte sent) is CONNECT_FAILED; and once the request started to be sent, a socket error other than a timeout
+  or an HTTP protocol error, in the send, the status line and headers or the body, is PROTOCOL_ERROR (the request may have
+  been sent and billed). LIMIT: an attempt can have no line when a `BaseException` that is not an `Exception` (such as
+  `KeyboardInterrupt` or `SystemExit`) interrupts the request or the body read, or when writing the line itself fails
+  (`finish`: the body file or the log write); such a failure in `finish` can also count that body twice in the stage's
+  running byte total. The marker still consumes the stage, and the finalizer re-derives the accounting from the log and
+  the retained bodies. A content check that fails after an HTTP 200,
+  including a wrongly typed field or a source group whose count differs from the sum of its year counts (INVALID_ENVELOPE)
+  or an unexpected error (INTERNAL_ERROR), adds a separate line with `content_outcome`; nothing is rewritten.
+- `stage-r/stage-r-report.json`: candidates (source ID, display name, type, matched pattern), `source_searches` (per search
+  `meta_count`, results returned, `complete`) and `source_search_complete`, the core and all-corpus (source, year) counts,
+  the plan for all candidates (with `planned_credits`), `credits_used_total` and `stopped_by` (`outcome` and `seq`, plus
+  `detail` for INTERNAL_ERROR, the Python exception type name; never message text from a response). No work record.
+- `stage-f/stage-f-summary.json`: per stratum the mode (all or sample), pages, records, `meta.count` at page 1 and the
+  membership digest (sorted work IDs, LF-terminated); the batch membership digest; `credits_before`, `credits_used`,
+  `credits_total_both_stages`; `stopped_by` (as in the Stage R report: `detail` only for INTERNAL_ERROR, the exception type
+  name, whether the error was inside a request or elsewhere in the stage).
+- From the finalizer, only when Stage F completed (no stop in the summary or the log, and every byline of 100 authorships
+  refetched): `<batch id>.provenance.jsonl`, then `<batch id>.minimized.jsonl` (the 15 select fields; a truncated byline
+  replaced by its single-entity refetch), so the records never exist without their sidecar. Always: `batch-record.json` (accounting and credits re-derived from the retained
+  bodies, hashes and digests, and `stage_f.publication` PUBLISHED, or REFUSED with the reasons).
+
+Per-record provenance for downstream jobs is the sidecar `<batch id>.provenance.jsonl`: one line per minimized record, same
+order, with exactly the policy `provenance_fields` (`workId`, `captureBatchId`, `stage`, `seq`, `endpointTemplate`,
+`requestParams`, `retrievedAt`, `httpStatus`, `rawBodySha256`, `rawBodyByteLength`, `metaCount`, `pagePosition` (page and
+1-based position), `stratumKey` (`conf/dac|<year>`), `updated_date`, `creditsUsedHeader`, `scriptSha256`, `transportSha256`,
+`normalizerVersion`, and `bylineRefetch`, null or the request fields of the refetch that replaced the byline). No release
+or snapshot attribution. Git may later hold only OpenAlex IDs, hashes, counts, stratum keys and membership digests.

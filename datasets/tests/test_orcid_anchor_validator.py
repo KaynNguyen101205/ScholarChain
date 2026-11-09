@@ -35,6 +35,7 @@ import dataset_test_support as support
 from dataset_test_support import vm
 
 import capture_orcid_anchor_batch as cap
+import openalex_venue_year_states as venue_year_states
 import orcid_anchor_fixtures as afx
 import orcid_works_fixtures as fx
 import project_orcid_anchor as proj
@@ -135,8 +136,17 @@ def _draft_in_memory():
     return doc, order
 
 
+
+# U4 option A2: the manifest now also holds an openalex-venue-year entry whose order the validator reads through _repo_yaml. A
+# patched reader substitutes the ORCID anchor order only, at its own path, and leaves every other path to the real reader.
+_REAL_REPO_YAML = vm._repo_yaml
+
+
+def _orcid_order_reader(order):
+    return lambda path: order if path == vm.OA_ORDER_PATH else _REAL_REPO_YAML(path)
+
 def _codes_with_order(doc: dict, order: dict) -> list[str]:
-    with mock.patch.object(vm, "_repo_yaml", lambda path, order=order: order):
+    with mock.patch.object(vm, "_repo_yaml", _orcid_order_reader(order)):
         return _codes(doc)
 
 
@@ -261,14 +271,14 @@ class Registration(Guarded):
     def test_the_issued_form_is_reported_with_no_validator_blocker(self):
         """In memory only: the ISSUED form (the tracked state before the run) has zero validator blockers (never authorization)."""
         doc, order = _issued_in_memory()
-        with mock.patch.object(vm, "_repo_yaml", lambda path: order):
+        with mock.patch.object(vm, "_repo_yaml", _orcid_order_reader(order)):
             records = _validate(doc).batch_readiness
         self.assertEqual([(BATCH, "ISSUED", "NO_VALIDATOR_BLOCKER", 0)], [(r.batch_id, r.batch_state, r.state, len(r.blockers)) for r in records])
 
     def test_the_draft_form_is_reported_not_executable_while_the_items_are_open(self):
         """In memory only: the DRAFT form (the tracked state before 4K-ISSUE-DSE-7) keeps its two blockers."""
         doc, order = _draft_in_memory()
-        with mock.patch.object(vm, "_repo_yaml", lambda path: order):
+        with mock.patch.object(vm, "_repo_yaml", _orcid_order_reader(order)):
             result = _validate(doc)
         self.assertEqual([], [issue.code for issue in result.issues])
         records = result.batch_readiness
@@ -427,7 +437,7 @@ class Refusals(Guarded):
                 self.assertIn("ORCID_ANCHOR_ORDER_BINDING", _codes_with_order(copy.deepcopy(draft_doc), order))
         # Discriminating controls: the same patched reader with the unchanged DRAFT order, and with the real ISSUED order, raises nothing.
         self.assertEqual([], _codes_with_order(copy.deepcopy(draft_doc), copy.deepcopy(draft_order)))
-        with mock.patch.object(vm, "_repo_yaml", lambda path: _real_order()):
+        with mock.patch.object(vm, "_repo_yaml", _orcid_order_reader(_real_order())):
             self.assertEqual([], _codes(support.real_manifest()))
         # On the ISSUED form: an order whose issuance differs from the entry's, or which is set back to DRAFT, is refused.
         for label, mutate in (
@@ -506,7 +516,7 @@ class Refusals(Guarded):
         for state in ("HUMAN_RULING", "DOCUMENTED"):
             with self.subTest(items_state=state):
                 doc, order = _issued_in_memory(state)
-                with mock.patch.object(vm, "_repo_yaml", lambda path, order=order: order):
+                with mock.patch.object(vm, "_repo_yaml", _orcid_order_reader(order)):
                     result = _validate(doc)
                 self.assertEqual([], [issue.code for issue in result.issues])
                 self.assertEqual("NO_VALIDATOR_BLOCKER", result.batch_readiness[0].state)
@@ -524,7 +534,7 @@ class Refusals(Guarded):
             with self.subTest(case=label):
                 doc, order = _issued_in_memory()
                 undo(doc, order)
-                with mock.patch.object(vm, "_repo_yaml", lambda path, order=order: order):
+                with mock.patch.object(vm, "_repo_yaml", _orcid_order_reader(order)):
                     result = _validate(doc)
                 self.assertIn(code, result.codes)
                 self.assertEqual("NOT_EXECUTABLE", result.batch_readiness[0].state)
@@ -593,11 +603,14 @@ class Preservation(Guarded):
     def test_without_the_new_entry_the_report_equals_the_reviewed_r2_baseline(self):
         """The ONLY report changes are the new executability section and, since 4K-ISSUE-DSE-7, the DEC-3 next_step line: drop the
         entry and the report equals r2 except that ONE line, the orcid PENDING_DECISION blocker for DEC-3, whose next step now says
-        the order is ISSUED (it said DRAFT in r2). Every other line, and the line count, are byte-equal."""
+        the order is ISSUED (it said DRAFT in r2). Every other line, and the line count, are byte-equal. 5A-DSE-9 adds exactly one
+        more differing line, the OpenAlex privacy question (manifest line 1530), checked exactly."""
         if not R2_BASELINE.is_file():
             self.skipTest("the reviewed r2 baseline is not present")
         doc = support.real_manifest()
-        doc[vm.API_BATCH_KEY] = [item for item in doc[vm.API_BATCH_KEY] if item.get("batch_kind") != vm.OA_BATCH_KIND]
+        doc[vm.API_BATCH_KEY] = [item for item in doc[vm.API_BATCH_KEY] if item.get("batch_kind") not in (vm.OA_BATCH_KIND, vm.OVY_BATCH_KIND)]
+        # U4 A2: the later openalex-venue-year entry and its private derived artifact postdate r2, so they go too.
+        doc.pop(vm.PRIVATE_DERIVED_KEY, None)
         # 4K-POST-DSE-8: the projection fixture exists only with its EXECUTED batch, so it goes with the entry.
         doc["real_samples"] = [item for item in doc["real_samples"] if item.get("sample_kind") != vm.OP_SAMPLE_KIND]
         result = _validate(doc)
@@ -608,7 +621,13 @@ class Preservation(Guarded):
         baseline = R2_BASELINE.read_text(encoding="utf-8").split("\n")
         self.assertEqual(len(baseline), len(current))
         differing = [index for index, (old, new) in enumerate(zip(baseline, current)) if old != new]
-        self.assertEqual(1, len(differing))
+        # 5A-DSE-9 item 2: besides the DEC-3 line, exactly the OpenAlex privacy-question line (manifest datasets.openalex, line
+        # 1530) differs: r2's 403 wording, now the 403 as history plus the 2026-11-09 UTC observation. Both checked exactly.
+        privacy = baseline.index(venue_year_states.PRIVACY_LINE_BEFORE)
+        self.assertTrue(current[privacy] == venue_year_states.PRIVACY_LINE_AFTER, "the privacy line is not the reviewed one <no values>")
+        self.assertEqual(2, len(differing))
+        self.assertIn(privacy, differing)
+        differing.remove(privacy)
         prefix = "    - PENDING_DECISION DEC-3-ORCID-SAMPLE-ROUTE: Decision status is DECIDED_BATCH_SCOPE_ONLY. Next step: "
         next_step = doc["human_decisions"]["DEC-3-ORCID-SAMPLE-ROUTE"]["next_step"]
         self.assertTrue(baseline[differing[0]].startswith(prefix), "<no values>")
@@ -625,7 +644,8 @@ class Preservation(Guarded):
         self.assertEqual({source: (item.state, [str(b) for b in item.blockers], item.modes) for source, item in vm.compute_readiness(without).items()},
                          {source: (item.state, [str(b) for b in item.blockers], item.modes) for source, item in vm.compute_readiness(with_entry).items()})
         self.assertEqual([], _codes(without))
-        self.assertEqual([None, "crossref-doi-cohort", "orcid-works-pilot", "orcid-works-anchor"],
+        # U4 A2 (work order 94) appended the openalex-venue-year entry after it.
+        self.assertEqual([None, "crossref-doi-cohort", "orcid-works-pilot", "orcid-works-anchor", "openalex-venue-year"],
                          [item.get("batch_kind") for item in with_entry[vm.API_BATCH_KEY]])
 
 

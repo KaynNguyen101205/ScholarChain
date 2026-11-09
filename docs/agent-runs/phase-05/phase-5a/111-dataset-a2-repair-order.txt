@@ -1,0 +1,28 @@
+WORK ORDER 5A-DSE-3: repair the U4 A2 preparation package per code-reviewer 5A-CR-8 (record 110)
+
+Owner: dataset-engineer. Territory: datasets/** only. Baseline main 62fb992f99f510092292014d5237bf2a62145321.
+Authority: human order 90 (preparation phase only). STILL NOT AUTHORIZED: any request to api.openalex.org, any
+acquisition, issuing the order, AWS, keys, retries, a second batch. No network at all in this order (the documentation
+read is complete; do not make further documentation GETs).
+
+Before editing, snapshot the current datasets/** state (tracked diff and the new files) to your session scratchpad so you
+can produce a repair-only diff.
+
+FIX all findings of docs/agent-runs/phase-05/phase-5a/110-code-reviewer-a2-package-report.md, because the batch is
+one-shot with no retry:
+- MEDIUM 1 credits enforced in code (actual credits from header or meta.cost_usd, both stages; stop on over-plan request,
+  on projected total > 112, on missing/unparsable headers); MEDIUM 2 make the code and the order text agree on OA-D2 —
+  either remove the one-page option from the order text, or implement and test a one-page sample mode; state which;
+  MEDIUM 3 per-record provenance as the policy lists (fields or a sidecar) with a test; MEDIUM 4 PLAN_DRIFT when a mode
+  "all" stratum's meta.count exceeds the per-stratum cap (and the reverse for "sample"), with tests; MEDIUM 5 fake-
+  transport and fake-clock tests for every untested stop and cap named in the finding.
+- LOW 6-10 and NIT 11 as described (coded INVALID_ENVELOPE stop and a catch-all summary; refuse or mark publication
+  after a stop and flag possible truncation; deadline across connect and header phases with the DNS limit documented;
+  Stage R refused once the pin is CONFIRMED and/or consumption recorded in tracked state; meta.count check and the > 20
+  check after the merge; seed bound to selection.seed).
+Update the executable order text (record 108's draft) and the bounds so they match exactly what the code enforces.
+
+GATE: full dataset suite `python3 -B -m unittest discover -s datasets/tests` exact counts; the new module counts;
+validator before/after (structural PASS, exit 3, readiness unchanged, batch NOT_EXECUTABLE); mutation checks for the new
+stops; a repair-only unified diff (old = your snapshot, new = working tree) in your scratchpad with path and sha256.
+Report per docs/agents.md, including the revised executable order text.

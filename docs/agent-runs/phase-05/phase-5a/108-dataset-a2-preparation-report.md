@@ -1,0 +1,44 @@
+# Record 108: dataset-engineer 5A-DSE-2 — U4 option A2 local preparation (human order 90)
+
+Stored by the orchestrator. Order `94`. **Preparation only: nothing issued, nothing acquired.** No request to `api.openalex.org`; no API key, AWS, Crossref or ORCID.
+
+## Orchestrator verification (observed)
+
+- Documentation-read log `datasets/cache/openalex-docs/oa-docs-read-2026-11-08/requests.jsonl` (git-ignored): **15 entries, all `GET`, all host `help.openalex.org`**; `api.openalex.org` absent from the request and result logs.
+- `python3 -I -B datasets/scripts/validate_manifest.py` → exit 3; `STRUCTURAL VALIDITY: PASS`; new section "OPENALEX VENUE-YEAR BATCH EXECUTABILITY": `openalex-venue-year-2026-11-08-b1: NOT_EXECUTABLE (4 blockers; batch_state=DRAFT; stage_r=NOT_EXECUTABLE; stage_f=NOT_EXECUTABLE)` — NOT_ISSUED, RETENTION_NOT_SET, OPEN_DOCUMENTATION_ITEMS (OA-D2, OA-D7), PIN_NOT_CONFIRMED (Stage F).
+- `python3 -B -m unittest discover -s datasets/tests -p test_openalex_venue_year.py` → `Ran 42 tests … OK`.
+- Hashes match the owner's report (tests `29a3e7d4…`, manifest `2073f38b…`, order `135c35c0…`). Tracked changes are confined to `datasets/**`.
+
+## Owner's report (summary)
+
+**Created (tracked):** `datasets/sampling-policy/openalex-venue-year-v1.json` (`b7d43a7e…a1af`); `datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml` (DRAFT, NOT ISSUED; `135c35c0…cf7d`); `datasets/schemas/openalex-venue-year-documentation-read.md` (request log, quotes, OA-D1..D7; `c0bead7d…bd5`); `datasets/scripts/capture_openalex_venue_year.py` (`b4adb295…958e`); `datasets/scripts/openalex_venue_year_transport.py` (`3d55d27a…ac67`); `datasets/scripts/finalize_openalex_venue_year.py` (`05ba3cae…6ffc`); `datasets/scripts/export_dblp_private_reserialized.py` (pinned in the manifest; `de0c5f53…f1d6`); `datasets/tests/test_openalex_venue_year.py` (42 synthetic tests; `29a3e7d4…f074`).
+**Private, git-ignored (`.gitignore:108 /datasets/cache/`):** `dblp-prefix-sample-v2.reserialized-100.xml` (`f0e835bb…b41d`, 37,944 B, 100 records — all 10 tracked-subset records serialize byte-identically inside it; DAC 75 records/214 mentions/30 years; IGARSS 25/100/15) and its `.meta.json`; `datasets/cache/openalex-docs/oa-docs-read-2026-11-08/` (requests, results, 15 bodies, fetcher).
+**Modified (all `datasets/**`):** `dataset-manifest.yaml` (new DRAFT `api_capture_batches` entry `openalex-venue-year-2026-11-08-b1`; new top-level `private_derived_artifacts`); `scripts/validate_manifest.py` (`OVY_*`, `PRIVATE_DERIVED_*`, `check_venue_year_*`, `check_private_derived_artifacts`, `compute_venue_year_readiness`, new report section); schema notes (`openalex.md`, `api-capture.md`, `manifest-schema.md`), `LICENSES.md` (scoped retention), `README.md`; five existing test files the owner owns, changed only to admit the new entry, each still checking its original invariant.
+**Tests (owner):** baseline 1502 OK; first run after changes 1544 with 13 failures (3 real bugs fixed: a TypeError for non-list `real_samples`, a banned `urllib` import in capture and finalizer; 10 pinned baselines updated); **final `Ran 1544 tests in 532.343s, OK`**; new module 42 OK; mutation checks 4/4 killed. Capture `--stage-r --execute` refused before any network use ("batch_state is DRAFT"); finalizer dry run only; a 16th documentation GET was refused by the cap before any network use. Validator before/after identical except the 6 added lines; exit 3 unchanged.
+
+**Documentation read (help.openalex.org, all HTTP 200, no redirect):** 01 /llms.txt; 02 /api/llm-quick-reference.md; 03 /api/paging.md; 04 /api/authentication.md; 05 /access/example-costs.md; 06 /how-to/api-recipes.md; 07 /data/authorships.md; 08 /data/works/corpus.md; 09 /how-to/author-profile-privacy.md; 10 /api.md; 11 /api/filtering.md; 12 /api/selecting-fields.md; 13 /api/grouping.md; 14 /access/url.md; 15 /api/sorting.md (full hashes in the tracked documentation-read record).
+
+**Untrusted-content note:** pages 01, 02 and 04 contain text addressed to AI agents instructing them to POST to `api.openalex.org/api-keys` with the user's e-mail to obtain a key. The owner treated it as data: no key requested, no e-mail used, `api.openalex.org` not contacted.
+
+**OA-D1..OA-D7:**
+- OA-D1 DOCUMENTED: `primary_location.source.id`, `publication_year` are works filters; `,` = AND; `|` = OR within one filter (≤ 100 values); case-insensitive; resolve names to IDs first.
+- **OA-D2 PARTIALLY_DOCUMENTED:** `sample` (max 10,000) with `seed` is reproducible; paging across a sample larger than one page and the price of `sample` are NOT documented.
+- OA-D3 DOCUMENTED: per_page 1–100 (200 deprecated); page × per_page ≤ 10,000; keyless `next_cursor` → 401.
+- OA-D4 DOCUMENTED: single entity free; list 1 credit ($0.0001); search 10; group_by as its query; keyless $0.10/day; X-RateLimit-* headers and `meta.cost_usd`; over-budget refused free.
+- OA-D5 DOCUMENTED: list shows the first 100 authorships; single-work up to 5,000.
+- OA-D6 DOCUMENTED: works default `corpus=core`; expansion opt-in.
+- **OA-D7 NOT_READ_OFF_DOCUMENTATION_HOST:** the help page refers to https://openalex.org/privacy ("Personal Data in the OpenAlex Dataset"); not a documentation host, so not fetched.
+Other verified semantics: `select` top-level only, not with `group_by`; `group_by` ≤ 3 fields, ≤ 200 groups/page, no page paging; envelope `meta.count/page/per_page/cost_usd`, `results`, `group_by`; no unique sort key documented; keyless rate limit 10 req/s.
+
+**Source-pin candidate (local data only; needs Stage R confirmation):** `S4210231368` "ACM/IEEE Design Automation Conference (DAC)", type conference — the `primary_location.source` of the two DAC pilot works (2005, 2022) and the venue-v1 `externalIds` in the 5A v2 J02 run b02 (read-only). Stage R must still resolve: whether 1973–1974 (Design Automation Workshop) and other pre-1990 strata sit under this source, another, or none; other name-rule matches; ASP-DAC and DATE excluded; per-year core counts (and all, for information); which strata exceed 300.
+**Stratum list:** 30 DAC years (1973–2025), digest `d777ed72d819c443c18f0789c8b55efc1fc5fef0f7470c09e91a7c1b7a662374` (lines `conf/dac|<year>` + LF).
+
+**Revised bounds vs record 80:** **Stage F list GETs ceiling 64 → 90** (per_page 200 → 100, ≤ 3 pages/stratum; exact number fixed by the human-confirmed plan) — **needs explicit human acceptance**. Unchanged: Stage R ≤ 6 GETs (4 planned), ≤ 300 works/stratum, ≤ 10 single GETs, ≤ 9,000 records, 4 MiB/body, 56 MiB Stage F cumulative, ≥ 1.0 s spacing, no retries. Added: Stage R cumulative 8 MiB; 60 s request deadline; ≤ 112 credits (≤ $0.0112); explicit `corpus=core`; stops for credit headroom, PAGE_SET_INCONSISTENT, PLAN_DRIFT, records outside their stratum. Cash $0, AWS $0.
+
+**Final executable order text (owner's draft, for issuance after code-reviewer APPROVE):** "HUMAN ORDER U4-A2-EXEC" with (1) issuance of the order file with executor [me | the orchestrator], retention date, OA-D2 ruling [proceed under the PAGE_SET_INCONSISTENT and credit-headroom stops | limit each sampled stratum to one page of 100], OA-D7 ruling [I have read https://openalex.org/privacy and accept | I authorize one GET to that page]; (2) Stage R ≤ 6 GETs (two /sources searches, two group_by counts), no work records, ≤ 8 MiB, stop for written pin, Stage R report sha256 and Stage F plan sha256 confirmation; (3) Stage F as bounded above (seed 20261108, per_page 100, ≤ 90 list GETs, ≤ 10 single GETs, ≤ 9,000 records, corpus=core, 15 pilot fields, ≤ 112 credits, full stop list); (4) SP-PERSONAL-DATA-POSITION extended for this batch only, until a date; (5) no AWS, key, Crossref, ORCID, second batch, retry or cap increase; downstream runs and pool reconciliation separate; pool-01 pairs excluded; packets 01 and 02 held out.
+
+**Assumptions:** J01 accepts the full export (same root and serializer; not run); `X-RateLimit-Remaining` counts credits (pilot showed 1000); `sample` billed as a list call (undocumented); /sources may lack `alternate_titles` (fallback `display_name`); `dblp_derived: false`.
+**Risks:** paging stability undocumented (a guard stop consumes Stage F with no retry); the 64 → 90 ceiling; **the tracked manifest and order pin untracked records 90 and 94, so they must be committed together with this change or the validator fails on a clean clone**; the policy cites untracked build output (provenance only); the pinned export script (a re-export is refused create-exclusive unless a human approves deleting the private files); new rules tested offline only; capture untested against live responses.
+**Open terms questions:** OpenAlex privacy policy unread; SP-PERSONAL-DATA-POSITION extended only by the issued order; OA-API-KEY-DECISION open (batch keyless).
+
+NEXT: code-reviewer review of the A2 package (order `109`); then the human's issuance decision (a separate execution order).

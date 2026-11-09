@@ -1,0 +1,444 @@
+--- a/datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml
++++ b/datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml
+@@ -29,7 +29,7 @@
+ order_status: DRAFT
+ executor: "NOT_CHOSEN: the human chooses human or orchestrator at issuance"
+ destination: datasets/cache/openalex/openalex-venue-year-2026-11-08-b1/
+-policy: {path: datasets/sampling-policy/openalex-venue-year-v1.json, sha256: 09779f892bf565283f066ab276ef4391b5ea8fc9d278c67dc27c40ad6e0283c4}
++policy: {path: datasets/sampling-policy/openalex-venue-year-v1.json, sha256: 1c010d5caea3e2e41fbd445b051771981316bfdd46d136226c54139c9ead9ef8}
+ authorization_evidence: {path: docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt, sha256: 198d3ab0eb5d91c62e24df9d665c8e230be4288d862f67e9b04819130d7de9bd}
+ preparation_order: {path: docs/agent-runs/phase-05/phase-5a/94-dataset-a2-preparation-order.txt, sha256: be6805fa4e7789dd011fe8f69c7619a8ff67a9db8b17e716e46fc9a9c232b706}
+ proposal_record: {path: docs/agent-runs/phase-05/phase-5a/80-dataset-u4-expansion-proposal.md, sha256: ad7d327af7ac79c7ff7e921aace4b939bc78199525d598ee30f61bd635ebad2b}
+@@ -42,10 +42,10 @@
+   forbidden_fields: [abstract_inverted_index]
+   transport: "datasets/scripts/openalex_venue_year_transport.py: HTTPS to api.openalex.org only, four fixed URL shapes, Accept-Encoding identity"
+ stages:
+-  stage_r: "At most 6 GETs (4 planned: R1 and R2 /sources searches for the two name patterns, per_page 50, each meta.count recorded and a search with more matches than results flagged incomplete; R3 and R4 two-level group_by counts over the 30 strata in the core and, for information only, the all corpus). The prior candidate is merged before the more-than-20-sources stop. No work record is requested or kept. It stops for the human's written confirmation of the pinned source IDs and the Stage F plan digest. Run at most once: refused when its ignored marker, its stage-r-report.json or its request log exists, and once the manifest records the pin as CONFIRMED. If the marker, the report and the log were all deleted before the pin is CONFIRMED, no local check could tell; deleting them is not authorized."
++  stage_r: "At most 6 GETs (4 planned: R1 and R2 /sources searches for the two name patterns, per_page 50, each meta.count recorded and a search with more matches than results flagged incomplete; R3 and R4 two-level group_by counts over the 30 strata in the core and, for information only, the all corpus). The prior candidate is merged before the more-than-20-sources stop. No work record is requested or kept. It stops for the human's written confirmation of the pinned source IDs and the Stage F plan digest. Run at most once: refused when its directory holds any file (the ignored marker, stage-r-report.json, the request log or a body file), and once the manifest records the pin as CONFIRMED. If every file in that directory were deleted before the pin is CONFIRMED, no local check could tell; deleting them is not authorized. R3 and R4 depend on a nested group_by response shape that the documentation read does not show: an outer group per source with its own count and inner year groups, the outer count equal to the sum of the inner counts. A response in another shape, or one whose year groups are cut by the documented limit of 200 groups per page, stops Stage R with INVALID_ENVELOPE at R3 after about 21 credits (R4 after about 22), and Stage R is then consumed. A source group omitted wholly from the outer level is not detected."
+   stage_f: "The 30 DAC year strata of the private DBLP export (stratum-list sha256 d777ed72d819c443c18f0789c8b55efc1fc5fef0f7470c09e91a7c1b7a662374), at most 300 works per stratum (seeded sample=300 above 300, seed 20261108 from the policy's selection.seed), per_page 100, exactly the confirmed pages per stratum (at most 3), at most 90 list GETs plus at most 10 single GETs for bylines that may be truncated. There is no one-page sample mode. Records are published by the finalizer, with a per-record provenance sidecar, only when Stage F completed without a stop and every byline of 100 authorships was refetched."
+   credits: "At most 112 credits for the batch: Stage R plans 22 (search 10 + 10, group_by 1 + 1), Stage F plans 1 per list GET in either mode (at most 90) and 0 per single GET. Actual credits come from X-RateLimit-Credits-Used, else meta.cost_usd at $0.0001 per credit, summed over both stages. Stops: CREDIT_HEADER_MISSING or CREDIT_HEADER_UNPARSABLE (credits or X-RateLimit-Remaining absent or not an unsigned integer on an HTTP 200), CREDITS_OVER_PLAN (a request cost more than planned, e.g. a sampled page above 1 credit), CREDIT_CAP (spent plus still planned above 112, before and after every request), CREDIT_HEADROOM (X-RateLimit-Remaining below the credits the stage still plans). A request's price is known only after its answer, so the worst case is 112 plus the excess of the one request that stops the batch."
+-  stops: "REDIRECT_STOP (3xx); HTTP_STATUS_STOP (4xx including 401, 403 and 429, and 5xx); WRONG_MEDIA_TYPE (an HTTP 200 whose Content-Type is not application/json); CONNECT_FAILED (DNS, connect or TLS); TRANSPORT_REFUSED; PROTOCOL_ERROR (a read failure or an HTTP protocol error, in the header phase or the body); TIMEOUT (connect, response headers, a read, or the 60 s request deadline over connect, headers and body; DNS resolution is bounded only by the platform resolver); BODY_OVER_CAP; CUMULATIVE_CAP and CUMULATIVE_CAP_PRECHECK; GET_CAP; MALFORMED_JSON, NON_OBJECT_TOP_LEVEL and INVALID_ENVELOPE (including wrongly typed fields and a Stage R source group whose count differs from the sum of its year counts); FORBIDDEN_FIELD; RECORD_OUTSIDE_STRATUM; PAGE_SET_INCONSISTENT; PLAN_DRIFT (more pages than confirmed, an all stratum above 300, or a sample stratum below 300); TOO_MANY_SOURCES; SINGLE_GET_CAP; RECORD_CAP; ID_MISMATCH; the credit stops (CREDIT_HEADER_MISSING, CREDIT_HEADER_UNPARSABLE, CREDITS_OVER_PLAN, CREDIT_CAP, CREDIT_HEADROOM); INTERNAL_ERROR for any other error after a stage started (logged as the outcome of the request it occurred in, otherwise recorded in the stage summary); PLAN_REFUSED when a plan check refuses after a stage started (a Stage F plan above the list-GET or record bound, or an invalid seed), unreachable under the bound policy (30 strata of at most 3 pages are 90 list GETs and at most 9,000 records, and the validator binds the seed). Every stop ends the stage, and a started stage is consumed: no retry, resume or continuation."
++  stops: "REDIRECT_STOP (3xx); HTTP_STATUS_STOP (4xx including 401, 403 and 429, and 5xx); WRONG_MEDIA_TYPE (an HTTP 200 whose Content-Type is not application/json); CONNECT_FAILED (a DNS, TCP connect or TLS handshake failure, before any request byte is sent); TRANSPORT_REFUSED (refused before any connection); PROTOCOL_ERROR (once the request started to be sent, a socket error other than a timeout, such as a reset or a broken pipe, or an HTTP protocol error, while sending it, awaiting or reading the status line and headers, or reading the body); TIMEOUT (connect, send, response headers, a read, or the 60 s request deadline over connect, headers and body; DNS resolution is bounded only by the platform resolver); BODY_OVER_CAP; CUMULATIVE_CAP and CUMULATIVE_CAP_PRECHECK; GET_CAP; MALFORMED_JSON, NON_OBJECT_TOP_LEVEL and INVALID_ENVELOPE (including wrongly typed fields and a Stage R source group whose count differs from the sum of its year counts); FORBIDDEN_FIELD; RECORD_OUTSIDE_STRATUM; PAGE_SET_INCONSISTENT; PLAN_DRIFT (more pages than confirmed, an all stratum above 300, or a sample stratum below 300); TOO_MANY_SOURCES; SINGLE_GET_CAP; RECORD_CAP; ID_MISMATCH; the credit stops (CREDIT_HEADER_MISSING, CREDIT_HEADER_UNPARSABLE, CREDITS_OVER_PLAN, CREDIT_CAP, CREDIT_HEADROOM); INTERNAL_ERROR for any other error after a stage started (logged as the outcome of the request it occurred in, otherwise recorded in the stage summary); PLAN_REFUSED when a plan check refuses after a stage started (a Stage F plan above the list-GET or record bound, or an invalid seed), unreachable under the bound policy (30 strata of at most 3 pages are 90 list GETs and at most 9,000 records, and the validator binds the seed). Whether the stopping request was sent: TRANSPORT_REFUSED, CONNECT_FAILED, a TIMEOUT during connect, GET_CAP, CUMULATIVE_CAP_PRECHECK and a CREDIT_CAP before a request send no byte of it; PROTOCOL_ERROR, a TIMEOUT after connect and an INTERNAL_ERROR inside a request may follow a request that reached OpenAlex and was billed; every other stop logged for a request follows a received answer; TOO_MANY_SOURCES, PAGE_SET_INCONSISTENT, RECORD_CAP, SINGLE_GET_CAP and PLAN_REFUSED are checked between requests and send nothing. Credits are counted only from an answer that stated them before the stop, so a billed request that stopped with PROTOCOL_ERROR or TIMEOUT, or with INTERNAL_ERROR before its credits were read, is not counted. Every stop ends the stage, and a started stage is consumed: no retry, resume or continuation."
+ authorized:
+   stage_r_max_get_attempts: 6
+   stage_f_max_list_get_attempts: 90
+--- a/datasets/dataset-manifest.yaml
++++ b/datasets/dataset-manifest.yaml
+@@ -926,8 +926,8 @@
+     mode: LIVE_API
+     source: openalex
+     batch_state: DRAFT
+-    order: {path: datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml, sha256: 887eccefd66fe9edd16567a1d0fa67cbc5ba1961a88583fc8b32c8109f5224eb}
+-    policy: {path: datasets/sampling-policy/openalex-venue-year-v1.json, sha256: 09779f892bf565283f066ab276ef4391b5ea8fc9d278c67dc27c40ad6e0283c4}
++    order: {path: datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml, sha256: 9f5002c685f26532e2545fc51e4651d5a33a32382a7a37a6e12c461fdf3d69f9}
++    policy: {path: datasets/sampling-policy/openalex-venue-year-v1.json, sha256: 1c010d5caea3e2e41fbd445b051771981316bfdd46d136226c54139c9ead9ef8}
+     work_order: {path: docs/agent-runs/phase-05/phase-5a/94-dataset-a2-preparation-order.txt, sha256: be6805fa4e7789dd011fe8f69c7619a8ff67a9db8b17e716e46fc9a9c232b706}
+     authorization_evidence: {path: docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt, sha256: 198d3ab0eb5d91c62e24df9d665c8e230be4288d862f67e9b04819130d7de9bd}
+     proposal_record: {path: docs/agent-runs/phase-05/phase-5a/80-dataset-u4-expansion-proposal.md, sha256: ad7d327af7ac79c7ff7e921aace4b939bc78199525d598ee30f61bd635ebad2b}
+--- a/datasets/sampling-policy/openalex-venue-year-v1.json
++++ b/datasets/sampling-policy/openalex-venue-year-v1.json
+@@ -110,7 +110,7 @@
+     "credit_basis": "help.openalex.org Example costs: list or filter 1 credit ($0.0001), search 10 credits ($0.001), group_by on a list 1 credit, single entity free; keyless daily budget $0.10",
+     "unit": "application-level HTTP body bytes returned by read(n) calls, the allowance computed before every read; not TCP or TLS traffic"
+   },
+-  "stops": ["any 3xx (REDIRECT_STOP)", "any 4xx including 401, 403 and 429, and any 5xx (HTTP_STATUS_STOP)", "an HTTP 200 whose Content-Type is not application/json (WRONG_MEDIA_TYPE)", "DNS, connect or TLS failure (CONNECT_FAILED); a URL outside the transport shapes (TRANSPORT_REFUSED); a read failure or an HTTP protocol error, in the header phase or the body (PROTOCOL_ERROR)", "timeout: connect, response headers, a read, or the 60 s request deadline over connect, headers and body (TIMEOUT); DNS resolution is bounded only by the platform resolver", "body over the per-request cap (BODY_OVER_CAP)", "cumulative cap and its precheck (CUMULATIVE_CAP, CUMULATIVE_CAP_PRECHECK)", "GET cap (GET_CAP)", "malformed JSON, a non-object top level, an envelope without meta.count and results (group_by for Stage R), a wrongly typed field, or a Stage R source group whose count differs from the sum of its year counts (MALFORMED_JSON, NON_OBJECT_TOP_LEVEL, INVALID_ENVELOPE)", "a forbidden field or a field outside select (FORBIDDEN_FIELD)", "a record outside its stratum, year or pinned source (RECORD_OUTSIDE_STRATUM)", "PAGE_SET_INCONSISTENT", "PLAN_DRIFT (plan_drift_rule)", "more than 20 sources after the merge (TOO_MANY_SOURCES)", "single-GET cap (SINGLE_GET_CAP)", "record cap (RECORD_CAP)", "a refetch with another work ID (ID_MISMATCH)", "the credit stops of credit_accounting (CREDIT_HEADER_MISSING, CREDIT_HEADER_UNPARSABLE, CREDITS_OVER_PLAN, CREDIT_CAP, CREDIT_HEADROOM)", "any other error after the stage started (INTERNAL_ERROR: logged as the outcome of the request it occurred in, otherwise recorded in the stage summary)", "a plan check that refuses after the stage started: a Stage F plan above the list-GET or record bound, or an invalid seed (PLAN_REFUSED, recorded in the stage summary); unreachable under this policy, whose 30 strata of at most 3 pages are 90 list GETs and at most 9,000 records and whose seed the validator binds"],
++  "stops": ["any 3xx (REDIRECT_STOP)", "any 4xx including 401, 403 and 429, and any 5xx (HTTP_STATUS_STOP)", "an HTTP 200 whose Content-Type is not application/json (WRONG_MEDIA_TYPE)", "a DNS, TCP connect or TLS handshake failure, before any request byte is sent (CONNECT_FAILED); a URL outside the transport shapes, refused before any connection (TRANSPORT_REFUSED); once the request started to be sent, a socket error other than a timeout (a reset or a broken pipe) or an HTTP protocol error while sending it, awaiting or reading the status line and headers, or reading the body (PROTOCOL_ERROR)", "timeout: connect, send, response headers, a read, or the 60 s request deadline over connect, headers and body (TIMEOUT); DNS resolution is bounded only by the platform resolver", "body over the per-request cap (BODY_OVER_CAP)", "cumulative cap and its precheck (CUMULATIVE_CAP, CUMULATIVE_CAP_PRECHECK)", "GET cap (GET_CAP)", "malformed JSON, a non-object top level, an envelope without meta.count and results (group_by for Stage R), a wrongly typed field, or a Stage R source group whose count differs from the sum of its year counts (MALFORMED_JSON, NON_OBJECT_TOP_LEVEL, INVALID_ENVELOPE)", "a forbidden field or a field outside select (FORBIDDEN_FIELD)", "a record outside its stratum, year or pinned source (RECORD_OUTSIDE_STRATUM)", "PAGE_SET_INCONSISTENT", "PLAN_DRIFT (plan_drift_rule)", "more than 20 sources after the merge (TOO_MANY_SOURCES)", "single-GET cap (SINGLE_GET_CAP)", "record cap (RECORD_CAP)", "a refetch with another work ID (ID_MISMATCH)", "the credit stops of credit_accounting (CREDIT_HEADER_MISSING, CREDIT_HEADER_UNPARSABLE, CREDITS_OVER_PLAN, CREDIT_CAP, CREDIT_HEADROOM)", "any other error after the stage started (INTERNAL_ERROR: logged as the outcome of the request it occurred in, otherwise recorded in the stage summary)", "a plan check that refuses after the stage started: a Stage F plan above the list-GET or record bound, or an invalid seed (PLAN_REFUSED, recorded in the stage summary); unreachable under this policy, whose 30 strata of at most 3 pages are 90 list GETs and at most 9,000 records and whose seed the validator binds", "whether the stopping request was sent: TRANSPORT_REFUSED, CONNECT_FAILED, a TIMEOUT during connect, GET_CAP, CUMULATIVE_CAP_PRECHECK and a CREDIT_CAP before a request send no byte of it; PROTOCOL_ERROR, a TIMEOUT after connect and an INTERNAL_ERROR inside a request may follow a request that reached OpenAlex and was billed; every other stop logged for a request follows a received answer; TOO_MANY_SOURCES, PAGE_SET_INCONSISTENT, RECORD_CAP, SINGLE_GET_CAP and PLAN_REFUSED are checked between requests and send nothing. Credits are counted only from an answer that stated them before the stop, so a billed request that stopped with PROTOCOL_ERROR or TIMEOUT, or with INTERNAL_ERROR before its credits were read, is not counted"],
+   "exclusions": {
+     "rule": "Downstream, any new pair equal to a pool-01 work pair (DBLP key, OpenAlex work ID) and any MENTION inside those work pairs is excluded from the new pool; Blind packet 01 and any packet 02 stay held out (record 80 section 1; human order 90). The capture itself fetches every stratum work and never reads labels.",
+     "pool_01_work_pairs": [
+--- a/datasets/schemas/api-capture.md
++++ b/datasets/schemas/api-capture.md
+@@ -106,23 +106,32 @@
+ stays in `datasets/cache/openalex/<batch id>/`:
+ 
+ - `stage-r/` and `stage-f/`, each with `attempt-started.json` (the exclusive marker: a started stage is consumed; a stage
+-  whose directory still holds its report or summary or `requests.jsonl` is refused too, so deleting the marker alone does
+-  not reopen it),
++  whose directory holds any file, such as its report or summary, `requests.jsonl` or an `NNN.body`, is refused too, so
++  deleting some of its files does not reopen it),
+   `requests.jsonl` and `NNN.body` files. Each request line holds `seq`, `stage`, `name` (R1 to R4, `F-<year>-p<page>`,
+   `S-<work id>`), the full `url` (endpoint template plus parameters: filter, `select`, `per_page`, `page`, `sample`, `seed`,
+   `corpus`), `endpoint_template` (the policy template), `planned_credits`, UTC `retrieved_at`, `http_status`, `outcome`,
+   `raw_body_sha256`, `raw_body_byte_length`, `body_file`, `cumulative_body_bytes`, `credits_used_header`,
+   `remaining_header`, `credits_used` and `credits_source` (`header` or `meta.cost_usd`) and `credits_spent_total` (both
+-  stages). Every attempt has exactly one request line: an unexpected error inside a request is that line's `outcome`
+-  INTERNAL_ERROR, and a header-phase HTTP protocol error is PROTOCOL_ERROR. A content check that fails after an HTTP 200,
++  stages). An attempt has one request line whenever the request ends by returning or by raising an `Exception`: an
++  unexpected error inside a request is that line's `outcome` INTERNAL_ERROR; a DNS, TCP connect or TLS handshake failure
++  (no request byte sent) is CONNECT_FAILED; and once the request started to be sent, a socket error other than a timeout
++  or an HTTP protocol error, in the send, the status line and headers or the body, is PROTOCOL_ERROR (the request may have
++  been sent and billed). LIMIT: an attempt can have no line when a `BaseException` that is not an `Exception` (such as
++  `KeyboardInterrupt` or `SystemExit`) interrupts the request or the body read, or when writing the line itself fails
++  (`finish`: the body file or the log write); such a failure in `finish` can also count that body twice in the stage's
++  running byte total. The marker still consumes the stage, and the finalizer re-derives the accounting from the log and
++  the retained bodies. A content check that fails after an HTTP 200,
+   including a wrongly typed field or a source group whose count differs from the sum of its year counts (INVALID_ENVELOPE)
+   or an unexpected error (INTERNAL_ERROR), adds a separate line with `content_outcome`; nothing is rewritten.
+ - `stage-r/stage-r-report.json`: candidates (source ID, display name, type, matched pattern), `source_searches` (per search
+   `meta_count`, results returned, `complete`) and `source_search_complete`, the core and all-corpus (source, year) counts,
+-  the plan for all candidates (with `planned_credits`), `credits_used_total` and `stopped_by`. No work record.
++  the plan for all candidates (with `planned_credits`), `credits_used_total` and `stopped_by` (`outcome` and `seq`, plus
++  `detail` for INTERNAL_ERROR, the Python exception type name; never message text from a response). No work record.
+ - `stage-f/stage-f-summary.json`: per stratum the mode (all or sample), pages, records, `meta.count` at page 1 and the
+   membership digest (sorted work IDs, LF-terminated); the batch membership digest; `credits_before`, `credits_used`,
+-  `credits_total_both_stages`; `stopped_by` (with `detail` for INTERNAL_ERROR).
++  `credits_total_both_stages`; `stopped_by` (as in the Stage R report: `detail` only for INTERNAL_ERROR, the exception type
++  name, whether the error was inside a request or elsewhere in the stage).
+ - From the finalizer, only when Stage F completed (no stop in the summary or the log, and every byline of 100 authorships
+   refetched): `<batch id>.provenance.jsonl`, then `<batch id>.minimized.jsonl` (the 15 select fields; a truncated byline
+   replaced by its single-entity refetch), so the records never exist without their sidecar. Always: `batch-record.json` (accounting and credits re-derived from the retained
+--- a/datasets/scripts/capture_openalex_venue_year.py
++++ b/datasets/scripts/capture_openalex_venue_year.py
+@@ -17,9 +17,9 @@
+     candidates, the counts, the credits used and the Stage F plan for the candidates, then STOPS for the human's written
+     confirmation. Stage R is refused once the manifest records the pin as CONFIRMED (the confirmation names the completed
+     Stage R report, so Stage R is consumed in tracked state as well as by its ignored marker). Either stage is also refused
+-    when its directory already holds its report (stage-r-report.json) or summary (stage-f-summary.json) or a request log, so
+-    deleting only the ignored marker does not make a stage runnable again. LIMIT: if the marker, the report or summary and
+-    the request log are all deleted before the pin is CONFIRMED, no local check can tell that Stage R ran; the order forbids
++    when its directory already holds any file (the marker, stage-r-report.json or stage-f-summary.json, the request log or
++    a body file), so deleting some of a started stage's files does not make it runnable again. LIMIT: if every file in the
++    Stage R directory is deleted before the pin is CONFIRMED, no local check can tell that Stage R ran; the order forbids
+     deleting them.
+   Stage F (--stage-f --execute --confirmation FILE): only with the human's confirmation file naming the pinned source IDs,
+     the Stage R report hash and the Stage F plan hash, and only when the manifest entry records the pin as CONFIRMED. Per
+@@ -32,9 +32,11 @@
+ address, no mailto, no cookie, no credential, no redirect followed, sequential, at least 1.0 s between request starts, no
+ retry. Stops (each coded name is what the log and the stage summary record): any 3xx (REDIRECT_STOP); any 4xx (401, 403,
+ 429 included) or 5xx (HTTP_STATUS_STOP); an HTTP 200 whose Content-Type is not application/json (WRONG_MEDIA_TYPE); a DNS,
+-connect or TLS failure (CONNECT_FAILED); a URL outside the transport shapes (TRANSPORT_REFUSED); a read failure or an HTTP
+-protocol error, in the header phase or the body (PROTOCOL_ERROR); a timeout of connect, headers or a read, or the request
+-deadline over connect, headers and body (TIMEOUT); a body over 4 MiB (BODY_OVER_CAP); the cumulative cap and its precheck
++TCP connect or TLS handshake failure, before any request byte is sent (CONNECT_FAILED); a URL outside the transport shapes,
++refused before any connection (TRANSPORT_REFUSED); once the request started to be sent, a socket error other than a timeout
++(a reset or a broken pipe) or an HTTP protocol error while sending it, awaiting or reading the status line and headers, or
++reading the body (PROTOCOL_ERROR); a timeout of connect, send, headers or a read, or the request deadline over connect,
++headers and body (TIMEOUT); a body over 4 MiB (BODY_OVER_CAP); the cumulative cap and its precheck
+ (CUMULATIVE_CAP, CUMULATIVE_CAP_PRECHECK); the GET cap (GET_CAP); malformed JSON (MALFORMED_JSON), a non-object top level
+ (NON_OBJECT_TOP_LEVEL), a wrong envelope, a wrongly typed field, or a two-level group_by whose source count differs from the
+ sum of its year counts (INVALID_ENVELOPE); a forbidden field or a field outside select (FORBIDDEN_FIELD); a record outside its
+@@ -49,6 +51,13 @@
+ elsewhere it is recorded in the stage summary. PLAN_REFUSED is recorded when a plan check refuses after the marker (a Stage
+ F plan above the list-GET or record bound, or an invalid seed); it is unreachable under the bound policy (30 strata of at
+ most 3 pages are 90 list GETs and at most 9,000 records, and the validator binds the seed).
++
++Whether the stopping request was sent: TRANSPORT_REFUSED, CONNECT_FAILED, a TIMEOUT during connect, GET_CAP,
++CUMULATIVE_CAP_PRECHECK and a CREDIT_CAP before a request send no byte of it; PROTOCOL_ERROR, a TIMEOUT after connect and an INTERNAL_ERROR inside a request may follow
++a request that reached OpenAlex and was billed; every other stop logged for a request follows a received answer;
++TOO_MANY_SOURCES, PAGE_SET_INCONSISTENT, RECORD_CAP, SINGLE_GET_CAP and PLAN_REFUSED are checked between requests and send
++nothing. Credits are counted only from an answer that stated them before the stop, so a billed request that stopped with
++PROTOCOL_ERROR or TIMEOUT, or with INTERNAL_ERROR before its credits were read, is not counted.
+ 
+ Everything is written only into the git-ignored batch directory datasets/cache/openalex/<batch id>/. The finalizer
+ (finalize_openalex_venue_year.py) re-derives the accounting offline. Without flags this script prints the plan and reads
+@@ -374,11 +383,13 @@
+ 
+     def begin(self) -> None:
+         """The exclusive attempt marker. Once it exists the stage is consumed, whatever happens next. A stage whose directory
+-        already holds its report or summary or a request log is refused too, so deleting only the marker does not reopen it."""
++        already holds any file (its marker, report or summary, request log or a body file) is refused too, so deleting some
++        of a started stage's files does not reopen it."""
+         self.dir.mkdir(parents=True, exist_ok=True)
+-        leftovers = [name for name in (STAGE_R_REPORT if self.stage == "R" else STAGE_F_SUMMARY, REQUESTS) if (self.dir / name).exists()]
++        leftovers = sorted(path.name for path in self.dir.iterdir())
+         if leftovers:
+-            raise Refusal(f"stage {self.stage} already ran ({', '.join(leftovers)} exists): it is consumed and never retried or resumed")
++            raise Refusal(f"stage {self.stage} already ran (its directory holds {', '.join(leftovers)}): it is consumed and never "
++                          "retried or resumed")
+         try:
+             descriptor = os.open(self.dir / MARKER, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+         except FileExistsError as exc:
+@@ -421,8 +432,11 @@
+             self.finish(entry, None, b"", "TIMEOUT")
+             raise Stop("TIMEOUT", "connect or response headers") from exc
+         except OSError as exc:
+-            # The transport's TransportFailure (kind "protocol" or "incomplete") is an HTTP protocol error in the header
+-            # phase, after the connection was made; any other OSError is a DNS, connect or TLS failure.
++            # The transport raises TransportRefused (kind "refused") before opening any connection: TRANSPORT_REFUSED.
++            # It raises a TransportFailure (kind "protocol" or "incomplete": an HTTP protocol error, or RequestSentFailure,
++            # a socket error other than a timeout) only once the request started to be sent, so the request may have
++            # reached OpenAlex and been billed: PROTOCOL_ERROR. Any other OSError comes from the DNS lookup, the TCP
++            # connect or the TLS handshake, before any request byte was sent: CONNECT_FAILED.
+             kind = getattr(exc, "kind", "")
+             outcome = "TRANSPORT_REFUSED" if kind == "refused" else "PROTOCOL_ERROR" if kind in ("protocol", "incomplete") else "CONNECT_FAILED"
+             self.finish(entry, None, b"", outcome)
+@@ -556,10 +570,17 @@
+ 
+ 
+ def stopped_by(capture: Capture, outcome: str, detail: str = "") -> dict:
++    """The stage's stop. detail is set only for INTERNAL_ERROR and is the Python exception type name, never response text."""
+     result = {"outcome": outcome, "seq": capture.seq}
+     if detail:
+         result["detail"] = detail
+     return result
++
++
++def stopped_by_stop(capture: Capture, stop: Stop) -> dict:
++    """A coded Stop: the detail of a request-level INTERNAL_ERROR (its exception type name) is kept; other details, which
++    may quote response content such as a field name, are not."""
++    return stopped_by(capture, stop.outcome, stop.detail if stop.outcome == "INTERNAL_ERROR" else "")
+ 
+ 
+ def run_stage_r(policy: dict, capture: Capture) -> dict:
+@@ -617,7 +638,7 @@
+         report["plan_for_all_candidates"] = stage_f_plan(policy, counts["R3"], ids)
+         report["stopped_by"] = None
+     except Stop as stop:
+-        report["stopped_by"] = stopped_by(capture, stop.outcome)
++        report["stopped_by"] = stopped_by_stop(capture, stop)
+     except Refusal as refusal:
+         report["refused"] = str(refusal)
+         report["stopped_by"] = stopped_by(capture, "PLAN_REFUSED")
+@@ -708,7 +729,7 @@
+             content_checked(capture, read_single)
+         summary["stopped_by"] = None
+     except Stop as stop:
+-        summary["stopped_by"] = stopped_by(capture, stop.outcome)
++        summary["stopped_by"] = stopped_by_stop(capture, stop)
+     except Refusal as refusal:
+         summary["refused"] = str(refusal)
+         summary["stopped_by"] = stopped_by(capture, "PLAN_REFUSED")
+--- a/datasets/scripts/openalex_venue_year_transport.py
++++ b/datasets/scripts/openalex_venue_year_transport.py
+@@ -28,6 +28,14 @@
+     once the deadline has passed. LIMIT: DNS resolution (getaddrinfo inside socket.create_connection) cannot be interrupted
+     from Python and is bounded only by the platform resolver's own timeouts, not by this deadline; the deadline check after
+     connect then stops the request if resolution used the whole budget.
++  - Errors, by whether the request may have been sent. Before connection.request() starts to send: a refusal of the URL,
++    method, headers or timeouts is TransportRefused (no connection opened); a DNS, TCP connect or TLS handshake failure
++    re-raises the platform OSError unchanged (no request byte sent). From the first send on (sending the request, awaiting
++    and reading the status line and headers): an http.client protocol error is TransportFailure, and any other OSError
++    except a timeout (a reset, a broken pipe, a TLS record error) is RequestSentFailure, a TransportFailure, because the
++    request may have reached the server and may have been billed. A TimeoutError (including the deadline) stays a
++    TimeoutError in every phase. Body reads raise IncompleteBody or TransportFailure for protocol errors and pass socket
++    errors and timeouts through unchanged.
+ 
+ "Body bytes" are application-level HTTP body bytes returned by read(n) calls, not TCP or TLS traffic.
+ """
+@@ -77,6 +85,12 @@
+         self.partial = partial
+ 
+ 
++class RequestSentFailure(TransportFailure):
++    """A socket error other than a timeout (OSError: a reset, a broken pipe, a TLS record error) raised after the request
++    started to be sent, while sending it or awaiting and reading the status line and headers. The request may have reached
++    the server and may have been billed. The message is the original exception type name. Its kind stays "protocol"."""
++
++
+ class IncompleteBody(TransportFailure):
+     kind = "incomplete"
+ 
+@@ -218,6 +232,7 @@
+         deadline_at = self._clock() + deadline_seconds
+         connection = self._connection_class(host, PORT, timeout=min(connect_timeout, deadline_seconds), context=context)
+         sock = None
++        sending = False  # True from the first send on: from then the request may have reached the server
+         try:
+             connection.connect()  # DNS, TCP and TLS; see the module docstring for the DNS limit
+             if self._clock() >= deadline_at:
+@@ -227,11 +242,20 @@
+             send = dict(headers)
+             send["Host"] = host
+             send["Connection"] = "close"
++            sending = True
+             connection.request("GET", path, headers=send)
+             response = connection.getresponse()
+         except http.client.HTTPException as exc:
+             connection.close()
+             raise TransportFailure(type(exc).__name__) from exc
++        except TimeoutError:
++            connection.close()
++            raise
++        except OSError as exc:
++            connection.close()
++            if sending:
++                raise RequestSentFailure(type(exc).__name__) from exc
++            raise  # DNS, TCP connect or TLS handshake: no request byte was sent
+         except BaseException:
+             connection.close()
+             raise
+--- a/datasets/tests/test_openalex_venue_year.py
++++ b/datasets/tests/test_openalex_venue_year.py
+@@ -377,6 +377,44 @@
+     def sleep(self, seconds):
+         self.sleeps.append(seconds)
+         self.t += seconds
++
++
++def fake_https_connection(log, connect_error=None, send_error=None, recv_error=None, answer=b""):
++    """The real http.client.HTTPSConnection with connect() replaced: no socket is ever opened. connect() raises
++    connect_error or installs an in-memory socket whose sendall raises send_error and whose recv_into raises recv_error or
++    returns the bytes of answer. The real request() and getresponse() run over HttpsTransport's DeadlineSocket."""
++
++    class FakeSock:
++        def __init__(self):
++            self.pending = answer
++
++        def settimeout(self, seconds):
++            pass
++
++        def sendall(self, data):
++            log.append("send")
++            if send_error is not None:
++                raise send_error
++
++        def recv_into(self, buffer):
++            log.append("recv")
++            if recv_error is not None:
++                raise recv_error
++            size = min(len(buffer), len(self.pending))
++            buffer[:size], self.pending = self.pending[:size], self.pending[size:]
++            return size
++
++        def close(self):
++            log.append("close")
++
++    class Connection(tr.http.client.HTTPSConnection):  # reached through the transport: a test module imports no network module
++        def connect(self):
++            log.append("connect")
++            if connect_error is not None:
++                raise connect_error
++            self.sock = FakeSock()
++
++    return Connection
+ 
+ 
+ def body(value) -> bytes:
+@@ -697,7 +735,8 @@
+                 pass
+ 
+         report = self.run_r([Broken(body=sources_page())])
+-        self.assertEqual({"outcome": "INTERNAL_ERROR", "seq": 1}, report["stopped_by"])
++        # Record 143 NIT 3: a request-level INTERNAL_ERROR keeps its exception type name as detail.
++        self.assertEqual({"outcome": "INTERNAL_ERROR", "seq": 1, "detail": "ValueError"}, report["stopped_by"])
+         self.assertTrue((self.dir / "stage-r" / cap.STAGE_R_REPORT).is_file())
+         # Record 127 finding 3: the attempt is logged with its own INTERNAL_ERROR outcome, exactly once, with no
+         # content_outcome line for it.
+@@ -717,7 +756,7 @@
+                 raise RuntimeError("unexpected")
+ 
+         report = self.run_r([Exploding(body=sources_page())])
+-        self.assertEqual({"outcome": "INTERNAL_ERROR", "seq": 1}, report["stopped_by"])
++        self.assertEqual({"outcome": "INTERNAL_ERROR", "seq": 1, "detail": "RuntimeError"}, report["stopped_by"])
+         entry = self.log("R")[0]
+         self.assertEqual(("INTERNAL_ERROR", 200, 5), (entry["outcome"], entry["http_status"], entry["raw_body_byte_length"]))
+         self.assertEqual(5, len((self.dir / "stage-r" / entry["body_file"]).read_bytes()))
+@@ -725,7 +764,7 @@
+     def test_an_unexpected_transport_exception_is_logged(self):
+         """Record 127 finding 3: a non-OSError from request() is still one logged attempt."""
+         report = self.run_r([ValueError("unexpected")])
+-        self.assertEqual({"outcome": "INTERNAL_ERROR", "seq": 1}, report["stopped_by"])
++        self.assertEqual({"outcome": "INTERNAL_ERROR", "seq": 1, "detail": "ValueError"}, report["stopped_by"])
+         self.assertEqual([(1, "INTERNAL_ERROR")], [(e["seq"], e["outcome"]) for e in self.log("R")])
+ 
+     def test_grouped_counts_must_add_up(self):
+@@ -762,6 +801,51 @@
+         with self.assertRaisesRegex(cap.Refusal, "requests.jsonl"):
+             self.run_r(self.responses())
+         self.assertEqual([], self.transport.urls)
++
++    def test_a_leftover_body_file_alone_refuses_the_stage(self):
++        """Record 143 NIT 2: with the marker, the report and the log deleted, a retained body file still refuses Stage R
++        before any request, so a re-run can neither send R1 again nor collide with 001.body."""
++        self.run_r(self.responses())
++        stage_dir = self.dir / "stage-r"
++        for name in (cap.MARKER, cap.STAGE_R_REPORT, cap.REQUESTS):
++            (stage_dir / name).unlink()
++        self.assertEqual(["001.body", "002.body", "003.body", "004.body"], sorted(p.name for p in stage_dir.iterdir()))
++        with self.assertRaisesRegex(cap.Refusal, "001.body"):
++            self.run_r(self.responses())
++        self.assertEqual([], self.transport.urls)
++        self.assertFalse((stage_dir / cap.MARKER).exists())
++        for path in stage_dir.iterdir():  # an empty directory is not a started stage
++            path.unlink()
++        self.assertIsNone(self.run_r(self.responses())["stopped_by"])
++
++    def run_r_over_the_real_transport(self, **errors):
++        """Stage R through HttpsTransport.request with the in-memory connection of fake_https_connection (no socket)."""
++        policy, log = small_policy(), []
++        transport = tr.HttpsTransport(clock=lambda: 0.0, connection_class=fake_https_connection(log, **errors))
++        capture = cap.Capture(policy, self.dir, "R", transport, clock=self.time.clock, sleep=self.time.sleep,
++                              now=lambda: "2026-01-01T00:00:00Z")
++        return cap.run_stage_r(policy, capture), log
++
++    def test_socket_errors_after_the_request_started_are_protocol_errors(self):
++        """Record 143 finding 1: a reset before the status line or a broken pipe on send happens after the request may have
++        reached OpenAlex, so it is PROTOCOL_ERROR; only DNS, TCP connect and TLS handshake failures are CONNECT_FAILED."""
++        for name, errors, outcome, sent in (
++            ("reset before the status line", {"recv_error": ConnectionResetError(104, "reset")}, "PROTOCOL_ERROR", True),
++            ("broken pipe on send", {"send_error": BrokenPipeError(32, "broken pipe")}, "PROTOCOL_ERROR", True),
++            ("TLS record error after send", {"recv_error": tr.ssl.SSLEOFError("eof")}, "PROTOCOL_ERROR", True),
++            ("timeout awaiting the headers", {"recv_error": TimeoutError("read")}, "TIMEOUT", True),
++            ("connect refused", {"connect_error": ConnectionRefusedError(111, "refused")}, "CONNECT_FAILED", False),
++            ("DNS failure", {"connect_error": OSError(-2, "name resolution")}, "CONNECT_FAILED", False),
++            ("TLS handshake failure", {"connect_error": tr.ssl.SSLCertVerificationError("verify")}, "CONNECT_FAILED", False),
++        ):
++            with self.subTest(name=name):
++                self.fresh()
++                report, log = self.run_r_over_the_real_transport(**errors)
++                self.assertEqual({"outcome": outcome, "seq": 1}, report["stopped_by"])
++                self.assertEqual(sent, "send" in log)
++                entry = self.log("R")
++                self.assertEqual([(1, outcome, None, 0)], [(e["seq"], e["outcome"], e["http_status"], e["raw_body_byte_length"]) for e in entry])
++                self.assertEqual(0, report["credits_used_total"])  # a request that may have been billed is not counted
+ 
+ 
+ class StageFTests(CaptureTestCase):
+@@ -1153,6 +1237,57 @@
+             wrapped.makefile("w")
+ 
+ 
++class TransportErrorPhaseTests(unittest.TestCase):
++    """Record 143 finding 1: the transport tags a socket error by whether the request may have been sent."""
++
++    def request(self, **errors):
++        log = []
++        transport = tr.HttpsTransport(clock=lambda: 0.0, connection_class=fake_https_connection(log, **errors))
++        return transport.request("GET", cap.single_url(POLICY, "W9000000001"), dict(cap.HEADERS), 15.0, 30.0, 60.0), log
++
++    def test_errors_from_the_first_send_on_are_request_sent_failures(self):
++        for name, errors, original in (
++            ("ConnectionResetError before the status line", {"recv_error": ConnectionResetError(104, "reset")}, "ConnectionResetError"),
++            ("BrokenPipeError on send", {"send_error": BrokenPipeError(32, "broken pipe")}, "BrokenPipeError"),
++            ("ConnectionAbortedError on send", {"send_error": ConnectionAbortedError(103, "aborted")}, "ConnectionAbortedError"),
++            ("TLS record error before the status line", {"recv_error": tr.ssl.SSLEOFError("eof")}, "SSLEOFError"),
++        ):
++            with self.subTest(name=name):
++                with self.assertRaises(tr.RequestSentFailure) as raised:
++                    self.request(**errors)
++                failure = raised.exception
++                self.assertIsInstance(failure, tr.TransportFailure)
++                self.assertEqual(("protocol", original, original), (failure.kind, str(failure), type(failure.__cause__).__name__))
++
++    def test_errors_before_the_first_send_pass_through_unchanged(self):
++        for name, error in (("connect refused", ConnectionRefusedError(111, "refused")), ("DNS", OSError(-2, "name")),
++                            ("TLS handshake", tr.ssl.SSLCertVerificationError("verify"))):
++            with self.subTest(name=name):
++                log = []
++                transport = tr.HttpsTransport(clock=lambda: 0.0, connection_class=fake_https_connection(log, connect_error=error))
++                with self.assertRaises(type(error)) as raised:
++                    transport.request("GET", cap.single_url(POLICY, "W9000000001"), dict(cap.HEADERS), 15.0, 30.0, 60.0)
++                self.assertIs(error, raised.exception)
++                self.assertNotIsInstance(raised.exception, tr.TransportFailure)
++                self.assertNotIn("send", log)
++
++    def test_timeouts_and_protocol_errors_keep_their_types(self):
++        with self.assertRaises(TimeoutError) as raised:
++            self.request(recv_error=TimeoutError("read"))
++        self.assertNotIsInstance(raised.exception, tr.TransportFailure)
++        with self.assertRaises(tr.TransportFailure) as raised:  # an empty answer: http.client's RemoteDisconnected
++            self.request()
++        self.assertNotIsInstance(raised.exception, tr.RequestSentFailure)
++        self.assertEqual("RemoteDisconnected", str(raised.exception))
++
++    def test_a_complete_answer_still_returns(self):
++        answer = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}"
++        response, log = self.request(answer=answer)
++        self.assertEqual((200, "application/json"), (response.status, response.headers["content-type"]))
++        self.assertEqual(b"{}", response.read(10))
++        self.assertEqual(["connect", "send"], log[:2])
++
++
+ class GateTests(unittest.TestCase):
+     def test_main_refuses_the_draft_order_before_building_a_transport(self):
+         original = cap.build_real_transport

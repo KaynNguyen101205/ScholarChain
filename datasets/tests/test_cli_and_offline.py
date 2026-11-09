@@ -122,6 +122,12 @@ ORCID_WORKS_OFFLINE = ("select_orcid_works_cohort.py", "orcid_works_body.py", "f
 # 4K-ATTR-DSE-9: the pair counter reads the five pinned tracked inputs through the selector only.
 ORCID_ANCHOR_CORE = "capture_orcid_anchor_batch.py"
 ORCID_ANCHOR_OFFLINE = ("select_orcid_anchor_cohort.py", "project_orcid_anchor.py", "count_orcid_anchor_pairs.py")
+# U4 option A2 (work order 94): the venue-year capture is network-free like the Crossref cohort core and reaches the network only
+# through its own transport, built after every gate; only that transport may import http.client and ssl. The finalizer and the
+# private DBLP export read cached or tracked files only and hold no network or process import.
+VENUE_YEAR_CORE = "capture_openalex_venue_year.py"
+VENUE_YEAR_TRANSPORT = "openalex_venue_year_transport.py"
+VENUE_YEAR_OFFLINE = ("finalize_openalex_venue_year.py", "export_dblp_private_reserialized.py")
 # Phase 4F: the DBLP raw-evidence tools read the held DTD or dump once (step 1b) or derived files only, and write derived
 # or tracked sample files. Like the samplers they are network-free and hold no network or process import.
 RAW_EVIDENCE_TOOLS = (
@@ -149,7 +155,8 @@ def network_free_script_paths():
         support.SCRIPTS_DIR / CROSSREF_COHORT_CORE,
         support.SCRIPTS_DIR / ORCID_WORKS_CORE,
         support.SCRIPTS_DIR / ORCID_ANCHOR_CORE,
-    ] + [support.SCRIPTS_DIR / name for name in RAW_EVIDENCE_TOOLS + ORCID_WORKS_OFFLINE + ORCID_ANCHOR_OFFLINE]
+        support.SCRIPTS_DIR / VENUE_YEAR_CORE,
+    ] + [support.SCRIPTS_DIR / name for name in RAW_EVIDENCE_TOOLS + ORCID_WORKS_OFFLINE + ORCID_ANCHOR_OFFLINE + VENUE_YEAR_OFFLINE]
 
 
 class NetworkInspection(unittest.TestCase):
@@ -158,8 +165,9 @@ class NetworkInspection(unittest.TestCase):
             sorted(
                 (DOWNLOADER_CORE, SAMPLER, SAMPLER_V2, TRANSPORT_MODULE, API_PILOT_CORE, API_PILOT_TRANSPORT, API_PILOT_EXPORT,
                  ORCID_CSV_CORE, ORCID_CSV_TRANSPORT, ORCID_INVENTORY, CROSSREF_COHORT_CORE, CROSSREF_COHORT_TRANSPORT,
-                 ORCID_WORKS_CORE, ORCID_WORKS_TRANSPORT, ORCID_ANCHOR_CORE)
+                 ORCID_WORKS_CORE, ORCID_WORKS_TRANSPORT, ORCID_ANCHOR_CORE, VENUE_YEAR_CORE, VENUE_YEAR_TRANSPORT)
                 + DRY_RUN_SCRIPTS
+                + VENUE_YEAR_OFFLINE
                 + RAW_EVIDENCE_TOOLS
                 + ORCID_WORKS_OFFLINE
                 + ORCID_ANCHOR_OFFLINE

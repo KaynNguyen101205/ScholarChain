@@ -1,0 +1,33 @@
+WORK ORDER 5A-DSE-2: U4 option A2 — local preparation phase only (human order 90)
+
+Owner: dataset-engineer. Territory: datasets/** (including datasets/scripts/** and the git-ignored datasets/cache/**).
+Baseline main 62fb992f99f510092292014d5237bf2a62145321. No Scala; no build-variant change.
+
+AUTHORIZED (human order 90, U4, preparation phase; your proposal record 80 §§1-3, A2):
+1 Offline, no network: under datasets/** prepare the sampling policy openalex-venue-year-v1; the DRAFT acquisition order
+  openalex-venue-year-<date> (NOT issued); the api_capture_batches kind openalex-venue-year with validator rules and
+  SYNTHETIC tests; a capture script with its own transport (host api.openalex.org, paths /sources and /works, GET only,
+  keyless, no contact address, no redirects) and a finalizer; schema notes and the scoped LICENSES.md retention paragraph
+  as your proposal lists; the private derived-artifact registration rule.
+2 Offline: write the private REAL_RESERIALIZED export of the 100-record bundle dblp-prefix-sample-v2 (sha256
+  1acdb2718739299e7a2ae00395564e751c568cac6a76b2f442f572b871e02ac8) into
+  datasets/cache/derived/dblp/2026-10-03-policy-v2/ (git-ignored, never tracked).
+3 Network, bounded: ONE documentation read of at most 15 GETs, to OpenAlex DOCUMENTATION hosts only (not
+  api.openalex.org), to settle OA-D1..OA-D7. Log every request (URL, time, status, bytes, body sha256) to the ignored
+  cache; follow no redirect to an off-documentation host; stop at 15.
+NOT AUTHORIZED: any request to api.openalex.org (Stage R or Stage F), any work-record acquisition, downstream Hadoop
+execution, AWS, API keys, retries beyond the documented single attempt, cap increases, a second batch, or issuing the
+order.
+
+SOURCE-PIN CANDIDATES: derive them ONLY from data already held locally (e.g. the venue externalIds S-ids in the tracked
+OpenAlex pilot sample and the 5A v2 J02 run under modules/hadoop/target/5a/he1/source-v2, read-only), label each as a
+candidate requiring Stage R confirmation, and state what Stage R must still resolve (e.g. Design Automation Workshop
+years).
+
+KEEP: packet 01 and any future packet 02 held out; Crossref, ORCID and the pool-01 exclusions as in record 80.
+
+DELIVER: files created (paths, sha256); validator output before/after (structural PASS expected, OpenAlex still
+BLOCKED, the new BATCH EXECUTABILITY section NOT_EXECUTABLE while DRAFT); synthetic test results with commands; the
+documentation-read log and the resolution of each OA-D1..OA-D7 with citations; verified API semantics; revised bounds;
+the final executable order text for the human; risks. Report contract per docs/agents.md. Do not touch tracked files
+outside datasets/**.

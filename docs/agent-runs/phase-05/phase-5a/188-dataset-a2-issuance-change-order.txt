@@ -1,0 +1,29 @@
+WORK ORDER 5A-DSE-8: fix the Stage-R-only text and prepare the exact, tested issuance change (record 187)
+
+Owner: dataset-engineer. Territory: datasets/**. Baseline main 62fb992. NO network, AWS, key or acquisition. The order
+stays DRAFT and is NOT issued; nothing in the tracked tree is set to ISSUED. No change to capture, transport, finalizer,
+validator, policy or tests. PATHS: tracked edits only to the order yaml, manifest, documentation-read record and
+LICENSES.md as below; scratch work only under the git-ignored datasets/target/5a-dse8/; no scratchpad; never reroute a
+denied tool through Bash.
+
+1 Findings 1-5 of record 187: item (1) lists the manifest `note` set to the validator's fixed ISSUED note; allow the
+  issuance change to update LICENSES.md :65, :67-68 on the same no-new-authority terms; state that the DRAFT order and
+  pre-issuance manifest pins are checked before the issuance change and that at execution the issued files must equal
+  the reviewed issuance change (by sha256); fix manifest :1530 (403 → history plus the 2026-11-09 observation); word
+  item (9) "besides the item (7) report".
+2 Prepare the issuance change as files, not prose: under datasets/target/5a-dse8/issuance/ write the exact ISSUED order
+  yaml, the exact ISSUED manifest, and the exact LICENSES.md as they would be after issuance, differing from the tracked
+  DRAFT files only as item (1) allows, with exactly two placeholders: the human issuance record's path under
+  docs/agent-runs/ and its sha256 (state the placeholder token). Produce a unified diff of each against the tracked file.
+3 Prove it: in a git-ignored copy under datasets/target/5a-dse8/proof/ (a copy of datasets/ and a stand-in issuance
+  record under a copied docs/agent-runs/ path, with the placeholders filled), run the validator and confirm structural
+  PASS and the batch line with stage_r executable (NO_VALIDATOR_BLOCKER) and stage_f NOT_EXECUTABLE only for
+  PIN_NOT_CONFIRMED; then run the capture's gate only (no network: the in-process gate check, transport builder replaced
+  by a failure, as test_main_refuses_the_draft_order_before_building_a_transport does) and confirm it would proceed to
+  build the transport for Stage R and refuses Stage F. Do not run --execute against the network. Report exact outputs.
+4 Re-pin and return the final Stage-R-only text pinning: the DRAFT files' hashes (checked before issuance) and the
+  prepared ISSUED files' hashes with the placeholders filled by the human's record (state how the orchestrator computes
+  them at issuance).
+GATE: module tests and the full datasets suite (exact counts; foreground with a 600000 ms timeout, then wait for and read
+the output), validator on the tracked tree (exit and batch line, still NOT_EXECUTABLE), datasets/cache/openalex absent.
+Report per docs/agents.md with every changed file's sha256.

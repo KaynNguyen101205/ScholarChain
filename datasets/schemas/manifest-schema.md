@@ -548,3 +548,55 @@ Authority: work order 4K-POST-DSE-8, human order `docs/agent-runs/phase-04/phase
 | `redistribution_review` | `DECIDED`, with evidence citing the human DEC-3 order and the post-run order | `MISSING_EVIDENCE` |
 
 The DOI rule (only the 29 anchor DOIs appear verbatim; every other DOI is under the reserved prefix) needs the anchor list, which is recomputed from the five pinned inputs, so the dataset tests check it on the tracked fixture together with the `orcid-work-claim-v1` conformance of every kept work summary, not the validator. The registered entry is `orcid-anchor-projection-2026-11-06-b1-record-01` (record 01: one kept group, one kept work summary, three non-anchor groups as a count). Records 02 to 12 have no projection and stay unresolved: record 02 stopped the batch on the per-body cap, and records 03 to 12 were skipped after the stop.
+
+## OpenAlex venue-year batches (U4 option A2, `batch_kind: openalex-venue-year`), DRAFT
+
+Work order 94 under human order `docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt` (preparation
+phase only). One entry, `openalex-venue-year-2026-11-08-b1`, checked by `check_venue_year_batch` with its own coded values
+(`OVY_*`); no other kind's rules apply to it. Every rule is structural and grants nothing.
+
+- Exact key set; `id`, `order_id`, `mode: LIVE_API`, `source: openalex` and the five false distinctness flags as for other kinds.
+- `order`, `policy`, `work_order` (record 94), `authorization_evidence` (record 90) and `proposal_record` (record 80) by path
+  and sha256, each verified; the three records are coded.
+- `input` names exactly one `private_derived_artifacts` entry (same id and sha256, evidence class REAL_RESERIALIZED) and the
+  30-stratum list digest. The policy's strata recompute to that digest (lines `conf/dac|<year>` + LF).
+- `request` and `bounds` equal the coded values exactly, with number types: keyless GET to `api.openalex.org` `/sources` and
+  `/works`, no contact address, no credentials, no redirect, `corpus: core`, the 15 pilot select fields; Stage R at most 6
+  GETs and 8 MiB; Stage F at most 90 list GETs, 10 single GETs, 9,000 records and 56 MiB; 4 MiB per body; 1.0 s spacing;
+  timeouts 15, 30 and 60 s; no retry; concurrency 1; at most 112 credits. The policy's bounds and select must agree, and so
+  must its coded seed (`selection.seed` 20261108, which the `stage_f_sample` template takes as `{seed}` and never hard-codes)
+  and credit plan (Stage R 10, 10, 1, 1; Stage F `stage_f_credits` list 1, sample 1, single 0; `usd_per_credit` 0.0001), so
+  22 + 90 + 0 = 112.
+- `source_pin`: `PIN_NOT_CONFIRMED` with `candidates` (OpenAlex source IDs), or `CONFIRMED` with `pinned_source_ids` and the
+  human's `confirmation` record under `docs/agent-runs/` by path and sha256.
+- `open_documentation_items`: the read record under `datasets/schemas/` by path and sha256, `items` OA-D1 to OA-D7,
+  `item_states` (OPEN, DOCUMENTED, PARTIALLY_DOCUMENTED, NOT_READ_OFF_DOCUMENTATION_HOST, HUMAN_RULING), and `items_state`
+  (OPEN; DOCUMENTED only when every item is; HUMAN_RULING only with the human's ruling record as `resolution`).
+- `retention`: `until` (`NOT_SET_BY_HUMAN` or a date) and the fixed `deletion` text.
+- `batch_state` is DRAFT or ISSUED. ISSUED needs `issuance.human_order`, ruled items and a retention date. The EXECUTED form is
+  defined by a later reviewed change. Fixed `statements` and per-state `note`.
+- The order file's executable fields equal the coded values and its state fields equal the entry's (order status, pin state
+  and candidates, item states, retention date, issuance). Its `executor` is `human` or `orchestrator` once ISSUED; a DRAFT
+  order may still hold the fixed text `NOT_CHOSEN: the human chooses human or orchestrator at issuance`.
+- Git surface: no name-keyed field, no ORCID-shaped string, and a 64-hex value only in a `sha256` field.
+
+Executability (`OPENALEX VENUE-YEAR BATCH EXECUTABILITY`, printed only when such an entry exists; it changes neither source
+readiness nor the exit code): blockers STRUCTURAL, NOT_ISSUED, RETENTION_NOT_SET, OPEN_DOCUMENTATION_ITEMS and
+PIN_NOT_CONFIRMED. Stage R is NOT_EXECUTABLE while any blocker except PIN_NOT_CONFIRMED exists, and once the pin is CONFIRMED
+(the confirmation names the completed Stage R report, so Stage R is consumed); Stage F while any exists.
+NO_VALIDATOR_BLOCKER is never authorization. The capture refuses before any network use unless the entry is ISSUED and its
+stage has no blocker.
+
+## Private derived artifacts (U4 option A2, top-level `private_derived_artifacts`)
+
+Optional list. Each record registers ONE file derived locally into the git-ignored cache so that a batch or job can bind it by
+id and sha256. Checked by `check_private_derived_artifacts`:
+
+- Exact key set: `id`, `artifact_kind` (PRIVATE_DERIVED_EXPORT), `source` (one of the four), `evidence_class`
+  (REAL_RESERIALIZED), `path`, `sha256`, `bytes`, `records`, `meta` and `derived_from` (each path and sha256; `derived_from`
+  also the tracked `policy`), `producer` (the tracked script), `authority` (`human_order` and `work_order`), the false flags
+  `tracked`, `registered_sample`, `representative` and `counts_as_real_linkage`, and `statements`.
+- `path`, `meta.path` and `derived_from.path` are canonical paths under `datasets/cache/derived/` (git-ignored), never a
+  sample path; their sha256 values are checked for form only, because the validator never reads the cache. The producer
+  script, the policy and the authority records are tracked files and are verified by sha256.
+- Ids are unique. A private derived artifact is never a real sample, never counted in sample limits, and never tracked.

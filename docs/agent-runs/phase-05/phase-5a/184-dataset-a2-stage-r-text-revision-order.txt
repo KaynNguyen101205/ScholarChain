@@ -1,0 +1,19 @@
+WORK ORDER 5A-DSE-7: revise the Stage-R-only issuance text and two stale notes (record 183)
+
+Owner: dataset-engineer. Territory: datasets/**. Baseline main 62fb992. Order stays DRAFT; no network, no AWS, no key,
+no acquisition. No code change. PATHS: write only under datasets/** (no cache, no scratchpad); the orchestrator holds
+the pre-revision snapshot and produces the diff. Never reroute a denied tool through Bash.
+
+1 Finding 1 (blocking): item (4) runs `python3 -I -B datasets/scripts/capture_openalex_venue_year.py --stage-r --execute`.
+2 Findings 2-6: make the text self-contained (item (6) written out in full, not by reference; every pin in item (1) with
+  its file path); allow the issuance change to update the DRAFT/OA-open comments (yaml :3, :15; manifest :918-921) and
+  name them; add "provided the outer count is the source's full count" to the cut-year-level claim (text, yaml :48,
+  documentation-read record :95, :105); rephrase the anonymous-browsing budget risk as a possibility unless you can cite
+  a documented source; say item (7)'s tracked report gives candidates by source ID and matched pattern only (no
+  display names in Git), and say whether the finalizer runs under this order.
+3 Finding 7: correct LICENSES.md:62 and dataset-manifest.yaml:1577 to record that /privacy returned 200 with a
+  script-rendered page and no policy text on 2026-11-09 UTC (work order 172), keeping the earlier 403 as history.
+Re-pin whatever you change (yaml, record, manifest) and give the final hashes the issuance text pins.
+GATE: module tests and the full datasets suite (exact counts; foreground with a 600000 ms timeout, then wait for and
+read the output), validator exit and batch line, datasets/cache/openalex absent. Return the complete final Stage-R-only
+text and the report per docs/agents.md.

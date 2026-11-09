@@ -1,0 +1,136 @@
+{
+  "policy_version": "openalex-venue-year-v1",
+  "schema": "openalex-venue-year-policy-v1",
+  "option": "U4 option A2: DAC only, with the 100-record DBLP side",
+  "purpose": "Select OpenAlex works by (venue, year) strata co-stratified with the DAC records of the private 100-record DBLP export, to supply ER gold-pool candidates without selecting on DOIs, titles, author names, features or labels. Only the DBLP venue key prefix and year are read from DBLP.",
+  "authority": {
+    "human_order": {"path": "docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt", "sha256": "198d3ab0eb5d91c62e24df9d665c8e230be4288d862f67e9b04819130d7de9bd"},
+    "work_order": {"path": "docs/agent-runs/phase-05/phase-5a/94-dataset-a2-preparation-order.txt", "sha256": "be6805fa4e7789dd011fe8f69c7619a8ff67a9db8b17e716e46fc9a9c232b706"},
+    "proposal_record": {"path": "docs/agent-runs/phase-05/phase-5a/80-dataset-u4-expansion-proposal.md", "sha256": "ad7d327af7ac79c7ff7e921aace4b939bc78199525d598ee30f61bd635ebad2b"},
+    "review_record": {"path": "docs/agent-runs/phase-05/phase-5a/110-code-reviewer-a2-package-report.md", "sha256": "7e7c2ea750b227eb80e41e7c45e3722c8991fdf12f003e63c78ccda9ebaa8e99"},
+    "repair_order": {"path": "docs/agent-runs/phase-05/phase-5a/111-dataset-a2-repair-order.txt", "sha256": "b37187b00a80141dc492c032041cd01a755688a1bdd08f884f70b0ae4512dc2b"},
+    "grants": "nothing: preparation only. Stage R, Stage F and every request need a separate human execution order."
+  },
+  "dblp_side": {
+    "private_artifact_id": "dblp-prefix-sample-v2-reserialized-100",
+    "path": "datasets/cache/derived/dblp/2026-10-03-policy-v2/dblp-prefix-sample-v2.reserialized-100.xml",
+    "sha256": "f0e835bbf6cda506856fb2f66f00aaa97eb8f903e16ff381d9fb719b4cdeb41d",
+    "evidence_class": "REAL_RESERIALIZED",
+    "venue_key_prefix": "conf/dac/",
+    "strata_rule": "every distinct <year> of a record whose key starts with conf/dac/, as an integer, sorted ascending",
+    "stratum_line": "conf/dac|<year> followed by LF, one line per stratum, for the stratum-list SHA-256",
+    "strata": [1973, 1974, 1975, 1977, 1978, 1979, 1981, 1982, 1983, 1984, 1987, 1988, 1992, 1997, 1999, 2000, 2005, 2007, 2010, 2013, 2014, 2015, 2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025],
+    "stratum_count": 30,
+    "stratum_list_sha256": "d777ed72d819c443c18f0789c8b55efc1fc5fef0f7470c09e91a7c1b7a662374",
+    "reads": ["record key prefix", "year"],
+    "never_reads": ["DOI", "ee", "title", "author name", "orcid attribute", "blocking key", "candidate feature", "label"],
+    "igarss": "IGARSS records stay subjects without OpenAlex strata (A2+ is not part of this policy)."
+  },
+  "venue_mapping": {
+    "rule": "Stage R resolves DAC to OpenAlex source IDs: sources whose display_name, or any alternate title the response carries, contains 'design automation conference' or 'design automation workshop' (case-insensitive), excluding any whose name matches an excluded pattern. The prior candidates below are merged in, and Stage R stops (TOO_MANY_SOURCES) if more than max_matched_sources sources result after the merge. The pinned set is the human's written confirmation, never this rule alone.",
+    "search_completeness": "R1 and R2 ask for per_page 50. Each search's meta.count is recorded in the Stage R report; a search whose meta.count exceeds the results it returned is flagged incomplete (source_search_complete false), because name-rule matches beyond the first 50 are unseen. Stage F then refuses unless the human's pin confirmation sets source_search_incomplete_acknowledged true.",
+    "name_patterns": ["design automation conference", "design automation workshop"],
+    "excluded_patterns": ["asp-dac", "asia and south pacific", "design, automation and test in europe", "design, automation & test in europe", "(date)"],
+    "max_matched_sources": 20,
+    "confirmation": "The human confirms the pinned source IDs and the Stage F plan digest in writing before Stage F. Stage F refuses without that confirmation.",
+    "source_pin_candidates": [
+      {
+        "source_id": "S4210231368",
+        "display_name_observed": "ACM/IEEE Design Automation Conference (DAC)",
+        "type_observed": "conference",
+        "state": "CANDIDATE_REQUIRES_STAGE_R_CONFIRMATION",
+        "derived_from": [
+          {"path": "datasets/samples/api-pilot/openalex/openalex-works.minimized.jsonl", "sha256": "e42f707710333f3a2ebdeca930b29b93f89952ac59dc153c4d7a21dec3b2df1f", "observation": "primary_location.source of the two DAC pilot works (publication years 2005 and 2022)"},
+          {"path": "modules/hadoop/target/5a/he1/source-v2/runs/snapshot=api-pilot-2026-11-02/run=run-5a000000000000000000000000000b02/SourceNormalizeJob/output/venues/part-r-00001", "sha256": "a279071a7cf4c86eb8cc721091fbafaad59e18aa98e71939cd6a99b59af66b31", "observation": "venue-v1 externalIds openalex S4210231368 of the 5A v2 J02 run (read-only, untracked build output)"}
+        ]
+      }
+    ],
+    "stage_r_must_resolve": [
+      "Whether DAC years 1973 and 1974 (the Design Automation Workshop era) and the other pre-1990 strata sit under S4210231368, under a separate OpenAlex source, or under no source.",
+      "Whether other conference-type sources match the name rule (duplicates, per-year proceedings sources, workshop sources), and that ASP-DAC and DATE are excluded.",
+      "The per-source, per-year work counts of the 30 strata in the core corpus, and, for information only, in the all corpus.",
+      "Which strata, if any, exceed the per-stratum cap and therefore need the seeded sample."
+    ]
+  },
+  "selection": {
+    "per_stratum_cap": 300,
+    "rule": "Per stratum (pinned sources OR-ed, publication_year = the stratum year, corpus core): if the Stage R count is at most 300, every work, by page paging with per_page 100; otherwise sample=300 with the seed below (the sample URL is built from selection.seed), paged with per_page 100. The page count per stratum is ceil(min(count, 300) / 100), fixed in the Stage F plan that the human confirms. There is no one-page sample mode.",
+    "seed": 20261108,
+    "per_page": 100,
+    "corpus": "core",
+    "select": ["id", "doi", "title", "display_name", "type", "publication_year", "publication_date", "ids", "authorships", "primary_location", "primary_topic", "topics", "biblio", "created_date", "updated_date"],
+    "forbidden_fields": ["abstract_inverted_index"],
+    "truncated_byline_rule": "A list record holding exactly 100 authorships may be truncated (list results show the first 100). It is refetched once by a single GET /works/{id} with the same select, which shows every authorship up to 5,000. At most max_single_get_attempts such refetches; one more stops the batch.",
+    "page_set_rule": "Within a stratum every page must hold distinct work IDs, and the union must hold min(count at page 1, 300) works; otherwise the batch stops (PAGE_SET_INCONSISTENT). Paging over a seeded sample is not documented; this check is the guard.",
+    "plan_drift_rule": "On every Stage F page the batch stops (PLAN_DRIFT) when the stratum needs more pages than confirmed, when a stratum confirmed as all has meta.count above 300 (it crossed the cap after Stage R), or when a stratum confirmed as sample has meta.count below 300 (it fell under the cap)."
+  },
+  "requests": {
+    "host": "api.openalex.org",
+    "paths": ["/sources", "/works"],
+    "method": "GET",
+    "api_key": false,
+    "contact_address": false,
+    "credentials": false,
+    "follow_redirects": false,
+    "stage_r": [
+      {"name": "R1", "template": "https://api.openalex.org/sources?search=design%20automation%20conference&per_page=50", "kind": "search", "credits": 10},
+      {"name": "R2", "template": "https://api.openalex.org/sources?search=design%20automation%20workshop&per_page=50", "kind": "search", "credits": 10},
+      {"name": "R3", "template": "https://api.openalex.org/works?filter=primary_location.source.id:{sources},publication_year:{years}&group_by=primary_location.source.id,publication_year&per_page=100&corpus=core", "kind": "group_by on a list", "credits": 1},
+      {"name": "R4", "template": "https://api.openalex.org/works?filter=primary_location.source.id:{sources},publication_year:{years}&group_by=primary_location.source.id,publication_year&per_page=100&corpus=all", "kind": "group_by on a list, information only", "credits": 1}
+    ],
+    "stage_f_list": "https://api.openalex.org/works?filter=primary_location.source.id:{pinned},publication_year:{year}&select={select}&per_page=100&page={page}&corpus=core",
+    "stage_f_sample": "https://api.openalex.org/works?filter=primary_location.source.id:{pinned},publication_year:{year}&select={select}&sample=300&seed={seed}&per_page=100&page={page}&corpus=core",
+    "stage_f_single": "https://api.openalex.org/works/{work_id}?select={select}",
+    "stage_f_credits": {"list": 1, "sample": 1, "single": 0},
+    "stage_r_keeps_work_records": false
+  },
+  "credit_accounting": {
+    "usd_per_credit": 0.0001,
+    "plan": "Stage R plans 22 credits (R1 10, R2 10, R3 1, R4 1). Stage F plans 1 credit per list GET in either mode and 0 per single GET; its ceiling is 90 list GETs, so the batch plan is at most 22 + 90 = 112 = max_credits_total. The price of sample is not documented (OA-D2): it is planned at 1 credit, and a higher price stops the batch at the first sampled page (CREDITS_OVER_PLAN).",
+    "actual": "The credits of each answer are the X-RateLimit-Credits-Used header (an unsigned integer); without that header, meta.cost_usd of the JSON body divided by usd_per_credit, which must be a whole number. Both stages sum them; Stage F starts from the credit total recorded in the confirmed Stage R report.",
+    "stops": "On an HTTP 200: CREDIT_HEADER_MISSING or CREDIT_HEADER_UNPARSABLE when neither source gives the credits or X-RateLimit-Remaining is absent or not an unsigned integer; CREDITS_OVER_PLAN when a request cost more than planned for it; CREDIT_CAP when the credits spent by both stages plus the credits still planned (Stage R includes the Stage F ceiling) exceed max_credits_total, checked before and after every request; CREDIT_HEADROOM when X-RateLimit-Remaining is below the credits the rest of the stage still plans. A plan above max_credits_total is refused before the stage starts.",
+    "limit": "A price is known only after the answer, so the request that exceeds its plan is spent before the stop: the worst case is max_credits_total plus that one request's excess. OpenAlex refuses free any request over the remaining daily budget."
+  },
+  "bounds": {
+    "stage_r_max_get_attempts": 6,
+    "stage_r_planned_get_attempts": 4,
+    "stage_r_max_cumulative_body_bytes": 8388608,
+    "stage_f_max_list_get_attempts": 90,
+    "stage_f_max_single_get_attempts": 10,
+    "max_records": 9000,
+    "max_body_bytes_per_request": 4194304,
+    "stage_f_max_cumulative_body_bytes": 58720256,
+    "min_seconds_between_request_starts": 1.0,
+    "connect_timeout_seconds": 15.0,
+    "read_timeout_seconds": 30.0,
+    "request_deadline_seconds": 60.0,
+    "retries": 0,
+    "concurrency": 1,
+    "max_credits_total": 112,
+    "credit_basis": "help.openalex.org Example costs: list or filter 1 credit ($0.0001), search 10 credits ($0.001), group_by on a list 1 credit, single entity free; keyless daily budget $0.10",
+    "unit": "application-level HTTP body bytes returned by read(n) calls, the allowance computed before every read; not TCP or TLS traffic"
+  },
+  "stops": ["any 3xx (REDIRECT_STOP)", "any 4xx including 401, 403 and 429, and any 5xx (HTTP_STATUS_STOP)", "an HTTP 200 whose Content-Type is not application/json (WRONG_MEDIA_TYPE)", "a DNS, TCP connect or TLS handshake failure, before any request byte is sent (CONNECT_FAILED); a URL outside the transport shapes, refused before any connection (TRANSPORT_REFUSED); once the request started to be sent, a socket error other than a timeout (a reset or a broken pipe) or an HTTP protocol error while sending it, awaiting or reading the status line and headers, or reading the body (PROTOCOL_ERROR)", "timeout: connect, send, response headers, a read, or the 60 s request deadline over connect, headers and body (TIMEOUT); DNS resolution is bounded only by the platform resolver", "body over the per-request cap (BODY_OVER_CAP)", "cumulative cap and its precheck (CUMULATIVE_CAP, CUMULATIVE_CAP_PRECHECK)", "GET cap (GET_CAP)", "malformed JSON, a non-object top level, an envelope without meta.count and results (group_by for Stage R), a wrongly typed field, or a Stage R source group whose count differs from the sum of its year counts (MALFORMED_JSON, NON_OBJECT_TOP_LEVEL, INVALID_ENVELOPE)", "a forbidden field or a field outside select (FORBIDDEN_FIELD)", "a record outside its stratum, year or pinned source (RECORD_OUTSIDE_STRATUM)", "PAGE_SET_INCONSISTENT", "PLAN_DRIFT (plan_drift_rule)", "more than 20 sources after the merge (TOO_MANY_SOURCES)", "single-GET cap (SINGLE_GET_CAP)", "record cap (RECORD_CAP)", "a refetch with another work ID (ID_MISMATCH)", "the credit stops of credit_accounting (CREDIT_HEADER_MISSING, CREDIT_HEADER_UNPARSABLE, CREDITS_OVER_PLAN, CREDIT_CAP, CREDIT_HEADROOM)", "any other error after the stage started (INTERNAL_ERROR: logged as the outcome of the request it occurred in, otherwise recorded in the stage summary)", "a plan check that refuses after the stage started: a Stage F plan above the list-GET or record bound, or an invalid seed (PLAN_REFUSED, recorded in the stage summary); unreachable under this policy, whose 30 strata of at most 3 pages are 90 list GETs and at most 9,000 records and whose seed the validator binds", "whether the stopping request was sent: TRANSPORT_REFUSED, CONNECT_FAILED, a TIMEOUT during connect, GET_CAP, CUMULATIVE_CAP_PRECHECK and a CREDIT_CAP before a request send no byte of it; PROTOCOL_ERROR, a TIMEOUT after connect and an INTERNAL_ERROR inside a request may follow a request that reached OpenAlex and was billed; every other stop logged for a request follows a received answer; TOO_MANY_SOURCES, PAGE_SET_INCONSISTENT, RECORD_CAP, SINGLE_GET_CAP and PLAN_REFUSED are checked between requests and send nothing. Credits are counted only from an answer that stated them before the stop, so a billed request that stopped with PROTOCOL_ERROR or TIMEOUT, or with INTERNAL_ERROR before its credits were read, is not counted"],
+  "exclusions": {
+    "rule": "Downstream, any new pair equal to a pool-01 work pair (DBLP key, OpenAlex work ID) and any MENTION inside those work pairs is excluded from the new pool; Blind packet 01 and any packet 02 stay held out (record 80 section 1; human order 90). The capture itself fetches every stratum work and never reads labels.",
+    "pool_01_work_pairs": [
+      {"dblp_key": "hmac-sha256:184f36e4dd14855dc15af1e157f4d243380dc1bb5d1c9bd0234a3674d6e364ac", "openalex_work_id": "hmac-sha256:69b006773568f96663c31df79ce252041b6e7ece52048a0b268640526aa238d8"},
+      {"dblp_key": "hmac-sha256:978a9cb472e2c5b6467a5381433576c714d90a73f8da90b5d3bd3053940b3bf6", "openalex_work_id": "hmac-sha256:d41ff9a5f8e83bb99b635f1fbfb6939fc2e35cc9a0edae00c625012680727104"},
+      {"dblp_key": "hmac-sha256:4b544d23d5107ffc654a25ac2f23ba5cc87eb9dfa583a426209841b1343c1433", "openalex_work_id": "hmac-sha256:990f802c847798cf145f8ee73d3121757e9a63f22441dc50f90fde550ba34a05"},
+      {"dblp_key": "hmac-sha256:6562d6db29da502d74a6a73260ab72c11a2e6d9833672ab53d3557e77726ed27", "openalex_work_id": "hmac-sha256:cd091ee81e1c57430a7b10f6000b6f0b1ff6b5d622f942ba0a99b12bee42940b"},
+      {"dblp_key": "hmac-sha256:f6ac113d9ddc4db114990541700f15f7fb0b3334e0da5bfd0783d0ef4875b535", "openalex_work_id": "hmac-sha256:4c934d3c7b0ffce63d36b9686522e72fd52c5c5ed0a9624b8969ba34ea8a0a96"}
+    ],
+    "pairs_derived_from": "DOI equality between datasets/samples/dblp-real/dblp-real-sample.xml and datasets/samples/api-pilot/openalex/openalex-works.minimized.jsonl (the 5 work pairs of pool 01)",
+    "not_used": ["Crossref", "ORCID listings", "ORCID values on cards"]
+  },
+  "provenance_fields": ["workId", "captureBatchId", "stage", "seq", "endpointTemplate", "requestParams", "retrievedAt", "httpStatus", "rawBodySha256", "rawBodyByteLength", "metaCount", "pagePosition", "stratumKey", "updated_date", "creditsUsedHeader", "scriptSha256", "transportSha256", "normalizerVersion", "bylineRefetch"],
+  "provenance_sidecar": "The finalizer writes <batch id>.provenance.jsonl beside <batch id>.minimized.jsonl, one line per minimized record in the same order, with exactly provenance_fields: the list page that carried the record (seq, endpoint template, request parameters, retrieval time, HTTP status, raw body hash and length, meta.count, page and position, credits header), the stratum key conf/dac|<year>, the record's updated_date, the capture script and transport hashes from the stage marker and the normalizer version; bylineRefetch is null or the same request fields of the single-entity refetch that replaced a byline of 100 authorships.",
+  "publication_rule": "The finalizer publishes minimized records and their provenance only for a Stage F that completed: no stage stop, no stopping request in the log, and every list record with 100 or more authorships replaced by its refetch. Otherwise it writes only the batch record, with publication REFUSED and the reason.",
+  "retention": "Raw bodies and minimized records stay only in the git-ignored cache until the date the human sets in the issued order (SP-PERSONAL-DATA-POSITION extension for this batch only). Deletion is a separate human-approved step.",
+  "git_surface": "Git receives only OpenAlex IDs, hashes, counts, stratum keys and membership digests. No name, affiliation, ORCID value, title or raw body enters Git.",
+  "statements": [
+    "A venue-year selection, not a representative sample of DAC or of OpenAlex: the DBLP side is a bounded source-order prefix.",
+    "Not a coverage, match-rate or linkage-yield measurement.",
+    "This policy grants nothing: only a human execution order authorizes Stage R or Stage F."
+  ]
+}

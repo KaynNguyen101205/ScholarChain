@@ -1,0 +1,14 @@
+WORK ORDER 5A-CR-19: narrow read-only re-review of the U4 A2 third repair (record 153)
+
+Owner: code-reviewer. Write nothing. Baseline main 62fb992f99f510092292014d5237bf2a62145321. Build variants: none (Python
+and YAML/JSON under datasets/** only).
+Diff: docs/agent-runs/phase-05/phase-5a/153-dataset-a2-repair-3.diff (sha256 42336b06…74ae; 7 files), against your
+previous review, record 143. Report and verbatim corrected order text: record 153.
+
+Confirm, limited to the diff: record 143 finding 1 closed by the transport `sending` flag (CONNECT_FAILED only before
+any request byte; PROTOCOL_ERROR after; TIMEOUT unchanged), with tests that exercise the real http.client paths and open
+no socket; NITs 2-5 closed. Check that the transport change cannot open a network path, retry, or mislabel a timeout,
+and that gate/main/build_real_transport are unchanged. Check the new "whether the stopping request was sent" statements
+and the credit-accounting sentence in item (6) against the code, stop by stop. Check the whole record 153 order text
+item by item against the code. Block only on wrong, unsafe, untested-and-load-bearing, or order/code mismatch. Return
+APPROVE or REQUEST_CHANGES with numbered verified findings citing file:line.

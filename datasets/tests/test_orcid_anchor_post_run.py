@@ -95,6 +95,16 @@ def _leaves(node, path=()):
         yield path, node
 
 
+
+# U4 option A2: the manifest now also holds an openalex-venue-year entry whose order the validator reads through _repo_yaml. A
+# patched reader substitutes the ORCID anchor order only, at its own path, and leaves every other path to the real reader.
+_REAL_REPO_YAML = vm._repo_yaml
+
+
+def _orcid_order_reader(order):
+    return lambda path: order if path == vm.OA_ORDER_PATH else _REAL_REPO_YAML(path)
+
+
 class Guarded(unittest.TestCase):
     def setUp(self):
         self._guard = fx.start_network_guard()
@@ -209,9 +219,9 @@ class ExecutedRecord(Guarded):
     def test_the_binding_keeps_the_order_issued_and_dec3_in_step(self):
         order = vm.load_yaml_strict((support.REPO_ROOT / vm.OA_ORDER_PATH).read_text(encoding="utf-8"))
         executed_order = dict(copy.deepcopy(order), order_status="EXECUTED")
-        with mock.patch.object(vm, "_repo_yaml", lambda path: executed_order):
+        with mock.patch.object(vm, "_repo_yaml", _orcid_order_reader(executed_order)):
             self.assertIn("ORCID_ANCHOR_ORDER_BINDING", _codes(support.real_manifest()))
-        with mock.patch.object(vm, "_repo_yaml", lambda path: copy.deepcopy(order)):
+        with mock.patch.object(vm, "_repo_yaml", _orcid_order_reader(copy.deepcopy(order))):
             self.assertEqual([], _codes(support.real_manifest()))
         doc = support.real_manifest()
         doc["human_decisions"]["DEC-3-ORCID-SAMPLE-ROUTE"]["scoped_choice"]["k3_decision"]["new_batch"]["batch_state"] = "ISSUED"

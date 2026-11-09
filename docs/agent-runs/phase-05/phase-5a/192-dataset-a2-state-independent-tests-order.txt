@@ -1,0 +1,22 @@
+WORK ORDER 5A-DSE-9: make the A2 tests hold across issuance, fix manifest :1530, re-prove (record 191)
+
+Owner: dataset-engineer. Territory: datasets/**. Baseline main 62fb992. NO network, AWS, key or acquisition. The tracked
+order stays DRAFT; nothing tracked is set to ISSUED. No change to capture, transport, finalizer, validator or policy.
+PATHS: tracked edits to datasets/tests/** and, for :1530, datasets/dataset-manifest.yaml; scratch only under the
+git-ignored datasets/target/5a-dse9/ (reuse 5a-dse8/ artifacts read-only); no scratchpad; never reroute a denied tool
+through Bash. Do not read datasets/cache/**, the gold directory or any human return file.
+
+1 Make every test that reads the tracked batch state hold in BOTH the tracked DRAFT state and the prepared ISSUED state
+  (templates ed302832…, 08aa45c4…, a4c9dbac… filled with a stand-in record), so the issuance change touches no test file:
+  move DRAFT-only behaviour checks onto fixtures (copies) instead of the tracked files, and make tracked-state tests
+  accept exactly DRAFT or ISSUED-consistent-with-the-reviewed-templates (not anything else). Keep every existing safety
+  assertion's strength (each removed tracked-state assertion must reappear as a fixture assertion); list each test
+  changed, before -> after, and why. Do the same for the 4G and R2 byte-equal baseline tests so they tolerate exactly
+  the venue-year section's state lines and the :1530 line, nothing else.
+2 Fix manifest :1530 (403 as history plus the 2026-11-09 UTC 200/empty-shell observation) and update the baselines.
+3 Re-prove: full suite on the tracked tree (exact counts); per-module comparison on a proof copy in DRAFT and in filled
+  ISSUED state showing the changed modules pass in both; validator and gate proof as in record 191 (no --execute against
+  the network). Regenerate the issuance templates if the manifest changed, and give their new hashes.
+4 Return the final Stage-R-only text (your record-191 structure), with every pin updated, plus the exact fill procedure.
+GATE: as above; report per docs/agents.md with every changed file's sha256 and mutation evidence that each moved
+assertion still bites.
