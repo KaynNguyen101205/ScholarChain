@@ -1,0 +1,11 @@
+# Record 213: dataset-engineer 5A-DSE-10 — Stage-R-only issuance applied (human order 198 §4; issuance record 206)
+
+Stored by the orchestrator. Order `208`. No network, no `--execute`, no AWS, key or acquisition. Stage R not run.
+
+**Orchestrator verification (observed):** tracked changes exactly the three files of record 206 item (1)(b): order `3ab7b94943622ca43968cbf1a2e1bd4de2b8ee5a3caca1eec4ea12743987143f` (**O**), manifest `2fe857595170f3ad30daffa4210665d60c323ed878f6cbf8761144b1b68216a2` (**M**), LICENSES.md `a4c9dbac…b829e2` (= template); P = record 206 unchanged at H `f9ce99039144c536016d6ef878571bd82e50829f1739dd5f388e09e9ce409942`. Issuance diff (`git diff -- datasets`) stored as `213-issuance-evidence/issuance.diff` (sha256 `6ae1d568…`, matches the owner's). Validator rerun: exit 3, `STRUCTURAL VALIDITY: PASS`, `openalex-venue-year-2026-11-08-b1: NOT_EXECUTABLE (1 blockers; batch_state=ISSUED; stage_r=NO_VALIDATOR_BLOCKER; stage_f=NOT_EXECUTABLE)` (blocker PIN_NOT_CONFIRMED, Stage F only). Owner outputs read: `classify() on tracked files: ISSUED | record: (…206…, f9ce9903…)`; full suite `Ran 1598 tests in 809.458s`, `OK`. `datasets/cache/openalex` absent. Gate outputs copied into `213-issuance-evidence/` (indexed in its `SHA256SUMS`).
+
+**Owner's account:** a2-issuance `SHA256SUMS` 16/16 OK; P = H before and after; DRAFT files and templates matched item (1)(a); `fill_issuance.py` (unmodified, `a995e29d…`) exit 0; no token left; filled-value counts order P=2 H=2, manifest P=2 H=2 O=1, old order hash left 0; an independent `sed` re-fill byte-equal; the applied changed lines equal the reviewed issuance diffs with placeholders filled; item states unchanged (OA-D2 PARTIALLY_DOCUMENTED, OA-D7 OPEN, ruled by P); module `Ran 96 … OK`; all 12 item (1)(c) execution pins OK; no test file changed.
+
+**Owner risks:** record 206 (P) is untracked and must stay unedited (classify() and the validator binding require it at that path with H); any change to the three files before Stage R breaks O/M pins; carried: LICENSES.md :71 stale, yaml :83/:107 tension with item (7) (handled by the text).
+
+NEXT: code-reviewer review of the applied issuance change (order `214`); then the orchestrator's own pin check and the single Stage R execution.

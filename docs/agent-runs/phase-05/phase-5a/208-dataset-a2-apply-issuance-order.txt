@@ -1,0 +1,20 @@
+WORK ORDER 5A-DSE-10: apply the reviewed Stage-R-only issuance change (human order 198 §4; issuance record 206)
+
+Owner: dataset-engineer. Territory: datasets/**. HEAD 4255f3b2b1d05eb6d2823fd5bb9f0089e48197f3; tracked tree clean.
+NO network, AWS, key or acquisition in this order: do NOT run Stage R (the orchestrator executes it after review).
+
+Inputs (orchestrator-verified before this order):
+- P = docs/agent-runs/phase-05/phase-5a/206-human-order-u4-a2-exec-r-issued.txt, H = f9ce99039144c536016d6ef878571bd82e50829f1739dd5f388e09e9ce409942
+- Item (1)(a) checks passed: order dda08b49…, manifest 3121f6f8…, LICENSES 5e4e86f6…; templates ed302832…, b0dd06b7…,
+  a4c9dbac… (a2-issuance/SHA256SUMS OK; build_issuance.py reproduced all three from the tracked DRAFT tree).
+
+Do exactly record 206 item (1)(b) and nothing else, with docs/agent-runs/phase-05/phase-5a/a2-issuance/fill_issuance.py
+(read-only use; do not modify it): re-verify P's sha256 equals H and the six (1)(a) hashes first; fill; write the three
+tracked files; confirm no token remains; report O and M.
+Then verify: validator exit 3, structural PASS, entry line exactly "NOT_EXECUTABLE (1 blockers; batch_state=ISSUED;
+stage_r=NO_VALIDATOR_BLOCKER; stage_f=NOT_EXECUTABLE)"; classify() reports ISSUED; module tests (96 OK) and the full
+datasets suite (1598 OK; foreground with a 600000 ms timeout, then wait for and read its output); no test file changed;
+every item (1)(c) execution pin equals its value; datasets/cache/openalex absent.
+PATHS: tracked writes only to the three files item (1)(b) names; gate outputs only under the git-ignored
+datasets/target/5a-dse10/; no scratchpad; never bypass a denied operation. Do not read datasets/cache/**, the gold
+directory or any human return file. Report per docs/agents.md with O, M, every hash and exact gate outputs.

@@ -1,0 +1,34 @@
+WORK ORDER 5A-DSE-11: transport/capture diagnostics and bounded local TLS tests (human order 223 §2)
+
+Owner: dataset-engineer. Territory: datasets/**. HEAD 4255f3b2…; the three b1 issuance files are modified (uncommitted).
+**No OpenAlex request and no other external network request is authorized.** Only loopback (127.0.0.1) connections to a
+local test server you start inside the test, with fixed timeouts. No AWS, key, contact address or acquisition.
+
+Preserve batch b1 (openalex-venue-year-2026-11-08-b1) as consumed: do not modify, reset, resume, move or overwrite
+datasets/cache/openalex/openalex-venue-year-2026-11-08-b1/** (do not write there at all); do not change the issued b1
+order (3ab7b949…), manifest (2fe85759…), LICENSES.md (a4c9dbac…), the sampling policy (1c010d5c…) or the
+documentation-read record (6597432b…) — they are pinned by the b1 entry and record 206. If a needed change would touch
+one of them, stop and report BLOCKED-ON.
+
+1 Diagnostics (capture + transport): for PROTOCOL_ERROR and TIMEOUT record a sanitized exception class name and failure
+  phase (connect / tls / send / headers / body) in the request log and stage report — class names and fixed phase tokens
+  only, never exception messages or response text. Record allowlisted body-framing headers (Content-Length,
+  Transfer-Encoding, Content-Encoding, Content-Type) when headers were received. Distinguish credits observed in response
+  headers (`credits_header_observed`) from credits accounted after a completed body read (`credits_used`), and report a
+  stage total for each, so an interrupted body cannot make billed credits disappear. Keep every existing field and its
+  meaning (add fields; do not redefine historical counters); keep the reader of old logs working.
+2 Local TLS tests (in datasets/tests/**; the NetworkInspection rules apply): a self-signed certificate generated at test
+  time into a temp dir (or a clearly test-only fixture), a loopback TLS server thread, and the ACTUAL capture/transport
+  path (pointed at the local server through an existing or new test-only seam that cannot be used by the real CLI):
+  complete Content-Length response; chunked response; interrupted/truncated body; connection reset after headers; TLS
+  failure (e.g. close_notify-less shutdown or an abrupt TLS error) after headers; body-read timeout. Fixed local limits,
+  deterministic assertions on outcome, class, phase, framing headers and both credit fields. State plainly that these
+  demonstrate handling of representative failures and do not reproduce the unknown OpenAlex cause.
+3 Diagnosis: say what the new diagnostics would have shown for b1's R1 failure class and what remains unknown.
+4 Proposal (text only, not applied): a separately issuable new batch with its own identity (e.g. ...-b2), its own
+  directory, bounds and credit plan, stating that b1 stays consumed; do not create its manifest entry or order file.
+PATHS: tracked edits only under datasets/scripts/**, datasets/tests/**, datasets/schemas/api-capture.md; scratch only
+under git-ignored datasets/target/5a-dse11/; no scratchpad; no process-kill commands; no recursive find over modules/;
+never bypass a denied operation. GATE: new tests, module 96+ and full datasets suite (exact counts; foreground 600000 ms,
+then wait and read output), validator (b1 line still ISSUED/consumed state as before), b1 cache directory byte-unchanged
+(hash its three files before and after). Report per docs/agents.md with every changed file's sha256.

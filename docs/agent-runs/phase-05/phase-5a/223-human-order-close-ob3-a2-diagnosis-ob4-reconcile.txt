@@ -1,0 +1,61 @@
+HUMAN ORDER (record 223), received 2026-11-09, stored verbatim by the orchestrator.
+
+# Human order — accept the local obligation-3 evidence and advance the two remaining lanes
+
+Read records 207, 215, 216, 218 and 222 and verify current state before editing. Preserve the consumed Stage R batch and its evidence.
+
+## 1. Obligation 3
+
+I accept record 207's committed-tree replay and close obligation 3 for its stated local scope. Record the evidence SHA, v1 byte comparison, v2 labels and counts, and the observed zero cross-source WV/RA blocks and zero added pairs. Keep the larger-sample limitations and the other closure obligations open.
+
+## 2. A2 transport — offline diagnosis and repair
+
+Authorize dataset-engineer to improve the transport/capture diagnostics and run bounded local TLS tests. This order authorizes no further OpenAlex request.
+
+Record a sanitized exception class and failure phase for PROTOCOL_ERROR and TIMEOUT. Preserve allowlisted body-framing headers such as Content-Length, Transfer-Encoding and Content-Encoding. Distinguish credits observed in response headers from credits accounted after a completed body read, so an interrupted body cannot make billed credits disappear from the report. Preserve historical evidence and counter meanings.
+
+Exercise the actual capture/transport path against a local TLS server with:
+- complete Content-Length and chunked responses;
+- an interrupted or truncated body;
+- a reset or TLS failure after headers;
+- a body-read timeout.
+
+Use fixed local limits and deterministic assertions. These tests demonstrate handling of representative failures; do not claim they reproduce the unknown OpenAlex cause without evidence.
+
+Have independent tests and code review cover the diagnostic changes. Preserve batch b1 as consumed. Return the diagnosis, exact verified changes, and a separately issuable proposal for a new batch with its own identity and bounds. Do not reset, resume or overwrite b1.
+
+## 3. Obligation 4 — reconcile the whole output contract before freezing
+
+Keep researcher-resolution-v1 DRAFT. Route a single reconciliation exercise through the orchestrator:
+- ER owns the semantic amendments.
+- Domain supplies a field-by-field implementability check.
+- Hadoop checks the completion/publication and filesystem requirements.
+- Spark checks typed IDs and reader compatibility.
+- Test-engineer independently checks expected records and failures.
+- Code-reviewer reviews the resulting combined delta.
+
+Resolve all findings in record 216, including F-1, F-2, F-8 and F-11, plus record 215 O1/O2 and the review-item ID contract.
+
+My selected semantic direction is:
+
+1. Pair decisions use the four existing match paths. Derived MENTION_RESEARCHER decisions use a per-kind null matchPath, with provenance citing the accepted decisions from which they were derived. Do not invent an original match path for a derived mapping.
+2. Pin per-kind structural validation. Malformed records fail decoding through X-7. Evaluate semantic refusals only after structural decoding. Update the refusal tables and examples consistently.
+3. Bind every published resolution artifact through resolution-run-completion-v1: researchers if emitted, membership, counts, authorships, derived decisions and review items. Pin relative paths, byte lengths, hashes, schemas, policy versions and upstream bindings. Reuse the repository's existing publication/completion approach where applicable.
+4. Pin authorship confidence to null and specify provenance. Validate every required field and the complete row set.
+5. Preserve frozen researcher-v1 behavior. If a proposed researcher row cannot be represented, refuse the resolution run with an explicitly defined reason. Do not silently alter a raw name or drop a row.
+6. Define the review-item ID inputs and byte encoding for both review kinds, then bind T-13 to that exact definition.
+7. Preserve md2/rqi1 compatibility in frozen parsers. Do not add a broad prefix rejection to the Spark reader that also rejects previously valid venue namespaces. Use the field's declared type and schema boundary.
+8. Specify lexical codec checks separately from Hadoop filesystem checks. The real gate must have bounded subprocess tests for actual FIFO inputs.
+9. Identify the scoring policy's remaining inputs, including pair inputDigest, as explicit dependencies. Keep derived-mapping digest rules distinct.
+
+Return one contract matrix showing each field's producer, type, null rule, byte representation, validation owner, completion binding and independent test. Resolve cross-owner questions in this exercise instead of deferring them to successive implementation rounds.
+
+Bounded local implementation and synthetic tests may proceed for settled contracts under DRAFT. The real-run/publication gate must continue refusing the DRAFT policy. Return the final policy hash, coherent contract results and observed tests for acceptance before any real resolution run.
+
+## 4. Commit package
+
+Prepare a new explicit allowlist covering the three reviewed issuance files together with immutable issuance record 206, the replay/outcome evidence, and the applicable process records. Screen private data and held-out membership exclusions. Keep the still-DRAFT obligation-4 package separate.
+
+Return hashes, proposed messages and exclusions for approval. Stop before staging, committing or pushing this new package.
+
+Keep gold progress at 24 reviewed real pairs, with a shortfall of 176. Continue both local lanes independently.
