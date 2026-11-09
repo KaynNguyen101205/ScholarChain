@@ -1,0 +1,13 @@
+--- a/docs/agents.md
++++ b/docs/agents.md
+@@ -47,6 +47,10 @@
+ - `docs/agent-runs/**` is human-owned evidence that the orchestrator may assemble. `code-reviewer` writes nothing; the orchestrator stores its report.
+ - `docker/**` belongs to `build-engineer` as packaging inputs.
+ - Blocking-key and candidate-feature code consumed by `hadoop` lives in `modules/core/**` and belongs to `domain-engineer`. Its policy specification belongs to `entity-resolution-engineer` under `modules/entity-resolution/policy/**`. A change to key or feature behavior, or to its version label, needs an `entity-resolution-engineer` consult review before `code-reviewer`. `hadoop-engineer` owns the blocking jobs and their bounds, not their key or feature semantics.
++- Match-scoring, clustering, and researcher-resolution code follows the same split. It lives in shared `modules/core/**` source for both build variants, `core` (Scala 3) and `core212` (Scala 2.12), and belongs to `domain-engineer`. Its policy specification belongs to `entity-resolution-engineer` under `modules/entity-resolution/policy/**`.
++- The matrix's "match decision schemas" are split the same way. `entity-resolution-engineer` owns, through its policy specification, the semantics of the `match-decision`, `researcher`, `researcher-membership`, `researcher-count`, `resolution-run-completion`, and `review-queue-item` contracts in every version. `domain-engineer` owns their code, serialization, and stable IDs in shared `modules/core/**` source for both build variants.
++- A change to scoring, clustering, or resolution behavior, to one of those contracts, or to any of their version labels needs an `entity-resolution-engineer` consult review before `code-reviewer`.
++- `hadoop-engineer` owns the decision-run and resolution-run jobs under `modules/hadoop/**`, their bounds, and the run outputs they emit through those contracts, including researcher counts, memberships, and run completion records. The jobs call the `modules/core` functions under an accepted policy and define no scoring, clustering, or resolution semantics.
+ 
+ A path with no owner above is an ownership gap. Escalate it. Do not assume one.
+ 

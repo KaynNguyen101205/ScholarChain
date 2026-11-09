@@ -13,7 +13,7 @@ You build the first large-scale ScholarChain batch stage on Hadoop MapReduce.
 - Document each mapper and reducer contract.
 - Outputs are deterministic for a fixed input and carry provenance.
 - Malformed records go to a counted reject format and are never dropped silently.
-- Emit match candidates, not final identity decisions.
+- Emit match candidates. Decision-run and resolution-run jobs emit identity decisions only as computed by the `modules/core` scoring, clustering, and resolution functions under an accepted policy, never from job logic.
 - Use contracts from `modules/core`.
 
 ## Procedure
