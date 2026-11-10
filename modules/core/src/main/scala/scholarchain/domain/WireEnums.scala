@@ -14,8 +14,14 @@ import upickle.default.ReadWriter
 //
 // Build compatibility: sealed abstract classes and case objects, not the Scala 3 `enum`, so the
 // same source compiles for core (Scala 3) and core212 (Scala 2.12).
+//
+// Java serialization (record 343): WireEnum extends java.io.Serializable, so every enum base class
+// is serializable and a record holding a member survives a Spark shuffle, spill or broadcast. A
+// member deserializes to its singleton: Scala 2.12 case objects resolve through their generated
+// `readResolve`, Scala 3 objects through `scala.runtime.ModuleSerializationProxy`. No wire value,
+// codec, ID, `equals` or `hashCode` depends on it.
 
-trait WireEnum {
+trait WireEnum extends java.io.Serializable {
   def wire: String
 }
 

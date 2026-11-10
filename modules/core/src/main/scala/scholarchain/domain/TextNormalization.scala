@@ -12,7 +12,7 @@ import java.util.Locale
   * case, and it matches a value without regard to ASCII letter case. The list is part of
   * `text-normalization-v1`: extending it needs a new version label.
   */
-sealed abstract class DoiWrapper(val prefix: String)
+sealed abstract class DoiWrapper(val prefix: String) extends java.io.Serializable
 
 object DoiWrapper {
   case object HttpsDoiOrg extends DoiWrapper("https://doi.org/")

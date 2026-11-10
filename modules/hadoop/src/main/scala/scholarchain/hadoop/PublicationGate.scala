@@ -1,12 +1,12 @@
 package scholarchain.hadoop
 
 import java.io.{BufferedReader, FileNotFoundException, IOException, InputStreamReader}
-import java.nio.charset.StandardCharsets
+import java.nio.charset.{CharsetDecoder, CodingErrorAction, StandardCharsets}
 import java.security.MessageDigest
 
 import org.apache.hadoop.fs.{FileSystem, LocalFileSystem, Path}
 
-import scholarchain.domain.{Enc, IdHash, RunId, WireJson, WireValue}
+import scholarchain.domain.{Enc, IdHash, RunId, StrictUtf8, WireJson, WireValue}
 import scholarchain.domain.SourceType
 import scholarchain.domain.{GraphExportCanonical, GraphExportFile, GraphExportManifest}
 
@@ -125,6 +125,18 @@ enum PublicationRefusal(val wire: String) {
 
   /** `openGraphExport` G10: a table's recomputed masked digest differs from the listed one. */
   case ExportDigestMismatch extends PublicationRefusal("EXPORT_DIGEST_MISMATCH")
+
+  // ---- Phase 5A additions (additive only; the cases above are unchanged) -----------------------
+
+  /** Output of J10 `MatchDecisionJob` asked for through `open`. A decision run is read only through
+    * `DecisionRunGate.openDecisionRun`.
+    */
+  case DecisionGateRequired extends PublicationRefusal("DECISION_GATE_REQUIRED")
+
+  /** Output of a J11 job (`ResolutionJobNames.All`) asked for through `open`. A resolution run is
+    * read only through its own gate.
+    */
+  case ResolutionGateRequired extends PublicationRefusal("RESOLUTION_GATE_REQUIRED")
 }
 
 final case class PublicationRefused(reason: PublicationRefusal, detail: String)
@@ -204,6 +216,38 @@ private[hadoop] object PublicationIo {
     try new String(stream.readAllBytes(), StandardCharsets.UTF_8)
     finally stream.close()
   }
+
+  // ---- strict UTF-8 (human decision D9, record phase-5a/358; JOBS.md "ID-1") -------------------
+  // Used only at the 26 call sites of the 19 rows of JOBS.md's ID-1 table. `readText` and
+  // `forEachLine` above and below stay for every other caller, so nothing outside that scope
+  // changes. On well-formed UTF-8 a strict decoder gives the same String as `new String(bytes,
+  // UTF_8)`, so every parse, every `IdHash.textHash` and every gate result on valid input is
+  // unchanged; a malformed or unmappable sequence is refused, never replaced by U+FFFD.
+
+  /** A UTF-8 decoder that reports malformed and unmappable input. A new one per stream. */
+  def strictDecoder(): CharsetDecoder =
+    StandardCharsets.UTF_8
+      .newDecoder()
+      .onMalformedInput(CodingErrorAction.REPORT)
+      .onUnmappableCharacter(CodingErrorAction.REPORT)
+
+  /** The file's text when its bytes are well-formed UTF-8, otherwise None. A failed read throws, as
+    * `readText` does.
+    */
+  def readStrictText(fs: FileSystem, path: Path): Option[String] = {
+    val stream = fs.open(path)
+    val bytes =
+      try stream.readAllBytes()
+      finally stream.close()
+    StrictUtf8.decode(bytes).toOption
+  }
+
+  /** A line reader whose decoding throws `java.nio.charset.CharacterCodingException` (an
+    * `IOException`) on malformed or unmappable input. Callers catch it at the read and give the
+    * read's own code, never READ_FAILED.
+    */
+  def strictLineReader(fs: FileSystem, path: Path): BufferedReader =
+    new BufferedReader(new InputStreamReader(fs.open(path), strictDecoder()))
 
   /** Lines of a file, one at a time. The reader holds one line. */
   def forEachLine(fs: FileSystem, path: Path)(handle: String => Unit): Unit = {
@@ -550,6 +594,25 @@ object PublicationGate {
         refuse(PublicationRefusal.ReadFailed, "a read failed: " + e.getClass.getSimpleName)
     }
 
+  /** D9 (JOBS.md "ID-1"): the file's text read strictly, or `reason` when its bytes are not
+    * well-formed UTF-8 (the code that read already gives for a file that does not read strictly).
+    */
+  private def strictText(
+      fs: FileSystem,
+      path: Path,
+      reason: PublicationRefusal,
+      detail: => String
+  ): Gate[String] =
+    PublicationIo
+      .readStrictText(fs, path)
+      .toRight(PublicationRefused(reason, detail + ": " + path.getName + " is not strict UTF-8"))
+
+  /** D9: `IdHash.textHash` of the file's strictly decoded text; None when it is not well-formed
+    * UTF-8, so a digest check fails on it instead of hashing replaced text.
+    */
+  private def strictTextHash(fs: FileSystem, path: Path): Option[String] =
+    PublicationIo.readStrictText(fs, path).map(IdHash.textHash)
+
   private def checkFile(fs: FileSystem, root: Path, file: PublishedFile): Gate[Unit] = {
     val path = new Path(root, file.path)
     if (!fs.exists(path)) refuse(PublicationRefusal.MissingFile, file.path)
@@ -593,7 +656,17 @@ object PublicationGate {
       runId: RunId,
       snapshot: String
   ): Gate[PublishedOutput] =
-    if (CandidateJobNames.All.contains(job))
+    if (DecisionJobNames.All.contains(job))
+      refuse(
+        PublicationRefusal.DecisionGateRequired,
+        "read a decision run through DecisionRunGate.openDecisionRun"
+      )
+    else if (ResolutionJobNames.All.contains(job))
+      refuse(
+        PublicationRefusal.ResolutionGateRequired,
+        "read a resolution run through its resolution gate"
+      )
+    else if (CandidateJobNames.All.contains(job))
       refuse(
         PublicationRefusal.CandidateGateRequired,
         "read a candidate run through CandidateGate.openCandidate"
@@ -641,7 +714,7 @@ object PublicationGate {
         job
       )
       _ <- check(fs.exists(manifest), PublicationRefusal.MissingManifest, job)
-      text = PublicationIo.readText(fs, manifest)
+      text <- strictText(fs, manifest, PublicationRefusal.MalformedManifest, job)
       completion <- JobCompletionCodec
         .parse(text)
         .toRight(PublicationRefused(PublicationRefusal.MalformedManifest, job))
@@ -670,8 +743,14 @@ object PublicationGate {
     val completion = new Path(runDir, PublicationLayout.RunCompletionFile)
     for {
       _ <- check(fs.exists(completion), PublicationRefusal.MissingRunCompletion, runId.value)
+      completionText <- strictText(
+        fs,
+        completion,
+        PublicationRefusal.MalformedRunCompletion,
+        "not a valid run-completion-v1 record"
+      )
       parsed <- RunCompletionCodec
-        .parse(PublicationIo.readText(fs, completion))
+        .parse(completionText)
         .toRight(
           PublicationRefused(
             PublicationRefusal.MalformedRunCompletion,
@@ -702,7 +781,7 @@ object PublicationGate {
             )
             val named = digests.get(job)
             val matches = fs.exists(manifest) &&
-              named.contains(IdHash.textHash(PublicationIo.readText(fs, manifest)))
+              strictTextHash(fs, manifest).exists(hash => named.contains(hash))
             check(matches, PublicationRefusal.CompletionMismatch, job)
           }
       }
@@ -744,8 +823,14 @@ object PublicationGate {
         val job = SourceJobNames.Normalize
         for {
           _ <- check(fs.exists(completion), PublicationRefusal.MissingRunCompletion, runId.value)
+          completionText <- strictText(
+            fs,
+            completion,
+            PublicationRefusal.MalformedRunCompletion,
+            "not a valid source-run-completion-v1 record"
+          )
           parsed <- SourceRunCompletionCodec
-            .parse(PublicationIo.readText(fs, completion))
+            .parse(completionText)
             .toRight(
               PublicationRefused(
                 PublicationRefusal.MalformedRunCompletion,
@@ -799,13 +884,16 @@ object PublicationGate {
     val file = new Path(runDir, DblpPipeline.RunOutcomeFile)
     if (!fs.exists(file))
       refuse(PublicationRefusal.OutcomeNotSucceeded, "run-outcome.json is missing")
-    else {
-      val text = PublicationIo.readText(fs, file)
-      read(text) match {
-        case Right(evidence) => Right((IdHash.textHash(text), evidence))
-        case Left(problem)   => refuse(PublicationRefusal.OutcomeNotSucceeded, problem)
+    else
+      PublicationIo.readStrictText(fs, file) match {
+        case None =>
+          refuse(PublicationRefusal.OutcomeNotSucceeded, "run-outcome.json is not strict UTF-8")
+        case Some(text) =>
+          read(text) match {
+            case Right(evidence) => Right((IdHash.textHash(text), evidence))
+            case Left(problem)   => refuse(PublicationRefusal.OutcomeNotSucceeded, problem)
+          }
       }
-    }
   }
 
   /** Opens the J01 output of a committed DBLP run, with the hashes of the texts it read. It refuses
@@ -834,7 +922,12 @@ object PublicationGate {
     val three = Set(JobNames.Extract, JobNames.Team, JobNames.Pairs)
     for {
       _ <- check(fs.exists(completion), PublicationRefusal.MissingRunCompletion, runId.value)
-      text = PublicationIo.readText(fs, completion)
+      text <- strictText(
+        fs,
+        completion,
+        PublicationRefusal.MalformedRunCompletion,
+        "not a valid run-completion-v1 record"
+      )
       parsed <- RunCompletionCodec
         .parse(text)
         .toRight(
@@ -857,7 +950,7 @@ object PublicationGate {
             new Path(PublicationLayout.outputOf(runDir, job), PublicationLayout.JobCompletionFile)
           check(
             fs.exists(manifest) &&
-              digests.get(job).contains(IdHash.textHash(PublicationIo.readText(fs, manifest))),
+              strictTextHash(fs, manifest).exists(hash => digests.get(job).contains(hash)),
             PublicationRefusal.CompletionMismatch,
             job
           )
@@ -902,8 +995,13 @@ object PublicationGate {
     openSource(fileSystem, runDir, runId, snapshot, SourceType.OpenAlex).flatMap { output =>
       guarded {
         val fs = PublicationIo.raw(fileSystem)
-        val text = PublicationIo.readText(fs, SourcePublicationWriter.committed(runDir))
         for {
+          text <- strictText(
+            fs,
+            SourcePublicationWriter.committed(runDir),
+            PublicationRefusal.CompletionMismatch,
+            "the source run completion read again"
+          )
           _ <- check(
             SourceRunCompletionCodec
               .parse(text)
@@ -955,7 +1053,12 @@ object PublicationGate {
     val three = Set(JobNames.Extract, JobNames.Team, JobNames.Pairs)
     for {
       _ <- check(fs.exists(completion), PublicationRefusal.MissingRunCompletion, runId.value)
-      text = PublicationIo.readText(fs, completion)
+      text <- strictText(
+        fs,
+        completion,
+        PublicationRefusal.MalformedRunCompletion,
+        "not a valid run-completion-v1 record"
+      )
       parsed <- RunCompletionCodec
         .parse(text)
         .toRight(
@@ -978,7 +1081,7 @@ object PublicationGate {
             new Path(PublicationLayout.outputOf(runDir, job), PublicationLayout.JobCompletionFile)
           check(
             fs.exists(manifest) &&
-              digests.get(job).contains(IdHash.textHash(PublicationIo.readText(fs, manifest))),
+              strictTextHash(fs, manifest).exists(hash => digests.get(job).contains(hash)),
             PublicationRefusal.CompletionMismatch,
             job
           )
@@ -1019,8 +1122,13 @@ object PublicationGate {
     openSource(fileSystem, runDir, runId, snapshot, source).flatMap { output =>
       guarded {
         val fs = PublicationIo.raw(fileSystem)
-        val text = PublicationIo.readText(fs, SourcePublicationWriter.committed(runDir))
         for {
+          text <- strictText(
+            fs,
+            SourcePublicationWriter.committed(runDir),
+            PublicationRefusal.CompletionMismatch,
+            "the source run completion read again"
+          )
           _ <- check(
             SourceRunCompletionCodec
               .parse(text)
@@ -1114,7 +1222,12 @@ object PublicationGate {
     val completion = IdentifierPublicationWriter.committed(runDir)
     for {
       _ <- check(fs.exists(completion), PublicationRefusal.MissingRunCompletion, runId.value)
-      text = PublicationIo.readText(fs, completion)
+      text <- strictText(
+        fs,
+        completion,
+        PublicationRefusal.MalformedRunCompletion,
+        "not a valid identifier-run-completion-v1 record"
+      )
       parsed <- IdentifierRunCompletionCodec
         .parse(text)
         .toRight(
@@ -1256,15 +1369,20 @@ object PublicationGate {
   private def reread(fs: FileSystem, file: Path, expected: String, name: String): Gate[String] =
     if (!fs.exists(file))
       refuse(PublicationRefusal.UpstreamChangedDuringGate, name + " is gone on re-read")
-    else {
-      val text = PublicationIo.readText(fs, file)
-      if (IdHash.textHash(text) == expected) Right(text)
-      else
-        refuse(
-          PublicationRefusal.UpstreamChangedDuringGate,
-          name + " differs on re-read from the text the gate hashed"
-        )
-    }
+    else
+      PublicationIo.readStrictText(fs, file) match {
+        case Some(text) if IdHash.textHash(text) == expected => Right(text)
+        case Some(_)                                         =>
+          refuse(
+            PublicationRefusal.UpstreamChangedDuringGate,
+            name + " differs on re-read from the text the gate hashed"
+          )
+        case None =>
+          refuse(
+            PublicationRefusal.UpstreamChangedDuringGate,
+            name + " is not strict UTF-8 on re-read"
+          )
+      }
 
   /** J09's opener of its one DBLP upstream (12 section 2.2, 16 C-3, 19 S-7). `private[hadoop]`:
     * only `GraphExportPipeline` calls it, at U1, U2 and U3. Each step runs only if every earlier
@@ -1373,7 +1491,12 @@ object PublicationGate {
             PublicationRefusal.MissingRunManifest,
             DblpPipeline.RunManifestFile + " is missing"
           )
-          manifestText = PublicationIo.readText(fs, manifestFile)
+          manifestText <- strictText(
+            fs,
+            manifestFile,
+            PublicationRefusal.RunManifestMismatch,
+            "not a strict run-manifest-v1 record for this run and snapshot"
+          )
           read <- DblpRunManifestReader
             .read(manifestText, runId, snapshot)
             .toRight(
@@ -1486,10 +1609,13 @@ object PublicationGate {
     if (!fs.exists(file))
       refuse(PublicationRefusal.ExportNotCommitted, "run-outcome.json is missing")
     else
-      GraphExportRunOutcomeCodec
-        .readCommitted(PublicationIo.readText(fs, file), runId, snapshot)
-        .left
-        .map(problem => PublicationRefused(PublicationRefusal.ExportNotCommitted, problem))
+      strictText(fs, file, PublicationRefusal.ExportNotCommitted, "the export outcome").flatMap {
+        text =>
+          GraphExportRunOutcomeCodec
+            .readCommitted(text, runId, snapshot)
+            .left
+            .map(problem => PublicationRefused(PublicationRefusal.ExportNotCommitted, problem))
+      }
   }
 
   // G7: the 14 B-7 (a) allow-list, by listing names only, in name order.

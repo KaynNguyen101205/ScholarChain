@@ -178,14 +178,18 @@ object LocalRunSupervisor {
   }
 
   /** Starts a child with `jvmTmp` as its working and temporary directory, sends its output to two
-    * files in `logDir`, and enforces the limits.
+    * files in `logDir`, and enforces the limits. `environment` (Phase 5A, JOBS.md "Bounded
+    * subprocess tests for the new gates") is put into the child's inherited environment, each entry
+    * replacing a variable of that name; it is empty by default, so every existing caller starts its
+    * child exactly as before. The decision-run probes pass `LC_ALL=C.UTF-8`.
     */
   def supervise(
       mainClass: String,
       arguments: Vector[String],
       jvmTmp: Path,
       logDir: Path,
-      limits: SupervisorLimits
+      limits: SupervisorLimits,
+      environment: Map[String, String] = Map.empty
   ): SupervisedRun = {
     // Both directories are checked before anything is created, normalized and by the real path of
     // their nearest existing ancestor, so `..` segments or a link cannot lead outside the target.
@@ -198,6 +202,7 @@ object LocalRunSupervisor {
     Files.createDirectories(logDir)
     val builder = new ProcessBuilder(command(mainClass, arguments, jvmTmp).asJava)
     builder.directory(jvmTmp.toFile)
+    environment.foreach { case (name, value) => builder.environment().put(name, value) }
     builder.redirectOutput(logDir.resolve("child.stdout.txt").toFile)
     builder.redirectError(logDir.resolve("child.stderr.txt").toFile)
     val process = builder.start()

@@ -1,7 +1,9 @@
 package scholarchain.hadoop
 
-import java.io.{BufferedReader, FileNotFoundException, IOException, InputStreamReader}
-import java.nio.charset.StandardCharsets
+import java.io.{BufferedReader, FileNotFoundException, IOException}
+import java.nio.charset.{CharacterCodingException, StandardCharsets}
+
+import scala.util.control.NonFatal
 
 import org.apache.hadoop.fs.{FileSystem, Path}
 
@@ -675,14 +677,37 @@ object CandidateGate {
       runId: RunId,
       snapshot: String
   ): Gate[IdentifierEvidence] =
+    openIdentifierOutcome(fileSystem, runDir, runId, snapshot).map(_._1)
+
+  /** [[openIdentifierEvidence]], every rule the same and in the same order, with the outcome text
+    * it accepted (J11's gate pass reads the identifier run's J03 counters from it; JOBS.md, J11 "As
+    * implemented (I3)").
+    */
+  private[hadoop] def openIdentifierOutcome(
+      fileSystem: FileSystem,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String
+  ): Gate[(IdentifierEvidence, String)] =
     PublicationGate.openIdentifier(fileSystem, runDir, runId, snapshot).flatMap { published =>
       guarded {
         val fs = PublicationIo.raw(fileSystem)
-        val text = PublicationIo.readText(fs, new Path(runDir, IdentifierPipeline.RunOutcomeFile))
-        RunOutcomeReader.identifier(text, runId, snapshot) match {
-          case Left(problem)   => refuse(PublicationRefusal.OutcomeNotSucceeded, problem)
-          case Right(evidence) =>
-            Right(IdentifierEvidence(published, IdHash.textHash(text), evidence))
+        // D9 (JOBS.md "ID-1", row 14): strict UTF-8; malformed bytes are OUTCOME_NOT_SUCCEEDED.
+        PublicationIo.readStrictText(
+          fs,
+          new Path(runDir, IdentifierPipeline.RunOutcomeFile)
+        ) match {
+          case None =>
+            refuse(
+              PublicationRefusal.OutcomeNotSucceeded,
+              "the identifier run's run-outcome.json is not strict UTF-8"
+            )
+          case Some(text) =>
+            RunOutcomeReader.identifier(text, runId, snapshot) match {
+              case Left(problem)   => refuse(PublicationRefusal.OutcomeNotSucceeded, problem)
+              case Right(evidence) =>
+                Right((IdentifierEvidence(published, IdHash.textHash(text), evidence), text))
+            }
         }
       }
     }
@@ -699,8 +724,28 @@ object CandidateGate {
       .map(_ => counted.map(_._2).sum)
   }
 
-  private def forEachLine(fs: FileSystem, path: Path)(handle: String => Unit): Unit =
-    PublicationIo.forEachLine(fs, path)(handle)
+  /** Lines of a published part, one at a time, decoded strictly (D9, JOBS.md "ID-1", rows 16, 17
+    * and 19, its only callers). A malformed or unmappable sequence is a `MergeFailure`, which every
+    * caller turns into COMPLETION_MISMATCH, never READ_FAILED and never replaced text.
+    */
+  private def forEachLine(fs: FileSystem, path: Path)(handle: String => Unit): Unit = {
+    val reader = PublicationIo.strictLineReader(fs, path)
+    try {
+      var line = strictLine(reader, path)
+      while (line != null) {
+        handle(line)
+        line = strictLine(reader, path)
+      }
+    } finally reader.close()
+  }
+
+  /** One `readLine` of a strict reader; malformed input is a `MergeFailure` naming the part. */
+  private def strictLine(reader: BufferedReader, path: Path): String =
+    try reader.readLine()
+    catch {
+      case _: CharacterCodingException =>
+        fail(path.getParent.getName + "/" + path.getName + " is not strict UTF-8")
+    }
 
   /** The rules both gates apply:
     *   1. `candidate-run-completion.json` exists at its final name and reads strictly;
@@ -727,7 +772,15 @@ object CandidateGate {
     val completion = CandidatePublicationWriter.committed(runDir)
     for {
       _ <- check(fs.exists(completion), PublicationRefusal.MissingRunCompletion, runId.value)
-      text = PublicationIo.readText(fs, completion)
+      // D9 (JOBS.md "ID-1", row 13): strict UTF-8; malformed bytes are MALFORMED_RUN_COMPLETION.
+      text <- PublicationIo
+        .readStrictText(fs, completion)
+        .toRight(
+          PublicationRefused(
+            PublicationRefusal.MalformedRunCompletion,
+            "candidate-run-completion.json is not strict UTF-8"
+          )
+        )
       parsed <- CandidateRunCompletionCodec
         .parse(text)
         .toRight(
@@ -908,38 +961,75 @@ object CandidateGate {
     var problem: Option[String] = None
     published.paths(CandidateJobNames.Cap, CandidateJoinOutputs.Candidates).foreach { path =>
       if (problem.isEmpty)
-        forEachLine(fs, path) { line =>
-          if (problem.isEmpty)
-            MatchCandidate.read(line) match {
-              case Left(errors) =>
-                problem = Some("a candidate does not decode: " + CandidateTask.first(errors))
-              case Right(c) =>
-                val form = MatchCandidate.formProblems(c, maxInline)
-                if (form.nonEmpty)
-                  problem = Some(
-                    "candidate " + c.candidateId.value + " breaks the form rule: " + CandidateTask
-                      .first(form)
-                  )
-            }
-        }
+        // D9 (row 16): a part that is not strict UTF-8 is COMPLETION_MISMATCH, as a line that does
+        // not decode is.
+        try
+          forEachLine(fs, path) { line =>
+            if (problem.isEmpty)
+              MatchCandidate.read(line) match {
+                case Left(errors) =>
+                  problem = Some("a candidate does not decode: " + CandidateTask.first(errors))
+                case Right(c) =>
+                  val form = MatchCandidate.formProblems(c, maxInline)
+                  if (form.nonEmpty)
+                    problem = Some(
+                      "candidate " + c.candidateId.value + " breaks the form rule: " + CandidateTask
+                        .first(form)
+                    )
+              }
+          }
+        catch { case m: MergeFailure => problem = Some(m.getMessage) }
     }
     problem.fold[Gate[Unit]](Right(()))(p => refuse(PublicationRefusal.CompletionMismatch, p))
   }
 
-  /** A reader of one part file's lines, one at a time. */
+  /** A reader of one part file's lines, one at a time, decoded strictly (D9, JOBS.md "ID-1", row
+    * 18): a malformed or unmappable sequence is a `MergeFailure` (COMPLETION_MISMATCH through
+    * `merged`), never replaced text. A failure of the first read closes the reader first.
+    */
   private final class Lines(fs: FileSystem, path: Option[Path]) {
-    private val reader: BufferedReader = path
-      .map(p => new BufferedReader(new InputStreamReader(fs.open(p), StandardCharsets.UTF_8)))
-      .orNull
-    private var pending: String = if (reader == null) null else reader.readLine()
+    private val reader: BufferedReader =
+      path.map(p => PublicationIo.strictLineReader(fs, p)).orNull
+    private var pending: String =
+      if (reader == null) null
+      else
+        try strictLine(reader, path.get)
+        catch {
+          case e: Throwable =>
+            reader.close()
+            throw e
+        }
 
     def hasNext: Boolean = pending != null
     def next(): String = {
       val out = pending
-      pending = reader.readLine()
+      pending = strictLine(reader, path.get)
       out
     }
     def close(): Unit = if (reader != null) reader.close()
+  }
+
+  /** Opens one `Lines` per path, in order. When one fails to construct (its first read throws, for
+    * example a malformed first line), every reader already opened is closed before the failure
+    * propagates (record phase-5a/397 finding 1), so no stream is left open.
+    */
+  private def openLines(fs: FileSystem, paths: Vector[Option[Path]]): Vector[Lines] = {
+    val opened = Vector.newBuilder[Lines]
+    var done = Vector.empty[Lines]
+    try {
+      paths.foreach { p =>
+        opened += new Lines(fs, p)
+        done = opened.result()
+      }
+      done
+    } catch {
+      case e: Throwable =>
+        done.foreach(l =>
+          try l.close()
+          catch { case NonFatal(_) => () }
+        )
+        throw e
+    }
   }
 
   private def parts(output: PublishedOutput, named: NamedOutput): Map[String, Path] =
@@ -992,9 +1082,8 @@ object CandidateGate {
     val coverage = parts(output, CandidateBlockOutputs.Coverage)
     val input = parts(output, CandidateBlockOutputs.BlockInput)
     (blocks.keySet ++ coverage.keySet ++ input.keySet).toVector.sorted.foreach { part =>
-      val b = new Lines(fs, blocks.get(part))
-      val c = new Lines(fs, coverage.get(part))
-      val i = new Lines(fs, input.get(part))
+      val Vector(b, c, i) =
+        openLines(fs, Vector(blocks.get(part), coverage.get(part), input.get(part)))
       try {
         while (b.hasNext) {
           val block = CandidateBlock
@@ -1102,8 +1191,7 @@ object CandidateGate {
     val candidates = parts(output, CandidateJoinOutputs.Candidates)
     val links = parts(output, CandidateJoinOutputs.Links)
     (candidates.keySet ++ links.keySet).toVector.sorted.foreach { part =>
-      val c = new Lines(fs, candidates.get(part))
-      val l = new Lines(fs, links.get(part))
+      val Vector(c, l) = openLines(fs, Vector(candidates.get(part), links.get(part)))
       try {
         while (c.hasNext) {
           val candidate =
@@ -1265,6 +1353,29 @@ object CandidateGate {
       runId: RunId,
       snapshot: String
   ): Gate[CandidatePublished] =
+    openCandidateEvidence(fileSystem, runDir, runId, snapshot).map(_._1)
+
+  /** [[openCandidate]], every rule the same and in the same order, with the evidence class of the
+    * outcome it accepted. Phase 5A (I2b): the resolution gate's upstream step compares a resolution
+    * run's recorded CANDIDATE `evidenceClass` with it (JOBS.md, `openResolution`, "Upstreams").
+    */
+  private[hadoop] def openCandidateEvidence(
+      fileSystem: FileSystem,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String
+  ): Gate[(CandidatePublished, String)] =
+    openCandidateOutcome(fileSystem, runDir, runId, snapshot).map(r => (r._1, r._2))
+
+  /** [[openCandidateEvidence]], every rule the same and in the same order, with the outcome text it
+    * accepted (J11's gate pass reads CO's counters from it; JOBS.md, J11 "As implemented (I3)").
+    */
+  private[hadoop] def openCandidateOutcome(
+      fileSystem: FileSystem,
+      runDir: Path,
+      runId: RunId,
+      snapshot: String
+  ): Gate[(CandidatePublished, String, String)] =
     baseRules(fileSystem, runDir, runId, snapshot).flatMap { published =>
       guarded {
         val fs = PublicationIo.raw(fileSystem)
@@ -1272,9 +1383,15 @@ object CandidateGate {
         if (!fs.exists(file))
           refuse(PublicationRefusal.OutcomeNotSucceeded, "run-outcome.json is missing")
         else
-          readOutcome(PublicationIo.readText(fs, file), runId, snapshot) match {
-            case Right(_)      => Right(published)
-            case Left(problem) => refuse(PublicationRefusal.OutcomeNotSucceeded, problem)
+          // D9 (JOBS.md "ID-1", row 15): strict UTF-8; malformed bytes are OUTCOME_NOT_SUCCEEDED.
+          PublicationIo.readStrictText(fs, file) match {
+            case None =>
+              refuse(PublicationRefusal.OutcomeNotSucceeded, "run-outcome.json is not strict UTF-8")
+            case Some(text) =>
+              readOutcome(text, runId, snapshot) match {
+                case Right(evidence) => Right((published, evidence, text))
+                case Left(problem)   => refuse(PublicationRefusal.OutcomeNotSucceeded, problem)
+              }
           }
       }
     }

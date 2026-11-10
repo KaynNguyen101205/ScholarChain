@@ -28,7 +28,7 @@ object OpenAlexEntityId {
   val UrlPrefix: String = "https://openalex.org/"
 
   /** The entity kinds this object covers. Not a wire value. */
-  sealed abstract class Kind(val letter: Char, val label: String)
+  sealed abstract class Kind(val letter: Char, val label: String) extends java.io.Serializable
 
   object Kind {
     case object Work extends Kind('W', "work")

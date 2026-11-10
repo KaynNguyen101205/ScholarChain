@@ -38,7 +38,7 @@ import scholarchain.domain.{
 // abstract classes, case objects and pattern-match tables only.
 
 /** The kind of a feature value: COUNT (>= 0), FLAG (0 or 1) or DISTANCE (>= 0). */
-sealed abstract class FeatureKind(val wire: String)
+sealed abstract class FeatureKind(val wire: String) extends java.io.Serializable
 
 object FeatureKind {
   case object Count extends FeatureKind("COUNT")

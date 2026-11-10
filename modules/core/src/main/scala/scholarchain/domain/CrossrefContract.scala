@@ -84,7 +84,7 @@ object CrossrefAuthorName {
   val Version: String = "crossref-author-name-v1"
 
   /** Which parts of a Crossref author made the raw name. Not a wire value of any record. */
-  sealed abstract class Basis(val label: String)
+  sealed abstract class Basis(val label: String) extends java.io.Serializable
 
   object Basis {
     case object GivenFamily extends Basis("GIVEN_FAMILY")

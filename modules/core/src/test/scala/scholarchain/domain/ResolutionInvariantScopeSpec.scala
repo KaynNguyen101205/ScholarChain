@@ -1,0 +1,237 @@
+package scholarchain.domain
+
+import org.scalatest.funsuite.AnyFunSuite
+
+import ResolutionFixtures._
+
+/** The read scope of T-9 and T-10 (work orders 5A-DE-I3d and 5A-DE-I3e; ER ruling record 428 D and
+  * record 433 R-1). T-9 reads the membership rows whose `mentionId` is in B-3 and the derived
+  * decisions whose `leftId` is a member of a recomputed researcher; T-10 reads the `researcherId`
+  * of membership rows and `authorship-v1` lines in B-3. An extra outside those scopes is T-10
+  * (c)/(e), T-12 (c) or T-14 (policy :486, :488, :490). The expected sets are derived by hand from
+  * the policy text for the stated world, except where a test name is marked OPEN: such a pin
+  * follows a reading the ER owner recommends that the human has not yet accepted. Shared test
+  * source for core and core212.
+  */
+class ResolutionInvariantScopeSpec extends AnyFunSuite {
+  import ResolutionWorld._
+
+  private def written(m: ResolutionModel): ResolutionWritten =
+    ResolutionInvariants.writtenFromModel(m, Some(ResolutionProducers.expectedCompletion(m)))
+
+  private def derivedFor(
+      w: ResolutionWritten,
+      mention: MentionId,
+      template: MatchDecisionV2,
+      anchorObservationIds: Vector[ExactObservationId],
+      researcher: Option[ResearcherId] = None
+  ): MatchDecisionV2 = {
+    val digest = w.membership.find(_.mentionId.value == template.leftId).get.componentDigest.get
+    ok(
+      MatchDecisionV2.derived(
+        mention,
+        researcher.getOrElse(ok(ResearcherId.parse(template.rightId))),
+        digest,
+        template.citedDecisionIds.get,
+        anchorObservationIds,
+        template.anchorGroupId,
+        template.dblpSnapshot,
+        template.openalexSnapshot,
+        template.provenance
+      )
+    )
+  }
+
+  test("baseline: the world's mapped and unmapped mentions, and nothing fails") {
+    val m = Spec().model
+    val w = written(m)
+    assert(m.byMention(d1).mentionClass == MentionClass.Mapped)
+    assert(m.byMention(d2).mentionClass == MentionClass.Unresolved)
+    assert(w.derivedDecisions.map(_.leftId).toSet == Set(d1, o1))
+    assert(ResolutionInvariants.failed(m, w).isEmpty)
+  }
+
+  test("record 426 #73: an extra derived decision for a non-MAPPED mention fails exactly [T-10]") {
+    val m = Spec().model
+    val w = written(m)
+    val template = w.derivedDecisions.find(_.leftId == d1).get
+    val mention = w.membership.find(_.mentionId.value == d2).get.mentionId
+    val extra = derivedFor(w, mention, template, template.anchorObservationIds.get)
+    // It carries the researcher's own ID and anchor fields, so only its leftId is wrong.
+    assert(extra.leftId == d2 && extra.rightId == template.rightId)
+    assert(!m.researchers.flatMap(_.members).contains(d2))
+    val r = ResolutionInvariants.evaluate(m, w.copy(derivedDecisions = w.derivedDecisions :+ extra))
+    assert(r.failedInvariants == Vector("T-10"))
+    assert(r.listing == Vector("X-10"))
+  }
+
+  /** Record 426 #77: a copy of d1's MAPPED membership row under a `mentionId` outside B-3. */
+  private def withExtraMembershipOutsideB3(m: ResolutionModel): ResolutionWritten = {
+    val w = written(m)
+    val r0 = w.membership.find(_.mentionId.value == d1).get
+    val outside = ok(MentionId.parse("mnt1:" + ("f" * 32)))
+    assert(!m.byMention.contains(outside.value))
+    val extra = ok(
+      ResearcherMembership.create(
+        outside,
+        r0.workId,
+        r0.source,
+        r0.position,
+        r0.mentionClass,
+        r0.reasons,
+        r0.researcherId,
+        r0.componentDigest,
+        r0.acceptedDecisionIds,
+        r0.blockingChecks,
+        r0.rulesFired,
+        r0.anchorObservationIds,
+        r0.anchorGroupId,
+        r0.provenance
+      )
+    )
+    w.copy(membership = w.membership :+ extra)
+  }
+
+  test("record 426 #77: an extra membership row outside B-3 fails T-14, not T-9 or T-10") {
+    val m = Spec().model
+    val r = ResolutionInvariants.evaluate(m, withExtraMembershipOutsideB3(m))
+    // Determined by the policy text (:486, :490; record 428 B2).
+    assert(r.failedInvariants.contains("T-14"), r.failedInvariants)
+    assert(!r.failedInvariants.contains("T-9"), r.failedInvariants)
+    assert(!r.failedInvariants.contains("T-10"), r.failedInvariants)
+    assert(r.listing == Vector("X-10"))
+  }
+
+  test(
+    "record 426 #77: [T-1, T-6, T-7, T-14] under the record 428 recommended reading " +
+      "(OPEN, pending human acceptance; W-e2/W-e3)"
+  ) {
+    val m = Spec().model
+    val r = ResolutionInvariants.evaluate(m, withExtraMembershipOutsideB3(m))
+    // OPEN: T-1, T-6 and T-7 follow the reading record 428 recommends, which the human has not yet
+    // accepted. If the human chooses the other reading, this pin changes and the test above stands.
+    assert(r.failedInvariants == Vector("T-1", "T-6", "T-7", "T-14"))
+  }
+
+  test("in scope, T-9 and T-10 still fail: a wrong researcherId on a B-3 row") {
+    val m = Spec().model
+    val w = written(m)
+    val r0 = w.membership.find(_.mentionId.value == d1).get
+    val other = StableIds.researcherIdFromAnchor(ok(AnchorKey.create(SourceType.OpenAlex, A2)))
+    assert(!r0.researcherId.contains(other))
+    val wrong = ok(
+      ResearcherMembership.create(
+        r0.mentionId,
+        r0.workId,
+        r0.source,
+        r0.position,
+        r0.mentionClass,
+        r0.reasons,
+        Some(other),
+        r0.componentDigest,
+        r0.acceptedDecisionIds,
+        r0.blockingChecks,
+        r0.rulesFired,
+        r0.anchorObservationIds,
+        r0.anchorGroupId,
+        r0.provenance
+      )
+    )
+    val failed = ResolutionInvariants.failed(
+      m,
+      w.copy(membership = w.membership.map(x => if (x eq r0) wrong else x))
+    )
+    assert(failed.contains("T-9") && failed.contains("T-10"), failed)
+  }
+
+  test("in scope, T-9 still fails: a member's derived decision with wrong anchor observations") {
+    val m = Spec().model
+    val w = written(m)
+    val template = w.derivedDecisions.find(_.leftId == d1).get
+    assert(template.anchorObservationIds.get.nonEmpty)
+    val mention = w.membership.find(_.mentionId.value == d1).get.mentionId
+    val stranger = ok(ExactObservationId.parse("eio1:" + ("f" * 32)))
+    assert(!template.anchorObservationIds.get.contains(stranger))
+    val wrong = derivedFor(w, mention, template, Vector(stranger))
+    val failed = ResolutionInvariants.failed(
+      m,
+      w.copy(derivedDecisions = w.derivedDecisions.map(x => if (x eq template) wrong else x))
+    )
+    assert(failed.contains("T-9") && failed.contains("T-10"), failed)
+  }
+
+  test("in scope, T-9 and T-10 fail: a member's derived decision with a wrong rightId only") {
+    val m = Spec().model
+    val w = written(m)
+    val template = w.derivedDecisions.find(_.leftId == d1).get
+    val mention = w.membership.find(_.mentionId.value == d1).get.mentionId
+    val other = StableIds.researcherIdFromAnchor(ok(AnchorKey.create(SourceType.OpenAlex, A2)))
+    assert(other.value != template.rightId)
+    val wrong = derivedFor(w, mention, template, template.anchorObservationIds.get, Some(other))
+    // Only rightId differs from the written decision; every anchor field is the researcher's own.
+    assert(wrong.rightId == other.value && wrong.leftId == template.leftId)
+    assert(wrong.anchorObservationIds == template.anchorObservationIds)
+    assert(wrong.anchorGroupId == template.anchorGroupId && wrong.rulesFired == template.rulesFired)
+    val r = ResolutionInvariants.evaluate(
+      m,
+      w.copy(derivedDecisions = w.derivedDecisions.map(x => if (x eq template) wrong else x))
+    )
+    // Policy :486 (d) and A.2 :804 (record 433 (3)): T-9 and T-10, and no other invariant reads
+    // a decision's rightId.
+    assert(r.failedInvariants == Vector("T-9", "T-10"))
+    assert(r.listing == Vector("X-10"))
+  }
+
+  private def authorshipWith(
+      a: AuthorshipRecord,
+      mention: MentionId,
+      researcher: Option[ResearcherId]
+  ): AuthorshipRecord =
+    ok(
+      AuthorshipRecord.create(
+        a.workId,
+        mention,
+        a.position,
+        a.year,
+        researcher,
+        a.resolution,
+        a.confidence,
+        a.provenance
+      )
+    )
+
+  test(
+    "record 433 R-1: an extra authorship line outside B-3 with a researcherId fails exactly [T-12]"
+  ) {
+    val m = Spec().model
+    val w = written(m)
+    val a0 = w.authorships.find(_.mentionId.value == d1).get
+    assert(a0.researcherId.isDefined && a0.resolution.contains(MatchOutcome.Accepted))
+    val outside = ok(MentionId.parse("mnt1:" + ("f" * 32)))
+    assert(!m.byMention.contains(outside.value))
+    val extra = authorshipWith(a0, outside, a0.researcherId)
+    assert(extra.researcherId.isDefined)
+    val r = ResolutionInvariants.evaluate(m, w.copy(authorships = w.authorships :+ extra))
+    // T-12 (c) extra ("and no other line", section 6.3); T-10 (a)-(e) speak of B-3 only (:486).
+    assert(r.failedInvariants == Vector("T-12"))
+    assert(r.listing == Vector("X-10"))
+  }
+
+  test(
+    "record 433 R-1 control, in scope: a B-3 authorship line with a wrong researcherId fails T-10"
+  ) {
+    val m = Spec().model
+    val w = written(m)
+    val a0 = w.authorships.find(_.mentionId.value == d1).get
+    val other = StableIds.researcherIdFromAnchor(ok(AnchorKey.create(SourceType.OpenAlex, A2)))
+    assert(!a0.researcherId.contains(other))
+    val wrong = authorshipWith(a0, a0.mentionId, Some(other))
+    val r = ResolutionInvariants.evaluate(
+      m,
+      w.copy(authorships = w.authorships.map(x => if (x eq a0) wrong else x))
+    )
+    // T-10 (e) and T-12 (d) (:486, :488).
+    assert(r.failedInvariants == Vector("T-10", "T-12"))
+    assert(r.listing == Vector("X-10"))
+  }
+}
