@@ -3,6 +3,7 @@
 No test builds or calls the real transport, opens a socket, or writes outside a temporary
 directory. Every digest and size in a result record comes from fake bytes, and the record says so.
 """
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import ast
 import contextlib
 import hashlib

@@ -3,6 +3,7 @@ and report_dblp_raw_evidence.py. Each test runs a synthetic pass in a temporary 
 
 Nothing here reads datasets/cache (a module-level guard fails any attempt) or opens a network connection.
 """
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import builtins
 import hashlib
 import io

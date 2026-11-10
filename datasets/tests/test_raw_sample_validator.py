@@ -4,6 +4,7 @@ The parts, sidecar and declarations file are produced by the real export tool fr
 root, then registered in an in-memory copy of the tracked manifest. Nothing here reads datasets/cache. The hard caps
 (64 KiB per sample file, 512 KiB in total) are asserted unchanged.
 """
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import copy
 import hashlib
 import io

@@ -76,6 +76,16 @@ OpenAlex's formal privacy policy (`https://openalex.org/privacy`) is still unrea
 "Author profile privacy" (read 2026-11-08, `datasets/schemas/openalex-venue-year-documentation-read.md`, item OA-D7) says
 profiles hold only public bibliographic facts and points to that policy's section "Personal Data in the OpenAlex Dataset".
 
+### OpenAlex venue-year batch b2 (U4 option A2): scoped retention, DRAFT
+
+Prepared under work order `docs/agent-runs/phase-05/phase-5a/411-dataset-b2-preparation-order.txt` (human order record 358
+section B, preparation only); not issued, and nothing has been requested under it. b1's retention extension and its rulings
+(record 206) cover b1 only and are not reused for b2 (record 358 D12 BD-1). An extension of SP-PERSONAL-DATA-POSITION for b2
+needs b2's own issuing record; it would cover, for b2 only, the same private local retention in b2's own git-ignored batch
+directory (the order's `destination`) until the date the human sets; the order carries `retention.until: NOT_SET_BY_HUMAN`
+until then. Deletion is a separate human-approved step. The Git surface, the CC0 basis and the unread formal privacy policy
+are as stated for b1 above.
+
 ## Crossref
 
 Observed:

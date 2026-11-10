@@ -3,6 +3,7 @@
 Every test uses a fake transport and a temporary repository root. A module-level fail-hard network mock makes any
 real connection attempt raise AssertionError. Nothing here reads or writes datasets/cache of the real repository.
 """
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import contextlib
 import copy
 import hashlib

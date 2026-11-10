@@ -1,4 +1,5 @@
 """Named regressions for the second review. Each failed on the Repair 01 code."""
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import unittest
 
 import dataset_test_support as support

@@ -5,6 +5,7 @@ is built in memory by a fake transport. Nothing here reads or writes the reposit
 """
 from __future__ import annotations
 
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import copy
 import hashlib
 import json

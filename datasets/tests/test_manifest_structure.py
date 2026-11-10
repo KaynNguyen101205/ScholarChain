@@ -1,4 +1,5 @@
 """Structural rules: required fields, duplicate keys, statuses, evidence, and integrity."""
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import re
 import unittest
 

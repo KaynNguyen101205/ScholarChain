@@ -32,6 +32,7 @@ Run with Python's -B flag so that no bytecode is written:
 from __future__ import annotations
 
 import argparse
+import datetime
 import hashlib
 import json
 import posixpath
@@ -874,18 +875,57 @@ OA_TIME_PATHS = re.compile(r"\.retention\.(cutoff|period)$")
 # U4 option A2 (work order 94 under human order docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt,
 # preparation phase): the api_capture_batches kind openalex-venue-year, with its own coded values (OVY_*). It is checked by its
 # own rules; neither the api-pilot, Crossref nor ORCID rules are used for it. Every rule is structural and grants nothing. The
-# states are DRAFT and ISSUED only: the EXECUTED form is defined by a later reviewed change, as 4K-POST-DSE-8 did for 4K.
+# states are DRAFT, ISSUED and EXECUTED; work order 5A-DSE-A2-R5 (human order record 358, D12 BD-4) defined the EXECUTED form,
+# as 4K-POST-DSE-8 did for 4K.
 # Rules: datasets/schemas/manifest-schema.md section "OpenAlex venue-year batches".
 OVY_BATCH_KIND = "openalex-venue-year"
-OVY_ORDER_ID = "openalex-venue-year-2026-11-08"
-OVY_BATCH_ID = "openalex-venue-year-2026-11-08-b1"
-OVY_BATCH_ID_RE = re.compile(r"^openalex-venue-year-[0-9]{4}-[0-9]{2}-[0-9]{2}-b[0-9]+$")
-OVY_ORDER_PATH = "datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml"
+# Work order 5A-DSE-A2-R1 (human order 276 section 2): no batch is coded here. Each entry is its own batch: its id is
+# <order id>-b<N>, its order file is datasets/acquisition-orders/<order id>.yaml and its cache directory is
+# datasets/cache/openalex/<id>/, both derived from the entry's own ids. Ids and order ids are unique across entries, so two
+# batches never share an order, a directory or a marker. Both patterns are applied with fullmatch.
+# Work order 5A-DSE-A2-R5 (human order record 358, D13): the date must also be a real calendar date and the batch number a
+# canonical positive integer (no leading zero, never 0), in the validator, the capture and the finalizer alike
+# (ovy_order_id_ok, ovy_batch_order_id; the capture's batch_order_id and order_path_for apply the same rules).
+OVY_ORDER_ID_RE = re.compile(r"openalex-venue-year-([0-9]{4})-([0-9]{2})-([0-9]{2})")
+OVY_BATCH_ID_RE = re.compile(r"(openalex-venue-year-[0-9]{4}-[0-9]{2}-[0-9]{2})-b[1-9][0-9]*")
+OVY_ORDER_DIR = "datasets/acquisition-orders/"
+OVY_CACHE_ROOT = "datasets/cache/openalex/"
 OVY_ORDER_SCHEMA = "openalex-venue-year-order-v1"
 OVY_POLICY_PATH = "datasets/sampling-policy/openalex-venue-year-v1.json"
 OVY_POLICY_VERSION = "openalex-venue-year-v1"
-OVY_BATCH_STATES = ("DRAFT", "ISSUED")
-OVY_CACHE_DIR = f"datasets/cache/openalex/{OVY_BATCH_ID}/"
+# Work order 5A-DSE-A2-R5 (D12 BD-4): EXECUTED is the consumed form, recorded by a reviewed manifest change; the order file
+# itself stays ISSUED (its consumed state is derived, as for the earlier kinds).
+OVY_BATCH_STATES = ("DRAFT", "ISSUED", "EXECUTED")
+
+
+def ovy_order_id_ok(order_id: Any) -> bool:
+    """An openalex-venue-year order id: the whole string is openalex-venue-year-YYYY-MM-DD and the date is a real calendar date."""
+    match = OVY_ORDER_ID_RE.fullmatch(order_id) if isinstance(order_id, str) else None
+    if not match:
+        return False
+    try:
+        datetime.date(int(match.group(1)), int(match.group(2)), int(match.group(3)))
+    except ValueError:
+        return False
+    return True
+
+
+def ovy_batch_order_id(batch_id: Any) -> Optional[str]:
+    """The order id of a batch id <order id>-b<N> (N a canonical positive integer, the date a real one); None otherwise."""
+    match = OVY_BATCH_ID_RE.fullmatch(batch_id) if isinstance(batch_id, str) else None
+    return match.group(1) if match and ovy_order_id_ok(match.group(1)) else None
+
+
+def ovy_order_path(order_id: str) -> str:
+    """The one order file an openalex-venue-year order id may name."""
+    return f"{OVY_ORDER_DIR}{order_id}.yaml"
+
+
+def ovy_cache_dir(batch_id: str) -> str:
+    """The one cache directory an openalex-venue-year batch id may use."""
+    return f"{OVY_CACHE_ROOT}{batch_id}/"
+
+
 OVY_FIXED_REFS = {
     "work_order": {"path": "docs/agent-runs/phase-05/phase-5a/94-dataset-a2-preparation-order.txt",
                    "sha256": "be6805fa4e7789dd011fe8f69c7619a8ff67a9db8b17e716e46fc9a9c232b706"},
@@ -931,9 +971,9 @@ OVY_BATCH_KEYS = {
     "id", "batch_kind", "order_id", "mode", "source", "batch_state", "order", "policy", "work_order", "authorization_evidence",
     "proposal_record", "input", "request", "bounds", "source_pin", "open_documentation_items", "retention", "cache_dir",
     "dblp_derived", "bulk_extract_batch", "counts_as_dblp_acquisition_traffic", "counts_against_stage_authorized_limits",
-    "counts_as_real_linkage_yield", "statements", "note", "issuance",
+    "counts_as_real_linkage_yield", "statements", "note", "issuance", "execution",
 }
-OVY_REQUIRED_KEYS = OVY_BATCH_KEYS - {"issuance"}
+OVY_REQUIRED_KEYS = OVY_BATCH_KEYS - {"issuance", "execution"}
 OVY_STATEMENTS = (
     "Live API captures from api.openalex.org, keyless, not a bulk release, and not DBLP-derived: only the 30 (venue, year) strata come from the private DBLP export.",
     "Stage R resolves sources and counts only and keeps no work record; Stage F runs only after the human confirms the pinned source IDs in writing.",
@@ -945,7 +985,24 @@ _OVY_NOTE_TAIL = " Separate from every earlier batch, whose rules are unchanged.
 OVY_NOTES = {
     "DRAFT": "DRAFT: the order is not issued, and no request has been made or authorized. Not executable." + _OVY_NOTE_TAIL,
     "ISSUED": "ISSUED by the human: each stage runs at most once, and Stage F needs the confirmed source pin." + _OVY_NOTE_TAIL,
+    "EXECUTED": ("EXECUTED and CONSUMED: Stage R ran once and stopped, so the batch ended without Stage F. No stage of it runs "
+                 "again, and no retry, resume, continuation or second batch is authorized by it." + _OVY_NOTE_TAIL),
 }
+# Work order 5A-DSE-A2-R5 (D12 BD-4 and BD-2): the EXECUTED record. This form records a Stage R that ran and stopped, so the
+# batch ended without Stage F (the order's rule); a Stage F record or a completed Stage R is not defined here. Coded words,
+# integers, UTC dates and file pins only. Credits are recorded per UTC date of the requests that incurred them (BD-2), with
+# the capture-accounted credits (counted after a completed body read) and the header-stated credits (X-RateLimit-Credits-Used
+# as soon as the headers arrived) kept apart: a billed request whose body read failed is in the second and not the first.
+OVY_EXECUTION_KEYS = {"consumed_state", "run_report", "stage_r", "stage_f"}
+OVY_EXECUTION_STAGE_R_KEYS = {"run_state", "ended_by", "get_attempts", "credits", "report"}
+OVY_EXECUTION_CREDIT_KEYS = {"utc_date", "accounted", "header_stated"}
+OVY_STAGE_R_STOPS = (
+    "REDIRECT_STOP", "HTTP_STATUS_STOP", "WRONG_MEDIA_TYPE", "CONNECT_FAILED", "TRANSPORT_REFUSED", "PROTOCOL_ERROR", "TIMEOUT",
+    "BODY_OVER_CAP", "CUMULATIVE_CAP", "CUMULATIVE_CAP_PRECHECK", "GET_CAP", "MALFORMED_JSON", "NON_OBJECT_TOP_LEVEL",
+    "INVALID_ENVELOPE", "TOO_MANY_SOURCES", "CREDIT_HEADER_MISSING", "CREDIT_HEADER_UNPARSABLE", "CREDITS_OVER_PLAN",
+    "CREDIT_CAP", "CREDIT_HEADROOM", "INTERNAL_ERROR", "PLAN_REFUSED",
+)
+OVY_STAGE_R_REPORT = "stage-r/stage-r-report.json"
 OVY_RETENTION_DELETION = "A separate human-approved step."
 OVY_UNSET = "NOT_SET_BY_HUMAN"
 # Repair 5A-DSE-4 (record 127 finding 7): the order names who runs the capture. An ISSUED order names exactly one of these;
@@ -1787,6 +1844,9 @@ class _Checker:
         self.issues: list[Issue] = []
         self._release_identifiers: Optional[tuple[set[str], set[str]]] = None
         self._artifact_bytes = 0
+        self._ovy_order_ids: dict[str, str] = {}  # openalex-venue-year order id -> the entry path that holds it
+        # Work order 5A-DSE-A2-R5 (D12 BD-1): ("path" or "sha256", value) of an issuance authority -> the entry path citing it.
+        self._ovy_authorities: dict[tuple[str, str], str] = {}
 
     def add(self, code: str, path: str, message: str) -> None:
         self.issues.append(Issue(code, path, message))
@@ -4700,12 +4760,25 @@ class _Checker:
             self.add("MISSING_FIELD", f"{path}.{key}", "a required field of an openalex-venue-year batch")
         self.reject_release_attribution(batch, path, "API_BATCH_RELEASE_ATTRIBUTION")
         identifier = batch.get("id")
-        if not (isinstance(identifier, str) and OVY_BATCH_ID_RE.match(identifier)):
-            self.add("API_BATCH_BAD_ID", f"{path}.id", "must look like openalex-venue-year-YYYY-MM-DD-bN")
-        elif identifier != OVY_BATCH_ID:
-            self.add("OPENALEX_VENUE_YEAR_ID_MISMATCH", f"{path}.id", f"this kind has exactly one batch, {OVY_BATCH_ID}")
-        if "order_id" in batch and batch.get("order_id") != OVY_ORDER_ID:
-            self.add("OPENALEX_VENUE_YEAR_ID_MISMATCH", f"{path}.order_id", f"must be {OVY_ORDER_ID}")
+        id_order = ovy_batch_order_id(identifier)  # D13: a real calendar date and a canonical positive batch number
+        if id_order is None:
+            self.add("API_BATCH_BAD_ID", f"{path}.id", "must look like openalex-venue-year-YYYY-MM-DD-bN, with a real calendar date "
+                     "and N a positive integer without a leading zero")
+        order_id = batch.get("order_id")
+        if "order_id" in batch:
+            if not ovy_order_id_ok(order_id):
+                self.add("OPENALEX_VENUE_YEAR_ID_MISMATCH", f"{path}.order_id", "must look like openalex-venue-year-YYYY-MM-DD, with a real calendar date")
+            elif id_order is not None and id_order != order_id:
+                self.add("OPENALEX_VENUE_YEAR_ID_MISMATCH", f"{path}.order_id", f"the batch id must be <order id>-bN, so the order id is {id_order}")
+            else:
+                # Work order 5A-DSE-A2-R1: one batch per order, so two entries never share an order file, a directory or a marker.
+                seen = self._ovy_order_ids
+                if order_id in seen:
+                    self.add("OPENALEX_VENUE_YEAR_DUPLICATE_ORDER", f"{path}.order_id", f"the order {order_id} already belongs to {seen[order_id]}")
+                else:
+                    seen[order_id] = path
+        own_order = ovy_order_path(order_id) if ovy_order_id_ok(order_id) else None
+        own_cache = ovy_cache_dir(identifier) if id_order is not None else None
         if batch.get("mode") != "LIVE_API":
             self.add("API_BATCH_BAD_MODE", f"{path}.mode", "an API capture batch is LIVE_API, never BULK_EXTRACT")
         if batch.get("source") != "openalex":
@@ -4725,8 +4798,8 @@ class _Checker:
             self.check_api_file_ref(reference, f"{path}.{name}", prefix, suffix=suffix)
             if name in OVY_FIXED_REFS and _canonical_json(reference) != _canonical_json(OVY_FIXED_REFS[name]):
                 self.add("OPENALEX_VENUE_YEAR_BINDING", f"{path}.{name}", f"must name {OVY_FIXED_REFS[name]['path']} with its recorded sha256")
-        if isinstance(batch.get("order"), dict) and batch["order"].get("path") != OVY_ORDER_PATH:
-            self.add("OPENALEX_VENUE_YEAR_BINDING", f"{path}.order.path", f"must be {OVY_ORDER_PATH}")
+        if isinstance(batch.get("order"), dict) and (own_order is None or batch["order"].get("path") != own_order):
+            self.add("OPENALEX_VENUE_YEAR_BINDING", f"{path}.order.path", f"must be {own_order or ovy_order_path('<order id>')}, the order file of the entry's order_id")
         if isinstance(batch.get("policy"), dict) and batch["policy"].get("path") != OVY_POLICY_PATH:
             self.add("OPENALEX_VENUE_YEAR_BINDING", f"{path}.policy.path", f"must be {OVY_POLICY_PATH}")
         for name, expected, code, what in (
@@ -4736,13 +4809,13 @@ class _Checker:
         ):
             if name in batch and _canonical_json(batch.get(name)) != _canonical_json(expected):
                 self.add(code, f"{path}.{name}", f"must be {what}")
-        if "cache_dir" in batch and (batch.get("cache_dir") != OVY_CACHE_DIR or local_cache_path_problem(OVY_CACHE_DIR)):
-            self.add("BAD_PATH", f"{path}.cache_dir", f"must be {OVY_CACHE_DIR} in the ignored local cache")
+        if "cache_dir" in batch and (own_cache is None or batch.get("cache_dir") != own_cache or local_cache_path_problem(own_cache)):
+            self.add("BAD_PATH", f"{path}.cache_dir", f"must be {own_cache or ovy_cache_dir('<batch id>')}, the directory of the entry's id, in the ignored local cache")
         if "statements" in batch and batch.get("statements") != list(OVY_STATEMENTS):
             self.add("OPENALEX_VENUE_YEAR_BAD_PROSE", f"{path}.statements", "must be exactly the fixed distinctness statements")
         state = batch.get("batch_state")
         if state not in OVY_BATCH_STATES:
-            self.add("API_BATCH_BAD_STATE", f"{path}.batch_state", f"must be one of {list(OVY_BATCH_STATES)} (the EXECUTED form is defined by a later reviewed change)")
+            self.add("API_BATCH_BAD_STATE", f"{path}.batch_state", f"must be one of {list(OVY_BATCH_STATES)}")
             state = None
         elif "note" in batch and batch.get("note") != OVY_NOTES[state]:
             self.add("OPENALEX_VENUE_YEAR_BAD_PROSE", f"{path}.note", "must be exactly the fixed note for the batch state")
@@ -4750,23 +4823,127 @@ class _Checker:
         pin_state = self.check_venue_year_source_pin(batch.get("source_pin"), f"{path}.source_pin")
         items_state = self.check_venue_year_doc_items(batch.get("open_documentation_items"), f"{path}.open_documentation_items")
         until = self.check_venue_year_retention(batch.get("retention"), f"{path}.retention")
-        if state == "ISSUED":
+        if state in ("ISSUED", "EXECUTED"):
+            # Work order 5A-DSE-A2-R5 (BD-4): an EXECUTED batch was ISSUED first, so it keeps its issuance block, its ruled
+            # documentation items and its retention date.
             human_order = _mapping(batch.get("issuance")).get("human_order")
             if not (isinstance(batch.get("issuance"), dict) and set(batch["issuance"]) == {"human_order"}
                     and isinstance(human_order, dict) and set(human_order) == {"path", "sha256"}):
-                self.add("OPENALEX_VENUE_YEAR_ISSUANCE_MISSING", f"{path}.issuance", "an ISSUED batch needs exactly issuance.human_order by path and sha256")
+                self.add("OPENALEX_VENUE_YEAR_ISSUANCE_MISSING", f"{path}.issuance", f"an {state} batch needs exactly issuance.human_order by path and sha256")
             else:
                 self.check_api_file_ref(human_order, f"{path}.issuance.human_order", "docs/agent-runs/")
             if items_state not in ("DOCUMENTED", "HUMAN_RULING"):
                 self.add("OPENALEX_VENUE_YEAR_OPEN_ITEMS_UNRULED", f"{path}.open_documentation_items.items_state",
-                         "an ISSUED batch needs every documentation item documented or an explicit human ruling")
+                         f"an {state} batch needs every documentation item documented or an explicit human ruling")
             if until == OVY_UNSET:
-                self.add("OPENALEX_VENUE_YEAR_RETENTION_UNSET", f"{path}.retention.until", "an ISSUED batch needs the human's retention date")
+                self.add("OPENALEX_VENUE_YEAR_RETENTION_UNSET", f"{path}.retention.until", f"an {state} batch needs the human's retention date")
         elif state == "DRAFT" and "issuance" in batch:
-            self.add("API_BATCH_BAD_STATE", f"{path}.issuance", "only an ISSUED batch has an issuance block")
+            self.add("API_BATCH_BAD_STATE", f"{path}.issuance", "only an ISSUED or EXECUTED batch has an issuance block")
+        if state == "EXECUTED":
+            self.check_venue_year_execution(batch.get("execution"), f"{path}.execution", own_cache)
+        elif "execution" in batch:
+            self.add("API_BATCH_BAD_STATE", f"{path}.execution", "only an EXECUTED batch has an execution record")
+        self.check_venue_year_authority(batch, path)
         self.check_venue_year_policy(batch, path)
-        self.check_venue_year_order(batch, path, state, pin_state, items_state, until)
+        self.check_venue_year_order(batch, path, state, pin_state, items_state, until, own_order, own_cache)
         self.check_venue_year_git_surface(batch, path)
+
+    def check_venue_year_authority(self, batch: dict, path: str, order: Any = None) -> None:
+        """Work order 5A-DSE-A2-R5 (human order record 358, D12 BD-1): each batch cites its own issuance authority. The
+        records an entry cites as issuance.human_order and as the documentation items' resolution (and, through
+        check_venue_year_order, the same two in its order file) are its authority; none of them may be a record, by path or
+        by sha256, that another openalex-venue-year entry already cites as its authority. One entry may cite the same record
+        for both, as an issuance record that also rules the documentation items does. The retention date has no source
+        field: it is authorized by the issuance record, so a reused date is not judged here. The first entry in manifest
+        order to cite a record keeps it, so a reuse is reported at whichever entry comes later (record 378 finding 3); being
+        coded OPENALEX_VENUE_YEAR_*, it blocks every venue-year entry, the earlier one included (D12 BD-5)."""
+        node = order if order is not None else batch
+        references = [_mapping(node.get("issuance")).get("human_order"), _mapping(node.get("open_documentation_items")).get("resolution")]
+        keys = set()
+        for reference in references:
+            if isinstance(reference, dict):
+                for field_name in ("path", "sha256"):
+                    if isinstance(reference.get(field_name), str):
+                        keys.add((field_name, reference[field_name]))
+        owners = self._ovy_authorities
+        where = f"{path}.order" if order is not None else path
+        for key in sorted(keys):
+            owner = owners.get(key)
+            if owner is not None and owner != path:
+                self.add("OPENALEX_VENUE_YEAR_AUTHORITY_REUSE", where,
+                         f"cites the {key[0]} {key[1]} that {owner} already cites as its issuance authority; each batch needs its own")
+            else:
+                owners[key] = path
+
+    def check_venue_year_execution(self, node: Any, where: str, own_cache: Optional[str]) -> None:
+        """Work order 5A-DSE-A2-R5 (D12 BD-4, BD-2): the EXECUTED and CONSUMED record of a batch whose Stage R ran once and
+        stopped, so the batch ended without Stage F. Structural only: the cache is never read, so the Stage R report's hash
+        is recorded and not verified; the run report under docs/agent-runs/ is verified. It grants and clears nothing."""
+        if not isinstance(node, dict):
+            self.add("API_BATCH_EXECUTION_MISSING", where, "an EXECUTED batch records its execution: consumed state, run report, "
+                     "Stage R and Stage F")
+            return
+        present = set(map(str, node))
+        for key in sorted(present - OVY_EXECUTION_KEYS):
+            self.add("OPENALEX_VENUE_YEAR_UNKNOWN_KEY", f"{where}.{key}", "not a field of the execution record")
+        for key in sorted(OVY_EXECUTION_KEYS - present):
+            self.add("MISSING_FIELD", f"{where}.{key}", "a required field of the execution record")
+        if "consumed_state" in node and node["consumed_state"] != "CONSUMED":
+            self.add("API_BATCH_BAD_STATE", f"{where}.consumed_state", "an EXECUTED batch is CONSUMED")
+        if "stage_f" in node and node["stage_f"] != "NOT_RUN":
+            self.add("OPENALEX_VENUE_YEAR_BAD_EXECUTION", f"{where}.stage_f",
+                     "must be NOT_RUN: this record form is for a batch whose Stage R stopped, so it ended without Stage F")
+        report = node.get("run_report")
+        if "run_report" in node:
+            if not (isinstance(report, dict) and set(report) == {"path", "sha256"}):
+                self.add("WRONG_TYPE", f"{where}.run_report", "needs exactly the tracked run report by path and sha256")
+            else:
+                self.check_api_file_ref(report, f"{where}.run_report", "docs/agent-runs/")
+        stage_r = node.get("stage_r")
+        if "stage_r" not in node:
+            return
+        if not isinstance(stage_r, dict):
+            self.add("WRONG_TYPE", f"{where}.stage_r", f"needs a mapping with exactly {sorted(OVY_EXECUTION_STAGE_R_KEYS)}")
+            return
+        present = set(map(str, stage_r))
+        for key in sorted(present - OVY_EXECUTION_STAGE_R_KEYS):
+            self.add("OPENALEX_VENUE_YEAR_UNKNOWN_KEY", f"{where}.stage_r.{key}", "not a field of the Stage R execution record")
+        for key in sorted(OVY_EXECUTION_STAGE_R_KEYS - present):
+            self.add("MISSING_FIELD", f"{where}.stage_r.{key}", "a required field of the Stage R execution record")
+        if "run_state" in stage_r and stage_r["run_state"] != "STOPPED":
+            self.add("OPENALEX_VENUE_YEAR_BAD_EXECUTION", f"{where}.stage_r.run_state", "must be STOPPED: only a stopped Stage R ends the batch")
+        if "ended_by" in stage_r and stage_r["ended_by"] not in OVY_STAGE_R_STOPS:
+            self.add("OPENALEX_VENUE_YEAR_BAD_EXECUTION", f"{where}.stage_r.ended_by", f"must be a Stage R stop outcome: one of {list(OVY_STAGE_R_STOPS)}")
+        attempts = stage_r.get("get_attempts")
+        if "get_attempts" in stage_r and not (type(attempts) is int and 1 <= attempts <= OVY_BOUNDS["stage_r_max_get_attempts"]):
+            self.add("OPENALEX_VENUE_YEAR_BAD_EXECUTION", f"{where}.stage_r.get_attempts",
+                     f"must be an integer from 1 to {OVY_BOUNDS['stage_r_max_get_attempts']} (this form records a Stage R that made a request)")
+        credits = stage_r.get("credits")
+        if "credits" in stage_r:
+            dates = [item.get("utc_date") for item in credits if isinstance(item, dict)] if isinstance(credits, list) else []
+            if not (isinstance(credits, list)
+                    and all(isinstance(item, dict) and set(item) == OVY_EXECUTION_CREDIT_KEYS
+                            and isinstance(item["utc_date"], str) and DATE_RE.match(item["utc_date"])
+                            and ovy_order_id_ok("openalex-venue-year-" + item["utc_date"])
+                            and all(type(item[key]) is int and item[key] >= 0 for key in ("accounted", "header_stated"))
+                            for item in credits)
+                    and dates == sorted(set(dates)) and credits):
+                self.add("OPENALEX_VENUE_YEAR_BAD_EXECUTION", f"{where}.stage_r.credits",
+                         "must list, in ascending order of distinct real UTC dates, {utc_date, accounted, header_stated} with "
+                         "non-negative integer credits for each UTC day on which a Stage R request was made")
+            elif sum(item["accounted"] for item in credits) > OVY_BOUNDS["max_credits_total"]:
+                self.add("OPENALEX_VENUE_YEAR_BAD_EXECUTION", f"{where}.stage_r.credits",
+                         f"the accounted credits exceed max_credits_total ({OVY_BOUNDS['max_credits_total']})")
+        report = stage_r.get("report")
+        if "report" in stage_r:
+            expected = f"{own_cache}{OVY_STAGE_R_REPORT}" if own_cache else None
+            if not (isinstance(report, dict) and set(report) == {"path", "sha256"}):
+                self.add("WRONG_TYPE", f"{where}.stage_r.report", "needs exactly the Stage R report by path and sha256")
+            elif expected is None or report.get("path") != expected:
+                self.add("BAD_PATH", f"{where}.stage_r.report.path", f"must be {expected or '<batch directory>' + OVY_STAGE_R_REPORT}, this batch's own Stage R report")
+            else:
+                # The report lives in the ignored cache: its hash is recorded and never verified from here.
+                self.check_api_file_ref(report, f"{where}.stage_r.report", expected, verify=False)
 
     def check_venue_year_input_registered(self, batch: dict, path: str) -> None:
         wanted = _mapping(batch.get("input"))
@@ -4888,11 +5065,14 @@ class _Checker:
             if _canonical_json(actual) != _canonical_json(wanted):
                 self.add("OPENALEX_VENUE_YEAR_BINDING", f"{path}.policy", f"the policy's {field_name} does not equal the coded value")
 
-    def check_venue_year_order(self, batch: dict, path: str, state: Optional[str], pin_state: Optional[str], items_state: Optional[str], until: Optional[str]) -> None:
+    def check_venue_year_order(self, batch: dict, path: str, state: Optional[str], pin_state: Optional[str], items_state: Optional[str],
+                               until: Optional[str], own_order: Optional[str], own_cache: Optional[str]) -> None:
+        """The entry's own order file (work order 5A-DSE-A2-R1): its ids and destination are the entry's own, never another
+        batch's. Without a well-formed own order path and directory the id rules above have already failed."""
         reference = batch.get("order")
-        if not (isinstance(reference, dict) and reference.get("path") == OVY_ORDER_PATH):
+        if own_order is None or own_cache is None or not (isinstance(reference, dict) and reference.get("path") == own_order):
             return
-        order = _repo_yaml(OVY_ORDER_PATH)
+        order = _repo_yaml(own_order)
         where = f"{path}.order"
         if not isinstance(order, dict):
             self.add("OPENALEX_VENUE_YEAR_BINDING", where, "the order record cannot be read as a mapping")
@@ -4903,15 +5083,15 @@ class _Checker:
         entry_items = _mapping(batch.get("open_documentation_items"))
         expected: list[tuple[str, Any, Any]] = [
             ("order_schema_version", order.get("order_schema_version"), OVY_ORDER_SCHEMA),
-            ("order_id", order.get("order_id"), OVY_ORDER_ID),
-            ("batch_id", order.get("batch_id"), OVY_BATCH_ID),
+            ("order_id", order.get("order_id"), batch.get("order_id")),
+            ("batch_id", order.get("batch_id"), batch.get("id")),
             ("batch_kind", order.get("batch_kind"), OVY_BATCH_KIND),
             ("mode", order.get("mode"), "live_api"),
             ("sources", order.get("sources"), ["openalex"]),
             ("hosts", order.get("hosts"), [OVY_REQUEST["host"]]),
             ("paths", order.get("paths"), OVY_REQUEST["paths"]),
             ("issued_by", order.get("issued_by"), "human"),
-            ("destination", order.get("destination"), OVY_CACHE_DIR),
+            ("destination", order.get("destination"), own_cache),
             ("policy", order.get("policy"), batch.get("policy")),
             ("authorization_evidence", order.get("authorization_evidence"), OVY_FIXED_REFS["authorization_evidence"]),
             ("preparation_order", order.get("preparation_order"), OVY_FIXED_REFS["work_order"]),
@@ -4929,7 +5109,8 @@ class _Checker:
             ("retention.deletion", retention.get("deletion"), OVY_RETENTION_DELETION),
         ]
         if state is not None:
-            expected.append(("order_status", order.get("order_status"), state))
+            # Work order 5A-DSE-A2-R5 (BD-4): the order of an EXECUTED batch stays ISSUED; its consumed state is the entry's.
+            expected.append(("order_status", order.get("order_status"), "ISSUED" if state == "EXECUTED" else state))
         if pin_state is not None:
             expected.append(("source_pin.state", pin.get("state"), pin_state))
         if items_state is not None:
@@ -4940,7 +5121,8 @@ class _Checker:
             if _canonical_json(actual) != _canonical_json(wanted):
                 self.add("OPENALEX_VENUE_YEAR_BINDING", where, f"the order's {field_name} does not equal the coded or recorded value")
         executor = order.get("executor")
-        if state == "ISSUED":
+        self.check_venue_year_authority(batch, path, order)
+        if state in ("ISSUED", "EXECUTED"):
             if _canonical_json(_mapping(order.get("issuance")).get("human_order")) != _canonical_json(_mapping(batch.get("issuance")).get("human_order")):
                 self.add("OPENALEX_VENUE_YEAR_BINDING", where, "the order's issuance.human_order does not equal the entry's")
             if not (isinstance(executor, str) and executor in OVY_EXECUTORS):
@@ -6297,9 +6479,10 @@ def compute_venue_year_readiness(doc: Any, issues: Iterable[Issue] = ()) -> list
 
     Stage R is NOT_EXECUTABLE while any blocker other than PIN_NOT_CONFIRMED exists, and once the pin is CONFIRMED (the
     confirmation names the completed Stage R report, so Stage R is consumed); Stage F while any blocker exists. A DRAFT
-    entry (NOT_ISSUED), an unset retention date, documentation items that are neither all DOCUMENTED nor ruled by the human,
-    and a structural failure all block both stages; an unconfirmed source pin blocks Stage F only. NO_VALIDATOR_BLOCKER is not
-    authorization: the capture's own gates and the human decide. Source readiness and the exit code are unchanged."""
+    entry (NOT_ISSUED), an EXECUTED entry (CONSUMED: work order 5A-DSE-A2-R5, D12 BD-4), an unset retention date,
+    documentation items that are neither all DOCUMENTED nor ruled by the human, and a structural failure all block both
+    stages; an unconfirmed source pin blocks Stage F only. NO_VALIDATOR_BLOCKER is not authorization: the capture's own gates
+    and the human decide. Source readiness and the exit code are unchanged."""
     batches = doc.get(API_BATCH_KEY) if isinstance(doc, dict) else None
     found = list(issues)
     records: list[VenueYearReadiness] = []
@@ -6314,7 +6497,11 @@ def compute_venue_year_readiness(doc: Any, issues: Iterable[Issue] = ()) -> list
                or issue.path.startswith(PRIVATE_DERIVED_KEY) for issue in found):
             blockers.append(Blocker("STRUCTURAL", identifier, "The entry, or the order, policy or private artifact it binds, fails structural validation.",
                                     "Correct it under a reviewed order; the structural issues are listed above."))
-        if state != "ISSUED":
+        if state == "EXECUTED":
+            # Work order 5A-DSE-A2-R5 (BD-4): the batch ran and is consumed; neither stage runs again.
+            blockers.append(Blocker("CONSUMED", identifier, "batch_state is EXECUTED and the execution is CONSUMED: Stage R ran once and stopped, so the batch ended without Stage F.",
+                                    "Nothing: a consumed batch is never run again. Any further OpenAlex request needs a new human order and a new batch with its own issuance record."))
+        elif state != "ISSUED":
             blockers.append(Blocker("NOT_ISSUED", identifier, f"batch_state is {state}. Only the human issues the order; a DRAFT batch is never executable.",
                                     "After an official code-reviewer APPROVE the human issues the order; a reviewed manifest update then sets this entry ISSUED with its issuance block and re-pins the order."))
         if _mapping(batch.get("retention")).get("until") == OVY_UNSET or not isinstance(_mapping(batch.get("retention")).get("until"), str):

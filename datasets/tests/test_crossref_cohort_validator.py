@@ -6,6 +6,7 @@ run in a temporary root (no socket, no real cache), registered in an in-memory c
 api-pilot-2026-11-02-b1, orcid-csv and dblp-raw entries validate exactly as before, every existing ceiling is unchanged, and the
 readiness report is unchanged by the new entry.
 """
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import copy
 import json
 import re
@@ -174,9 +175,14 @@ class TrackedManifest(unittest.TestCase):
         end = next(index for index in range(start + 1, len(current)) if current[index].startswith("STAGE RECORD: "))
         section = current[start:end]
         kinds = venue_year_states.REPORT_BLOCKER_KINDS[state]
-        self.assertEqual(2 + len(kinds), len(section))
+        # Work order 5A-DSE-A2-B2P: batch b2's entry line and its blocker lines follow b1's, in b2's own tracked state.
+        b2 = venue_year_states.b2_tracked()
+        b2_kinds = venue_year_states.B2_REPORT_BLOCKER_KINDS[b2.state]
+        self.assertEqual(3 + len(kinds) + len(b2_kinds), len(section))
         self.assertEqual(venue_year_states.REPORT_ENTRY_LINE[state], section[1])
-        self.assertEqual(kinds, [line.split()[1] for line in section[2:]])
+        self.assertEqual(kinds, [line.split()[1] for line in section[2:2 + len(kinds)]])
+        self.assertEqual(venue_year_states.b2_report_entry_line(b2.state, b2.batch_id), section[2 + len(kinds)])
+        self.assertEqual(b2_kinds, [line.split()[1] for line in section[3 + len(kinds):]])
         current = current[:start] + current[end:]
         heading = "ORCID ANCHOR BATCH EXECUTABILITY (computed, separate from structural validity and source readiness; never authorization):"
         start = current.index(heading)

@@ -3,6 +3,7 @@
 Nothing here reads datasets/cache (a module-level guard fails any attempt), opens a network connection
 (fail-hard mocks), or runs the sampler against the real dump.
 """
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import ast
 import builtins
 import contextlib

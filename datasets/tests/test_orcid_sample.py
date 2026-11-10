@@ -3,6 +3,7 @@
 Offline. Reads only the tracked manifest and tracked sample files; never datasets/cache and never the network. Every negative case
 is built in memory from copies of the tracked manifest and sample map.
 """
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import copy
 import hashlib
 import importlib.util

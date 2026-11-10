@@ -1,4 +1,5 @@
 """The real DBLP prefix subset is registered apart from synthetic fixtures, and bad variants are rejected."""
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import copy
 import hashlib
 import json

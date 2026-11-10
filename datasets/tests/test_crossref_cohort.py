@@ -5,6 +5,7 @@ Maps to docs/agent-runs/phase-04/next-slice-4g/08-review-and-final-decisions.md 
 (a) error stops, (b) byte allowances before every read, (c) the exclusive attempt marker. A module-level fail-hard mock makes any
 real connection or name resolution raise AssertionError.
 """
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import contextlib
 import hashlib
 import io
@@ -259,9 +260,10 @@ class Plan(unittest.TestCase):
         self.assertEqual(before, after)
 
     def test_the_plan_on_the_repository_exits_zero_in_a_subprocess(self):
+        # -B stops bytecode writes; the environment is inherited unchanged (the egress guard refuses other PYTHON* values).
         result = subprocess.run(
             [sys.executable, "-B", str(fx.REAL / "datasets/scripts/capture_crossref_cohort.py"), "--plan"],
-            capture_output=True, text=True, timeout=60, cwd=fx.REAL, env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"), check=False,
+            capture_output=True, text=True, timeout=60, cwd=fx.REAL, env=dict(os.environ), check=False,
         )
         self.assertEqual(0, result.returncode, result.stderr)
         self.assertIn(fx.EXPECTED_COHORT_SHA256, result.stdout)

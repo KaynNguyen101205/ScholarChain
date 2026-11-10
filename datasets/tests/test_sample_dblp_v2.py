@@ -4,6 +4,7 @@ Nothing here reads datasets/cache (a module-level guard fails any attempt), open
 (fail-hard mocks), or runs the sampler against the real dump. Small ceilings are injected through test
 policies; the shipped constants are asserted separately.
 """
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import ast
 import builtins
 import copy

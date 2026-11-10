@@ -6,14 +6,18 @@ ignored cache or opens a network connection.
 """
 from __future__ import annotations
 
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
+import ast
 import copy
 import hashlib
 import io
 import json
 import math
+import re
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import dataset_test_support as support
 import openalex_venue_year_states as states
@@ -26,6 +30,12 @@ import export_dblp_private_reserialized as exp  # noqa: E402
 
 REPO_ROOT = support.REPO_ROOT
 POLICY = json.loads((REPO_ROOT / cap.POLICY_PATH).read_text(encoding="utf-8"))
+# Work order 5A-DSE-A2-R1: synthetic test-only batch ids (a far-future date, so never an issued batch). FIXTURE_BATCH_ID names
+# the batch directory of the generic capture and finalizer cases; B2_BATCH_ID is the synthetic b2 configuration, which is
+# not an issued order, has no manifest entry in the tracked manifest, and exists only in the copies these tests build.
+FIXTURE_BATCH_ID = "openalex-venue-year-2099-01-01-b9"
+B2_BATCH_ID = "openalex-venue-year-2099-01-02-b2"
+B2_ORDER_ID = "openalex-venue-year-2099-01-02"
 
 
 def entry_index(doc: dict) -> int:
@@ -50,6 +60,7 @@ def validate(doc: dict) -> vm.ValidationResult:
 EXPECTED_RECORD = {
     "DRAFT": ("DRAFT", "NOT_EXECUTABLE", "NOT_EXECUTABLE", "NOT_EXECUTABLE"),
     "ISSUED": ("ISSUED", "NOT_EXECUTABLE", "NO_VALIDATOR_BLOCKER", "NOT_EXECUTABLE"),
+    "EXECUTED": ("EXECUTED", "NOT_EXECUTABLE", "NOT_EXECUTABLE", "NOT_EXECUTABLE"),
 }
 
 
@@ -66,14 +77,32 @@ class TrackedEntryTests(unittest.TestCase):
         self.assertEqual(23, len(result.readiness["openalex"].blockers))
 
     def test_the_tracked_files_are_the_draft_or_the_reviewed_issuance(self):
-        """Exactly two tracked states are accepted (states.classify raises for anything else)."""
-        self.assertIn(states.tracked().state, ("DRAFT", "ISSUED"))
+        """Exactly three tracked states are accepted (states.classify raises for anything else); work order 5A-DSE-A2-R5
+        added EXECUTED, the reviewed executed change of the issued entry."""
+        self.assertIn(states.tracked().state, ("DRAFT", "ISSUED", "EXECUTED"))
+
+    def test_the_executed_copy_validates_and_reports_the_batch_consumed(self):
+        """Work order 5A-DSE-A2-R5 (D12 BD-4): on the EXECUTED copy (the reviewed executed change of the ISSUED copy): no
+        issue, and both stages NOT_EXECUTABLE with the CONSUMED blocker, the order still ISSUED."""
+        doc, files = states.executed_copy()
+        result = states.validate_copy(doc, files)
+        self.assertEqual([], [str(i) for i in result.issues])
+        self.assertEqual(vm.EXIT_READINESS_BLOCKED, result.exit_code)
+        # Work order 5A-DSE-A2-B2P: batch b2's entry follows b1's, in its own tracked state.
+        self.assertEqual([("EXECUTED", "NOT_EXECUTABLE", "NOT_EXECUTABLE", "NOT_EXECUTABLE", ["CONSUMED", "PIN_NOT_CONFIRMED"]),
+                          states.b2_tracked_record()],
+                         [record_tuple(record) for record in result.venue_year_readiness])
+        self.assertEqual("ISSUED", vm.load_yaml_strict(files[states.ORDER_PATH].decode("utf-8"))["order_status"])
+        stream = io.StringIO()
+        vm.report(result, stream)
+        self.assertIn(states.REPORT_ENTRY_LINE["EXECUTED"] + "\n", stream.getvalue())
+        self.assertIn("CONSUMED " + states.B1_BATCH_ID + ": batch_state is EXECUTED", stream.getvalue())
 
     def test_the_tracked_entry_reports_exactly_its_state(self):
         state = states.tracked().state
         records = validate(support.real_manifest()).venue_year_readiness
-        self.assertEqual(1, len(records))
-        self.assertEqual(vm.OVY_BATCH_ID, records[0].batch_id)
+        # Work order 5A-DSE-A2-B2P: b2's entry follows b1's (its own state: test_openalex_venue_year_b2).
+        self.assertEqual([states.B1_BATCH_ID, states.b2_tracked().batch_id], [record.batch_id for record in records])
         self.assertEqual(EXPECTED_RECORD[state] + (states.REPORT_BLOCKER_KINDS[state],), tuple(record_tuple(records[0])))
 
     def test_draft_entry_is_not_executable_for_both_stages(self):
@@ -81,9 +110,10 @@ class TrackedEntryTests(unittest.TestCase):
         result = states.validate_copy(*states.draft_copy())
         self.assertTrue(result.structural_pass, [str(i) for i in result.issues])
         records = result.venue_year_readiness
-        self.assertEqual(1, len(records))
+        self.assertEqual(2, len(records))  # work order 5A-DSE-A2-B2P: b2 follows, in its own tracked state
+        self.assertEqual(states.b2_tracked_record(), record_tuple(records[1]))
         record = records[0]
-        self.assertEqual((vm.OVY_BATCH_ID, "DRAFT", "NOT_EXECUTABLE", "NOT_EXECUTABLE", "NOT_EXECUTABLE"),
+        self.assertEqual((states.B1_BATCH_ID, "DRAFT", "NOT_EXECUTABLE", "NOT_EXECUTABLE", "NOT_EXECUTABLE"),
                          (record.batch_id, record.batch_state, record.state, record.stage_r, record.stage_f))
         self.assertEqual(["NOT_ISSUED", "RETENTION_NOT_SET", "OPEN_DOCUMENTATION_ITEMS", "PIN_NOT_CONFIRMED"], [b.kind for b in record.blockers])
         self.assertIn("OA-D2, OA-D7", str(record.blockers[2]))
@@ -94,9 +124,10 @@ class TrackedEntryTests(unittest.TestCase):
         result = states.validate_copy(*states.issued_copy())
         self.assertEqual([], [str(i) for i in result.issues])
         self.assertEqual(vm.EXIT_READINESS_BLOCKED, result.exit_code)
-        self.assertEqual(1, len(result.venue_year_readiness))
+        self.assertEqual(2, len(result.venue_year_readiness))  # work order 5A-DSE-A2-B2P: b2 follows, in its own tracked state
         self.assertEqual(("ISSUED", "NOT_EXECUTABLE", "NO_VALIDATOR_BLOCKER", "NOT_EXECUTABLE", ["PIN_NOT_CONFIRMED"]),
                          record_tuple(result.venue_year_readiness[0]))
+        self.assertEqual(states.b2_tracked_record(), record_tuple(result.venue_year_readiness[1]))
 
     def test_report_prints_the_section_only_when_the_entry_exists(self):
         state = states.tracked().state
@@ -113,7 +144,8 @@ class TrackedEntryTests(unittest.TestCase):
         vm.report(states.validate_copy(*states.draft_copy()), stream)
         self.assertIn("stage_r=NOT_EXECUTABLE; stage_f=NOT_EXECUTABLE", stream.getvalue())
         doc = support.real_manifest()
-        del doc["api_capture_batches"][entry_index(doc)]
+        # Work order 5A-DSE-A2-B2P: every venue-year entry (b1 and b2) is removed, so the section is not printed.
+        doc["api_capture_batches"] = [b for b in doc["api_capture_batches"] if b.get("batch_kind") != vm.OVY_BATCH_KIND]
         stream = io.StringIO()
         result = validate(doc)
         vm.report(result, stream)
@@ -129,8 +161,15 @@ class TrackedEntryTests(unittest.TestCase):
     def test_policy_and_capture_constants_agree_with_the_validator(self):
         self.assertEqual(vm.OVY_SELECT, POLICY["selection"]["select"])
         self.assertEqual(vm.OVY_BOUNDS, {key: POLICY["bounds"][key] for key in vm.OVY_BOUNDS})
-        self.assertEqual((vm.OVY_BATCH_ID, vm.OVY_ORDER_ID, vm.OVY_ORDER_PATH, vm.OVY_POLICY_PATH, vm.OVY_CACHE_DIR),
-                         (cap.BATCH_ID, cap.ORDER_ID, cap.ORDER_PATH, cap.POLICY_PATH, cap.CACHE_DIR))
+        # Work order 5A-DSE-A2-R1: no batch is coded; the capture and the validator derive the same per-batch paths.
+        self.assertEqual(vm.OVY_POLICY_PATH, cap.POLICY_PATH)
+        for batch_id in (states.B1_BATCH_ID, FIXTURE_BATCH_ID, B2_BATCH_ID):
+            with self.subTest(batch_id=batch_id):
+                order_id = cap.batch_order_id(batch_id)
+                self.assertEqual((vm.ovy_order_path(order_id), vm.ovy_cache_dir(batch_id)),
+                                 (cap.order_path_for(order_id), cap.cache_dir_for(batch_id)))
+        self.assertEqual((states.B1_ORDER_ID, states.ORDER_PATH, states.B1_CACHE_DIR),
+                         (cap.batch_order_id(states.B1_BATCH_ID), cap.order_path_for(states.B1_ORDER_ID), cap.cache_dir_for(states.B1_BATCH_ID)))
         self.assertNotIn("abstract_inverted_index", POLICY["selection"]["select"])
 
 
@@ -161,7 +200,7 @@ class MutationTests(unittest.TestCase):
 
     def test_identity_state_and_prose(self):
         self.assert_rejected(lambda d: entry(d).__setitem__("id", "openalex-venue-year-2026-11-09-b1"), "OPENALEX_VENUE_YEAR_ID_MISMATCH")
-        self.assert_rejected(lambda d: entry(d).__setitem__("batch_state", "EXECUTED"), "API_BATCH_BAD_STATE")
+        self.assert_rejected(lambda d: entry(d).__setitem__("batch_state", "CONSUMED"), "API_BATCH_BAD_STATE")
         self.assert_rejected(lambda d: entry(d).__setitem__("note", "ready"), "OPENALEX_VENUE_YEAR_BAD_PROSE")
         self.assert_rejected(lambda d: entry(d)["statements"].pop(), "OPENALEX_VENUE_YEAR_BAD_PROSE")
         self.assert_rejected(lambda d: entry(d).__setitem__("extra", "x"), "OPENALEX_VENUE_YEAR_UNKNOWN_KEY")
@@ -327,6 +366,24 @@ class TransportTests(unittest.TestCase):
             with self.subTest(url=url):
                 with self.assertRaises(tr.TransportRefused):
                     tr.split_url(url)
+
+    def test_a_url_with_anything_after_its_shape_is_refused(self):
+        """Work order 5A-DSE-A2-R2: the shapes are applied with fullmatch. With match, the closing $ also matched before a
+        final newline, so a URL ending in one was accepted (the newline was not part of the sent path)."""
+        urls = [url for _, url in cap.stage_r_urls(POLICY, ["S9000000001"])]
+        urls += [cap.stage_f_url(POLICY, ["S9000000001"], 1973, 1, False), cap.stage_f_url(POLICY, ["S9000000001"], 2024, 3, True),
+                 cap.single_url(POLICY, "W9000000001")]
+        self.assertEqual(4, len({shape.pattern for shape in tr.URL_SHAPES}))
+        for url in urls:
+            tr.split_url(url)  # the URL itself passes
+            self.assertTrue(any(shape.match(url + "\n") for shape in tr.URL_SHAPES))  # what match() accepted
+            for tail in ("\n", "\r\n", "\r", " ", "\t", "#", "\n\n"):
+                with self.subTest(url=url, tail=tail):
+                    with self.assertRaises(tr.TransportRefused):
+                        tr.split_url(url + tail)
+        transport = tr.HttpsTransport(connection_class=lambda *a, **k: self.fail("no connection may be opened"))
+        with self.assertRaises(tr.TransportRefused):
+            transport.request("GET", urls[0] + "\n", dict(cap.HEADERS), 1.0, 1.0, 1.0)
 
     def test_request_refuses_before_connecting(self):
         transport = tr.HttpsTransport(connection_class=lambda *a, **k: self.fail("no connection may be opened"))
@@ -526,9 +583,10 @@ class CaptureTestCase(unittest.TestCase):
         self.fresh()
 
     def fresh(self):
-        """A new, empty batch directory (and clock) inside the same temporary directory, for one more run in a test."""
+        """A new, empty batch directory (and clock) inside the same temporary directory, for one more run in a test. The
+        directory is named by the synthetic FIXTURE_BATCH_ID, as main() names a batch's directory by its id."""
         self.runs += 1
-        self.dir = Path(self.tmp.name) / f"batch-{self.runs}"
+        self.dir = Path(self.tmp.name) / f"run-{self.runs}" / FIXTURE_BATCH_ID
         self.time = FakeClock()
 
     def tearDown(self):
@@ -537,7 +595,7 @@ class CaptureTestCase(unittest.TestCase):
     def capture(self, policy, stage, responses, credits_before=0):
         self.transport = FakeTransport(responses)
         return cap.Capture(policy, self.dir, stage, self.transport, clock=self.time.clock, sleep=self.time.sleep,
-                           now=lambda: "2026-01-01T00:00:00Z", credits_before=credits_before)
+                           now=lambda: "2026-01-01T00:00:00Z", credits_before=credits_before, batch_id=FIXTURE_BATCH_ID)
 
     def log(self, stage):
         path = self.dir / ("stage-r" if stage == "R" else "stage-f") / cap.REQUESTS
@@ -939,8 +997,8 @@ class StageFTests(CaptureTestCase):
         policy = policy or small_policy()
         (self.dir / "stage-r").mkdir(parents=True, exist_ok=True)
         if not (self.dir / "stage-r" / cap.MARKER).exists():
-            (self.dir / "stage-r" / cap.MARKER).write_bytes(b"{}\n")
-            (self.dir / "stage-r" / cap.STAGE_R_REPORT).write_bytes(cap.canonical({"stopped_by": None}))
+            (self.dir / "stage-r" / cap.MARKER).write_bytes(cap.canonical({"batch_id": FIXTURE_BATCH_ID, "stage": "R"}))
+            (self.dir / "stage-r" / cap.STAGE_R_REPORT).write_bytes(cap.canonical({"batch_id": FIXTURE_BATCH_ID, "stopped_by": None}))
         return fin.finalize(self.dir, policy)
 
     def test_stage_f_pages_samples_refetches_and_finalizes(self):
@@ -959,7 +1017,7 @@ class StageFTests(CaptureTestCase):
         self.assertEqual({"state": "PUBLISHED", "reasons": []}, stage_f["publication"])
         self.assertEqual(4, stage_f["credits_used"])
         self.assertEqual(summary["membership_sha256"], stage_f["membership_sha256"])
-        lines = (self.dir / f"{cap.BATCH_ID}.minimized.jsonl").read_text().splitlines()
+        lines = (self.dir / f"{FIXTURE_BATCH_ID}.minimized.jsonl").read_text().splitlines()
         first = json.loads(lines[0])
         self.assertEqual("https://openalex.org/W9000000001", first["id"])
         self.assertEqual(150, len(first["authorships"]))  # replaced by the single-entity refetch
@@ -1001,9 +1059,9 @@ class StageFTests(CaptureTestCase):
                 self.finalize()
         finally:
             fin.publish = original
-        self.assertEqual([f"{cap.BATCH_ID}.provenance.jsonl", f"{cap.BATCH_ID}.minimized.jsonl"], written)
-        self.assertTrue((self.dir / f"{cap.BATCH_ID}.provenance.jsonl").is_file())
-        self.assertFalse((self.dir / f"{cap.BATCH_ID}.minimized.jsonl").exists())
+        self.assertEqual([f"{FIXTURE_BATCH_ID}.provenance.jsonl", f"{FIXTURE_BATCH_ID}.minimized.jsonl"], written)
+        self.assertTrue((self.dir / f"{FIXTURE_BATCH_ID}.provenance.jsonl").is_file())
+        self.assertFalse((self.dir / f"{FIXTURE_BATCH_ID}.minimized.jsonl").exists())
         self.assertFalse((self.dir / "batch-record.json").exists())
         record = self.finalize()
         self.assertEqual({"minimized": "CREATED", "provenance": "ALREADY_PRESENT", "batch_record": "CREATED"}, record["outputs"])
@@ -1012,8 +1070,8 @@ class StageFTests(CaptureTestCase):
         """Record 110 finding 3: one provenance line per minimized record, with exactly the policy provenance_fields."""
         self.run_f(self.good_responses())
         record = self.finalize()
-        records = [json.loads(line) for line in (self.dir / f"{cap.BATCH_ID}.minimized.jsonl").read_text().splitlines()]
-        raw = (self.dir / f"{cap.BATCH_ID}.provenance.jsonl").read_bytes()
+        records = [json.loads(line) for line in (self.dir / f"{FIXTURE_BATCH_ID}.minimized.jsonl").read_text().splitlines()]
+        raw = (self.dir / f"{FIXTURE_BATCH_ID}.provenance.jsonl").read_bytes()
         lines = [json.loads(line) for line in raw.decode().splitlines()]
         self.assertEqual(hashlib.sha256(raw).hexdigest(), record["stage_f"]["provenance_sha256"])
         self.assertEqual(len(records), len(lines))
@@ -1023,7 +1081,7 @@ class StageFTests(CaptureTestCase):
         for line in lines:
             self.assertEqual(sorted(POLICY["provenance_fields"]), sorted(line))  # canonical JSON sorts the keys
             entry = log[line["seq"]]
-            self.assertEqual((cap.BATCH_ID, "F", fin.NORMALIZER_VERSION), (line["captureBatchId"], line["stage"], line["normalizerVersion"]))
+            self.assertEqual((FIXTURE_BATCH_ID, "F", fin.NORMALIZER_VERSION), (line["captureBatchId"], line["stage"], line["normalizerVersion"]))
             self.assertEqual((entry["raw_body_sha256"], entry["raw_body_byte_length"], entry["retrieved_at"], 200, entry["credits_used_header"]),
                              (line["rawBodySha256"], line["rawBodyByteLength"], line["retrievedAt"], line["httpStatus"], line["creditsUsedHeader"]))
             self.assertEqual(entry["endpoint_template"], line["endpointTemplate"])
@@ -1045,13 +1103,13 @@ class StageFTests(CaptureTestCase):
         self.assertEqual("REFUSED", record["stage_f"]["publication"]["state"])
         self.assertIn("PAGE_SET_INCONSISTENT", record["stage_f"]["publication"]["reasons"][0])
         self.assertEqual({"minimized": "NOT_PUBLISHED", "provenance": "NOT_PUBLISHED", "batch_record": "CREATED"}, record["outputs"])
-        self.assertFalse((self.dir / f"{cap.BATCH_ID}.minimized.jsonl").exists())
+        self.assertFalse((self.dir / f"{FIXTURE_BATCH_ID}.minimized.jsonl").exists())
         self.fresh()
         records = [work(n, 1973, "S9000000002", authors=100) for n in range(1, 12)]
         self.run_f([FakeResponse(body=works_page(11, records))], counts={"S9000000002": {"1973": 11}})
         record = self.finalize()
         self.assertEqual("REFUSED", record["stage_f"]["publication"]["state"])
-        self.assertFalse((self.dir / f"{cap.BATCH_ID}.provenance.jsonl").exists())
+        self.assertFalse((self.dir / f"{FIXTURE_BATCH_ID}.provenance.jsonl").exists())
         self.fresh()
         self.run_f(self.good_responses())
         (self.dir / "stage-f" / "stage-f-summary.json").unlink()
@@ -1353,32 +1411,29 @@ class TransportErrorPhaseTests(unittest.TestCase):
 
 
 class GateTests(unittest.TestCase):
-    STAGE_R = ["--stage-r", "--execute"]
-    STAGE_F = ["--stage-f", "--execute", "--confirmation", "x.json"]
+    STAGE_R = ["--stage-r", "--execute", "--batch-id", states.B1_BATCH_ID]
+    STAGE_F = ["--stage-f", "--execute", "--batch-id", states.B1_BATCH_ID, "--confirmation", "x.json"]
 
     def run_main(self, argv, repo_root=None, files=None):
         """cap.main with the transport builder replaced by a recorded failure; returns (exit, stderr, builder calls)."""
         calls = []
-        original = cap.build_real_transport
 
         def builder():
             calls.append(True)
             raise AssertionError("no transport may be built here")
 
-        cap.build_real_transport = builder
         out, err = io.StringIO(), io.StringIO()
-        try:
-            with states.overlay(files or {}):
-                code = cap.main(argv, **({} if repo_root is None else {"repo_root": repo_root}), out=out, err=err)
-        finally:
-            cap.build_real_transport = original
+        with mock.patch.object(cap, "build_real_transport", builder), states.overlay(files or {}):
+            code = cap.main(argv, **({} if repo_root is None else {"repo_root": repo_root}), out=out, err=err)
         return code, err.getvalue(), len(calls)
 
-    def copy_root(self, tmp, manifest_text, export=None):
-        """A temporary root holding a manifest copy, the policy copy and, if given, a stand-in for the private export."""
+    def copy_root(self, tmp, manifest_text, export=None, files=None):
+        """A temporary root holding a manifest copy, the policy copy, the given order (and record) copies and, if given, a
+        stand-in for the private export."""
         root = Path(tmp)
-        for rel, data in ((cap.MANIFEST_PATH, manifest_text.encode("utf-8")), (cap.POLICY_PATH, (REPO_ROOT / cap.POLICY_PATH).read_bytes()),
-                          (POLICY["dblp_side"]["path"], export)):
+        copies = [(cap.MANIFEST_PATH, manifest_text.encode("utf-8")), (cap.POLICY_PATH, (REPO_ROOT / cap.POLICY_PATH).read_bytes()),
+                  (POLICY["dblp_side"]["path"], export)] + list((files or {}).items())
+        for rel, data in copies:
             if data is not None:
                 (root / rel).parent.mkdir(parents=True, exist_ok=True)
                 (root / rel).write_bytes(data)
@@ -1394,29 +1449,30 @@ class GateTests(unittest.TestCase):
                     code, err, calls = self.run_main(argv, root, {states.ORDER_PATH: order})
                     self.assertEqual((cap.EXIT_REFUSED, 0), (code, calls))
                     self.assertIn("batch_state is DRAFT", err)
-            self.assertFalse((root / cap.CACHE_DIR).exists())
+            self.assertFalse((root / states.B1_CACHE_DIR).exists())
 
     def test_main_on_the_issued_copy_refuses_stage_f_and_passes_every_stage_r_validator_gate(self):
         """On the ISSUED copy: Stage F is refused for PIN_NOT_CONFIRMED only; Stage R passes the validator, state, pin and policy
         checks and is refused at the private export (a non-matching stand-in here). No transport is built and nothing is written."""
         _order, manifest, files = states.issued_files()
         with tempfile.TemporaryDirectory() as tmp:
-            root = self.copy_root(tmp, manifest, export=b"<dblp></dblp>")
+            root = self.copy_root(tmp, manifest, export=b"<dblp></dblp>", files=files)
             code, err, calls = self.run_main(self.STAGE_F, root, files)
             self.assertEqual((cap.EXIT_REFUSED, 0), (code, calls))
             self.assertIn("validator executability blockers for stage F: ['PIN_NOT_CONFIRMED']", err)
             code, err, calls = self.run_main(self.STAGE_R, root, files)
             self.assertEqual((cap.EXIT_REFUSED, 0), (code, calls))
             self.assertIn("the private DBLP export does not match its pinned sha256", err)
-            self.assertFalse((root / cap.CACHE_DIR).exists())
+            self.assertFalse((root / states.B1_CACHE_DIR).exists())
 
     def test_main_refuses_the_tracked_state_before_building_a_transport(self):
         """On the tracked files: DRAFT refuses both stages for the state; ISSUED refuses Stage F for PIN_NOT_CONFIRMED only.
         Stage R is not run on the tracked ISSUED files, because its gate would then read the private export in the ignored cache,
         which no test reads; the ISSUED copy above covers it."""
         state = states.tracked().state
-        expected = {"DRAFT": "batch_state is DRAFT", "ISSUED": "validator executability blockers for stage F: ['PIN_NOT_CONFIRMED']"}
-        runs = [self.STAGE_R, self.STAGE_F] if state == "DRAFT" else [self.STAGE_F]
+        expected = {"DRAFT": "batch_state is DRAFT", "ISSUED": "validator executability blockers for stage F: ['PIN_NOT_CONFIRMED']",
+                    "EXECUTED": "batch_state is EXECUTED"}  # work order 5A-DSE-A2-R5: refused on the state, before any file read
+        runs = [self.STAGE_R, self.STAGE_F] if state in ("DRAFT", "EXECUTED") else [self.STAGE_F]
         for argv in runs:
             with self.subTest(argv=argv):
                 code, err, calls = self.run_main(argv)
@@ -1431,6 +1487,34 @@ class GateTests(unittest.TestCase):
         self.assertEqual(cap.EXIT_USAGE, cap.main(["--stage-r", "--stage-f", "--execute"], out=out, err=err))
         self.assertEqual(cap.EXIT_USAGE, cap.main(["--stage-r", "--execute", "--confirmation", "x"], out=out, err=err))
         self.assertEqual(fin.EXIT_OK, fin.main([], out=out, err=err))
+        # Work order 5A-DSE-A2-R1: --execute and --finalize need --batch-id; no batch is a default.
+        self.assertEqual(cap.EXIT_USAGE, cap.main(["--stage-r", "--execute"], out=out, err=err))
+        self.assertEqual(cap.EXIT_USAGE, cap.main(["--stage-f", "--execute", "--confirmation", "x"], out=out, err=err))
+        self.assertEqual(fin.EXIT_USAGE, fin.main(["--finalize"], out=out, err=err))
+        # Work order 5A-DSE-A2-R2 (record 300 finding 3): the finalizer shape-checks --batch-id with and without --batch-dir,
+        # and in the dry run, before anything is read.
+        with tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(cap, "load_policy", side_effect=AssertionError("read before the batch id was checked")):
+            for bad in ("openalex-venue-year-2099-01-02-b2\n", "../x", "openalex-venue-year-2099-01-02-b2/../b1", "b2", ""):
+                for argv in (["--finalize", "--batch-id", bad, "--batch-dir", tmp], ["--finalize", "--batch-id", bad],
+                             ["--batch-id", bad]):
+                    with self.subTest(batch_id=bad, argv=argv[:-1]):
+                        err = io.StringIO()
+                        self.assertEqual(fin.EXIT_USAGE, fin.main(argv, repo_root=Path(tmp), out=io.StringIO(), err=err))
+                        self.assertIn("--batch-id: the batch id must be openalex-venue-year-YYYY-MM-DD-bN", err.getvalue())
+            self.assertEqual([], list(Path(tmp).iterdir()))
+        dry = io.StringIO()
+        self.assertEqual(fin.EXIT_OK, fin.main(["--batch-id", B2_BATCH_ID], out=dry, err=io.StringIO()))
+        self.assertIn(f"datasets/cache/openalex/{B2_BATCH_ID}/", dry.getvalue())
+        plan = io.StringIO()
+        self.assertEqual(cap.EXIT_OK, cap.main(["--batch-id", B2_BATCH_ID], out=plan, err=err))
+        self.assertIn(f"--batch-id {B2_BATCH_ID}", plan.getvalue())
+        self.assertIn(f"datasets/cache/openalex/{B2_BATCH_ID}/", plan.getvalue())
+        self.assertNotIn("2026-11-08", out.getvalue() + plan.getvalue())  # the generic plan names no batch
+        with tempfile.TemporaryDirectory() as tmp:
+            code = cap.main(["--stage-r", "--execute", "--batch-id", "openalex-venue-year-2099-01-02-b2\n"], repo_root=Path(tmp), out=out, err=err)
+            self.assertEqual(cap.EXIT_REFUSED, code)
+            self.assertEqual([], list(Path(tmp).iterdir()))
 
     def gate_with(self, pin_state, readiness):
         """Run gate() over a temporary manifest with the validator result replaced: only the gate's own checks are tested."""
@@ -1441,59 +1525,60 @@ class GateTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "datasets").mkdir()
-            manifest = {"api_capture_batches": [{"id": cap.BATCH_ID, "batch_kind": cap.BATCH_KIND, "batch_state": "ISSUED",
+            manifest = {"api_capture_batches": [{"id": FIXTURE_BATCH_ID, "batch_kind": cap.BATCH_KIND, "batch_state": "ISSUED",
                                                  "source_pin": {"state": pin_state}}]}
             (root / cap.MANIFEST_PATH).write_text(json.dumps(manifest), encoding="utf-8")
             original = vm.validate_text
             vm.validate_text = lambda text: Result()
             try:
-                return cap.gate(root, "R")
+                return cap.gate(root, "R", FIXTURE_BATCH_ID)
             finally:
                 vm.validate_text = original
 
     def test_stage_r_is_refused_once_the_pin_is_confirmed(self):
         """Record 110 finding 9: Stage R is consumed in tracked state, whatever the ignored marker says."""
-        clear = vm.VenueYearReadiness(cap.BATCH_ID, "ISSUED", "NO_VALIDATOR_BLOCKER", "NO_VALIDATOR_BLOCKER", "NO_VALIDATOR_BLOCKER", [])
+        clear = vm.VenueYearReadiness(FIXTURE_BATCH_ID, "ISSUED", "NO_VALIDATOR_BLOCKER", "NO_VALIDATOR_BLOCKER", "NO_VALIDATOR_BLOCKER", [])
         with self.assertRaisesRegex(cap.Refusal, "Stage R is consumed"):
             self.gate_with("CONFIRMED", clear)
-        consumed = vm.VenueYearReadiness(cap.BATCH_ID, "ISSUED", "NO_VALIDATOR_BLOCKER", "NOT_EXECUTABLE", "NO_VALIDATOR_BLOCKER", [])
+        consumed = vm.VenueYearReadiness(FIXTURE_BATCH_ID, "ISSUED", "NO_VALIDATOR_BLOCKER", "NOT_EXECUTABLE", "NO_VALIDATOR_BLOCKER", [])
         with self.assertRaisesRegex(cap.Refusal, "NOT_EXECUTABLE"):
             self.gate_with("PIN_NOT_CONFIRMED", consumed)
+        # Work order 5A-DSE-A2-R1: with every validator gate clear, an entry that does not bind its own order and directory
+        # is refused before the policy is read.
+        with self.assertRaisesRegex(cap.Refusal, "does not bind its own order"):
+            self.gate_with("PIN_NOT_CONFIRMED", clear)
 
     def test_main_catch_all_reports_a_stop(self):
-        originals = (cap.gate, cap.build_real_transport, cap.run_stage_r)
-        cap.gate = lambda root, stage, confirmation: (POLICY, {}, None, 0)
-        cap.build_real_transport = lambda: FakeTransport([])
-
         def broken(policy, capture):
             raise RuntimeError("unexpected")
 
-        cap.run_stage_r = broken
-        try:
-            with tempfile.TemporaryDirectory() as tmp:
-                out, err = io.StringIO(), io.StringIO()
-                self.assertEqual(cap.EXIT_STOPPED, cap.main(["--stage-r", "--execute"], repo_root=Path(tmp), out=out, err=err))
-                self.assertIn("internal error: RuntimeError", err.getvalue())
-        finally:
-            cap.gate, cap.build_real_transport, cap.run_stage_r = originals
+        with mock.patch.object(cap, "gate", lambda root, stage, batch_id, confirmation: (POLICY, {}, None, 0)), \
+                mock.patch.object(cap, "build_real_transport", lambda: FakeTransport([])), \
+                mock.patch.object(cap, "run_stage_r", broken), tempfile.TemporaryDirectory() as tmp:
+            out, err = io.StringIO(), io.StringIO()
+            self.assertEqual(cap.EXIT_STOPPED, cap.main(["--stage-r", "--execute", "--batch-id", FIXTURE_BATCH_ID], repo_root=Path(tmp),
+                                                        out=out, err=err))
+            self.assertIn("internal error: RuntimeError", err.getvalue())
 
-    def confirmation_fixture(self, root, report_extra=None):
+    def confirmation_fixture(self, root, report_extra=None, batch_id=FIXTURE_BATCH_ID):
         policy = small_policy()
-        report = {"stopped_by": None, "candidates": [{"source_id": "S9000000001"}], "counts_core": {"S9000000001": {"2024": 120}},
-                  "credits_used_total": 22, "source_search_complete": True, **(report_extra or {})}
+        report = {"batch_id": batch_id, "stopped_by": None, "candidates": [{"source_id": "S9000000001"}],
+                  "counts_core": {"S9000000001": {"2024": 120}}, "credits_used_total": 22, "source_search_complete": True,
+                  **(report_extra or {})}
         report_bytes = cap.canonical(report)
-        (root / cap.CACHE_DIR / "stage-r").mkdir(parents=True, exist_ok=True)
-        (root / cap.CACHE_DIR / "stage-r" / cap.STAGE_R_REPORT).write_bytes(report_bytes)
+        (root / cap.cache_dir_for(batch_id) / "stage-r").mkdir(parents=True, exist_ok=True)
+        (root / cap.cache_dir_for(batch_id) / "stage-r" / cap.STAGE_R_REPORT).write_bytes(report_bytes)
         plan = cap.stage_f_plan(policy, report["counts_core"], ["S9000000001"])
-        confirmation = {"schema": cap.CONFIRMATION_SCHEMA, "batch_id": cap.BATCH_ID, "confirmed_by": "human",
+        confirmation = {"schema": cap.CONFIRMATION_SCHEMA, "batch_id": batch_id, "confirmed_by": "human",
                         "pinned_source_ids": ["S9000000001"], "stage_r_report_sha256": cap.sha256_hex(report_bytes),
                         "stage_f_plan_sha256": cap.sha256_hex(cap.canonical(plan))}
         return policy, plan, confirmation
 
-    def write_confirmation(self, root, document):
+    def write_confirmation(self, root, document, batch_id=FIXTURE_BATCH_ID):
         path = root / "confirmation.json"
         path.write_bytes(cap.canonical(document))
-        entry_ = {"source_pin": {"state": "CONFIRMED", "pinned_source_ids": ["S9000000001"], "confirmation": {"sha256": cap.sha256_hex(path.read_bytes())}}}
+        entry_ = {"id": batch_id, "source_pin": {"state": "CONFIRMED", "pinned_source_ids": ["S9000000001"],
+                                                 "confirmation": {"sha256": cap.sha256_hex(path.read_bytes())}}}
         return path, entry_
 
     def test_confirmation_must_match_the_stage_r_report_and_plan(self):
@@ -1510,6 +1595,27 @@ class GateTests(unittest.TestCase):
                         cap.confirmed_plan(root, policy, entry_, path)
             entry_["source_pin"]["state"] = "PIN_NOT_CONFIRMED"
             with self.assertRaises(cap.Refusal):
+                cap.confirmed_plan(root, policy, entry_, path)
+
+    def test_the_confirmation_is_bound_to_its_own_batch(self):
+        """Work order 5A-DSE-A2-R1: Stage F reads the Stage R report in the entry's own directory, and the confirmation and
+        that report must both name the entry's batch."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            policy, plan, confirmation = self.confirmation_fixture(root, batch_id=B2_BATCH_ID)
+            path, entry_ = self.write_confirmation(root, confirmation, batch_id=B2_BATCH_ID)
+            self.assertEqual((plan, 22), cap.confirmed_plan(root, policy, entry_, path))
+            path, entry_ = self.write_confirmation(root, dict(confirmation, batch_id=states.B1_BATCH_ID), batch_id=B2_BATCH_ID)
+            with self.assertRaisesRegex(cap.Refusal, "not a valid human pin confirmation for this batch"):
+                cap.confirmed_plan(root, policy, entry_, path)
+            path, entry_ = self.write_confirmation(root, confirmation, batch_id=states.B1_BATCH_ID)
+            with self.assertRaises(OSError):  # b1's own directory, which holds no Stage R report in this root
+                cap.confirmed_plan(root, policy, entry_, path)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            policy, plan, confirmation = self.confirmation_fixture(root, {"batch_id": states.B1_BATCH_ID}, batch_id=B2_BATCH_ID)
+            path, entry_ = self.write_confirmation(root, confirmation, batch_id=B2_BATCH_ID)
+            with self.assertRaisesRegex(cap.Refusal, "names another batch"):
                 cap.confirmed_plan(root, policy, entry_, path)
 
     def test_confirmation_rules_for_search_completeness_and_credits(self):
@@ -1543,7 +1649,7 @@ class OrderExecutorTests(unittest.TestCase):
         doc = vm.load_yaml_strict(draft_manifest)
         entry(doc)["batch_state"] = batch_state
         with tempfile.TemporaryDirectory() as tmp:
-            target = Path(tmp) / vm.OVY_ORDER_PATH
+            target = Path(tmp) / states.ORDER_PATH
             target.parent.mkdir(parents=True)
             target.write_text(order, encoding="utf-8")
             original = vm.REPO_ROOT
@@ -1561,8 +1667,8 @@ class OrderExecutorTests(unittest.TestCase):
 
     def test_the_tracked_order_names_the_executor_of_its_state(self):
         """The tracked DRAFT order has not chosen; the reviewed issuance change names the orchestrator (the ISSUED copy too)."""
-        expected = {"DRAFT": vm.OVY_EXECUTOR_NOT_CHOSEN, "ISSUED": "orchestrator"}
-        tracked = vm.load_yaml_strict((REPO_ROOT / vm.OVY_ORDER_PATH).read_text(encoding="utf-8"))
+        expected = {"DRAFT": vm.OVY_EXECUTOR_NOT_CHOSEN, "ISSUED": "orchestrator", "EXECUTED": "orchestrator"}
+        tracked = vm.load_yaml_strict((REPO_ROOT / states.ORDER_PATH).read_text(encoding="utf-8"))
         self.assertEqual(expected[states.tracked().state], tracked["executor"])
         self.assertEqual("orchestrator", vm.load_yaml_strict(states.issued_files()[0].decode("utf-8"))["executor"])
 
@@ -1641,7 +1747,7 @@ class StopNameTests(unittest.TestCase):
         stops = literals - self.NOT_STOPS
         self.assertIn("WRONG_MEDIA_TYPE", stops)
         self.assertIn("PLAN_REFUSED", stops)
-        order = vm.load_yaml_strict((REPO_ROOT / vm.OVY_ORDER_PATH).read_text(encoding="utf-8"))
+        order = vm.load_yaml_strict((REPO_ROOT / states.ORDER_PATH).read_text(encoding="utf-8"))
         texts = {"capture docstring": cap.__doc__, "policy stops": " ".join(POLICY["stops"]), "order stages.stops": order["stages"]["stops"]}
         for where, text in texts.items():
             for stop in sorted(stops):
@@ -1715,6 +1821,887 @@ class ExportScriptTests(unittest.TestCase):
         for element in root:
             again = exp.ElementTree.fromstring(exp.record_bytes(element))
             self.assertEqual(exp.record_bytes(element), exp.record_bytes(again))
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Work order 225 (human order 223 section 2): failure class and phase, framing headers and the two credit fields, over the
+# in-memory fake transport and the in-memory connection of fake_https_connection (no socket). The loopback TLS cases are in
+# test_openalex_venue_year_tls.py.
+# ----------------------------------------------------------------------------------------------------------------------
+
+# The exact key set of batch b1's one request line (record 218, requests.sanitized.jsonl), written before work order 225.
+B1_LOG_KEYS = {"body_file", "credits_spent_total", "credits_used_header", "cumulative_body_bytes", "endpoint_template", "http_status",
+               "name", "outcome", "planned_credits", "raw_body_byte_length", "raw_body_sha256", "remaining_header", "retrieved_at",
+               "seq", "stage", "url"}
+
+
+class DiagnosticsTests(CaptureTestCase):
+    def run_r(self, responses, policy=None):
+        policy = policy or small_policy()
+        return cap.run_stage_r(policy, self.capture(policy, "R", responses))
+
+    def good(self):
+        return StageRTests.responses(self)
+
+    def test_a_body_failure_after_billed_headers_keeps_both_credit_fields(self):
+        """The b1 case: HTTP 200 headers stating 10 credits, then a socket error before any body byte."""
+        page = FakeResponse(body=b"", headers={"Transfer-Encoding": "chunked"}, read_error=ConnectionResetError(104, "secret-text-1"))
+        report = self.run_r([page])
+        self.assertEqual({"outcome": "PROTOCOL_ERROR", "seq": 1}, report["stopped_by"])  # unchanged shape
+        [entry] = self.log("R")
+        self.assertEqual(("PROTOCOL_ERROR", 200, 0, "10", 10), (entry["outcome"], entry["http_status"], entry["raw_body_byte_length"],
+                                                              entry["credits_used_header"], entry["credits_header_observed"]))
+        self.assertNotIn("credits_used", entry)  # credits_used keeps its meaning: only after a completed body read
+        self.assertEqual(("ConnectionResetError", "body"), (entry["failure_class"], entry["failure_phase"]))
+        self.assertEqual({"content-type": "application/json", "transfer-encoding": "chunked"}, entry["framing_headers"])
+        self.assertEqual((0, 10), (report["credits_used_total"], report["credits_header_observed_total"]))
+        self.assertEqual({"seq": 1, "outcome": "PROTOCOL_ERROR", "failure_class": "ConnectionResetError", "failure_phase": "body",
+                          "framing_headers": {"content-type": "application/json", "transfer-encoding": "chunked"}},
+                         report["stop_diagnostics"])
+        self.assertTrue(B1_LOG_KEYS < set(entry))  # every field of the old line is still written
+        text = (self.dir / "stage-r" / cap.REQUESTS).read_text() + (self.dir / "stage-r" / cap.STAGE_R_REPORT).read_text()
+        self.assertNotIn("secret-text-1", text)  # never an exception message
+
+    def test_body_failure_classes_name_the_wrapped_exception(self):
+        for name, error, expected in (
+            ("chunked stream ended (http.client IncompleteRead)", tr.IncompleteBody("IncompleteRead", b"", original_class="IncompleteRead"), "IncompleteRead"),
+            ("Content-Length stream ended early", tr.IncompleteBody("Content-Length body ended early"), "IncompleteBody"),
+            ("other protocol error", tr.TransportFailure("LineTooLong", original_class="LineTooLong"), "LineTooLong"),
+            ("TLS record error", tr.ssl.SSLEOFError("secret-text-2"), "SSLEOFError"),
+            ("oversized read", tr.OversizedRead(b""), "OversizedRead"),
+            ("an unusable class name", tr.TransportFailure("x", original_class="bad name\n"), "unrecognized"),
+        ):
+            with self.subTest(name=name):
+                self.fresh()
+                report = self.run_r([FakeResponse(body=b"", read_error=error)])
+                entry = self.log("R")[0]
+                self.assertEqual(("PROTOCOL_ERROR", expected, "body"), (entry["outcome"], entry["failure_class"], entry["failure_phase"]))
+                self.assertEqual(expected, report["stop_diagnostics"]["failure_class"])
+                self.assertNotIn("secret-text-2", (self.dir / "stage-r" / cap.REQUESTS).read_text())
+
+    def test_body_timeouts(self):
+        report = self.run_r([FakeResponse(body=b"", read_error=TimeoutError("timed out"))])
+        entry = self.log("R")[0]
+        self.assertEqual(("TIMEOUT", "TimeoutError", "body", 10), (entry["outcome"], entry["failure_class"], entry["failure_phase"],
+                                                                   entry["credits_header_observed"]))
+        self.assertEqual((0, 10), (report["credits_used_total"], report["credits_header_observed_total"]))
+        self.fresh()
+        report = self.run_r([FakeResponse(body=b"", read_error=tr.RequestDeadline("request deadline"))])
+        self.assertEqual(("RequestDeadline", "body"), (self.log("R")[0]["failure_class"], self.log("R")[0]["failure_phase"]))
+        self.fresh()  # the capture's own deadline check raises nothing: class null, phase body
+
+        def slow():
+            self.time.t += 61.0
+
+        report = self.run_r([FakeResponse(body=sources_page(), on_read=slow)])
+        self.assertEqual({"outcome": "TIMEOUT", "seq": 1}, report["stopped_by"])
+        self.assertEqual({"seq": 1, "outcome": "TIMEOUT", "failure_class": None, "failure_phase": "body",
+                          "framing_headers": {"content-type": "application/json"}}, report["stop_diagnostics"])
+
+    def test_request_phase_failures_over_the_real_transport(self):
+        for name, errors, outcome, klass, phase in (
+            ("reset before the status line", {"recv_error": ConnectionResetError(104, "x")}, "PROTOCOL_ERROR", "ConnectionResetError", "headers"),
+            ("broken pipe on send", {"send_error": BrokenPipeError(32, "x")}, "PROTOCOL_ERROR", "BrokenPipeError", "send"),
+            ("TLS record error before the status line", {"recv_error": tr.ssl.SSLEOFError("x")}, "PROTOCOL_ERROR", "SSLEOFError", "headers"),
+            ("empty answer", {}, "PROTOCOL_ERROR", "RemoteDisconnected", "headers"),
+            ("timeout awaiting the headers", {"recv_error": TimeoutError("x")}, "TIMEOUT", "TimeoutError", "headers"),
+            ("timeout on send", {"send_error": TimeoutError("x")}, "TIMEOUT", "TimeoutError", "send"),
+        ):
+            with self.subTest(name=name):
+                self.fresh()
+                report, _ = StageRTests.run_r_over_the_real_transport(self, **errors)
+                [entry] = self.log("R")
+                self.assertEqual((outcome, None, klass, phase), (entry["outcome"], entry["http_status"], entry["failure_class"], entry["failure_phase"]))
+                self.assertNotIn("framing_headers", entry)  # no headers arrived
+                self.assertNotIn("credits_header_observed", entry)
+                self.assertEqual({"seq": 1, "outcome": outcome, "failure_class": klass, "failure_phase": phase}, report["stop_diagnostics"])
+                self.assertEqual((0, 0), (report["credits_used_total"], report["credits_header_observed_total"]))
+
+    def test_other_outcomes_carry_no_failure_diagnostics(self):
+        for name, errors, outcome in (
+            ("connect refused", {"connect_error": ConnectionRefusedError(111, "x")}, "CONNECT_FAILED"),
+            ("TLS handshake", {"connect_error": tr.ssl.SSLCertVerificationError("x")}, "CONNECT_FAILED"),
+        ):
+            with self.subTest(name=name):
+                self.fresh()
+                report, _ = StageRTests.run_r_over_the_real_transport(self, **errors)
+                [entry] = self.log("R")
+                self.assertEqual(outcome, entry["outcome"])
+                self.assertFalse({"failure_class", "failure_phase"} & set(entry))
+                self.assertIsNone(report["stop_diagnostics"])
+        self.fresh()
+        report = self.run_r([FakeResponse(status=503, body=b"{}", credits="0")])
+        entry = self.log("R")[0]
+        self.assertEqual(("HTTP_STATUS_STOP", 0, 0), (entry["outcome"], entry["credits_used"], entry["credits_header_observed"]))
+        self.assertFalse({"failure_class", "failure_phase"} & set(entry))
+        self.assertIsNone(report["stop_diagnostics"])
+
+    def test_a_completed_stage_reports_equal_totals_and_no_stop_diagnostics(self):
+        report = self.run_r(self.good())
+        self.assertIsNone(report["stopped_by"])
+        self.assertIsNone(report["stop_diagnostics"])
+        self.assertEqual((22, 22), (report["credits_used_total"], report["credits_header_observed_total"]))
+        for entry in self.log("R"):
+            self.assertEqual(entry["credits_used"], entry["credits_header_observed"])
+            self.assertEqual({"content-type": "application/json"}, entry["framing_headers"])
+            self.assertFalse({"failure_class", "failure_phase"} & set(entry))
+        self.fresh()  # credits from meta.cost_usd are accounted but were not stated in a header
+        fallback = FakeResponse(body=body({"meta": {"count": 0, "cost_usd": 0.001}, "results": []}), credits=None)
+        report = self.run_r([fallback] + self.good()[1:])
+        self.assertEqual((22, 12), (report["credits_used_total"], report["credits_header_observed_total"]))
+        self.assertIsNone(self.log("R")[0]["credits_header_observed"])
+
+    def test_stage_f_summary_carries_the_same_fields(self):
+        policy = small_policy()
+        plan = cap.stage_f_plan(policy, {"S9000000001": {"1973": 5}}, ["S9000000001"])
+        capture = self.capture(policy, "F", [FakeResponse(body=b"", read_error=ConnectionResetError(104, "x"))], credits_before=22)
+        summary = cap.run_stage_f(policy, capture, plan)
+        self.assertEqual({"outcome": "PROTOCOL_ERROR", "seq": 1}, summary["stopped_by"])
+        self.assertEqual((0, 1), (summary["credits_used"], summary["credits_header_observed_total"]))
+        self.assertEqual(("ConnectionResetError", "body"), (summary["stop_diagnostics"]["failure_class"], summary["stop_diagnostics"]["failure_phase"]))
+
+    def test_framing_header_values_are_sanitized(self):
+        headers = {"content-length": "12", "transfer-encoding": "chunked", "content-encoding": "gzip\r\nx", "content-type": "é",
+                   "x-other": "never kept", "set-cookie": "never kept"}
+        self.assertEqual({"content-length": "12", "transfer-encoding": "chunked", "content-encoding": "unrecognized", "content-type": "unrecognized"},
+                         cap.framing_headers(headers))
+        self.assertEqual("unrecognized", cap.framing_headers({"content-type": "a" * 129})["content-type"])
+        self.assertEqual({}, cap.framing_headers({}))
+        self.assertEqual((10, None, None), (cap.observed_header_credits({"x-ratelimit-credits-used": " 10 "}),
+                                            cap.observed_header_credits({"x-ratelimit-credits-used": "1.5"}), cap.observed_header_credits({})))
+
+    def test_the_finalizer_still_reads_the_old_log_and_the_new_one(self):
+        """b1's request line and report have no work order 225 field; the finalizer accounts both shapes alike."""
+        url = cap.stage_r_urls(POLICY, ["S0"])[0][1]
+        old_line = {"body_file": None, "credits_spent_total": 0, "credits_used_header": "10", "cumulative_body_bytes": 0,
+                    "endpoint_template": url, "http_status": 200, "name": "R1", "outcome": "PROTOCOL_ERROR", "planned_credits": 10,
+                    "raw_body_byte_length": 0, "raw_body_sha256": hashlib.sha256(b"").hexdigest(), "remaining_header": "990",
+                    "retrieved_at": "2026-01-01T00:00:00Z", "seq": 1, "stage": "R", "url": url}
+        self.assertEqual(B1_LOG_KEYS, set(old_line))
+        old_report = {"batch_id": FIXTURE_BATCH_ID, "credits_used_total": 0, "cumulative_body_bytes": 0, "get_attempts": 1, "stage": "R",
+                      "stopped_by": {"outcome": "PROTOCOL_ERROR", "seq": 1}}
+        stage_dir = self.dir / "stage-r"
+        stage_dir.mkdir(parents=True)
+        (stage_dir / cap.MARKER).write_bytes(cap.canonical({"batch_id": FIXTURE_BATCH_ID, "stage": "R"}))
+        (stage_dir / cap.REQUESTS).write_bytes(cap.canonical(old_line))
+        (stage_dir / cap.STAGE_R_REPORT).write_bytes(cap.canonical(old_report))
+        old = fin.finalize(self.dir, POLICY)
+        self.fresh()
+        self.run_r([FakeResponse(body=b"", read_error=ConnectionResetError(104, "x"))])
+        new = fin.finalize(self.dir, POLICY)
+        for record in (old, new):
+            self.assertEqual((1, 0, 1, {"seq": 1, "outcome": "PROTOCOL_ERROR"}, 0, 0),
+                             tuple(record["stage_r"][k] for k in ("attempted", "accepted", "stopped", "stop", "credits_used", "cumulative_body_bytes")))
+            self.assertEqual({"outcome": "PROTOCOL_ERROR", "seq": 1}, record["stage_r_stopped_by"])
+            self.assertNotIn("stage_f", record)
+
+
+class TransportDiagnosticsTests(unittest.TestCase):
+    """Work order 225: the transport tags each request failure with a fixed phase and the wrapped class name."""
+
+    def request(self, connection_class, clock=lambda: 0.0, deadline=60.0):
+        transport = tr.HttpsTransport(clock=clock, connection_class=connection_class)
+        return transport.request("GET", cap.single_url(POLICY, "W9000000001"), dict(cap.HEADERS), 15.0, 30.0, deadline)
+
+    def test_phases_before_the_first_send(self):
+        class TcpSocket:  # in memory: no socket is opened
+            def close(self):
+                pass
+
+        class TcpThenTimeout(tr.http.client.HTTPSConnection):  # a TCP socket exists, then the TLS handshake times out
+            def connect(self):
+                self.sock = TcpSocket()
+                raise TimeoutError("handshake")
+
+        for name, connection_class, klass, phase in (
+            ("connect refused", fake_https_connection([], connect_error=ConnectionRefusedError(111, "x")), ConnectionRefusedError, "connect"),
+            ("certificate", fake_https_connection([], connect_error=tr.ssl.SSLCertVerificationError("x")), tr.ssl.SSLCertVerificationError, "tls"),
+            ("handshake timeout", TcpThenTimeout, TimeoutError, "tls"),
+        ):
+            with self.subTest(name=name):
+                with self.assertRaises(klass) as raised:
+                    self.request(connection_class)
+                self.assertEqual(phase, raised.exception.failure_phase)
+                self.assertNotIsInstance(raised.exception, tr.TransportFailure)
+
+    def test_wrappers_carry_the_original_class_and_phase(self):
+        for errors, klass, phase in (({"send_error": BrokenPipeError(32, "x")}, "BrokenPipeError", "send"),
+                                     ({"recv_error": ConnectionResetError(104, "x")}, "ConnectionResetError", "headers"),
+                                     ({}, "RemoteDisconnected", "headers")):
+            with self.subTest(klass=klass):
+                with self.assertRaises(tr.TransportFailure) as raised:
+                    self.request(fake_https_connection([], **errors))
+                self.assertEqual((klass, phase, klass), (raised.exception.original_class, raised.exception.failure_phase, str(raised.exception)))
+
+    def test_the_deadline_is_its_own_timeout_class(self):
+        deadline = TransportDeadlineTests()
+        clock, log = deadline.Clock(), []
+        with self.assertRaises(tr.RequestDeadline) as raised:
+            self.request(deadline.connection_class(clock, 61.0, 0.0, log), clock=clock)
+        self.assertEqual("connect", raised.exception.failure_phase)
+        clock, log = deadline.Clock(), []
+        with self.assertRaises(tr.RequestDeadline) as raised:
+            self.request(deadline.connection_class(clock, 0.0, 25.0, log), clock=clock)
+        self.assertEqual("headers", raised.exception.failure_phase)
+        self.assertTrue(issubclass(tr.RequestDeadline, TimeoutError))
+
+    def test_a_content_length_body_that_ends_early_is_incomplete(self):
+        """http.client returns b"" when a Content-Length stream ends early; the transport raises IncompleteBody instead."""
+        answer = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 10\r\n\r\n{\"a\""
+        response = self.request(fake_https_connection([], answer=answer))
+        self.assertEqual(b'{"a"', response.read(100))
+        with self.assertRaises(tr.IncompleteBody) as raised:
+            response.read(100)
+        self.assertIsNone(raised.exception.original_class)
+        chunked = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n"
+        response = self.request(fake_https_connection([], answer=chunked))
+        with self.assertRaises(tr.IncompleteBody) as raised:
+            response.read(100)
+        self.assertEqual("IncompleteRead", raised.exception.original_class)
+        complete = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}"
+        response = self.request(fake_https_connection([], answer=complete))
+        self.assertEqual((b"{}", b""), (response.read(100), response.read(100)))
+        unframed = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{}"  # read to the end of the stream
+        response = self.request(fake_https_connection([], answer=unframed))
+        self.assertEqual((b"{}", b""), (response.read(100), response.read(100)))
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Work order 5A-DSE-A2-R1 (human order 276 section 2): record 242's raw credit headers, record 241 finding 4's whole-value
+# shapes, and per-batch configuration with b1 and a synthetic b2 kept independent.
+# ----------------------------------------------------------------------------------------------------------------------
+
+
+class CreditHeaderLoggingTests(CaptureTestCase):
+    """Record 242: credits_used_header and remaining_header are shape-checked before logging; the stops are unchanged."""
+
+    def run_r(self, responses):
+        policy = small_policy()
+        return cap.run_stage_r(policy, self.capture(policy, "R", responses))
+
+    def test_conforming_values_are_copied(self):
+        report = self.run_r(StageRTests.responses(self))
+        self.assertIsNone(report["stopped_by"])
+        self.assertEqual([("10", "1000"), ("10", "1000"), ("1", "1000"), ("1", "1000")],
+                         [(e["credits_used_header"], e["remaining_header"]) for e in self.log("R")])
+
+    def test_other_values_are_not_copied_and_the_stops_do_not_change(self):
+        for name, response, logged, outcome in (
+            ("credits too long", FakeResponse(body=sources_page(), credits="1" * 33), ("unrecognized", "1000"), "CREDIT_HEADER_UNPARSABLE"),
+            ("credits with a header injection", FakeResponse(body=sources_page(), credits="10\r\nSet-Cookie: secret-text-3"),
+             ("unrecognized", "1000"), "CREDIT_HEADER_UNPARSABLE"),
+            ("remaining with markup", FakeResponse(body=sources_page(), headers={"X-RateLimit-Remaining": "<b>secret-text-3</b>"}),
+             ("10", "unrecognized"), "CREDIT_HEADER_UNPARSABLE"),
+            # A value that parses after strip() but is not whole-value conforming: logged as unrecognized, accepted as before.
+            ("remaining with a trailing line break", FakeResponse(body=sources_page(), headers={"X-RateLimit-Remaining": "990\n"}),
+             ("10", "unrecognized"), "HTTP_200"),
+            ("credits missing", FakeResponse(body=sources_page(), credits=None), (None, "1000"), "CREDIT_HEADER_MISSING"),
+        ):
+            with self.subTest(name=name):
+                self.fresh()
+                self.run_r([response] + StageRTests.responses(self)[1:])
+                entry = self.log("R")[0]
+                self.assertEqual(logged + (outcome,), (entry["credits_used_header"], entry["remaining_header"], entry["outcome"]))
+                text = (self.dir / "stage-r" / cap.REQUESTS).read_text() + (self.dir / "stage-r" / cap.STAGE_R_REPORT).read_text()
+                self.assertNotIn("secret-text-3", text)
+                self.assertNotIn("Set-Cookie", text)
+
+    def test_the_logged_shape(self):
+        for value, logged in ((None, None), ("10", "10"), (" 10 ", " 10 "), ("0.0950", "0.0950"), ("-1", "-1"), ("10, 10", "10, 10"),
+                              ("1" * 32, "1" * 32), ("1" * 33, "unrecognized"), ("10\n", "unrecognized"), ("é", "unrecognized"),
+                              ("10;x=1", "unrecognized")):
+            with self.subTest(value=value):
+                headers = {} if value is None else {cap.CREDIT_HEADER: value}
+                self.assertEqual(logged, cap.logged_credit_header(headers, cap.CREDIT_HEADER))
+
+    def test_shapes_match_the_whole_value(self):
+        """Record 241 finding 4: a trailing line break no longer passes a class-name or framing-value shape."""
+        self.assertEqual({"transfer-encoding": "unrecognized"}, cap.framing_headers({"transfer-encoding": "chunked\n"}))
+        self.assertEqual({"transfer-encoding": "chunked"}, cap.framing_headers({"transfer-encoding": "chunked"}))
+        self.assertEqual("unrecognized", cap.failure_class(tr.TransportFailure("x", original_class="IncompleteRead\n")))
+        self.assertEqual("IncompleteRead", cap.failure_class(tr.TransportFailure("x", original_class="IncompleteRead")))
+
+
+def b2_copy() -> tuple[dict, dict[str, bytes]]:
+    """The synthetic b2 configuration: the tracked manifest plus a b2 entry, and the files overlay() must serve (b2's order and
+    the test-only stand-in issuance record). The b2 order is the reviewed ISSUED order's YAML with its comments dropped and
+    b2's order id, batch id and destination; the entry is the ISSUED entry with b2's ids, order pin and directory. It is a
+    test fixture only: not an issued order, never written to the repository, and with no tracked manifest entry."""
+    issued_order, issued_manifest, _files = states.issued_files()
+    text = "".join(line for line in issued_order.decode("utf-8").splitlines(keepends=True) if not line.startswith("#"))
+    for old, new in ((f"order_id: {states.B1_ORDER_ID}\n", f"order_id: {B2_ORDER_ID}\n"),
+                     (f"batch_id: {states.B1_BATCH_ID}\n", f"batch_id: {B2_BATCH_ID}\n"),
+                     (f"destination: {states.B1_CACHE_DIR}\n", f"destination: {cap.cache_dir_for(B2_BATCH_ID)}\n")):
+        assert text.count(old) == 1, old
+        text = text.replace(old, new)
+    order = text.encode("utf-8")
+    b2 = copy.deepcopy(entry(vm.load_yaml_strict(issued_manifest)))
+    b2.update(id=B2_BATCH_ID, order_id=B2_ORDER_ID, cache_dir=cap.cache_dir_for(B2_BATCH_ID),
+              order={"path": cap.order_path_for(B2_ORDER_ID), "sha256": states.sha(order)})
+    doc = support.real_manifest()
+    doc["api_capture_batches"].append(b2)
+    return doc, {cap.order_path_for(B2_ORDER_ID): order, states.STAND_IN_RECORD_PATH: states.STAND_IN_RECORD}
+
+
+def b2_entry(doc: dict) -> dict:
+    return next(b for b in doc["api_capture_batches"] if b.get("id") == B2_BATCH_ID)
+
+
+class BatchIndependenceTests(unittest.TestCase):
+    """b1 and a synthetic b2 have independent state: order, manifest entry, cache directory and attempt markers. b1's files
+    still refuse a second b1 execution. No b1 value is coded in the batch-binding code paths."""
+
+    REMOVED_NAMES = {cap: ("BATCH_ID", "ORDER_ID", "ORDER_PATH", "CACHE_DIR"),
+                     vm: ("OVY_BATCH_ID", "OVY_ORDER_ID", "OVY_ORDER_PATH", "OVY_CACHE_DIR")}
+    B1_VALUE_RE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}|-b1(?![0-9])")
+
+    @classmethod
+    def binding_nodes(cls, source: str, validator: bool) -> list:
+        """The batch-binding code: the whole capture or finalizer module; in the validator, the OVY_* assignments and the
+        venue-year functions (check_venue_year_*, compute_venue_year_readiness, ovy_order_path, ovy_cache_dir)."""
+        tree = ast.parse(source)
+        if not validator:
+            return [tree]
+        nodes = []
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id.startswith("OVY_") for t in node.targets):
+                nodes.append(node)
+            elif isinstance(node, ast.FunctionDef) and (node.name.startswith(("check_venue_year", "ovy_"))
+                                                        or node.name == "compute_venue_year_readiness"):
+                nodes.append(node)
+        return nodes
+
+    @classmethod
+    def b1_values(cls, source: str, validator: bool = False) -> list:
+        found = []
+        for root in cls.binding_nodes(source, validator):
+            for node in ast.walk(root):
+                if isinstance(node, ast.Constant) and isinstance(node.value, str) and cls.B1_VALUE_RE.search(node.value):
+                    found.append(node.value)
+                elif isinstance(node, ast.Name) and node.id in cls.REMOVED_NAMES[cap] + cls.REMOVED_NAMES[vm]:
+                    found.append(node.id)
+                elif isinstance(node, ast.Attribute) and node.attr in cls.REMOVED_NAMES[cap] + cls.REMOVED_NAMES[vm]:
+                    found.append(node.attr)
+        return found
+
+    def test_no_b1_value_is_coded_in_the_batch_binding_code(self):
+        sources = {name: (support.SCRIPTS_DIR / name).read_text(encoding="utf-8")
+                   for name in ("capture_openalex_venue_year.py", "finalize_openalex_venue_year.py", "validate_manifest.py")}
+        for name, source in sources.items():
+            with self.subTest(script=name):
+                self.assertEqual([], self.b1_values(source, validator=name == "validate_manifest.py"))
+        for module, names in self.REMOVED_NAMES.items():
+            for name in names:
+                with self.subTest(removed=name):
+                    self.assertFalse(hasattr(module, name))
+        # The check bites: a b1 id, date, order path or a reference to a removed constant is found.
+        capture_source = sources["capture_openalex_venue_year.py"]
+        for injected in (f'BATCH_ID = "{states.B1_BATCH_ID}"\n', f'X = "{states.ORDER_PATH}"\n', "X = CACHE_DIR\n", "X = capture.BATCH_ID\n"):
+            with self.subTest(injected=injected):
+                self.assertTrue(self.b1_values(capture_source + injected))
+        validator_source = sources["validate_manifest.py"]
+        self.assertTrue(self.b1_values(validator_source + f'OVY_BATCH_ID = "{states.B1_BATCH_ID}"\n', validator=True))
+        self.assertTrue(self.b1_values(validator_source.replace("def ovy_cache_dir(batch_id: str) -> str:\n",
+                                                                "def ovy_cache_dir(batch_id: str) -> str:\n    batch_id = \"x-b1\"\n"), validator=True))
+
+    def test_b1_and_b2_validate_side_by_side_with_distinct_state(self):
+        doc, files = b2_copy()
+        result = states.validate_copy(doc, files)
+        self.assertEqual([], [str(i) for i in result.issues])
+        records = {r.batch_id: r for r in result.venue_year_readiness}
+        # Work order 5A-DSE-A2-B2P: the tracked b2 entry (proposed date) sits beside them, in its own state.
+        self.assertEqual({states.B1_BATCH_ID, states.b2_tracked().batch_id, B2_BATCH_ID}, set(records))
+        self.assertEqual(("ISSUED", "NO_VALIDATOR_BLOCKER", ["PIN_NOT_CONFIRMED"]),
+                         (records[B2_BATCH_ID].batch_state, records[B2_BATCH_ID].stage_r, [b.kind for b in records[B2_BATCH_ID].blockers]))
+        b1, b2 = entry(doc), b2_entry(doc)
+        self.assertEqual(states.B1_BATCH_ID, b1["id"])
+        bound = {batch["id"]: (batch["order_id"], batch["order"]["path"], batch["cache_dir"], batch["cache_dir"] + "stage-r/" + cap.MARKER,
+                               batch["cache_dir"] + "stage-f/" + cap.MARKER) for batch in (b1, b2)}
+        self.assertEqual((states.B1_ORDER_ID, states.ORDER_PATH, states.B1_CACHE_DIR), bound[states.B1_BATCH_ID][:3])
+        self.assertEqual((B2_ORDER_ID, cap.order_path_for(B2_ORDER_ID), cap.cache_dir_for(B2_BATCH_ID)), bound[B2_BATCH_ID][:3])
+        for b1_value, b2_value in zip(bound[states.B1_BATCH_ID], bound[B2_BATCH_ID]):
+            self.assertNotEqual(b1_value, b2_value)
+            self.assertNotIn(states.B1_ORDER_ID, b2_value)
+        order = vm.load_yaml_strict(files[cap.order_path_for(B2_ORDER_ID)].decode("utf-8"))
+        self.assertNotIn("2026-11-08", json.dumps(order))  # no b1 value leaks into the b2 order
+        self.assertNotIn("2026-11-08", json.dumps(b2))
+
+    def test_a_b2_entry_cannot_reuse_b1_state(self):
+        b2_order_path = cap.order_path_for(B2_ORDER_ID)
+
+        def rejected(mutate, *codes, order_text=None):
+            doc, files = b2_copy()
+            if order_text is not None:
+                files[b2_order_path] = order_text(files[b2_order_path].decode("utf-8")).encode("utf-8")
+                b2_entry(doc)["order"]["sha256"] = states.sha(files[b2_order_path])
+            mutate(b2_entry(doc))
+            result = states.validate_copy(doc, files)
+            self.assertFalse(result.structural_pass)
+            self.assertNotIn("INTERNAL_VALIDATION_ERROR", result.codes)
+            for code in codes:
+                self.assertIn(code, result.codes, [str(i) for i in result.issues])
+            # The capture's gate refuses every batch while the manifest fails structural validation; here b2's record is blocked.
+            self.assertTrue(any(b.kind == "STRUCTURAL" for r in result.venue_year_readiness for b in r.blockers))
+
+        rejected(lambda b: b.__setitem__("id", states.B1_BATCH_ID), "API_BATCH_DUPLICATE_ID", "OPENALEX_VENUE_YEAR_ID_MISMATCH")
+        rejected(lambda b: b.update(id=f"{states.B1_ORDER_ID}-b2", order_id=states.B1_ORDER_ID,
+                                    order={"path": states.ORDER_PATH, "sha256": states.sha((REPO_ROOT / states.ORDER_PATH).read_bytes())},
+                                    cache_dir=cap.cache_dir_for(f"{states.B1_ORDER_ID}-b2")),
+                 "OPENALEX_VENUE_YEAR_DUPLICATE_ORDER", "OPENALEX_VENUE_YEAR_BINDING")
+        rejected(lambda b: b.__setitem__("order_id", states.B1_ORDER_ID), "OPENALEX_VENUE_YEAR_ID_MISMATCH")
+        rejected(lambda b: b.__setitem__("cache_dir", states.B1_CACHE_DIR), "BAD_PATH")
+        rejected(lambda b: b.__setitem__("order", {"path": states.ORDER_PATH, "sha256": states.sha((REPO_ROOT / states.ORDER_PATH).read_bytes())}),
+                 "OPENALEX_VENUE_YEAR_BINDING")
+        rejected(lambda b: b.__setitem__("id", B2_BATCH_ID + "\n"), "API_BATCH_BAD_ID")
+        rejected(lambda b: None, "OPENALEX_VENUE_YEAR_BINDING",
+                 order_text=lambda t: t.replace(f"batch_id: {B2_BATCH_ID}\n", f"batch_id: {states.B1_BATCH_ID}\n"))
+        rejected(lambda b: None, "OPENALEX_VENUE_YEAR_BINDING",
+                 order_text=lambda t: t.replace(f"destination: {cap.cache_dir_for(B2_BATCH_ID)}\n", f"destination: {states.B1_CACHE_DIR}\n"))
+        rejected(lambda b: None, "OPENALEX_VENUE_YEAR_BINDING",
+                 order_text=lambda t: t.replace(f"order_id: {B2_ORDER_ID}\n", f"order_id: {states.B1_ORDER_ID}\n"))
+
+    def gate_root(self, tmp):
+        """A temporary root for the real gate: the b1+b2 manifest copy, the policy, b1's tracked order, b2's order and the
+        stand-in record, and a non-matching stand-in for the private export (tests never read the ignored cache)."""
+        doc, files = b2_copy()
+        disk = dict(files, **{states.ORDER_PATH: (REPO_ROOT / states.ORDER_PATH).read_bytes()})
+        root = GateTests.copy_root(self, tmp, json.dumps(doc), export=b"<dblp></dblp>", files=disk)
+        return root, files
+
+    def test_the_synthetic_b2_passes_every_gate_up_to_the_private_export(self):
+        """With the real gate: b2 passes the validator, the state, the pin and its own order and directory binding, and is
+        refused only at the private export, before any transport is built; b1 in the same manifest is gated as b1."""
+        gate = GateTests()
+        with tempfile.TemporaryDirectory() as tmp:
+            root, files = self.gate_root(tmp)
+            # Work order 5A-DSE-A2-R5 (BD-4): b1 is refused on its EXECUTED state, before its order or the export is read.
+            b1_state = states.tracked().state
+            for batch_id in (B2_BATCH_ID, states.B1_BATCH_ID):
+                with self.subTest(batch_id=batch_id):
+                    consumed = batch_id == states.B1_BATCH_ID and b1_state == "EXECUTED"
+                    code, err, calls = gate.run_main(["--stage-r", "--execute", "--batch-id", batch_id], root, files)
+                    self.assertEqual((cap.EXIT_REFUSED, 0), (code, calls))
+                    self.assertIn("batch_state is EXECUTED" if consumed else "the private DBLP export does not match its pinned sha256", err)
+                    code, err, calls = gate.run_main(["--stage-f", "--execute", "--batch-id", batch_id, "--confirmation", "x.json"], root, files)
+                    self.assertEqual((cap.EXIT_REFUSED, 0), (code, calls))
+                    self.assertIn("batch_state is EXECUTED" if consumed else "validator executability blockers for stage F: ['PIN_NOT_CONFIRMED']", err)
+            self.assertFalse((root / "datasets" / "cache" / "openalex").exists())
+            # The gate binds the order bytes on disk, not only the validator's view: another b2 order on disk is refused.
+            (root / cap.order_path_for(B2_ORDER_ID)).write_bytes(files[cap.order_path_for(B2_ORDER_ID)] + b"# changed\n")
+            code, err, calls = gate.run_main(["--stage-r", "--execute", "--batch-id", B2_BATCH_ID], root, files)
+            self.assertEqual((cap.EXIT_REFUSED, 0), (code, calls))
+            self.assertIn("differs from the sha256 the manifest entry pins", err)
+            code, err, calls = gate.run_main(["--stage-r", "--execute", "--batch-id", "openalex-venue-year-2099-01-03-b3"], root, files)
+            self.assertEqual((cap.EXIT_REFUSED, 0), (code, calls))
+            self.assertIn("no single openalex-venue-year entry openalex-venue-year-2099-01-03-b3", err)
+
+    def run_main(self, root, argv, responses):
+        """cap.main with every gate passed (cap.gate returns a small policy with no spacing) and a fake transport, so only the
+        batch directory's own files decide. Returns (exit, stderr, transports built)."""
+        built = []
+
+        def gate(repo_root, stage, batch_id, confirmation):
+            return small_policy(min_seconds_between_request_starts=0.0), {"id": batch_id}, None, 0
+
+        def builder():
+            built.append(FakeTransport(responses))
+            return built[-1]
+
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.object(cap, "gate", gate), mock.patch.object(cap, "build_real_transport", builder):
+            code = cap.main(argv, repo_root=root, out=out, err=err)
+        return code, err.getvalue(), built
+
+    @staticmethod
+    def b1_replica(root: Path, names=(cap.MARKER, cap.REQUESTS, cap.STAGE_R_REPORT)) -> Path:
+        """Synthetic stand-ins, by name, for the files b1's consumed Stage R left (the ignored cache itself is never read)."""
+        stage_dir = root / states.B1_CACHE_DIR / "stage-r"
+        stage_dir.mkdir(parents=True, exist_ok=True)
+        content = {cap.MARKER: {"batch_id": states.B1_BATCH_ID, "stage": "R"},
+                   cap.REQUESTS: {"seq": 1, "stage": "R", "outcome": "PROTOCOL_ERROR", "body_file": None},
+                   cap.STAGE_R_REPORT: {"batch_id": states.B1_BATCH_ID, "stage": "R", "stopped_by": {"outcome": "PROTOCOL_ERROR", "seq": 1}}}
+        for name in names:
+            (stage_dir / name).write_bytes(cap.canonical(content[name]))
+        return stage_dir.parent
+
+    @staticmethod
+    def snapshot(directory: Path) -> dict:
+        return {str(p.relative_to(directory)): p.read_bytes() for p in sorted(directory.rglob("*")) if p.is_file()}
+
+    def test_b2_runs_beside_b1s_files_and_b1_stays_consumed(self):
+        R1_TO_R4 = StageRTests.responses(self)
+        B1, B2 = states.B1_BATCH_ID, B2_BATCH_ID
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / cap.POLICY_PATH).parent.mkdir(parents=True)
+            (root / cap.POLICY_PATH).write_bytes((REPO_ROOT / cap.POLICY_PATH).read_bytes())
+            b1_dir = self.b1_replica(root)
+            before = self.snapshot(b1_dir)
+            # b1, with every gate passed: its own files refuse it before any request.
+            code, err, built = self.run_main(root, ["--stage-r", "--execute", "--batch-id", B1], StageRTests.responses(self))
+            self.assertEqual(cap.EXIT_REFUSED, code)
+            self.assertIn("stage R already ran", err)
+            self.assertEqual([[]], [t.urls for t in built])
+            # b2 runs in its own directory with its own marker.
+            code, err, built = self.run_main(root, ["--stage-r", "--execute", "--batch-id", B2], R1_TO_R4)
+            self.assertEqual((cap.EXIT_OK, ""), (code, err))
+            self.assertEqual(4, len(built[0].urls))
+            b2_dir = root / cap.cache_dir_for(B2)
+            self.assertEqual({"batch_id": B2, "stage": "R"}, {k: v for k, v in json.loads((b2_dir / "stage-r" / cap.MARKER).read_bytes()).items()
+                                                               if k in ("batch_id", "stage")})
+            self.assertEqual(B2, json.loads((b2_dir / "stage-r" / cap.STAGE_R_REPORT).read_bytes())["batch_id"])
+            for name, data in self.snapshot(b2_dir).items():
+                with self.subTest(b2_file=name):
+                    self.assertNotIn(b"2026-11-08", data)
+            self.assertEqual(before, self.snapshot(b1_dir))
+            # b2 is now consumed by its own files; b1 stays consumed and untouched.
+            for batch_id in (B2, B1):
+                with self.subTest(again=batch_id):
+                    code, err, built = self.run_main(root, ["--stage-r", "--execute", "--batch-id", batch_id], StageRTests.responses(self))
+                    self.assertEqual(cap.EXIT_REFUSED, code)
+                    self.assertEqual([[]], [t.urls for t in built])
+            self.assertEqual(before, self.snapshot(b1_dir))
+            # A batch's capture never writes into another batch's directory.
+            with self.assertRaisesRegex(cap.Refusal, "not the directory of this batch id"):
+                cap.Capture(small_policy(), b1_dir, "R", FakeTransport([]), batch_id=B2)
+            # The finalizer: b2 under its own id; b2's directory under b1's id, or b1's directory under b2's id, is refused and
+            # writes nothing.
+            out, err = io.StringIO(), io.StringIO()
+            self.assertEqual(fin.EXIT_OK, fin.main(["--finalize", "--batch-id", B2], repo_root=root, out=out, err=err), err.getvalue())
+            record = json.loads((b2_dir / "batch-record.json").read_bytes())
+            self.assertEqual(B2, record["batch_id"])
+            b2_after = self.snapshot(b2_dir)
+            for batch_id, directory in ((B1, b2_dir), (B2, b1_dir)):
+                with self.subTest(finalize=batch_id):
+                    self.assertEqual(fin.EXIT_FAILED, fin.main(["--finalize", "--batch-id", batch_id, "--batch-dir", str(directory)],
+                                                               repo_root=root, out=out, err=err))
+                    self.assertIn("attempt marker records another batch", err.getvalue())
+            self.assertEqual((before, b2_after), (self.snapshot(b1_dir), self.snapshot(b2_dir)))
+
+    def test_any_one_of_b1s_files_alone_still_refuses_b1(self):
+        """No resume or reset: each of the files b1's Stage R left refuses b1 on its own (the order forbids deleting them)."""
+        for name in (cap.MARKER, cap.REQUESTS, cap.STAGE_R_REPORT):
+            with self.subTest(left=name), tempfile.TemporaryDirectory() as tmp:
+                b1_dir = self.b1_replica(Path(tmp), names=(name,))
+                before = self.snapshot(b1_dir)
+                code, err, built = self.run_main(Path(tmp), ["--stage-r", "--execute", "--batch-id", states.B1_BATCH_ID],
+                                                 StageRTests.responses(self))
+                self.assertEqual(cap.EXIT_REFUSED, code)
+                self.assertIn(name, err)
+                self.assertEqual([[]], [t.urls for t in built])
+                self.assertEqual(before, self.snapshot(b1_dir))
+
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Work order 5A-DSE-A2-R5 (human order record 358): D12 BD-4 and BD-2 (the EXECUTED record), D12 BD-1 (each batch's own
+# issuance authority), D13 (real dates and canonical batch numbers) and D12 BD-3 (the identity of a new batch).
+# ----------------------------------------------------------------------------------------------------------------------
+
+
+def executed_rejected(test, mutate, *codes, order_text=None):
+    """Mutate the EXECUTED copy (and optionally its order text, re-pinned) and require a structural failure with codes."""
+    doc, files = states.executed_copy()
+    if order_text is not None:
+        files[states.ORDER_PATH] = order_text(files[states.ORDER_PATH].decode("utf-8")).encode("utf-8")
+        entry(doc)["order"]["sha256"] = states.sha(files[states.ORDER_PATH])
+    mutate(entry(doc))
+    result = states.validate_copy(doc, files)
+    test.assertFalse(result.structural_pass)
+    test.assertNotIn("INTERNAL_VALIDATION_ERROR", result.codes)
+    for code in codes:
+        test.assertIn(code, result.codes, [str(i) for i in result.issues])
+    test.assertTrue(any(b.kind == "STRUCTURAL" for r in result.venue_year_readiness for b in r.blockers))
+    return result
+
+
+class ExecutedRecordTests(unittest.TestCase):
+    """D12 BD-4: the reviewed EXECUTED change records b1's consumed state; the order stays ISSUED; both stages are
+    NOT_EXECUTABLE. D12 BD-2: the credits are recorded per UTC date of the requests, accounted and header-stated apart."""
+
+    def test_the_executed_change_is_the_reviewed_one(self):
+        self.assertEqual(states.EXECUTED_CHANGE_SHA256, states.executed_change_sha256())
+        doc, _files = states.executed_copy()
+        execution = entry(doc)["execution"]
+        # b1's one request: billed 10 credits by its header on 2026-11-09 UTC, accounted 0 by the capture (no body read).
+        self.assertEqual([{"utc_date": "2026-11-09", "accounted": 0, "header_stated": 10}], execution["stage_r"]["credits"])
+        self.assertEqual(("STOPPED", "PROTOCOL_ERROR", 1, "NOT_RUN"),
+                         (execution["stage_r"]["run_state"], execution["stage_r"]["ended_by"], execution["stage_r"]["get_attempts"],
+                          execution["stage_f"]))
+        self.assertEqual(states.B1_CACHE_DIR + "stage-r/stage-r-report.json", execution["stage_r"]["report"]["path"])
+        # The executed change undone is the reviewed issuance change: the ISSUED copy.
+        order, manifest, files = states.executed_files()
+        classified = states.classify(order, manifest, lambda path: states.sha(files[path]) if path in files else None)
+        self.assertEqual("EXECUTED", classified.state)
+        self.assertEqual(states.draft_files(), (classified.draft_order, classified.draft_manifest))
+
+    def test_executed_classification_refuses_anything_else(self):
+        order, manifest, files = states.executed_files()
+        draft_order, _draft_manifest = states.draft_files()
+        reader = lambda path: states.sha(files[path]) if path in files else None  # noqa: E731
+        cases = {
+            "another credit figure": (order, manifest.replace("accounted: 0, header_stated: 10", "accounted: 10, header_stated: 10")),
+            "another run state": (order, manifest.replace("run_state: STOPPED", "run_state: COMPLETE")),
+            "the ISSUED note kept": (order, manifest.replace(vm.OVY_NOTES["EXECUTED"], vm.OVY_NOTES["ISSUED"])),
+            "the DRAFT order": (draft_order, manifest),
+        }
+        for name, (case_order, case_manifest) in cases.items():
+            with self.subTest(case=name):
+                self.assertNotEqual(manifest if name != "the DRAFT order" else order, case_manifest if name != "the DRAFT order" else case_order)
+                with self.assertRaises(states.StateError):
+                    states.classify(case_order, case_manifest, reader)
+
+    def test_the_executed_entry_is_consumed_for_both_stages(self):
+        doc = support.real_manifest()
+        executed, _files = states.executed_copy()
+        doc["api_capture_batches"][entry_index(doc)] = entry(executed)
+        record = vm.compute_venue_year_readiness(doc, [])[0]
+        self.assertEqual((["CONSUMED", "PIN_NOT_CONFIRMED"], "NOT_EXECUTABLE", "NOT_EXECUTABLE"),
+                         ([b.kind for b in record.blockers], record.stage_r, record.stage_f))
+        entry(doc)["source_pin"]["state"] = "CONFIRMED"
+        record = vm.compute_venue_year_readiness(doc, [])[0]
+        self.assertEqual((["CONSUMED"], "NOT_EXECUTABLE", "NOT_EXECUTABLE"), ([b.kind for b in record.blockers], record.stage_r, record.stage_f))
+
+    def test_main_refuses_the_executed_copy_before_building_a_transport(self):
+        _order, manifest, files = states.executed_files()
+        gate = GateTests()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = gate.copy_root(tmp, manifest, export=b"<dblp></dblp>", files=files)
+            for argv in (gate.STAGE_R, gate.STAGE_F):
+                with self.subTest(argv=argv):
+                    code, err, calls = gate.run_main(argv, root, files)
+                    self.assertEqual((cap.EXIT_REFUSED, 0), (code, calls))
+                    self.assertIn("batch_state is EXECUTED", err)
+            self.assertFalse((root / states.B1_CACHE_DIR).exists())
+
+    def test_execution_record_rules(self):
+        def stage_r(batch):
+            return batch["execution"]["stage_r"]
+
+        def credits(*items):
+            return lambda b: stage_r(b).__setitem__("credits", list(items))
+
+        day = {"utc_date": "2026-11-09", "accounted": 0, "header_stated": 10}
+        cases = [
+            (lambda b: b.pop("execution"), "API_BATCH_EXECUTION_MISSING"),
+            (lambda b: b["execution"].__setitem__("consumed_state", "OPEN"), "API_BATCH_BAD_STATE"),
+            (lambda b: b["execution"].__setitem__("stage_f", "RAN"), "OPENALEX_VENUE_YEAR_BAD_EXECUTION"),
+            (lambda b: b["execution"].__setitem__("extra", 1), "OPENALEX_VENUE_YEAR_UNKNOWN_KEY"),
+            (lambda b: b["execution"].pop("run_report"), "MISSING_FIELD"),
+            (lambda b: b["execution"]["run_report"].__setitem__("sha256", "0" * 64), "API_BATCH_HASH_MISMATCH"),
+            (lambda b: b["execution"]["run_report"].__setitem__("path", "datasets/README.md"), "BAD_PATH"),
+            (lambda b: stage_r(b).__setitem__("run_state", "COMPLETE"), "OPENALEX_VENUE_YEAR_BAD_EXECUTION"),
+            (lambda b: stage_r(b).__setitem__("ended_by", "FORBIDDEN_FIELD"), "OPENALEX_VENUE_YEAR_BAD_EXECUTION"),
+            (lambda b: stage_r(b).__setitem__("ended_by", "NONE"), "OPENALEX_VENUE_YEAR_BAD_EXECUTION"),
+            (lambda b: stage_r(b).__setitem__("get_attempts", 7), "OPENALEX_VENUE_YEAR_BAD_EXECUTION"),
+            (lambda b: stage_r(b).__setitem__("get_attempts", 0), "OPENALEX_VENUE_YEAR_BAD_EXECUTION"),
+            (lambda b: stage_r(b).__setitem__("get_attempts", True), "OPENALEX_VENUE_YEAR_BAD_EXECUTION"),
+            (lambda b: stage_r(b).pop("credits"), "MISSING_FIELD"),
+            (lambda b: stage_r(b).__setitem__("extra", 1), "OPENALEX_VENUE_YEAR_UNKNOWN_KEY"),
+            (credits(), "OPENALEX_VENUE_YEAR_BAD_EXECUTION"),
+            (credits(dict(day, utc_date="2026-02-30")), "OPENALEX_VENUE_YEAR_BAD_EXECUTION"),
+            (credits(dict(day, utc_date="2026-11-09T06:38:57Z")), "OPENALEX_VENUE_YEAR_BAD_EXECUTION"),
+            (credits(day, day), "OPENALEX_VENUE_YEAR_BAD_EXECUTION"),
+            (credits(dict(day, utc_date="2026-11-10"), day), "OPENALEX_VENUE_YEAR_BAD_EXECUTION"),
+            (credits(dict(day, accounted=-1)), "OPENALEX_VENUE_YEAR_BAD_EXECUTION"),
+            (credits(dict(day, header_stated=10.0)), "OPENALEX_VENUE_YEAR_BAD_EXECUTION"),
+            (credits({"utc_date": "2026-11-09", "accounted": 0}), "OPENALEX_VENUE_YEAR_BAD_EXECUTION"),
+            (credits(dict(day, accounted=113)), "OPENALEX_VENUE_YEAR_BAD_EXECUTION"),
+            (lambda b: stage_r(b)["report"].__setitem__("path", cap.cache_dir_for(B2_BATCH_ID) + "stage-r/stage-r-report.json"), "BAD_PATH"),
+            (lambda b: stage_r(b)["report"].__setitem__("sha256", "X"), "MALFORMED_INTEGRITY"),
+            (lambda b: b.__setitem__("note", vm.OVY_NOTES["ISSUED"]), "OPENALEX_VENUE_YEAR_BAD_PROSE"),
+            (lambda b: b.pop("issuance"), "OPENALEX_VENUE_YEAR_ISSUANCE_MISSING"),
+            (lambda b: stage_r(b).__setitem__("display_name", "x"), "OPENALEX_VENUE_YEAR_NAME_FIELD"),
+        ]
+        for index, (mutate, code) in enumerate(cases):
+            with self.subTest(case=index, code=code):
+                executed_rejected(self, mutate, code)
+        # The order of an EXECUTED batch stays ISSUED: an order saying EXECUTED fails its binding.
+        executed_rejected(self, lambda b: None, "OPENALEX_VENUE_YEAR_BINDING",
+                          order_text=lambda t: t.replace("order_status: ISSUED\n", "order_status: EXECUTED\n"))
+        # Only an EXECUTED batch has an execution record, and an EXECUTED batch needs one (on the ISSUED copy).
+        doc, files = states.issued_copy()
+        entry(doc)["execution"] = copy.deepcopy(entry(states.executed_copy()[0])["execution"])
+        self.assertIn("API_BATCH_BAD_STATE", states.validate_copy(doc, files).codes)
+        doc, files = states.issued_copy()
+        entry(doc).update(batch_state="EXECUTED", note=vm.OVY_NOTES["EXECUTED"])
+        self.assertIn("API_BATCH_EXECUTION_MISSING", states.validate_copy(doc, files).codes)
+
+    def test_other_well_formed_records_are_accepted(self):
+        """A Stage R whose requests spanned two UTC days, and one stopped by another Stage R stop, are well-formed records."""
+        for name, values in (("two UTC days", {"get_attempts": 2, "credits": [{"utc_date": "2026-11-09", "accounted": 0, "header_stated": 10},
+                                                                             {"utc_date": "2026-11-10", "accounted": 10, "header_stated": 10}]}),
+                             ("another stop", {"get_attempts": 3, "ended_by": "INVALID_ENVELOPE"})):
+            with self.subTest(case=name):
+                doc, files = states.executed_copy()
+                entry(doc)["execution"]["stage_r"].update(values)
+                self.assertEqual([], [str(i) for i in states.validate_copy(doc, files).issues])
+
+
+class IssuanceAuthorityTests(unittest.TestCase):
+    """D12 BD-1: each batch cites its own issuance authority. A b2 entry or order citing b1's issuance record (record 206) as
+    its issuance, as its documentation ruling, or under another path with the same sha256, is rejected, and the capture's
+    gate refuses while the manifest fails."""
+
+    @staticmethod
+    def b1_record() -> dict:
+        return dict(entry(support.real_manifest())["issuance"]["human_order"])
+
+    def stand_in(self) -> str:
+        return f"{{path: {states.STAND_IN_RECORD_PATH}, sha256: {states.sha(states.STAND_IN_RECORD)}}}"
+
+    def rejected(self, mutate, order_text=None, extra=None):
+        doc, files = b2_copy()
+        files.update(extra or {})
+        path = cap.order_path_for(B2_ORDER_ID)
+        if order_text is not None:
+            files[path] = order_text(files[path].decode("utf-8")).encode("utf-8")
+            b2_entry(doc)["order"]["sha256"] = states.sha(files[path])
+        mutate(b2_entry(doc))
+        result = states.validate_copy(doc, files)
+        self.assertFalse(result.structural_pass)
+        self.assertNotIn("INTERNAL_VALIDATION_ERROR", result.codes)
+        self.assertIn("OPENALEX_VENUE_YEAR_AUTHORITY_REUSE", result.codes, [str(i) for i in result.issues])
+        self.assertTrue(all(any(b.kind == "STRUCTURAL" for b in r.blockers) for r in result.venue_year_readiness))
+        return doc, files, result
+
+    def test_b2_citing_b1s_issuance_record_is_rejected(self):
+        b1 = self.b1_record()
+        flow = f"{{path: {b1['path']}, sha256: {b1['sha256']}}}"
+
+        def both(batch):
+            batch["issuance"]["human_order"] = dict(b1)
+            batch["open_documentation_items"]["resolution"] = dict(b1)
+        doc, files, result = self.rejected(both, order_text=lambda t: t.replace(self.stand_in(), flow))
+        self.assertNotIn("OPENALEX_VENUE_YEAR_BINDING", result.codes, [str(i) for i in result.issues])
+        self.assertTrue(any(i.code == "OPENALEX_VENUE_YEAR_AUTHORITY_REUSE" and "api_capture_batches[" in i.path for i in result.issues))
+        # The capture's gate refuses b2 (the manifest fails structural validation), before any transport is built.
+        gate = GateTests()
+        with tempfile.TemporaryDirectory() as tmp:
+            disk = dict(files, **{states.ORDER_PATH: (REPO_ROOT / states.ORDER_PATH).read_bytes()})
+            root = gate.copy_root(tmp, json.dumps(doc), export=b"<dblp></dblp>", files=disk)
+            code, err, calls = gate.run_main(["--stage-r", "--execute", "--batch-id", B2_BATCH_ID], root, files)
+            self.assertEqual((cap.EXIT_REFUSED, 0), (code, calls))
+            self.assertIn("the manifest fails structural validation", err)
+
+    def test_b2_citing_b1s_record_as_its_documentation_ruling_is_rejected(self):
+        b1 = self.b1_record()
+        flow = f"{{path: {b1['path']}, sha256: {b1['sha256']}}}"
+        resolution = f"  resolution: {self.stand_in()}\n"
+        # In the entry and the order alike, and in the order alone.
+        self.rejected(lambda b: b["open_documentation_items"].__setitem__("resolution", dict(b1)),
+                      order_text=lambda t: t.replace(resolution, f"  resolution: {flow}\n"))
+        _doc, _files, result = self.rejected(lambda b: None, order_text=lambda t: t.replace(resolution, f"  resolution: {flow}\n"))
+        self.assertTrue(any(i.code == "OPENALEX_VENUE_YEAR_AUTHORITY_REUSE" and i.path.endswith(".order") for i in result.issues))
+
+    def test_a_copy_of_b1s_record_under_another_path_is_rejected(self):
+        b1 = self.b1_record()
+        copy_path = "docs/agent-runs/test-stub/venue-year-b1-issuance-copy.txt"
+        record = (REPO_ROOT / b1["path"]).read_bytes()
+        self.assertEqual(b1["sha256"], states.sha(record))
+        flow = f"{{path: {copy_path}, sha256: {b1['sha256']}}}"
+
+        def both(batch):
+            batch["issuance"]["human_order"] = {"path": copy_path, "sha256": b1["sha256"]}
+            batch["open_documentation_items"]["resolution"] = {"path": copy_path, "sha256": b1["sha256"]}
+        _doc, _files, result = self.rejected(both, order_text=lambda t: t.replace(self.stand_in(), flow), extra={copy_path: record})
+        self.assertTrue(any("sha256" in i.message for i in result.issues if i.code == "OPENALEX_VENUE_YEAR_AUTHORITY_REUSE"))
+
+    def test_b2_with_its_own_authority_passes_and_one_record_may_rule_and_issue(self):
+        doc, files = b2_copy()
+        result = states.validate_copy(doc, files)
+        self.assertEqual([], [str(i) for i in result.issues])
+        b2 = b2_entry(doc)
+        self.assertEqual(b2["issuance"]["human_order"], b2["open_documentation_items"]["resolution"])
+        self.assertNotEqual(entry(doc)["issuance"]["human_order"], b2["issuance"]["human_order"])
+
+
+VALID_IDS = ("openalex-venue-year-2026-11-08-b1", "openalex-venue-year-2028-02-29-b2", "openalex-venue-year-2099-01-02-b10",
+             "openalex-venue-year-2026-12-31-b2")
+INVALID_IDS = ("openalex-venue-year-2026-13-45-b2", "openalex-venue-year-2026-02-29-b2", "openalex-venue-year-2026-11-31-b2",
+               "openalex-venue-year-2026-00-10-b2", "openalex-venue-year-0000-01-01-b1", "openalex-venue-year-2026-11-09-b0",
+               "openalex-venue-year-2026-11-09-b01", "openalex-venue-year-2026-11-09-b00", "openalex-venue-year-2026-11-09-b",
+               "openalex-venue-year-2026-11-09-b2\n", "openalex-venue-year-2026-11-9-b2")
+
+
+class BatchIdRuleTests(unittest.TestCase):
+    """D13: the capture, the finalizer and the validator accept exactly the same batch ids: a real calendar date and a
+    canonical positive batch number. b1's id stays valid."""
+
+    def test_the_three_agree(self):
+        for batch_id in VALID_IDS + INVALID_IDS:
+            valid = batch_id in VALID_IDS
+            with self.subTest(batch_id=batch_id):
+                order_id = vm.ovy_batch_order_id(batch_id)
+                self.assertEqual(valid, order_id is not None)
+                if valid:
+                    self.assertEqual(order_id, cap.batch_order_id(batch_id))
+                    self.assertEqual(cap.order_path_for(order_id), vm.ovy_order_path(order_id))
+                    self.assertTrue(vm.ovy_order_id_ok(order_id))
+                else:
+                    with self.assertRaises(cap.Refusal):
+                        cap.batch_order_id(batch_id)
+                err = io.StringIO()
+                code = fin.main(["--batch-id", batch_id], out=io.StringIO(), err=err)
+                self.assertEqual(fin.EXIT_OK if valid else fin.EXIT_USAGE, code, err.getvalue())
+        for order_id in ("openalex-venue-year-2026-02-30", "openalex-venue-year-2026-13-01", "openalex-venue-year-9999-99-99"):
+            with self.subTest(order_id=order_id):
+                self.assertFalse(vm.ovy_order_id_ok(order_id))
+                with self.assertRaises(cap.Refusal):
+                    cap.order_path_for(order_id)
+
+    def test_record_378_the_capture_dry_run_checks_the_batch_id_first(self):
+        """Work order 5A-DSE-A2-R6 (record 378 finding 2): the capture's dry run checks --batch-id as the finalizer does,
+        before it prints a plan. Record 378's input printed a runnable --stage-r --execute line and a cache path for an id
+        the finalizer and the validator refuse; now it is a usage error that prints no plan. A valid id still gets its plan."""
+        for batch_id in VALID_IDS + INVALID_IDS + ("openalex-venue-year-2026-02-30-b0", "../x", ""):
+            valid = batch_id in VALID_IDS
+            with self.subTest(batch_id=batch_id):
+                out, err = io.StringIO(), io.StringIO()
+                code = cap.main(["--batch-id", batch_id], out=out, err=err)
+                self.assertEqual(cap.EXIT_OK if valid else cap.EXIT_USAGE, code, err.getvalue())
+                self.assertEqual(fin.EXIT_OK if valid else fin.EXIT_USAGE,
+                                 fin.main(["--batch-id", batch_id], out=io.StringIO(), err=io.StringIO()))
+                if valid:
+                    self.assertIn(f"--stage-r --execute --batch-id {batch_id}", out.getvalue())
+                    self.assertEqual("", err.getvalue())
+                else:
+                    self.assertEqual("", out.getvalue())
+                    self.assertIn("usage: --batch-id: the batch id must be openalex-venue-year-YYYY-MM-DD-bN", err.getvalue())
+        out = io.StringIO()
+        self.assertEqual(cap.EXIT_OK, cap.main([], out=out, err=io.StringIO()))
+        self.assertIn("--batch-id <batch id>", out.getvalue())
+
+    def test_the_validator_rejects_an_entry_with_such_an_id(self):
+        def renamed(batch_id):
+            def mutate(doc):
+                entry(doc).update(id=batch_id, order_id=batch_id.rsplit("-b", 1)[0], cache_dir=f"{vm.OVY_CACHE_ROOT}{batch_id}/")
+            return mutate
+        for batch_id in ("openalex-venue-year-2026-11-08-b0", "openalex-venue-year-2026-11-08-b01"):
+            with self.subTest(batch_id=batch_id):
+                MutationTests.assert_rejected(self, renamed(batch_id), "API_BATCH_BAD_ID")
+        result = MutationTests.assert_rejected(self, renamed("openalex-venue-year-2026-02-30-b1"), "API_BATCH_BAD_ID")
+        self.assertIn("OPENALEX_VENUE_YEAR_ID_MISMATCH", result.codes)
+        self.assertIsNotNone(vm.ovy_batch_order_id(states.B1_BATCH_ID))
+        self.assertEqual([], [str(i) for i in validate(support.real_manifest()).issues])
+
+
+class BatchIdentityTests(unittest.TestCase):
+    """D12 BD-3: a new batch's ids use the actual UTC date on which the human issues its order."""
+
+    def test_the_identity_of_a_new_batch(self):
+        identity = cap.batch_identity("2099-01-02", 2)
+        self.assertEqual({"order_id": B2_ORDER_ID, "batch_id": B2_BATCH_ID, "order_path": cap.order_path_for(B2_ORDER_ID),
+                          "cache_dir": cap.cache_dir_for(B2_BATCH_ID)}, identity)
+        self.assertEqual(B2_ORDER_ID, vm.ovy_batch_order_id(identity["batch_id"]))
+        self.assertEqual((vm.ovy_order_path(B2_ORDER_ID), vm.ovy_cache_dir(B2_BATCH_ID)), (identity["order_path"], identity["cache_dir"]))
+
+    def test_refusals(self):
+        for date, number in (("2099-02-30", 2), ("2099-1-2", 2), ("20990102", 2), (None, 2), ("2099-01-02", 0),
+                             ("2099-01-02", -1), ("2099-01-02", True), ("2099-01-02", "2"), ("2099-01-02", 2.0)):
+            with self.subTest(date=date, number=number):
+                with self.assertRaises(cap.Refusal):
+                    cap.batch_identity(date, number)
 
 
 if __name__ == "__main__":

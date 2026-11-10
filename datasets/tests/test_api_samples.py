@@ -3,6 +3,7 @@
 The exporter tests use small STAND-IN batch directories built in a temp dir with invented DOIs and names. They never
 read datasets/cache. The validator tests read only the tracked manifest and the tracked sample files.
 """
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import copy
 import hashlib
 import importlib.util

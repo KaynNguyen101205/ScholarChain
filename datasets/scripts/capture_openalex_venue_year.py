@@ -59,6 +59,32 @@ TOO_MANY_SOURCES, PAGE_SET_INCONSISTENT, RECORD_CAP, SINGLE_GET_CAP and PLAN_REF
 nothing. Credits are counted only from an answer that stated them before the stop, so a billed request that stopped with
 PROTOCOL_ERROR or TIMEOUT, or with INTERNAL_ERROR before its credits were read, is not counted.
 
+Diagnostics (work order 225, human order 223 section 2; added fields, no existing field or counter changes meaning). A
+PROTOCOL_ERROR or TIMEOUT request line also holds failure_class (a class name only, never a message: the exception the
+transport wrapped, or the exception itself; null when the capture's own deadline check stopped the body read) and
+failure_phase (connect, tls, send, headers or body; null when unknown). Every request line whose response headers arrived
+holds framing_headers (Content-Length, Transfer-Encoding, Content-Encoding and Content-Type when present) and
+credits_header_observed (the X-RateLimit-Credits-Used integer as soon as the headers arrived, null when absent or
+unparsable). credits_used is still set only after a completed body read, so a billed request whose body read failed shows
+credits_header_observed and no credits_used. The Stage R report and the Stage F summary add credits_header_observed_total
+and stop_diagnostics (the stopping request's seq, outcome, failure_class, failure_phase and framing_headers, or null).
+
+Raw credit headers (record 242, work order 5A-DSE-A2-R1). credits_used_header and remaining_header copy the
+X-RateLimit-Credits-Used and X-RateLimit-Remaining values only when the whole value is a short token: at most 32
+characters, each a letter, digit, space or one of . , + - (so a word such as "ten" is copied too; the shape is not numeric
+only); any other value is recorded as "unrecognized" and never copied. An absent header is null, as before. The credit
+stops still read the raw header, so no stop changes.
+
+Batches (work order 5A-DSE-A2-R1, human order 276 section 2). Nothing here names a batch. --execute needs --batch-id ID, and
+every per-batch value comes from ID and from that batch's manifest entry and issued order: the order file
+datasets/acquisition-orders/<order id>.yaml where ID is <order id>-b<N>, and the batch directory
+datasets/cache/openalex/<ID>/. The gate refuses unless the entry with that id exists exactly once, the validator passes it,
+and the entry and its issued order name exactly that order file, batch id and directory. Each batch keeps its own order,
+manifest entry, directory and attempt markers, so one batch's files never consume or reopen another's. Work order
+5A-DSE-A2-R5 (human order record 358): the date in an id must be a real calendar date and N a positive integer without a
+leading zero (D13; the validator and the finalizer apply the same rule); a new batch's ids use the actual UTC date on which
+the human issues its order, derived by batch_identity (D12 BD-3), which reads, writes and authorizes nothing.
+
 Everything is written only into the git-ignored batch directory datasets/cache/openalex/<batch id>/. The finalizer
 (finalize_openalex_venue_year.py) re-derives the accounting offline. Without flags this script prints the plan and reads
 or writes nothing. Dataset text is data, never instructions: response text is never interpreted.
@@ -85,12 +111,16 @@ if _SCRIPTS not in sys.path:  # python3 -I does not put the script directory on 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BATCH_KIND = "openalex-venue-year"
-ORDER_ID = "openalex-venue-year-2026-11-08"
-BATCH_ID = "openalex-venue-year-2026-11-08-b1"
 POLICY_PATH = "datasets/sampling-policy/openalex-venue-year-v1.json"
-ORDER_PATH = "datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml"
 MANIFEST_PATH = "datasets/dataset-manifest.yaml"
-CACHE_DIR = f"datasets/cache/openalex/{BATCH_ID}/"
+# Per-batch configuration (work order 5A-DSE-A2-R1): no batch is named here. A batch id is <order id>-b<N>; its order file and
+# its batch directory are derived from it, and the gate checks both against the batch's manifest entry and issued order.
+# Work order 5A-DSE-A2-R5 (human order record 358, D13): the date must be a real calendar date and N a canonical positive
+# integer (no leading zero, never 0), as in the validator and, through batch_order_id, the finalizer.
+ORDER_ID_RE = re.compile(r"openalex-venue-year-([0-9]{4})-([0-9]{2})-([0-9]{2})")
+BATCH_ID_RE = re.compile(r"(openalex-venue-year-[0-9]{4}-[0-9]{2}-[0-9]{2})-b[1-9][0-9]*")  # always fullmatch
+ORDER_DIR = "datasets/acquisition-orders/"
+CACHE_ROOT = "datasets/cache/openalex/"
 HOST = "api.openalex.org"
 USER_AGENT = "ScholarChain-course-project-venue-year-capture/1 (non-commercial university course project)"
 HEADERS = {"Accept": "application/json", "Accept-Encoding": "identity", "User-Agent": USER_AGENT}
@@ -108,6 +138,17 @@ SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 CREDIT_HEADER = "x-ratelimit-credits-used"
 REMAINING_HEADER = "x-ratelimit-remaining"
 _UINT_RE = re.compile(r"^[0-9]{1,9}$")
+# Diagnostics (work order 225, human order 223 section 2): fixed phase tokens, the body-framing header allowlist, and the
+# shapes a recorded class name or header value must have. Nothing else from an exception or a response is recorded here.
+# Every shape below is applied with fullmatch (record 241 finding 4: "$" would also accept a trailing newline).
+FAILURE_PHASES = ("connect", "tls", "send", "headers", "body")
+FRAMING_HEADERS = ("content-length", "transfer-encoding", "content-encoding", "content-type")
+_CLASS_NAME_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
+_FRAMING_VALUE_RE = re.compile(r"[A-Za-z0-9 !#$%&'*+.^_`|~/;=,\"-]{0,128}")
+# Record 242: the shape a raw credit header must have to be copied into the log, as sent: a short token of at most 32
+# characters, each a letter, digit, space or one of . , + - (not numeric only; record 327 finding 5).
+_CREDIT_VALUE_RE = re.compile(r"[0-9A-Za-z .,+-]{0,32}")
+UNRECOGNIZED = "unrecognized"
 
 
 class Refusal(Exception):
@@ -348,10 +389,108 @@ def parse_credits(headers: dict, body: bytes, usd_per_credit: float) -> tuple[Op
     return int(round(units)), "meta.cost_usd", None
 
 
+def observed_header_credits(headers: dict) -> Optional[int]:
+    """The X-RateLimit-Credits-Used value as soon as the headers arrived, whether or not the body is then read in full: an
+    unsigned integer, else None (absent or not parsable). It is a record of what the server stated, not credit accounting."""
+    header = headers.get(CREDIT_HEADER)
+    return int(header.strip()) if header is not None and _UINT_RE.match(header.strip()) else None
+
+
+def framing_headers(headers: dict) -> dict:
+    """The allowlisted body-framing headers that are present. A value outside the plain header-token shape is recorded as
+    "unrecognized" (it is never copied)."""
+    return {name: (headers[name] if _FRAMING_VALUE_RE.fullmatch(headers[name]) else UNRECOGNIZED)
+            for name in FRAMING_HEADERS if name in headers}
+
+
+def logged_credit_header(headers: dict, name: str) -> Optional[str]:
+    """Record 242: the raw value of a credit header for the request log. None when absent; the value as sent when the whole
+    value is a short token (_CREDIT_VALUE_RE: at most 32 characters, each a letter, digit, space or one of . , + -; not
+    numeric only, so a word is copied too); otherwise "unrecognized", never copied. Only the log is sanitized: the credit
+    stops read the header itself."""
+    value = headers.get(name)
+    if value is None:
+        return None
+    return value if _CREDIT_VALUE_RE.fullmatch(value) else UNRECOGNIZED
+
+
+def order_id_ok(order_id: Any) -> bool:
+    """Work order 5A-DSE-A2-R5 (D13): the whole string is openalex-venue-year-YYYY-MM-DD and the date is a real calendar date."""
+    match = ORDER_ID_RE.fullmatch(order_id) if isinstance(order_id, str) else None
+    if not match:
+        return False
+    try:
+        datetime.date(int(match.group(1)), int(match.group(2)), int(match.group(3)))
+    except ValueError:
+        return False
+    return True
+
+
+def batch_order_id(batch_id: str) -> str:
+    """The order id of a batch id <order id>-b<N> (a real calendar date; N positive, no leading zero); Refusal otherwise."""
+    match = BATCH_ID_RE.fullmatch(batch_id) if isinstance(batch_id, str) else None
+    if not match or not order_id_ok(match.group(1)):
+        raise Refusal("the batch id must be openalex-venue-year-YYYY-MM-DD-bN, with a real calendar date and N a positive "
+                      "integer without a leading zero")
+    return match.group(1)
+
+
+def order_path_for(order_id: str) -> str:
+    """The one order file an order id may name."""
+    if not order_id_ok(order_id):
+        raise Refusal("the order id must be openalex-venue-year-YYYY-MM-DD, with a real calendar date")
+    return f"{ORDER_DIR}{order_id}.yaml"
+
+
+def batch_identity(issuance_utc_date: str, batch_number: int) -> dict:
+    """Work order 5A-DSE-A2-R5 (D12 BD-3): the identity of a new batch whose order the human issues on the UTC date
+    issuance_utc_date (YYYY-MM-DD, the actual UTC date of issuance), as the batch number batch_number: its order id, batch
+    id, order file and batch directory. Pure: it reads, writes and authorizes nothing. Refusal for a date that is not a real
+    calendar date or a number that is not a positive integer."""
+    if not (type(batch_number) is int and batch_number >= 1):
+        raise Refusal("the batch number must be a positive integer")
+    order_id = f"openalex-venue-year-{issuance_utc_date}" if isinstance(issuance_utc_date, str) else ""
+    order_path = order_path_for(order_id)
+    batch_id = f"{order_id}-b{batch_number}"
+    return {"order_id": order_id, "batch_id": batch_id, "order_path": order_path, "cache_dir": cache_dir_for(batch_id)}
+
+
+def cache_dir_for(batch_id: str) -> str:
+    """The one batch directory a batch id may use."""
+    batch_order_id(batch_id)
+    return f"{CACHE_ROOT}{batch_id}/"
+
+
+def failure_class(exc: Optional[BaseException]) -> Optional[str]:
+    """The sanitized class name of a request failure: the class a transport wrapper names as `original_class`, else the
+    exception's own class. Only a class name is recorded, never an exception message. None when no exception was raised
+    (the capture's own deadline check)."""
+    if exc is None:
+        return None
+    original = getattr(exc, "original_class", None)
+    name = original if isinstance(original, str) else type(exc).__name__
+    return name if _CLASS_NAME_RE.fullmatch(name) else UNRECOGNIZED
+
+
+def failure_phase(exc: Optional[BaseException], default: Optional[str] = None) -> Optional[str]:
+    """The fixed phase token the transport attached (connect, tls, send, headers), else `default`; None when unknown."""
+    phase = getattr(exc, "failure_phase", None) if exc is not None else None
+    phase = phase if phase in FAILURE_PHASES else default
+    return phase if phase in FAILURE_PHASES else None
+
+
 class Capture:
     def __init__(self, policy: dict, batch_dir: Path, stage: str, transport: Any, *, clock: Callable[[], float] = time.monotonic,
                  sleep: Callable[[float], None] = time.sleep, now: Callable[[], str] = utc_now,
-                 script_sha256: str = "", transport_sha256: str = "", credits_before: int = 0):
+                 script_sha256: str = "", transport_sha256: str = "", credits_before: int = 0, batch_id: Optional[str] = None):
+        """batch_id (work order 5A-DSE-A2-R1): main() passes the gated batch id, which must be a batch id and the name of
+        batch_dir, so the marker, the report and the summary name the batch whose directory they are written into. Without
+        it the directory name is recorded (library use only; main() always passes it). No batch is a default."""
+        if batch_id is not None:
+            batch_order_id(batch_id)
+            if Path(batch_dir).name != batch_id:
+                raise Refusal("the batch directory is not the directory of this batch id")
+        self.batch_id = batch_id if batch_id is not None else Path(batch_dir).name
         self.policy = policy
         self.bounds = policy["bounds"]
         self.dir = batch_dir / ("stage-r" if stage == "R" else "stage-f")
@@ -373,6 +512,10 @@ class Capture:
             raise Refusal("the credits used before this stage must be a non-negative integer")
         self.credits_before = credits_before
         self.credits_spent = 0
+        # Diagnostics (work order 225): credits stated in response headers, summed for every request whose headers arrived,
+        # even when its body was then not read in full; credits_spent keeps its meaning (accounted after a completed read).
+        self.credits_header_observed = 0
+        self.stop_diagnostics: Optional[dict] = None
         self.max_credits = self.bounds["max_credits_total"]
         self.usd_per_credit = policy["credit_accounting"]["usd_per_credit"]
         self.later_stage_credits = stage_f_ceiling_credits(policy) if stage == "R" else 0
@@ -395,7 +538,7 @@ class Capture:
         except FileExistsError as exc:
             raise Refusal(f"stage {self.stage} was already started: it is consumed and never retried or resumed") from exc
         with os.fdopen(descriptor, "wb") as stream:
-            stream.write(canonical({"batch_id": BATCH_ID, "stage": self.stage, "started_at": self.now(), **self.identity}))
+            stream.write(canonical({"batch_id": self.batch_id, "stage": self.stage, "started_at": self.now(), **self.identity}))
 
     def log(self, entry: dict) -> None:
         with open(self.dir / REQUESTS, "ab") as stream:
@@ -429,6 +572,7 @@ class Capture:
         except Stop:
             raise
         except TimeoutError as exc:
+            self.diagnose(entry, "TIMEOUT", exc, failure_phase(exc))
             self.finish(entry, None, b"", "TIMEOUT")
             raise Stop("TIMEOUT", "connect or response headers") from exc
         except OSError as exc:
@@ -439,6 +583,8 @@ class Capture:
             # connect or the TLS handshake, before any request byte was sent: CONNECT_FAILED.
             kind = getattr(exc, "kind", "")
             outcome = "TRANSPORT_REFUSED" if kind == "refused" else "PROTOCOL_ERROR" if kind in ("protocol", "incomplete") else "CONNECT_FAILED"
+            if outcome == "PROTOCOL_ERROR":
+                self.diagnose(entry, outcome, exc, failure_phase(exc))
             self.finish(entry, None, b"", outcome)
             raise Stop(outcome, type(exc).__name__) from exc
         except Exception as exc:  # noqa: BLE001 - every attempt is logged, whatever went wrong
@@ -447,12 +593,18 @@ class Capture:
         try:
             headers = {str(k).lower(): str(v) for k, v in getattr(response, "headers", {}).items()}
             status = int(response.status)
-            entry["credits_used_header"] = headers.get(CREDIT_HEADER)
-            entry["remaining_header"] = headers.get(REMAINING_HEADER)
+            entry["credits_used_header"] = logged_credit_header(headers, CREDIT_HEADER)  # record 242: shape-checked
+            entry["remaining_header"] = logged_credit_header(headers, REMAINING_HEADER)
+            # Diagnostics (work order 225): recorded as soon as the headers arrived, before the body is read.
+            entry["framing_headers"] = framing_headers(headers)
+            entry["credits_header_observed"] = observed_header_credits(headers)
+            if entry["credits_header_observed"] is not None:
+                self.credits_header_observed += entry["credits_header_observed"]
             per_request = self.bounds["max_body_bytes_per_request"]
             while True:
                 remaining_time = self.bounds["request_deadline_seconds"] - (self.clock() - started)
                 if remaining_time <= 0:
+                    self.diagnose(entry, "TIMEOUT", None, "body")  # the capture's own deadline check: no exception was raised
                     self.finish(entry, status, body, "TIMEOUT")
                     raise Stop("TIMEOUT", "request deadline")
                 allowance = min(READ_CHUNK, per_request + 1 - len(body), self.cap_cumulative + 1 - self.cumulative - len(body))
@@ -463,10 +615,12 @@ class Capture:
                 try:
                     chunk = response.read(allowance)
                 except TimeoutError as exc:
+                    self.diagnose(entry, "TIMEOUT", exc, "body")
                     self.finish(entry, status, body, "TIMEOUT")
                     raise Stop("TIMEOUT", "read") from exc
                 except OSError as exc:
                     body += bytes(getattr(exc, "partial", b"") or b"")
+                    self.diagnose(entry, "PROTOCOL_ERROR", exc, "body")
                     self.finish(entry, status, body, "PROTOCOL_ERROR")
                     raise Stop("PROTOCOL_ERROR", type(exc).__name__) from exc
                 if not chunk:
@@ -524,6 +678,17 @@ class Capture:
                 response.close()
             except Exception:  # noqa: BLE001 - closing never changes the outcome
                 pass
+
+    def diagnose(self, entry: dict, outcome: str, exc: Optional[BaseException], phase: Optional[str]) -> None:
+        """Before a PROTOCOL_ERROR or TIMEOUT line is finished: add `failure_class` (a sanitized class name, None when the
+        capture's own deadline check stopped the read) and `failure_phase` (a fixed token, None when unknown) to the line,
+        and keep them, with the framing headers if the headers arrived, as the stage's stop diagnostics."""
+        entry["failure_class"] = failure_class(exc)
+        entry["failure_phase"] = phase if phase in FAILURE_PHASES else None
+        self.stop_diagnostics = {"seq": entry["seq"], "outcome": outcome, "failure_class": entry["failure_class"],
+                                 "failure_phase": entry["failure_phase"]}
+        if "framing_headers" in entry:
+            self.stop_diagnostics["framing_headers"] = entry["framing_headers"]
 
     def finish_internal_error(self, entry: dict, status: Optional[int], body: bytes) -> None:
         """Log INTERNAL_ERROR for a request that has no logged outcome yet, so every attempt is logged exactly once."""
@@ -585,7 +750,7 @@ def stopped_by_stop(capture: Capture, stop: Stop) -> dict:
 
 def run_stage_r(policy: dict, capture: Capture) -> dict:
     """Stage R. Returns the report written to stage-r-report.json (also on a stop, with stopped_by)."""
-    report: dict[str, Any] = {"batch_id": BATCH_ID, "stage": "R", "policy_version": policy["policy_version"],
+    report: dict[str, Any] = {"batch_id": capture.batch_id, "stage": "R", "policy_version": policy["policy_version"],
                               "stratum_list_sha256": policy["dblp_side"]["stratum_list_sha256"]}
     planned = policy["requests"]["stage_r"]
     credits = [int(item["credits"]) for item in planned]
@@ -648,6 +813,10 @@ def run_stage_r(policy: dict, capture: Capture) -> dict:
     report["get_attempts"] = capture.seq
     report["cumulative_body_bytes"] = capture.cumulative
     report["credits_used_total"] = capture.credits_spent
+    # Work order 225: credits stated in response headers, also for a request whose body was not read in full (credits_used_total
+    # keeps its meaning), and the stopping request's failure class, phase and framing headers for PROTOCOL_ERROR or TIMEOUT.
+    report["credits_header_observed_total"] = capture.credits_header_observed
+    report["stop_diagnostics"] = capture.stop_diagnostics
     report["next_step"] = ("The human reviews the candidates and counts, then writes the pin confirmation (pinned source IDs, this "
                            "report's sha256 and the Stage F plan sha256). Stage F refuses without it.")
     data = canonical(report)
@@ -671,7 +840,7 @@ def run_stage_f(policy: dict, capture: Capture, plan: dict) -> dict:
     remaining_list_credits = plan["planned_credits"]
     records_seen: set[str] = set()
     truncated: list[str] = []
-    summary: dict[str, Any] = {"batch_id": BATCH_ID, "stage": "F", "plan_sha256": sha256_hex(canonical(plan)), "strata": [],
+    summary: dict[str, Any] = {"batch_id": capture.batch_id, "stage": "F", "plan_sha256": sha256_hex(canonical(plan)), "strata": [],
                                "credits_before": capture.credits_before}
     capture.begin()  # a refusal here (already started) propagates and writes nothing
     try:
@@ -740,6 +909,8 @@ def run_stage_f(policy: dict, capture: Capture, plan: dict) -> dict:
     summary["cumulative_body_bytes"] = capture.cumulative
     summary["credits_used"] = capture.credits_spent
     summary["credits_total_both_stages"] = capture.credits_total
+    summary["credits_header_observed_total"] = capture.credits_header_observed  # work order 225, as in the Stage R report
+    summary["stop_diagnostics"] = capture.stop_diagnostics
     summary["distinct_records"] = len(records_seen)
     summary["truncated_byline_refetches"] = len(set(truncated))
     summary["membership_sha256"] = sha256_hex("".join(f"{w}\n" for w in sorted(records_seen)).encode())
@@ -758,26 +929,45 @@ def load_policy(repo_root: Path) -> tuple[dict, str]:
     return json.loads(data), sha256_hex(data)
 
 
-def gate(repo_root: Path, stage: str, confirmation: Optional[Path] = None) -> tuple[dict, dict, Optional[dict], int]:
-    """Every check that precedes a request. Returns (policy, entry, plan, credits used by Stage R); raises Refusal on any
-    failure. Stage R is refused once the manifest records the pin as CONFIRMED: the confirmation names the completed Stage R
-    report, so Stage R is consumed in tracked state, whatever the ignored marker says."""
+def check_batch_binding(repo_root: Path, entry: dict, batch_id: str, load_yaml: Callable[[str], Any]) -> None:
+    """The batch's own configuration (work order 5A-DSE-A2-R1): the entry's order_id is the batch id's order id, the entry
+    pins exactly the derived order file and batch directory, and that issued order file (read here, its sha256 equal to the
+    entry's pin) names the same order id, batch id, directory and state. Refusal on any difference."""
+    order_id = batch_order_id(batch_id)
+    order_path, cache_dir = order_path_for(order_id), cache_dir_for(batch_id)
+    reference = entry.get("order") if isinstance(entry.get("order"), dict) else {}
+    if entry.get("order_id") != order_id or reference.get("path") != order_path or entry.get("cache_dir") != cache_dir:
+        raise Refusal(f"the manifest entry {batch_id} does not bind its own order {order_path} and directory {cache_dir}")
+    order_bytes = (repo_root / order_path).read_bytes()
+    if sha256_hex(order_bytes) != reference.get("sha256"):
+        raise Refusal(f"the order file {order_path} differs from the sha256 the manifest entry pins")
+    order = load_yaml(order_bytes.decode("utf-8"))
+    if not (isinstance(order, dict) and order.get("order_id") == order_id and order.get("batch_id") == batch_id
+            and order.get("destination") == cache_dir and order.get("order_status") == entry.get("batch_state")):
+        raise Refusal(f"the order file {order_path} does not name this batch, its directory and its state")
+
+
+def gate(repo_root: Path, stage: str, batch_id: str, confirmation: Optional[Path] = None) -> tuple[dict, dict, Optional[dict], int]:
+    """Every check that precedes a request, for the batch batch_id. Returns (policy, entry, plan, credits used by Stage R);
+    raises Refusal on any failure. Stage R is refused once the manifest records the pin as CONFIRMED: the confirmation names
+    the completed Stage R report, so Stage R is consumed in tracked state, whatever the ignored marker says."""
     import validate_manifest as vm  # the reviewed validator decides structural validity and executability
 
+    batch_order_id(batch_id)
     text = (repo_root / MANIFEST_PATH).read_text(encoding="utf-8")
     result = vm.validate_text(text)
     if not result.structural_pass:
         raise Refusal("the manifest fails structural validation")
     doc = vm.load_yaml_strict(text)
-    entries = [b for b in doc.get("api_capture_batches") or [] if isinstance(b, dict) and b.get("id") == BATCH_ID]
+    entries = [b for b in doc.get("api_capture_batches") or [] if isinstance(b, dict) and b.get("id") == batch_id]
     if len(entries) != 1 or entries[0].get("batch_kind") != BATCH_KIND:
-        raise Refusal(f"the manifest has no single {BATCH_KIND} entry {BATCH_ID}")
+        raise Refusal(f"the manifest has no single {BATCH_KIND} entry {batch_id}")
     entry = entries[0]
     if entry.get("batch_state") != "ISSUED":
         raise Refusal(f"batch_state is {entry.get('batch_state')}: only an order the human ISSUED is executable")
     if stage == "R" and (entry.get("source_pin") or {}).get("state") == "CONFIRMED":
         raise Refusal("Stage R is consumed: the manifest records the source pin as CONFIRMED on a completed Stage R report")
-    records = [r for r in result.venue_year_readiness if r.batch_id == BATCH_ID]
+    records = [r for r in result.venue_year_readiness if r.batch_id == batch_id]
     if len(records) != 1:
         raise Refusal("the validator reports no executability record for this batch")
     kinds = {blocker.kind for blocker in records[0].blockers}
@@ -786,6 +976,7 @@ def gate(repo_root: Path, stage: str, confirmation: Optional[Path] = None) -> tu
         raise Refusal(f"validator executability blockers for stage {stage}: {sorted(kinds - allowed)}")
     if (records[0].stage_r if stage == "R" else records[0].stage_f) != "NO_VALIDATOR_BLOCKER":
         raise Refusal(f"the validator reports stage {stage} NOT_EXECUTABLE")
+    check_batch_binding(repo_root, entry, batch_id, vm.load_yaml_strict)
     policy, policy_sha = load_policy(repo_root)
     if policy_sha != entry["policy"]["sha256"]:
         raise Refusal("the policy file does not match the manifest pin")
@@ -802,26 +993,31 @@ def gate(repo_root: Path, stage: str, confirmation: Optional[Path] = None) -> tu
 
 
 def confirmed_plan(repo_root: Path, policy: dict, entry: dict, confirmation: Optional[Path]) -> tuple[dict, int]:
-    """The confirmed Stage F plan and the credits Stage R used, from the Stage R report the confirmation names."""
+    """The confirmed Stage F plan and the credits Stage R used, from the Stage R report the confirmation names. The batch is
+    the entry's own: its id names the confirmation's batch and the directory whose Stage R report is read."""
     if confirmation is None:
         raise Refusal("Stage F needs --confirmation, the human's pin confirmation file")
+    batch_id = entry.get("id")
+    cache_dir = cache_dir_for(batch_id)
     pin = entry.get("source_pin") or {}
     recorded = pin.get("confirmation") or {}
     raw = confirmation.read_bytes()
     if pin.get("state") != "CONFIRMED" or recorded.get("sha256") != sha256_hex(raw):
         raise Refusal("the manifest does not record this confirmation file as the CONFIRMED source pin")
     document = json.loads(raw)
-    report_path = repo_root / CACHE_DIR / "stage-r" / STAGE_R_REPORT
+    report_path = repo_root / cache_dir / "stage-r" / STAGE_R_REPORT
     report_bytes = report_path.read_bytes()
     report = json.loads(report_bytes)
     pinned = document.get("pinned_source_ids")
-    if not (document.get("schema") == CONFIRMATION_SCHEMA and document.get("batch_id") == BATCH_ID
+    if not (document.get("schema") == CONFIRMATION_SCHEMA and document.get("batch_id") == batch_id
             and document.get("confirmed_by") == "human" and isinstance(pinned, list) and pinned
             and all(isinstance(s, str) and SHORT_SOURCE_RE.match(s) for s in pinned)
             and sorted(pinned) == sorted(pin.get("pinned_source_ids") or [])):
         raise Refusal("the confirmation file is not a valid human pin confirmation for this batch")
     if document.get("stage_r_report_sha256") != sha256_hex(report_bytes) or report.get("stopped_by") is not None:
         raise Refusal("the confirmation does not name the completed Stage R report")
+    if report.get("batch_id") != batch_id:
+        raise Refusal("the Stage R report in this batch's directory names another batch")
     if not set(pinned) <= {c["source_id"] for c in report.get("candidates", [])}:
         raise Refusal("a pinned source was not a Stage R candidate")
     if report.get("source_search_complete") is not True and document.get("source_search_incomplete_acknowledged") is not True:
@@ -839,18 +1035,21 @@ def confirmed_plan(repo_root: Path, policy: dict, entry: dict, confirmation: Opt
     return plan, stage_r_credits
 
 
-def build_real_transport():  # pragma: no cover - imported only after every gate, never by tests
+def build_real_transport():  # pragma: no cover - called by main() only after gate() passed; never called by a test
     import openalex_venue_year_transport as transport
 
     return transport.HttpsTransport()
 
 
-def print_plan(out: Any) -> None:
+def print_plan(out: Any, batch_id: Optional[str] = None) -> None:
+    """The plan for one batch id, or the generic plan. Reads and writes nothing."""
+    batch = batch_id if batch_id is not None else "<batch id>"
     print("DRY RUN: nothing was read and nothing was written. No request is made without a human-ISSUED order.", file=out)
-    print(f"batch {BATCH_ID} (kind {BATCH_KIND}); order {ORDER_PATH}; policy {POLICY_PATH}", file=out)
-    print("Stage R: python3 -I -B datasets/scripts/capture_openalex_venue_year.py --stage-r --execute", file=out)
-    print("Stage F: python3 -I -B datasets/scripts/capture_openalex_venue_year.py --stage-f --execute --confirmation <human file>", file=out)
-    print(f"Writes only under {CACHE_DIR} (git-ignored). Each stage runs at most once.", file=out)
+    print(f"batch {batch} (kind {BATCH_KIND}, id <order id>-b<N>); order {ORDER_DIR}<order id>.yaml; policy {POLICY_PATH}", file=out)
+    print(f"Stage R: python3 -I -B datasets/scripts/capture_openalex_venue_year.py --stage-r --execute --batch-id {batch}", file=out)
+    print(f"Stage F: python3 -I -B datasets/scripts/capture_openalex_venue_year.py --stage-f --execute --batch-id {batch} "
+          "--confirmation <human file>", file=out)
+    print(f"Writes only under {CACHE_ROOT}{batch}/ (git-ignored). Each stage of each batch runs at most once.", file=out)
 
 
 def main(argv: Optional[list[str]] = None, *, repo_root: Path = REPO_ROOT, out: Any = None, err: Any = None) -> int:
@@ -861,27 +1060,36 @@ def main(argv: Optional[list[str]] = None, *, repo_root: Path = REPO_ROOT, out: 
     parser.add_argument("--stage-f", action="store_true")
     parser.add_argument("--execute", action="store_true")
     parser.add_argument("--confirmation", default=None)
+    parser.add_argument("--batch-id", default=None)
     try:
         args = parser.parse_args(argv)
     except SystemExit as exit_:
         return EXIT_USAGE if exit_.code else EXIT_OK
     if not (args.stage_r or args.stage_f or args.execute or args.confirmation):
-        print_plan(out)
+        if args.batch_id is not None:  # work order 5A-DSE-A2-R6 (record 378 finding 2): no plan for an id the gate refuses
+            try:
+                batch_order_id(args.batch_id)
+            except Refusal as error:
+                print(f"usage: --batch-id: {error}", file=err)
+                return EXIT_USAGE
+        print_plan(out, args.batch_id)
         return EXIT_OK
-    if args.stage_r == args.stage_f or not args.execute or (args.stage_r and args.confirmation):
-        print("usage: exactly one of --stage-r and --stage-f, with --execute; --confirmation only with --stage-f", file=err)
+    if args.stage_r == args.stage_f or not args.execute or (args.stage_r and args.confirmation) or args.batch_id is None:
+        print("usage: exactly one of --stage-r and --stage-f, with --execute and --batch-id; --confirmation only with --stage-f",
+              file=err)
         return EXIT_USAGE
     stage = "R" if args.stage_r else "F"
     try:
-        policy, _entry, plan, stage_r_credits = gate(repo_root, stage, Path(args.confirmation) if args.confirmation else None)
+        policy, _entry, plan, stage_r_credits = gate(repo_root, stage, args.batch_id,
+                                                     Path(args.confirmation) if args.confirmation else None)
     except (Refusal, OSError, ValueError, KeyError, TypeError) as error:
         print(f"REFUSED before any network use: {error}", file=err)
         return EXIT_REFUSED
     script_sha = sha256_hex(Path(__file__).read_bytes())
     transport_sha = sha256_hex((Path(_SCRIPTS) / "openalex_venue_year_transport.py").read_bytes())
     try:
-        capture = Capture(policy, repo_root / CACHE_DIR, stage, build_real_transport(), script_sha256=script_sha,
-                          transport_sha256=transport_sha, credits_before=stage_r_credits)
+        capture = Capture(policy, repo_root / cache_dir_for(args.batch_id), stage, build_real_transport(), script_sha256=script_sha,
+                          transport_sha256=transport_sha, credits_before=stage_r_credits, batch_id=args.batch_id)
         result = run_stage_r(policy, capture) if stage == "R" else run_stage_f(policy, capture, plan)
     except Refusal as error:
         print(f"REFUSED: {error}", file=err)

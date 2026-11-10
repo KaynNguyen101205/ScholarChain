@@ -6,6 +6,7 @@ that the validator's real-sample rules can be exercised, and they never leave a 
 """
 from __future__ import annotations
 
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import builtins
 import copy
 import gzip

@@ -4,8 +4,9 @@ Nothing here reads datasets/cache (a module-level guard fails any attempt), open
 pass against the real dump. Small ceilings are injected through test policies; the shipped constants are asserted
 separately against the policy file and the manifest.
 """
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
+import array
 import ast
-import ctypes
 import gzip
 import hashlib
 import io
@@ -415,8 +416,10 @@ class Refusals(Base):
         self.assertIn("LP64", err)
         self.assertFalse((self.ws.pass_dir / rs.ATTEMPT_NAME).exists())
 
-    def test_the_native_long_check_equals_ctypes_c_long_on_this_host(self):
-        self.assertEqual(ctypes.sizeof(ctypes.c_long), rs.native_long_bytes())
+    def test_the_native_long_check_equals_the_array_module_c_long_on_this_host(self):
+        # The array module's 'l' item is a C long too, measured independently of struct. ctypes, the earlier oracle,
+        # is not loaded under the runtime egress guard (work order 5A-DSE-A2-R3).
+        self.assertEqual(array.array("l").itemsize, rs.native_long_bytes())
 
     def test_an_attempt_marker_without_a_result_blocks_a_second_run(self):
         self.ws.pass_dir.mkdir(parents=True)

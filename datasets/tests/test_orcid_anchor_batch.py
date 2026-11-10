@@ -11,6 +11,7 @@ or projection text uses assertTrue/assertFalse with a fixed message, so a failur
 """
 from __future__ import annotations
 
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import contextlib
 import copy
 import io

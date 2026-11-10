@@ -4,6 +4,7 @@ Every test uses a fake transport and a temporary repository root with SYNTHETIC 
 mock makes any real connection attempt raise AssertionError. Nothing here makes a request, reads or writes the real ignored cache,
 or reads the DBLP dump (only the tracked 10-record subset file is copied into temporary roots).
 """
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import contextlib
 import copy
 import hashlib

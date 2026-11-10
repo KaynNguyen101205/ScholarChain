@@ -3,6 +3,7 @@
 Recomputes the inventory from the tracked JSONL files and fails if datasets/schemas/orcid-sample-inventory.md drifts.
 Reads only tracked files. Never reads datasets/cache and never opens a network connection.
 """
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import json
 import re
 import unittest

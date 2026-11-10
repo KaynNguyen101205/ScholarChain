@@ -6,8 +6,12 @@ line) are either
   ISSUED: exactly the reviewed issuance change, the 5A-DSE-8 templates (order ISSUED_ORDER_TEMPLATE_SHA256, manifest section
           ISSUED_SECTION_TEMPLATE_SHA256), filled with the human's issuance record path and sha256 and the issued order's sha256,
           where that record is a regular repository file under docs/agent-runs/ with that sha256.
-classify() accepts exactly those two and raises StateError for anything else. The text outside the venue-year section is not
-compared here; the orchestrator compares whole files by sha256 at issuance.
+or, since work order 5A-DSE-A2-R5 (human order record 358, D12 BD-4),
+  EXECUTED: the ISSUED order unchanged (an executed order stays ISSUED) and the ISSUED section with exactly the reviewed
+          executed change (EXECUTED_SECTION_PAIRS, pinned by EXECUTED_CHANGE_SHA256): batch_state EXECUTED, the execution
+          record of b1's consumed Stage R, the EXECUTED note and the matching comment lines.
+classify() accepts exactly those three and raises StateError for anything else. The text outside the venue-year section is
+not compared here; the orchestrator compares whole files by sha256 at issuance.
 
 draft_files() and issued_files() derive, from whichever state is tracked, copies of the DRAFT files and of the ISSUED files
 filled with a test-only stand-in record (STAND_IN_RECORD_PATH, which does not exist). DRAFT-only and ISSUED-only behaviour is
@@ -19,6 +23,7 @@ reviewed_template checks them against the template hashes, so they cannot drift 
 """
 from __future__ import annotations
 
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import contextlib
 import hashlib
 import re
@@ -29,8 +34,14 @@ from unittest import mock
 import dataset_test_support as support
 
 import validate_manifest as vm  # noqa: E402
+import build_openalex_venue_year_issuance as b2_builder  # noqa: E402  (work order 5A-DSE-A2-B2P: batch b2's package)
 
-ORDER_PATH = vm.OVY_ORDER_PATH
+# Batch b1's own values (work order 5A-DSE-A2-R1): the scripts and the validator no longer code any batch, so the tracked b1
+# entry's ids and paths are test fixture values here, checked against the derivation rules in test_openalex_venue_year.py.
+B1_BATCH_ID = "openalex-venue-year-2026-11-08-b1"
+B1_ORDER_ID = "openalex-venue-year-2026-11-08"
+ORDER_PATH = "datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml"
+B1_CACHE_DIR = "datasets/cache/openalex/openalex-venue-year-2026-11-08-b1/"
 P, H, O = "HUMAN_ISSUANCE_RECORD_PATH", "HUMAN_ISSUANCE_RECORD_SHA256", "ISSUED_ORDER_SHA256"
 
 DRAFT_ORDER_SHA256 = "dda08b497e11f583805cafe72c4e5b78cfb667fd733169c588df929390ab2ddf"
@@ -86,14 +97,52 @@ SECTION_PAIRS = [
      "    note: \"ISSUED by the human: each stage runs at most once, and Stage F needs the confirmed source pin. Separate from every earlier batch, whose rules are unchanged.\"\n"),
 ]
 
+# Work order 5A-DSE-A2-R5 (D12 BD-4): the reviewed executed change, applied to the ISSUED section. The order file is not
+# changed by it. Its values are b1's: the tracked run report (record 218), the Stage R report's sha256 as recorded there and in
+# the ignored cache (never read by a test), and the credits by UTC date of the one request (0 accounted, 10 stated by the header).
+EXECUTED_SECTION_PAIRS = [
+    ("  # venue-year batch of the new batch kind openalex-venue-year, registered as DRAFT and then ISSUED by the human for Stage R only. Its order\n"
+     "  # datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml is ISSUED for Stage R only by the record issuance.human_order names.\n"
+     "  # The validator reports Stage R NO_VALIDATOR_BLOCKER (not authorization) and Stage F NOT_EXECUTABLE (PIN_NOT_CONFIRMED); Stage F\n"
+     "  # also needs a separate human order. It makes no route READY,",
+     "  # venue-year batch of the new batch kind openalex-venue-year, registered as DRAFT, then ISSUED by the human for Stage R only, then\n"
+     "  # EXECUTED. Its order datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml stays ISSUED, by the record issuance.human_order names.\n"
+     "  # Stage R ran once and stopped, so the batch ended without Stage F: the entry is EXECUTED and CONSUMED (human order record 358 D12 BD-4,\n"
+     "  # work order 360), and the validator reports both stages NOT_EXECUTABLE. It makes no route READY,"),
+    ("    batch_state: ISSUED\n", "    batch_state: EXECUTED\n"),
+    ("    note: \"ISSUED by the human: each stage runs at most once, and Stage F needs the confirmed source pin. Separate from every earlier batch, whose rules are unchanged.\"\n",
+     "    execution:\n"
+     "      consumed_state: CONSUMED\n"
+     "      run_report: {path: docs/agent-runs/phase-05/phase-5a/218-stage-r-outcome.md, sha256: 8e413473bbfff63156470b4c5fe769d8c762ffa9d52ff100899b22d00dfd4b17}\n"
+     "      stage_r:\n"
+     "        run_state: STOPPED\n"
+     "        ended_by: PROTOCOL_ERROR\n"
+     "        get_attempts: 1\n"
+     "        credits:\n"
+     "          - {utc_date: \"2026-11-09\", accounted: 0, header_stated: 10}\n"
+     "        report: {path: datasets/cache/openalex/openalex-venue-year-2026-11-08-b1/stage-r/stage-r-report.json, sha256: 8007143d5b7e9cca1331fdd29a1d132290b813db8b74c8ebe8ed030d151b1ceb}\n"
+     "      stage_f: NOT_RUN\n"
+     "    note: \"EXECUTED and CONSUMED: Stage R ran once and stopped, so the batch ended without Stage F. No stage of it runs again, and no retry, resume, continuation or second batch is authorized by it. Separate from every earlier batch, whose rules are unchanged.\"\n"),
+]
+EXECUTED_SECTION_MARKER = "    batch_state: EXECUTED\n"
+EXECUTED_CHANGE_SHA256 = "66254d466c84ea13d3f3e8edb5862fb5de4b216db81c85bfddfe7fe2a8f30bfb"
+
+
+def executed_change_sha256() -> str:
+    """The sha256 of the reviewed executed change: every pair's two sides, in order, each ended by a NUL byte."""
+    return hashlib.sha256(b"".join(side.encode("utf-8") + b"\0" for pair in EXECUTED_SECTION_PAIRS for side in pair)).hexdigest()
+
+
 # The validator report's venue-year entry line and blocker kinds in each state (vm.report over the tracked manifest).
 REPORT_ENTRY_LINE = {
     "DRAFT": "  openalex-venue-year-2026-11-08-b1: NOT_EXECUTABLE (4 blockers; batch_state=DRAFT; stage_r=NOT_EXECUTABLE; stage_f=NOT_EXECUTABLE)",
     "ISSUED": "  openalex-venue-year-2026-11-08-b1: NOT_EXECUTABLE (1 blockers; batch_state=ISSUED; stage_r=NO_VALIDATOR_BLOCKER; stage_f=NOT_EXECUTABLE)",
+    "EXECUTED": "  openalex-venue-year-2026-11-08-b1: NOT_EXECUTABLE (2 blockers; batch_state=EXECUTED; stage_r=NOT_EXECUTABLE; stage_f=NOT_EXECUTABLE)",
 }
 REPORT_BLOCKER_KINDS = {
     "DRAFT": ["NOT_ISSUED", "RETENTION_NOT_SET", "OPEN_DOCUMENTATION_ITEMS", "PIN_NOT_CONFIRMED"],
     "ISSUED": ["PIN_NOT_CONFIRMED"],
+    "EXECUTED": ["CONSUMED", "PIN_NOT_CONFIRMED"],
 }
 REPORT_HEADING = ("OPENALEX VENUE-YEAR BATCH EXECUTABILITY (computed, separate from structural validity and source readiness; "
                   "never authorization):")
@@ -160,10 +209,20 @@ _TOKENS = {P: P, H: H, O: O}
 
 
 def classify(order_bytes: bytes, manifest_text: str, record_sha256: Callable[[str], Optional[str]] = vm.repo_file_sha256) -> State:
-    """DRAFT or ISSUED exactly as reviewed; StateError for anything else."""
+    """DRAFT, ISSUED or EXECUTED exactly as reviewed; StateError for anything else."""
     start, end = section_bounds(manifest_text)
     section = manifest_text[start:end]
+    name = "ISSUED"
+    if EXECUTED_SECTION_MARKER in section:
+        # Work order 5A-DSE-A2-R5: the executed change, undone exactly, must leave the reviewed issuance change.
+        executed = section
+        section = _apply(executed, EXECUTED_SECTION_PAIRS, {}, forward=False)
+        if _apply(section, EXECUTED_SECTION_PAIRS, {}, forward=True) != executed:
+            raise StateError("the manifest's venue-year section differs from the reviewed executed change")
+        name = "EXECUTED"
     if sha(order_bytes) == DRAFT_ORDER_SHA256:
+        if name == "EXECUTED":
+            raise StateError("an EXECUTED section needs the ISSUED order")
         if sha(section.encode("utf-8")) != DRAFT_SECTION_SHA256:
             raise StateError("the order is the reviewed DRAFT but the manifest's venue-year section is not")
         return State("DRAFT", order_bytes, manifest_text, None)
@@ -189,7 +248,7 @@ def classify(order_bytes: bytes, manifest_text: str, record_sha256: Callable[[st
         raise StateError("the manifest's venue-year section differs from the filled template")
     if record_sha256(path) != digest:
         raise StateError("the issuance record is absent, not a regular file, or differs from its sha256")
-    return State("ISSUED", draft_order, manifest_text[:start] + draft_section + manifest_text[end:], (path, digest))
+    return State(name, draft_order, manifest_text[:start] + draft_section + manifest_text[end:], (path, digest))
 
 
 def tracked() -> State:
@@ -251,3 +310,182 @@ def draft_copy() -> tuple[dict, dict[str, bytes]]:
 def issued_copy() -> tuple[dict, dict[str, bytes]]:
     _order, manifest, files = issued_files()
     return vm.load_yaml_strict(manifest), files
+
+
+def executed_files(state: Optional[State] = None, record_path: str = STAND_IN_RECORD_PATH,
+                   record: bytes = STAND_IN_RECORD) -> tuple[bytes, str, dict[str, bytes]]:
+    """Work order 5A-DSE-A2-R5: the ISSUED copy with the reviewed executed change applied to its section (the order is the
+    ISSUED copy, unchanged), and the files overlay() must serve."""
+    order, manifest, files = issued_files(state, record_path, record)
+    start, end = section_bounds(manifest)
+    section = _apply(manifest[start:end], EXECUTED_SECTION_PAIRS, {}, forward=True)
+    return order, manifest[:start] + section + manifest[end:], files
+
+
+def executed_copy() -> tuple[dict, dict[str, bytes]]:
+    _order, manifest, files = executed_files()
+    return vm.load_yaml_strict(manifest), files
+
+
+# ----------------------------------------------------------------------------------------------------------------------
+# Work order 5A-DSE-A2-B2P (human order record 358 section B): batch b2, registered DRAFT for a PROPOSED UTC issuance date and
+# prepared for issuance by datasets/scripts/build_openalex_venue_year_issuance.py. b2's tracked order file and its manifest
+# section (from b2_builder.SECTION_START to the end of its note line; b1's section above is separate and untouched) are either
+#   DRAFT:  the reviewed DRAFT at the proposed date (B2_DRAFT_ORDER_SHA256, B2_DRAFT_SECTION_SHA256, and LICENSES.md's b2
+#           section B2_DRAFT_LICENSES_SECTION_SHA256), or
+#   ISSUED: the reviewed issuance change (the builder's pairs, pinned at the proposed date by B2_*_TEMPLATE_SHA256 below),
+#           re-derived for the actual UTC issuance date (never before the proposed one) and filled with the human's issuance
+#           record (a canonical regular file under docs/agent-runs/ with that sha256), executor and retention date, and the
+#           filled order's sha256.
+# b2_classify accepts exactly those two and raises StateError for anything else. The pins here are independent of the builder's
+# own (TrackedB2 tests compare both), so the builder cannot drift from the reviewed DRAFT and templates unnoticed.
+# ----------------------------------------------------------------------------------------------------------------------
+B2_PROPOSED_DATE = "2026-11-10"
+B2_PROPOSED_BATCH_ID = "openalex-venue-year-2026-11-10-b2"
+B2_PROPOSED_ORDER_ID = "openalex-venue-year-2026-11-10"
+B2_PROPOSED_ORDER_PATH = "datasets/acquisition-orders/openalex-venue-year-2026-11-10.yaml"
+B2_PROPOSED_CACHE_DIR = "datasets/cache/openalex/openalex-venue-year-2026-11-10-b2/"
+B2_DRAFT_ORDER_SHA256 = "bbc5173dffcece187f2580966530c499a5976eeca5ff239fcf8b8923bd8336de"
+B2_DRAFT_SECTION_SHA256 = "8c257ab55d1ee23566389c9eb7119143c395cc97e9c0b8b1fe64154f511d9eb0"
+B2_DRAFT_LICENSES_SECTION_SHA256 = "f41c62f590a785184f0506052cb68e4a4490cce1d697e7d968d74d641ff4c00a"
+B2_ORDER_TEMPLATE_SHA256 = "9e681e9c943a234ec139cf6a1f578f3bd106a9d15ca1c61aef4f983c63eae760"
+B2_SECTION_TEMPLATE_SHA256 = "34f3d7da8cd99ce96e61a759ef14c7bf7013ad26b0e9bd5e8d117a59b77fb99e"
+B2_LICENSES_TEMPLATE_SECTION_SHA256 = "0b0453c88b8718c88ad26b066733b5aa6c1979e3c3d666c6f88da0e043b90e10"
+B2_TOKENS = ("HUMAN_ISSUANCE_RECORD_PATH", "HUMAN_ISSUANCE_RECORD_SHA256", "ISSUED_ORDER_SHA256", "HUMAN_EXECUTOR",
+             "HUMAN_RETENTION_UNTIL")
+
+# Test-only stand-in issuance record for b2, distinct from b1's stand-in. The path does not exist; only overlay() serves it.
+B2_STAND_IN_RECORD_PATH = "docs/agent-runs/test-stub/venue-year-b2-issuance-stand-in.txt"
+B2_STAND_IN_RECORD = b"TEST STAND-IN for batch b2: not a human issuance record; it authorizes nothing.\n"
+
+B2_REPORT_BLOCKER_KINDS = {
+    "DRAFT": ["NOT_ISSUED", "RETENTION_NOT_SET", "OPEN_DOCUMENTATION_ITEMS", "PIN_NOT_CONFIRMED"],
+    "ISSUED": ["PIN_NOT_CONFIRMED"],
+}
+B2_RECORD = {  # (batch_state, state, stage_r, stage_f, blocker kinds), as test_openalex_venue_year.record_tuple gives it
+    "DRAFT": ("DRAFT", "NOT_EXECUTABLE", "NOT_EXECUTABLE", "NOT_EXECUTABLE", B2_REPORT_BLOCKER_KINDS["DRAFT"]),
+    "ISSUED": ("ISSUED", "NOT_EXECUTABLE", "NO_VALIDATOR_BLOCKER", "NOT_EXECUTABLE", B2_REPORT_BLOCKER_KINDS["ISSUED"]),
+}
+
+
+def b2_report_entry_line(state: str, batch_id: str) -> str:
+    stage_r = "NO_VALIDATOR_BLOCKER" if state == "ISSUED" else "NOT_EXECUTABLE"
+    count = len(B2_REPORT_BLOCKER_KINDS[state])
+    return f"  {batch_id}: NOT_EXECUTABLE ({count} blockers; batch_state={state}; stage_r={stage_r}; stage_f=NOT_EXECUTABLE)"
+
+
+@dataclass(frozen=True)
+class B2State:
+    state: str
+    issuance_date: str
+    batch_id: str
+    order_path: str
+    draft_order: bytes      # the reviewed DRAFT order, at the proposed date
+    draft_manifest: str     # the manifest with b2's section the reviewed DRAFT
+    draft_licenses: str     # LICENSES.md with b2's section the reviewed DRAFT
+    values: Optional[dict]  # ISSUED: record_path, record_sha256, executor, retention_until
+
+
+_B2_ID_RE = re.compile(r"\n  - id: (openalex-venue-year-([0-9]{4}-[0-9]{2}-[0-9]{2})-b2)\n")
+_B2_SHA_RE = re.compile(r"[0-9a-f]{64}")
+
+
+def _b2_underive(text: str, date: str) -> str:
+    """The exact inverse of b2_builder.rederive: the actual order id back to the proposed one."""
+    actual = b2_builder.identity(date)["order_id"]
+    if actual == B2_PROPOSED_ORDER_ID:
+        return text
+    if B2_PROPOSED_ORDER_ID in text:
+        raise StateError("an issued b2 text still holds the proposed order id")
+    return text.replace(actual, B2_PROPOSED_ORDER_ID)
+
+
+def _b2_pairs(pairs, date: str):
+    return [(b2_builder.rederive(old, date), b2_builder.rederive(new, date)) for old, new in pairs]
+
+
+def b2_classify(manifest_text: str, licenses_text: str, read_file: Callable[[str], Optional[bytes]],
+                record_sha256: Callable[[str], Optional[str]] = vm.repo_file_sha256) -> B2State:
+    """b2's DRAFT or ISSUED state exactly as reviewed; StateError for anything else."""
+    try:
+        start, end = b2_builder.manifest_section(manifest_text)
+        section = manifest_text[start:end]
+        found = _B2_ID_RE.findall(section)
+        if len(found) != 1:
+            raise StateError("b2's section does not hold exactly one entry id")
+        batch_id, date = found[0]
+        identity = b2_builder.identity(date)
+        if identity["batch_id"] != batch_id:
+            raise StateError("b2's id is not batch_identity(date, 2)")
+        order_bytes = read_file(identity["order_path"])
+        if order_bytes is None:
+            raise StateError("b2's order file is absent")
+        if "    batch_state: DRAFT\n" in section:
+            lstart, lend = b2_builder.licenses_section(licenses_text)
+            if (date, sha(order_bytes), sha(section.encode("utf-8")), sha(licenses_text[lstart:lend].encode("utf-8"))) != \
+                    (B2_PROPOSED_DATE, B2_DRAFT_ORDER_SHA256, B2_DRAFT_SECTION_SHA256, B2_DRAFT_LICENSES_SECTION_SHA256):
+                raise StateError("b2 is DRAFT but not the reviewed DRAFT at the proposed date")
+            return B2State("DRAFT", date, batch_id, identity["order_path"], order_bytes, manifest_text, licenses_text, None)
+        order_text = order_bytes.decode("utf-8")
+        order = vm.load_yaml_strict(order_text)
+        human_order = order["issuance"]["human_order"]
+        values = {"record_path": human_order["path"], "record_sha256": human_order["sha256"], "executor": order["executor"],
+                  "retention_until": order["retention"]["until"]}
+        if not (isinstance(values["record_path"], str) and _RECORD_PATH_RE.match(values["record_path"])
+                and vm.is_canonical_repo_path(values["record_path"]) and isinstance(values["record_sha256"], str)
+                and _B2_SHA_RE.fullmatch(values["record_sha256"]) and isinstance(values["executor"], str)
+                and isinstance(values["retention_until"], str)):
+            raise StateError("the issued b2 order does not name a canonical record, an executor and a retention date")
+        tokens = dict(zip(B2_TOKENS, (values["record_path"], values["record_sha256"], sha(order_bytes), values["executor"],
+                                      values["retention_until"])))
+        draft_order = _b2_underive(_apply(order_text, _b2_pairs(b2_builder.ORDER_PAIRS, date), tokens, forward=False), date)
+        draft_section = _b2_underive(_apply(section, _b2_pairs(b2_builder.SECTION_PAIRS, date), tokens, forward=False), date)
+        lstart = licenses_text.index(b2_builder.LICENSES_PAIRS[0][1]) if licenses_text.count(b2_builder.LICENSES_PAIRS[0][1]) == 1 else -1
+        if lstart < 0:
+            raise StateError("LICENSES.md does not hold b2's issued section exactly once")
+        lend = licenses_text.index(b2_builder.LICENSES_END, lstart) + 1
+        draft_licenses = licenses_text[:lstart] + _apply(licenses_text[lstart:lend], b2_builder.LICENSES_PAIRS, {}, forward=False) \
+            + licenses_text[lend:]
+        draft_manifest = manifest_text[:start] + draft_section + manifest_text[end:]
+        if sha(draft_order.encode("utf-8")) != B2_DRAFT_ORDER_SHA256 or sha(draft_section.encode("utf-8")) != B2_DRAFT_SECTION_SHA256:
+            raise StateError("b2 is not the reviewed issuance change of the reviewed DRAFT")
+        rebuilt = b2_builder.fill(b2_builder.build(draft_order, draft_manifest, draft_licenses, date), values["record_path"],
+                                  values["record_sha256"], values["executor"], values["retention_until"], date, set())
+        if (rebuilt["order"], rebuilt["manifest"], rebuilt["licenses"]) != \
+                (order_bytes, manifest_text.encode("utf-8"), licenses_text.encode("utf-8")):
+            raise StateError("b2 differs from the filled reviewed issuance change")
+    except (b2_builder.Refusal, KeyError, TypeError, ValueError, UnicodeDecodeError) as error:
+        raise StateError(f"b2 is neither the reviewed DRAFT nor its issuance ({type(error).__name__})") from None
+    if record_sha256(values["record_path"]) != values["record_sha256"]:
+        raise StateError("b2's issuance record is absent, not a regular file, or differs from its sha256")
+    return B2State("ISSUED", date, batch_id, identity["order_path"], draft_order.encode("utf-8"), draft_manifest, draft_licenses,
+                   values)
+
+
+def _repo_bytes(path: str) -> Optional[bytes]:
+    file = support.REPO_ROOT / path
+    return file.read_bytes() if file.is_file() and not file.is_symlink() else None
+
+
+def b2_tracked() -> B2State:
+    licenses = (support.REPO_ROOT / b2_builder.LICENSES_PATH).read_text(encoding="utf-8")
+    return b2_classify(support.manifest_text(), licenses, _repo_bytes)
+
+
+def b2_tracked_record() -> tuple:
+    """The validator's record for the tracked b2, in record_tuple form."""
+    return B2_RECORD[b2_tracked().state]
+
+
+def b2_issued_files(date: str = B2_PROPOSED_DATE, record_path: str = B2_STAND_IN_RECORD_PATH, record: bytes = B2_STAND_IN_RECORD,
+                    executor: str = "orchestrator", retention_until: str = "2027-01-31", state: Optional[B2State] = None,
+                    cited: Optional[set] = None) -> tuple[str, bytes, str, str, dict[str, bytes]]:
+    """b2's ISSUED copy for the issuance date, built and filled by the builder from the reviewed DRAFT (whichever b2 state is
+    tracked): (order path, order, manifest, LICENSES.md, the files overlay() must serve). cited defaults to none, so a test can
+    build a copy the builder's own BD-1 check would refuse and show that the validator refuses it too."""
+    state = state or b2_tracked()
+    templates = b2_builder.build(state.draft_order.decode("utf-8"), state.draft_manifest, state.draft_licenses, date)
+    files = b2_builder.fill(templates, record_path, sha(record), executor, retention_until, date, cited or set())
+    order_path = b2_builder.identity(date)["order_path"]
+    return (order_path, files["order"], files["manifest"].decode("utf-8"), files["licenses"].decode("utf-8"),
+            {order_path: files["order"], record_path: record})

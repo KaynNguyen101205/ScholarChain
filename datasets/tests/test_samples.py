@@ -1,4 +1,5 @@
 """Synthetic fixture labels, identifier namespaces, real-sample rules, and byte limits."""
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import hashlib
 import json
 import unittest

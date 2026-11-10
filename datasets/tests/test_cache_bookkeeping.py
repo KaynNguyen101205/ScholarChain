@@ -7,6 +7,7 @@ cache is exercised here: matching files, a size mismatch, a digest mismatch, a m
 oversized file that is only stat-ed, and an absent cache directory. The real cache is audited only when a person
 runs that script on purpose.
 """
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import ast
 import contextlib
 import hashlib

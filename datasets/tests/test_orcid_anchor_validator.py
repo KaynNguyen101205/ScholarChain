@@ -20,6 +20,7 @@ capture output uses assertTrue/assertFalse with a fixed "<no values>" message, s
 """
 from __future__ import annotations
 
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import contextlib
 import copy
 import hashlib
@@ -644,8 +645,8 @@ class Preservation(Guarded):
         self.assertEqual({source: (item.state, [str(b) for b in item.blockers], item.modes) for source, item in vm.compute_readiness(without).items()},
                          {source: (item.state, [str(b) for b in item.blockers], item.modes) for source, item in vm.compute_readiness(with_entry).items()})
         self.assertEqual([], _codes(without))
-        # U4 A2 (work order 94) appended the openalex-venue-year entry after it.
-        self.assertEqual([None, "crossref-doi-cohort", "orcid-works-pilot", "orcid-works-anchor", "openalex-venue-year"],
+        # U4 A2 (work order 94) appended the openalex-venue-year entry after it; work order 5A-DSE-A2-B2P appended batch b2's.
+        self.assertEqual([None, "crossref-doi-cohort", "orcid-works-pilot", "orcid-works-anchor", "openalex-venue-year", "openalex-venue-year"],
                          [item.get("batch_kind") for item in with_entry[vm.API_BATCH_KEY]])
 
 

@@ -5,6 +5,7 @@ assertions built in memory (labelled SYNTHETIC below); they hold no real iD or D
 """
 from __future__ import annotations
 
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import contextlib
 import io
 import json

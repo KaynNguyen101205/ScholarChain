@@ -14,6 +14,7 @@ prefix. Real cohort iDs are recomputed in memory from the tracked samples only f
 """
 from __future__ import annotations
 
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import contextlib
 import hashlib
 import io

@@ -8,6 +8,7 @@ F3  the spacing clock is read after the start-event fsync, immediately before th
 F4  a 404 body that parses as JSON is checked for forbidden keys; a non-JSON 404 body is kept as before.
 F5  HttpsTransport.request against a mocked HTTPSConnection.
 """
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import json
 import os
 import unittest
@@ -440,7 +441,8 @@ class HttpsTransportRequest(unittest.TestCase):
         for method, error, expected in cases:
             with self.subTest(method=method, error=type(error).__name__):
                 conn, _underlying = self.connection()
-                getattr(conn, method).side_effect = error
+                # The mock's method by name, without a computed getattr (work order 5A-DSE-A2-R2 NetworkInspection rule).
+                {"connect": conn.connect, "request": conn.request, "getresponse": conn.getresponse}[method].side_effect = error
                 with self.assertRaises(expected):
                     self.request(conn)
                 conn.close.assert_called_once_with()

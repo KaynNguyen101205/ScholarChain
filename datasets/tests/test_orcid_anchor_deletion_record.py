@@ -25,6 +25,7 @@ No-echo rule: an assertion on capture output uses assertTrue/assertFalse with a 
 """
 from __future__ import annotations
 
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import builtins
 import contextlib
 import copy

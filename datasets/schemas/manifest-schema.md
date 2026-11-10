@@ -549,15 +549,37 @@ Authority: work order 4K-POST-DSE-8, human order `docs/agent-runs/phase-04/phase
 
 The DOI rule (only the 29 anchor DOIs appear verbatim; every other DOI is under the reserved prefix) needs the anchor list, which is recomputed from the five pinned inputs, so the dataset tests check it on the tracked fixture together with the `orcid-work-claim-v1` conformance of every kept work summary, not the validator. The registered entry is `orcid-anchor-projection-2026-11-06-b1-record-01` (record 01: one kept group, one kept work summary, three non-anchor groups as a count). Records 02 to 12 have no projection and stay unresolved: record 02 stopped the batch on the per-body cap, and records 03 to 12 were skipped after the stop.
 
-## OpenAlex venue-year batches (U4 option A2, `batch_kind: openalex-venue-year`), DRAFT
+## OpenAlex venue-year batches (U4 option A2, `batch_kind: openalex-venue-year`)
 
 Work order 94 under human order `docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt` (preparation
-phase only). One entry, `openalex-venue-year-2026-11-08-b1`, checked by `check_venue_year_batch` with its own coded values
-(`OVY_*`); no other kind's rules apply to it. Every rule is structural and grants nothing.
+phase only). Each entry is checked by `check_venue_year_batch` with the kind's coded values (`OVY_*`); no other kind's
+rules apply to it. Every rule is structural and grants nothing. The tracked manifest holds two entries:
+`openalex-venue-year-2026-11-08-b1`, ISSUED for Stage R only and now EXECUTED and CONSUMED: its Stage R ran once and stopped,
+so the batch ended without Stage F (work order 5A-DSE-A2-R5 under human order record 358, D12 BD-4); and
+`openalex-venue-year-2026-11-10-b2`, DRAFT (work order 5A-DSE-A2-B2P under record 358 section B), with b1's scope and bounds,
+for a proposed UTC issuance date that `datasets/scripts/build_openalex_venue_year_issuance.py` re-derives for the actual one
+in the issuance change (D12 BD-3); its issuance and ruling records are b2's own, never b1's (D12 BD-1). Work order
+5A-DSE-A2-R1 (human order 276 section 2) made the rules per batch: no batch id is coded, and each entry is bound to its own
+order file and directory.
 
-- Exact key set; `id`, `order_id`, `mode: LIVE_API`, `source: openalex` and the five false distinctness flags as for other kinds.
+- Exact key set; `mode: LIVE_API`, `source: openalex` and the five false distinctness flags as for other kinds.
+- `id` is `<order id>-b<N>` and `order_id` is `openalex-venue-year-YYYY-MM-DD` (whole-string match). The date must be a
+  real calendar date and `N` a positive integer without a leading zero (so no `-b0` or `-b02`); the capture and the
+  finalizer apply the same rule (D13). A new batch's order id carries the actual UTC date on which the human issues its
+  order (D12 BD-3; the capture's `batch_identity` derives the four ids and paths from that date and the batch number);
+  `order.path` is
+  `datasets/acquisition-orders/<order_id>.yaml` and `cache_dir` is `datasets/cache/openalex/<id>/`. The order file's
+  `order_id`, `batch_id` and `destination` equal the entry's `order_id`, `id` and `cache_dir`. Ids are unique across
+  `api_capture_batches` (`API_BATCH_DUPLICATE_ID`), and no two venue-year entries share an `order_id`
+  (`OPENALEX_VENUE_YEAR_DUPLICATE_ORDER`), so batches never share an order, a directory or an attempt marker.
 - `order`, `policy`, `work_order` (record 94), `authorization_evidence` (record 90) and `proposal_record` (record 80) by path
-  and sha256, each verified; the three records are coded.
+  and sha256, each verified; the three records are coded. They are the kind's preparation authority, shared by every batch.
+- Each batch's own issuance authority (D12 BD-1, `OPENALEX_VENUE_YEAR_AUTHORITY_REUSE`): the records an entry cites as
+  `issuance.human_order` and as `open_documentation_items.resolution`, and the same two fields of its order file, must not
+  be a record (by path or by sha256) that another venue-year entry cites as one of those. One entry may cite one record for
+  both. The retention date has no source field and is not compared across batches: its authority is the issuance record.
+  The first entry in `api_capture_batches` order to cite a record keeps it, so a reuse is reported at the later entry (or
+  its `.order`); as an `OPENALEX_VENUE_YEAR_*` issue it still blocks every venue-year entry (D12 BD-5).
 - `input` names exactly one `private_derived_artifacts` entry (same id and sha256, evidence class REAL_RESERIALIZED) and the
   30-stratum list digest. The policy's strata recompute to that digest (lines `conf/dac|<year>` + LF).
 - `request` and `bounds` equal the coded values exactly, with number types: keyless GET to `api.openalex.org` `/sources` and
@@ -573,19 +595,35 @@ phase only). One entry, `openalex-venue-year-2026-11-08-b1`, checked by `check_v
   `item_states` (OPEN, DOCUMENTED, PARTIALLY_DOCUMENTED, NOT_READ_OFF_DOCUMENTATION_HOST, HUMAN_RULING), and `items_state`
   (OPEN; DOCUMENTED only when every item is; HUMAN_RULING only with the human's ruling record as `resolution`).
 - `retention`: `until` (`NOT_SET_BY_HUMAN` or a date) and the fixed `deletion` text.
-- `batch_state` is DRAFT or ISSUED. ISSUED needs `issuance.human_order`, ruled items and a retention date. The EXECUTED form is
-  defined by a later reviewed change. Fixed `statements` and per-state `note`.
+- `batch_state` is DRAFT, ISSUED or EXECUTED. ISSUED needs `issuance.human_order`, ruled items and a retention date, and
+  EXECUTED keeps all three. Fixed `statements` and per-state `note`.
+- EXECUTED (D12 BD-4) needs `execution`, and only an EXECUTED entry has it. This form records a Stage R that made at least
+  one request and stopped, so the batch ended without Stage F; a completed Stage R and a Stage F record are not defined yet.
+  Exact keys: `consumed_state` CONSUMED; `run_report`, the tracked report of the run under `docs/agent-runs/` by path and
+  sha256 (verified); `stage_f` NOT_RUN; and `stage_r` with exactly `run_state` STOPPED, `ended_by` (a Stage R stop outcome
+  of the capture), `get_attempts` (1 to 6), `report` (the batch's own `<cache_dir>stage-r/stage-r-report.json` by path and
+  sha256; the cache is never read, so the hash is recorded, not verified) and `credits`. `credits` (D12 BD-2) lists, for
+  each UTC date on which a Stage R request was made, in ascending order of distinct real dates, `utc_date`, `accounted`
+  (the capture's credits, counted only after a completed body read; their sum is at most 112) and `header_stated` (the
+  `X-RateLimit-Credits-Used` integers the response headers stated, whether or not the body was then read). b1 records
+  `{utc_date: "2026-11-09", accounted: 0, header_stated: 10}`: its one request was billed 10 credits by the header, and
+  the capture accounted 0 because the body read failed (PROTOCOL_ERROR).
 - The order file's executable fields equal the coded values and its state fields equal the entry's (order status, pin state
-  and candidates, item states, retention date, issuance). Its `executor` is `human` or `orchestrator` once ISSUED; a DRAFT
+  and candidates, item states, retention date, issuance). The order of an EXECUTED entry stays `order_status: ISSUED`: its
+  consumed state is recorded in the entry, not in the order. Its `executor` is `human` or `orchestrator` once ISSUED; a DRAFT
   order may still hold the fixed text `NOT_CHOSEN: the human chooses human or orchestrator at issuance`.
 - Git surface: no name-keyed field, no ORCID-shaped string, and a 64-hex value only in a `sha256` field.
 
 Executability (`OPENALEX VENUE-YEAR BATCH EXECUTABILITY`, printed only when such an entry exists; it changes neither source
-readiness nor the exit code): blockers STRUCTURAL, NOT_ISSUED, RETENTION_NOT_SET, OPEN_DOCUMENTATION_ITEMS and
-PIN_NOT_CONFIRMED. Stage R is NOT_EXECUTABLE while any blocker except PIN_NOT_CONFIRMED exists, and once the pin is CONFIRMED
-(the confirmation names the completed Stage R report, so Stage R is consumed); Stage F while any exists.
+readiness nor the exit code): blockers STRUCTURAL, NOT_ISSUED, CONSUMED (an EXECUTED entry), RETENTION_NOT_SET,
+OPEN_DOCUMENTATION_ITEMS and PIN_NOT_CONFIRMED. Stage R is NOT_EXECUTABLE while any blocker except PIN_NOT_CONFIRMED exists,
+and once the pin is CONFIRMED (the confirmation names the completed Stage R report, so Stage R is consumed); Stage F while
+any exists.
 NO_VALIDATOR_BLOCKER is never authorization. The capture refuses before any network use unless the entry is ISSUED and its
-stage has no blocker.
+stage has no blocker. One record per entry; a structural issue coded `OPENALEX_VENUE_YEAR_*` blocks every venue-year entry
+(fail-closed; D12 BD-5 keeps this rule). The validator does not read the cache, so an ISSUED batch whose Stage R already ran
+can still show NO_VALIDATOR_BLOCKER until a reviewed change records it EXECUTED: the capture refuses it because the stage's
+directory holds files. b1 is recorded EXECUTED, so the validator reports it CONSUMED and both stages NOT_EXECUTABLE.
 
 ## Private derived artifacts (U4 option A2, top-level `private_derived_artifacts`)
 

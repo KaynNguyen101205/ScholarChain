@@ -1,4 +1,5 @@
 """Bulk and API attribution rules, and computed acquisition readiness."""
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import unittest
 
 import dataset_test_support as support

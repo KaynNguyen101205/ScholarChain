@@ -4,6 +4,7 @@ machine-readable scope, planner wording, and HTTP 429 handling.
 Every case mutates an in-memory copy of the manifest or uses an injected fake transport. Nothing here
 opens a socket, runs a downloader against the network, or writes outside a temporary directory.
 """
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import contextlib
 import copy
 import hashlib

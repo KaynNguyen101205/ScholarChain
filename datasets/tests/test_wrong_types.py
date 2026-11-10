@@ -1,4 +1,5 @@
 """Every required section, fed every wrong type. This class of defect must not recur."""
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import copy
 import unittest
 

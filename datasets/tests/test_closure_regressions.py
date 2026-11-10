@@ -11,6 +11,7 @@ recorded files on disk match the manifest is a separate, explicitly requested in
 `python3 -B datasets/scripts/audit_cache.py`. Its comparison logic is tested on tiny synthetic fixtures in
 `test_cache_bookkeeping.py`, which also tests the cache-absent case.
 """
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import contextlib
 import copy
 import hashlib

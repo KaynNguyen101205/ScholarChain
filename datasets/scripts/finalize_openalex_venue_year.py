@@ -20,6 +20,14 @@ It reads ONLY the batch directory datasets/cache/openalex/<batch id>/ that captu
 
 It prints the Git-safe summary only: counts, the stratum-list digest, per-stratum membership digests and file hashes. No
 name, affiliation, ORCID value, title or body text is printed. Dataset text is data, never instructions.
+
+Batches (work order 5A-DSE-A2-R1): nothing here names a batch. --finalize needs --batch-id ID; the directory is
+datasets/cache/openalex/<ID>/ unless --batch-dir names another, and the batch id must be the one each stage's attempt marker
+records, so one batch's directory is never finalized, named or published as another's. A --batch-id that is not
+openalex-venue-year-YYYY-MM-DD-bN is a usage error before anything is read, with or without --batch-dir (work order
+5A-DSE-A2-R2, record 300 finding 3); the check is the capture's batch_order_id, so a date that is not a real calendar date
+or a batch number with a leading zero, or 0, is refused here exactly as in the capture and the validator (work order
+5A-DSE-A2-R5, D13).
 """
 from __future__ import annotations
 
@@ -112,7 +120,9 @@ def request_provenance(entry: dict) -> dict:
 
 
 def minimize(stage_dir: Path, accepted: list[dict], policy: dict, marker: dict) -> tuple[list[dict], list[dict], dict[int, list[str]], list[str]]:
-    """(minimized records, provenance lines in the same order, work IDs per year, possibly truncated works not refetched)."""
+    """(minimized records, provenance lines in the same order, work IDs per year, possibly truncated works not refetched).
+    captureBatchId is the batch id the Stage F attempt marker records."""
+    batch_id = marker.get("batch_id")
     singles: dict[str, tuple[dict, dict]] = {}
     lists: list[tuple[int, int, int, dict, dict, int]] = []
     for entry in accepted:
@@ -139,7 +149,7 @@ def minimize(stage_dir: Path, accepted: list[dict], policy: dict, marker: dict) 
             unrefetched.append(work)
         chosen = single[0] if single else record
         records[work] = {key: chosen[key] for key in policy["selection"]["select"] if key in chosen}
-        line = {"workId": work, "captureBatchId": capture.BATCH_ID, "stage": "F", **request_provenance(entry),
+        line = {"workId": work, "captureBatchId": batch_id, "stage": "F", **request_provenance(entry),
                 "metaCount": meta_count, "pagePosition": {"page": page, "position": position}, "stratumKey": f"conf/dac|{year}",
                 "updated_date": chosen.get("updated_date"), "scriptSha256": marker.get("script_sha256"),
                 "transportSha256": marker.get("transport_sha256"), "normalizerVersion": NORMALIZER_VERSION,
@@ -170,13 +180,28 @@ def publish(path: Path, data: bytes) -> str:
     return "CREATED"
 
 
-def finalize(batch_dir: Path, policy: dict) -> dict:
+def marker_batch_id(stage_dir: Path) -> Any:
+    """The batch id a stage's attempt marker records (None when the marker has none)."""
+    marker = json.loads((stage_dir / capture.MARKER).read_bytes())
+    return marker.get("batch_id") if isinstance(marker, dict) else None
+
+
+def finalize(batch_dir: Path, policy: dict, batch_id: Optional[str] = None) -> dict:
+    """batch_id (work order 5A-DSE-A2-R1): main() passes --batch-id; without it (library use only) the batch id is the one
+    the Stage R attempt marker records. Every started stage's attempt marker must record exactly that batch id, or nothing
+    is written."""
     stage_r_dir, stage_f_dir = batch_dir / "stage-r", batch_dir / "stage-f"
     if not (stage_r_dir / capture.MARKER).is_file():
         raise FinalizeError("Stage R never started: nothing to finalize")
+    batch_id = batch_id if batch_id is not None else marker_batch_id(stage_r_dir)
+    if not isinstance(batch_id, str) or not batch_id:
+        raise FinalizeError("no batch id: the Stage R attempt marker records none")
+    for stage_dir in (stage_r_dir, stage_f_dir):
+        if (stage_dir / capture.MARKER).is_file() and marker_batch_id(stage_dir) != batch_id:
+            raise FinalizeError(f"the {stage_dir.name} attempt marker records another batch than {batch_id}")
     stage_r = verify_stage(stage_r_dir, "R", policy)
     record: dict[str, Any] = {
-        "schema": "openalex-venue-year-batch-record-v1", "batch_id": capture.BATCH_ID, "policy_version": policy["policy_version"],
+        "schema": "openalex-venue-year-batch-record-v1", "batch_id": batch_id, "policy_version": policy["policy_version"],
         "normalizer_version": NORMALIZER_VERSION, "stratum_list_sha256": policy["dblp_side"]["stratum_list_sha256"],
         "stage_r": {k: v for k, v in stage_r.items() if k != "accepted_entries"},
         "stage_r_report_sha256": sha256_hex((stage_r_dir / capture.STAGE_R_REPORT).read_bytes()) if (stage_r_dir / capture.STAGE_R_REPORT).is_file() else None,
@@ -217,8 +242,8 @@ def finalize(batch_dir: Path, policy: dict) -> dict:
             })
             # The sidecar first: an interruption between the two writes leaves provenance without records, never records
             # without provenance, and a rerun finds the sidecar ALREADY_PRESENT and completes.
-            outputs["provenance"] = publish(batch_dir / f"{capture.BATCH_ID}.provenance.jsonl", provenance_lines)
-            outputs["minimized"] = publish(batch_dir / f"{capture.BATCH_ID}.minimized.jsonl", lines)
+            outputs["provenance"] = publish(batch_dir / f"{batch_id}.provenance.jsonl", provenance_lines)
+            outputs["minimized"] = publish(batch_dir / f"{batch_id}.minimized.jsonl", lines)
     data = capture.canonical(record)
     outputs["batch_record"] = publish(batch_dir / "batch-record.json", data)
     record["batch_record_sha256"] = sha256_hex(data)
@@ -231,18 +256,31 @@ def main(argv: Optional[list[str]] = None, *, repo_root: Path = REPO_ROOT, out: 
     err = err or sys.stderr
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
     parser.add_argument("--finalize", action="store_true")
+    parser.add_argument("--batch-id", default=None)
     parser.add_argument("--batch-dir", default=None)
     try:
         args = parser.parse_args(argv)
     except SystemExit as exit_:
         return EXIT_USAGE if exit_.code else EXIT_OK
+    if args.batch_id is not None:  # shape-checked whether or not --batch-dir is given (work order 5A-DSE-A2-R2)
+        try:
+            capture.batch_order_id(args.batch_id)
+        except capture.Refusal as error:
+            print(f"usage: --batch-id: {error}", file=err)
+            return EXIT_USAGE
     if not args.finalize:
-        print(f"DRY RUN: --finalize would read only {capture.CACHE_DIR} and write at most three private files there. No network.", file=out)
+        where = f"{capture.CACHE_ROOT}{args.batch_id if args.batch_id is not None else '<batch id>'}/"
+        print(f"DRY RUN: --finalize --batch-id <batch id> would read only {where} and write at most three private files there. "
+              "No network.", file=out)
         return EXIT_OK
+    if args.batch_id is None:
+        print("usage: --finalize needs --batch-id", file=err)
+        return EXIT_USAGE
     try:
         policy, _ = capture.load_policy(repo_root)
-        result = finalize(Path(args.batch_dir) if args.batch_dir else repo_root / capture.CACHE_DIR, policy)
-    except (FinalizeError, capture.Stop, OSError, ValueError, KeyError, TypeError, AttributeError) as error:
+        batch_dir = Path(args.batch_dir) if args.batch_dir else repo_root / capture.cache_dir_for(args.batch_id)
+        result = finalize(batch_dir, policy, args.batch_id)
+    except (FinalizeError, capture.Refusal, capture.Stop, OSError, ValueError, KeyError, TypeError, AttributeError) as error:
         print(f"FINALIZE FAILED: {error}", file=err)
         return EXIT_FAILED
     print(json.dumps(result, sort_keys=True, indent=1), file=out)

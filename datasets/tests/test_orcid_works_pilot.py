@@ -8,6 +8,7 @@ Labels (by test-name prefix):
 """
 from __future__ import annotations
 
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import contextlib
 import copy
 import io
@@ -1313,8 +1314,9 @@ class Validator(unittest.TestCase):
         # 4K-VAL-DSE-5: the orcid-works-anchor entry (ISSUED since 4K-ISSUE-DSE-7) is the third other entry; it too has no G2 status and
         # validates clean.
         # U4 A2 (work order 94): the openalex-venue-year entry (DRAFT, or ISSUED once the human issues it) is the fourth other
-        # entry; it too validates clean.
-        self.assertEqual([None, "crossref-doi-cohort", vm.OA_BATCH_KIND, vm.OVY_BATCH_KIND], [item.get("batch_kind") for item in others[vm.API_BATCH_KEY]])
+        # entry; it too validates clean. Work order 5A-DSE-A2-B2P: batch b2's openalex-venue-year entry (DRAFT) is the fifth.
+        self.assertEqual([None, "crossref-doi-cohort", vm.OA_BATCH_KIND, vm.OVY_BATCH_KIND, vm.OVY_BATCH_KIND],
+                         [item.get("batch_kind") for item in others[vm.API_BATCH_KEY]])
         self.assertTrue(all("g2_status" not in item for item in others[vm.API_BATCH_KEY]))
         self.assertEqual([], _codes(others))
         # Other kinds keep their own unknown-key rule: a g2_status there is unknown, never checked as a G2 status.

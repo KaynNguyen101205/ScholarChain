@@ -5,6 +5,7 @@ mocks, and socket creation and TLS wrapping are patched to raise, so any acciden
 fails the test loudly. This module imports no network module itself: the classes under test are
 reached through the transport module.
 """
+import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import io
 import tempfile
 import unittest
