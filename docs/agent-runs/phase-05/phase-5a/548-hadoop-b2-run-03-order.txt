@@ -1,0 +1,42 @@
+WORK ORDER 5A-HE-B2-RUN03: b2 v1 candidate run and determinism replay with the reviewed work-directory override (human order 543)
+
+Owner: hadoop-engineer. Territory modules/hadoop/** (run scripts and outputs only under the git-ignored
+modules/hadoop/target/5a/; NO source, test or JOBS.md change — if a defect blocks the run, stop and report). Local only:
+NO AWS, no network, no acquisition. Build: hadoop on `core` (Scala 3). `sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64`
+through the offline wrapper (only sbt user; no timeout shorter than 3000 s). No search from `/` or `/home`; nothing under
+the held-out gold directory; never put TestPki certificate/key names in Bash text; do not write outside the repository;
+delete no input and no existing run (retention to 2026-11-26 is the human's); if a tool call is denied, stop and report.
+
+Inputs: records 536 (run-01), 542 (run-02), 543 (human order), 546 (override, files fc8375d6…, 25a8104b…, f8e65a04…,
+7379f5e9…, 7470ebd7…, 1076f067…; InputBoundOverride 6de77823…, LocalIdentifierRunner 9b266e36…; tracked code diff
+5cdd1e732c9bf57e… before and after), review 547 (APPROVE).
+
+Steps (fresh run root `modules/hadoop/target/5a/b2-pipe/run-03/`; preserve run-01 and run-02 entirely, including the
+refused J03 `…0d03` and the BOUND_EXCEEDED candidate `…2d0a`; never reuse their RunIds or the reserved `…2d1a`):
+1. Recheck IN PLACE (no copy, no rerun): run-01 J01 `run-5ab20000000000000000000000000d01` (run-completion 249c7a6f…)
+   and J02 `…0d02` (source-run-completion d91f0f39…), and run-02 J03/J04 `run-5ab20000000000000000000000002d03`
+   (identifier-run-completion c239ff68c0dfed56…, run-outcome a09c7820…): every listed job file's sha256 and size;
+   gates openDblpExtract, openSource, openSourceEvidence and openIdentifier ACCEPT; the refused outcomes f2a5b117…
+   (`…0d03`) and bfb03019… (`…2d0a`) unchanged; inputs f0e835bb…, e510bfc4…, sidecar cfa0cdb7…, config 53135da6…
+   unchanged. Any mismatch: stop.
+2. Before execution: confirm free disk space on the run root's filesystem (report `df` for it; require ≥ 4 GiB free,
+   else stop) and report, together in one table, every effective candidate bound for the run: maxInputBytes
+   110,100,480 (override, human order 537/543), maxWorkDirBytes 1,073,741,824 (override, human order 543), and every
+   other parameter at its reviewed default (maxPairsTotal 5,000, maxPairsPerTask 5,000, maxBlockBytes 64 MiB, deadline
+   180 s per job, killGrace 10 s, …). Pass no other bound flag (no `--kill-grace-seconds`).
+3. v1 candidate run, fresh RunId, R=2: blocking-key-v1 / candidate-features-v1, upstream J02 explicit
+   openalex-slice-v1, identifier `…2d03`, config demo-a.conf (53135da6…), `--max-input-bytes 110100480
+   --max-work-dir-bytes 1073741824`. Assert child stdout `max.input.bytes=110100480`, `max.input.bytes.override=true`,
+   `max.work.dir.bytes=1073741824`, `max.work.dir.bytes.override=true`, and the manifest's two values. If any bound
+   refuses or stops the run: preserve its outcome, report the exact measurement (bound kind, detail, peak, overshoot,
+   counters reached) and stop — NO pair-cap or block-cap increase, no truncation.
+4. If it succeeds: openCandidate ACCEPT; report candidate-run-completion sha256, run-outcome fields (outcome, exitCode,
+   candidateRunCompletion, candidatePublished, evidenceClass, peakWorkDirBytes, maxWorkDirBytes, overshootBytes,
+   largestBlockPerLevel, coverageReport), published candidate parts (paths, sha256), counts by subjectKind WORK/MENTION,
+   withheld/overflow counts, job counters, and per-level peak work-dir if measurable.
+5. Determinism replay: R=1 with its own fresh RunId, same upstreams, same two override values; openCandidate ACCEPT;
+   compare the published candidate rows (sorted, RunId-independent fields) and counts with the R=2 run; report
+   byte-equality of the normalized row sets and any difference.
+6. Post-checks: inputs, run-01 and run-02 unchanged; tracked code diff and porcelain unchanged; no process left.
+Do not exercise the v2 binding. Report IDs, hashes and counts only (no record content). End with the standard report
+contract, including every RunId, command, exit, completion sha256 and refusal/reject totals.

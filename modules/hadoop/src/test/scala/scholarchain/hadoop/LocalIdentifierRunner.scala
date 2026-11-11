@@ -15,6 +15,9 @@ import scholarchain.domain.{RunId, RunIdAllocator, SourceType}
   * outcomes. `--source-type` (4H) names the SOURCE_NORMALIZE source, `OPENALEX` (the default) or
   * `CROSSREF`; any other value is refused. Since 4K, `--orcid-run-dir`, `--orcid-run-id` and
   * `--orcid-snapshot` give the ORCID_CLAIMS upstream (record 21 R-2), whose source is always ORCID.
+  * `--max-input-bytes` (human order 537, [[InputBoundOverride]]) replaces `maxInputBytes` only,
+  * from 1 to 128 MiB; without it the run keeps the 64 MiB design default and the child command is
+  * unchanged.
   */
 final case class IdentifierRunnerArguments(
     upstreams: Vector[UpstreamRun],
@@ -28,10 +31,16 @@ final case class IdentifierRunnerArguments(
     logDir: Path,
     processLimit: FiniteDuration,
     killGrace: FiniteDuration,
-    sourceType: SourceType = SourceType.OpenAlex
+    sourceType: SourceType = SourceType.OpenAlex,
+    maxInputBytesOverride: Option[Long] = None
 ) {
 
-  def bounds: IdentifierBounds = IdentifierBounds.design.copy(killGrace = killGrace)
+  /** The design bounds with this run's kill grace, and the `maxInputBytes` override when given. */
+  def bounds: IdentifierBounds =
+    InputBoundOverride.identifier(
+      IdentifierBounds.design.copy(killGrace = killGrace),
+      maxInputBytesOverride
+    )
 
   def params: IdentifierRunParams =
     IdentifierRunParams(
@@ -60,7 +69,8 @@ final case class IdentifierRunnerArguments(
   }
 
   /** The arguments that rebuild this value in a child, with the run ID fixed. `--source-type` is
-    * passed only when it is not the default, so an OPENALEX child command is unchanged.
+    * passed only when it is not the default, so an OPENALEX child command is unchanged, and
+    * `--max-input-bytes` only when it was given.
     */
   def childArguments: Vector[String] =
     upstreams.flatMap(upstreamArguments) ++ (
@@ -87,7 +97,7 @@ final case class IdentifierRunnerArguments(
       processLimit.toSeconds.toString,
       "--kill-grace-seconds",
       killGrace.toSeconds.toString
-    )
+    ) ++ InputBoundOverride.childArguments(maxInputBytesOverride)
 }
 
 object IdentifierRunnerArguments {
@@ -178,6 +188,7 @@ object IdentifierRunnerArguments {
             .filter(IdentifierObservations.acceptedSources(UpstreamRole.SourceNormalize))
             .toRight("--source-type must be OPENALEX or CROSSREF")
       }
+      maxInputBytes <- InputBoundOverride.fromArguments(arguments)
     } yield IdentifierRunnerArguments(
       ups,
       snapshot,
@@ -190,7 +201,8 @@ object IdentifierRunnerArguments {
       logDir,
       limitSeconds.seconds,
       graceSeconds.seconds,
-      sourceType
+      sourceType,
+      maxInputBytes
     )
   }
 }
@@ -224,11 +236,20 @@ object LocalIdentifierChild {
     } out.println(s"counter ${report.job} $group $name=$value")
   }
 
+  /** The effective `maxInputBytes` and whether it came from `--max-input-bytes`, after the run's
+    * own lines so their order is unchanged.
+    */
+  def printInputBound(arguments: IdentifierRunnerArguments, out: java.io.PrintStream): Unit = {
+    out.println("max.input.bytes=" + arguments.bounds.maxInputBytes)
+    out.println("max.input.bytes.override=" + arguments.maxInputBytesOverride.isDefined)
+  }
+
   def main(args: Array[String]): Unit =
     IdentifierRunnerArguments.parse(args) match {
       case Right(arguments) =>
         val result = IdentifierPipeline.run(arguments.params)
         print(result, System.out)
+        printInputBound(arguments, System.out)
         System.out.flush()
         System.exit(result.outcome.exitCode)
       case Left(message) =>
@@ -243,7 +264,8 @@ object LocalIdentifierChild {
   * <id> --dblp-snapshot <label> --source-run-dir <dir> --source-run-id <id> --source-snapshot
   * <label> [--source-type OPENALEX|CROSSREF] [--orcid-run-dir <dir> --orcid-run-id <id>
   * --orcid-snapshot <label>] --snapshot <label> --base-commit <sha> --tree-statement <text>
-  * --run-root <under modules/hadoop/target> --log-dir <under modules/hadoop/target>`
+  * --run-root <under modules/hadoop/target> --log-dir <under modules/hadoop/target>
+  * [--max-input-bytes <1 to 134217728>]`
   *
   * It reuses [[LocalRunSupervisor]] unchanged. Exit codes are the child's, or the harness codes 7
   * (process limit) and 8 (termination unconfirmed), as for [[LocalPipelineRunner]].

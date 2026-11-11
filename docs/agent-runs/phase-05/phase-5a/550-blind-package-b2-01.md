@@ -1,0 +1,17 @@
+# Record 550: blind-review package `blind-package-b2-01` built (human orders 521 §4, 537, 543)
+
+Orchestrator run, once, of the reviewed builder (record 545: tool sha256 1a4780621621030a2636dcbb6fb3f07c1ce8af144466aebca49f197961332e8b, three reviews, final APPROVE). Aggregate counts and digests only; per-pair IDs are only in `pool/` (excluded from commits) and in the ZIP. No label, return file or held-out gold content was read; nothing under the gold directory was read or listed (the ZIP was created there by exclusive create).
+
+- Command: `python3 -I -B pool/build_blind_package_b2.py pool/blind-package-b2-01.config.json` → **exit 0**, no stderr. Config sha256 713a9210ce0c17ba21d6bbf6882f1efdbe6d31f44ce56dcd4ff4e62d26f1a491 (expected upstreams stated independently from records 536/542/549: J01 `…0d01` dblp-slice-v2 REAL_RESERIALIZED 249c7a6f…, J02 `…0d02` openalex-slice-v1 REAL_API_SAMPLE d91f0f39…, J03/J04 `…2d03` exact-identifier-v1 REAL_SAMPLE_DERIVED c239ff68…; inputs f0e835bb…, e510bfc4…; base completion 8fed90fe…).
+- Salt `er-blind-package-b2-01`; display profile `doi-per-side-orcid-withheld`; rule as record 535 §4 (recorded verbatim in the manifest and summary).
+- Base run B `run-5ab20000000000000000000000003d0a` (v1): published 2,347 (WORK 140, MENTION 2,207), unique keys 2,347. Scan run `…3d1a` (R=1 replay): 2,347 rows, all with a base key, 0 unresolved, 0 extra keys.
+- Held-out set: run `run-4e000000000000000000000000000d0a` (completion ba8f3767…), 24 keys, 5 work pairs, membership 3f1e11fa…, 15 prior runs (pool summary d9058a71…).
+- Exclusions (base rows): HELD_OUT_DUPLICATE WORK 2 / MENTION 8; HELD_OUT_RECORD_OVERLAP WORK 2 / MENTION 315; total 327. HELD_OUT_COHORT 0; no resolution failures; no in-run duplicates. Accounting closes: 327 + 2,020 = 2,347.
+- **Eligible unique pairs after exclusions: 2,020 (WORK 136, MENTION 1,884).**
+- **Issued: 176 (WORK 44, MENTION 132). Shortfall 0** against the 176 target (gold supply: 24 reviewed + 176 issued, unlabeled).
+- Cohort: issued MENTION cards whose parent WORK pair is also published: 13. New pairs sharing a 4E d01/d02 record (4E records: DBLP 10, OpenAlex 5): issued 3 (DBLP side 3, OpenAlex side 0); eligible 14 (DBLP side 14, OpenAlex side 0).
+- ZIP: `/home/namkhanh/scholarchain-er-gold/packets/blind-package-b2-01.zip`, sha256 **9c632e4dbdba1a53d5e54db19162abb82ec4ed7e99937f91d01d818f2bf6e96c**, 69,762 bytes; four entries `blind-package-b2-01/{INSTRUCTIONS.md, cards.md, manifest.json, return-template.csv}`, fixed mtime; built with Python 3.12.3, zlib 1.3. No predicted label, score, feature, block, match path or suggested answer (body check passed for every card).
+- Membership digest (sorted candidate IDs) 6f5902db8b952bc7a248988a7dc00b1c2c1eff0b6dd0d377e49d411008430c93; key-line digest 0a29a47b7393ea0999deb6ba0262d03666053612e2cec312ff794703497cfd00.
+- Untracked outputs in `pool/`: `blind-package-b2-01.membership.txt` (176 lines, 6f5902db…), `blind-package-b2-01-summary.json` (5b59162f39a7e3bc…, aggregate; no titles, names, affiliations or DOIs), `blind-package-b2-01.config.json`.
+- Known limits (from review): J01/J02 run manifests are not hash-bound by any completion; the OpenAlex provenance sidecar is not checked by the tool (it was rechecked unchanged by hadoop-engineer in record 549).
+- Human defaults still open (record 535): A3 record-level exclusion (it removed 317 pairs), the 44 WORK floor, package role development/calibration with the 24 kept as held-out test data.

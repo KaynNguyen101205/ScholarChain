@@ -1,0 +1,267 @@
+diff --git a/tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/o538/pre/JOBS.md b/modules/hadoop/JOBS.md
+index d44576f..a593a0f 100644
+--- a/tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/o538/pre/JOBS.md
++++ b/modules/hadoop/JOBS.md
+@@ -987,7 +987,7 @@ For OpenAlex and Crossref, `MISSING_KEY` and `MENTIONS_WITHOUT_IDENTIFIER` are n
+ 
+ | Bound | Default | Checked | Outcome |
+ |---|---|---|---|
+-| `maxInputBytes` | 64 MiB | Driver, from the gate listing of consumed files, before any read | REFUSED `INPUT_LIMIT_EXCEEDED` |
++| `maxInputBytes` | 64 MiB; run-specific override from 1 B to 128 MiB (below) | Driver, from the gate listing of consumed files, before any read | REFUSED `INPUT_LIMIT_EXCEEDED` |
+ | `maxInputRecords` | 2,000,000 | Driver pre-scan of the read files | REFUSED `RECORD_LIMIT_EXCEEDED` |
+ | `maxRecordBytes` | 8 MiB | Driver pre-scan, longest line of any consumed file | REFUSED `UPSTREAM_LINE_TOO_LARGE` |
+ | `maxObservationsPerRecord` | 25000 | J03 mapper | Reject `TOO_MANY_OBSERVATIONS` |
+@@ -1028,10 +1028,25 @@ java -cp <that class path> scholarchain.hadoop.LocalIdentifierRunner \
+   --dblp-run-dir <committed DBLP run dir> --dblp-run-id <id> --dblp-snapshot <label> \
+   --source-run-dir <committed source run dir> --source-run-id <id> --source-snapshot <label> \
+   [--source-type OPENALEX|CROSSREF] --snapshot <dblpLabel__sourceLabel> --base-commit <sha> --tree-statement <text> \
+-  --run-root <dir under modules/hadoop/target> --log-dir <dir under modules/hadoop/target>
++  --run-root <dir under modules/hadoop/target> --log-dir <dir under modules/hadoop/target> \
++  [--max-input-bytes <1 to 134217728>]
+ ```
+ 
+-At least one upstream is required; the three arguments of an upstream come together. There is no evidence-class argument. `--source-type` defaults to `OPENALEX`, so a 4D to 4G command is unchanged; any value other than `OPENALEX` or `CROSSREF` is refused. `LocalIdentifierRunner` is on the Test classpath and reuses `LocalRunSupervisor` unchanged; `LocalSourceRunner` gained only the optional `--openalex-policy` (4C-HE-1), and `LocalPipelineRunner` changed only in its usage text in 4F.
++At least one upstream is required; the three arguments of an upstream come together. There is no evidence-class argument. `--source-type` defaults to `OPENALEX`, so a 4D to 4G command is unchanged; any value other than `OPENALEX` or `CROSSREF` is refused. `--max-input-bytes` is the run-specific input bound below. `LocalIdentifierRunner` is on the Test classpath and reuses `LocalRunSupervisor` unchanged; `LocalSourceRunner` gained only the optional `--openalex-policy` (4C-HE-1), and `LocalPipelineRunner` changed only in its usage text in 4F.
++
++### Run-specific `maxInputBytes` override (J03/J04 and J05/J06)
++
++Human order 537 (work order 5A-HE-B2-BOUND) authorizes it after the b2 identifier run was REFUSED `INPUT_LIMIT_EXCEEDED` at 90,265,026 bytes (record 536). `InputBoundOverride` (main source) holds the contract, and `LocalIdentifierRunner` and `LocalCandidateRunner` take the same flag, `--max-input-bytes <n>`.
++
++- **Default unchanged.** Without the flag, `maxInputBytes` stays the 64 MiB design default of `IdentifierBounds.design` and `CandidateBounds.design`, and the child command is byte-for-byte the earlier one: the flag reaches the child only when given.
++- **Scope.** The value replaces `maxInputBytes` and no other bound. Records, line size, observations, groups, keys, blocks, side inputs, overflow, pairs (`maxPairsTotal`, `maxPairsPerTask`), the work directory, deadline and kill grace keep their design values, and no flag reaches them. The runners ignore names they do not know, so `--max-pairs-total` and the like change nothing (`InputBoundOverrideSpec`).
++- **Validation, before any child, run directory or write.** ASCII digits only (no sign, unit, exponent, space, separator or radix prefix), at least 1 and at most 134,217,728 (128 MiB, the value the order authorizes; a run-parameter ceiling for local runs, not an evaluated corpus or cloud value). Zero, a negative value, a value above the ceiling, a malformed value and a repeated flag are refused with the usage line, and the runner exits 2 (REFUSED).
++- **Effective value.** The driver applies exactly this value in its unchanged input check: the sum of the listed sizes of the consumed upstream files is REFUSED `INPUT_LIMIT_EXCEEDED` above it and accepted at or below it.
++- **Provenance.** The effective value is recorded:
++  - in `run-manifest.json`, as `parameters.maxInputBytes` (both manifests already carried every bound; the field is unchanged, so a default run records 67,108,864 and an override records its value);
++  - for an input-limit refusal, in the refusal detail, "the consumed upstream files hold <total> bytes, above maxInputBytes <effective>". For J03/J04 this is in `run-outcome.json` `detail` (`manifestWritten = false`). A J05/J06 refusal writes no run directory (C-G2), so it is in the result and the child's `detail=` line;
++  - in the child output, as `max.input.bytes=<effective>` and `max.input.bytes.override=true|false`, after the run's own lines.
++- **Contracts that cannot carry it.** `identifier-run-outcome-v1` and `candidate-run-outcome-v1` are read with strict field sets. `identifier-run-completion-v1` and `candidate-run-completion-v1` are read strictly too. None gains a field, and no gate changes. Neither manifest is hash-bound in a completion. Two proposals, neither done, would make the bound gate-visible: a `maxInputBytes` field in a new outcome version, or a manifest hash in a new completion version. Either is a versioned contract change with review.
+ 
+ ### Losses and gaps
+ 
+@@ -1271,7 +1286,7 @@ INTEGRITY is typed and FAILED, before anything is published, and takes precedenc
+ | `maxGroupBytes`, `maxSummaryBytes`, `maxBlockBytes` | Run parameter | 64 MiB, 256 KiB, 64 MiB | BOUND_EXCEEDED `MAX_GROUP_BYTES` / `MAX_SUMMARY_BYTES` / `MAX_BLOCK_BYTES`, nothing published |
+ | `maxCandidateLineBytes`, `maxLinkLineBytes` | Run parameter | 8,192, 1,024 | BOUND_EXCEEDED `CANDIDATE_LINE_TOO_LARGE` / `LINK_LINE_TOO_LARGE` (14 A-6, A-12, A-18), never a shortened line |
+ | `maxPairsPerTask` | Run parameter | 5,000 | BOUND_EXCEEDED `MAX_PAIRS_PER_TASK` |
+-| `maxInputBytes`, `maxInputRecords`, `maxRecordBytes` | Run parameter | 64 MiB, 2,000,000, 8 MiB | REFUSED before any write |
++| `maxInputBytes`, `maxInputRecords`, `maxRecordBytes` | Run parameter | 64 MiB, 2,000,000, 8 MiB. `maxInputBytes` alone has a run-specific override from 1 B to 128 MiB (`--max-input-bytes`, identifier section) | REFUSED before any write |
+ | `maxWorkDirBytes` | Run parameter | 256 MiB | BOUND_EXCEEDED (polled watchdog, a sample after each job, final sample plus outcome bytes, last sample) |
+ | `deadline`, `killGrace`, watchdog | Run parameter | 180 s per job, 10 s, 250 ms | TIMED_OUT or TIMED_OUT_KILL_UNCONFIRMED |
+ | Harness process limit | `LocalCandidateRunner` | 1,500 s | Harness exit 7 or 8. 7 × 180 s = 1,260 s exceeds the 600 s of the other harnesses |
+@@ -1336,10 +1351,11 @@ java -cp <that class path> scholarchain.hadoop.LocalCandidateRunner \
+   --source-run-dir <committed source run dir> --source-run-id <id> --source-snapshot <label> \
+   --identifier-run-dir <committed identifier run dir> --identifier-run-id <id> --identifier-snapshot <label> \
+   --snapshot <label> --config <Hadoop configuration file> --base-commit <sha> --tree-statement <text> \
+-  --run-root <dir under modules/hadoop/target> --log-dir <dir under modules/hadoop/target>
++  --run-root <dir under modules/hadoop/target> --log-dir <dir under modules/hadoop/target> \
++  [--max-input-bytes <1 to 134217728>]
+ ```
+ 
+-All three upstreams, `--snapshot`, `--config`, `--base-commit` and `--tree-statement` are required and have no default. `--process-limit-seconds` defaults to 1,500. There is no evidence-class argument and no blocking-value argument: the blocking values come only from the configuration file. The child injects only `SCHOLARCHAIN_*` variables into the one configuration load and prints none of them. `LocalCandidateRunner` is on the Test classpath and reuses `LocalRunSupervisor` unchanged; the other runners are unchanged.
++All three upstreams, `--snapshot`, `--config`, `--base-commit` and `--tree-statement` are required and have no default. `--process-limit-seconds` defaults to 1,500. `--max-input-bytes` is optional. It is the run-specific `maxInputBytes` override described in the identifier section, with the same validation and provenance, and it changes no other bound: `maxPairsTotal`, `maxPairsPerTask`, the block bounds and `maxWorkDirBytes` stay at their design values. There is no evidence-class argument and no blocking-value argument: the blocking values come only from the configuration file. The child injects only `SCHOLARCHAIN_*` variables into the one configuration load and prints none of them. `LocalCandidateRunner` is on the Test classpath and reuses `LocalRunSupervisor` unchanged; the other runners are unchanged.
+ 
+ ### Losses and gaps
+ 
+diff --git a/tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/o538/pre/LocalIdentifierRunner.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/LocalIdentifierRunner.scala
+index 15be8f9..3e0c3f1 100644
+--- a/tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/o538/pre/LocalIdentifierRunner.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/LocalIdentifierRunner.scala
+@@ -15,6 +15,9 @@ import scholarchain.domain.{RunId, RunIdAllocator, SourceType}
+   * outcomes. `--source-type` (4H) names the SOURCE_NORMALIZE source, `OPENALEX` (the default) or
+   * `CROSSREF`; any other value is refused. Since 4K, `--orcid-run-dir`, `--orcid-run-id` and
+   * `--orcid-snapshot` give the ORCID_CLAIMS upstream (record 21 R-2), whose source is always ORCID.
++  * `--max-input-bytes` (human order 537, [[InputBoundOverride]]) replaces `maxInputBytes` only,
++  * from 1 to 128 MiB; without it the run keeps the 64 MiB design default and the child command is
++  * unchanged.
+   */
+ final case class IdentifierRunnerArguments(
+     upstreams: Vector[UpstreamRun],
+@@ -28,10 +31,16 @@ final case class IdentifierRunnerArguments(
+     logDir: Path,
+     processLimit: FiniteDuration,
+     killGrace: FiniteDuration,
+-    sourceType: SourceType = SourceType.OpenAlex
++    sourceType: SourceType = SourceType.OpenAlex,
++    maxInputBytesOverride: Option[Long] = None
+ ) {
+ 
+-  def bounds: IdentifierBounds = IdentifierBounds.design.copy(killGrace = killGrace)
++  /** The design bounds with this run's kill grace, and the `maxInputBytes` override when given. */
++  def bounds: IdentifierBounds =
++    InputBoundOverride.identifier(
++      IdentifierBounds.design.copy(killGrace = killGrace),
++      maxInputBytesOverride
++    )
+ 
+   def params: IdentifierRunParams =
+     IdentifierRunParams(
+@@ -60,7 +69,8 @@ final case class IdentifierRunnerArguments(
+   }
+ 
+   /** The arguments that rebuild this value in a child, with the run ID fixed. `--source-type` is
+-    * passed only when it is not the default, so an OPENALEX child command is unchanged.
++    * passed only when it is not the default, so an OPENALEX child command is unchanged, and
++    * `--max-input-bytes` only when it was given.
+     */
+   def childArguments: Vector[String] =
+     upstreams.flatMap(upstreamArguments) ++ (
+@@ -87,7 +97,7 @@ final case class IdentifierRunnerArguments(
+       processLimit.toSeconds.toString,
+       "--kill-grace-seconds",
+       killGrace.toSeconds.toString
+-    )
++    ) ++ InputBoundOverride.childArguments(maxInputBytesOverride)
+ }
+ 
+ object IdentifierRunnerArguments {
+@@ -178,6 +188,7 @@ object IdentifierRunnerArguments {
+             .filter(IdentifierObservations.acceptedSources(UpstreamRole.SourceNormalize))
+             .toRight("--source-type must be OPENALEX or CROSSREF")
+       }
++      maxInputBytes <- InputBoundOverride.fromArguments(arguments)
+     } yield IdentifierRunnerArguments(
+       ups,
+       snapshot,
+@@ -190,7 +201,8 @@ object IdentifierRunnerArguments {
+       logDir,
+       limitSeconds.seconds,
+       graceSeconds.seconds,
+-      sourceType
++      sourceType,
++      maxInputBytes
+     )
+   }
+ }
+@@ -224,11 +236,20 @@ object LocalIdentifierChild {
+     } out.println(s"counter ${report.job} $group $name=$value")
+   }
+ 
++  /** The effective `maxInputBytes` and whether it came from `--max-input-bytes`, after the run's
++    * own lines so their order is unchanged.
++    */
++  def printInputBound(arguments: IdentifierRunnerArguments, out: java.io.PrintStream): Unit = {
++    out.println("max.input.bytes=" + arguments.bounds.maxInputBytes)
++    out.println("max.input.bytes.override=" + arguments.maxInputBytesOverride.isDefined)
++  }
++
+   def main(args: Array[String]): Unit =
+     IdentifierRunnerArguments.parse(args) match {
+       case Right(arguments) =>
+         val result = IdentifierPipeline.run(arguments.params)
+         print(result, System.out)
++        printInputBound(arguments, System.out)
+         System.out.flush()
+         System.exit(result.outcome.exitCode)
+       case Left(message) =>
+@@ -243,7 +264,8 @@ object LocalIdentifierChild {
+   * <id> --dblp-snapshot <label> --source-run-dir <dir> --source-run-id <id> --source-snapshot
+   * <label> [--source-type OPENALEX|CROSSREF] [--orcid-run-dir <dir> --orcid-run-id <id>
+   * --orcid-snapshot <label>] --snapshot <label> --base-commit <sha> --tree-statement <text>
+-  * --run-root <under modules/hadoop/target> --log-dir <under modules/hadoop/target>`
++  * --run-root <under modules/hadoop/target> --log-dir <under modules/hadoop/target>
++  * [--max-input-bytes <1 to 134217728>]`
+   *
+   * It reuses [[LocalRunSupervisor]] unchanged. Exit codes are the child's, or the harness codes 7
+   * (process limit) and 8 (termination unconfirmed), as for [[LocalPipelineRunner]].
+diff --git a/tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/o538/pre/LocalCandidateRunner.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/LocalCandidateRunner.scala
+index 8b08b0c..951099b 100644
+--- a/tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/o538/pre/LocalCandidateRunner.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/LocalCandidateRunner.scala
+@@ -16,6 +16,9 @@ import scholarchain.domain.{RunId, RunIdAllocator}
+   * arguments either: they come only from the configuration file (D4). `--blocking-policy` names the
+   * run's blocking label (work order 5A-HE-1, H1) and defaults to `blocking-key-v1`, so every
+   * committed reproduction command keeps its meaning; the driver refuses any unsupported label.
++  * `--max-input-bytes` (human order 537, [[InputBoundOverride]]) replaces `maxInputBytes` only,
++  * from 1 to 128 MiB; without it the run keeps the 64 MiB design default and the child command is
++  * unchanged. No other bound (pairs, blocks, work directory, deadline) is an argument.
+   */
+ final case class CandidateRunnerArguments(
+     upstreams: Vector[CandidateUpstreamRun],
+@@ -30,10 +33,16 @@ final case class CandidateRunnerArguments(
+     logDir: Path,
+     processLimit: FiniteDuration,
+     killGrace: FiniteDuration,
+-    blockingPolicyVersion: String = scholarchain.blocking.BlockingPolicy.Version
++    blockingPolicyVersion: String = scholarchain.blocking.BlockingPolicy.Version,
++    maxInputBytesOverride: Option[Long] = None
+ ) {
+ 
+-  def bounds: CandidateBounds = CandidateBounds.design.copy(killGrace = killGrace)
++  /** The design bounds with this run's kill grace, and the `maxInputBytes` override when given. */
++  def bounds: CandidateBounds =
++    InputBoundOverride.candidate(
++      CandidateBounds.design.copy(killGrace = killGrace),
++      maxInputBytesOverride
++    )
+ 
+   /** The run's parameters, with the environment the harness injects: only `SCHOLARCHAIN_*`
+     * variables, which the loader validates. The driver itself reads no environment.
+@@ -66,7 +75,9 @@ final case class CandidateRunnerArguments(
+     )
+   }
+ 
+-  /** The arguments that rebuild this value in a child, with the run ID fixed. */
++  /** The arguments that rebuild this value in a child, with the run ID fixed. `--max-input-bytes`
++    * is passed only when it was given.
++    */
+   def childArguments: Vector[String] =
+     upstreams.flatMap(upstreamArguments) ++ Vector(
+       "--snapshot",
+@@ -93,7 +104,7 @@ final case class CandidateRunnerArguments(
+       killGrace.toSeconds.toString,
+       "--blocking-policy",
+       blockingPolicyVersion
+-    )
++    ) ++ InputBoundOverride.childArguments(maxInputBytesOverride)
+ }
+ 
+ object CandidateRunnerArguments {
+@@ -179,6 +190,7 @@ object CandidateRunnerArguments {
+         "--blocking-policy must be one of " +
+           scholarchain.blocking.BlockingPolicy.supported.mkString(", ")
+       )
++      maxInputBytes <- InputBoundOverride.fromArguments(arguments)
+     } yield CandidateRunnerArguments(
+       Vector(dblp, identifier, source),
+       snapshot,
+@@ -192,7 +204,8 @@ object CandidateRunnerArguments {
+       logDir,
+       limitSeconds.seconds,
+       graceSeconds.seconds,
+-      blocking
++      blocking,
++      maxInputBytes
+     )
+   }
+ }
+@@ -239,11 +252,20 @@ object LocalCandidateChild {
+     } out.println(s"counter ${report.job} $group $name=$value")
+   }
+ 
++  /** The effective `maxInputBytes` and whether it came from `--max-input-bytes`, after the run's
++    * own lines so their order is unchanged.
++    */
++  def printInputBound(arguments: CandidateRunnerArguments, out: java.io.PrintStream): Unit = {
++    out.println("max.input.bytes=" + arguments.bounds.maxInputBytes)
++    out.println("max.input.bytes.override=" + arguments.maxInputBytesOverride.isDefined)
++  }
++
+   def main(args: Array[String]): Unit =
+     CandidateRunnerArguments.parse(args) match {
+       case Right(arguments) =>
+         val result = CandidatePipeline.run(arguments.params(sys.env))
+         print(result, System.out)
++        printInputBound(arguments, System.out)
+         System.out.flush()
+         System.exit(result.outcome.exitCode)
+       case Left(message) =>
+@@ -258,7 +280,8 @@ object LocalCandidateChild {
+   * <id> --dblp-snapshot <label> --source-run-dir <dir> --source-run-id <id> --source-snapshot
+   * <label> --identifier-run-dir <dir> --identifier-run-id <id> --identifier-snapshot <label>
+   * --snapshot <label> --config <file> --base-commit <sha> --tree-statement <text> --run-root <under
+-  * modules/hadoop/target> --log-dir <under modules/hadoop/target>`
++  * modules/hadoop/target> --log-dir <under modules/hadoop/target> [--max-input-bytes <1 to
++  * 134217728>]`
+   *
+   * It reuses [[LocalRunSupervisor]] unchanged. Exit codes are the child's, or the harness codes 7
+   * (process limit) and 8 (termination unconfirmed).

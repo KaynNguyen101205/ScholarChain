@@ -1,0 +1,27 @@
+WORK ORDER 5A-HE-B2-PIPE: local J01 and OpenAlex J02–J06 chain on the b2 records (human order 521 §3)
+
+Owner: hadoop-engineer. Territory modules/hadoop/** (code only if a demonstrated defect blocks the run — report first).
+Local runs only; NO AWS, no network, no OpenAlex request. `sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64` (only
+sbt user while this runs; no timeout shorter than 3000 s on any sbt command). No search from `/` or `/home`; nothing
+under the held-out gold directory; never put TestPki certificate/key names in Bash text; do not write outside the
+repository; if a tool call is denied, stop and report.
+
+Inputs:
+- DBLP: the already authorized private 100-record REAL_RESERIALIZED DBLP export (the one used for the committed 4E
+  demo and its runs; cite its path and sha256 as recorded in the tracked evidence) — J01 with the accepted DBLP policy.
+- OpenAlex: `/home/namkhanh/ScholarChain/datasets/cache/openalex/openalex-venue-year-2026-11-11-b2/openalex-venue-year-2026-11-11-b2.minimized.jsonl`
+  read in place — check first: sha256 e510bfc4a7a7c2c6205004a31eb308de1f7f0821251ebd78d4a7ae61e1deaf0d, 32,761,464
+  bytes, 5,382 lines; `--source OPENALEX`, snapshot `openalex-venue-year-2026-11-11`, evidence class as
+  dataset-engineer proposed (REAL_API_SAMPLE) — confirm J02 accepts that class for these records or report why not;
+  `--openalex-policy openalex-slice-v1` (explicit OpenAlex v1 for the v1 candidate chain). Provenance sidecar
+  cfa0cdb7… aligned line for line (record 530).
+Run, under the compatible accepted policies and current bounds: J01; J02 (OpenAlex); then the J03–J06 chain to a
+committed v1 candidate run (blocking-key-v1 / candidate-features-v1). If you also exercise the reviewed v2 binding
+(blocking-key-v2 / candidate-features-v2), keep it separate and say so. Write FRESH run directories in a git-ignored
+location inside your territory (state the path; never under docs/ — run outputs hold record content); preserve every
+existing run and evidence directory. If a gate or bound refuses, STOP and report the exact reason and measured counts
+before proposing any change (J02's maxInputBytes headroom is about 2.4%).
+Report: every run's RunId, snapshot, command, exit, completion sha256, outcome, job counters and refusal/reject totals;
+the candidate run's published candidate parts (paths, sha256, counts by subjectKind WORK/MENTION); verification that
+each run's gate accepts it. No record content in your report (IDs, hashes, counts only). End with the standard report
+contract.

@@ -1,0 +1,48 @@
+WORK ORDER 5A-HE-B2-RUN02: b2 J03–J06 with the reviewed run-specific maxInputBytes override (human order 537)
+
+Owner: hadoop-engineer. Territory modules/hadoop/** (run scripts and outputs only under the git-ignored
+modules/hadoop/target/5a/; NO source, test or JOBS.md change in this order — if a defect blocks the run, stop and
+report). Local runs only: NO AWS, no network, no acquisition, no OpenAlex request. Build: hadoop on `core` (Scala 3).
+`sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64` through the offline wrapper (only sbt user; no timeout shorter than
+3000 s). No search from `/` or `/home`; nothing under the held-out gold directory; never put TestPki certificate/key
+names in Bash text; do not write outside the repository; delete no input and no existing run; if a tool call is
+denied, stop and report.
+
+Inputs: record 536 (run-01), record 539 (override, files 6de77823…, 761742cf…, 9b266e36…, be33373c…, 56ddfd96…;
+code diff `git diff HEAD -- modules/core modules/hadoop build.sbt project` must hash 0e5ccd8c1345978e… before and
+after), review record 540 (APPROVE).
+
+Steps (fresh run root `modules/hadoop/target/5a/b2-pipe/run-02/`; preserve run-01 entirely, including the refused
+J03 `run-5ab2…0d03`):
+1. Recheck run-01 J01 `run-5ab20000000000000000000000000d01` and J02 `run-5ab20000000000000000000000000d02` IN PLACE
+   (no copy, no rerun): run-completion 249c7a6f44eaa9ec8bd53a25fb3676653d94b0b21ebe80b2de82cb397d748289 and
+   source-run-completion d91f0f39f027ce7266079c5c43b206f297165106820c82baaa3ac557e6d63d01 unchanged; every listed job
+   file's sha256 and size; public gates (PublicationGate.openDblpExtract on J01, openSource and openSourceEvidence on
+   J02) ACCEPT; the refused J03 outcome still f2a5b117…. Input hashes f0e835bb… and e510bfc4… unchanged. Any
+   mismatch: stop.
+2. New J03/J04 with a fresh RunId (state it; never reuse …0d03), same snapshot and config as run-01, and
+   `--max-input-bytes 134217728`. Assert the child stdout shows `max.input.bytes=134217728` and
+   `max.input.bytes.override=true`, and that run-manifest `parameters.maxInputBytes` = 134217728. Report outcome,
+   counters, rejectedRecords, peak work-dir, consumed total and every other bound's measured use. Gate (openIdentifier
+   or the documented public identifier gate) must ACCEPT.
+3. BEFORE J05/J06: list the exact files the candidate driver's maxInputBytes check covers for this run (cite the code
+   line that defines the set), with per-file bytes and the total. Candidate maxInputBytes for the run: the default
+   67,108,864 if the total fits it; otherwise `--max-input-bytes N` with the smallest of {total rounded up to the next
+   MiB, 134,217,728} that admits it — never above 134,217,728. If the total exceeds 134,217,728: stop and report the
+   measured total and the smallest justified next step. Every other candidate bound stays at its default (pairs
+   5,000 total / per task, block, time, work-dir) — NO pair-cap increase.
+4. v1 candidate run, fresh RunId, blocking-key-v1 / candidate-features-v1, OpenAlex upstream explicit
+   openalex-slice-v1, config demo-a.conf (53135da6…), R=2, through J06 publish. Same stdout/manifest assertions as step
+   2 when the override is used. If any bound refuses (pairs, blocks, time, work-dir) or rows are staged/withheld,
+   stop and report exact counts and the smallest justified next step; no silent truncation.
+5. Gates: candidate public gate (openCandidate or the documented one) ACCEPT on the published run; report
+   candidate-run-completion sha256, run-outcome fields (outcome, exitCode, candidateRunCompletion,
+   candidatePublished, evidenceClass), coverage report, published candidate parts (paths, sha256, counts by
+   subjectKind WORK/MENTION), staged/withheld/overflow counts.
+6. Determinism check (the planned one): an R=1 replay with its own fresh RunId over the same upstreams and the same
+   effective maxInputBytes; compare the published candidate rows (sorted, RunId-independent fields) and counts with the
+   R=2 run; report byte-equality of the normalized row sets and any difference.
+7. Post-checks: inputs and run-01 unchanged; tree state and code-diff hash unchanged; no process left running.
+Do not pass `--kill-grace-seconds` or any other bound flag; review 540 F1/F2 are deferred, not part of this order.
+Do not exercise the v2 binding in this order. Report IDs, hashes and counts only (no record content). End with the
+standard report contract, including every RunId, command, exit, completion sha256 and refusal/reject totals.

@@ -1,0 +1,33 @@
+WORK ORDER 5A-HE-B2-WORKDIR: run-specific candidate maxWorkDirBytes override, record 540 F1/F2 fixes (human order 543) — code and tests only, no b2 run yet
+
+Owner: hadoop-engineer. Territory modules/hadoop/** (code, tests, JOBS.md). Build: hadoop on `core` (Scala 3).
+`sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64` through the offline wrapper (only sbt user; no timeout shorter than
+3000 s). No network, no AWS; no search from `/` or `/home`; nothing under the held-out gold directory; do not write
+outside the repository; touch no run directory under modules/hadoop/target/5a/; if a tool call is denied, stop and report.
+
+Inputs: human order 543 (record 543), records 539 (input-bound override), 540 (review APPROVE with F1/F2), 542 (candidate
+run `…2d0a` BOUND_EXCEEDED on maxWorkDirBytes). Current tree: code diff `git diff HEAD -- modules/core modules/hadoop
+build.sbt project` = 0e5ccd8c1345978e…; report it before and after.
+
+1. Candidate runner (`LocalCandidateRunner`, J05/J06) gains `--max-work-dir-bytes <n>` following the existing
+   `InputBoundOverride` pattern: ASCII digits only, 1 ≤ n ≤ 1,073,741,824 (1 GiB, the ceiling human order 543
+   authorizes); refuse zero, negative, above ceiling, malformed and a repeated flag with usage and exit 2 BEFORE
+   supervision, nothing written. The 256 MiB default (268,435,456) is unchanged without the flag. The same effective
+   value reaches the child and the driver; it is recorded in run-manifest `parameters.maxWorkDirBytes` and printed in
+   child stdout (`max.work.dir.bytes=<n>`, `max.work.dir.bytes.override=true|false`, after existing lines). Work-dir
+   monitoring, the watchdog, kill and bounded-stop behavior are unchanged and apply at the effective value. Only
+   maxWorkDirBytes (and the existing maxInputBytes override) can change; pairs, blocks, deadline and kill grace keep
+   their reviewed values. The identifier runner does NOT gain this flag (not authorized).
+   State how both overrides combine (both flags given: both applied, each validated independently).
+2. Record 540 F1: correct JOBS.md:1042 (kill grace is settable by the pre-existing `--kill-grace-seconds`), and
+   document the new override, its ceiling, provenance and the combined case.
+3. Record 540 F2: replace the vacuous "nothing written" assertions (InputBoundOverrideSpec.scala:199 / :339) with
+   tests through the actual runner entry point (the runner's main/run path, as the b2 lane invokes it): an invalid or
+   repeated `--max-input-bytes` and `--max-work-dir-bytes` each yield the refusal exit code 2 and no run directory or
+   any file under the configured run root is created (assert on a root that the success path would populate).
+4. Meaningful tests for the work-dir override: default unchanged; accepted/refused values; on a real SYNTHETIC candidate
+   run, a work-dir bound below the measured peak yields BOUND_EXCEEDED with the effective value in the detail, and a
+   bound at/above it succeeds with the manifest recording the effective value; the child round trip; combined flags.
+5. Gate: `sbt check` exit 0 with all markTestRun counts; changed files with sha256; this order's own diff stored in the
+   scratchpad with its sha256. No b2 run. A code-reviewer review follows before any run. End with the standard report
+   contract.

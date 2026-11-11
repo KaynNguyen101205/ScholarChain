@@ -1,0 +1,1031 @@
+diff --git a/tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/o544/pre/JOBS.md b/modules/hadoop/JOBS.md
+index a593a0f..5470df8 100644
+--- a/tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/o544/pre/JOBS.md
++++ b/modules/hadoop/JOBS.md
+@@ -1039,8 +1039,8 @@ At least one upstream is required; the three arguments of an upstream come toget
+ Human order 537 (work order 5A-HE-B2-BOUND) authorizes it after the b2 identifier run was REFUSED `INPUT_LIMIT_EXCEEDED` at 90,265,026 bytes (record 536). `InputBoundOverride` (main source) holds the contract, and `LocalIdentifierRunner` and `LocalCandidateRunner` take the same flag, `--max-input-bytes <n>`.
+ 
+ - **Default unchanged.** Without the flag, `maxInputBytes` stays the 64 MiB design default of `IdentifierBounds.design` and `CandidateBounds.design`, and the child command is byte-for-byte the earlier one: the flag reaches the child only when given.
+-- **Scope.** The value replaces `maxInputBytes` and no other bound. Records, line size, observations, groups, keys, blocks, side inputs, overflow, pairs (`maxPairsTotal`, `maxPairsPerTask`), the work directory, deadline and kill grace keep their design values, and no flag reaches them. The runners ignore names they do not know, so `--max-pairs-total` and the like change nothing (`InputBoundOverrideSpec`).
+-- **Validation, before any child, run directory or write.** ASCII digits only (no sign, unit, exponent, space, separator or radix prefix), at least 1 and at most 134,217,728 (128 MiB, the value the order authorizes; a run-parameter ceiling for local runs, not an evaluated corpus or cloud value). Zero, a negative value, a value above the ceiling, a malformed value and a repeated flag are refused with the usage line, and the runner exits 2 (REFUSED).
++- **Scope.** The value replaces `maxInputBytes` and no other bound. Records, line size, observations, groups, keys, blocks, side inputs, overflow, pairs (`maxPairsTotal`, `maxPairsPerTask`) and the deadline keep their design values, and no flag reaches them. Kill grace is the one exception that predates this override: the pre-existing `--kill-grace-seconds` of both runners sets it (default 10 s, `LocalIdentifierRunner.scala` and `LocalCandidateRunner.scala` `parse`), as it did before order 538 (record 540 F1). The work directory keeps its design value for the identifier run; the candidate run alone has its own `--max-work-dir-bytes` override (human order 543, candidate section). The runners ignore names they do not know, so `--max-pairs-total` and the like change nothing (`InputBoundOverrideSpec`, `WorkDirBoundOverrideSpec`), and `--max-work-dir-bytes` given to the identifier runner changes nothing (`BoundOverrideEntryPointSpec`).
++- **Validation, before any child, run directory or write.** ASCII digits only (no sign, unit, exponent, space, separator or radix prefix), at least 1 and at most 134,217,728 (128 MiB, the value the order authorizes; a run-parameter ceiling for local runs, not an evaluated corpus or cloud value). Zero, a negative value, a value above the ceiling, a malformed value and a repeated flag are refused with the usage line on stderr, and the runner exits 2 (REFUSED) before supervision: no child, run root, run directory or log directory is created. `BoundOverrideEntryPointSpec` proves this through the runners' real entry points, each started as its own JVM by main class as the b2 lane starts it, on a run root and log directory that a success through the same entry point populates (record 540 F2).
+ - **Effective value.** The driver applies exactly this value in its unchanged input check: the sum of the listed sizes of the consumed upstream files is REFUSED `INPUT_LIMIT_EXCEEDED` above it and accepted at or below it.
+ - **Provenance.** The effective value is recorded:
+   - in `run-manifest.json`, as `parameters.maxInputBytes` (both manifests already carried every bound; the field is unchanged, so a default run records 67,108,864 and an override records its value);
+@@ -1287,7 +1287,7 @@ INTEGRITY is typed and FAILED, before anything is published, and takes precedenc
+ | `maxCandidateLineBytes`, `maxLinkLineBytes` | Run parameter | 8,192, 1,024 | BOUND_EXCEEDED `CANDIDATE_LINE_TOO_LARGE` / `LINK_LINE_TOO_LARGE` (14 A-6, A-12, A-18), never a shortened line |
+ | `maxPairsPerTask` | Run parameter | 5,000 | BOUND_EXCEEDED `MAX_PAIRS_PER_TASK` |
+ | `maxInputBytes`, `maxInputRecords`, `maxRecordBytes` | Run parameter | 64 MiB, 2,000,000, 8 MiB. `maxInputBytes` alone has a run-specific override from 1 B to 128 MiB (`--max-input-bytes`, identifier section) | REFUSED before any write |
+-| `maxWorkDirBytes` | Run parameter | 256 MiB | BOUND_EXCEEDED (polled watchdog, a sample after each job, final sample plus outcome bytes, last sample) |
++| `maxWorkDirBytes` | Run parameter | 256 MiB; run-specific override from 1 B to 1 GiB (`--max-work-dir-bytes`, below) | BOUND_EXCEEDED (polled watchdog, a sample after each job, the J06 projection `WORK_DIR_PROJECTION`, final sample plus outcome bytes, last sample) |
+ | `deadline`, `killGrace`, watchdog | Run parameter | 180 s per job, 10 s, 250 ms | TIMED_OUT or TIMED_OUT_KILL_UNCONFIRMED |
+ | Harness process limit | `LocalCandidateRunner` | 1,500 s | Harness exit 7 or 8. 7 × 180 s = 1,260 s exceeds the 600 s of the other harnesses |
+ 
+@@ -1352,10 +1352,28 @@ java -cp <that class path> scholarchain.hadoop.LocalCandidateRunner \
+   --identifier-run-dir <committed identifier run dir> --identifier-run-id <id> --identifier-snapshot <label> \
+   --snapshot <label> --config <Hadoop configuration file> --base-commit <sha> --tree-statement <text> \
+   --run-root <dir under modules/hadoop/target> --log-dir <dir under modules/hadoop/target> \
+-  [--max-input-bytes <1 to 134217728>]
++  [--max-input-bytes <1 to 134217728>] [--max-work-dir-bytes <1 to 1073741824>]
+ ```
+ 
+-All three upstreams, `--snapshot`, `--config`, `--base-commit` and `--tree-statement` are required and have no default. `--process-limit-seconds` defaults to 1,500. `--max-input-bytes` is optional. It is the run-specific `maxInputBytes` override described in the identifier section, with the same validation and provenance, and it changes no other bound: `maxPairsTotal`, `maxPairsPerTask`, the block bounds and `maxWorkDirBytes` stay at their design values. There is no evidence-class argument and no blocking-value argument: the blocking values come only from the configuration file. The child injects only `SCHOLARCHAIN_*` variables into the one configuration load and prints none of them. `LocalCandidateRunner` is on the Test classpath and reuses `LocalRunSupervisor` unchanged; the other runners are unchanged.
++All three upstreams, `--snapshot`, `--config`, `--base-commit` and `--tree-statement` are required and have no default. `--process-limit-seconds` defaults to 1,500. `--max-input-bytes` is optional. It is the run-specific `maxInputBytes` override described in the identifier section, with the same validation and provenance, and it changes no other bound. `--max-work-dir-bytes` is optional too: the run-specific `maxWorkDirBytes` override below. `--kill-grace-seconds` sets the kill grace, as before. `maxPairsTotal`, `maxPairsPerTask`, the block bounds and the deadline stay at their design values, and no flag reaches them. There is no evidence-class argument and no blocking-value argument: the blocking values come only from the configuration file. The child injects only `SCHOLARCHAIN_*` variables into the one configuration load and prints none of them. `LocalCandidateRunner` is on the Test classpath and reuses `LocalRunSupervisor` unchanged; the other runners are unchanged.
++
++### Run-specific `maxWorkDirBytes` override (J05/J06 only)
++
++Human order 543 (work order 5A-HE-B2-WORKDIR) authorizes it after the b2 candidate run `run-5ab20000000000000000000000002d0a` stopped BOUND_EXCEEDED in `BlockKeyL0Job` at a peak of 277,186,384 bytes, above the 268,435,456 default (record 542). `WorkDirBoundOverride` (main source) holds the contract, and only `LocalCandidateRunner` takes the flag, `--max-work-dir-bytes <n>`. `LocalIdentifierRunner` does not (not authorized): it ignores the name like any unknown name, and its work directory stays at 256 MiB.
++
++- **Default unchanged.** Without the flag, `maxWorkDirBytes` stays the 256 MiB (268,435,456 bytes) design default of `CandidateBounds.design`, and the child command is byte-for-byte the earlier one: the flag reaches the child only when given.
++- **Scope.** The value replaces `maxWorkDirBytes` and no other bound. `maxPairsTotal`, `maxPairsPerTask`, the block bounds, every other limit in the table above and the deadline keep their design values; `maxInputBytes` changes only through its own flag and kill grace only through `--kill-grace-seconds`.
++- **Validation, before any child, run directory or write.** As for `--max-input-bytes`: ASCII digits only, at least 1 and at most 1,073,741,824 (1 GiB, the ceiling human order 543 authorizes; a run-parameter ceiling for local runs, not an evaluated corpus or cloud value). Zero, a negative value, a value above the ceiling, a malformed value and a repeated flag are refused with the usage line on stderr, and the runner exits 2 (REFUSED) before supervision, with no child, run root, run directory or log directory created (`BoundOverrideEntryPointSpec`).
++- **Effective value.** The driver is unchanged: every work-directory check reads `bounds.maxWorkDirBytes`, so the polled watchdog (250 ms), the sample after each job, the J06 projection, the final sample plus the outcome bytes and the last sample all apply exactly this value, and the kill and bounded-stop behavior on a breach is the one described above. The harness process limit (1,500 s) is unchanged.
++- **Both flags.** `--max-input-bytes` and `--max-work-dir-bytes` are validated independently; when both are given both apply, each to its own bound, in either order. A valid value of one does not rescue an invalid or repeated other: the run is refused and exits 2. Neither ceiling applies to the other flag.
++- **Provenance.** The effective value is recorded:
++  - in `run-manifest.json`, as `parameters.maxWorkDirBytes` (the field the manifest already carried, so a default run records 268,435,456 and an override records its value);
++  - in `run-outcome.json`, as `maxWorkDirBytes`, with `peakWorkDirBytes` and `overshootBytes` measured against it (fields `candidate-run-outcome-v1` already carries);
++  - for a watchdog breach, in the detail, "<job>: the work directory passed maxWorkDirBytes <effective>" (the J06 projection detail names the remaining bytes instead, under boundKind `WORK_DIR_PROJECTION`);
++  - in the child output, as `max.work.dir.bytes=<effective>` and `max.work.dir.bytes.override=true|false`, after the `max.input.bytes` lines and before the supervisor lines. A manifest showing 268,435,456 cannot tell an explicit default from no flag; only the `override=` line can.
++- **Contracts.** No contract changes. `candidate-run-completion-v1` does not record the bound or the manifest hash, so no gate sees the value; the run outcome records it in its existing field.
++- **Tests.** `WorkDirBoundOverrideSpec`: the default, accepted and refused values, scope, the combined case, the child round trip and lines, and real SYNTHETIC runs: a bound of a tenth of the measured peak stops the run BOUND_EXCEEDED with the effective value in the detail, manifest and outcome, and a bound above the peak (the peak plus half again, because the polled peak includes Hadoop's transient files and varies from run to run) and the 1 GiB ceiling succeed with the value recorded. `BoundOverrideEntryPointSpec` repeats the refusal, combined and below-peak cases through `LocalCandidateRunner` started as its own JVM.
++- **Not measured.** The b2 work-directory peak beyond `BlockKeyL0Job` (L1, L2, J06a/J06b) is unknown (record 542), so 1 GiB is an authorized ceiling, not a measured sufficient value. The pair and block bounds may refuse the run next.
+ 
+ ### Losses and gaps
+ 
+diff --git a/tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/o544/pre/LocalCandidateRunner.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/LocalCandidateRunner.scala
+index 951099b..c883d18 100644
+--- a/tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/o544/pre/LocalCandidateRunner.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/LocalCandidateRunner.scala
+@@ -18,7 +18,11 @@ import scholarchain.domain.{RunId, RunIdAllocator}
+   * committed reproduction command keeps its meaning; the driver refuses any unsupported label.
+   * `--max-input-bytes` (human order 537, [[InputBoundOverride]]) replaces `maxInputBytes` only,
+   * from 1 to 128 MiB; without it the run keeps the 64 MiB design default and the child command is
+-  * unchanged. No other bound (pairs, blocks, work directory, deadline) is an argument.
++  * unchanged. `--max-work-dir-bytes` (human order 543, [[WorkDirBoundOverride]]) replaces
++  * `maxWorkDirBytes` only, from 1 to 1 GiB; without it the run keeps the 256 MiB design default and
++  * the child command is unchanged. The two flags are validated independently, and when both are
++  * given both apply, each to its own bound. `--kill-grace-seconds` sets the kill grace, as before;
++  * no other bound (pairs, blocks, deadline) is an argument.
+   */
+ final case class CandidateRunnerArguments(
+     upstreams: Vector[CandidateUpstreamRun],
+@@ -34,14 +38,20 @@ final case class CandidateRunnerArguments(
+     processLimit: FiniteDuration,
+     killGrace: FiniteDuration,
+     blockingPolicyVersion: String = scholarchain.blocking.BlockingPolicy.Version,
+-    maxInputBytesOverride: Option[Long] = None
++    maxInputBytesOverride: Option[Long] = None,
++    maxWorkDirBytesOverride: Option[Long] = None
+ ) {
+ 
+-  /** The design bounds with this run's kill grace, and the `maxInputBytes` override when given. */
++  /** The design bounds with this run's kill grace, the `maxInputBytes` override when given and the
++    * `maxWorkDirBytes` override when given. Each override touches its own bound only.
++    */
+   def bounds: CandidateBounds =
+-    InputBoundOverride.candidate(
+-      CandidateBounds.design.copy(killGrace = killGrace),
+-      maxInputBytesOverride
++    WorkDirBoundOverride.candidate(
++      InputBoundOverride.candidate(
++        CandidateBounds.design.copy(killGrace = killGrace),
++        maxInputBytesOverride
++      ),
++      maxWorkDirBytesOverride
+     )
+ 
+   /** The run's parameters, with the environment the harness injects: only `SCHOLARCHAIN_*`
+@@ -76,7 +86,7 @@ final case class CandidateRunnerArguments(
+   }
+ 
+   /** The arguments that rebuild this value in a child, with the run ID fixed. `--max-input-bytes`
+-    * is passed only when it was given.
++    * and `--max-work-dir-bytes` are each passed only when given.
+     */
+   def childArguments: Vector[String] =
+     upstreams.flatMap(upstreamArguments) ++ Vector(
+@@ -104,7 +114,8 @@ final case class CandidateRunnerArguments(
+       killGrace.toSeconds.toString,
+       "--blocking-policy",
+       blockingPolicyVersion
+-    ) ++ InputBoundOverride.childArguments(maxInputBytesOverride)
++    ) ++ InputBoundOverride.childArguments(maxInputBytesOverride) ++
++      WorkDirBoundOverride.childArguments(maxWorkDirBytesOverride)
+ }
+ 
+ object CandidateRunnerArguments {
+@@ -191,6 +202,7 @@ object CandidateRunnerArguments {
+           scholarchain.blocking.BlockingPolicy.supported.mkString(", ")
+       )
+       maxInputBytes <- InputBoundOverride.fromArguments(arguments)
++      maxWorkDirBytes <- WorkDirBoundOverride.fromArguments(arguments)
+     } yield CandidateRunnerArguments(
+       Vector(dblp, identifier, source),
+       snapshot,
+@@ -205,7 +217,8 @@ object CandidateRunnerArguments {
+       limitSeconds.seconds,
+       graceSeconds.seconds,
+       blocking,
+-      maxInputBytes
++      maxInputBytes,
++      maxWorkDirBytes
+     )
+   }
+ }
+@@ -260,12 +273,21 @@ object LocalCandidateChild {
+     out.println("max.input.bytes.override=" + arguments.maxInputBytesOverride.isDefined)
+   }
+ 
++  /** The effective `maxWorkDirBytes` and whether it came from `--max-work-dir-bytes`, after the
++    * input-bound lines so every earlier line keeps its place.
++    */
++  def printWorkDirBound(arguments: CandidateRunnerArguments, out: java.io.PrintStream): Unit = {
++    out.println("max.work.dir.bytes=" + arguments.bounds.maxWorkDirBytes)
++    out.println("max.work.dir.bytes.override=" + arguments.maxWorkDirBytesOverride.isDefined)
++  }
++
+   def main(args: Array[String]): Unit =
+     CandidateRunnerArguments.parse(args) match {
+       case Right(arguments) =>
+         val result = CandidatePipeline.run(arguments.params(sys.env))
+         print(result, System.out)
+         printInputBound(arguments, System.out)
++        printWorkDirBound(arguments, System.out)
+         System.out.flush()
+         System.exit(result.outcome.exitCode)
+       case Left(message) =>
+@@ -281,7 +303,11 @@ object LocalCandidateChild {
+   * <label> --identifier-run-dir <dir> --identifier-run-id <id> --identifier-snapshot <label>
+   * --snapshot <label> --config <file> --base-commit <sha> --tree-statement <text> --run-root <under
+   * modules/hadoop/target> --log-dir <under modules/hadoop/target> [--max-input-bytes <1 to
+-  * 134217728>]`
++  * 134217728>] [--max-work-dir-bytes <1 to 1073741824>]`
++  *
++  * An argument refusal, including an invalid or repeated `--max-input-bytes` or
++  * `--max-work-dir-bytes`, prints the reason to stderr and exits 2 before supervision: no child,
++  * run root, run directory or log directory is created.
+   *
+   * It reuses [[LocalRunSupervisor]] unchanged. Exit codes are the child's, or the harness codes 7
+   * (process limit) and 8 (termination unconfirmed).
+diff --git a/tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/o544/pre/InputBoundOverrideSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/InputBoundOverrideSpec.scala
+index 454e76e..68712d5 100644
+--- a/tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/o544/pre/InputBoundOverrideSpec.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/InputBoundOverrideSpec.scala
+@@ -13,7 +13,9 @@ import scholarchain.domain.RunIdAllocator
+ // flag is validated (1 to 128 MiB, digits only, given at most once), it reaches maxInputBytes and no
+ // other bound, the driver's input-limit refusal fires above the effective value and passes at it,
+ // and the effective value is recorded in the run manifest and the refusal detail. SYNTHETIC inputs,
+-// run under modules/hadoop/target only.
++// run under modules/hadoop/target only. That a refused flag writes nothing is proved through the
++// runners' real entry points in BoundOverrideEntryPointSpec (record 540 F2), not here: parse alone
++// never writes, so an assertion after it could not fail.
+ class InputBoundOverrideSpec extends AnyFunSuite {
+ 
+   private val MiB = 1024L * 1024L
+@@ -196,7 +198,6 @@ class InputBoundOverrideSpec extends AnyFunSuite {
+     }
+     val twice = IdentifierRunnerArguments.parse(identifierArgs(root, Flag, "5", Flag, "6"))
+     assert(twice.left.toOption.exists(_.contains("more than once")), twice)
+-    assert(!Files.exists(root.resolve("identifier-runs")), "a refused argument writes nothing")
+   }
+ 
+   test("identifier runner: the child prints the effective value and whether it was overridden") {
+@@ -314,13 +315,15 @@ class InputBoundOverrideSpec extends AnyFunSuite {
+     assertResult(256L * MiB)(a.bounds.maxWorkDirBytes)
+     assert(a.childArguments.containsSlice(Vector(Flag, "134217728")))
+     assertResult(Right(a))(CandidateRunnerArguments.parse(a.childArguments.toArray))
++    // --max-work-dir-bytes is a real flag since human order 543 (WorkDirBoundOverrideSpec); the
++    // names below are not, and change nothing.
+     val other = candidateParsed(
+       "cb-args-other",
+       "--max-pairs-total",
+       "999999",
+       "--max-block-bytes",
+       "1",
+-      "--max-work-dir-bytes",
++      "--deadline-seconds",
+       "1"
+     )
+     assertResult(CandidateBounds.design.copy(killGrace = other.killGrace), "no other bound moves")(
+@@ -336,7 +339,6 @@ class InputBoundOverrideSpec extends AnyFunSuite {
+     }
+     val twice = CandidateRunnerArguments.parse(candidateArgs(root, Flag, "5", Flag, "6"))
+     assert(twice.left.toOption.exists(_.contains("more than once")), twice)
+-    assert(!Files.exists(root.resolve("candidate-runs")), "a refused argument writes nothing")
+   }
+ 
+   test("candidate runner: the child prints the effective value and whether it was overridden") {
+diff --git a/modules/hadoop/src/main/scala/scholarchain/hadoop/WorkDirBoundOverride.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/WorkDirBoundOverride.scala
+new file mode 100644
+index 0000000..ee94ded
+--- /dev/null
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/WorkDirBoundOverride.scala
+@@ -0,0 +1,80 @@
++package scholarchain.hadoop
++
++/** The run-specific `maxWorkDirBytes` override of a candidate run (J05/J06), from human order 543
++  * (work order 5A-HE-B2-WORKDIR). It follows the [[InputBoundOverride]] pattern.
++  *
++  * Contract:
++  *   - Without the flag a candidate run keeps the design default of [[CandidateBounds.design]] (256
++  *     MiB, 268,435,456 bytes), and its child command is unchanged.
++  *   - With the flag, the value replaces `maxWorkDirBytes` and nothing else. No other bound (pairs,
++  *     blocks, input, deadline, kill grace) is reachable through it. Only the candidate runner
++  *     takes it: the identifier run (J03/J04) has no such override.
++  *   - The value is a plain decimal byte count, ASCII digits only (no sign, unit, exponent, space
++  *     or radix prefix), from 1 to [[CeilingBytes]] (1 GiB, 1,073,741,824 bytes) inclusive. Zero, a
++  *     negative value, a value above the ceiling, a malformed value and a repeated flag are refused
++  *     with [[usage]] before any child process, run directory or write.
++  *   - The value is the EFFECTIVE bound: the driver's unchanged work-directory checks (the polled
++  *     watchdog, the sample after each job, the J06 projection, the final sample plus outcome
++  *     bytes, and the last sample) all read `bounds.maxWorkDirBytes`, so they apply exactly it. It
++  *     is recorded where the frozen v1 records already carry it: `parameters.maxWorkDirBytes` of
++  *     the run manifest, `maxWorkDirBytes` (and `overshootBytes`) of the run outcome, and the
++  *     detail of a watchdog breach ("passed maxWorkDirBytes <n>"). The runner child also prints it.
++  *   - It combines with `--max-input-bytes`: each flag is validated on its own, and when both are
++  *     given both are applied, each to its own bound.
++  *
++  * The ceiling is the value human order 543 authorizes. It is a run-parameter ceiling for local
++  * runs, not an evaluated corpus or cloud value. This object defines no policy and no other bound.
++  */
++object WorkDirBoundOverride {
++
++  /** The runner flag. */
++  val Flag: String = "--max-work-dir-bytes"
++
++  /** The ceiling an override may reach: 1 GiB (human order 543). */
++  val CeilingBytes: Long = 1024L * 1024L * 1024L
++
++  /** The one-line usage the refusals carry. */
++  val usage: String =
++    s"$Flag takes a plain decimal byte count from 1 to $CeilingBytes (1 GiB); without it the " +
++      "candidate run keeps its 256 MiB design default"
++
++  /** A value that is already a number: positive and at most [[CeilingBytes]]. */
++  def validate(value: Long): Either[String, Long] =
++    if (value <= 0L) Left(s"$Flag must be positive, got $value. $usage")
++    else if (value > CeilingBytes) Left(s"$Flag $value is above the ceiling $CeilingBytes. $usage")
++    else Right(value)
++
++  /** A value as the runner receives it: ASCII digits only, then [[validate]]. */
++  def parse(text: String): Either[String, Long] =
++    if (text == null || text.isEmpty || !text.forall(c => c >= '0' && c <= '9'))
++      Left(s"$Flag is not a plain decimal byte count: '${String.valueOf(text)}'. $usage")
++    else
++      text.toLongOption match {
++        // Digits only, so the one way to fail is a value past Long.MaxValue, far above the ceiling.
++        case None    => Left(s"$Flag $text is above the ceiling $CeilingBytes. $usage")
++        case Some(v) => validate(v)
++      }
++
++  /** The flag among runner arguments given as name and value pairs: None when absent, the validated
++    * value when given once, and a refusal when malformed, out of range or repeated.
++    */
++  def fromArguments(arguments: Array[String]): Either[String, Option[Long]] =
++    arguments
++      .grouped(2)
++      .collect { case Array(name, value) if name == Flag => value }
++      .toVector match {
++      case Vector()      => Right(None)
++      case Vector(value) => parse(value).map(Some(_))
++      case _             => Left(s"$Flag is given more than once. $usage")
++    }
++
++  /** The child arguments that carry an override: none without one, so a default command is
++    * unchanged.
++    */
++  def childArguments(value: Option[Long]): Vector[String] =
++    value.fold(Vector.empty[String])(v => Vector(Flag, v.toString))
++
++  /** A candidate run's bounds with the override applied to `maxWorkDirBytes` only. */
++  def candidate(bounds: CandidateBounds, value: Option[Long]): CandidateBounds =
++    value.fold(bounds)(v => bounds.copy(maxWorkDirBytes = v))
++}
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/WorkDirBoundOverrideSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/WorkDirBoundOverrideSpec.scala
+new file mode 100644
+index 0000000..02b0911
+--- /dev/null
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/WorkDirBoundOverrideSpec.scala
+@@ -0,0 +1,341 @@
++package scholarchain.hadoop
++
++import java.io.{ByteArrayOutputStream, PrintStream}
++import java.nio.file.Path
++
++import org.scalatest.funsuite.AnyFunSuite
++
++import scholarchain.domain.RunIdAllocator
++
++// The run-specific candidate maxWorkDirBytes override of human order 543 (work order
++// 5A-HE-B2-WORKDIR): the 256 MiB default is unchanged; the flag is validated (1 to 1 GiB, digits
++// only, given at most once); it reaches maxWorkDirBytes and no other bound; it combines with
++// --max-input-bytes, each validated on its own; the identifier runner does not take it; and on a
++// real SYNTHETIC candidate run the driver's unchanged work-directory checks apply exactly the
++// effective value, which the manifest and the outcome record. Runs under modules/hadoop/target
++// only. The refusal exit code and the absence of any write are proved through the runners' real
++// entry points in BoundOverrideEntryPointSpec.
++class WorkDirBoundOverrideSpec extends AnyFunSuite {
++
++  private val MiB = 1024L * 1024L
++  private val Flag = WorkDirBoundOverride.Flag
++  private val InputFlag = InputBoundOverride.Flag
++
++  // ---- validation ---------------------------------------------------------------------------------
++
++  test("the candidate default stays 256 MiB, and the ceiling is 1 GiB (1,073,741,824 bytes)") {
++    assertResult(268435456L)(CandidateBounds.design.maxWorkDirBytes)
++    assertResult(1073741824L)(WorkDirBoundOverride.CeilingBytes)
++  }
++
++  test("accepted values: 1, the default, the b2 measured floor, and the ceiling itself") {
++    Vector(1L, 256L * MiB, 277186385L, 1024L * MiB).foreach { v =>
++      assertResult(Right(v))(WorkDirBoundOverride.parse(v.toString))
++      assertResult(Right(v))(WorkDirBoundOverride.validate(v))
++    }
++  }
++
++  test("refused values: zero, negative, above the ceiling, and malformed, each with the usage") {
++    def refusedWith(text: String, phrase: String): Unit = {
++      val r = WorkDirBoundOverride.parse(text)
++      assert(r.isLeft, s"'$text' must be refused")
++      val message = r.left.toOption.get
++      assert(message.contains(phrase), message)
++      assert(message.contains(WorkDirBoundOverride.usage), message)
++      assert(message.contains(Flag), message)
++    }
++    Vector("0", "00").foreach(refusedWith(_, "must be positive"))
++    Vector("1073741825", "2147483648", "9223372036854775807", "99999999999999999999")
++      .foreach(refusedWith(_, "above the ceiling 1073741824"))
++    Vector(
++      "-1",
++      "-1073741824",
++      "+5",
++      "",
++      "abc",
++      "1GiB",
++      "1G",
++      "1e9",
++      "1.5",
++      "0x10",
++      "1_000",
++      " 5",
++      "5 ",
++      "１２"
++    ).foreach(refusedWith(_, "not a plain decimal byte count"))
++    assert(WorkDirBoundOverride.parse(null).isLeft)
++    Vector(0L, -1L, Long.MinValue).foreach { v =>
++      assert(WorkDirBoundOverride.validate(v).left.toOption.exists(_.contains("must be positive")))
++    }
++    Vector(1024L * MiB + 1, Long.MaxValue).foreach { v =>
++      assert(WorkDirBoundOverride.validate(v).left.toOption.exists(_.contains("above the ceiling")))
++    }
++  }
++
++  test("the flag is optional, single, and changes maxWorkDirBytes only") {
++    assertResult(Right(None))(WorkDirBoundOverride.fromArguments(Array("--reducers", "2")))
++    assertResult(Right(None))(WorkDirBoundOverride.fromArguments(Array(InputFlag, "5")))
++    assertResult(Right(Some(5L)))(WorkDirBoundOverride.fromArguments(Array(Flag, "5")))
++    val twice = WorkDirBoundOverride.fromArguments(Array(Flag, "5", Flag, "5"))
++    assert(twice.left.toOption.exists(_.contains("more than once")), twice)
++    assertResult(Vector.empty)(WorkDirBoundOverride.childArguments(None))
++    assertResult(Vector(Flag, "7"))(WorkDirBoundOverride.childArguments(Some(7L)))
++    assertResult(CandidateBounds.design)(
++      WorkDirBoundOverride.candidate(CandidateBounds.design, None)
++    )
++    val changed =
++      CandidateBounds.named(WorkDirBoundOverride.candidate(CandidateBounds.design, Some(9L)))
++    val design = CandidateBounds.named(CandidateBounds.design)
++    assertResult(Vector("maxWorkDirBytes"), "no other candidate bound moves")(
++      changed.zip(design).collect { case ((n, a), (_, b)) if a != b => n }
++    )
++  }
++
++  // ---- the candidate runner (J05/J06) ------------------------------------------------------------
++
++  private def candidateArgs(root: Path, extra: String*): Array[String] = {
++    val config =
++      CandidateTestSupport.writeConfig(root, CandidateTestSupport.Blocking(1000, 1000, 100).text)
++    (CandidateTestSupport.main.runs.flatMap { u =>
++      val p = CandidateRunnerArguments.prefix(u.role)
++      Vector(
++        s"--$p-run-dir",
++        u.runDir.toString,
++        s"--$p-run-id",
++        u.runId.value,
++        s"--$p-snapshot",
++        u.snapshot
++      )
++    } ++ Vector(
++      "--snapshot",
++      CandidateTestSupport.label,
++      "--config",
++      config.toString,
++      "--base-commit",
++      PipelineTestSupport.baseCommit,
++      "--tree-statement",
++      PipelineTestSupport.treeStatement,
++      "--run-root",
++      root.resolve("candidate-runs").toString,
++      "--run-id",
++      new RunIdAllocator().allocate().value
++    ) ++ extra).toArray
++  }
++
++  private def candidateParsed(name: String, extra: String*): CandidateRunnerArguments =
++    CandidateRunnerArguments
++      .parse(candidateArgs(PipelineTestSupport.freshRoot(name), extra*))
++      .fold(m => fail(m), identity)
++
++  private def candidateRefusal(extra: String*): String =
++    CandidateRunnerArguments
++      .parse(candidateArgs(PipelineTestSupport.freshRoot("wd-args-refused"), extra*))
++      .fold(identity, a => fail("accepted: " + a))
++
++  private def runCandidate(name: String, extra: String*): CandidateRunResult =
++    CandidatePipeline.run(candidateParsed(name, extra*).params(Map.empty))
++
++  private def recorded(name: String, json: String): Vector[Long] =
++    s"\"$name\":(\\d+)".r.findAllMatchIn(json).map(_.group(1).toLong).toVector
++
++  test("candidate runner: no flag keeps every design bound and an unchanged child command") {
++    val a = candidateParsed("wd-args-default")
++    assertResult(None)(a.maxWorkDirBytesOverride)
++    assertResult(CandidateBounds.design.copy(killGrace = a.killGrace))(a.bounds)
++    assertResult(268435456L)(a.params(Map.empty).bounds.maxWorkDirBytes)
++    assert(!a.childArguments.contains(Flag), "a default child command is unchanged")
++    assert(!a.childArguments.contains(InputFlag), "a default child command is unchanged")
++  }
++
++  test("candidate runner: the flag sets maxWorkDirBytes only, and the child gets the same value") {
++    val a = candidateParsed("wd-args-ceiling", Flag, "1073741824")
++    assertResult(Some(1073741824L))(a.maxWorkDirBytesOverride)
++    assertResult(None)(a.maxInputBytesOverride)
++    assertResult(
++      CandidateBounds.design.copy(killGrace = a.killGrace, maxWorkDirBytes = 1073741824L)
++    )(a.params(Map.empty).bounds)
++    assertResult(64L * MiB)(a.bounds.maxInputBytes)
++    assertResult(5000L)(a.bounds.maxPairsTotal)
++    assertResult(5000L)(a.bounds.maxPairsPerTask)
++    assertResult(64L * MiB)(a.bounds.maxBlockBytes)
++    assertResult(CandidateBounds.design.deadline)(a.bounds.deadline)
++    assertResult(10L)(a.bounds.killGrace.toSeconds)
++    assert(a.childArguments.containsSlice(Vector(Flag, "1073741824")))
++    assert(!a.childArguments.contains(InputFlag))
++    assertResult(Right(a), "the child rebuilds exactly these arguments")(
++      CandidateRunnerArguments.parse(a.childArguments.toArray)
++    )
++  }
++
++  test("candidate runner: zero, negative, above-ceiling, malformed and repeated are refused") {
++    Vector("0", "-1", "1073741825", "1GiB", "1e9", "", "x").foreach { bad =>
++      val message = candidateRefusal(Flag, bad)
++      assert(message.contains(Flag) && message.contains(WorkDirBoundOverride.usage), message)
++    }
++    val twice = candidateRefusal(Flag, "268435456", Flag, "268435456")
++    assert(twice.contains(s"$Flag is given more than once"), twice)
++  }
++
++  test("both flags: both apply, each to its own bound, and each is validated on its own") {
++    val both = candidateParsed("wd-args-both", InputFlag, "110100480", Flag, "1073741824")
++    assertResult(
++      CandidateBounds.design
++        .copy(killGrace = both.killGrace, maxInputBytes = 110100480L, maxWorkDirBytes = 1073741824L)
++    )(both.bounds)
++    val changed = CandidateBounds.named(both.bounds)
++    val design = CandidateBounds.named(CandidateBounds.design)
++    assertResult(Vector("maxInputBytes", "maxWorkDirBytes"), "no third bound moves")(
++      changed.zip(design).collect { case ((n, a), (_, b)) if a != b => n }
++    )
++    assert(both.childArguments.containsSlice(Vector(InputFlag, "110100480")))
++    assert(both.childArguments.containsSlice(Vector(Flag, "1073741824")))
++    assertResult(Right(both))(CandidateRunnerArguments.parse(both.childArguments.toArray))
++    // The order of the two flags does not matter.
++    val swapped = candidateParsed("wd-args-swapped", Flag, "1073741824", InputFlag, "110100480")
++    assertResult(both.bounds)(swapped.bounds)
++
++    // A valid value of one flag does not rescue an invalid value of the other.
++    val badWorkDir = candidateRefusal(InputFlag, "110100480", Flag, "1073741825")
++    assert(badWorkDir.contains(WorkDirBoundOverride.usage), badWorkDir)
++    val badInput = candidateRefusal(InputFlag, "134217729", Flag, "1073741824")
++    assert(badInput.contains(InputBoundOverride.usage), badInput)
++    val repeatedWorkDir =
++      candidateRefusal(InputFlag, "110100480", Flag, "1073741824", Flag, "1073741824")
++    assert(repeatedWorkDir.contains(s"$Flag is given more than once"), repeatedWorkDir)
++    val repeatedInput =
++      candidateRefusal(InputFlag, "110100480", Flag, "1073741824", InputFlag, "110100480")
++    assert(repeatedInput.contains(s"$InputFlag is given more than once"), repeatedInput)
++    // The work-directory ceiling is not an input ceiling, and the reverse.
++    val inputAtWorkDirCeiling = candidateRefusal(InputFlag, "1073741824")
++    assert(inputAtWorkDirCeiling.contains(InputBoundOverride.usage), inputAtWorkDirCeiling)
++  }
++
++  test("the identifier runner does not take --max-work-dir-bytes: its bounds stay at design") {
++    val dblp = IdentifierTestSupport.dblpRun(
++      "wd-id-dblp",
++      IdentifierTestSupport
++        .dblpWork("conf/wd/1", Vector("Ann A" -> None), Vector("http://example.org/wd1"))
++    )
++    val u = IdentifierTestSupport.upstream(dblp)
++    val p = IdentifierRunnerArguments.prefix(u.role)
++    val args = Vector(
++      s"--$p-run-dir",
++      u.runDir.toString,
++      s"--$p-run-id",
++      u.runId.value,
++      s"--$p-snapshot",
++      u.snapshot,
++      "--snapshot",
++      IdentifierTestSupport.label,
++      "--base-commit",
++      PipelineTestSupport.baseCommit,
++      "--tree-statement",
++      PipelineTestSupport.treeStatement,
++      "--run-root",
++      PipelineTestSupport.freshRoot("wd-id").resolve("identifier-runs").toString,
++      Flag,
++      "1"
++    )
++    val a = IdentifierRunnerArguments.parse(args.toArray).fold(m => fail(m), identity)
++    assertResult(IdentifierBounds.design.copy(killGrace = a.killGrace))(a.bounds)
++    assert(!a.childArguments.contains(Flag), "the identifier child never receives the flag")
++  }
++
++  test(
++    "the child prints the effective value and whether it was overridden, after the input lines"
++  ) {
++    def printed(a: CandidateRunnerArguments): String = {
++      val bytes = new ByteArrayOutputStream()
++      val out = new PrintStream(bytes, true, "UTF-8")
++      LocalCandidateChild.printInputBound(a, out)
++      LocalCandidateChild.printWorkDirBound(a, out)
++      bytes.toString("UTF-8")
++    }
++    assertResult(
++      "max.input.bytes=67108864\nmax.input.bytes.override=false\n" +
++        "max.work.dir.bytes=268435456\nmax.work.dir.bytes.override=false\n"
++    )(printed(candidateParsed("wd-print-default")))
++    assertResult(
++      "max.input.bytes=67108864\nmax.input.bytes.override=false\n" +
++        "max.work.dir.bytes=1073741824\nmax.work.dir.bytes.override=true\n"
++    )(printed(candidateParsed("wd-print-override", Flag, "1073741824")))
++    assertResult(
++      "max.input.bytes=110100480\nmax.input.bytes.override=true\n" +
++        "max.work.dir.bytes=1073741824\nmax.work.dir.bytes.override=true\n"
++    )(printed(candidateParsed("wd-print-both", InputFlag, "110100480", Flag, "1073741824")))
++  }
++
++  // ---- real SYNTHETIC candidate runs -------------------------------------------------------------
++
++  test(
++    "candidate run: the default records 256 MiB; below the peak BOUND_EXCEEDED, at/above it SUCCEEDED"
++  ) {
++    // The default: SUCCEEDED, and the manifest and outcome record 268,435,456.
++    val default = runCandidate("wd-default")
++    assertResult(RunOutcome.Succeeded, default.detail)(default.outcome)
++    assert(default.candidatePublished)
++    assertResult(Vector(268435456L))(
++      recorded("maxWorkDirBytes", CandidateTestSupport.manifestText(default))
++    )
++    assertResult(Vector(268435456L))(
++      recorded("maxWorkDirBytes", CandidateTestSupport.outcomeText(default))
++    )
++    val peak = default.peakWorkDirBytes
++    assert(peak > 64L * 1024L && peak < 256L * MiB, peak)
++
++    // A bound below the measured peak: the run stops BOUND_EXCEEDED, nothing is published, and the
++    // detail, the manifest and the outcome carry the effective value. A tenth of the peak lies
++    // below what the first job alone leaves behind, so a watchdog check (whose detail names the
++    // bound) stops the run before the J06 projection could.
++    val below = peak / 10
++    val stopped = runCandidate("wd-below", Flag, below.toString)
++    assertResult(RunOutcome.BoundExceeded, stopped.detail)(stopped.outcome)
++    assertResult(4)(stopped.outcome.exitCode)
++    assert(!stopped.candidatePublished)
++    assert(
++      stopped.detail.contains(s"the work directory passed maxWorkDirBytes $below"),
++      stopped.detail
++    )
++    assertResult(Vector(below))(
++      recorded("maxWorkDirBytes", CandidateTestSupport.manifestText(stopped))
++    )
++    val stoppedOutcome = CandidateTestSupport.outcomeText(stopped)
++    assertResult(Vector(below))(recorded("maxWorkDirBytes", stoppedOutcome))
++    assert(stopped.peakWorkDirBytes > below, stopped.peakWorkDirBytes)
++    assertResult(Vector(stopped.peakWorkDirBytes - below))(
++      recorded("overshootBytes", stoppedOutcome)
++    )
++
++    // A bound above the measured peak, and the 1 GiB ceiling: both succeed and record the
++    // effective value. Neither is the default. The peak is a polled sample that includes Hadoop's
++    // transient files, so it varies from run to run (827,930 to 861,105 bytes in three runs of this
++    // fixture); a bound of exactly the first run's peak could refuse a second run by chance, so the
++    // bound has half the peak again as margin.
++    Vector(peak + peak / 2, WorkDirBoundOverride.CeilingBytes).foreach { at =>
++      val ok = runCandidate(s"wd-at-$at", Flag, at.toString)
++      assertResult(RunOutcome.Succeeded, ok.detail)(ok.outcome)
++      assert(ok.candidatePublished)
++      assert(ok.peakWorkDirBytes <= at, ok.peakWorkDirBytes)
++      assertResult(Vector(at))(recorded("maxWorkDirBytes", CandidateTestSupport.manifestText(ok)))
++      assertResult(Vector(at))(recorded("maxWorkDirBytes", CandidateTestSupport.outcomeText(ok)))
++      assertResult(Vector(0L))(recorded("overshootBytes", CandidateTestSupport.outcomeText(ok)))
++      assertResult(
++        CandidateTestSupport.candidates(default).map(_.candidateId.toString).sorted,
++        "the bound changes no published candidate"
++      )(CandidateTestSupport.candidates(ok).map(_.candidateId.toString).sorted)
++    }
++  }
++
++  test("candidate run: both flags apply in one real run, and the manifest records both") {
++    val r = runCandidate("wd-both-run", InputFlag, "110100480", Flag, "1073741824")
++    assertResult(RunOutcome.Succeeded, r.detail)(r.outcome)
++    val manifest = CandidateTestSupport.manifestText(r)
++    assertResult(Vector(110100480L))(recorded("maxInputBytes", manifest))
++    assertResult(Vector(1073741824L))(recorded("maxWorkDirBytes", manifest))
++    assertResult(Vector(5000L))(recorded("maxPairsTotal", manifest))
++    assertResult(Vector(5000L))(recorded("maxPairsPerTask", manifest))
++    assertResult(Vector(64L * MiB))(recorded("maxBlockBytes", manifest))
++    assertResult(Vector(180000L))(recorded("deadlineMillis", manifest))
++    assertResult(Vector(10000L))(recorded("killGraceMillis", manifest))
++  }
++}
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/BoundOverrideEntryPointSpec.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/BoundOverrideEntryPointSpec.scala
+new file mode 100644
+index 0000000..6018323
+--- /dev/null
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/BoundOverrideEntryPointSpec.scala
+@@ -0,0 +1,374 @@
++package scholarchain.hadoop
++
++import java.nio.charset.StandardCharsets
++import java.nio.file.{Files, LinkOption, Path}
++
++import scala.concurrent.duration.*
++import scala.jdk.CollectionConverters.*
++
++import org.scalatest.funsuite.AnyFunSuite
++
++import scholarchain.domain.RunIdAllocator
++
++// The run-bound overrides through the runners' real entry points (record 540 F2, human order 543):
++// `scholarchain.hadoop.LocalIdentifierRunner` and `scholarchain.hadoop.LocalCandidateRunner` are
++// started as their own JVM, by main class and arguments, as the b2 lane starts them with
++// `java -cp <Test class path>`. The test JVM supervises that process with LocalRunSupervisor; its
++// own temporary and log directory lies outside the run root and the log directory the runner is
++// given.
++//
++//   - Refusal: an invalid or repeated --max-input-bytes (both runners) or --max-work-dir-bytes (the
++//     candidate runner) exits 2, names the flag and its usage on stderr, and creates neither the
++//     configured run root nor the configured log directory, nor any file under the case directory
++//     but the inputs written before the call.
++//   - The same assertion is not vacuous: a success through the same entry point and the same
++//     layout populates that run root (the run directory and its manifest) and that log directory.
++//   - The child round trip: the effective values reach the child, which prints them after its own
++//     lines, and the run manifest and outcome record them.
++//
++// SYNTHETIC inputs, under modules/hadoop/target only.
++class BoundOverrideEntryPointSpec extends AnyFunSuite {
++
++  private val InputFlag = InputBoundOverride.Flag
++  private val WorkDirFlag = WorkDirBoundOverride.Flag
++
++  /** One entry-point case: the inputs, the run root and log directory the runner is given, and the
++    * harness directory (outside both) where the test keeps the runner's own output.
++    */
++  private final case class Case(dir: Path) {
++    val inputs: Path = dir.resolve("inputs")
++    val runRoot: Path = dir.resolve("run-root")
++    val logDir: Path = dir.resolve("log-dir")
++    val harness: Path = dir.resolve("harness")
++  }
++
++  private def newCase(name: String): Case = {
++    val c = Case(PipelineTestSupport.freshRoot(name))
++    Files.createDirectories(c.inputs)
++    c
++  }
++
++  private final case class Exit(code: Int, stdout: Vector[String], stderr: String)
++
++  /** Starts `main` as its own JVM with `arguments`, and waits for it under a bounded limit. */
++  private def entryPoint(c: Case, main: String, arguments: Vector[String]): Exit = {
++    val run = LocalRunSupervisor.supervise(
++      "scholarchain.hadoop." + main,
++      arguments,
++      c.harness.resolve("jvm-tmp"),
++      c.harness,
++      SupervisorLimits(600.seconds, 5.seconds)
++    )
++    val stdout =
++      new String(Files.readAllBytes(c.harness.resolve("child.stdout.txt")), StandardCharsets.UTF_8)
++    val stderr =
++      new String(Files.readAllBytes(c.harness.resolve("child.stderr.txt")), StandardCharsets.UTF_8)
++    withClue(s"$main: $run; stdout: $stdout; stderr: ${stderr.take(3000)}") {
++      assertResult(Termination.CleanExit)(run.termination)
++    }
++    Exit(run.exitCode.get, stdout.split("\n").toVector.filter(_.nonEmpty), stderr)
++  }
++
++  /** Every regular file and directory under the case directory, relative, except the harness. */
++  private def written(c: Case): Vector[String] = {
++    val stream = Files.walk(c.dir)
++    try
++      stream.iterator.asScala
++        .filterNot(p => p == c.dir || p.startsWith(c.harness))
++        .map(p => c.dir.relativize(p).toString)
++        .toVector
++        .sorted
++    finally stream.close()
++  }
++
++  /** Runs `main` with `arguments` (built, with any input written, before the call) and asserts the
++    * refusal: exit 2 with the flag and usage on stderr, no supervised child, and no new path under
++    * the case directory outside the harness; the run root and log directory do not exist.
++    */
++  private def refusedWritingNothing(
++      c: Case,
++      main: String,
++      arguments: Vector[String],
++      flag: String,
++      usage: String
++  ): Unit = {
++    val before = written(c)
++    assert(before.forall(_.startsWith("inputs")), before)
++    val exit = entryPoint(c, main, arguments)
++    withClue(s"stdout: ${exit.stdout}; stderr: ${exit.stderr}") {
++      assertResult(RunOutcome.Refused.exitCode)(exit.code)
++      assertResult(2)(exit.code)
++      assert(exit.stderr.contains(flag), "the refusal names the flag")
++      assert(exit.stderr.contains(usage), "the refusal carries the usage")
++      assert(!exit.stdout.exists(_.startsWith("supervisor.")), "no child was supervised")
++    }
++    assert(!Files.exists(c.runRoot, LinkOption.NOFOLLOW_LINKS), "the run root was created")
++    assert(!Files.exists(c.logDir, LinkOption.NOFOLLOW_LINKS), "the log directory was created")
++    assertResult(before, "nothing new lies under the case directory outside the harness")(
++      written(c)
++    )
++  }
++
++  private def text(path: Path): String =
++    new String(Files.readAllBytes(path), StandardCharsets.UTF_8)
++
++  private def recorded(name: String, json: String): Vector[Long] =
++    s"\"$name\":(\\d+)".r.findAllMatchIn(json).map(_.group(1).toLong).toVector
++
++  private def runDirIn(root: Path): Path = {
++    val runs = Files.walk(root)
++    try
++      runs.iterator.asScala
++        .filter(p => p.getFileName.toString.startsWith("run=") && Files.isDirectory(p))
++        .toVector match {
++        case Vector(one) => one
++        case other       => fail("expected one run directory under " + root + ": " + other)
++      }
++    finally runs.close()
++  }
++
++  // ---- the identifier runner (J03/J04) -----------------------------------------------------------
++
++  private val o1 = IdentifierTestSupport.orcid("000000021825009")
++
++  private lazy val dblp = IdentifierTestSupport.dblpRun(
++    "ep-dblp",
++    IdentifierTestSupport
++      .dblpWork("conf/ep/1", Vector("Ann A" -> Some(o1)), Vector("https://doi.org/10.5555/ep1"))
++  )
++
++  private lazy val openAlex = IdentifierTestSupport.sourceRun(
++    "ep-openalex",
++    IdentifierTestSupport.openAlexWork("W1", Some("10.5555/ep1"), Vector(("Ann A", None, Some(o1))))
++  )
++
++  private def identifierArgs(c: Case, extra: String*): Vector[String] =
++    Vector(IdentifierTestSupport.upstream(dblp), IdentifierTestSupport.upstream(openAlex))
++      .flatMap { u =>
++        val p = IdentifierRunnerArguments.prefix(u.role)
++        Vector(
++          s"--$p-run-dir",
++          u.runDir.toString,
++          s"--$p-run-id",
++          u.runId.value,
++          s"--$p-snapshot",
++          u.snapshot
++        )
++      } ++ Vector(
++      "--snapshot",
++      IdentifierTestSupport.label,
++      "--base-commit",
++      PipelineTestSupport.baseCommit,
++      "--tree-statement",
++      PipelineTestSupport.treeStatement,
++      "--run-root",
++      c.runRoot.toString,
++      "--log-dir",
++      c.logDir.toString,
++      "--run-id",
++      new RunIdAllocator().allocate().value
++    ) ++ extra
++
++  test(
++    "LocalIdentifierRunner main: an invalid or repeated --max-input-bytes exits 2, writes nothing"
++  ) {
++    Vector(
++      Vector(InputFlag, "0"),
++      Vector(InputFlag, "-1"),
++      Vector(InputFlag, "134217729"),
++      Vector(InputFlag, "64MiB"),
++      Vector(InputFlag, "5", InputFlag, "5")
++    ).foreach { extra =>
++      val c = newCase("ep-id-refused")
++      withClue(extra.mkString(" ")) {
++        refusedWritingNothing(
++          c,
++          "LocalIdentifierRunner",
++          identifierArgs(c, extra*),
++          InputFlag,
++          InputBoundOverride.usage
++        )
++      }
++    }
++  }
++
++  test("LocalIdentifierRunner main: the same layout is populated on success, with the override") {
++    val c = newCase("ep-id-success")
++    val exit = entryPoint(c, "LocalIdentifierRunner", identifierArgs(c, InputFlag, "134217728"))
++    withClue(exit.stdout.mkString("\n") + exit.stderr) {
++      assertResult(0)(exit.code)
++      assert(exit.stdout.contains("outcome=SUCCEEDED"))
++      assert(exit.stdout.contains("max.input.bytes=134217728"))
++      assert(exit.stdout.contains("max.input.bytes.override=true"))
++      assert(
++        !exit.stdout.exists(_.startsWith("max.work.dir.bytes")),
++        "the identifier has no such line"
++      )
++    }
++    assert(Files.isRegularFile(c.logDir.resolve("child.stdout.txt")))
++    val runDir = runDirIn(c.runRoot)
++    assertResult(Vector(134217728L))(
++      recorded("maxInputBytes", text(runDir.resolve(IdentifierPipeline.RunManifestFile)))
++    )
++  }
++
++  test("LocalIdentifierRunner main: --max-work-dir-bytes is not its flag and changes nothing") {
++    val c = newCase("ep-id-workdir")
++    val exit = entryPoint(c, "LocalIdentifierRunner", identifierArgs(c, WorkDirFlag, "1"))
++    withClue(exit.stdout.mkString("\n") + exit.stderr) {
++      assertResult(0)(exit.code)
++      assert(exit.stdout.contains("outcome=SUCCEEDED"))
++    }
++    val manifest = text(runDirIn(c.runRoot).resolve(IdentifierPipeline.RunManifestFile))
++    assertResult(Vector(IdentifierBounds.design.maxWorkDirBytes))(
++      recorded("maxWorkDirBytes", manifest)
++    )
++  }
++
++  // ---- the candidate runner (J05/J06) ------------------------------------------------------------
++
++  private def candidateArgs(c: Case, extra: String*): Vector[String] = {
++    val config =
++      CandidateTestSupport.writeConfig(
++        c.inputs,
++        CandidateTestSupport.Blocking(1000, 1000, 100).text
++      )
++    CandidateTestSupport.main.runs.flatMap { u =>
++      val p = CandidateRunnerArguments.prefix(u.role)
++      Vector(
++        s"--$p-run-dir",
++        u.runDir.toString,
++        s"--$p-run-id",
++        u.runId.value,
++        s"--$p-snapshot",
++        u.snapshot
++      )
++    } ++ Vector(
++      "--snapshot",
++      CandidateTestSupport.label,
++      "--config",
++      config.toString,
++      "--base-commit",
++      PipelineTestSupport.baseCommit,
++      "--tree-statement",
++      PipelineTestSupport.treeStatement,
++      "--run-root",
++      c.runRoot.toString,
++      "--log-dir",
++      c.logDir.toString,
++      "--run-id",
++      new RunIdAllocator().allocate().value
++    ) ++ extra
++  }
++
++  test(
++    "LocalCandidateRunner main: an invalid or repeated --max-input-bytes exits 2, writes nothing"
++  ) {
++    Vector(
++      Vector(InputFlag, "0"),
++      Vector(InputFlag, "-1"),
++      Vector(InputFlag, "134217729"),
++      Vector(InputFlag, "1e6"),
++      Vector(InputFlag, "110100480", InputFlag, "110100480"),
++      // A valid work-directory override does not rescue an invalid input override.
++      Vector(WorkDirFlag, "1073741824", InputFlag, "134217729")
++    ).foreach { extra =>
++      val c = newCase("ep-cand-input-refused")
++      withClue(extra.mkString(" ")) {
++        refusedWritingNothing(
++          c,
++          "LocalCandidateRunner",
++          candidateArgs(c, extra*),
++          InputFlag,
++          InputBoundOverride.usage
++        )
++      }
++    }
++  }
++
++  test(
++    "LocalCandidateRunner main: an invalid or repeated --max-work-dir-bytes exits 2, writes nothing"
++  ) {
++    Vector(
++      Vector(WorkDirFlag, "0"),
++      Vector(WorkDirFlag, "-1"),
++      Vector(WorkDirFlag, "1073741825"),
++      Vector(WorkDirFlag, "1GiB"),
++      Vector(WorkDirFlag, "1073741824", WorkDirFlag, "1073741824"),
++      // A valid input override does not rescue an invalid work-directory override.
++      Vector(InputFlag, "110100480", WorkDirFlag, "1073741825")
++    ).foreach { extra =>
++      val c = newCase("ep-cand-workdir-refused")
++      withClue(extra.mkString(" ")) {
++        refusedWritingNothing(
++          c,
++          "LocalCandidateRunner",
++          candidateArgs(c, extra*),
++          WorkDirFlag,
++          WorkDirBoundOverride.usage
++        )
++      }
++    }
++  }
++
++  test("LocalCandidateRunner main: both flags reach the child, which prints and records them") {
++    val c = newCase("ep-cand-both")
++    val exit = entryPoint(
++      c,
++      "LocalCandidateRunner",
++      candidateArgs(c, InputFlag, "110100480", WorkDirFlag, "1073741824")
++    )
++    val lines = exit.stdout
++    withClue(lines.mkString("\n") + exit.stderr) {
++      assertResult(0)(exit.code)
++      assert(lines.contains("outcome=SUCCEEDED"))
++      assert(lines.contains("candidate.run.completion=COMMITTED"))
++      // The four bound lines come together, after the run's own lines and before the supervisor's.
++      val at = lines.indexOf("max.input.bytes=110100480")
++      assert(at > 0)
++      assertResult(
++        Vector(
++          "max.input.bytes=110100480",
++          "max.input.bytes.override=true",
++          "max.work.dir.bytes=1073741824",
++          "max.work.dir.bytes.override=true"
++        )
++      )(lines.slice(at, at + 4))
++      assert(lines.indexWhere(_.startsWith("counter ")) < at, "after the run's own lines")
++      assertResult("supervisor.termination=CLEAN_EXIT")(lines(at + 4))
++    }
++    // The configured run root and log directory are populated by the same entry point.
++    assert(Files.isRegularFile(c.logDir.resolve("child.stdout.txt")))
++    val runDir = runDirIn(c.runRoot)
++    val manifest = text(runDir.resolve(CandidatePipeline.RunManifestFile))
++    assertResult(Vector(110100480L))(recorded("maxInputBytes", manifest))
++    assertResult(Vector(1073741824L))(recorded("maxWorkDirBytes", manifest))
++    assertResult(Vector(1073741824L))(
++      recorded("maxWorkDirBytes", text(runDir.resolve(CandidatePipeline.RunOutcomeFile)))
++    )
++  }
++
++  test("LocalCandidateRunner main: a work-dir bound below the run's use stops it BOUND_EXCEEDED") {
++    val c = newCase("ep-cand-below")
++    val exit = entryPoint(c, "LocalCandidateRunner", candidateArgs(c, WorkDirFlag, "4096"))
++    val lines = exit.stdout
++    withClue(lines.mkString("\n") + exit.stderr) {
++      assertResult(RunOutcome.BoundExceeded.exitCode)(exit.code)
++      assert(lines.contains("outcome=BOUND_EXCEEDED"))
++      assert(
++        lines.exists(l =>
++          l.startsWith("detail=") && l.contains("the work directory passed maxWorkDirBytes 4096")
++        )
++      )
++      assert(lines.contains("candidate.published=false"))
++      assert(lines.contains("max.input.bytes=67108864"))
++      assert(lines.contains("max.input.bytes.override=false"))
++      assert(lines.contains("max.work.dir.bytes=4096"))
++      assert(lines.contains("max.work.dir.bytes.override=true"))
++    }
++    val runDir = runDirIn(c.runRoot)
++    assertResult(Vector(4096L))(
++      recorded("maxWorkDirBytes", text(runDir.resolve(CandidatePipeline.RunOutcomeFile)))
++    )
++  }
++}

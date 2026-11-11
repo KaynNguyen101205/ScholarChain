@@ -1,0 +1,45 @@
+--- /tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/build_blind_package_b2.fb712805.py	2026-11-11 02:45:43.583242589 -0600
++++ pool/build_blind_package_b2.py	2026-11-11 02:45:53.988889742 -0600
+@@ -25,10 +25,10 @@
+   tracked_out                must be <repo>/docs/agent-runs/phase-05/phase-5a/pool (excluded from commits)
+   ext_zip                    path of the ZIP to create outside the repository (must not exist)
+ 
+-Reads only: candidate completions/outcomes/job completions and the listed candidates/part-* files; the bound
+-J01/J02/J03 completions, outcomes, manifests and job completions, and the J01/J02 works/venues parts. Never reads
+-features, blocks, groups, conflicts, staged/withheld/fanout outputs, decision or resolution outputs, labels or return
+-files. Writes three new files only (the ZIP outside the repository; a membership list and a summary under pool/),
++Parses only: candidate completions/outcomes/job completions and the listed candidates/part-* files; the bound
++J01/J02/J03 completions, outcomes, manifests and job completions, and the J01/J02 works/venues parts. Every other
++listed output file of those jobs is opened only to be hashed (verify_job); its content never enters selection or any
++output. Never reads decision or resolution outputs, labels or return files. Writes three new files only (the ZIP outside the repository; a membership list and a summary under pool/),
+ after every check has passed; it never lists or reads anything in the ZIP's directory.
+ """
+ import glob
+@@ -345,7 +345,9 @@
+     # hash-bound by any completion (known limit, review 545 N8).
+     for role, key in (("DBLP_EXTRACT", "dblpExportSha256"), ("SOURCE_NORMALIZE", "openalexInputSha256")):
+         man = load(os.path.join(dirs[role], "run-manifest.json"))
+-        if man.get("inputSha256") != cfg["expect_inputs"][key] or man.get("runId") not in (None, up[role]["runId"]):
++        if man.get("runId") not in (None, up[role]["runId"]):
++            raise Stop(f"{role} manifest runId {man.get('runId')!r} != bound run {up[role]['runId']!r}")
++        if man.get("inputSha256") != cfg["expect_inputs"][key]:
+             raise Stop(f"{role} manifest inputSha256 {man.get('inputSha256')} != registered {cfg['expect_inputs'][key]}")
+     ident = comps["IDENTIFIER"]
+     if ident.get("rejectedRecords") != 0:
+@@ -606,14 +608,14 @@
+                         "the OpenAlex provenance sidecar is not checked by this tool"],
+     })
+ 
++    summary_text = json.dumps(summary, indent=2, sort_keys=True) + "\n"  # serialized before the first write
+     os.makedirs(os.path.dirname(ext_zip), exist_ok=True)
+     with open(ext_zip, "xb") as f:
+         f.write(data)
+     with open(out_membership, "x", encoding="utf-8") as f:
+         f.write(membership)
+     with open(out_summary, "x", encoding="utf-8") as f:
+-        json.dump(summary, f, indent=2, sort_keys=True)
+-        f.write("\n")
++        f.write(summary_text)
+     print(json.dumps({k: summary[k] for k in ("eligible", "issued", "shortfall", "exclusionsByReasonAndKind", "membershipSha256",
+                                              "keyMembershipSha256", "zipSha256", "zipBytes", "baseUniqueKeys", "basePublished",
+                                              "excludedRows", "cohort", "heldOut", "scanRuns", "peakWorkDirBytes")}, indent=1))

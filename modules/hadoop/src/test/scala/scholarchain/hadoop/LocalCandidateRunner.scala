@@ -16,6 +16,13 @@ import scholarchain.domain.{RunId, RunIdAllocator}
   * arguments either: they come only from the configuration file (D4). `--blocking-policy` names the
   * run's blocking label (work order 5A-HE-1, H1) and defaults to `blocking-key-v1`, so every
   * committed reproduction command keeps its meaning; the driver refuses any unsupported label.
+  * `--max-input-bytes` (human order 537, [[InputBoundOverride]]) replaces `maxInputBytes` only,
+  * from 1 to 128 MiB; without it the run keeps the 64 MiB design default and the child command is
+  * unchanged. `--max-work-dir-bytes` (human order 543, [[WorkDirBoundOverride]]) replaces
+  * `maxWorkDirBytes` only, from 1 to 1 GiB; without it the run keeps the 256 MiB design default and
+  * the child command is unchanged. The two flags are validated independently, and when both are
+  * given both apply, each to its own bound. `--kill-grace-seconds` sets the kill grace, as before;
+  * no other bound (pairs, blocks, deadline) is an argument.
   */
 final case class CandidateRunnerArguments(
     upstreams: Vector[CandidateUpstreamRun],
@@ -30,10 +37,22 @@ final case class CandidateRunnerArguments(
     logDir: Path,
     processLimit: FiniteDuration,
     killGrace: FiniteDuration,
-    blockingPolicyVersion: String = scholarchain.blocking.BlockingPolicy.Version
+    blockingPolicyVersion: String = scholarchain.blocking.BlockingPolicy.Version,
+    maxInputBytesOverride: Option[Long] = None,
+    maxWorkDirBytesOverride: Option[Long] = None
 ) {
 
-  def bounds: CandidateBounds = CandidateBounds.design.copy(killGrace = killGrace)
+  /** The design bounds with this run's kill grace, the `maxInputBytes` override when given and the
+    * `maxWorkDirBytes` override when given. Each override touches its own bound only.
+    */
+  def bounds: CandidateBounds =
+    WorkDirBoundOverride.candidate(
+      InputBoundOverride.candidate(
+        CandidateBounds.design.copy(killGrace = killGrace),
+        maxInputBytesOverride
+      ),
+      maxWorkDirBytesOverride
+    )
 
   /** The run's parameters, with the environment the harness injects: only `SCHOLARCHAIN_*`
     * variables, which the loader validates. The driver itself reads no environment.
@@ -66,7 +85,9 @@ final case class CandidateRunnerArguments(
     )
   }
 
-  /** The arguments that rebuild this value in a child, with the run ID fixed. */
+  /** The arguments that rebuild this value in a child, with the run ID fixed. `--max-input-bytes`
+    * and `--max-work-dir-bytes` are each passed only when given.
+    */
   def childArguments: Vector[String] =
     upstreams.flatMap(upstreamArguments) ++ Vector(
       "--snapshot",
@@ -93,7 +114,8 @@ final case class CandidateRunnerArguments(
       killGrace.toSeconds.toString,
       "--blocking-policy",
       blockingPolicyVersion
-    )
+    ) ++ InputBoundOverride.childArguments(maxInputBytesOverride) ++
+      WorkDirBoundOverride.childArguments(maxWorkDirBytesOverride)
 }
 
 object CandidateRunnerArguments {
@@ -179,6 +201,8 @@ object CandidateRunnerArguments {
         "--blocking-policy must be one of " +
           scholarchain.blocking.BlockingPolicy.supported.mkString(", ")
       )
+      maxInputBytes <- InputBoundOverride.fromArguments(arguments)
+      maxWorkDirBytes <- WorkDirBoundOverride.fromArguments(arguments)
     } yield CandidateRunnerArguments(
       Vector(dblp, identifier, source),
       snapshot,
@@ -192,7 +216,9 @@ object CandidateRunnerArguments {
       logDir,
       limitSeconds.seconds,
       graceSeconds.seconds,
-      blocking
+      blocking,
+      maxInputBytes,
+      maxWorkDirBytes
     )
   }
 }
@@ -239,11 +265,29 @@ object LocalCandidateChild {
     } out.println(s"counter ${report.job} $group $name=$value")
   }
 
+  /** The effective `maxInputBytes` and whether it came from `--max-input-bytes`, after the run's
+    * own lines so their order is unchanged.
+    */
+  def printInputBound(arguments: CandidateRunnerArguments, out: java.io.PrintStream): Unit = {
+    out.println("max.input.bytes=" + arguments.bounds.maxInputBytes)
+    out.println("max.input.bytes.override=" + arguments.maxInputBytesOverride.isDefined)
+  }
+
+  /** The effective `maxWorkDirBytes` and whether it came from `--max-work-dir-bytes`, after the
+    * input-bound lines so every earlier line keeps its place.
+    */
+  def printWorkDirBound(arguments: CandidateRunnerArguments, out: java.io.PrintStream): Unit = {
+    out.println("max.work.dir.bytes=" + arguments.bounds.maxWorkDirBytes)
+    out.println("max.work.dir.bytes.override=" + arguments.maxWorkDirBytesOverride.isDefined)
+  }
+
   def main(args: Array[String]): Unit =
     CandidateRunnerArguments.parse(args) match {
       case Right(arguments) =>
         val result = CandidatePipeline.run(arguments.params(sys.env))
         print(result, System.out)
+        printInputBound(arguments, System.out)
+        printWorkDirBound(arguments, System.out)
         System.out.flush()
         System.exit(result.outcome.exitCode)
       case Left(message) =>
@@ -258,7 +302,12 @@ object LocalCandidateChild {
   * <id> --dblp-snapshot <label> --source-run-dir <dir> --source-run-id <id> --source-snapshot
   * <label> --identifier-run-dir <dir> --identifier-run-id <id> --identifier-snapshot <label>
   * --snapshot <label> --config <file> --base-commit <sha> --tree-statement <text> --run-root <under
-  * modules/hadoop/target> --log-dir <under modules/hadoop/target>`
+  * modules/hadoop/target> --log-dir <under modules/hadoop/target> [--max-input-bytes <1 to
+  * 134217728>] [--max-work-dir-bytes <1 to 1073741824>]`
+  *
+  * An argument refusal, including an invalid or repeated `--max-input-bytes` or
+  * `--max-work-dir-bytes`, prints the reason to stderr and exits 2 before supervision: no child,
+  * run root, run directory or log directory is created.
   *
   * It reuses [[LocalRunSupervisor]] unchanged. Exit codes are the child's, or the harness codes 7
   * (process limit) and 8 (termination unconfirmed).

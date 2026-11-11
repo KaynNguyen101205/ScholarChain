@@ -1,0 +1,21 @@
+phase-05: b2 local v1 pipeline bound overrides and the blind-package evidence (records 532-555)
+
+Hadoop (hadoop-engineer; reviews 540 and 547 APPROVE):
+- Run-specific --max-input-bytes (<= 128 MiB, identifier and candidate runners) and
+  --max-work-dir-bytes (<= 1 GiB, candidate runner only), human orders 537 and 543.
+  ASCII digits only; a bad or repeated value exits 2 before supervision. Defaults unchanged.
+  Provenance goes in manifest parameters and child stdout.
+- Record 540 F1 (JOBS.md kill-grace wording) and F2 (entry-point refusal tests).
+- JOBS.md carries only the lane hunks. The A17 JOBS.md delta stays uncommitted (P5).
+
+Evidence (human-owned, orchestrator-assembled; IDs, hashes and counts only):
+- b2 runs 01-03: J01/J02 reused; J03/J04 committed under the input override.
+  Candidate run succeeded under the work-dir override; determinism replay byte-equal.
+- blind-package-b2-01: 176 pairs (WORK 44, MENTION 132), shortfall 0, ZIP sha256 9c632e4d...
+  Role: evaluation reserve with the earlier 24 (record 552).
+- Counter investigation (553) and input provenance check (554).
+
+Not included: pool/ membership lists and the package builder, held-out labels, the ZIP,
+run outputs (git-ignored), and the dataset b2 lane, P3 and P5.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>

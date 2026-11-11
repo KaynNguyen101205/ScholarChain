@@ -1,0 +1,82 @@
+--- a/modules/hadoop/JOBS.md
++++ b/modules/hadoop/JOBS.md
+@@ -987,7 +987,7 @@
+ 
+ | Bound | Default | Checked | Outcome |
+ |---|---|---|---|
+-| `maxInputBytes` | 64 MiB | Driver, from the gate listing of consumed files, before any read | REFUSED `INPUT_LIMIT_EXCEEDED` |
++| `maxInputBytes` | 64 MiB; run-specific override from 1 B to 128 MiB (below) | Driver, from the gate listing of consumed files, before any read | REFUSED `INPUT_LIMIT_EXCEEDED` |
+ | `maxInputRecords` | 2,000,000 | Driver pre-scan of the read files | REFUSED `RECORD_LIMIT_EXCEEDED` |
+ | `maxRecordBytes` | 8 MiB | Driver pre-scan, longest line of any consumed file | REFUSED `UPSTREAM_LINE_TOO_LARGE` |
+ | `maxObservationsPerRecord` | 25000 | J03 mapper | Reject `TOO_MANY_OBSERVATIONS` |
+@@ -1028,10 +1028,25 @@
+   --dblp-run-dir <committed DBLP run dir> --dblp-run-id <id> --dblp-snapshot <label> \
+   --source-run-dir <committed source run dir> --source-run-id <id> --source-snapshot <label> \
+   [--source-type OPENALEX|CROSSREF] --snapshot <dblpLabel__sourceLabel> --base-commit <sha> --tree-statement <text> \
+-  --run-root <dir under modules/hadoop/target> --log-dir <dir under modules/hadoop/target>
++  --run-root <dir under modules/hadoop/target> --log-dir <dir under modules/hadoop/target> \
++  [--max-input-bytes <1 to 134217728>]
+ ```
+ 
+-At least one upstream is required; the three arguments of an upstream come together. There is no evidence-class argument. `--source-type` defaults to `OPENALEX`, so a 4D to 4G command is unchanged; any value other than `OPENALEX` or `CROSSREF` is refused. `LocalIdentifierRunner` is on the Test classpath and reuses `LocalRunSupervisor` unchanged; `LocalSourceRunner` gained only the optional `--openalex-policy` (4C-HE-1), and `LocalPipelineRunner` changed only in its usage text in 4F.
++At least one upstream is required; the three arguments of an upstream come together. There is no evidence-class argument. `--source-type` defaults to `OPENALEX`, so a 4D to 4G command is unchanged; any value other than `OPENALEX` or `CROSSREF` is refused. `--max-input-bytes` is the run-specific input bound below. `LocalIdentifierRunner` is on the Test classpath and reuses `LocalRunSupervisor` unchanged; `LocalSourceRunner` gained only the optional `--openalex-policy` (4C-HE-1), and `LocalPipelineRunner` changed only in its usage text in 4F.
++
++### Run-specific `maxInputBytes` override (J03/J04 and J05/J06)
++
++Human order 537 (work order 5A-HE-B2-BOUND) authorizes it after the b2 identifier run was REFUSED `INPUT_LIMIT_EXCEEDED` at 90,265,026 bytes (record 536). `InputBoundOverride` (main source) holds the contract, and `LocalIdentifierRunner` and `LocalCandidateRunner` take the same flag, `--max-input-bytes <n>`.
++
++- **Default unchanged.** Without the flag, `maxInputBytes` stays the 64 MiB design default of `IdentifierBounds.design` and `CandidateBounds.design`, and the child command is byte-for-byte the earlier one: the flag reaches the child only when given.
++- **Scope.** The value replaces `maxInputBytes` and no other bound. Records, line size, observations, groups, keys, blocks, side inputs, overflow, pairs (`maxPairsTotal`, `maxPairsPerTask`) and the deadline keep their design values, and no flag reaches them. Kill grace is the one exception that predates this override: the pre-existing `--kill-grace-seconds` of both runners sets it (default 10 s, `LocalIdentifierRunner.scala` and `LocalCandidateRunner.scala` `parse`), as it did before order 538 (record 540 F1). The work directory keeps its design value for the identifier run; the candidate run alone has its own `--max-work-dir-bytes` override (human order 543, candidate section). The runners ignore names they do not know, so `--max-pairs-total` and the like change nothing (`InputBoundOverrideSpec`, `WorkDirBoundOverrideSpec`), and `--max-work-dir-bytes` given to the identifier runner changes nothing (`BoundOverrideEntryPointSpec`).
++- **Validation, before any child, run directory or write.** ASCII digits only (no sign, unit, exponent, space, separator or radix prefix), at least 1 and at most 134,217,728 (128 MiB, the value the order authorizes; a run-parameter ceiling for local runs, not an evaluated corpus or cloud value). Zero, a negative value, a value above the ceiling, a malformed value and a repeated flag are refused with the usage line on stderr, and the runner exits 2 (REFUSED) before supervision: no child, run root, run directory or log directory is created. `BoundOverrideEntryPointSpec` proves this through the runners' real entry points, each started as its own JVM by main class as the b2 lane starts it, on a run root and log directory that a success through the same entry point populates (record 540 F2).
++- **Effective value.** The driver applies exactly this value in its unchanged input check: the sum of the listed sizes of the consumed upstream files is REFUSED `INPUT_LIMIT_EXCEEDED` above it and accepted at or below it.
++- **Provenance.** The effective value is recorded:
++  - in `run-manifest.json`, as `parameters.maxInputBytes` (both manifests already carried every bound; the field is unchanged, so a default run records 67,108,864 and an override records its value);
++  - for an input-limit refusal, in the refusal detail, "the consumed upstream files hold <total> bytes, above maxInputBytes <effective>". For J03/J04 this is in `run-outcome.json` `detail` (`manifestWritten = false`). A J05/J06 refusal writes no run directory (C-G2), so it is in the result and the child's `detail=` line;
++  - in the child output, as `max.input.bytes=<effective>` and `max.input.bytes.override=true|false`, after the run's own lines.
++- **Contracts that cannot carry it.** `identifier-run-outcome-v1` and `candidate-run-outcome-v1` are read with strict field sets. `identifier-run-completion-v1` and `candidate-run-completion-v1` are read strictly too. None gains a field, and no gate changes. Neither manifest is hash-bound in a completion. Two proposals, neither done, would make the bound gate-visible: a `maxInputBytes` field in a new outcome version, or a manifest hash in a new completion version. Either is a versioned contract change with review.
+ 
+ ### Losses and gaps
+ 
+@@ -1271,8 +1286,8 @@
+ | `maxGroupBytes`, `maxSummaryBytes`, `maxBlockBytes` | Run parameter | 64 MiB, 256 KiB, 64 MiB | BOUND_EXCEEDED `MAX_GROUP_BYTES` / `MAX_SUMMARY_BYTES` / `MAX_BLOCK_BYTES`, nothing published |
+ | `maxCandidateLineBytes`, `maxLinkLineBytes` | Run parameter | 8,192, 1,024 | BOUND_EXCEEDED `CANDIDATE_LINE_TOO_LARGE` / `LINK_LINE_TOO_LARGE` (14 A-6, A-12, A-18), never a shortened line |
+ | `maxPairsPerTask` | Run parameter | 5,000 | BOUND_EXCEEDED `MAX_PAIRS_PER_TASK` |
+-| `maxInputBytes`, `maxInputRecords`, `maxRecordBytes` | Run parameter | 64 MiB, 2,000,000, 8 MiB | REFUSED before any write |
+-| `maxWorkDirBytes` | Run parameter | 256 MiB | BOUND_EXCEEDED (polled watchdog, a sample after each job, final sample plus outcome bytes, last sample) |
++| `maxInputBytes`, `maxInputRecords`, `maxRecordBytes` | Run parameter | 64 MiB, 2,000,000, 8 MiB. `maxInputBytes` alone has a run-specific override from 1 B to 128 MiB (`--max-input-bytes`, identifier section) | REFUSED before any write |
++| `maxWorkDirBytes` | Run parameter | 256 MiB; run-specific override from 1 B to 1 GiB (`--max-work-dir-bytes`, below) | BOUND_EXCEEDED (polled watchdog, a sample after each job, the J06 projection `WORK_DIR_PROJECTION`, final sample plus outcome bytes, last sample) |
+ | `deadline`, `killGrace`, watchdog | Run parameter | 180 s per job, 10 s, 250 ms | TIMED_OUT or TIMED_OUT_KILL_UNCONFIRMED |
+ | Harness process limit | `LocalCandidateRunner` | 1,500 s | Harness exit 7 or 8. 7 × 180 s = 1,260 s exceeds the 600 s of the other harnesses |
+ 
+@@ -1336,10 +1351,29 @@
+   --source-run-dir <committed source run dir> --source-run-id <id> --source-snapshot <label> \
+   --identifier-run-dir <committed identifier run dir> --identifier-run-id <id> --identifier-snapshot <label> \
+   --snapshot <label> --config <Hadoop configuration file> --base-commit <sha> --tree-statement <text> \
+-  --run-root <dir under modules/hadoop/target> --log-dir <dir under modules/hadoop/target>
++  --run-root <dir under modules/hadoop/target> --log-dir <dir under modules/hadoop/target> \
++  [--max-input-bytes <1 to 134217728>] [--max-work-dir-bytes <1 to 1073741824>]
+ ```
+ 
+-All three upstreams, `--snapshot`, `--config`, `--base-commit` and `--tree-statement` are required and have no default. `--process-limit-seconds` defaults to 1,500. There is no evidence-class argument and no blocking-value argument: the blocking values come only from the configuration file. The child injects only `SCHOLARCHAIN_*` variables into the one configuration load and prints none of them. `LocalCandidateRunner` is on the Test classpath and reuses `LocalRunSupervisor` unchanged; the other runners are unchanged.
++All three upstreams, `--snapshot`, `--config`, `--base-commit` and `--tree-statement` are required and have no default. `--process-limit-seconds` defaults to 1,500. `--max-input-bytes` is optional. It is the run-specific `maxInputBytes` override described in the identifier section, with the same validation and provenance, and it changes no other bound. `--max-work-dir-bytes` is optional too: the run-specific `maxWorkDirBytes` override below. `--kill-grace-seconds` sets the kill grace, as before. `maxPairsTotal`, `maxPairsPerTask`, the block bounds and the deadline stay at their design values, and no flag reaches them. There is no evidence-class argument and no blocking-value argument: the blocking values come only from the configuration file. The child injects only `SCHOLARCHAIN_*` variables into the one configuration load and prints none of them. `LocalCandidateRunner` is on the Test classpath and reuses `LocalRunSupervisor` unchanged; the other runners are unchanged.
++
++### Run-specific `maxWorkDirBytes` override (J05/J06 only)
++
++Human order 543 (work order 5A-HE-B2-WORKDIR) authorizes it after the b2 candidate run `run-5ab20000000000000000000000002d0a` stopped BOUND_EXCEEDED in `BlockKeyL0Job` at a peak of 277,186,384 bytes, above the 268,435,456 default (record 542). `WorkDirBoundOverride` (main source) holds the contract, and only `LocalCandidateRunner` takes the flag, `--max-work-dir-bytes <n>`. `LocalIdentifierRunner` does not (not authorized): it ignores the name like any unknown name, and its work directory stays at 256 MiB.
++
++- **Default unchanged.** Without the flag, `maxWorkDirBytes` stays the 256 MiB (268,435,456 bytes) design default of `CandidateBounds.design`, and the child command is byte-for-byte the earlier one: the flag reaches the child only when given.
++- **Scope.** The value replaces `maxWorkDirBytes` and no other bound. `maxPairsTotal`, `maxPairsPerTask`, the block bounds, every other limit in the table above and the deadline keep their design values; `maxInputBytes` changes only through its own flag and kill grace only through `--kill-grace-seconds`.
++- **Validation, before any child, run directory or write.** As for `--max-input-bytes`: ASCII digits only, at least 1 and at most 1,073,741,824 (1 GiB, the ceiling human order 543 authorizes; a run-parameter ceiling for local runs, not an evaluated corpus or cloud value). Zero, a negative value, a value above the ceiling, a malformed value and a repeated flag are refused with the usage line on stderr, and the runner exits 2 (REFUSED) before supervision, with no child, run root, run directory or log directory created (`BoundOverrideEntryPointSpec`).
++- **Effective value.** The driver is unchanged: every work-directory check reads `bounds.maxWorkDirBytes`, so the polled watchdog (250 ms), the sample after each job, the J06 projection, the final sample plus the outcome bytes and the last sample all apply exactly this value, and the kill and bounded-stop behavior on a breach is the one described above. The harness process limit (1,500 s) is unchanged.
++- **Both flags.** `--max-input-bytes` and `--max-work-dir-bytes` are validated independently; when both are given both apply, each to its own bound, in either order. A valid value of one does not rescue an invalid or repeated other: the run is refused and exits 2. Neither ceiling applies to the other flag.
++- **Provenance.** The effective value is recorded:
++  - in `run-manifest.json`, as `parameters.maxWorkDirBytes` (the field the manifest already carried, so a default run records 268,435,456 and an override records its value);
++  - in `run-outcome.json`, as `maxWorkDirBytes`, with `peakWorkDirBytes` and `overshootBytes` measured against it (fields `candidate-run-outcome-v1` already carries);
++  - for a watchdog breach, in the detail, "<job>: the work directory passed maxWorkDirBytes <effective>" (the J06 projection detail names the remaining bytes instead, under boundKind `WORK_DIR_PROJECTION`);
++  - in the child output, as `max.work.dir.bytes=<effective>` and `max.work.dir.bytes.override=true|false`, after the `max.input.bytes` lines and before the supervisor lines. A manifest showing 268,435,456 cannot tell an explicit default from no flag; only the `override=` line can.
++- **Contracts.** No contract changes. `candidate-run-completion-v1` does not record the bound or the manifest hash, so no gate sees the value; the run outcome records it in its existing field.
++- **Tests.** `WorkDirBoundOverrideSpec`: the default, accepted and refused values, scope, the combined case, the child round trip and lines, and real SYNTHETIC runs: a bound of a tenth of the measured peak stops the run BOUND_EXCEEDED with the effective value in the detail, manifest and outcome, and a bound above the peak (the peak plus half again, because the polled peak includes Hadoop's transient files and varies from run to run) and the 1 GiB ceiling succeed with the value recorded. `BoundOverrideEntryPointSpec` repeats the refusal, combined and below-peak cases through `LocalCandidateRunner` started as its own JVM.
++- **Not measured.** The b2 work-directory peak beyond `BlockKeyL0Job` (L1, L2, J06a/J06b) is unknown (record 542), so 1 GiB is an authorized ceiling, not a measured sufficient value. The pair and block bounds may refuse the run next.
+ 
+ ### Losses and gaps
+ 

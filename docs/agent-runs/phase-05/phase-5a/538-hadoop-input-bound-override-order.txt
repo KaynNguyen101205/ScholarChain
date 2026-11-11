@@ -1,0 +1,21 @@
+WORK ORDER 5A-HE-B2-BOUND: run-specific maxInputBytes override for J03/J04 and J05/J06 (human order 537) — code and tests only, no b2 run yet
+
+Owner: hadoop-engineer. Territory modules/hadoop/** (code, tests, JOBS.md). Build: hadoop on `core` (Scala 3).
+`sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64` (only sbt user; no timeout shorter than 3000 s). No network, no AWS;
+no search from `/` or `/home`; nothing under the held-out gold directory; do not write outside the repository; if a
+tool call is denied, stop and report.
+
+Human order 537: expose a run-specific `maxInputBytes` override (a) for the identifier run (J03/J04) and (b) for the
+candidate run (J05/J06), each usable up to 128 MiB (134,217,728 bytes) for the b2 lane. Requirements:
+- The existing 64 MiB defaults stay the defaults; every other bound (pairs, blocks, time, work-directory, etc.)
+  unchanged and not overridable by this change.
+- The override is explicit per run (e.g. a runner flag), validated (positive, ≤ a stated ceiling — 128 MiB unless you
+  justify otherwise; refuse anything else with a clear usage/refusal), and the EFFECTIVE value is recorded in the
+  run's provenance (outcome and/or completion as the contracts allow — if a frozen contract cannot carry it, say so and
+  propose where it goes).
+- Focused tests: default unchanged; override validation (accepted values, refused values: zero, negative, above
+  ceiling, malformed); the input-limit refusal still fires above the effective bound and passes at/below it; the
+  effective value appears in provenance.
+- JOBS.md documents the override and its provenance.
+No b2 run in this order. GATE: `sbt check` exit 0 (all counts); changed files with sha256; a code-reviewer review
+follows before any run. End with the standard report contract.
