@@ -208,15 +208,23 @@ class ResolutionPipelineSpec extends AnyFunSuite {
   test("ACC through the public run: the live accepted policy file lists no X-9 (record 583, 1a)") {
     // Work order 5A-HE-ACC-2: `ResolutionPipeline.run` itself, so that the set it passes is the
     // one under test. The live policy file hashes to the accepted d537eacd… (human acceptance
-    // record), so X-9's policy clause does not hold. Nothing here asserts a commit or a
-    // publication outcome: whether Production should commit SYNTHETIC input is the open human
-    // decision SD-13 (record 583, "SYNTHETIC under Production").
+    // record), so X-9's policy clause does not hold. SD-13 (human order 609 section 2; work order
+    // 5A-HE-J10): the SYNTHETIC chain is then refused at step 8a with
+    // PRODUCTION_ACCEPTANCE_SYNTHETIC_INPUT, before any run directory exists, instead of
+    // committing as it did before (records 568 and 588).
     val c = prepare("acc-public-live", policyFile = LivePolicy)
     assertResult(DraftPolicyFixture.AcceptedSha256)(
       ResolutionAcceptance.policySha256(Files.readAllBytes(c.params.policyFile))
     )
     val r = ResolutionPipeline.run(c.params)
     assert(!r.policyRefusals.contains("X-9"), r.resultLine + " " + r.detail)
+    assertResult(RunOutcome.Refused, r.detail)(r.outcome)
+    assertResult(Some(ResolutionPipeline.Refusal.ProductionSyntheticInput))(r.refusalCode)
+    assertResult(Vector.empty)(r.policyRefusals)
+    assertResult(Some("S4"))(r.bindingState)
+    assertResult(Some("SYNTHETIC"))(r.evidenceClass)
+    assert(!r.resolutionPublished && !r.outcomeWritten)
+    noRunDirectory(c)
     // The control: the same case with the pinned DRAFT fixture lists X-9 through the same entry.
     val d = ResolutionPipeline.run(
       c.params.copy(policyFile = Draft, runRoot = c.dir.resolve("runs-draft"))
@@ -288,6 +296,29 @@ class ResolutionPipelineSpec extends AnyFunSuite {
       ResolutionSeams(gates = RealClassGates)
     )
     assertResult(Vector("X-9"))(p.policyRefusals)
+  }
+
+  test(
+    "SD-13 control: REAL-derived input under Production and the accepted policy passes step 8a"
+  ) {
+    // Work order 5A-HE-J10. The run is stopped right after its directory exists (betweenPasses
+    // throws), so that no REAL-labelled run is committed from SYNTHETIC bytes; reaching the run
+    // directory shows that neither step 8a guard refused it.
+    val c = prepare("sd13-real-production", policyFile = LivePolicy)
+    val r = ResolutionPipeline.runWith(
+      c.params,
+      ResolutionAcceptance.Production,
+      ResolutionSeams(
+        gates = RealClassGates,
+        betweenPasses = _ => throw new IllegalStateException("stop after the run directory")
+      )
+    )
+    assertResult(None, r.detail)(r.refusalCode)
+    assertResult(Vector.empty)(r.policyRefusals)
+    assertResult(Some("REAL_SAMPLE_DERIVED"))(r.evidenceClass)
+    assert(r.runDir.exists(d => Files.isDirectory(d)), r.detail)
+    assertResult(Some(ResolutionCompletionState.NotStaged.wire))(r.resolutionRunCompletion)
+    assert(!r.resolutionPublished)
   }
 
   // ---- D1: the slot runDir form, with the gate-pass seam ----------------------------------------

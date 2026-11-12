@@ -486,11 +486,34 @@ private[hadoop] object DecisionVisitor {
 }
 
 /** `DecisionRunGate.openDecisionRun`, the java.nio reader of a decision run (RR section 2.1;
-  * JOBS.md, "The decision-run gate"). J11 is its only caller; J10's own in-run check is a later
-  * order.
+  * JOBS.md, "The decision-run gate"). J11 and the pair review-queue run are its callers; J10's own
+  * in-run check is `openDecisionRunInRun` (work order 5A-HE-J10, `DecisionInRunCheck`).
   */
 object DecisionRunGate {
   import NioRelativeRead.{First, FileFailure}
+
+  /** J10's in-run check (JOBS.md, "J10's in-run check `openDecisionRunInRun`"): private, used only
+    * by `DecisionPipeline` after the commit and before the outcome exists. Right when every step
+    * passes; otherwise the first failing step's J11 code.
+    */
+  private[hadoop] def openDecisionRunInRun(
+      runDir: Path,
+      runId: RunId,
+      snapshot: String,
+      stagedSha256: String,
+      candidates: Long,
+      byteBound: Long,
+      fileNameEncoding: String
+  ): Either[ResolutionRefused, Unit] =
+    DecisionInRunCheck.check(
+      runDir,
+      runId,
+      snapshot,
+      stagedSha256,
+      candidates,
+      byteBound,
+      fileNameEncoding
+    )
 
   /** GB: the per-channel byte bound, recorded by J11 as RRC `decisionGateByteBound`. */
   val ByteBound: Long = 67108864L

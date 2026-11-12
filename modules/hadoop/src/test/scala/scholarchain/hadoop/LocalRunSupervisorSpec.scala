@@ -140,6 +140,52 @@ class LocalRunSupervisorSpec extends AnyFunSuite {
     assert(run.processStopped)
   }
 
+  /** A Process whose exit the JDK has not yet recorded (record 713; the seam of
+    * tests/adversarial/hadoop/tools/JavaProcessViewExitCodeProbe.java): alive, with no exit value,
+    * until it is waited on, as JDK 17's ProcessImpl is between the handle's exit and its own
+    * `hasExited` stage.
+    */
+  private final class LateRecordedProcess(code: Int) extends Process {
+    private var recorded = false
+    def getOutputStream: java.io.OutputStream = java.io.OutputStream.nullOutputStream()
+    def getInputStream: java.io.InputStream = java.io.InputStream.nullInputStream()
+    def getErrorStream: java.io.InputStream = java.io.InputStream.nullInputStream()
+    def waitFor(): Int = synchronized { recorded = true; code }
+    override def waitFor(timeout: Long, unit: java.util.concurrent.TimeUnit): Boolean =
+      synchronized { recorded = true; true }
+    def exitValue(): Int = synchronized {
+      if (!recorded) throw new IllegalThreadStateException("process hasn't exited")
+      code
+    }
+    override def isAlive: Boolean = synchronized(!recorded)
+    def destroy(): Unit = ()
+  }
+
+  test(
+    "record 713: an exited handle with a Process whose exit is not yet recorded keeps its code"
+  ) {
+    val real = new ProcessBuilder("/bin/sh", "-c", "exit 0")
+      .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+      .redirectError(ProcessBuilder.Redirect.DISCARD)
+      .start()
+    real.getOutputStream.close()
+    real.waitFor()
+    val exited = real.toHandle
+    assert(!exited.isAlive)
+    // The view waits on the Process itself before it reads the exit value.
+    val view = new JavaProcessView(exited, Some(new LateRecordedProcess(7)))
+    assert(view.awaitExit(5.seconds))
+    assertResult(Some(7))(view.exitCode)
+    // And so does the supervisor: a clean exit keeps its code.
+    val run = LocalRunSupervisor.enforce(
+      new JavaProcessView(exited, Some(new LateRecordedProcess(7))),
+      SupervisorLimits(5.seconds, 5.seconds)
+    )
+    assertResult(Termination.CleanExit)(run.termination)
+    assertResult(Some(7))(run.exitCode)
+    assert(run.processStopped)
+  }
+
   test("past the limit, SIGTERM ends a child, with no force") {
     val limits = SupervisorLimits(2.seconds, 5.seconds)
     val (run, logs) = supervise("term", "SleepingChild", limits)

@@ -555,6 +555,9 @@ object ResolutionPipeline {
     val PrescanLimit = "PRESCAN_LIMIT_EXCEEDED"
     val PolicyRefused = "POLICY_REFUSED"
     val SyntheticRealInput = "SYNTHETIC_ACCEPTANCE_REAL_INPUT"
+
+    /** SD-13: SYNTHETIC-derived input under `ResolutionAcceptance.Production` (step 8a). */
+    val ProductionSyntheticInput = "PRODUCTION_ACCEPTANCE_SYNTHETIC_INPUT"
     val Occupied = "RUN_DIRECTORY_OCCUPIED"
     val PreconditionFailed = "PRECONDITION_FAILED"
   }
@@ -1284,6 +1287,17 @@ object ResolutionPipeline {
               Refusal.SyntheticRealInput,
               "a run under a test-only accepted set must derive the evidence class SYNTHETIC; " +
                 "this run derives " + derived
+            )
+          )
+        // SD-13 (match-scoring-v1 section 9.1 item 2; human order 609 section 2): under the
+        // Production set, SYNTHETIC-derived input is refused at the same step, before the run
+        // directory exists. It runs after step 8, so it changes no listing and no RR rule.
+        else if ((acceptance eq ResolutionAcceptance.Production) && synthetic)
+          Left(
+            refuse(
+              Refusal.ProductionSyntheticInput,
+              "a run under the Production accepted set refuses SYNTHETIC-derived input " +
+                "(SD-13); this run derives " + derived
             )
           )
         else Right(())

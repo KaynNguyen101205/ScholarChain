@@ -5,15 +5,39 @@ import java.nio.charset.StandardCharsets
 import org.scalatest.Assertions
 import scholarchain.domain.ValidationError
 
-// Helpers for the independent contract tests. This file uses only the public API of the core
-// module and shares nothing with the module-local test code of core (no Fixtures, no EitherSyntax).
+// Helpers for the independent contract tests. Build variant: contractTests, Scala 3, against
+// `core` only (never core212). This file uses only the public API of the core module and shares
+// nothing with the module-local test code of core (no Fixtures, no EitherSyntax). The build's
+// `test->test` dependency on core makes that test code reachable; no contract source uses it
+// since work order 5A-TE-PROMOTE-2 (record 716) F3 replaced MatchingFixtures with the
+// contracts-local ScoringCandidates.
 object ContractSupport extends Assertions {
 
-  def resourceText(name: String): String = {
+  def resourceBytes(name: String): Array[Byte] = {
     val stream = getClass.getClassLoader.getResourceAsStream(name)
     if (stream == null) throw new IllegalStateException(s"missing resource $name")
-    try new String(stream.readAllBytes(), StandardCharsets.UTF_8)
+    try stream.readAllBytes()
     finally stream.close()
+  }
+
+  def resourceText(name: String): String = new String(resourceBytes(name), StandardCharsets.UTF_8)
+
+  /** The resource's text, after checking that it resolves to one tests/contracts file whose bytes
+    * have the given full lowercase SHA-256; any mismatch throws, so every test that reads it fails.
+    */
+  def pinnedResourceText(name: String, sha256: String): String = {
+    val locations = resourceLocations(name)
+    if (locations.size != 1 || !locations.head.contains("/tests/contracts/"))
+      throw new AssertionError(s"$name must resolve to one tests/contracts file: $locations")
+    val bytes = resourceBytes(name)
+    val actual = java.security.MessageDigest
+      .getInstance("SHA-256")
+      .digest(bytes)
+      .map(b => f"${b & 0xff}%02x")
+      .mkString
+    if (actual != sha256)
+      throw new AssertionError(s"$name sha256 is $actual, pinned $sha256")
+    new String(bytes, StandardCharsets.UTF_8)
   }
 
   def resourceLocations(name: String): Seq[String] = {

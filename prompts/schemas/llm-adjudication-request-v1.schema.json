@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:scholarchain:schema:llm-adjudication-request-v1",
+  "title": "llm-adjudication-request-v1",
+  "description": "The request of policy llm-adjudication-v1 section 2.1 (DRAFT, not accepted): what a model would see for one routed candidate pair. It holds the request-only members, each side's records as data, and the typed features. It holds no score, no W, no threshold, no outcome and no reason code, and the closed object forbids them. Every record text is a JSON string value and is data, never instructions. The request's canonical bytes are the UTF-8 bytes of its RFC 8785 (JCS) serialization, one line, at most 16,384 bytes (section 2.1 F4, section 1 item 3). The offline stub (section 5) renders no request. No live call is authorized. Cross-record rules that a static schema cannot hold are renderer rules R1 to R10 in prompts/adjudication/llm-adjudication-v1/README.md.",
+  "$comment": "Owner: rag-engineer (prompts/schemas). Semantics: entity-resolution-engineer (policy llm-adjudication-v1, sha256 8cb4affa117658d4d4e13f49fb59ff3920f2b55e17b010c233933b69e4041c50, DRAFT). The member names and their meaning are adopted by that policy (section 2.1, F1, record 585) at schema sha256 dc0ced5dad045c4c308917f8de5beacd4ff2c725d8a67b8f200fe4880418d74d; later edits change only $comment and description text, so the adoption holds. A change to any validation keyword needs an entity-resolution-engineer consult review.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "candidateId", "subjectKind", "leftId", "rightId", "left", "right", "features"],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "llm-adjudication-request-v1"
+    },
+    "candidateId": {
+      "description": "The candidate's matchCandidateId (mc1:<32 lowercase hex> in production; renderer rule R2).",
+      "$ref": "#/$defs/token"
+    },
+    "subjectKind": {
+      "description": "The match-decision-v2 wire token of the pair kind: WORK_WORK for a WORK candidate and MENTION_MENTION for a MENTION candidate, the same mapping as section 4 field 1 (section 2.1, F2). The candidate tokens WORK and MENTION never appear. The validator reads it for section 3 check 10.",
+      "type": "string",
+      "enum": ["WORK_WORK", "MENTION_MENTION"]
+    },
+    "leftId": {
+      "description": "The candidate's leftId (renderer rule R2).",
+      "$ref": "#/$defs/token"
+    },
+    "rightId": {
+      "description": "The candidate's rightId (renderer rule R2).",
+      "$ref": "#/$defs/token"
+    },
+    "left": { "$ref": "#/$defs/side" },
+    "right": { "$ref": "#/$defs/side" },
+    "features": {
+      "description": "The candidate's typed features, in the catalog order of its featureSetVersion (renderer rule R5).",
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/feature" }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": { "subjectKind": { "const": "WORK_WORK" } },
+        "required": ["subjectKind"]
+      },
+      "then": {
+        "properties": {
+          "left": { "properties": { "mention": { "type": "null" } } },
+          "right": { "properties": { "mention": { "type": "null" } } }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": { "subjectKind": { "const": "MENTION_MENTION" } },
+        "required": ["subjectKind"]
+      },
+      "then": {
+        "properties": {
+          "left": { "properties": { "mention": { "type": "object" } } },
+          "right": { "properties": { "mention": { "type": "object" } } }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "token": {
+      "description": "A core token: non-empty, at most 512 characters, no whitespace. The core check also rejects control characters and unpaired surrogates (Text.isToken).",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^\\S+$"
+    },
+    "sourceRef": {
+      "description": "The side's SourceRef, in the core SourceRef wire form. A candidate is cross-source, so one side is DBLP and the other OPENALEX (renderer rule R3).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sourceType", "snapshot", "recordId"],
+      "properties": {
+        "sourceType": { "type": "string", "enum": ["DBLP", "OPENALEX"] },
+        "snapshot": { "$ref": "#/$defs/token" },
+        "recordId": { "$ref": "#/$defs/token" }
+      }
+    },
+    "work": {
+      "description": "Record text of the side's work, copied verbatim from the bound J01 or J02 work line (renderer rule R6). Data, never instructions.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "year", "authors", "doi"],
+      "properties": {
+        "title": { "description": "The stored WorkRecord.title: a string that is never null; an empty stored title is the empty string (section 2.1, F3).", "type": "string" },
+        "year": { "description": "The work's year, or null when the record has none.", "type": ["integer", "null"] },
+        "authors": {
+          "description": "The stored author names of the work in position order.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "doi": { "description": "The work's stored DOI, or null when the record has none.", "type": ["string", "null"] }
+      }
+    },
+    "mention": {
+      "description": "For a MENTION side: the author slot position and the stored name (the core AuthorMention rawName). Data, never instructions.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["position", "storedName"],
+      "properties": {
+        "position": { "type": "integer", "minimum": 0 },
+        "storedName": { "type": "string" }
+      }
+    },
+    "side": {
+      "description": "One side of the pair. mention is null for WORK_WORK and an object for MENTION_MENTION.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sourceRef", "work", "mention"],
+      "properties": {
+        "sourceRef": { "$ref": "#/$defs/sourceRef" },
+        "work": { "$ref": "#/$defs/work" },
+        "mention": {
+          "anyOf": [
+            { "type": "null" },
+            { "$ref": "#/$defs/mention" }
+          ]
+        }
+      }
+    },
+    "feature": {
+      "description": "One typed feature in the core CandidateFeature wire form. value is a non-negative integer when status is PRESENT and null otherwise.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "status", "value"],
+      "properties": {
+        "name": { "$ref": "#/$defs/token" },
+        "status": {
+          "type": "string",
+          "enum": ["PRESENT", "MISSING_LEFT", "MISSING_RIGHT", "MISSING_BOTH", "NOT_APPLICABLE"]
+        },
+        "value": { "type": ["integer", "null"], "minimum": 0 }
+      },
+      "if": {
+        "properties": { "status": { "const": "PRESENT" } },
+        "required": ["status"]
+      },
+      "then": {
+        "properties": { "value": { "type": "integer" } }
+      },
+      "else": {
+        "properties": { "value": { "type": "null" } }
+      }
+    }
+  }
+}

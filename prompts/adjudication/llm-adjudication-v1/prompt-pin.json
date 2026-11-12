@@ -1,0 +1,37 @@
+{
+  "promptVersion": "llm-adjudication-prompt-v3",
+  "file": "prompts/adjudication/llm-adjudication-v1/prompt.md",
+  "sha256": "d83c7721b2a16ba3256226b914692fc7be38ef79154a824f9de93093cd781ded",
+  "byteLength": 10105,
+  "policyVersion": "llm-adjudication-v1",
+  "policySha256": "8cb4affa117658d4d4e13f49fb59ff3920f2b55e17b010c233933b69e4041c50",
+  "policyStatus": "DRAFT",
+  "policyBindingNote": "prompt.md names the policy by label only. The policy SHA-256 and status are recorded here, outside the pinned bytes, so the policy's acceptance edit changes this file and not the prompt bytes (review 646 finding 1). The self-check requires both values to match the current policy file.",
+  "liveUseAuthorized": false,
+  "liveBlockers": [
+    {
+      "id": "END-MARKER-UNICODE-LINE-SEPARATORS",
+      "status": "OPEN",
+      "characters": ["U+0085", "U+2028", "U+2029"],
+      "summary": "RFC 8785 leaves U+2028, U+2029 and U+0085 unescaped. Record text cannot produce an LF- or CR-delimited line that consists of the end marker alone, but a reader that breaks lines at these characters sees a forged end-marker line inside the data.",
+      "evidence": "examples/expected.json renderCases render-u2028-end-marker, render-u2029-end-marker, render-u0085-end-marker, render-u2028-mention-name (SYN)",
+      "effect": "A blocker for any future live authorization. Policy llm-adjudication-v1 is final and is not reopened; a successor policy label is to fix the rendering rule (review 646 finding 2 and the orchestrator decision in record 646; ER consult A2, record 639)."
+    }
+  ],
+  "retired": [
+    {
+      "promptVersion": "llm-adjudication-prompt-v2",
+      "sha256": "c9b56db633b8a3629a035503ac1d00a33f87897eea7adddb5e4495a9ed8bd95a",
+      "byteLength": 8945,
+      "policySha256": "8cb4affa117658d4d4e13f49fb59ff3920f2b55e17b010c233933b69e4041c50",
+      "note": "Never registered in an authorization, rendered or sent. Retired by work order 5A-RAG-ADJ-3 (647) for review 646. The label is not reused."
+    },
+    {
+      "promptVersion": "llm-adjudication-prompt-v1",
+      "sha256": "ebca4065c6a7e0df86dceaca80b481fb8e92cd51afd275c2023a24097aa3dc28",
+      "byteLength": 6773,
+      "policySha256": "fc8ef6fe37f45bc256993e3e6b70dc052da49c5af8a36ef342b977bf640af386",
+      "note": "Never registered in an authorization, rendered or sent. Retired by work order 5A-RAG-ADJ-2 (626). The label is not reused."
+    }
+  ]
+}

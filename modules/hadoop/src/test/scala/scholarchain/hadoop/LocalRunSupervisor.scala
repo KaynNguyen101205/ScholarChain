@@ -46,11 +46,21 @@ final class JavaProcessView(handle: ProcessHandle, process: Option[Process]) ext
   def term(): Unit = handle.destroy()
   def force(): Unit = handle.destroyForcibly()
 
+  /** With a Process, waits on the Process itself (record 713): on JDK 17 the handle's `onExit` and
+    * the stage that records the Process's exit are unordered, so after the handle reports the exit
+    * the Process can still be alive with no exit value. `waitFor` returns only once the Process has
+    * recorded its exit, so `exitCode` is then readable. Without a Process (a descendant), the
+    * handle is all there is.
+    */
   def awaitExit(wait: FiniteDuration): Boolean =
-    try {
-      handle.onExit.get(wait.toMillis, TimeUnit.MILLISECONDS)
-      true
-    } catch { case _: java.util.concurrent.TimeoutException => !handle.isAlive }
+    process match {
+      case Some(p) => p.waitFor(wait.toNanos, TimeUnit.NANOSECONDS)
+      case None    =>
+        try {
+          handle.onExit.get(wait.toMillis, TimeUnit.MILLISECONDS)
+          true
+        } catch { case _: java.util.concurrent.TimeoutException => !handle.isAlive }
+    }
 
   def descendants: Vector[ProcessView] =
     handle.descendants.iterator.asScala.map(new JavaProcessView(_, None)).toVector

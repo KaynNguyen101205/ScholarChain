@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:scholarchain:schema:llm-adjudication-output-v1",
+  "title": "llm-adjudication-output-v1",
+  "description": "The model output of policy llm-adjudication-v1 section 2.2 (DRAFT, not accepted). Exactly one JSON object with exactly six members, in any order. It has no free-text member. This static schema does not encode every section 3 check. The core validator owned by domain-engineer is authoritative. It applies section 3 checks 1 to 10 in order (README validator rules V1 to V10; V11 TRANSPORT is recorded by the live client only), and the first failure decides the code. Two checks are validator-only, because a static schema cannot hold them: check 7 (ID_ECHO_MISMATCH) compares the three ID echoes with the request as decoded strings, and check 10 (REASONS_INCONSISTENT) compares the reasons with the verdict and the request's subjectKind.",
+  "$comment": "Owner: rag-engineer (prompts/schemas). Semantics: entity-resolution-engineer (policy llm-adjudication-v1, sha256 8cb4affa117658d4d4e13f49fb59ff3920f2b55e17b010c233933b69e4041c50, DRAFT). Adopted by that policy (section 2.2, record 585) at schema sha256 9cd782d5b2f341745fc0b4e542afb2f77469636ae71c527d11fa50ef2fa621ec; later edits change only $comment and description text, so the adoption holds (section 2.1 edit rule). Codec and validator: domain-engineer, shared modules/core for core (Scala 3) and core212 (Scala 2.12). No live call is authorized.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "candidateId", "leftId", "rightId", "verdict", "reasons"],
+  "properties": {
+    "schemaVersion": {
+      "description": "Exactly llm-adjudication-output-v1 (section 3 code SCHEMA_VERSION).",
+      "type": "string",
+      "const": "llm-adjudication-output-v1"
+    },
+    "candidateId": {
+      "description": "Echo of the request's candidateId. Equal means the same sequence of Unicode scalar values after JSON unescaping, with no trimming, case folding or Unicode normalization; an escaped form of the same character is equal (section 2.2 echo equality, F5). A per-request const enforced by validator rule V7, section 3 check 7 (ID_ECHO_MISMATCH).",
+      "type": "string"
+    },
+    "leftId": {
+      "description": "Echo of the request's leftId, equal as a decoded string (section 2.2, F5). A per-request const enforced by validator rule V7, section 3 check 7 (ID_ECHO_MISMATCH).",
+      "type": "string"
+    },
+    "rightId": {
+      "description": "Echo of the request's rightId, equal as a decoded string (section 2.2, F5). A per-request const enforced by validator rule V7, section 3 check 7 (ID_ECHO_MISMATCH).",
+      "type": "string"
+    },
+    "verdict": {
+      "description": "Exactly one of ACCEPT, REJECT or ABSTAIN, case sensitive (section 3 check 8, VERDICT_ENUM). Meanings (section 2.4): ACCEPT, the records clearly answer same; REJECT, the records clearly answer different; ABSTAIN, anything else, including missing, mixed or unsettled evidence and two versions of one work. ABSTAIN is always a valid answer. The question is, for WORK_WORK, whether the two work records describe the same published work in the same version, and for MENTION_MENTION, whether the two author slots name the same person.",
+      "type": "string",
+      "enum": ["ACCEPT", "REJECT", "ABSTAIN"]
+    },
+    "reasons": {
+      "description": "0 to 6 distinct values from the closed list (section 3 check 9, REASONS). A non-string item is TYPE (section 3 check 5, F7). The reasons must also be consistent with the verdict and the request's subjectKind (section 3 check 10, REASONS_INCONSISTENT, validator only): (a) ACCEPT with none of TITLE_DISAGREES, AUTHORS_DISAGREE, YEAR_DISAGREES, NAME_DISAGREES, RECORDS_CONTRADICT, INSUFFICIENT_EVIDENCE; (b) REJECT without INSUFFICIENT_EVIDENCE and with at least one of TITLE_DISAGREES, AUTHORS_DISAGREE, YEAR_DISAGREES, NAME_DISAGREES, RECORDS_CONTRADICT; (c) for WORK_WORK, VERSION_DIFFERENCE only with ABSTAIN; (d) for WORK_WORK, none of NAME_AGREES, NAME_DISAGREES, COAUTHORS_AGREE. ABSTAIN with any other list, including the empty list, is consistent.",
+      "type": "array",
+      "minItems": 0,
+      "maxItems": 6,
+      "uniqueItems": true,
+      "items": {
+        "description": "One reason: the direction of one kind of evidence, compared across the two sides, for the request's question (section 2.4). A reason ending in _AGREES or _AGREE is evidence for same, and one ending in _DISAGREES or _DISAGREE is evidence for different. TITLE_*: the two works' titles. AUTHORS_*: the two works' author lists. YEAR_*: the two works' years. NAME_*: the two slots' stored names (MENTION_MENTION only). COAUTHORS_AGREE: the two slots' works share coauthors other than the two slots themselves (MENTION_MENTION only). VERSION_DIFFERENCE: the two works look like different versions of one work, such as a preprint and its published version, a conference and a journal version, or a work and its erratum; for WORK_WORK it requires ABSTAIN. INSUFFICIENT_EVIDENCE: the records do not carry enough to answer the question. RECORDS_CONTRADICT: the two records state incompatible facts about the entity in question.",
+        "type": "string",
+        "enum": [
+          "TITLE_AGREES",
+          "TITLE_DISAGREES",
+          "AUTHORS_AGREE",
+          "AUTHORS_DISAGREE",
+          "YEAR_AGREES",
+          "YEAR_DISAGREES",
+          "NAME_AGREES",
+          "NAME_DISAGREES",
+          "COAUTHORS_AGREE",
+          "VERSION_DIFFERENCE",
+          "INSUFFICIENT_EVIDENCE",
+          "RECORDS_CONTRADICT"
+        ]
+      }
+    }
+  }
+}
