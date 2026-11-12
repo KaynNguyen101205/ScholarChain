@@ -1,0 +1,29 @@
+WORK ORDER 5A-RAG-ADJ-3: prompts revision for review 646 (human order 609 §3)
+
+Owner: rag-engineer. Territory: prompts/** only. No sbt, no network, no model call. Never read or list the gold
+directory, pool/, ZIPs or return CSVs. Write only inside the project. Search NAMED FILES ONLY (no recursive grep from
+the repository root; record 632 disclosed one). If a tool call is denied, stop and report. After every edit, run the
+BOM byte check on the changed file; generate raw-byte fixtures from markers, never hand-type them.
+
+Input: record 646 (findings 1–7, and the orchestrator decision on finding 2). LA is final DRAFT 8cb4affa… and is not
+changed by this order.
+1. Finding 1: name the policy by label only (`llm-adjudication-v1`) in prompt.md's pinned bytes. Keep the policy
+   hash and status in prompt-pin.json, which is not pinned, and make the checker require them there instead.
+2. Finding 2 (orchestrator decision, record 646):
+   - make the forgery claim accurate: record text cannot produce an LF- or CR-delimited line consisting of the end
+     marker alone;
+   - state explicitly that U+2028, U+2029 and U+0085 are left unescaped by RFC 8785 and are an open live-path gap,
+     a BLOCKER for any future live authorization, to be fixed by a successor LA label;
+   - add a SYN raw fixture that documents the case;
+   - the README renderer rules say the same.
+3. Finding 3: TASK paragraph: "the same published work in the same version" (LA §2.4).
+4. Finding 4: qualify G3, which holds only for outputs passing V1–V3.
+5. Finding 5: the checker uses full-match semantics for `pattern` (or rejects forms it cannot check exactly), with
+   ECMA-compatible `\s` handling or an explicit refusal; `additionalProperties` other than `false` is refused as
+   unsupported.
+6. Finding 6: apply the bound-schema comparison to every raw case that passes checks 1–3.
+7. Finding 7: report the exact current values of `title`, `$id` and `$schema` in both schemas, and confirm that they
+   are unchanged from your record 585 versions. If you changed any of them since record 585, say so and why.
+Because the prompt bytes change, the label becomes `llm-adjudication-prompt-v3`; mark v2 as retired in
+prompt-pin.json (never registered, rendered or sent). Re-run the checker: 0 failures, every case graded. Report every
+changed file with sha256, the checker output, and the standard report contract.

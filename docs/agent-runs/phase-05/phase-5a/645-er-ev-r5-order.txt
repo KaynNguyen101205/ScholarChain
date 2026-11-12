@@ -1,0 +1,34 @@
+WORK ORDER 5A-ER-EV-R5: EV text fixes for review 644 (human order 609 §4 retry rule)
+
+Owner: entity-resolution-engineer. Territory: modules/entity-resolution/policy/er-evaluation-v1.md ONLY (currently
+d3a2ac84…). Do not edit LA, MS, DS or the acceptance templates. Text only; no sbt; Read and Edit/Write; no
+candidate-feature names in Bash text. Never read or list the gold directory, pool/, ZIPs or return CSVs. Do not write
+outside the project. If a tool call is denied, stop and report.
+
+Input: record 644 (findings 1–7, INFO 8–9). Fix:
+1. Every attempt-log event (reserved, opened, end) carries the attempt number, the authorization SHA-256 and the
+   freeze-manifest SHA-256. The directory rule is consistent with that.
+2. Torn final line: before appending, the tool terminates a torn tail with a line ending and records it (for
+   example, the next `reserved` event notes it), and a recorded torn line is tolerated thereafter. Retries stay
+   possible.
+3. Orphan attempt-NNN: tolerated only when empty (a directory listing, never a content read). A non-empty orphan
+   without a log line refuses. A new authorization still needs a new, empty directory.
+4. Add an explicit refusal, in §1.2 and E4: the observed return-file SHA-256 must equal the authorized one, checked
+   after hashing and before any field is parsed. On a mismatch, labels-read stays false.
+5. Console means stdout and stderr. On every path, including technical failures, the console prints codes and counts
+   only; exceptions are mapped to error codes, and no field, ID or line content is printed.
+6. Partial tracked report (E3/E8/§9.1). Recommended design:
+   - reports are written inside the attempt's own folder;
+   - a single final publish step copies or renames them to the tracked report location only when the attempt
+     COMPLETES;
+   - §9.1's immutable "first report" is the first published one;
+   - E3 refuses only if a published report already exists;
+   - partial unpublished reports never block a retry.
+   Adopt it, or another design that keeps retries possible; justify any alternative.
+7. The current attempt's own entry: define the order (the `end` event is written before publish, and the published
+   report lists every attempt including the current one, from the log), or define the source otherwise.
+8. INFO 8 and 9: the N9 wording; an interrupted attempt is treated as labels-read when an `opened` event exists for
+   it.
+Keep the acceptance-procedure row unchanged. Add an R5 change-log section. Run the BOM byte check:
+  python3 -I -B -c 'import sys;b=open(sys.argv[1],"rb").read();print("bom",b.count(b"\xef\xbb\xbf"))' modules/entity-resolution/policy/er-evaluation-v1.md
+Report the new EV sha256 and the standard report contract.

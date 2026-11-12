@@ -1,0 +1,38 @@
+WORK ORDER 5A-CR-EVAL-R3: read-only re-review of the evaluation runner R3 (order 681, record 687) against EV R7
+
+Owner: code-reviewer. Read-only.
+
+Never read, list or search:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+
+Use exact paths. Grep is fine inside modules/entity-resolution/src and modules/core/src. Do not run a recursive search
+over docs/agent-runs/phase-05.
+
+Inputs:
+- your review 680;
+- order 681;
+- record 682 (R7-F1);
+- record 687 (result), with hashes in 687-runner-r3-files.sha256 (paths relative to modules/entity-resolution);
+- EV modules/entity-resolution/policy/er-evaluation-v1.md (eb29e689…), §5, §9 and §11;
+- code in modules/entity-resolution/src/{main,test}/scala/scholarchain/evaluation/ (18 main and 9 test files).
+
+Verify:
+1. F1 closure:
+   - labels exactly as EV §9 items 1 and 3;
+   - chosen before any return file is opened;
+   - present in md and JSON;
+   - evaluate mode requires both members;
+   - the same-freeze refusal (stricter than EV; check that it never reads labels);
+   - synthetic mode is unaffected.
+2. F2 closure: console codes only on every command. Judge the new codes against EV §5.
+3. F3 closure: each listed branch now has a test that would fail without it. Check the lock probe's mutation logic.
+4. I2 and I3 changes.
+5. R7-F1:
+   - every run verification is at E2;
+   - E3 keeps the package, join and coverage checks and the report-location check;
+   - the J11-missing side effect is consistent with EV.
+6. Any regression against your verified-met list in 680.
+
+Return APPROVE or REQUEST_CHANGES, with verified findings (file:line, severity, failure scenario).

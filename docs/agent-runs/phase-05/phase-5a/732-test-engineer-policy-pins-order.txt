@@ -1,0 +1,32 @@
+WORK ORDER 5A-TE-ACC-PINS: move the independent tests' policy pins to the accepted bytes (human order 728)
+
+Owner: test-engineer. Territory: tests/** only. Python run with -I -B. Do not run sbt; a hadoop build runs.
+
+Never read, list or search:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+
+Write only inside tests/**: no /tmp, no scratchpad. If a tool call is denied, stop and report it.
+
+Accepted (record 728):
+- LA a7f31b037c5fe96e4798c7983b257147c08ab363cd08763604d8b57411e93662 (DRAFT was 8cb4affa…0c50, line 7 changed);
+- MS 447f264a731075634741b746cd26b10f26cd97710511db639cb043db08905594 (DRAFT was 2fd7c478…b585, lines 7 and 9
+  changed);
+- EV 514c0e019028ec9aaa01edb2f83ac962ef8059a28cc1e86df989b4759d9038f4 (DRAFT was eb29e689…8ab4, line 7 changed).
+Verify each against modules/entity-resolution/policy/.
+
+1. tests/matching/test_match_scoring_independent.py `PolicyPins` currently asserts the DRAFT hashes against the live
+   files, and fails after acceptance. Change it to assert the accepted hashes. Also prove that the accepted bytes
+   differ from the DRAFT bytes only on the Status line (LA, MS) and on MS line 9 (the LA pin). Use the DRAFT bytes
+   from git (`git show b72fb18c:<path>`, read-only) or a pinned copy under tests/matching/fixtures.
+2. Check every other tests/** assertion that reads a live policy file:
+   - test_llm_adjudication_independent's Status-row test, which must still find "Only the offline stub" and "No
+     external LLM call";
+   - tests/evaluation, which pins EV in comments only.
+   Fix only what fails, and report each case.
+3. Comments that cite DRAFT hashes may stay, as historical statements of the bytes the reference was written from.
+   Change no expected value.
+Run `python3 -I -B -m unittest discover -s tests/matching -t tests/matching` and the tests/evaluation suites that need no
+jar. Both `--check` generators must print "same". Report exact counts and changed files with sha256. End with the
+standard report contract.

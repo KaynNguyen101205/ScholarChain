@@ -1,0 +1,33 @@
+WORK ORDER 5A-CR-SCORE-4: narrow re-check of the R3 policy bytes before the acceptance package (record 624)
+
+Owner: code-reviewer. Read-only.
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- any ZIP or return CSV;
+- the phase5 fixture CSVs.
+Read named files only.
+
+Files (record 624), under modules/entity-resolution/policy/:
+- llm-adjudication-v1.md 8cb4affa…
+- match-scoring-v1.md 6a280d3f…
+- er-evaluation-v1.md 5b599216…
+- scoring-decision-sheet.md 7098422c…
+Context: records 618 (your findings 1–5 and advisories), 619 (domain reconciliation B1/N-notes and the orchestrator
+rulings), 624.
+
+Check, with file:line evidence:
+1. Findings 1–5: CLOSED or OPEN.
+   - For 1, inspect LA lines ~60, 110 and 208: they must show the ASCII escape text (backslash-u-hex), with no raw
+     U+FEFF. The orchestrator observed the byte check `bom 0 bs_u 3`.
+2. B1: the SIDE_ID_CONFLICT rule is total and consistent across MS §3.1, §5, §7 and Appendix B, the tier-1/2/3
+   tables and examples E1–E16 (re-derive E15 and E16, and E4 now complete).
+3. The domain notes N3, N4, N7, N10, N11, N13, N14 are addressed without new contradictions.
+4. Acceptance mechanics after R3:
+   - exactly one PENDING-LA-ACCEPTANCE, in MS's "Inputs, pinned" row;
+   - MS cites LA 8cb4affa… as the written-against bytes;
+   - no sentence becomes false once the Status row and placeholder are edited;
+   - the order LA → MS → EV is consistent;
+   - no self-referential hash.
+5. Nothing else changed in substance since record 618 (compare against the R3 change logs).
+Return APPROVE or REQUEST_CHANGES with numbered, verified findings.

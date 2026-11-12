@@ -1,0 +1,42 @@
+WORK ORDER 5A-TE-BLACKBOX-R7: update the packaged-CLI black-box suite (record 641) to EV R7 and run it against jar 0f090af5…
+
+Owner: test-engineer. Territory: tests/** only. Python run with -I -B. Do NOT run sbt (another agent is building).
+Never read, list or search:
+- the gold directory;
+- pool/ (no recursive search over docs/agent-runs/phase-05);
+- ZIPs or return CSVs.
+Every fixture is SYNTHETIC and is created in fresh directories under the project (for example
+tests/evaluation/target-<suffix>/). Never rm -r. If a tool call is denied, stop and report.
+
+Inputs:
+- Policy: modules/entity-resolution/policy/er-evaluation-v1.md, sha256 eb29e689… (EV R7). This is the only source of
+  expected behavior.
+- Suite: tests/evaluation/test_cli_blackbox.py (84890339…). Your report is record 641.
+- Jar: modules/entity-resolution/target/scala-3.3.9/entityResolution-assembly-0.1.0-SNAPSHOT.jar, sha256
+  0f090af52ed742ee8d81780fb6c5120a61c3b6d45adcbcb6bb173eef30f206f7. Check the hash before you run anything.
+- Owner report: record 677. The owner traced 39 failures to the suite, but derive the expectations yourself from EV R7,
+  not from that report.
+
+1. Update the suite to EV R7:
+   - the report location must not exist before a run (E3);
+   - the reserved/opened/end/published event log;
+   - codes and counts on the console;
+   - the SYN- hash prefix;
+   - the new outcome and step vocabulary;
+   - retire N2a with a stated reason.
+   Keep every security property the suite tested, re-expressed for R7:
+   - no labels are read on any refusal;
+   - hash mismatch refuses before any parse;
+   - no record content on the console;
+   - the second run refuses;
+   - staging is left clean.
+2. Add R7 cases:
+   - the lock: a second concurrent attempt refuses;
+   - a torn tail;
+   - the empty orphan;
+   - a failed publication leaves no partial report;
+   - an existing report location refuses;
+   - in evaluate mode, EV not ACCEPTED in the manifest refuses.
+3. Run the suite and classify every failure as SUITE (fixed) or RUNNER (a finding for entity-resolution-engineer, with
+   EV section and evidence). Do not weaken an assertion to make a runner defect pass.
+Report the files with sha256, the exact counts, every RUNNER finding, and the standard report contract.

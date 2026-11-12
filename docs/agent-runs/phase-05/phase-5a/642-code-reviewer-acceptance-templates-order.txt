@@ -1,0 +1,30 @@
+WORK ORDER 5A-CR-ACC-TEMPLATES: review the exact acceptance Status lines for LA and MS (record 640)
+
+Owner: code-reviewer. Read-only.
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- any ZIP or return CSV.
+Read named files only.
+
+Files:
+- modules/entity-resolution/policy/acceptance-templates/llm-adjudication-v1.status-accepted.txt (3403cc62…)
+- modules/entity-resolution/policy/acceptance-templates/match-scoring-v1.status-accepted.txt (a01e8b2e…)
+- the current LA (8cb4affa…) and MS (2fd7c478…) line 7 and line 9, and their "Acceptance procedure" rows
+- the accepted RR Status row (modules/entity-resolution/policy/researcher-resolution-v1.md line 7) as precedent
+Record 640 (the orchestrator's computed LA_accepted a7f31b03… and MS_accepted 447f264a…).
+
+Verify, with file:line evidence:
+1. Each accepted line:
+   - states ACCEPTED and cites its fixed acceptance-record path;
+   - cannot state its own hash, and does not;
+   - keeps every rule-bearing statement true (only the offline stub is authorized; no external LLM call or AWS
+     execution; no live adjudication authorized);
+   - drops only DRAFT-only statements that would become false;
+   - adds no new rule.
+2. No rule anywhere in LA, MS, EV, DS or JOBS.md reads either Status row.
+3. After the edit (LA line 7; MS lines 7 and 9 with the literal replaced), no sentence in either file becomes false,
+   including MS line 9's "written against" clause and line 10's placeholder sentence.
+4. The MS line 7 claim about J10's accepted scoring set matches JOBS.md J10 "Buildable when": acceptance adds no hash
+   by itself; a work order citing the record does.
+Return APPROVE or REQUEST_CHANGES with numbered, verified findings.

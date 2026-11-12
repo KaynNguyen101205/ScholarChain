@@ -1,0 +1,35 @@
+WORK ORDER 5A-DE-SCORE-REC: read-only implementability reconciliation of the final DRAFT scoring and LLM-adjudication policies against modules/core (human order 609 §3)
+
+Owner: domain-engineer. READ-ONLY for this order: write nothing, no sbt (another build is running), no network.
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- any ZIP or return CSV.
+Read named files only (the policies, the core sources you need, records 609 and 613).
+Build-variant note: everything you will later implement goes in shared modules/core source for both `core` (Scala 3)
+and `core212` (Scala 2.12), with no version-specific root unless genuinely needed. Assess compatibility now.
+
+Policies (DRAFT, record 613):
+- modules/entity-resolution/policy/match-scoring-v1.md 960c9d5c…
+- modules/entity-resolution/policy/llm-adjudication-v1.md 55949056…
+Contracts in core: match-candidate-v1, match-decision-v2, provenance-v1, review-queue-item-v1, IdHash, ResolutionIds,
+the candidate-features-v1 types, and ConfigFields `matching.*`.
+
+Return, with file:line evidence:
+1. A plan for the shared core implementation:
+   - `MatchScoring` (tiers, groups, named agreement rows, G_S, W, outcome, matchPath, rulesFired, reasonCodes,
+     score/POINTS);
+   - `inputDigest`;
+   - the three additive contracts (pair-review-queue-item-v1, llm-adjudication-output-v1 with the strict validator
+     V1–V11 including REASONS_INCONSISTENT, llm-adjudication-record-v1);
+   - the deterministic offline stub;
+   - the cache key (with promptSha256) and adjudicationRef.
+   Give the file layout and the APIs.
+2. Every place where the policy text is ambiguous, contradicts a frozen contract, or cannot be implemented
+   identically in Scala 2.12 and Scala 3 (for example StrictMath, Long or BigInt arithmetic, string and Unicode
+   handling, JSON canonicalization per RFC 8785). Mark each as a BLOCKER (must be fixed in the policy text first) or
+   a NOTE.
+3. Whether `matching.*` config fields (acceptThreshold, rejectThreshold, llmBandMin, llmBandMax) map to the W
+   thresholds, or are bypassed by the policy constants. Recommend how J10 configuration checks should relate.
+4. An estimate of the test vectors needed (synthetic only).
+End with the standard report contract.

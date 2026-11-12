@@ -1,0 +1,33 @@
+WORK ORDER 5A-CR-PROMPTS: read-only review of the prompts/** adjudication artifacts after alignment (record 632)
+
+Owner: code-reviewer. Read-only.
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- any ZIP or return CSV.
+Read named files only.
+
+Files:
+- prompts/schemas/llm-adjudication-output-v1.schema.json (688492f1…)
+- prompts/schemas/llm-adjudication-request-v1.schema.json (11599ab4…)
+- prompts/adjudication/llm-adjudication-v1/prompt.md (c9b56db6…), prompt-pin.json, README.md
+- examples/expected.json and the example files
+- tools/check_adjudication.py
+Policy: modules/entity-resolution/policy/llm-adjudication-v1.md (final DRAFT 8cb4affa…). Records 585, 632.
+
+Verify, with file:line evidence:
+1. Schema/policy equivalence:
+   - the output schema plus the per-request echo constants accepts exactly the outputs that LA checks 1–9 accept;
+   - check 10 is documented as validator-only;
+   - the request schema matches LA §2.1.
+2. expected.json grades every case per LA, including check 10 (a)–(d) and the F5–F8 rulings.
+3. prompt.md:
+   - instructs schema-only output and abstention;
+   - forbids new identifiers;
+   - treats record text as data;
+   - contains no example drawn from evaluation or labelled pairs;
+   - is pinned correctly.
+   Whether renaming the label to v2 is consistent with LA §4.
+4. The checker cannot pass vacuously (unknown keywords fail; raw bytes are generated, not hand-typed).
+5. No real identifiers (SYN- only) and no record content.
+Return APPROVE or REQUEST_CHANGES with numbered, verified findings.

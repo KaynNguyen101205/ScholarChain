@@ -1,0 +1,37 @@
+WORK ORDER 5A-ER-EV-R6: EV text fixes for review 653, simplified by removing concurrency (human order 609 §4)
+
+Owner: entity-resolution-engineer. Territory: modules/entity-resolution/policy/er-evaluation-v1.md ONLY (currently
+aa075357…). Do not edit LA, MS, DS or the acceptance templates. Text only; no sbt; Read and Edit/Write; no
+candidate-feature names in Bash text. Never read or list the gold directory, pool/, ZIPs or return CSVs. Do not write
+outside the project. Leave no background processes running. If a tool call is denied, stop and report.
+
+Input: record 653 (findings A–D, INFO I1–I3, and the orchestrator direction).
+1. Concurrency, which resolves A and I2. One attempt at a time per private output directory:
+   - the tool takes an exclusive lock on attempts.jsonl immediately after the path checks and holds it until the
+     attempt ends;
+   - a second process that cannot take the lock refuses with a console code, before reserving or opening anything;
+   - if a process dies, the OS releases the lock, and the next attempt terminates and records the torn tail at
+     reservation.
+   - Remove the concurrent-attempt allowances and the related race text; keep the rest consistent.
+2. B:
+   - E3, logged and run before labels, refuses when the report location exists at all;
+   - the path checks also refuse a report location that contains, is contained in, or equals the private directory,
+     any return-file directory or the gold root.
+3. C:
+   - the staging directory is created with fail-if-exists (Files.createDirectory), named with the authorization
+     SHA-256 prefix plus the attempt number;
+   - before the rename, the tool checks that staging holds exactly the expected file set;
+   - the tool removes its own staging directory when step 4 or 5 fails or refuses (only that directory it created,
+     non-recursively per file, never anything else); alternatively, state that the orchestrator at E8 records a
+     listing showing no staging directory in the tracked tree before any commit. Prefer the tool-side removal;
+   - state that staging must not be inside the tracked working tree, or that leftovers are never committed.
+4. D:
+   - every authorization citing a given freeze manifest must name the same report location;
+   - at E1 the orchestrator records that no report has been published under that freeze manifest, or, when one
+     exists, that the authorization reuses its location (and so E3 refuses);
+   - §9 says how any later report under the same freeze would be labeled, if at all.
+5. I1: the publishing attempt writes its own status as "publishing: this report". I3: every Throwable, on every
+   thread, via a default uncaught-exception handler.
+Keep the acceptance-procedure row unchanged. Add an R6 change-log section. Run the BOM check:
+  python3 -I -B -c 'import sys;b=open(sys.argv[1],"rb").read();print("bom",b.count(b"\xef\xbb\xbf"))' modules/entity-resolution/policy/er-evaluation-v1.md
+Report the new sha256 and the standard report contract.

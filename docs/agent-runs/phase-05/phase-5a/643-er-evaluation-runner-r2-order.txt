@@ -1,0 +1,82 @@
+WORK ORDER 5A-ER-EVAL-R2: evaluation runner code revision for review 629, the black-box failures of record 641, EV R4 and the prompt v2 pin (human order 609 §4)
+
+Owner: entity-resolution-engineer. Territory: modules/entity-resolution/src/** only (no policy edits; no build.sbt).
+Build: JDK 17 through the offline wrapper:
+  SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh -batch <commands>
+You are the only sbt user (confirm no other sbt/java build is running with `pgrep -af sbt` first; if one is, wait for
+it). Run `check` alone at the end, then `entityResolution/assembly` to rebuild the jar.
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- any ZIP or real return CSV.
+Write only inside the project (logs under modules/entity-resolution/target/). NEVER `rm -r`/`rm -rf`: use fresh
+directory names. If a tool call is denied, stop and report.
+
+Spec: EV er-evaluation-v1.md R7, FINAL DRAFT eb29e689b9a6eac9a6b2c0ae9cbaf7f6b49fc7176a0771e67f51b641c9fd8ab4
+(records 649, 656, 660; reviews 653, 658, 662 APPROVE). Implement exactly its §1.2, §5 (path checks in three parts:
+locations, then lock, then contents; one FileChannel with NOFOLLOW for attempts.jsonl and every read and append
+through it; tryLock held for the whole attempt; a second process refuses on the console; an existing private-directory
+name refuses; a failed append ends the attempt; torn-tail termination recorded at reservation; empty-orphan rule;
+reserved/opened/end/published events, each carrying the attempt number, UTC time, authorization sha256 and freeze
+sha256; the hash-mismatch refusal before any field parse; the console rule with a top-level Throwable catch and a
+default uncaught-exception handler; publication via attempt-NNN/report then a fresh staging directory
+er-eval-staging-<16 hex>-attempt-NNN then one atomic rename to the authorized report location, with tool-side
+removal of its own staging only), §9 and §11 E1–E8. This text supersedes items 1–4 below where they differ. LA 8cb4affa…, MS 2fd7c478…, prompt.md c9b56db6… (label llm-adjudication-prompt-v2,
+record 632).
+
+Fix (records 629, 637, 641):
+1. N1: both reports list every attempt from attempts.jsonl (counts and codes only), including torn lines and orphans
+   per EV R4.
+2. N2: the attempt log per EV R4:
+   - `reserved` / `opened` / `end` events;
+   - `opened` written after hashing and before any field is parsed, even when refused, with the observed and
+     authorized sha256 and whether they match;
+   - `end` with outcome, step, labelsRead, refusal codes with counts, and an error code;
+   - path checks first;
+   - pre-reservation refusals print codes only to the console (the EV exception). Under EV R4, test_N2a in
+     tests/evaluation becomes the stated exception; test-engineer adjusts it.
+3. N3:
+   - write the tracked reports atomically (temp file plus rename) or remove a partial report;
+   - track outputs written before a throw;
+   - `AttemptLog.append` inside the error handling;
+   - a FAILED path never blocks a retry under the same authorization (record 609 §4; E3).
+   Add tests for the FAILED path (an injected I/O failure).
+4. N4: atomic reservation with `Files.createDirectory(attempt-NNN)` before any return-file open.
+5. N5: no card numbers on stdout or stderr, only counts per code. Card lists go only to the attempt's private
+   refusals file.
+6. N6: the conflict-rate interval is required (EV §4.1), not "extra".
+   Record 641's new finding: F1 has NO interval. Remove `wilson95` from F1 in the JSON (EV §4.1).
+7. N7: the numeric rules exactly per EV R3/R4 §4.1:
+   - percent from the binary64 value with HALF_UP to 2 decimals;
+   - Wilson in the pinned operand order, with a correctly rounded sqrt and exact ends at k = 0 and k = N;
+   - the JSON numberFormat names the rule (HALF_UP_2DP_EXACT_BINARY);
+   - a writer round-trip check.
+8. N10: the freeze ID scan also refuses OpenAlex author IDs (A<digits>).
+9. N11: report content:
+   - pooled UNCERTAIN bounds;
+   - the SD-6 README-threshold statement and the weights (from MS);
+   - the SD-8 "can learn the label class" wording;
+   - SYN- marking of synthetic run IDs and digests.
+10. N12: synthetic mode refuses a return file outside the synthetic tree, or refuses any non-member candidate_id
+    before any label field is parsed. A real return file must never be opened in synthetic mode.
+11. N13:
+    - issued form: compare the `schema` value; strict `cardNo` (integer 1..N) and `kind` (one vocabulary);
+    - own form: refuse non-integers, unknown members and duplicate K; numbering 1..N; 4e must have 24 distinct K.
+12. N14: fix the stale scaladoc; make `acceptFreeze(bytes, bindings)` non-public or require the bindings.
+13. The prompt pin (records 632, 651): `FreezeManifest.PinnedPromptSha256` = d83c7721b2a16ba3256226b914692fc7be38ef79154a824f9de93093cd781ded,
+    label `llm-adjudication-prompt-v3` (v1 and v2 retired). The synthetic fixture labels are updated to match.
+14. Usage: `synthetic-files` with missing flags exits 2 (usage), not 1.
+
+Tests: keep all existing tests passing, and add tests for each item.
+Gate:
+- `entityResolution/scalafmtCheckAll`, `entityResolution/test`, then `check` alone, then `entityResolution/assembly`;
+- report the new jar sha256 and every changed file with sha256;
+- run the record 641 black-box suite (`python3 -I -B -m unittest discover -s tests/evaluation -t tests/evaluation`)
+  against the rebuilt jar and report its result. test-engineer owns those tests; do not edit them.
+End with the standard report contract.
+
+ADDENDUM (orchestrator, after record 665): also
+(15) add er-evaluation-v1 to FreezeManifest.PoliciesNeedingAcceptance, so evaluate mode refuses unless EV's entry is
+     ACCEPTED with an acceptance record, and update the "(DRAFT)" header comment in Basics.scala;
+(16) record 664: domain-engineer's core now provides LlmOutputValidator, OfflineStubAdjudicator and the prompt pin
+     check. Where the runner duplicates these, prefer the core functions; do not change modules/core.

@@ -1,0 +1,32 @@
+WORK ORDER 5A-ER-J10-CONSULT: read-only consult of J10, SD-13 and the queue run (order 670, record 699)
+
+Owner: entity-resolution-engineer, as policy owner. Read-only: write nothing and run no build.
+
+Never read, list or search:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+
+Use exact paths. Grep is allowed only inside modules/hadoop/src, modules/hadoop/JOBS.md, modules/core/src and
+modules/entity-resolution/policy. Do not search docs/agent-runs/phase-05 recursively.
+
+Read:
+- records 698 and 699;
+- MS modules/entity-resolution/policy/match-scoring-v1.md (2fd7c478…): §8 (queue), §9 and §9.1 (SD-13), §12;
+- RR (accepted, d537eacd…), for the RR-unchanged argument;
+- modules/hadoop/JOBS.md (aba01147…), "As implemented (J10)" and "SD-13";
+- modules/hadoop/src/main/scala/scholarchain/hadoop/DecisionPipeline.scala (aeabc3fe…);
+- modules/hadoop/src/main/scala/scholarchain/hadoop/PairReviewQueuePipeline.scala (944b34ff…);
+- modules/hadoop/src/main/scala/scholarchain/hadoop/ResolutionPipeline.scala (e9d58bd3…), the step 8a guard;
+- the tests DecisionPipelineSpec, DecisionChainSpec and ResolutionPipelineSpec.
+
+Rule on:
+1. Choices 1–5 of record 699, and the further choices, against MS. In particular:
+   - the SD-13 guard before SCORING_POLICY_NOT_ACCEPTED in J10, versus after X-9 in J11 (is that asymmetry
+     acceptable under MS §9.1's "symmetric" guard?);
+   - core Lefts mapped to DECISION_NOT_PRODUCED.
+2. Whether the J10 outputs implement MS §9: the four outcomes, the counters and the accepted-set rule. The Production
+   set must stay empty under DRAFT.
+3. Whether the queue run implements MS §8: which decisions are queued, item content and order.
+4. The owner's argument that frozen RR semantics are unchanged by the J11 guard.
+Return CONSULT-APPROVE or CONSULT-CHANGES, with findings.

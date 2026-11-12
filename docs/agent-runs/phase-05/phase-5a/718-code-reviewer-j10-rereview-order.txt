@@ -1,0 +1,32 @@
+WORK ORDER 5A-CR-J10-2: read-only re-review of J10 after order 712 (record 717), closing review 711
+
+Owner: code-reviewer. Read-only.
+
+Never read, list or search:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+
+Read records by exact path. Grep is allowed inside modules/hadoop/src, modules/hadoop/JOBS.md and modules/core/src.
+
+Inputs:
+- your review 711;
+- order 712;
+- record 713 (the race);
+- record 717 (the result, with every hash).
+
+Verify:
+1. F1 closed:
+   - each listed outcome and in-run code has a test that bites;
+   - the two required mutations are each caught (logs 03 and 04 in modules/hadoop/target/j10-wo712/);
+   - the new `reads` seam cannot alter production behaviour.
+2. F2 closed: QUEUE_WRITE_FAILED is documented, including its partial states. RUN_DIRECTORY_CREATE_FAILED is mapped,
+   and the tests are adequate.
+3. F3 closed: `openQueue` strictness matches JOBS.md exactly. Judge the two extra checks (item decisionRunId; counts
+   consistency).
+4. F4 and F5 closed.
+5. The LocalRunSupervisor fix (record 713) is correct for both the Process and handle-only paths, with no new hang or
+   timeout regression, and its deterministic test bites.
+6. No regression in what you verified in 711 (accepted sets, pre-run-directory checks, MapReduce path, stage, commit
+   and settle).
+Return APPROVE or REQUEST_CHANGES.

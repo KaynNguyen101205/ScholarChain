@@ -1,0 +1,36 @@
+WORK ORDER 5A-CR-CORE-MATCH: read-only review of the shared-core matching implementation (order 620, record 664)
+
+Owner: code-reviewer. Read-only.
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- any ZIP or return CSV.
+Skip target/. Read named files only.
+
+Files (record 664 lists the sha256 values):
+- modules/core/src/main/scala/scholarchain/matching/{FeatureView, MatchScoringV1, DecisionInputs, MatchScore,
+  MatchScoringDigest, LlmOutputValidator, OfflineStubAdjudicator, MatchScoringConfig}.scala
+- modules/core/src/main/scala/scholarchain/domain/{StrictJson, LlmAdjudication, PairReviewQueueItem}.scala
+- modules/core/src/test/scala/scholarchain/matching/*.scala and domain/StrictJsonSpec.scala
+- modules/core/src/test/resources/matching/match-scoring-vectors.synthetic.json
+- modules/core/tools/gen_match_scoring_vectors.py
+Policies: MS modules/entity-resolution/policy/match-scoring-v1.md (2fd7c478…) and LA llm-adjudication-v1.md
+(8cb4affa…).
+
+Verify, with file:line evidence:
+1. The implementation matches MS exactly:
+   - tiers 1–3 and rule order; named rows plus G_S; guards;
+   - the absent-status semantics; integer arithmetic;
+   - score/POINTS; the six-part reasonCodes order including the B1 SIDE_ID_CONFLICT rule;
+   - the Left precedence (§9);
+   - the md2 field mapping;
+   - inputDigest framing bytes.
+2. It matches LA: validator checks 1–11 and their order (including N4 strict JSON, F5–F8, check 10 (a)–(d)); the
+   stub record; inputHash/cacheKey/adjudicationRef framing; promptSha256 handling.
+3. Shared source compiles identically for Scala 2.12 and 3; no 2.13+ or Scala-3-only API; deterministic (no clock,
+   RunId or float in any ID).
+4. The tests bite (no tautologies). The lattice and golden vectors are generated independently of the Scala code (the
+   Python generator re-implements, it does not call, the Scala code).
+5. The 7 pinned core files are unchanged (record 664). No frozen contract changed.
+6. Assess the owner's readings 1–7 (record 664) for correctness against the policy text.
+Return APPROVE or REQUEST_CHANGES with numbered, verified findings.

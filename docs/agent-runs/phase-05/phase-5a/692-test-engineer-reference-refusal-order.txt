@@ -1,0 +1,27 @@
+WORK ORDER 5A-TE-SCORE-2: independent reference adopts the check-3 refusal (records 683, 685, 690); no promotion yet
+
+Owner: test-engineer. Territory: tests/** only. Python run with -I -B.
+Do NOT run sbt. Do NOT move the staged specs into tests/contracts yet: a hadoop build is running, and the promotion
+comes in a later order.
+Never read, list or search:
+- the gold directory;
+- pool/, ZIPs or return CSVs.
+Use no recursive search over docs/agent-runs/phase-05. Write only inside the project; never rm -r. If a tool call is
+denied, stop and report.
+
+Source of truth:
+- MS modules/entity-resolution/policy/match-scoring-v1.md (2fd7c478…) §9 item 3;
+- candidate-features-v1.md §1, §3 entries 6–7 and §4 entries 9–10;
+- ER consult record 685 finding 1.
+Write it from the policy text, not from domain's code.
+
+1. Update tests/matching/ms_reference.py. Admit refuses with INVALID_FEATURE_LIST, after the two label checks, when:
+   - the exact-ID flag pair of the kind has unequal status; or
+   - both are PRESENT with a sum other than 1.
+   Record 676 D3 (0/0 → DOI_ABSENT) is superseded.
+2. Lattices and generated cases must use catalog-consistent flag pairs. Regenerate the independent expected-decisions
+   fixture and the cross-check fixtures if they change. Report the old and new sha256s and the counts.
+3. Add tests for mixed-status and 0/0 and 1/1 refusals in both kinds. Check the staged Scala specs under
+   tests/matching/pending-contract/ for the same expectation and update them (keep them uncompiled and staged).
+4. Compare again with domain's vectors file (2c6d078a…) and report any disagreement.
+Report the files with sha256, the exact test counts, and the standard report contract.

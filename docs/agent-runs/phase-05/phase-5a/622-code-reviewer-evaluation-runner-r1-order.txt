@@ -1,0 +1,25 @@
+WORK ORDER 5A-CR-EVAL-2: re-review of the evaluation runner against review 605 and human order 609 §4 (record 621)
+
+Owner: code-reviewer. Read-only.
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- any ZIP or return CSV;
+- the phase5 fixture CSVs.
+Skip target/ except the named probe outputs: modules/entity-resolution/target/r606/cli-probe-1/{help.txt,run1.txt,
+eval.txt}, and the tree's SYN reports, if you need them. Read named files only.
+
+Files: modules/entity-resolution/src/{main,test}/scala/scholarchain/evaluation/*.scala (hashes in
+612-evaluation-runner-r1-files.sha256). Records 605 (your findings 1–10), 609 §4 (human decisions), 621 (owner and
+orchestrator verification), 613 (EV text now at d336d34b…; a further text revision is in progress under order 619).
+
+For findings 1–10: CLOSED, PARTIAL or OPEN, with file:line evidence. Specifically check:
+- preflight ordering: no label-reading path precedes the label-free checks;
+- the RealConstants seam cannot be reached by any public entry, flag or input;
+- the attempt log is accurate and complete on every exit path (COMPLETED, REFUSED_BEFORE_LABELS,
+  REFUSED_AFTER_LABELS, FAILED), and retries cannot mix outputs across attempts;
+- field-scoped ASCII, with evidence_note any valid UTF-8;
+- the issued-manifest reader is strict;
+- the JSON counts are complete enough for independent recomputation.
+Also flag any code/policy disagreement with EV d336d34b… (for example "read once" or the private-directory rule).
+Return APPROVE or REQUEST_CHANGES with numbered, verified findings.

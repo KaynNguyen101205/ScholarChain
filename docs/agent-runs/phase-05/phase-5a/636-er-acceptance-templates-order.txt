@@ -1,0 +1,29 @@
+WORK ORDER 5A-ER-ACC-TEMPLATES: exact acceptance templates for llm-adjudication-v1 and match-scoring-v1 (human order 609 §3: "Return exact final LA bytes/hash for acceptance first, then MS bytes/hash with its final LA pin")
+
+Owner: entity-resolution-engineer. Territory: modules/entity-resolution/policy/acceptance-templates/ (new folder,
+ER-owned). DO NOT edit LA (8cb4affa…), MS (2fd7c478…), EV or DS. Text only; no sbt; Read and Write; no
+candidate-feature names in Bash text. Never read or list the gold directory, pool/, ZIPs or return CSVs. If a tool call
+is denied, stop and report.
+
+Each policy's acceptance procedure says the acceptance edit changes only specified lines to "the accepted text that
+the human approves". The human must approve exact bytes, so propose them exactly:
+1. acceptance-templates/llm-adjudication-v1.status-accepted.txt: the exact replacement for LA's line 7 (Status row),
+   one line, no trailing newline in the file other than a final LF. It must:
+   - state ACCEPTED;
+   - cite the fixed acceptance-record path
+     docs/agent-runs/phase-05/phase-5a/acceptance-llm-adjudication-v1.md, the record that will cite the SHA-256 of
+     the accepted bytes (the row cannot state its own hash);
+   - keep every rule-bearing statement true (only the offline stub is authorized; no external LLM call or AWS
+     execution);
+   - say that no rule reads this row, if true.
+2. acceptance-templates/match-scoring-v1.status-accepted.txt: the exact replacement for MS's line 7, citing
+   docs/agent-runs/phase-05/phase-5a/acceptance-match-scoring-v1.md.
+   Also acceptance-templates/match-scoring-v1.pin-rule.txt: the exact replacement rule for the PENDING-LA-ACCEPTANCE
+   token on MS line 9, namely that the 21-character literal is replaced by the 64-hex LA accepted SHA-256. If the
+   procedure replaces more than the literal, give the exact before/after line.
+3. For both: confirm that the acceptance edit touches only those lines, and that no other sentence becomes false.
+Compute, by script from a file inside your territory or by hand (no feature names in Bash text):
+- LA_accepted = sha256(LA with line 7 replaced);
+- MS_accepted = sha256(MS with line 7 replaced and the placeholder replaced by LA_accepted).
+Report both hashes, the template files' sha256, and the standard report contract. The orchestrator will reproduce
+these independently. Do not create the acceptance records; they are human-owned evidence the orchestrator assembles.

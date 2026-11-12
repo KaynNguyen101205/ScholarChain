@@ -1,0 +1,46 @@
+WORK ORDER 5A-HE-MS-ACC: add the accepted match-scoring-v1 bytes to J10's Production acceptance set (human order 728)
+
+Owner: hadoop-engineer. Territory: modules/hadoop/** (main, test, JOBS.md). Build: hadoop on `core` (Scala 3).
+
+Build:
+- JDK 17 through exactly this wrapper, from /home/namkhanh/ScholarChain:
+  SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh -batch <commands>
+  Never call sbt directly.
+- Only sbt user: check with `pgrep -af '[s]bt-launch'`.
+- Run `check` alone at the end, in the background.
+- Save logs under modules/hadoop/target/wo730/.
+
+Do not modify modules/core, policy files or tests/**. Never read, list or search:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+
+Touch no run directory under modules/hadoop/target/5a/. Write only inside modules/hadoop/**: no /tmp, no scratchpad. Never
+rm -r. If a tool call is denied, stop and report it.
+
+Authority: human order 728 accepted MS at sha256
+447f264a731075634741b746cd26b10f26cd97710511db639cb043db08905594 (record 730a). That is now the byte content of
+modules/entity-resolution/policy/match-scoring-v1.md, which pins LA_accepted a7f31b03…3662.
+
+1. `ScoringAcceptance.Production.acceptedSha256s` = exactly {"sha256:447f264a…05594"}, in the existing prefix form.
+   Update the comments that say Production is EMPTY while DRAFT.
+2. Follow the RR acceptance pattern of commit 6b9f5c9 (hadoop ACC re-pin, DRAFT fixtures for refusal tests):
+   - The DRAFT MS bytes (test resource match-scoring-v1.draft-2fd7c478.md) stay. They are refused under Production
+     (SCORING_POLICY_NOT_ACCEPTED), and that is tested.
+   - The test-only SyntheticScoringAcceptance keeps the DRAFT hash only, for SYNTHETIC chains. SD-13 still refuses
+     SYNTHETIC input under Production.
+   - Any test that reads the live policy path (for example DecisionChainFixture's repositoryRoot.resolve(...
+     match-scoring-v1.md)) must now be correct for the accepted bytes. Point synthetic chains at the DRAFT test
+     resource if their set is the test-only set.
+   - Add record 701 A4's control: REAL_SAMPLE_DERIVED input under Production with the accepted MS passes the SD-13
+     guard and the policy check, and reaches the run directory. Stop it before commit if needed, so that no REAL run is
+     committed into a test tree.
+   - Add a test that pins the accepted hash to the live policy file bytes.
+3. JOBS.md: the J10 accepted set is now Production = {447f264a…}, the test-only set = {DRAFT 2fd7c478…}. Update the
+   statements that real runs are refused.
+4. No other behavior change. List any change outside items 1–3 separately.
+Gate: `hadoop/scalafmtCheckAll`, `hadoop/test`, then `check` alone. Report:
+- exact counts;
+- every changed file with sha256;
+- whether any other module's tests read the live policy files and break. If they do, report it; do not fix it.
+End with the standard report contract.

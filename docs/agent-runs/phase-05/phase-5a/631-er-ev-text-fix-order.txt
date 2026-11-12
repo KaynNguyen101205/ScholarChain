@@ -1,0 +1,25 @@
+WORK ORDER 5A-ER-EV-R4: EV text fixes from runner review 629 (human order 609 §4)
+
+Owner: entity-resolution-engineer. Territory: modules/entity-resolution/policy/er-evaluation-v1.md ONLY (currently
+5b599216…). Do not edit LA (final, 8cb4affa…), MS (2fd7c478…) or DS (7098422c…). Text only; no sbt; Read and
+Edit/Write; no candidate-feature names in Bash text. Never read or list the gold directory, pool/, ZIPs or return
+CSVs. If a tool call is denied, stop and report.
+
+Input: record 629 (runner re-review), findings N8, N9 and N2(a); human order 609 §4 (retry rule).
+1. N8: EV §5 (line ~156) and E3 (line ~268) must allow the private output directory to hold the tool's own
+   attempts.jsonl and attempt-NNN entries from earlier attempts under the same authorization and freeze (609 §4);
+   refuse anything else.
+2. N9: EV §4.4 (line ~131): the path partition is total over MatchPath plus "(unassigned)", so the cell-by-cell
+   reconciliation holds by construction. Say so. The independent check is the marginal reconciliation against the
+   label counts, outcome counts and manifest entry count.
+3. N2: specify the attempt log precisely:
+   - every attempt that passes the path checks is logged;
+   - a return file that is opened (including one refused on a hash mismatch) is logged with its observed sha256;
+   - refusal codes are logged, not only counts;
+   - the tracked report lists every attempt (counts and codes only).
+   For refusals that happen before the private directory is verified, either require a log elsewhere (say where) or
+   state the exception explicitly.
+4. Concurrency (629 N4): require that an attempt number is reserved atomically before any label is read.
+Keep the acceptance-procedure text. Add an R4 change-log row. Verify there are no raw BOM bytes:
+  python3 -I -B -c 'import sys;b=open(sys.argv[1],"rb").read();print("bom",b.count(b"\xef\xbb\xbf"))' modules/entity-resolution/policy/er-evaluation-v1.md
+Report the new EV sha256 and the standard report contract.

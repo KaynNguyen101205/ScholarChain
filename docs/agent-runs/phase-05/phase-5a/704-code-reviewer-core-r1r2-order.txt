@@ -1,0 +1,28 @@
+WORK ORDER 5A-CR-CORE-3: narrow read-only re-review of review 695 R1 and R2 (order 696, record 703)
+
+Owner: code-reviewer. Read-only.
+
+Never read, list or search:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+
+Read records by exact path. Grep is allowed inside modules/core/src.
+
+Files:
+- modules/core/src/test/scala/scholarchain/matching/MatchScoringV1Spec.scala (064ed454…), the new precedence test;
+- modules/core/src/test/scala/scholarchain/matching/MatchingFixtures.scala (7bb6994c…), workV2With and mentionV2With;
+- modules/core/src/test/scala/scholarchain/matching/ModelOutputReadersSpec.scala (4b5ddc9e…).
+
+Main source is unchanged: MatchScoringV1.scala dd7bf3d9….
+
+Verify:
+1. R1 closed: the test fails if check 3 (flag pair, or all of check 3) runs before check 2. Use the mutant descriptions
+   in record 703.
+2. The fixture change keeps `workV2` identical, and the `require` guards are sound.
+3. R2 closed:
+   - the limits are stated accurately;
+   - the second scan's logic is right;
+   - the positive control truly exercises it.
+4. Both variants: no construct is invalid in Scala 2.12 or 3.
+Return APPROVE or REQUEST_CHANGES.

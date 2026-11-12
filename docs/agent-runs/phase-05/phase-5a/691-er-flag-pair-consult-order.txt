@@ -1,0 +1,25 @@
+WORK ORDER 5A-ER-CORE-CONSULT-3: read-only consult re-review of the check-3 flag-pair change (order 686, record 690)
+
+Owner: entity-resolution-engineer, as policy owner. Read-only: write nothing and run no build.
+Never read, list or search:
+- the gold directory;
+- pool/, ZIPs or return CSVs.
+Use exact paths only, with no recursive search over docs/agent-runs/phase-05.
+
+Read:
+- records 685 (your consult), 686 (the order) and 690 (the result);
+- candidate-features-v1.md §1, §3 entries 6–7 and §4 entries 9–10;
+- MS (2fd7c478…) §9;
+- modules/core/src/main/scala/scholarchain/matching/MatchScoringV1.scala (dd7bf3d9…), in particular flagPairProblem and
+  admit;
+- modules/core/src/test/scala/scholarchain/matching/MatchScoringV1Spec.scala (3b34cee4…);
+- modules/core/src/test/scala/scholarchain/matching/MatchingFixtures.scala (85edf930…).
+
+Confirm or disagree:
+1. Check 3 now refuses exactly the lists your finding 1 named (unequal status; both PRESENT with a sum other than 1),
+   and admits equal MISSING_* and complementary PRESENT.
+2. The check order is unchanged (labels first).
+3. The fixture complement rule (PRESENT v pairs with PRESENT 1−v; any other status pairs with the same status) is
+   catalog-consistent. No existing test's intended decision changed.
+4. The corrected comment on the unreachable W values.
+Return CONSULT-APPROVE or CONSULT-CHANGES.

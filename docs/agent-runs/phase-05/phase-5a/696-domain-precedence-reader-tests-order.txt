@@ -1,0 +1,30 @@
+WORK ORDER 5A-DE-MATCH-4: two LOW test follow-ups from review 695 (R1, R2)
+
+Owner: domain-engineer. Territory: modules/core/** (shared source for `core` Scala 3 and `core212` Scala 2.12; no
+version-specific root). Both variants must compile and pass. No main-source behavior change.
+
+Build:
+- JDK 17 through the offline wrapper.
+- Only sbt user: check with `pgrep -af '[s]bt-launch'` first and wait while another build runs.
+- Run `check` alone at the end.
+
+Do not edit the 7 pinned core files.
+Never read, list or search:
+- the gold directory;
+- pool/, ZIPs or return CSVs.
+Use exact paths or Grep scoped to modules/core. Write only inside modules/core/**. Never rm -r. If a tool call is
+denied, stop and report.
+
+1. R1:
+   - Add a test: a v2-labelled WORK candidate with exactId.doiShared/doiDisjoint = PRESENT 0 / PRESENT 0, under v2
+     inputs, gives Left UNSUPPORTED_FEATURE_SET (not INVALID_FEATURE_LIST).
+   - Add a MENTION equivalent if one can be built.
+   - Show the test bites: temporarily move check 3 before check 2, then restore by Edit and verify the hash.
+2. R2:
+   - In ModelOutputReadersSpec, state the limits in the doc comment: core main classes only; generic decode entry
+     points are not traced.
+   - Optionally, add a check that flags any non-codec core main class whose constant pool references both
+     `LlmAdjudicationOutput$` and a generic decode entry point (for example ResolutionWire.decodeLine or
+     ObjReader.record).
+Gate: core/test, core212/test, scalafmtCheckAll for both, checkScalaBoundary, then `check` alone. Report counts, the
+mutation evidence and every changed file with sha256. End with the standard report contract.

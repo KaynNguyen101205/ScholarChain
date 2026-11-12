@@ -1,0 +1,28 @@
+WORK ORDER 5A-SP-READ-REAL: exercise the Scala 2.12 Spark reader on the real J11 resolution runs (human order 728)
+
+Owner: spark-engineer. Build variant: sparkAnalytics, Scala 2.12, on `core212` only (never core or Scala 3).
+Compatibility: the shared core source must compile in both variants. This order changes no source.
+
+Build:
+- JDK 17 through exactly this wrapper, from /home/namkhanh/ScholarChain:
+  SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh -batch <commands>
+  Never call sbt directly.
+- One sbt user at a time. Spark local mode only.
+
+Not authorized: AWS, network, acquisition, and reading or listing the gold directory, pool/, ZIPs or return CSVs.
+Write only under modules/spark/target/wo734/ (git-ignored). Never rm -r. If code must change, stop and report BLOCKED-ON.
+
+Inputs: the b2 and 4e J11 resolution runs that hadoop-engineer produced under order 733 (record 735). Their RunIds and
+directories are in that record. Read them only through the Spark reader's gate, with its accepted set {RR d537eacd…}.
+
+For each run:
+1. Open it with the Scala 2.12 reader (the same entry point the graph build uses), with no test-only acceptance.
+2. Report:
+   - accept or refuse;
+   - researcher, membership and edge counts as the reader sees them;
+   - whether they equal hadoop's reported counts;
+   - evidenceClass.
+3. If the graph build can run on it without new code, run it locally and report the node and edge counts only.
+   Otherwise state what is missing.
+Counts only. No identifier, name or title in anything you write into the records. End with the standard report
+contract.

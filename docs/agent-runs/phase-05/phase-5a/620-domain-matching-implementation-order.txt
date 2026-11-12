@@ -1,0 +1,61 @@
+WORK ORDER 5A-DE-MATCH: implement match-scoring-v1 and llm-adjudication-v1 in shared core, under DRAFT (human order 609 §3)
+
+Owner: domain-engineer. Territory: modules/core/** (shared source for both variants) and the domain-owned
+configuration component table and its README pin. Build variants: `core` (Scala 3) and `core212` (Scala 2.12) from
+ONE shared source. No version-specific root unless genuinely needed (justify any). Both variants must compile and
+pass the same tests.
+Build: JDK 17 through the offline wrapper:
+  SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh -batch <commands>
+You are the only sbt user. Run `check` in its own invocation at the end. No network.
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- any ZIP or return CSV.
+Write only inside the project (logs under modules/core/target/). No recursive deletion; use fresh directory names. If
+a tool call is denied, stop and report.
+
+Authority:
+- record 609 §3 ("domain-engineer: shared MatchScoring, inputDigest, additive contracts, strict LLM output validator,
+  deterministic stub, cache key and adjudication reference in both core builds");
+- your plan in record 619;
+- the orchestrator's rulings in record 619: N1, label-bound constants allowed and never selectable; N2, add the
+  `matching.*` stated-value check to the component table for hadoop.
+Policies are DRAFT (MS 960c9d5c…, LA 55949056…). A final text revision (order 619) is in progress. It changes:
+- B1: SIDE_ID_CONFLICT is added whenever a side conflict exists, at a stated reasonCodes position;
+- the LA escape examples;
+- notes N3, N4, N7, N10, N11, N13, N14.
+
+Order of work:
+A. Now, unaffected by order 619:
+   - StrictJson (hand-written strict RFC 8259, per your N4);
+   - LlmAdjudication codecs (output-v1, record-v1);
+   - LlmOutputValidator checks 1–11, including REASONS_INCONSISTENT;
+   - AdjudicationKeys (inputHash, cacheKey with promptSha256, adjudicationRef);
+   - OfflineStubAdjudicator with resolveStubRef;
+   - PairReviewQueueItem (prq1);
+   - MatchScore (score function);
+   - FeatureView (absent-status semantics);
+   - MatchScoringDigest (inputDigest);
+   - MatchScoringConfig (`statedConfigurationProblems`) and the component-table entry.
+B. Then MatchScoringV1 (groups, named rows, G_S, tiers, outcome, matchPath, rulesFired, reasonCodes six-part order,
+   score/POINTS, md2 assembly through MatchDecisionV2.pair). Implement the reasonCodes assembly against the revised MS
+   text: when order 619 lands, the orchestrator sends you the final MS hash; until then, keep that one assembly step
+   isolated and marked.
+C. Tests, synthetic only, run in both variants (your record 619 plan):
+   - group rows and boundaries; tiers 1/2/3 and guard precedence;
+   - E1–E14 as complete records;
+   - golden inputDigest, inputHash, cacheKey and adjudicationRef values;
+   - the validator (all codes, precedence, the escape and BOM cases);
+   - stub determinism and ref recompute;
+   - the codecs; the queue item; the configuration check;
+   - the generated 2,400-cell WORK and ~90-cell MENTION lattices against the policy's enumerations;
+   - the 181-value score-text table.
+   Use the rag examples under prompts/adjudication/llm-adjudication-v1/examples/ only as cross-check input (read-only;
+   rag owns them). Note that LA check 10 now makes the "REJECT with no reasons" example invalid: report the fixture
+   set's expected-code deltas for rag.
+D. Gate: `core/test`, `core212/test`, `scalafmtCheckAll` for both, `checkScalaBoundary`, then `check` alone. Report
+   exact counts, every new or changed file with sha256, and any policy ambiguity found during implementation (as
+   findings for ER, not silent choices).
+No change to the 7 pinned core files listed in MS:9 (MatchDecisionV2, MatchCandidates, SourceRecords, Values, IdHash,
+ResolutionIds, ConfigFields). If one must change, stop and report: it would unbind the pins.
+End with the standard report contract.

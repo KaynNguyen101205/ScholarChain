@@ -1,0 +1,34 @@
+WORK ORDER 5A-DE-MATCH-2: core matching follow-up for ER consult 673 and code review 674 (human order 609 §3)
+
+Owner: domain-engineer. Territory: modules/core/** (shared source for `core` Scala 3 and `core212` Scala 2.12; no
+version-specific root). Build: JDK 17 through the offline wrapper; only sbt user (`pgrep -af sbt` first and wait if
+another build is running); run `check` alone at the end. Do not edit the 7 pinned core files (record 674 shows them
+byte-identical to HEAD). Never read or list:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+Write only inside the project; never rm -r. If a tool call is denied, stop and report.
+
+Policies: MS 2fd7c478…, LA 8cb4affa… (unchanged by this order).
+1. Record 673 reading 1 (CONSULT-DISAGREE): in MatchScoringV1.admit, as check 3 (after the two label checks), return
+   Left INVALID_FEATURE_LIST when both exactId.doi* flags (WORK) or both exactId.orcid* flags (MENTION) are PRESENT
+   with a sum other than 1. Add tests for 0/0 and 1/1 in both kinds. If MatchCandidates (pinned) already refuses such
+   lists at decode, keep the defensive check and add a test that shows the decode refusal.
+2. Record 673 reading 5 (advisory): PairReviewQueueItem.validate refuses IDENTIFIER_NAME_NOT_COMPARABLE on WORK_WORK
+   items.
+3. Record 674 finding 1: individual boundary tests for:
+   (a) X-W-DOI-SHARED-UNCORROBORATED's title == -40 clause alone (the review's W = 0 input; expected CONFLICT);
+   (b) the NAME ≤ −25 boundary at exactly −25 (the review's input; expected CONFLICT
+       X-M-ORCID-SHARED-NAME-INCOMPATIBLE);
+   (c) the disjoint-row W ≥ T_L boundary at W = 9 versus 8, for both kinds;
+   (d) the shared-row W ≤ T_R boundary at −9 versus −8;
+   (e) rename the test "CONFLICT at T_L" to match its fixture, or fix its fixture.
+   Show each new test bites with a temporary mutation of the clause (restore by Edit, verify the file hash).
+4. Record 674 finding 4: restrict LlmAdjudicationOutput.read to package-private (or equivalent), or add a test proving
+   no production path decodes raw model bytes with it. Keep the stub-object use.
+5. Record 674 finding 5: the score tests use literal expected values (from the 181-value table); the MENTION lattice
+   checks W independently.
+6. Regenerate the independent vectors if needed (`python3 -I -B modules/core/tools/gen_match_scoring_vectors.py
+   --check` must say "same").
+Gate: core/test, core212/test, scalafmtCheckAll for both, checkScalaBoundary, then `check` alone. Report exact counts,
+the mutation evidence, and every changed file with sha256. End with the standard report contract.

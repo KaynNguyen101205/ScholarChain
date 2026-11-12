@@ -1,0 +1,50 @@
+WORK ORDER 5A-ER-SCORE-R3: last text revision before acceptance: review 618 findings 1–5, domain reconciliation B1 and text notes (human order 609 §1–§3)
+
+Owner: entity-resolution-engineer. Territory: the four DRAFT files under modules/entity-resolution/policy/ (LA, MS, EV,
+DS). Text only: no code, no sbt, no network. Same authorization as order 610 (record 609 §1): Read the inputs, Edit or
+Write your four files; keep candidate-feature names out of Bash command text. If you need arithmetic, write the
+script as a file inside modules/entity-resolution/policy/ is NOT allowed (policy dir is for policies). Instead do it
+by hand, or with stdin scripts that use abstract names only, as you did, which the orchestrator assessed in record 618
+as not obfuscation. Never read or list the gold directory, pool/, ZIPs, return CSVs or phase5 fixture CSVs. If a tool
+call is denied, stop and report.
+
+Inputs:
+- record 618 (code-reviewer findings 1–5 and two advisory items);
+- record 619-orchestrator-rulings.md (this record's companion; read it);
+- domain-engineer reconciliation (summary below; owner report stored by the orchestrator in record 619).
+
+Fix:
+1. 618 finding 1 (MEDIUM). LA:60, LA:110, LA:208 must contain the ASCII escape text, not the decoded character:
+   - the six ASCII characters backslash, u, 0, 0, 3, 1 (F5 example);
+   - the six ASCII characters backslash, u, F, E, F, F (F8 example).
+   LA must contain NO raw EF BB BF byte anywhere. After editing, verify with this exact byte check and report its
+   output:
+     python3 -I -B -c 'import sys;b=open(sys.argv[1],"rb").read();print("bom",b.count(b"\xef\xbb\xbf"),"bs_u",b.count(b"\x5cu"))' modules/entity-resolution/policy/llm-adjudication-v1.md
+   It must print bom 0 and bs_u ≥ 3. Then update MS's "written against" LA hash.
+2. 618 findings 2–4: reword the DRAFT-time self-statements so they stay true in accepted bytes; EV acceptance order
+   LA → MS → EV everywhere; make DS:26 and EV:153 agree on ablation (ii).
+3. 618 finding 5: pin the binary64 Wilson expression and operand order, or state that recomputation compares within a
+   stated tolerance; note that JDK 17 Double.toString is not guaranteed shortest.
+4. 618 advisories: confirm from candidate-features-v1 that position.* is PRESENT-only for same-work pairs, or state
+   the rule for a non-PRESENT position; say where J10 obtains the registered prompt pin and modelVersion (the live
+   path; the stub has fixed values).
+5. Domain B1 (BLOCKER). MS:72 claims that a tier-3 side conflict carries P-SIDE-CONFLICT-GUARD / SIDE_ID_CONFLICT,
+   while the tier-3 table (MS:220-230, first in table order) can decide such a pair through P-SINGLE-GROUP-GUARD,
+   P-LLM-BAND, P-UNRESOLVED-BAND or P-REJECT with no side-conflict code. Make prose and table agree. SD-3 requires
+   explicit conflict and rejection reasons, so prefer: SIDE_ID_CONFLICT is added whenever a side conflict exists, in
+   a stated position of the six-part reasonCodes order. Re-check every example and the accept set.
+6. Domain text notes:
+   - N3: define what the seven core file pins bind (exact bytes; whether an additive edit to a pinned file unbinds
+     the label);
+   - N4: LA check 3: duplicate member names are compared after decoding; NaN/Infinity, lone surrogates and raw
+     control characters are NOT_JSON;
+   - N7: labels come from Dc's candidate entry, and a mismatch with the candidate refuses;
+   - N10: the pair-review-queue item's provenance carries the queue run's RunId; its subjectKind tokens are the
+     decision tokens;
+   - N11: reasons order in a live record is the received order;
+   - N13: complete example E4's author-key inputs;
+   - N14: name the owner of the shared validator fixtures (proposal: test-engineer owns the cross-check fixtures
+     under tests/**; rag keeps its prompts/** examples);
+   - N8 (the unreachable DOI/ORCID wording): optional clarification.
+Report the new sha256 of each file, the byte-check output, per-item dispositions, and the standard report contract.
+Do not perform any acceptance edit.

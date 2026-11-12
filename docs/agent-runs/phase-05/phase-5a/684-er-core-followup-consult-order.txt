@@ -1,0 +1,27 @@
+WORK ORDER 5A-ER-CORE-CONSULT-2: read-only consult review of domain follow-up 675 (record 683)
+
+Owner: entity-resolution-engineer, as policy owner. This is a consult and is read-only: write nothing and run no build.
+Never read, list or search:
+- the gold directory;
+- pool/ (use exact paths only, with no recursive search over docs/agent-runs/phase-05 or any tree that contains pool/;
+  record 677 is a breach of exactly this kind);
+- ZIPs or return CSVs.
+
+Read:
+- records 673 (your consult), 674 (the review), 675 (the order) and 683 (the result) in
+  docs/agent-runs/phase-05/phase-5a/;
+- MS modules/entity-resolution/policy/match-scoring-v1.md (2fd7c478…);
+- modules/core/src/main/scala/scholarchain/matching/MatchScoringV1.scala (1676c6df…);
+- modules/core/src/main/scala/scholarchain/domain/PairReviewQueueItem.scala (05974f4d…);
+- modules/core/src/test/scala/scholarchain/matching/MatchScoringV1Spec.scala (1bab2d7f…);
+- modules/core/src/test/scala/scholarchain/matching/MatchingContractsSpec.scala (f04b6319…).
+
+Confirm or disagree, with MS section references:
+1. The admit check-3 refusal (INVALID_FEATURE_LIST when both exact-ID flags are PRESENT and their sum is not 1)
+   implements your reading 1 exactly. A PRESENT flag paired with a MISSING_* flag is still admitted. Is that right?
+2. The queue-item rule refusing IDENTIFIER_NAME_NOT_COMPARABLE on WORK_WORK matches MS §8.
+3. The tier-1 pure functions `workTier1` and `mentionTier1` preserve MS §3 tier-1 rules and their order exactly.
+4. The new boundary tests (W = ±9/±8 through the pure functions, the TITLE == −40 clause, NAME = −25) test the
+   policy's operators. State whether the W values that features cannot reach (record 676 D2, record 683) need any
+   policy clarification for the successor list.
+Return CONSULT-APPROVE or CONSULT-CHANGES, with findings.

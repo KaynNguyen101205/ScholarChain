@@ -1,0 +1,73 @@
+WORK ORDER 5A-ER-EVAL-R3: runner fixes for review 680 (F1, F2, F3; I2 and I3 optional), against EV R7 eb29e689…
+
+Owner: entity-resolution-engineer. Territory: modules/entity-resolution/src/** only. No policy edit (EV stays at
+eb29e689…), no edit to modules/core, build.sbt or tests/**.
+
+Build:
+- JDK 17 through the offline wrapper.
+- Only one sbt user at a time: run `pgrep -af sbt-launch` first and wait while another build runs.
+- `check` runs alone at the end, then `entityResolution/assembly`.
+
+Never read, list or search:
+- the gold directory;
+- pool/. Use NO recursive search over docs/agent-runs/phase-05 or any tree containing pool/; this is the breach recorded
+  in 677, so use exact paths only;
+- ZIPs or return CSVs.
+
+Write only inside the project. Never rm -r. If a tool call is denied, stop and report.
+
+Read first: record 680 (review), EV R7 §9 items 1 and 3, §11 E1 and §5 "Publication".
+
+1. F1, the held-out label (EV §9 items 1 and 3, §11 E1). Orchestrator ruling on the E1 mechanism: the authorization
+   gains two members, both required in evaluate mode. The orchestrator fills them at E1.
+   - `heldOutResultFreezeSha256`:
+     - null when no report has been published on these 200 pairs;
+     - otherwise the 64-hex freeze-manifest SHA-256 of the first published report.
+   - `labelsSeenDuringTuning`: a JSON boolean.
+   Report label, chosen before any return file is opened:
+   - **null and false:** a banner that states the R7 rule exactly. It is the held-out result only as the first report
+     published on these 200 pairs under any freeze manifest.
+   - **non-null, different from this freeze:** EV §9 item 1's exact label "not held-out (report under freeze manifest
+     <own>, published after the held-out result under freeze manifest <first>)".
+   - **non-null and equal to this freeze:** refuse with a code, before any return file is opened. E1 makes such an
+     authorization reuse the published location, so E3 would refuse anyway. State in your report that this is
+     stricter than EV's breach label.
+   - **`labelsSeenDuringTuning` true:** also add §9 item 3's label "not held-out (labels seen during tuning)". It never
+     yields the held-out banner.
+   The label must appear in both markdown and JSON. Synthetic mode keeps its SYNTHETIC heading and is unaffected.
+   Tests: each case, plus updating EvaluatePathSpec:89.
+2. F2: the `synthetic --report-dir` refusals, `synthetic-fixture`, `check-freeze` and `synthetic`'s stdout report print
+   codes and counts only, from `Codes`. Update the tests that assert sentences.
+3. F3 tests:
+   - **Cross-process lock probe:** a child JVM (or another process) attempts `tryLock` on attempts.jsonl from an
+     AttemptFaults hook at `beforeAppend("published")`, and must be denied. Show that this test fails if Runner.scala:575
+     reads the log through `Files.readAllBytes` (a temporary mutation, restored by Edit, with the file hash verified).
+   - Tests reaching:
+     - PRIVATE_DIR_NAME_EXISTS_AT_CREATE;
+     - ATTEMPT_LOG_OPEN_FAILED;
+     - ATTEMPT_DIR_CREATE_FAILED;
+     - PUBLICATION_FILE_SET_DIFFERS;
+     - PUBLICATION_REPORT_LOCATION_EXISTS;
+     - the staging-removal error.
+   - The `main` Throwable catch and the uncaught-exception handler.
+   - A failed `end` append (E3 or E4) and a failed `published` append after the rename.
+4. Optional, if small:
+   - I3: record a staging file's name before writing it, so a partial copy can be removed.
+   - I2: state the synthetic-tree residual in the help text.
+Do not change `IssuedPackageManifest.Schema` (it awaits the human, I1).
+5. R7-F1 (record 682; LOW): when a freeze manifest's run hashes differ from what is on disk, the runner must refuse and
+   log the attempt at step E2, not E3. This covers the decision-file, Dc, J10 run-outcome and J11 completion SHA-256s.
+   EV §11 E2 says: "It then verifies the freeze manifest against the files and runs, and refuses on any difference".
+   Move that verification into E2 (or log it as E2), so it matches FREEZE_BINDING_MISMATCH. The black-box test
+   `InputAccessOrder.test_b_freeze_run_hashes_differ_refused_at_E2` (tests/evaluation/test_cli_blackbox.py 6a2c20a1…)
+   currently fails in 4 subtests. It must pass against your new jar. Run it with:
+   python3 -I -B -m unittest discover -s tests/evaluation -t tests/evaluation -p test_cli_blackbox.py
+   Run it after the assembly, while sbt is idle, and report the counts. Do not edit tests/**.
+
+Gate: `entityResolution/scalafmtCheckAll`, `entityResolution/test`, then `check` alone, then `entityResolution/assembly`.
+Report:
+- exact counts;
+- the mutation evidence;
+- every changed file with sha256, and the jar sha256.
+
+End with the standard report contract.

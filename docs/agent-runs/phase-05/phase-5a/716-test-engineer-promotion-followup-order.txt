@@ -1,0 +1,36 @@
+WORK ORDER 5A-TE-PROMOTE-2: follow-ups F1–F5 from review 715
+
+Owner: test-engineer. Territory: tests/** only. Do not edit modules/** or build files.
+
+Build:
+- JDK 17 through the offline wrapper.
+- Only sbt user: check with `pgrep -af '[s]bt-launch'` first and wait while another build runs.
+- Run `check` alone at the end, in the background.
+- Save every sbt console log under tests/contracts/target/wo716/ so the orchestrator can read it (record 713's
+  "Limit").
+
+Build variant: contractTests is Scala 3 and depends on `core` only, never core212.
+
+Never read, list or search:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+
+Use no recursive search over docs/agent-runs/phase-05, modules or tests. Use exact paths or Grep scoped to tests/contracts
+and tests/matching. Write only inside tests/**: no /tmp, no scratchpad. Never rm -r. If a tool call is denied, stop and
+report.
+
+1. F1:
+   - In each promoted spec, assert the full sha256 of the resource bytes it loads. Pin
+     match-scoring-v1-decisions.independent.json 1eddc85d… and llm-output-crosscheck-v1.json b5f8c7af…, in full.
+   - Assert the uniqueness of case keys, pair names, example names and LLM case IDs.
+   - Make the Python `--check` modes also compare the tests/contracts copies with the masters.
+2. F2: literal assertions of INVALID_FEATURE_LIST and CANDIDATE_LABEL_MISMATCH on every refusal pair.
+3. F3: correct the ContractSupport.scala:8-9 comment to state the MatchingFixtures dependency. Alternatively, replace
+   the use with a contracts-local builder from the public MatchCandidate.create / CandidateFeature.create; that is
+   preferred if it is small.
+4. F4: fix the stale docstring in write_expected_decisions.py.
+5. F5: state the build variant in both spec headers.
+Show that the hash pin bites: change one byte in a copy, see the failure, and restore by cp with the hash re-verified.
+Gate: `contractTests/scalafmtCheckAll`, `contractTests/test`, the Python `--check` modes, then `check` alone. Report
+counts, file hashes and log paths. End with the standard report contract.

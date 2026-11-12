@@ -1,0 +1,22 @@
+WORK ORDER 5A-ER-EV-R7: EV text fixes for review 658, using the reviewer's supplied wording (human order 609 §4)
+
+Owner: entity-resolution-engineer. Territory: modules/entity-resolution/policy/er-evaluation-v1.md ONLY (currently
+4f2f9966…). Text only; no sbt; Read and Edit/Write; no candidate-feature names in Bash text. Never read or list the
+gold directory, pool/, ZIPs or return CSVs. Write only inside the project; no background processes. If a tool call is
+denied, stop and report.
+
+Input: record 658. Apply findings 1–4 using the reviewer's wording, adapting only for fit:
+1. One FileChannel for the log: open once, lock on it, make every read and append through it, never open or close
+   another channel or stream on the log during the attempt (JDK FileLock note).
+2. Before opening, check without following links that attempts.jsonl is absent or a regular file, else refuse on the
+   console; open with NOFOLLOW_LINKS. State that an existing private directory name at createDirectory proceeds as
+   present (then the contents check applies) or refuses. Choose one and state it.
+3. A failed append is a technical failure that ends the attempt at once (no further append; error code; exit). The
+   partial line stays trailing and the next reservation records it; the attempt is listed as interrupted.
+4. §9 item 1: the held-out result on the 200 pairs is the first report published under ANY freeze manifest. Add the
+   "not held-out (report under freeze manifest <SHA-256>, published after the held-out result under freeze manifest
+   <SHA-256>)" label for later reports, the matching edit at line ~191, and the E1 record.
+Also fix line ~179's reason wording. Keep the Status and acceptance-procedure rows byte-identical. Add an R7 change
+log. Run the BOM check:
+  python3 -I -B -c 'import sys;b=open(sys.argv[1],"rb").read();print("bom",b.count(b"\xef\xbb\xbf"))' modules/entity-resolution/policy/er-evaluation-v1.md
+Report the new sha256 and the standard report contract.

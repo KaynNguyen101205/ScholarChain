@@ -1,0 +1,29 @@
+WORK ORDER 5A-CR-PROMOTE: read-only review of the promoted independent contract specs (order 708, record 713)
+
+Owner: code-reviewer. Read-only.
+
+Never read, list or search:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+
+Read records by exact path. Grep is allowed inside tests/contracts/src, tests/matching and modules/core/src.
+
+Files:
+- tests/contracts/src/test/scala/scholarchain/contracts/MatchScoringIndependentDecisionSpec.scala (ae3d59bd…)
+- tests/contracts/src/test/scala/scholarchain/contracts/LlmOutputCrossCheckSpec.scala (3c2c1c88…)
+- tests/contracts/src/test/resources/contracts/match-scoring-v1-decisions.independent.json (1eddc85d…), structure
+  only; do not read all of it
+- tests/contracts/src/test/resources/contracts/llm-output-crosscheck-v1.json (b5f8c7af…)
+- the Python reference sources in tests/matching/ (ms_reference.py dba79305…, la_validator.py 876d358b…, and the
+  tools/ generators)
+
+Verify:
+1. The specs decide through the public core API (MatchScoringV1.decide, LlmOutputValidator) and compare to the
+   independent fixtures. No expectation is derived from core code.
+2. Each fixture is pinned by hash, or a corrupted fixture fails a test. Record 713 states that 4 corruptions failed.
+3. The refusal checks (WORK 43,200; MENTION 1,720) assert both INVALID_FEATURE_LIST and CANDIDATE_LABEL_MISMATCH as
+   stated.
+4. The specs compile under Scala 3 only (contractTests is Scala 3). Confirm that nothing depends on core212.
+5. Any vacuity: a loop over an empty set, an assertion that cannot fail, or a skipped case.
+Return APPROVE or REQUEST_CHANGES.

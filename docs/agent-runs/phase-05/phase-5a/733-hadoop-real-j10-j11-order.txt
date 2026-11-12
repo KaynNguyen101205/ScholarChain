@@ -1,0 +1,77 @@
+WORK ORDER 5A-HE-REAL: real local J10 → pair review queue → J11 on the b2 and 4e cohorts (human order 728)
+
+Owner: hadoop-engineer. Executing local runs under the human's explicit authorization (record 728: "real local J10 →
+J11 runs on the existing B2 and 4e inputs with the accepted pins, reviewed limits and offline stub").
+
+Not authorized:
+- AWS;
+- network;
+- acquisition;
+- external LLM;
+- reading or listing the gold directory, pool/, ZIPs or return CSVs;
+- deletion of any existing run;
+- any source, test or JOBS.md change in this order.
+
+If code must change, stop and report BLOCKED-ON.
+
+Build and run:
+- JDK 17 through exactly this wrapper, from /home/namkhanh/ScholarChain:
+  SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh -batch <commands>
+  It gives an empty network namespace. Never call sbt directly.
+- One sbt user at a time.
+- Use the same local-run method as the b2 lane runs (records 542 and 549), with the reviewed bounds. Any override
+  needs a stated reason and must stay within the ratified defaults. Stop and report instead of raising a bound.
+
+Inputs (read-only; verify each through its gate before use):
+- **b2:** candidate run `run-5ab20000000000000000000000003d0a` under
+  modules/hadoop/target/5a/b2-pipe/run-03/candidate-v1/runs/snapshot=2026-10-03__openalex-venue-year-2026-11-11/
+  (record 549: SUCCEEDED, completion 8fed90fe…, 2,347 candidates: WORK 140, MENTION 2,207).
+- **4e:** candidate run `run-4e000000000000000000000000000d0a` under
+  docs/agent-runs/phase-04/phase-4e/raw/demo/candidate-a/runs/snapshot=2026-10-03__api-pilot-2026-11-02/
+  (tracked; the base run of record 535).
+- Plus whatever upstream runs J11 needs, per JOBS.md, located by their recorded RunIds and verified through their
+  gates.
+
+Pins:
+- J10 Production scoring set = {MS 447f264a…} (order 730);
+- adjudicator = the offline stub;
+- J11 Production RR set = {d537eacd…}.
+Production sets only; the test-only sets are never used. The evidence class must derive as REAL_SAMPLE_DERIVED.
+
+Outputs: a fresh directory, modules/hadoop/target/5a/real-728/ (git-ignored). Never write into the input runs or into
+docs/. The RunIds must be fresh and must not collide with existing ones. Record them.
+
+For each cohort independently:
+1. J10 over the cohort's candidate run. Verify the decision run with openDecisionRun (the gate binds, completion and
+   outcome SUCCEEDED).
+2. The pair review queue run over that decision run. Verify it with openQueue.
+3. J11 over that decision run (and its required upstreams). Verify the resolution run with its gate.
+4. If a cohort refuses at any step:
+   - preserve every output and log as is;
+   - record the refusal code and step;
+   - continue with the other cohort.
+   Do not retry with changed parameters without reporting first.
+
+Report per cohort. Counts only: no candidate ID, mention ID, work ID, DBLP key, OpenAlex ID, name or title in any
+report or log you write into the records.
+- **J10:** RunId; Dc and run-outcome SHA-256; the decision-file SHA-256s; evidenceClass. Counts:
+  - total decisions;
+  - by outcome (ACCEPTED/REJECTED/UNRESOLVED/CONFLICT);
+  - by matchPath;
+  - by kind (WORK_WORK, MENTION_MENTION);
+  - LLM-band (stub) count;
+  - DECISION_NOT_PRODUCED, if any;
+  - every counter, with the invariants checked.
+- **Queue:** RunId, completion SHA-256, items by reason.
+- **J11:** RunId, completion SHA-256, evidenceClass; researcher count; membership count; the run-completion record
+  counts.
+- **Report these separately:**
+  - (a) J11 researcher counts;
+  - (b) mention-pair edges, meaning ACCEPTED MENTION_MENTION decisions;
+  - (c) unresolved or conflicting mentions, meaning UNRESOLVED and CONFLICT MENTION_MENTION decisions, counted by
+    outcome.
+- **Determinism:** rerun J10 for b2 once more, R=1 versus R=2, into a fresh directory. Compare the decision-line
+  multisets.
+- **Exact commands** and wall times.
+
+Gate: no sbt check is required unless you change code, and you must not. End with the standard report contract.

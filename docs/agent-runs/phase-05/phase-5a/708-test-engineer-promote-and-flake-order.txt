@@ -1,0 +1,48 @@
+WORK ORDER 5A-TE-PROMOTE: promote the staged independent specs into contractTests, and diagnose the CrossrefDemoAdversarialSpec intermittent failure
+
+Owner: test-engineer. Territory: tests/** only. Do not edit any production source, modules/** or build files.
+
+Build:
+- JDK 17 through the offline wrapper.
+- Only sbt user: check with `pgrep -af '[s]bt-launch'` first and wait while another build runs.
+- Run `check` alone at the end.
+
+Never read, list or search:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+
+Do not search docs/agent-runs/phase-05 recursively.
+
+Write only inside tests/** (sbt writes its own target directories). No /tmp and no scratchpad. Never rm -r. If a tool call
+is denied, stop and report.
+
+Read first: records 676, 697, 699 and 706.
+
+1. Promotion:
+   - Move tests/matching/pending-contract/MatchScoringIndependentDecisionSpec.scala (434bf25a…) and
+     LlmOutputCrossCheckSpec.scala (a73bc2a8…) to tests/contracts/src/test/scala/scholarchain/contracts/.
+   - Copy tests/matching/fixtures/match-scoring-v1-decisions.independent.json (1eddc85d…) and
+     llm-output-crosscheck-v1.json (b5f8c7af…) to tests/contracts/src/test/resources/contracts/.
+   - Leave the Python sources in place, with their fixtures as the generator outputs. A `--check` must still print
+     "same".
+   - contractTests depends on core test classes (MatchingFixtures). If the build does not expose them to contractTests,
+     stop and report BLOCKED-ON build-engineer, with the exact compile error. Do not edit build files.
+   - Run `contractTests/scalafmtCheckAll` and `contractTests/test`. Report the new counts. Any failing case is either
+     SPEC (fix it in tests/**) or PRODUCTION (a finding for domain-engineer, with evidence). Never weaken an
+     expectation to pass.
+   - Report the time the new specs add.
+2. Flake: `CrossrefDemoAdversarialSpec` "OBSERVED: both runs (R=1, R=2) end with a clean exit 0, SUCCEEDED and
+   published" failed once under `check` (record 699: "Expected Some(0), but got None" while the child printed
+   exitCode=0).
+   - Diagnose it from the test and LocalRunSupervisor source, read-only for non-tests paths.
+   - If the defect is in the test, fix it in tests/**.
+   - If it is in production (LocalRunSupervisor or the runner), report it as a finding for hadoop-engineer, with the
+     race and the evidence. Do not edit production.
+   - Rerun that spec several times and report the counts.
+Gate: `check` alone. Report:
+- exact counts;
+- file hashes;
+- the promotion result;
+- the flake diagnosis.
+End with the standard report contract.

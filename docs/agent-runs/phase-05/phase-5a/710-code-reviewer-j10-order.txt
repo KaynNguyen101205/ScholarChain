@@ -1,0 +1,57 @@
+WORK ORDER 5A-CR-J10: read-only review of J10, SD-13 and the queue run (orders 670 and 702; records 698, 699, 701, 706, 709)
+
+Owner: code-reviewer. Read-only.
+
+Never read, list or search:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+
+Read records by exact path. Grep is allowed inside modules/hadoop/src, modules/hadoop/JOBS.md, modules/core/src and
+modules/entity-resolution/policy.
+
+Policy:
+- MS match-scoring-v1.md (2fd7c478…): §8, §9, §9.1 and §12;
+- RR (accepted d537eacd…): F-17, §7.1 and §11.
+
+Files (sha256 prefixes):
+- main: modules/hadoop/src/main/scala/scholarchain/hadoop/
+  - DecisionPipeline.scala aeabc3fe
+  - DecisionRunInRun.scala b9d652fc
+  - PairReviewQueuePipeline.scala bab52b16
+  - ResolutionPipeline.scala e9d58bd3
+  - DecisionRunGate.scala 214e1249
+- test: modules/hadoop/src/test/scala/scholarchain/hadoop/
+  - SyntheticScoringAcceptance.scala 8a64ce8c
+  - DecisionChainFixture.scala 9f48650a
+  - LocalDecisionRunner.scala 5fe6584f
+  - DecisionPipelineSpec.scala 037821a0
+  - DecisionChainSpec.scala 11c33be3
+  - ResolutionPipelineSpec.scala 015114ad
+- resources: modules/hadoop/src/test/resources/decision/
+  - decision-local-profile-v1.conf
+  - match-scoring-v1.draft-2fd7c478.md
+- docs: modules/hadoop/JOBS.md f5f952c8 (J10, the queue run and SD-13 sections)
+- the record 699 order diff, modules/hadoop/target/j10-wo670/order-670.diff (5128ac3d), for the tracked-file changes
+  of order 670
+
+Verify:
+1. The Production scoring set is empty. No main path reaches the test-only set or the DRAFT hash. Real-run paths
+   refuse SCORING_POLICY_NOT_ACCEPTED, and that is tested.
+2. Pre-run-directory refusals:
+   - nothing is written before the run directory exists on any refusal;
+   - the config check uses statedConfigurationProblems through the entity-resolution component, with no table
+     change;
+   - the SD-13 guard in J10 (before the policy check) and in J11 (after step 8). The ER rulings are in 701.
+3. The MapReduce path:
+   - every candidate decided by core exactly once;
+   - decode failures and core Lefts map to INTEGRITY, never a skip;
+   - the counter invariants; determinism (R=1 versus R=2; byte-identical part files).
+4. Stage, commit, in-run check and settle follow the J11 pattern. Look for partial-write or crash-window defects.
+5. The queue run: MS §8; the gate binding; A1/A2; nothing written on refusal or failure.
+6. Test adequacy:
+   - whether each refusal and outcome has a test that bites;
+   - the vacuity concerns of 701 are resolved;
+   - the CrossrefDemoAdversarialSpec flake (record 699) is outside this diff (test-engineer is diagnosing it).
+7. JOBS.md accuracy against the code.
+Return APPROVE or REQUEST_CHANGES with verified findings (file:line, severity, failure scenario).

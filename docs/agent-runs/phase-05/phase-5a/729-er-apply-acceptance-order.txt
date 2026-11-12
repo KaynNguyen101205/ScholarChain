@@ -1,0 +1,49 @@
+WORK ORDER 5A-ER-ACCEPT: apply the human-accepted Status edits to LA, then MS, then EV (human order 728; packages 640 and 672)
+
+Owner: entity-resolution-engineer (policy files). Territory: exactly these three files:
+- modules/entity-resolution/policy/llm-adjudication-v1.md
+- modules/entity-resolution/policy/match-scoring-v1.md
+- modules/entity-resolution/policy/er-evaluation-v1.md
+
+Do not edit any other file, any template, or the scoring-decision sheet. No sbt and no build.
+
+Never read, list or search:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+
+Write only these three files. Do not write to /tmp or the scratchpad. If a tool call is denied, stop and report it.
+
+The human accepted these exact results (record 728), in this order:
+
+1. LA.
+   - Verify that llm-adjudication-v1.md is sha256 8cb4affa117658d4d4e13f49fb59ff3920f2b55e17b010c233933b69e4041c50.
+   - Replace line 7 with the exact single line in
+     modules/entity-resolution/policy/acceptance-templates/llm-adjudication-v1.status-accepted.txt
+     (sha256 3403cc62237bc21e5f56f58c6f6e3bbadfd00d9c074e4d40419dd4fa90cc8c3d), without its trailing LF. The file keeps
+     its own line ending.
+   - No other byte changes.
+   - The result MUST be sha256 a7f31b037c5fe96e4798c7983b257147c08ab363cd08763604d8b57411e93662.
+   - If it is not, restore the original bytes exactly, verify 8cb4affa…, and stop.
+2. MS.
+   - Verify that match-scoring-v1.md is sha256 2fd7c47806f628e62ad8cbaed6c40e12433e9f202ef7a887ea6a0402e9a0b585.
+   - Replace line 7 with the exact line in acceptance-templates/match-scoring-v1.status-accepted.txt
+     (sha256 a01e8b2ec22780d11abcddbb9095627689dd19373ad7cb5ee0771dbde07c53bf).
+   - On line 9, replace the single 21-byte literal `PENDING-LA-ACCEPTANCE` with
+     a7f31b037c5fe96e4798c7983b257147c08ab363cd08763604d8b57411e93662, keeping the backticks.
+   - No other byte changes.
+   - The result MUST be sha256 447f264a731075634741b746cd26b10f26cd97710511db639cb043db08905594.
+   - If it is not, restore the original bytes and stop.
+3. EV.
+   - Verify that er-evaluation-v1.md is sha256 eb29e689b9a6eac9a6b2c0ae9cbaf7f6b49fc7176a0771e67f51b641c9fd8ab4.
+   - Replace line 7 with the exact line in acceptance-templates/er-evaluation-v1.status-accepted.txt
+     (sha256 6da07a13a23e1c37ef453a2bdbf7f1d0f8daa984392514bfef30ec77ff04a02d).
+   - The result MUST be sha256 514c0e019028ec9aaa01edb2f83ac962ef8059a28cc1e86df989b4759d9038f4.
+   - If it is not, restore the original bytes and stop.
+
+Caution (record 640): the Edit tool can alter escape sequences such as \u. Prefer a byte-exact method inside the
+project, for example python3 -I -B reading the template bytes and splicing them by line number. Check each result with
+sha256sum, and check the line counts. Do not stage, commit or otherwise touch git.
+
+Report, per file: the before hash, the after hash, the line count before and after, and a `git diff --stat` of the
+three files. End with the standard report contract.

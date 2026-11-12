@@ -1,0 +1,29 @@
+WORK ORDER 5A-RAG-LA-ACC: update the prompt pins and schema comments to the accepted LA and MS bytes (human order 728)
+
+Owner: rag-engineer. Territory: prompts/** only. No sbt.
+
+Never read, list or search:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+
+Write only inside prompts/**: no /tmp, no scratchpad. Never rm -r. If a tool call is denied, stop and report it.
+
+Accepted (record 728):
+- LA modules/entity-resolution/policy/llm-adjudication-v1.md = sha256
+  a7f31b037c5fe96e4798c7983b257147c08ab363cd08763604d8b57411e93662 (was DRAFT 8cb4affa…0c50);
+- MS = 447f264a731075634741b746cd26b10f26cd97710511db639cb043db08905594.
+Verify both against the files before editing.
+
+Post-acceptance N1 (records 646 and 655):
+1. prompts/adjudication/llm-adjudication-v1/prompt-pin.json: policySha256 (both occurrences) → a7f31b03…3662. Set the
+   policy status field to ACCEPTED, if there is one.
+   - Keep liveUseAuthorized false.
+   - Keep the OPEN live blocker (the U+2028/U+2029/U+0085 gap). Acceptance authorizes only the stub.
+2. prompts/schemas/llm-adjudication-request-v1.schema.json and llm-adjudication-output-v1.schema.json: update the
+   `$comment` policy hash to the accepted value. No schema semantic change.
+3. examples/expected.json (line ~4) and README.md (line ~28): update the policy hash and status statements.
+4. Do not change prompt.md (v3 d83c7721…) unless it states the DRAFT hash. If it does, report the exact line and stop
+   that item: a prompt byte change changes promptSha256 and the cache keys.
+Run prompts/adjudication/llm-adjudication-v1/tools/check_adjudication.py (python3 -I -B) and report its output. It must
+still pass with 76/76 graded. Report every changed file with old and new sha256. End with the standard report contract.

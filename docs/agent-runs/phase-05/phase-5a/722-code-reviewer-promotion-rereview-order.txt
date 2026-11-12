@@ -1,0 +1,35 @@
+WORK ORDER 5A-CR-PROMOTE-2: narrow read-only re-review of review 715 F1–F5 (order 716, record 721)
+
+Owner: code-reviewer. Read-only.
+
+Never read, list or search:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+
+Read records by exact path. Grep only inside tests/contracts/src, tests/matching and modules/core/src.
+
+Files:
+- tests/contracts/src/test/scala/scholarchain/contracts/ScoringCandidates.scala (2877badb…)
+- tests/contracts/src/test/scala/scholarchain/contracts/MatchScoringIndependentDecisionSpec.scala (c8b714b4…)
+- tests/contracts/src/test/scala/scholarchain/contracts/LlmOutputCrossCheckSpec.scala (191f2292…)
+- tests/contracts/src/test/scala/scholarchain/contracts/ContractSupport.scala (b75e70c0…)
+- tests/matching/tools/write_expected_decisions.py (4fe02514…)
+- tests/matching/tools/write_crosscheck_fixtures.py (567980d0…)
+- Logs: tests/contracts/target/wo716/
+
+Verify:
+1. F1 closed:
+   - the pins are full SHA-256s;
+   - `pinnedResourceText` fails every reading test on a mismatch;
+   - the uniqueness checks are correct;
+   - the Python `--check` compares the copies.
+2. F2 closed: literal codes are asserted.
+3. F3 closed:
+   - ScoringCandidates uses only public core API;
+   - the decision does not depend on the base sides (the owner's stated assumption: verify it against
+     MatchScoringV1.decide);
+   - no expectation is derived from core.
+4. F4 and F5 closed.
+5. No new vacuity.
+Return APPROVE or REQUEST_CHANGES.

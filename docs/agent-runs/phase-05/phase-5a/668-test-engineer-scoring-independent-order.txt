@@ -1,0 +1,37 @@
+WORK ORDER 5A-TE-SCORE: independent expected decisions and adversarial tests for match-scoring-v1 and llm-adjudication-v1 (human order 609 §3)
+
+Owner: test-engineer. Territory: tests/** only. Python 3 standard library first (run with -I -B). Do NOT run sbt in
+this order (another agent is building); if a Scala contract test is needed, write it under tests/contracts but leave
+its run to a later gate, and say so.
+Never read or list:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+Write only inside the project; never rm -r. If a tool call is denied, stop and report.
+
+Policies (the source of truth): modules/entity-resolution/policy/match-scoring-v1.md (2fd7c478…) and
+llm-adjudication-v1.md (8cb4affa…). Core implementation under test: record 664. Its golden vectors are in
+modules/core/src/test/resources/matching/match-scoring-vectors.synthetic.json and were produced by domain-engineer's
+own generator (modules/core/tools/gen_match_scoring_vectors.py). Do NOT reuse that generator: write your own
+independent reference from the policy text.
+
+1. Independent expected decisions: a Python reference of MS:
+   - groups and named rows; G_S; tiers; guards;
+   - outcome, matchPath, rulesFired, reasonCodes (six-part order, B1), score/POINTS;
+   - inputDigest framing.
+   Compare it against domain's vectors file:
+   - every vector in that file;
+   - the full WORK (2,400) and MENTION (90) lattices;
+   - boundaries at W = 37/38, 8/9, −8/−9;
+   - E1–E16.
+   Report every disagreement as a finding.
+2. Output validation and abstention (LA §3): an independent Python validator for checks 1–11 including check 10.
+   Run it over the rag examples and your own adversarial cases:
+   - foreign IDs, escaped echoes, BOM, NaN, duplicates, oversized, surrogates, reason/verdict inconsistencies;
+   - U+2028/U+2029/U+0085 in record text (the documented live-path gap; record 651).
+   The stub always abstains and is marked SYNTHETIC/OFFLINE.
+3. Cache identity: independent inputHash/cacheKey/adjudicationRef, and their sensitivity (each field changes the key;
+   RunId does not).
+4. Adversarial: the LLM cannot introduce an ID (an output naming a non-candidate ID is refused); conflicting
+   identifiers never merge silently (R-G1) across every tier.
+Report the files with sha256, exact outputs, disagreements, and the standard report contract.

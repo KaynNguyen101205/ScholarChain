@@ -1,0 +1,33 @@
+WORK ORDER 5A-CR-SCORE-3: read-only re-review of the final DRAFT scoring, LLM-adjudication and evaluation policies (order 610, record 613)
+
+Owner: code-reviewer. Read-only.
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- any ZIP or return CSV;
+- the phase5 fixture CSVs.
+Skip target/ and .variants/. Read named files only.
+
+Files (record 613 hashes), under modules/entity-resolution/policy/:
+- llm-adjudication-v1.md 55949056…
+- match-scoring-v1.md 960c9d5c…
+- er-evaluation-v1.md d336d34b…
+- scoring-decision-sheet.md a0c87d7a…
+
+Context: record 609 (the human's SD decisions, verbatim), 577 (your N1–N10), 585 (rag F1–F11 and its schemas under
+prompts/schemas/), 605/607 (runner findings, O1–O4), 579, 570.
+
+1. SD-1..SD-14: each implemented exactly as record 609 §2 decides, with file:line evidence. In particular:
+   - SD-2's W thresholds and the statement that they are not empirically calibrated;
+   - SD-3 "never silently accepted";
+   - SD-4's explicit routing volume and zero real coverage;
+   - SD-13 preserving RR semantics.
+2. N1–N10: CLOSED, PARTIAL or OPEN. Re-derive the N1 accept-set change (203 → 198 WORK; MENTION unchanged) and the
+   new examples E13/E14.
+3. F1–F11: closed in LA, consistent with the rag schemas or with an explicit required schema change. Check that the new
+   check 10 (REASONS_INCONSISTENT) and promptSha256 in the cache key are complete and implementable.
+4. Acceptance mechanics: exactly one PENDING-LA-ACCEPTANCE literal in MS's "Inputs, pinned" row; the order LA → MS →
+   EV is consistent across all files; no self-referential hash.
+5. Implementability for an independent implementer: byte-exact preimages, total rule order, integer arithmetic,
+   absent-status semantics.
+Return APPROVE or REQUEST_CHANGES with numbered, verified findings.

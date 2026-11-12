@@ -1,0 +1,25 @@
+WORK ORDER 5A-ER-J10-CONSULT-2: narrow read-only confirmation of R1/R2 and A1/A2 (order 702, record 706)
+
+Owner: entity-resolution-engineer, as policy owner. Read-only: write nothing and run no build.
+
+Never read, list or search:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+
+Use exact paths only.
+
+Read:
+- records 701 and 706;
+- modules/hadoop/JOBS.md (f5f952c8…), the J10 "After the run directory exists" paragraph;
+- modules/hadoop/src/main/scala/scholarchain/hadoop/PairReviewQueuePipeline.scala (bab52b16…);
+- modules/hadoop/src/test/scala/scholarchain/hadoop/DecisionChainSpec.scala (11c33be3…);
+- modules/hadoop/src/test/scala/scholarchain/hadoop/DecisionChainFixture.scala (9f48650a…).
+
+Confirm:
+1. R1: the INTEGRITY list now agrees with choice 2.
+2. R2: the built-run test satisfies your requested shape and assertions.
+3. A1: evidenceClass is taken from Dc, and a mismatch is refused.
+4. A2: duplicates fail closed, with both codes reachable. Also judge the precedence (item ID before decision ID).
+5. That nothing in this follow-up changes an MS §8 or §9 semantic.
+Return CONSULT-APPROVE or CONSULT-CHANGES.

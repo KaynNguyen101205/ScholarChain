@@ -1,0 +1,62 @@
+WORK ORDER 5A-HE-J10: J10 decision run (producer, runner, accepted scoring set, four decision outputs, pair review queue, counters, configuration checks) and the SD-13 Production SYNTHETIC guard, under DRAFT (human order 609 §2 SD-13, §3)
+
+Owner: hadoop-engineer. Territory: modules/hadoop/** (main, test, JOBS.md). Build: hadoop on `core` (Scala 3), JDK
+17, through the offline wrapper:
+  SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh -batch <commands>
+Only sbt user: run `pgrep -af sbt` first and wait if another build is running. Run `check` alone at the end. No
+network, no AWS. Never read or list:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+Touch no run directory under modules/hadoop/target/5a/. Write only inside the project; never rm -r (fresh directory
+names). If a tool call is denied, stop and report.
+
+Authority: human order 609 §3 ("Hadoop: J10 producer/runner, accepted-set mechanism, four decision outputs, queue
+output, counters and the configuration checks") and §2 SD-13 ("adopt the symmetric Production guard for SYNTHETIC
+input in J10/J11. Keep synthetic execution available through the test-only acceptance mechanism. Route the job-level
+change through Hadoop, ER consult and code review; preserve frozen RR semantics").
+Policies (DRAFT, final bytes): MS modules/entity-resolution/policy/match-scoring-v1.md 2fd7c478… (§9 and §9.1 SD-13
+guard; §8 queue; §12 hadoop row). LA llm-adjudication-v1.md 8cb4affa…. RR (accepted) d537eacd….
+Core functions to call (record 664, do not modify modules/core):
+- MatchScoringV1 (evaluate/decide/run with the OfflineStubAdjudicator);
+- MatchScoringDigest / AdjudicationKeys;
+- PairReviewQueueItem;
+- MatchScoringConfig.statedConfigurationProblems.
+Configuration (orchestrator ruling, record 664): J10 checks the stated `matching.*` values by calling
+statedConfigurationProblems on the configuration read through the existing entity-resolution component. Do not change
+the config component table.
+
+1. J10 per the JOBS.md J10 contract (lines ~1660-1725) and MS §9:
+   - open the candidate run via the accepted candidate gate;
+   - Dc;
+   - refuse SCORING_POLICY_NOT_ACCEPTED unless the MS bytes' SHA-256 is in J10's accepted scoring set;
+   - the Production set is EMPTY under DRAFT; a test-only accepted set (the F-17 pattern, as for RR) holds the DRAFT
+     MS hash for SYNTHETIC tests only;
+   - produce md2 decisions for all four outcomes; pair-review-queue items for UNRESOLVED and CONFLICT per MS §8;
+   - counters per outcome and path;
+   - run outcome and completion; the decision-run gate.
+   - The INTEGRITY mapping of a candidate decode failure: record 664 finding 2.
+   - The real-run path stays refused (no accepted MS) and is tested.
+2. SD-13 (MS §9.1): under a Production acceptance set, J10 refuses a SYNTHETIC-class candidate run and J11 refuses
+   SYNTHETIC-derived input, REFUSED before any run directory exists, mirroring step 8a. The test-only acceptance path
+   still runs SYNTHETIC end to end. Frozen RR semantics are unchanged; state why. Update the J11 tests that currently
+   commit a SYNTHETIC run under Production (records 568, 588: acc-public-live), so they assert the new refusal
+   instead.
+3. LocalDecisionRunner on the test classpath (as LocalResolutionRunner), plus a reproducible synthetic command
+   (documented in JOBS.md) that runs J10 then J11 under the test-only accepted set and is openable by the gates and
+   the Spark reader.
+4. JOBS.md: J10 is buildable as implemented; the accepted-set rule; the four outputs; the queue; counters; the
+   configuration check; SD-13.
+5. Tests:
+   - each outcome and path;
+   - a configuration mismatch refused INVALID_PARAMETER;
+   - the DRAFT MS refused in the Production path;
+   - SYNTHETIC refused under Production in J10 and J11;
+   - an end-to-end synthetic J10 → J11 under the test-only set;
+   - the decision outputs match core's vectors on the SYN fixtures;
+   - determinism, R = 2 versus R = 1.
+6. Gate: `hadoop/scalafmtCheckAll`, `hadoop/test`, then `check` alone. Report exact counts, every changed or created
+   file with sha256, and the order's diff (list file hashes if you cannot write a diff inside the project).
+Return any behavior change beyond J10, SD-13 and the J11 test updates separately. An ER consult and code-reviewer
+follow.
+End with the standard report contract.

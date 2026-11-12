@@ -1,0 +1,68 @@
+WORK ORDER 5A-HE-J10-3: J10 post-run-directory and in-run check tests, queue-run write-failure handling, strict openQueue, reference fixes (review 711 F1–F5)
+
+Owner: hadoop-engineer. Territory: modules/hadoop/** (main, test, JOBS.md). Build: hadoop on `core` (Scala 3).
+
+Build:
+- JDK 17 through the offline wrapper.
+- Only sbt user: check with `pgrep -af '[s]bt-launch'` first and wait while another build runs. Do not busy-wait.
+- `check` can take more than 600 s, so run it in the background and wait for the notification.
+- If `check` fails only on CrossrefDemoAdversarialSpec's exit-code test (record 699), report that exactly and run it once
+  more.
+
+Do not modify modules/core. No network, no AWS.
+
+Never read, list or search:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+
+Do not search docs/agent-runs/phase-05 recursively. Touch no run directory under modules/hadoop/target/5a/.
+
+Write ONLY inside modules/hadoop/**: no /tmp, no scratchpad. Never rm -r. If a tool call is denied, stop and report.
+
+Read first: record 711.
+
+1. F1 (blocking): add tests that bite, using the existing seams (`control`, `encodeCompletion`, `byteBound`, and any
+   fault seam you need to add in the same style).
+   - J10 outcomes after the run directory exists, one test each:
+     - BOUND_EXCEEDED for MAX_DECISION_FILE_BYTES, MAX_JOB_COMPLETION_BYTES, MAX_COMPLETION_BYTES and
+       MAX_WORK_DIR_BYTES, with exact-boundary cases for the file-bytes comparison;
+     - TIMED_OUT and TIMED_OUT_KILL_UNCONFIRMED;
+     - COMPLETION_ENCODE_REFUSED and INVARIANT_MISMATCH;
+     - U3 UPSTREAM_CHANGED and REVOCATION_FAILED;
+     - F7 under STAGED_NOT_COMMITTED;
+     - RUN_DIRECTORY_CREATE_FAILED and RUN_PROTOCOL_FAILED.
+     Each asserts the outcome, the code, and what is or is not left on disk.
+   - The in-run check: a spec, which may be named DecisionRunInRunSpec to match JOBS.md, covering each code:
+     - MISSING_FILE, FILE_NOT_REGULAR (including a duplicate fileKey), WRONG_HASH and RECORD_DECODE_FAILED;
+     - the JOB_COMPLETION_* codes and a missing `_SUCCESS`;
+     - OUTPUT_WALK_FAILED and OUTPUT_WALK_LIMIT_EXCEEDED;
+     - UNLISTED_ENTRY, WRONG_RUN_ID, WRONG_SNAPSHOT, and bytes after the last LF.
+   - The duplicate-upstream test asserts its innerReason.
+   - Mutation evidence: change the byteBound comparison to `>=`, and move the pre-staging bounds after finalize. Each
+     must fail a test. Restore by Edit and verify the hash.
+2. F2:
+   - Document QUEUE_WRITE_FAILED and the partial state it leaves.
+   - Map a createDirectory IOException (other than FileAlreadyExists) to FAILED RUN_DIRECTORY_CREATE_FAILED, as J10 and
+     J11 do.
+   - Add tests.
+3. F3: make openQueue's completion check strict (the exact member set; producer; policyVersion; evidenceClass;
+   decisionRun; counts; baseCommit), or correct JOBS.md to state exactly what is checked. Strict is preferred. Add
+   refusal tests.
+4. F4: fix the two references (JOBS.md:1716 and SyntheticScoringAcceptance.scala:9).
+5. F5: add an open J10 residual to JOBS.md. MS §12's mapping of J10 output to the README layout
+   `match-decisions/policy=…/run_id=…/` (R-B11) belongs to the S3 publication/export step, which is not built. J10's
+   local layout is unchanged.
+6. Record 713 (test-engineer finding): the LocalRunSupervisor.JavaProcessView exit-code race.
+   - The bug: `awaitExit` waits on ProcessHandle.onExit, then reads `process.filterNot(_.isAlive).map(_.exitValue)`.
+     On JDK 17, ProcessImpl's hasExited is set in a separate completion stage, so exitCode can be None after a clean
+     exit.
+   - Fix it in modules/hadoop/src/test/scala/scholarchain/hadoop/LocalRunSupervisor.scala: when a Process is present,
+     wait on the Process itself (`waitFor` with the remaining timeout, or `process.onExit`) before reading
+     `exitValue`.
+   - Add a deterministic test using the seam that test-engineer's probe used
+     (tests/adversarial/hadoop/tools/JavaProcessViewExitCodeProbe.java, read-only for you): an exited handle paired
+     with a Process whose exit is not yet recorded must still yield Some(exit code).
+   - Rerun CrossrefDemoAdversarialSpec and LocalRunSupervisorSpec and report the counts.
+Gate: `hadoop/scalafmtCheckAll`, `hadoop/test`, then `check` alone. Report exact counts, the mutation evidence and every
+changed file with sha256. End with the standard report contract.

@@ -1,0 +1,33 @@
+WORK ORDER 5A-CR-CORE-2: read-only review of core matching follow-ups 675 and 686 (records 683, 690), after ER consults 685 and 693
+
+Owner: code-reviewer. Read-only.
+Never read, list or search:
+- the gold directory;
+- pool/, ZIPs or return CSVs.
+Use exact paths for records. Grep is fine inside modules/core/src and modules/entity-resolution/policy.
+
+Inputs:
+- your review 674;
+- orders 675 and 686;
+- records 683, 685, 690 and 693;
+- MS modules/entity-resolution/policy/match-scoring-v1.md (2fd7c478…), LA llm-adjudication-v1.md (8cb4affa…),
+  candidate-features-v1.md (6069a14b…).
+
+Files:
+- modules/core/src/main/scala/scholarchain/matching/MatchScoringV1.scala (dd7bf3d9…)
+- modules/core/src/main/scala/scholarchain/domain/PairReviewQueueItem.scala (05974f4d…)
+- modules/core/src/test/scala/scholarchain/matching/MatchScoringV1Spec.scala (3b34cee4…)
+- modules/core/src/test/scala/scholarchain/matching/MatchingFixtures.scala (85edf930…)
+- modules/core/src/test/scala/scholarchain/matching/MatchingContractsSpec.scala (f04b6319…)
+- modules/core/src/test/scala/scholarchain/matching/ModelOutputReadersSpec.scala (3e015356…)
+Compile check: shared source for core (Scala 3) and core212 (Scala 2.12). Flag any construct that is not valid in both.
+
+Verify:
+1. Closure of your 674 findings 1, 4 and 5 (finding 4 was met by a test, not narrower visibility; judge it).
+2. Check 3 (equal status; complement when both are PRESENT) against MS §9 item 3 and the catalog. Also check the
+   check order, and that no adjudicator call happens on refusal.
+3. The PairReviewQueueItem WORK_WORK rule against MS §8.
+4. The tier-1 pure-function extraction preserves MS §3.1 and §4.1. Confirm the boundary tests bite.
+5. The fixture `withFlagPair` change hides no previously meaningful test case.
+6. ER's optional LOW (693 item 2): whether an UNSUPPORTED_FEATURE_SET-over-flag-pair test is needed.
+Return APPROVE or REQUEST_CHANGES with verified findings (file:line, severity, failure scenario).

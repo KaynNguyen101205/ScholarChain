@@ -1,0 +1,40 @@
+WORK ORDER 5A-TE-CLI: independent black-box test of the packaged evaluation CLI, route (c) (human order 609 §4)
+
+Owner: test-engineer. Territory: tests/** (for example tests/evaluation/). Python 3 standard library; run python with
+-I -B. You may run the already-built jar with JDK 17 (`/usr/lib/jvm/java-17-openjdk-amd64/bin/java -jar <jar> …`).
+Do NOT run sbt (another agent is building). Do not build or modify the jar. No network.
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- any ZIP or real return CSV.
+Write only inside the project. Test working directories go under tests/evaluation/ (or a fresh directory the test
+creates under modules/entity-resolution/target/te623-<n>/), removed non-recursively or left in place; never
+`rm -r`. If a tool call is denied, stop and report.
+
+Artifact (record 621): modules/entity-resolution/target/scala-3.3.9/entityResolution-assembly-0.1.0-SNAPSHOT.jar
+(sha256 0521d566…). Main class scholarchain.evaluation.EvaluationCli; exit codes 0 done, 1 refused, 2 usage.
+Commands:
+- help
+- synthetic-fixture --dir <abs, absent or empty>
+- synthetic-files --authorization --freeze --repo-root --report-dir
+- evaluate (same flags)
+The test must skip with a clear message if the jar is absent; record whether it ran.
+
+Black-box tests (synthetic fixtures only):
+1. The happy path: synthetic-fixture, then synthetic-files: exit 0. The JSON report's per-cell counts recompute
+   independently (reuse your record 607 formulas and numberFormat). The md and json carry no mc1:/mnt1: IDs, card
+   numbers or labels.
+2. Instrumented input access (L2 event order). Wrap or observe the return file so the test records whether and when
+   it is opened. For example, make it a FIFO or a file with a recorded atime and a sentinel, or tamper with it in
+   ways that must be refused before opening. Show:
+   (a) a decision-side defect (tamper a decision file in the SYN tree, with its authorization hash left
+       consistent where required) is refused with the return file never opened;
+   (b) a freeze or authorization mismatch is refused before the return file is opened;
+   (c) a return file whose bytes differ from the authorized sha256 is refused before parsing;
+   (d) a retry after a refusal under the same authorization appends attempt 2 to attempts.jsonl, with an accurate
+       outcome and separate attempt-NNN folders.
+3. `evaluate` on the SYN tree exits 1 and writes nothing to the report directory.
+4. Field-scoped ASCII: a Vietnamese evidence_note is accepted; non-ASCII in label or id_conflict is refused.
+5. Path refusals: a return file inside the repository or the gold root, a symlink, a relative path.
+Report every file with sha256, the exact outputs, how input access was instrumented and its limits, and the standard
+report contract.

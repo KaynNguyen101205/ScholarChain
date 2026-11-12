@@ -1,0 +1,29 @@
+WORK ORDER 5A-CR-ACC: read-only review of the acceptance change set (human order 728)
+
+Owner: code-reviewer. Read-only.
+
+Never read, list or search:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+
+Read records by exact path.
+
+Inputs:
+- record 728 (the human order);
+- the acceptance records acceptance-{llm-adjudication,match-scoring,er-evaluation}-v1.md;
+- records 729 (the order), 736 (rag), 737 (tests) and 738 (hadoop);
+- the combined diff 738-acceptance-pins.diff (modules/hadoop, prompts, tests against commit b72fb18c);
+- the policy files modules/entity-resolution/policy/{llm-adjudication-v1,match-scoring-v1,er-evaluation-v1}.md. Their
+  accepted hashes are a7f31b03…, 447f264a… and 514c0e01…. `git diff b72fb18c` changes LA line 7, MS lines 7 and 9, and
+  EV line 7.
+
+Verify:
+1. The policy edits are exactly the packaged templates and the LA pin. No other byte changed.
+2. J10 Production = {accepted MS} only; the test-only set = {DRAFT} only. No main path reaches the test-only set.
+   SD-13 is still intact. The A4 control commits nothing.
+3. The prompt and schema pins name the accepted LA hash. liveUseAuthorized stays false and the live blocker stays
+   OPEN. No schema semantic change. prompt.md is unchanged.
+4. The tests pin the accepted bytes and prove the DRAFT→accepted diff is the Status lines (and the MS line 9 pin) only.
+5. Anything else in the diff that is not a pin update.
+Return APPROVE or REQUEST_CHANGES.

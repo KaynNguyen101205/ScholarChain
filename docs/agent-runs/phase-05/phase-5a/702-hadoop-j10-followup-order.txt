@@ -1,0 +1,49 @@
+WORK ORDER 5A-HE-J10-2: J10 follow-up for ER consult 701 (R1, R2, A1, A2)
+
+Owner: hadoop-engineer. Territory: modules/hadoop/** (main, test, JOBS.md). Build: hadoop on `core` (Scala 3).
+
+Build:
+- JDK 17 through the offline wrapper.
+- Only sbt user: check with `pgrep -af '[s]bt-launch'` first and wait while another build runs. Do not busy-wait.
+- Run `check` alone at the end. If it fails only on CrossrefDemoAdversarialSpec's exit-code test (the known intermittent
+  failure, record 699), report that exactly and run `check` once more.
+
+Do not modify modules/core. No network, no AWS. Never read, list or search:
+- the gold directory;
+- pool/;
+- ZIPs or return CSVs.
+
+Do not search docs/agent-runs/phase-05 recursively. Touch no run directory under modules/hadoop/target/5a/.
+
+Write ONLY inside modules/hadoop/**. That means no /tmp and no scratchpad, through any tool or Bash redirection (record
+698). Never rm -r. If a tool call is denied, stop and report.
+
+Read first: record 701.
+
+1. R1: correct the JOBS.md J10 "After the run directory exists" failure list. The INTEGRITY reasons are
+   DECISION_NOT_PRODUCED and DUPLICATE_UPSTREAM_RECORD, as the code has them. UPSTREAM_DECODE_FAILED and the core codes
+   are `innerReason`s.
+2. R2: replace or strengthen DecisionChainSpec's vacuous queue test with a decision run built for it.
+   The run must have:
+   - at least 4 decisions, with distinct candidate IDs;
+   - at least 2 part files;
+   - lines listed out of reviewItemId order;
+   - a CONFLICT (E2 or E10);
+   - a stub-band UNRESOLVED (E5);
+   - a near-neutral UNRESOLVED;
+   - an X-M-ORCID-SHARED-NAME-UNCOMPARABLE MENTION.
+   Assert:
+   - the sorted order;
+   - all three queue reasons;
+   - all seven queue counters;
+   - the no-lean text check on non-empty bytes;
+   - on the band item, null provenance.modelVersion and promptVersion, and producer PairReviewQueueJob.
+   Show the order assertion bites: temporarily disable the sort, then restore it by Edit and verify the hash.
+3. A1: the queue completion's evidenceClass must come from Dc. Alternatively, refuse when it differs from the outcome's
+   class. Add a test.
+4. A2: the queue run fails closed on a repeated decisionId or reviewItemId (INTEGRITY). Add a test.
+Gate: `hadoop/scalafmtCheckAll`, `hadoop/test`, then `check` alone. Report:
+- exact counts;
+- the mutation evidence;
+- every changed file with sha256.
+End with the standard report contract.

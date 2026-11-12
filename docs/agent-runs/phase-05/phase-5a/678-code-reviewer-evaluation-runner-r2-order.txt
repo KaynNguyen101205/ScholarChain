@@ -1,0 +1,43 @@
+WORK ORDER 5A-CR-EVAL-R2: read-only review of the evaluation runner revision (order 643, record 677) against EV R7
+
+Owner: code-reviewer. Read-only. Never read, list or search:
+- the gold directory;
+- pool/ (use exact paths only; no recursive search over docs/agent-runs/phase-05 or any tree that contains pool/);
+- ZIPs or return CSVs.
+
+Inputs:
+- Policy: modules/entity-resolution/policy/er-evaluation-v1.md, sha256 eb29e689b9a6eac9a6b2c0ae9cbaf7f6b49fc7176a0771e67f51b641c9fd8ab4
+  (DRAFT R7).
+- Order: docs/agent-runs/phase-05/phase-5a/643-er-evaluation-runner-r2-order.txt.
+- Owner report: docs/agent-runs/phase-05/phase-5a/677-er-evaluation-runner-r2-report.md.
+- Your previous reviews: 605 and 629, for the findings this revision had to close.
+- Code: modules/entity-resolution/src/main/scala/scholarchain/evaluation/*.scala (17 files) and
+  src/test/scala/scholarchain/evaluation/*.scala (9 files). The hashes are in record 677.
+
+Verify against EV R7:
+1. §5 path checks in three parts (locations → lock → contents):
+   - one read-write FileChannel opened with NOFOLLOW;
+   - tryLock is held until the attempt ends;
+   - every read and append goes through that channel;
+   - one attempt at a time;
+   - the torn-tail and empty-orphan rules.
+2. Events reserved/opened/end/published, each with the attempt number and both hashes. A failed append ends the
+   attempt with no further append.
+3. On a hash mismatch the runner refuses before parsing any field. No label is read on any refusal path. Check every
+   path that reaches return-file bytes.
+4. The console shows codes and counts only, with no record content. Exit codes are 0/1/2/3. There is a top-level
+   catch.
+5. Publication:
+   - staging, then one ATOMIC_MOVE to the authorized report location;
+   - anything already at the report location refuses (E3);
+   - on failure the tool removes only its own staging files;
+   - the held-out and "not held-out" labeling rule.
+6. Item 15: evaluate mode requires EV to be recorded ACCEPTED in the manifest, with its bytes bound by hash, and parses
+   no Status row. Item 16: the labels come from core LlmAdjudicationLabel.
+7. Judge each of the owner's assumptions in record 677 against EV R7. Flag
+   IssuedPackageManifest.Schema (Join.scala) as an unconfirmed constant pending the human. Do not search for its
+   source.
+8. Tests: does each new behavior have a test that would fail without it?
+9. Closure of your 605 and 629 findings.
+
+Return APPROVE or REQUEST_CHANGES with verified findings (file:line, severity, failure scenario).
