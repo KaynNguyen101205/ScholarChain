@@ -1,0 +1,40 @@
+WORK ORDER 5A-SE-ACC: add the accepted researcher-resolution-v1 hash to the Scala 2.12 reader's accepted set; keep refusal regressions on a pinned DRAFT fixture (human order 556 §2)
+
+Owner: spark-engineer. Territory: modules/spark/** only.
+Build variant: sparkAnalytics is Scala 2.12 on core212 (never `core` or a Scala 3 artifact). Compatibility: no
+change to modules/core.
+Build: JDK 17 through the offline wrapper:
+  SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh -batch <commands>
+You are the only sbt user; no timeout below 3000 s. No network, no AWS. Nothing under the held-out gold directory or
+docs/agent-runs/phase-05/phase-5a/pool/. If a tool call is denied, stop and report. Do not run recursive deletions.
+
+Authority:
+- Human order 556 §2 (record 556).
+- Acceptance record docs/agent-runs/phase-05/phase-5a/acceptance-researcher-resolution-v1.md: accepts exactly
+  SHA-256 d537eacdb6ce12a20fde78641c1ed4e344361cffc95a3cbdfa6168d78debfe53.
+- The policy file now hashes to it (orchestrator-verified, record 562).
+- Hadoop's equivalent change: record 568, diff 568-hadoop-acc.diff (for reference only; do not edit hadoop).
+
+1. Main: `ResolutionAcceptance.Production.Accepted` becomes exactly
+   Set("sha256:d537eacdb6ce12a20fde78641c1ed4e344361cffc95a3cbdfa6168d78debfe53"). Use the hash form the reader
+   actually compares; confirm it against the existing code. Comments cite the acceptance record. Update the scaladoc
+   and comments that say the label is DRAFT or ACC is empty (e.g. ResolutionReader.scala:17). No DRAFT hash is ever
+   added. Nothing reads a flag, environment variable, property, configuration or file. No other behavior change.
+2. Tests:
+   - Every DRAFT refusal (POLICY_NOT_ACCEPTED) and unaccepted-hash regression reads a pinned DRAFT fixture with the
+     exact cf75487f bytes, e.g. modules/spark/src/test/resources/resolution/researcher-resolution-v1.draft-cf75487f.md.
+     Source: /tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/fixtures/researcher-resolution-v1.draft-cf75487f.md.
+     Assert its hash.
+   - Add biting tests:
+     (a) Production accepts exactly d537eacd… and refuses cf75487f…, the A16 HEAD hash 7c7b8abd… and arbitrary or
+         near-miss values;
+     (b) the live policy file hashes to d537eacd…;
+     (c) a run naming the DRAFT hash is still refused POLICY_NOT_ACCEPTED;
+     (d) the test-only accepted set (SyntheticResolutionAcceptance) stays test-only.
+   - Re-pin only what means "the live policy".
+3. Gate: `sparkAnalytics/scalafmtCheckAll`, `sparkAnalytics/testOnly` of the changed specs, then `sparkAnalytics/test`,
+   and `checkScalaBoundary` if available. Report exact counts.
+4. Report every changed or created file with sha256, and this order's diff saved in the scratchpad with its sha256.
+   Return any behavior beyond "accepted bytes now pass" separately.
+
+End with the standard report contract.

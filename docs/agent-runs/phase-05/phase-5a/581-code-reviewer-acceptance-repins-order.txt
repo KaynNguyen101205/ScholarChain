@@ -1,0 +1,34 @@
+WORK ORDER 5A-CR-ACC: read-only review of the researcher-resolution-v1 acceptance propagation (human order 556 §2)
+
+Owner: code-reviewer. Read-only.
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- any ZIP or return CSV.
+Skip target/ and .variants/. Do not search docs/ recursively (read named files).
+
+Scope (all diffs are stored under docs/agent-runs/phase-05/phase-5a/):
+1. Policy status edit: modules/entity-resolution/policy/researcher-resolution-v1.md now hashes d537eacd…. Template
+   488-policy-acceptance-a17d.diff; records 559 and 562; acceptance record acceptance-researcher-resolution-v1.md.
+   The DRAFT bytes are in modules/hadoop/src/test/resources/resolution/researcher-resolution-v1.draft-cf75487f.md.
+   Confirm only lines 7 and 749 differ.
+2. Hadoop ACC: 568-hadoop-acc.diff (b2f9e690…), record 568.
+3. Spark ACC: 573-spark-acc.diff (da729dc2…), record 573.
+4. Reference re-pin: 580-reference-repin.diff (b6ef25be…), record 580. The 10.7 MB vectors file diff is mostly hash
+   literals: sample it and rely on the owner's reverted-literal equivalence proof only after checking the method.
+
+Verify, with file:line evidence:
+- both production accepted sets equal exactly {sha256:d537eacd…}, in the comparison form each reader uses;
+- no DRAFT hash is in main source;
+- no flag, property, environment variable, configuration member or file can change ACC;
+- every DRAFT and unaccepted-hash refusal regression now reads a hash-pinned DRAFT fixture and still bites
+  (spark's two negative controls, record 573);
+- the test-only accepted sets stay test-only and disjoint from Production;
+- the JOBS.md hunks added by hadoop are accurate and do not alter the A17 hunks;
+- no behavior change beyond "accepted bytes now pass X-9 / POLICY_NOT_ACCEPTED";
+- assess the SYNTHETIC-under-Production finding (records 568, 573): is it a defect of this change, or a pre-existing
+  design gap correctly routed to the human (decision sheet SD-13)?
+
+Gate evidence: 580-integrated-sbt-check.log (84a77ed8…).
+
+Return APPROVE or REQUEST_CHANGES with numbered, verified findings (severity, file:line, why, smallest fix).

@@ -4,10 +4,13 @@ import scholarchain.domain.IdHash
 
 // Phase 5A, obligation 4, plan I2a (JOBS.md, "F-17: the test-only accepted-policy set"). ACC of policy
 // `researcher-resolution-v1` (RR), section 2.2 and X-9: the accepted set of policy SHA-256 values,
-// pinned here in main source. It is empty while RR is DRAFT. Only a work order that cites the human
-// acceptance record of exactly the bytes it adds may change it, and no DRAFT revision's SHA-256 is
-// ever added. Nothing here reads a flag, an environment variable, a system property or a
-// configuration member: the accepted set is a constant of this source.
+// pinned here in main source. Since work order 5A-HE-ACC (human order phase-5a/556 section 2) it
+// holds exactly the SHA-256 of the RR bytes that the human acceptance record
+// docs/agent-runs/phase-05/phase-5a/acceptance-researcher-resolution-v1.md accepts; until then it
+// was empty. Only a work order that cites the human acceptance record of exactly the bytes it adds
+// may change it, and no DRAFT revision's SHA-256 is ever added. Nothing here reads a flag, an
+// environment variable, a system property or a configuration member: the accepted set is a
+// constant of this source.
 
 /** The job names of J11, the resolution run, in run order (JOBS.md, "The `jobs` member of both
   * completions"). Until the order that implements J11's computation adds earlier internal jobs, the
@@ -33,9 +36,16 @@ trait PolicyAcceptance {
 
 object ResolutionAcceptance {
 
-  /** ACC. Empty while RR is DRAFT. */
+  /** ACC: exactly the SHA-256 of the RR bytes accepted by the human acceptance record
+    * `docs/agent-runs/phase-05/phase-5a/acceptance-researcher-resolution-v1.md` (human order
+    * phase-5a/556 section 2; work order 5A-HE-ACC). It holds no DRAFT revision's SHA-256. Accepting
+    * RR accepts no scoring policy: RR makes no pairwise decision.
+    */
   object Production extends PolicyAcceptance {
-    val acceptedSha256s: Set[String] = Set.empty
+    val acceptedSha256s: Set[String] = Set(
+      // The accepted bytes of researcher-resolution-v1 (acceptance record above).
+      "sha256:d537eacdb6ce12a20fde78641c1ed4e344361cffc95a3cbdfa6168d78debfe53"
+    )
   }
 
   /** The SHA-256 of a policy file's exact bytes, in RR's one hash form (section 2.1, "Hash forms"):

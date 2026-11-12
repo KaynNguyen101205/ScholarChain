@@ -1,0 +1,46 @@
+WORK ORDER 5A-HE-ACC: add the accepted researcher-resolution-v1 hash to ACC; keep DRAFT and unaccepted-hash refusal regressions on a pinned DRAFT fixture (human order 556 §2)
+
+Owner: hadoop-engineer. Territory: modules/hadoop/** (main, test, test resources, JOBS.md).
+Build: hadoop on `core` (Scala 3), JDK 17, through the offline wrapper:
+  SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh -batch <commands>
+You are the only sbt user; no timeout below 3000 s. No network, no AWS. Nothing under the held-out gold directory or
+docs/agent-runs/phase-05/phase-5a/pool/. Touch no run directory under modules/hadoop/target/5a/.
+If a tool call is denied, stop and report.
+
+Authority:
+- Human order 556 §2 (record 556-human-order-continue-phase5.md).
+- Acceptance record docs/agent-runs/phase-05/phase-5a/acceptance-researcher-resolution-v1.md: accepts exactly the
+  bytes with SHA-256 d537eacdb6ce12a20fde78641c1ed4e344361cffc95a3cbdfa6168d78debfe53.
+- The policy file modules/entity-resolution/policy/researcher-resolution-v1.md now hashes to that value
+  (orchestrator-verified; ER record 559).
+
+1. Main: `ResolutionAcceptance.Production.acceptedSha256s` becomes exactly
+   Set("sha256:d537eacdb6ce12a20fde78641c1ed4e344361cffc95a3cbdfa6168d78debfe53"), with comments citing the acceptance
+   record. No DRAFT hash is ever added. No flag, environment variable, property or configuration member can change ACC.
+   Update the comments and scaladoc that say ACC is empty or the label is DRAFT. Nothing else in main source changes
+   behavior.
+2. Tests: every DRAFT refusal regression (X-9, refused before publication, no run directory) and every
+   unaccepted-hash refusal regression must read a pinned DRAFT fixture, not the live policy file:
+   - Add the exact DRAFT bytes as a test resource (for example
+     modules/hadoop/src/test/resources/resolution/researcher-resolution-v1.draft-cf75487f.md). Source copy:
+     /tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/fixtures/researcher-resolution-v1.draft-cf75487f.md
+     (sha256 cf75487fbc92c6638bee98ea2652699ae85020d7cb30a57121afcd3b1c18e627).
+   - Assert the fixture's hash in a test, so it cannot drift.
+   Add tests that bite:
+   (a) Production accepts exactly d537eacd… and nothing else (the DRAFT cf75487f…, the A16 HEAD bytes and an
+       arbitrary hash are all refused);
+   (b) the live policy file's bytes hash to d537eacd… and are accepted by Production;
+   (c) a run whose policy bytes are the DRAFT fixture is still refused X-9 before publication, with no run directory;
+   (d) the F-17 test-only accepted set stays test-only, and the existing "no real-run flag enables it" regression
+       still holds.
+   Re-pin only the literals that pin the DRAFT hash where they mean "the live policy" (e.g.
+   ResolutionAcceptanceSpec.scala:31). Where a literal means "a DRAFT", point it at the fixture.
+3. JOBS.md: update the statements that ACC is empty or the policy is DRAFT, citing the acceptance record. Keep this
+   change separate from the uncommitted A17 JOBS.md hunks (do not reflow or move them). Report the exact JOBS.md hunks
+   you add.
+4. Gate: `hadoop/testOnly` of every changed or affected spec, then `hadoop/test`. Report exact counts.
+   Report every changed file with sha256, and this order's own diff saved in the scratchpad with its sha256.
+5. Return any behavioral change beyond ACC (anything other than "accepted bytes now pass X-9") separately and
+   explicitly. Do not make one silently.
+
+End with the standard report contract.

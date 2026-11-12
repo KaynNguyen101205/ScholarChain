@@ -23,18 +23,27 @@ trait PolicyAcceptance extends Serializable {
 object ResolutionAcceptance {
 
   /** ACC as pinned in `modules/spark` (policy section 7.6: "with its accepted set pinned in
-    * `modules/spark` under the same change rule"). Empty while `researcher-resolution-v1` is DRAFT,
-    * so no run of a DRAFT label is read.
+    * `modules/spark` under the same change rule"). Since work order 5A-SE-ACC (human order
+    * phase-5a/556 section 2) it holds exactly the SHA-256 of the `researcher-resolution-v1` bytes
+    * that the human acceptance record
+    * `docs/agent-runs/phase-05/phase-5a/acceptance-researcher-resolution-v1.md` accepts, in the
+    * hash form the reader compares (`sha256:` and 64 lower-case hex digits, the form of
+    * `policySha256` in `resolution-run-completion-v1`); until then it was empty. It holds no DRAFT
+    * revision's SHA-256, so no run of a DRAFT label is read. Accepting this policy accepts no
+    * scoring policy.
     *
     * Change rule: only a work order that cites the human acceptance record of exactly the bytes it
     * adds may add a value, and no DRAFT revision's SHA-256 is ever added. The set is a constant: it
-    * reads no environment variable, system property, configuration or file.
+    * reads no flag, environment variable, system property, configuration or file.
     */
   object Production extends PolicyAcceptance {
 
     val setName: String = "ResolutionAcceptance.Production"
 
-    val Accepted: Set[String] = Set.empty
+    val Accepted: Set[String] = Set(
+      // The accepted bytes of researcher-resolution-v1 (acceptance record above).
+      "sha256:d537eacdb6ce12a20fde78641c1ed4e344361cffc95a3cbdfa6168d78debfe53"
+    )
 
     def accepts(policySha256: String): Boolean =
       policySha256 != null && Accepted.contains(policySha256)

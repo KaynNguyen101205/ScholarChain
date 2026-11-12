@@ -177,18 +177,52 @@ class ResolutionGateSpec extends AnyFunSuite {
       ResolutionRefusal.PolicyNotAccepted,
       SyntheticPolicyAcceptance.StandInSha256
     )
-    // A completion naming the actual DRAFT policy's hash is refused by both sets.
-    val draft = ResolutionAcceptance.policySha256(
-      Files.readAllBytes(
-        DblpTestSupport.repositoryRoot
-          .resolve("modules/entity-resolution/policy/researcher-resolution-v1.md")
-      )
-    )
+    // A completion naming a DRAFT policy's hash, read from the pinned DRAFT fixture (never the
+    // live policy file, accepted since work order 5A-HE-ACC), is refused by both sets.
+    val draft = ResolutionAcceptance.policySha256(DraftPolicyFixture.bytes)
+    assertResult(DraftPolicyFixture.Sha256)(draft)
     val d = recreate(written("f17-regression-5-draft"), policySha256 = draft)
     refused(synthetic(d), ResolutionRefusal.PolicyNotAccepted)
     refused(
       ResolutionGate.openResolution(fs, d.runDir, d.runId, d.snapshot),
       ResolutionRefusal.PolicyNotAccepted
+    )
+  }
+
+  test(
+    "ACC through the public openResolution: a completion naming d537eacd… is not refused " +
+      "POLICY_NOT_ACCEPTED; one naming the DRAFT hash is (record 583, 1b)"
+  ) {
+    // Work order 5A-HE-ACC-2: the public entry itself, so that the set it passes is the one under
+    // test. Only the (b) refusal is asserted: whether the run is then accepted is not, because
+    // whether Production should accept SYNTHETIC input is the open human decision SD-13.
+    assume(System.getProperty("sun.jnu.encoding") == "UTF-8", "the test JVM must use UTF-8 names")
+    val acceptedSha = DraftPolicyFixture.AcceptedSha256
+    assertResult(
+      ResolutionAcceptance.policySha256(
+        Files.readAllBytes(
+          DblpTestSupport.repositoryRoot.resolve(
+            "modules/entity-resolution/policy/researcher-resolution-v1.md"
+          )
+        )
+      )
+    )(acceptedSha)
+    val a = recreate(written("acc-public-accepted"), policySha256 = acceptedSha)
+    assertResult(acceptedSha)(a.completion.policySha256)
+    // The control: the test-only set never accepts the policy file's hash, so the same run is
+    // refused at (b) through the seam; the public entry must not be.
+    refused(synthetic(a), ResolutionRefusal.PolicyNotAccepted)
+    val public = ResolutionGate.openResolution(fs, a.runDir, a.runId, a.snapshot)
+    assert(
+      !public.left.toOption.exists(_.code == ResolutionRefusal.PolicyNotAccepted),
+      public.left.toOption.map(r => r.code.toString + ": " + r.detail)
+    )
+    // A completion naming the pinned DRAFT fixture's hash is still refused by the public entry.
+    val d = recreate(written("acc-public-draft"), policySha256 = DraftPolicyFixture.Sha256)
+    refused(
+      ResolutionGate.openResolution(fs, d.runDir, d.runId, d.snapshot),
+      ResolutionRefusal.PolicyNotAccepted,
+      DraftPolicyFixture.Sha256
     )
   }
 

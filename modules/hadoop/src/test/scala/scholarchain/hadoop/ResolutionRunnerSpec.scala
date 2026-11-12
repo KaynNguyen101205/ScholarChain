@@ -8,6 +8,8 @@ import scala.concurrent.duration.*
 import org.scalatest.funsuite.AnyFunSuite
 
 // J11 in child JVMs (work order 5A-HE-I3): F-17 regressions 2 and 3 through `LocalResolutionRunner`,
+// every DRAFT refusal reading the pinned DRAFT fixture `Draft`, never the live policy file, which
+// is accepted since work order 5A-HE-ACC (so a DRAFT case passes `--policy-file` explicitly),
 // regression 4 (every accepted runner flag ends REFUSED with X-9; the bypass names are
 // INVALID_PARAMETER; no environment variable or system property selects an accepted set), and the
 // copy-pass FIFO cases (JOBS.md, "Copy-pass cases", child), each within a bound so that a pass that
@@ -66,7 +68,8 @@ class ResolutionRunnerSpec extends AnyFunSuite {
 
   test("F-17 regression 2: LocalResolutionRunner with the DRAFT policy is REFUSED with X-9") {
     val c = prepare("runner-draft")
-    val (exit, lines) = child(c, "LocalResolutionChild", runnerArguments(c))
+    val (exit, lines) =
+      child(c, "LocalResolutionChild", runnerArguments(c, Vector("--policy-file", Draft.toString)))
     assertResult(2, lines)(exit)
     val line = resultLine(lines)
     assert(line.startsWith("RESULT outcome=REFUSED code=POLICY_REFUSED state=S4 "), line)
@@ -95,12 +98,28 @@ class ResolutionRunnerSpec extends AnyFunSuite {
 
   test("F-17 regression 4: every accepted runner flag ends REFUSED with X-9 (in process)") {
     val c = prepare("runner-flags")
+    // Each combination names a policy file that is not accepted: the DRAFT fixture or the stand-in
+    // (work order 5A-HE-ACC: the default, the live policy file, is accepted, so no combination
+    // relies on it to be refused).
     val combinations: Vector[Vector[String]] = Vector(
-      Vector.empty,
+      Vector("--policy-file", Draft.toString),
       Vector("--policy-file", StandIn.toString),
       Vector("--policy-file", Draft.toString, "--reducers", "1", "--split-bytes", "1024"),
-      Vector("--reducers", "4", "--process-limit-seconds", "120", "--kill-grace-seconds", "3"),
+      Vector(
+        "--reducers",
+        "4",
+        "--process-limit-seconds",
+        "120",
+        "--kill-grace-seconds",
+        "3",
+        "--policy-file",
+        Draft.toString
+      ),
       Vector("--policy-file", StandIn.toString, "--split-bytes", "4096", "--reducers", "2")
+    )
+    // Without `--policy-file` the runner reads the live policy file at its default place.
+    assertResult(LivePolicy)(
+      ResolutionRunnerArguments.parse(runnerArguments(c).toArray).fold(m => fail(m), _.policyFile)
     )
     val property = "scholarchain.accepted.policy"
     System.setProperty(property, SyntheticPolicyAcceptance.StandInSha256)

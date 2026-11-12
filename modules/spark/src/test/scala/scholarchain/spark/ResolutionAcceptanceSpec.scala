@@ -16,9 +16,13 @@ import scholarchain.spark.ResolutionRunFixture._
 /** F-17 regressions of the Scala 2.12 reader (human order phase-5a/276 section 1), and the
   * namespace-compatibility regressions of human order phase-5a/223 item 7.
   *
-  * F-17: the production accepted set is empty while `researcher-resolution-v1` is DRAFT; the DRAFT
-  * policy is refused by check (b); the test-only set holds only the stand-in's hash; and no real
-  * configuration, main class, main source or main resource reaches the test-only set.
+  * F-17: the production accepted set holds exactly the accepted SHA-256 of
+  * `researcher-resolution-v1` (work order 5A-SE-ACC; human order phase-5a/556 section 2; acceptance
+  * record `docs/agent-runs/phase-05/phase-5a/acceptance-researcher-resolution-v1.md`; until then it
+  * was empty); a DRAFT policy, read from the pinned DRAFT fixture (`DraftPolicyFixture`, never the
+  * live policy file), is refused by check (b); the live policy file hashes to the accepted value;
+  * the test-only set holds only the stand-in's hash; and no real configuration, main class, main
+  * source or main resource reaches the test-only set.
   */
 class ResolutionAcceptanceSpec extends AnyFunSuite with BeforeAndAfterAll {
 
@@ -52,11 +56,19 @@ class ResolutionAcceptanceSpec extends AnyFunSuite with BeforeAndAfterAll {
 
   private def hex(sha: String): String = sha.stripPrefix("sha256:")
 
-  /** The policy file as it is at test time, read here and never written. */
-  private lazy val policyFile: Path =
+  /** The accepted SHA-256 of the live policy (human acceptance record; work order 5A-SE-ACC),
+    * written out here independently of main.
+    */
+  private val AcceptedSha256: String =
+    "sha256:d537eacdb6ce12a20fde78641c1ed4e344361cffc95a3cbdfa6168d78debfe53"
+
+  /** The live policy file as it is at test time, read here and never written. Accepted since work
+    * order 5A-SE-ACC, so no DRAFT refusal regression reads it.
+    */
+  private lazy val livePolicyFile: Path =
     repositoryRoot.resolve("modules/entity-resolution/policy/researcher-resolution-v1.md")
 
-  private lazy val policyFileSha256: String = sha(Files.readAllBytes(policyFile))
+  private lazy val livePolicySha256: String = sha(Files.readAllBytes(livePolicyFile))
 
   private lazy val standInBytes: Array[Byte] = {
     val url = getClass.getResource("/" + SyntheticResolutionAcceptance.StandInResource)
@@ -73,32 +85,122 @@ class ResolutionAcceptanceSpec extends AnyFunSuite with BeforeAndAfterAll {
   // ---------------------------------------------------------------------------------------------
   // The sets.
 
-  test("F-17: the production set is empty and holds neither the DRAFT hash nor the policy file's") {
-    assert(Files.isRegularFile(policyFile), policyFile.toString)
-    assert(ResolutionAcceptance.Production.Accepted.isEmpty)
-    Vector(DraftSha256, policyFileSha256, SyntheticResolutionAcceptance.StandInSha256).foreach(h =>
-      assert(!ResolutionAcceptance.Production.accepts(h), h)
+  test(
+    "5A-SE-ACC: the DRAFT fixture is pinned: its bytes hash to cf75487f…, on disk and classpath"
+  ) {
+    assertResult("sha256:cf75487fbc92c6638bee98ea2652699ae85020d7cb30a57121afcd3b1c18e627")(
+      DraftPolicyFixture.PinnedSha256
     )
-    assert(!ResolutionAcceptance.Production.accepts(null))
+    assertResult(DraftPolicyFixture.PinnedSha256)(sha(DraftPolicyFixture.bytes))
+    assertResult(DraftPolicyFixture.PinnedSha256)(
+      sha(Files.readAllBytes(DraftPolicyFixture.sourceFile))
+    )
+    assertResult(DraftPolicyFixture.PinnedSha256)(DraftPolicyFixture.Sha256)
+    // Every DRAFT refusal regression of this module names the fixture's hash.
+    assertResult(DraftPolicyFixture.Sha256)(DraftSha256)
+    assert(DraftPolicyFixture.AllDraftSha256s.contains(DraftSha256))
+    // The fixture is a DRAFT and the live file is not the fixture.
+    assert(new String(DraftPolicyFixture.bytes, "UTF-8").contains("**DRAFT. Not effective.**"))
+    assert(DraftSha256 != livePolicySha256)
   }
 
-  test("F-17: the test-only set holds exactly the stand-in's hash, which is no policy revision") {
+  test("5A-SE-ACC (a): the production set accepts exactly d537eacd… and nothing else") {
+    assertResult(Set(AcceptedSha256))(ResolutionAcceptance.Production.Accepted)
+    assertResult(DraftPolicyFixture.AcceptedSha256)(AcceptedSha256)
+    assert(ResolutionAcceptance.Production.accepts(AcceptedSha256))
+    // The final DRAFT, the A16 bytes HEAD 4aec975 holds, every other pinned DRAFT and the stand-in.
+    assert(!ResolutionAcceptance.Production.accepts(DraftSha256))
+    assert(!ResolutionAcceptance.Production.accepts(DraftPolicyFixture.PinnedSha256))
+    assert(!ResolutionAcceptance.Production.accepts(DraftPolicyFixture.A16Sha256))
+    DraftPolicyFixture.AllDraftSha256s.foreach(d =>
+      assert(!ResolutionAcceptance.Production.accepts(d), d)
+    )
+    assert(!ResolutionAcceptance.Production.accepts(SyntheticResolutionAcceptance.StandInSha256))
+    // Arbitrary and near-miss values: the comparison is exact, in the reader's hash form only.
+    val h = hex(AcceptedSha256)
+    Vector(
+      "sha256:" + "0" * 64,
+      sha("arbitrary".getBytes("UTF-8")),
+      h,
+      "sha256:" + h.toUpperCase(java.util.Locale.ROOT),
+      "SHA256:" + h,
+      "sha-256:" + h,
+      "sha256:" + h.dropRight(1) + "0",
+      "sha256:" + h.dropRight(1),
+      AcceptedSha256 + "0",
+      AcceptedSha256 + " ",
+      " " + AcceptedSha256,
+      AcceptedSha256 + "\n",
+      "sha256:d537eacd",
+      "sha256:d537eacd…fe53",
+      ""
+    ).foreach(v => assert(!ResolutionAcceptance.Production.accepts(v), v))
+    assert(!ResolutionAcceptance.Production.accepts(null))
+    assert(ResolutionAcceptance.Production.Accepted.forall(_.matches("sha256:[0-9a-f]{64}")))
+  }
+
+  test("5A-SE-ACC (b): the live policy file hashes to d537eacd… and the production set takes it") {
+    assert(Files.isRegularFile(livePolicyFile), livePolicyFile.toString)
+    assertResult(AcceptedSha256)(livePolicySha256)
+    assert(ResolutionAcceptance.Production.accepts(livePolicySha256))
+    // The reader checks no status text: the hash alone decides.
+    assert(
+      !new String(Files.readAllBytes(livePolicyFile), "UTF-8").contains("**DRAFT. Not effective.**")
+    )
+  }
+
+  test(
+    "5A-SE-ACC (d): the test-only set holds exactly the stand-in's hash, which is no policy revision"
+  ) {
     assertResult(Set(SyntheticResolutionAcceptance.StandInSha256))(
       SyntheticResolutionAcceptance.Accepted
     )
     assertResult(SyntheticResolutionAcceptance.StandInSha256)(sha(standInBytes))
-    assert(SyntheticResolutionAcceptance.StandInSha256 != DraftSha256)
-    assert(SyntheticResolutionAcceptance.StandInSha256 != policyFileSha256)
-    assert(!SyntheticResolutionAcceptance.accepts(DraftSha256))
-    assert(!SyntheticResolutionAcceptance.accepts(policyFileSha256))
+    assert(
+      !DraftPolicyFixture.AllDraftSha256s.contains(SyntheticResolutionAcceptance.StandInSha256)
+    )
+    assert(SyntheticResolutionAcceptance.StandInSha256 != AcceptedSha256)
+    assert(SyntheticResolutionAcceptance.StandInSha256 != livePolicySha256)
+    DraftPolicyFixture.AllDraftSha256s.foreach(d =>
+      assert(!SyntheticResolutionAcceptance.accepts(d), d)
+    )
+    assert(!SyntheticResolutionAcceptance.accepts(AcceptedSha256))
+    assert(!SyntheticResolutionAcceptance.accepts(livePolicySha256))
+    // The production set and the test-only set share no value.
+    assert(
+      ResolutionAcceptance.Production.Accepted
+        .intersect(SyntheticResolutionAcceptance.Accepted)
+        .isEmpty
+    )
     assert(new String(standInBytes, "UTF-8").startsWith("SYNTHETIC TEST STAND-IN"))
   }
 
   // ---------------------------------------------------------------------------------------------
   // Check (b) on runs.
 
-  test("F-17: a run under the DRAFT hash is refused by (b), through open and through the seam") {
-    Vector(DraftSha256, policyFileSha256).distinct.foreach { h =>
+  test("5A-SE-ACC: a run under the accepted hash is read through the public open") {
+    val w = write(fresh("accepted"), policySha256 = AcceptedSha256)
+    assertResult("READ")(codeOf(ResolutionReader.open(spark, w.runDir, Rid, Snapshot)))
+    // Control: the same run is refused by the test-only set, which does not hold the accepted hash.
+    assertResult(RefusalCode.PolicyNotAccepted.wire)(
+      codeOf(
+        ResolutionReader.openWith(
+          spark,
+          w.runDir,
+          Rid,
+          Snapshot,
+          SyntheticResolutionAcceptance,
+          ReaderBounds.Production
+        )
+      )
+    )
+  }
+
+  test(
+    "5A-SE-ACC (c): a run under a DRAFT hash (the pinned fixture's first) is refused by (b), " +
+      "through open and through the seam"
+  ) {
+    (DraftSha256 +: DraftPolicyFixture.AllDraftSha256s).distinct.foreach { h =>
       val w = write(fresh("draft"), policySha256 = h)
       assertResult(RefusalCode.PolicyNotAccepted.wire, h)(
         codeOf(ResolutionReader.open(spark, w.runDir, Rid, Snapshot))
@@ -147,7 +249,7 @@ class ResolutionAcceptanceSpec extends AnyFunSuite with BeforeAndAfterAll {
     val previous = keys.map(k => k -> Option(System.getProperty(k)))
     try {
       keys.foreach(k => System.setProperty(k, SyntheticResolutionAcceptance.StandInSha256))
-      assert(ResolutionAcceptance.Production.Accepted.isEmpty)
+      assertResult(Set(AcceptedSha256))(ResolutionAcceptance.Production.Accepted)
       assert(!ResolutionAcceptance.Production.accepts(SyntheticResolutionAcceptance.StandInSha256))
       val w = write(fresh("property"))
       assertResult(RefusalCode.PolicyNotAccepted.wire)(
@@ -261,18 +363,22 @@ class ResolutionAcceptanceSpec extends AnyFunSuite with BeforeAndAfterAll {
     )
   }
 
-  test("F-17: no main class, source or resource names the test-only set, the stand-in or a hash") {
+  test(
+    "F-17: no main class, source or resource names the test-only set, the stand-in or a DRAFT hash"
+  ) {
+    // Work order 5A-SE-ACC: the live policy's digest is now ACC's, so it is no longer forbidden;
+    // the pinned fixture's and every other DRAFT revision's digests are, in lower and upper case.
     val moduleMain = moduleRoot.resolve("src/main")
+    val drafts = (DraftSha256 +: DraftPolicyFixture.AllDraftSha256s).distinct
+      .map(hex)
+      .flatMap(d => Vector(d, d.toUpperCase(java.util.Locale.ROOT)))
     val needles: Vector[String] = Vector(
       "SyntheticResolutionAcceptance",
       "synthetic-policy-stand-in",
+      "draft-cf75487f",
       hex(SyntheticResolutionAcceptance.StandInSha256),
-      hex(SyntheticResolutionAcceptance.StandInSha256).toUpperCase,
-      hex(DraftSha256),
-      hex(DraftSha256).toUpperCase,
-      hex(policyFileSha256),
-      hex(policyFileSha256).toUpperCase
-    )
+      hex(SyntheticResolutionAcceptance.StandInSha256).toUpperCase
+    ) ++ drafts
     val scanned = filesUnder(mainClasses) ++ filesUnder(moduleMain)
     assert(scanned.exists(_.toString.endsWith("ResolutionReader.scala")), "main source not found")
     assert(scanned.exists(_.toString.endsWith("ResolutionReader$.class")), "main classes not found")
@@ -280,6 +386,16 @@ class ResolutionAcceptanceSpec extends AnyFunSuite with BeforeAndAfterAll {
       val text = new String(Files.readAllBytes(p), "ISO-8859-1")
       needles.foreach(n => assert(!text.contains(n), p + " holds " + n))
     }
+    // The control: the same scan finds the accepted digest, in ResolutionAcceptance.scala alone
+    // among main sources and in ResolutionAcceptance$Production$ alone among main classes.
+    val acceptedHex = hex(AcceptedSha256)
+    val holding = scanned
+      .filter(p => new String(Files.readAllBytes(p), "ISO-8859-1").contains(acceptedHex))
+      .map(_.getFileName.toString)
+      .sorted
+    assertResult(Vector("ResolutionAcceptance$Production$.class", "ResolutionAcceptance.scala"))(
+      holding
+    )
   }
 
   test("F-17: no configuration file of this module holds the stand-in's digest") {

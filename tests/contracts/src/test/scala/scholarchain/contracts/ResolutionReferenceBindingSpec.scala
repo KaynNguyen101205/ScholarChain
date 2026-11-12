@@ -16,13 +16,16 @@ import ReferenceJson._
 // T-id is open under the policy any more; #73 is (ai); the new failure inputs (ak), (al), W-e6
 // and record 461 item 4 are pinned; (ao) has no stated failing set) and 5A-TE-23 (489: the A17d
 // pass, record 488: s2.2 GRP counts distinct group IDs, the new s11 input (ao') is bound; record
-// 486 F-3: the (ao) vector stores no failing set). BUILD VARIANT:
+// 486 F-3: the (ao) vector stores no failing set) and 5A-TE-ACC (574: human order 556 s2, the
+// re-pin to the accepted bytes; the DRAFT state on the pinned DRAFT fixture). BUILD VARIANT:
 // contractTests, Scala 3, against `core` only.
 // The shared core source also compiles as core212 (Scala 2.12); the Scala 2.12 independent binding
 // is NOT built here (D11): a recorded gap.
 //
-// Binds the Scala 3 core implementation of policy researcher-resolution-v1 (DRAFT, sha256 in the
-// vectors file, cf75487f... at order 489) to the independent reference vectors
+// Binds the Scala 3 core implementation of policy researcher-resolution-v1 (ACCEPTED: human
+// acceptance record docs/agent-runs/phase-05/phase-5a/acceptance-researcher-resolution-v1.md; the
+// accepted SHA-256 is in the vectors file, d537eacd... at order 574) to the independent reference
+// vectors
 // contracts/researcher-resolution-v1-vectors.synthetic.independent.json, written by
 // tests/contracts/tools/researcher_resolution_expected.py from the policy text only. The vectors
 // are never regenerated to match core. A failing INDEPENDENT test is a disagreement between core
@@ -77,7 +80,45 @@ object ResolutionReferenceBindingSpec {
   val EncoderStop = "COMPLETION_ENCODER_REFUSED"
   val GateGap = "gate classification is the reference model, transcribed (hadoop gates)"
 
+  /** P for a run of the live (accepted) policy file: the vectors file's policy SHA-256. */
   def policySha: String = "sha256:" + str(obj(doc("policy"))("sha256"))
+
+  // Order 574 (human order 556 s2; acceptance record): the accepted bytes, and the final DRAFT
+  // pinned as a fixture. The DRAFT state (the vectors that set DRAFT, and every expectedDraft) and
+  // the unaccepted-hash regression present the fixture's bytes, never the live file.
+  val AcceptedSha256 = "d537eacdb6ce12a20fde78641c1ed4e344361cffc95a3cbdfa6168d78debfe53"
+  val DraftResource = "contracts/researcher-resolution-v1.draft-cf75487f.md"
+  val DraftSha256 = "cf75487fbc92c6638bee98ea2652699ae85020d7cb30a57121afcd3b1c18e627"
+  val DraftStatusRow = "| Status | **DRAFT. Not effective.**"
+
+  def resourceBytes(name: String): Array[Byte] = {
+    val stream = getClass.getClassLoader.getResourceAsStream(name)
+    if (stream == null) throw new IllegalStateException(s"missing resource $name")
+    try stream.readAllBytes()
+    finally stream.close()
+  }
+
+  lazy val draftBytes: Array[Byte] = resourceBytes(DraftResource)
+
+  /** P for a run of the pinned DRAFT bytes, computed from the fixture and checked against the pin.
+    */
+  lazy val draftSha: String = {
+    val h = sha256Hex(draftBytes)
+    if (h != DraftSha256)
+      throw new IllegalStateException(
+        s"DRAFT fixture $DraftResource hashes to $h, not $DraftSha256"
+      )
+    "sha256:" + h
+  }
+
+  /** The vectors whose spec sets the DRAFT state (authoring key config.policyStatus DRAFT). */
+  def setsDraft(v: JObj): Boolean =
+    v.get("spec")
+      .map(obj)
+      .flatMap(_.get("config"))
+      .map(obj)
+      .flatMap(_.get("policyStatus"))
+      .contains(JStr("DRAFT"))
 
   // ---- small readers ----------------------------------------------------------------------------
 
@@ -430,7 +471,8 @@ object ResolutionReferenceBindingSpec {
       input: JObj,
       config: ResolutionRunConfig,
       acc: Set[String],
-      gate: GateLog
+      gate: GateLog,
+      presented: String
   ): ResolutionGatePass = {
     val slots = obj(input("slots"))
     def one(slot: String): Option[JObj] = arr(slots(slot)) match {
@@ -579,7 +621,7 @@ object ResolutionReferenceBindingSpec {
       }
     ResolutionGatePass(
       config,
-      policySha,
+      presented,
       acc,
       decisionReads,
       candidate,
@@ -971,9 +1013,20 @@ object ResolutionReferenceBindingSpec {
         return finish()
       }
       val acc = arr(input("acc")).map(str).toSet
-      val p = pass(input, cfg, acc, gate)
+      // order 574: a vector that sets DRAFT presents the pinned DRAFT bytes; every other vector
+      // presents the live (accepted) file
+      val presented = if (setsDraft(v)) draftSha else policySha
+      val p = pass(input, cfg, acc, gate, presented)
       val pre = ResolutionRules.evaluate(p)
-      val preDraft = ResolutionRules.evaluate(p.copy(acceptedPolicySha256 = Set.empty))
+      // s11 item 3, order 574: while DRAFT, P is the pinned DRAFT bytes' SHA-256 and ACC is empty
+      val preDraft =
+        ResolutionRules.evaluate(p.copy(policySha256 = draftSha, acceptedPolicySha256 = Set.empty))
+      // order 574 unaccepted-hash regression: the DRAFT bytes against ACC holding only the
+      // accepted SHA-256 refuse by X-9 exactly as the DRAFT state does
+      val preUnaccepted =
+        ResolutionRules.evaluate(
+          p.copy(policySha256 = draftSha, acceptedPolicySha256 = Set(policySha))
+        )
       val expState = expected.get("state").flatMap(s => strOpt(Some(s)))
       val expList = listing(expected("refusals"))
       val post = Set("X-10", "X-15")
@@ -994,6 +1047,15 @@ object ResolutionReferenceBindingSpec {
         s"reference ${draft.get("state")} ${listing(draft("refusals"))}, core " +
           s"${preDraft.state.wire} ${preDraft.listing}"
       )
+      ind.check(
+        "unaccepted hash: the DRAFT bytes against ACC = [accepted SHA-256] give the DRAFT state " +
+          "and listing (X-9; order 574)",
+        preUnaccepted.state.wire == strOpt(draft.get("state")).getOrElse("") &&
+          preUnaccepted.listing == listing(draft("refusals")) &&
+          preUnaccepted.listing.contains("X-9"),
+        s"reference ${draft.get("state")} ${listing(draft("refusals"))}, core " +
+          s"${preUnaccepted.state.wire} ${preUnaccepted.listing}"
+      )
       self.check("evaluate is deterministic", ResolutionRules.evaluate(p) == pre)
       self.check(
         "state and binding agree with evaluate",
@@ -1001,7 +1063,7 @@ object ResolutionReferenceBindingSpec {
           ResolutionRules.binding(p) == pre.binding
       )
       self.check(
-        "the binding state does not depend on ACC",
+        "the binding state does not depend on ACC or on P (the DRAFT bytes, order 574)",
         preDraft.state == pre.state && preDraft.binding == pre.binding
       )
       p.decisionReads.foreach {
@@ -1018,7 +1080,7 @@ object ResolutionReferenceBindingSpec {
       if (runs.isEmpty) return finish()
       val context = ResolutionRunContext(
         ok(RunId.parse(str(obj(input("resolution"))("runId"))), "RID"),
-        policySha,
+        presented,
         cfg,
         Some(long(obj(input("resolution"))("gateByteBound")))
       )
@@ -1942,5 +2004,83 @@ class ResolutionReferenceBindingSpec extends AnyFunSuite {
       )
     )
     assert(bindFailure(dup.index, dropped, byName.get(dup.base)).independent.nonEmpty)
+  }
+
+  // ---- order 574 (human order 556 s2): the accepted bytes, and the pinned DRAFT fixture ---------
+
+  private val DraftNames = Set(
+    "refuse-x9-draft",
+    "x13-with-other-refusals",
+    "x1-failure-a-draft",
+    "x1-failure-b-draft",
+    "x1-failure-c-draft",
+    "x1-scope-with-x6-x9"
+  )
+
+  test(
+    "ACCEPTANCE (order 574): the vectors pin the accepted SHA-256 and status, and the DRAFT " +
+      "fixture is the exact cf75487f bytes"
+  ) {
+    val pol = obj(doc("policy"))
+    assert(policySha == "sha256:" + AcceptedSha256, policySha)
+    assert(str(pol("status")) == "ACCEPTED")
+    assert(
+      str(pol("acceptanceRecord")) ==
+        "docs/agent-runs/phase-05/phase-5a/acceptance-researcher-resolution-v1.md"
+    )
+    assert(sha256Hex(draftBytes) == DraftSha256)
+    assert(draftSha == "sha256:" + DraftSha256 && draftSha != policySha)
+    val lines = new String(draftBytes, StandardCharsets.UTF_8).split("\n", -1)
+    assert(lines.length > 749 && lines(6).startsWith(DraftStatusRow))
+    assert(!ContractSupport.resourceText(Resource).contains(DraftSha256))
+  }
+
+  test(
+    "ACCEPTANCE (order 574): the six vectors that set DRAFT present the DRAFT fixture's bytes " +
+      "with ACC empty, are refused by X-9 and bind cleanly"
+  ) {
+    val ds = vectors.filter(setsDraft)
+    assert(ds.map(v => str(v("name"))).toSet == DraftNames)
+    ds.foreach { v =>
+      val n = str(v("name"))
+      assert(arr(obj(v("input"))("acc")).isEmpty, n)
+      assert(listing(obj(v("expected"))("refusals")).contains("X-9"), n)
+      val r = byName(n)
+      assert(r.independent.isEmpty && r.selfConsistency.isEmpty, r.toString)
+      assert(r.independentChecks > 0, n)
+    }
+  }
+
+  test(
+    "ACCEPTANCE (order 574): core's X-9 compares P with ACC: x1 is not refused with the accepted " +
+      "bytes, and is refused by X-9 alone for the DRAFT bytes against the accepted ACC and for " +
+      "the accepted bytes against ACC = [DRAFT SHA-256]"
+  ) {
+    val input = obj(vector("x1")("input"))
+    val cfg = ResolutionRunConfig.readBytes(cfgBytes(input)).toOption.get
+    val gate = new GateLog
+    val p = pass(input, cfg, arr(input("acc")).map(str).toSet, gate, policySha)
+    assert(gate.reasons.isEmpty, gate.reasons.toString)
+    assert(p.acceptedPolicySha256 == Set(policySha))
+    assert(ResolutionRules.evaluate(p).listing.isEmpty)
+    assert(ResolutionRules.evaluate(p.copy(policySha256 = draftSha)).listing == Vector("X-9"))
+    assert(
+      ResolutionRules.evaluate(p.copy(acceptedPolicySha256 = Set(draftSha))).listing ==
+        Vector("X-9")
+    )
+  }
+
+  test(
+    "NEGATIVE CONTROL INDEPENDENT (order 574): an emptied DRAFT listing fails the DRAFT and the " +
+      "unaccepted-hash checks, and a DRAFT vector expected unrefused is detected"
+  ) {
+    val r = bindWith("x1", identity, d => set(d, List("refusals"), JArr(Vector.empty)))
+    assert(r.independent.exists(_.startsWith("DRAFT: state and listing")), r.independent.toString)
+    assert(r.independent.exists(_.startsWith("unaccepted hash")), r.independent.toString)
+    val n = "refuse-x9-draft"
+    assert(
+      bindWith(n, e => set(e, List("refusals"), JArr(Vector.empty))).independent
+        .exists(_.startsWith("refusal listing"))
+    )
   }
 }

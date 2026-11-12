@@ -538,13 +538,19 @@ class ResolutionReaderSpec extends AnyFunSuite with BeforeAndAfterAll {
   // ---------------------------------------------------------------------------------------------
   // (b): the accepted set.
 
-  test("(b) POLICY_NOT_ACCEPTED: open uses the production set, which is empty") {
+  test(
+    "(b) POLICY_NOT_ACCEPTED: open uses the production set, which holds only the accepted hash " +
+      "(work order 5A-SE-ACC), never the stand-in's"
+  ) {
     val w = write(fresh("production"))
     assertCode(RefusalCode.PolicyNotAccepted)(ResolutionReader.open(spark, w.runDir, Rid, Snapshot))
     accepted(openSynthetic(w.runDir))
   }
 
-  test("(b) POLICY_NOT_ACCEPTED: the DRAFT hash and any other hash under the test-only set") {
+  test(
+    "(b) POLICY_NOT_ACCEPTED: the pinned DRAFT fixture's hash and any other hash under the " +
+      "test-only set"
+  ) {
     val draft = write(fresh("draft-hash"), policySha256 = DraftSha256)
     assertCode(RefusalCode.PolicyNotAccepted)(openSynthetic(draft.runDir))
     assertCode(RefusalCode.PolicyNotAccepted)(

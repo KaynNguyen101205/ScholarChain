@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent reference and SYNTHETIC vectors for policy researcher-resolution-v1 (amended DRAFT).
+"""Independent reference and SYNTHETIC vectors for policy researcher-resolution-v1 (ACCEPTED).
 
 Owner: test-engineer. Work order 5A-TE-7
 (docs/agent-runs/phase-05/phase-5a/98-test-engineer-resolution-reference-order.txt); re-pinned and
@@ -128,6 +128,17 @@ F-3: for (ao) the producer of this reference selects no group (it picks no winne
 vector stores only what the text states, the listing [X-10] once accepted and [X-9] while DRAFT,
 with no failedInvariants and no failureMessages, because s7.4 T-9 states that X-10's condition
 holds whatever a producer writes for that component and pins no exact failing set (derive()).
+Re-pinned under 5A-TE-ACC (574-test-engineer-reference-repin-order.txt; human order 556 s2) to the
+accepted bytes, SHA-256 d537eacd... (human acceptance record
+docs/agent-runs/phase-05/phase-5a/acceptance-researcher-resolution-v1.md; record 562): the policy
+file is now ACCEPTED, and its bytes are the final DRAFT cf75487f... with exactly two lines changed,
+the Status row (line 7) and s12's opening sentence (line 749). No rule reads the Status row (s2.2,
+s11), so no rule, listing or output of this reference changes: POLICY_SHA256 (the live policy
+file, the runs modelled as accepted, and every policySha256 they write) is the accepted value, and
+the DRAFT state (the vectors that set DRAFT and every `expectedDraft`) presents the exact DRAFT
+bytes of the pinned fixture DRAFT_FIXTURE_PATH (SHA-256 DRAFT_SHA256, checked when read) with ACC
+empty. selftest also presents every vector's input with the DRAFT bytes against ACC holding the
+accepted SHA-256 (the unaccepted-hash regression: X-9, the DRAFT listing).
 Standard library only. Never import this file. One file, because `python3 -I` drops the script
 directory from sys.path.
 
@@ -153,7 +164,7 @@ Run as (from the repository root):
 Exit status: 0 success; 1 --check difference or a selftest failure; 2 usage error.
 
 INDEPENDENCE. Every rule below is derived from the rules of
-  modules/entity-resolution/policy/researcher-resolution-v1.md  (DRAFT; sha256 in POLICY_SHA256)
+  modules/entity-resolution/policy/researcher-resolution-v1.md  (ACCEPTED; sha256 in POLICY_SHA256)
 sections 0-9 and 11 only. No number of the policy's s10 examples or of record 96 was copied into
 the reference: those numbers live only in STATED (selftest), where they are compared against what
 the reference computes, and every disagreement is printed as FINDING and counted as a failure.
@@ -175,11 +186,14 @@ this reference does not re-derive). ORCID values are checksum-valid synthetic iD
 is 9999, outside the 0000-000x block from which ORCID iDs are taken to be issued (A-28, an
 assumption); OpenAlex author values are bare `A<digits>`.
 
-POLICY STATUS. The policy is DRAFT, so a real run refuses (X-9: P's SHA-256 is not in ACC, which is
-empty while DRAFT). Every vector's `expected` sets config.policyStatus = "ACCEPTED", modelled as
-"P's SHA-256 is in ACC" (the outputs an example states are those of its run once the file is
-accepted, s0 Examples, s11 item 3), except the vectors that set DRAFT themselves; every vector also
-carries `expectedDraft`, the listing of the same input while DRAFT (ACC empty).
+POLICY STATUS. The policy is ACCEPTED (human acceptance record
+docs/agent-runs/phase-05/phase-5a/acceptance-researcher-resolution-v1.md, SHA-256 in
+POLICY_SHA256). X-9 is a machine check of P's SHA-256 against ACC and never reads the Status row.
+Every vector's `expected` sets config.policyStatus = "ACCEPTED", modelled as "P's SHA-256 is in
+ACC" (the outputs an example states are those of its run once the file is accepted, s0 Examples,
+s11 item 3), except the vectors that set DRAFT themselves; every vector also carries
+`expectedDraft`, the listing of the same input while DRAFT. The DRAFT state presents the pinned
+DRAFT bytes (DRAFT_FIXTURE_PATH, SHA-256 DRAFT_SHA256) with ACC empty, never the live file.
 
 NEGATIVE CONTROLS. `selftest --control NAME` and `--check --control NAME` run the whole gate with
 one pinned rule replaced by a deliberately wrong reading (CONTROLS below); each must exit 1.
@@ -204,12 +218,31 @@ import re
 import sys
 
 POLICY_PATH = "modules/entity-resolution/policy/researcher-resolution-v1.md"
-POLICY_SHA256 = "cf75487fbc92c6638bee98ea2652699ae85020d7cb30a57121afcd3b1c18e627"
+# The live policy file: the accepted bytes (human order 556 s2; order 574).
+POLICY_SHA256 = "d537eacdb6ce12a20fde78641c1ed4e344361cffc95a3cbdfa6168d78debfe53"
+ACCEPTANCE_RECORD_PATH = "docs/agent-runs/phase-05/phase-5a/acceptance-researcher-resolution-v1.md"
+ACCEPTED_STATUS_ROW = ("| Status | **ACCEPTED.** Accepted by human acceptance record "
+                       "`docs/agent-runs/phase-05/phase-5a/acceptance-researcher-resolution-v1.md`")
+# The final DRAFT, pinned as a fixture (order 574): the DRAFT state and the unaccepted-hash
+# regression present these exact bytes, never the live file. Its SHA-256 is checked when read.
+DRAFT_FIXTURE_PATH = ("tests/contracts/src/test/resources/contracts/"
+                      "researcher-resolution-v1.draft-cf75487f.md")
+DRAFT_SHA256 = "cf75487fbc92c6638bee98ea2652699ae85020d7cb30a57121afcd3b1c18e627"
+DRAFT_STATUS_ROW = "| Status | **DRAFT. Not effective.**"
+ACCEPTANCE_CHANGED_LINES = [7, 749]     # 1-based lines the acceptance changed (acceptance record)
+# Run key of the SHA-256 of the policy bytes a modelled run reads (P, s2.2). Absent: the live file.
+# Never written to a vector's input (presented()).
+P_KEY = "presentedPolicySha256"
 RECORD96_PATH = "docs/agent-runs/phase-05/phase-5a/96-er-researcher-resolution-amendment-report.md"
 ID_VECTORS_PATH = "tests/contracts/src/test/resources/contracts/id-vectors.independent.json"
 VECTORS_PATH = ("tests/contracts/src/test/resources/contracts/"
                 "researcher-resolution-v1-vectors.synthetic.independent.json")
-WORK_ORDER = ("5A-TE-23 docs/agent-runs/phase-05/phase-5a/489-test-engineer-a17d-order.txt "
+WORK_ORDER = ("5A-TE-ACC docs/agent-runs/phase-05/phase-5a/"
+              "574-test-engineer-reference-repin-order.txt (human order 556 s2: re-pinned to the "
+              "accepted bytes, acceptance record "
+              "docs/agent-runs/phase-05/phase-5a/acceptance-researcher-resolution-v1.md; the DRAFT "
+              "state on the pinned DRAFT fixture; no rule changed); "
+              "5A-TE-23 docs/agent-runs/phase-05/phase-5a/489-test-engineer-a17d-order.txt "
               "(the A17d pass, record 488: s2.2 GRP counts distinct group IDs, s11 (ao'); "
               "record 486 F-3: no producer winner and no stored failing set for (ao)); "
               "5A-TE-22 docs/agent-runs/phase-05/phase-5a/479-test-engineer-a17-order.txt "
@@ -285,6 +318,38 @@ def preimage(tag, scheme, fields):
 
 def sha256hex(b):
     return hashlib.sha256(b).hexdigest()
+
+
+_DRAFT_SHA = []
+
+
+def draft_policy_sha():
+    """SHA-256 of the pinned DRAFT fixture's bytes (order 574), read once and checked against
+    DRAFT_SHA256: the DRAFT state presents exactly these bytes, never the live policy file."""
+    if not _DRAFT_SHA:
+        with open(os.path.join(os.getcwd(), DRAFT_FIXTURE_PATH), "rb") as fh:
+            got = sha256hex(fh.read())
+        if got != DRAFT_SHA256:
+            raise SystemExit("DRAFT fixture %s hashes to %s, not the pinned %s"
+                             % (DRAFT_FIXTURE_PATH, got, DRAFT_SHA256))
+        _DRAFT_SHA.append(got)
+    return _DRAFT_SHA[0]
+
+
+def presented_policy_sha(run):
+    """P (s2.2): the SHA-256 of the policy bytes the modelled run reads; the live (accepted) file
+    unless the run presents the pinned DRAFT bytes."""
+    return run.get(P_KEY, POLICY_SHA256)
+
+
+def accepts(run):
+    """s2.2 ACC, s11 X-9: P's SHA-256, in the sha256: form, is in ACC."""
+    return sha_form(presented_policy_sha(run)) in run.get("acc", [])
+
+
+def presented(run):
+    """The run as a vector's input: the modelled P is not an input member."""
+    return {k: v for k, v in run.items() if k != P_KEY}
 
 
 def hid(prefix, tag, fields):
@@ -1564,7 +1629,8 @@ def build_run(spec):
             config[k] = lc[k]
     # s2.2 ACC, s11 X-9 (A15b RC-98, RC-115): the accepted set of policy SHA-256 values pinned in
     # modules/hadoop. The authoring key policyStatus ACCEPTED is the hypothesis "ACC holds exactly
-    # this file's SHA-256"; DRAFT is the real state, ACC empty. A vector may state ACC directly.
+    # this file's SHA-256" (the accepted bytes, order 574); DRAFT presents the pinned DRAFT bytes
+    # with ACC empty (draft_of). A vector may state ACC directly.
     status = lc.get("policyStatus", "ACCEPTED")
     acc = [sha_form(POLICY_SHA256)] if status == "ACCEPTED" else []
     if "acc" in lc:
@@ -1590,6 +1656,8 @@ def build_run(spec):
     apply_patch(run, spec.get("patch", []))
     resolve_shas(run)
     wire_dc(run)
+    if status == "DRAFT" and "acc" not in lc:
+        run[P_KEY] = draft_policy_sha()      # order 574: the DRAFT state reads the DRAFT bytes
     return run, keymap, works
 
 
@@ -2497,7 +2565,7 @@ def evaluate(run, R=None):
     opts_ok = (sorted(set(opts)) == sorted(OPTIONS_IN_FORCE)) if R["x9_set_compare"] else (
         sorted(opts) == sorted(OPTIONS_IN_FORCE) and len(opts) == len(OPTIONS_IN_FORCE))
     # X-9 (A15b RC-115): P's SHA-256 is not in ACC (a machine check; the Status row is never read)
-    if sha_form(POLICY_SHA256) not in run.get("acc", []) or not opts_ok or not int_ok:
+    if not accepts(run) or not opts_ok or not int_ok:
         out.add("X-9")
     records = []
     full_s1 = state == "S1" and bool(R["x1_scope_all"] or R["x1_scope_reviewer"]
@@ -3002,7 +3070,7 @@ def completion_value(run, out, evidence_class):
                      "files": files})
     return {"schemaVersion": RRC_SCHEMA, "runId": run["resolution"]["runId"],
             "snapshot": dent["snapshot"], "policyVersion": LABEL,
-            "policySha256": sha_form(POLICY_SHA256), "evidenceClass": evidence_class,
+            "policySha256": sha_form(presented_policy_sha(run)), "evidenceClass": evidence_class,
             "producer": PRD, "decisionGateByteBound": run["resolution"]["gateByteBound"],
             "jobs": [], "upstreams": ups, "artifacts": arts}
 
@@ -3050,7 +3118,8 @@ def make_table(run, core, membership, researchers, R=None):
         "snapshots": {"dblp": j01["snapshot"], "openalex": j02["snapshot"]},
         "upstreams": ups,
         "resolution": {"runId": run["resolution"]["runId"], "policyVersion": LABEL,
-                       "policySha256": sha_form(POLICY_SHA256), "evidenceClass": own_class},
+                       "policySha256": sha_form(presented_policy_sha(run)),
+                       "evidenceClass": own_class},
         "options": list(OPTIONS_IN_FORCE),
         "maxClusterMembers": dec(int(json.loads(cfg["maxClusterMembers"]))),
     }
@@ -3543,7 +3612,7 @@ def recompute_all(run, records):
     header = {"snapshots": {"dblp": j01["snapshot"], "openalex": j02["snapshot"]},
               "upstreams": hups,
               "resolution": {"runId": rid_run, "policyVersion": "researcher-resolution-v1",
-                             "policySha256": "sha256:" + POLICY_SHA256,
+                             "policySha256": "sha256:" + presented_policy_sha(run),
                              "evidenceClass": own_class},
               "options": ["E5-A", "E6.1-A", "E6.2-A", "E7-B"], "maxClusterMembers": "1024"}
     for name in ("NOT_NORMALIZED_ORCID", "NOT_NORMALIZED_OPENALEX_AUTHOR",
@@ -3629,7 +3698,8 @@ def recompute_all(run, records):
         cups.append(e)
     completion = {"runId": rid_run, "snapshot": sl["decision"][0]["snapshot"],
                   "policyVersion": "researcher-resolution-v1",
-                  "policySha256": "sha256:" + POLICY_SHA256, "evidenceClass": own_class,
+                  "policySha256": "sha256:" + presented_policy_sha(run),
+                  "evidenceClass": own_class,
                   "producer": "ResearcherResolutionJob",
                   "decisionGateByteBound": run["resolution"]["gateByteBound"],
                   "upstreams": cups,
@@ -4200,6 +4270,7 @@ def draft_of(run):
     """The same presented input while this file is DRAFT (s0 Examples, s11 item 3)."""
     r = copy.deepcopy(run)
     r["acc"] = []          # s2.2 ACC: empty while this file is DRAFT
+    r[P_KEY] = draft_policy_sha()   # order 574: the pinned DRAFT bytes, never the live file
     return r
 
 
@@ -6391,9 +6462,9 @@ def generate():
                  "synthetic": True, "spec": v["spec"], "mentionKeys": keymap if n <= LARGE else
                  {"count": len(keymap), "sha256": sha256hex(canon(keymap))}}
         if n <= LARGE:
-            entry["input"] = run
+            entry["input"] = presented(run)
         else:
-            entry["inputSha256"] = sha256hex(canon(run))
+            entry["inputSha256"] = sha256hex(canon(presented(run)))
             entry["inputMentions"] = n
         entry["expected"] = compact(res, n)
         # s0 Examples, s11 item 3: while this file is DRAFT, X-9 holds in every binding state
@@ -6437,7 +6508,8 @@ def generate():
         "generator": "tests/contracts/tools/researcher_resolution_expected.py",
         "workOrder": WORK_ORDER,
         "baseline": BASELINE,
-        "policy": {"path": POLICY_PATH, "sha256": POLICY_SHA256, "status": "DRAFT"},
+        "policy": {"path": POLICY_PATH, "sha256": POLICY_SHA256, "status": "ACCEPTED",
+                   "acceptanceRecord": ACCEPTANCE_RECORD_PATH},
         "assumptions": ASSUMPTIONS,
         "pinnedFormerAssumptions": PINNED_FORMER_ASSUMPTIONS,
         "framing": {
@@ -6545,7 +6617,10 @@ ASSUMPTIONS = [
     "A-1 Every vector's `expected` assumes ACC = [this file's SHA-256 in the sha256: form] "
     "(authoring key config.policyStatus ACCEPTED), except the vectors that set DRAFT (ACC empty) "
     "or state ACC; every vector also carries `expectedDraft`, the same input with ACC empty, which "
-    "is what a real run gives today (X-9, s2.2 ACC).",
+    "is what a run of the DRAFT bytes gives (X-9, s2.2 ACC). This file is ACCEPTED (acceptance "
+    "record docs/agent-runs/phase-05/phase-5a/acceptance-researcher-resolution-v1.md); the DRAFT "
+    "state presents the pinned DRAFT fixture tests/contracts/src/test/resources/contracts/"
+    "researcher-resolution-v1.draft-cf75487f.md (SHA-256 cf75487f...), never the live file.",
     "A-6 J04 family-G groups are synthesised for every (namespace, value) carried by two or more "
     "distinct J03 subjects, and only then (JOBS.md:943 as the policy cites it; s11 example rule "
     "item 2(c) for the examples).",
@@ -9430,8 +9505,35 @@ def selftest():
     ptext = pbytes.decode("utf-8")
     with open(os.path.join(root, RECORD96_PATH), "rb") as fh:
         rtext = fh.read().decode("utf-8")
-    t.check("policy status DRAFT (X-9 refuses real runs)", "| Status | **DRAFT. Not effective.**"
-            in ptext)
+    # order 574 (human order 556 s2): the live file is the accepted bytes, which the acceptance
+    # record cites; the DRAFT state reads the pinned DRAFT fixture, whose bytes differ from the
+    # accepted bytes in exactly the Status row and s12's opening sentence, and no rule reads the
+    # Status row, so no rule, listing or output of this reference depends on the change
+    plines = ptext.split("\n")
+    t.check("policy status ACCEPTED, citing the human acceptance record",
+            len(plines) > 6 and plines[6].startswith(ACCEPTED_STATUS_ROW)
+            and DRAFT_STATUS_ROW not in ptext)
+    with open(os.path.join(root, ACCEPTANCE_RECORD_PATH), "rb") as fh:
+        atext = fh.read().decode("utf-8")
+    t.check("acceptance record names this policy and cites its SHA-256",
+            "`modules/entity-resolution/policy/researcher-resolution-v1.md`" in atext
+            and ("**`%s`**" % POLICY_SHA256) in atext and DRAFT_SHA256 in atext)
+    with open(os.path.join(root, DRAFT_FIXTURE_PATH), "rb") as fh:
+        dbytes = fh.read()
+    t.check("DRAFT fixture sha256 pinned (%s)" % DRAFT_FIXTURE_PATH,
+            sha256hex(dbytes) == DRAFT_SHA256 and draft_policy_sha() == DRAFT_SHA256,
+            sha256hex(dbytes))
+    dlines = dbytes.decode("utf-8").split("\n")
+    t.check("DRAFT fixture status DRAFT (X-9 refuses its runs)",
+            len(dlines) > 6 and dlines[6].startswith(DRAFT_STATUS_ROW))
+    changed = [i + 1 for i, (a, b) in enumerate(zip(dlines, plines)) if a != b]
+    t.check("accepted bytes are the DRAFT fixture with exactly lines %r changed"
+            % ACCEPTANCE_CHANGED_LINES,
+            len(dlines) == len(plines) and changed == ACCEPTANCE_CHANGED_LINES, "%r" % changed)
+    t.check("accepted Status row: no rule reads this row (s2.2, s11)",
+            "and no rule reads this row (§2.2, §11)" in plines[6])
+    t.check("DRAFT and accepted SHA-256 differ (a DRAFT run is never in an accepted ACC)",
+            DRAFT_SHA256 != POLICY_SHA256)
     for s in ["`E5-A`, `E6.1-A`, `E6.2-A`, `E7-B`", "`maxClusterMembers` = 1024",
               "`researcher-resolution-v1/S-4.2`, `SOURCE_AUTHOR_KEY`",
               "`scholarchain.researcher-mapping-input`", "12 ASCII characters `NOT_RECORDED`",
@@ -9562,8 +9664,7 @@ def selftest():
             stated_ctx[None] = {x["name"]: x for x in specs()}
         if name not in stated_ctx:
             run = expand(stated_ctx[None][name])[0]
-            stated_ctx[name] = ("accepted" if sha_form(POLICY_SHA256) in run["acc"]
-                                else "draft")
+            stated_ctx[name] = ("accepted" if accepts(run) else "draft")
         return stated_ctx[name]
 
     for name, (anchor, phrase) in sorted(LISTING_BASIS_TEXT.items()):
@@ -9883,7 +9984,7 @@ def selftest():
         n_x1 += 1
         cfg = c["run"]["config"]
         want = ["X-1"] + (["X-6"] if cfg["outsideInputs"] else []) + (
-            ["X-9"] if c["run"]["acc"] != [sha_form(POLICY_SHA256)]
+            ["X-9"] if c["run"]["acc"] != [sha_form(presented_policy_sha(c["run"]))]
             or cfg["maxClusterMembers"] != "1024"
             or sorted(cfg["options"]) != sorted(OPTIONS_IN_FORCE) else [])
         ok &= c["res"]["refusals"] == want
@@ -9910,6 +10011,37 @@ def selftest():
             bad.append(v["name"])
     t.check("s0/s11: every vector's DRAFT listing is its accepted listing without X-10 and with "
             "X-9, in the same binding state (%d vectors)" % len(specs()), ok, "%r" % bad)
+    # order 574 (human order 556 s2): the DRAFT state presents the pinned DRAFT bytes, and the
+    # unaccepted-hash regression presents them against ACC holding only the accepted SHA-256:
+    # X-9 holds, so every vector gives its DRAFT listing in its own binding state
+    ok, bad, n_draft = True, [], 0
+    for v in specs():
+        c = ctx(v["name"])
+        dr = draft_of(c["run"])
+        ok &= presented_policy_sha(dr) == DRAFT_SHA256 and dr["acc"] == []
+        if v["spec"].get("config", {}).get("policyStatus") == "DRAFT":
+            n_draft += 1
+            ok &= presented_policy_sha(c["run"]) == DRAFT_SHA256 and not accepts(c["run"])
+        r = copy.deepcopy(dr)
+        r["acc"] = [sha_form(POLICY_SHA256)]
+        got = derive(r)
+        good = (got["refusals"] == c["draft"]["refusals"] and got["state"] == c["draft"]["state"]
+                and (got["state"] is None or "X-9" in got["refusals"]))
+        ok &= good
+        if not good:
+            bad.append(v["name"])
+    t.check("order 574: the DRAFT state presents the pinned DRAFT bytes (%d DRAFT-status vectors), "
+            "and the DRAFT bytes against ACC = [accepted SHA-256] give every vector's DRAFT "
+            "listing (unaccepted hash: X-9; %d vectors)" % (n_draft, len(specs())),
+            ok and n_draft == 6, "%r" % bad)
+    # and the live (accepted) bytes against ACC = [DRAFT SHA-256]: X-9 too (x1)
+    c = ctx("x1")
+    r = copy.deepcopy(c["run"])
+    r["acc"] = [sha_form(DRAFT_SHA256)]
+    got = derive(r)
+    t.check("order 574: x1 with ACC holding only the DRAFT SHA-256: X-9 (its DRAFT listing)",
+            got["refusals"] == c["draft"]["refusals"] == ["X-9"] and not accepts(r),
+            "%r" % got["refusals"])
     # s11 evaluation scope: S1 lists X-1; S2/S3 list X-2 and only X-2, X-6, X-9; S4 lists neither
     ok, bad = True, []
     for v in specs():
@@ -10800,6 +10932,11 @@ def selftest():
         t.check("vectors file labelled SYNTHETIC", data.get("synthetic") is True and all(
             v.get("synthetic") is True for v in data["vectors"]))
         t.check("vectors file policy sha256", data["policy"]["sha256"] == POLICY_SHA256)
+        t.check("vectors file policy status ACCEPTED, citing the acceptance record (order 574)",
+                data["policy"].get("status") == "ACCEPTED"
+                and data["policy"].get("acceptanceRecord") == ACCEPTANCE_RECORD_PATH)
+        t.check("vectors file pins no DRAFT SHA-256 (the DRAFT state reads the fixture)",
+                DRAFT_SHA256 not in on_disk.decode("ascii"))
         ordered = json.loads(on_disk.decode("utf-8"), object_pairs_hook=lambda kv: kv)
         ok = True
         n_rows = 0

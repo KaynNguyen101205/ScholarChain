@@ -35,7 +35,7 @@ import scholarchain.domain.{
 }
 
 // Phase 5A, obligation 4, plan I2b (JOBS.md, "`ResolutionGate.openResolution(fs, runDir, runId,
-// snapshot)` and `openResolutionInRun`"; policy `researcher-resolution-v1`, DRAFT, section 7.6 readers
+// snapshot)` and `openResolutionInRun`"; policy `researcher-resolution-v1`, accepted, section 7.6 readers
 // (a) to (g), RC-134, RC-135, RC-137, and human order phase-5a/358 D3, D4, D5, D7 and D8). The Scala 3
 // gate of a resolution run directory. Every file of the run directory, the job completions included,
 // is read with java.nio by the RR section 2.1 mechanism, relative to the one run-directory handle of
@@ -212,7 +212,8 @@ object ResolutionGate {
   private val Ok: R[Unit] = Right(())
 
   /** Opens and checks the resolution run at `runDir` for the asked-for RunId and snapshot under
-    * ACC, `ResolutionAcceptance.Production` (empty while RR is DRAFT, so every run is refused
+    * ACC, `ResolutionAcceptance.Production` (exactly the accepted RR SHA-256 of the human
+    * acceptance record, work order 5A-HE-ACC; a run naming any other policy SHA-256 is refused
     * POLICY_NOT_ACCEPTED at (b)), with the production bounds, the production directory reads and
     * this JVM's `sun.jnu.encoding`.
     */

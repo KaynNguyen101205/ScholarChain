@@ -1,0 +1,29 @@
+WORK ORDER 5A-HE-ACC-2: review 583 follow-up: public-entry accepted-hash tests, JOBS.md re-pins, class-scan positive control (human order 556 §2)
+
+Owner: hadoop-engineer. Territory: modules/hadoop/** (test sources and JOBS.md; no main-source behavior change).
+Build: JDK 17 through the offline wrapper:
+  SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh -batch <commands>
+You are the only sbt user; no timeout below 3000 s. No network. Nothing under the held-out gold directory or pool/.
+Touch no run directory under modules/hadoop/target/5a/. No recursive deletion. No recursive search of docs/. If a tool
+call is denied, stop and report.
+
+Input: record 583 (code-reviewer APPROVE with findings 1–3); your record 568.
+
+1. Finding 1: add public-entry tests that bite:
+   (a) ResolutionPipelineSpec: `ResolutionPipeline.run` with the live accepted policy file (LivePolicy) over the
+       existing SYNTHETIC chain lists no X-9 in policyRefusals. Do not assert a commit or publication outcome: that
+       is the open human decision SD-13.
+   (b) ResolutionGateSpec: the public `ResolutionGate.openResolution` does not refuse POLICY_NOT_ACCEPTED for a
+       resolution-run completion naming sha256:d537eacd…, and still refuses one naming the DRAFT hash.
+   Show they bite: a temporary main-source mutation (Production set emptied), run, restore by Edit, verify the main
+   file's sha256 equals 6b60e4a1… again. Report the failing tests. No deletion is needed.
+2. Finding 3: add the positive control that the accepted hex appears in ResolutionAcceptance$Production$.class (as
+   spark does).
+3. Finding 2: JOBS.md:1647 and :1981. Re-pin the J10/J11 header to the accepted d537eacd… (ACCEPTED, citing the
+   acceptance record) and correct "Production is empty". These lines carry A17 content; editing them in the working
+   tree is fine, because the P5 commit is staged from the reviewed A17 snapshot bytes, not from the working file. Keep
+   the edit to those statements. Report the exact hunks.
+4. Gate: `hadoop/scalafmtCheckAll`, `hadoop/testOnly` of the changed specs, then `hadoop/test`. Report exact counts.
+   Report every changed file with sha256, and this order's diff in the scratchpad with its sha256.
+
+End with the standard report contract.

@@ -50,8 +50,14 @@ object ResolutionChainFixture {
     "modules/hadoop/src/test/resources/" + SyntheticPolicyAcceptance.StandInResource
   )
 
-  /** The DRAFT policy file at its default place. */
-  val Draft: Path =
+  /** A DRAFT policy file: the pinned Test resource holding the exact bytes of the final DRAFT
+    * revision of `researcher-resolution-v1` (`DraftPolicyFixture`), never the live policy file,
+    * which since work order 5A-HE-ACC is accepted.
+    */
+  val Draft: Path = DraftPolicyFixture.File
+
+  /** The live policy file at its default place (accepted since work order 5A-HE-ACC). */
+  val LivePolicy: Path =
     DblpTestSupport.repositoryRoot.resolve(
       "modules/entity-resolution/policy/researcher-resolution-v1.md"
     )

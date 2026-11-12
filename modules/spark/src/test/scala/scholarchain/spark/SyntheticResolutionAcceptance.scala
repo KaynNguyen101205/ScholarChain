@@ -4,8 +4,10 @@ package scholarchain.spark
   * resolution reader. It lives on the Test classpath only and holds exactly one value, the SHA-256
   * of the SYNTHETIC stand-in file `resolution/synthetic-policy-stand-in.txt` of this module's test
   * resources, which says that it is a test stand-in and not a policy. It never holds the SHA-256 of
-  * any revision of `researcher-resolution-v1`, the DRAFT `aaf3c621…5265e` included. Only tests pass
-  * it, through the `ResolutionReader.openWith` seam; `ResolutionReader.open` always uses
+  * any revision of `researcher-resolution-v1`: neither a DRAFT (`aaf3c621…5265e`, `7c7b8abd…eef6`,
+  * `cf75487f…e627` and the others of `DraftPolicyFixture.AllDraftSha256s`) nor the accepted bytes
+  * `d537eacd…fe53` (work order 5A-SE-ACC). Only tests pass it, through the
+  * `ResolutionReader.openWith` seam; `ResolutionReader.open` always uses
   * `ResolutionAcceptance.Production`.
   */
 object SyntheticResolutionAcceptance extends PolicyAcceptance {

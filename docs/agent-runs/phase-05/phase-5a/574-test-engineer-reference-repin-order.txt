@@ -1,0 +1,40 @@
+WORK ORDER 5A-TE-ACC: re-pin the independent researcher-resolution-v1 reference to the accepted bytes; keep DRAFT and unaccepted-hash vectors on the pinned DRAFT (human order 556 §2)
+
+Owner: test-engineer. Territory: tests/** only (tests/contracts/** here).
+Build: contractTests (Scala 3, on core), JDK 17, through the offline wrapper:
+  SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh -batch <commands>
+You are the only sbt user; no timeout below 3000 s. Run python with -B (and -I for tools).
+No network. Nothing under the held-out gold directory or docs/agent-runs/phase-05/phase-5a/pool/.
+No recursive searches over docs/ (search named files only). No recursive deletion. If a tool call is denied, stop
+and report.
+
+Authority:
+- Human order 556 §2 (record 556).
+- Acceptance record docs/agent-runs/phase-05/phase-5a/acceptance-researcher-resolution-v1.md (accepted SHA-256
+  d537eacdb6ce12a20fde78641c1ed4e344361cffc95a3cbdfa6168d78debfe53).
+- The policy file now hashes to it (record 562).
+- Related: hadoop and spark ACC changes in records 568 and 573 (reference only).
+
+1. tests/contracts/tools/researcher_resolution_expected.py and the SYNTHETIC vectors
+   (tests/contracts/src/test/resources/contracts/researcher-resolution-v1-vectors.synthetic.independent.json, which
+   pins the DRAFT hash cf75487f… in 796 places) and tests/contracts/.../ResolutionReferenceBindingSpec.scala:
+   - Re-pin what means "the live policy file" (POLICY_SHA256 and the vectors' policySha256 for runs modelled as
+     accepted) to d537eacd….
+   - Vectors that model the DRAFT refusal [X-9] keep the DRAFT, read from a pinned DRAFT fixture with the exact
+     cf75487f bytes. Source:
+     /tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/fixtures/researcher-resolution-v1.draft-cf75487f.md
+     Place the fixture under tests/contracts/src/test/resources/ and assert its hash.
+   - Update the reference's status text (DRAFT → ACCEPTED, citing the acceptance record) without changing any rule
+     semantics.
+   - The accepted policy changed only the status cell and §12's opening sentence relative to cf75487f, and no rule
+     reads the status row (policy §2.2, §11). State this check explicitly: every expected output other than the policy
+     hash literal is unchanged. Regenerate the vectors with the tool and show that the only differences are the
+     intended hash re-pins and status text.
+2. Re-run the reference self-tests, `--check`, and the negative controls of record 491. All negative controls must
+   still DIFFER.
+3. Gate: `contractTests/scalafmtCheckAll` (if defined), `contractTests/testOnly` of the binding spec, then
+   `contractTests/test`. Report exact counts.
+4. Report every changed or created file with sha256, and this order's diff saved in the scratchpad with its sha256.
+   Report any expected-output change other than the hash and status re-pins separately, as a finding.
+
+End with the standard report contract.

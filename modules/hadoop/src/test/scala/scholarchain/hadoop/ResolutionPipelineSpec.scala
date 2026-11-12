@@ -188,7 +188,11 @@ class ResolutionPipelineSpec extends AnyFunSuite {
   // ---- F-17 regressions 2 (in process) and 6 --------------------------------------------------
 
   test("F-17 regression 2 (in process): the public run with the DRAFT policy is REFUSED with X-9") {
+    // The pinned DRAFT fixture, never the live policy file (accepted since work order 5A-HE-ACC).
     val c = prepare("f17-2-draft", policyFile = Draft)
+    assertResult(DraftPolicyFixture.Sha256)(
+      ResolutionAcceptance.policySha256(Files.readAllBytes(c.params.policyFile))
+    )
     val r = ResolutionPipeline.run(c.params)
     assertResult(RunOutcome.Refused)(r.outcome)
     assertResult(Some(ResolutionPipeline.Refusal.PolicyRefused))(r.refusalCode)
@@ -199,6 +203,25 @@ class ResolutionPipelineSpec extends AnyFunSuite {
     val s = ResolutionPipeline.run(c.params.copy(policyFile = StandIn))
     assertResult(Vector("X-9"))(s.policyRefusals)
     noRunDirectory(c)
+  }
+
+  test("ACC through the public run: the live accepted policy file lists no X-9 (record 583, 1a)") {
+    // Work order 5A-HE-ACC-2: `ResolutionPipeline.run` itself, so that the set it passes is the
+    // one under test. The live policy file hashes to the accepted d537eacd… (human acceptance
+    // record), so X-9's policy clause does not hold. Nothing here asserts a commit or a
+    // publication outcome: whether Production should commit SYNTHETIC input is the open human
+    // decision SD-13 (record 583, "SYNTHETIC under Production").
+    val c = prepare("acc-public-live", policyFile = LivePolicy)
+    assertResult(DraftPolicyFixture.AcceptedSha256)(
+      ResolutionAcceptance.policySha256(Files.readAllBytes(c.params.policyFile))
+    )
+    val r = ResolutionPipeline.run(c.params)
+    assert(!r.policyRefusals.contains("X-9"), r.resultLine + " " + r.detail)
+    // The control: the same case with the pinned DRAFT fixture lists X-9 through the same entry.
+    val d = ResolutionPipeline.run(
+      c.params.copy(policyFile = Draft, runRoot = c.dir.resolve("runs-draft"))
+    )
+    assert(d.policyRefusals.contains("X-9"), d.resultLine)
   }
 
   /** The production gates, with every evidence class rewritten to REAL_SAMPLE_DERIVED, consistently

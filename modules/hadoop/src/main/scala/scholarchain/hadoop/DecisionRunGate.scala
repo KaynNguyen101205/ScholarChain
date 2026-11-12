@@ -27,7 +27,7 @@ import scholarchain.domain.{
 }
 
 // Phase 5A, obligation 4, plan I2a (JOBS.md, "J10 MatchDecisionJob and J11 ResearcherResolutionJob").
-// The decision-run gate of policy `researcher-resolution-v1` (DRAFT; RR below), section 2.1: it reads
+// The decision-run gate of policy `researcher-resolution-v1` (accepted; RR below), section 2.1: it reads
 // a decision run's completion (Dc), its outcome and every listed decision file with java.nio only,
 // relative to one run-directory handle, by exactly RR's step (i), completion read (c), outcome read
 // (o), steps (ii) to (v) and classification table. It never reads through Hadoop FileSystem, never

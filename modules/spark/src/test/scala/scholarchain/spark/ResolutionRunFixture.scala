@@ -23,9 +23,13 @@ object ResolutionRunFixture {
   val Snapshot: String = ResolutionRunSamples.Snapshot
   val OtherRid: RunId = ResolutionFixtures.runId("5a0e99")
 
-  /** `sha256:` of the DRAFT revision approved as the implementation specification (order 276). */
-  val DraftSha256: String =
-    "sha256:aaf3c621a68e7154af72764f4642442cf18c192b6d7442344f6278c6c8e5265e"
+  /** `sha256:` of a DRAFT policy revision, for every DRAFT refusal regression: since work order
+    * 5A-SE-ACC (human order phase-5a/556 section 2) the hash of the pinned DRAFT fixture's bytes
+    * (`DraftPolicyFixture`, the final DRAFT `cf75487f…e627`), read from the fixture, never the live
+    * policy file, which is accepted. Before it was the implementation specification's
+    * `aaf3c621…265e` (order 276), still refused (`DraftPolicyFixture.AllDraftSha256s`).
+    */
+  lazy val DraftSha256: String = DraftPolicyFixture.Sha256
 
   val Job: String = "ResearcherResolutionJob"
   val Output: String = Job + "/output"

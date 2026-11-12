@@ -88,7 +88,7 @@ import scholarchain.domain.{
 }
 
 // Phase 5A, obligation 4, plan I3 (JOBS.md, "J11 ResearcherResolutionJob, the resolution run";
-// policy `researcher-resolution-v1`, DRAFT; work order 5A-HE-I3). The J11 driver: the steps before
+// policy `researcher-resolution-v1`, accepted; work order 5A-HE-I3). The J11 driver: the steps before
 // the run directory exists (parameters, paths, JVM and encoding guards, P, CFG, the slot `runDir`
 // form of D1, the gate pass with its pre-scan, the rules decided before computation, the F-17 seam
 // guard, the label, occupancy and the leaf), then the manifest, the copy pass, the computation, the
@@ -97,7 +97,9 @@ import scholarchain.domain.{
 // binding state, listing, computed record, recomputation and invariant is a `modules/core` function
 // (`ResolutionRules`, `ResolutionModel`, `ResolutionProducers`, `ResolutionInvariants`), called only
 // under the accepted set the run was started with, and every record is encoded by its core codec.
-// While RR is DRAFT the public `run` refuses every run with X-9 before its run directory exists.
+// The public `run` refuses with X-9, before its run directory exists, every run whose policy bytes
+// do not hash to a value of ACC (`ResolutionAcceptance.Production`: exactly the accepted RR SHA-256
+// since work order 5A-HE-ACC); the other clauses of X-9 are the core rule function's.
 
 /** The run bounds of J11 (JOBS.md, "J11 bounds (unevaluated)"). Each is explicit and recorded in
   * the manifest; none is policy, and all are unevaluated design values for bounded local testing.
