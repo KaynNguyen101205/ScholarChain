@@ -44,9 +44,18 @@ object DecisionChainFixture {
     "modules/hadoop/src/test/resources/" + SyntheticScoringAcceptance.DraftResource
   )
 
-  /** The live policy file at its default place (DRAFT today). */
+  /** The live policy file at its default place: the accepted bytes since work order 5A-HE-MS-ACC
+    * (acceptance record docs/agent-runs/phase-05/phase-5a/acceptance-match-scoring-v1.md). The
+    * test-only set does not accept it, so SYNTHETIC chains use `DraftPolicy`.
+    */
   val LivePolicy: Path =
     DblpTestSupport.repositoryRoot.resolve("modules/entity-resolution/policy/match-scoring-v1.md")
+
+  /** The accepted SHA-256 of match-scoring-v1 (the human acceptance record, human order
+    * phase-5a/728). Written out here, independently of main source.
+    */
+  val AcceptedSha256: String =
+    "sha256:447f264a731075634741b746cd26b10f26cd97710511db639cb043db08905594"
 
   /** The local entity-resolution profile stating the values of match-scoring-v1. */
   val Config: Path = DblpTestSupport.repositoryRoot.resolve(

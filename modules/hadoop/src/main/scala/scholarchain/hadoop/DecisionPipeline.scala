@@ -45,7 +45,7 @@ import scholarchain.domain.{
 import scholarchain.matching.{DecisionInputs, MatchScoringConfig, MatchScoringV1}
 
 // Phase 5A, work order 5A-HE-J10 (JOBS.md, "J10 MatchDecisionJob, the decision run"; policy
-// `match-scoring-v1`, DRAFT, section 9 and section 9.1 SD-13). The J10 driver: the steps before the
+// `match-scoring-v1`, accepted, sections 9 and 9.1 SD-13). The J10 driver: the steps before the
 // run directory exists (parameters, paths, the JVM and file-name encoding guards, the `matching.*`
 // configuration check, U1 through the candidate gate, the evidence-class guards, the accepted
 // scoring set, the decision inputs, the pre-scan, occupancy and the leaf), then the manifest, the
@@ -54,8 +54,10 @@ import scholarchain.matching.{DecisionInputs, MatchScoringConfig, MatchScoringV1
 // file: every decision is the one `MatchScoringV1.decide` (modules/core) returns for one published
 // candidate, encoded by the core `match-decision-v2` encoder; a Left, a decode failure or an encoder
 // refusal is INTEGRITY DECISION_NOT_PRODUCED, never a skipped candidate. The public `run` uses
-// `ScoringAcceptance.Production`, which is EMPTY while `match-scoring-v1` is DRAFT, so every real
-// run is refused before its run directory exists.
+// `ScoringAcceptance.Production`, which since work order 5A-HE-MS-ACC (human order phase-5a/728)
+// holds exactly the accepted `match-scoring-v1` bytes: a REAL_SAMPLE_DERIVED run under those bytes
+// passes the SD-13 guard and the policy check; SYNTHETIC input and every other policy byte content
+// (each DRAFT revision included) are refused before the run directory exists.
 
 /** An accepted scoring-policy set of J10 (JOBS.md, J10 "Buildable when"). A trait of its own, not
   * RR's `PolicyAcceptance`, so that no RR set can be passed where a scoring set is required and the
@@ -71,14 +73,18 @@ trait ScoringPolicyAcceptance {
 
 object ScoringAcceptance {
 
-  /** J10's accepted scoring set. EMPTY: `match-scoring-v1` is DRAFT (its Status row), and no human
-    * acceptance record of any scoring label exists. Only a work order that cites the human
-    * acceptance record of exactly the bytes it adds may change it, and no DRAFT revision's SHA-256
-    * is ever added. Nothing here reads a flag, an environment variable, a system property or a
-    * configuration member.
+  /** J10's accepted scoring set: exactly the SHA-256 of the `match-scoring-v1` bytes accepted by
+    * the human acceptance record `docs/agent-runs/phase-05/phase-5a/acceptance-match-scoring-v1.md`
+    * (human order phase-5a/728; work order 5A-HE-MS-ACC, phase-5a/730). Until that order it was
+    * empty. Only a work order that cites the human acceptance record of exactly the bytes it adds
+    * may change it, and no DRAFT revision's SHA-256 is ever added. Nothing here reads a flag, an
+    * environment variable, a system property or a configuration member.
     */
   object Production extends ScoringPolicyAcceptance {
-    val acceptedSha256s: Set[String] = Set.empty
+    val acceptedSha256s: Set[String] = Set(
+      // The accepted bytes of match-scoring-v1 (acceptance record above).
+      "sha256:447f264a731075634741b746cd26b10f26cd97710511db639cb043db08905594"
+    )
   }
 
   /** The SHA-256 of a scoring policy file's exact bytes, `sha256:` and 64 lowercase hex. */
@@ -461,8 +467,9 @@ class DecisionReducer extends Reducer[Text, Text, NullWritable, Text] {
 }
 
 /** The J10 driver (JOBS.md, J10). `run` is the public entry and uses `ScoringAcceptance.Production`
-  * (empty under DRAFT) and the production seams only; `runWith` is the test-only acceptance seam
-  * (`private[hadoop]`, the F-17 pattern), which synthetic tests call with the Test-classpath set.
+  * (the accepted `match-scoring-v1` bytes) and the production seams only; `runWith` is the
+  * test-only acceptance seam (`private[hadoop]`, the F-17 pattern), which synthetic tests call with
+  * the Test-classpath set.
   */
 object DecisionPipeline {
 

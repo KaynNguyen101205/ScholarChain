@@ -28,8 +28,14 @@ VECTORS = os.path.join(ROOT, "modules", "core", "src", "test", "resources", "mat
                        "match-scoring-vectors.synthetic.json")
 MS_FILE = os.path.join(ROOT, "modules", "entity-resolution", "policy", "match-scoring-v1.md")
 LA_FILE = os.path.join(ROOT, "modules", "entity-resolution", "policy", "llm-adjudication-v1.md")
-MS_SHA = "2fd7c47806f628e62ad8cbaed6c40e12433e9f202ef7a887ea6a0402e9a0b585"
-LA_SHA = "8cb4affa117658d4d4e13f49fb59ff3920f2b55e17b010c233933b69e4041c50"
+# Accepted bytes (human order record 728; work order 5A-TE-ACC-PINS, record 732).
+MS_SHA = "447f264a731075634741b746cd26b10f26cd97710511db639cb043db08905594"
+LA_SHA = "a7f31b037c5fe96e4798c7983b257147c08ab363cd08763604d8b57411e93662"
+# DRAFT bytes this reference was written from (commit b72fb18c). Historical; kept for the diff proof.
+MS_DRAFT_SHA = "2fd7c47806f628e62ad8cbaed6c40e12433e9f202ef7a887ea6a0402e9a0b585"
+LA_DRAFT_SHA = "8cb4affa117658d4d4e13f49fb59ff3920f2b55e17b010c233933b69e4041c50"
+DRAFT_LINES = os.path.join(HERE, "fixtures", "policy-draft-status-lines-v1.json")
+LA_PIN_TOKEN = b"PENDING-LA-ACCEPTANCE"
 
 
 def sha_file(path):
@@ -144,9 +150,55 @@ EX_CODES = {
 
 
 class PolicyPins(unittest.TestCase):
-    def test_policy_bytes_are_the_ones_this_reference_was_written_from(self):
+    """The live policy files are the accepted bytes, and those differ from the DRAFT bytes that this
+    reference was written from only on the Status row (LA, MS) and on MS's LA pin (line 9).
+
+    The proof rebuilds the DRAFT bytes from the live accepted bytes: each changed line is put back
+    (the Status rows from fixtures/policy-draft-status-lines-v1.json, copied from git show b72fb18c;
+    MS line 9 by putting the placeholder token back in place of LA's accepted hash), and the result
+    must hash to the DRAFT SHA-256. Any other changed byte makes that hash differ."""
+
+    STATUS_ACCEPTED = b"| Status | **ACCEPTED.**"
+    STATUS_DRAFT = b"| Status | **DRAFT. Not accepted.**"
+
+    @staticmethod
+    def read(path):
+        with open(path, "rb") as fh:
+            return fh.read()
+
+    def draft_lines(self, name, draft_sha):
+        with open(DRAFT_LINES, "rb") as fh:
+            entry = json.loads(fh.read().decode("utf-8"))["files"][name]
+        self.assertEqual(draft_sha, entry["draftSha256"])
+        return {int(k): v.encode("utf-8") for k, v in entry["lines"].items()}
+
+    def put_back_status(self, lines, drafts):
+        self.assertEqual({7}, set(drafts))
+        self.assertTrue(lines[6].startswith(self.STATUS_ACCEPTED), lines[6][:60])
+        self.assertTrue(drafts[7].startswith(self.STATUS_DRAFT), drafts[7][:60])
+        self.assertEqual(1, sum(1 for l in lines if l.startswith(b"| Status |")))
+        self.assertNotEqual(drafts[7], lines[6])
+        lines[6] = drafts[7]
+
+    def test_live_policy_bytes_are_the_accepted_bytes(self):
         self.assertEqual(MS_SHA, sha_file(MS_FILE))
         self.assertEqual(LA_SHA, sha_file(LA_FILE))
+
+    def test_la_accepted_bytes_differ_from_draft_only_on_the_status_row(self):
+        lines = self.read(LA_FILE).split(b"\n")
+        self.put_back_status(lines, self.draft_lines("llm-adjudication-v1.md", LA_DRAFT_SHA))
+        self.assertEqual(LA_DRAFT_SHA, hashlib.sha256(b"\n".join(lines)).hexdigest())
+
+    def test_ms_accepted_bytes_differ_from_draft_only_on_the_status_row_and_the_la_pin(self):
+        data = self.read(MS_FILE)
+        self.assertNotIn(LA_PIN_TOKEN, data)
+        self.assertEqual(1, data.count(LA_SHA.encode("ascii")))
+        lines = data.split(b"\n")
+        self.assertTrue(lines[8].startswith(b"| Inputs, pinned |"), lines[8][:60])
+        self.assertIn(b"`llm-adjudication-v1.md` (LA): accepted SHA-256 `" + LA_SHA.encode("ascii") + b"`", lines[8])
+        lines[8] = lines[8].replace(LA_SHA.encode("ascii"), LA_PIN_TOKEN)
+        self.put_back_status(lines, self.draft_lines("match-scoring-v1.md", MS_DRAFT_SHA))
+        self.assertEqual(MS_DRAFT_SHA, hashlib.sha256(b"\n".join(lines)).hexdigest())
 
 
 class WorkedExamples(unittest.TestCase):

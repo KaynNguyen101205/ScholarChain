@@ -30,8 +30,10 @@ import DecisionRunFixture.ok
 // through the test-only accepted scoring set over the SYNTHETIC candidate chain; the decisions are
 // exactly those of the core function (and its score values those of core's independent vectors);
 // every outcome and path through the reducer's step; the INTEGRITY mappings; the evidence-class
-// guards (SD-13 and the F-17 seam guard); the DRAFT policy refused on the Production path; the
-// configuration check; U2, F7 and the in-run check; determinism (C1, and R = 1 against R = 2).
+// guards (SD-13 and the F-17 seam guard); the DRAFT policy refused on the Production path; REAL
+// input under Production and the accepted match-scoring-v1 bytes passing both (record 701 A4, work
+// order 5A-HE-MS-ACC, stopped before staging); the configuration check; U2, F7 and the in-run
+// check; determinism (C1, and R = 1 against R = 2).
 class DecisionPipelineSpec extends AnyFunSuite {
 
   private def synthetic(p: DecisionRunParams, seams: DecisionSeams = DecisionSeams()) =
@@ -734,6 +736,7 @@ class DecisionPipelineSpec extends AnyFunSuite {
   }
 
   test("SD-13: the public run refuses the SYNTHETIC chain before any run directory exists") {
+    // The DRAFT fixture and the live file, whose bytes Production accepts (5A-HE-MS-ACC).
     Vector(DraftPolicy, LivePolicy).zipWithIndex.foreach { case (policy, i) =>
       val p = params(caseDir("sd13-public-" + i), policy = policy)
       refused(DecisionPipeline.run(p), DecisionPipeline.Refusal.ProductionSyntheticInput, p)
@@ -772,15 +775,68 @@ class DecisionPipelineSpec extends AnyFunSuite {
   test(
     "the DRAFT policy is refused on the Production path: REAL input, SCORING_POLICY_NOT_ACCEPTED"
   ) {
-    assertResult(Set.empty[String])(ScoringAcceptance.Production.acceptedSha256s)
-    Vector(DraftPolicy, LivePolicy).zipWithIndex.foreach { case (policy, i) =>
-      val p = params(caseDir("draft-production-" + i), policy = policy)
-      refused(
-        DecisionPipeline.runWith(p, ScoringAcceptance.Production, realClass),
-        DecisionPipeline.Refusal.ScoringPolicyNotAccepted,
-        p
+    assertResult(Set(AcceptedSha256))(ScoringAcceptance.Production.acceptedSha256s)
+    // The pinned DRAFT bytes, and the accepted bytes with one byte appended (a near miss).
+    val dir = caseDir("draft-production")
+    val nearMiss = dir.resolve("match-scoring-v1.near-miss.md")
+    Files.write(nearMiss, Files.readAllBytes(LivePolicy) ++ Array[Byte](10.toByte))
+    Vector(DraftPolicy, nearMiss).zipWithIndex.foreach { case (policy, i) =>
+      val p = params(dir.resolve("case-" + i), policy = policy)
+      val r = DecisionPipeline.runWith(p, ScoringAcceptance.Production, realClass)
+      refused(r, DecisionPipeline.Refusal.ScoringPolicyNotAccepted, p)
+      assert(
+        r.detail.contains(ScoringAcceptance.policySha256(Files.readAllBytes(policy))),
+        r.detail
       )
     }
+  }
+
+  test(
+    "A4 control: REAL input under Production and the accepted MS passes SD-13 and the policy check"
+  ) {
+    // Record 701 A4. The run reaches its run directory and the job; the afterJob seam then stops it
+    // before staging, so no REAL-class run is committed into the test tree.
+    val stop = "A4 control: stopped before commit"
+    val p = params(caseDir("a4-production-real"), policy = LivePolicy)
+    val r = DecisionPipeline.runWith(
+      p,
+      ScoringAcceptance.Production,
+      realClass.copy(afterJob = _ => throw new IllegalStateException(stop))
+    )
+    withClue(r.resultLine + " " + r.detail) {
+      assertResult(RunOutcome.Failed)(r.outcome)
+      assertResult(None)(r.refusalCode)
+      assertResult(Some(DecisionPipeline.Failure.RunProtocolFailed))(r.failureReason)
+      assert(r.detail.contains(stop))
+      assertResult(Some(DblpPipeline.NotStagedState))(r.decisionRunCompletion)
+      assertResult(None)(r.decisionRunCompletionSha256)
+      assert(!r.decisionPublished && r.outcomeWritten)
+      assertResult(candidates.size.toLong)(r.counter(DecisionCounters.InputCandidates))
+    }
+    val runDir = r.runDir.getOrElse(fail("no run directory"))
+    assert(Files.isDirectory(runDir, LinkOption.NOFOLLOW_LINKS))
+    Vector(
+      DecisionPipeline.StagedName,
+      DecisionPipeline.CompletionName,
+      DecisionPipeline.RevokedName
+    ).foreach(n => assert(!Files.exists(runDir.resolve(n), LinkOption.NOFOLLOW_LINKS), n))
+    // The manifest records the REAL class and the accepted policy bytes.
+    val manifest = WireJson
+      .parse(
+        new String(
+          Files.readAllBytes(runDir.resolve(DecisionPipeline.RunManifestFile)),
+          StandardCharsets.UTF_8
+        )
+      )
+      .toOption
+      .collect { case WireValue.WObject(f) => f.toMap }
+      .getOrElse(fail("the manifest is not a JSON object"))
+    assertResult(Some(DecisionPipeline.RealSampleDerived))(str(manifest, "evidenceClass"))
+    assertResult(Some(AcceptedSha256))(str(manifest, "scoringPolicySha256"))
+    assertResult(Some(LivePolicy.toString))(str(manifest, "scoringPolicyFile"))
+    // The outcome is not SUCCEEDED, so the gate never binds the run.
+    assertResult(Some("FAILED"))(str(outcomeFields(runDir), "outcome"))
+    assert(!DecisionRunGate.binds(DecisionRunGate.openDecisionRun(runDir), Rid, Snapshot))
   }
 
   test("the test-only set refuses REAL input: SYNTHETIC_ACCEPTANCE_REAL_INPUT") {

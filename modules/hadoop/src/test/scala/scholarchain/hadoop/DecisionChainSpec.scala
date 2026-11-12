@@ -31,7 +31,8 @@ import DecisionChainFixture.*
 // in process (J10 under the test-only scoring set, the pair review-queue run, J11 under the F-17 set,
 // each opened by its gate); the queue run's rules; SD-13 in J11 on a J10-committed decision run; the
 // runner guarantee (the local runner uses the Production set only); and the accepted-set pins (the
-// Production scoring set is empty, the DRAFT digest is in no main source or resource).
+// Production scoring set is exactly the accepted match-scoring-v1 bytes, which the live policy file
+// hashes to, since work order 5A-HE-MS-ACC; the DRAFT digest is in no main source or resource).
 class DecisionChainSpec extends AnyFunSuite {
 
   private lazy val chain: (Path, SyntheticDecisionChainMain.ChainResult) = {
@@ -642,11 +643,14 @@ class DecisionChainSpec extends AnyFunSuite {
     )
   }
 
-  test("accepted-set pins: Production is empty; the test-only set holds exactly the pinned DRAFT") {
-    assertResult(Set.empty[String])(ScoringAcceptance.Production.acceptedSha256s)
+  test(
+    "accepted-set pins: Production is exactly the accepted MS; the test-only set is exactly the DRAFT"
+  ) {
+    assertResult(Set(AcceptedSha256))(ScoringAcceptance.Production.acceptedSha256s)
     assertResult(Set(SyntheticScoringAcceptance.DraftSha256))(
       SyntheticScoringAcceptance.acceptedSha256s
     )
+    assert(AcceptedSha256 != SyntheticScoringAcceptance.DraftSha256)
     val pinned = Files.readAllBytes(DraftPolicy)
     assertResult(SyntheticScoringAcceptance.DraftSha256)(ScoringAcceptance.policySha256(pinned))
     val resource =
@@ -655,14 +659,23 @@ class DecisionChainSpec extends AnyFunSuite {
       try resource.readAllBytes()
       finally resource.close()
     assert(java.util.Arrays.equals(pinned, onClasspath))
-    // The live policy file is not accepted by Production (it is DRAFT, record 609).
-    assert(
-      !ScoringAcceptance.Production.accepts(
-        ScoringAcceptance.policySha256(Files.readAllBytes(LivePolicy))
-      )
-    )
+    // Production refuses the DRAFT bytes; the test-only set refuses the accepted bytes.
     assert(!ScoringAcceptance.Production.accepts(SyntheticScoringAcceptance.DraftSha256))
-    // Neither the DRAFT digest nor the test-only set's name appears in main source or resources.
+    assert(!ScoringAcceptance.Production.accepts(ScoringAcceptance.policySha256(pinned)))
+    assert(!SyntheticScoringAcceptance.accepts(AcceptedSha256))
+    // Arbitrary and near-miss values are refused.
+    val hexAccepted = AcceptedSha256.stripPrefix("sha256:")
+    Vector(
+      "sha256:" + "0" * 64,
+      hexAccepted,
+      "sha256:" + hexAccepted.toUpperCase,
+      "SHA256:" + hexAccepted,
+      "sha256:" + hexAccepted.dropRight(1) + "0",
+      AcceptedSha256 + " ",
+      ""
+    ).foreach(v => assert(!ScoringAcceptance.Production.accepts(v), v))
+    // Neither the DRAFT digest nor the test-only set's name appears in main source or resources;
+    // of the main files, only DecisionPipeline.scala holds the accepted digest.
     val hex = SyntheticScoringAcceptance.DraftSha256.stripPrefix("sha256:")
     val main = DblpTestSupport.repositoryRoot.resolve("modules/hadoop/src/main")
     val walk = Files.walk(main)
@@ -671,10 +684,26 @@ class DecisionChainSpec extends AnyFunSuite {
       finally walk.close()
     assert(files.nonEmpty)
     files.foreach { f =>
-      val text = new String(Files.readAllBytes(f), StandardCharsets.ISO_8859_1)
-      assert(!text.toLowerCase.contains(hex), f)
-      assert(!text.contains("SyntheticScoringAcceptance"), f)
+      val text = new String(Files.readAllBytes(f), StandardCharsets.ISO_8859_1).toLowerCase
+      assert(!text.contains(hex), f)
+      assert(!text.contains("syntheticscoringacceptance"), f)
     }
+    assertResult(Vector("DecisionPipeline.scala"))(
+      files
+        .filter(f =>
+          new String(Files.readAllBytes(f), StandardCharsets.ISO_8859_1).toLowerCase
+            .contains(hexAccepted)
+        )
+        .map(_.getFileName.toString)
+    )
+  }
+
+  test("the accepted MS hash is the live policy file's bytes, and Production accepts the file") {
+    val live = Files.readAllBytes(LivePolicy)
+    assertResult(AcceptedSha256)(ScoringAcceptance.policySha256(live))
+    assert(ScoringAcceptance.Production.accepts(ScoringAcceptance.policySha256(live)))
+    // The live file is not the DRAFT resource.
+    assert(!java.util.Arrays.equals(live, Files.readAllBytes(DraftPolicy)))
   }
 
   test("the J10 decisions the chain committed decode as items or are ACCEPTED or REJECTED") {
