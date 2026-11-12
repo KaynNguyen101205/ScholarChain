@@ -1,0 +1,23 @@
+WORK ORDER 5A-TE-24: retarget tests/datasets and run the independent TLS suite against the actual b2 package (record 502 §1)
+
+Owner: test-engineer. Territory tests/** only (here tests/datasets/**). No network beyond the suite's own 127.0.0.1
+loopback; no OpenAlex request; no sbt needed; no b2 issuance or execution. Do not reissue order 347 and make no new
+guard-bypass attempt (D15 (b)). Never put the TestPki certificate/key file names in any Bash command text and never
+read, print, copy or hash those files (record 502 §1); refer to them as "the four TestPki PEM files". If a tool call is
+denied, stop and report — do not reroute.
+
+Context: BC-R4-2 is now applied in `datasets/tests/_egress_guard/__init__.py` (record to be cited at issue). The
+already authorized retarget (records 373, 416, 420 L5): `test_venue_year_batches_independent` (7 FAIL + 3 ERROR since
+b1 became EXECUTED — its synthetic b2 deep-copies b1's entry, B1StaysConsumed expects the old wording, and it pins the
+old manifest sha 2fe85759) and any tracked-manifest assumption that breaks now that a real b2 DRAFT entry exists
+(manifest 3f4836ab…); BD-1/D13 expectations. Ordinary state regressions only (D15 (b)); keep the 34 expected record
+330 static-probe failures as they are and report them separately.
+Then run the independent TLS suite (`test_venue_year_transport_independent` and the rest of tests/datasets) against the
+actual b2 package (the reviewed DRAFT order bbc5173d…, manifest 3f4836ab…, capture 45574846…, transport 3bb69d0b…).
+Report exact pass/fail/error counts per module, every failure by name, and which failures are the expected static
+probes. A demonstrated production defect is a finding for its owner, not an edit.
+GATE: the full `tests/datasets` run with exact counts; changed files with sha256. End with the standard report
+contract.
+
+ISSUE LINE (orchestrator): BC-R4-2 = record 505 (guard 42b852ed…, guard tests 0501d495…; owner: guard module 47 OK;
+full datasets suite being run by the orchestrator in parallel). Issued 2026-11-11 UTC.

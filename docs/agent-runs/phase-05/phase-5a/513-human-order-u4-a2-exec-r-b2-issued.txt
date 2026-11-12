@@ -1,0 +1,100 @@
+HUMAN ORDER U4-A2-EXEC-R-B2 (Stage R only) — ISSUED
+
+Issued by the human in human order 502 §3 (docs/agent-runs/phase-05/phase-5a/502-human-order-bc-r4-2-and-b2-stage-r.md),
+which authorizes this order "as specified in record 490" with the human's resolved values, under preparation
+authority human order 358 §B, which supersedes record 90's second-batch exclusion for this batch only. Resolved
+complete text assembled by the orchestrator from the draft record 490 with the record 508/512 review substitutions
+and the human's BC-R5-3 ruling (502 §2). This record is P for the reviewed b2 issuance templates; H is its sha256. It
+cites no issuance or ruling authority of b1 (D12 BD-1).
+
+The human's resolved values (502 §3): executor orchestrator; issuance date the actual UTC date of issuance, which is
+2026-11-11; retention end 2026-11-26; OA-D2: proceed under the documented residual grouping/count risks and existing
+stops; OA-D7: option (a), exactly as stated for b2; credits: the reviewed same-day condition and runtime headroom
+checks, keeping b1's billed 10 credits on their actual UTC date separate from its capture-accounted zero.
+
+(1) Issuance. By this record I issue the b2 batch `openalex-venue-year-2026-11-11-b2` for Stage R only: order_id
+`openalex-venue-year-2026-11-11`, order file `datasets/acquisition-orders/openalex-venue-year-2026-11-11.yaml`, cache
+`datasets/cache/openalex/openalex-venue-year-2026-11-11-b2/` (`capture.batch_identity("2026-11-11", 2)`).
+(a) Pre-issuance checks. The orchestrator confirms the reviewed DRAFT files — order
+`datasets/acquisition-orders/openalex-venue-year-2026-11-10.yaml` bbc5173dffcece187f2580966530c499a5976eeca5ff239fcf8b8923bd8336de
+(committed in a57de70e69205faf6b95f878f249bc3aaf2bf866), `datasets/dataset-manifest.yaml`
+3f4836ab09b8910a8c38e971b07388a520aa1e18eddc3f30dffd038e6bf0cde1, `datasets/LICENSES.md`
+c42da205130f89192b1022e3fee2c6cf6e7fd3174185d9ab7b7ae719033c0bc4, builder
+`datasets/scripts/build_openalex_venue_year_issuance.py` 6d1e1f7c5cac732c31b578f247b23c8f99b9abf0f051bcdb2c18e311b273372b —
+and the reviewed 2026-11-11 issuance templates: order 05e8585bfb8228900d5a10a1c10ce3ed11cce61ba062971ec89afdcadece2cf4,
+manifest f5dbb9af9bdfeaf8edc4f79388bad10a96abb6c32d8d58660c979307522f8da4, LICENSES.md
+a70c82f969e4bb79f7a62e8fba6dc8c07a2ecca262f4d652ed87a300b5ad9413. If any differs, no change is made. If the actual
+UTC date of issuance is not 2026-11-11, this record is not used: a new resolved record is assembled for that date from
+the builder's `--templates` output before any fill.
+(b) The issuance change, applied by the dataset owner in one reviewed change and nothing else:
+`python3 -I -B datasets/scripts/build_openalex_venue_year_issuance.py --fill --root <repository root> --issuance-date 2026-11-11 --record docs/agent-runs/phase-05/phase-5a/513-human-order-u4-a2-exec-r-b2-issued.txt --executor orchestrator --retention-until 2026-11-26`.
+It writes the issued order at the 2026-11-11 path (O = its sha256), the issued manifest (M) and LICENSES.md (the
+template), and removes the superseded DRAFT order file at the 2026-11-10 path (recoverable from commit a57de70e). After
+the change the validator exits 3 with structural PASS; b1 stays NOT_EXECUTABLE (EXECUTED, CONSUMED); b2 is ISSUED with
+stage_r NO_VALIDATOR_BLOCKER and stage_f NOT_EXECUTABLE (PIN_NOT_CONFIRMED); the datasets tests pass apart from the
+DRAFT-state tests the issuance retires, which are reported by name.
+(c) Execution pins. The orchestrator does not run unless every file equals its pin: issued order O; issued manifest
+M; `datasets/LICENSES.md` a70c82f969e4bb79f7a62e8fba6dc8c07a2ecca262f4d652ed87a300b5ad9413;
+`datasets/scripts/openalex_venue_year_transport.py` 3bb69d0bdf41012c21c543c4e94ac47890459beaa48e972c5d4a6281911fd873;
+`datasets/scripts/capture_openalex_venue_year.py` 4557484632036506a8e02801c14390a76c6cc270c863bb51eb66c00766fde228;
+`datasets/sampling-policy/openalex-venue-year-v1.json` 1c010d5caea3e2e41fbd445b051771981316bfdd46d136226c54139c9ead9ef8;
+`datasets/scripts/finalize_openalex_venue_year.py` 8041ff2062e3de324bbe585cd4f643f272ff91006300e20f9cf74dce99f0c8ef;
+`datasets/scripts/validate_manifest.py` 11d7a1a205316311652ca6592c64b73aa93b7ecd787ed98dfef38da78993a593;
+`datasets/scripts/build_openalex_venue_year_issuance.py` 6d1e1f7c5cac732c31b578f247b23c8f99b9abf0f051bcdb2c18e311b273372b;
+`datasets/tests/test_openalex_venue_year.py` 232ac6b8e06f6f91bfa74104ee1fd14cce59fa90c0ce087c14f23830cd7b9202;
+`datasets/tests/openalex_venue_year_states.py` 709e0eb2d17af71725ca1a45414eaa5bc49e05a2a9594fe428fa8d89b36ca58f;
+`datasets/tests/test_openalex_venue_year_b2.py` e4d34b0506963f61d672228e94a2ed62cb85181b5fa5e784090ce4ce7464804c;
+`datasets/schemas/api-capture.md` ca3d3a8a6b67b449c8cb22e40de2f660de3897e987bda333c42243bc70aaa6a0;
+`datasets/schemas/openalex-venue-year-documentation-read.md` 6597432be5f83f6b73493f10f9619c5c56900f7a9ef1efcf120e1e601c242adc.
+The executor runs on Python 3.10 or later (observed 3.12.3).
+(2) OA-D2 ruling for b2: proceed under PAGE_SET_INCONSISTENT, PLAN_DRIFT and the credit stops, with the documented
+residual grouping/count risks — the only option the capture implements; no one-page sample mode. It applies only if a
+later order authorizes Stage F.
+(3) OA-D7 ruling for b2: option (a). I have not reviewed the OpenAlex privacy policy text (the one authorized GET in
+work order 172 returned a script-rendered page with no policy text, body sha256
+bacb766fc2c5c33f75447ee6f23bd1a109d629da6bbbeda7fe782977a98548b3; the canonical PDF was not fetched). I rule to proceed
+for b2 only on this basis: OpenAlex data are CC0; "Author profile privacy" (documentation-read row 09) states that
+profiles hold only bibliographic facts already in the public scholarly record; retention is private, in the
+git-ignored cache, for this batch only, until 2026-11-26; besides the item (7) report, Git holds only OpenAlex IDs,
+hashes, counts, stratum keys and digests; deletion is a separate approved action.
+(4) Stage R, run once, by the orchestrator (`python3 -I -B datasets/scripts/capture_openalex_venue_year.py --stage-r
+--execute --batch-id openalex-venue-year-2026-11-11-b2` from the repository root): at most 6 GET attempts (4 planned:
+R1 and R2 /sources searches with per_page 50; R3 and R4 group_by in core and, for information only, all), at most
+4 MiB per body and 8 MiB cumulative (8,388,608 bytes), no work records, 22 credits planned. The prior candidate
+S4210231368 is merged before the more-than-20-sources stop. R3/R4 use the documented two-field group_by shape with the
+residuals stated in the order (stages.stage_r); a response in another shape, a source group whose count differs from
+the sum of its year counts, or one whose year groups are cut stops Stage R with INVALID_ENVELOPE (about 21 credits at
+R3, 22 at R4), and Stage R is then consumed. Stage R stops after writing stage-r-report.json. It is refused when its
+stage directory holds any file, and once the pin is CONFIRMED. I do not authorize deleting any file of a started stage.
+(5) Credits (D12 BD-2): credits count against the UTC day of each request. Same-day check before running: the tracked
+records list b1's billed 10 credits on 2026-11-09 (header-stated; b1's capture-accounted credits are 0, kept separate)
+and none on 2026-11-11; Stage R 22 plus the Stage F ceiling 90 = 112, and 112 + known usage that UTC day ≤ the
+1,000-credit keyless daily allowance (a run starting near 00:00 UTC is checked for both days). Stops:
+CREDIT_HEADER_MISSING, CREDIT_HEADER_UNPARSABLE, CREDITS_OVER_PLAN, CREDIT_CAP and CREDIT_HEADROOM. The worst case is
+the planned credits plus the excess of the one request that stops the stage.
+(6) Every other stop ends the stage, exactly as listed in the order's `stages.stops` (REDIRECT_STOP, HTTP_STATUS_STOP,
+WRONG_MEDIA_TYPE, CONNECT_FAILED, TRANSPORT_REFUSED, PROTOCOL_ERROR, TIMEOUT incl. the 60 s request deadline,
+BODY_OVER_CAP, CUMULATIVE_CAP and CUMULATIVE_CAP_PRECHECK, GET_CAP, MALFORMED_JSON, NON_OBJECT_TOP_LEVEL,
+INVALID_ENVELOPE, FORBIDDEN_FIELD, RECORD_OUTSIDE_STRATUM, PAGE_SET_INCONSISTENT, PLAN_DRIFT, TOO_MANY_SOURCES,
+SINGLE_GET_CAP, RECORD_CAP, ID_MISMATCH, INTERNAL_ERROR, PLAN_REFUSED), with the same send and billing statements as
+record 206 item (6). A started stage is consumed: no retry, resume or continuation.
+(7) After Stage R the orchestrator writes a tracked report: exit code, sha256 of stage-r-report.json, the candidates by
+OpenAlex source ID and matched pattern only, counts by source ID and year, the planned Stage F strata (stratum keys and
+page counts only, from the report's plan), credits used (header-stated and capture-accounted separately, per UTC day),
+and the request log without response text. No display name or other response text enters Git. Nothing is published.
+The finalizer does not run under this order.
+(8) Stage F is NOT authorized by this order. It needs (a) my written pin confirmation (schema
+openalex-venue-year-pin-confirmation-v1), recorded by a reviewed change as source_pin CONFIRMED, and (b) a separate
+human order authorizing Stage F over that confirmed plan.
+(9) SP-PERSONAL-DATA-POSITION is extended for b2 only, until 2026-11-26, for private storage in the git-ignored cache.
+Besides the item (7) report, Git holds only IDs, hashes, counts, stratum keys and digests. Deletion is a separately
+approved action.
+(10) Not authorized: Stage F, the finalizer, AWS, an API key, a contact address, Crossref, ORCID, another batch, a
+retry, a resume, a replacement batch, a cap increase, or deleting any file of a started stage. b1 remains EXECUTED and
+CONSUMED and is never run again. Downstream Hadoop runs and pool reconciliation are separate orders. Gold stays at 24
+reviewed real pairs, held out; the supply shortfall stays 176.
+(11) Close-out (human order 502 §2, BC-R5-3). If Stage R completes, b2 stays ISSUED for now; the stage directory and
+the item (7) report are preserved as the execution evidence; a second Stage R remains refused; no started-stage file
+is deleted; a later reviewed manifest close-out must distinguish a completed Stage R awaiting Stage F from a failed,
+terminal batch. If Stage R stops, its evidence is preserved and the reviewed failed-stage close-out (b1's EXECUTED
+form) follows. No retry, resume or replacement batch is authorized.

@@ -26,6 +26,7 @@ from __future__ import annotations
 import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import contextlib
 import hashlib
+import json
 import re
 from dataclasses import dataclass
 from typing import Callable, Optional
@@ -336,9 +337,20 @@ def executed_copy() -> tuple[dict, dict[str, bytes]]:
 #   ISSUED: the reviewed issuance change (the builder's pairs, pinned at the proposed date by B2_*_TEMPLATE_SHA256 below),
 #           re-derived for the actual UTC issuance date (never before the proposed one) and filled with the human's issuance
 #           record (a canonical regular file under docs/agent-runs/ with that sha256), executor and retention date, and the
-#           filled order's sha256.
-# b2_classify accepts exactly those two and raises StateError for anything else. The pins here are independent of the builder's
-# own (TrackedB2 tests compare both), so the builder cannot drift from the reviewed DRAFT and templates unnoticed.
+#           filled order's sha256, or, since work order 5A-DSE-B2-PIN (human order record 521 section 1),
+#   CONFIRMED: the ISSUED files with exactly the reviewed source-pin confirmation change applied after b2's completed Stage R
+#           (B2_PIN_ORDER_PAIRS, B2_PIN_SECTION_PAIRS): the order's source_pin.state CONFIRMED (so its sha256 changes), and the
+#           entry's source_pin CONFIRMED with pinned_source_ids and the human's confirmation record (a canonical regular file
+#           under docs/agent-runs/ with that sha256), the re-pinned order sha256 and the matching comment lines. The batch stays
+#           ISSUED; the CONFIRMED pin consumes Stage R. Which record and source IDs the tracked b2 confirms is pinned by
+#           test_openalex_venue_year_b2, not here, or, since work order 5A-DSE-B2-REGISTER (human order record 521 section 3,
+#           record 502 section 2),
+#   EXECUTED: the CONFIRMED files with exactly the reviewed close-out change applied (B2_EXECUTED_SECTION_PAIRS, written at
+#           the proposed date and re-derived for the issuance date like the issuance pairs, pinned by
+#           B2_EXECUTED_CHANGE_SHA256): batch_state EXECUTED, the COMPLETED execution record of b2's two completed stages and
+#           its published outputs, the completed note and the matching comment lines. The order is not changed by it.
+# b2_classify accepts exactly those four and raises StateError for anything else. The pins here are independent of the
+# builder's own (TrackedB2 tests compare both), so the builder cannot drift from the reviewed DRAFT and templates unnoticed.
 # ----------------------------------------------------------------------------------------------------------------------
 B2_PROPOSED_DATE = "2026-11-10"
 B2_PROPOSED_BATCH_ID = "openalex-venue-year-2026-11-10-b2"
@@ -361,17 +373,178 @@ B2_STAND_IN_RECORD = b"TEST STAND-IN for batch b2: not a human issuance record; 
 B2_REPORT_BLOCKER_KINDS = {
     "DRAFT": ["NOT_ISSUED", "RETENTION_NOT_SET", "OPEN_DOCUMENTATION_ITEMS", "PIN_NOT_CONFIRMED"],
     "ISSUED": ["PIN_NOT_CONFIRMED"],
+    "CONFIRMED": [],
+    "EXECUTED": ["CONSUMED"],
 }
 B2_RECORD = {  # (batch_state, state, stage_r, stage_f, blocker kinds), as test_openalex_venue_year.record_tuple gives it
     "DRAFT": ("DRAFT", "NOT_EXECUTABLE", "NOT_EXECUTABLE", "NOT_EXECUTABLE", B2_REPORT_BLOCKER_KINDS["DRAFT"]),
     "ISSUED": ("ISSUED", "NOT_EXECUTABLE", "NO_VALIDATOR_BLOCKER", "NOT_EXECUTABLE", B2_REPORT_BLOCKER_KINDS["ISSUED"]),
+    # The batch stays ISSUED; the CONFIRMED pin consumes Stage R and clears Stage F's only validator blocker.
+    "CONFIRMED": ("ISSUED", "NO_VALIDATOR_BLOCKER", "NOT_EXECUTABLE", "NO_VALIDATOR_BLOCKER", B2_REPORT_BLOCKER_KINDS["CONFIRMED"]),
+    # Work order 5A-DSE-B2-REGISTER: both stages ran and completed; the batch is consumed (the pin stays CONFIRMED).
+    "EXECUTED": ("EXECUTED", "NOT_EXECUTABLE", "NOT_EXECUTABLE", "NOT_EXECUTABLE", B2_REPORT_BLOCKER_KINDS["EXECUTED"]),
 }
+
+# Work order 5A-DSE-B2-PIN (human order record 521 section 1): the reviewed source-pin confirmation change of the ISSUED b2.
+# Tokens are filled on both sides: the confirmation record's path and sha256, the pinned source IDs as a YAML flow list, and
+# the order's sha256 before and after its one changed line.
+B2_PIN_TOKENS = ("PIN_CONFIRMATION_PATH", "PIN_CONFIRMATION_SHA256", "PINNED_SOURCE_IDS", "ORDER_SHA256_BEFORE_PIN",
+                 "ORDER_SHA256_AFTER_PIN")
+B2_PIN_ORDER_PAIRS = [
+    ("  state: PIN_NOT_CONFIRMED\n  candidates: [S4210231368]\n", "  state: CONFIRMED\n  candidates: [S4210231368]\n"),
+]
+B2_PIN_SECTION_PAIRS = [
+    ("  # The validator reports Stage R NO_VALIDATOR_BLOCKER (not authorization) and Stage F NOT_EXECUTABLE (PIN_NOT_CONFIRMED); Stage F\n",
+     "  # Stage R ran once and completed; the human then confirmed the pinned source IDs and the Stage F plan in writing, recorded\n"
+     "  # in source_pin (CONFIRMED, the confirmation by path and sha256; the order's source_pin.state is CONFIRMED too). Stage R is\n"
+     "  # therefore consumed: the validator reports Stage R NOT_EXECUTABLE and Stage F NO_VALIDATOR_BLOCKER (not authorization); Stage F\n"),
+    ("sha256: ORDER_SHA256_BEFORE_PIN}\n    issuance:\n", "sha256: ORDER_SHA256_AFTER_PIN}\n    issuance:\n"),
+    ("    source_pin: {state: PIN_NOT_CONFIRMED, candidates: [S4210231368]}\n",
+     "    source_pin:\n      state: CONFIRMED\n      candidates: [S4210231368]\n      pinned_source_ids: PINNED_SOURCE_IDS\n"
+     "      confirmation: {path: PIN_CONFIRMATION_PATH, sha256: PIN_CONFIRMATION_SHA256}\n"),
+]
+B2_PIN_MARKER = "    source_pin:\n      state: CONFIRMED\n"
+_SOURCE_ID_RE = re.compile(r"^S[0-9]+$")
+
+# Test-only stand-in pin confirmation for b2. The path does not exist; only overlay() serves it. It confirms nothing.
+B2_STAND_IN_CONFIRMATION_PATH = "docs/agent-runs/test-stub/venue-year-b2-pin-confirmation-stand-in.json"
+B2_STAND_IN_CONFIRMATION = b'{"note": "TEST STAND-IN for batch b2: not a human pin confirmation; it confirms nothing."}\n'
+
+# Work order 5A-DSE-B2-REGISTER (human order record 521 section 3; record 502 section 2): the reviewed close-out change of the
+# CONFIRMED b2, recording both completed stages and the published outputs in the validator's COMPLETED execution form. The
+# order file is not changed by it. Written at the proposed date and re-derived for the issuance date (_b2_pairs). Its values
+# are b2's: the tracked run reports (record 520, Stage R; record 528, Stage F and the finalizer), the credits per UTC date as
+# accounted by the capture and stated by the headers, the confirmed plan's sha256 (record 522), and the cache files' sha256,
+# bytes and lines as the finalizer's batch record and record 528 give them (the ignored cache is never read by a test).
+B2_COMPLETED_STAGE_R_REPORT_SHA256 = "b17cc6b1ea4d4650b5c05b216e2351bef6bd71eca380d6b85a1574f0b4f94bf5"
+B2_COMPLETED_PLAN_SHA256 = "c4ccc603fe37309e4fd9378a3509f632c4edf2880716805976d7d1ad0be0a50a"
+_B2C = B2_PROPOSED_CACHE_DIR
+_B2I = B2_PROPOSED_BATCH_ID
+B2_EXECUTED_SECTION_PAIRS = [
+    ("  # in source_pin (CONFIRMED, the confirmation by path and sha256; the order's source_pin.state is CONFIRMED too). Stage R is\n"
+     "  # therefore consumed: the validator reports Stage R NOT_EXECUTABLE and Stage F NO_VALIDATOR_BLOCKER (not authorization); Stage F\n"
+     "  # also needs a separate human order. It makes no route READY, clears no readiness blocker (OpenAlex stays BLOCKED), and is not counted in\n"
+     "  # stage.authorized_limits. The source-pin candidate is derived from local data only and needs Stage R confirmation.\n",
+     "  # in source_pin (CONFIRMED, the confirmation by path and sha256; the order's source_pin.state is CONFIRMED too). Stage F then\n"
+     "  # ran once under human order record 521 and completed, and the finalizer published the private outputs, so the entry is\n"
+     "  # EXECUTED and CONSUMED in the completed form (work order 5A-DSE-B2-REGISTER; human order record 502 section 2 keeps it\n"
+     "  # distinct from b1's stopped form). Its order stays ISSUED, and the validator reports both stages NOT_EXECUTABLE.\n"
+     "  # execution.stage_f.publication registers the published records and provenance sidecar (git-ignored; path, sha256, bytes\n"
+     "  # and lines), kept until the retention date below; datasets/schemas/api-capture.md states how the local pipeline reads them.\n"
+     "  # It makes no route READY, clears no readiness blocker (OpenAlex stays BLOCKED), and is not counted in stage.authorized_limits.\n"),
+    ("    batch_state: ISSUED\n", "    batch_state: EXECUTED\n"),
+    ("    note: \"ISSUED by the human: each stage runs at most once, and Stage F needs the confirmed source pin. Separate from every earlier batch, whose rules are unchanged.\"\n",
+     "    execution:\n"
+     "      consumed_state: CONSUMED\n"
+     "      run_report: {path: docs/agent-runs/phase-05/phase-5a/528-b2-stage-f-and-finalizer-report.md, sha256: c5f888548d1f7e0c8f7c785f8e61d5ad36794cd1573598f68c6aaae772d79b80}\n"
+     "      stage_r:\n"
+     "        run_state: COMPLETED\n"
+     "        get_attempts: 4\n"
+     "        credits:\n"
+     "          - {utc_date: \"2026-11-11\", accounted: 22, header_stated: 22}\n"
+     f"        report: {{path: {_B2C}stage-r/stage-r-report.json, sha256: {B2_COMPLETED_STAGE_R_REPORT_SHA256}}}\n"
+     "        run_report: {path: docs/agent-runs/phase-05/phase-5a/520-b2-stage-r-report.md, sha256: 6af6b7a9d33154746d8a3737669269dbecfe797773ca5f3802b8446ec00dcf03}\n"
+     "      stage_f:\n"
+     "        run_state: COMPLETED\n"
+     "        list_get_attempts: 67\n"
+     "        single_get_attempts: 0\n"
+     "        credits:\n"
+     "          - {utc_date: \"2026-11-11\", accounted: 67, header_stated: 67}\n"
+     f"        plan_sha256: {B2_COMPLETED_PLAN_SHA256}\n"
+     f"        summary: {{path: {_B2C}stage-f/stage-f-summary.json, sha256: e84361a0fa15d2bd46738455b4d0ed6e4623b684fffc7ffeef111e275a2a5c1e}}\n"
+     "        publication:\n"
+     "          state: PUBLISHED\n"
+     "          policy_version: openalex-venue-year-v1\n"
+     "          normalizer_version: openalex-venue-year-minimize-v1\n"
+     f"          batch_record: {{path: {_B2C}batch-record.json, sha256: 5ed07eef8d40901289e8152b48647e2c584f663768d785e027203952ea5d92f6}}\n"
+     f"          minimized: {{path: {_B2C}{_B2I}.minimized.jsonl, sha256: e510bfc4a7a7c2c6205004a31eb308de1f7f0821251ebd78d4a7ae61e1deaf0d, bytes: 32761464, lines: 5382}}\n"
+     f"          provenance: {{path: {_B2C}{_B2I}.provenance.jsonl, sha256: cfa0cdb7fb66eebaf8a1d53473c8e0b2b427118690b57f12f48214ff603edd4b, bytes: 6148027, lines: 5382}}\n"
+     "          distinct_records: 5382\n"
+     "          membership_sha256: 414fcef6ea228c40a886d59abf813ae4d9015da810aa14112e4b9fb2f30944f1\n"
+     "    note: \"EXECUTED and CONSUMED: Stage R and Stage F each ran once and completed, and the finalizer published the private outputs the execution record names. No stage of it runs again, and no retry, resume, continuation or second batch is authorized by it. Separate from every earlier batch, whose rules are unchanged.\"\n"),
+]
+B2_EXECUTED_MARKER = "    batch_state: EXECUTED\n"
+B2_EXECUTED_CHANGE_SHA256 = "6107cf0b8c566f3fa29a0bb2a38fd9990c8909ba8390dc5dce9e886508371644"
+
+
+def b2_executed_change_sha256() -> str:
+    """The sha256 of the reviewed b2 close-out change: every pair's two sides, in order, each ended by a NUL byte."""
+    return hashlib.sha256(b"".join(side.encode("utf-8") + b"\0" for pair in B2_EXECUTED_SECTION_PAIRS for side in pair)).hexdigest()
+
+
+def b2_stand_in_completed_confirmation(batch_id: str, pinned: Optional[list] = None) -> bytes:
+    """A test-only stand-in pin confirmation for an EXECUTED b2 copy: it carries the fields the validator binds the completed
+    record to (the batch id, the pinned IDs, the Stage R report and plan sha256). It confirms nothing; only overlay() serves it."""
+    return (json.dumps({"note": "TEST STAND-IN for batch b2: not a human pin confirmation; it confirms nothing.",
+                        "batch_id": batch_id, "pinned_source_ids": list(pinned or ["S4210231368"]),
+                        "stage_r_report_sha256": B2_COMPLETED_STAGE_R_REPORT_SHA256,
+                        "stage_f_plan_sha256": B2_COMPLETED_PLAN_SHA256}, sort_keys=True) + "\n").encode("utf-8")
 
 
 def b2_report_entry_line(state: str, batch_id: str) -> str:
-    stage_r = "NO_VALIDATOR_BLOCKER" if state == "ISSUED" else "NOT_EXECUTABLE"
-    count = len(B2_REPORT_BLOCKER_KINDS[state])
-    return f"  {batch_id}: NOT_EXECUTABLE ({count} blockers; batch_state={state}; stage_r={stage_r}; stage_f=NOT_EXECUTABLE)"
+    batch_state, readiness, stage_r, stage_f, kinds = B2_RECORD[state]
+    return (f"  {batch_id}: {readiness} ({len(kinds)} blockers; batch_state={batch_state}; stage_r={stage_r}; "
+            f"stage_f={stage_f})")
+
+
+def _pin_values(confirmation_path: str, confirmation_sha256: str, pinned: list, before: str, after: str) -> dict[str, str]:
+    return dict(zip(B2_PIN_TOKENS, (confirmation_path, confirmation_sha256, "[" + ", ".join(pinned) + "]", before, after)))
+
+
+def _swap(text: str, pairs, values: dict[str, str], forward: bool) -> str:
+    """Replace each pair's one side by the other, each exactly once; both sides are filled with values first."""
+    for old, new in (pairs if forward else reversed(pairs)):
+        old, new = _fill(old, values), _fill(new, values)
+        source, target = (old, new) if forward else (new, old)
+        if text.count(source) != 1:
+            raise StateError(f"expected exactly one occurrence, found {text.count(source)}: {source[:70]!r}")
+        text = text.replace(source, target)
+    return text
+
+
+def _b2_unpin(manifest_text: str, read_file: Callable[[str], Optional[bytes]],
+              record_sha256: Callable[[str], Optional[str]]) -> Optional[tuple[str, str, bytes, dict]]:
+    """None unless b2's section records the pin CONFIRMED; then the confirmation change undone exactly: (the manifest with
+    the ISSUED section, the order path, the ISSUED order bytes, the confirmation values). StateError for anything else."""
+    try:
+        start, end = b2_builder.manifest_section(manifest_text)
+    except b2_builder.Refusal:
+        return None  # b2_classify reports it
+    section = manifest_text[start:end]
+    if B2_PIN_MARKER not in section:
+        return None
+    try:
+        found = _B2_ID_RE.findall(section)
+        if len(found) != 1:
+            raise StateError("b2's section does not hold exactly one entry id")
+        batch_id, date = found[0]
+        order_path = b2_builder.identity(date)["order_path"]
+        order_bytes = read_file(order_path)
+        if order_bytes is None:
+            raise StateError("b2's order file is absent")
+        entries = [b for b in vm.load_yaml_strict(manifest_text)["api_capture_batches"] if isinstance(b, dict) and b.get("id") == batch_id]
+        if len(entries) != 1:
+            raise StateError("the manifest does not hold b2's entry exactly once")
+        pin = entries[0]["source_pin"]
+        path, digest, pinned = pin["confirmation"]["path"], pin["confirmation"]["sha256"], pin["pinned_source_ids"]
+        if not (isinstance(path, str) and _RECORD_PATH_RE.match(path) and vm.is_canonical_repo_path(path)
+                and isinstance(digest, str) and _B2_SHA_RE.fullmatch(digest) and isinstance(pinned, list) and pinned
+                and all(isinstance(s, str) and _SOURCE_ID_RE.match(s) for s in pinned) and len(set(pinned)) == len(pinned)):
+            raise StateError("b2's confirmed pin does not name a canonical record, its sha256 and distinct source IDs")
+        order_text = order_bytes.decode("utf-8")
+        issued_order = _swap(order_text, B2_PIN_ORDER_PAIRS, {}, forward=False).encode("utf-8")
+        if _swap(issued_order.decode("utf-8"), B2_PIN_ORDER_PAIRS, {}, forward=True) != order_text:
+            raise StateError("the order differs from the reviewed pin confirmation change")
+        values = _pin_values(path, digest, pinned, sha(issued_order), sha(order_bytes))
+        issued_section = _swap(section, B2_PIN_SECTION_PAIRS, values, forward=False)
+        if _swap(issued_section, B2_PIN_SECTION_PAIRS, values, forward=True) != section:
+            raise StateError("b2's section differs from the reviewed pin confirmation change")
+    except (b2_builder.Refusal, KeyError, TypeError, ValueError, UnicodeDecodeError) as error:
+        raise StateError(f"b2's confirmed pin is not the reviewed confirmation change ({type(error).__name__})") from None
+    if record_sha256(path) != digest:
+        raise StateError("b2's pin confirmation record is absent, not a regular file, or differs from its sha256")
+    return (manifest_text[:start] + issued_section + manifest_text[end:], order_path, issued_order,
+            {"confirmation_path": path, "confirmation_sha256": digest, "pinned_source_ids": list(pinned)})
 
 
 @dataclass(frozen=True)
@@ -404,8 +577,56 @@ def _b2_pairs(pairs, date: str):
     return [(b2_builder.rederive(old, date), b2_builder.rederive(new, date)) for old, new in pairs]
 
 
+def _b2_unexecute(manifest_text: str) -> Optional[str]:
+    """None unless b2's section is EXECUTED; then the manifest with the reviewed close-out change undone exactly (re-derived
+    for the section's own issuance date). StateError for anything else."""
+    try:
+        start, end = b2_builder.manifest_section(manifest_text)
+    except b2_builder.Refusal:
+        return None  # b2_classify reports it
+    section = manifest_text[start:end]
+    if B2_EXECUTED_MARKER not in section:
+        return None
+    found = _B2_ID_RE.findall(section)
+    if len(found) != 1:
+        raise StateError("b2's section does not hold exactly one entry id")
+    try:
+        pairs = _b2_pairs(B2_EXECUTED_SECTION_PAIRS, found[0][1])
+    except b2_builder.Refusal as error:
+        raise StateError(f"b2's close-out change cannot be re-derived for its date ({type(error).__name__})") from None
+    confirmed = _swap(section, pairs, {}, forward=False)
+    if _swap(confirmed, pairs, {}, forward=True) != section:
+        raise StateError("b2's section differs from the reviewed close-out change")
+    return manifest_text[:start] + confirmed + manifest_text[end:]
+
+
 def b2_classify(manifest_text: str, licenses_text: str, read_file: Callable[[str], Optional[bytes]],
                 record_sha256: Callable[[str], Optional[str]] = vm.repo_file_sha256) -> B2State:
+    """b2's DRAFT, ISSUED, CONFIRMED or EXECUTED state exactly as reviewed; StateError for anything else. CONFIRMED is
+    classified by undoing the pin confirmation change exactly and requiring the reviewed ISSUED files underneath, and
+    EXECUTED (work order 5A-DSE-B2-REGISTER) by undoing the close-out change exactly and requiring the reviewed CONFIRMED
+    files underneath (the order is the CONFIRMED one, unchanged)."""
+    unexecuted = _b2_unexecute(manifest_text)
+    if unexecuted is not None:
+        confirmed = b2_classify(unexecuted, licenses_text, read_file, record_sha256)
+        if confirmed.state != "CONFIRMED":
+            raise StateError("an EXECUTED b2 needs the reviewed CONFIRMED b2 underneath")
+        return B2State("EXECUTED", confirmed.issuance_date, confirmed.batch_id, confirmed.order_path, confirmed.draft_order,
+                       confirmed.draft_manifest, confirmed.draft_licenses, confirmed.values)
+    unpinned = _b2_unpin(manifest_text, read_file, record_sha256)
+    if unpinned is None:
+        return _b2_classify(manifest_text, licenses_text, read_file, record_sha256)
+    issued_manifest, order_path, issued_order, pin = unpinned
+    issued = _b2_classify(issued_manifest, licenses_text, lambda path: issued_order if path == order_path else read_file(path),
+                          record_sha256)
+    if issued.state != "ISSUED":
+        raise StateError("a CONFIRMED pin needs the reviewed ISSUED b2 underneath")
+    return B2State("CONFIRMED", issued.issuance_date, issued.batch_id, issued.order_path, issued.draft_order, issued.draft_manifest,
+                   issued.draft_licenses, dict(issued.values, **pin))
+
+
+def _b2_classify(manifest_text: str, licenses_text: str, read_file: Callable[[str], Optional[bytes]],
+                 record_sha256: Callable[[str], Optional[str]]) -> B2State:
     """b2's DRAFT or ISSUED state exactly as reviewed; StateError for anything else."""
     try:
         start, end = b2_builder.manifest_section(manifest_text)
@@ -489,3 +710,36 @@ def b2_issued_files(date: str = B2_PROPOSED_DATE, record_path: str = B2_STAND_IN
     order_path = b2_builder.identity(date)["order_path"]
     return (order_path, files["order"], files["manifest"].decode("utf-8"), files["licenses"].decode("utf-8"),
             {order_path: files["order"], record_path: record})
+
+
+def b2_confirmed_files(date: str = B2_PROPOSED_DATE, confirmation_path: str = B2_STAND_IN_CONFIRMATION_PATH,
+                       confirmation: bytes = B2_STAND_IN_CONFIRMATION, pinned: Optional[list] = None,
+                       state: Optional[B2State] = None, record_path: str = B2_STAND_IN_RECORD_PATH,
+                       record: bytes = B2_STAND_IN_RECORD, executor: str = "orchestrator",
+                       retention_until: str = "2027-01-31") -> tuple[str, bytes, str, str, dict[str, bytes]]:
+    """Work order 5A-DSE-B2-PIN: b2's ISSUED copy (b2_issued_files with the given issuance values, by default the stand-in
+    record) with the reviewed pin confirmation change applied, confirming pinned (default the one candidate) by the given
+    confirmation record: (order path, order, manifest, LICENSES.md, the files overlay() must serve)."""
+    order_path, issued_order, manifest, licenses, files = b2_issued_files(date, record_path, record, executor, retention_until, state)
+    order = _swap(issued_order.decode("utf-8"), B2_PIN_ORDER_PAIRS, {}, forward=True).encode("utf-8")
+    values = _pin_values(confirmation_path, sha(confirmation), list(pinned or ["S4210231368"]), sha(issued_order), sha(order))
+    start, end = b2_builder.manifest_section(manifest)
+    manifest = manifest[:start] + _swap(manifest[start:end], B2_PIN_SECTION_PAIRS, values, forward=True) + manifest[end:]
+    return order_path, order, manifest, licenses, dict(files, **{order_path: order, confirmation_path: confirmation})
+
+
+def b2_executed_files(date: str = B2_PROPOSED_DATE, confirmation_path: str = B2_STAND_IN_CONFIRMATION_PATH,
+                      confirmation: Optional[bytes] = None, pinned: Optional[list] = None, state: Optional[B2State] = None,
+                      record_path: str = B2_STAND_IN_RECORD_PATH, record: bytes = B2_STAND_IN_RECORD, executor: str = "orchestrator",
+                      retention_until: str = "2027-01-31") -> tuple[str, bytes, str, str, dict[str, bytes]]:
+    """Work order 5A-DSE-B2-REGISTER: b2's CONFIRMED copy (b2_confirmed_files with the given values; by default a stand-in
+    confirmation carrying the fields the completed record binds, for the date's batch id) with the reviewed close-out change
+    applied, re-derived for the date: (order path, order, manifest, LICENSES.md, the files overlay() must serve). The order is
+    the CONFIRMED one, unchanged."""
+    if confirmation is None:
+        confirmation = b2_stand_in_completed_confirmation(b2_builder.identity(date)["batch_id"], pinned)
+    order_path, order, manifest, licenses, files = b2_confirmed_files(date, confirmation_path, confirmation, pinned, state, record_path,
+                                                                      record, executor, retention_until)
+    start, end = b2_builder.manifest_section(manifest)
+    section = _swap(manifest[start:end], _b2_pairs(B2_EXECUTED_SECTION_PAIRS, date), {}, forward=True)
+    return order_path, order, manifest[:start] + section + manifest[end:], licenses, files

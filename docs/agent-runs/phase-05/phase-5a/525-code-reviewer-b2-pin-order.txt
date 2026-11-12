@@ -1,0 +1,16 @@
+WORK ORDER 5A-CR-70: review of the b2 source-pin and retired-state test delta before Stage F (human order 521 §2)
+
+Owner: code-reviewer. Read-only. Nothing under the held-out gold directory; do not open datasets/cache beyond the
+Stage R report's IDs/counts/hashes if needed (no response text); do not open the TestPki certificate/key files.
+Review `524-b2-pin-confirm.diff` and record 524 against human order 521 §1-§2, the confirmation record 522
+(sha256 3a708aa9…; check its fields equal the order's values and the capture's CONFIRMATION_SCHEMA requirements), the
+issued state (records 513, 516, 518) and the Stage R report (record 520). Check: (1) the manifest records exactly the
+human's pin — state CONFIRMED, pinned ["S4210231368"], confirmation by path and sha256 — and nothing else changes in
+b1 or elsewhere; the one-line order change is required by the validator/capture binding and is the only order change;
+(2) the capture's Stage F gate binds the confirmation to the Stage R report b17cc6b1… and the plan c4ccc603… and the
+credit check (22 + 67 + 0 ≤ 112) — read the gate code; (3) the retargeted tests keep what they guarded (BD-1 builder
+refusal, CLI outside-datasets refusal, no premature Stage F) on temporary roots and do not weaken any check; the new
+CONFIRMED state in openalex_venue_year_states.py is exact and reversible; (4) manifest-schema.md accurate; (5) Stage F
+limits in the order/policy equal human order 521 §2 (corpus=core, 30 years, per_page 100, sample 300 with the policy
+seed, ≤ 90 list GETs, ≤ 10 single GETs, ≤ 9,000 records, 4 MiB per body, 56 MiB cumulative, ceiling 112, retention
+2026-11-26). Return APPROVE or REQUEST_CHANGES with verified findings and owners.

@@ -1,0 +1,26 @@
+WORK ORDER 5A-DSE-B2-PIN: record the human source-pin confirmation for b2 and retarget the retired-state tests (human order 521 §1-§2)
+
+Owner: dataset-engineer. Territory datasets/** only. No network, no OpenAlex request, no Stage F, no finalizer, no sbt.
+Always run python with -B (a bytecode cache in datasets/scripts fails a test). Never put TestPki certificate/key file
+names in Bash command text; do not write outside the repository; if a tool call is denied, stop and report.
+
+1. Pin confirmation (record 521 §1). The human's confirmation is stored by the orchestrator at
+   `docs/agent-runs/phase-05/phase-5a/522-b2-pin-confirmation.json`, sha256
+   3a708aa98e7b05247df8184aea3aab9353a52714a17824c95506e303ec43c4d6 (schema openalex-venue-year-pin-confirmation-v1;
+   batch `openalex-venue-year-2026-11-11-b2`; pinned_source_ids ["S4210231368"]; stage_r_report_sha256 b17cc6b1…;
+   stage_f_plan_sha256 c4ccc603…; confirmed_by human). The orchestrator re-derived the plan with the reviewed
+   `stage_f_plan`/`canonical`: c4ccc603…, 30 strata, 67 list GETs, 67 credits, 5,382 records; 22 + 67 ≤ 112.
+   Make the reviewed, minimal change that records b2's source_pin CONFIRMED with pinned_source_ids and the confirmation
+   by path and sha256, exactly as the validator (check_venue_year_source_pin and the order/manifest consistency rules)
+   and the capture's gate require. If the issued order file must change for consistency, say exactly why and what (it
+   changes the order pin O); otherwise change only the manifest. Show the capture's Stage F `gate()` passes offline
+   (read-only call; no transport) and the validator state (b2 stage_f executable).
+2. Retarget the three retired-state tests in `datasets/tests/test_openalex_venue_year_b2.py` (records 516, 518, 520):
+   `B2AuthorityTests.test_the_builder_refuses_to_fill_b2_with_another_batchs_authority`,
+   `BuilderTests.test_cli_plan_usage_and_templates`, and the assertion that b2's cache directory does not exist (:140)
+   — to the observed lifecycle (DRAFT reviewed → ISSUED for 2026-11-11 → Stage R completed → pin CONFIRMED), keeping
+   what they guard (builder BD-1 refusal; CLI usage/outside-datasets refusal; no premature Stage F) on temporary roots
+   where the live tree can no longer show it. Fix the stale `datasets/schemas/manifest-schema.md:556-561` text (record
+   518 L1) date- and state-independently.
+GATE: full `python3 -B -m unittest discover -s datasets/tests` OK and "inventory matches"; validator output; changed
+files with sha256. End with the standard report contract.

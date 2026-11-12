@@ -1,0 +1,42 @@
+WORK ORDER 5A-TE-B2-RETARGET: retarget the self-skipping independent b2-package tests to the issued and executed b2 (record 563 gap; human order 556 §1)
+
+Owner: test-engineer. Territory: tests/datasets/** only. Python only (python3 -B; tools -I -B). No sbt (another agent
+is building). No network: loopback TLS only, as the suite already does.
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- datasets/cache record content. Hashes, counts and key sets only, if needed at all; prefer the tracked manifest and
+  records.
+No recursive search of docs/. Do not name certificate/key files in Bash text (BC-R4-2 rules). If a tool call is denied,
+stop and report without rewording or switching tools.
+
+Context: record 563 §3. `python3 -B -m unittest discover -s tests/datasets` gives Ran 114, failures=34 (the documented
+record 330 probes), skipped=6. The 6 skips are in test_venue_year_b2_package_independent.py and skip with "the tracked
+b2 is no longer the reviewed DRAFT of record 416 (issued or changed): retarget these tests against the issued package".
+
+The b2 lifecycle in tracked evidence:
+- issuance fill: record 516; issued order O = 0036c648…;
+- pin confirmation: O' = 89c29d24…, records 522/524;
+- Stage R: record 520;
+- Stage F and finalizer: record 528;
+- EXECUTED registration: manifest 4d93daff…, record 530.
+
+1. Replace the 6 skipped DRAFT-state tests with independent tests of the actual state:
+   - the tracked order is ISSUED, with pin CONFIRMED, and hashes 89c29d24…;
+   - the manifest entry is EXECUTED / CONSUMED, with the registered publication hashes, bytes and lines;
+   - the validator reports the batch NOT_EXECUTABLE (CONSUMED), with STRUCTURAL VALIDITY PASS;
+   - the original issued bytes O = 0036c648… are recoverable by reverse-applying the pinned 524 diff's order section;
+   - b2 can never run again: the capture refuses any stage of a consumed batch before any transport, over the
+     existing loopback seams, with no network.
+   Keep the historical DRAFT checks only where they still test something real (for example the 2026-11-10 DRAFT
+   from commit a57de70 via `git show`), or delete them with a stated reason. No test may silently skip in the
+   current tree.
+2. Gate: `python3 -B -m unittest discover -s tests/datasets` must give 0 skipped, and failures equal to exactly the 34
+   documented probes, with 0 errors.
+   `python3 -B -m unittest discover -s datasets/tests` must stay OK with "inventory matches" (you change nothing
+   there).
+   Show at least one new test bites, using a temporary mutated copy of an input under the scratchpad... NO: subagents
+   cannot write outside the project. Instead, use an in-memory mutation inside the test (or a temporary directory the
+   test creates under tests/datasets/ and removes non-recursively) to show the new checks fail on a wrong hash or
+   state.
+3. Report every changed file with sha256, exact counts before and after, and the standard report contract.

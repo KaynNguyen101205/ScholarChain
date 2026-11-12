@@ -1,0 +1,1005 @@
+--- a/datasets/dataset-manifest.yaml
++++ b/datasets/dataset-manifest.yaml
+@@ -998,17 +998,20 @@
+   # by the record issuance.human_order names, this batch's own (D12 BD-1). Its ids carry the actual UTC issuance date and batch
+   # number 2 (D12 BD-3), re-derived from the drafted date by the issuance change.
+   # Stage R ran once and completed; the human then confirmed the pinned source IDs and the Stage F plan in writing, recorded
+-  # in source_pin (CONFIRMED, the confirmation by path and sha256; the order's source_pin.state is CONFIRMED too). Stage R is
+-  # therefore consumed: the validator reports Stage R NOT_EXECUTABLE and Stage F NO_VALIDATOR_BLOCKER (not authorization); Stage F
+-  # also needs a separate human order. It makes no route READY, clears no readiness blocker (OpenAlex stays BLOCKED), and is not counted in
+-  # stage.authorized_limits. The source-pin candidate is derived from local data only and needs Stage R confirmation.
++  # in source_pin (CONFIRMED, the confirmation by path and sha256; the order's source_pin.state is CONFIRMED too). Stage F then
++  # ran once under human order record 521 and completed, and the finalizer published the private outputs, so the entry is
++  # EXECUTED and CONSUMED in the completed form (work order 5A-DSE-B2-REGISTER; human order record 502 section 2 keeps it
++  # distinct from b1's stopped form). Its order stays ISSUED, and the validator reports both stages NOT_EXECUTABLE.
++  # execution.stage_f.publication registers the published records and provenance sidecar (git-ignored; path, sha256, bytes
++  # and lines), kept until the retention date below; datasets/schemas/api-capture.md states how the local pipeline reads them.
++  # It makes no route READY, clears no readiness blocker (OpenAlex stays BLOCKED), and is not counted in stage.authorized_limits.
+   # Rules: datasets/schemas/manifest-schema.md section "OpenAlex venue-year batches".
+   - id: openalex-venue-year-2026-11-11-b2
+     batch_kind: openalex-venue-year
+     order_id: openalex-venue-year-2026-11-11
+     mode: LIVE_API
+     source: openalex
+-    batch_state: ISSUED
++    batch_state: EXECUTED
+     order: {path: datasets/acquisition-orders/openalex-venue-year-2026-11-11.yaml, sha256: 89c29d24aff08945cd294de40c22118f4cbf6aeb0ca85c40f09c710a040bfb78}
+     issuance:
+       human_order: {path: docs/agent-runs/phase-05/phase-5a/513-human-order-u4-a2-exec-r-b2-issued.txt, sha256: 0ff15e1deb12d53d55929acc6925b60b8699d6955185319d86fb595ed057e242}
+@@ -1066,7 +1069,34 @@
+       - "Not representative and not a coverage, match-rate or linkage-yield measurement."
+       - "Not counted in stage.authorized_limits or in any consumed order's ceilings, and neither is changed by this record."
+       - "This record grants nothing: only the human issues the order, and the capture's own gates decide execution."
+-    note: "ISSUED by the human: each stage runs at most once, and Stage F needs the confirmed source pin. Separate from every earlier batch, whose rules are unchanged."
++    execution:
++      consumed_state: CONSUMED
++      run_report: {path: docs/agent-runs/phase-05/phase-5a/528-b2-stage-f-and-finalizer-report.md, sha256: c5f888548d1f7e0c8f7c785f8e61d5ad36794cd1573598f68c6aaae772d79b80}
++      stage_r:
++        run_state: COMPLETED
++        get_attempts: 4
++        credits:
++          - {utc_date: "2026-11-11", accounted: 22, header_stated: 22}
++        report: {path: datasets/cache/openalex/openalex-venue-year-2026-11-11-b2/stage-r/stage-r-report.json, sha256: b17cc6b1ea4d4650b5c05b216e2351bef6bd71eca380d6b85a1574f0b4f94bf5}
++        run_report: {path: docs/agent-runs/phase-05/phase-5a/520-b2-stage-r-report.md, sha256: 6af6b7a9d33154746d8a3737669269dbecfe797773ca5f3802b8446ec00dcf03}
++      stage_f:
++        run_state: COMPLETED
++        list_get_attempts: 67
++        single_get_attempts: 0
++        credits:
++          - {utc_date: "2026-11-11", accounted: 67, header_stated: 67}
++        plan_sha256: c4ccc603fe37309e4fd9378a3509f632c4edf2880716805976d7d1ad0be0a50a
++        summary: {path: datasets/cache/openalex/openalex-venue-year-2026-11-11-b2/stage-f/stage-f-summary.json, sha256: e84361a0fa15d2bd46738455b4d0ed6e4623b684fffc7ffeef111e275a2a5c1e}
++        publication:
++          state: PUBLISHED
++          policy_version: openalex-venue-year-v1
++          normalizer_version: openalex-venue-year-minimize-v1
++          batch_record: {path: datasets/cache/openalex/openalex-venue-year-2026-11-11-b2/batch-record.json, sha256: 5ed07eef8d40901289e8152b48647e2c584f663768d785e027203952ea5d92f6}
++          minimized: {path: datasets/cache/openalex/openalex-venue-year-2026-11-11-b2/openalex-venue-year-2026-11-11-b2.minimized.jsonl, sha256: e510bfc4a7a7c2c6205004a31eb308de1f7f0821251ebd78d4a7ae61e1deaf0d, bytes: 32761464, lines: 5382}
++          provenance: {path: datasets/cache/openalex/openalex-venue-year-2026-11-11-b2/openalex-venue-year-2026-11-11-b2.provenance.jsonl, sha256: cfa0cdb7fb66eebaf8a1d53473c8e0b2b427118690b57f12f48214ff603edd4b, bytes: 6148027, lines: 5382}
++          distinct_records: 5382
++          membership_sha256: 414fcef6ea228c40a886d59abf813ae4d9015da810aa14112e4b9fb2f30944f1
++    note: "EXECUTED and CONSUMED: Stage R and Stage F each ran once and completed, and the finalizer published the private outputs the execution record names. No stage of it runs again, and no retry, resume, continuation or second batch is authorized by it. Separate from every earlier batch, whose rules are unchanged."
+ 
+ # Phase 3I ORCID CSV lookup (work order docs/agent-runs/phase-03/phase-3i-closure/00-work-order.txt, section 5): ONE public CSV-search GET
+ # for EXACTLY the iD 0000-0002-3950-3209, re-derived at run time from the registered DBLP subset. It is its own record class, separate
+--- a/datasets/README.md
++++ b/datasets/README.md
+@@ -34,9 +34,9 @@
+ | `scripts/crossref_cohort_transport.py` | That batch's own HTTPS transport (single host `api.crossref.org`, one URL shape, identity encoding, no redirect), loaded only after the attempt marker exists |
+ | `scripts/inventory_sample_orcids.py` | Phase 3I. Generates `schemas/orcid-sample-inventory.md` from the tracked API samples (every ORCID string with JSON path and author association; provider assertions, none chosen). Tracked files only, no network |
+ | `scripts/export_dblp_private_reserialized.py` | U4 A2. Offline. `--export` writes the private REAL_RESERIALIZED export of all 100 records of the `dblp-prefix-sample-v2` bundle into the ignored cache (create-exclusive, idempotent), registered under `private_derived_artifacts`; never tracked |
+-| `scripts/capture_openalex_venue_year.py` | U4 A2. One bounded OpenAlex venue-year batch per run (kind `openalex-venue-year`), selected by `--batch-id` and bound to that batch's manifest entry, issued order and cache directory; Stage R then Stage F, each at most once per batch. `--stage-r --execute --batch-id ID` and `--stage-f --execute --batch-id ID` refuse before any network use unless the human issued that batch's order and the validator clears the stage. Batch b1 was issued for Stage R only; its Stage R ran once and stopped, and the manifest records it EXECUTED and CONSUMED. Batch b2 has b1's scope and bounds; it was registered DRAFT, the issuance change re-derives its ids for the actual UTC issuance date, and its current state and ids are the ones its manifest entry records. Batch ids need a real calendar date and a batch number without a leading zero. Plan only by default; with `--batch-id ID` the plan is printed only for a valid id, and an invalid one is a usage error (exit 2) |
++| `scripts/capture_openalex_venue_year.py` | U4 A2. One bounded OpenAlex venue-year batch per run (kind `openalex-venue-year`), selected by `--batch-id` and bound to that batch's manifest entry, issued order and cache directory; Stage R then Stage F, each at most once per batch. `--stage-r --execute --batch-id ID` and `--stage-f --execute --batch-id ID` refuse before any network use unless the human issued that batch's order and the validator clears the stage. Batch b1 was issued for Stage R only; its Stage R ran once and stopped, and the manifest records it EXECUTED and CONSUMED. Batch b2 has b1's scope and bounds; it was registered DRAFT, the issuance change re-derives its ids for the actual UTC issuance date, and its ids are the ones its manifest entry records. b2's Stage R and Stage F each ran once and completed, and the manifest records it EXECUTED and CONSUMED in the completed execution form (work order 5A-DSE-B2-REGISTER), so both stages are refused. Batch ids need a real calendar date and a batch number without a leading zero. Plan only by default; with `--batch-id ID` the plan is printed only for a valid id, and an invalid one is a usage error (exit 2) |
+ | `scripts/openalex_venue_year_transport.py` | That batch's own HTTPS transport (single host `api.openalex.org`, four fixed URL shapes, identity encoding, no redirect, no key or contact address), loaded only after every gate passes |
+-| `scripts/finalize_openalex_venue_year.py` | U4 A2. Offline finalizer (`--finalize --batch-id ID`): re-verifies that batch's directory, re-derives the accounting and credits, and writes the batch record in the ignored cache; the private minimized records and their per-record provenance sidecar only for a Stage F that completed without a stop |
++| `scripts/finalize_openalex_venue_year.py` | U4 A2. Offline finalizer (`--finalize --batch-id ID`): re-verifies that batch's directory, re-derives the accounting and credits, and writes the batch record in the ignored cache; the private minimized records and their per-record provenance sidecar only for a Stage F that completed without a stop. It ran once for b2 (human order record 521 section 3). b2's published records, sidecar and batch record are registered by path, sha256, bytes and lines in its EXECUTED entry (`execution.stage_f.publication`). They stay private in the ignored cache and are never tracked; `schemas/api-capture.md` states how the local pipeline (J02) reads them |
+ | `scripts/build_openalex_venue_year_issuance.py` | U4 A2, batch b2 (work order 5A-DSE-A2-B2P). Offline issuance package builder: from the reviewed b2 DRAFT (checked by sha256) it re-derives b2's ids for the actual UTC issuance date (`batch_identity(date, 2)`) and writes the ISSUED templates with placeholders for b2's own issuance record, executor and retention date (`--templates OUT --issuance-date DATE`, outside `datasets/` only); `--fill` is the issuance change itself and refuses another batch's issuance or ruling record. Plan only by default; it issues and authorizes nothing. `schemas/api-capture.md` gives b2's exact issued workflow and how the returned choices BC-R5-1 to BC-R5-8 apply in it (work order 5A-DSE-BC-R5) |
+ | `scripts/audit_cache.py` | Explicit, read-only audit of the downloaded cache against the manifest. Never part of the default tests |
+ | `tests/` | Local `unittest` tests |
+--- a/datasets/schemas/api-capture.md
++++ b/datasets/schemas/api-capture.md
+@@ -111,8 +111,17 @@
+ proposed UTC issuance date; the issuance change re-derives its order id, batch id, order path and cache directory for the
+ actual UTC date on which the human issues it, and replaces the DRAFT order file with the issued one
+ (`datasets/scripts/build_openalex_venue_year_issuance.py`, D12 BD-3). It must cite its own issuance and ruling records,
+-never record 206 (D12 BD-1). b2's current state, ids and order path are the ones its manifest entry records; this document
+-names none of them. No batch other than b1 and b2 is registered.
++never record 206 (D12 BD-1). b2's ids and order path are the ones its manifest entry records; this document names none of
++them. No batch other than b1 and b2 is registered.
++
++b2's observed lifecycle (work order 5A-DSE-B2-REGISTER). Its Stage R ran once and completed (record 520). The human then
++confirmed the pinned source IDs and the Stage F plan in writing (record 522; human order record 521 section 1), and the
++reviewed pin change recorded it (record 524), which consumed Stage R in tracked state. Stage F ran once under human order
++record 521 section 2 and completed with no stop, and the offline finalizer published the private outputs under section 3
++(record 528). The manifest records b2 EXECUTED and CONSUMED in the validator's completed execution form
++(`datasets/schemas/manifest-schema.md`). That form is distinct from b1's stopped form, as human order record 502 section 2
++requires. Its order file is unchanged and stays ISSUED. The validator reports both stages NOT_EXECUTABLE, and the capture
++refuses both on the state.
+ 
+ Credits by UTC day (human order record 358, D12 BD-2). Billed credits count against the UTC day on which the request was
+ made (its `retrieved_at` date), not the batch's order date. Two figures are kept apart and never merged:
+@@ -137,6 +146,13 @@
+ that day (another process or user behind the same address) is not known to these records; the runtime headroom stop is the
+ only guard against it.
+ 
++Batch b2 made all its requests on 2026-11-11 UTC. Its EXECUTED record lists the credits per stage, per UTC date:
++- Stage R: `{utc_date: "2026-11-11", accounted: 22, header_stated: 22}`, 4 GETs (record 520).
++- Stage F: `{utc_date: "2026-11-11", accounted: 67, header_stated: 67}`, 67 list GETs and no single GET (record 528).
++- In both stages every answer stated its credits, so the two figures agree. b2 used 89 of its 112-credit cap.
++The header-stated usage the tracked records list for 2026-11-11 is therefore 89. b1's 10 header-stated and 0 accounted
++on 2026-11-09 are unchanged and separate.
++
+ Per-batch configuration (work order 5A-DSE-A2-R1, human order 276 section 2; record 241 finding 6). No script names a
+ batch. A batch id is `<order id>-b<N>` with order id `openalex-venue-year-YYYY-MM-DD`, and everything else is derived from it
+ and bound to that batch's own manifest entry and issued order. Since work order 5A-DSE-A2-R5 (D13) the date must be a real
+@@ -230,6 +246,13 @@
+   the validator but before the order, policy or export is read and before any transport. Before that record exists, a second W4 is refused with `stage R already ran (its directory holds ...)`, exit
+   4, before any request. The transport object is built first in that case, but it opens no connection.
+ 
++Outcome of this workflow (work order 5A-DSE-B2-REGISTER). W4 completed, so BC-R5-3's stopped form did not apply. Stage R
++was consumed in tracked state when the pin was recorded CONFIRMED. Stage F and the finalizer ran under the separate human
++order record 521, as W5 and BC-R5-6 require: the finalizer was given the shape-checked `--batch-id` and no `--batch-dir`. The
++completed execution form now records b2 EXECUTED and CONSUMED, so BC-R5-8's refusal applies to both stages. The tracked
++record, not only the cached files, is now the evidence that b2 is consumed. Deleting b2's directory still needs a separate
++human-approved step at or after the retention date.
++
+ Follow-up (work order 5A-DSE-A2-R2; records 300 and 312). The transport applies its four URL shapes with `re.fullmatch`
+ (the patterns are unchanged): with `match`, the closing `$` also matched before a final newline, so a URL ending in one
+ passed the check (the newline was not part of the sent path); it is now refused before any connection, and every URL the
+@@ -347,3 +370,39 @@
+ 1-based position), `stratumKey` (`conf/dac|<year>`), `updated_date`, `creditsUsedHeader`, `scriptSha256`, `transportSha256`,
+ `normalizerVersion`, and `bylineRefetch`, null or the request fields of the refetch that replaced the byline). No release
+ or snapshot attribution. Git may later hold only OpenAlex IDs, hashes, counts, stratum keys and membership digests.
++
++### Registered outputs and local pipeline input (work order 5A-DSE-B2-REGISTER)
++
++A published batch is registered by its EXECUTED entry in the completed form, `execution.stage_f.publication`. It names, by
++path, sha256, bytes and lines, the minimized records and the provenance sidecar, plus the batch record, the policy version
++and the normalizer version. The files stay where the finalizer wrote them, in the batch directory in the git-ignored cache.
++They are never copied into Git, into `datasets/samples/`, or into tracked run evidence. The manifest records their hashes,
++and the validator never reads them.
++
++How the local pipeline reads a published batch. The records stay private, so no tracked sample changes. This follows the
++convention the api-pilot OpenAlex records set for J02 (`SourcePipeline`, `LocalSourceRunner`). Those J02 runs read
++`datasets/samples/api-pilot/openalex/openalex-works.minimized.jsonl` with source `OPENALEX`, evidence class
++`REAL_API_SAMPLE` and snapshot label `api-pilot-2026-11-02`, which is the capture's order-level label without `-b1`.
++
++- Input file: the entry's `publication.minimized.path`, `<cache_dir><batch id>.minimized.jsonl`, read in place. Before a
++  run, its sha256, byte count and line count must equal `publication.minimized`. It is one JSON object per LF-terminated
++  line, holding only fields among the 15 `request.select` fields, one line per work, in ascending numeric work-ID order,
++  with no duplicate ID.
++- Source `OPENALEX`. Evidence class `REAL_API_SAMPLE`: these are minimized live-API records, as the api-pilot records are,
++  and not `REAL_RESERIALIZED`, which is the DBLP export's class. JOBS.md pins the SOURCE_NORMALIZE classes that downstream
++  jobs accept to `REAL_API_SAMPLE` and `SYNTHETIC`, so this is the only real class they accept.
++- Snapshot label: the entry's `order_id`, `openalex-venue-year-YYYY-MM-DD`, never the `-bN` batch id. This is the
++  api-pilot form; the Crossref form refuses a batch id. The label is a capture-batch label, not an OpenAlex release or
++  snapshot attribution. Because each order has exactly one batch, the label names exactly one batch.
++- Manifest identity to cite in the run's tree statement: the `api_capture_batches` entry `id`, plus
++  `publication.minimized.sha256` and `publication.provenance.sha256`.
++- Per-record provenance: the sidecar `publication.provenance.path`. Its line `n` is the provenance of the record on line
++  `n`, and its `workId` equals the bare `W…` of that record's `id`. Its `captureBatchId` and `normalizerVersion` equal the
++  entry's `id` and `publication.normalizer_version`.
++- Run roots and outputs are hadoop-engineer's. J02 and later outputs derived from these records hold record content such as
++  titles, author names and affiliations, so they stay private under the same terms. They belong only in ignored run roots,
++  such as `modules/hadoop/target/`, and never in `docs/agent-runs/` or any tracked file. Git may hold only IDs, hashes,
++  counts and digests from them. They are kept no longer than the entry's `retention.until`, and deleting them is a separate
++  human-approved step, as for the batch directory.
++- J02's bounds apply as documented in `modules/hadoop/JOBS.md`. The dataset side records only the byte and line counts
++  above. Whether a run fits its bounds is J02's own check.
+--- a/datasets/schemas/manifest-schema.md
++++ b/datasets/schemas/manifest-schema.md
+@@ -560,10 +560,13 @@
+ 5A-DSE-A2-B2P under record 358 section B) has b1's scope and bounds. It was registered DRAFT for a proposed UTC issuance date,
+ and `datasets/scripts/build_openalex_venue_year_issuance.py` re-derives its ids for the actual UTC issuance date in the
+ issuance change (D12 BD-3), so its id carries that date. Its issuance and ruling records are b2's own, never b1's (D12
+-BD-1). After a completed Stage R, a reviewed change records the human's pin confirmation as `source_pin` CONFIRMED in the
+-entry and in the order, which consumes Stage R; the batch stays ISSUED (work order 5A-DSE-B2-PIN). Work order
+-5A-DSE-A2-R1 (human order 276 section 2) made the rules per batch: no batch id is coded, and each entry is bound to its own
+-order file and directory.
++BD-1). After a completed Stage R, a reviewed change records the human's pin confirmation as `source_pin` CONFIRMED (the
++pinned IDs and the confirmation by path and sha256) in the entry, with the order's `source_pin.state` CONFIRMED too, which
++consumes Stage R; the batch stays ISSUED (work order 5A-DSE-B2-PIN). After Stage F completed and the finalizer published, a
++reviewed close-out records the batch EXECUTED and CONSUMED in the completed execution form below, with its published
++outputs registered; the order is not changed by it (work order 5A-DSE-B2-REGISTER under human order record 521 section 3,
++which record 502 section 2 requires to stay distinct from a failed, terminal batch). Work order 5A-DSE-A2-R1 (human order
++276 section 2) made the rules per batch: no batch id is coded, and each entry is bound to its own order file and directory.
+ 
+ - Exact key set; `mode: LIVE_API`, `source: openalex` and the five false distinctness flags as for other kinds.
+ - `id` is `<order id>-b<N>` and `order_id` is `openalex-venue-year-YYYY-MM-DD` (whole-string match). The date must be a
+@@ -592,16 +595,20 @@
+   must its coded seed (`selection.seed` 20261108, which the `stage_f_sample` template takes as `{seed}` and never hard-codes)
+   and credit plan (Stage R 10, 10, 1, 1; Stage F `stage_f_credits` list 1, sample 1, single 0; `usd_per_credit` 0.0001), so
+   22 + 90 + 0 = 112.
+-- `source_pin`: `PIN_NOT_CONFIRMED` with `candidates` (OpenAlex source IDs), or `CONFIRMED` with `pinned_source_ids` and the
+-  human's `confirmation` record under `docs/agent-runs/` by path and sha256.
++- `source_pin`: `state` and `candidates` (OpenAlex source IDs) in both states; `PIN_NOT_CONFIRMED` holds exactly those two,
++  and `CONFIRMED` also holds `pinned_source_ids` (distinct source IDs) and the human's `confirmation` record under
++  `docs/agent-runs/` by path and sha256 (verified).
+ - `open_documentation_items`: the read record under `datasets/schemas/` by path and sha256, `items` OA-D1 to OA-D7,
+   `item_states` (OPEN, DOCUMENTED, PARTIALLY_DOCUMENTED, NOT_READ_OFF_DOCUMENTATION_HOST, HUMAN_RULING), and `items_state`
+   (OPEN; DOCUMENTED only when every item is; HUMAN_RULING only with the human's ruling record as `resolution`).
+ - `retention`: `until` (`NOT_SET_BY_HUMAN` or a date) and the fixed `deletion` text.
+ - `batch_state` is DRAFT, ISSUED or EXECUTED. ISSUED needs `issuance.human_order`, ruled items and a retention date, and
+-  EXECUTED keeps all three. Fixed `statements` and per-state `note`.
+-- EXECUTED (D12 BD-4) needs `execution`, and only an EXECUTED entry has it. This form records a Stage R that made at least
+-  one request and stopped, so the batch ended without Stage F; a completed Stage R and a Stage F record are not defined yet.
++  EXECUTED keeps all three. Fixed `statements` and a fixed `note` per state and, for EXECUTED, per execution form.
++- EXECUTED (D12 BD-4) needs `execution`, and only an EXECUTED entry has it. It has two forms, told apart by
++  `execution.stage_f`: the string NOT_RUN (the stopped form) or a Stage F mapping (the completed form). Both are CONSUMED and
++  share the exact keys `consumed_state`, `run_report`, `stage_r` and `stage_f`. A Stage F that ran and stopped has no form
++  yet.
++- The stopped form records a Stage R that made at least one request and stopped, so the batch ended without Stage F.
+   Exact keys: `consumed_state` CONSUMED; `run_report`, the tracked report of the run under `docs/agent-runs/` by path and
+   sha256 (verified); `stage_f` NOT_RUN; and `stage_r` with exactly `run_state` STOPPED, `ended_by` (a Stage R stop outcome
+   of the capture), `get_attempts` (1 to 6), `report` (the batch's own `<cache_dir>stage-r/stage-r-report.json` by path and
+@@ -610,7 +617,33 @@
+   (the capture's credits, counted only after a completed body read; their sum is at most 112) and `header_stated` (the
+   `X-RateLimit-Credits-Used` integers the response headers stated, whether or not the body was then read). b1 records
+   `{utc_date: "2026-11-09", accounted: 0, header_stated: 10}`: its one request was billed 10 credits by the header, and
+-  the capture accounted 0 because the body read failed (PROTOCOL_ERROR).
++  the capture accounted 0 because the body read failed (PROTOCOL_ERROR). Its note is
++  `EXECUTED and CONSUMED: Stage R ran once and stopped, …`.
++- The completed form (work order 5A-DSE-B2-REGISTER, `check_venue_year_completed`) records a batch whose Stage R and Stage
++  F each ran once and completed and whose finalizer published the private outputs. It needs `source_pin` CONFIRMED. Exact
++  keys:
++  - `consumed_state` CONSUMED; `run_report`, the tracked report of the last run (Stage F and the finalizer), verified.
++  - `stage_r`: `run_state` COMPLETED, `get_attempts` (1 to 6), `credits`, `report` (the batch's own
++    `<cache_dir>stage-r/stage-r-report.json`, recorded) and `run_report` (the tracked Stage R report, verified). No
++    `ended_by`.
++  - `stage_f`: `run_state` COMPLETED, `list_get_attempts` (1 to 90), `single_get_attempts` (0 to 10), `credits`,
++    `plan_sha256` (the confirmed Stage F plan), `summary` (`<cache_dir>stage-f/stage-f-summary.json`, recorded) and
++    `publication`.
++  - `publication`: `state` PUBLISHED, `policy_version` `openalex-venue-year-v1`, `normalizer_version`
++    `openalex-venue-year-minimize-v1`, `batch_record` (`<cache_dir>batch-record.json`), `minimized`
++    (`<cache_dir><id>.minimized.jsonl`) and `provenance` (`<cache_dir><id>.provenance.jsonl`), each of the last two with
++    exactly `path`, `sha256`, `bytes` and `lines` (positive integers), `distinct_records` (1 to 9,000, equal to both line
++    counts: one record and one provenance line per work), and `membership_sha256` (the finalizer's digest of the sorted work
++    IDs). The cache is never read, so these hashes and counts are recorded, not verified.
++  - `credits` in each stage has the stopped form's shape (per UTC date, `accounted` and `header_stated` apart), and the
++    accounted credits of both stages together are at most 112.
++  - The human's confirmation record (read from `source_pin.confirmation`) must name the entry's `id` as `batch_id`, its
++    `pinned_source_ids`, `stage_r.report.sha256` as `stage_r_report_sha256` and `stage_f.plan_sha256` as
++    `stage_f_plan_sha256`.
++  - Its note is `EXECUTED and CONSUMED: Stage R and Stage F each ran once and completed, …`.
++  - b2 records Stage R `{utc_date: "2026-11-11", accounted: 22, header_stated: 22}` and Stage F
++    `{utc_date: "2026-11-11", accounted: 67, header_stated: 67}` (89 of 112). b1's stopped record is unchanged.
++  - The retention date and deletion rule of the entry cover the published files as well as the stage directories.
+ - The order file's executable fields equal the coded values and its state fields equal the entry's (order status, pin state
+   and candidates, item states, retention date, issuance). The order of an EXECUTED entry stays `order_status: ISSUED`: its
+   consumed state is recorded in the entry, not in the order. Its `executor` is `human` or `orchestrator` once ISSUED; a DRAFT
+@@ -618,7 +651,8 @@
+ - Git surface: no name-keyed field, no ORCID-shaped string, and a 64-hex value only in a `sha256` field.
+ 
+ Executability (`OPENALEX VENUE-YEAR BATCH EXECUTABILITY`, printed only when such an entry exists; it changes neither source
+-readiness nor the exit code): blockers STRUCTURAL, NOT_ISSUED, CONSUMED (an EXECUTED entry), RETENTION_NOT_SET,
++readiness nor the exit code): blockers STRUCTURAL, NOT_ISSUED, CONSUMED (an EXECUTED entry in either form; its reason
++names the form), RETENTION_NOT_SET,
+ OPEN_DOCUMENTATION_ITEMS and PIN_NOT_CONFIRMED. Stage R is NOT_EXECUTABLE while any blocker except PIN_NOT_CONFIRMED exists,
+ and once the pin is CONFIRMED (the confirmation names the completed Stage R report, so Stage R is consumed); Stage F while
+ any exists.
+@@ -626,7 +660,8 @@
+ stage has no blocker. One record per entry; a structural issue coded `OPENALEX_VENUE_YEAR_*` blocks every venue-year entry
+ (fail-closed; D12 BD-5 keeps this rule). The validator does not read the cache, so an ISSUED batch whose Stage R already ran
+ can still show NO_VALIDATOR_BLOCKER until a reviewed change records it EXECUTED: the capture refuses it because the stage's
+-directory holds files. b1 is recorded EXECUTED, so the validator reports it CONSUMED and both stages NOT_EXECUTABLE.
++directory holds files. Both batches are recorded EXECUTED (b1 in the stopped form, b2 in the completed form), so the
++validator reports each CONSUMED with both stages NOT_EXECUTABLE.
+ 
+ ## Private derived artifacts (U4 option A2, top-level `private_derived_artifacts`)
+ 
+--- a/datasets/scripts/validate_manifest.py
++++ b/datasets/scripts/validate_manifest.py
+@@ -989,7 +989,8 @@
+                  "again, and no retry, resume, continuation or second batch is authorized by it." + _OVY_NOTE_TAIL),
+ }
+ # Work order 5A-DSE-A2-R5 (D12 BD-4 and BD-2): the EXECUTED record. This form records a Stage R that ran and stopped, so the
+-# batch ended without Stage F (the order's rule); a Stage F record or a completed Stage R is not defined here. Coded words,
++# batch ended without Stage F (the order's rule); a batch whose two stages completed has its own form (OVY_COMPLETED_*, work
++# order 5A-DSE-B2-REGISTER, below), and a Stage F that ran and stopped is not defined. Coded words,
+ # integers, UTC dates and file pins only. Credits are recorded per UTC date of the requests that incurred them (BD-2), with
+ # the capture-accounted credits (counted after a completed body read) and the header-stated credits (X-RateLimit-Credits-Used
+ # as soon as the headers arrived) kept apart: a billed request whose body read failed is in the second and not the first.
+@@ -1003,6 +1004,48 @@
+     "CREDIT_CAP", "CREDIT_HEADROOM", "INTERNAL_ERROR", "PLAN_REFUSED",
+ )
+ OVY_STAGE_R_REPORT = "stage-r/stage-r-report.json"
++# Work order 5A-DSE-B2-REGISTER (human order record 521 section 3; record 502 section 2): the COMPLETED execution form, for a
++# batch whose Stage R and Stage F each ran once and completed and whose finalizer published the private outputs. It is told
++# apart from the stopped-Stage-R form above by execution.stage_f: NOT_RUN there, a Stage F record (a mapping) here. Both are
++# EXECUTED and CONSUMED; the stopped form's rules are unchanged. A Stage F that ran and stopped is not defined here. Coded
++# words, integers, UTC dates and file pins only: the cache is never read, so every cache file's hash and counts are recorded,
++# not verified; the tracked run reports and the human's pin confirmation are verified, and the confirmation's batch id,
++# pinned source IDs, Stage R report sha256 and Stage F plan sha256 must equal the record's.
++OVY_COMPLETED_STAGE_R_KEYS = {"run_state", "get_attempts", "credits", "report", "run_report"}
++OVY_COMPLETED_STAGE_F_KEYS = {"run_state", "list_get_attempts", "single_get_attempts", "credits", "plan_sha256", "summary",
++                              "publication"}
++OVY_PUBLICATION_KEYS = {"state", "policy_version", "normalizer_version", "batch_record", "minimized", "provenance",
++                        "distinct_records", "membership_sha256"}
++OVY_PUBLISHED_FILE_KEYS = {"path", "sha256", "bytes", "lines"}
++OVY_NORMALIZER_VERSION = "openalex-venue-year-minimize-v1"  # finalize_openalex_venue_year.NORMALIZER_VERSION
++OVY_STAGE_F_SUMMARY = "stage-f/stage-f-summary.json"
++OVY_BATCH_RECORD = "batch-record.json"
++OVY_COMPLETED_NOTE = ("EXECUTED and CONSUMED: Stage R and Stage F each ran once and completed, and the finalizer published the "
++                      "private outputs the execution record names. No stage of it runs again, and no retry, resume, continuation "
++                      "or second batch is authorized by it." + _OVY_NOTE_TAIL)
++
++
++def ovy_completed(batch: Any) -> bool:
++    """An EXECUTED openalex-venue-year entry in the COMPLETED form: its execution.stage_f is a Stage F record, not NOT_RUN."""
++    return (isinstance(batch, dict) and batch.get("batch_state") == "EXECUTED"
++            and isinstance(batch.get("execution"), dict) and isinstance(batch["execution"].get("stage_f"), dict))
++
++
++def ovy_credit_list_ok(credits: Any) -> bool:
++    """D12 BD-2: a non-empty list, in ascending order of distinct real UTC dates, of {utc_date, accounted, header_stated} with
++    non-negative integer credits."""
++    if not (isinstance(credits, list) and credits):
++        return False
++    if not all(isinstance(item, dict) and set(item) == OVY_EXECUTION_CREDIT_KEYS
++               and isinstance(item["utc_date"], str) and DATE_RE.match(item["utc_date"])
++               and ovy_order_id_ok("openalex-venue-year-" + item["utc_date"])
++               and all(type(item[key]) is int and item[key] >= 0 for key in ("accounted", "header_stated"))
++               for item in credits):
++        return False
++    dates = [item["utc_date"] for item in credits]
++    return dates == sorted(set(dates))
++
++
+ OVY_RETENTION_DELETION = "A separate human-approved step."
+ OVY_UNSET = "NOT_SET_BY_HUMAN"
+ # Repair 5A-DSE-4 (record 127 finding 7): the order names who runs the capture. An ISSUED order names exactly one of these;
+@@ -4817,8 +4860,9 @@
+         if state not in OVY_BATCH_STATES:
+             self.add("API_BATCH_BAD_STATE", f"{path}.batch_state", f"must be one of {list(OVY_BATCH_STATES)}")
+             state = None
+-        elif "note" in batch and batch.get("note") != OVY_NOTES[state]:
+-            self.add("OPENALEX_VENUE_YEAR_BAD_PROSE", f"{path}.note", "must be exactly the fixed note for the batch state")
++        elif "note" in batch and batch.get("note") != (OVY_COMPLETED_NOTE if ovy_completed(batch) else OVY_NOTES[state]):
++            # Work order 5A-DSE-B2-REGISTER: an EXECUTED entry's note is the one of its execution form.
++            self.add("OPENALEX_VENUE_YEAR_BAD_PROSE", f"{path}.note", "must be exactly the fixed note for the batch state and execution form")
+         self.check_venue_year_input_registered(batch, path)
+         pin_state = self.check_venue_year_source_pin(batch.get("source_pin"), f"{path}.source_pin")
+         items_state = self.check_venue_year_doc_items(batch.get("open_documentation_items"), f"{path}.open_documentation_items")
+@@ -4840,7 +4884,7 @@
+         elif state == "DRAFT" and "issuance" in batch:
+             self.add("API_BATCH_BAD_STATE", f"{path}.issuance", "only an ISSUED or EXECUTED batch has an issuance block")
+         if state == "EXECUTED":
+-            self.check_venue_year_execution(batch.get("execution"), f"{path}.execution", own_cache)
++            self.check_venue_year_execution(batch.get("execution"), f"{path}.execution", own_cache, batch)
+         elif "execution" in batch:
+             self.add("API_BATCH_BAD_STATE", f"{path}.execution", "only an EXECUTED batch has an execution record")
+         self.check_venue_year_authority(batch, path)
+@@ -4875,10 +4919,12 @@
+             else:
+                 owners[key] = path
+ 
+-    def check_venue_year_execution(self, node: Any, where: str, own_cache: Optional[str]) -> None:
++    def check_venue_year_execution(self, node: Any, where: str, own_cache: Optional[str], batch: Any = None) -> None:
+         """Work order 5A-DSE-A2-R5 (D12 BD-4, BD-2): the EXECUTED and CONSUMED record of a batch whose Stage R ran once and
+         stopped, so the batch ended without Stage F. Structural only: the cache is never read, so the Stage R report's hash
+-        is recorded and not verified; the run report under docs/agent-runs/ is verified. It grants and clears nothing."""
++        is recorded and not verified; the run report under docs/agent-runs/ is verified. It grants and clears nothing.
++        Work order 5A-DSE-B2-REGISTER: when stage_f is a Stage F record (a mapping) instead of NOT_RUN, the record is the
++        COMPLETED form, checked by check_venue_year_completed; the keys, consumed state and run report rules are shared."""
+         if not isinstance(node, dict):
+             self.add("API_BATCH_EXECUTION_MISSING", where, "an EXECUTED batch records its execution: consumed state, run report, "
+                      "Stage R and Stage F")
+@@ -4890,15 +4936,20 @@
+             self.add("MISSING_FIELD", f"{where}.{key}", "a required field of the execution record")
+         if "consumed_state" in node and node["consumed_state"] != "CONSUMED":
+             self.add("API_BATCH_BAD_STATE", f"{where}.consumed_state", "an EXECUTED batch is CONSUMED")
+-        if "stage_f" in node and node["stage_f"] != "NOT_RUN":
++        completed = isinstance(node.get("stage_f"), dict)
++        if "stage_f" in node and not completed and node["stage_f"] != "NOT_RUN":
+             self.add("OPENALEX_VENUE_YEAR_BAD_EXECUTION", f"{where}.stage_f",
+-                     "must be NOT_RUN: this record form is for a batch whose Stage R stopped, so it ended without Stage F")
++                     "must be NOT_RUN: this record form is for a batch whose Stage R stopped, so it ended without Stage F "
++                     "(a completed batch records a Stage F mapping instead)")
+         report = node.get("run_report")
+         if "run_report" in node:
+             if not (isinstance(report, dict) and set(report) == {"path", "sha256"}):
+                 self.add("WRONG_TYPE", f"{where}.run_report", "needs exactly the tracked run report by path and sha256")
+             else:
+                 self.check_api_file_ref(report, f"{where}.run_report", "docs/agent-runs/")
++        if completed:
++            self.check_venue_year_completed(node, where, own_cache, _mapping(batch))
++            return
+         stage_r = node.get("stage_r")
+         if "stage_r" not in node:
+             return
+@@ -4945,6 +4996,135 @@
+                 # The report lives in the ignored cache: its hash is recorded and never verified from here.
+                 self.check_api_file_ref(report, f"{where}.stage_r.report", expected, verify=False)
+ 
++    def check_venue_year_completed(self, node: dict, where: str, own_cache: Optional[str], batch: dict) -> None:
++        """Work order 5A-DSE-B2-REGISTER (human order record 521 section 3; record 502 section 2): the EXECUTED and CONSUMED
++        record of a batch whose Stage R and Stage F each ran once and completed and whose finalizer published the private
++        outputs. execution.run_report is the tracked report of the last run (Stage F and the finalizer); stage_r.run_report is
++        the tracked Stage R report. Each stage's credits are listed per UTC date, accounted and header-stated apart (D12
++        BD-2), and the accounted credits of both stages together are at most max_credits_total. The published files are the
++        batch's own, in its own directory, recorded by sha256, bytes and lines (never read from here); the records, the
++        provenance sidecar and distinct_records agree. The source pin must be CONFIRMED and the human's confirmation must name
++        this batch, the pinned IDs, this Stage R report and this Stage F plan. Structural only; it grants and clears nothing."""
++        bad = "OPENALEX_VENUE_YEAR_BAD_EXECUTION"
++        identifier = batch.get("id")
++        stages: dict[str, dict] = {}
++        accounted = 0
++        credits_ok = True
++        for stage, keys in (("stage_r", OVY_COMPLETED_STAGE_R_KEYS), ("stage_f", OVY_COMPLETED_STAGE_F_KEYS)):
++            record = node.get(stage)
++            if not isinstance(record, dict):
++                self.add("WRONG_TYPE", f"{where}.{stage}", f"a completed batch needs a mapping with exactly {sorted(keys)}")
++                credits_ok = False
++                continue
++            stages[stage] = record
++            present = set(map(str, record))
++            for key in sorted(present - keys):
++                self.add("OPENALEX_VENUE_YEAR_UNKNOWN_KEY", f"{where}.{stage}.{key}", "not a field of the completed stage record")
++            for key in sorted(keys - present):
++                self.add("MISSING_FIELD", f"{where}.{stage}.{key}", "a required field of the completed stage record")
++            if "run_state" in record and record["run_state"] != "COMPLETED":
++                self.add(bad, f"{where}.{stage}.run_state", "must be COMPLETED: this record form is for a batch whose two stages completed")
++            if "credits" in record:
++                if ovy_credit_list_ok(record["credits"]):
++                    accounted += sum(item["accounted"] for item in record["credits"])
++                else:
++                    credits_ok = False
++                    self.add(bad, f"{where}.{stage}.credits",
++                             "must list, in ascending order of distinct real UTC dates, {utc_date, accounted, header_stated} with "
++                             "non-negative integer credits for each UTC day on which a request of this stage was made")
++            else:
++                credits_ok = False
++        if credits_ok and accounted > OVY_BOUNDS["max_credits_total"]:
++            self.add(bad, f"{where}.stage_f.credits",
++                     f"the accounted credits of both stages exceed max_credits_total ({OVY_BOUNDS['max_credits_total']})")
++        stage_r, stage_f = stages.get("stage_r", {}), stages.get("stage_f", {})
++        # Stage R: the attempt count, its own report in the cache (recorded) and its tracked run report (verified).
++        attempts = stage_r.get("get_attempts")
++        if "get_attempts" in stage_r and not (type(attempts) is int and 1 <= attempts <= OVY_BOUNDS["stage_r_max_get_attempts"]):
++            self.add(bad, f"{where}.stage_r.get_attempts", f"must be an integer from 1 to {OVY_BOUNDS['stage_r_max_get_attempts']}")
++        self.check_venue_year_cache_ref(stage_r, "report", f"{where}.stage_r", own_cache, OVY_STAGE_R_REPORT, {"path", "sha256"})
++        if "run_report" in stage_r:
++            report = stage_r["run_report"]
++            if not (isinstance(report, dict) and set(report) == {"path", "sha256"}):
++                self.add("WRONG_TYPE", f"{where}.stage_r.run_report", "needs exactly the tracked Stage R run report by path and sha256")
++            else:
++                self.check_api_file_ref(report, f"{where}.stage_r.run_report", "docs/agent-runs/")
++        # Stage F: the GET counts within the bounds, the confirmed plan's sha256 and the stage summary in the cache.
++        for key, low, high in (("list_get_attempts", 1, OVY_BOUNDS["stage_f_max_list_get_attempts"]),
++                               ("single_get_attempts", 0, OVY_BOUNDS["stage_f_max_single_get_attempts"])):
++            value = stage_f.get(key)
++            if key in stage_f and not (type(value) is int and low <= value <= high):
++                self.add(bad, f"{where}.stage_f.{key}", f"must be an integer from {low} to {high}")
++        if "plan_sha256" in stage_f and not (isinstance(stage_f["plan_sha256"], str) and SHA256_RE.match(stage_f["plan_sha256"])):
++            self.add("MALFORMED_INTEGRITY", f"{where}.stage_f.plan_sha256", "needs 64 lowercase hex characters")
++        self.check_venue_year_cache_ref(stage_f, "summary", f"{where}.stage_f", own_cache, OVY_STAGE_F_SUMMARY, {"path", "sha256"})
++        # The publication: PUBLISHED by the finalizer under the coded versions, its three files in the batch's own directory.
++        publication = stage_f.get("publication")
++        if "publication" in stage_f:
++            if not isinstance(publication, dict):
++                self.add("WRONG_TYPE", f"{where}.stage_f.publication", f"needs a mapping with exactly {sorted(OVY_PUBLICATION_KEYS)}")
++            else:
++                ppath = f"{where}.stage_f.publication"
++                present = set(map(str, publication))
++                for key in sorted(present - OVY_PUBLICATION_KEYS):
++                    self.add("OPENALEX_VENUE_YEAR_UNKNOWN_KEY", f"{ppath}.{key}", "not a field of the publication record")
++                for key in sorted(OVY_PUBLICATION_KEYS - present):
++                    self.add("MISSING_FIELD", f"{ppath}.{key}", "a required field of the publication record")
++                for key, wanted in (("state", "PUBLISHED"), ("policy_version", OVY_POLICY_VERSION),
++                                    ("normalizer_version", OVY_NORMALIZER_VERSION)):
++                    if key in publication and publication[key] != wanted:
++                        self.add(bad, f"{ppath}.{key}", f"must be {wanted}")
++                self.check_venue_year_cache_ref(publication, "batch_record", ppath, own_cache, OVY_BATCH_RECORD, {"path", "sha256"})
++                lines = []
++                for key, suffix in (("minimized", ".minimized.jsonl"), ("provenance", ".provenance.jsonl")):
++                    name = f"{identifier}{suffix}" if isinstance(identifier, str) else f"<batch id>{suffix}"
++                    if self.check_venue_year_cache_ref(publication, key, ppath, own_cache, name, OVY_PUBLISHED_FILE_KEYS):
++                        item = publication[key]
++                        for count in ("bytes", "lines"):
++                            if not (type(item.get(count)) is int and item[count] > 0):
++                                self.add("WRONG_TYPE", f"{ppath}.{key}.{count}", "must be a positive integer")
++                        lines.append(item.get("lines"))
++                distinct = publication.get("distinct_records")
++                if "distinct_records" in publication and not (type(distinct) is int and 1 <= distinct <= OVY_BOUNDS["max_records"]):
++                    self.add(bad, f"{ppath}.distinct_records", f"must be an integer from 1 to {OVY_BOUNDS['max_records']}")
++                elif len(lines) == 2 and any(value != distinct for value in lines):
++                    self.add(bad, ppath, "the minimized records, the provenance sidecar and distinct_records must agree: one line per record")
++                membership = publication.get("membership_sha256")
++                if "membership_sha256" in publication and not (isinstance(membership, str) and SHA256_RE.match(membership)):
++                    self.add("MALFORMED_INTEGRITY", f"{ppath}.membership_sha256", "needs 64 lowercase hex characters")
++        # The pin: Stage F runs only on the human's written confirmation, which binds this batch, its Stage R report and plan.
++        pin = _mapping(batch.get("source_pin"))
++        if pin.get("state") != "CONFIRMED":
++            self.add(bad, f"{where}.stage_f", "a completed Stage F needs the source pin CONFIRMED by the human in writing")
++            return
++        confirmation = _mapping(pin.get("confirmation"))
++        cpath = confirmation.get("path")
++        if not (isinstance(cpath, str) and repo_file_sha256(cpath) == confirmation.get("sha256")):
++            return  # check_venue_year_source_pin reports a missing or changed confirmation record
++        document = _mapping(_repo_yaml(cpath))
++        for field_name, wanted in (("batch_id", identifier), ("pinned_source_ids", pin.get("pinned_source_ids")),
++                                   ("stage_r_report_sha256", _mapping(stage_r.get("report")).get("sha256")),
++                                   ("stage_f_plan_sha256", stage_f.get("plan_sha256"))):
++            if _canonical_json(document.get(field_name)) != _canonical_json(wanted):
++                self.add(bad, f"{where}.stage_f", f"the human's pin confirmation's {field_name} does not equal this batch's recorded value")
++
++    def check_venue_year_cache_ref(self, node: dict, key: str, where: str, own_cache: Optional[str], name: str, keys: set) -> bool:
++        """A file of the batch's own directory, <cache_dir><name>, by exactly keys (path and sha256, and for a published file
++        bytes and lines). The cache is never read: the sha256 is checked for form only. True when the reference is well formed."""
++        if key not in node:
++            return False
++        reference = node[key]
++        expected = f"{own_cache}{name}" if own_cache else None
++        if not (isinstance(reference, dict) and set(map(str, reference)) == keys):
++            self.add("WRONG_TYPE", f"{where}.{key}", f"needs exactly {sorted(keys)}")
++            return False
++        if expected is None or reference.get("path") != expected:
++            self.add("BAD_PATH", f"{where}.{key}.path", f"must be {expected or '<batch directory>' + name}, this batch's own file")
++            return False
++        before = len(self.issues)
++        self.check_api_file_ref(reference, f"{where}.{key}", expected, verify=False)
++        return len(self.issues) == before
++
+     def check_venue_year_input_registered(self, batch: dict, path: str) -> None:
+         wanted = _mapping(batch.get("input"))
+         registered = self.doc.get(PRIVATE_DERIVED_KEY)
+@@ -6479,7 +6659,8 @@
+ 
+     Stage R is NOT_EXECUTABLE while any blocker other than PIN_NOT_CONFIRMED exists, and once the pin is CONFIRMED (the
+     confirmation names the completed Stage R report, so Stage R is consumed); Stage F while any blocker exists. A DRAFT
+-    entry (NOT_ISSUED), an EXECUTED entry (CONSUMED: work order 5A-DSE-A2-R5, D12 BD-4), an unset retention date,
++    entry (NOT_ISSUED), an EXECUTED entry in either execution form (CONSUMED: work order 5A-DSE-A2-R5, D12 BD-4; the
++    completed form, work order 5A-DSE-B2-REGISTER), an unset retention date,
+     documentation items that are neither all DOCUMENTED nor ruled by the human, and a structural failure all block both
+     stages; an unconfirmed source pin blocks Stage F only. NO_VALIDATOR_BLOCKER is not authorization: the capture's own gates
+     and the human decide. Source readiness and the exit code are unchanged."""
+@@ -6498,8 +6679,11 @@
+             blockers.append(Blocker("STRUCTURAL", identifier, "The entry, or the order, policy or private artifact it binds, fails structural validation.",
+                                     "Correct it under a reviewed order; the structural issues are listed above."))
+         if state == "EXECUTED":
+-            # Work order 5A-DSE-A2-R5 (BD-4): the batch ran and is consumed; neither stage runs again.
+-            blockers.append(Blocker("CONSUMED", identifier, "batch_state is EXECUTED and the execution is CONSUMED: Stage R ran once and stopped, so the batch ended without Stage F.",
++            # Work order 5A-DSE-A2-R5 (BD-4): the batch ran and is consumed; neither stage runs again. Work order
++            # 5A-DSE-B2-REGISTER: the reason names the execution form.
++            how = ("Stage R and Stage F each ran once and completed, and the finalizer published the private outputs." if ovy_completed(batch)
++                   else "Stage R ran once and stopped, so the batch ended without Stage F.")
++            blockers.append(Blocker("CONSUMED", identifier, f"batch_state is EXECUTED and the execution is CONSUMED: {how}",
+                                     "Nothing: a consumed batch is never run again. Any further OpenAlex request needs a new human order and a new batch with its own issuance record."))
+         elif state != "ISSUED":
+             blockers.append(Blocker("NOT_ISSUED", identifier, f"batch_state is {state}. Only the human issues the order; a DRAFT batch is never executable.",
+--- a/datasets/tests/openalex_venue_year_states.py
++++ b/datasets/tests/openalex_venue_year_states.py
+@@ -26,6 +26,7 @@
+ import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
+ import contextlib
+ import hashlib
++import json
+ import re
+ from dataclasses import dataclass
+ from typing import Callable, Optional
+@@ -342,8 +343,13 @@
+ #           entry's source_pin CONFIRMED with pinned_source_ids and the human's confirmation record (a canonical regular file
+ #           under docs/agent-runs/ with that sha256), the re-pinned order sha256 and the matching comment lines. The batch stays
+ #           ISSUED; the CONFIRMED pin consumes Stage R. Which record and source IDs the tracked b2 confirms is pinned by
+-#           test_openalex_venue_year_b2, not here.
+-# b2_classify accepts exactly those three and raises StateError for anything else. The pins here are independent of the
++#           test_openalex_venue_year_b2, not here, or, since work order 5A-DSE-B2-REGISTER (human order record 521 section 3,
++#           record 502 section 2),
++#   EXECUTED: the CONFIRMED files with exactly the reviewed close-out change applied (B2_EXECUTED_SECTION_PAIRS, written at
++#           the proposed date and re-derived for the issuance date like the issuance pairs, pinned by
++#           B2_EXECUTED_CHANGE_SHA256): batch_state EXECUTED, the COMPLETED execution record of b2's two completed stages and
++#           its published outputs, the completed note and the matching comment lines. The order is not changed by it.
++# b2_classify accepts exactly those four and raises StateError for anything else. The pins here are independent of the
+ # builder's own (TrackedB2 tests compare both), so the builder cannot drift from the reviewed DRAFT and templates unnoticed.
+ # ----------------------------------------------------------------------------------------------------------------------
+ B2_PROPOSED_DATE = "2026-11-10"
+@@ -368,12 +374,15 @@
+     "DRAFT": ["NOT_ISSUED", "RETENTION_NOT_SET", "OPEN_DOCUMENTATION_ITEMS", "PIN_NOT_CONFIRMED"],
+     "ISSUED": ["PIN_NOT_CONFIRMED"],
+     "CONFIRMED": [],
++    "EXECUTED": ["CONSUMED"],
+ }
+ B2_RECORD = {  # (batch_state, state, stage_r, stage_f, blocker kinds), as test_openalex_venue_year.record_tuple gives it
+     "DRAFT": ("DRAFT", "NOT_EXECUTABLE", "NOT_EXECUTABLE", "NOT_EXECUTABLE", B2_REPORT_BLOCKER_KINDS["DRAFT"]),
+     "ISSUED": ("ISSUED", "NOT_EXECUTABLE", "NO_VALIDATOR_BLOCKER", "NOT_EXECUTABLE", B2_REPORT_BLOCKER_KINDS["ISSUED"]),
+     # The batch stays ISSUED; the CONFIRMED pin consumes Stage R and clears Stage F's only validator blocker.
+     "CONFIRMED": ("ISSUED", "NO_VALIDATOR_BLOCKER", "NOT_EXECUTABLE", "NO_VALIDATOR_BLOCKER", B2_REPORT_BLOCKER_KINDS["CONFIRMED"]),
++    # Work order 5A-DSE-B2-REGISTER: both stages ran and completed; the batch is consumed (the pin stays CONFIRMED).
++    "EXECUTED": ("EXECUTED", "NOT_EXECUTABLE", "NOT_EXECUTABLE", "NOT_EXECUTABLE", B2_REPORT_BLOCKER_KINDS["EXECUTED"]),
+ }
+ 
+ # Work order 5A-DSE-B2-PIN (human order record 521 section 1): the reviewed source-pin confirmation change of the ISSUED b2.
+@@ -401,6 +410,76 @@
+ B2_STAND_IN_CONFIRMATION_PATH = "docs/agent-runs/test-stub/venue-year-b2-pin-confirmation-stand-in.json"
+ B2_STAND_IN_CONFIRMATION = b'{"note": "TEST STAND-IN for batch b2: not a human pin confirmation; it confirms nothing."}\n'
+ 
++# Work order 5A-DSE-B2-REGISTER (human order record 521 section 3; record 502 section 2): the reviewed close-out change of the
++# CONFIRMED b2, recording both completed stages and the published outputs in the validator's COMPLETED execution form. The
++# order file is not changed by it. Written at the proposed date and re-derived for the issuance date (_b2_pairs). Its values
++# are b2's: the tracked run reports (record 520, Stage R; record 528, Stage F and the finalizer), the credits per UTC date as
++# accounted by the capture and stated by the headers, the confirmed plan's sha256 (record 522), and the cache files' sha256,
++# bytes and lines as the finalizer's batch record and record 528 give them (the ignored cache is never read by a test).
++B2_COMPLETED_STAGE_R_REPORT_SHA256 = "b17cc6b1ea4d4650b5c05b216e2351bef6bd71eca380d6b85a1574f0b4f94bf5"
++B2_COMPLETED_PLAN_SHA256 = "c4ccc603fe37309e4fd9378a3509f632c4edf2880716805976d7d1ad0be0a50a"
++_B2C = B2_PROPOSED_CACHE_DIR
++_B2I = B2_PROPOSED_BATCH_ID
++B2_EXECUTED_SECTION_PAIRS = [
++    ("  # in source_pin (CONFIRMED, the confirmation by path and sha256; the order's source_pin.state is CONFIRMED too). Stage R is\n"
++     "  # therefore consumed: the validator reports Stage R NOT_EXECUTABLE and Stage F NO_VALIDATOR_BLOCKER (not authorization); Stage F\n"
++     "  # also needs a separate human order. It makes no route READY, clears no readiness blocker (OpenAlex stays BLOCKED), and is not counted in\n"
++     "  # stage.authorized_limits. The source-pin candidate is derived from local data only and needs Stage R confirmation.\n",
++     "  # in source_pin (CONFIRMED, the confirmation by path and sha256; the order's source_pin.state is CONFIRMED too). Stage F then\n"
++     "  # ran once under human order record 521 and completed, and the finalizer published the private outputs, so the entry is\n"
++     "  # EXECUTED and CONSUMED in the completed form (work order 5A-DSE-B2-REGISTER; human order record 502 section 2 keeps it\n"
++     "  # distinct from b1's stopped form). Its order stays ISSUED, and the validator reports both stages NOT_EXECUTABLE.\n"
++     "  # execution.stage_f.publication registers the published records and provenance sidecar (git-ignored; path, sha256, bytes\n"
++     "  # and lines), kept until the retention date below; datasets/schemas/api-capture.md states how the local pipeline reads them.\n"
++     "  # It makes no route READY, clears no readiness blocker (OpenAlex stays BLOCKED), and is not counted in stage.authorized_limits.\n"),
++    ("    batch_state: ISSUED\n", "    batch_state: EXECUTED\n"),
++    ("    note: \"ISSUED by the human: each stage runs at most once, and Stage F needs the confirmed source pin. Separate from every earlier batch, whose rules are unchanged.\"\n",
++     "    execution:\n"
++     "      consumed_state: CONSUMED\n"
++     "      run_report: {path: docs/agent-runs/phase-05/phase-5a/528-b2-stage-f-and-finalizer-report.md, sha256: c5f888548d1f7e0c8f7c785f8e61d5ad36794cd1573598f68c6aaae772d79b80}\n"
++     "      stage_r:\n"
++     "        run_state: COMPLETED\n"
++     "        get_attempts: 4\n"
++     "        credits:\n"
++     "          - {utc_date: \"2026-11-11\", accounted: 22, header_stated: 22}\n"
++     f"        report: {{path: {_B2C}stage-r/stage-r-report.json, sha256: {B2_COMPLETED_STAGE_R_REPORT_SHA256}}}\n"
++     "        run_report: {path: docs/agent-runs/phase-05/phase-5a/520-b2-stage-r-report.md, sha256: 6af6b7a9d33154746d8a3737669269dbecfe797773ca5f3802b8446ec00dcf03}\n"
++     "      stage_f:\n"
++     "        run_state: COMPLETED\n"
++     "        list_get_attempts: 67\n"
++     "        single_get_attempts: 0\n"
++     "        credits:\n"
++     "          - {utc_date: \"2026-11-11\", accounted: 67, header_stated: 67}\n"
++     f"        plan_sha256: {B2_COMPLETED_PLAN_SHA256}\n"
++     f"        summary: {{path: {_B2C}stage-f/stage-f-summary.json, sha256: e84361a0fa15d2bd46738455b4d0ed6e4623b684fffc7ffeef111e275a2a5c1e}}\n"
++     "        publication:\n"
++     "          state: PUBLISHED\n"
++     "          policy_version: openalex-venue-year-v1\n"
++     "          normalizer_version: openalex-venue-year-minimize-v1\n"
++     f"          batch_record: {{path: {_B2C}batch-record.json, sha256: 5ed07eef8d40901289e8152b48647e2c584f663768d785e027203952ea5d92f6}}\n"
++     f"          minimized: {{path: {_B2C}{_B2I}.minimized.jsonl, sha256: e510bfc4a7a7c2c6205004a31eb308de1f7f0821251ebd78d4a7ae61e1deaf0d, bytes: 32761464, lines: 5382}}\n"
++     f"          provenance: {{path: {_B2C}{_B2I}.provenance.jsonl, sha256: cfa0cdb7fb66eebaf8a1d53473c8e0b2b427118690b57f12f48214ff603edd4b, bytes: 6148027, lines: 5382}}\n"
++     "          distinct_records: 5382\n"
++     "          membership_sha256: 414fcef6ea228c40a886d59abf813ae4d9015da810aa14112e4b9fb2f30944f1\n"
++     "    note: \"EXECUTED and CONSUMED: Stage R and Stage F each ran once and completed, and the finalizer published the private outputs the execution record names. No stage of it runs again, and no retry, resume, continuation or second batch is authorized by it. Separate from every earlier batch, whose rules are unchanged.\"\n"),
++]
++B2_EXECUTED_MARKER = "    batch_state: EXECUTED\n"
++B2_EXECUTED_CHANGE_SHA256 = "6107cf0b8c566f3fa29a0bb2a38fd9990c8909ba8390dc5dce9e886508371644"
++
++
++def b2_executed_change_sha256() -> str:
++    """The sha256 of the reviewed b2 close-out change: every pair's two sides, in order, each ended by a NUL byte."""
++    return hashlib.sha256(b"".join(side.encode("utf-8") + b"\0" for pair in B2_EXECUTED_SECTION_PAIRS for side in pair)).hexdigest()
++
++
++def b2_stand_in_completed_confirmation(batch_id: str, pinned: Optional[list] = None) -> bytes:
++    """A test-only stand-in pin confirmation for an EXECUTED b2 copy: it carries the fields the validator binds the completed
++    record to (the batch id, the pinned IDs, the Stage R report and plan sha256). It confirms nothing; only overlay() serves it."""
++    return (json.dumps({"note": "TEST STAND-IN for batch b2: not a human pin confirmation; it confirms nothing.",
++                        "batch_id": batch_id, "pinned_source_ids": list(pinned or ["S4210231368"]),
++                        "stage_r_report_sha256": B2_COMPLETED_STAGE_R_REPORT_SHA256,
++                        "stage_f_plan_sha256": B2_COMPLETED_PLAN_SHA256}, sort_keys=True) + "\n").encode("utf-8")
++
+ 
+ def b2_report_entry_line(state: str, batch_id: str) -> str:
+     batch_state, readiness, stage_r, stage_f, kinds = B2_RECORD[state]
+@@ -498,10 +577,42 @@
+     return [(b2_builder.rederive(old, date), b2_builder.rederive(new, date)) for old, new in pairs]
+ 
+ 
++def _b2_unexecute(manifest_text: str) -> Optional[str]:
++    """None unless b2's section is EXECUTED; then the manifest with the reviewed close-out change undone exactly (re-derived
++    for the section's own issuance date). StateError for anything else."""
++    try:
++        start, end = b2_builder.manifest_section(manifest_text)
++    except b2_builder.Refusal:
++        return None  # b2_classify reports it
++    section = manifest_text[start:end]
++    if B2_EXECUTED_MARKER not in section:
++        return None
++    found = _B2_ID_RE.findall(section)
++    if len(found) != 1:
++        raise StateError("b2's section does not hold exactly one entry id")
++    try:
++        pairs = _b2_pairs(B2_EXECUTED_SECTION_PAIRS, found[0][1])
++    except b2_builder.Refusal as error:
++        raise StateError(f"b2's close-out change cannot be re-derived for its date ({type(error).__name__})") from None
++    confirmed = _swap(section, pairs, {}, forward=False)
++    if _swap(confirmed, pairs, {}, forward=True) != section:
++        raise StateError("b2's section differs from the reviewed close-out change")
++    return manifest_text[:start] + confirmed + manifest_text[end:]
++
++
+ def b2_classify(manifest_text: str, licenses_text: str, read_file: Callable[[str], Optional[bytes]],
+                 record_sha256: Callable[[str], Optional[str]] = vm.repo_file_sha256) -> B2State:
+-    """b2's DRAFT, ISSUED or CONFIRMED state exactly as reviewed; StateError for anything else. CONFIRMED is classified by
+-    undoing the pin confirmation change exactly and requiring the reviewed ISSUED files underneath."""
++    """b2's DRAFT, ISSUED, CONFIRMED or EXECUTED state exactly as reviewed; StateError for anything else. CONFIRMED is
++    classified by undoing the pin confirmation change exactly and requiring the reviewed ISSUED files underneath, and
++    EXECUTED (work order 5A-DSE-B2-REGISTER) by undoing the close-out change exactly and requiring the reviewed CONFIRMED
++    files underneath (the order is the CONFIRMED one, unchanged)."""
++    unexecuted = _b2_unexecute(manifest_text)
++    if unexecuted is not None:
++        confirmed = b2_classify(unexecuted, licenses_text, read_file, record_sha256)
++        if confirmed.state != "CONFIRMED":
++            raise StateError("an EXECUTED b2 needs the reviewed CONFIRMED b2 underneath")
++        return B2State("EXECUTED", confirmed.issuance_date, confirmed.batch_id, confirmed.order_path, confirmed.draft_order,
++                       confirmed.draft_manifest, confirmed.draft_licenses, confirmed.values)
+     unpinned = _b2_unpin(manifest_text, read_file, record_sha256)
+     if unpinned is None:
+         return _b2_classify(manifest_text, licenses_text, read_file, record_sha256)
+@@ -615,3 +726,20 @@
+     start, end = b2_builder.manifest_section(manifest)
+     manifest = manifest[:start] + _swap(manifest[start:end], B2_PIN_SECTION_PAIRS, values, forward=True) + manifest[end:]
+     return order_path, order, manifest, licenses, dict(files, **{order_path: order, confirmation_path: confirmation})
++
++
++def b2_executed_files(date: str = B2_PROPOSED_DATE, confirmation_path: str = B2_STAND_IN_CONFIRMATION_PATH,
++                      confirmation: Optional[bytes] = None, pinned: Optional[list] = None, state: Optional[B2State] = None,
++                      record_path: str = B2_STAND_IN_RECORD_PATH, record: bytes = B2_STAND_IN_RECORD, executor: str = "orchestrator",
++                      retention_until: str = "2027-01-31") -> tuple[str, bytes, str, str, dict[str, bytes]]:
++    """Work order 5A-DSE-B2-REGISTER: b2's CONFIRMED copy (b2_confirmed_files with the given values; by default a stand-in
++    confirmation carrying the fields the completed record binds, for the date's batch id) with the reviewed close-out change
++    applied, re-derived for the date: (order path, order, manifest, LICENSES.md, the files overlay() must serve). The order is
++    the CONFIRMED one, unchanged."""
++    if confirmation is None:
++        confirmation = b2_stand_in_completed_confirmation(b2_builder.identity(date)["batch_id"], pinned)
++    order_path, order, manifest, licenses, files = b2_confirmed_files(date, confirmation_path, confirmation, pinned, state, record_path,
++                                                                      record, executor, retention_until)
++    start, end = b2_builder.manifest_section(manifest)
++    section = _swap(manifest[start:end], _b2_pairs(B2_EXECUTED_SECTION_PAIRS, date), {}, forward=True)
++    return order_path, order, manifest[:start] + section + manifest[end:], licenses, files
+--- a/datasets/tests/test_openalex_venue_year_b2.py
++++ b/datasets/tests/test_openalex_venue_year_b2.py
+@@ -3,10 +3,12 @@
+ b2 is registered DRAFT for a proposed UTC issuance date with b1's reviewed scope and bounds; the builder
+ (datasets/scripts/build_openalex_venue_year_issuance.py) re-derives its identity for the actual UTC issuance date (D12 BD-3)
+ and prepares the issuance change with placeholders for b2's own authority (D12 BD-1). These tests hold while b2 is the
+-reviewed DRAFT, after the reviewed issuance change, and after the reviewed source-pin confirmation change that follows its
+-completed Stage R (openalex_venue_year_states.b2_classify accepts exactly those three). Work order 5A-DSE-B2-PIN retargeted the
+-assertions the observed lifecycle retired (DRAFT reviewed, ISSUED, Stage R completed, pin CONFIRMED) to temporary roots, so no
+-test depends on the date or on how far the tracked batch has progressed.
++reviewed DRAFT, after the reviewed issuance change, after the reviewed source-pin confirmation change that follows its
++completed Stage R, and after the reviewed close-out change that records both completed stages and the published outputs
++(openalex_venue_year_states.b2_classify accepts exactly those four). Work order 5A-DSE-B2-PIN retargeted the assertions the
++observed lifecycle retired (DRAFT reviewed, ISSUED, Stage R completed, pin CONFIRMED) to temporary roots, so no test depends on
++the date or on how far the tracked batch has progressed; work order 5A-DSE-B2-REGISTER added the EXECUTED close-out (Stage F
++completed, finalizer published) and its record rules (B2CloseOutTests).
+ 
+ Offline: no test reads the ignored cache or opens a network connection, and nothing is written into the repository (every
+ written copy lives in a temporary directory). The stand-in issuance records are test fixtures that authorize nothing.
+@@ -77,7 +79,7 @@
+ 
+     def test_the_tracked_b2_is_the_reviewed_draft_or_its_issuance(self):
+         state = states.b2_tracked()
+-        self.assertIn(state.state, ("DRAFT", "ISSUED", "CONFIRMED"))
++        self.assertIn(state.state, ("DRAFT", "ISSUED", "CONFIRMED", "EXECUTED"))
+         identity = cap.batch_identity(state.issuance_date, 2)
+         self.assertEqual((identity["batch_id"], identity["order_path"]), (state.batch_id, state.order_path))
+         if state.state == "DRAFT":
+@@ -85,7 +87,7 @@
+         else:
+             self.assertGreaterEqual(state.issuance_date, states.B2_PROPOSED_DATE)
+             self.assertFalse((REPO_ROOT / states.B2_PROPOSED_ORDER_PATH).exists() and state.issuance_date != states.B2_PROPOSED_DATE)
+-        if state.state == "CONFIRMED":
++        if state.state in ("CONFIRMED", "EXECUTED"):
+             # Work order 5A-DSE-B2-PIN: the human's written confirmation (human order record 521 section 1), exactly.
+             self.assertEqual((B2_CONFIRMATION_PATH, B2_CONFIRMATION_SHA256, B2_PINNED),
+                              (state.values["confirmation_path"], state.values["confirmation_sha256"], state.values["pinned_source_ids"]))
+@@ -93,16 +95,18 @@
+     def test_the_tracked_confirmed_b2_is_the_reviewed_confirmation_change_reproduced(self):
+         """Work order 5A-DSE-B2-PIN: once CONFIRMED, the tracked order and manifest are byte for byte the reviewed issuance change
+         filled with b2's own record, executor and retention date, followed by the reviewed pin confirmation change with the
+-        human's confirmation record; the human's file names this batch, the pinned IDs and confirmed_by human."""
++        human's confirmation record; the human's file names this batch, the pinned IDs and confirmed_by human. Work order
++        5A-DSE-B2-REGISTER: once EXECUTED, the same, followed by the reviewed close-out change (the order unchanged by it)."""
+         state = states.b2_tracked()
+-        if state.state != "CONFIRMED":
++        if state.state not in ("CONFIRMED", "EXECUTED"):
+             self.skipTest(f"the tracked b2 is {state.state}")
+         issuance = dict(record_path=state.values["record_path"], record=(REPO_ROOT / state.values["record_path"]).read_bytes(),
+                         executor=state.values["executor"], retention_until=state.values["retention_until"], state=state)
+         _path, issued_order, _manifest, _licenses, _files = states.b2_issued_files(state.issuance_date, **issuance)
+         confirmation = (REPO_ROOT / B2_CONFIRMATION_PATH).read_bytes()
+-        order_path, order, manifest, _licenses, _files = states.b2_confirmed_files(
+-            state.issuance_date, B2_CONFIRMATION_PATH, confirmation, B2_PINNED, **issuance)
++        build = states.b2_executed_files if state.state == "EXECUTED" else states.b2_confirmed_files
++        order_path, order, manifest, _licenses, _files = build(state.issuance_date, B2_CONFIRMATION_PATH, confirmation, B2_PINNED,
++                                                               **issuance)
+         self.assertEqual(state.order_path, order_path)
+         self.assertEqual(((REPO_ROOT / order_path).read_bytes(), support.manifest_text()), (order, manifest))
+         self.assertNotEqual(issued_order, order)
+@@ -160,7 +164,8 @@
+ 
+     def test_the_capture_refuses_the_tracked_b2_before_building_a_transport(self):
+         """DRAFT: both stages refused on the state, before any file but the manifest is read. ISSUED: Stage F refused for
+-        PIN_NOT_CONFIRMED only. CONFIRMED: Stage R refused as consumed. A stage the tracked state leaves open is not run here,
++        PIN_NOT_CONFIRMED only. CONFIRMED: Stage R refused as consumed. EXECUTED (work order 5A-DSE-B2-REGISTER): both stages
++        refused on the state, before any file but the manifest is read. A stage the tracked state leaves open is not run here,
+         because its gate would read the private export in the ignored cache, which no test reads; the ignored cache is not
+         inspected either (work order 5A-DSE-B2-PIN: whether b2's directory exists depends on how far the batch has run, so the
+         no-premature-Stage-F guarantee is shown on temporary roots, in B2PackageTests)."""
+@@ -169,8 +174,9 @@
+         stage_r = ["--stage-r", "--execute", "--batch-id", state.batch_id]
+         stage_f = ["--stage-f", "--execute", "--batch-id", state.batch_id, "--confirmation", "x.json"]
+         expected = {"DRAFT": "batch_state is DRAFT", "ISSUED": "validator executability blockers for stage F: ['PIN_NOT_CONFIRMED']",
+-                    "CONFIRMED": "Stage R is consumed: the manifest records the source pin as CONFIRMED"}
+-        refused = {"DRAFT": [stage_r, stage_f], "ISSUED": [stage_f], "CONFIRMED": [stage_r]}
++                    "CONFIRMED": "Stage R is consumed: the manifest records the source pin as CONFIRMED",
++                    "EXECUTED": "batch_state is EXECUTED"}
++        refused = {"DRAFT": [stage_r, stage_f], "ISSUED": [stage_f], "CONFIRMED": [stage_r], "EXECUTED": [stage_r, stage_f]}
+         for argv in refused[state.state]:
+             with self.subTest(argv=argv[0]):
+                 code, err, calls = gate.run_main(argv)
+@@ -358,6 +364,188 @@
+         self.assertEqual("ISSUED", states.b2_classify(manifest, licenses, reader(files), record).state)
+ 
+ 
++def executed_doc(date: str = LATER_DATES[0]) -> tuple[dict, dict, dict, str]:
++    """The EXECUTED b2 copy for the date, parsed: (document, the files overlay() must serve, b2's entry, the order path)."""
++    order_path, _order, manifest, _licenses, files = states.b2_executed_files(date)
++    doc = vm.load_yaml_strict(manifest)
++    return doc, files, b2_entry(doc, cap.batch_identity(date, 2)["batch_id"]), order_path
++
++
++class B2CloseOutTests(unittest.TestCase):
++    """Work order 5A-DSE-B2-REGISTER (human order record 521 section 3; record 502 section 2): b2's close-out records both
++    completed stages and the finalizer's published outputs in the validator's COMPLETED execution form, distinct from b1's
++    stopped form. On temporary copies only; no test reads the ignored cache."""
++
++    def test_the_close_out_change_is_the_reviewed_one(self):
++        """The pinned change, and the values it records: the per-UTC-day credits of each stage kept accounted and header-stated
++        apart, the GET counts, the confirmed plan, the versions and the published files' counts. b1's record is unchanged."""
++        self.assertEqual(states.B2_EXECUTED_CHANGE_SHA256, states.b2_executed_change_sha256())
++        _doc, _files, entry, _order_path = executed_doc()
++        execution = entry["execution"]
++        stage_r, stage_f = execution["stage_r"], execution["stage_f"]
++        self.assertEqual(("EXECUTED", "CONSUMED", "COMPLETED", "COMPLETED"),
++                         (entry["batch_state"], execution["consumed_state"], stage_r["run_state"], stage_f["run_state"]))
++        self.assertEqual([{"utc_date": "2026-11-11", "accounted": 22, "header_stated": 22}], stage_r["credits"])
++        self.assertEqual([{"utc_date": "2026-11-11", "accounted": 67, "header_stated": 67}], stage_f["credits"])
++        self.assertEqual((4, 67, 0), (stage_r["get_attempts"], stage_f["list_get_attempts"], stage_f["single_get_attempts"]))
++        self.assertEqual(22 + 67, sum(item["accounted"] for item in stage_r["credits"] + stage_f["credits"]))
++        confirmation = json.loads((REPO_ROOT / B2_CONFIRMATION_PATH).read_bytes())
++        self.assertEqual((confirmation["stage_r_report_sha256"], confirmation["stage_f_plan_sha256"]),
++                         (stage_r["report"]["sha256"], stage_f["plan_sha256"]))
++        publication = stage_f["publication"]
++        self.assertEqual(("PUBLISHED", vm.OVY_POLICY_VERSION, "openalex-venue-year-minimize-v1", 5382),
++                         (publication["state"], publication["policy_version"], publication["normalizer_version"], publication["distinct_records"]))
++        self.assertEqual((5382, 5382, 32761464, 6148027), (publication["minimized"]["lines"], publication["provenance"]["lines"],
++                                                           publication["minimized"]["bytes"], publication["provenance"]["bytes"]))
++        self.assertEqual(entry["retention"], {"until": "2027-01-31", "deletion": vm.OVY_RETENTION_DELETION})  # the copy's stand-in date
++        self.assertEqual(vm.OVY_COMPLETED_NOTE, entry["note"])
++        b1 = base.entry(_doc)
++        self.assertEqual(([{"utc_date": "2026-11-09", "accounted": 0, "header_stated": 10}], "NOT_RUN"),
++                         (b1["execution"]["stage_r"]["credits"], b1["execution"]["stage_f"]))
++
++    def test_the_executed_copy_validates_consumed_and_the_capture_refuses_both_stages(self):
++        """For the proposed and later dates: no issue; b2 EXECUTED with both stages NOT_EXECUTABLE (CONSUMED only); b1 as before;
++        b2_classify gives EXECUTED; the capture refuses both stages on the state with no transport call and nothing written."""
++        gate = base.GateTests()
++        for date in (states.B2_PROPOSED_DATE,) + LATER_DATES:
++            with self.subTest(date=date):
++                identity = cap.batch_identity(date, 2)
++                order_path, order, manifest, licenses, files = states.b2_executed_files(date)
++                _cpath, confirmed_order, _cm, _cl, _cf = states.b2_confirmed_files(
++                    date, confirmation=states.b2_stand_in_completed_confirmation(identity["batch_id"]))
++                self.assertEqual(confirmed_order, order)  # the close-out does not change the order
++                result = states.validate_copy(manifest, files)
++                self.assertEqual([], [str(i) for i in result.issues])
++                self.assertEqual({states.B1_BATCH_ID: b1_executed_record(), identity["batch_id"]: states.B2_RECORD["EXECUTED"]},
++                                 by_id(result))
++                stream = io.StringIO()
++                vm.report(result, stream)
++                self.assertIn(states.b2_report_entry_line("EXECUTED", identity["batch_id"]) + "\n    - CONSUMED " + identity["batch_id"]
++                              + ": batch_state is EXECUTED and the execution is CONSUMED: Stage R and Stage F each ran once and completed",
++                              stream.getvalue())
++                self.assertIn(states.REPORT_ENTRY_LINE["EXECUTED"] + "\n    - CONSUMED " + states.B1_BATCH_ID
++                              + ": batch_state is EXECUTED and the execution is CONSUMED: Stage R ran once and stopped", stream.getvalue())
++                self.assertEqual(("ISSUED", "CONFIRMED"), (vm.load_yaml_strict(order.decode("utf-8"))["order_status"],
++                                                           vm.load_yaml_strict(order.decode("utf-8"))["source_pin"]["state"]))
++                classified = states.b2_classify(manifest, licenses, lambda path: files.get(path, states._repo_bytes(path)),
++                                                lambda path: states.sha(files[path]) if path in files else None)
++                self.assertEqual(("EXECUTED", date, identity["batch_id"]), (classified.state, classified.issuance_date, classified.batch_id))
++                with tempfile.TemporaryDirectory() as tmp:
++                    root = gate.copy_root(tmp, manifest, export=b"<dblp></dblp>", files=files)
++                    for argv in (["--stage-r", "--execute", "--batch-id", identity["batch_id"]],
++                                 ["--stage-f", "--execute", "--batch-id", identity["batch_id"], "--confirmation", "x.json"]):
++                        code, err, calls = gate.run_main(argv, root, files)
++                        self.assertEqual((cap.EXIT_REFUSED, 0), (code, calls))
++                        self.assertIn("batch_state is EXECUTED", err)
++                    self.assertFalse((root / identity["cache_dir"]).exists())
++
++    def test_completed_record_rules(self):
++        """Each mutation of the EXECUTED copy is a structural failure with the named code; b1's stopped form is not affected."""
++        batch_id = cap.batch_identity(LATER_DATES[0], 2)["batch_id"]
++        cache = cap.batch_identity(LATER_DATES[0], 2)["cache_dir"]
++
++        def stage(name):
++            return lambda b: b["execution"][name]
++
++        def setter(get, key, value):
++            return lambda b: get(b).__setitem__(key, value)
++
++        sr, sf = stage("stage_r"), stage("stage_f")
++        pub = lambda b: b["execution"]["stage_f"]["publication"]  # noqa: E731
++        day = {"utc_date": "2026-11-11", "accounted": 67, "header_stated": 67}
++        bad, unknown = "OPENALEX_VENUE_YEAR_BAD_EXECUTION", "OPENALEX_VENUE_YEAR_UNKNOWN_KEY"
++        cases = [
++            (setter(sr, "run_state", "STOPPED"), bad),
++            (setter(sf, "run_state", "STOPPED"), bad),
++            (setter(sr, "ended_by", "NONE"), unknown),
++            (lambda b: sr(b).pop("run_report"), "MISSING_FIELD"),
++            (lambda b: sr(b)["run_report"].__setitem__("sha256", "0" * 64), "API_BATCH_HASH_MISMATCH"),
++            (setter(sr, "get_attempts", 7), bad),
++            (setter(sf, "list_get_attempts", 91), bad),
++            (setter(sf, "list_get_attempts", 0), bad),
++            (setter(sf, "list_get_attempts", True), bad),
++            (setter(sf, "single_get_attempts", 11), bad),
++            (setter(sf, "single_get_attempts", -1), bad),
++            (setter(sf, "credits", []), bad),
++            (setter(sf, "credits", [dict(day, accounted=-1)]), bad),
++            (setter(sf, "credits", [dict(day, header_stated=67.0)]), bad),
++            (setter(sf, "credits", [dict(day, utc_date="2026-11-12"), day]), bad),
++            (setter(sf, "credits", [dict(day, accounted=91)]), bad),  # 22 + 91 = 113 > 112
++            (lambda b: sf(b).pop("credits"), "MISSING_FIELD"),
++            (setter(sf, "plan_sha256", "X"), "MALFORMED_INTEGRITY"),
++            (setter(sf, "plan_sha256", "0" * 64), bad),  # not the confirmed plan
++            (lambda b: sr(b)["report"].__setitem__("sha256", "0" * 64), bad),  # not the confirmed Stage R report
++            (lambda b: sf(b)["summary"].__setitem__("path", cache + "stage-f/requests.jsonl"), "BAD_PATH"),
++            (setter(sf, "extra", 1), unknown),
++            (setter(pub, "state", "REFUSED"), bad),
++            (setter(pub, "policy_version", "openalex-venue-year-v2"), bad),
++            (setter(pub, "normalizer_version", "openalex-venue-year-minimize-v2"), bad),
++            (lambda b: pub(b)["batch_record"].__setitem__("path", states.B1_CACHE_DIR + "batch-record.json"), "BAD_PATH"),
++            (lambda b: pub(b)["minimized"].__setitem__("path", cache + states.B1_BATCH_ID + ".minimized.jsonl"), "BAD_PATH"),
++            (lambda b: pub(b)["provenance"].__setitem__("path", "datasets/cache/derived/x.provenance.jsonl"), "BAD_PATH"),
++            (lambda b: pub(b)["minimized"].__setitem__("sha256", "X"), "MALFORMED_INTEGRITY"),
++            (lambda b: pub(b)["minimized"].__setitem__("lines", 5381), bad),
++            (lambda b: pub(b)["provenance"].__setitem__("bytes", 0), "WRONG_TYPE"),
++            (lambda b: pub(b)["minimized"].pop("lines"), "WRONG_TYPE"),
++            (setter(pub, "distinct_records", 9001), bad),
++            (setter(pub, "membership_sha256", "x"), "MALFORMED_INTEGRITY"),
++            (setter(pub, "extra", 1), unknown),
++            (setter(pub, "display_name", "x"), "OPENALEX_VENUE_YEAR_NAME_FIELD"),
++            (lambda b: b.__setitem__("note", vm.OVY_NOTES["EXECUTED"]), "OPENALEX_VENUE_YEAR_BAD_PROSE"),
++            (lambda b: b["execution"].__setitem__("stage_f", "NOT_RUN"), "OPENALEX_VENUE_YEAR_BAD_PROSE"),
++            (lambda b: b.__setitem__("source_pin", {"state": "PIN_NOT_CONFIRMED", "candidates": ["S4210231368"]}), bad),
++        ]
++        for index, (mutate, code) in enumerate(cases):
++            with self.subTest(case=index, code=code):
++                doc, files, entry, _order_path = executed_doc()
++                mutate(entry)
++                result = states.validate_copy(doc, files)
++                self.assertFalse(result.structural_pass)
++                self.assertNotIn("INTERNAL_VALIDATION_ERROR", result.codes)
++                self.assertIn(code, result.codes, [str(i) for i in result.issues])
++                self.assertTrue(any(b.kind == "STRUCTURAL" for r in result.venue_year_readiness for b in r.blockers))
++        # A confirmation that names another batch, other pinned IDs, another Stage R report or another plan is refused.
++        for field, value in (("batch_id", states.B1_BATCH_ID), ("pinned_source_ids", ["S4306418357"]),
++                             ("stage_r_report_sha256", "0" * 64), ("stage_f_plan_sha256", "0" * 64)):
++            with self.subTest(confirmation_field=field):
++                doc, files, entry, _order_path = executed_doc()
++                document = json.loads(files[states.B2_STAND_IN_CONFIRMATION_PATH])
++                document[field] = value
++                data = json.dumps(document, sort_keys=True).encode("utf-8")
++                files[states.B2_STAND_IN_CONFIRMATION_PATH] = data
++                entry["source_pin"]["confirmation"]["sha256"] = states.sha(data)
++                result = states.validate_copy(doc, files)
++                self.assertIn(bad, result.codes, [str(i) for i in result.issues])
++                self.assertTrue(any(f"confirmation's {field}" in i.message for i in result.issues))
++        self.assertEqual(batch_id, executed_doc()[2]["id"])
++
++    def test_classify_refuses_a_close_out_other_than_the_reviewed_change(self):
++        date = LATER_DATES[0]
++        order_path, order, manifest, licenses, files = states.b2_executed_files(date)
++        record = (lambda path: states.sha(files[path]) if path in files else None)
++
++        def reader(served):
++            return lambda path: served.get(path, states._repo_bytes(path))
++
++        cases = {
++            "another credit figure": (manifest.replace("accounted: 67, header_stated: 67", "accounted: 66, header_stated: 67"), files),
++            "another published line count": (manifest.replace("bytes: 6148027, lines: 5382", "bytes: 6148027, lines: 5381"), files),
++            "the CONFIRMED comment kept": (manifest.replace("Stage F then\n", "Stage R is\n"), files),
++            "the completed note replaced by the ISSUED note": (manifest.replace(vm.OVY_COMPLETED_NOTE, vm.OVY_NOTES["ISSUED"]), files),
++            "the order changed with the close-out":
++                (manifest, dict(files, **{order_path: order.replace(b"executor: orchestrator\n", b"executor: human\n")})),
++        }
++        for name, (case_manifest, served) in cases.items():
++            with self.subTest(case=name):
++                with self.assertRaises(states.StateError):
++                    states.b2_classify(case_manifest, licenses, reader(served), record)
++        with self.subTest(case="the confirmation record absent"):
++            with self.assertRaises(states.StateError):
++                states.b2_classify(manifest, licenses, reader(files),
++                                   lambda path: None if path == states.B2_STAND_IN_CONFIRMATION_PATH else record(path))
++        self.assertEqual("EXECUTED", states.b2_classify(manifest, licenses, reader(files), record).state)
++
++
+ class B2AuthorityTests(unittest.TestCase):
+     """D12 BD-1 on b2's real entry: b2's issuance and documentation ruling are placeholders filled with b2's own record. The
+     validator refuses the filled b2 when either names b1's record 206 (by path or by sha256), and the builder refuses to fill it."""

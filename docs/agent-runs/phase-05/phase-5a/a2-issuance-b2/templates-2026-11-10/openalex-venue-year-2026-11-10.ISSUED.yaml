@@ -1,6 +1,6 @@
-# U4 option A2, batch b2: DRAFT execution-order record for ONE bounded OpenAlex venue-year batch (batch kind openalex-venue-year).
+# U4 option A2, batch b2: execution-order record for ONE bounded OpenAlex venue-year batch (batch kind openalex-venue-year), ISSUED for Stage R only.
 #
-# STATUS: DRAFT. NOT ISSUED. It authorizes nothing and no request has been made under it. Prepared offline by dataset-engineer
+# STATUS: ISSUED by the human for Stage R only (the issuance lines below); Stage F needs a separate human order. Prepared offline by dataset-engineer
 # under work order docs/agent-runs/phase-05/phase-5a/411-dataset-b2-preparation-order.txt (human order record
 # docs/agent-runs/phase-05/phase-5a/358-human-order-decisions-d1-d15.md section B: prepare the b2 issuance package; b2 is
 # neither issued nor executed under it). Scope, route, stages, bounds, credits, stops, source-pin candidate, documentation
@@ -8,17 +8,17 @@
 # issued for Stage R only by record 206 and EXECUTED and CONSUMED after one stopped Stage R (record 218). The preparation
 # records 94, 90 and 80 below are the kind's preparation authority, shared by every batch; they issue nothing.
 # Identity (record 358 D12 BD-3): order_id, batch_id, this file's name and destination are the capture's
-# batch_identity(<UTC issuance date>, 2). This DRAFT carries a proposed UTC issuance date; the issuance change re-derives all
-# four for the actual UTC date on which the human issues it (datasets/scripts/build_openalex_venue_year_issuance.py).
+# batch_identity(<UTC issuance date>, 2). They carry the actual UTC date on which the human issued this order, re-derived from
+# the drafted date by the issuance change (datasets/scripts/build_openalex_venue_year_issuance.py).
 # Authority (D12 BD-1): this batch needs its own issuance record and its own documentation ruling. b1's records rule nothing
 # here, and the validator refuses an entry that cites another batch's (OPENALEX_VENUE_YEAR_AUTHORITY_REUSE).
 # Credits (D12 BD-2; datasets/schemas/api-capture.md): billed credits count against the UTC day of each request. Before a
 # stage runs, the executor confirms from the tracked execution records that 112 plus the header-stated usage they list for
 # that UTC day is at most the 1,000-credit keyless daily allowance; the capture enforces CREDIT_CAP and CREDIT_HEADROOM.
-# Only the human issues this order, after an official code-reviewer APPROVE. Issuing it needs, in one reviewed change:
-#   order_status ISSUED and an issuance block naming the human's issuing record for this batch by path and sha256; executor
-#   set to human or orchestrator (the validator refuses an ISSUED order naming anything else); retention.until set to a date;
-#   open_documentation_items ruled for this batch (OA-D2 and OA-D7 are still open); then the manifest
+# Only the human issues this order. The human issued it for Stage R only by the record issuance.human_order names (path and
+#   sha256), this batch's own, in one reviewed change: order_status ISSUED with that issuance block; executor and
+#   retention.until as the human set them below; open_documentation_items HUMAN_RULING, OA-D2 and OA-D7 ruled by that
+#   record (its resolution); then the manifest
 #   entry of this batch re-pinned to this file's new sha256 and set ISSUED. Stage F also needs the human's
 #   written source-pin confirmation recorded in the manifest (source_pin.state CONFIRMED).
 # datasets/scripts/capture_openalex_venue_year.py refuses before any network use unless the manifest entry is ISSUED and the
@@ -35,8 +35,10 @@ sources: [openalex]
 hosts: [api.openalex.org]
 paths: [/sources, /works]
 issued_by: human
-order_status: DRAFT
-executor: "NOT_CHOSEN: the human chooses human or orchestrator at issuance"
+order_status: ISSUED
+issuance:
+  human_order: {path: HUMAN_ISSUANCE_RECORD_PATH, sha256: HUMAN_ISSUANCE_RECORD_SHA256}
+executor: HUMAN_EXECUTOR
 destination: datasets/cache/openalex/openalex-venue-year-2026-11-10-b2/
 policy: {path: datasets/sampling-policy/openalex-venue-year-v1.json, sha256: 1c010d5caea3e2e41fbd445b051771981316bfdd46d136226c54139c9ead9ef8}
 authorization_evidence: {path: docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt, sha256: 198d3ab0eb5d91c62e24df9d665c8e230be4288d862f67e9b04819130d7de9bd}
@@ -82,12 +84,13 @@ source_pin:
   confirmation_rule: "Stage F needs the human's confirmation file (schema openalex-venue-year-pin-confirmation-v1: batch_id, pinned_source_ids, stage_r_report_sha256, stage_f_plan_sha256, confirmed_by human, and source_search_incomplete_acknowledged true when the Stage R report flags a source search incomplete), recorded in the manifest entry's source_pin by path and sha256. Stage F refuses when Stage R's recorded credits plus the Stage F plan exceed 112."
 retention:
   scope: "For this batch only, an extension of SP-PERSONAL-DATA-POSITION to private local retention of OpenAlex names, affiliations and provider-asserted iDs in the git-ignored cache."
-  until: NOT_SET_BY_HUMAN
+  until: "HUMAN_RETENTION_UNTIL"
   deletion: "A separate human-approved step."
   git: "Git holds only OpenAlex IDs, hashes, counts, stratum keys and membership digests."
 open_documentation_items:
   record: {path: datasets/schemas/openalex-venue-year-documentation-read.md, sha256: 6597432be5f83f6b73493f10f9619c5c56900f7a9ef1efcf120e1e601c242adc}
-  status: OPEN
+  status: HUMAN_RULING
+  resolution: {path: HUMAN_ISSUANCE_RECORD_PATH, sha256: HUMAN_ISSUANCE_RECORD_SHA256}
   items:
     - {id: OA-D1, state: DOCUMENTED, topic: "filter forms primary_location.source.id and publication_year"}
     - {id: OA-D2, state: PARTIALLY_DOCUMENTED, topic: "sample and seed semantics, maximum, paging over a sample"}

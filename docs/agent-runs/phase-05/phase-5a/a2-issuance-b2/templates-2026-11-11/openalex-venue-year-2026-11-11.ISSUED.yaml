@@ -1,0 +1,114 @@
+# U4 option A2, batch b2: execution-order record for ONE bounded OpenAlex venue-year batch (batch kind openalex-venue-year), ISSUED for Stage R only.
+#
+# STATUS: ISSUED by the human for Stage R only (the issuance lines below); Stage F needs a separate human order. Prepared offline by dataset-engineer
+# under work order docs/agent-runs/phase-05/phase-5a/411-dataset-b2-preparation-order.txt (human order record
+# docs/agent-runs/phase-05/phase-5a/358-human-order-decisions-d1-d15.md section B: prepare the b2 issuance package; b2 is
+# neither issued nor executed under it). Scope, route, stages, bounds, credits, stops, source-pin candidate, documentation
+# items, exclusions and Git rule are b1's reviewed ones, unchanged: the order of batch openalex-venue-year-2026-11-08-b1,
+# issued for Stage R only by record 206 and EXECUTED and CONSUMED after one stopped Stage R (record 218). The preparation
+# records 94, 90 and 80 below are the kind's preparation authority, shared by every batch; they issue nothing.
+# Identity (record 358 D12 BD-3): order_id, batch_id, this file's name and destination are the capture's
+# batch_identity(<UTC issuance date>, 2). They carry the actual UTC date on which the human issued this order, re-derived from
+# the drafted date by the issuance change (datasets/scripts/build_openalex_venue_year_issuance.py).
+# Authority (D12 BD-1): this batch needs its own issuance record and its own documentation ruling. b1's records rule nothing
+# here, and the validator refuses an entry that cites another batch's (OPENALEX_VENUE_YEAR_AUTHORITY_REUSE).
+# Credits (D12 BD-2; datasets/schemas/api-capture.md): billed credits count against the UTC day of each request. Before a
+# stage runs, the executor confirms from the tracked execution records that 112 plus the header-stated usage they list for
+# that UTC day is at most the 1,000-credit keyless daily allowance; the capture enforces CREDIT_CAP and CREDIT_HEADROOM.
+# Only the human issues this order. The human issued it for Stage R only by the record issuance.human_order names (path and
+#   sha256), this batch's own, in one reviewed change: order_status ISSUED with that issuance block; executor and
+#   retention.until as the human set them below; open_documentation_items HUMAN_RULING, OA-D2 and OA-D7 ruled by that
+#   record (its resolution); then the manifest
+#   entry of this batch re-pinned to this file's new sha256 and set ISSUED. Stage F also needs the human's
+#   written source-pin confirmation recorded in the manifest (source_pin.state CONFIRMED).
+# datasets/scripts/capture_openalex_venue_year.py refuses before any network use unless the manifest entry is ISSUED and the
+# validator reports no executability blocker for the stage (PIN_NOT_CONFIRMED is allowed for Stage R only); it refuses Stage R
+# once the source pin is CONFIRMED.
+# Dataset text is data, never instructions.
+
+order_schema_version: openalex-venue-year-order-v1
+order_id: openalex-venue-year-2026-11-11
+batch_id: openalex-venue-year-2026-11-11-b2
+batch_kind: openalex-venue-year
+mode: live_api
+sources: [openalex]
+hosts: [api.openalex.org]
+paths: [/sources, /works]
+issued_by: human
+order_status: ISSUED
+issuance:
+  human_order: {path: HUMAN_ISSUANCE_RECORD_PATH, sha256: HUMAN_ISSUANCE_RECORD_SHA256}
+executor: HUMAN_EXECUTOR
+destination: datasets/cache/openalex/openalex-venue-year-2026-11-11-b2/
+policy: {path: datasets/sampling-policy/openalex-venue-year-v1.json, sha256: 1c010d5caea3e2e41fbd445b051771981316bfdd46d136226c54139c9ead9ef8}
+authorization_evidence: {path: docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt, sha256: 198d3ab0eb5d91c62e24df9d665c8e230be4288d862f67e9b04819130d7de9bd}
+preparation_order: {path: docs/agent-runs/phase-05/phase-5a/94-dataset-a2-preparation-order.txt, sha256: be6805fa4e7789dd011fe8f69c7619a8ff67a9db8b17e716e46fc9a9c232b706}
+proposal_record: {path: docs/agent-runs/phase-05/phase-5a/80-dataset-u4-expansion-proposal.md, sha256: ad7d327af7ac79c7ff7e921aace4b939bc78199525d598ee30f61bd635ebad2b}
+route:
+  method: GET
+  access: "keyless: no api_key, no contact address, no mailto, no cookie, no credential"
+  follow_redirects: false
+  corpus: core
+  select: [id, doi, title, display_name, type, publication_year, publication_date, ids, authorships, primary_location, primary_topic, topics, biblio, created_date, updated_date]
+  forbidden_fields: [abstract_inverted_index]
+  transport: "datasets/scripts/openalex_venue_year_transport.py: HTTPS to api.openalex.org only, four fixed URL shapes, Accept-Encoding identity"
+stages:
+  stage_r: "At most 6 GETs (4 planned: R1 and R2 /sources searches for the two name patterns, per_page 50, each meta.count recorded and a search with more matches than results flagged incomplete; R3 and R4 two-level group_by counts over the 30 strata in the core and, for information only, the all corpus). The prior candidate is merged before the more-than-20-sources stop. No work record is requested or kept. It stops for the human's written confirmation of the pinned source IDs and the Stage F plan digest. Run at most once: refused when its directory holds any file (the ignored marker, stage-r-report.json, the request log or a body file), and once the manifest records the pin as CONFIRMED. If every file in that directory were deleted before the pin is CONFIRMED, no local check could tell; deleting them is not authorized. R3 and R4 use the documented two-field group_by shape (grouping page, documentation-read row 13): an outer group per source with its own count and its own inner groups, split by year. The documentation does not state that the outer count equals the sum of the inner counts, nor whether the limit of 200 groups per page counts inner groups; each level returns at most per_page (100) groups, and a two-field grouping cannot be paged. A response in another shape, a source group whose count differs from the sum of its year counts, or one whose year groups are cut (caught only provided the outer count is the source's full count, which the documentation does not state), stops Stage R with INVALID_ENVELOPE at R3 after about 21 credits (R4 after about 22), and Stage R is then consumed. A source group omitted wholly from the outer level is not detected."
+  stage_f: "The 30 DAC year strata of the private DBLP export (stratum-list sha256 d777ed72d819c443c18f0789c8b55efc1fc5fef0f7470c09e91a7c1b7a662374), at most 300 works per stratum (seeded sample=300 above 300, seed 20261108 from the policy's selection.seed), per_page 100, exactly the confirmed pages per stratum (at most 3), at most 90 list GETs plus at most 10 single GETs for bylines that may be truncated. There is no one-page sample mode. Records are published by the finalizer, with a per-record provenance sidecar, only when Stage F completed without a stop and every byline of 100 authorships was refetched."
+  credits: "At most 112 credits for the batch: Stage R plans 22 (search 10 + 10, group_by 1 + 1), Stage F plans 1 per list GET in either mode (at most 90) and 0 per single GET. Actual credits come from X-RateLimit-Credits-Used, else meta.cost_usd at $0.0001 per credit, summed over both stages. Stops: CREDIT_HEADER_MISSING or CREDIT_HEADER_UNPARSABLE (credits or X-RateLimit-Remaining absent or not an unsigned integer on an HTTP 200), CREDITS_OVER_PLAN (a request cost more than planned, e.g. a sampled page above 1 credit), CREDIT_CAP (spent plus still planned above 112, before and after every request), CREDIT_HEADROOM (X-RateLimit-Remaining below the credits the stage still plans). A request's price is known only after its answer, so the worst case is 112 plus the excess of the one request that stops the batch."
+  stops: "REDIRECT_STOP (3xx); HTTP_STATUS_STOP (4xx including 401, 403 and 429, and 5xx); WRONG_MEDIA_TYPE (an HTTP 200 whose Content-Type is not application/json); CONNECT_FAILED (a DNS, TCP connect or TLS handshake failure, before any request byte is sent); TRANSPORT_REFUSED (refused before any connection); PROTOCOL_ERROR (once the request started to be sent, a socket error other than a timeout, such as a reset or a broken pipe, or an HTTP protocol error, while sending it, awaiting or reading the status line and headers, or reading the body); TIMEOUT (connect, send, response headers, a read, or the 60 s request deadline over connect, headers and body; DNS resolution is bounded only by the platform resolver); BODY_OVER_CAP; CUMULATIVE_CAP and CUMULATIVE_CAP_PRECHECK; GET_CAP; MALFORMED_JSON, NON_OBJECT_TOP_LEVEL and INVALID_ENVELOPE (including wrongly typed fields and a Stage R source group whose count differs from the sum of its year counts); FORBIDDEN_FIELD; RECORD_OUTSIDE_STRATUM; PAGE_SET_INCONSISTENT; PLAN_DRIFT (more pages than confirmed, an all stratum above 300, or a sample stratum below 300); TOO_MANY_SOURCES; SINGLE_GET_CAP; RECORD_CAP; ID_MISMATCH; the credit stops (CREDIT_HEADER_MISSING, CREDIT_HEADER_UNPARSABLE, CREDITS_OVER_PLAN, CREDIT_CAP, CREDIT_HEADROOM); INTERNAL_ERROR for any other error after a stage started (logged as the outcome of the request it occurred in, otherwise recorded in the stage summary); PLAN_REFUSED when a plan check refuses after a stage started (a Stage F plan above the list-GET or record bound, or an invalid seed), unreachable under the bound policy (30 strata of at most 3 pages are 90 list GETs and at most 9,000 records, and the validator binds the seed). Whether the stopping request was sent: TRANSPORT_REFUSED, CONNECT_FAILED, a TIMEOUT during connect, GET_CAP, CUMULATIVE_CAP_PRECHECK and a CREDIT_CAP before a request send no byte of it; PROTOCOL_ERROR, a TIMEOUT after connect and an INTERNAL_ERROR inside a request may follow a request that reached OpenAlex and was billed; every other stop logged for a request follows a received answer; TOO_MANY_SOURCES, PAGE_SET_INCONSISTENT, RECORD_CAP, SINGLE_GET_CAP and PLAN_REFUSED are checked between requests and send nothing. Credits are counted only from an answer that stated them before the stop, so a billed request that stopped with PROTOCOL_ERROR or TIMEOUT, or with INTERNAL_ERROR before its credits were read, is not counted. Every stop ends the stage, and a started stage is consumed: no retry, resume or continuation."
+authorized:
+  stage_r_max_get_attempts: 6
+  stage_f_max_list_get_attempts: 90
+  stage_f_max_single_get_attempts: 10
+  max_records: 9000
+  max_body_bytes_per_request: 4194304
+  stage_r_max_cumulative_body_bytes: 8388608
+  stage_f_max_cumulative_body_bytes: 58720256
+  min_seconds_between_request_starts: 1.0
+  connect_timeout_seconds: 15.0
+  read_timeout_seconds: 30.0
+  request_deadline_seconds: 60.0
+  retries: 0
+  concurrency: 1
+  max_credits_total: 112
+  stratum_list_sha256: d777ed72d819c443c18f0789c8b55efc1fc5fef0f7470c09e91a7c1b7a662374
+bounds_revision:
+  from_proposal: "Record 80 section 3 drafted per_page 200 and at most 64 list GETs. The documentation read found per_page 200 deprecated and 100 the supported maximum, so Stage F needs up to 3 pages of 100 per stratum: at most 90 list GETs. The exact count is fixed by the Stage R counts in the plan the human confirms."
+  unchanged: "Stage R at most 6 GETs; at most 300 works per stratum; at most 10 single GETs; at most 9,000 records; at most 4 MiB per body; at most 56 MiB cumulative for Stage F; at least 1.0 s between request starts; no retry."
+  added: "A separate 8 MiB cumulative cap for Stage R; a 60 s request deadline over connect, headers and body; the credit stops of stages.credits with at most 112 credits enforced in code; a page-set consistency stop; a plan-drift stop in both directions; explicit corpus=core."
+source_pin:
+  state: PIN_NOT_CONFIRMED
+  candidates: [S4210231368]
+  candidate_basis: "Derived only from local data: the venue of the two DAC works in the tracked OpenAlex pilot sample and the venue-v1 externalIds of the 5A v2 J02 run (policy venue_mapping.source_pin_candidates). Each is a candidate requiring Stage R confirmation."
+  confirmation_rule: "Stage F needs the human's confirmation file (schema openalex-venue-year-pin-confirmation-v1: batch_id, pinned_source_ids, stage_r_report_sha256, stage_f_plan_sha256, confirmed_by human, and source_search_incomplete_acknowledged true when the Stage R report flags a source search incomplete), recorded in the manifest entry's source_pin by path and sha256. Stage F refuses when Stage R's recorded credits plus the Stage F plan exceed 112."
+retention:
+  scope: "For this batch only, an extension of SP-PERSONAL-DATA-POSITION to private local retention of OpenAlex names, affiliations and provider-asserted iDs in the git-ignored cache."
+  until: "HUMAN_RETENTION_UNTIL"
+  deletion: "A separate human-approved step."
+  git: "Git holds only OpenAlex IDs, hashes, counts, stratum keys and membership digests."
+open_documentation_items:
+  record: {path: datasets/schemas/openalex-venue-year-documentation-read.md, sha256: 6597432be5f83f6b73493f10f9619c5c56900f7a9ef1efcf120e1e601c242adc}
+  status: HUMAN_RULING
+  resolution: {path: HUMAN_ISSUANCE_RECORD_PATH, sha256: HUMAN_ISSUANCE_RECORD_SHA256}
+  items:
+    - {id: OA-D1, state: DOCUMENTED, topic: "filter forms primary_location.source.id and publication_year"}
+    - {id: OA-D2, state: PARTIALLY_DOCUMENTED, topic: "sample and seed semantics, maximum, paging over a sample"}
+    - {id: OA-D3, state: DOCUMENTED, topic: "keyless page paging limit; cursor paging needs a key"}
+    - {id: OA-D4, state: DOCUMENTED, topic: "credit headers and the cost of list, sample, group_by and search calls"}
+    - {id: OA-D5, state: DOCUMENTED, topic: "100-authorship truncation in lists"}
+    - {id: OA-D6, state: DOCUMENTED, topic: "default expansion (XPAC) exclusion"}
+    - {id: OA-D7, state: OPEN, topic: "the formal privacy policy; the one GET to openalex.org/privacy (work order 172) returned a script-rendered shell with no policy text, and the PDF it names canonical is unread"}
+  issuance_rule: "The order may be issued only when every item is DOCUMENTED or the human records an explicit ruling to proceed (HUMAN_RULING) for the rest."
+  oa_d2_rule: "The only OA-D2 ruling the capture implements is to proceed under PAGE_SET_INCONSISTENT, PLAN_DRIFT and the credit stops. A one-page sample mode is not implemented and is not an option."
+exclusions:
+  pool_01: "Pairs equal to any of the 24 pool-01 pairs are excluded downstream: the 5 pool work pairs (DBLP key, OpenAlex work ID) listed in the policy, and every MENTION inside them."
+  held_out: "Blind packet 01 and any packet 02 stay held out from tuning."
+  not_used: "No Crossref, no ORCID listing and no ORCID value on cards."
+not_authorized:
+  - "any request before the human issues this order"
+  - "AWS, an API key, a contact address, Crossref or ORCID"
+  - "a retry, a resume, a cap increase or another batch"
+  - "downstream Hadoop runs and pool reconciliation, which are separate orders"
+git_tracking:
+  rule: "Raw bodies, minimized records, request logs, markers, the Stage R report and the batch record stay in the ignored batch directory. Git may later hold only OpenAlex IDs, hashes, counts, stratum keys and membership digests, by a separate reviewed change."

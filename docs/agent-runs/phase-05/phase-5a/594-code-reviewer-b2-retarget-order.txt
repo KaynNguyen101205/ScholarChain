@@ -1,0 +1,24 @@
+WORK ORDER 5A-CR-B2-RETARGET: read-only review of the retargeted independent b2-package tests (order 587, record 593)
+
+Owner: code-reviewer. Read-only.
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- datasets/cache/**;
+- any ZIP or return CSV.
+Read named files only. Do not name certificate/key files.
+
+File: tests/datasets/test_venue_year_b2_package_independent.py (44b07cef…; before 93202e39…). Context: records 563,
+587, 593; records 516, 520, 522, 524, 528 and 530 and their diffs; the tracked order and manifest; the validator and
+capture scripts in datasets/scripts.
+
+Verify, with file:line evidence:
+- the tests check the actual issued/executed state independently of the code under test (no tautologies);
+- the "never runs again" tests reach the refusal before any transport, and the live-seam control proves the seam can
+  reach transport;
+- the O recovery and manifest-chain replay are exact, never fuzzy;
+- the bite tests fail for the right reason;
+- nothing reads the private cache or prints record content;
+- nothing silently skips;
+- the deleted assertion and the kept historical checks are justified.
+Return APPROVE or REQUEST_CHANGES with numbered, verified findings.

@@ -2,8 +2,13 @@
 
 b2 is registered DRAFT for a proposed UTC issuance date with b1's reviewed scope and bounds; the builder
 (datasets/scripts/build_openalex_venue_year_issuance.py) re-derives its identity for the actual UTC issuance date (D12 BD-3)
-and prepares the issuance change with placeholders for b2's own authority (D12 BD-1). These tests hold, unchanged, while b2 is
-the reviewed DRAFT and after the reviewed issuance change (openalex_venue_year_states.b2_classify accepts exactly those two).
+and prepares the issuance change with placeholders for b2's own authority (D12 BD-1). These tests hold while b2 is the
+reviewed DRAFT, after the reviewed issuance change, after the reviewed source-pin confirmation change that follows its
+completed Stage R, and after the reviewed close-out change that records both completed stages and the published outputs
+(openalex_venue_year_states.b2_classify accepts exactly those four). Work order 5A-DSE-B2-PIN retargeted the assertions the
+observed lifecycle retired (DRAFT reviewed, ISSUED, Stage R completed, pin CONFIRMED) to temporary roots, so no test depends on
+the date or on how far the tracked batch has progressed; work order 5A-DSE-B2-REGISTER added the EXECUTED close-out (Stage F
+completed, finalizer published) and its record rules (B2CloseOutTests).
 
 Offline: no test reads the ignored cache or opens a network connection, and nothing is written into the repository (every
 written copy lives in a temporary directory). The stand-in issuance records are test fixtures that authorize nothing.
@@ -12,9 +17,11 @@ from __future__ import annotations
 
 import _egress_guard  # noqa: F401  (first statement: the runtime egress guard, _egress_guard/__init__.py)
 import io
+import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import dataset_test_support as support
 import openalex_venue_year_states as states
@@ -27,6 +34,10 @@ import build_openalex_venue_year_issuance as builder  # noqa: E402
 REPO_ROOT = support.REPO_ROOT
 LATER_DATES = ("2026-11-11", "2026-12-31", "2027-01-15")  # each before the stand-in retention date 2027-01-31
 B1_RECORD_PATH = "docs/agent-runs/phase-05/phase-5a/206-human-order-u4-a2-exec-r-issued.txt"
+# Work order 5A-DSE-B2-PIN (human order record 521 section 1): the human's written b2 pin confirmation, as the orchestrator stored it.
+B2_CONFIRMATION_PATH = "docs/agent-runs/phase-05/phase-5a/522-b2-pin-confirmation.json"
+B2_CONFIRMATION_SHA256 = "3a708aa98e7b05247df8184aea3aab9353a52714a17824c95506e303ec43c4d6"
+B2_PINNED = ["S4210231368"]
 
 
 def record_tuple(record) -> tuple:
@@ -68,7 +79,7 @@ class TrackedB2Tests(unittest.TestCase):
 
     def test_the_tracked_b2_is_the_reviewed_draft_or_its_issuance(self):
         state = states.b2_tracked()
-        self.assertIn(state.state, ("DRAFT", "ISSUED"))
+        self.assertIn(state.state, ("DRAFT", "ISSUED", "CONFIRMED", "EXECUTED"))
         identity = cap.batch_identity(state.issuance_date, 2)
         self.assertEqual((identity["batch_id"], identity["order_path"]), (state.batch_id, state.order_path))
         if state.state == "DRAFT":
@@ -76,6 +87,33 @@ class TrackedB2Tests(unittest.TestCase):
         else:
             self.assertGreaterEqual(state.issuance_date, states.B2_PROPOSED_DATE)
             self.assertFalse((REPO_ROOT / states.B2_PROPOSED_ORDER_PATH).exists() and state.issuance_date != states.B2_PROPOSED_DATE)
+        if state.state in ("CONFIRMED", "EXECUTED"):
+            # Work order 5A-DSE-B2-PIN: the human's written confirmation (human order record 521 section 1), exactly.
+            self.assertEqual((B2_CONFIRMATION_PATH, B2_CONFIRMATION_SHA256, B2_PINNED),
+                             (state.values["confirmation_path"], state.values["confirmation_sha256"], state.values["pinned_source_ids"]))
+
+    def test_the_tracked_confirmed_b2_is_the_reviewed_confirmation_change_reproduced(self):
+        """Work order 5A-DSE-B2-PIN: once CONFIRMED, the tracked order and manifest are byte for byte the reviewed issuance change
+        filled with b2's own record, executor and retention date, followed by the reviewed pin confirmation change with the
+        human's confirmation record; the human's file names this batch, the pinned IDs and confirmed_by human. Work order
+        5A-DSE-B2-REGISTER: once EXECUTED, the same, followed by the reviewed close-out change (the order unchanged by it)."""
+        state = states.b2_tracked()
+        if state.state not in ("CONFIRMED", "EXECUTED"):
+            self.skipTest(f"the tracked b2 is {state.state}")
+        issuance = dict(record_path=state.values["record_path"], record=(REPO_ROOT / state.values["record_path"]).read_bytes(),
+                        executor=state.values["executor"], retention_until=state.values["retention_until"], state=state)
+        _path, issued_order, _manifest, _licenses, _files = states.b2_issued_files(state.issuance_date, **issuance)
+        confirmation = (REPO_ROOT / B2_CONFIRMATION_PATH).read_bytes()
+        build = states.b2_executed_files if state.state == "EXECUTED" else states.b2_confirmed_files
+        order_path, order, manifest, _licenses, _files = build(state.issuance_date, B2_CONFIRMATION_PATH, confirmation, B2_PINNED,
+                                                               **issuance)
+        self.assertEqual(state.order_path, order_path)
+        self.assertEqual(((REPO_ROOT / order_path).read_bytes(), support.manifest_text()), (order, manifest))
+        self.assertNotEqual(issued_order, order)
+        self.assertEqual(B2_CONFIRMATION_SHA256, states.sha(confirmation))
+        document = json.loads(confirmation)
+        self.assertEqual((cap.CONFIRMATION_SCHEMA, state.batch_id, B2_PINNED, "human"),
+                         (document["schema"], document["batch_id"], document["pinned_source_ids"], document["confirmed_by"]))
 
     def test_the_validator_reports_b1_consumed_and_b2_in_its_state(self):
         result = vm.validate_document(support.real_manifest())
@@ -126,18 +164,24 @@ class TrackedB2Tests(unittest.TestCase):
 
     def test_the_capture_refuses_the_tracked_b2_before_building_a_transport(self):
         """DRAFT: both stages refused on the state, before any file but the manifest is read. ISSUED: Stage F refused for
-        PIN_NOT_CONFIRMED only (Stage R would read the private export in the ignored cache, which no test reads)."""
+        PIN_NOT_CONFIRMED only. CONFIRMED: Stage R refused as consumed. EXECUTED (work order 5A-DSE-B2-REGISTER): both stages
+        refused on the state, before any file but the manifest is read. A stage the tracked state leaves open is not run here,
+        because its gate would read the private export in the ignored cache, which no test reads; the ignored cache is not
+        inspected either (work order 5A-DSE-B2-PIN: whether b2's directory exists depends on how far the batch has run, so the
+        no-premature-Stage-F guarantee is shown on temporary roots, in B2PackageTests)."""
         state = states.b2_tracked()
         gate = base.GateTests()
         stage_r = ["--stage-r", "--execute", "--batch-id", state.batch_id]
         stage_f = ["--stage-f", "--execute", "--batch-id", state.batch_id, "--confirmation", "x.json"]
-        expected = {"DRAFT": "batch_state is DRAFT", "ISSUED": "validator executability blockers for stage F: ['PIN_NOT_CONFIRMED']"}
-        for argv in ([stage_r, stage_f] if state.state == "DRAFT" else [stage_f]):
+        expected = {"DRAFT": "batch_state is DRAFT", "ISSUED": "validator executability blockers for stage F: ['PIN_NOT_CONFIRMED']",
+                    "CONFIRMED": "Stage R is consumed: the manifest records the source pin as CONFIRMED",
+                    "EXECUTED": "batch_state is EXECUTED"}
+        refused = {"DRAFT": [stage_r, stage_f], "ISSUED": [stage_f], "CONFIRMED": [stage_r], "EXECUTED": [stage_r, stage_f]}
+        for argv in refused[state.state]:
             with self.subTest(argv=argv[0]):
                 code, err, calls = gate.run_main(argv)
                 self.assertEqual((cap.EXIT_REFUSED, 0), (code, calls))
                 self.assertIn(expected[state.state], err)
-        self.assertFalse((REPO_ROOT / builder.identity(state.issuance_date)["cache_dir"]).exists())
 
 
 class B2PackageTests(unittest.TestCase):
@@ -208,6 +252,77 @@ class B2PackageTests(unittest.TestCase):
             self.assertIn("the private DBLP export does not match its pinned sha256", err)
             self.assertFalse((root / cap.cache_dir_for(batch_id)).exists())
 
+    def test_the_confirmed_copy_validates_and_the_capture_refuses_stage_r_as_consumed(self):
+        """Work order 5A-DSE-B2-PIN, on temporary roots: the reviewed pin confirmation change of the ISSUED copy validates with no
+        issue, b2 still ISSUED with Stage R NOT_EXECUTABLE (consumed) and Stage F NO_VALIDATOR_BLOCKER; the capture refuses
+        Stage R as consumed and lets Stage F through every validator, state and binding gate to the private export (a
+        non-matching stand-in here). The ISSUED copy refuses Stage F before that. No transport is built, nothing is written."""
+        gate = base.GateTests()
+        for date in (states.B2_PROPOSED_DATE,) + LATER_DATES:
+            with self.subTest(date=date):
+                identity = cap.batch_identity(date, 2)
+                _ipath, issued_order, issued_manifest, _l, _f = states.b2_issued_files(date)
+                order_path, order, manifest, licenses, files = states.b2_confirmed_files(date)
+                result = states.validate_copy(manifest, files)
+                self.assertEqual([], [str(i) for i in result.issues])
+                self.assertEqual({states.B1_BATCH_ID: b1_executed_record(), identity["batch_id"]: states.B2_RECORD["CONFIRMED"]},
+                                 by_id(result))
+                stream = io.StringIO()
+                vm.report(result, stream)
+                self.assertIn(states.b2_report_entry_line("CONFIRMED", identity["batch_id"]) + "\n", stream.getvalue())
+                entry = b2_entry(vm.load_yaml_strict(manifest), identity["batch_id"])
+                stand_in = {"path": states.B2_STAND_IN_CONFIRMATION_PATH, "sha256": states.sha(states.B2_STAND_IN_CONFIRMATION)}
+                self.assertEqual({"state": "CONFIRMED", "candidates": ["S4210231368"], "pinned_source_ids": ["S4210231368"],
+                                  "confirmation": stand_in}, entry["source_pin"])
+                self.assertEqual(("ISSUED", states.sha(order)), (entry["batch_state"], entry["order"]["sha256"]))
+                parsed = vm.load_yaml_strict(order.decode("utf-8"))
+                self.assertEqual(("ISSUED", "CONFIRMED"), (parsed["order_status"], parsed["source_pin"]["state"]))
+                # The order changes in its pin state line only.
+                self.assertEqual([("  state: PIN_NOT_CONFIRMED", "  state: CONFIRMED")],
+                                 [(a, b) for a, b in zip(issued_order.decode("utf-8").splitlines(), order.decode("utf-8").splitlines()) if a != b])
+                classified = states.b2_classify(manifest, licenses, lambda path: files.get(path, states._repo_bytes(path)),
+                                                lambda path: states.sha(files[path]) if path in files else None)
+                self.assertEqual(("CONFIRMED", date, identity["batch_id"]), (classified.state, classified.issuance_date, classified.batch_id))
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = gate.copy_root(tmp, manifest, export=b"<dblp></dblp>", files=files)
+                    code, err, calls = gate.run_main(["--stage-r", "--execute", "--batch-id", identity["batch_id"]], root, files)
+                    self.assertEqual((cap.EXIT_REFUSED, 0), (code, calls))
+                    self.assertIn("Stage R is consumed: the manifest records the source pin as CONFIRMED", err)
+                    code, err, calls = gate.run_main(["--stage-f", "--execute", "--batch-id", identity["batch_id"], "--confirmation", "x.json"],
+                                                     root, files)
+                    self.assertEqual((cap.EXIT_REFUSED, 0), (code, calls))
+                    self.assertIn("the private DBLP export does not match its pinned sha256", err)
+                    self.assertFalse((root / identity["cache_dir"]).exists())
+
+    def test_classify_refuses_a_pin_confirmation_other_than_the_reviewed_change(self):
+        date = LATER_DATES[0]
+        order_path, order, manifest, licenses, files = states.b2_confirmed_files(date)
+        text = order.decode("utf-8")
+        record = (lambda path: states.sha(files[path]) if path in files else None)
+
+        def reader(served):
+            return lambda path: served.get(path, states._repo_bytes(path))
+
+        cases = {
+            "the order still PIN_NOT_CONFIRMED":
+                (manifest, dict(files, **{order_path: text.replace("  state: CONFIRMED\n", "  state: PIN_NOT_CONFIRMED\n").encode("utf-8")})),
+            "the manifest pinning the ISSUED order": (manifest.replace(states.sha(order), states.sha(states.b2_issued_files(date)[1])), files),
+            "the candidates changed with the pin": (manifest.replace("      candidates: [S4210231368]\n      pinned_source_ids:",
+                                                                    "      candidates: [S4210231368, S4306418357]\n      pinned_source_ids:"), files),
+            "the ISSUED comment kept": (manifest.replace("Stage R ran once and completed", "Stage R ran once"), files),
+            "the order with another change":
+                (manifest, dict(files, **{order_path: text.replace("executor: orchestrator\n", "executor: human\n").encode("utf-8")})),
+        }
+        for name, (case_manifest, served) in cases.items():
+            with self.subTest(case=name):
+                with self.assertRaises(states.StateError):
+                    states.b2_classify(case_manifest, licenses, reader(served), record)
+        with self.subTest(case="the confirmation record absent"):
+            with self.assertRaises(states.StateError):
+                states.b2_classify(manifest, licenses, reader(files),
+                                   lambda path: None if path == states.B2_STAND_IN_CONFIRMATION_PATH else record(path))
+        self.assertEqual("CONFIRMED", states.b2_classify(manifest, licenses, reader(files), record).state)
+
     def test_classify_refuses_anything_else(self):
         state = states.b2_tracked()
         date = LATER_DATES[0]
@@ -247,6 +362,188 @@ class B2PackageTests(unittest.TestCase):
             with self.assertRaises(states.StateError):
                 states.b2_classify(manifest, licenses, reader(files), lambda path: None)
         self.assertEqual("ISSUED", states.b2_classify(manifest, licenses, reader(files), record).state)
+
+
+def executed_doc(date: str = LATER_DATES[0]) -> tuple[dict, dict, dict, str]:
+    """The EXECUTED b2 copy for the date, parsed: (document, the files overlay() must serve, b2's entry, the order path)."""
+    order_path, _order, manifest, _licenses, files = states.b2_executed_files(date)
+    doc = vm.load_yaml_strict(manifest)
+    return doc, files, b2_entry(doc, cap.batch_identity(date, 2)["batch_id"]), order_path
+
+
+class B2CloseOutTests(unittest.TestCase):
+    """Work order 5A-DSE-B2-REGISTER (human order record 521 section 3; record 502 section 2): b2's close-out records both
+    completed stages and the finalizer's published outputs in the validator's COMPLETED execution form, distinct from b1's
+    stopped form. On temporary copies only; no test reads the ignored cache."""
+
+    def test_the_close_out_change_is_the_reviewed_one(self):
+        """The pinned change, and the values it records: the per-UTC-day credits of each stage kept accounted and header-stated
+        apart, the GET counts, the confirmed plan, the versions and the published files' counts. b1's record is unchanged."""
+        self.assertEqual(states.B2_EXECUTED_CHANGE_SHA256, states.b2_executed_change_sha256())
+        _doc, _files, entry, _order_path = executed_doc()
+        execution = entry["execution"]
+        stage_r, stage_f = execution["stage_r"], execution["stage_f"]
+        self.assertEqual(("EXECUTED", "CONSUMED", "COMPLETED", "COMPLETED"),
+                         (entry["batch_state"], execution["consumed_state"], stage_r["run_state"], stage_f["run_state"]))
+        self.assertEqual([{"utc_date": "2026-11-11", "accounted": 22, "header_stated": 22}], stage_r["credits"])
+        self.assertEqual([{"utc_date": "2026-11-11", "accounted": 67, "header_stated": 67}], stage_f["credits"])
+        self.assertEqual((4, 67, 0), (stage_r["get_attempts"], stage_f["list_get_attempts"], stage_f["single_get_attempts"]))
+        self.assertEqual(22 + 67, sum(item["accounted"] for item in stage_r["credits"] + stage_f["credits"]))
+        confirmation = json.loads((REPO_ROOT / B2_CONFIRMATION_PATH).read_bytes())
+        self.assertEqual((confirmation["stage_r_report_sha256"], confirmation["stage_f_plan_sha256"]),
+                         (stage_r["report"]["sha256"], stage_f["plan_sha256"]))
+        publication = stage_f["publication"]
+        self.assertEqual(("PUBLISHED", vm.OVY_POLICY_VERSION, "openalex-venue-year-minimize-v1", 5382),
+                         (publication["state"], publication["policy_version"], publication["normalizer_version"], publication["distinct_records"]))
+        self.assertEqual((5382, 5382, 32761464, 6148027), (publication["minimized"]["lines"], publication["provenance"]["lines"],
+                                                           publication["minimized"]["bytes"], publication["provenance"]["bytes"]))
+        self.assertEqual(entry["retention"], {"until": "2027-01-31", "deletion": vm.OVY_RETENTION_DELETION})  # the copy's stand-in date
+        self.assertEqual(vm.OVY_COMPLETED_NOTE, entry["note"])
+        b1 = base.entry(_doc)
+        self.assertEqual(([{"utc_date": "2026-11-09", "accounted": 0, "header_stated": 10}], "NOT_RUN"),
+                         (b1["execution"]["stage_r"]["credits"], b1["execution"]["stage_f"]))
+
+    def test_the_executed_copy_validates_consumed_and_the_capture_refuses_both_stages(self):
+        """For the proposed and later dates: no issue; b2 EXECUTED with both stages NOT_EXECUTABLE (CONSUMED only); b1 as before;
+        b2_classify gives EXECUTED; the capture refuses both stages on the state with no transport call and nothing written."""
+        gate = base.GateTests()
+        for date in (states.B2_PROPOSED_DATE,) + LATER_DATES:
+            with self.subTest(date=date):
+                identity = cap.batch_identity(date, 2)
+                order_path, order, manifest, licenses, files = states.b2_executed_files(date)
+                _cpath, confirmed_order, _cm, _cl, _cf = states.b2_confirmed_files(
+                    date, confirmation=states.b2_stand_in_completed_confirmation(identity["batch_id"]))
+                self.assertEqual(confirmed_order, order)  # the close-out does not change the order
+                result = states.validate_copy(manifest, files)
+                self.assertEqual([], [str(i) for i in result.issues])
+                self.assertEqual({states.B1_BATCH_ID: b1_executed_record(), identity["batch_id"]: states.B2_RECORD["EXECUTED"]},
+                                 by_id(result))
+                stream = io.StringIO()
+                vm.report(result, stream)
+                self.assertIn(states.b2_report_entry_line("EXECUTED", identity["batch_id"]) + "\n    - CONSUMED " + identity["batch_id"]
+                              + ": batch_state is EXECUTED and the execution is CONSUMED: Stage R and Stage F each ran once and completed",
+                              stream.getvalue())
+                self.assertIn(states.REPORT_ENTRY_LINE["EXECUTED"] + "\n    - CONSUMED " + states.B1_BATCH_ID
+                              + ": batch_state is EXECUTED and the execution is CONSUMED: Stage R ran once and stopped", stream.getvalue())
+                self.assertEqual(("ISSUED", "CONFIRMED"), (vm.load_yaml_strict(order.decode("utf-8"))["order_status"],
+                                                           vm.load_yaml_strict(order.decode("utf-8"))["source_pin"]["state"]))
+                classified = states.b2_classify(manifest, licenses, lambda path: files.get(path, states._repo_bytes(path)),
+                                                lambda path: states.sha(files[path]) if path in files else None)
+                self.assertEqual(("EXECUTED", date, identity["batch_id"]), (classified.state, classified.issuance_date, classified.batch_id))
+                with tempfile.TemporaryDirectory() as tmp:
+                    root = gate.copy_root(tmp, manifest, export=b"<dblp></dblp>", files=files)
+                    for argv in (["--stage-r", "--execute", "--batch-id", identity["batch_id"]],
+                                 ["--stage-f", "--execute", "--batch-id", identity["batch_id"], "--confirmation", "x.json"]):
+                        code, err, calls = gate.run_main(argv, root, files)
+                        self.assertEqual((cap.EXIT_REFUSED, 0), (code, calls))
+                        self.assertIn("batch_state is EXECUTED", err)
+                    self.assertFalse((root / identity["cache_dir"]).exists())
+
+    def test_completed_record_rules(self):
+        """Each mutation of the EXECUTED copy is a structural failure with the named code; b1's stopped form is not affected."""
+        batch_id = cap.batch_identity(LATER_DATES[0], 2)["batch_id"]
+        cache = cap.batch_identity(LATER_DATES[0], 2)["cache_dir"]
+
+        def stage(name):
+            return lambda b: b["execution"][name]
+
+        def setter(get, key, value):
+            return lambda b: get(b).__setitem__(key, value)
+
+        sr, sf = stage("stage_r"), stage("stage_f")
+        pub = lambda b: b["execution"]["stage_f"]["publication"]  # noqa: E731
+        day = {"utc_date": "2026-11-11", "accounted": 67, "header_stated": 67}
+        bad, unknown = "OPENALEX_VENUE_YEAR_BAD_EXECUTION", "OPENALEX_VENUE_YEAR_UNKNOWN_KEY"
+        cases = [
+            (setter(sr, "run_state", "STOPPED"), bad),
+            (setter(sf, "run_state", "STOPPED"), bad),
+            (setter(sr, "ended_by", "NONE"), unknown),
+            (lambda b: sr(b).pop("run_report"), "MISSING_FIELD"),
+            (lambda b: sr(b)["run_report"].__setitem__("sha256", "0" * 64), "API_BATCH_HASH_MISMATCH"),
+            (setter(sr, "get_attempts", 7), bad),
+            (setter(sf, "list_get_attempts", 91), bad),
+            (setter(sf, "list_get_attempts", 0), bad),
+            (setter(sf, "list_get_attempts", True), bad),
+            (setter(sf, "single_get_attempts", 11), bad),
+            (setter(sf, "single_get_attempts", -1), bad),
+            (setter(sf, "credits", []), bad),
+            (setter(sf, "credits", [dict(day, accounted=-1)]), bad),
+            (setter(sf, "credits", [dict(day, header_stated=67.0)]), bad),
+            (setter(sf, "credits", [dict(day, utc_date="2026-11-12"), day]), bad),
+            (setter(sf, "credits", [dict(day, accounted=91)]), bad),  # 22 + 91 = 113 > 112
+            (lambda b: sf(b).pop("credits"), "MISSING_FIELD"),
+            (setter(sf, "plan_sha256", "X"), "MALFORMED_INTEGRITY"),
+            (setter(sf, "plan_sha256", "0" * 64), bad),  # not the confirmed plan
+            (lambda b: sr(b)["report"].__setitem__("sha256", "0" * 64), bad),  # not the confirmed Stage R report
+            (lambda b: sf(b)["summary"].__setitem__("path", cache + "stage-f/requests.jsonl"), "BAD_PATH"),
+            (setter(sf, "extra", 1), unknown),
+            (setter(pub, "state", "REFUSED"), bad),
+            (setter(pub, "policy_version", "openalex-venue-year-v2"), bad),
+            (setter(pub, "normalizer_version", "openalex-venue-year-minimize-v2"), bad),
+            (lambda b: pub(b)["batch_record"].__setitem__("path", states.B1_CACHE_DIR + "batch-record.json"), "BAD_PATH"),
+            (lambda b: pub(b)["minimized"].__setitem__("path", cache + states.B1_BATCH_ID + ".minimized.jsonl"), "BAD_PATH"),
+            (lambda b: pub(b)["provenance"].__setitem__("path", "datasets/cache/derived/x.provenance.jsonl"), "BAD_PATH"),
+            (lambda b: pub(b)["minimized"].__setitem__("sha256", "X"), "MALFORMED_INTEGRITY"),
+            (lambda b: pub(b)["minimized"].__setitem__("lines", 5381), bad),
+            (lambda b: pub(b)["provenance"].__setitem__("bytes", 0), "WRONG_TYPE"),
+            (lambda b: pub(b)["minimized"].pop("lines"), "WRONG_TYPE"),
+            (setter(pub, "distinct_records", 9001), bad),
+            (setter(pub, "membership_sha256", "x"), "MALFORMED_INTEGRITY"),
+            (setter(pub, "extra", 1), unknown),
+            (setter(pub, "display_name", "x"), "OPENALEX_VENUE_YEAR_NAME_FIELD"),
+            (lambda b: b.__setitem__("note", vm.OVY_NOTES["EXECUTED"]), "OPENALEX_VENUE_YEAR_BAD_PROSE"),
+            (lambda b: b["execution"].__setitem__("stage_f", "NOT_RUN"), "OPENALEX_VENUE_YEAR_BAD_PROSE"),
+            (lambda b: b.__setitem__("source_pin", {"state": "PIN_NOT_CONFIRMED", "candidates": ["S4210231368"]}), bad),
+        ]
+        for index, (mutate, code) in enumerate(cases):
+            with self.subTest(case=index, code=code):
+                doc, files, entry, _order_path = executed_doc()
+                mutate(entry)
+                result = states.validate_copy(doc, files)
+                self.assertFalse(result.structural_pass)
+                self.assertNotIn("INTERNAL_VALIDATION_ERROR", result.codes)
+                self.assertIn(code, result.codes, [str(i) for i in result.issues])
+                self.assertTrue(any(b.kind == "STRUCTURAL" for r in result.venue_year_readiness for b in r.blockers))
+        # A confirmation that names another batch, other pinned IDs, another Stage R report or another plan is refused.
+        for field, value in (("batch_id", states.B1_BATCH_ID), ("pinned_source_ids", ["S4306418357"]),
+                             ("stage_r_report_sha256", "0" * 64), ("stage_f_plan_sha256", "0" * 64)):
+            with self.subTest(confirmation_field=field):
+                doc, files, entry, _order_path = executed_doc()
+                document = json.loads(files[states.B2_STAND_IN_CONFIRMATION_PATH])
+                document[field] = value
+                data = json.dumps(document, sort_keys=True).encode("utf-8")
+                files[states.B2_STAND_IN_CONFIRMATION_PATH] = data
+                entry["source_pin"]["confirmation"]["sha256"] = states.sha(data)
+                result = states.validate_copy(doc, files)
+                self.assertIn(bad, result.codes, [str(i) for i in result.issues])
+                self.assertTrue(any(f"confirmation's {field}" in i.message for i in result.issues))
+        self.assertEqual(batch_id, executed_doc()[2]["id"])
+
+    def test_classify_refuses_a_close_out_other_than_the_reviewed_change(self):
+        date = LATER_DATES[0]
+        order_path, order, manifest, licenses, files = states.b2_executed_files(date)
+        record = (lambda path: states.sha(files[path]) if path in files else None)
+
+        def reader(served):
+            return lambda path: served.get(path, states._repo_bytes(path))
+
+        cases = {
+            "another credit figure": (manifest.replace("accounted: 67, header_stated: 67", "accounted: 66, header_stated: 67"), files),
+            "another published line count": (manifest.replace("bytes: 6148027, lines: 5382", "bytes: 6148027, lines: 5381"), files),
+            "the CONFIRMED comment kept": (manifest.replace("Stage F then\n", "Stage R is\n"), files),
+            "the completed note replaced by the ISSUED note": (manifest.replace(vm.OVY_COMPLETED_NOTE, vm.OVY_NOTES["ISSUED"]), files),
+            "the order changed with the close-out":
+                (manifest, dict(files, **{order_path: order.replace(b"executor: orchestrator\n", b"executor: human\n")})),
+        }
+        for name, (case_manifest, served) in cases.items():
+            with self.subTest(case=name):
+                with self.assertRaises(states.StateError):
+                    states.b2_classify(case_manifest, licenses, reader(served), record)
+        with self.subTest(case="the confirmation record absent"):
+            with self.assertRaises(states.StateError):
+                states.b2_classify(manifest, licenses, reader(files),
+                                   lambda path: None if path == states.B2_STAND_IN_CONFIRMATION_PATH else record(path))
+        self.assertEqual("EXECUTED", states.b2_classify(manifest, licenses, reader(files), record).state)
 
 
 class B2AuthorityTests(unittest.TestCase):
@@ -295,10 +592,17 @@ class B2AuthorityTests(unittest.TestCase):
         self.assertTrue(all("sha256" in i.message for i in result.issues if i.code == "OPENALEX_VENUE_YEAR_AUTHORITY_REUSE"))
 
     def test_the_builder_refuses_to_fill_b2_with_another_batchs_authority(self):
+        """The builder runs on the DRAFT (it reads the DRAFT order), so its BD-1 check is shown on the DRAFT manifest re-derived
+        from whichever b2 state is tracked: there the other batches' authority is b1's record only. Work order 5A-DSE-B2-PIN:
+        on the tracked manifest after issuance, b2's own entry no longer carries the proposed id, so authorities_of_others
+        also counts b2's own issuance record; the builder cannot run there in any case, its DRAFT order being gone."""
         b1 = b1_issuance()
         record = (REPO_ROOT / b1["path"]).read_bytes()
-        cited = builder.authorities_of_others(support.manifest_text())
+        state = states.b2_tracked()
+        cited = builder.authorities_of_others(state.draft_manifest)
         self.assertEqual({("path", b1["path"]), ("sha256", b1["sha256"])}, cited)
+        own = set() if state.state == "DRAFT" else {("path", state.values["record_path"]), ("sha256", state.values["record_sha256"])}
+        self.assertEqual(cited | own, builder.authorities_of_others(support.manifest_text()))
         for record_path in (b1["path"], "docs/agent-runs/test-stub/venue-year-b1-issuance-copy-for-b2.txt"):
             with self.subTest(record_path=record_path):
                 with self.assertRaisesRegex(builder.Refusal, "D12 BD-1"):
@@ -353,13 +657,25 @@ class BuilderTests(unittest.TestCase):
                      ["--templates", "x", "--issuance-date", "2026-11-11", "--record", "docs/agent-runs/x"], ["--unknown"]):
             with self.subTest(argv=argv):
                 self.assertEqual(builder.EXIT_USAGE, builder.main(argv, out=io.StringIO(), err=io.StringIO()))
+        # On the tracked tree: refused and nothing written, whichever b2 state is tracked. After issuance the builder's DRAFT
+        # input is gone, so it refuses on reading it (work order 5A-DSE-B2-PIN); the outside-datasets refusal follows below.
+        state = states.b2_tracked()
         inside = REPO_ROOT / "datasets" / "target" / "b2-templates-must-not-be-written-here"
         self.assertFalse(inside.exists())
         err = io.StringIO()
         self.assertEqual(builder.EXIT_REFUSED, builder.main(["--templates", str(inside), "--issuance-date", "2026-11-11"], out=io.StringIO(), err=err))
-        self.assertIn("outside datasets/", err.getvalue())
+        self.assertIn("outside datasets/" if state.state == "DRAFT" else "an input cannot be read (FileNotFoundError)", err.getvalue())
         self.assertFalse(inside.exists())
-        with tempfile.TemporaryDirectory() as tmp:
+        # On a temporary root holding the reviewed DRAFT (the builder's repository root patched to it): templates inside its
+        # datasets/ are refused and not written; templates outside it are written and equal the reviewed template pins.
+        with tempfile.TemporaryDirectory() as draft_tmp, tempfile.TemporaryDirectory() as tmp, \
+                mock.patch.object(builder, "REPO_ROOT", self.draft_root(draft_tmp)):
+            target = Path(draft_tmp) / "datasets" / "target" / "b2-templates-must-not-be-written-here"
+            err = io.StringIO()
+            self.assertEqual(builder.EXIT_REFUSED, builder.main(["--templates", str(target), "--issuance-date", "2026-11-11"],
+                                                                out=io.StringIO(), err=err))
+            self.assertIn("outside datasets/", err.getvalue())
+            self.assertFalse(target.exists())
             out = io.StringIO()
             self.assertEqual(builder.EXIT_OK, builder.main(["--templates", tmp, "--issuance-date", states.B2_PROPOSED_DATE], out=out, err=io.StringIO()))
             names = sorted(path.name for path in Path(tmp).iterdir())

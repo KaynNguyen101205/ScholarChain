@@ -1,0 +1,24 @@
+WORK ORDER 5A-DSE-BC-R4-2: apply BC-R4-2 to the test egress guard under the human's explicit authorization (record 502 §1)
+
+Owner: dataset-engineer. Territory datasets/** only — this order touches exactly one file:
+`datasets/tests/_egress_guard/__init__.py` (and, only if the guard's own tests must pin the new allowance, its test
+file `datasets/tests/test_egress_guard.py`, with the same tool rules). No network, no OpenAlex request, no sbt, no b2
+issuance or execution.
+
+Human authorization (record 502 §1, verbatim in that record): you may apply the BC-R4-2 change to
+`datasets/tests/_egress_guard/__init__.py` with the Edit tool (Write only if Edit cannot express it), naming TestPki's
+fixed file basenames exactly as `tests/datasets/loopback_tls.py` writes them, within the record 373 design (the three
+exact TestPki argv shapes; every file operand exactly `<dir>/<fixed basename>`, absolute, normalized, not a symlink,
+same directory per command; `<dir>` a real non-symlinked directory directly in the system temp root captured at
+install, named `te14-pki-[a-z0-9_]{8}`; caller sets no cwd; no OPENSSL_* variable; update the installation import pin
+for `tempfile`). The authorization covers that one file and that change only. It does NOT authorize: any Bash command
+whose text names, reads, prints, copies or hashes those certificate/key files; Read/Grep/Glob of any secret-pattern
+path; obfuscating or encoding the names; renaming files to bypass the hook; unrelated edits. Learn the basenames by
+reading `tests/datasets/loopback_tls.py` with the Read tool (it is source, not key material). Verify with the Read
+tool, `git diff` without the fixture names in the command text, and the ordinary unittest runs. Your report and any
+record text paraphrase the names ("the four TestPki PEM files"). If a tool call is denied, stop and report — do not
+reroute. No speculative guard hardening.
+
+GATE: `python3 -B -m unittest discover -s datasets/tests` OK and "inventory matches"; the guard module's own tests;
+changed files with sha256 (hashing the source files is fine — not the PEM files). End with the standard report
+contract.

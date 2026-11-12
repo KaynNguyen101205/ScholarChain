@@ -989,7 +989,8 @@ OVY_NOTES = {
                  "again, and no retry, resume, continuation or second batch is authorized by it." + _OVY_NOTE_TAIL),
 }
 # Work order 5A-DSE-A2-R5 (D12 BD-4 and BD-2): the EXECUTED record. This form records a Stage R that ran and stopped, so the
-# batch ended without Stage F (the order's rule); a Stage F record or a completed Stage R is not defined here. Coded words,
+# batch ended without Stage F (the order's rule); a batch whose two stages completed has its own form (OVY_COMPLETED_*, work
+# order 5A-DSE-B2-REGISTER, below), and a Stage F that ran and stopped is not defined. Coded words,
 # integers, UTC dates and file pins only. Credits are recorded per UTC date of the requests that incurred them (BD-2), with
 # the capture-accounted credits (counted after a completed body read) and the header-stated credits (X-RateLimit-Credits-Used
 # as soon as the headers arrived) kept apart: a billed request whose body read failed is in the second and not the first.
@@ -1003,6 +1004,48 @@ OVY_STAGE_R_STOPS = (
     "CREDIT_CAP", "CREDIT_HEADROOM", "INTERNAL_ERROR", "PLAN_REFUSED",
 )
 OVY_STAGE_R_REPORT = "stage-r/stage-r-report.json"
+# Work order 5A-DSE-B2-REGISTER (human order record 521 section 3; record 502 section 2): the COMPLETED execution form, for a
+# batch whose Stage R and Stage F each ran once and completed and whose finalizer published the private outputs. It is told
+# apart from the stopped-Stage-R form above by execution.stage_f: NOT_RUN there, a Stage F record (a mapping) here. Both are
+# EXECUTED and CONSUMED; the stopped form's rules are unchanged. A Stage F that ran and stopped is not defined here. Coded
+# words, integers, UTC dates and file pins only: the cache is never read, so every cache file's hash and counts are recorded,
+# not verified; the tracked run reports and the human's pin confirmation are verified, and the confirmation's batch id,
+# pinned source IDs, Stage R report sha256 and Stage F plan sha256 must equal the record's.
+OVY_COMPLETED_STAGE_R_KEYS = {"run_state", "get_attempts", "credits", "report", "run_report"}
+OVY_COMPLETED_STAGE_F_KEYS = {"run_state", "list_get_attempts", "single_get_attempts", "credits", "plan_sha256", "summary",
+                              "publication"}
+OVY_PUBLICATION_KEYS = {"state", "policy_version", "normalizer_version", "batch_record", "minimized", "provenance",
+                        "distinct_records", "membership_sha256"}
+OVY_PUBLISHED_FILE_KEYS = {"path", "sha256", "bytes", "lines"}
+OVY_NORMALIZER_VERSION = "openalex-venue-year-minimize-v1"  # finalize_openalex_venue_year.NORMALIZER_VERSION
+OVY_STAGE_F_SUMMARY = "stage-f/stage-f-summary.json"
+OVY_BATCH_RECORD = "batch-record.json"
+OVY_COMPLETED_NOTE = ("EXECUTED and CONSUMED: Stage R and Stage F each ran once and completed, and the finalizer published the "
+                      "private outputs the execution record names. No stage of it runs again, and no retry, resume, continuation "
+                      "or second batch is authorized by it." + _OVY_NOTE_TAIL)
+
+
+def ovy_completed(batch: Any) -> bool:
+    """An EXECUTED openalex-venue-year entry in the COMPLETED form: its execution.stage_f is a Stage F record, not NOT_RUN."""
+    return (isinstance(batch, dict) and batch.get("batch_state") == "EXECUTED"
+            and isinstance(batch.get("execution"), dict) and isinstance(batch["execution"].get("stage_f"), dict))
+
+
+def ovy_credit_list_ok(credits: Any) -> bool:
+    """D12 BD-2: a non-empty list, in ascending order of distinct real UTC dates, of {utc_date, accounted, header_stated} with
+    non-negative integer credits."""
+    if not (isinstance(credits, list) and credits):
+        return False
+    if not all(isinstance(item, dict) and set(item) == OVY_EXECUTION_CREDIT_KEYS
+               and isinstance(item["utc_date"], str) and DATE_RE.match(item["utc_date"])
+               and ovy_order_id_ok("openalex-venue-year-" + item["utc_date"])
+               and all(type(item[key]) is int and item[key] >= 0 for key in ("accounted", "header_stated"))
+               for item in credits):
+        return False
+    dates = [item["utc_date"] for item in credits]
+    return dates == sorted(set(dates))
+
+
 OVY_RETENTION_DELETION = "A separate human-approved step."
 OVY_UNSET = "NOT_SET_BY_HUMAN"
 # Repair 5A-DSE-4 (record 127 finding 7): the order names who runs the capture. An ISSUED order names exactly one of these;
@@ -4817,8 +4860,9 @@ class _Checker:
         if state not in OVY_BATCH_STATES:
             self.add("API_BATCH_BAD_STATE", f"{path}.batch_state", f"must be one of {list(OVY_BATCH_STATES)}")
             state = None
-        elif "note" in batch and batch.get("note") != OVY_NOTES[state]:
-            self.add("OPENALEX_VENUE_YEAR_BAD_PROSE", f"{path}.note", "must be exactly the fixed note for the batch state")
+        elif "note" in batch and batch.get("note") != (OVY_COMPLETED_NOTE if ovy_completed(batch) else OVY_NOTES[state]):
+            # Work order 5A-DSE-B2-REGISTER: an EXECUTED entry's note is the one of its execution form.
+            self.add("OPENALEX_VENUE_YEAR_BAD_PROSE", f"{path}.note", "must be exactly the fixed note for the batch state and execution form")
         self.check_venue_year_input_registered(batch, path)
         pin_state = self.check_venue_year_source_pin(batch.get("source_pin"), f"{path}.source_pin")
         items_state = self.check_venue_year_doc_items(batch.get("open_documentation_items"), f"{path}.open_documentation_items")
@@ -4840,7 +4884,7 @@ class _Checker:
         elif state == "DRAFT" and "issuance" in batch:
             self.add("API_BATCH_BAD_STATE", f"{path}.issuance", "only an ISSUED or EXECUTED batch has an issuance block")
         if state == "EXECUTED":
-            self.check_venue_year_execution(batch.get("execution"), f"{path}.execution", own_cache)
+            self.check_venue_year_execution(batch.get("execution"), f"{path}.execution", own_cache, batch)
         elif "execution" in batch:
             self.add("API_BATCH_BAD_STATE", f"{path}.execution", "only an EXECUTED batch has an execution record")
         self.check_venue_year_authority(batch, path)
@@ -4875,10 +4919,12 @@ class _Checker:
             else:
                 owners[key] = path
 
-    def check_venue_year_execution(self, node: Any, where: str, own_cache: Optional[str]) -> None:
+    def check_venue_year_execution(self, node: Any, where: str, own_cache: Optional[str], batch: Any = None) -> None:
         """Work order 5A-DSE-A2-R5 (D12 BD-4, BD-2): the EXECUTED and CONSUMED record of a batch whose Stage R ran once and
         stopped, so the batch ended without Stage F. Structural only: the cache is never read, so the Stage R report's hash
-        is recorded and not verified; the run report under docs/agent-runs/ is verified. It grants and clears nothing."""
+        is recorded and not verified; the run report under docs/agent-runs/ is verified. It grants and clears nothing.
+        Work order 5A-DSE-B2-REGISTER: when stage_f is a Stage F record (a mapping) instead of NOT_RUN, the record is the
+        COMPLETED form, checked by check_venue_year_completed; the keys, consumed state and run report rules are shared."""
         if not isinstance(node, dict):
             self.add("API_BATCH_EXECUTION_MISSING", where, "an EXECUTED batch records its execution: consumed state, run report, "
                      "Stage R and Stage F")
@@ -4890,15 +4936,20 @@ class _Checker:
             self.add("MISSING_FIELD", f"{where}.{key}", "a required field of the execution record")
         if "consumed_state" in node and node["consumed_state"] != "CONSUMED":
             self.add("API_BATCH_BAD_STATE", f"{where}.consumed_state", "an EXECUTED batch is CONSUMED")
-        if "stage_f" in node and node["stage_f"] != "NOT_RUN":
+        completed = isinstance(node.get("stage_f"), dict)
+        if "stage_f" in node and not completed and node["stage_f"] != "NOT_RUN":
             self.add("OPENALEX_VENUE_YEAR_BAD_EXECUTION", f"{where}.stage_f",
-                     "must be NOT_RUN: this record form is for a batch whose Stage R stopped, so it ended without Stage F")
+                     "must be NOT_RUN: this record form is for a batch whose Stage R stopped, so it ended without Stage F "
+                     "(a completed batch records a Stage F mapping instead)")
         report = node.get("run_report")
         if "run_report" in node:
             if not (isinstance(report, dict) and set(report) == {"path", "sha256"}):
                 self.add("WRONG_TYPE", f"{where}.run_report", "needs exactly the tracked run report by path and sha256")
             else:
                 self.check_api_file_ref(report, f"{where}.run_report", "docs/agent-runs/")
+        if completed:
+            self.check_venue_year_completed(node, where, own_cache, _mapping(batch))
+            return
         stage_r = node.get("stage_r")
         if "stage_r" not in node:
             return
@@ -4944,6 +4995,135 @@ class _Checker:
             else:
                 # The report lives in the ignored cache: its hash is recorded and never verified from here.
                 self.check_api_file_ref(report, f"{where}.stage_r.report", expected, verify=False)
+
+    def check_venue_year_completed(self, node: dict, where: str, own_cache: Optional[str], batch: dict) -> None:
+        """Work order 5A-DSE-B2-REGISTER (human order record 521 section 3; record 502 section 2): the EXECUTED and CONSUMED
+        record of a batch whose Stage R and Stage F each ran once and completed and whose finalizer published the private
+        outputs. execution.run_report is the tracked report of the last run (Stage F and the finalizer); stage_r.run_report is
+        the tracked Stage R report. Each stage's credits are listed per UTC date, accounted and header-stated apart (D12
+        BD-2), and the accounted credits of both stages together are at most max_credits_total. The published files are the
+        batch's own, in its own directory, recorded by sha256, bytes and lines (never read from here); the records, the
+        provenance sidecar and distinct_records agree. The source pin must be CONFIRMED and the human's confirmation must name
+        this batch, the pinned IDs, this Stage R report and this Stage F plan. Structural only; it grants and clears nothing."""
+        bad = "OPENALEX_VENUE_YEAR_BAD_EXECUTION"
+        identifier = batch.get("id")
+        stages: dict[str, dict] = {}
+        accounted = 0
+        credits_ok = True
+        for stage, keys in (("stage_r", OVY_COMPLETED_STAGE_R_KEYS), ("stage_f", OVY_COMPLETED_STAGE_F_KEYS)):
+            record = node.get(stage)
+            if not isinstance(record, dict):
+                self.add("WRONG_TYPE", f"{where}.{stage}", f"a completed batch needs a mapping with exactly {sorted(keys)}")
+                credits_ok = False
+                continue
+            stages[stage] = record
+            present = set(map(str, record))
+            for key in sorted(present - keys):
+                self.add("OPENALEX_VENUE_YEAR_UNKNOWN_KEY", f"{where}.{stage}.{key}", "not a field of the completed stage record")
+            for key in sorted(keys - present):
+                self.add("MISSING_FIELD", f"{where}.{stage}.{key}", "a required field of the completed stage record")
+            if "run_state" in record and record["run_state"] != "COMPLETED":
+                self.add(bad, f"{where}.{stage}.run_state", "must be COMPLETED: this record form is for a batch whose two stages completed")
+            if "credits" in record:
+                if ovy_credit_list_ok(record["credits"]):
+                    accounted += sum(item["accounted"] for item in record["credits"])
+                else:
+                    credits_ok = False
+                    self.add(bad, f"{where}.{stage}.credits",
+                             "must list, in ascending order of distinct real UTC dates, {utc_date, accounted, header_stated} with "
+                             "non-negative integer credits for each UTC day on which a request of this stage was made")
+            else:
+                credits_ok = False
+        if credits_ok and accounted > OVY_BOUNDS["max_credits_total"]:
+            self.add(bad, f"{where}.stage_f.credits",
+                     f"the accounted credits of both stages exceed max_credits_total ({OVY_BOUNDS['max_credits_total']})")
+        stage_r, stage_f = stages.get("stage_r", {}), stages.get("stage_f", {})
+        # Stage R: the attempt count, its own report in the cache (recorded) and its tracked run report (verified).
+        attempts = stage_r.get("get_attempts")
+        if "get_attempts" in stage_r and not (type(attempts) is int and 1 <= attempts <= OVY_BOUNDS["stage_r_max_get_attempts"]):
+            self.add(bad, f"{where}.stage_r.get_attempts", f"must be an integer from 1 to {OVY_BOUNDS['stage_r_max_get_attempts']}")
+        self.check_venue_year_cache_ref(stage_r, "report", f"{where}.stage_r", own_cache, OVY_STAGE_R_REPORT, {"path", "sha256"})
+        if "run_report" in stage_r:
+            report = stage_r["run_report"]
+            if not (isinstance(report, dict) and set(report) == {"path", "sha256"}):
+                self.add("WRONG_TYPE", f"{where}.stage_r.run_report", "needs exactly the tracked Stage R run report by path and sha256")
+            else:
+                self.check_api_file_ref(report, f"{where}.stage_r.run_report", "docs/agent-runs/")
+        # Stage F: the GET counts within the bounds, the confirmed plan's sha256 and the stage summary in the cache.
+        for key, low, high in (("list_get_attempts", 1, OVY_BOUNDS["stage_f_max_list_get_attempts"]),
+                               ("single_get_attempts", 0, OVY_BOUNDS["stage_f_max_single_get_attempts"])):
+            value = stage_f.get(key)
+            if key in stage_f and not (type(value) is int and low <= value <= high):
+                self.add(bad, f"{where}.stage_f.{key}", f"must be an integer from {low} to {high}")
+        if "plan_sha256" in stage_f and not (isinstance(stage_f["plan_sha256"], str) and SHA256_RE.match(stage_f["plan_sha256"])):
+            self.add("MALFORMED_INTEGRITY", f"{where}.stage_f.plan_sha256", "needs 64 lowercase hex characters")
+        self.check_venue_year_cache_ref(stage_f, "summary", f"{where}.stage_f", own_cache, OVY_STAGE_F_SUMMARY, {"path", "sha256"})
+        # The publication: PUBLISHED by the finalizer under the coded versions, its three files in the batch's own directory.
+        publication = stage_f.get("publication")
+        if "publication" in stage_f:
+            if not isinstance(publication, dict):
+                self.add("WRONG_TYPE", f"{where}.stage_f.publication", f"needs a mapping with exactly {sorted(OVY_PUBLICATION_KEYS)}")
+            else:
+                ppath = f"{where}.stage_f.publication"
+                present = set(map(str, publication))
+                for key in sorted(present - OVY_PUBLICATION_KEYS):
+                    self.add("OPENALEX_VENUE_YEAR_UNKNOWN_KEY", f"{ppath}.{key}", "not a field of the publication record")
+                for key in sorted(OVY_PUBLICATION_KEYS - present):
+                    self.add("MISSING_FIELD", f"{ppath}.{key}", "a required field of the publication record")
+                for key, wanted in (("state", "PUBLISHED"), ("policy_version", OVY_POLICY_VERSION),
+                                    ("normalizer_version", OVY_NORMALIZER_VERSION)):
+                    if key in publication and publication[key] != wanted:
+                        self.add(bad, f"{ppath}.{key}", f"must be {wanted}")
+                self.check_venue_year_cache_ref(publication, "batch_record", ppath, own_cache, OVY_BATCH_RECORD, {"path", "sha256"})
+                lines = []
+                for key, suffix in (("minimized", ".minimized.jsonl"), ("provenance", ".provenance.jsonl")):
+                    name = f"{identifier}{suffix}" if isinstance(identifier, str) else f"<batch id>{suffix}"
+                    if self.check_venue_year_cache_ref(publication, key, ppath, own_cache, name, OVY_PUBLISHED_FILE_KEYS):
+                        item = publication[key]
+                        for count in ("bytes", "lines"):
+                            if not (type(item.get(count)) is int and item[count] > 0):
+                                self.add("WRONG_TYPE", f"{ppath}.{key}.{count}", "must be a positive integer")
+                        lines.append(item.get("lines"))
+                distinct = publication.get("distinct_records")
+                if "distinct_records" in publication and not (type(distinct) is int and 1 <= distinct <= OVY_BOUNDS["max_records"]):
+                    self.add(bad, f"{ppath}.distinct_records", f"must be an integer from 1 to {OVY_BOUNDS['max_records']}")
+                elif len(lines) == 2 and any(value != distinct for value in lines):
+                    self.add(bad, ppath, "the minimized records, the provenance sidecar and distinct_records must agree: one line per record")
+                membership = publication.get("membership_sha256")
+                if "membership_sha256" in publication and not (isinstance(membership, str) and SHA256_RE.match(membership)):
+                    self.add("MALFORMED_INTEGRITY", f"{ppath}.membership_sha256", "needs 64 lowercase hex characters")
+        # The pin: Stage F runs only on the human's written confirmation, which binds this batch, its Stage R report and plan.
+        pin = _mapping(batch.get("source_pin"))
+        if pin.get("state") != "CONFIRMED":
+            self.add(bad, f"{where}.stage_f", "a completed Stage F needs the source pin CONFIRMED by the human in writing")
+            return
+        confirmation = _mapping(pin.get("confirmation"))
+        cpath = confirmation.get("path")
+        if not (isinstance(cpath, str) and repo_file_sha256(cpath) == confirmation.get("sha256")):
+            return  # check_venue_year_source_pin reports a missing or changed confirmation record
+        document = _mapping(_repo_yaml(cpath))
+        for field_name, wanted in (("batch_id", identifier), ("pinned_source_ids", pin.get("pinned_source_ids")),
+                                   ("stage_r_report_sha256", _mapping(stage_r.get("report")).get("sha256")),
+                                   ("stage_f_plan_sha256", stage_f.get("plan_sha256"))):
+            if _canonical_json(document.get(field_name)) != _canonical_json(wanted):
+                self.add(bad, f"{where}.stage_f", f"the human's pin confirmation's {field_name} does not equal this batch's recorded value")
+
+    def check_venue_year_cache_ref(self, node: dict, key: str, where: str, own_cache: Optional[str], name: str, keys: set) -> bool:
+        """A file of the batch's own directory, <cache_dir><name>, by exactly keys (path and sha256, and for a published file
+        bytes and lines). The cache is never read: the sha256 is checked for form only. True when the reference is well formed."""
+        if key not in node:
+            return False
+        reference = node[key]
+        expected = f"{own_cache}{name}" if own_cache else None
+        if not (isinstance(reference, dict) and set(map(str, reference)) == keys):
+            self.add("WRONG_TYPE", f"{where}.{key}", f"needs exactly {sorted(keys)}")
+            return False
+        if expected is None or reference.get("path") != expected:
+            self.add("BAD_PATH", f"{where}.{key}.path", f"must be {expected or '<batch directory>' + name}, this batch's own file")
+            return False
+        before = len(self.issues)
+        self.check_api_file_ref(reference, f"{where}.{key}", expected, verify=False)
+        return len(self.issues) == before
 
     def check_venue_year_input_registered(self, batch: dict, path: str) -> None:
         wanted = _mapping(batch.get("input"))
@@ -6479,7 +6659,8 @@ def compute_venue_year_readiness(doc: Any, issues: Iterable[Issue] = ()) -> list
 
     Stage R is NOT_EXECUTABLE while any blocker other than PIN_NOT_CONFIRMED exists, and once the pin is CONFIRMED (the
     confirmation names the completed Stage R report, so Stage R is consumed); Stage F while any blocker exists. A DRAFT
-    entry (NOT_ISSUED), an EXECUTED entry (CONSUMED: work order 5A-DSE-A2-R5, D12 BD-4), an unset retention date,
+    entry (NOT_ISSUED), an EXECUTED entry in either execution form (CONSUMED: work order 5A-DSE-A2-R5, D12 BD-4; the
+    completed form, work order 5A-DSE-B2-REGISTER), an unset retention date,
     documentation items that are neither all DOCUMENTED nor ruled by the human, and a structural failure all block both
     stages; an unconfirmed source pin blocks Stage F only. NO_VALIDATOR_BLOCKER is not authorization: the capture's own gates
     and the human decide. Source readiness and the exit code are unchanged."""
@@ -6498,8 +6679,11 @@ def compute_venue_year_readiness(doc: Any, issues: Iterable[Issue] = ()) -> list
             blockers.append(Blocker("STRUCTURAL", identifier, "The entry, or the order, policy or private artifact it binds, fails structural validation.",
                                     "Correct it under a reviewed order; the structural issues are listed above."))
         if state == "EXECUTED":
-            # Work order 5A-DSE-A2-R5 (BD-4): the batch ran and is consumed; neither stage runs again.
-            blockers.append(Blocker("CONSUMED", identifier, "batch_state is EXECUTED and the execution is CONSUMED: Stage R ran once and stopped, so the batch ended without Stage F.",
+            # Work order 5A-DSE-A2-R5 (BD-4): the batch ran and is consumed; neither stage runs again. Work order
+            # 5A-DSE-B2-REGISTER: the reason names the execution form.
+            how = ("Stage R and Stage F each ran once and completed, and the finalizer published the private outputs." if ovy_completed(batch)
+                   else "Stage R ran once and stopped, so the batch ended without Stage F.")
+            blockers.append(Blocker("CONSUMED", identifier, f"batch_state is EXECUTED and the execution is CONSUMED: {how}",
                                     "Nothing: a consumed batch is never run again. Any further OpenAlex request needs a new human order and a new batch with its own issuance record."))
         elif state != "ISSUED":
             blockers.append(Blocker("NOT_ISSUED", identifier, f"batch_state is {state}. Only the human issues the order; a DRAFT batch is never executable.",

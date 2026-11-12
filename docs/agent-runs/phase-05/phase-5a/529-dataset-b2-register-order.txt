@@ -1,0 +1,22 @@
+WORK ORDER 5A-DSE-B2-REGISTER: register b2's published private outputs and the batch close-out (human order 521 §3; records 502 §2, 528)
+
+Owner: dataset-engineer. Territory datasets/** only. No network, no OpenAlex request, no capture or finalizer run, no
+sbt. Always run python with -B; never put TestPki certificate/key file names in Bash text; do not write outside the
+repository; if a tool call is denied, stop and report. Never copy record content (titles, names, display names) into
+any tracked file — IDs, hashes, counts only.
+
+b2 `openalex-venue-year-2026-11-11-b2`: Stage R completed (record 520), pin CONFIRMED (522/524), Stage F completed
+once with no stop (record 528: 67 GETs, 5,382 records, credits 22 + 67 = 89 accounted = header-stated on UTC day
+2026-11-11), finalizer published privately: batch-record.json 5ed07eef…, minimized e510bfc4… (5,382 lines), provenance
+cfa0cdb7… (5,382 lines).
+1. Make the reviewed manifest close-out that records b2 as executed and consumed with BOTH stages completed and its
+   published outputs registered (paths, sha256, line/byte counts, normalizer and policy versions, retention until
+   2026-11-26), keeping per-UTC-day credits accounted vs header-stated separate (and b1's 0/10 on 2026-11-09 as is) —
+   distinct from b1's failed terminal form (human order 502 §2). If the validator has no form for a completed
+   two-stage execution, add the minimal reviewed form (validator, schema doc, tests) and say so.
+2. Make the registered outputs consumable by the local pipeline: state, for hadoop-engineer, exactly where J02 reads
+   these records from and under which snapshot/manifest identity (the existing J02 OpenAlex input convention, e.g. how
+   the api-pilot snapshot was presented), without copying private data into Git.
+3. Documentation (api-capture.md, README, manifest-schema.md incl. record 526 L1/L2) for the completed lifecycle.
+GATE: full `python3 -B -m unittest discover -s datasets/tests` OK and "inventory matches"; validator output; changed
+files with sha256. End with the standard report contract.

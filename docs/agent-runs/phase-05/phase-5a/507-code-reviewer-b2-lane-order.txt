@@ -1,0 +1,19 @@
+WORK ORDER 5A-CR-67: review of the b2 lane deltas before issuance (human order 502 §1, §3)
+
+Owner: code-reviewer. Read-only. Nothing under the held-out gold directory; nothing under datasets/cache beyond listing.
+Do not open or quote the TestPki certificate/key files; refer to them as "the four TestPki PEM files" (their names
+appear in the guard source — reading the guard source is fine).
+Review, against the record 373 BC-R4-2 design, human orders 358 D14a/D15 and 502, and the reviewed A2 state (records
+385/387, 416/420):
+1. Guard delta (record 505; diff `505-bc-r4-2-guard.diff`; `datasets/tests/_egress_guard/__init__.py` 42b852ed…,
+   `datasets/tests/test_egress_guard.py` 0501d495…): allows exactly TestPki's three argv shapes with the constrained
+   directory, operands, no cwd, no OPENSSL_*; the existing request shape unchanged; no other widening; the refusal
+   tests discriminate; no speculative hardening.
+2. Documentation delta (record 463; diff `463-dataset-bc-r5-docs.diff`; api-capture.md d1c33101… — an execution pin;
+   README abd32fbe…): accurate against the code and the b2 workflow.
+3. tests/datasets retarget (record 506): ordinary state regressions; the new b2 package module tests the real package;
+   nothing weakens the independent TLS suite; the 34 probe failures untouched.
+4. The b2 issuance record text (record 490, to be stored as the standalone resolved record with BC-R5-3 ruled per
+   record 502 §2): complete, consistent with the order file, the validator and the builder; pins correct; the UTC-date
+   re-derivation path sound.
+Return APPROVE or REQUEST_CHANGES with verified findings and owners.

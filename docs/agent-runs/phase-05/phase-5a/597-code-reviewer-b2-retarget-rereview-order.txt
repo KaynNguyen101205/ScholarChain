@@ -1,0 +1,20 @@
+WORK ORDER 5A-CR-B2-RETARGET-2: re-review of the revised b2-package tests (record 596) against review 595
+
+Owner: code-reviewer. Read-only.
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- datasets/cache/**;
+- any ZIP or return CSV.
+Read named files only. Do not name certificate/key files.
+
+File: tests/datasets/test_venue_year_b2_package_independent.py (b62fcd6b…). Records 595 (your findings 1–5) and 596
+(the owner's fixes, including the named deleted assertion for finding 2).
+
+For findings 1–4: CLOSED, PARTIAL or OPEN, with file:line evidence. Specifically check:
+- the private-read guard can't be bypassed by the code paths the tests exercise;
+- tearDown fails on any recorded attempt;
+- the synthetic b1 stand-ins keep the isolation checks meaningful;
+- each bite test's `assertRaisesRegex` label is the intended assertion.
+For finding 2: judge whether the named deletion and its reason are justified.
+Check the new material for defects. Return APPROVE or REQUEST_CHANGES with numbered, verified findings.

@@ -106,13 +106,22 @@ A batch of kind `openalex-venue-year` (policy `datasets/sampling-policy/openalex
 `openalex-venue-year-2026-11-08-b1` was issued by the human for Stage R only (record 206); its Stage R ran once and is
 consumed, and its files stay in its directory. The manifest records it EXECUTED and CONSUMED (work order 5A-DSE-A2-R5,
 human order record 358 D12 BD-4; `datasets/schemas/manifest-schema.md`), so the validator reports both of its stages
-NOT_EXECUTABLE; record 206 and the cached files are unchanged. Batch b2 is registered DRAFT and not issued (work order
-5A-DSE-A2-B2P under human order record 358 section B): order
-`datasets/acquisition-orders/openalex-venue-year-2026-11-10.yaml`, entry `openalex-venue-year-2026-11-10-b2`, with b1's
-reviewed scope, bounds, stops and credits unchanged. Its ids carry a proposed UTC issuance date; the issuance change
-re-derives them for the actual UTC date on which the human issues it (`datasets/scripts/build_openalex_venue_year_issuance.py`,
-D12 BD-3), and it must cite its own issuance and ruling records, never record 206 (D12 BD-1). No other batch is registered,
-and none is issued.
+NOT_EXECUTABLE; record 206 and the cached files are unchanged. Batch b2 (work order 5A-DSE-A2-B2P under human order record
+358 section B) has b1's reviewed scope, bounds, stops and credits unchanged. It was registered DRAFT with ids that carry a
+proposed UTC issuance date; the issuance change re-derives its order id, batch id, order path and cache directory for the
+actual UTC date on which the human issues it, and replaces the DRAFT order file with the issued one
+(`datasets/scripts/build_openalex_venue_year_issuance.py`, D12 BD-3). It must cite its own issuance and ruling records,
+never record 206 (D12 BD-1). b2's ids and order path are the ones its manifest entry records; this document names none of
+them. No batch other than b1 and b2 is registered.
+
+b2's observed lifecycle (work order 5A-DSE-B2-REGISTER). Its Stage R ran once and completed (record 520). The human then
+confirmed the pinned source IDs and the Stage F plan in writing (record 522; human order record 521 section 1), and the
+reviewed pin change recorded it (record 524), which consumed Stage R in tracked state. Stage F ran once under human order
+record 521 section 2 and completed with no stop, and the offline finalizer published the private outputs under section 3
+(record 528). The manifest records b2 EXECUTED and CONSUMED in the validator's completed execution form
+(`datasets/schemas/manifest-schema.md`). That form is distinct from b1's stopped form, as human order record 502 section 2
+requires. Its order file is unchanged and stays ISSUED. The validator reports both stages NOT_EXECUTABLE, and the capture
+refuses both on the state.
 
 Credits by UTC day (human order record 358, D12 BD-2). Billed credits count against the UTC day on which the request was
 made (its `retrieved_at` date), not the batch's order date. Two figures are kept apart and never merged:
@@ -137,6 +146,13 @@ records, before it runs; the capture enforces only the runtime checks. LIMIT: us
 that day (another process or user behind the same address) is not known to these records; the runtime headroom stop is the
 only guard against it.
 
+Batch b2 made all its requests on 2026-11-11 UTC. Its EXECUTED record lists the credits per stage, per UTC date:
+- Stage R: `{utc_date: "2026-11-11", accounted: 22, header_stated: 22}`, 4 GETs (record 520).
+- Stage F: `{utc_date: "2026-11-11", accounted: 67, header_stated: 67}`, 67 list GETs and no single GET (record 528).
+- In both stages every answer stated its credits, so the two figures agree. b2 used 89 of its 112-credit cap.
+The header-stated usage the tracked records list for 2026-11-11 is therefore 89. b1's 10 header-stated and 0 accounted
+on 2026-11-09 are unchanged and separate.
+
 Per-batch configuration (work order 5A-DSE-A2-R1, human order 276 section 2; record 241 finding 6). No script names a
 batch. A batch id is `<order id>-b<N>` with order id `openalex-venue-year-YYYY-MM-DD`, and everything else is derived from it
 and bound to that batch's own manifest entry and issued order. Since work order 5A-DSE-A2-R5 (D13) the date must be a real
@@ -158,6 +174,84 @@ BD-1, `OPENALEX_VENUE_YEAR_AUTHORITY_REUSE`):
 - finalizer: `--finalize` needs `--batch-id`; the default directory is that batch's; every started stage's attempt marker
   must record that batch id; `batch-record.json`, `captureBatchId` and the `<batch id>.provenance.jsonl` and
   `<batch id>.minimized.jsonl` names carry it.
+
+Batch b2's issued workflow and the returned choices BC-R5-1 to BC-R5-8 (work order 5A-DSE-BC-R5, human order record 453
+section 3; the choices are listed in record 373). The reviewed implementation is retained unchanged; this states how it
+behaves in the one workflow b2 is to be issued for. `<b2 id>` is `batch_identity(<actual UTC issuance date>, 2)`'s batch id.
+The workflow steps are:
+
+- W1, at issuance: `build_openalex_venue_year_issuance.py --fill --root <repository> --issuance-date <actual UTC date>
+  --record <b2's own issuing record> --executor orchestrator --retention-until 2026-11-26`.
+- W2: `validate_manifest.py`. b2 is ISSUED, Stage R is NO_VALIDATOR_BLOCKER and Stage F is blocked by PIN_NOT_CONFIRMED.
+- W3: the executor's checks before the run, including the same-day credit check.
+- W4: `capture_openalex_venue_year.py --stage-r --execute --batch-id <b2 id>`, run once by the orchestrator.
+- W5: none. The finalizer (`finalize_openalex_venue_year.py`) is NOT a step of this Stage-R-only workflow and does not
+  run under b2's issuance; running it for b2 needs a separate human order (human order record 502 section 3; record 490
+  item (7)). Without that order no `batch-record.json` is written in b2's directory.
+- W6: the files are kept in b2's own directory until 2026-11-26. Deleting them is a separate human-approved step, and
+  Stage F is not authorized.
+
+How each choice applies:
+
+- BC-R5-1 (the guard's GIT_* subset rule): not reached. The egress guard is a test-time guard, and none of the builder,
+  validator, capture or finalizer imports it. It applies only to the datasets test runs that gate the package.
+- BC-R5-2 (the BC-R4-2 options): not reached. They concern the TLS test helper and the guard, which are outside this
+  workflow and outside this pass.
+- BC-R5-3 (the EXECUTED form): reached after W4, by the reviewed manifest change that records the run. It is the one
+  choice that affects the workflow, and only at its close.
+  - If Stage R stops, b2 is recorded EXECUTED in b1's form. That record holds `consumed_state` CONSUMED, b2's own tracked
+    run report, `stage_r` {STOPPED, the stop outcome, 1 to 6 GET attempts, credits per UTC date, b2's
+    `stage-r-report.json` pin} and `stage_f` NOT_RUN. Readiness then reports CONSUMED, with PIN_NOT_CONFIRMED still listed
+    beside it, and both stages NOT_EXECUTABLE.
+  - If Stage R completes (`stopped_by` null, exit 0), the form does not apply, because `run_state` must be STOPPED. A Stage
+    R that stopped before any GET would not fit the form either. b2 then stays ISSUED. The capture refuses a second Stage R
+    because b2's directory holds files, but the validator still reports Stage R NO_VALIDATOR_BLOCKER, because it never
+    reads the cache. Stage F stays blocked by PIN_NOT_CONFIRMED and needs a separate human order.
+  - So, until the source pin is CONFIRMED or a tracked consumed form for a completed Stage R is defined, the files in b2's
+    Stage R directory are the only evidence that b2 is consumed. They must not be deleted, including at the retention
+    date, without a human decision on how the completed Stage R is recorded.
+- BC-R5-4 (the D12 BD-1 scope): reached at W1 and W2.
+  - W1 refuses an issuing record that b1 already cites (record 206), matched by path or by sha256. W2 refuses one too
+    (OPENALEX_VENUE_YEAR_AUTHORITY_REUSE at b2's entry and at its `.order`).
+  - The builder writes b2's one record as both `issuance.human_order` and the documentation `resolution`, in the order
+    and in the entry. One entry may do that.
+  - Records 94, 90 and 80 are the fixed preparation references every batch shares, and they are not compared. b2's own
+    preparation authority, record 358 section B, is cited in b2's issuing record. Retention dates are not compared, so
+    b2's 2026-11-26 is allowed although it equals b1's.
+  - The rule holds in every state, so a later batch can never cite b2's record.
+  - The record's sha256 is fixed at W1 and the validator re-verifies it, so the record must be final before W1.
+    Editing it afterwards fails structural validation, and the capture then refuses.
+- BC-R5-5 (the D12 BD-2 same-day condition): reached at W3. It is a precondition the orchestrator checks, not code.
+  - Before W4, the orchestrator confirms for the UTC day of the run that 112 plus the header-stated usage the tracked
+    execution records list for that day is at most 1,000. Before b2's Stage R, those records list only b1's 10 credits,
+    on 2026-11-09.
+  - Stage R is at most 6 GETs, each with a 60 s deadline. A run that starts close to 00:00 UTC is checked for both days.
+  - During W4, CREDIT_HEADROOM requires `X-RateLimit-Remaining` to be at least what Stage R still plans: 12 after R1, 2
+    after R2, 1 after R3 and 0 after R4. It does not reserve the 90-credit Stage F ceiling. CREDIT_CAP projects the
+    credits spent, plus what Stage R still plans, plus that 90-credit ceiling, and stops above 112.
+  - This is correct for a Stage-R-only order. A Stage F order runs its own checks.
+  - b2's credits go in b2's own record, per UTC date of its requests, with the accounted and header-stated figures kept
+    apart, and never in b1's record.
+- BC-R5-6 (the D13 edges): reached only with b2's canonical id, which has a real date and N = 2.
+  - The capture's dry-run edge was fixed by work order 5A-DSE-A2-R6.
+  - The unbounded digit count of N is not reached.
+  - `finalize(batch_id=None)` is not reached: the finalizer is not run in this workflow (W5). If a separate human order
+    later runs it for b2, its command line must pass the shape-checked `--batch-id`, and every started stage's marker
+    must record that id; `--batch-dir` is not used.
+- BC-R5-7 (`batch_identity` takes N from the caller): reached at W1 through the builder's fixed `BATCH_NUMBER = 2`. The
+  human supplies only the date. Dates before the drafted date are refused, and a collision with another batch is refused
+  by `API_BATCH_DUPLICATE_ID` and `OPENALEX_VENUE_YEAR_DUPLICATE_ORDER`.
+- BC-R5-8 (the generic EXECUTED refusal text): reached only by another W4 after b2 is recorded EXECUTED. The refusal reads
+  `batch_state is EXECUTED: only an order the human ISSUED is executable`, exits 4, and comes after the manifest and
+  the validator but before the order, policy or export is read and before any transport. Before that record exists, a second W4 is refused with `stage R already ran (its directory holds ...)`, exit
+  4, before any request. The transport object is built first in that case, but it opens no connection.
+
+Outcome of this workflow (work order 5A-DSE-B2-REGISTER). W4 completed, so BC-R5-3's stopped form did not apply. Stage R
+was consumed in tracked state when the pin was recorded CONFIRMED. Stage F and the finalizer ran under the separate human
+order record 521, as W5 and BC-R5-6 require: the finalizer was given the shape-checked `--batch-id` and no `--batch-dir`. The
+completed execution form now records b2 EXECUTED and CONSUMED, so BC-R5-8's refusal applies to both stages. The tracked
+record, not only the cached files, is now the evidence that b2 is consumed. Deleting b2's directory still needs a separate
+human-approved step at or after the retention date.
 
 Follow-up (work order 5A-DSE-A2-R2; records 300 and 312). The transport applies its four URL shapes with `re.fullmatch`
 (the patterns are unchanged): with `match`, the closing `$` also matched before a final newline, so a URL ending in one
@@ -276,3 +370,39 @@ order, with exactly the policy `provenance_fields` (`workId`, `captureBatchId`, 
 1-based position), `stratumKey` (`conf/dac|<year>`), `updated_date`, `creditsUsedHeader`, `scriptSha256`, `transportSha256`,
 `normalizerVersion`, and `bylineRefetch`, null or the request fields of the refetch that replaced the byline). No release
 or snapshot attribution. Git may later hold only OpenAlex IDs, hashes, counts, stratum keys and membership digests.
+
+### Registered outputs and local pipeline input (work order 5A-DSE-B2-REGISTER)
+
+A published batch is registered by its EXECUTED entry in the completed form, `execution.stage_f.publication`. It names, by
+path, sha256, bytes and lines, the minimized records and the provenance sidecar, plus the batch record, the policy version
+and the normalizer version. The files stay where the finalizer wrote them, in the batch directory in the git-ignored cache.
+They are never copied into Git, into `datasets/samples/`, or into tracked run evidence. The manifest records their hashes,
+and the validator never reads them.
+
+How the local pipeline reads a published batch. The records stay private, so no tracked sample changes. This follows the
+convention the api-pilot OpenAlex records set for J02 (`SourcePipeline`, `LocalSourceRunner`). Those J02 runs read
+`datasets/samples/api-pilot/openalex/openalex-works.minimized.jsonl` with source `OPENALEX`, evidence class
+`REAL_API_SAMPLE` and snapshot label `api-pilot-2026-11-02`, which is the capture's order-level label without `-b1`.
+
+- Input file: the entry's `publication.minimized.path`, `<cache_dir><batch id>.minimized.jsonl`, read in place. Before a
+  run, its sha256, byte count and line count must equal `publication.minimized`. It is one JSON object per LF-terminated
+  line, holding only fields among the 15 `request.select` fields, one line per work, in ascending numeric work-ID order,
+  with no duplicate ID.
+- Source `OPENALEX`. Evidence class `REAL_API_SAMPLE`: these are minimized live-API records, as the api-pilot records are,
+  and not `REAL_RESERIALIZED`, which is the DBLP export's class. JOBS.md pins the SOURCE_NORMALIZE classes that downstream
+  jobs accept to `REAL_API_SAMPLE` and `SYNTHETIC`, so this is the only real class they accept.
+- Snapshot label: the entry's `order_id`, `openalex-venue-year-YYYY-MM-DD`, never the `-bN` batch id. This is the
+  api-pilot form; the Crossref form refuses a batch id. The label is a capture-batch label, not an OpenAlex release or
+  snapshot attribution. Because each order has exactly one batch, the label names exactly one batch.
+- Manifest identity to cite in the run's tree statement: the `api_capture_batches` entry `id`, plus
+  `publication.minimized.sha256` and `publication.provenance.sha256`.
+- Per-record provenance: the sidecar `publication.provenance.path`. Its line `n` is the provenance of the record on line
+  `n`, and its `workId` equals the bare `W…` of that record's `id`. Its `captureBatchId` and `normalizerVersion` equal the
+  entry's `id` and `publication.normalizer_version`.
+- Run roots and outputs are hadoop-engineer's. J02 and later outputs derived from these records hold record content such as
+  titles, author names and affiliations, so they stay private under the same terms. They belong only in ignored run roots,
+  such as `modules/hadoop/target/`, and never in `docs/agent-runs/` or any tracked file. Git may hold only IDs, hashes,
+  counts and digests from them. They are kept no longer than the entry's `retention.until`, and deleting them is a separate
+  human-approved step, as for the batch directory.
+- J02's bounds apply as documented in `modules/hadoop/JOBS.md`. The dataset side records only the byte and line counts
+  above. Whether a run fits its bounds is J02's own check.

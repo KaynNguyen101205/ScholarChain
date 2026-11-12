@@ -553,14 +553,20 @@ The DOI rule (only the 29 anchor DOIs appear verbatim; every other DOI is under 
 
 Work order 94 under human order `docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt` (preparation
 phase only). Each entry is checked by `check_venue_year_batch` with the kind's coded values (`OVY_*`); no other kind's
-rules apply to it. Every rule is structural and grants nothing. The tracked manifest holds two entries:
-`openalex-venue-year-2026-11-08-b1`, ISSUED for Stage R only and now EXECUTED and CONSUMED: its Stage R ran once and stopped,
-so the batch ended without Stage F (work order 5A-DSE-A2-R5 under human order record 358, D12 BD-4); and
-`openalex-venue-year-2026-11-10-b2`, DRAFT (work order 5A-DSE-A2-B2P under record 358 section B), with b1's scope and bounds,
-for a proposed UTC issuance date that `datasets/scripts/build_openalex_venue_year_issuance.py` re-derives for the actual one
-in the issuance change (D12 BD-3); its issuance and ruling records are b2's own, never b1's (D12 BD-1). Work order
-5A-DSE-A2-R1 (human order 276 section 2) made the rules per batch: no batch id is coded, and each entry is bound to its own
-order file and directory.
+rules apply to it. Every rule is structural and grants nothing. The tracked manifest holds two entries, batch 1 (b1) and
+batch 2 (b2); each entry's id, state and records are in the manifest itself, and the validator reports each state, so this
+section does not repeat them. b1 was ISSUED for Stage R only and is EXECUTED and CONSUMED: its Stage R ran once and stopped,
+so the batch ended without Stage F (work order 5A-DSE-A2-R5 under human order record 358, D12 BD-4). b2 (work order
+5A-DSE-A2-B2P under record 358 section B) has b1's scope and bounds. It was registered DRAFT for a proposed UTC issuance date,
+and `datasets/scripts/build_openalex_venue_year_issuance.py` re-derives its ids for the actual UTC issuance date in the
+issuance change (D12 BD-3), so its id carries that date. Its issuance and ruling records are b2's own, never b1's (D12
+BD-1). After a completed Stage R, a reviewed change records the human's pin confirmation as `source_pin` CONFIRMED (the
+pinned IDs and the confirmation by path and sha256) in the entry, with the order's `source_pin.state` CONFIRMED too, which
+consumes Stage R; the batch stays ISSUED (work order 5A-DSE-B2-PIN). After Stage F completed and the finalizer published, a
+reviewed close-out records the batch EXECUTED and CONSUMED in the completed execution form below, with its published
+outputs registered; the order is not changed by it (work order 5A-DSE-B2-REGISTER under human order record 521 section 3,
+which record 502 section 2 requires to stay distinct from a failed, terminal batch). Work order 5A-DSE-A2-R1 (human order
+276 section 2) made the rules per batch: no batch id is coded, and each entry is bound to its own order file and directory.
 
 - Exact key set; `mode: LIVE_API`, `source: openalex` and the five false distinctness flags as for other kinds.
 - `id` is `<order id>-b<N>` and `order_id` is `openalex-venue-year-YYYY-MM-DD` (whole-string match). The date must be a
@@ -589,16 +595,20 @@ order file and directory.
   must its coded seed (`selection.seed` 20261108, which the `stage_f_sample` template takes as `{seed}` and never hard-codes)
   and credit plan (Stage R 10, 10, 1, 1; Stage F `stage_f_credits` list 1, sample 1, single 0; `usd_per_credit` 0.0001), so
   22 + 90 + 0 = 112.
-- `source_pin`: `PIN_NOT_CONFIRMED` with `candidates` (OpenAlex source IDs), or `CONFIRMED` with `pinned_source_ids` and the
-  human's `confirmation` record under `docs/agent-runs/` by path and sha256.
+- `source_pin`: `state` and `candidates` (OpenAlex source IDs) in both states; `PIN_NOT_CONFIRMED` holds exactly those two,
+  and `CONFIRMED` also holds `pinned_source_ids` (distinct source IDs) and the human's `confirmation` record under
+  `docs/agent-runs/` by path and sha256 (verified).
 - `open_documentation_items`: the read record under `datasets/schemas/` by path and sha256, `items` OA-D1 to OA-D7,
   `item_states` (OPEN, DOCUMENTED, PARTIALLY_DOCUMENTED, NOT_READ_OFF_DOCUMENTATION_HOST, HUMAN_RULING), and `items_state`
   (OPEN; DOCUMENTED only when every item is; HUMAN_RULING only with the human's ruling record as `resolution`).
 - `retention`: `until` (`NOT_SET_BY_HUMAN` or a date) and the fixed `deletion` text.
 - `batch_state` is DRAFT, ISSUED or EXECUTED. ISSUED needs `issuance.human_order`, ruled items and a retention date, and
-  EXECUTED keeps all three. Fixed `statements` and per-state `note`.
-- EXECUTED (D12 BD-4) needs `execution`, and only an EXECUTED entry has it. This form records a Stage R that made at least
-  one request and stopped, so the batch ended without Stage F; a completed Stage R and a Stage F record are not defined yet.
+  EXECUTED keeps all three. Fixed `statements` and a fixed `note` per state and, for EXECUTED, per execution form.
+- EXECUTED (D12 BD-4) needs `execution`, and only an EXECUTED entry has it. It has two forms, told apart by
+  `execution.stage_f`: the string NOT_RUN (the stopped form) or a Stage F mapping (the completed form). Both are CONSUMED and
+  share the exact keys `consumed_state`, `run_report`, `stage_r` and `stage_f`. A Stage F that ran and stopped has no form
+  yet.
+- The stopped form records a Stage R that made at least one request and stopped, so the batch ended without Stage F.
   Exact keys: `consumed_state` CONSUMED; `run_report`, the tracked report of the run under `docs/agent-runs/` by path and
   sha256 (verified); `stage_f` NOT_RUN; and `stage_r` with exactly `run_state` STOPPED, `ended_by` (a Stage R stop outcome
   of the capture), `get_attempts` (1 to 6), `report` (the batch's own `<cache_dir>stage-r/stage-r-report.json` by path and
@@ -607,7 +617,33 @@ order file and directory.
   (the capture's credits, counted only after a completed body read; their sum is at most 112) and `header_stated` (the
   `X-RateLimit-Credits-Used` integers the response headers stated, whether or not the body was then read). b1 records
   `{utc_date: "2026-11-09", accounted: 0, header_stated: 10}`: its one request was billed 10 credits by the header, and
-  the capture accounted 0 because the body read failed (PROTOCOL_ERROR).
+  the capture accounted 0 because the body read failed (PROTOCOL_ERROR). Its note is
+  `EXECUTED and CONSUMED: Stage R ran once and stopped, …`.
+- The completed form (work order 5A-DSE-B2-REGISTER, `check_venue_year_completed`) records a batch whose Stage R and Stage
+  F each ran once and completed and whose finalizer published the private outputs. It needs `source_pin` CONFIRMED. Exact
+  keys:
+  - `consumed_state` CONSUMED; `run_report`, the tracked report of the last run (Stage F and the finalizer), verified.
+  - `stage_r`: `run_state` COMPLETED, `get_attempts` (1 to 6), `credits`, `report` (the batch's own
+    `<cache_dir>stage-r/stage-r-report.json`, recorded) and `run_report` (the tracked Stage R report, verified). No
+    `ended_by`.
+  - `stage_f`: `run_state` COMPLETED, `list_get_attempts` (1 to 90), `single_get_attempts` (0 to 10), `credits`,
+    `plan_sha256` (the confirmed Stage F plan), `summary` (`<cache_dir>stage-f/stage-f-summary.json`, recorded) and
+    `publication`.
+  - `publication`: `state` PUBLISHED, `policy_version` `openalex-venue-year-v1`, `normalizer_version`
+    `openalex-venue-year-minimize-v1`, `batch_record` (`<cache_dir>batch-record.json`), `minimized`
+    (`<cache_dir><id>.minimized.jsonl`) and `provenance` (`<cache_dir><id>.provenance.jsonl`), each of the last two with
+    exactly `path`, `sha256`, `bytes` and `lines` (positive integers), `distinct_records` (1 to 9,000, equal to both line
+    counts: one record and one provenance line per work), and `membership_sha256` (the finalizer's digest of the sorted work
+    IDs). The cache is never read, so these hashes and counts are recorded, not verified.
+  - `credits` in each stage has the stopped form's shape (per UTC date, `accounted` and `header_stated` apart), and the
+    accounted credits of both stages together are at most 112.
+  - The human's confirmation record (read from `source_pin.confirmation`) must name the entry's `id` as `batch_id`, its
+    `pinned_source_ids`, `stage_r.report.sha256` as `stage_r_report_sha256` and `stage_f.plan_sha256` as
+    `stage_f_plan_sha256`.
+  - Its note is `EXECUTED and CONSUMED: Stage R and Stage F each ran once and completed, …`.
+  - b2 records Stage R `{utc_date: "2026-11-11", accounted: 22, header_stated: 22}` and Stage F
+    `{utc_date: "2026-11-11", accounted: 67, header_stated: 67}` (89 of 112). b1's stopped record is unchanged.
+  - The retention date and deletion rule of the entry cover the published files as well as the stage directories.
 - The order file's executable fields equal the coded values and its state fields equal the entry's (order status, pin state
   and candidates, item states, retention date, issuance). The order of an EXECUTED entry stays `order_status: ISSUED`: its
   consumed state is recorded in the entry, not in the order. Its `executor` is `human` or `orchestrator` once ISSUED; a DRAFT
@@ -615,7 +651,8 @@ order file and directory.
 - Git surface: no name-keyed field, no ORCID-shaped string, and a 64-hex value only in a `sha256` field.
 
 Executability (`OPENALEX VENUE-YEAR BATCH EXECUTABILITY`, printed only when such an entry exists; it changes neither source
-readiness nor the exit code): blockers STRUCTURAL, NOT_ISSUED, CONSUMED (an EXECUTED entry), RETENTION_NOT_SET,
+readiness nor the exit code): blockers STRUCTURAL, NOT_ISSUED, CONSUMED (an EXECUTED entry in either form; its reason
+names the form), RETENTION_NOT_SET,
 OPEN_DOCUMENTATION_ITEMS and PIN_NOT_CONFIRMED. Stage R is NOT_EXECUTABLE while any blocker except PIN_NOT_CONFIRMED exists,
 and once the pin is CONFIRMED (the confirmation names the completed Stage R report, so Stage R is consumed); Stage F while
 any exists.
@@ -623,7 +660,8 @@ NO_VALIDATOR_BLOCKER is never authorization. The capture refuses before any netw
 stage has no blocker. One record per entry; a structural issue coded `OPENALEX_VENUE_YEAR_*` blocks every venue-year entry
 (fail-closed; D12 BD-5 keeps this rule). The validator does not read the cache, so an ISSUED batch whose Stage R already ran
 can still show NO_VALIDATOR_BLOCKER until a reviewed change records it EXECUTED: the capture refuses it because the stage's
-directory holds files. b1 is recorded EXECUTED, so the validator reports it CONSUMED and both stages NOT_EXECUTABLE.
+directory holds files. Both batches are recorded EXECUTED (b1 in the stopped form, b2 in the completed form), so the
+validator reports each CONSUMED with both stages NOT_EXECUTABLE.
 
 ## Private derived artifacts (U4 option A2, top-level `private_derived_artifacts`)
 

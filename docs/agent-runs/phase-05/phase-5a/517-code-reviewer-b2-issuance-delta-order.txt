@@ -1,0 +1,14 @@
+WORK ORDER 5A-CR-69: review of the b2 issuance delta before Stage R (human order 502 §3: "obtain the issuance-delta review")
+
+Owner: code-reviewer. Read-only. Nothing under the held-out gold directory; do not open datasets/cache or the TestPki
+certificate/key files.
+Review `516-b2-issuance.diff` (manifest b2 section, LICENSES b2 section, DRAFT order → issued order
+`datasets/acquisition-orders/openalex-venue-year-2026-11-11.yaml`) against the issuing record 513 (sha256 0ff15e1d…),
+human order 502 §2-§3 and the reviewed templates (records 420, 513, 515). Check: the change is exactly the reviewed
+issuance (identity for 2026-11-11; order_status/batch_state ISSUED with the issuance block naming record 513 by path
+and sha256; executor orchestrator; retention 2026-11-26; documentation items ruled by record 513; order re-pinned to
+O = 0036c648…; header/comment/note texts) and nothing else; b1's section byte-identical; the validator state (b2
+stage_r NO_VALIDATOR_BLOCKER, stage_f PIN_NOT_CONFIRMED; b1 CONSUMED) is the intended one; Stage R limits in the issued
+order equal record 513 item (4) (6 GETs, 4 MiB per body, 8 MiB cumulative, 22 credits); the two failing b2 tests are
+exactly DRAFT-state assertions the issuance retires and hide no defect that would affect Stage R. Return APPROVE or
+REQUEST_CHANGES with verified findings and owners.

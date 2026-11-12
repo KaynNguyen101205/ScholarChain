@@ -1,0 +1,25 @@
+WORK ORDER 5A-DSE-B2-ISSUE: apply the b2 issuance change (human order 502 §3; resolved record 513)
+
+Owner: dataset-engineer. Territory datasets/** only. No network, no OpenAlex request, no Stage R, no sbt, no finalizer.
+Never put the TestPki certificate/key file names in Bash command text; do not write outside the repository; if a
+tool call is denied, stop and report without rerouting.
+
+1. Confirm the UTC date is 2026-11-11 (`date -u +%F`). If it is not, STOP and report — do not fill.
+2. Pre-issuance checks (record 513 item (1)(a)): DRAFT order bbc5173d…, manifest 3f4836ab…, LICENSES c42da205…, builder
+   6d1e1f7c…, and the issuing record
+   `docs/agent-runs/phase-05/phase-5a/513-human-order-u4-a2-exec-r-b2-issued.txt` with sha256
+   0ff15e1deb12d53d55929acc6925b60b8699d6955185319d86fb595ed057e242. Rebuild the templates with
+   `--templates <a fresh directory under docs/agent-runs/phase-05/phase-5a/a2-issuance-b2/>` is the orchestrator's job
+   — you only confirm the builder's own DRAFT check accepts the inputs (plan mode or the fill's own checks).
+3. Apply exactly: `python3 -I -B datasets/scripts/build_openalex_venue_year_issuance.py --fill --root
+   /home/namkhanh/ScholarChain --issuance-date 2026-11-11 --record
+   docs/agent-runs/phase-05/phase-5a/513-human-order-u4-a2-exec-r-b2-issued.txt --executor orchestrator
+   --retention-until 2026-11-26`. Nothing else changes.
+4. Report: O (issued order sha256, at the 2026-11-11 path), M (issued manifest sha256), LICENSES.md sha256; that the
+   2026-11-10 DRAFT order file is gone; `git status`/`git diff --stat -- datasets`; validator output (exit 3,
+   structural PASS, b1 NOT_EXECUTABLE EXECUTED/CONSUMED, b2 ISSUED stage_r NO_VALIDATOR_BLOCKER, stage_f
+   NOT_EXECUTABLE PIN_NOT_CONFIRMED); the venue-year test modules (`test_openalex_venue_year`,
+   `test_openalex_venue_year_b2`, `test_cli_and_offline`) with every failure named — DRAFT-state assertions the
+   issuance retires are expected and must be listed exactly; any other failure is a finding.
+Do not change tests or code in this order (a retarget of DRAFT-state tests, if needed, is a separate order after
+Stage R). End with the standard report contract.

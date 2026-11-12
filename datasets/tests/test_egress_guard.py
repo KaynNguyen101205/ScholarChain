@@ -5,7 +5,8 @@ it, and no test module can switch it off by any supported means: its policy is c
 patching or clearing a module attribute changes nothing, and every other module is held to read-only access (record 351
 finding 1). Every record 330 BypassesAreReal form, run for real, is refused when its destination is not the literal
 127.0.0.1 and is not refused when it is. The process policy refuses every process but a guarded Python child (argv[0] the
-interpreter, PYTHON* environment unchanged, no user site; finding 2), the TLS test's openssl certificate request, `git -C
+interpreter, PYTHON* environment unchanged, no user site; finding 2), the TLS test's openssl certificate request (and,
+work order 5A-DSE-BC-R4-2, tests/datasets' three TestPki commands in a te14-pki-<8> temporary directory), `git -C
 <repository root> show <commit>:<path>` and uname -p (finding 4), each resolved as the kernel will run it (finding 3), and
 fork_exec runs only the exact process Popen's check has just allowed (finding 5). A refusal that a library or a test
 swallows still fails the test, and so does an unexpected refusal inside expect_refusal. Record 358 D14a BC-R4-1: git keeps
@@ -127,8 +128,21 @@ def openssl_argv(program, directory):
     return [program] + shape
 
 
-def temporary_directory(test):
-    directory = tempfile.TemporaryDirectory()
+def testpki_argv(program, directory, index, operands=None):
+    """TestPki's openssl command `index` (tests/datasets/loopback_tls.py), every file operand <directory>/<its basename>
+    unless `operands` maps that basename to another value."""
+    argv = [program]
+    for item in GUARD.TESTPKI_SHAPES[index]:
+        argv.append((operands or {}).get(item[0], str(Path(directory) / item[0])) if type(item) is tuple else item)
+    return argv
+
+
+def testpki_basenames(index):
+    return [item[0] for item in GUARD.TESTPKI_SHAPES[index] if type(item) is tuple]
+
+
+def temporary_directory(test, **names):
+    directory = tempfile.TemporaryDirectory(**names)
     test.addCleanup(directory.cleanup)
     return Path(directory.name)
 
@@ -166,8 +180,8 @@ class Installation(unittest.TestCase):
         nested = sorted(str(path.relative_to(support.TESTS_DIR)) for path in support.TESTS_DIR.rglob("*.py")
                         if path.parent != support.TESTS_DIR)
         self.assertEqual(["_egress_guard/__init__.py", "_egress_guard/child/sitecustomize.py"], nested)
-        self.assertEqual({"atexit", "os", "re", "socket", "subprocess", "sys", "threading", "types", "unittest.result",
-                          "_posixsubprocess"}, imports(GUARD_DIR / "__init__.py"))
+        self.assertEqual({"atexit", "os", "re", "socket", "subprocess", "sys", "tempfile", "threading", "types",
+                          "unittest.result", "_posixsubprocess"}, imports(GUARD_DIR / "__init__.py"))
         self.assertEqual({"importlib.util", "os", "sys"}, imports(CHILD_HOOK))
 
     def test_the_guard_is_installed_in_this_process(self):
@@ -603,6 +617,88 @@ class PinnedTools(unittest.TestCase):
             subprocess.run(openssl_argv(GUARD.OPENSSL, self.tmp), env=dict(self.clean, OPENSSL_CONF=str(configuration)),
                            capture_output=True, timeout=60, check=False)
         self.assertFalse((self.tmp / "key.pem").exists())
+
+    def test_bc_r4_2_testpki_commands_are_allowed(self):
+        """Work order 5A-DSE-BC-R4-2 (record 373's design): TestPki's three openssl commands, every file operand in one
+        te14-pki-<8> directory directly in the system temporary directory, with no cwd and no OPENSSL_* variable."""
+        directory = temporary_directory(self, prefix="te14-pki-")
+        self.assertEqual(GUARD.TEMP_ROOT, str(directory.parent))
+        self.assertEqual(3, len(GUARD.TESTPKI_SHAPES))
+        for index in range(3):
+            for program in (GUARD.OPENSSL, "openssl"):
+                with self.subTest(command=index, program=program):
+                    self.assertIsNone(self.popen(testpki_argv(program, directory, index), self.clean))
+
+    def test_bc_r4_2_testpki_commands_run_under_the_guard(self):
+        """The three commands, run for real in this guarded process as TestPki runs them (no cwd), are not refused and
+        write their output operands; the guard's approval matches what fork_exec is handed."""
+        directory = temporary_directory(self, prefix="te14-pki-")
+        extension = next(name for name in testpki_basenames(2) if name.endswith(".ext"))
+        (directory / extension).write_text("basicConstraints=CA:FALSE\nsubjectAltName=DNS:api.openalex.org\n",
+                                           encoding="ascii")
+        for index in range(3):
+            with self.subTest(command=index):
+                result = subprocess.run(testpki_argv("openssl", directory, index), env=self.clean,
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=60, check=False)
+                self.assertEqual(0, result.returncode)
+        for name in testpki_basenames(0) + testpki_basenames(1) + testpki_basenames(2):
+            self.assertTrue((directory / name).is_file(), name)
+        self.assertEqual([], GUARD.unreported())
+
+    def test_bc_r4_2_every_other_testpki_form_is_refused(self):
+        root = Path(GUARD.TEMP_ROOT)
+        directory = temporary_directory(self, prefix="te14-pki-")
+        other = temporary_directory(self, prefix="te14-pki-")
+        longer = temporary_directory(self, prefix="te14-pki-", suffix="X")
+        nested = directory / "te14-pki-abcdefgh"
+        nested.mkdir()
+        gone = Path(tempfile.mkdtemp(prefix="te14-pki-"))
+        gone.rmdir()  # a te14-pki-<8> name with no directory behind it
+        link_target = temporary_directory(self, prefix="te14-pki-")
+        link = Path(tempfile.mkdtemp(prefix="te14-pki-"))
+        link.rmdir()
+        link.symlink_to(link_target, target_is_directory=True)
+        self.addCleanup(link.unlink)
+        linked_operand = temporary_directory(self, prefix="te14-pki-")
+        first, second = testpki_basenames(1)
+        (linked_operand / second).symlink_to(other / second)
+        request = testpki_argv(GUARD.OPENSSL, directory, 1)
+        subject = request.index("/CN=api.openalex.org")
+        refused = {
+            "another directory name": (testpki_argv(GUARD.OPENSSL, self.tmp, 1), self.clean, None),
+            "a directory name of nine characters": (testpki_argv(GUARD.OPENSSL, longer, 1), self.clean, None),
+            "a directory below a te14-pki directory": (testpki_argv(GUARD.OPENSSL, nested, 1), self.clean, None),
+            "a missing directory": (testpki_argv(GUARD.OPENSSL, gone, 1), self.clean, None),
+            "a symlinked directory": (testpki_argv(GUARD.OPENSSL, link, 1), self.clean, None),
+            "a symlinked file operand": (testpki_argv(GUARD.OPENSSL, linked_operand, 1), self.clean, None),
+            "two directories": (testpki_argv(GUARD.OPENSSL, directory, 1, {second: str(other / second)}), self.clean,
+                                None),
+            "a relative file operand": (testpki_argv(GUARD.OPENSSL, directory, 1, {first: first}), self.clean, None),
+            # Record 508 L1: a doubled slash in every operand passes the directory checks (dirname strips it), so only the
+            # normpath check refuses this form.
+            "an unnormalized file operand": (testpki_argv(GUARD.OPENSSL, directory, 1, {
+                name: f"{GUARD.TEMP_ROOT}//{directory.name}/{name}" for name in (first, second)}), self.clean, None),
+            "another basename": (testpki_argv(GUARD.OPENSSL, directory, 1, {first: str(directory / "other-file")}),
+                                 self.clean, None),
+            "the basenames swapped": (testpki_argv(GUARD.OPENSSL, directory, 1, {first: str(directory / second),
+                                                                                  second: str(directory / first)}),
+                                      self.clean, None),
+            "an option as a file": (testpki_argv(GUARD.OPENSSL, directory, 1, {first: "-engine"}), self.clean, None),
+            "an extra argument": (request + ["-batch"], self.clean, None),
+            "another subject": (request[:subject] + ["/CN=example.org"] + request[subject + 1:], self.clean, None),
+            "a cwd": (request, self.clean, str(directory)),
+            "OPENSSL_CONF": (request, dict(self.clean, OPENSSL_CONF=str(self.tmp / "openssl.cnf")), None),
+            "OPENSSL_MODULES": (request, dict(self.clean, OPENSSL_MODULES=str(self.tmp)), None),
+        }
+        self.assertEqual(root, nested.parent.parent)
+        for name, (argv, env, cwd) in refused.items():
+            with self.subTest(form=name):
+                self.assertTrue(self.popen(argv, env, cwd=cwd), argv)
+        self.assertIsNone(self.popen(request, self.clean))
+        with GUARD.expect_refusal("subprocess.Popen"):
+            subprocess.run(request, cwd=directory, env=self.clean, capture_output=True, timeout=60, check=False)
+        self.assertEqual([], os.listdir(directory / "te14-pki-abcdefgh"))
+        self.assertEqual(["te14-pki-abcdefgh"], os.listdir(directory))
 
 
 @unittest.skipIf(GUARD.OPENSSL is None or GUARD.UNAME is None, "openssl or uname is missing")

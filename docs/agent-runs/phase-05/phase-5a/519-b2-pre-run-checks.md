@@ -1,0 +1,11 @@
+# Record 519: b2 Stage R pre-run checks (record 513 items (1)(c), (4), (5); human order 502 §3) — PASSED
+
+Orchestrator (executor), 2026-11-11T04:13:26Z.
+
+- Issuance reviewed: record 518 APPROVE (issuance delta, record 516); O = 0036c648…, M = d47f5049… independently reproduced from the reviewed templates (record 516).
+- Record 518 L2 evidence on the issued tree: `datasets/tests` — `Ran 1728 tests in 792.187s`, `FAILED (failures=2)`, `inventory matches`; the two failures are exactly `test_openalex_venue_year_b2.B2AuthorityTests.test_the_builder_refuses_to_fill_b2_with_another_batchs_authority` and `test_openalex_venue_year_b2.BuilderTests.test_cli_plan_usage_and_templates` (DRAFT-state assertions retired by the issuance). `tests/datasets` — `Ran 114 tests in 111.570s`, `FAILED (failures=34, skipped=6)`; all 34 failures in `test_network_inspection_probes` (record 330 static probes); the 6 skips are the DRAFT-only b2 package tests (record 506).
+- Execution pins (record 513 (1)(c)) — 15 files checked, 0 mismatches: issued order O, manifest M, LICENSES a70c82f9…, transport 3bb69d0b…, capture 45574846…, sampling policy 1c010d5c…, finalizer 8041ff20…, validator 11d7a1a2…, builder 6d1e1f7c…, test_openalex_venue_year 232ac6b8…, openalex_venue_year_states 709e0eb2…, test_openalex_venue_year_b2 e4d34b05…, api-capture.md ca3d3a8a…, documentation-read 6597432b…, record 513 0ff15e1d…. Python 3.12.3.
+- Validator: b2 ISSUED, stage_r NO_VALIDATOR_BLOCKER; b1 EXECUTED/CONSUMED. Capture `gate()` for Stage R on b2 passed offline (stage_r credits before = 0).
+- Cache: `datasets/cache/openalex/` holds only the b1 directory; no b2 stage directory exists (Stage R not yet run).
+- Same-day credit check (D12 BD-2): tracked usage — `{utc_date: "2026-11-09", accounted: 0, header_stated: 10}` (b1) only; known usage on 2026-11-11 = 0; Stage R 22 + Stage F ceiling 90 = 112; 112 + 0 ≤ 1,000. Start time 04:13 UTC, not near 00:00 UTC.
+- Next: Stage R, once: `python3 -I -B datasets/scripts/capture_openalex_venue_year.py --stage-r --execute --batch-id openalex-venue-year-2026-11-11-b2` from the repository root (output captured outside Git; only IDs, hashes, counts, stratum keys and digests enter the item (7) report).

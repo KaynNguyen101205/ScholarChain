@@ -1,4 +1,5 @@
-"""Runtime egress guard for the datasets tests (work orders 5A-DSE-A2-R3 to R6; records 327, 330, 351, 358 and 378).
+"""Runtime egress guard for the datasets tests (work orders 5A-DSE-A2-R3 to R6 and 5A-DSE-BC-R4-2; records 327, 330, 351,
+358, 373, 378 and 502).
 
 The syntax-tree checks in test_cli_and_offline (NetworkInspection) cannot be closed by enumeration: reflection, code in a
 string, a pickle and a child process all reach a socket without naming one. This guard is the primary control instead. It
@@ -44,7 +45,11 @@ makes the process exit 3)
     allowed. The child takes its own GIT_* snapshot when its guard is installed, so that snapshot never holds a value
     this process added or changed (record 378 finding 1);
   * `openssl` with exactly the argument shape of test_openalex_venue_year_tls's certificate request (two file operands
-    vary), with no OPENSSL_* variable in its environment (record 351 finding 4);
+    vary), or of one of the three commands of tests/datasets' TestPki (work order 5A-DSE-BC-R4-2, record 373's design:
+    every file operand exactly <directory>/<its fixed basename>, absolute, normalized and not a symlink, one directory
+    per command, that directory a real directory, not a symlink, directly in the system temporary directory captured at
+    installation and named te14-pki-<8 of [a-z0-9_]>, and the caller sets no cwd), with no OPENSSL_* variable in its
+    environment (record 351 finding 4);
   * `git -C <the repository root> show <hex commit>:<path>` (record 351 finding 4; only tests/datasets runs git,
     datasets/tests never does), whose GIT_* environment variables are each one this process had at installation, with
     that value: an added or changed GIT_* variable is refused, an inherited or removed one is allowed (record 358 D14a
@@ -99,6 +104,7 @@ import re
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import types
 import unittest.result
@@ -186,6 +192,20 @@ def _install():
                      "-out", None, "-days", "1", "-subj", "/CN=scholarchain-loopback-test", "-addext",
                      "subjectAltName=IP:127.0.0.1", "-batch")
     git_object = re.compile(r"[0-9a-f]{7,40}:[A-Za-z0-9_][A-Za-z0-9_./-]*")
+    # Work order 5A-DSE-BC-R4-2 (record 502 section 1, design of record 373): tests/datasets' TestPki
+    # (tests/datasets/loopback_tls.py) makes its throwaway CA and leaf with these three openssl commands, every file in one
+    # tempfile.TemporaryDirectory(prefix="te14-pki-"). A 1-tuple marks a file operand: exactly <that directory>/<basename>.
+    temp_root = tempfile.gettempdir()  # the system temporary directory, startup configuration captured here
+    testpki_directory = re.compile(r"te14-pki-[a-z0-9_]{8}")
+    testpki_shapes = (
+        ("req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2", "-subj",
+         "/CN=te14 loopback test CA", "-keyout", ("ca-secret.pem",), "-out", ("ca-cert.pem",), "-addext",
+         "basicConstraints=critical,CA:TRUE", "-addext", "keyUsage=critical,keyCertSign,cRLSign"),
+        ("req", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-subj", "/CN=api.openalex.org",
+         "-keyout", ("leaf-secret.pem",), "-out", ("leaf.csr",)),
+        ("x509", "-req", "-in", ("leaf.csr",), "-CA", ("ca-cert.pem",), "-CAkey", ("ca-secret.pem",), "-CAcreateserial",
+         "-days", "2", "-extfile", ("leaf.ext",), "-out", ("leaf-cert.pem",)),
+    )
 
     def fs(value):
         return os.fsdecode(value)
@@ -247,12 +267,38 @@ def _install():
                     break
         return None
 
-    def openssl_problem(argv, env):
+    def testpki_problem(rest, cwd_given):
+        """None when rest is one of TestPki's three commands, every file operand exactly <directory>/<its basename>
+        (absolute, normalized, not a symlink, one directory per command), the directory a real directory, not a symlink,
+        directly in the system temporary directory and named te14-pki-<8 of [a-z0-9_]>, and the caller set no cwd."""
+        for shape in testpki_shapes:
+            if len(rest) != len(shape) or any(type(expected) is str and given != expected
+                                              for expected, given in zip(shape, rest)):
+                continue
+            operands = [(expected[0], given) for expected, given in zip(shape, rest) if type(expected) is tuple]
+            directory = os.path.dirname(operands[0][1])
+            for basename, given in operands:
+                if not os.path.isabs(given) or os.path.normpath(given) != given \
+                        or given != os.path.join(directory, basename) or os.path.islink(given):
+                    return (f"TestPki's openssl command with the file operand {describe(given)}, which is not "
+                            f"<one directory>/{basename} (absolute, normalized, not a symlink)")
+            if os.path.dirname(directory) != temp_root or not testpki_directory.fullmatch(os.path.basename(directory)) \
+                    or os.path.islink(directory) or not os.path.isdir(directory):
+                return (f"TestPki's openssl command in {describe(directory)}, which is not a real te14-pki-<8> directory "
+                        f"directly in {temp_root}")
+            if cwd_given:
+                return "TestPki's openssl command with a cwd (its caller sets none)"
+            return None
+        return "an openssl command other than the loopback TLS tests' certificate requests"
+
+    def openssl_problem(argv, env, cwd_given):
         rest = argv[1:]
         if len(rest) != len(openssl_shape) or any(
                 given != expected if expected is not None else (not given or given.startswith("-"))
                 for expected, given in zip(openssl_shape, rest)):
-            return "an openssl command other than the loopback TLS test's certificate request"
+            reason = testpki_problem(rest, cwd_given)
+            if reason is not None:
+                return reason
         names = sorted(key for key in environment(env) if key.startswith("OPENSSL_"))
         if names:
             return f"openssl with {', '.join(names)} in its environment (a configuration or module path loads code)"
@@ -269,7 +315,7 @@ def _install():
             return f"git with {', '.join(names)} in its environment, added or changed since this process started"
         return None
 
-    def program_problem(names, argv, env, base):
+    def program_problem(names, argv, env, base, cwd_given=False):
         if not argv:
             return "a process without arguments"
         found = programs(names, base)
@@ -281,7 +327,7 @@ def _install():
         if program == python:
             return python_problem(argv, env)
         if openssl is not None and program == openssl and tool == "openssl":
-            return openssl_problem(argv, env)
+            return openssl_problem(argv, env, cwd_given)
         if git is not None and program == git and tool == "git":
             return git_problem(argv, env, base)
         if uname is not None and program == uname and tool == "uname" and argv[1:] == ["-p"]:
@@ -303,7 +349,7 @@ def _install():
 
     def popen_problem(args):
         argv, names, cwd, _ = popen_plan(args[0], args[1], args[2], args[3])
-        return program_problem(names, argv, args[3], child_base(cwd))
+        return program_problem(names, argv, args[3], child_base(cwd), cwd is not None)
 
     def spawn_problem(path, args, env):
         # posix_spawn runs a bare name from this process's cwd and posix_spawnp searches this process's PATH; the audit
@@ -509,7 +555,8 @@ def _install():
     public = (
         ("LOOPBACK", loopback), ("PACKAGE_DIR", package_dir), ("CHILD_DIR", child_dir), ("REPO_ROOT", repo_root),
         ("EXIT_UNREPORTED_REFUSAL", exit_unreported), ("PYTHON", python), ("OPENSSL", openssl), ("GIT", git),
-        ("UNAME", uname), ("OPENSSL_SHAPE", openssl_shape), ("CHECKS", types.MappingProxyType(checks)),
+        ("UNAME", uname), ("OPENSSL_SHAPE", openssl_shape), ("TESTPKI_SHAPES", testpki_shapes),
+        ("TEMP_ROOT", temp_root), ("CHECKS", types.MappingProxyType(checks)),
         ("SOCKET_WRAPPERS", wrappers), ("EgressRefused", refused_class), ("problem", problem),
         ("refusals", refusals), ("unreported", unreported_refusals), ("expect_refusal", expect_refusal),
     )
