@@ -1,0 +1,52 @@
+WORK ORDER 5A-HE-I3: J11 driver (I3), deferred F-17 regressions, and the record 396/397 follow-ups (human order 358 §A)
+
+Owner: hadoop-engineer. Territory modules/hadoop/** (code, tests, JOBS.md). Build: hadoop on `core` (Scala 3); hadoop
+does not use `core212`. `sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64` (only sbt user while this runs). No
+background command you cannot finish, no process-kill, no `find` or recursive grep starting at `/`, `/home` or any
+directory above the repository, and none over modules/ or tests/ without excluding target; no scratchpad or redirected
+output; never bypass a denied operation. Nothing under /home/namkhanh/scholarchain-er-gold/ and no gold, packet,
+label or return file is read or enumerated. Policy 7c7b8abdfecef00c14e4a2a39c68ab5f73d61778854344042a9ef862ff17eef6
+(DRAFT; stays DRAFT; nothing accepts it). JOBS.md 85ff50c4… (record 393). Core as of domain order 392's report
+(record to be cited in the issue line below).
+
+Implement I3 as specified in JOBS.md J11 (runner steps, `settle`, copy pass, F7, pre-staging bounds, `ResolutionSeams`,
+RESOLUTION_CHECK_REFUSED), using the existing test-only accepted-policy mechanism (F-17 seam; `SyntheticPolicyAcceptance`
+and its stand-in hash). The public runner path always uses `ResolutionAcceptance.Production`.
+
+Driver obligations (records 380, 391): (a) each gate result is used only for its own slot entry (Cc's RunId equals the
+entry's; upstreams opened with the entry's RunId and snapshot) and no gate is called after an unbound run; (b) call
+`ResolutionInvariants.evaluate` and the computation only when the pre-computation listing is empty — S4 holds and no
+rule before computation holds (record 391 finding 2: `compute` keeps the last line for a duplicate `mentionId`, so
+the driver must never call it otherwise); (c) the S4 throw and a completion-encoder refusal with all invariants holding
+are operational stops, never a refusal or a publication; (d) splitting decision lines at LF is the gate's job.
+
+Finish the deferred F-17 regressions 2, 3, 4 and 6 now that J11 exists, plus the record 393 "waiting for I3" cases:
+`ResolutionSeams` and RESOLUTION_CHECK_REFUSED cases, the copy-pass cases (JOBS.md copy-pass list, children bounded),
+F7, the J11 pre-staging bounds, and (p)(2). Each F-17 regression must show the public reader refusing what the
+test-only set accepted.
+
+Follow-ups in the same order:
+1. Record 396 BC-6 / record 397 NIT 4: correct JOBS.md "As implemented" (and the BC-6 statement) to the actual
+   behaviour — CANDIDATE, IDENTIFIER, DBLP_EXTRACT and SOURCE_NORMALIZE runDirs pass through Hadoop `Path(URI)`, which
+   normalizes `.`/`..` lexically; DECISION uses the java.nio path as given. Add a regression that pins the current
+   per-role behaviour for a recorded upstream runDir with a dot segment. Do not change the behaviour: whether readers
+   refuse such a runDir for all five roles is human decision H-1, still open. Note CandidatePublication.scala:851 and
+   PublicationGate.scala:1279 have the same pattern; document, do not change.
+2. Record 397 finding 1 (LOW): close every already-open `Lines` reader in `mergeLevel` and `mergeCap` when a later one
+   fails to construct; regression with 0xFF in the first line of the J05 level `coverage` part (and the J06b `links`
+   part) showing the earlier reader closed (or no leaked stream) and the code unchanged (COMPLETION_MISMATCH).
+3. Record 397 finding 2 (LOW): add the parent-link-to-a-FIFO case to ResolutionGateFifoSpec, or limit JOBS.md:1742 to
+   the decision gate.
+4. Record 397 finding 3 (LOW): correct the D10 caller list in JOBS.md/evidence — core `ResolutionRecords.authorship`
+   (ResolutionRecords.scala:145-146) also calls `AuthorshipRecord.create`; state why neither caller is vulnerable.
+5. Record 397 NIT 5: state in JOBS.md (e) that under BC-S2-1 the code matches Spark but the detail names the segment
+   where the walk stopped (Spark names the directory).
+6. Record 396 BC-1 / BC-2 wording: the JOBS.md upstream table order versus the sorted order actually used; "bound by
+   the completion SHA-256 chain" made precise (it binds the upstream run's bytes, not the RRC's recorded label copy).
+   H-2 (comparing the three RRC labels with Cc's entries) is NOT in scope.
+
+No frozen contract change; no J01-J10 valid-input behaviour change. Negative controls for new regressions where
+cheap (revert, observe failure, restore, check hash). Classify discrepancies; return behavioural choices.
+GATE: `sbt check` exit 0 (all counts); new/changed files with sha256. Report per docs/agents.md.
+
+ISSUE LINE (orchestrator, filled at issue): core state = record 399 (ResolutionModel 6bb34c45…, ResolutionInvariants 4dfedc4b…, ResolutionRules ec3fbd01…; code review order 401 pending — if it requests core changes, the I3 driver adapts in a later order). `compute` now also throws on a repeated mentionId (operational stop, same treatment as the S4 throw). Issued 2026-11-10 after the orchestrator rerun released sbt.

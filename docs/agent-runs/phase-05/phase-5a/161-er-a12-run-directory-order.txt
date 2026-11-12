@@ -1,0 +1,23 @@
+WORK ORDER 5A-ER-P2-A12: run-directory open and pre-open check in researcher-resolution-v1 (record 160)
+
+Owner: entity-resolution-engineer. Baseline main 62fb992f99f510092292014d5237bf2a62145321.
+File: modules/entity-resolution/policy/researcher-resolution-v1.md, current sha256
+88df01c284346958d898f4e8863f7b728a1265f1147410780d079c38cbea0568 (verify; stop if different). Keep DRAFT.
+Build variants: policy text only. Pre-edit copy and unified diff in your scratchpad, written with Bash (cp, diff -u);
+do not use Write or Edit outside the project.
+
+1 Finding 1 (blocking): in :84 (i) and its mirror at :7, state that the entry's run directory is opened with
+  Files.newDirectoryStream(runDir) (a link at or above the run directory is followed, consistent with :86, which
+  constrains segments below it only), and each directory segment below it with newDirectoryStream(segment,
+  NOFOLLOW_LINKS). A run directory that does not open, or gives no SecureDirectoryStream: say which outcome (keep the
+  existing no-SecureDirectoryStream rule).
+2 O2: reorder (ii)/(iii): the first attribute read (relative to the parent handle, NOFOLLOW_LINKS) happens before the
+  open; if it does not report a regular file with a non-null fileKey, the file is not opened and the Dc does not read
+  strictly. Only then open with READ + NOFOLLOW_LINKS (failed open -> absent), then the second read; determined only if
+  both agree. State the effect on the record 160 combined input (directory d plus f2) and confirm every §11 listing is
+  unchanged.
+3 O3: add the no-SecureDirectoryStream clause to the :40 parenthetical.
+4 O4: state "local file system only" as this label's own rule; cite JOBS.md:1469 only as analogy or drop it.
+Cite probe 2 (docs/agent-runs/phase-05/phase-5a/155-jdk-probe/Check2.java, output2.txt) for items 1 and 2. List any
+rule change as part of RC-44 (revised). Change nothing else. GATE: git status shows only this file changed among yours.
+Report per docs/agents.md with before/after sha256 and line counts, diff path and diff sha256.

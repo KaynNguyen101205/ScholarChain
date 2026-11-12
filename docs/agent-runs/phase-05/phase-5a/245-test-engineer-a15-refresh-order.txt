@@ -1,0 +1,21 @@
+WORK ORDER 5A-TE-15: refresh the independent researcher-resolution reference against the combined A15 delta (record 243)
+
+Owner: test-engineer. Territory: tests/** (only your two tests/contracts/** reference files). No sbt, no network.
+Your reference (record 219): tool b5a7290c…, vectors 94edf7e9…, pinned to 6c2b4d99…. New policy:
+2372c6cff9201aff2f8db84540a764a7e86d09d8109d80f74161396343066347 (DRAFT; stop if different). Combined delta:
+docs/agent-runs/phase-05/phase-5a/243-researcher-resolution-a15-combined.diff; rule changes RC-68..RC-120 in records 228
+and 243; your step-2 check record 238.
+
+Refresh against the delta, deriving independently from the policy text: reshape every vector's inputs to the A15 §3.1
+types (24 members, wire tokens, md2 formula with the pinned tag, 64-hex inputDigest, mc1/eio1/eig1 IDs, provenance,
+snapshots as tokens); outputs per §7.6 and Appendix A (derived decisions with null matchPath and citedDecisionIds,
+membership, all-string count table, authorship-v1 with confidence null and provenance, review items with the §4.4 rqi1
+IDs and adopted names/facts, researcher-v1 rows, the resolution-run completion value); invariants T-10 (full derived set),
+T-12/T-13 (incl. provenance), T-14 (incl. the completion's own members), X-9 as the ACC check, X-15; completion read incl.
+the decision-run outcome (abstract states only — no real FIFO or link); every §11 input (v)-(ah) and the four RC-69
+listing changes, re-forming x5-refused-collision to keep [X-12]; output-failure vectors for T-10/T-14 and the completion
+value; negative controls that each fail the gate (e.g. X-15 off, T-14 completion members off, outcome read skipped, Dc
+extra member admitted, count cell as a JSON number, matchPath non-null on MENTION_RESEARCHER accepted). Report every
+changed expected output with its reason, newly pinned assumptions, and any rule you cannot pin to one value. Write only
+your two reference files; no scratchpad or redirected output files; never bypass a denied operation. GATE: selftest and
+--check exact counts against the live policy. Report per docs/agents.md.

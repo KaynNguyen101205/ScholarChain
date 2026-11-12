@@ -1,0 +1,21 @@
+WORK ORDER 5A-CR-59: review of the A16b reference re-pin and the Scala 3 reference binding (record 412)
+
+Owner: code-reviewer. Read-only. Nothing under /home/namkhanh/scholarchain-er-gold/ and no gold, packet, label or
+return file. Build variant: `contractTests` on `core` (Scala 3); Scala 2.12 binding not built (D11). Keep searches
+inside tests/contracts, modules/core and the record directory, excluding target. The vectors file is 9.5 MB: do not
+read it whole; read named vectors by grep.
+
+Review: tool 7e64ae13… (diff against 6e4c72af… in 412-reference-tool-a16b.diff), vectors 60f9874b…, new
+ResolutionReferenceBindingSpec ae98227f…, ReferenceJson 6ff62ef9…, against the DRAFT policy 7c7b8abd… (A16/A16b
+diffs: 364-researcher-resolution-a16.diff, 369-researcher-resolution-a16b.diff). Check:
+(1) Part A expectations are derived from the policy text, not from the implementation; the 15 new vectors and the
+r115 input repair are right per the policy; no existing expectation changed except pin-derived leaves.
+(2) Human order 358 D11 and §A: the binding exercises the implemented functions and outputs, including refusal and
+publication behaviour; INDEPENDENT and SELF-CONSISTENCY are genuinely separated (no INDEPENDENT check that compares the
+implementation with itself, and no expectation silently replaced by code output — in particular inspect the adapter
+mappings of FINDING-3 and the gate adapter for hidden self-consistency).
+(3) FINDING-1 and FINDING-2 pins fail if either side changes; FINDING-2's claim that core is right.
+(4) The 12 not-bindable and 43 partly-bound classifications are honest (each reason true).
+(5) Negative controls discriminate.
+Input: ER reading of FINDING-1 (order 414) if available. Return APPROVE or REQUEST_CHANGES with verified findings and
+owners.

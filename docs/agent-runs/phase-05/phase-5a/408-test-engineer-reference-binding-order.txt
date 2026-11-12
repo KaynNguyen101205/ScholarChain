@@ -1,0 +1,48 @@
+WORK ORDER 5A-TE-18: re-pin the independent resolution reference to the A16b policy and bind it to the Scala 3 implementation (human order 358 D11)
+
+Owner: test-engineer. Territory tests/** only (here tests/contracts/**). BUILD VARIANT: `contractTests` runs on
+`core` (Scala 3) only. Compatibility requirement: core's shared source must keep compiling and passing in both
+`core` and `core212`; you change no modules/** file, so that is unaffected, but report it from `sbt check`. Per
+D11, the Scala 2.12 independent binding is NOT built: record it as a gap. Do not change build.sbt, docs/agents.md
+or any constitutional file. `sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64` (only sbt user while this runs). No
+network; no scratchpad or redirected output; no `find`/recursive grep starting at `/`, `/home` or any directory
+above the repository, none over modules/ or tests/ without excluding target; no background command left running;
+never bypass a denied operation. Nothing under /home/namkhanh/scholarchain-er-gold/ and no gold, packet, label or
+return file is read or enumerated. tests/datasets/** is out of scope for this order.
+
+Pins: policy modules/entity-resolution/policy/researcher-resolution-v1.md
+7c7b8abdfecef00c14e4a2a39c68ab5f73d61778854344042a9ef862ff17eef6 (DRAFT, A16b; diffs from your pin aaf3c621…:
+records 364 and 369, `364-researcher-resolution-a16.diff`, `369-researcher-resolution-a16b.diff`). Reference tool
+tests/contracts/tools/researcher_resolution_expected.py 6e4c72af…, vectors
+researcher-resolution-v1-vectors.synthetic.independent.json c20e1784…. Core implementation as of records 399/403
+(ResolutionModel 6bb34c45…, ResolutionInvariants 4dfedc4b…, ResolutionRules ec3fbd01…, ResolutionRunOutcome
+70e10341…).
+
+Part A — re-pin. Re-pin the tool and vectors to 7c7b8abd…. Derive from the A16/A16b text alone whether any expected
+output changes (A16: run-directory pre-read, residual swap race, R9/R10, CFG "cannot be read" list, Q-1 option (a),
+Q-2 one meaning; A16b repairs). Do not read the implementation to decide expectations. Add vectors only where an
+expected output changes or a new outcome rule (R9, R10) needs a case. `selftest` and `--check` must pass; report
+changed-leaf counts as in record 271.
+
+Part B — Scala 3 binding (new spec under tests/contracts/src/test/scala/, e.g. ResolutionReferenceBindingSpec). For
+every vector the implementation can express through the public core API, run the implemented functions
+(`ResolutionRules.evaluate`/binding/state, `ResolutionModel.compute`, `ResolutionInvariants`, the output records
+and completion/outcome encoders, `ResolutionRunOutcome` codec) and compare with the vector's independently derived
+expectation: state, rule listing, stop vs refusal vs completion, and — for completing vectors — the exact output
+bytes or decoded records and the completion. This must exercise refusal (listed rules, operational stops) and
+publication (outputs, completion, outcome R1-R10) behaviour.
+Keep two clearly separated groups, named so in test names and the report:
+  INDEPENDENT — implementation output == the reference's independently derived expectation;
+  SELF-CONSISTENCY — implementation compared with itself (e.g. round trips, encode/decode, determinism).
+Every vector is accounted for: bound and passing, or listed as not bindable with a reason (e.g. reader-level rules
+RC-143/145/148, hadoop-only behaviour). Hadoop-level publication (J11 runner, gates) is not reachable from
+`contractTests` (it may depend on `core` only): record that as a binding gap with a pointer to hadoop's own F-17
+specs; do not add a dependency.
+A mismatch is a finding: do NOT change the expectation to match the code, and do not edit modules/**. Report each
+mismatch with the vector id, expected, actual and which side you believe is wrong per the policy text; the
+orchestrator routes it.
+Negative controls: show the binding detects a perturbed expectation (e.g. flip one listed rule, one output byte) —
+revert and check hashes.
+
+GATE: `sbt check` exit 0 (all counts), selftest and `--check` output, binding counts (bound / not bindable / mismatches
+per group), changed files with sha256. Report per docs/agents.md.

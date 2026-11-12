@@ -1,0 +1,16 @@
+WORK ORDER 5A-SE-I3: record 388 findings 1-2 (D3 pre-read pins on the executor and (e) paths; parent-link FIFO parity)
+
+Owner: spark-engineer. Territory modules/spark/** only. BUILD VARIANT: sparkAnalytics is Scala 2.12 on `core212`
+only, never `core` or a Scala 3 artifact; compatibility requirement unchanged. `sbt -java-home
+/usr/lib/jvm/java-17-openjdk-amd64` (only sbt user while this runs); do not wrap `sbt check` in a timeout shorter
+than 3000 s. No scratchpad or redirected output; no search from `/` or `/home`; nothing under the held-out gold
+directory; no background command left running; never bypass a denied operation. Policy 7c7b8abd… (DRAFT).
+
+Tests only, no production change:
+1. Record 388 finding 1 (LOW): call `readPartition(<regular file, and a link to a regular file>, …)` and
+   `unlistedCheck(<same>, …)` directly and assert RUN_DIRECTORY_NOT_OPENED with "pre-read" in the detail; add a
+   bounded child case with a link to a FIFO for at least one of them. Show the pins discriminate (temporarily make
+   that path call `Files.newDirectoryStream(runDir)` directly, observe failure, revert, check hash).
+2. Record 388 finding 2 (NIT): the parent-link-to-a-directory-whose-final-name-is-a-FIFO case, for parity with hadoop
+   (JOBS.md:1945; hadoop added it in records 404/409).
+GATE: `sbt check` exit 0 (all counts); changed files with sha256. End with the standard report contract.

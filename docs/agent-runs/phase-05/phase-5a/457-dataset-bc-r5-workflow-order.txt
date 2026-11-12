@@ -1,0 +1,17 @@
+WORK ORDER 5A-DSE-BC-R5: BC-R5-1..8 within the exact issued b2 CLI workflow (human order 453 §3)
+
+Owner: dataset-engineer. Territory datasets/** only. No network, no OpenAlex request, no sbt, no b2 issuance or
+execution, no change to b1's cache, order or record 206. Do not touch `datasets/tests/_egress_guard` for BC-R4-2 (with
+factory-engineer and the human). No scratchpad or redirected output; no search from `/` or `/home`; nothing under the
+held-out gold directory; no background command left running; never bypass a denied operation. P1 commit a57de70e
+holds the current datasets tree.
+
+Human order 453 §3: "For BC-R5-1..8, retain and document the reviewed implementation within the exact issued b2 CLI
+workflow. Identify any item that would affect that workflow rather than treating it as a generic open choice. Keep
+broader unused API cases and optional hardening outside this pass."
+For each of BC-R5-1..8 (record 373): state whether it is reached by the exact b2 workflow (builder `--fill` at
+issuance; validator; capture Stage R with `--batch-id`; finalizer; with executor orchestrator and retention until
+2026-11-26), and if so exactly how the reviewed implementation behaves there. Document the retained behaviour in the
+datasets docs (README / api-capture.md as appropriate). Change code only if an item would make the issued workflow
+behave wrongly — then report it first as a finding with its failing input. GATE: full datasets suite OK and
+"inventory matches"; validator output; changed files with sha256. End with the standard report contract.

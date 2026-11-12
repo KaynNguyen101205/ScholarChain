@@ -1,0 +1,24 @@
+WORK ORDER 5A-DE-I3d: T-9 / T-10 scope fix (record 428) and record 403 finding 1
+
+Owner: domain-engineer. Territory modules/core/** only. BUILD VARIANTS: core (Scala 3) and core212 (Scala 2.12), one
+shared source; compatibility requirement — the change must compile and pass in both. `sbt -java-home
+/usr/lib/jvm/java-17-openjdk-amd64` (only sbt user while this runs). Same process limits as order 392 (no scratchpad or
+redirected output; no recursive grep without excluding target; no search from `/` or `/home`; nothing under the
+held-out gold directory; no background command left running; never bypass a denied operation). Policy 7c7b8abd…
+(DRAFT, unchanged). ResolutionInvariants 4dfedc4b…, ResolutionModel 6bb34c45….
+
+1. Record 428 D (ER ruling on FINDING-4): limit T-9's membership-row check to rows whose `mentionId` is in B-3 and its
+   decision check to decisions whose `leftId` is a member of a recomputed researcher; limit T-10's membership-row
+   `researcherId` check to rows in B-3. Extras outside those scopes remain T-10 (c)/(e) and T-14 as the policy states
+   (:486, :490). Expected: #73 (extra derived decision for a non-MAPPED mention) fails exactly [T-10]; #77 (extra
+   membership row outside B-3) no longer fails T-9 or T-10. Listings (X-10) unchanged everywhere. Add core-side
+   regressions for both cases (in both variants). Report any other case whose failing set changes.
+2. Record 403 finding 1 / record 402: the repeated-mentionId guard message must not claim "X-7 holds" — e.g. "a
+   shared slot, which X-7 refuses, or an ID collision". (Hadoop's ResolutionPipelineSpec matches "repeat a mentionId"
+   — keep that substring.)
+No other behaviour change; no public signature change. An ER consult follows before code review.
+GATE: core and core212 tests all pass; generator `--check`; changed files with sha256. Then run `sbt check`: the
+contractTests FINDING-4 pin in tests/contracts/**/ResolutionReferenceBindingSpec.scala (test-engineer's file; do not
+edit it) pins core's OLD sets for #73 and #77 and is EXPECTED to fail after your fix. Report the exact failing
+test names and messages; any other failure is a defect in your change. test-engineer converts the pins in the next
+order, and that order's `sbt check` must be fully green. Report per docs/agents.md.

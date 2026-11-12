@@ -1,0 +1,25 @@
+WORK ORDER 5A-HE-I2a: decision-run gate, accepted-policy check and F-17 regressions (human order 276 §1)
+
+Owner: hadoop-engineer. Territory modules/hadoop/** (code, tests, JOBS.md). Build: hadoop depends on `core` (Scala 3)
+only. `sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64`; you are the only sbt user while this runs. No background
+commands you cannot finish, no process-kill, no recursive find over modules/, no scratchpad or redirected output files.
+Contract base: JOBS.md 12e18797e294a9a647e64a99a1109bcde598e902f130695ba20b1effc01a92c2 (records 281-313). Policy
+aaf3c621…265e (DRAFT; implementation specification). Core part 1 per records 291, 315 (Dc codec with `jobs`, strict-UTF-8
+entry points).
+
+Implement record 281's plan I2a: `DecisionRunGate` (java.nio mechanism, GB bound, encoding guard, fileKey distinctness,
+J10 outcome rule, lines returned whatever their hash), `ResolutionAcceptance` (production ACC empty; X-9 policy-hash
+check), the two new `PublicationGate.open` refusals, test-classpath stand-in policy and `SyntheticPolicyAcceptance`
+(F-17 approved by the human: test-only set outside production code and real-run configuration), SYNTHETIC decision-run
+fixture written with core codecs, `DecisionGateProbeMain`, the `LocalRunSupervisor` environment option,
+`DecisionRunGateSpec`, `DecisionRunGateFifoSpec` (mkfifo, 30 s/5 s, fail not skip without mkfifo),
+`ResolutionAcceptanceSpec`, and every F-17 regression that is buildable now — at minimum: the DRAFT policy file is
+refused [X-9] by the acceptance check; no real-run flag or configuration reaches the test-only set (prove it); the
+stand-in hash is never the DRAFT hash. Regressions that need J11/`openResolution` are listed as pending with their
+order.
+Also in JOBS.md (carried from record 313): the J10 in-run step (1) function-level test obligation (one case per code
+incl. oversize-before-staged-SHA), the N-b probe location, and a statement on the F7 `resolutionPublished` answer for
+NOT_STAGED/STAGED_NOT_COMMITTED. Do NOT implement slot/runDir handling (W-3 pending with the human), do not change
+the public readers for BD-3, do not change existing J01-J09 gates (ID-1 pending with the human).
+Classify discrepancies (defect / wording / behavioral; return behavioral). GATE: `sbt check` (all counts) and the new
+specs' counts; list every new/changed file with sha256. Report per docs/agents.md.

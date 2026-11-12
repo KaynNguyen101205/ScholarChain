@@ -1,0 +1,16 @@
+WORK ORDER 5A-TE-8: re-pin and extend the researcher-resolution reference to the A2 pass (record 102)
+
+Owner: test-engineer. Territory: tests/** only. Baseline main 62fb992f99f510092292014d5237bf2a62145321. No sbt.
+Build variants: no Scala binding yet (core contracts do not exist).
+
+Policy now: modules/entity-resolution/policy/researcher-resolution-v1.md sha256
+9e8022b4e49b6c47efaf36a1276ffbcd04c394b76cfab188ab0eea00b8060f00 (DRAFT); diff from the version you derived from:
+docs/agent-runs/phase-05/phase-5a/102-researcher-resolution-a2.diff. Derive independently from the new text.
+
+DO: re-pin the policy hash; update the X4 transcription; implement X-13 (SAME_SOURCE_PAIR) exactly as the text states
+and the R2 refusal-listing rule; re-check A-2..A-5 against the now-pinned rules (R2-R5) and remove them as assumptions
+where the policy now decides them (report any difference between your assumption and the pinned rule as a finding);
+update `adv-p1-violation-minted` and `adv-p1-violation-unanchored` and search every vector for a same-source decision;
+add X-13 vectors (DBLP–DBLP ACCEPTED minted, unminted, non-ACCEPTED; OpenAlex–OpenAlex; a same-source candidate without
+decision → X-4 only) and a mutation that disables X-13. Report every vector whose expected output changed, with the
+reason. Gate: selftest and --check exact counts; git status only your tests/** files. Report per docs/agents.md.

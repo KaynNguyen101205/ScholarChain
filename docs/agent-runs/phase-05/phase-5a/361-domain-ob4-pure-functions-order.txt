@@ -1,0 +1,26 @@
+WORK ORDER 5A-DE-I3: pure resolution and invariant functions in shared modules/core (human order 358 §A; record 281 R-1)
+
+Owner: domain-engineer. Territory modules/core/** only. BUILD VARIANTS: shared source for core (Scala 3) and core212
+(Scala 2.12); everything must pass in both. Additive; no frozen contract change. `sbt -java-home
+/usr/lib/jvm/java-17-openjdk-amd64` (only sbt user while this runs). No scratchpad or redirected output; no recursive
+grep over target; never bypass a denied operation. Policy aaf3c621…265e (ER is applying decisions D1-D8 in parallel
+under order 359 — build against the current text; rule changes from D1-D8 are listed in record 358 and affect only
+operational stops/wording, not X-rule conditions; stop and report if you find otherwise). JOBS.md 46775a8d….
+
+Build the pure functions hadoop's J11 driver (I3) will call: the §2.2 read sets as inputs, scope classification
+(S1-S4), every X-rule predicate (X-1..X-15), the refusal listing in §11 order, the §6 resolution computation (mention
+classes, components, rung decisions, derived decisions, membership, review items, authorship, researcher rows, count
+table) and the T-1..T-14 recomputation, all as pure functions over decoded values (no I/O, no clock, deterministic, no
+collection-order dependence). Include D10 at these new boundaries: validate nulls before invoking the frozen
+authorship-v1 contract, with a regression that a null confidence never becomes 0. Tests: unit tests per rule in both
+variants; the independent reference (tests/contracts/tools, vectors c20e1784…) may be used only as an external
+cross-check you report, not as your expectations. Classify discrepancies (defect / wording / behavioral; return
+behavioral). GATE: `sbt check` counts; list every new/changed file with sha256. Report per docs/agents.md.
+
+AMENDMENT (after record 372): the policy is now 7c7b8abdfecef00c14e4a2a39c68ab5f73d61778854344042a9ef862ff17eef6
+(A16 + A16b, reviewed APPROVE) and JOBS.md 9f2c2a66…. Also implement, in this order, the D7 codec change settled by ER
+and hadoop (records 364, 370, 372): `resolution-run-outcome-v1` in-record rules R9 (NOT_STAGED ⇒ resolutionPublished
+false) and R10 (distinct jobs[].job) — R9 and R10 only, no further rule; STAGED_NOT_COMMITTED with resolutionPublished
+true stays decodable (Q-1 option (a)). Update the frozen vectors (`outcome-not-staged-published`,
+`outcome-jobs-same-name` become non-decoding) and the generator in both variants; build the pure functions against the
+A16 text (D1 UNSAFE_RUN_PATH and D2 CFG list are operational stops, not X-rules).

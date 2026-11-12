@@ -1,0 +1,45 @@
+WORK ORDER 5A-TE-19: repair the reference and the Scala 3 binding (records 412, 415, 418, 421)
+
+Owner: test-engineer. Territory tests/** only (tests/contracts/**). BUILD VARIANT: `contractTests` on `core`
+(Scala 3); Scala 2.12 independent binding stays a recorded gap (D11). No modules/** or build change.
+`sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64` (only sbt user while this runs). Same process limits as order
+408 (no network; no scratchpad or redirected output; no search from `/` or `/home`; nothing under the held-out gold
+directory; no background command left running; never bypass a denied operation). Policy 7c7b8abd… (DRAFT,
+unchanged). Expectations are derived from the policy text, never from core output.
+
+Reference (tool 7e64ae13…, vectors 60f9874b…):
+1. FINDING-1 (record 415 ruling): source rows' `mentionsUncoveredByReason` is the three-entry list in fixed order,
+   each "N/A" (tool :2896-2898, :3350-3353; T-3 :3567-3569 checks exactly those three tokens in order).
+2. FINDING-2 and record 421: a mention line the frozen author-mention-v1/provenance-v1 validators refuse does not
+   decode; it is no mention line for X-5 or the shared-slot clause. Correct rc4-provenance-sources-empty,
+   rc4-provenance-sources-two-same and rc4-provenance-and-shared-slot (each adds X-5). List every other vector whose
+   listing moves when `provenance_ok` matches the frozen validator.
+3. FINDING-3: nested `"schemaVersion":"provenance-v1"` (A.10); pair provenance valid under the frozen validator; Dc
+   `jobs` non-empty; `provenance_ok` as strict as the frozen validator — so the binding adapter needs fewer stand-in
+   mappings (report which remain).
+4. Record 418 L-1/record 421: STATED full-listing items derived from citations (tool :6903-6921) become "X-n is in
+   the listing" items; update stale line refs.
+5. L-5: the two R7 outcome cases — cite R7 as a hadoop rule outside this label (and fix the "meets R1-R8" claims and
+   selftest), or drop them; say which.
+6. M-3: x9-contrast-empty, r96-e-contrast, adv-c8-same-and-empty — represent the policy's empty suffix as null (:712
+   (d)) if the policy permits; the seven shared-slot vectors — bind with the line treated as not decoding, or record
+   why not.
+7. NIT: `DC_TOP = [`.
+Regenerate; `selftest` and `--check` pass; every `--control` DIFFERS; leaf diff against 60f9874b… with every changed
+expected value listed and justified by policy line.
+
+Binding spec (ae98227f…):
+8. FINDING-1 and FINDING-2 pins become ordinary INDEPENDENT checks.
+9. M-1: vectors decided only by the transcribed gate model (rundir/segment/completion/outcome-state, the D3 vector)
+   are counted Partial with gap "gate classification is the reference model, transcribed (hadoop gates)"; do not use
+   them as unperturbed controls of core behaviour.
+10. M-2: bind the 125 `outputFailureInputs` (T-1, T-9..T-14 → X-10) against core's ResolutionInvariants — serialize
+    the mutations in the reference if needed — or account for them as not bindable with a reason. The ACCOUNTING test
+    must cover them.
+11. L-2: move every check that compares core with itself, or the reference with itself, out of INDEPENDENT.
+12. L-3: compare arrays in order wherever the policy fixes order (breakdowns, column order, histogram).
+13. L-4: negative controls for the completion, membership, researcher and review-item comparisons and a partial-row
+    change; store the file-perturbation control's command and result in your report.
+GATE: `sbt check` exit 0 (all counts); selftest, `--check` and every control output; binding accounting (fully /
+partly / not bindable / mismatches per group); changed files with sha256. Report per docs/agents.md. Any remaining
+core-vs-reference disagreement is a finding, not an edit.

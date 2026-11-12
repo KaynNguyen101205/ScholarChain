@@ -1,0 +1,17 @@
+WORK ORDER 5A-HE-NIT3: the six lenient task-side decodes (record 372 NIT-3; human order 453 §3)
+
+Owner: hadoop-engineer. Territory modules/hadoop/**. Build: hadoop on `core` (Scala 3). `sbt -java-home
+/usr/lib/jvm/java-17-openjdk-amd64` (only sbt user while this runs; do not wrap `sbt check` in a timeout shorter than
+3000 s). No scratchpad or redirected output; no search from `/` or `/home`; nothing under the held-out gold directory;
+no background command left running; never bypass a denied operation. P2 commit f4771b29 holds the current tree.
+Policy 7c7b8abd… (DRAFT); an ER A17 policy pass runs in parallel — do not depend on it.
+
+Human order 453 §3: "For the six lenient task-side decodes, identify which read external or persisted
+policy-governed bytes and whether a strict gate already precedes them. Fix a demonstrated malformed-byte acceptance on
+a required strict-read path through its owner, with a biting regression. Document trusted internal-only cases."
+For each of the six sites listed in JOBS.md under the "separate decision": what bytes it reads (external input,
+persisted policy-governed output, or internal intermediate written by the same run), whether a strict gate already
+reads those exact bytes first, and whether malformed bytes can be accepted there today (show the input). Fix only a
+demonstrated acceptance on a required strict-read path, with a regression that fails before the fix (observe it);
+document every trusted internal-only case in JOBS.md. No other behaviour change. GATE: `sbt check` exit 0 (all
+counts); changed files with sha256. End with the standard report contract.

@@ -1,0 +1,75 @@
+diff --git a/modules/hadoop/src/main/scala/scholarchain/hadoop/PublicationGate.scala b/modules/hadoop/src/main/scala/scholarchain/hadoop/PublicationGate.scala
+index 510d5fd..0b06c0c 100644
+--- a/modules/hadoop/src/main/scala/scholarchain/hadoop/PublicationGate.scala
++++ b/modules/hadoop/src/main/scala/scholarchain/hadoop/PublicationGate.scala
+@@ -125,6 +125,18 @@ enum PublicationRefusal(val wire: String) {
+ 
+   /** `openGraphExport` G10: a table's recomputed masked digest differs from the listed one. */
+   case ExportDigestMismatch extends PublicationRefusal("EXPORT_DIGEST_MISMATCH")
++
++  // ---- Phase 5A additions (additive only; the cases above are unchanged) -----------------------
++
++  /** Output of J10 `MatchDecisionJob` asked for through `open`. A decision run is read only through
++    * `DecisionRunGate.openDecisionRun`.
++    */
++  case DecisionGateRequired extends PublicationRefusal("DECISION_GATE_REQUIRED")
++
++  /** Output of a J11 job (`ResolutionJobNames.All`) asked for through `open`. A resolution run is
++    * read only through its own gate.
++    */
++  case ResolutionGateRequired extends PublicationRefusal("RESOLUTION_GATE_REQUIRED")
+ }
+ 
+ final case class PublicationRefused(reason: PublicationRefusal, detail: String)
+@@ -593,7 +605,17 @@ object PublicationGate {
+       runId: RunId,
+       snapshot: String
+   ): Gate[PublishedOutput] =
+-    if (CandidateJobNames.All.contains(job))
++    if (DecisionJobNames.All.contains(job))
++      refuse(
++        PublicationRefusal.DecisionGateRequired,
++        "read a decision run through DecisionRunGate.openDecisionRun"
++      )
++    else if (ResolutionJobNames.All.contains(job))
++      refuse(
++        PublicationRefusal.ResolutionGateRequired,
++        "read a resolution run through its resolution gate"
++      )
++    else if (CandidateJobNames.All.contains(job))
+       refuse(
+         PublicationRefusal.CandidateGateRequired,
+         "read a candidate run through CandidateGate.openCandidate"
+diff --git a/modules/hadoop/src/test/scala/scholarchain/hadoop/LocalRunSupervisor.scala b/modules/hadoop/src/test/scala/scholarchain/hadoop/LocalRunSupervisor.scala
+index 5bb7182..b7d6749 100644
+--- a/modules/hadoop/src/test/scala/scholarchain/hadoop/LocalRunSupervisor.scala
++++ b/modules/hadoop/src/test/scala/scholarchain/hadoop/LocalRunSupervisor.scala
+@@ -178,14 +178,18 @@ object LocalRunSupervisor {
+   }
+ 
+   /** Starts a child with `jvmTmp` as its working and temporary directory, sends its output to two
+-    * files in `logDir`, and enforces the limits.
++    * files in `logDir`, and enforces the limits. `environment` (Phase 5A, JOBS.md "Bounded
++    * subprocess tests for the new gates") is put into the child's inherited environment, each entry
++    * replacing a variable of that name; it is empty by default, so every existing caller starts its
++    * child exactly as before. The decision-run probes pass `LC_ALL=C.UTF-8`.
+     */
+   def supervise(
+       mainClass: String,
+       arguments: Vector[String],
+       jvmTmp: Path,
+       logDir: Path,
+-      limits: SupervisorLimits
++      limits: SupervisorLimits,
++      environment: Map[String, String] = Map.empty
+   ): SupervisedRun = {
+     // Both directories are checked before anything is created, normalized and by the real path of
+     // their nearest existing ancestor, so `..` segments or a link cannot lead outside the target.
+@@ -198,6 +202,7 @@ object LocalRunSupervisor {
+     Files.createDirectories(logDir)
+     val builder = new ProcessBuilder(command(mainClass, arguments, jvmTmp).asJava)
+     builder.directory(jvmTmp.toFile)
++    environment.foreach { case (name, value) => builder.environment().put(name, value) }
+     builder.redirectOutput(logDir.resolve("child.stdout.txt").toFile)
+     builder.redirectError(logDir.resolve("child.stderr.txt").toFile)
+     val process = builder.start()

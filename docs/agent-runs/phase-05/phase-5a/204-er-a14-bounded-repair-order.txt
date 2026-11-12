@@ -1,0 +1,39 @@
+WORK ORDER 5A-ER-P2-A14: bounded repair of researcher-resolution-v1 before acceptance (human order 198 §1)
+
+Owner: entity-resolution-engineer. Baseline HEAD 4255f3b2b1d05eb6d2823fd5bb9f0089e48197f3.
+File: modules/entity-resolution/policy/researcher-resolution-v1.md, sha256
+bc2e9504d294e74014c6e3020a138aba831c6a29e541b4a7127b00e36d3826ee (verify; stop if different). Keep DRAFT.
+Build variants: policy text only. PATHS: edit only this file; write nothing else (the orchestrator holds the snapshot and
+produces the diff); never bypass a denied operation through another tool. Authority: human order 198 §1 (record 198).
+
+Make exactly these changes, each listed as RC-57 onward with exact before/after text; reuse existing text for unchanged
+behaviour:
+1 F-5 authorship integrity (record 189 F-5): require exactly one authorship-v1 row for every mention the policy requires
+  to be emitted, for every class (MAPPED and every non-MAPPED class). Add an invariant (or extend T-12) that detects a
+  missing, duplicate or extra row and checks each row's bound workId, author position and year, and its researcher
+  mapping or the class's unresolved representation, recomputed from bound inputs (never from written rows). Name the
+  refusal (X-10) and place it in §2.2 read sets and §11.
+2 O4 review items (record 182 O4): add an invariant that independently recomputes the complete required review-item set
+  (IDs, kinds, facts, for COMPONENT_BLOCKED and ORCID_SPLIT_ACROSS_RESEARCHERS) and fails on any missing, extra or
+  differing item (X-10). Correct the sentence at :201 accordingly.
+3 Completion-path FIFO (record 182 O1): define how the completion file Dc(e) itself is read: its attributes are read
+  relative to the run-directory handle without following links BEFORE any open; anything other than a regular file
+  with a non-null fileKey is rejected (Dc not strict) without opening it; then the same read-before/after rule as listed
+  files. The orchestrator will demonstrate this on JDK 17 with an actual FIFO in an isolated subprocess probe; cite it
+  as "orchestrator probe 4 (record to be stored)" and leave the platform statement to be filled from that evidence:
+  state the remaining limitation (e.g. a concurrent swap) precisely.
+4 Pins: the decision-run completion SHA-256 as written in the table header (record 182 O2 / 189 F-1) — one form;
+  header-only counters (NOT_NORMALIZED_*, PARTNERS_WITH_WITHHELD) in a non-conforming form (189 F-2) — one result; CO
+  counters in another form (189 F-3; record 182 O3: CandidatePublication.readOutcome checks no counter value) — one
+  result; an out-of-enum matchPath (189 F-4) — decode/refusal behaviour (state whether the codec rejects it -> the line is
+  not a record -> X-7, or another single result).
+5 Q-A: do not add `md2` to the global IdGrammar.ReservedPrefixes; specify a dedicated MatchDecisionV2Id and
+  new-contract validation instead; update §9 (the :431 reservation text and anything relying on it) and the reader
+  note (spark NonMentionIdPrefixes) consistently; frozen v1 parsers keep their behaviour.
+6 Q-B: state the producer/decoder split for match-decision-v2: a producer refuses a non-canonical pair order; the
+  decoder preserves a structurally valid reversed pair so the resolution gate reports X-11. Define self-pair handling
+  (left == right) explicitly as your consult decision (record 175 D-3 recommends: rejected at decode -> the line is not a
+  record -> X-7), with its listing.
+Sweep: confirm every §11 failure input and §10 example keeps its result or list each change; add §11 inputs for the new
+rules with single listings (DRAFT and accepted). No real count. GATE: git status shows only this file changed among
+yours. Report per docs/agents.md with before/after sha256 and line counts and the exact list of changed lines.

@@ -1,0 +1,14 @@
+WORK ORDER 5A-TE-19: independent probes of the strengthened NetworkInspection rules (record 322)
+
+Owner: test-engineer. Territory tests/datasets/** only. Python only; no sbt; NO NETWORK (loopback only); no OpenAlex
+request; never write under datasets/**; no scratchpad, /tmp or redirected output files; do not read the human return
+file or the gold directory.
+
+Code under test (record 322): test_cli_and_offline.py 6cee140e…, transport 3bb69d0b…, capture 375decd5…, finalizer
+83d1f836…. Try independently to defeat the two checks (`loopback_address_problems`, `socket_uses`) and the new
+HttpsTransport/build_real_transport rules: any form that lets a test module outside the exemption, or the exempt TLS
+module, reach a non-loopback destination or the production transport without being reported. Also probe for false
+positives on legitimate test patterns, the URL fullmatch change, and the finalizer --batch-id check. Add the probes as
+tests (expected-failing probes must stay failing if they expose a defect; do not fix production or datasets/** code).
+GATE: `python3 -B -m unittest discover -s tests/datasets` exact counts, 3 runs. Report per docs/agents.md with file
+hashes and any defect found.

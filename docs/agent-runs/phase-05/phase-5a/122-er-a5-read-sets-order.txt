@@ -1,0 +1,33 @@
+WORK ORDER 5A-ER-P2-A5: define read sets, field sources and line canonicality in researcher-resolution-v1 (record 121)
+
+Owner: entity-resolution-engineer. Baseline main 62fb992f99f510092292014d5237bf2a62145321.
+File: modules/entity-resolution/policy/researcher-resolution-v1.md, current sha256
+b4e35b405d1a349d676377d0114c431e092d7fad29acdf3c832909fadbd225c4 (verify; stop if different). Keep DRAFT.
+Build variants: policy text only. Pre-edit copy in your scratchpad; return a unified diff.
+
+Record 121 (code-reviewer, 4th pass on this class) found three remaining places where an implementation must guess
+what bytes a rule reads. The common cause: a rule names a comparison without naming the artifact and bytes it reads.
+Close that cause, not only the three cases:
+
+1 Finding 1 (X-1 read set). Recommended: option (a) — X-1 reads, for each decision-slot entry, only the completion
+  and, if it reads strictly, the lines of exactly the files it lists, whether or not their hashes match; a completion
+  that does not read strictly contributes no version and no record; no other file in the run tree is read by any rule.
+  Make B-2 item 1 (RC-10) consistent (an unlisted file in the run tree: state which, and whether it unbinds R).
+2 Finding 2 (B-2 field sources). Add a table: for each run kind (decision, candidate, identifier, J01, J02) and each
+  compared field (RunId, snapshot, policy version(s), evidence class, completion SHA-256), the artifact and member
+  supplying the run's own value and the recorded value it is compared to. Recommended: the run's own value is what its
+  gate accepts (J01: the label observed under the pre-scan rule, JOBS.md:887, :1159; never the manifest); a field the
+  run's own artifacts do not carry is not compared (say so per cell). Name the candidate run's two version fields.
+  Any decision-run completion member you need is a domain-engineer proposal: list it, do not define the codec.
+3 Finding 3 (X-12 bytes). Recommended: every decision line must be the canonical encoding of its decoded record
+  (byte-equal re-encoding, as GraphExportCanonical does), else X-7 and not a record for any other rule; then define
+  X-12/D-3/D-6 "bytes" as that encoding. State the canonical form as a requirement on the match-decision-v2 codec
+  (domain-engineer), not its implementation.
+4 Sweep: for every rule X-1..X-13, B-1..B-4, D-1..D-6, C-1..C-8 and T-1..T-10, name in one place (a "read sets"
+  table) the artifacts and members it reads. Any rule whose read set you cannot name from the text is a further
+  finding; fix it in this pass and list it.
+5 NITs 4-7 of record 121.
+For each record 121 input (finding 1's three inputs, finding 2's J01 input, finding 3's two-line input) and each
+record 105 (A)-(C) / 115 (E), (E′) input, state the single listing while DRAFT and when accepted. List every rule
+change separately for the human as RC-21 onward. GATE: git status shows only this file changed among yours. Report
+per docs/agents.md with before/after sha256, diff path and diff sha256.

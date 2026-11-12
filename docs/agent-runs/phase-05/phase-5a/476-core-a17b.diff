@@ -1,0 +1,685 @@
+diff --git a/modules/core/src/main/scala/scholarchain/domain/ResolutionInvariants.scala b/modules/core/src/main/scala/scholarchain/domain/ResolutionInvariants.scala
+index aaa53db..93793cd 100644
+--- a/modules/core/src/main/scala/scholarchain/domain/ResolutionInvariants.scala
++++ b/modules/core/src/main/scala/scholarchain/domain/ResolutionInvariants.scala
+@@ -572,12 +572,18 @@ object ResolutionInvariants {
+     val rowsByMention = written.membership.groupBy(_.mentionId.value)
+     val b3 = model.byMention
+     val minted = model.researchers
+-    val mintedIds: Map[String, Set[String]] =
+-      minted.flatMap(r => r.researcherId.map(id => id.value -> r.members.toSet)).toMap
+-    val writtenResearcherMembers: Map[String, Set[String]] = written.membership
+-      .flatMap(r => r.researcherId.map(id => id.value -> r.mentionId.value))
+-      .groupBy(_._1)
+-      .map { case (k, v) => k -> v.map(_._2).toSet }
++    // Researchers and written members (section 7.4; human order 453 section 1, W-e2 and W-e3): for
++    // T-1 to T-13 a researcher is a `researcherId` that written membership rows carry, and its
++    // written members are the rows that carry it, rows outside B-3 and repeated rows included.
++    val memberRows: Vector[ResearcherMembership] =
++      written.membership.filter(_.researcherId.isDefined)
++    val writtenResearchers: Map[String, Vector[ResearcherMembership]] =
++      memberRows.groupBy(_.researcherId.get.value)
++    // A researcher's distinct member `mentionId` values (T-1 and T-7 compare these).
++    val writtenMemberSets: Map[String, Set[String]] =
++      writtenResearchers.map { case (k, rows) => k -> rows.map(_.mentionId.value).toSet }
++    def multiset(sets: Iterable[Set[String]]): Map[Set[String], Int] =
++      sets.groupBy(identity).map { case (k, v) => k -> v.size }
+     val classes = Vector(
+       "mentionsMapped",
+       "mentionsConflict",
+@@ -595,11 +601,18 @@ object ResolutionInvariants {
+         rowSum(c, r, classes).exists(s => cell(c, r, "mentions").contains(s))
+       )
+     } && written.membership.forall { row =>
+-      b3.get(row.mentionId.value).exists { m =>
++      // The per-row class check runs only on rows in B-3: a row outside B-3 has no recomputed
++      // class, `reasons` or `blockingChecks` (it fails T-7 and T-14, and T-1 only through the
++      // researcher clause below, when it carries a `researcherId`).
++      b3.get(row.mentionId.value).forall { m =>
+         row.mentionClass == m.mentionClass && row.reasons == m.reasons &&
+         row.blockingChecks == m.blockingChecks
+       }
+-    } && writtenResearcherMembers == mintedIds
++    } &&
++      // One-to-one: the written members of each researcher are, as distinct `mentionId` values,
++      // the members of one minted component, and each minted component is the member set of
++      // exactly one researcher. Researcher IDs are not compared here (they are T-9's).
++      multiset(writtenMemberSets.values) == multiset(minted.map(_.members.toSet))
+ 
+     val t2 = count.exists { c =>
+       ResearcherCount.RowNames.forall(r =>
+@@ -638,11 +651,8 @@ object ResolutionInvariants {
+     val pcMention = co.candidates.count(_.subjectKind == SourceSubjectKind.Mention)
+     val t5 = effMention == pcMention && model.effective.size == co.candidates.size
+ 
+-    val t6 = count.exists(c =>
+-      cell(c, "ALL", "mentionsMapped").contains(
+-        writtenResearcherMembers.values.map(_.size.toLong).sum
+-      )
+-    )
++    // T-6: the written rows that carry a non-null `researcherId`, counted with multiplicity.
++    val t6 = count.exists(c => cell(c, "ALL", "mentionsMapped").contains(memberRows.size.toLong))
+ 
+     // Observations indexed by subject once, so each researcher reads only its members' own.
+     val observationsBySubject: Map[String, Vector[ObservationRead]] =
+@@ -656,18 +666,24 @@ object ResolutionInvariants {
+         .map(_.normalizedValue)
+         .distinct
+         .size
++    // T-7: exactly one-to-one with B-3 (a missing, a duplicate and an extra row each fail); no
++    // mention in two researchers; no researcher's written members carry two ORCIDs or two OpenAlex
++    // author IDs.
+     val t7 = rowsByMention.forall(_._2.size == 1) && rowsByMention.keySet == b3.keySet &&
+-      writtenResearcherMembers.values.flatten.size == writtenResearcherMembers.values.flatten.toSet.size &&
+-      writtenResearcherMembers.values.forall(ms =>
++      writtenMemberSets.values.toVector.flatten.size ==
++      writtenMemberSets.values.toVector.flatten.toSet.size &&
++      writtenMemberSets.values.forall(ms =>
+         distinctValues(IdentifierNamespace.Orcid, ms) <= 1 && distinctValues(
+           IdentifierNamespace.OpenAlexAuthor,
+           ms
+         ) <= 1
+       )
+ 
+-    val t8 = writtenResearcherMembers.values.forall { ms =>
+-      val origins = ms.toVector.flatMap(x => b3.get(x).map(_.origin))
+-      ms.size >= 2 && origins.contains(SourceType.Dblp) && origins.contains(SourceType.OpenAlex)
++    // T-8: members counted as rows, with multiplicity; a written member outside B-3 has no run of
++    // origin.
++    val t8 = writtenResearchers.values.forall { rows =>
++      val origins = rows.flatMap(x => b3.get(x.mentionId.value).map(_.origin))
++      rows.size >= 2 && origins.contains(SourceType.Dblp) && origins.contains(SourceType.OpenAlex)
+     }
+ 
+     def anchorOf(
+@@ -685,38 +701,75 @@ object ResolutionInvariants {
+             )
+           )
+         )
+-    // T-9 and T-10 scope (record 428 D). T-9 reads membership rows whose `mentionId` is in B-3 and
+-    // derived decisions whose `leftId` is a member of a recomputed researcher; T-10 reads the
+-    // `researcherId` of membership rows in B-3 only. A row outside B-3 is a T-14 extra, and any
+-    // other derived decision is a T-10 (c)/(e) extra, caught by T-10's set comparison.
+-    val inB3: Vector[ResearcherMembership] =
+-      written.membership.filter(row => b3.contains(row.mentionId.value))
+-    val recomputedMembers: Set[String] = minted.flatMap(_.members).toSet
+-    val t9 = model.researchers.forall(_.groupProblem.isEmpty) &&
+-      inB3.forall { row =>
+-        val got =
+-          if (
+-            row.researcherId.isEmpty && row.rulesFired.isEmpty && row.anchorObservationIds.isEmpty &&
+-            row.anchorGroupId.isEmpty
+-          ) None
+-          else
+-            Some(
+-              (
+-                row.researcherId.map(_.value).orNull,
+-                row.rulesFired.getOrElse(Vector.empty),
+-                row.anchorObservationIds.getOrElse(Vector.empty).map(_.value),
+-                row.anchorGroupId.map(_.value)
+-              )
+-            )
+-        b3.get(row.mentionId.value).exists(m => got == anchorOf(m))
+-      } && written.derivedDecisions.filter(d => recomputedMembers.contains(d.leftId)).forall { d =>
+-        b3.get(d.leftId).flatMap(anchorOf).exists { case (id, rules, obs, group) =>
+-          d.rightId == id && d.rulesFired == rules &&
+-          d.anchorObservationIds.getOrElse(Vector.empty).map(_.value) == obs &&
+-          d.anchorGroupId.map(_.value) == group
++    // T-9 scope (human order 453 section 1; record 441 F-3): T-9 reads only the membership rows
++    // that carry a `researcherId` and the emitted decisions whose `leftId` is a written member of a
++    // researcher. Rung, ID, Q and group are recomputed from the written members' OBS and GRP. A row
++    // of a MAPPED mention written non-MAPPED, and a decision whose `leftId` is no written member,
++    // are no input of T-9 (they are judged by T-1, T-6, T-8, T-10 and T-14). Its read set is not
++    // widened (A17b, record 467): a minted component whose ID no written row carries, such as one
++    // with two or more groups for its anchor value, is no input of T-9 either.
++    val oaGroupsByValue: Map[String, Vector[GroupRead]] = runs.identifier.groups.decoded
++      .filter(_.namespace == IdentifierNamespace.OpenAlexAuthor)
++      .groupBy(_.normalizedValue)
++    // The recomputed (ID, rulesFired, anchorObservationIds, anchorGroupId) of a researcher from its
++    // distinct written member `mentionId` values, or None when no researcher may exist (rung 4,
++    // an anchor key that cannot be built, or two or more groups for the anchor value, record 380
++    // choice 2: no group is selected, so no value of `anchorGroupId`, null included, recomputes).
++    def recomputedAnchor(
++        members: Set[String]
++    ): Option[(String, Vector[String], Vector[String], Option[String])] = {
++      val oa = members.toVector
++        .flatMap(x => observationsBySubject.getOrElse(x, Vector.empty))
++        .filter(_.namespace == IdentifierNamespace.OpenAlexAuthor)
++      oa.map(_.normalizedValue).distinct match {
++        case Vector(value) =>
++          val q = UnsignedUtf8.sorted(
++            oa.filter(_.normalizedValue == value).map(_.observationId.value).distinct
++          )
++          val groups = oaGroupsByValue.getOrElse(value, Vector.empty).map(_.groupId.value).distinct
++          val group: Option[Option[String]] = groups match {
++            case Vector()    => Some(None)
++            case Vector(one) => Some(Some(one))
++            case _           => None
++          }
++          for {
++            g <- group
++            key <- AnchorKey.create(SourceType.OpenAlex, value).toOption
++          } yield (
++            StableIds.researcherIdFromAnchor(key).value,
++            ResolutionOutputs.Rung2RulesFired,
++            q,
++            g
++          )
++        case _ => None
++      }
++    }
++    val decisionsByLeft: Map[String, Vector[MatchDecisionV2]] =
++      written.derivedDecisions.groupBy(_.leftId)
++    val t9 =
++      writtenResearchers.forall { case (researcher, rows) =>
++        val members = writtenMemberSets(researcher)
++        recomputedAnchor(members).exists { case (id, rules, obs, group) =>
++          researcher == id &&
++          rows.forall(row =>
++            row.rulesFired.contains(rules) &&
++              row.anchorObservationIds.exists(_.map(_.value) == obs) &&
++              row.anchorGroupId.map(_.value) == group
++          ) &&
++          members.toVector.flatMap(x => decisionsByLeft.getOrElse(x, Vector.empty)).forall { d =>
++            d.rightId == id && d.rulesFired == rules &&
++            d.anchorObservationIds.exists(_.map(_.value) == obs) &&
++            d.anchorGroupId.map(_.value) == group
++          }
+         }
+       }
+ 
++    // T-10 reads the `researcherId` of membership rows in B-3 only (record 428 D); a row outside B-3
++    // is a T-14 extra, and any other derived decision is a T-10 (c)/(e) extra, caught by T-10's set
++    // comparison.
++    val inB3: Vector[ResearcherMembership] =
++      written.membership.filter(row => b3.contains(row.mentionId.value))
++
+     def expectedId(id: String): Option[String] =
+       b3.get(id).flatMap(anchorOf).map(_._1)
+     val authorshipsSafe =
+diff --git a/modules/core/src/main/scala/scholarchain/domain/ResolutionRules.scala b/modules/core/src/main/scala/scholarchain/domain/ResolutionRules.scala
+index 9049817..2410d72 100644
+--- a/modules/core/src/main/scala/scholarchain/domain/ResolutionRules.scala
++++ b/modules/core/src/main/scala/scholarchain/domain/ResolutionRules.scala
+@@ -594,23 +594,45 @@ object ResolutionRules {
+   ): Map[(SourceSubjectKind, String, String), Vector[PublishedCandidate]] =
+     candidates.groupBy(c => (c.subjectKind, c.leftId, c.rightId))
+ 
+-  /** X-3: records that cite no published candidate, or whose `candidateId` is not the ID of the
+-    * candidate they cite. The count is the number of such records.
++  /** The published candidate a record cites (X-3), under the literal reading (human order `453`
++    * section 1; record 380 choice 4): the candidate of the record's subject kind and canonical
++    * pair, only when it is the unique published candidate of that kind and pair. When the bound
++    * candidate run publishes two or more of one kind and pair, a record on that pair cites none of
++    * them, whatever its `candidateId`. None for a record that cites no candidate.
++    */
++  private def citedCandidate(
++      index: Map[(SourceSubjectKind, String, String), Vector[PublishedCandidate]],
++      r: MatchDecisionV2
++  ): Option[PublishedCandidate] =
++    citedKey(r).flatMap(index.get).flatMap {
++      case Vector(one) => Some(one)
++      case _           => None
++    }
++
++  /** X-3: records that cite no published candidate (including every record on a pair whose kind and
++    * pair the bound candidate run publishes two or more candidates for), or whose `candidateId` is
++    * not the ID of the candidate they cite. The count is the number of such records.
+     */
+   def x3(runs: BoundRuns): Option[RuleFinding] = {
+     val index = candidateIndex(runs.candidate.candidates)
+     val n = runs.records.count { r =>
+-      citedKey(r).flatMap(index.get) match {
+-        case Some(cs) => !cs.exists(c => r.candidateId.contains(c.candidateId))
+-        case None     => true
++      citedCandidate(index, r) match {
++        case Some(c) => !r.candidateId.contains(c.candidateId)
++        case None    => true
+       }
+     }
+     if (n == 0) None else Some(RuleFinding("X-3", n.toLong))
+   }
+ 
+-  /** X-4: published candidates cited by no record; the count is their number. */
++  /** X-4: published candidates cited (X-3) by no record; the count is their number. A candidate
++    * that is not the unique one of its kind and pair is cited by no record (record 380 choice 4).
++    */
+   def x4(runs: BoundRuns): Option[RuleFinding] = {
+-    val cited = runs.records.flatMap(citedKey).toSet
++    val index = candidateIndex(runs.candidate.candidates)
++    val cited = runs.records
++      .flatMap(r => citedCandidate(index, r))
++      .map(c => (c.subjectKind, c.leftId, c.rightId))
++      .toSet
+     val n =
+       runs.candidate.candidates.count(c => !cited.contains((c.subjectKind, c.leftId, c.rightId)))
+     if (n == 0) None else Some(RuleFinding("X-4", n.toLong))
+diff --git a/modules/core/src/test/scala/scholarchain/domain/ResolutionComputationSpec.scala b/modules/core/src/test/scala/scholarchain/domain/ResolutionComputationSpec.scala
+index baeda07..64dd4ca 100644
+--- a/modules/core/src/test/scala/scholarchain/domain/ResolutionComputationSpec.scala
++++ b/modules/core/src/test/scala/scholarchain/domain/ResolutionComputationSpec.scala
+@@ -161,7 +161,8 @@ object ResolutionWorld {
+       rejected: Long = 0L,
+       candidateGate: Boolean = true,
+       decisionReads: Option[Vector[DecisionEntryRead]] = None,
+-      noCrossSourcePartner: Long = 1L
++      noCrossSourcePartner: Long = 1L,
++      groups: Vector[GroupRead] = Vector.empty
+   ) {
+     def lines: Vector[Array[Byte]] =
+       decisions.map(d => ResolutionWire.encodeLine(MatchDecisionV2, d)) ++ extraLines
+@@ -248,7 +249,7 @@ object ResolutionWorld {
+             role(DcRole.Identifier).completionSha256,
+             rejected,
+             DecodedLines(observations, 0L),
+-            DecodedLines(Vector.empty, 0L),
++            DecodedLines(groups, 0L),
+             RecordedCounter.Value(0L),
+             RecordedCounter.OtherForm
+           )
+diff --git a/modules/core/src/test/scala/scholarchain/domain/ResolutionInvariantScopeSpec.scala b/modules/core/src/test/scala/scholarchain/domain/ResolutionInvariantScopeSpec.scala
+index b3b6201..87bb441 100644
+--- a/modules/core/src/test/scala/scholarchain/domain/ResolutionInvariantScopeSpec.scala
++++ b/modules/core/src/test/scala/scholarchain/domain/ResolutionInvariantScopeSpec.scala
+@@ -4,14 +4,18 @@ import org.scalatest.funsuite.AnyFunSuite
+ 
+ import ResolutionFixtures._
+ 
+-/** The read scope of T-9 and T-10 (work orders 5A-DE-I3d and 5A-DE-I3e; ER ruling record 428 D and
+-  * record 433 R-1). T-9 reads the membership rows whose `mentionId` is in B-3 and the derived
+-  * decisions whose `leftId` is a member of a recomputed researcher; T-10 reads the `researcherId`
+-  * of membership rows and `authorship-v1` lines in B-3. An extra outside those scopes is T-10
+-  * (c)/(e), T-12 (c) or T-14 (policy :486, :488, :490). The expected sets are derived by hand from
+-  * the policy text for the stated world, except where a test name is marked OPEN: such a pin
+-  * follows a reading the ER owner recommends that the human has not yet accepted. Shared test
+-  * source for core and core212.
++/** The read scope of T-1 and T-6 to T-10 under the A17 policy text (work order 5A-DE-A17; human
++  * order 453 section 1; records 428, 433, 441 and 461). For T-1 to T-13 a researcher is a
++  * `researcherId` carried by written membership rows, and its written members are the rows that
++  * carry it, rows outside B-3 and repeated rows included (policy section 7.4, "Researchers and
++  * written members"). T-1 compares the distinct member `mentionId` sets one-to-one with the minted
++  * components, and checks classes on rows in B-3 only; T-6 and T-8 count rows with multiplicity;
++  * T-7 is one-to-one with B-3; T-9 reads only the rows that carry a `researcherId` and the derived
++  * decisions whose `leftId` is a written member, and recomputes from the written members' OBS and
++  * GRP; T-10 reads the `researcherId` of membership rows and `authorship-v1` lines in B-3. Failure
++  * inputs (ai), (aj), (ak) and (al) of section 11 are rebuilt on this world (d1 and o1 stand for
++  * the policy's d11 and o11). Every expected set is derived by hand from the policy text for the
++  * stated world. Shared test source for core and core212.
+   */
+ class ResolutionInvariantScopeSpec extends AnyFunSuite {
+   import ResolutionWorld._
+@@ -51,7 +55,9 @@ class ResolutionInvariantScopeSpec extends AnyFunSuite {
+     assert(ResolutionInvariants.failed(m, w).isEmpty)
+   }
+ 
+-  test("record 426 #73: an extra derived decision for a non-MAPPED mention fails exactly [T-10]") {
++  test(
++    "(ai) record 428 #73: an extra derived decision for a non-MAPPED mention fails exactly [T-10]"
++  ) {
+     val m = Spec().model
+     val w = written(m)
+     val template = w.derivedDecisions.find(_.leftId == d1).get
+@@ -103,14 +109,153 @@ class ResolutionInvariantScopeSpec extends AnyFunSuite {
+   }
+ 
+   test(
+-    "record 426 #77: [T-1, T-6, T-7, T-14] under the record 428 recommended reading " +
+-      "(OPEN, pending human acceptance; W-e2/W-e3)"
++    "(aj) record 428 #77: an extra membership row outside B-3 fails exactly [T-1, T-6, T-7, T-14]"
+   ) {
+     val m = Spec().model
+     val r = ResolutionInvariants.evaluate(m, withExtraMembershipOutsideB3(m))
+-    // OPEN: T-1, T-6 and T-7 follow the reading record 428 recommends, which the human has not yet
+-    // accepted. If the human chooses the other reading, this pin changes and the test above stands.
++    // Determined by the A17 text (human order 453 section 1): T-1 (the written members are not the
++    // members of one minted component), T-6 (three member rows against mentionsMapped 2), T-7 (a
++    // row outside B-3) and T-14 (an extra row); T-8, T-9 and T-10 hold.
+     assert(r.failedInvariants == Vector("T-1", "T-6", "T-7", "T-14"))
++    assert(r.listing == Vector("X-10"))
++  }
++
++  private def rowWith(
++      r0: ResearcherMembership,
++      mentionId: MentionId = null,
++      mentionClass: MentionClass = null,
++      reasons: Vector[String] = null,
++      unmapped: Boolean = false
++  ): ResearcherMembership =
++    ok(
++      ResearcherMembership.create(
++        Option(mentionId).getOrElse(r0.mentionId),
++        r0.workId,
++        r0.source,
++        r0.position,
++        Option(mentionClass).getOrElse(r0.mentionClass),
++        Option(reasons).getOrElse(r0.reasons),
++        if (unmapped) None else r0.researcherId,
++        r0.componentDigest,
++        r0.acceptedDecisionIds,
++        r0.blockingChecks,
++        if (unmapped) None else r0.rulesFired,
++        if (unmapped) None else r0.anchorObservationIds,
++        if (unmapped) None else r0.anchorGroupId,
++        r0.provenance
++      )
++    )
++
++  test("(ak) record 441 F-2: a duplicated in-B-3 membership row fails exactly [T-6, T-7, T-14]") {
++    val m = Spec().model
++    val w = written(m)
++    val r0 = w.membership.find(_.mentionId.value == d1).get
++    assert(r0.researcherId.isDefined)
++    val r = ResolutionInvariants.evaluate(m, w.copy(membership = w.membership :+ r0))
++    // T-6 (three member rows), T-7 (a mention with two rows), T-14 (a duplicate row); T-1 holds
++    // (the distinct members are d1 and o1, and each row has its mention's class), T-8, T-9 and
++    // T-10 hold.
++    assert(r.failedInvariants == Vector("T-6", "T-7", "T-14"))
++    assert(r.listing == Vector("X-10"))
++  }
++
++  /** As X1 with the MAPPED `mention`'s row written UNRESOLVED, `reasons` [DECISION_UNRESOLVED], and
++    * `researcherId`, `rulesFired`, `anchorObservationIds` and `anchorGroupId` null.
++    */
++  private def withMappedRowUnresolved(m: ResolutionModel, mention: String): ResolutionWritten = {
++    val w = written(m)
++    val r0 = w.membership.find(_.mentionId.value == mention).get
++    assert(r0.mentionClass == MentionClass.Mapped && r0.researcherId.isDefined)
++    val row = rowWith(
++      r0,
++      mentionClass = MentionClass.Unresolved,
++      reasons = Vector("DECISION_UNRESOLVED"),
++      unmapped = true
++    )
++    w.copy(membership = w.membership.map(x => if (x eq r0) row else x))
++  }
++
++  test(
++    "(al) record 441 F-3: d1's row written UNRESOLVED fails exactly [T-1, T-6, T-8, T-10, T-14]"
++  ) {
++    val m = Spec().model
++    // o1 carries A1 and d1 carries no OpenAlex author ID, so o1 alone recomputes the researcher.
++    assert(!baseObservations.exists(_.subjectId == d1))
++    val r = ResolutionInvariants.evaluate(m, withMappedRowUnresolved(m, d1))
++    // T-9 reads only o1's row and o1's derived decision (its read set is not widened); T-7 holds.
++    assert(r.failedInvariants == Vector("T-1", "T-6", "T-8", "T-10", "T-14"))
++    assert(r.listing == Vector("X-10"))
++  }
++
++  test("record 461 item 4: the anchor carrier's row written UNRESOLVED also fails T-9 (rung 4)") {
++    val m = Spec().model
++    val r = ResolutionInvariants.evaluate(m, withMappedRowUnresolved(m, o1))
++    // The researcher's only written member is d1, which carries no OpenAlex author ID, so T-9
++    // recomputes rung 4 from the written members: no researcher may exist.
++    assert(r.failedInvariants == Vector("T-1", "T-6", "T-8", "T-9", "T-10", "T-14"))
++    assert(r.listing == Vector("X-10"))
++  }
++
++  test("T-1 control: a row outside B-3 with no researcherId fails exactly [T-7, T-14], not T-1") {
++    val m = Spec().model
++    val w = written(m)
++    val r0 = w.membership.find(_.mentionId.value == d2).get
++    assert(r0.mentionClass == MentionClass.Unresolved && r0.researcherId.isEmpty)
++    val outside = ok(MentionId.parse("mnt1:" + ("e" * 32)))
++    assert(!m.byMention.contains(outside.value))
++    val r = ResolutionInvariants.evaluate(
++      m,
++      w.copy(membership = w.membership :+ rowWith(r0, mentionId = outside))
++    )
++    // A row outside B-3 has no recomputed class; it fails T-1 only through the researcher clause,
++    // which it cannot meet without a researcherId (policy section 7.4 T-1).
++    assert(r.failedInvariants == Vector("T-7", "T-14"))
++    assert(r.listing == Vector("X-10"))
++  }
++
++  test("T-7: a missing row and a duplicate unmapped row each fail T-7 (and T-14 only)") {
++    val m = Spec().model
++    val w = written(m)
++    val r2 = w.membership.find(_.mentionId.value == d2).get
++    val missing =
++      ResolutionInvariants.failed(m, w.copy(membership = w.membership.filterNot(_ eq r2)))
++    assert(missing == Vector("T-7", "T-14"), missing)
++    val dup = ResolutionInvariants.failed(m, w.copy(membership = w.membership :+ r2))
++    assert(dup == Vector("T-7", "T-14"), dup)
++  }
++
++  test("T-1: researcher IDs are not compared by T-1; the member sets are, one-to-one") {
++    val m = Spec().model
++    val w = written(m)
++    val other = StableIds.researcherIdFromAnchor(ok(AnchorKey.create(SourceType.OpenAlex, A2)))
++    // Every member row of the one researcher relabelled with another ID: the member set {d1, o1}
++    // is still exactly the minted component, so T-1 holds; T-9 (the ID does not recompute), T-10
++    // and T-14 fail.
++    val relabelled = w.membership.map { x =>
++      if (x.researcherId.isEmpty) x
++      else
++        ok(
++          ResearcherMembership.create(
++            x.mentionId,
++            x.workId,
++            x.source,
++            x.position,
++            x.mentionClass,
++            x.reasons,
++            Some(other),
++            x.componentDigest,
++            x.acceptedDecisionIds,
++            x.blockingChecks,
++            x.rulesFired,
++            x.anchorObservationIds,
++            x.anchorGroupId,
++            x.provenance
++          )
++        )
++    }
++    val failed = ResolutionInvariants.failed(m, w.copy(membership = relabelled))
++    assert(!failed.contains("T-1"), failed)
++    assert(failed.contains("T-9") && failed.contains("T-10") && failed.contains("T-14"), failed)
+   }
+ 
+   test("in scope, T-9 and T-10 still fail: a wrong researcherId on a B-3 row") {
+diff --git a/modules/core/src/test/scala/scholarchain/domain/ResolutionA17Spec.scala b/modules/core/src/test/scala/scholarchain/domain/ResolutionA17Spec.scala
+new file mode 100644
+index 0000000..94bda63
+--- /dev/null
++++ b/modules/core/src/test/scala/scholarchain/domain/ResolutionA17Spec.scala
+@@ -0,0 +1,200 @@
++package scholarchain.domain
++
++import org.scalatest.funsuite.AnyFunSuite
++
++import ResolutionFixtures._
++import scholarchain.domain.WireValue._
++
++/** Work order 5A-DE-A17 (human order 453 section 1; record 461): the core regressions for the A17
++  * failure inputs of section 11 that are not membership-row inputs. Q-3, resolution run (R10): an
++  * outcome with a repeated `jobs[].job` cannot be read (the shared codec's R10; the (am) input is
++  * the decision run's, and J10's outcome rule is `hadoop-engineer`'s). (an) and (an′) record 380
++  * choice 4: the literal reading of X-3 and X-4. (ao) record 380 choice 2: two family-G
++  * `openalex-author` groups for one anchor value select no group, so T-9 fails for a written
++  * researcher whose rows carry the ID; when no written row carries it, T-9 has no input (A17b,
++  * record 467). Inputs (ai) to (al) are in `ResolutionInvariantScopeSpec`. Every expected listing
++  * is derived by hand from the policy text. Shared test source for core and core212.
++  */
++class ResolutionA17Spec extends AnyFunSuite {
++  import ResolutionWorld._
++
++  private def listing(s: Spec): Vector[String] = ResolutionRules.evaluate(s.pass).listing
++
++  private def written(m: ResolutionModel): ResolutionWritten =
++    ResolutionInvariants.writtenFromModel(m, Some(ResolutionProducers.expectedCompletion(m)))
++
++  // ---- Q-3, resolution run (R10) -------------------------------------------------------------------------
++
++  private def withJobs(o: ResolutionRunOutcome, jobs: WireValue => Vector[WireValue]): Array[Byte] =
++    Fixtures.parse(ResolutionRunOutcome.write(o)) match {
++      case WObject(fields) =>
++        Utf8.encode(WireJson.render(WObject(fields.map {
++          case ("jobs", v) => "jobs" -> WArray(jobs(v))
++          case other       => other
++        })))
++      case other => fail("not an object: " + other)
++    }
++
++  test(
++    "Q-3, resolution run (R10): a SUCCEEDED, COMMITTED, published outcome with a repeated job " +
++      "name cannot be read"
++  ) {
++    val o = ResolutionRunSamples.succeeded
++    assert(ResolutionOutcomeRule.check(o, Rid, ResolutionRunSamples.Snapshot).isEmpty)
++    val repeated = withJobs(o, v => items(v) ++ items(v))
++    // R10 refuses it on decode, so no outcome-rule state is ever reached: "cannot be read", never
++    // "not succeeded".
++    ResolutionRunOutcome.readBytes(repeated) match {
++      case Right(_)     => fail("an outcome with a repeated job name decoded")
++      case Left(errors) =>
++        assert(errors.exists(e => e.path == "jobs" && e.message.startsWith("R10:")), errors)
++    }
++    // The producer refuses it on encode too.
++    val built = ResolutionRunSamples.succeededArgs
++      .copy(jobs = Vector(ResolutionRunSamples.job(), ResolutionRunSamples.job()))
++      .create
++    assert(built.left.toOption.exists(_.exists(_.message.startsWith("R10:"))), built)
++  }
++
++  test("Q-3, resolution run (R10) control: two jobs elements with distinct job names decode") {
++    val o = ResolutionRunSamples.succeeded
++    val bytes = withJobs(
++      o,
++      v =>
++        items(v) ++ items(v).map {
++          case WObject(fs) =>
++            WObject(fs.map {
++              case ("job", _) => "job" -> WString("OtherResolutionJob")
++              case f          => f
++            })
++          case x => x
++        }
++    )
++    assert(
++      ResolutionRunOutcome.readBytes(bytes).map(_.jobs.map(_.job)) == Right(
++        Vector("ResearcherResolutionJob", "OtherResolutionJob")
++      )
++    )
++  }
++
++  // ---- (an) and (an′) record 380 choice 4 -------------------------------------------------------
++
++  private val d1o1: MatchDecisionV2 = baseDecisions.head
++  private val twin: PublishedCandidate = {
++    val c = candidate(d1o1)
++    c.copy(candidateId = candId("twin", c.leftId + c.rightId))
++  }
++  private val twoOnOnePair: Vector[PublishedCandidate] = baseDecisions.map(candidate) :+ twin
++
++  test("(an): two candidates of one kind and pair, one record citing one ID: X-3 and X-4 hold") {
++    assert(twin.candidateId != candidate(d1o1).candidateId)
++    assert(d1o1.candidateId.contains(candidate(d1o1).candidateId))
++    val s = Spec(candidates = Some(twoOnOnePair))
++    val r = ResolutionRules.evaluate(s.pass)
++    assert(r.state == BindingState.S4)
++    // The record cites no candidate (neither is unique), and neither candidate is cited.
++    assert(r.listing == Vector("X-3", "X-4"))
++    assert(r.findings.map(f => f.rule -> f.count) == Vector("X-3" -> 1L, "X-4" -> 2L))
++    assert(listing(s.copy(accepted = Set.empty)) == Vector("X-3", "X-4", "X-9"))
++    // Whichever of the two IDs the record carries, the listing is the same.
++    val citesTwin = baseDecisions.updated(
++      0,
++      decision(d1o1.leftId, d1o1.rightId, MatchOutcome.Accepted, cand = Some(twin.candidateId))
++    )
++    assert(listing(Spec(decisions = citesTwin, candidates = Some(twoOnOnePair))) == r.listing)
++  }
++
++  test("(an′): two candidates of one kind and pair and no record on that pair: X-4 only") {
++    val s = Spec(decisions = baseDecisions.drop(1), candidates = Some(twoOnOnePair))
++    val r = ResolutionRules.evaluate(s.pass)
++    assert(r.state == BindingState.S4)
++    assert(r.listing == Vector("X-4"))
++    assert(r.findings.map(f => f.rule -> f.count) == Vector("X-4" -> 2L))
++    assert(listing(s.copy(accepted = Set.empty)) == Vector("X-4", "X-9"))
++  }
++
++  test("(an): two byte-identical candidates of one kind and pair, one record: X-3 1, X-4 2") {
++    val c = candidate(d1o1)
++    // Both candidates are the same published line, so they share one candidate ID, and the record
++    // cites that ID; two or more candidates are still not unique, so neither is cited.
++    assert(d1o1.candidateId.contains(c.candidateId))
++    val r = ResolutionRules.evaluate(
++      Spec(candidates = Some(baseDecisions.map(candidate) :+ c)).pass
++    )
++    assert(r.state == BindingState.S4)
++    assert(r.listing == Vector("X-3", "X-4"))
++    assert(r.findings.map(f => f.rule -> f.count) == Vector("X-3" -> 1L, "X-4" -> 2L))
++  }
++
++  test("(an) control: the unique candidate of a pair is cited by its record, as before") {
++    assert(listing(Spec(candidates = Some(baseDecisions.map(candidate)))).isEmpty)
++    // A WORK candidate with the same endpoints is of another kind, so the MENTION one stays unique.
++    val workTwin = twin.copy(subjectKind = SourceSubjectKind.Work)
++    val r = ResolutionRules.evaluate(
++      Spec(candidates = Some(baseDecisions.map(candidate) :+ workTwin)).pass
++    )
++    assert(r.findings.map(f => f.rule -> f.count) == Vector("X-4" -> 1L))
++  }
++
++  // ---- (ao) record 380 choice 2 -----------------------------------------------------------------
++
++  private def group(tag: String): GroupRead =
++    GroupRead(
++      ok(ExactGroupId.parse("eig1:" + hex32("group " + tag))),
++      IdentifierNamespace.OpenAlexAuthor,
++      A1
++    )
++
++  // As X8: A1 carried by two subjects (d1 and o1), so J04 holds its one family-G group.
++  private val bothCarry: Vector[ObservationRead] =
++    baseObservations :+ obs(d1, IdentifierNamespace.OpenAlexAuthor, A1)
++
++  private def x8(groups: Vector[GroupRead], accepted: Set[String] = Set(Policy)): Spec =
++    Spec(observations = bothCarry, groups = groups, accepted = accepted)
++
++  test("(ao) control, X8: one group for the anchor value is the researcher's anchorGroupId") {
++    val s = x8(Vector(group("g")))
++    assert(listing(s).isEmpty)
++    val m = s.model
++    assert(m.researchers.map(_.anchorGroupId) == Vector(Some(group("g").groupId)))
++    val w = written(m)
++    assert(w.membership.filter(_.researcherId.isDefined).forall(_.anchorGroupId.isDefined))
++    assert(ResolutionInvariants.evaluate(m, w).listing.isEmpty)
++  }
++
++  test("(ao): two groups for one anchor value select no group: S4, no rule before computation") {
++    val s = x8(Vector(group("g"), group("h")))
++    val pre = ResolutionRules.evaluate(s.pass)
++    // Both group lines decode, so X-7 does not hold; no rule decided before computation holds.
++    assert(pre.state == BindingState.S4 && pre.listing.isEmpty)
++    assert(ResolutionRules.evaluate(x8(s.groups, Set.empty).pass).listing == Vector("X-9"))
++    val m = s.model
++    assert(m.researchers.size == 1 && m.researchers.head.groupProblem.isDefined)
++    // The producers refuse the researcher's member rows (no group is selected), so no written row
++    // carries its ID: T-9 has no input for that component and does not fail (its read set is not
++    // widened, A17b), while X-10 still holds through other invariants. No exact failing set is
++    // pinned, because the policy states none for this output.
++    val w = written(m)
++    assert(w.membership.forall(_.researcherId.isEmpty))
++    val post = ResolutionInvariants.evaluate(m, w)
++    assert(post.listing == Vector("X-10"))
++    assert(!post.failedInvariants.contains("T-9"), post.failedInvariants)
++    assert(post.failedInvariants.contains("T-1"), post.failedInvariants)
++  }
++
++  test("(ao): T-9 fails whatever anchorGroupId is written: either group's ID or null") {
++    val m = x8(Vector(group("g"), group("h"))).model
++    val variants = Vector(
++      "g" -> written(x8(Vector(group("g"))).model),
++      "h" -> written(x8(Vector(group("h"))).model),
++      "null" -> written(x8(Vector.empty).model)
++    )
++    variants.foreach { case (name, w) =>
++      val rows = w.membership.filter(_.researcherId.isDefined)
++      assert(rows.map(_.mentionId.value).toSet == Set(d1, o1), name)
++      val post = ResolutionInvariants.evaluate(m, w)
++      assert(post.listing == Vector("X-10"), name)
++      assert(post.failedInvariants.contains("T-9"), name + ": " + post.failedInvariants)
++    }
++  }
++}

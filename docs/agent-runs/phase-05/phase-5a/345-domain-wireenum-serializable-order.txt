@@ -1,0 +1,17 @@
+WORK ORDER 5A-DE-F1: Java-serialization defect in WireEnum records (record 343)
+
+Owner: domain-engineer. Territory modules/core/** (tracked files allowed for this defect only). BUILD VARIANTS: shared
+source for core (Scala 3) and core212 (Scala 2.12); every change must pass in both. `sbt -java-home
+/usr/lib/jvm/java-17-openjdk-amd64` (only sbt user while this runs). No scratchpad or redirected output; no recursive grep
+over target; never bypass a denied operation.
+
+spark-engineer observed `java.io.InvalidClassException: scholarchain.domain.SourceType$Dblp$; no valid constructor` when
+Spark Java-serialized a record holding a `WireEnum` value (record 343). Find every domain type that can sit inside a
+record Spark may shuffle, spill or broadcast (all WireEnum bases and any other non-serializable member types reachable
+from record classes, frozen and new) and make them Java-serializable without changing any wire byte, codec result, ID,
+`equals`/`hashCode` or public API used by callers (singleton objects must deserialize to the same instance —
+`readResolve`). Add a round-trip Java-serialization test in both variants for a representative record of every
+contract (frozen and new) and every enum value, and confirm all frozen wire vectors and `sbt check` are unchanged.
+Classify: this is a defect fix in shared source, not a wire-contract change; if any fix would change wire bytes or
+behaviour, stop and return it. GATE: `sbt check` counts; list every changed file (tracked and untracked) with sha256
+and `git diff --stat` for tracked ones. Report per docs/agents.md.

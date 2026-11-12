@@ -1,0 +1,115 @@
+diff --git a/datasets/dataset-manifest.yaml b/datasets/dataset-manifest.yaml
+index 028b247..40e21a1 100644
+--- a/datasets/dataset-manifest.yaml
++++ b/datasets/dataset-manifest.yaml
+@@ -914,10 +914,10 @@ api_capture_batches:
+     deletion: {date: "2026-11-08", approver: "human project owner", batch_record_sha256: 54eca6fc373b767245d848f54eb0b071460c86c419538672b84ea5595643520f}
+   # U4 option A2 (work order docs/agent-runs/phase-05/phase-5a/94-dataset-a2-preparation-order.txt under human order
+   # docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt, U4 preparation phase only): ONE bounded OpenAlex
+-  # venue-year batch of the new batch kind openalex-venue-year, registered as DRAFT and then ISSUED by the human for Stage R only. Its order
+-  # datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml is ISSUED for Stage R only by the record issuance.human_order names.
+-  # The validator reports Stage R NO_VALIDATOR_BLOCKER (not authorization) and Stage F NOT_EXECUTABLE (PIN_NOT_CONFIRMED); Stage F
+-  # also needs a separate human order. It makes no route READY, clears no readiness blocker (OpenAlex stays BLOCKED), and is not counted in
++  # venue-year batch of the new batch kind openalex-venue-year, registered as DRAFT, then ISSUED by the human for Stage R only, then
++  # EXECUTED. Its order datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml stays ISSUED, by the record issuance.human_order names.
++  # Stage R ran once and stopped, so the batch ended without Stage F: the entry is EXECUTED and CONSUMED (human order record 358 D12 BD-4,
++  # work order 360), and the validator reports both stages NOT_EXECUTABLE. It makes no route READY, clears no readiness blocker (OpenAlex stays BLOCKED), and is not counted in
+   # stage.authorized_limits. The source-pin candidate is derived from local data only and needs Stage R confirmation.
+   # Rules: datasets/schemas/manifest-schema.md section "OpenAlex venue-year batches".
+   - id: openalex-venue-year-2026-11-08-b1
+@@ -925,7 +925,7 @@ api_capture_batches:
+     order_id: openalex-venue-year-2026-11-08
+     mode: LIVE_API
+     source: openalex
+-    batch_state: ISSUED
++    batch_state: EXECUTED
+     order: {path: datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml, sha256: 3ab7b94943622ca43968cbf1a2e1bd4de2b8ee5a3caca1eec4ea12743987143f}
+     issuance:
+       human_order: {path: docs/agent-runs/phase-05/phase-5a/206-human-order-u4-a2-exec-r-issued.txt, sha256: f9ce99039144c536016d6ef878571bd82e50829f1739dd5f388e09e9ce409942}
+@@ -979,7 +979,85 @@ api_capture_batches:
+       - "Not representative and not a coverage, match-rate or linkage-yield measurement."
+       - "Not counted in stage.authorized_limits or in any consumed order's ceilings, and neither is changed by this record."
+       - "This record grants nothing: only the human issues the order, and the capture's own gates decide execution."
+-    note: "ISSUED by the human: each stage runs at most once, and Stage F needs the confirmed source pin. Separate from every earlier batch, whose rules are unchanged."
++    execution:
++      consumed_state: CONSUMED
++      run_report: {path: docs/agent-runs/phase-05/phase-5a/218-stage-r-outcome.md, sha256: 8e413473bbfff63156470b4c5fe769d8c762ffa9d52ff100899b22d00dfd4b17}
++      stage_r:
++        run_state: STOPPED
++        ended_by: PROTOCOL_ERROR
++        get_attempts: 1
++        credits:
++          - {utc_date: "2026-11-09", accounted: 0, header_stated: 10}
++        report: {path: datasets/cache/openalex/openalex-venue-year-2026-11-08-b1/stage-r/stage-r-report.json, sha256: 8007143d5b7e9cca1331fdd29a1d132290b813db8b74c8ebe8ed030d151b1ceb}
++      stage_f: NOT_RUN
++    note: "EXECUTED and CONSUMED: Stage R ran once and stopped, so the batch ended without Stage F. No stage of it runs again, and no retry, resume, continuation or second batch is authorized by it. Separate from every earlier batch, whose rules are unchanged."
++  # U4 option A2, batch b2 (work order docs/agent-runs/phase-05/phase-5a/411-dataset-b2-preparation-order.txt under human order
++  # record docs/agent-runs/phase-05/phase-5a/358-human-order-decisions-d1-d15.md section B, preparation only): a second bounded
++  # OpenAlex venue-year batch, registered as DRAFT with b1's reviewed scope and bounds unchanged. Its order
++  # datasets/acquisition-orders/openalex-venue-year-2026-11-10.yaml is DRAFT and NOT ISSUED; no request has been made or authorized.
++  # Its ids carry a proposed UTC issuance date and batch number 2 (D12 BD-3); the issuance change re-derives them for the actual
++  # UTC issuance date. It must cite its own issuance and ruling records, never b1's (D12 BD-1).
++  # The validator reports it NOT_EXECUTABLE (NOT_ISSUED, RETENTION_NOT_SET, OPEN_DOCUMENTATION_ITEMS; Stage F also
++  # PIN_NOT_CONFIRMED). It makes no route READY, clears no readiness blocker (OpenAlex stays BLOCKED), and is not counted in
++  # stage.authorized_limits. The source-pin candidate is derived from local data only and needs Stage R confirmation.
++  # Rules: datasets/schemas/manifest-schema.md section "OpenAlex venue-year batches".
++  - id: openalex-venue-year-2026-11-10-b2
++    batch_kind: openalex-venue-year
++    order_id: openalex-venue-year-2026-11-10
++    mode: LIVE_API
++    source: openalex
++    batch_state: DRAFT
++    order: {path: datasets/acquisition-orders/openalex-venue-year-2026-11-10.yaml, sha256: bbc5173dffcece187f2580966530c499a5976eeca5ff239fcf8b8923bd8336de}
++    policy: {path: datasets/sampling-policy/openalex-venue-year-v1.json, sha256: 1c010d5caea3e2e41fbd445b051771981316bfdd46d136226c54139c9ead9ef8}
++    work_order: {path: docs/agent-runs/phase-05/phase-5a/94-dataset-a2-preparation-order.txt, sha256: be6805fa4e7789dd011fe8f69c7619a8ff67a9db8b17e716e46fc9a9c232b706}
++    authorization_evidence: {path: docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt, sha256: 198d3ab0eb5d91c62e24df9d665c8e230be4288d862f67e9b04819130d7de9bd}
++    proposal_record: {path: docs/agent-runs/phase-05/phase-5a/80-dataset-u4-expansion-proposal.md, sha256: ad7d327af7ac79c7ff7e921aace4b939bc78199525d598ee30f61bd635ebad2b}
++    input: {private_artifact_id: dblp-prefix-sample-v2-reserialized-100, sha256: f0e835bbf6cda506856fb2f66f00aaa97eb8f903e16ff381d9fb719b4cdeb41d, stratum_count: 30, stratum_list_sha256: d777ed72d819c443c18f0789c8b55efc1fc5fef0f7470c09e91a7c1b7a662374}
++    request:
++      method: GET
++      host: api.openalex.org
++      paths: [/sources, /works]
++      api_key: false
++      contact_address: false
++      credentials: false
++      follow_redirects: false
++      corpus: core
++      select: [id, doi, title, display_name, type, publication_year, publication_date, ids, authorships, primary_location, primary_topic, topics, biblio, created_date, updated_date]
++    bounds:
++      stage_r_max_get_attempts: 6
++      stage_f_max_list_get_attempts: 90
++      stage_f_max_single_get_attempts: 10
++      max_records: 9000
++      max_body_bytes_per_request: 4194304
++      stage_r_max_cumulative_body_bytes: 8388608
++      stage_f_max_cumulative_body_bytes: 58720256
++      min_seconds_between_request_starts: 1.0
++      connect_timeout_seconds: 15.0
++      read_timeout_seconds: 30.0
++      request_deadline_seconds: 60.0
++      retries: 0
++      concurrency: 1
++      max_credits_total: 112
++    source_pin: {state: PIN_NOT_CONFIRMED, candidates: [S4210231368]}
++    open_documentation_items:
++      record: {path: datasets/schemas/openalex-venue-year-documentation-read.md, sha256: 6597432be5f83f6b73493f10f9619c5c56900f7a9ef1efcf120e1e601c242adc}
++      items: [OA-D1, OA-D2, OA-D3, OA-D4, OA-D5, OA-D6, OA-D7]
++      item_states: {OA-D1: DOCUMENTED, OA-D2: PARTIALLY_DOCUMENTED, OA-D3: DOCUMENTED, OA-D4: DOCUMENTED, OA-D5: DOCUMENTED, OA-D6: DOCUMENTED, OA-D7: OPEN}
++      items_state: OPEN
++    retention: {until: NOT_SET_BY_HUMAN, deletion: "A separate human-approved step."}
++    cache_dir: datasets/cache/openalex/openalex-venue-year-2026-11-10-b2/
++    dblp_derived: false
++    bulk_extract_batch: false
++    counts_as_dblp_acquisition_traffic: false
++    counts_against_stage_authorized_limits: false
++    counts_as_real_linkage_yield: false
++    statements:
++      - "Live API captures from api.openalex.org, keyless, not a bulk release, and not DBLP-derived: only the 30 (venue, year) strata come from the private DBLP export."
++      - "Stage R resolves sources and counts only and keeps no work record; Stage F runs only after the human confirms the pinned source IDs in writing."
++      - "Not representative and not a coverage, match-rate or linkage-yield measurement."
++      - "Not counted in stage.authorized_limits or in any consumed order's ceilings, and neither is changed by this record."
++      - "This record grants nothing: only the human issues the order, and the capture's own gates decide execution."
++    note: "DRAFT: the order is not issued, and no request has been made or authorized. Not executable. Separate from every earlier batch, whose rules are unchanged."
+ 
+ # Phase 3I ORCID CSV lookup (work order docs/agent-runs/phase-03/phase-3i-closure/00-work-order.txt, section 5): ONE public CSV-search GET
+ # for EXACTLY the iD 0000-0002-3950-3209, re-derived at run time from the registered DBLP subset. It is its own record class, separate

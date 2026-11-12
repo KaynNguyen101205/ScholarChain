@@ -1,0 +1,16 @@
+WORK ORDER 5A-CR-43: read-only review of the hadoop gate implementation I2a (record 321)
+
+Owner: code-reviewer. Write nothing. Build: hadoop on `core` (Scala 3). Policy aaf3c621…265e (DRAFT; implementation
+specification). Contract: JOBS.md 6e3acf65… (delta from 12e18797…: docs/agent-runs/phase-05/phase-5a/321-hadoop-jobs-i2a.diff).
+Tracked-file delta: 321-hadoop-i2a-tracked.diff (PublicationGate.scala, LocalRunSupervisor.scala). New files: listed in
+record 321 with hashes.
+
+Review: the code implements JOBS.md's decision-run gate exactly (java.nio relative reads, no-follow, encoding guard,
+byte bound, fileKey distinctness, classification rows, outcome rule, never by path; lines returned whatever their hash);
+fail-closed with no FIFO hang (each FIFO case bounded); `ResolutionAcceptance.Production` empty and unreachable from any
+configuration, environment, property or file; the test-only set lives only on the Test classpath and never holds the
+DRAFT or policy hash; the F-17 regressions really prove what they claim (and the pending list is honest); the two new
+`PublicationGate.open` refusals leave J01-J09 results unchanged; tests deterministic; the JOBS.md delta is accurate and
+BD-F7 is correctly returned; nothing for W-3, BD-3 readers, J01-J09 gates or ID-1 changed. Block only on wrong,
+unsafe (hang, by-path read, bypass reachable), silent-loss, J01-J09 change, or a behavioral change made silently. Return
+APPROVE or REQUEST_CHANGES with numbered verified findings citing file:line.

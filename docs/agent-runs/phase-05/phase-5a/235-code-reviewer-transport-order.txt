@@ -1,0 +1,18 @@
+WORK ORDER 5A-CR-30: read-only review of the A2 transport/capture diagnostics and repairs (record 233; human order 223 §2)
+
+Owner: code-reviewer. Write nothing. Diff: docs/agent-runs/phase-05/phase-5a/233-dataset-transport-diagnostics.diff
+(5 files: transport, capture, test_openalex_venue_year.py, new test_openalex_venue_year_tls.py, api-capture.md); report
+record 233; evidence 233-evidence/; prior reviews records 143, 154/157 (transport design and NITs 1-3); Stage R outcome
+record 218.
+
+Confirm: (1) diagnostics are additive — no existing field or counter changes meaning, `stopped_by` keeps its shape,
+`credits_used` semantics unchanged; `failure_class`/`failure_phase` carry class names and fixed tokens only, never
+messages or response text; framing headers allowlisted and sanitized; (2) Repair A is correct (socket lifetime matches
+socket.makefile semantics; no double close or leaked socket; `abort()` paths) and Repair B is correct (early-ended
+Content-Length → IncompleteBody) — and neither weakens any cap, deadline, stop or the no-retry rule; (3) the TLS tests
+use loopback only, fixed limits, deterministic assertions, and cannot reach the network or be used by the real CLI (seam);
+judge the NetworkInspection risk (real loopback sockets) and whether a narrow explicit exemption is better; (4) b1 is
+preserved (no write to its cache; its order/manifest/LICENSES unchanged; Stage R still refused for b1); (5) the diagnosis
+claims are supported by `b1-signature.out.txt` and worded as a hypothesis; (6) the b2 proposal adds no authority and
+correctly names the BATCH_ID/order-path prerequisite. Block only on wrong, unsafe, a weakened safety check, or a claim
+the evidence does not support. Return APPROVE or REQUEST_CHANGES with numbered verified findings citing file:line.

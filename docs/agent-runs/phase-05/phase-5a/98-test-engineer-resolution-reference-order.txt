@@ -1,0 +1,26 @@
+WORK ORDER 5A-TE-7: independent reference and synthetic vectors for researcher-resolution-v1 (amended DRAFT)
+
+Owner: test-engineer. Territory: tests/** only (new files). Baseline main 62fb992f99f510092292014d5237bf2a62145321.
+Build variants: no Scala spec yet (the core contracts do not exist); a later order binds vectors to shared modules/core
+(core Scala 3, core212 Scala 2.12). Do not run sbt; do not change anything sbt check runs today.
+
+INPUT: modules/entity-resolution/policy/researcher-resolution-v1.md (DRAFT; sha256
+c05b556ffc46a85c3b3c075a2fcefd53ce36604a488a9fdb7d1aceec17a143d8 — record it; re-check at the end). Derive ONLY from
+the rules (§§0-9, 11); do not copy the policy's or record 96's example numbers into the reference — compute them, then
+compare.
+
+DELIVER under tests/contracts/** (e.g. tools/researcher_resolution_expected.py, stdlib only, python3 -I -B, plus a
+SYNTHETIC vectors JSON):
+1 A reference that, from synthetic mentions, works, J03 normalized values, homonym suffixes, candidates and effective
+  decisions, computes: duplicate handling (D-1..D-6), components, checks C-1..C-8 and M0, the S-4 ladder under the
+  decided options (rung 2 or rung 4), researcher IDs and rulesFired, anchor provenance, the mention partition with
+  reasons, review items (byte forms), the researcher-count-v1 table (rows, columns, ratios, diagnostics incl.
+  componentsWithSingleAssertedOrcid and orcidsSplitAcrossResearchers, NOT_RECORDED header handling) and invariants
+  T-1..T-10, plus the OC-5 inputDigest framing (cite IdHash.scala; independent reimplementation of the framing).
+2 Vectors for every §10 example and the record 96 examples (a)-(g), plus adversarial cases: C-8 with an empty suffix
+  on one side; C-7 across two components; NOT_RECORDED on a header-only counter vs on SIDES_MENTION (T-4 must fail);
+  a duplicate decision pair with disagreeing outcomes; a component above maxClusterMembers (use a small synthetic run,
+  state the bound used); an E5-C configuration (X-9 refuses).
+3 A selftest reporting exact pass/fail counts, with any disagreement between your derivation and a number stated in
+  the policy or record 96 reported as a finding (do not adjust either side), and mutation checks showing key rules bite.
+GATE: selftest exact counts; git status shows only new files under tests/**. Report per the docs/agents.md contract.

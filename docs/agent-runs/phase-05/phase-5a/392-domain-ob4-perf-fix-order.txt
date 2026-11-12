@@ -1,0 +1,14 @@
+WORK ORDER 5A-DE-I3c: remove the quadratic costs in the resolution computation (record 391)
+
+Owner: domain-engineer. Territory modules/core/** only. BUILD VARIANTS core (Scala 3) and core212 (Scala 2.12), shared
+source. `sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64` (only sbt user while this runs). No scratchpad or redirected
+output; no recursive grep (ever) without excluding target; never bypass a denied operation. Policy 7c7b8abd….
+
+Fix record 391 finding 1: bucket MENTION_MENTION decisions by component in one pass and build the ORCID value →
+researcher-index map once, so the computation is near-linear in decisions, mentions and researchers; outputs must be
+byte-identical (show the existing tests unchanged and passing) and add a bounded-time scale test (e.g. 200,000
+two-member components with a time budget suited to CI, both variants). Optional: finding 2 fail-closed guard for a
+duplicate mentionId (throw as an operational stop, like s4Findings, if the precondition is violated), finding 3 check
+the refusing rule for each non-decoding outcome vector. Also: avoid decoding decision lines several times per evaluate if
+it is a simple change (record 374 risk); otherwise report. GATE: `sbt check` exit 0 (all counts); generator `--check`;
+changed files with sha256. Report per docs/agents.md.

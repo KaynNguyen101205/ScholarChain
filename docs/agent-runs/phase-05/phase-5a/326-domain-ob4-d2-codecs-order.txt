@@ -1,0 +1,18 @@
+WORK ORDER 5A-DE-I2: obligation-4 shared-model contracts, part 2 (human order 276 §1)
+
+Owner: domain-engineer. Territory modules/core/** only. BUILD VARIANTS: shared source for core (Scala 3) and core212
+(Scala 2.12); every change must pass in both. Additive; no frozen contract change. `sbt -java-home
+/usr/lib/jvm/java-17-openjdk-amd64` (you are the only sbt user while this runs). No scratchpad or redirected output
+files; no recursive grep over target; never bypass a denied operation. Policy aaf3c621…265e. Contract: JOBS.md
+6e3acf65… (`resolution-run-completion-v1` §7.6 and Appendix A; `resolution-run-outcome-v1` 26 members, R1-R8, key
+order incl. nested `jobs[].counters` UnsignedUtf8, duplicate-key refusal, `ScholarChain` group prefix, token-form
+`boundKind`/`innerReason`; `ResolutionOutcomeRule` order).
+
+Build: the RRC codec (exact members, `jobs` shape, `files`, `runDir` pin, signed-64-bit counts), the
+`resolution-run-outcome-v1` codec and the one shared `ResolutionOutcomeRule` function (decoded outcome + asked-for
+RunId and snapshot), strict-UTF-8 byte entry points for both, frozen wire vectors (generator extended, both variants),
+and record 320's deep-nesting item: check whether a deeply nested closed array in any codec input (run config, RRC,
+outcome) can throw StackOverflowError instead of returning a Left; if so, fix it fail-closed and test it. Do not change
+B-1 handling (pending with the human) or D-2 (frozen authorship-v1, pending). Classify discrepancies (defect / wording /
+behavioral; return behavioral). GATE: `sbt check` counts and generator `--check`; list every new/changed file with
+sha256. Report per docs/agents.md.

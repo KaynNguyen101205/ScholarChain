@@ -1,0 +1,13 @@
+WORK ORDER 5A-CR-47: read-only review of the Scala 2.12 resolution reader (record 343)
+
+Owner: code-reviewer. Write nothing. Build variant: modules/spark Scala 2.12 on core212 only. Files and hashes in record
+343. Policy aaf3c621…265e §7.6 readers (a)-(g), RC-135, RC-136, Appendix A.9; JOBS.md 46775a8d… reader bounds/codes;
+records 236, 254, 337, 342.
+
+Review: implements (a)-(g) exactly, reads only by the §2.1 mechanism (no by-path content read, no Hadoop FileSystem),
+outcome judged only by `ResolutionOutcomeRule.check`; no hang beyond the pinned residual; Production acceptance empty and
+unreachable from configuration; test-only set Test-classpath only; frozen GraphExportReader/NonMentionIdPrefixes and
+namespace behaviour unchanged; core212 only (no core or Scala 3 artifact, no hadoop dependency); distributed reading
+binds bytes to the completion's SHA-256 (no silent change); tests deterministic and fail-closed; the WireEnum defect,
+W-S1/W-S2 and BH-S1..S3 correctly classified. Return APPROVE or REQUEST_CHANGES with numbered verified findings citing
+file:line.

@@ -1,0 +1,25 @@
+WORK ORDER 5A-CR-65: one combined review of the A17 delta (human order 453 §1: "Obtain one combined review of the affected delta")
+
+Owner: code-reviewer. Read-only. Nothing under /home/namkhanh/scholarchain-er-gold/ and no gold, packet, label or
+return file. Keep searches inside modules/, tests/contracts and the record directory, excluding target; never read
+the ~10.6 MB vectors JSON whole. BUILD VARIANTS: core (Scala 3) and core212 (Scala 2.12) share core's source;
+hadoop on core; sparkAnalytics on core212 only; contractTests on core only (D11 2.12 binding gap recorded).
+
+Base: P2 checkpoint f4771b29 (the reviewed A16 implementation). Delta to review:
+- Policy DRAFT 7c7b8abd… → e59ddbe534cea75292c4525b1b3f8c5938a6072b8b9e57321fe4f1809a60f45d (A17 + A17b + A17c):
+  `461-researcher-resolution-a17.diff`, `470-researcher-resolution-a17b.diff`, `475-researcher-resolution-a17c.diff`;
+  ER records 461, 470, 475.
+- core (records 465, 476; ER 467, 480): `476-core-a17b.diff` (cumulative since P2).
+- hadoop (records 471, 483; ER 473): `483-hadoop-a17-cumulative.diff`.
+- spark (record 481): `481-spark-a17.diff`.
+- reference and binding (record 484): `484-reference-tool-te22.diff`; vectors f8044232…; spec 539fd130….
+Check against the human's decisions in record 453 §1 item by item (Q-3; 380 choices 2 and 4; W-e2/W-e3 and #77; 441
+F-2, F-3; W-5; W-6/BC-I3-8 incl. the exception-path test; H-1 all five roles; H-2 limitation recorded; 402 W-b (i);
+R-2 kept visible; the batched wording, gold status and "proposed" removals): (1) the policy text states each decision
+and nothing more; (2) each implementation implements the text exactly in its owner's module and both core variants;
+(3) independent expectations are derived from the text (no core output copied into an expectation) and the new cases
+discriminate; (4) no frozen contract or valid-input behaviour outside the decisions changed; (5) production accepted
+sets remain empty; the acceptance template (diff `475-policy-acceptance-a17c.diff`, accepted-byte SHA-256
+7e034a19…) changes only the status lines. Note test-engineer's assumptions in record 484 and the orchestrator's
+choice of record 467 option (i) (it follows the human's "do not silently expand T-9's read set"). Return APPROVE or
+REQUEST_CHANGES with verified findings and owners.

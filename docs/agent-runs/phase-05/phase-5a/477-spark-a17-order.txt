@@ -1,0 +1,14 @@
+WORK ORDER 5A-SE-A17: Scala 2.12 reader under A17 (record 461 routing) and policy re-pin
+
+Owner: spark-engineer. Territory modules/spark/** only. BUILD VARIANT: sparkAnalytics on `core212` (Scala 2.12) only;
+compatibility requirement unchanged. `sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64` (only sbt user while this
+runs; no timeout shorter than 3000 s on `sbt check`). Same process limits as order 440. Policy DRAFT
+e59ddbe534cea75292c4525b1b3f8c5938a6072b8b9e57321fe4f1809a60f45d (A17c). Core as of record 476.
+
+1. Q-3 (§7.6 :542): verify, with a regression if none exists, that the Scala 2.12 reader fails (g) as
+   OUTCOME_NOT_READABLE ("cannot be read") on a resolution-run outcome with two `jobs` elements sharing one `job` value
+   (core R10), never as "not succeeded". If it does not, fix it.
+2. H-1 does not apply (this reader re-opens no upstream; record 461) — state that in your report; no change.
+3. Re-pin the policy hash literal in ResolutionReader.scala's scaladoc (and any other spark mention) to e59ddbe5….
+4. Optional NITs from record 446 if trivial (probe doc, vacuous loop, `fresh("pre-read")`); otherwise leave.
+No other behaviour change. GATE: `sbt check` exit 0; changed files with sha256. End with the standard report contract.

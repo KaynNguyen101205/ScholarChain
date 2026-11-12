@@ -1,0 +1,10 @@
+WORK ORDER 5A-CR-63: review of spark order 440 test additions (record 443) against record 388 findings 1-2
+
+Owner: code-reviewer. Read-only; searches inside modules/spark and the record directory, excluding target; nothing
+under the held-out gold directory. Build: sparkAnalytics, Scala 2.12 on core212.
+Review ResolutionReaderSpec 68efaad5…, ResolutionReaderFifoSpec bd1d8e97…, ResolutionReaderProbeMain b7148501…
+(new `partition` and `unlisted` probe modes; `preread=` field). Check: the in-process and child cases genuinely pin
+the D3 pre-read on `readPartition` and `unlistedCheckWith` (the owner's two mutations each failed exactly their own
+path's tests); the parent-link FIFO case matches hadoop's (JOBS.md "At the run directory itself"); children are
+bounded; production files unchanged (ResolutionReader bee562d7…). Return APPROVE or REQUEST_CHANGES with verified
+findings and owners.

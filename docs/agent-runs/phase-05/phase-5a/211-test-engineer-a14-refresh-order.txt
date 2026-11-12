@@ -1,0 +1,19 @@
+WORK ORDER 5A-TE-12: refresh the independent researcher-resolution reference against the A14 delta (record 209)
+
+Owner: test-engineer. Territory: tests/** only. HEAD 4255f3b2b1d05eb6d2823fd5bb9f0089e48197f3. No sbt, no network.
+Your reference (records 189, 190): tool 8cd1b3bc…, vectors affb9970…, pinned to bc2e9504…. New policy:
+6c2b4d99a83d607d55534ee366e3480b42238885aa190e377c70f2deba060530 (DRAFT; stop if different). Delta:
+docs/agent-runs/phase-05/phase-5a/209-researcher-resolution-a14.diff; rule changes RC-57..RC-67 in record 209.
+
+Refresh against this delta only, deriving independently from the policy text; reuse existing evidence for unchanged
+behaviour. Implement the extended T-12 (authorship integrity for every class) and T-13 (review items) as independent
+recomputations; the completion read (c) states (abstract — create no real FIFO or link); RC-60 header hash form (A-21
+becomes pinned); RC-61 header-only counters → NOT_RECORDED; RC-62; RC-63 out-of-enum matchPath; RC-64 md2 ID type; RC-65
+self-pairs and the producer/decoder split. Add vectors for §11 (o)-(u) and output-failure vectors for T-12 (each of
+missing/duplicate/extra/differing per member) and T-13; add negative controls that each fail the gate: T-12 integrity off
+(year-only), T-13 off, completion FIFO opened instead of rejected, header-only counter copied verbatim, self-pair decoded,
+md2 accepted without the dedicated ID check. Report every changed expected output with its reason, newly pinned
+assumptions, and findings for any rule you cannot pin to one value. Address the record 190 NITs 2-4 (A-9 stale entry,
+copy_counter comment, synthetic ORCID range: move to a range ORCID never issues if one exists, else document). PATHS:
+write only your two tests/** files; no scratchpad or other writes; never bypass a denied operation. GATE: selftest and
+--check exact counts against the live policy. Report per docs/agents.md.

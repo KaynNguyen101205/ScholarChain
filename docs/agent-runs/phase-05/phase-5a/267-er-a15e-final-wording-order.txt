@@ -1,0 +1,29 @@
+WORK ORDER 5A-ER-P2-A15e: final wording pass on researcher-resolution-v1 (records 264, 265, 266)
+
+Owner: entity-resolution-engineer. Write only modules/entity-resolution/policy/researcher-resolution-v1.md, with the Edit
+tool. Write nothing else: no scratchpad scripts, no redirected output. No sbt. Do not read gold, packet, label or return
+files. Pre-hash 6b798b6cff86490da8dbce0a4f904dba0d66cff7533806ff67dce5bd75779d13 (933 lines, DRAFT); stop if different.
+Keep "DRAFT. Not effective." exactly once, ACC empty, F-17 undecided. No refusal listing and no rule outcome may change;
+if one would, stop and report.
+
+Issued only after the test-engineer re-pin (order 263) completed against 6b798b6c.
+
+Recommended (fix unless you give a reason)
+- R-A (record 266): §7.6 :529 — the bytes-to-text step for reader checks (a) and (g): strict UTF-8 (malformed input
+  refused, never replaced) and strict JSON, from the bytes of that one read, through the shared codec. Use domain's
+  exact text or equivalent.
+- Record 266 N-1 / record 265 finding 10 (:512, :673): make the single outcome explicit ("when an invariant fails and
+  X-15 does not hold, X-10 holds whatever the encoder does ...; X-10 is evaluated only when no other rule holds"), and
+  cover an encoder refusal of another emitted record ("while every invariant holds and no other emitted record's
+  encoder refuses", or equivalent) so no input reads two ways.
+- Record 265 finding 9 / record 264 N-1 (:529): a read past the reader's declared byte bound fails (a)/(g); "the
+  mechanism of (c)" → "the mechanism of §2.1 (steps (i), (iii) to (v))" or equivalent, so it cannot be read as §7.6's
+  own check (c).
+- Record 265 finding 12 (:88): "in the gate pass" where the table preamble says a non-strict row leaves the decision run
+  unbound.
+- Record 264 N-2 (:162) and N-3 (record 255 A1): the copy pass also stops on I/O and copy failures (:121 governs); the
+  run's own pre-commit reads of its unpublished files for X-15 and X-10/T-14 are not §7.6 readers.
+Not in this pass: record 265 finding 11 (modules/core commit in the acceptance record) is a human acceptance item.
+
+Add RC-143 onward and a §12 entry for A15e. Change nothing else. Report per docs/agents.md: each item → exact change
+(old/new with line numbers), any item declined with reason, final sha256 and line count.

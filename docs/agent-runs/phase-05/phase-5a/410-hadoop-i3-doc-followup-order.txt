@@ -1,0 +1,22 @@
+WORK ORDER 5A-HE-I3b: record 409 findings 1-5 and record 407 N-1..N-3 (detail and documentation only)
+
+Owner: hadoop-engineer. Territory modules/hadoop/** (code, tests, JOBS.md). Build: hadoop on `core` (Scala 3).
+`sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64` (only sbt user while this runs). Same process limits as order
+398 (no search from `/` or `/home`; nothing under the held-out gold directory; no scratchpad or redirected output; no
+background command left running; never bypass a denied operation). Policy 7c7b8abd… (DRAFT) unchanged. JOBS.md
+045d8269….
+
+1. Record 409 finding 1 / record 407 N-1: when F7's in-run check throws, the outcome detail says the check threw and
+   names the exception class; it must not say "accepts". Keep the recorded value (`resolutionPublished` true) — W-6
+   is an open ER/hadoop settlement; state the current choice in JOBS.md. Add a regression on this path if it can be
+   reached with the existing seams (STAGED_NOT_COMMITTED with a completion at the final name and a throwing in-run
+   check); otherwise say why not.
+2. Finding 2 / N-2, N-3: correct JOBS.md :1786, :1800 (add the computation, the `resolution-input/part-00000` plan
+   write, the job's counter invariants and the `counts` write in code order), :1802.
+3. Finding 3: correct DecisionRunGate.scala:505-506 and JOBS.md:1743 — the public run's gate pass calls
+   `openDecisionRunWith` (behaviour equals `openDecisionRun`).
+4. Finding 4: update the "Bounded subprocess tests" paragraph ((p)(2) as built in I3; FIFO case not built) and the
+   StrictUtf8GateSpec test count.
+5. Finding 5 (optional): a direct regression through the production `computation` seam with bound runs that repeat a
+   mentionId, if constructible without bypassing X-7 (it may not be — X-7 precedes computation); otherwise state why.
+No other behaviour change. GATE: `sbt check` exit 0 (all counts); changed files with sha256. Report per docs/agents.md.

@@ -1,0 +1,48 @@
+diff --git a/datasets/dataset-manifest.yaml b/datasets/dataset-manifest.yaml
+index 028b247..5326026 100644
+--- a/datasets/dataset-manifest.yaml
++++ b/datasets/dataset-manifest.yaml
+@@ -914,10 +914,10 @@ api_capture_batches:
+     deletion: {date: "2026-11-08", approver: "human project owner", batch_record_sha256: 54eca6fc373b767245d848f54eb0b071460c86c419538672b84ea5595643520f}
+   # U4 option A2 (work order docs/agent-runs/phase-05/phase-5a/94-dataset-a2-preparation-order.txt under human order
+   # docs/agent-runs/phase-05/phase-5a/90-human-order-commit-obligation4-u4.txt, U4 preparation phase only): ONE bounded OpenAlex
+-  # venue-year batch of the new batch kind openalex-venue-year, registered as DRAFT and then ISSUED by the human for Stage R only. Its order
+-  # datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml is ISSUED for Stage R only by the record issuance.human_order names.
+-  # The validator reports Stage R NO_VALIDATOR_BLOCKER (not authorization) and Stage F NOT_EXECUTABLE (PIN_NOT_CONFIRMED); Stage F
+-  # also needs a separate human order. It makes no route READY, clears no readiness blocker (OpenAlex stays BLOCKED), and is not counted in
++  # venue-year batch of the new batch kind openalex-venue-year, registered as DRAFT, then ISSUED by the human for Stage R only, then
++  # EXECUTED. Its order datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml stays ISSUED, by the record issuance.human_order names.
++  # Stage R ran once and stopped, so the batch ended without Stage F: the entry is EXECUTED and CONSUMED (human order record 358 D12 BD-4,
++  # work order 360), and the validator reports both stages NOT_EXECUTABLE. It makes no route READY, clears no readiness blocker (OpenAlex stays BLOCKED), and is not counted in
+   # stage.authorized_limits. The source-pin candidate is derived from local data only and needs Stage R confirmation.
+   # Rules: datasets/schemas/manifest-schema.md section "OpenAlex venue-year batches".
+   - id: openalex-venue-year-2026-11-08-b1
+@@ -925,7 +925,7 @@ api_capture_batches:
+     order_id: openalex-venue-year-2026-11-08
+     mode: LIVE_API
+     source: openalex
+-    batch_state: ISSUED
++    batch_state: EXECUTED
+     order: {path: datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml, sha256: 3ab7b94943622ca43968cbf1a2e1bd4de2b8ee5a3caca1eec4ea12743987143f}
+     issuance:
+       human_order: {path: docs/agent-runs/phase-05/phase-5a/206-human-order-u4-a2-exec-r-issued.txt, sha256: f9ce99039144c536016d6ef878571bd82e50829f1739dd5f388e09e9ce409942}
+@@ -979,7 +979,18 @@ api_capture_batches:
+       - "Not representative and not a coverage, match-rate or linkage-yield measurement."
+       - "Not counted in stage.authorized_limits or in any consumed order's ceilings, and neither is changed by this record."
+       - "This record grants nothing: only the human issues the order, and the capture's own gates decide execution."
+-    note: "ISSUED by the human: each stage runs at most once, and Stage F needs the confirmed source pin. Separate from every earlier batch, whose rules are unchanged."
++    execution:
++      consumed_state: CONSUMED
++      run_report: {path: docs/agent-runs/phase-05/phase-5a/218-stage-r-outcome.md, sha256: 8e413473bbfff63156470b4c5fe769d8c762ffa9d52ff100899b22d00dfd4b17}
++      stage_r:
++        run_state: STOPPED
++        ended_by: PROTOCOL_ERROR
++        get_attempts: 1
++        credits:
++          - {utc_date: "2026-11-09", accounted: 0, header_stated: 10}
++        report: {path: datasets/cache/openalex/openalex-venue-year-2026-11-08-b1/stage-r/stage-r-report.json, sha256: 8007143d5b7e9cca1331fdd29a1d132290b813db8b74c8ebe8ed030d151b1ceb}
++      stage_f: NOT_RUN
++    note: "EXECUTED and CONSUMED: Stage R ran once and stopped, so the batch ended without Stage F. No stage of it runs again, and no retry, resume, continuation or second batch is authorized by it. Separate from every earlier batch, whose rules are unchanged."
+ 
+ # Phase 3I ORCID CSV lookup (work order docs/agent-runs/phase-03/phase-3i-closure/00-work-order.txt, section 5): ONE public CSV-search GET
+ # for EXACTLY the iD 0000-0002-3950-3209, re-derived at run time from the registered DBLP subset. It is its own record class, separate

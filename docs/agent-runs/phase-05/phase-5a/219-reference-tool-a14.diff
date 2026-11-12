@@ -1,0 +1,1626 @@
+--- a/tests/contracts/tools/researcher_resolution_expected.py
++++ b/tests/contracts/tools/researcher_resolution_expected.py
+@@ -24,7 +24,15 @@
+ (`sha256:` + 64 lowercase hex only), the RC-56 numeric forms (maxClusterMembers as the JSON token
+ `1024` only; counters as digit-only integer tokens), the RC-52 empty completion, the RC-47
+ ORCID_SPLIT_ACROSS_RESEARCHERS review item, the required matchPath member of every decision record,
+-and every s11 failure input (h)-(n) of record 170.
++and every s11 failure input (h)-(n) of record 170; refreshed under 5A-TE-12
++(211-test-engineer-a14-refresh-order.txt) against the A14 delta (record 209, diff 209,
++RC-57..RC-67): T-12 as an independent recomputation of every authorship-v1 line of every class
++(missing, duplicate, extra, differing), T-13 as an independent recomputation of the complete
++review-item set, the completion read (c) as abstract completion states read relative to the
++run-directory handle after step (i), the pinned header form of the decision run's own completion
++SHA-256, header-only counters in another form written NOT_RECORDED, the CO-counter branch, an
++out-of-enum matchPath, the dedicated MatchDecisionV2Id check, the self-pair rule, and every s11
++failure input (o)-(u) of record 204.
+ Standard library only. Never import this file. One file, because `python3 -I` drops the script
+ directory from sys.path.
+ 
+@@ -39,7 +47,7 @@
+       Check the policy pin, the IdHash framing against the frozen id vectors, every transcribed
+       statement of the policy (s10, s4.4, s2, s7.4, s8) and of record 96 (examples (a)-(g)) against
+       this derivation, the refusal vectors, the rule mutations (each key rule must change at least
+-      one vector), the output mutations (each invariant T-1..T-12 must catch its broken output),
++      one vector), the output mutations (each invariant T-1..T-13 must catch its broken output),
+       the OC-5 inputDigest framing, and the committed vectors file. Prints one line per check and
+       the exact totals. Exit 0 only when every check passes.
+ 
+@@ -60,10 +68,13 @@
+ 
+ SYNTHETIC ONLY. Every mention, work, ORCID, OpenAlex author ID, observation, group, candidate and
+ decision here is synthetic. Observation IDs (`syn-eio:`), group IDs (`syn-eig:`), candidate IDs
+-(`syn-cand:`) and input decision IDs (`md2:` under the test-only tag
+-`test-engineer.synthetic-match-decision-v2`) are test-local stand-ins: match-decision-v2, the
+-observation and group formulas are not pinned by the policy (s9 proposes md2; domain-engineer owns
+-it). ORCID values are checksum-valid synthetic iDs; OpenAlex author values are bare `A<digits>`.
++(`syn-cand:`), review-item IDs (`syn-rqi:`) and input decision IDs (`md2:` under the test-only
++tag `test-engineer.synthetic-match-decision-v2`) are test-local stand-ins: match-decision-v2, the
++observation, group and review-item ID formulas are not pinned by the policy (s9 proposes md2; s4.4
++asks only that a review-item ID be a function of the item's key; domain-engineer owns them). ORCID
++values are checksum-valid synthetic iDs whose first group is 9999, outside the 0000-000x block
++from which ORCID iDs are taken to be issued (A-28, an assumption); OpenAlex author values are bare
++`A<digits>`.
+ 
+ POLICY STATUS. The policy is DRAFT, so a real run refuses (X-9). Every vector's `expected` sets
+ config.policyStatus = "ACCEPTED" as a hypothesis (the outputs an example states are those of its run
+@@ -75,7 +86,11 @@
+ first read of the file or of a directory segment), not strict (every other row of the RC-53
+ classification table: a segment that is not a directory or fails to open, a file that is not a
+ regular file with a non-null fileKey, a failed open, a failed or disagreeing second read, a failed
+-channel read), and run-directory states (secure, not-secure, no-open).
++channel read), run-directory states (secure, not-secure, no-open), and, from A14 (RC-59), abstract
++completion states for the completion read (c), made only after step (i) opened the run directory:
++present (regular), absent (missing: no file of that name) and not strict (every other (c) row: a
++symbolic link, directory, FIFO or other file at the completion's name, a failed first read, a null
++fileKey, a failed open, a failed or disagreeing second read, a failed channel read).
+ """
+ import copy
+ import hashlib
+@@ -84,14 +99,15 @@
+ import sys
+ 
+ POLICY_PATH = "modules/entity-resolution/policy/researcher-resolution-v1.md"
+-POLICY_SHA256 = "bc2e9504d294e74014c6e3020a138aba831c6a29e541b4a7127b00e36d3826ee"
++POLICY_SHA256 = "6c2b4d99a83d607d55534ee366e3480b42238885aa190e377c70f2deba060530"
+ RECORD96_PATH = "docs/agent-runs/phase-05/phase-5a/96-er-researcher-resolution-amendment-report.md"
+ ID_VECTORS_PATH = "tests/contracts/src/test/resources/contracts/id-vectors.independent.json"
+ VECTORS_PATH = ("tests/contracts/src/test/resources/contracts/"
+                 "researcher-resolution-v1-vectors.synthetic.independent.json")
+-WORK_ORDER = ("5A-TE-11 docs/agent-runs/phase-05/phase-5a/178-test-engineer-a13-refresh-order.txt "
+-              "(refresh against the A13 delta, record 176; earlier 5A-TE-10, order 120 as issued by "
+-              "addendum 165; 5A-TE-9, order 113; 5A-TE-8, order 103; 5A-TE-7, order 98)")
++WORK_ORDER = ("5A-TE-12 docs/agent-runs/phase-05/phase-5a/211-test-engineer-a14-refresh-order.txt "
++              "(refresh against the A14 delta, record 209; earlier 5A-TE-11, order 178; 5A-TE-10, "
++              "order 120 as issued by addendum 165; 5A-TE-9, order 113; 5A-TE-8, order 103; "
++              "5A-TE-7, order 98)")
+ BASELINE = "62fb992f99f510092292014d5237bf2a62145321"
+ 
+ LABEL = "researcher-resolution-v1"
+@@ -197,23 +213,63 @@
+     return ("N/A (%s/0)" % dec(num)) if den == 0 else "%s/%s" % (dec(num), dec(den))
+ 
+ 
+-def copy_counter(counters, name):
++def copy_counter(counters, name, R=None):
++    """s7.1 'Unrecorded counters (F1)' and 'Header-only counter in another form' (A14 RC-61): a
++    counter is copied only when it is recorded in the one form of s2.2 'Numeric forms' (2), as its
++    digits; a counter not recorded at all, or recorded in any other form, is written NOT_RECORDED.
++    For a header-only counter that is the one result and the run proceeds. For a counter that T-3
++    or T-4 compares, the invariant itself fails on such a value (X-10), so no table that carries
++    it is written. The mutation header_counter_verbatim copies a header-only counter's other form
++    as its token text (the A13 reading of this function), for the negative control only."""
+     v = counters.get(name, NR)
+     if v == NR:
+         return NR
+-    # a counter in another form than a digit-only count (s2.2 'Numeric forms' (2)) is copied as
+-    # its token text; such a value is never written by a run this reference accepts (T-3, T-4)
+-    return dec(v) if count_ok(v) else token_text(v)
++    if count_ok(v):
++        return dec(v)
++    if R is not None and R.get("header_counter_verbatim") and name in HEADER_ONLY_COUNTERS:
++        return token_text(v)
++    return NR
+ 
+ 
+ def canon(obj):
+     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+ 
+ 
++def md2_id_ok(v, R=None):
++    """s9 'ID type, no reserved prefix' (A14 RC-64): a MatchDecisionV2Id is exactly `md2:`
++    followed by 32 lowercase hexadecimal characters, validated by that type alone (no reserved
++    prefix list is consulted). Mutations: md2_id_unchecked (no dedicated check: any string is
++    accepted, as when md2 is left to the generic ID grammar) and md2_prefix_only (a reserved-prefix
++    style check of the `md2:` prefix alone)."""
++    if not isinstance(v, str):
++        return False
++    if R is not None and R.get("md2_id_unchecked"):
++        return True
++    if R is not None and R.get("md2_prefix_only"):
++        return v.startswith(MD2_PREFIX)
++    return len(v) == len(MD2_PREFIX) + 32 and v.startswith(MD2_PREFIX) \
++        and all(c in HEX_LOWER for c in v[len(MD2_PREFIX):])
++
++
++def review_item_id(kind, key):
++    """A-25: the test-local stand-in review-item ID, a function of the item's key alone (s4.4):
++    COMPONENT_BLOCKED keyed by its componentDigest, ORCID_SPLIT_ACROSS_RESEARCHERS by its sorted
++    researcher IDs (count-prefixed, so the framing fixes every list boundary)."""
++    if kind == "COMPONENT_BLOCKED":
++        fields = [kind, key]
++    else:
++        fields = [kind, str(len(key))] + list(key)
++    return hid("syn-rqi", REVIEW_ITEM_TAG, fields)
++
++
+ def orcid_value(placeholder):
+-    """A checksum-valid synthetic ORCID iD for a placeholder letter (ISO 7064 MOD 11-2)."""
+-    n = int(sha256hex(u8("syn-orcid:" + placeholder))[:12], 16) % 10 ** 7
+-    base = "00000002" + "%07d" % n
++    """A checksum-valid synthetic ORCID iD for a placeholder letter (ISO 7064 MOD 11-2). Its first
++    group is 9999 (A-28, record 190 NIT 4): ORCID iDs are issued from a block that starts with
++    0000-000 (an ASSUMPTION from recollection, not verified here: no network), so no issued iD has
++    this form, while the syntax and check character still normalize (s2; Orcid.scala checks the
++    shape and the check character only)."""
++    n = int(sha256hex(u8("syn-orcid:" + placeholder))[:12], 16) % 10 ** 11
++    base = "9999" + "%011d" % n
+     total = 0
+     for ch in base:
+         total = (total + int(ch)) * 2
+@@ -307,6 +363,25 @@
+ SHA_PREFIX = "sha256:"                       # s2.1 'Hash forms' (A13 RC-55)
+ HEX_LOWER = "0123456789abcdef"
+ MAX_TOKEN = "1024"                           # s2.2 'Numeric forms' (1) (A13 RC-56)
++# s2.1 completion read (c) and its rows of the classification table (A14 RC-59): abstract states of
++# the completion, each the FIRST (c) row that applies. They are reached only after step (i) opened
++# the run directory and gave a SecureDirectoryStream.
++COMPLETION_PRESENT = ["regular"]             # both reads agree, channel read to its end
++COMPLETION_ABSENT = ["missing"]              # first read: NoSuchFileException (no file of that name)
++COMPLETION_FIRST_READ_NOT_STRICT = ["symlink", "directory", "fifo", "other", "first-read-error",
++                                    "null-filekey"]     # never opened (a symbolic link included)
++COMPLETION_OPEN_NOT_STRICT = ["open-fails"]
++COMPLETION_SECOND_READ_NOT_STRICT = ["second-read-fails", "second-read-missing",
++                                     "second-read-not-regular", "second-read-symlink",
++                                     "second-read-null-filekey", "second-read-differs"]
++COMPLETION_CHANNEL_NOT_STRICT = ["channel-read-fails"]
++COMPLETION_NOT_STRICT = (COMPLETION_FIRST_READ_NOT_STRICT + COMPLETION_OPEN_NOT_STRICT
++                         + COMPLETION_SECOND_READ_NOT_STRICT + COMPLETION_CHANNEL_NOT_STRICT)
++# s9 'ID type, no reserved prefix' (A14 RC-64): MatchDecisionV2Id is `md2:` + 32 lowercase hex
++MD2_PREFIX = "md2:"
++# s4.4 (review-item ID: a function of the key alone; A-25 stand-in) and s6.3 (A14 RC-57)
++REVIEW_ITEM_TAG = "test-engineer.synthetic-review-queue-item"
++AUTHORSHIP_FIELDS = ["mentionId", "workId", "position", "year", "resolution", "researcherId"]
+ 
+ 
+ def run_id(tag):
+@@ -382,7 +457,14 @@
+     return bytes.fromhex(line["hex"]) if isinstance(line, dict) else u8(line)
+ 
+ 
+-def decode_decision(b):
++def decode_decision(b, R=None):
++    """The match-decision-v2 stand-in decoder. Pinned by A14: matchPath is exactly one of the four
++    strings, compared as exact bytes (s9 #6, RC-63); the record's own ID validates as
++    MatchDecisionV2Id (s9 'ID type, no reserved prefix', RC-64); a pair record (MENTION-MENTION or
++    WORK-WORK) whose two endpoints are equal is a self-pair and is rejected, while a reversed pair
++    decodes and keeps its stored order (s3 'Producer and decoder', RC-65). Mutations:
++    matchpath_any_string, md2_id_unchecked, md2_prefix_only, self_pair_decodes."""
++    R = R or {}
+     try:
+         v = json.loads(b.decode("utf-8"))
+     except (UnicodeDecodeError, ValueError):
+@@ -390,18 +472,27 @@
+     if not isinstance(v, dict) or not set(MD2_REQUIRED) <= set(v) \
+             or not set(v) <= set(MD2_REQUIRED + MD2_OPTIONAL):
+         return None
+-    if any(not isinstance(v[k], str) for k in MD2_REQUIRED):
++    if any(not isinstance(v[k], str) for k in MD2_REQUIRED if k != "matchPath"):
++        return None
++    if R.get("matchpath_any_string"):
++        if not isinstance(v["matchPath"], str):
++            return None
++    elif not isinstance(v["matchPath"], str) or v["matchPath"] not in MATCH_PATHS:
++        return None
++    if v["outcome"] not in OUTCOMES or v["subjectKind"] not in KINDS:
++        return None
++    if not md2_id_ok(v["decisionId"], R):
+         return None
+-    if v["outcome"] not in OUTCOMES or v["subjectKind"] not in KINDS \
+-            or v["matchPath"] not in MATCH_PATHS:
++    if v["subjectKind"] in ("MENTION", "WORK") and u8(v["leftId"]) == u8(v["rightId"]) \
++            and not R.get("self_pair_decodes"):
+         return None
+     return v
+ 
+ 
+-def decision_record(b, lenient=False):
++def decision_record(b, lenient=False, R=None):
+     """The record a decision line is, or None (s3). The codec keeps a pair's stored order. The
+     `lenient` flag (mutation x1_reads_noncanonical only) drops the canonical-encoding test."""
+-    rec = decode_decision(b)
++    rec = decode_decision(b, R)
+     if rec is None or (canon(rec) != b and not lenient):
+         return None
+     return rec
+@@ -664,6 +755,8 @@
+         policy = d.get("policy", DECISION_POLICY)
+         if "forceId" in d:
+             did = hid("md2", "test-engineer.synthetic-forced-id", [d["forceId"]])
++        elif "decisionIdOverride" in d:
++            did = d["decisionIdOverride"]      # s11 (u) (A14 RC-64): an ID in another form
+         else:
+             did = hid("md2", "test-engineer.synthetic-match-decision-v2",
+                       [kind, left, right, SNAP_DBLP, SNAP_OA, policy, digest])
+@@ -862,6 +955,20 @@
+     "t11": True,                       # RC-46: T-11 checked
+     "t12": True,                       # RC-49: T-12 checked
+     "split_items": True,               # RC-47: ORCID_SPLIT_ACROSS_RESEARCHERS review items
++    # A14 (record 209, RC-57..RC-65). Each value below is the pinned reading; a flipped value is a
++    # deliberately wrong reading used by the mutation checks and the negative controls.
++    "t12_year_only": False,            # RC-57: T-12 checks only the year of existing lines (A13)
++    "t13": True,                       # RC-58: T-13 checked
++    "completion_open_fifo": False,     # RC-59: a FIFO at the completion's name is opened (blocks)
++    "completion_by_path": False,       # RC-59: the completion is read by path (follows a link,
++                                       # opens a FIFO, makes no attribute read)
++    "completion_symlink_absent": False,  # RC-59: a link at the completion's name is absent
++    "completion_before_rundir": False,   # RC-59: an absent completion is found before step (i)
++    "header_counter_verbatim": False,  # RC-61: a header-only counter in another form copied as is
++    "matchpath_any_string": False,     # RC-63: any string decodes as matchPath
++    "md2_id_unchecked": False,         # RC-64: no dedicated MatchDecisionV2Id check
++    "md2_prefix_only": False,          # RC-64: only the `md2:` prefix is checked
++    "self_pair_decodes": False,        # RC-65: a self-pair decodes (then X-3/X-11/X-13 apply)
+ }
+ 
+ 
+@@ -893,12 +1000,47 @@
+ 
+     Returns strict (Dc present and reads strictly), the per-listed-file status (present / absent),
+     the DL lines (of present listed files, whatever their SHA-256), and whether every listed file
+-    is present with its listed SHA-256 (B-2 item 1)."""
+-    res = {"strict": False, "why": "", "status": [], "lines": [], "allPresentShaOk": False}
++    is present with its listed SHA-256 (B-2 item 1). `completion` is the completion's own result
++    under the A14 order: not-strict when step (i) fails (the completion is then not read), else
++    the first (c) row that applies (absent, not-strict or present); `blocked` is set only by the
++    mutations that open a FIFO (no result: the open blocks, PE-13, PE-17)."""
++    res = {"strict": False, "why": "", "status": [], "lines": [], "allPresentShaOk": False,
++           "completion": "not-strict"}
+     dc = e.get("dc")
+-    if dc is None:
++    st = "missing" if dc is None else e.get("dcState", "regular")
++    rundir_ok = e.get("runDir", "secure") == "secure" or R["insecure_dir_ok"] or (
++        R["rundir_only_with_files"] and dc is not None and not dc.get("files"))
++    if R["completion_before_rundir"] and st in COMPLETION_ABSENT:
++        # mutation: the A13 order, in which an absent completion was found before step (i)
++        res["completion"] = "absent"
+         res["why"] = "completion absent"
+         return res
++    # (i) (A14 RC-59): for every decision-slot entry, before its completion is read, the run
++    # directory is opened; otherwise the completion is not read and does not read strictly
++    if not rundir_ok:
++        res["why"] = "run directory does not open or gives no SecureDirectoryStream"
++        return res
++    # (c) completion read (A14 RC-59), relative to the run-directory handle, before any open
++    if R["completion_by_path"]:
++        # mutation: a read by path follows a link, opens a FIFO and makes no attribute read
++        if st == "symlink" or st in ("null-filekey",) or st in COMPLETION_SECOND_READ_NOT_STRICT:
++            st = "regular" if dc is not None else "missing"
++    if st == "fifo" and (R["completion_open_fifo"] or R["completion_by_path"]):
++        res["blocked"] = True
++        res["why"] = "a FIFO at the completion's name was opened: the open blocks (PE-13, PE-17)"
++        return res
++    if R["completion_symlink_absent"] and st == "symlink":
++        st = "missing"
++    if st in COMPLETION_ABSENT:
++        res["completion"] = "absent"
++        res["why"] = "completion absent (first read: no file of that name)"
++        return res
++    if st in COMPLETION_NOT_STRICT:
++        res["why"] = "completion read (c): %s, not strict" % st
++        return res
++    if st not in COMPLETION_PRESENT:
++        raise ValueError(st)
++    res["completion"] = "present"
+     if not dc.get("decodes", True):
+         res["why"] = "completion does not read under its codec"
+         return res
+@@ -918,12 +1060,7 @@
+     if not R["dc_hash_form_off"] and any(v is not None and not hash_form_ok(v, R) for v in shas):
+         res["why"] = "a SHA-256 member not in the s2.1 form"
+         return res
+-    # (i) (A13 RC-52): the run directory is opened for every present Dc, whether or not it lists
+-    # a file
+-    if e.get("runDir", "secure") != "secure" and not R["insecure_dir_ok"] \
+-            and not (R["rundir_only_with_files"] and not dc["files"]):
+-        res["why"] = "run directory does not open or gives no SecureDirectoryStream"
+-        return res
++    # (i) (A13 RC-52, A14 RC-59) was applied above, before the completion read, for every entry
+     keys = {}
+     nodes = []
+     for f in dc["files"]:
+@@ -1182,7 +1319,7 @@
+             out.add("X-12")
+         seen.setdefault(d["decisionId"], b)
+     # X-7 (s2.2 X-7 row; s11 X-7)
+-    if R["x7_decision_lines"] and any(decision_record(b) is None for b in lines):
++    if R["x7_decision_lines"] and any(decision_record(b, R=R) is None for b in lines):
+         out.add("X-7d")
+     if any(not m.get("decodes", True) for m in run["mentions"]):
+         out.add("X-7m")
+@@ -1231,6 +1368,11 @@
+     out = set()
+     dents = slots["decision"]
+     dres = [read_dc(e, R) for e in dents]
++    if any(d.get("blocked") for d in dres):
++        # mutations only: an implementation that opens a FIFO completion hangs and decides nothing
++        return {"state": "BLOCKED", "refusals": [], "bound": None, "records": [], "blocked": True,
++                "dcReads": [{"strict": d["strict"], "why": d["why"], "status": d["status"],
++                             "completion": d["completion"]} for d in dres]}
+     # X-1 (s2.2 X-1 row): entries; each strict Dc's version and its decision records' versions
+     versions = set()
+     for e, d in zip(dents, dres):
+@@ -1240,7 +1382,7 @@
+             versions.add(e["dc"]["decisionPolicyVersion"])
+         if not R["x1_dc_version_only"]:
+             for b in d["lines"]:
+-                rec = decision_record(b, R["x1_reads_noncanonical"])
++                rec = decision_record(b, R["x1_reads_noncanonical"], R)
+                 if rec is not None:
+                     versions.add(rec["decisionPolicyVersion"])
+     n_entries = len(set(e["runId"] for e in dents)) if R["x1_distinct_runs"] else len(dents)
+@@ -1286,7 +1428,7 @@
+             # mutations only: what a scope-free implementation would read from the presented runs
+             for d in dres:
+                 lines = lines + d["lines"]
+-        records = [r for r in (decision_record(x) for x in lines) if r is not None]
++        records = [r for r in (decision_record(x, R=R) for x in lines) if r is not None]
+         tags = set()
+         record_rules(run, lines, records, R, tags)
+         if state != "S4" and not full_s1 and not b["candidate"]:
+@@ -1311,8 +1453,8 @@
+     listed = sorted(ids) if R["refusal_lexical_order"] else sorted(ids, key=lambda x: int(x[2:]))
+     listed = listed[:1] if R["refusal_first_only"] else listed
+     return {"state": state, "refusals": listed, "bound": b, "records": records,
+-            "dcReads": [{"strict": d["strict"], "why": d["why"], "status": d["status"]}
+-                        for d in dres]}
++            "dcReads": [{"strict": d["strict"], "why": d["why"], "status": d["status"],
++                         "completion": d["completion"]} for d in dres]}
+ 
+ 
+ def pre_refusals(run, R=None):
+@@ -1577,7 +1719,10 @@
+         wl = [w for w in run["works"] if w.get("decodes", True)
+               and w["runOfOrigin"] == ml["runOfOrigin"] and w["workId"] == ml["workId"]]
+         year = None if (R is not None and R.get("year_null")) or len(wl) != 1 else wl[0]["year"]
+-        authorship.append({"mentionId": m, "resolution": res_map[c],
++        # s6.3 'One authorship-v1 line per mention' (A14 RC-57): mentionId, workId and position as
++        # the mention line decodes them, for every class
++        authorship.append({"mentionId": m, "workId": ml["workId"], "position": ml["position"],
++                           "resolution": res_map[c],
+                            "researcherId": ci["rid"] if mapped else None, "year": year})
+         if mapped:
+             mapping.append({
+@@ -1590,7 +1735,8 @@
+     review = []
+     for ci in info:
+         if ci["status"] == "BLOCKED":
+-            review.append({"kind": "COMPONENT_BLOCKED", "componentDigest": ci["digest"],
++            review.append({"itemId": review_item_id("COMPONENT_BLOCKED", ci["digest"]),
++                           "kind": "COMPONENT_BLOCKED", "componentDigest": ci["digest"],
+                            "memberMentionIds": ci["members"],
+                            "acceptedDecisionIds": ci["acceptedIds"],
+                            "firedChecks": sorted(ci["fired"], key=lambda x: int(x[2:])),
+@@ -1612,9 +1758,11 @@
+                 continue
+             cis = [info[i] for i in carriers[v]]
+             members = set(m for ci in cis for m in ci["members"])
++            rids = usort(ci["rid"] for ci in cis)
+             split_items.append({
++                "itemId": review_item_id("ORCID_SPLIT_ACROSS_RESEARCHERS", rids),
+                 "kind": "ORCID_SPLIT_ACROSS_RESEARCHERS",
+-                "researcherIds": usort(ci["rid"] for ci in cis),
++                "researcherIds": rids,
+                 "observationIds": usort(o["observationId"] for o in run["observations"]
+                                         if o.get("decodes", True) and o["namespace"] == NS_ORCID
+                                         and o["subjectMentionId"] in members
+@@ -1663,7 +1811,8 @@
+                       "blockingPolicyVersion": cand["blockingPolicyVersion"],
+                       "featureSetVersion": cand["featureSetVersion"],
+                       "evidenceClass": cand["evidenceClass"]},
+-        # A-21: the Dc own SHA-256 (never compared, s2.1 decision row) is written in the s2.1 form
++        # s7.1 'Header byte forms', s2.1 decision row (A14 RC-60; former A-21): the Dc own SHA-256,
++        # never compared, is written in the s2.1 form
+         "decision": {"runId": dc["runId"], "completionSha256": sha_form(sha256hex(canon(dc))),
+                      "decisionPolicyVersion": dc["decisionPolicyVersion"],
+                      "evidenceClass": dc["evidenceClass"]},
+@@ -1681,7 +1830,7 @@
+         "denominator": DENOMINATOR,
+     }
+     for name in HEADER_ONLY_COUNTERS:
+-        header[name] = copy_counter(cnt, name)
++        header[name] = copy_counter(cnt, name, R)
+     rows = {}
+     for rname in ROWS:
+         sel = [r for r in membership if rname == "ALL" or r["source"] == rname]
+@@ -1764,7 +1913,7 @@
+     return sum(1 for v in carriers if len(carriers[v]) >= 2)
+ 
+ 
+-# ---------------------------------------------------------------- invariants T-1 .. T-12
++# ---------------------------------------------------------------- invariants T-1 .. T-13
+ 
+ def t11_recompute(run, records):
+     """T-11 (A13 RC-46), written apart from compute_core on purpose: recompute, from DR, ML and OBS
+@@ -1842,8 +1991,170 @@
+     return single, split
+ 
+ 
++def t12_t13_recompute(run, records):
++    """T-12 and T-13 (A14 RC-57, RC-58), written apart from compute_core and emit on purpose:
++    recompute from DR, PC, ML, WL and OBS only (never from written outputs) every expected
++    `authorship-v1` line, keyed by mentionId, and the complete expected review-item set, keyed by
++    item ID. Classes follow s6.1 (first matching class), researcher IDs the T-9 rung, items s4.4 in
++    its byte forms, with the constant 1024 of this label for the C-6 fact (T-13 reads no CFG)."""
++    ml = dict((m["mentionId"], m) for m in run["mentions"] if m.get("decodes", True))
++    # s3: effective decisions of MENTION-MENTION pairs, keyed by the unordered pair
++    recs_of = {}
++    for d in records:
++        if d["subjectKind"] == "MENTION":
++            recs_of.setdefault(frozenset([d["leftId"], d["rightId"]]), []).append(d)
++    eff = {}
++    for pair, rs in recs_of.items():
++        outs = set(r["outcome"] for r in rs)
++        eff[pair] = {"outcome": rs[0]["outcome"] if len(outs) == 1 else "CONFLICT",
++                     "disagree": len(outs) > 1,
++                     "ids": sorted(set(r["decisionId"] for r in rs), key=u8)}
++    nbrs = dict((m, set()) for m in ml)
++    for pair, e in eff.items():
++        if e["outcome"] == "ACCEPTED" and len(pair) == 2 and pair <= set(ml):
++            a, b = tuple(pair)
++            nbrs[a].add(b)
++            nbrs[b].add(a)
++    # s4.2: connected components, by repeated relaxation of a smallest-member label
++    label = dict((m, m) for m in ml)
++    changed = True
++    while changed:
++        changed = False
++        for m in ml:
++            for n in nbrs[m]:
++                if u8(label[n]) < u8(label[m]):
++                    label[m] = label[n]
++                    changed = True
++    comps = {}
++    for m in ml:
++        comps.setdefault(label[m], []).append(m)
++    comps = [sorted(c, key=u8) for c in comps.values() if len(c) >= 2]
++    obs = [o for o in run["observations"] if o.get("decodes", True)]
++
++    def values(members, ns):
++        ms = set(members)
++        return set(o["value"] for o in obs if o["namespace"] == ns and o["subjectMentionId"] in ms)
++
++    def digest(members):
++        return hashlib.sha256(b"".join(m.encode("utf-8") + b"\n" for m in members)).hexdigest()
++
++    info = []
++    for members in comps:
++        ms = set(members)
++        inside = [(p, e) for p, e in eff.items() if len(p) == 2 and p <= ms]
++        facts = {}
++        rej = sorted(set(i for p, e in inside if e["outcome"] == "REJECTED" for i in e["ids"]),
++                     key=u8)
++        if rej:
++            facts["C-1"] = rej
++        con = sorted(set(i for p, e in inside if e["outcome"] == "CONFLICT" for i in e["ids"]),
++                     key=u8)
++        if con:
++            facts["C-2"] = con
++        pos = {}
++        for m in members:
++            pos.setdefault(ml[m]["workId"], []).append(ml[m]["position"])
++        shared = [[w, sorted(set(ps))] for w, ps in sorted(pos.items(), key=lambda kv: u8(kv[0]))
++                  if len(ps) >= 2]
++        if shared:
++            facts["C-3"] = shared
++        for cid, ns in (("C-4", NS_ORCID), ("C-5", NS_OA)):
++            n = len(values(members, ns))
++            if n >= 2:
++                facts[cid] = [ns, str(n)]
++        if len(members) > 1024:
++            facts["C-6"] = [str(len(members)), "1024"]
++        sfx = set(ml[m].get("homonymSuffix") for m in members
++                  if ml[m]["runOfOrigin"] == "J01") - {None, ""}
++        if len(sfx) >= 2:
++            facts["C-8"] = ["homonymSuffix", str(len(sfx))]
++        acc = sorted(set(i for p, e in inside if e["outcome"] == "ACCEPTED" for i in e["ids"]),
++                     key=u8)
++        info.append({"members": members, "digest": digest(members), "facts": facts,
++                     "accepted": acc})
++    m0 = [k for k in info if not k["facts"]]
++    for k in m0:
++        mine = values(k["members"], NS_OA)
++        others = sorted(set(o["digest"] for o in m0 if o is not k
++                            and mine & values(o["members"], NS_OA)), key=u8)
++        if others:
++            k["c7"] = [[NS_OA, others]]
++    for k in m0:
++        if k.get("c7"):
++            k["facts"]["C-7"] = k.pop("c7")
++    cls, rid_of = {}, {}
++    for k in info:
++        oa = values(k["members"], NS_OA)
++        if k["facts"]:
++            k["status"] = "CONFLICT"
++        elif len(oa) == 1:
++            k["status"] = "MAPPED"
++            k["rid"] = researcher_id_openalex(next(iter(oa)))
++        else:
++            k["status"] = "UNRESOLVED"
++        for m in k["members"]:
++            cls[m] = k["status"]
++            if k["status"] == "MAPPED":
++                rid_of[m] = k["rid"]
++    covered = set()
++    for c in run["candidates"]:
++        if c["subjectKind"] == "MENTION":
++            covered |= set([c["leftId"], c["rightId"]])
++    for m in ml:
++        if m in cls:
++            continue
++        inc = [e["outcome"] for p, e in eff.items() if m in p]
++        if "CONFLICT" in inc:
++            cls[m] = "CONFLICT"
++        elif "UNRESOLVED" in inc:
++            cls[m] = "UNRESOLVED"
++        elif m in covered:
++            cls[m] = "COVERED_ALL_REJECTED"
++        else:
++            cls[m] = "UNCOVERED"
++    resolution = {"MAPPED": "ACCEPTED", "CONFLICT": "CONFLICT", "UNRESOLVED": "UNRESOLVED",
++                  "COVERED_ALL_REJECTED": "REJECTED", "UNCOVERED": None}
++    lines = {}
++    for m, line in ml.items():
++        wl = [w for w in run["works"] if w.get("decodes", True)
++              and w["runOfOrigin"] == line["runOfOrigin"] and w["workId"] == line["workId"]]
++        lines[m] = {"mentionId": m, "workId": line["workId"], "position": line["position"],
++                    "year": wl[0]["year"] if len(wl) == 1 else "NO-SINGLE-WORKS-LINE",
++                    "resolution": resolution[cls[m]], "researcherId": rid_of.get(m)}
++    items = {}
++    for k in info:
++        if k["status"] != "CONFLICT":
++            continue
++        iid = review_item_id("COMPONENT_BLOCKED", k["digest"])
++        items[iid] = {"itemId": iid, "kind": "COMPONENT_BLOCKED", "componentDigest": k["digest"],
++                      "memberMentionIds": k["members"], "acceptedDecisionIds": k["accepted"],
++                      "firedChecks": sorted(k["facts"], key=lambda c: int(c[2:])),
++                      "facts": k["facts"]}
++    minted = [k for k in info if k["status"] == "MAPPED"]
++    for v in sorted(set(x for k in minted for x in values(k["members"], NS_ORCID))):
++        holders = [k for k in minted if v in values(k["members"], NS_ORCID)]
++        if len(holders) < 2:
++            continue
++        rids = sorted(set(k["rid"] for k in holders), key=u8)
++        ms = set(m for k in holders for m in k["members"])
++        iid = review_item_id("ORCID_SPLIT_ACROSS_RESEARCHERS", rids)
++        items[iid] = {"itemId": iid, "kind": "ORCID_SPLIT_ACROSS_RESEARCHERS",
++                      "researcherIds": rids,
++                      "observationIds": sorted(set(o["observationId"] for o in obs
++                                                   if o["namespace"] == NS_ORCID
++                                                   and o["subjectMentionId"] in ms
++                                                   and o["value"] == v), key=u8)}
++    return lines, items
++
++
++def same_value(a, b):
++    """Values compared as their codecs decode them (s2.2 'Numeric forms' (3)): equal and of one
++    JSON type (so 2023 differs from "2023" and from 2023.0, and null only equals null)."""
++    return a == b and type(a) is type(b)
++
++
+ def check_invariants(run, out, records=None, R=None):
+-    """Recompute T-1..T-12 (s7.4) against the outputs; return [(T-id, message)]. The decision
++    """Recompute T-1..T-13 (s7.4) against the outputs; return [(T-id, message)]. The decision
+     records are those of the bound decision run (DR); by default they are read as this reference
+     reads them, else the caller passes the records its own reading bound."""
+     if R is None:
+@@ -2032,9 +2343,49 @@
+                           ("orcidsSplitAcrossResearchers", split_n)):
+             if rows["ALL"].get(col) != dec(want):
+                 f("T-11", "%s is %r, recomputed %d" % (col, rows["ALL"].get(col), want))
+-    # T-12 (A13 RC-49): every authorship-v1 line's year recomputed from the one decoding works line
+-    # of the mention's run of origin with the mention's workId; a mentionId outside B-3 fails
+-    if R["t12"]:
++    # T-12 (A14 RC-57): the complete authorship-v1 set recomputed independently (t12_t13_recompute,
++    # never from OUT): (a) missing, (b) duplicate, (c) extra, (d) differing member. T-13 (A14
++    # RC-58): the complete review-item set, keyed by item ID: missing, extra or duplicate, differing.
++    if R["t12"] and not R["t12_year_only"] or R["t13"]:
++        exp_lines, exp_items = t12_t13_recompute(run, records)
++    if R["t12"] and not R["t12_year_only"]:
++        written = {}
++        for a in out["authorship"]:
++            written.setdefault(a.get("mentionId"), []).append(a)
++        for m in exp_lines:
++            if m not in written:
++                f("T-12", "(a) no authorship line for mention %s" % m)
++        for m, ls in sorted(written.items(), key=lambda kv: u8(str(kv[0]))):
++            if m not in exp_lines:
++                f("T-12", "(c) authorship line for %r, not a mention of B-3" % (m,))
++                continue
++            if len(ls) > 1:
++                f("T-12", "(b) %d authorship lines for mention %s" % (len(ls), m))
++            for a in ls:
++                for fld in AUTHORSHIP_FIELDS[1:]:
++                    got = a.get(fld, "ABSENT")
++                    if not same_value(got, exp_lines[m][fld]):
++                        f("T-12", "(d) mention %s: %s is %r, recomputed %r"
++                          % (m, fld, got, exp_lines[m][fld]))
++    if R["t13"]:
++        witems = {}
++        for it in out["reviewItems"]:
++            witems.setdefault(it.get("itemId"), []).append(it)
++        for iid in exp_items:
++            if iid not in witems:
++                f("T-13", "(a) recomputed review item %s has no written item" % iid)
++        for iid, its in sorted(witems.items(), key=lambda kv: u8(str(kv[0]))):
++            if iid not in exp_items:
++                f("T-13", "(b) written review item %r is no recomputed item (extra)" % (iid,))
++                continue
++            if len(its) > 1:
++                f("T-13", "(b) %d written review items carry ID %s (duplicate)" % (len(its), iid))
++            for it in its:
++                if canon(it) != canon(exp_items[iid]):
++                    f("T-13", "(c) written review item %s differs from its recomputation" % iid)
++    # T-12 as of A13 (RC-49), kept as the mutation t12_year_only (the negative control): the year
++    # of existing lines only, and a mentionId outside B-3
++    if R["t12"] and R["t12_year_only"]:
+         by_mid = dict((m["mentionId"], m) for m in ml)
+         for a in out["authorship"]:
+             m = by_mid.get(a.get("mentionId"))
+@@ -2054,6 +2405,10 @@
+     R = dict(DEFAULT_RULES)
+     R.update(rules or {})
+     ev = evaluate(run, R)
++    if ev.get("blocked"):
++        # mutations only (completion_open_fifo, completion_by_path): the run hangs, no listing
++        return {"refused": False, "blocked": True, "state": ev["state"], "refusals": [],
++                "failedInvariants": []}
+     if ev["refusals"]:
+         return {"refused": True, "state": ev["state"], "refusals": ev["refusals"],
+                 "failedInvariants": []}
+@@ -2657,6 +3012,7 @@
+         am)
+     V.extend(specs_a4_a12(x1, x2, x5, x8, xm))
+     V.extend(specs_a13(x1, x7, xm))
++    V.extend(specs_a14(x1, x7))
+     return V
+ 
+ 
+@@ -3274,6 +3630,174 @@
+     return V
+ 
+ 
++ENTRY0 = ["slots", "decision", 0]
++# s11 (u) (A14 RC-64): IDs that do not validate as MatchDecisionV2Id, and one valid control
++_MD2_HEX = sha256hex(u8("syn-md2-form-vectors"))[:32]
++MD2_BAD_FORMS = [
++    ("md1-prefix", "md1:" + _MD2_HEX), ("upper-hex", MD2_PREFIX + _MD2_HEX.upper()),
++    ("hex-31", MD2_PREFIX + _MD2_HEX[:31]), ("hex-33", MD2_PREFIX + _MD2_HEX + "0"),
++    ("prefix-upper", "MD2:" + _MD2_HEX), ("non-hex", MD2_PREFIX + "g" + _MD2_HEX[1:]),
++    ("trailing-space", MD2_PREFIX + _MD2_HEX + " "), ("bare-hex", _MD2_HEX), ("empty", ""),
++]
++# s11 (s) (A14 RC-63): matchPath values outside the four strings
++MATCHPATH_BAD = [("llm-lower", "llm_adjudicated"), ("manual", "MANUAL"), ("empty", ""),
++                 ("null", None), ("number", 1), ("trailing-space", "LLM_ADJUDICATED "),
++                 ("mixed-case", "Probabilistic")]
++# s11 (r) (A14 RC-61): header-only counters in another form than s2.2 'Numeric forms' (2)
++HEADER_COUNTER_FORMS = [
++    ("NOT_NORMALIZED_ORCID", "string", "3"), ("NOT_NORMALIZED_ORCID", "fraction", 3.0),
++    ("NOT_NORMALIZED_ORCID", "exponent", {"token": "3e0"}),
++    ("NOT_NORMALIZED_ORCID", "sign", {"token": "-3"}),
++    ("NOT_NORMALIZED_ORCID", "leading-zero", {"token": "03"}),
++    ("NOT_NORMALIZED_ORCID", "null", {"token": "null"}),
++    ("NOT_NORMALIZED_OPENALEX_AUTHOR", "string", "3"),
++    ("NOT_NORMALIZED_OPENALEX_AUTHOR", "fraction", 3.0),
++    ("NOT_NORMALIZED_OPENALEX_AUTHOR", "sign", {"token": "-3"}),
++    ("PARTNERS_WITH_WITHHELD", "string", "3"), ("PARTNERS_WITH_WITHHELD", "fraction", 3.0),
++    ("PARTNERS_WITH_WITHHELD", "sign", {"token": "-3"}),
++]
++
++
++def specs_a14(x1, x7):
++    """Vectors for the A14 pass (record 209, RC-57..RC-65): the s11 failure inputs (q)-(u) of
++    record 204, each a set of changes to the s11 baseline (X1 or X7 as its closed content). The
++    (o) and (p) inputs are output-failure inputs (outputFailureInputs), not vectors."""
++    V = []
++
++    def add(name, source, description, spec):
++        V.append({"name": name, "source": source, "description": description, "spec": spec})
++
++    def with_(base, **kw):
++        s = copy.deepcopy(base)
++        for k, v in kw.items():
++            s[k] = v
++        return s
++
++    p2 = {"pair": ["d11", "o11"], "outcome": "ACCEPTED", "policy": P2, "file": "decisions/part-2",
++          "noCandidate": True}
++    # --- (q) the completion's name is not a regular file, or a later (c) row fails
++    for st in COMPLETION_NOT_STRICT:
++        patch = [["set", ENTRY0 + ["dcState"], st]]
++        if st == "symlink":
++            patch.append(["set", ENTRY0 + ["dcLinkTarget"], "regular file inside the run tree"])
++        add("r204-q-" + st, "policy s11 failure input (q) record 204 (A14 RC-59)",
++            "X1 whose run directory opens securely and whose completion is in completion state "
++            "'%s' (the first (c) row that applies): not strict, S2." % st,
++            with_(x1, patch=patch))
++    add("r204-q-symlink-outside", "policy s11 failure input (q) record 204 (a symbolic link to a "
++        "regular file outside the run tree)",
++        "As r204-q-symlink, the link pointing outside the run tree (the marker is read by no "
++        "rule): never followed, not strict, S2.",
++        with_(x1, patch=[["set", ENTRY0 + ["dcState"], "symlink"],
++                         ["set", ENTRY0 + ["dcLinkTarget"], "regular file outside the run tree"]]))
++    for st in ("fifo", "symlink"):
++        add("r204-q-%s-with-p2" % st, "policy s11 (q), s2.2 Dc(e) (a non-strict completion "
++            "contributes nothing to X-1)",
++            "The completion (as X1's, naming P1 and listing part-0 and part-2, which holds a P2 "
++            "record) is in completion state '%s': it is never opened, X-1 reads nothing, S2." % st,
++            with_(x1, decisions=x1["decisions"] + [p2],
++                  patch=[["set", ENTRY0 + ["dcState"], st]]))
++    add("r204-q-s1-second-entry-fifo", "policy s11 (q) beside X-1 (S1 by the entry count)",
++        "Two decision-slot entries; the second's completion is a FIFO: X-1 by the entry count, S1.",
++        with_(x1, config={"decisionRunIds": [RUN_IDS["decision"], run_id("de1")]},
++              patch=[["set", ["slots", "decision", 1, "dcState"], "fifo"]]))
++    add("r204-q-control-regular", "policy s11 baseline item (2) (A14: the completion is present by "
++        "the completion read); control",
++        "X1 with its completion state stated explicitly as 'regular': present, not refused.",
++        with_(x1, patch=[["set", ENTRY0 + ["dcState"], "regular"]]))
++    # --- (q') the completion is absent, or the run directory does not open
++    add("r204-q-prime-absent", "policy s11 failure input (q') record 204",
++        "X1 with no file of the completion's name in the run directory: absent, S2.",
++        with_(x1, patch=[["set", ENTRY0 + ["dc"], None]]))
++    for rd in ("no-open", "not-secure"):
++        add("r204-q-prime-rundir-%s-no-completion" % rd, "policy s11 failure input (q') record "
++            "204 (row (i) before the completion read)",
++            "X1 with no completion file and a run directory '%s': step (i) fails first, so the "
++            "completion is not read and is not strict (was absent under A13), S2." % rd,
++            with_(x1, patch=[["set", ENTRY0 + ["dc"], None], ["set", ENTRY0 + ["runDir"], rd]]))
++    add("r204-q-prime-rundir-no-open-fifo", "policy s11 failure input (q') record 204 (row (i) "
++        "decides before (c))",
++        "X1 whose run directory does not open and whose completion's name holds a FIFO: the "
++        "completion is never read, so nothing is opened, S2.",
++        with_(x1, patch=[["set", ENTRY0 + ["dcState"], "fifo"],
++                         ["set", ENTRY0 + ["runDir"], "no-open"]]))
++    # --- (r) a header-only counter in another form; control: digits
++    for name, tag, v in HEADER_COUNTER_FORMS:
++        add("r204-r-%s-%s" % (name.lower().replace("_", "-"), tag),
++            "policy s11 failure input (r) record 204; s7.1 (A14 RC-61)",
++            "X1 whose %s is recorded as %s: the gates open the runs, no rule reads it; not "
++            "refused, and the header writes NOT_RECORDED." % (name, token_text(v)),
++            with_(x1, counters={name: v}))
++    add("r204-r-control-digits", "policy s7.1 (a header-only counter in the s2.2 form is copied as "
++        "its digits); control",
++        "X1 whose three header-only counters are recorded as the JSON integer 3: the header writes "
++        "3 for each.",
++        with_(x1, counters=dict((n, 3) for n in HEADER_ONLY_COUNTERS)))
++    # --- (r') a CO counter that T-3 or T-4 compares, in another form
++    for nm, base, ctr, v in (("sides-string", x1, "SIDES_MENTION", "2"),
++                             ("sides-sign", x1, "SIDES_MENTION", {"token": "-2"}),
++                             ("sides-exponent", x1, "SIDES_MENTION", {"token": "2e0"}),
++                             ("over-cap-fraction", x7, j06_counter("OVER_CAP"), 0.0),
++                             ("withheld-minus-zero", x7, j06_counter("ALL_PARTNERS_WITHHELD"),
++                              {"token": "-0"})):
++        add("r204-r-prime-" + nm, "policy s11 failure input (r') record 204; s2.2 Numeric forms "
++            "(2) (A14 RC-62)",
++            "%s whose %s is recorded as %s: openCandidate opens the run, T-%s fails: X-10." % (
++                "X1" if base is x1 else "X7", ctr, token_text(v),
++                "4" if ctr == "SIDES_MENTION" else "3"),
++            with_(base, counters={ctr: v}))
++    # --- (s) matchPath outside the four strings, on the only line citing its candidate
++    for tag, v in MATCHPATH_BAD:
++        add("r204-s-" + tag, "policy s11 failure input (s) record 204; s9 #6 (A14 RC-63)",
++            "X1 whose one record is ACCEPTED with matchPath %s: the line does not decode (X-7), "
++            "its candidate is cited by no record (X-4)." % json.dumps(v),
++            with_(x1, decisions=[{"pair": ["d11", "o11"], "outcome": "ACCEPTED",
++                                  "matchPath": v}]))
++    for tag, v, oc in (("manual-rejected", "MANUAL", "REJECTED"),
++                       ("llm-lower-unresolved", "llm_adjudicated", "UNRESOLVED"),
++                       ("null-conflict", None, "CONFLICT")):
++        add("r204-s-" + tag, "policy s11 failure input (s) record 204 (any outcome)",
++            "X1 whose one record is %s with matchPath %s: X-4 and X-7." % (oc, json.dumps(v)),
++            with_(x1, decisions=[{"pair": ["d11", "o11"], "outcome": oc, "matchPath": v}]))
++    add("r204-s-not-only-line", "policy s11 'Per record' (an out-of-enum line beside a record "
++        "citing the same candidate)",
++        "X1 plus a second line on (d11, o11) with matchPath MANUAL: X-7 only (the candidate is "
++        "still cited by X1's record).",
++        with_(x1, decisions=x1["decisions"] + [{"pair": ["d11", "o11"], "outcome": "ACCEPTED",
++                                                "matchPath": "MANUAL", "digest": "in-manual",
++                                                "noCandidate": True}]))
++    # --- (t) a self-pair line in addition to the baseline records
++    for tag, pair, oc, kind in (("mention-accepted", ["d11", "d11"], "ACCEPTED", "MENTION"),
++                                ("mention-rejected", ["d11", "d11"], "REJECTED", "MENTION"),
++                                ("mention-unresolved", ["d11", "d11"], "UNRESOLVED", "MENTION"),
++                                ("mention-conflict", ["d11", "d11"], "CONFLICT", "MENTION"),
++                                ("openalex-accepted", ["o11", "o11"], "ACCEPTED", "MENTION"),
++                                ("work-dblp-accepted", ["dW1", "dW1"], "ACCEPTED", "WORK"),
++                                ("work-openalex-rejected", ["oW1", "oW1"], "REJECTED", "WORK")):
++        d = {"pair": pair, "outcome": oc, "noCandidate": True, "digest": "in-self"}
++        if kind == "WORK":
++            d["kind"] = "WORK"
++        add("r204-t-" + tag, "policy s11 failure input (t) record 204; s3 'Producer and decoder' "
++            "(A14 RC-65)",
++            "X1 plus a %s-%s self-pair line (%s) on %s: the decoder rejects it: X-7 only." % (
++                kind, kind, oc, pair[0]),
++            with_(x1, decisions=x1["decisions"] + [d]))
++    # --- (u) an md2 ID that does not validate as MatchDecisionV2Id; control: another valid ID
++    for tag, v in MD2_BAD_FORMS:
++        add("r204-u-" + tag, "policy s11 failure input (u) record 204; s9 'ID type, no reserved "
++            "prefix' (A14 RC-64)",
++            "X1 whose one record carries the ID %s: the line does not decode (X-7), its candidate "
++            "is cited by no record (X-4)." % json.dumps(v),
++            with_(x1, decisions=[{"pair": ["d11", "o11"], "outcome": "ACCEPTED",
++                                  "decisionIdOverride": v}]))
++    add("r204-u-control-other-valid-id", "policy s9 'ID type, no reserved prefix' (any md2: + 32 "
++        "lowercase hex validates; no rule recomputes an input md2 ID); control",
++        "X1 whose one record carries md2:%s: decodes, not refused." % _MD2_HEX,
++        with_(x1, decisions=[{"pair": ["d11", "o11"], "outcome": "ACCEPTED",
++                              "decisionIdOverride": MD2_PREFIX + _MD2_HEX}]))
++    return V
++
++
+ def expand(v):
+     s = v["spec"]
+     if "generator" in s:
+@@ -3304,8 +3828,9 @@
+         out.append(entry)
+     failure_inputs = []
+     for name, desc, fn, want in output_mutations():
+-        # s7.4 T-9 failure inputs (A)-(E) and s11 failure input (n) of record 170 (T-11, T-12)
+-        if not (desc.startswith("T-9 failure input") or desc.startswith("(n)")):
++        # s7.4 T-9 failure inputs (A)-(E), s11 failure input (n) of record 170 (T-11, T-12) and
++        # s11 failure inputs (o) and (p) of record 204 (T-12, T-13)
++        if not (desc.startswith("T-9 failure input") or desc[:3] in ("(n)", "(o)", "(p)")):
+             continue
+         c = ctx_for(name)
+         o = copy.deepcopy(c["res"]["outputs"])
+@@ -3341,13 +3866,22 @@
+                           "zeros included; their key order in this file is the policy's fixed "
+                           "order (ten CONFLICT tokens under UnsignedUtf8; C-1..C-8; "
+                           "DECISION_UNRESOLVED then UNANCHORED_COMPONENT) and is significant",
+-            "refusals": "s11 (A4-A13): exactly one binding state S1-S4 (expected.state); every "
++            "refusals": "s11 (A4-A14): exactly one binding state S1-S4 (expected.state); every "
+                         "rule evaluated in that state whose condition holds, distinct, ascending "
+                         "numeric order (X-1 .. X-14); X-10 only in S4 when no other rule holds "
+-                        "(failedInvariants then lists T-ids among T-1 .. T-12). expectedDraft is "
++                        "(failedInvariants then lists T-ids among T-1 .. T-13). expectedDraft is "
+                         "the same input with the policy DRAFT",
+             "inputModel": "slots.decision[i]: runId, snapshot, runDir (secure | not-secure | "
+-                          "no-open), dc (null = absent; decodes false = does not read), tree "
++                          "no-open; step (i), decided before the completion is read, A14), "
++                          "dcState (the completion's abstract state for the completion read (c), "
++                          "the first (c) row that applies; absent key = regular: regular "
++                          "(present) | missing (absent) | symlink | directory | fifo | other | "
++                          "first-read-error | null-filekey | open-fails | second-read-fails | "
++                          "second-read-missing | second-read-not-regular | second-read-symlink | "
++                          "second-read-null-filekey | second-read-differs | channel-read-fails "
++                          "(not strict); dcLinkTarget is a marker read by no rule), dc (the "
++                          "completion content, null = no file of that name; decodes false = does "
++                          "not read under its codec), tree "
+                           "(path -> abstract state of the s2.1 mechanism, the first row of the "
+                           "A13 classification table that applies: regular (present) | "
+                           "segment-missing | segment-symlink | missing | symlink (absent) | "
+@@ -3363,13 +3897,18 @@
+                           "Other slots: run descriptors of their own s2.1 values; J01/J02 policy "
+                           "observed from works and mentions lines (runOfOrigin, "
+                           "provenance.policyVersion, decodes)",
+-            "outputFailureInputs": "s7.4 T-9 failure inputs (A)-(E) and s11 failure input (n) of "
+-                                   "record 170 (T-11, T-12): a base vector, a described change of "
+-                                   "its computed outputs, the invariants that then fail, and the "
+-                                   "listing once accepted and while DRAFT",
+-            "reviewItems": "COMPONENT_BLOCKED items (s4.4) by componentDigest, then "
+-                           "ORCID_SPLIT_ACROSS_RESEARCHERS items {kind, researcherIds, "
+-                           "observationIds} (A13 RC-47) by researcherIds",
++            "outputFailureInputs": "s7.4 T-9 failure inputs (A)-(E), s11 failure input (n) of "
++                                   "record 170 (T-11, T-12) and s11 failure inputs (o) (T-12) and "
++                                   "(p) (T-13) of record 204: a base vector, a described change "
++                                   "of its computed outputs, the invariants that then fail, and "
++                                   "the listing once accepted and while DRAFT",
++            "reviewItems": "COMPONENT_BLOCKED items (s4.4) {itemId, kind, componentDigest, "
++                           "memberMentionIds, acceptedDecisionIds, firedChecks, facts} by "
++                           "componentDigest, then ORCID_SPLIT_ACROSS_RESEARCHERS items {itemId, "
++                           "kind, researcherIds, observationIds} (A13 RC-47) by researcherIds; "
++                           "itemId is the A-25 stand-in, a function of the item's key alone",
++            "authorship": "one line per mention of B-3, every class (A14 RC-57): {mentionId, "
++                          "workId, position, year, resolution, researcherId}",
+             "starGenerator": "star(n, A): d0 on dWstar position 0; o1..on on oWstar1..n position "
+                              "0; ACC (d0, oi) for every i; o1 carries A",
+         },
+@@ -3391,13 +3930,13 @@
+     "inputDigest are policy or core formulas. The match-decision-v2 stand-in codec is a JSON object "
+     "of exactly the members candidateId, decisionId, decisionPolicyVersion, inputDigest, leftId, "
+     "matchPath, outcome, rightId, subjectKind (optional exactConflictIds, exactGroupIds, "
+-    "provenance); matchPath is required (s9 #6, A13) and, as an assumption, a value outside "
+-    "{EXACT_ID, DETERMINISTIC_BIBLIOGRAPHIC, PROBABILISTIC, LLM_ADJUDICATED} does not decode (no "
+-    "vector depends on it); the stand-in md2 ID does not hash matchPath (s9 #3 lists no matchPath), "
+-    "so two records differing only in matchPath share an md2 ID (X-12). Its one encoder is "
+-    "sorted-key JSON with no whitespace (s3 requires one encoder, LF-free, decode-then-encode "
+-    "identity; domain-engineer owns the real one).",
+-    "A-8 Placeholders: A<p> := A1101, A<q> := A1801; ORCID-<L> := a checksum-valid synthetic iD; "
++    "provenance); it applies the A14 decoding rules as pinned (pinnedFormerAssumptions: matchPath "
++    "enum, MatchDecisionV2Id, self-pair); the stand-in md2 ID does not hash matchPath (s9 #3 lists "
++    "no matchPath), so two records differing only in matchPath share an md2 ID (X-12). Its one "
++    "encoder is sorted-key JSON with no whitespace (s3 requires one encoder, LF-free, "
++    "decode-then-encode identity; domain-engineer owns the real one).",
++    "A-8 Placeholders: A<p> := A1101, A<q> := A1801; ORCID-<L> := a checksum-valid synthetic iD "
++    "(A-28); "
+     "P1 := synthetic-decision-policy-v0, P2 := synthetic-decision-policy-v0-other.",
+     "A-14 Run of origin (s2, RC-3) is modelled by the reserved key runOfOrigin (J01 or J02) on each "
+     "mention and works line; it is not a field of author-mention-v1 or work-v1. provenance.sources "
+@@ -3406,8 +3945,9 @@
+     "A-16 The decision-run completion (s2.1 proposal) is modelled as {decodes, runId, snapshot, "
+     "decisionPolicyVersion, evidenceClass, files [{path, sha256}], candidate {...}, upstreams "
+     "{role: {...}}}; the member names are proposals (domain-engineer). Its own SHA-256 (header) is "
+-    "the SHA-256 of its sorted-key JSON (form: A-21). Role entries are keyed by role. A file entry "
+-    "may carry the authoring key sha256Form (bare | upper), resolved before the input is stored.",
++    "the SHA-256 of its sorted-key JSON, standing for the bytes the completion read (c) takes from "
++    "the channel (form pinned by A14 RC-60). Role entries are keyed by role. A file entry may carry "
++    "the authoring key sha256Form (bare | upper), resolved before the input is stored.",
+     "A-17 The s2.1 mechanism is modelled by abstract per-file states (addendum 165; no real link, "
+     "FIFO or hard link is created), each the FIRST row of the A13 classification table that applies "
+     "to the listed file: regular (present; fileKey is its identity); absent: segment-missing, "
+@@ -3418,8 +3958,14 @@
+     "and the run directory as secure, not-secure or no-open. 'secure' includes a run directory "
+     "reached through a link (A12). A state is per listed path, so two listed paths sharing a "
+     "directory segment may carry different segment states (the rc44 vectors place segment states "
+-    "on sub/part-1). The A-B-A swap, run-directory re-pointing and blocking opens (residuals 1, 2 "
+-    "and 4) are not modelled.",
++    "on sub/part-1). The A-B-A swap (of a listed file or of the completion), run-directory "
++    "re-pointing (PA-5) and blocking opens after a concurrent swap (residual 4, PA-6) are not "
++    "modelled. A14 (RC-59): the completion itself has an abstract state dcState, decided after "
++    "step (i): regular (present); missing (absent, also when dc is null); not strict: symlink, "
++    "directory, fifo, other, first-read-error, null-filekey, open-fails, second-read-fails, "
++    "second-read-missing, second-read-not-regular, second-read-symlink, second-read-null-filekey, "
++    "second-read-differs, channel-read-fails. dc holds the content the completion would give (for "
++    "a symbolic link, its target's), read only when the state is regular.",
+     "A-18 Works lines carry year 2020 where an example states no year (no rule reads the value "
+     "except the authorship year copy, s6.3), and each J01/J02 run left with no works line holds one "
+     "authorless works line (s11 example rule item 2(a)); for s11 failure inputs, which are open, "
+@@ -3432,20 +3978,39 @@
+     "A-20 For the s11 record 105 inputs each decision record of a presented run carries "
+     "provenance.runId (md2 has no runId, s9 #3), so R1's and R2's records share md2 IDs with "
+     "different bytes; S1 never reads them (A-15 of 5A-TE-9, now carried by two slot entries).",
+-    "A-21 (A13) The header's decision-run completionSha256 (the Dc own SHA-256, never compared, s2.1 "
+-    "decision row) is written as sha256: + 64 lowercase hex, like the four compared own values. "
+-    "The policy does not pin this form (finding).",
+     "A-22 (A13) CFG maxClusterMembers is held as its JSON number token as written (a string such as "
+     "1024, 1024.0, \"1024\" with its quotes). A counter or rejectedRecords in another form than a "
+-    "digit-only count is held as a JSON float, a JSON string or {\"token\": text}; a CO counter in "
+-    "another form is read with the candidate gate opening it (gateOpens true), the second branch "
+-    "of s2.2 'Numeric forms' (2); the gate-refuses branch is gateOpens false.",
+-    "A-23 (A13) An ORCID_SPLIT_ACROSS_RESEARCHERS item is modelled as {kind, researcherIds, "
+-    "observationIds}; reviewItems lists COMPONENT_BLOCKED items by componentDigest, then split "
+-    "items by their researcher ID lists. Field names and list order are representation choices "
+-    "(review-queue-item-v1 is domain-engineer's).",
++    "digit-only count is held as a JSON float, a JSON string or {\"token\": text} ({\"token\": "
++    "\"null\"} is a recorded JSON null; a counter absent from the counters is not recorded at "
++    "all). (Its CO-counter branch is pinned: see pinnedFormerAssumptions, A14 RC-62.)",
++    "A-23 (A13) An ORCID_SPLIT_ACROSS_RESEARCHERS item is modelled as {itemId, kind, "
++    "researcherIds, observationIds} and a COMPONENT_BLOCKED item as {itemId, kind, "
++    "componentDigest, memberMentionIds, acceptedDecisionIds, firedChecks, facts}; reviewItems "
++    "lists COMPONENT_BLOCKED items by componentDigest, then split items by their researcher ID "
++    "lists. Field names and list order are representation choices (review-queue-item-v1 is "
++    "domain-engineer's); T-13 matches items by ID, never by list position.",
+     "A-24 (A13) Decision records carry matchPath PROBABILISTIC unless a vector states another value "
+     "(s11 baseline item (5): any matchPath but LLM_ADJUDICATED).",
++    "A-25 (A14) Review-item ID: s4.4 and T-13 require a review-queue-item-v1 ID that is a function "
++    "of the item's key alone, which no contract defines yet (finding F-6). The stand-in is "
++    "syn-rqi: + the first 32 hex of SHA-256 over the IdHash v1 framing of the tag "
++    "test-engineer.synthetic-review-queue-item and the fields [COMPONENT_BLOCKED, componentDigest] "
++    "or [ORCID_SPLIT_ACROSS_RESEARCHERS, n, researcherId...] (n the decimal count). T-13's "
++    "missing / extra / duplicate / differing classification depends only on its being a function "
++    "of the key; every vector's itemId values change if domain-engineer fixes another function.",
++    "A-26 (A14) An authorship-v1 line is modelled as {mentionId, workId, position, year, "
++    "resolution, researcherId} (the members T-12 names); the frozen contract's other members "
++    "(confidence, provenance) are checked by no invariant (s2.2 Closed) and are not modelled. A "
++    "member that a written line lacks differs from every value (T-12 (d)).",
++    "A-27 (A14) A run that opens a FIFO at the completion's name hangs (PE-13, PE-17); only the "
++    "negative controls completion_open_fifo and completion_by_path model it, as the result "
++    "{blocked: true, state: BLOCKED}. No real FIFO is created.",
++    "A-28 (A14; record 190 NIT 4) Synthetic ORCID iDs have the first group 9999 and a valid ISO 7064 "
++    "MOD 11-2 check character. The project's validator (Orcid.scala) checks only the shape and the "
++    "check character, so they normalize (s2). ASSUMPTION, not verified here (no network): ORCID "
++    "issues iDs only from a block whose first group is 0000 (ORCID iDs share the ISNI space), so "
++    "no issued iD has the first group 9999. If that is wrong, the values remain synthetic and are "
++    "never paired with a real name.",
+ ]
+ 
+ # Former assumptions of 5A-TE-7..9 that the A2..A12 passes pinned in the policy text. Each is
+@@ -3461,8 +4026,8 @@
+     "difference.",
+     "A-5 -> s7.3 (:335-336): CONFLICT and UNRESOLVED breakdowns in every row, every entry, zeros "
+     "included, fixed order. No difference.",
+-    "A-9 -> s11 'Per record' (:545): X-3, X-5, X-11, X-12 and X-13 checked on every record "
+-    "independently in S4. No difference.",
++    "A-9 -> s11 'Per record': X-3, X-5, X-11, X-12, X-13 and X-14 (X-14 added by A13 RC-48) checked "
++    "on every record independently in S4. No difference.",
+     "A-10 -> s11 X-11 (:507, A4 RC-20): X-11 by declared kind, pair records only. No difference.",
+     "A-11 -> s11 X-13 (:509) and 'Per record': X-13 only between B-3 mention lines with one run of "
+     "origin each. Difference (A3): 5A-TE-8 read a `source` field. A4 adds RC-19 (an endpoint in "
+@@ -3498,6 +4063,38 @@
+     "Record 166 F-4 -> s2.2 'Numeric forms' (1) (A13 RC-56): maxClusterMembers only as the token "
+     "1024; 1024.0, 1.024e3, 1024e0, -1024 and \"1024\" hold X-9 in every state. No difference "
+     "(the tool refused a float already); new vectors r170-i-*.",
++    # pinned by the A14 pass (record 209)
++    "A-21 and record 189 F-1 -> s7.1 'Header byte forms' and the s2.1 decision row (A14 RC-60): "
++    "every completion SHA-256 in the header, the decision run's own included, is sha256: + 64 "
++    "lowercase hex. No difference (the tool already wrote that form).",
++    "Record 189 F-2 -> s7.1 'Header-only counter in another form' (A14 RC-61): NOT_RECORDED, no "
++    "rule reads it, the run proceeds. DIFFERENCE in copy_counter (it copied the token text); no "
++    "earlier vector held such a value; new vectors r204-r-*.",
++    "A-22 (CO-counter branch) and record 189 F-3 -> s2.2 'Numeric forms' (2) (A14 RC-62): "
++    "openCandidate reads the outcome only through readOutcome, which checks no counter value, so "
++    "the run stays bound and T-3 or T-4 fails (X-10). No difference (the tool read that branch); "
++    "new vectors r204-r-prime-*.",
++    "A-7 (matchPath enum part) and record 189 F-4 -> s9 #6 (A14 RC-63): any value other than the "
++    "four strings, as exact bytes, does not decode (X-7; X-4 when it was the only line citing its "
++    "candidate; X-14 not evaluated on it). No difference (the stand-in decoder already rejected "
++    "it); new vectors r204-s-*.",
++    "Record 189 F-5 -> T-12 (A14 RC-57) and s6.3 'One authorship-v1 line per mention': every "
++    "mention of B-3, of every class, has exactly one line, checked for missing, duplicate, extra "
++    "and differing members. DIFFERENCE: authorship lines gain workId and position (every "
++    "computed vector); the T-9 failure inputs (C) and (D) now also fail T-12; new (o) "
++    "output-failure inputs.",
++    "Record 182 O4 -> T-13 (A14 RC-58): the complete review-item set. DIFFERENCE: every review "
++    "item gains itemId (A-25); new (p) output-failure inputs.",
++    "Record 182 O1 -> completion read (c) (A14 RC-59): step (i) first, then the completion's (c) "
++    "rows. DIFFERENCE in labelling only: a decision-slot entry with no completion file and a run "
++    "directory that does not open is not strict (was absent); no listing changed; new vectors "
++    "r204-q-*, r204-q-prime-*.",
++    "Q-A -> s9 'ID type, no reserved prefix' (A14 RC-64): a record's md2 ID validates as "
++    "MatchDecisionV2Id (md2: + 32 lowercase hex) or the line does not decode. New check in the "
++    "stand-in decoder; every earlier input ID already had that form; new vectors r204-u-*.",
++    "Q-B -> s3 'Producer and decoder' (A14 RC-65): a reversed pair decodes (X-11, unchanged); a "
++    "self-pair does not decode (X-7 only). New check in the stand-in decoder; new vectors "
++    "r204-t-*.",
+ ]
+ 
+ 
+@@ -3544,6 +4141,9 @@
+         return ctx["draft"]["state"]
+     if parts[0] == "failed":
+         return res["failedInvariants"]
++    if parts[0] == "completion":
++        # A14 RC-59: each decision-slot entry's completion result (present / absent / not-strict)
++        return [d["completion"] for d in evaluate(run)["dcReads"]]
+     out = res.get("outputs")
+     if out is None:
+         return "REFUSED"
+@@ -3850,7 +4450,7 @@
+       [("splititems", "1"), ("items", "1"), ("blockeditems", "0"),
+        ("splititem:0:rids", ["scr1(A101)", "scr1(A102)"]),
+        ("splititem:0:obs", ["d101/orcid", "d102/orcid"]), ("splititem:0:sorted", True),
+-       ("splititem:0:fields", ["kind", "observationIds", "researcherIds"]),
++       ("splititem:0:fields", ["itemId", "kind", "observationIds", "researcherIds"]),
+        ("row:ALL:mentionsMapped", "4"), ("researchers", "2")]),
+     S("combined-x1-x2-x6-x7", POLICY, "s10 combined table :388",
+       "| DBLP (d11, d21, d22, d61, d62, d71) | 6 | 5 | 1 | 2 | 1 | 1 | 1 | 1 | 3/5 |",
+@@ -4422,6 +5022,95 @@
+        ("row:ALL:mentionsSeen", "23"), ("mappingDecisions", "6"),
+        ("rid:o1", "scr1(A1)"), ("rid:o9", "scr1(A9)"), ("rid:o10", "scr1(A10)"),
+        ("group:o1", None), ("group:o9", None), ("group:o10", None)]),
++] + [
++    # A14 (record 209): s11 failure inputs (q)-(u) of record 204, and the rules they rest on
++    S("r204-q-" + st, POLICY, "s11 failure input (q) record 204 (A14 RC-59)",
++      "the completion does not read strictly. Either way it contributes nothing to X-1, and "
++      "the decision run is unbound: S2, exactly [`X-2`, `X-9`] while DRAFT and [`X-2`] once "
++      "accepted.", [("refusals", ["X-2"]), ("state", "S2"), ("draft", ["X-2", "X-9"]),
++                    ("draftstate", "S2")])
++    for st in COMPLETION_NOT_STRICT] + [
++    S("r204-q-" + nm, POLICY, "s11 failure input (q) record 204 (A14 RC-59)",
++      "the completion's name in it is a FIFO with no writer, a symbolic link (to a regular file "
++      "inside or outside the run tree), a directory, or another file that is not a regular file: "
++      "its first relative read reports it as such, it is never opened (so a FIFO there does not "
++      "block, PE-15), and the completion does not read strictly",
++      [("refusals", ["X-2"]), ("state", "S2"), ("draft", ["X-2", "X-9"])])
++    for nm in ("symlink-outside", "fifo-with-p2", "symlink-with-p2")] + [
++    S("r204-q-prime-" + nm, POLICY, "s11 failure input (q′) record 204 (A14 RC-59)",
++      "(q′) No file of the completion's name is in the run directory (the completion is "
++      "absent), or the run directory does not open, whether or not a completion file exists: the "
++      "listing of (q).", [("refusals", ["X-2"]), ("state", "S2"), ("draft", ["X-2", "X-9"])])
++    for nm in ("absent", "rundir-no-open-no-completion", "rundir-not-secure-no-completion",
++               "rundir-no-open-fifo")] + [
++    S("r204-q-prime-rundir-no-open-no-completion", POLICY, "s11 record 204 closing note (A14)",
++      "A decision-slot entry whose run directory does not open and which has no completion file "
++      "was absent and is now not strict; both leave the decision run unbound and contribute "
++      "nothing to X-1, so no listing changes.",
++      [("completion", ["not-strict"]), ("refusals", ["X-2"])]),
++    S("r204-q-prime-absent", POLICY, "s2.1 classification table (c) (A14 RC-59)",
++      "| (c) Completion, first read | Fails with `NoSuchFileException` (no file of that name) | "
++      "Absent |", [("completion", ["absent"]), ("refusals", ["X-2"])]),
++    S("r204-q-symlink", POLICY, "s2.1 classification table (c) (A14 RC-59)",
++      "| (c) Completion, first read | Fails with any other exception, or reports anything else (a "
++      "symbolic link, a directory, a FIFO, a device or other, or a regular file with a null "
++      "`fileKey`) | Not strict (never opened) |",
++      [("completion", ["not-strict"]), ("refusals", ["X-2"])]),
++    S("r204-q-control-regular", POLICY, "s11 baseline item (2) (A14: present by the completion "
++      "read)",
++      "the completion is a regular file directly in that directory and is present by the "
++      "completion read of §2.1", [("completion", ["present"]), ("refusals", []),
++                                   ("draft", ["X-9"])]),
++] + [
++    S("r204-r-%s-%s" % (name.lower().replace("_", "-"), tag), POLICY,
++      "s11 failure input (r) record 204; s7.1 (A14 RC-61)",
++      "once accepted no rule holds, the run is not refused, and the header writes that counter as "
++      "`NOT_RECORDED` (§7.1).", [("refusals", []), ("state", "S4"), ("draft", ["X-9"]),
++                                 ("header:" + name, NR)])
++    for name, tag, _ in HEADER_COUNTER_FORMS] + [
++    S("r204-r-control-digits", POLICY, "s7.1 'Header-only counter in another form' (A14 RC-61)",
++      "A header-only counter is copied only when it is recorded as a number in the one form of "
++      "§2.2", [("refusals", []), ("header:NOT_NORMALIZED_ORCID", "3"),
++               ("header:NOT_NORMALIZED_OPENALEX_AUTHOR", "3"),
++               ("header:PARTNERS_WITH_WITHHELD", "3")]),
++] + [
++    S("r204-r-prime-" + nm, POLICY, "s11 failure input (r′) record 204 (A14 RC-62)",
++      "`openCandidate` opens the run (§2.2, \"Numeric forms\", item (2)), and T-4, or T-3, fails: "
++      "S4, exactly [`X-9`] while DRAFT (X-10 is not evaluated) and [`X-10`] once accepted.",
++      [("refusals", ["X-10"]), ("state", "S4"), ("draft", ["X-9"]), ("failed", [t])])
++    for nm, t in (("sides-string", "T-4"), ("sides-sign", "T-4"), ("sides-exponent", "T-4"),
++                  ("over-cap-fraction", "T-3"), ("withheld-minus-zero", "T-3"))] + [
++    S("r204-s-" + tag, POLICY, "s11 failure input (s) record 204 (A14 RC-63)",
++      "the line does not decode, is not a record and raises X-7; X-14 is not evaluated on it; its "
++      "candidate is cited by no record, so X-4 holds: S4, exactly [`X-4`, `X-7`, `X-9`] while "
++      "DRAFT and [`X-4`, `X-7`] once accepted.",
++      [("refusals", ["X-4", "X-7"]), ("state", "S4"), ("draft", ["X-4", "X-7", "X-9"])])
++    for tag in [t for t, _ in MATCHPATH_BAD] + ["manual-rejected", "llm-lower-unresolved",
++                                                 "null-conflict"]] + [
++    S("r204-s-not-only-line", POLICY, "s11 'Per record' (a line that is not a record raises X-7 "
++      "only)", "A line that does not decode under its record contract, and a decision line that is "
++      "not canonical (§3), is not a record, a mention line or a `works` line for any rule: the "
++      "line raises X-7 only", [("refusals", ["X-7"]), ("state", "S4")]),
++] + [
++    S("r204-t-" + tag, POLICY, "s11 failure input (t) record 204 (A14 RC-65)",
++      "every published candidate is still cited by its baseline record, so X-4 does not hold, and "
++      "X-3, X-11 and X-13 are not evaluated on it: S4, exactly [`X-7`, `X-9`] while DRAFT and "
++      "[`X-7`] once accepted.", [("refusals", ["X-7"]), ("state", "S4"),
++                                 ("draft", ["X-7", "X-9"])])
++    for tag in ("mention-accepted", "mention-rejected", "mention-unresolved", "mention-conflict",
++                "openalex-accepted", "work-dblp-accepted", "work-openalex-rejected")] + [
++    S("x5-refused-reversed", POLICY, "s11 record 204 (A14 RC-65: a reversed pair still decodes)",
++      "A reversed pair record still decodes and raises X-11, as §10 X5's refused variant states.",
++      [("refusals", ["X-11"]), ("state", "S4")]),
++] + [
++    S("r204-u-" + tag, POLICY, "s11 failure input (u) record 204 (A14 RC-64)",
++      "it does not validate as `MatchDecisionV2Id` (§9, \"ID type, no reserved prefix\"), so the "
++      "line does not decode: the listing of (s).",
++      [("refusals", ["X-4", "X-7"]), ("state", "S4"), ("draft", ["X-4", "X-7", "X-9"])])
++    for tag, _ in MD2_BAD_FORMS] + [
++    S("r204-u-control-other-valid-id", POLICY, "s9 'ID type, no reserved prefix' (A14 RC-64)",
++      "whose value is `md2:` followed by 32 lowercase hexadecimal characters and which that type "
++      "alone validates", [("refusals", []), ("state", "S4")]),
+ ]
+ 
+ # Expected outcomes the reference must produce for the adversarial vectors (derived from rules;
+@@ -4584,7 +5273,32 @@
+     # s2.1: an absent listed file leaves Dc strict, so X-1 reads the P2 file (S1); a file whose
+     # status and identity are not determined makes Dc not strict, so nothing is read (S2)
+     ("rc44-state-" + st, [("refusals", ["X-1"]), ("state", "S1")]) for st in ABSENT_STATES] + [
+-    ("rc44-state-" + st, [("refusals", ["X-2"]), ("state", "S2")]) for st in NOT_STRICT_STATES]
++    ("rc44-state-" + st, [("refusals", ["X-2"]), ("state", "S2")]) for st in NOT_STRICT_STATES] + [
++    # A14 (record 209) adversarial inputs, derived from the rules
++    ("r204-q-" + st, [("completion", ["not-strict"])]) for st in COMPLETION_NOT_STRICT] + [
++    ("r204-q-fifo-with-p2", [("completion", ["not-strict"]), ("refusals", ["X-2"])]),
++    ("r204-q-symlink-with-p2", [("completion", ["not-strict"]), ("refusals", ["X-2"])]),
++    ("r204-q-s1-second-entry-fifo", [("completion", ["present", "not-strict"]),
++                                     ("refusals", ["X-1"]), ("state", "S1")]),
++    ("r204-q-prime-rundir-not-secure-no-completion", [("completion", ["not-strict"])]),
++    ("r204-q-prime-rundir-no-open-fifo", [("completion", ["not-strict"])]),
++    ("rc22-dc-absent", [("completion", ["absent"]), ("refusals", ["X-2"])]),
++    ("rc44-rundir-no-open", [("completion", ["not-strict"])]),
++    ("r121-f1b", [("completion", ["present"]), ("refusals", ["X-2"])]),
++    ("r204-r-control-digits", [("researchers", "1"), ("rid:d11", "scr1(A1101)")]),
++    ("r204-u-control-other-valid-id", [("researchers", "1"), ("rid:d11", "scr1(A1101)")]),
++    ("r204-q-control-regular", [("researchers", "1"), ("rid:d11", "scr1(A1101)")]),
++]
++
++# A14 RC-59: rule mutations that change only a completion's result label (absent or not strict),
++# never a listing; checked in selftest through evaluate().dcReads.
++# (rule, target vector, label of entry 0 under the mutation)
++COMPLETION_LABEL_MUTATIONS = [
++    ("completion_before_rundir", "r204-q-prime-rundir-no-open-no-completion", "absent"),
++    ("completion_before_rundir", "r204-q-prime-rundir-not-secure-no-completion", "absent"),
++    ("completion_symlink_absent", "r204-q-symlink", "absent"),
++    ("completion_symlink_absent", "r204-q-symlink-outside", "absent"),
++]
+ 
+ RULE_MUTATIONS = [
+     ("c1", False, "x2"), ("c2", False, "adv-dup-disagree-inside-component"),
+@@ -4753,6 +5467,27 @@
+     ("x14_any_outcome", True, "r170-h-prime-rejected", ["X-14"]),
+     ("x14_any_outcome", True, "x14-conflict-llm", ["X-14"]),
+     ("x14_mention_only", True, "x14-work-work-llm", []),
++    # A14 (record 209): RC-59 completion read, RC-61 header-only counters, RC-63 matchPath,
++    # RC-64 MatchDecisionV2Id, RC-65 self-pairs. A blocked run (a FIFO opened) lists nothing.
++    ("completion_open_fifo", True, "r204-q-fifo", []),
++    ("completion_open_fifo", True, "r204-q-fifo-with-p2", []),
++    ("completion_by_path", True, "r204-q-symlink", []),
++    ("completion_by_path", True, "r204-q-symlink-outside", []),
++    ("completion_by_path", True, "r204-q-symlink-with-p2", ["X-1"]),
++    ("completion_by_path", True, "r204-q-second-read-differs", []),
++    ("completion_by_path", True, "r204-q-null-filekey", []),
++    ("header_counter_verbatim", True, "r204-r-not-normalized-orcid-string", []),
++    ("header_counter_verbatim", True, "r204-r-partners-with-withheld-sign", []),
++    ("matchpath_any_string", True, "r204-s-llm-lower", []),
++    ("matchpath_any_string", True, "r204-s-manual-rejected", []),
++    ("matchpath_any_string", True, "r204-s-not-only-line", []),
++    ("md2_id_unchecked", True, "r204-u-md1-prefix", []),
++    ("md2_id_unchecked", True, "r204-u-empty", []),
++    ("md2_prefix_only", True, "r204-u-upper-hex", []),
++    ("md2_prefix_only", True, "r204-u-hex-31", []),
++    ("self_pair_decodes", True, "r204-t-mention-accepted", ["X-3", "X-11", "X-13"]),
++    ("self_pair_decodes", True, "r204-t-openalex-accepted", ["X-3", "X-11", "X-13"]),
++    ("self_pair_decodes", True, "r204-t-work-dblp-accepted", ["X-3", "X-11"]),
+ ] + [("segment_nondir_absent", True, "rc44-state-" + st, ["X-1"])
+      for st in ("segment-regular", "segment-fifo", "segment-other")] + [("compare_skip", f, "rc9-candidate-%s-differs" % f, [])
+      for f in ("runId", "snapshot", "blockingPolicyVersion", "featureSetVersion", "evidenceClass",
+@@ -4789,6 +5524,10 @@
+                         or json.dumps(d, sort_keys=True, separators=(",", ":"),
+                                       ensure_ascii=False) != ln:
+                     continue
++                # s3 'Producer and decoder' (A14 RC-65): a self-pair does not decode, so it is
++                # no record and raises no X-13
++                if d.get("leftId") == d.get("rightId"):
++                    continue
+                 a, b = origins.get(d["leftId"], set()), origins.get(d["rightId"], set())
+                 if len(a) == 1 and a == b:
+                     return True
+@@ -4907,7 +5646,214 @@
+         out["authorship"].append({"mentionId": "mnt1:" + "f" * 32, "resolution": None,
+                                   "researcherId": None, "year": DEFAULT_YEAR})
+ 
+-    return [
++    # --- s11 (o) of record 204 (A14 RC-57): T-12 output failures, per class and per member
++    def first_of(out, cls):
++        rows = sorted((r for r in out["membership"] if r["class"] == cls),
++                      key=lambda r: u8(r["mentionId"]))
++        return rows[0]["mentionId"]
++
++    def line_of(out, cls):
++        mid = first_of(out, cls)
++        return [a for a in out["authorship"] if a["mentionId"] == mid][0]
++
++    def drop_line(cls):
++        def fn(out, ctx):
++            mid = first_of(out, cls)
++            out["authorship"] = [a for a in out["authorship"] if a["mentionId"] != mid]
++        return fn
++
++    def dup_line(cls, change=None):
++        def fn(out, ctx):
++            a = copy.deepcopy(line_of(out, cls))
++            if change:
++                a.update(change)
++            out["authorship"].append(a)
++        return fn
++
++    def extra_full(mid_fn):
++        def fn(out, ctx):
++            a = copy.deepcopy(out["authorship"][0])
++            a["mentionId"] = mid_fn(out, ctx)
++            out["authorship"].append(a)
++        return fn
++
++    def set_line(cls, fld, value_fn):
++        def fn(out, ctx):
++            a = line_of(out, cls)
++            a[fld] = value_fn(a, out, ctx)
++        return fn
++
++    def del_member(cls, fld):
++        def fn(out, ctx):
++            del line_of(out, cls)[fld]
++        return fn
++
++    def other_work(a, out, ctx):
++        return [r["workId"] for r in out["membership"] if r["workId"] != a["workId"]][0]
++
++    def const(v):
++        return lambda a, out, ctx: v
++
++    # --- s11 (p) of record 204 (A14 RC-58): T-13 output failures
++    def blocked(out):
++        return [it for it in out["reviewItems"] if it["kind"] == "COMPONENT_BLOCKED"]
++
++    def splits(out):
++        return [it for it in out["reviewItems"] if it["kind"] == "ORCID_SPLIT_ACROSS_RESEARCHERS"]
++
++    def drop_item(kind_fn):
++        def fn(out, ctx):
++            victim = kind_fn(out)[0]
++            out["reviewItems"] = [it for it in out["reviewItems"] if it is not victim]
++        return fn
++
++    def dup_item(out, ctx):
++        out["reviewItems"].append(copy.deepcopy(blocked(out)[0]))
++
++    def edit_item(kind_fn, edit):
++        def fn(out, ctx):
++            edit(kind_fn(out)[0], out, ctx)
++        return fn
++
++    def e_kind(it, out, ctx):
++        it["kind"] = "ORCID_SPLIT_ACROSS_RESEARCHERS"
++
++    def e_digest(it, out, ctx):
++        it["componentDigest"] = "0" * 64
++
++    def e_drop_member(it, out, ctx):
++        it["memberMentionIds"] = it["memberMentionIds"][1:]
++
++    def e_unsorted_members(it, out, ctx):
++        it["memberMentionIds"] = list(reversed(it["memberMentionIds"]))
++
++    def e_drop_accepted(it, out, ctx):
++        it["acceptedDecisionIds"] = it["acceptedDecisionIds"][1:]
++
++    def e_add_check(it, out, ctx):
++        it["firedChecks"] = sorted(it["firedChecks"] + ["C-3"], key=lambda c: int(c[2:]))
++
++    def e_item_id(it, out, ctx):
++        it["itemId"] = review_item_id("COMPONENT_BLOCKED", "0" * 64)
++
++    def e_fact(check, value_fn):
++        def ed(it, out, ctx):
++            it["facts"][check] = value_fn(it["facts"][check])
++        return ed
++
++    def e_rids(it, out, ctx):
++        it["researcherIds"] = it["researcherIds"][1:]
++
++    def e_obs(it, out, ctx):
++        it["observationIds"] = it["observationIds"][1:]
++
++    def extra_blocked_item(out, ctx):
++        # an item for a component that is not blocked (x1's minted {d11, o11})
++        r = out["researchers"][0]
++        out["reviewItems"].append({
++            "itemId": review_item_id("COMPONENT_BLOCKED", r["componentDigest"]),
++            "kind": "COMPONENT_BLOCKED", "componentDigest": r["componentDigest"],
++            "memberMentionIds": r["members"], "acceptedDecisionIds": r["citedDecisionIds"],
++            "firedChecks": [], "facts": {}})
++
++    def extra_split_item(out, ctx):
++        # an item for an ORCID value that is not split: one researcher only
++        rid = [out["researchers"][0]["researcherId"]]
++        out["reviewItems"].append({
++            "itemId": review_item_id("ORCID_SPLIT_ACROSS_RESEARCHERS", rid),
++            "kind": "ORCID_SPLIT_ACROSS_RESEARCHERS", "researcherIds": rid,
++            "observationIds": splits(out)[0]["observationIds"][:1]})
++
++    a14_o = [
++        ("combined-x1-x2-x6-x7", "(o) T-12 (a) missing: no line for a %s mention" % c, drop_line(c),
++         "T-12") for c in CLASSES] + [
++        ("combined-x1-x2-x6-x7", "(o) T-12 (b) duplicate: a second, byte-equal line for an "
++         "UNCOVERED mention", dup_line("UNCOVERED"), "T-12"),
++        ("combined-x1-x2-x6-x7", "(o) T-12 (b) duplicate: a second, byte-equal line for a MAPPED "
++         "mention", dup_line("MAPPED"), "T-12"),
++        ("combined-x1-x2-x6-x7", "(o) T-12 (b) duplicate: a second line, of other bytes, for a "
++         "CONFLICT mention", dup_line("CONFLICT", {"year": DEFAULT_YEAR + 1}), "T-12"),
++        ("combined-x1-x2-x6-x7", "(o) T-12 (c) extra: a line whose mentionId is no mention of B-3",
++         extra_full(lambda out, ctx: "mnt1:" + "f" * 32), "T-12"),
++        ("combined-x1-x2-x6-x7", "(o) T-12 (c) extra: a line whose mentionId is a workId",
++         extra_full(lambda out, ctx: out["membership"][0]["workId"]), "T-12"),
++        ("combined-x1-x2-x6-x7", "(o) T-12 (d) workId: a MAPPED line carries another mention's "
++         "workId", set_line("MAPPED", "workId", other_work), "T-12"),
++        ("combined-x1-x2-x6-x7", "(o) T-12 (d) position: a CONFLICT line carries position 1",
++         set_line("CONFLICT", "position", const(1)), "T-12"),
++        ("combined-x1-x2-x6-x7", "(o) T-12 (d) position: an UNCOVERED line carries the position as "
++         "the string \"0\"", set_line("UNCOVERED", "position", const("0")), "T-12"),
++        ("combined-x1-x2-x6-x7", "(o) T-12 (d) year: an UNRESOLVED line carries null for a work of "
++         "year 2020", set_line("UNRESOLVED", "year", const(None)), "T-12"),
++        ("combined-x1-x2-x6-x7", "(o) T-12 (d) year: a COVERED_ALL_REJECTED line carries the year "
++         "2021", set_line("COVERED_ALL_REJECTED", "year", const(DEFAULT_YEAR + 1)), "T-12"),
++        ("combined-x1-x2-x6-x7", "(o) T-12 (d) resolution: a CONFLICT line carries UNRESOLVED",
++         set_line("CONFLICT", "resolution", const("UNRESOLVED")), "T-12"),
++        ("combined-x1-x2-x6-x7", "(o) T-12 (d) resolution: an UNCOVERED line carries REJECTED",
++         set_line("UNCOVERED", "resolution", const("REJECTED")), "T-12"),
++        ("combined-x1-x2-x6-x7", "(o) T-12 (d) resolution: a COVERED_ALL_REJECTED line carries "
++         "null", set_line("COVERED_ALL_REJECTED", "resolution", const(None)), "T-12"),
++        ("combined-x1-x2-x6-x7", "(o) T-12 (d) resolution: an UNRESOLVED line carries CONFLICT",
++         set_line("UNRESOLVED", "resolution", const("CONFLICT")), "T-12"),
++        ("combined-x1-x2-x6-x7", "(o) T-12 (d) resolution: a MAPPED line carries REJECTED",
++         set_line("MAPPED", "resolution", const("REJECTED")), "T-12"),
++        ("combined-x1-x2-x6-x7", "(o) T-12 (d) researcherId: a MAPPED line carries another scr1 ID",
++         set_line("MAPPED", "researcherId", const("scr1:" + "0" * 32)), "T-12"),
++        ("combined-x1-x2-x6-x7", "(o) T-12 (d) researcherId: a COVERED_ALL_REJECTED line carries a "
++         "researcher ID", set_line("COVERED_ALL_REJECTED", "researcherId",
++                                   lambda a, out, ctx: out["researchers"][0]["researcherId"]),
++         "T-12"),
++        ("combined-x1-x2-x6-x7", "(o) T-12 (d) member absent: an UNRESOLVED line has no workId",
++         del_member("UNRESOLVED", "workId"), "T-12"),
++    ]
++    a14_p = [
++        ("x2", "(p) T-13 missing: the COMPONENT_BLOCKED item is not written", drop_item(blocked),
++         "T-13"),
++        ("x10", "(p) T-13 missing: the ORCID_SPLIT_ACROSS_RESEARCHERS item is not written",
++         drop_item(splits), "T-13"),
++        ("r96-g", "(p) T-13 missing: the one split item of a run that also has blocked items",
++         drop_item(splits), "T-13"),
++        ("x1", "(p) T-13 extra: a COMPONENT_BLOCKED item for a minted component",
++         extra_blocked_item, "T-13"),
++        ("x10", "(p) T-13 extra: a split item for a value carried by one researcher only",
++         extra_split_item, "T-13"),
++        ("x2", "(p) T-13 duplicate: two items carry one ID", dup_item, "T-13"),
++        ("x2", "(p) T-13 extra and missing: the blocked item written under another ID",
++         edit_item(blocked, e_item_id), "T-13"),
++        ("x2", "(p) T-13 differing: kind", edit_item(blocked, e_kind), "T-13"),
++        ("x2", "(p) T-13 differing: key (componentDigest) under the recomputed ID",
++         edit_item(blocked, e_digest), "T-13"),
++        ("x2", "(p) T-13 differing: one member mention ID missing",
++         edit_item(blocked, e_drop_member), "T-13"),
++        ("x2", "(p) T-13 differing: member mention IDs not sorted",
++         edit_item(blocked, e_unsorted_members), "T-13"),
++        ("x2", "(p) T-13 differing: one accepted decision ID missing",
++         edit_item(blocked, e_drop_accepted), "T-13"),
++        ("x2", "(p) T-13 differing: a check that does not fire is listed",
++         edit_item(blocked, e_add_check), "T-13"),
++        ("x2", "(p) T-13 differing: C-1 fact without one REJECTED record ID",
++         edit_item(blocked, e_fact("C-1", lambda v: v[1:] or ["md2:" + "0" * 32])), "T-13"),
++        ("adv-dup-disagree-inside-component", "(p) T-13 differing: C-2 fact without one record ID",
++         edit_item(blocked, e_fact("C-2", lambda v: v[1:])), "T-13"),
++        ("x4", "(p) T-13 differing: C-3 fact positions",
++         edit_item(blocked, e_fact("C-3", lambda v: [[w, ps + [99]] for w, ps in v])), "T-13"),
++        ("x3", "(p) T-13 differing: C-4 fact count",
++         edit_item(blocked, e_fact("C-4", lambda v: [v[0], dec(int(v[1]) + 1)])), "T-13"),
++        ("r96-c", "(p) T-13 differing: C-5 fact count",
++         edit_item(blocked, e_fact("C-5", lambda v: [v[0], dec(int(v[1]) + 1)])), "T-13"),
++        ("adv-oversize-1025", "(p) T-13 differing: C-6 fact maxClusterMembers",
++         edit_item(blocked, e_fact("C-6", lambda v: [v[0], "1025"])), "T-13"),
++        ("c7-failure-a", "(p) T-13 differing: C-7 fact without one digest",
++         edit_item(blocked, e_fact("C-7", lambda v: [[ns, ds[1:]] for ns, ds in v])), "T-13"),
++        ("x9", "(p) T-13 differing: C-8 fact count",
++         edit_item(blocked, e_fact("C-8", lambda v: [v[0], dec(int(v[1]) + 1)])), "T-13"),
++        ("x10", "(p) T-13 differing: split item without one researcher ID",
++         edit_item(splits, e_rids), "T-13"),
++        ("x10", "(p) T-13 differing: split item without one observation ID",
++         edit_item(splits, e_obs), "T-13"),
++    ]
++
++    base = [
+         # s11 failure input (n) of record 170 (A13 RC-46, RC-49): outputs that differ from their
+         # recomputation only in one T-11 diagnostic or one authorship year
+         ("x10", "(n) T-11: componentsWithSingleAssertedOrcid written 3 (recomputed 2)",
+@@ -4947,6 +5893,7 @@
+         ("x1", "T-10: a MAPPED mention without its mapping decision", drop_mapping, "T-10"),
+         ("x1", "T-10: a MAPPED mention in two mapping decisions", dup_mapping, "T-10"),
+     ]
++    return base + a14_o + a14_p
+ 
+ 
+ def selftest():
+@@ -4972,7 +5919,20 @@
+               "is the integer 1024 only as the JSON integer token `1024`",
+               "| X-14 | A decision record of the bound decision run whose `outcome` is ACCEPTED has "
+               "`matchPath` `LLM_ADJUDICATED`",
+-              "| X-10 | Any invariant T-1 to T-12 fails after computation |",
++              "| X-10 | Any invariant T-1 to T-13 fails after computation |",
++              # A14 (record 209)
++              "The run writes exactly one `authorship-v1` line for every mention of B-3, of every "
++              "class (MAPPED, CONFLICT, UNRESOLVED, COVERED_ALL_REJECTED and UNCOVERED), and no "
++              "other line.",
++              "Each recomputed item's ID is the `review-queue-item-v1` ID function (`domain-engineer`; "
++              "§4.4: a function of the item's key alone) applied to its recomputed key.",
++              "is written in the one form of §2.1 (\"Hash forms\"): `sha256:` followed by 64 "
++              "lowercase hexadecimal characters, 71 bytes, never bare hex",
++              "it is written as the token `NOT_RECORDED`, exactly as a counter the bound run did not "
++              "record, no rule reads it, and the run proceeds.",
++              "`md2` is **not** added to `IdGrammar.ReservedPrefixes`",
++              "the producer refuses it, and the decoder rejects it, so a line holding one does not "
++              "decode, is not a record for any rule (X-11 and X-3 included), and raises X-7 only",
+               "`ORCID_SPLIT_ACROSS_RESEARCHERS`",
+               "So a listed file is absent only when the first relative read of one of its "
+               "directory segments, or of the file itself, finds no file of that name or a symbolic "
+@@ -5033,6 +5993,9 @@
+         res = c["res"]
+         if res["refused"]:
+             t.check("vector %s refuses %s" % (v["name"], res["refusals"]), res["refusals"] != [])
++        elif res.get("blocked"):
++            # a negative control only (A-27): a run that opens a FIFO completion decides nothing
++            t.check("vector %s is decided (not blocked)" % v["name"], False)
+         else:
+             t.check("vector %s invariants hold" % v["name"],
+                     check_invariants(c["run"], res["outputs"]) == [])
+@@ -5175,7 +6138,7 @@
+             or sorted(cfg["options"]) != sorted(OPTIONS_IN_FORCE) else [])
+         ok &= c["res"]["refusals"] == want
+     t.check("RC-1/RC-11: every S1 vector lists exactly X-1 plus X-6 and X-9 where they hold (%d "
+-            "vectors)" % n_x1, ok and n_x1 == 22)
++            "vectors)" % n_x1, ok and n_x1 == 23)
+     c = ctx("x1-scope-only-x1")
+     t.check("RC-1: x1-scope-only-x1 holds the conditions of X-2, X-3, X-4, X-5, X-7, X-8, X-11, "
+             "X-12 and X-13", derive(c["run"], {"x1_scope_all": True})["refusals"] == [
+@@ -5252,6 +6215,106 @@
+             ok &= check_invariants(c["run"], o, None, R) == []
+         t.check("rule mutation %s=False: every (n) %s output-failure input then passes (the "
+                 "invariant alone catches it)" % (rule, tid), ok)
++    # s11 failure inputs (o) and (p) of record 204 (A14 RC-57, RC-58): outputs that differ from
++    # their recomputation only in the authorship-v1 lines (T-12) or the review items (T-13)
++    for tag, quote in (("(o)", "(o) The computed outputs differ from their recomputation only in "
++                               "the `authorship-v1` lines (T-12)"),
++                       ("(p)", "(p) The computed outputs differ from their recomputation only in "
++                               "the review items (T-13)")):
++        t.check("transcription present (policy s11 failure input %s record 204)" % tag,
++                quote in ptext and "S4, exactly [`X-9`] while DRAFT (X-10 is not evaluated) and "
++                "[`X-10`] once accepted." in ptext)
++    for tag, tid, n_min in (("(o)", "T-12", 20), ("(p)", "T-13", 20)):
++        sel = [x for x in fi if x["description"].startswith(tag)]
++        t.check("s11 %s output-failure inputs: %d, each fails %s, [X-10] accepted, [X-9] DRAFT"
++                % (tag, len(sel), tid),
++                len(sel) >= n_min and all(tid in x["failedInvariants"]
++                                          and x["refusalsAccepted"] == ["X-10"]
++                                          and x["refusalsDraft"] == ["X-9"] for x in sel),
++                "%r" % [x["description"] for x in sel if tid not in x["failedInvariants"]
++                        or x["refusalsAccepted"] != ["X-10"]])
++    # each (o) kind (a) missing per class, (b) duplicate, (c) extra, (d) per member is present
++    descs = [x["description"] for x in fi if x["description"].startswith("(o)")]
++    t.check("s11 (o): missing for each of the five classes, byte-equal and other-byte duplicates, "
++            "extra, and a differing value of each member workId, position, year, resolution, "
++            "researcherId",
++            all(any(d.startswith("(o) T-12 (a) missing: no line for a %s mention" % c)
++                    for d in descs) for c in CLASSES)
++            and any("byte-equal" in d for d in descs) and any("other bytes" in d for d in descs)
++            and any(d.startswith("(o) T-12 (c)") for d in descs)
++            and all(any(d.startswith("(o) T-12 (d) %s:" % m) for d in descs)
++                    for m in AUTHORSHIP_FIELDS[1:]))
++    # negative-control readings: T-12 year-only (the A13 reading) misses every (a), (b) and the
++    # (d) workId, position and resolution inputs; T-13 off misses every (p) input
++    for rule, value, tid, pick in (
++            ("t12_year_only", True, "T-12",
++             lambda d: d.startswith("(o) T-12 (a)")
++             or d.startswith("(o) T-12 (b) duplicate: a second, byte-equal")
++             or d.startswith("(o) T-12 (d) workId") or d.startswith("(o) T-12 (d) position")
++             or d.startswith("(o) T-12 (d) resolution")),
++            ("t13", False, "T-13", lambda d: d.startswith("(p)"))):
++        n_sel, ok = 0, True
++        for name, desc, fn, want in output_mutations():
++            if not pick(desc):
++                continue
++            n_sel += 1
++            c = ctx(name)
++            o = copy.deepcopy(c["res"]["outputs"])
++            fn(o, c)
++            R = dict(DEFAULT_RULES)
++            R[rule] = value
++            ok &= tid not in [x for x, _ in check_invariants(c["run"], o, None, R)]
++        t.check("rule mutation %s=%r: %d output-failure inputs then escape %s" % (
++            rule, value, n_sel, tid), ok and n_sel >= 15)
++    # T-12 and T-13 are independent recomputations: on every computed vector they equal what emit
++    # writes (two implementations written apart agree), and every review item ID is the A-25
++    # function of its key
++    n_rc, ok, bad = 0, True, []
++    for v in specs():
++        c = ctx(v["name"])
++        o = c["res"].get("outputs")
++        if not o:
++            continue
++        n_rc += 1
++        lines, items = t12_t13_recompute(c["run"], evaluate(c["run"])["records"])
++        good = sorted(canon(x) for x in lines.values()) == sorted(canon(x) for x in o["authorship"])
++        good &= sorted(canon(x) for x in items.values()) == sorted(canon(x)
++                                                                   for x in o["reviewItems"])
++        good &= all(it["itemId"] == review_item_id(it["kind"], it.get("componentDigest")
++                                                   or it.get("researcherIds"))
++                    for it in o["reviewItems"])
++        good &= len(o["authorship"]) == len(o["membership"])
++        ok &= good
++        if not good:
++            bad.append(v["name"])
++    t.check("T-12/T-13 recomputation equals the written authorship lines and review items, one "
++            "line per membership row, on every computed vector (%d)" % n_rc,
++            ok and n_rc > 0, "%r" % bad)
++    # s7.1 'Header byte forms' (A14 RC-60): every completion SHA-256 in the header, of all five
++    # runs, the decision run's own included, is sha256: + 64 lowercase hex
++    n_h, ok = 0, True
++    for v in specs():
++        o = ctx(v["name"])["res"].get("outputs")
++        if not o:
++            continue
++        for rn, r in o["table"]["header"]["runs"].items():
++            n_h += 1
++            ok &= hash_form_ok(r["completionSha256"])
++    t.check("RC-60: every header completionSha256 is sha256: + 64 lowercase hex (%d values)" % n_h,
++            ok and n_h > 0)
++    # s2.1 completion read (A14 RC-59): label-only mutations (no listing changes) bite on dcReads
++    for rule, target, want in COMPLETION_LABEL_MUTATIONS:
++        c = ctx(target)
++        base = evaluate(c["run"])
++        mut = evaluate(c["run"], dict(DEFAULT_RULES, **{rule: True}))
++        t.check("completion label mutation %s on %s: entry 0 %s -> %s, listing unchanged %r" % (
++            rule, target, base["dcReads"][0]["completion"], want, base["refusals"]),
++            mut["dcReads"][0]["completion"] == want != base["dcReads"][0]["completion"]
++            and mut["refusals"] == base["refusals"])
++    # s11 (q) note: a FIFO at the completion's name never blocks this reference (PE-15): no vector
++    # derives a blocked result; with the completion opened (negative control), (q) FIFO blocks
++    t.check("no vector blocks (PE-15: the first read rejects a FIFO before any open)",
++            not any(ctx(v["name"])["res"].get("blocked") for v in specs()))
+     # T-11 is an independent recomputation: it agrees with the reference table on every vector
+     n_t11, ok, bad = 0, True, []
+     for v in specs():

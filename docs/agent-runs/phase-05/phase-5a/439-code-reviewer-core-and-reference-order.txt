@@ -1,0 +1,22 @@
+WORK ORDER 5A-CR-62: combined re-review — core T-9/T-10 scope changes (records 430, 436) and the repaired reference and Scala 3 binding (records 426, 434), against record 418's REQUEST_CHANGES
+
+Owner: code-reviewer. Read-only. Nothing under /home/namkhanh/scholarchain-er-gold/ and no gold, packet, label or
+return file. Keep searches inside modules/core, tests/contracts and the record directory, excluding target. The
+vectors file is ~10 MB: grep named entries, never read it whole. BUILD VARIANTS: core (Scala 3) and core212 (Scala
+2.12) share core's source; `contractTests` binds on core (Scala 3) only (D11 2.12 gap recorded).
+
+Files: core ResolutionInvariants 5ae68c67…, ResolutionModel 65636e58…, ResolutionInvariantScopeSpec 5e43da02…;
+reference tool 414d4e08… (diffs 426-reference-tool-te19.diff against 7e64ae13…, 434-reference-tool-te20.diff
+against f0797b1f…), vectors 669fdfbc…, binding spec c4d897a1…, ReferenceJson 6ff62ef9…. Policy 7c7b8abd… (DRAFT).
+ER rulings: records 415, 421, 428, 433, 438.
+
+Check: (1) every record 418 finding (M-1..M-3, L-1..L-5, NIT) is resolved as records 426/434 state, or the remaining
+gap is honestly recorded; (2) the core changes implement records 428 D and 433 R-1 exactly, in shared source, with no
+public signature change and no other behaviour change; (3) INDEPENDENT checks compare core with independently
+derived expectations only; SELF-CONSISTENCY and REFERENCE-CONSISTENCY are separate; #77's T-1/T-6/T-7 are pinned as
+agreed-but-open on both sides and nowhere counted INDEPENDENT; (4) the accounting (382/157/2 vectors; 77/41/7
+failure inputs) is true per item; (5) the STATED audit (69 kept, 51 converted, 12 dropped, 2 re-cited) follows
+policy §0 :32, and selftest section 3b enforces it; (6) negative controls discriminate (25 reference controls, the
+in-spec controls). Orchestrator observations: records 426 and 434 (selftest 3727/3727, 25 controls DIFFER, binding
+1244/1244) and 436 (core/core212 728/728). Record 438 R-2 is recorded and deliberately not routed; note if you
+disagree. Return APPROVE or REQUEST_CHANGES with verified findings and owners.

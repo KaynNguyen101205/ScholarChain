@@ -1,0 +1,24 @@
+WORK ORDER 5A-CR-34: read-only review of the A15e delta and of the refreshed independent reference (human order 223 §3)
+
+Owner: code-reviewer. Write nothing.
+Policy sha256 aaf3c621a68e7154af72764f4642442cf18c192b6d7442344f6278c6c8e5265e (DRAFT, 934 lines).
+(A) A15e delta from your record 265 APPROVE (6b798b6c): docs/agent-runs/phase-05/phase-5a/269-researcher-resolution-a15e.diff
+(8 hunks); owner report record 269; order 267; source findings records 264, 265, 266.
+(B) Reference: tests/contracts/tools/researcher_resolution_expected.py (sha256 6e4c72af…60b9, 9,244 lines) and
+tests/contracts/src/test/resources/contracts/researcher-resolution-v1-vectors.synthetic.independent.json (c20e1784…32c6).
+Your last APPROVE of the reference was record 221 (tool b5a7290c…). Cumulative tool diff:
+271-reference-tool-a15-cumulative.diff (b5a7290c → 6e4c72af, 109 hunks); last step: 271-reference-tool-a15e-repin.diff.
+Owner reports records 248, 268, 271; orders 245, 263, 270. Orchestrator-observed: selftest 3490/3490, --check matches.
+
+Review (A): each order 267 item resolved as directed; the extra A.9 :900 edit in scope; no refusal listing or rule
+outcome changed; one result per input; strict UTF-8/JSON for (a)/(g) consistent with RC-136's one shared function;
+no frozen contract change.
+Review (B): the reference derives independently from the policy text (not from the policy owner's examples or any
+implementation), matches the A15 to A15e rules where it models them (§3.1 inputs and listings, md2/rqi1 formulas,
+T-10..T-14, X-9 ACC, X-15, D-3 ordering, gate/copy pass, A14-form audit), stated assumptions A-29..A-39 and the
+"not pinnable" lists are honest and do not hide a rule the policy does pin, negative controls really fail, vectors are
+labelled SYNTHETIC, no gold/held-out/real data is embedded, and the tool is deterministic and offline. Spot-check
+listings for a sample of new vectors against the policy text yourself.
+Block only on wrong, non-reproducible, silent-merge, silent-loss, unimplementable, frozen-contract change, an unresolved
+human-direction item, or a reference expectation that contradicts the policy text. Return APPROVE or REQUEST_CHANGES
+with numbered verified findings citing file:line.

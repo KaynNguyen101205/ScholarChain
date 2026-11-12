@@ -1,0 +1,34 @@
+WORK ORDER 5A-DE-I1: obligation-4 shared-model contracts, part 1 (human order 276 §1)
+
+Owner: domain-engineer. Territory: modules/core/** only. BUILD VARIANTS: one shared source set under
+modules/core/src/{main,test}/{scala,resources} compiled as `core` (Scala 3) and `core212` (Scala 2.12); version-specific
+roots only if genuinely needed (say why). Every new contract must compile and pass in BOTH variants. Additive only:
+no change to any frozen contract (match-decision-v1, researcher-v1, authorship-v1, provenance-v1, ReservedPrefixes,
+ExternalId/namespace codecs, graph-export-v1). Use `sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64`.
+
+Specification: modules/entity-resolution/policy/researcher-resolution-v1.md, sha256
+aaf3c621a68e7154af72764f4642442cf18c192b6d7442344f6278c6c8e5265e (DRAFT; approved by the human as the implementation
+specification; stop if the hash differs). Your checks: records 239, 257, 266. Independent reference (for your own
+cross-check only; test-engineer binds it formally later): tests/contracts/tools/researcher_resolution_expected.py
+6e4c72af…, vectors c20e1784….
+
+Build (part 1 — nothing that depends on hadoop's J10/J11 fields):
+- md2 ID and `match-decision-v2` codec per §3.1 and §9 #3 (24 members in order, wire tokens, per-kind nullness,
+  md2 formula checked on decode, 64-hex inputDigest, provenance, token snapshots, unconstrained list order, canonical
+  encoder; refuse non-canonical `-0`; signed-64-bit strict count reader where needed);
+- derived MENTION_RESEARCHER decisions (§6.3), membership, rqi1 review items (§4.4), the all-string count table (§7.6),
+  authorship output per the policy (confidence null + provenance; authorship-v1 itself frozen), researcher-v1 rows
+  through the existing frozen codec, the Dc (decision-run completion) codec and the run-config codec
+  (researcher-resolution-run-config-v1);
+- strict-UTF-8 byte entry points for codecs that readers use (record 266 R-A);
+- FROZEN WIRE VECTORS in modules/core/src/test/resources for every new contract and every grammar §3.1 cites by
+  reference (record 265 finding 11), exercised by tests in both variants (record 257: score text, escapes, member order).
+Deferred to part 2 (after hadoop's JOBS.md contracts, order 280): resolution-run-completion-v1 and
+resolution-run-outcome-v1 codecs and the shared outcome-rule function.
+
+Classify every discrepancy with the policy as implementation defect (fix it), wording correction (report it for ER),
+or behavioral decision (stop that item and return it). Small, owner-scoped changes. GATE: `sbt check` (report core and
+core212 test counts and contractTests count) plus your new suites' counts in each variant; list every new file with
+sha256, the frozen wire-vector files with sha256, and the public API added. No scratchpad or redirected output files
+(the harness task file is fine); no recursive grep over target directories; never bypass a denied operation. Report
+per docs/agents.md.

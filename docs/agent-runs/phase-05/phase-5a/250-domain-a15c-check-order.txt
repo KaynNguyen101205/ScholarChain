@@ -1,0 +1,14 @@
+WORK ORDER 5A-DE-P2: implementability check of the A15c repair (human order 223 §3; record 246 F1, N1)
+
+Owner: domain-engineer. CHECK ONLY: write no file; return findings in your report. No sbt. Build variants: shared
+modules/core source for core (Scala 3) and core212 (Scala 2.12); every rule must be implementable in both.
+Policy sha256 0525ade1743285d3045913ba55c539aa65fea03208c3e40f17b7c28292af4f0f (DRAFT, 929 lines; stop if different).
+Delta: docs/agent-runs/phase-05/phase-5a/249-researcher-resolution-a15c.diff (from 2372c6cf); report record 249; review
+record 246; your step-2 check record 239.
+
+Check: (1) the §9.1 "Freeze rule" (RC-121) and its pointers (§3.1 :254, §12 :726, :743): implementable as stated — the
+core and core212 codecs decode exactly what accepted §3.1 states, scoring-member types settled before acceptance;
+(2) RC-125 §7.6 Readers (g) and A.9: a resolution-run-outcome-v1 codec in shared modules/core for both variants is
+implementable and in your territory (members and states are hadoop-engineer's); (3) RC-126/N2 completion members
+refused only by the codec → operational stop; (4) anything else in the delta that touches a codec, ID or encoder.
+Return implementable as written, or the exact change needed. Report per docs/agents.md.

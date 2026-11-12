@@ -1,0 +1,1612 @@
+--- a/tests/contracts/tools/researcher_resolution_expected.py
++++ b/tests/contracts/tools/researcher_resolution_expected.py
+@@ -17,7 +17,14 @@
+ sources and observed labels, the listed-path rule and the file-handle mechanism modelled as
+ ABSTRACT file states, the s2.2 read sets, the S1-S4 evaluation scope, decision lines and their
+ canonical encoding, X-5..X-9 and X-13 refinements, the authorship-v1 year, and every s11 failure
+-input of records 105, 115, 121, 129, 133 and 137).
++input of records 105, 115, 121, 129, 133 and 137); refreshed under 5A-TE-11
++(178-test-engineer-a13-refresh-order.txt) against the A13 delta (record 176, diff 176, RC-45..RC-56):
++T-11 and T-12 as independent recomputations, X-14 (ACCEPTED with matchPath LLM_ADJUDICATED), the
++RC-53 classification table of every read and open (abstract states), the RC-55 hash form
++(`sha256:` + 64 lowercase hex only), the RC-56 numeric forms (maxClusterMembers as the JSON token
++`1024` only; counters as digit-only integer tokens), the RC-52 empty completion, the RC-47
++ORCID_SPLIT_ACROSS_RESEARCHERS review item, the required matchPath member of every decision record,
++and every s11 failure input (h)-(n) of record 170.
+ Standard library only. Never import this file. One file, because `python3 -I` drops the script
+ directory from sys.path.
+ 
+@@ -32,7 +39,7 @@
+       Check the policy pin, the IdHash framing against the frozen id vectors, every transcribed
+       statement of the policy (s10, s4.4, s2, s7.4, s8) and of record 96 (examples (a)-(g)) against
+       this derivation, the refusal vectors, the rule mutations (each key rule must change at least
+-      one vector), the output mutations (each invariant T-1..T-10 must catch its broken output),
++      one vector), the output mutations (each invariant T-1..T-12 must catch its broken output),
+       the OC-5 inputDigest framing, and the committed vectors file. Prints one line per check and
+       the exact totals. Exit 0 only when every check passes.
+ 
+@@ -65,9 +72,10 @@
+ 
+ FILE SYSTEM. No real file, link or FIFO is created. The s2.1 mechanism is modelled by abstract
+ per-file states (addendum 165): present (regular, determined), absent (missing name, link at the
+-first read, link or failed open at a directory segment, failed open), not strict (directory, FIFO,
+-other first-read failure, null fileKey, second read failing or differing), and run-directory states
+-(secure, not-secure, no-open).
++first read of the file or of a directory segment), not strict (every other row of the RC-53
++classification table: a segment that is not a directory or fails to open, a file that is not a
++regular file with a non-null fileKey, a failed open, a failed or disagreeing second read, a failed
++channel read), and run-directory states (secure, not-secure, no-open).
+ """
+ import copy
+ import hashlib
+@@ -76,15 +84,14 @@
+ import sys
+ 
+ POLICY_PATH = "modules/entity-resolution/policy/researcher-resolution-v1.md"
+-POLICY_SHA256 = "541988099851c878e49080aa63abb44be58cedffddb988ffcc81c87969617054"
++POLICY_SHA256 = "bc2e9504d294e74014c6e3020a138aba831c6a29e541b4a7127b00e36d3826ee"
+ RECORD96_PATH = "docs/agent-runs/phase-05/phase-5a/96-er-researcher-resolution-amendment-report.md"
+ ID_VECTORS_PATH = "tests/contracts/src/test/resources/contracts/id-vectors.independent.json"
+ VECTORS_PATH = ("tests/contracts/src/test/resources/contracts/"
+                 "researcher-resolution-v1-vectors.synthetic.independent.json")
+-WORK_ORDER = ("5A-TE-10 docs/agent-runs/phase-05/phase-5a/"
+-              "120-test-engineer-resolution-repin-3-order.txt as issued by "
+-              "165-test-engineer-repin-3-issuance-addendum.txt (re-pin of 5A-TE-9, order 113; "
+-              "5A-TE-8, order 103; 5A-TE-7, order 98)")
++WORK_ORDER = ("5A-TE-11 docs/agent-runs/phase-05/phase-5a/178-test-engineer-a13-refresh-order.txt "
++              "(refresh against the A13 delta, record 176; earlier 5A-TE-10, order 120 as issued by "
++              "addendum 165; 5A-TE-9, order 113; 5A-TE-8, order 103; 5A-TE-7, order 98)")
+ BASELINE = "62fb992f99f510092292014d5237bf2a62145321"
+ 
+ LABEL = "researcher-resolution-v1"
+@@ -192,7 +199,11 @@
+ 
+ def copy_counter(counters, name):
+     v = counters.get(name, NR)
+-    return NR if v == NR else dec(v)
++    if v == NR:
++        return NR
++    # a counter in another form than a digit-only count (s2.2 'Numeric forms' (2)) is copied as
++    # its token text; such a value is never written by a run this reference accepts (T-3, T-4)
++    return dec(v) if count_ok(v) else token_text(v)
+ 
+ 
+ def canon(obj):
+@@ -271,16 +282,31 @@
+              "identifier": "SYNTHETIC-IDENTIFIER-SNAPSHOT", "j01": SNAP_DBLP, "j02": SNAP_OA}
+ OUTCOMES = ["ACCEPTED", "REJECTED", "UNRESOLVED", "CONFLICT"]
+ KINDS = ["MENTION", "WORK", "AUTHOR_MENTION_RESEARCHER"]
++# s9 #6 (A13 RC-48): matchPath is a required member of every match-decision-v2 record
++MATCH_PATHS = ["EXACT_ID", "DETERMINISTIC_BIBLIOGRAPHIC", "PROBABILISTIC", "LLM_ADJUDICATED"]
++DEFAULT_MATCH_PATH = "PROBABILISTIC"      # s11 baseline (5): any matchPath but LLM_ADJUDICATED
+ MD2_REQUIRED = ["candidateId", "decisionId", "decisionPolicyVersion", "inputDigest", "leftId",
+-                "outcome", "rightId", "subjectKind"]
++                "matchPath", "outcome", "rightId", "subjectKind"]
+ MD2_OPTIONAL = ["exactConflictIds", "exactGroupIds", "provenance"]
+-# s2.1 mechanism (i)-(iv) and the listed-path rule: abstract tree-node states and their class
+-PRESENT_STATES = ["regular"]
+-ABSENT_STATES = ["missing", "symlink", "segment-symlink", "segment-missing", "open-fails"]
+-NOT_STRICT_STATES = ["directory", "fifo", "first-read-error", "null-filekey",
+-                     "second-read-differs", "second-read-fails", "second-read-not-regular"]
+-FIRST_READ_NOT_STRICT = ["directory", "fifo", "first-read-error", "null-filekey"]
+-SECOND_READ_NOT_STRICT = ["second-read-differs", "second-read-fails", "second-read-not-regular"]
++# s2.1 mechanism (i)-(v) and its classification table (A13 RC-50, RC-53): abstract tree-node
++# states, each the FIRST row of the table that applies to the listed file, and its result.
++PRESENT_STATES = ["regular"]                       # (iv), (v): both reads agree, channel read to end
++SEGMENT_ABSENT = ["segment-missing", "segment-symlink"]          # (ii) relative read: absent rows
++FILE_ABSENT = ["missing", "symlink"]                             # (iii) first read: absent rows
++ABSENT_STATES = SEGMENT_ABSENT + FILE_ABSENT
++SEGMENT_NOT_STRICT = ["segment-read-error", "segment-regular", "segment-fifo", "segment-other",
++                      "segment-open-fails"]                       # (ii): every other row
++FIRST_READ_NOT_STRICT = ["directory", "fifo", "other", "first-read-error", "null-filekey"]
++OPEN_NOT_STRICT = ["open-fails"]                                 # (iii) open: not strict (A13)
++SECOND_READ_NOT_STRICT = ["second-read-differs", "second-read-fails", "second-read-missing",
++                          "second-read-not-regular", "second-read-symlink",
++                          "second-read-null-filekey"]
++CHANNEL_NOT_STRICT = ["channel-read-fails"]                      # (v)
++NOT_STRICT_STATES = (SEGMENT_NOT_STRICT + FIRST_READ_NOT_STRICT + OPEN_NOT_STRICT
++                     + SECOND_READ_NOT_STRICT + CHANNEL_NOT_STRICT)
++SHA_PREFIX = "sha256:"                       # s2.1 'Hash forms' (A13 RC-55)
++HEX_LOWER = "0123456789abcdef"
++MAX_TOKEN = "1024"                           # s2.2 'Numeric forms' (1) (A13 RC-56)
+ 
+ 
+ def run_id(tag):
+@@ -291,15 +317,56 @@
+            "j01": run_id("d01"), "j02": run_id("d02")}
+ 
+ 
++def sha_form(hexdigest):
++    """s2.1 'Hash forms': the one accepted written form of a compared or listed SHA-256."""
++    return SHA_PREFIX + hexdigest
++
++
+ def completion_sha(rid):
+-    return sha256hex(u8("syn-completion:" + rid))
++    return sha_form(sha256hex(u8("syn-completion:" + rid)))
++
++
++def hash_form_ok(v, R=None):
++    """s2.1 'Hash forms' (A13 RC-55): a JSON string of exactly 71 bytes, `sha256:` followed by 64
++    lowercase hex. Mutations widen it (upper-case hex, bare digest) for the negative controls."""
++    if not isinstance(v, str):
++        return False
++    if R is not None and R.get("bare_hex_ok") and len(v) == 64:
++        v = SHA_PREFIX + v
++    if R is not None and R.get("hex_case_insensitive"):
++        v = v[:7] + v[7:].lower()
++    return len(v) == 71 and v.startswith(SHA_PREFIX) and all(c in HEX_LOWER for c in v[7:])
++
++
++def count_ok(v, R=None):
++    """s2.2 'Numeric forms' (2): a JSON number token of ASCII digits only, no sign, fraction,
++    exponent or leading zero, not a string, within a signed 64-bit integer. In this model a JSON
++    integer is a Python int; any other value (float, string, {"token": text}, bool) is another
++    form. The mutation count_lenient accepts a float or digit string of an integral value."""
++    if isinstance(v, int) and not isinstance(v, bool):
++        return 0 <= v < 2 ** 63
++    if R is not None and R.get("count_lenient"):
++        try:
++            return float(v) == int(float(v)) and int(float(v)) >= 0
++        except (TypeError, ValueError):
++            return False
++    return False
++
++
++def token_text(v):
++    """The token as written, for a value that is not a digit-only count (internal; such a value
++    is never written by a run this reference accepts, s2.2 'Numeric forms' (2))."""
++    if isinstance(v, dict) and "token" in v:
++        return v["token"]
++    return json.dumps(v)
+ 
+ 
+ def default_config():
+     # legacy authoring keys (5A-TE-7..9) are translated into slots by build_run; the presented
+-    # configuration itself holds only what CFG holds besides the slots (s2.2)
++    # configuration itself holds only what CFG holds besides the slots (s2.2). maxClusterMembers is
++    # held as its JSON number token AS WRITTEN (s2.2 'Numeric forms' (1); X-9 reads the token).
+     return {"policyStatus": "ACCEPTED", "options": list(OPTIONS_IN_FORCE),
+-            "maxClusterMembers": MAX_CLUSTER_MEMBERS, "outsideInputs": []}
++            "maxClusterMembers": MAX_TOKEN, "outsideInputs": []}
+ 
+ 
+ def obs_record(subject, ns, value, origin):
+@@ -325,7 +392,8 @@
+         return None
+     if any(not isinstance(v[k], str) for k in MD2_REQUIRED):
+         return None
+-    if v["outcome"] not in OUTCOMES or v["subjectKind"] not in KINDS:
++    if v["outcome"] not in OUTCOMES or v["subjectKind"] not in KINDS \
++            or v["matchPath"] not in MATCH_PATHS:
+         return None
+     return v
+ 
+@@ -447,7 +515,12 @@
+         for f in dc["files"]:
+             src = f.pop("sha256From", None)
+             if src is not None:
+-                f["sha256"] = sha256hex(file_bytes(e["tree"].get(src, {})))
++                f["sha256"] = sha_form(sha256hex(file_bytes(e["tree"].get(src, {}))))
++            form = f.pop("sha256Form", None)
++            if form == "bare":
++                f["sha256"] = f["sha256"][len(SHA_PREFIX):]
++            elif form == "upper":
++                f["sha256"] = SHA_PREFIX + f["sha256"][len(SHA_PREFIX):].upper()
+ 
+ 
+ def build_run(spec):
+@@ -597,7 +670,10 @@
+         rec = {"decisionId": did, "subjectKind": kind, "leftId": left,
+                "rightId": right, "outcome": d["outcome"],
+                "candidateId": d.get("candidateIdOverride", cid),
+-               "inputDigest": digest, "decisionPolicyVersion": policy}
++               "inputDigest": digest, "decisionPolicyVersion": policy,
++               "matchPath": d.get("matchPath", DEFAULT_MATCH_PATH)}
++        if d.get("omitMatchPath"):
++            del rec["matchPath"]          # s9 #6: required member, so the line does not decode
+         if "run" in d:
+             # run provenance of a presented decision run (s11 record 105 inputs): md2 has no
+             # runId (s9 #3), so records of two runs share an md2 ID and differ only here
+@@ -685,9 +761,16 @@
+     for name, cls in sorted(lc.get("evidenceClasses", {}).items()):
+         set_class(slots, {"dblp": "j01", "openalex": "j02"}.get(name, name), cls)
+     config = default_config()
+-    for k in ("policyStatus", "options", "maxClusterMembers"):
++    for k in ("policyStatus", "options"):
+         if k in lc:
+             config[k] = lc[k]
++    if "maxClusterMembers" in lc:
++        # legacy authoring value -> its JSON token as written: an int is its digits, a string is
++        # a JSON string token (quotes included)
++        v = lc["maxClusterMembers"]
++        config["maxClusterMembers"] = str(v) if isinstance(v, int) else json.dumps(v)
++    if "maxClusterMembersToken" in lc:
++        config["maxClusterMembers"] = lc["maxClusterMembersToken"]
+     config["outsideInputs"] = list(lc.get("forbiddenInputs", []))
+     run = {"config": config, "slots": slots, "mentions": mentions, "works": work_lines,
+            "observations": obs, "groups": groups, "candidates": candidates,
+@@ -727,7 +810,6 @@
+     "ignore_gate": False,              # RC-9: a run its gate refuses still binds
+     "compare_skip": "",                # RC-9/RC-23: one field left out of field-by-field
+     "compare_identifier_policy": False,  # RC-23: compare the identifier run's policy version
+-    "hash_bytes_compare": False,       # RC-23: compare SHA-256 strings, not the digests they denote
+     "j_policy_from_manifest": False,   # RC-23 (F2): own label from the run manifest
+     "label_from_cc": False,            # RC-35: Cc SOURCE_NORMALIZE fallback for an unlabelled J02
+     "label_include_undecodable": False,  # RC-24: an undecodable line contributes its label
+@@ -760,9 +842,26 @@
+     "identity_off": False,             # RC-42: two present paths of one file allowed
+     "insecure_dir_ok": False,          # RC-44 (i): no SecureDirectoryStream still reads strictly
+     "nonregular_absent": False,        # RC-44 (ii): a non-regular first read makes the file absent
+-    "open_fail_not_strict": False,     # RC-44 (iii): a failed open makes Dc not strict
+     "second_read_skip": False,         # RC-44 (iv): status and identity from the first read only
+     "year_null": False,                # RC-39: the authorship year is never copied
++    # A13 (record 176, RC-45..RC-56). Each value below is the pinned reading; a flipped value is a
++    # deliberately wrong reading used by the mutation checks and the negative controls.
++    "open_fail_absent": False,         # RC-53 (iii): a failed open makes the file absent (A12 form)
++    "segment_nondir_absent": False,    # RC-53 (ii): a non-directory segment is absent, not strict
++    "segment_open_fail_absent": False,  # RC-53 (ii): a failed segment open makes the file absent
++    "channel_fail_absent": False,      # RC-53 (v): a failed channel read makes the file absent
++    "rundir_only_with_files": False,   # RC-52: run directory opened only when Dc lists a file
++    "hex_case_insensitive": False,     # RC-55: upper- or mixed-case hex accepted
++    "bare_hex_ok": False,              # RC-55: a bare 64-hex digest accepted
++    "dc_hash_form_off": False,         # RC-55: a Dc SHA-256 member in another form keeps Dc strict
++    "x9_numeric_value": False,         # RC-56 (1): any token of numeric value 1024 accepted
++    "count_lenient": False,            # RC-56 (2): a counter of integral value in another form
++    "x14": True,                       # RC-48: X-14 (ACCEPTED with matchPath LLM_ADJUDICATED)
++    "x14_any_outcome": False,          # RC-48: X-14 on every outcome
++    "x14_mention_only": False,         # RC-48: X-14 on MENTION-MENTION records only
++    "t11": True,                       # RC-46: T-11 checked
++    "t12": True,                       # RC-49: T-12 checked
++    "split_items": True,               # RC-47: ORCID_SPLIT_ACROSS_RESEARCHERS review items
+ }
+ 
+ 
+@@ -811,7 +910,18 @@
+         if len(set(paths)) != len(paths):
+             res["why"] = "a path listed twice"
+             return res
+-    if e.get("runDir", "secure") != "secure" and not R["insecure_dir_ok"]:
++    # s2.1 'Hash forms' (A13 RC-55): every SHA-256 member of Dc (a listed file's, the candidate
++    # entry's and each role entry's completionSha256) in the one form, or Dc does not read strictly
++    shas = [f.get("sha256") for f in dc["files"]]
++    shas += [dc.get("candidate", {}).get("completionSha256")]
++    shas += [u.get("completionSha256") for _, u in sorted(dc.get("upstreams", {}).items())]
++    if not R["dc_hash_form_off"] and any(v is not None and not hash_form_ok(v, R) for v in shas):
++        res["why"] = "a SHA-256 member not in the s2.1 form"
++        return res
++    # (i) (A13 RC-52): the run directory is opened for every present Dc, whether or not it lists
++    # a file
++    if e.get("runDir", "secure") != "secure" and not R["insecure_dir_ok"] \
++            and not (R["rundir_only_with_files"] and not dc["files"]):
+         res["why"] = "run directory does not open or gives no SecureDirectoryStream"
+         return res
+     keys = {}
+@@ -819,6 +929,7 @@
+     for f in dc["files"]:
+         node = e["tree"].get(f["path"], {"state": "missing"})
+         st = node["state"]
++        # s2.1 classification table (A13 RC-53): the state is the first row that applies
+         if st in PRESENT_STATES:
+             status = "present"
+         elif st in ABSENT_STATES:
+@@ -827,14 +938,21 @@
+                     and e["tree"].get(node.get("target"), {}).get("state") == "regular":
+                 node = e["tree"][node["target"]]
+                 status = "present"
+-            if R["open_fail_not_strict"] and st == "open-fails":
+-                status = "undetermined"
+         elif st in NOT_STRICT_STATES:
+             status = "undetermined"
+             if R["nonregular_absent"] and st in FIRST_READ_NOT_STRICT:
+                 status = "absent"
+             if R["second_read_skip"] and st in SECOND_READ_NOT_STRICT:
+                 status = "present"
++            if R["open_fail_absent"] and st in OPEN_NOT_STRICT:
++                status = "absent"
++            if R["segment_nondir_absent"] and st in ("segment-regular", "segment-fifo",
++                                                     "segment-other"):
++                status = "absent"
++            if R["segment_open_fail_absent"] and st == "segment-open-fails":
++                status = "absent"
++            if R["channel_fail_absent"] and st in CHANNEL_NOT_STRICT:
++                status = "absent"
+         else:
+             raise ValueError(st)
+         if status == "undetermined":
+@@ -854,7 +972,7 @@
+         res["status"].append(status)
+         if status == "present":
+             b = file_bytes(node)
+-            sha_ok = digest_eq(sha256hex(b), f["sha256"], R)
++            sha_ok = digest_eq(sha_form(sha256hex(b)), f["sha256"], R)
+             if sha_ok or not R["x1_require_sha"]:
+                 res["lines"].extend(split_lines(b))
+             ok &= sha_ok or R["ignore_listed_sha"]
+@@ -870,11 +988,17 @@
+ 
+ 
+ def digest_eq(a, b, R):
+-    """s2.1: hashes are compared as the SHA-256 digests they denote, whatever their written form
+-    (here: hexadecimal of either case)."""
+-    if not isinstance(a, str) or not isinstance(b, str):
++    """s2.1 'Hash forms' (A13 RC-55): an own value computed from bytes is written as `sha256:` +
++    64 lowercase hex before it is compared; a value in any other form is not equal to any value.
++    (Replaces the A12 reading 'compared as the digests they denote, whatever their written form'.)"""
++    if not hash_form_ok(a, R) or not hash_form_ok(b, R):
+         return False
+-    return a == b if R["hash_bytes_compare"] else a.lower() == b.lower()
++    norm = []
++    for v in (a, b):
++        if len(v) == 64:
++            v = SHA_PREFIX + v              # bare_hex_ok mutation only
++        norm.append(v[:7] + v[7:].lower() if R.get("hex_case_insensitive") else v)
++    return norm[0] == norm[1]
+ 
+ 
+ def observed_label(run, origin, R):
+@@ -949,7 +1073,13 @@
+         b["decision"] = d["strict"] and names_ok and d["allPresentShaOk"]
+     dc = dents[0]["dc"] if b["decision"] else None
+     cand = one_entry(slots, "candidate", R)
+-    if b["decision"] and cand is not None and (cand["gateOpens"] or R["ignore_gate"]):
++    # s2.1 'Hash forms' (A13 RC-55): openCandidate reads the Cc recorded runCompletionSha256 values
++    # strictly and refuses any other form, so the candidate run is then unbound
++    cc_forms_ok = cand is not None and all(
++        hash_form_ok(u.get("runCompletionSha256"), R) for u in cand["upstreams"].values()
++        if "runCompletionSha256" in u)
++    if b["decision"] and cand is not None and ((cand["gateOpens"] and cc_forms_ok)
++                                               or R["ignore_gate"]):
+         b["candidate"] = fields_equal(
+             cand, dc.get("candidate"),
+             [("runId", "runId"), ("snapshot", "snapshot"),
+@@ -960,6 +1090,11 @@
+         r = one_entry(slots, slot, R)
+         if not b["candidate"] or r is None or not (r["gateOpens"] or R["ignore_gate"]):
+             continue
++        # s2.2 'Numeric forms' (2) (A13 RC-56): openIdentifier reads rejectedRecords strictly, so an
++        # identifier completion carrying it in another form is refused and the run is unbound
++        if slot == "identifier" and not count_ok(r.get("rejectedRecords", 0), R) \
++                and not R["ignore_gate"]:
++            continue
+         role = ROLE_OF[slot]
+         own = dict(r)
+         names_cc = [("runId", "runId"), ("snapshot", "snapshot"), ("evidenceClass", "evidenceClass"),
+@@ -1027,6 +1162,12 @@
+                     and (d["outcome"] == "ACCEPTED" or not R["x13_accepted_only"]) \
+                     and (sl == "DBLP" or not R["x13_dblp_only"]):
+                 out.add("X-13")
++        # X-14 (A13 RC-48): a decision record of any kind, ACCEPTED with matchPath LLM_ADJUDICATED
++        # (s2.2 read set: DR outcome and matchPath only)
++        if R["x14"] and d["matchPath"] == "LLM_ADJUDICATED" \
++                and (d["outcome"] == "ACCEPTED" or R["x14_any_outcome"]) \
++                and (kind == "MENTION" or not R["x14_mention_only"]):
++            out.add("X-14")
+     for key in cands:
+         if key not in cited:
+             out.add("X-4")
+@@ -1108,7 +1249,9 @@
+         out.add("X-1")
+     b = binding(run, x1, dres, R)
+     all_bound = all(b.values())
+-    rejected = all_bound and slots["identifier"][0].get("rejectedRecords", 0) > 0
++    rr = slots["identifier"][0].get("rejectedRecords", 0) if all_bound else 0
++    rejected = all_bound and count_ok(rr, R) and float(token_text(rr) if isinstance(rr, dict)
++                                                       else rr) > 0
+     state = "S1" if x1 else ("S2" if not all_bound else ("S3" if rejected else "S4"))
+     if not all_bound or rejected:
+         out.add("X-2")
+@@ -1117,9 +1260,16 @@
+     if R["x6_forbidden_kind_in_slot"] and any(r.get("forbiddenKind") for s in SLOTS
+                                               for r in slots[s]):
+         out.add("X-6")
++    # X-9, s2.2 'Numeric forms' (1) (A13 RC-56): maxClusterMembers is 1024 only as the JSON integer
++    # token `1024`, the four ASCII bytes as written
+     mcm = cfg["maxClusterMembers"]
+-    int_ok = (isinstance(mcm, int) and not isinstance(mcm, bool) and mcm == MAX_CLUSTER_MEMBERS) \
+-        or (R["x9_int_lenient"] and str(mcm) == str(MAX_CLUSTER_MEMBERS))
++    int_ok = mcm == MAX_TOKEN or (R["x9_int_lenient"] and mcm == json.dumps(MAX_TOKEN))
++    if R["x9_numeric_value"] and not int_ok:
++        try:
++            v = json.loads(mcm)
++            int_ok = not isinstance(v, (bool, str)) and v == MAX_CLUSTER_MEMBERS
++        except (TypeError, ValueError):
++            pass
+     opts = cfg["options"]
+     opts_ok = (sorted(set(opts)) == sorted(OPTIONS_IN_FORCE)) if R["x9_set_compare"] else (
+         sorted(opts) == sorted(OPTIONS_IN_FORCE) and len(opts) == len(OPTIONS_IN_FORCE))
+@@ -1172,7 +1322,9 @@
+ def compute_core(run, records, R):
+     """s3-s6 over the decision records of the bound decision run (S4, nothing refused)."""
+     cfg = run["config"]
+-    maxm = int(cfg["maxClusterMembers"])     # a string reaches here only under x9_int_lenient
++    # the token is `1024` here, unless a mutation (x9_int_lenient, x9_numeric_value) let another
++    # token of that value through
++    maxm = int(json.loads(cfg["maxClusterMembers"]))
+     # internal working copy: `source` here is the run of origin (s2, RC-3), never a line field;
+     # B-3 is the decoding mention lines of the bound J01 and J02 runs
+     ments = {m["mentionId"]: dict(m, source=mention_source(m, R)) for m in run["mentions"]
+@@ -1444,6 +1596,31 @@
+                            "firedChecks": sorted(ci["fired"], key=lambda x: int(x[2:])),
+                            "facts": {k: ci["fired"][k] for k in ci["fired"]}})
+     review.sort(key=lambda r: u8(r["componentDigest"]))
++    # s4.4 'ORCID split items' (A13 RC-47): one item per distinct normalized ORCID value counted by
++    # orcidsSplitAcrossResearchers, keyed by its sorted researcher IDs, citing every J03 `orcid`
++    # observation of that value whose subject is a member of one of them; no ORCID value is copied
++    split_items = []
++    if R is None or R.get("split_items", True):
++        carriers = {}
++        for ci in info:
++            if ci["status"] == "MINTED":
++                for m in ci["members"]:
++                    for v in core["vals"].get((m, NS_ORCID), set()):
++                        carriers.setdefault(v, set()).add(ci["index"])
++        for v in sorted(carriers, key=u8):
++            if len(carriers[v]) < 2:
++                continue
++            cis = [info[i] for i in carriers[v]]
++            members = set(m for ci in cis for m in ci["members"])
++            split_items.append({
++                "kind": "ORCID_SPLIT_ACROSS_RESEARCHERS",
++                "researcherIds": usort(ci["rid"] for ci in cis),
++                "observationIds": usort(o["observationId"] for o in run["observations"]
++                                        if o.get("decodes", True) and o["namespace"] == NS_ORCID
++                                        and o["subjectMentionId"] in members
++                                        and o["value"] == v)})
++        split_items.sort(key=lambda r: [u8(x) for x in r["researcherIds"]])
++    review += split_items
+     effective = [{k2: v[k2] for k2 in ("subjectKind", "leftId", "rightId", "outcome",
+                                        "citedDecisionIds", "origin")}
+                  for _, v in sorted(core["eff"].items(),
+@@ -1486,14 +1663,16 @@
+                       "blockingPolicyVersion": cand["blockingPolicyVersion"],
+                       "featureSetVersion": cand["featureSetVersion"],
+                       "evidenceClass": cand["evidenceClass"]},
+-        "decision": {"runId": dc["runId"], "completionSha256": sha256hex(canon(dc)),
++        # A-21: the Dc own SHA-256 (never compared, s2.1 decision row) is written in the s2.1 form
++        "decision": {"runId": dc["runId"], "completionSha256": sha_form(sha256hex(canon(dc))),
+                      "decisionPolicyVersion": dc["decisionPolicyVersion"],
+                      "evidenceClass": dc["evidenceClass"]},
+     }
+     classes = dict((k, v["evidenceClass"]) for k, v in runs.items())
+     header = {
+         "label": LABEL, "policySha256": POLICY_SHA256,
+-        "options": list(OPTIONS_IN_FORCE), "maxClusterMembers": dec(int(cfg["maxClusterMembers"])),
++        "options": list(OPTIONS_IN_FORCE),
++        "maxClusterMembers": dec(int(json.loads(cfg["maxClusterMembers"]))),
+         "evidenceClass": "SYNTHETIC" if set(classes.values()) == {"SYNTHETIC"}
+         else "REAL_SAMPLE_DERIVED",
+         "upstreamEvidenceClasses": classes,
+@@ -1585,12 +1764,90 @@
+     return sum(1 for v in carriers if len(carriers[v]) >= 2)
+ 
+ 
+-# ---------------------------------------------------------------- invariants T-1 .. T-10
++# ---------------------------------------------------------------- invariants T-1 .. T-12
++
++def t11_recompute(run, records):
++    """T-11 (A13 RC-46), written apart from compute_core on purpose: recompute, from DR, ML and OBS
++    only, the components of two or more members (breadth-first search over effective ACCEPTED
++    MENTION-MENTION decisions), whether any check of s4.3 fires on each (C-1..C-6, C-8, then C-7
++    over M0), the T-9 rung, and the members' normalized ORCID values. Returns
++    (componentsWithSingleAssertedOrcid, orcidsSplitAcrossResearchers)."""
++    ml = {}
++    for m in run["mentions"]:
++        if m.get("decodes", True):
++            ml[m["mentionId"]] = m
++    outcomes = {}
++    for d in records:
++        if d["subjectKind"] == "MENTION":
++            k = frozenset([d["leftId"], d["rightId"]])
++            outcomes.setdefault(k, set()).add(d["outcome"])
++    eff = {k: (next(iter(v)) if len(v) == 1 else "CONFLICT") for k, v in outcomes.items()}
++    adj = dict((m, []) for m in ml)
++    for k, o in eff.items():
++        a, b = sorted(k) if len(k) == 2 else (list(k)[0], list(k)[0])
++        if o == "ACCEPTED" and a in adj and b in adj:
++            adj[a].append(b)
++            adj[b].append(a)
++    seen, comps = set(), []
++    for start in sorted(ml):
++        if start in seen:
++            continue
++        comp, todo = [], [start]
++        seen.add(start)
++        while todo:
++            x = todo.pop()
++            comp.append(x)
++            for y in adj[x]:
++                if y not in seen:
++                    seen.add(y)
++                    todo.append(y)
++        if len(comp) >= 2:
++            comps.append(frozenset(comp))
++    ovals = {}
++    for o in run["observations"]:
++        if o.get("decodes", True) and o["namespace"] in (NS_ORCID, NS_OA) \
++                and o["subjectMentionId"] in ml:
++            ovals.setdefault((o["namespace"], o["subjectMentionId"]), set()).add(o["value"])
++
++    def carried(comp, ns):
++        out = set()
++        for m in comp:
++            out |= ovals.get((ns, m), set())
++        return out
++
++    def fires(comp):
++        pairs = [k for k in eff if len(k) == 2 and k <= comp]
++        if any(eff[k] in ("REJECTED", "CONFLICT") for k in pairs):          # C-1, C-2
++            return True
++        works = [ml[m]["workId"] for m in comp]
++        if len(set(works)) != len(works):                                    # C-3
++            return True
++        if len(carried(comp, NS_ORCID)) >= 2 or len(carried(comp, NS_OA)) >= 2:   # C-4, C-5
++            return True
++        if len(comp) > MAX_CLUSTER_MEMBERS:                                  # C-6
++            return True
++        sfx = set(ml[m].get("homonymSuffix") for m in comp if ml[m]["runOfOrigin"] == "J01")
++        return len(sfx - {None, ""}) >= 2                                    # C-8
++
++    m0 = [c for c in comps if not fires(c)]
++    unblocked = [c for c in m0 if not any(o is not c and carried(c, NS_OA) & carried(o, NS_OA)
++                                          for o in m0)]                      # C-7 over M0
++    single = sum(1 for c in unblocked if len(carried(c, NS_ORCID)) == 1)
++    minted = [c for c in unblocked if len(carried(c, NS_OA)) == 1]           # T-9 rung 2
++    holders = {}
++    for i, c in enumerate(minted):
++        for v in carried(c, NS_ORCID):
++            holders.setdefault(v, set()).add(i)
++    split = sum(1 for v in holders if len(holders[v]) >= 2)
++    return single, split
++
+ 
+-def check_invariants(run, out, records=None):
+-    """Recompute T-1..T-10 (s7.4) against the outputs; return [(T-id, message)]. The decision
++def check_invariants(run, out, records=None, R=None):
++    """Recompute T-1..T-12 (s7.4) against the outputs; return [(T-id, message)]. The decision
+     records are those of the bound decision run (DR); by default they are read as this reference
+     reads them, else the caller passes the records its own reading bound."""
++    if R is None:
++        R = DEFAULT_RULES
+     fails = []
+ 
+     def f(t, msg):
+@@ -1655,7 +1912,10 @@
+     unc = sum(1 for r in mem if r["class"] == "UNCOVERED")
+     if NR in counters:
+         f("T-3", "a J06 RECORDS_WITHOUT_CANDIDATE counter is NOT_RECORDED")
+-    elif sum(counters) != unc:
++    elif not all(count_ok(x, R) for x in counters):
++        # s2.2 'Numeric forms' (2) (A13 RC-56): a counter in another form is not a number
++        f("T-3", "a J06 RECORDS_WITHOUT_CANDIDATE counter is not a digit-only count")
++    elif sum(int(float(x)) for x in counters) != unc:
+         f("T-3", "UNCOVERED %d differs from the J06 counters %r" % (unc, counters))
+     split = rows["ALL"]["mentionsUncoveredByReason"]
+     for x in J06_REASONS:
+@@ -1668,7 +1928,9 @@
+     sides = cnt.get("SIDES_MENTION", NR)
+     if sides == NR:
+         f("T-4", "SIDES_MENTION is NOT_RECORDED")
+-    elif sides != len(mids):
++    elif not count_ok(sides, R):
++        f("T-4", "SIDES_MENTION is not a digit-only count")
++    elif int(float(sides)) != len(mids):
+         f("T-4", "SIDES_MENTION %r differs from %d mention lines" % (sides, len(mids)))
+     if num(rows["ALL"]["mentions"]) != len(mids):
+         f("T-4", "ALL mentions differs from the mention lines")
+@@ -1762,6 +2024,29 @@
+             if len(decs) != 1 or decs[0]["rightId"] != r["researcherId"] or \
+                     decs[0]["outcome"] != "ACCEPTED":
+                 f("T-10", "MAPPED mention %s is not in exactly one ACCEPTED mapping decision" % m)
++    # T-11 (A13 RC-46): the two ORCID diagnostics recomputed independently, never from the written
++    # values or the membership rows
++    if R["t11"]:
++        single, split_n = t11_recompute(run, records)
++        for col, want in (("componentsWithSingleAssertedOrcid", single),
++                          ("orcidsSplitAcrossResearchers", split_n)):
++            if rows["ALL"].get(col) != dec(want):
++                f("T-11", "%s is %r, recomputed %d" % (col, rows["ALL"].get(col), want))
++    # T-12 (A13 RC-49): every authorship-v1 line's year recomputed from the one decoding works line
++    # of the mention's run of origin with the mention's workId; a mentionId outside B-3 fails
++    if R["t12"]:
++        by_mid = dict((m["mentionId"], m) for m in ml)
++        for a in out["authorship"]:
++            m = by_mid.get(a.get("mentionId"))
++            if m is None:
++                f("T-12", "authorship line for a mentionId outside B-3")
++                continue
++            wl = [w for w in run["works"] if w.get("decodes", True)
++                  and w["runOfOrigin"] == m["runOfOrigin"] and w["workId"] == m["workId"]]
++            want = wl[0]["year"] if len(wl) == 1 else "NO-SINGLE-WORKS-LINE"
++            got = a.get("year", "ABSENT")
++            if got != want or type(got) is not type(want):
++                f("T-12", "authorship year %r for %s, recomputed %r" % (got, m["mentionId"], want))
+     return fails
+ 
+ 
+@@ -1774,7 +2059,7 @@
+                 "failedInvariants": []}
+     out = emit(run, compute_core(run, ev["records"], R), R)
+     if check:
+-        fails = check_invariants(run, out, ev["records"])
++        fails = check_invariants(run, out, ev["records"], R)
+         if fails:
+             return {"refused": True, "state": ev["state"], "refusals": ["X-10"],
+                     "failedInvariants": sorted(set(t for t, _ in fails), key=lambda t: int(t[2:])),
+@@ -2371,6 +2656,7 @@
+         "is unbound, the state is S2 and X-13 is not evaluated, [X-2] (was [X-2, X-13] under A-13).",
+         am)
+     V.extend(specs_a4_a12(x1, x2, x5, x8, xm))
++    V.extend(specs_a13(x1, x7, xm))
+     return V
+ 
+ 
+@@ -2441,7 +2727,8 @@
+         "under P1 and P2.", f1b)
+     f1c = copy.deepcopy(x1)
+     f1c["decisions"] = f1c["decisions"] + [dict(p2_file(), file=DECISION_FILE)]
+-    f1c["patch"] = [["set", DC + ["files", 0], {"path": DECISION_FILE, "sha256": "0" * 64}]]
++    f1c["patch"] = [["set", DC + ["files", 0], {"path": DECISION_FILE,
++                                                "sha256": sha_form("0" * 64)}]]
+     add("r121-f1c", "policy s11 failure input (F1c) record 121",
+         "The completion reads strictly and names P1; it lists f1, whose bytes do not have the "
+         "listed SHA-256 and which holds a decision record under P2.", f1c)
+@@ -2489,7 +2776,7 @@
+     add("r129-b-different-sha", "policy s11 failure input (b) record 129",
+         "The completion lists decisions/part-0 twice with different SHA-256 values.",
+         with_(x1, patch=[["append", DC + ["files"], {"path": DECISION_FILE,
+-                                                     "sha256": "1" * 64}]]))
++                                                     "sha256": sha_form("1" * 64)}]]))
+     add("r129-c-zero-works-j02", "policy s11 failure input (c) record 129; s2.1 zero works lines "
+         "(A6 RC-35)",
+         "The bound candidate run's J02 upstream is an OpenAlex run with zero works lines (every "
+@@ -2593,7 +2880,8 @@
+                 "completionSha256"):
+         add("rc9-candidate-%s-differs" % fld, "policy B-2 item 2, s2.1 candidate row (A5 RC-23)",
+             "Dc's candidate entry records another %s." % fld,
+-            with_(x1, patch=[["set", DC + ["candidate", fld], "OTHER-" + fld]]))
++            with_(x1, patch=[["set", DC + ["candidate", fld], completion_sha("other")
++                              if fld == "completionSha256" else "OTHER-" + fld]]))
+     for slot in ("identifier", "j01", "j02"):
+         role = ROLE_OF[slot]
+         flds = [("runId", "runId", "runId"), ("snapshot", "snapshot", "snapshot"),
+@@ -2605,10 +2893,13 @@
+             add("rc9-%s-%s-differs-cc" % (slot, own_f), "policy B-2 item 3, s2.1 (A5 RC-23)",
+                 "The candidate run's %s entry records another %s." % (role, cc_f),
+                 with_(x1, patch=[["set", ["slots", "candidate", 0, "upstreams", role, cc_f],
+-                                  "OTHER-" + cc_f]]))
++                                  completion_sha("other") if own_f == "completionSha256"
++                                  else "OTHER-" + cc_f]]))
+             add("rc9-%s-%s-differs-dc" % (slot, own_f), "policy B-2 item 3, s2.1 (A5 RC-23)",
+                 "The decision run's %s entry records another %s." % (role, dc_f),
+-                with_(x1, patch=[["set", DC + ["upstreams", role, dc_f], "OTHER-" + dc_f]]))
++                with_(x1, patch=[["set", DC + ["upstreams", role, dc_f],
++                                  completion_sha("other") if own_f == "completionSha256"
++                                  else "OTHER-" + dc_f]]))
+     add("rc9-dc-role-member-absent", "policy B-2 (an absent recorded member is not equal)",
+         "Dc's SOURCE_NORMALIZE entry has no policyVersion member.",
+         with_(x1, patch=[["del", DC + ["upstreams", "SOURCE_NORMALIZE", "policyVersion"]]]))
+@@ -2620,10 +2911,11 @@
+         "not compared, so bound; the header copies it as the identifier run's label.",
+         with_(x1, patch=[["set", ["slots", "candidate", 0, "upstreams", "IDENTIFIER",
+                                   "policyVersion"], "synthetic-identifier-other"]]))
+-    add("rc23-hash-written-form", "policy s2.1 (hashes compared as the digests they denote)",
+-        "Dc's candidate entry writes the candidate completion SHA-256 in upper-case hex: bound.",
++    add("rc23-hash-written-form", "policy s2.1 'Hash forms' (A13 RC-55; was bound under A12)",
++        "Dc's candidate entry writes the candidate completion SHA-256 as sha256: with upper-case "
++        "hex: not the one form, so Dc does not read strictly (S2).",
+         with_(x1, patch=[["set", DC + ["candidate", "completionSha256"],
+-                          completion_sha(RUN_IDS["candidate"]).upper()]]))
++                          SHA_PREFIX + completion_sha(RUN_IDS["candidate"])[7:].upper()]]))
+     # --- RC-12, RC-21, RC-22 (B-2 item 1, X-1)
+     add("rc12-two-entries-one-run", "policy s11 X-1 (A4 RC-12: entries, even naming one run)",
+         "Two decision-slot entries naming one run.",
+@@ -2642,11 +2934,11 @@
+     add("rc22-listed-file-absent", "policy B-2 item 1 (A5 RC-22)",
+         "The completion also lists decisions/part-1, which does not exist (first read: no such "
+         "file).", with_(x1, patch=[["append", DC + ["files"], {"path": "decisions/part-1",
+-                                                                "sha256": "2" * 64}]]))
++                                                                "sha256": sha_form("2" * 64)}]]))
+     add("rc22-listed-sha-mismatch", "policy B-2 item 1 (A5 RC-22)",
+         "The listed file's bytes do not have its listed SHA-256 (records under P1 only).",
+         with_(x1, patch=[["set", DC + ["files", 0], {"path": DECISION_FILE,
+-                                                     "sha256": "0" * 64}]]))
++                                                     "sha256": sha_form("0" * 64)}]]))
+     # --- RC-13 cites; RC-15 X-6; RC-16 X-7; RC-17/RC-30 X-8; RC-18 X-9; RC-19 X-13
+     add("rc13-candidate-id-mismatch", "policy s11 X-3 (A4 RC-13)",
+         "The record's pair is a published candidate but its candidateId names no candidate: X-3; "
+@@ -2755,21 +3047,25 @@
+                                                          "sha256From": DECISION_FILE}]]))
+     # --- RC-41, RC-42, RC-44: every abstract state of a listed file, beside a present P2 file, so
+     # that 'absent' (Dc strict, X-1 reads the P2 file) and 'not strict' (nothing read) differ
++    # A13 RC-53: one vector per row of the s2.1 classification table (abstract states). A segment
++    # state applies to the directory segment `sub` of the listed path sub/part-1 (A13: the
++    # segment-level states moved off `decisions`, which holds part-0 and part-2)
+     for st in ABSENT_STATES + NOT_STRICT_STATES:
+         s = copy.deepcopy(x1)
+         s["decisions"] = s["decisions"] + [p2_file()]
+         node = {"state": st}
+         if st in ("symlink", "segment-symlink"):
+             node["target"] = "store/part-1"
++        path = "sub/part-1" if st.startswith("segment-") else "decisions/part-1"
+         s["extraLines"] = [[0, "store/part-1", []]]
+         s["unlisted"] = [[0, "store/part-1"]]
+-        s["patch"] = [["set", TREE + ["decisions/part-1"], node],
+-                      ["append", DC + ["files"], {"path": "decisions/part-1",
++        s["patch"] = [["set", TREE + [path], node],
++                      ["append", DC + ["files"], {"path": path,
+                                                   "sha256From": "store/part-1"}]]
+-        add("rc44-state-" + st, "policy s2.1 mechanism (i)-(iv), listed-path rule (A11/A12 "
+-            "RC-44; RC-41)",
+-            "The completion (P1) lists part-0 (P1 records), part-1 in abstract state '%s', and "
+-            "part-2 holding a P2 record." % st, s)
++        add("rc44-state-" + st, "policy s2.1 mechanism (i)-(v) and classification table "
++            "(A11/A12 RC-44; RC-41; A13 RC-53)",
++            "The completion (P1) lists part-0 (P1 records), %s in abstract state '%s', and "
++            "part-2 holding a P2 record." % (path, st), s)
+     for rd in ("no-open", "not-secure"):
+         s = copy.deepcopy(x1)
+         s["decisions"] = s["decisions"] + [p2_file()]
+@@ -2792,6 +3088,192 @@
+     return V
+ 
+ 
++def specs_a13(x1, x7, xm):
++    """Vectors for the A13 pass (record 176, RC-45..RC-56): the s11 failure inputs (h)-(m) of
++    record 170, one vector per classification-table row not covered by rc44-state-*, the hash and
++    numeric forms, X-14, matchPath and the ORCID split items. Each is a set of changes to the s11
++    baseline. The (n) inputs are output-failure inputs (outputFailureInputs), not vectors."""
++    V = []
++
++    def add(name, source, description, spec):
++        V.append({"name": name, "source": source, "description": description, "spec": spec})
++
++    def with_(base, **kw):
++        s = copy.deepcopy(base)
++        for k, v in kw.items():
++            s[k] = v
++        return s
++
++    llm = [{"pair": ["d11", "o11"], "outcome": "ACCEPTED", "matchPath": "LLM_ADJUDICATED"}]
++    p2 = {"pair": ["d11", "o11"], "outcome": "ACCEPTED", "policy": P2, "file": "decisions/part-2",
++          "noCandidate": True}
++    # --- (h), (h') X-14 (RC-48)
++    add("r170-h-accepted-llm", "policy s11 failure input (h) record 170 (A13 RC-48)",
++        "X1 whose one record is ACCEPTED with matchPath LLM_ADJUDICATED: X-14.",
++        with_(x1, decisions=llm))
++    for oc in ("UNRESOLVED", "REJECTED"):
++        add("r170-h-prime-" + oc.lower(), "policy s11 failure input (h') record 170 (A13 RC-48)",
++            "As (h), but the record is %s: no rule holds once accepted." % oc,
++            with_(x1, decisions=[dict(llm[0], outcome=oc)]))
++    add("x14-conflict-llm", "policy s11 X-14 (a record of another outcome does not raise it)",
++        "As (h), but the record is CONFLICT: not refused; both mentions CONFLICT(PAIR_CONFLICT).",
++        with_(x1, decisions=[dict(llm[0], outcome="CONFLICT")]))
++    add("x14-accepted-other-paths", "policy s11 X-14 (another matchPath does not raise it)",
++        "X1 plus a second ACCEPTED pair, each record on a non-LLM matchPath (EXACT_ID, "
++        "DETERMINISTIC_BIBLIOGRAPHIC): not refused.",
++        with_(x1, mentions=x1["mentions"] + [["d12", "dW12", 0], ["o12", "oW12", 0]],
++              openalex={"o11": ["A1101"], "o12": ["A1102"]},
++              decisions=[dict(llm[0], matchPath="EXACT_ID"),
++                         {"pair": ["d12", "o12"], "outcome": "ACCEPTED",
++                          "matchPath": "DETERMINISTIC_BIBLIOGRAPHIC"}]))
++    add("x14-work-work-llm", "policy s11 X-14 (applies to decision records of every kind)",
++        "X1 plus an ACCEPTED WORK-WORK record (dW1, oW1) with matchPath LLM_ADJUDICATED: X-14.",
++        with_(x1, decisions=x1["decisions"] + [{"pair": ["dW1", "oW1"], "outcome": "ACCEPTED",
++                                                "kind": "WORK",
++                                                "matchPath": "LLM_ADJUDICATED"}]))
++    add("x14-author-mention-researcher-llm", "policy s11 Per record (X-3, X-5 and X-14 on one "
++        "AuthorMention->Researcher input record)",
++        "X1 plus an ACCEPTED AuthorMention->Researcher input record with matchPath "
++        "LLM_ADJUDICATED: X-3, X-5 and X-14.",
++        with_(x1, decisions=x1["decisions"] + [{"pair": ["d11", "X"], "outcome": "ACCEPTED",
++                                                "kind": "AUTHOR_MENTION_RESEARCHER",
++                                                "matchPath": "LLM_ADJUDICATED"}]))
++    xr = copy.deepcopy(xm)
++    xr["decisions"][2] = {"pair": ["d1", "d2"], "outcome": "ACCEPTED", "reversed": True,
++                          "matchPath": "LLM_ADJUDICATED"}
++    add("x14-per-record-with-x11-x13", "policy s11 Per record (X-11, X-13 and X-14 on one record)",
++        "A DBLP-DBLP record, out of PairOrder, ACCEPTED with matchPath LLM_ADJUDICATED: X-11, X-13 "
++        "and X-14.", xr)
++    add("x14-collision-with-llm", "policy s11 X-12 and X-14 (matchPath is part of the bytes)",
++        "Two ACCEPTED records on (d11, o11) with one md2 ID (one inputDigest), one LLM_ADJUDICATED "
++        "and one PROBABILISTIC: X-12 and X-14.",
++        with_(x1, decisions=[llm[0], dict(llm[0], matchPath="PROBABILISTIC")]))
++    add("x14-not-evaluated-s2", "policy s11 evaluation scope S2 (X-14 evaluated in S4 only)",
++        "As (h), with the candidate run's DBLP_EXTRACT entry recording another snapshot: S2.",
++        with_(x1, decisions=llm, config={"upstreamsMatchFieldByField": False}))
++    add("x14-not-evaluated-s1", "policy s11 evaluation scope S1 (X-14 evaluated in S4 only)",
++        "As (h), plus a listed file holding a P2 record: X-1, S1.",
++        with_(x1, decisions=llm + [p2]))
++    add("x14-matchpath-missing", "policy s9 #6 (A13: matchPath required, so the line does not "
++        "decode)",
++        "X1 whose one record has no matchPath member: X-7, and its candidate is cited by no "
++        "record: X-4.",
++        with_(x1, decisions=[{"pair": ["d11", "o11"], "outcome": "ACCEPTED",
++                              "omitMatchPath": True}]))
++    # --- (i) maxClusterMembers tokens (RC-56 (1)); X-9 in every binding state
++    for tok, tag in (("1024.0", "fraction"), ("1.024e3", "exponent"), ("1024e0", "exponent-e0"),
++                     ("-1024", "sign"), ('"1024"', "string")):
++        add("r170-i-" + tag, "policy s11 failure input (i) record 170; s2.2 Numeric forms (1)",
++            "The configuration names maxClusterMembers as the token %s: X-9." % tok,
++            with_(x1, config={"maxClusterMembersToken": tok}))
++    add("r170-i-fraction-s1", "policy s11 failure input (i) (X-9 in every state: S1)",
++        "maxClusterMembers 1024.0 and a listed file holding a P2 record: X-1 and X-9.",
++        with_(x1, decisions=x1["decisions"] + [p2],
++              config={"maxClusterMembersToken": "1024.0"}))
++    add("r170-i-fraction-s2", "policy s11 failure input (i) (X-9 in every state: S2)",
++        "maxClusterMembers 1024.0 and the DBLP_EXTRACT entry mismatch: X-2 and X-9.",
++        with_(x1, config={"maxClusterMembersToken": "1024.0",
++                          "upstreamsMatchFieldByField": False}))
++    # --- (j) hash forms (RC-55)
++    fdc = DC + ["files", 0]
++    bad = [("listed-bare", fdc + ["sha256Form"], "bare"),
++           ("listed-upper", fdc + ["sha256Form"], "upper")]
++    for nm, path, form in bad:
++        add("r170-j-" + nm, "policy s11 failure input (j) record 170 (A13 RC-55)",
++            "The listed file's SHA-256 in Dc is written %s: Dc does not read strictly, S2." % (
++                "as 64 lowercase hex with no prefix" if form == "bare" else
++                "as sha256: with upper-case hex"),
++            with_(x1, patch=[["set", path, form]]))
++    good = completion_sha(RUN_IDS["candidate"])
++    ident = completion_sha(RUN_IDS["identifier"])
++    for nm, path, val in (
++            ("candidate-bare", DC + ["candidate", "completionSha256"], good[7:]),
++            ("role-bare", DC + ["upstreams", "IDENTIFIER", "completionSha256"], ident[7:]),
++            ("role-upper", DC + ["upstreams", "IDENTIFIER", "completionSha256"],
++             SHA_PREFIX + ident[7:].upper()),
++            ("candidate-mixed-case", DC + ["candidate", "completionSha256"],
++             SHA_PREFIX + "".join(ch.upper() if i == min(j for j, x in enumerate(good[7:])
++                                                         if x in "abcdef") else ch
++                                  for i, ch in enumerate(good[7:]))),
++            ("candidate-prefix-case", DC + ["candidate", "completionSha256"], "SHA256:" + good[7:]),
++            ("candidate-whitespace", DC + ["candidate", "completionSha256"], good + " "),
++            ("candidate-short", DC + ["candidate", "completionSha256"], good[:-1]),
++            ("candidate-not-string", DC + ["candidate", "completionSha256"], 0)):
++        add("r170-j-" + nm, "policy s11 failure input (j) record 170; s2.1 Hash forms (A13 RC-55)",
++            "A Dc SHA-256 member (%s) in another form than sha256: + 64 lowercase hex: Dc does not "
++            "read strictly, S2." % nm, with_(x1, patch=[["set", path, val]]))
++    add("r170-j-cc-upper", "policy s2.1 Hash forms (a Cc recorded value in another form: "
++        "openCandidate refuses it)",
++        "The candidate completion's DBLP_EXTRACT runCompletionSha256 is written with upper-case "
++        "hex: the candidate run is unbound, S2.",
++        with_(x1, patch=[["set", ["slots", "candidate", 0, "upstreams", "DBLP_EXTRACT",
++                                  "runCompletionSha256"],
++                          SHA_PREFIX + completion_sha(RUN_IDS["j01"])[7:].upper()]]))
++    add("r170-j-upper-with-p2", "policy s11 (j), s2.2 DL(e) (a non-strict Dc contributes nothing "
++        "to X-1)",
++        "The completion names P1, lists part-0 (P1) and part-2 (a P2 record), and writes "
++        "part-0's SHA-256 with upper-case hex: Dc not strict, X-1 sees no P2, S2 (S1 if read).",
++        with_(x1, decisions=x1["decisions"] + [p2], patch=[["set", fdc + ["sha256Form"],
++                                                            "upper"]]))
++    add("r170-j-s1-two-entries", "policy s2.1 Hash forms ('or S1 when X-1 holds on the other "
++        "decision-slot entries')",
++        "Two decision-slot entries, the first carrying a bare listed SHA-256: S1, X-1.",
++        with_(x1, config={"decisionRunIds": [RUN_IDS["decision"], run_id("de1")]},
++              patch=[["set", fdc + ["sha256Form"], "bare"]]))
++    # --- (k) a non-directory segment; (l) failed open or read; per X1 (no P2 file)
++    for st in ("segment-fifo", "segment-regular", "segment-other"):
++        add("r170-k-" + st, "policy s11 failure input (k) record 170 (A13 RC-50, RC-53)",
++            "The one listed path is decisions/part-0 and `decisions` is in state '%s': not "
++            "opened, Dc not strict, S2." % st,
++            with_(x1, patch=[["set", TREE + [DECISION_FILE], {"state": st}]]))
++    for st in ("open-fails", "second-read-fails", "second-read-differs", "channel-read-fails",
++               "segment-open-fails"):
++        add("r170-l-" + st, "policy s11 failure input (l) record 170 (A13 RC-53)",
++            "As the baseline (X1), but the listed file decisions/part-0 is in state '%s': Dc not "
++            "strict (no failed open makes a file absent), S2." % st,
++            with_(x1, patch=[["set", TREE + [DECISION_FILE], {"state": st}]]))
++    # --- (m) present completion listing no file (RC-52); closed content as X7 (no candidate)
++    for rd in ("no-open", "not-secure", "secure"):
++        add("r170-m-rundir-" + rd, "policy s11 failure input (m) record 170 (A13 RC-52)%s" % (
++            "; control" if rd == "secure" else ""),
++            "One DBLP mention with no candidate; the completion lists no file and the run "
++            "directory is '%s'%s." % (rd, ": strict, bound, not refused" if rd == "secure"
++                                      else ": Dc not strict, S2"),
++            with_(x7, patch=[["set", DC + ["files"], []], ["set", TREE, {}],
++                             ["set", ["slots", "decision", 0, "runDir"], rd]]))
++    # --- RC-56 (2): counters and rejectedRecords in another form
++    add("num-sides-mention-fraction", "policy s2.2 Numeric forms (2) (gate opens it: not a "
++        "number, T-4 fails)", "X1 with SIDES_MENTION recorded as 2.0: X-10 (T-4).",
++        with_(x1, counters={"SIDES_MENTION": 2.0}))
++    add("num-j06-string", "policy s2.2 Numeric forms (2) (T-3)",
++        "X7 with NO_CROSS_SOURCE_PARTNER recorded as the JSON string \"1\": X-10 (T-3).",
++        with_(x7, counters={j06_counter("NO_CROSS_SOURCE_PARTNER"): "1"}))
++    add("num-j06-leading-zero", "policy s2.2 Numeric forms (2) (no leading zero)",
++        "X7 with NO_CROSS_SOURCE_PARTNER recorded as the token 01: X-10 (T-3).",
++        with_(x7, counters={j06_counter("NO_CROSS_SOURCE_PARTNER"): {"token": "01"}}))
++    for nm, v in (("fraction", 0.0), ("string", "0"), ("minus-zero", {"token": "-0"})):
++        add("num-rejected-records-" + nm, "policy s2.2 Numeric forms (2) (openIdentifier refuses "
++            "rejectedRecords in another form)",
++            "X1 whose identifier completion records rejectedRecords as %s: identifier run "
++            "unbound, S2." % token_text(v),
++            with_(x1, config={"identifierRejectedRecords": v}))
++    # --- RC-47 ORCID split items
++    sp = {"mentions": [], "decisions": [], "openalex": {}, "orcid": {}}
++    for i, (oa, oc_key, val) in enumerate((("A1", "d", "X"), ("A2", "d", "X"), ("A3", "o", "X"),
++                                           (None, "d", "X"), ("A5", "d", "Y"),
++                                           ("A6", "o", "Y")), 1):
++        d, o = "d%d" % i, "o%d" % i
++        sp["mentions"] += [[d, "dW%d" % i, 0], [o, "oW%d" % i, 0]]
++        sp["decisions"].append([d, o, "ACCEPTED"])
++        if oa:
++            sp["openalex"][o] = [oa]
++        sp["orcid"][(d if oc_key == "d" else o)] = [val]
++    add("adv-orcid-split-items", "policy s4.4 ORCID split items, s7.3 (A13 RC-47)",
++        "Six components: K1-K3 minted, each carrying ORCID-X; K4 unanchored, carrying ORCID-X; K5 "
++        "and K6 minted, carrying ORCID-Y: two split items (X over 3 researchers, Y over 2).", sp)
++    return V
++
++
+ def expand(v):
+     s = v["spec"]
+     if "generator" in s:
+@@ -2822,9 +3304,8 @@
+         out.append(entry)
+     failure_inputs = []
+     for name, desc, fn, want in output_mutations():
+-        if not name.startswith("x") and name != "t9-failure-b":
+-            continue
+-        if want != "T-9":
++        # s7.4 T-9 failure inputs (A)-(E) and s11 failure input (n) of record 170 (T-11, T-12)
++        if not (desc.startswith("T-9 failure input") or desc.startswith("(n)")):
+             continue
+         c = ctx_for(name)
+         o = copy.deepcopy(c["res"]["outputs"])
+@@ -2860,21 +3341,35 @@
+                           "zeros included; their key order in this file is the policy's fixed "
+                           "order (ten CONFLICT tokens under UnsignedUtf8; C-1..C-8; "
+                           "DECISION_UNRESOLVED then UNANCHORED_COMPONENT) and is significant",
+-            "refusals": "s11 (A4-A12): exactly one binding state S1-S4 (expected.state); every "
++            "refusals": "s11 (A4-A13): exactly one binding state S1-S4 (expected.state); every "
+                         "rule evaluated in that state whose condition holds, distinct, ascending "
+-                        "numeric order; X-10 only in S4 when no other rule holds (failedInvariants "
+-                        "then lists T-ids). expectedDraft is the same input with the policy DRAFT",
++                        "numeric order (X-1 .. X-14); X-10 only in S4 when no other rule holds "
++                        "(failedInvariants then lists T-ids among T-1 .. T-12). expectedDraft is "
++                        "the same input with the policy DRAFT",
+             "inputModel": "slots.decision[i]: runId, snapshot, runDir (secure | not-secure | "
+                           "no-open), dc (null = absent; decodes false = does not read), tree "
+-                          "(path -> abstract state of the s2.1 mechanism: regular | missing | "
+-                          "symlink | segment-symlink | segment-missing | open-fails | directory | "
+-                          "fifo | first-read-error | null-filekey | second-read-differs | "
+-                          "second-read-fails | second-read-not-regular; a regular node holds "
+-                          "fileKey and its decision lines, one JSON text or {hex} per line, LF "
+-                          "framed, finalLF false = no LF after the last line). Other slots: run "
+-                          "descriptors of their own s2.1 values; J01/J02 policy observed from "
+-                          "works and mentions lines (runOfOrigin, provenance.policyVersion, "
+-                          "decodes)",
++                          "(path -> abstract state of the s2.1 mechanism, the first row of the "
++                          "A13 classification table that applies: regular (present) | "
++                          "segment-missing | segment-symlink | missing | symlink (absent) | "
++                          "segment-read-error | segment-regular | segment-fifo | segment-other | "
++                          "segment-open-fails | directory | fifo | other | first-read-error | "
++                          "null-filekey | open-fails | second-read-differs | second-read-fails | "
++                          "second-read-missing | second-read-not-regular | second-read-symlink | "
++                          "second-read-null-filekey | channel-read-fails (not strict); a regular "
++                          "node holds fileKey and its decision lines, one JSON text or {hex} per "
++                          "line, LF framed, finalLF false = no LF after the last line). Every "
++                          "SHA-256 is written sha256: + 64 lowercase hex unless a vector states "
++                          "otherwise. config.maxClusterMembers is the JSON number token as written. "
++                          "Other slots: run descriptors of their own s2.1 values; J01/J02 policy "
++                          "observed from works and mentions lines (runOfOrigin, "
++                          "provenance.policyVersion, decodes)",
++            "outputFailureInputs": "s7.4 T-9 failure inputs (A)-(E) and s11 failure input (n) of "
++                                   "record 170 (T-11, T-12): a base vector, a described change of "
++                                   "its computed outputs, the invariants that then fail, and the "
++                                   "listing once accepted and while DRAFT",
++            "reviewItems": "COMPONENT_BLOCKED items (s4.4) by componentDigest, then "
++                           "ORCID_SPLIT_ACROSS_RESEARCHERS items {kind, researcherIds, "
++                           "observationIds} (A13 RC-47) by researcherIds",
+             "starGenerator": "star(n, A): d0 on dWstar position 0; o1..on on oWstar1..n position "
+                              "0; ACC (d0, oi) for every i; o1 carries A",
+         },
+@@ -2895,9 +3390,13 @@
+     "and snapshots are test-local stand-ins; only mnt1, scr1, componentDigest and the OC-5 "
+     "inputDigest are policy or core formulas. The match-decision-v2 stand-in codec is a JSON object "
+     "of exactly the members candidateId, decisionId, decisionPolicyVersion, inputDigest, leftId, "
+-    "outcome, rightId, subjectKind (optional exactConflictIds, exactGroupIds, provenance); its one "
+-    "encoder is sorted-key JSON with no whitespace (s3 requires one encoder, LF-free, "
+-    "decode-then-encode identity; domain-engineer owns the real one).",
++    "matchPath, outcome, rightId, subjectKind (optional exactConflictIds, exactGroupIds, "
++    "provenance); matchPath is required (s9 #6, A13) and, as an assumption, a value outside "
++    "{EXACT_ID, DETERMINISTIC_BIBLIOGRAPHIC, PROBABILISTIC, LLM_ADJUDICATED} does not decode (no "
++    "vector depends on it); the stand-in md2 ID does not hash matchPath (s9 #3 lists no matchPath), "
++    "so two records differing only in matchPath share an md2 ID (X-12). Its one encoder is "
++    "sorted-key JSON with no whitespace (s3 requires one encoder, LF-free, decode-then-encode "
++    "identity; domain-engineer owns the real one).",
+     "A-8 Placeholders: A<p> := A1101, A<q> := A1801; ORCID-<L> := a checksum-valid synthetic iD; "
+     "P1 := synthetic-decision-policy-v0, P2 := synthetic-decision-policy-v0-other.",
+     "A-14 Run of origin (s2, RC-3) is modelled by the reserved key runOfOrigin (J01 or J02) on each "
+@@ -2907,23 +3406,46 @@
+     "A-16 The decision-run completion (s2.1 proposal) is modelled as {decodes, runId, snapshot, "
+     "decisionPolicyVersion, evidenceClass, files [{path, sha256}], candidate {...}, upstreams "
+     "{role: {...}}}; the member names are proposals (domain-engineer). Its own SHA-256 (header) is "
+-    "the SHA-256 of its sorted-key JSON. Role entries are keyed by role.",
++    "the SHA-256 of its sorted-key JSON (form: A-21). Role entries are keyed by role. A file entry "
++    "may carry the authoring key sha256Form (bare | upper), resolved before the input is stored.",
+     "A-17 The s2.1 mechanism is modelled by abstract per-file states (addendum 165; no real link, "
+-    "FIFO or hard link is created): regular (present; fileKey is its identity), missing, symlink, "
+-    "segment-symlink, segment-missing, open-fails (absent), directory, fifo, first-read-error, "
+-    "null-filekey, second-read-differs, second-read-fails, second-read-not-regular (not strict), "
++    "FIFO or hard link is created), each the FIRST row of the A13 classification table that applies "
++    "to the listed file: regular (present; fileKey is its identity); absent: segment-missing, "
++    "segment-symlink, missing, symlink; not strict: segment-read-error, segment-regular, "
++    "segment-fifo, segment-other, segment-open-fails, directory, fifo, other, first-read-error, "
++    "null-filekey, open-fails, second-read-differs, second-read-fails, second-read-missing, "
++    "second-read-not-regular, second-read-symlink, second-read-null-filekey, channel-read-fails; "
+     "and the run directory as secure, not-secure or no-open. 'secure' includes a run directory "
+-    "reached through a link (A12). The A-B-A residual is not modelled.",
++    "reached through a link (A12). A state is per listed path, so two listed paths sharing a "
++    "directory segment may carry different segment states (the rc44 vectors place segment states "
++    "on sub/part-1). The A-B-A swap, run-directory re-pointing and blocking opens (residuals 1, 2 "
++    "and 4) are not modelled.",
+     "A-18 Works lines carry year 2020 where an example states no year (no rule reads the value "
+     "except the authorship year copy, s6.3), and each J01/J02 run left with no works line holds one "
+     "authorless works line (s11 example rule item 2(a)); for s11 failure inputs, which are open, "
+     "this is one admissible content.",
+     "A-19 A run descriptor's gate outcome is the boolean gateOpens; what the gate itself checks "
+-    "(JOBS.md) is not modelled. 'Hashes compared as the digests they denote, whatever their "
+-    "written form' is modelled as hexadecimal of either case.",
++    "(JOBS.md) is not modelled, except the two strict readings the A13 text states: openCandidate "
++    "refuses a Cc runCompletionSha256 not in the s2.1 hash form, and openIdentifier refuses an IC "
++    "rejectedRecords not in the s2.2 count form. (Its former hex-case part is pinned: see "
++    "pinnedFormerAssumptions.)",
+     "A-20 For the s11 record 105 inputs each decision record of a presented run carries "
+     "provenance.runId (md2 has no runId, s9 #3), so R1's and R2's records share md2 IDs with "
+     "different bytes; S1 never reads them (A-15 of 5A-TE-9, now carried by two slot entries).",
++    "A-21 (A13) The header's decision-run completionSha256 (the Dc own SHA-256, never compared, s2.1 "
++    "decision row) is written as sha256: + 64 lowercase hex, like the four compared own values. "
++    "The policy does not pin this form (finding).",
++    "A-22 (A13) CFG maxClusterMembers is held as its JSON number token as written (a string such as "
++    "1024, 1024.0, \"1024\" with its quotes). A counter or rejectedRecords in another form than a "
++    "digit-only count is held as a JSON float, a JSON string or {\"token\": text}; a CO counter in "
++    "another form is read with the candidate gate opening it (gateOpens true), the second branch "
++    "of s2.2 'Numeric forms' (2); the gate-refuses branch is gateOpens false.",
++    "A-23 (A13) An ORCID_SPLIT_ACROSS_RESEARCHERS item is modelled as {kind, researcherIds, "
++    "observationIds}; reviewItems lists COMPONENT_BLOCKED items by componentDigest, then split "
++    "items by their researcher ID lists. Field names and list order are representation choices "
++    "(review-queue-item-v1 is domain-engineer's).",
++    "A-24 (A13) Decision records carry matchPath PROBABILISTIC unless a vector states another value "
++    "(s11 baseline item (5): any matchPath but LLM_ADJUDICATED).",
+ ]
+ 
+ # Former assumptions of 5A-TE-7..9 that the A2..A12 passes pinned in the policy text. Each is
+@@ -2959,6 +3481,23 @@
+     "each decision run's completion is read by no rule in S1. Difference: 5A-TE-9 kept it as a "
+     "configuration list (recordedCandidateRunIds); it is now each entry's completion candidate "
+     "entry. No expected listing changed.",
++    # pinned by the A13 pass (record 176)
++    "A-19 (hex-case part) and record 166 F-3 -> s2.1 'Hash forms' (A13 RC-55): only sha256: + 64 "
++    "lowercase hex; bare, upper- or mixed-case and every other form is equal to no value (Dc not "
++    "strict; Cc refused by openCandidate). DIFFERENCE: rc23-hash-written-form [] S4 -> [X-2] S2; "
++    "every SHA-256 of every input is now written in that form (inputs only).",
++    "A-17 (open-fails part) -> s2.1 classification table (A13 RC-53): a failed open, of a file or "
++    "of a directory segment, makes Dc not strict and never makes a file absent. DIFFERENCE: "
++    "rc44-state-open-fails [X-1] S1 -> [X-2] S2.",
++    "Record 166 F-1 -> RC-52 (s2.1 step (i), DL(e)): the run directory is opened for every present "
++    "Dc, whether or not it lists a file. No difference (the tool already took this reading); new "
++    "vectors r170-m-*.",
++    "Record 166 F-2 -> RC-50/RC-53: a FIFO, regular file or other non-directory at a directory "
++    "segment is read before any open and makes Dc not strict. New vectors r170-k-*, "
++    "rc44-state-segment-*; no earlier listing changed.",
++    "Record 166 F-4 -> s2.2 'Numeric forms' (1) (A13 RC-56): maxClusterMembers only as the token "
++    "1024; 1024.0, 1.024e3, 1024e0, -1024 and \"1024\" hold X-9 in every state. No difference "
++    "(the tool refused a float already); new vectors r170-i-*.",
+ ]
+ 
+ 
+@@ -3036,7 +3575,7 @@
+     def item_of(key):
+         d = mem[ctx["keymap"][key]]["componentDigest"]
+         for it in out["reviewItems"]:
+-            if it["componentDigest"] == d:
++            if it.get("componentDigest") == d:
+                 return it
+         return None
+ 
+@@ -3085,6 +3624,36 @@
+         return sym_group(mem[ctx["keymap"][parts[1]]]["anchorGroupId"])
+     if h == "items":
+         return dec(len(out["reviewItems"]))
++    if h == "blockeditems":
++        return dec(sum(1 for it in out["reviewItems"] if it["kind"] == "COMPONENT_BLOCKED"))
++    if h == "splititems":
++        return dec(sum(1 for it in out["reviewItems"]
++                       if it["kind"] == "ORCID_SPLIT_ACROSS_RESEARCHERS"))
++    if h == "splititem":
++        # splititem:<n>:rids | splititem:<n>:obs (n-th split item, in symbolic labels)
++        its = [it for it in out["reviewItems"] if it["kind"] == "ORCID_SPLIT_ACROSS_RESEARCHERS"]
++        it = its[int(parts[1])]
++        if parts[2] == "rids":
++            return sorted(sym_rid(r) for r in it["researcherIds"])
++        if parts[2] == "obs":
++            # symbolic: the observation's subject key and namespace (no ORCID value is copied)
++            lab = dict((o["observationId"], "%s/%s" % (inv.get(o["subjectMentionId"], "?"),
++                                                       o["namespace"]))
++                       for o in run["observations"])
++            return sorted(lab[o] for o in it["observationIds"])
++        if parts[2] == "sorted":
++            return it["researcherIds"] == usort(it["researcherIds"]) and \
++                it["observationIds"] == usort(it["observationIds"])
++        if parts[2] == "fields":
++            return sorted(it)
++        raise KeyError(path)
++    if h == "splitall":
++        lab = dict((o["observationId"], "%s/%s" % (inv.get(o["subjectMentionId"], "?"),
++                                                   o["namespace"]))
++                   for o in run["observations"])
++        return sorted([sorted(sym_rid(r) for r in it["researcherIds"]),
++                       sorted(lab[o] for o in it["observationIds"])]
++                      for it in out["reviewItems"] if it["kind"] == "ORCID_SPLIT_ACROSS_RESEARCHERS")
+     if h == "itemfact":
+         it = item_of(parts[1])
+         return None if it is None else sym_fact(parts[2], it["facts"].get(parts[2]))
+@@ -3273,6 +3842,16 @@
+       [("researchers", "2"), ("row:ALL:mentionsMapped", "4"),
+        ("row:ALL:orcidsSplitAcrossResearchers", "1"),
+        ("row:ALL:componentsWithSingleAssertedOrcid", "2")]),
++    S("x10", POLICY, "s10 X10 (A13 RC-47)",
++      "One `ORCID_SPLIT_ACROSS_RESEARCHERS` review item (§4.4) cites the two researcher IDs, "
++      "`scr1:H(OPENALEX, A101)` and `scr1:H(OPENALEX, A102)`, sorted under `UnsignedUtf8`, and the "
++      "IDs of the two `orcid` observations of `ORCID-X` (those of `d101` and `d102`), sorted, and "
++      "no ORCID value. It changes no class or count.",
++      [("splititems", "1"), ("items", "1"), ("blockeditems", "0"),
++       ("splititem:0:rids", ["scr1(A101)", "scr1(A102)"]),
++       ("splititem:0:obs", ["d101/orcid", "d102/orcid"]), ("splititem:0:sorted", True),
++       ("splititem:0:fields", ["kind", "observationIds", "researcherIds"]),
++       ("row:ALL:mentionsMapped", "4"), ("researchers", "2")]),
+     S("combined-x1-x2-x6-x7", POLICY, "s10 combined table :388",
+       "| DBLP (d11, d21, d22, d61, d62, d71) | 6 | 5 | 1 | 2 | 1 | 1 | 1 | 1 | 3/5 |",
+       [("row:DBLP:mentions", "6"), ("row:DBLP:mentionsWithPublishedCandidate", "5"),
+@@ -3359,7 +3938,7 @@
+     S("x13-with-other-refusals", POLICY, "s11 refusal listing :511",
+       "names every rule of this table that is evaluated in its binding state (evaluation scope, "
+       "below) and whose condition holds on the presented input, as distinct IDs in ascending "
+-      "numeric order (`X-1`, `X-2`, …, `X-13`), not only the first found.",
++      "numeric order (`X-1`, `X-2`, …, `X-14`), not only the first found.",
+       [("refusals", ["X-9", "X-11", "X-13"])]),
+     S("x13-with-other-refusals", POLICY, "s0 Refuse :29 (A3)",
+       "names every rule that the refusal listing of §11 requires (every evaluated rule whose "
+@@ -3375,7 +3954,7 @@
+     S("s8-3-candidate-a-scope", POLICY, "s11 evaluation scope S2 :518",
+       "| S2 | X-1 does not hold, and at least one of the five runs is unbound (binding part of X-2) "
+       "| X-1 (as in S1; it does not hold). X-2: the five slots under B-2. X-6 and X-9 (as in S1) "
+-      "| X-3, X-4, X-5, X-7, X-8, X-10, X-11, X-12, X-13 |",
++      "| X-3, X-4, X-5, X-7, X-8, X-10, X-11, X-12, X-13, X-14 |",
+       [("refusals", ["X-2"]), ("state", "S2")]),
+     S("x13-same-source-candidate-no-decision", POLICY, "s11 X-4 :500",
+       "| X-4 | A published candidate of the bound candidate run is cited (X-3) by no decision "
+@@ -3462,7 +4041,7 @@
+       [("refusals", ["X-1"]), ("failed", []), ("state", "S1")]),
+     S("x1-scope-only-x1", POLICY, "s11 evaluation scope S1 :517 (A4)",
+       "X-9: the run configuration and this file | X-2, X-3, X-4, X-5, X-7, X-8, X-10, X-11, X-12, "
+-      "X-13 |", [("refusals", ["X-1"])]),
++      "X-13, X-14 |", [("refusals", ["X-1"])]),
+     S("x1-scope-with-x6-x9", POLICY, "s11 evaluation scope S1 :517 (A4)",
+       "X-6: the presented inputs against the five slots. X-9: the run configuration and this file",
+       [("refusals", ["X-1", "X-6", "X-9"])]),
+@@ -3494,7 +4073,8 @@
+       "An AuthorMention→Researcher input record raises X-5 and also X-3, because its pair is never "
+       "a published candidate (P1).", [("refusals", ["X-3", "X-5", "X-9"])]),
+     S("rc5-one-record-three-rules", POLICY, "s11 Per record :545",
+-      "In S4, X-3, X-5, X-11, X-12 and X-13 are each checked on every record of the bound decision "
++      "In S4, X-3, X-5, X-11, X-12, X-13 and X-14 are each checked on every record of the bound "
++      "decision "
+       "run independently: a record that raises one of them is still checked against the others, "
+       "and every one that holds is listed.",
+       [("refusals", ["X-3", "X-11", "X-13"])]),
+@@ -3673,6 +4253,86 @@
+     S("rc11-s3-rejected-with-x13", POLICY, "s11 evaluation scope S3 :519 (A4)",
+       "it abstains as S2 does", [("refusals", ["X-2"]), ("state", "S3"),
+                                  ("draft", ["X-2", "X-9"])]),
++    # A13 (record 176): s11 failure inputs closed (record 170)
++    S("r170-h-accepted-llm", POLICY, "s11 failure input (h) record 170",
++      "One decision record of the bound decision run is ACCEPTED with `matchPath` "
++      "`LLM_ADJUDICATED`: X-14 holds, and no other rule: S4, exactly [`X-9`, `X-14`] while DRAFT "
++      "and [`X-14`] once accepted.",
++      [("refusals", ["X-14"]), ("state", "S4"), ("draft", ["X-9", "X-14"])]),
++] + [S("r170-h-prime-" + oc, POLICY, "s11 failure input (h') record 170",
++       "As (h), but the record is UNRESOLVED or REJECTED: no rule other than X-9 holds: S4, "
++       "exactly [`X-9`] while DRAFT, and once accepted no rule holds and the run is not refused.",
++       [("refusals", []), ("state", "S4"), ("draft", ["X-9"])])
++     for oc in ("unresolved", "rejected")] + [
++    S("r170-i-" + tag, POLICY, "s11 failure input (i) record 170",
++      "The configuration names `maxClusterMembers` as `1024.0`, `1.024e3`, `-1024` or `\"1024\"`: "
++      "X-9 holds in every state, and no other rule: S4, exactly [`X-9`] while DRAFT and once "
++      "accepted.", [("refusals", ["X-9"]), ("state", "S4"), ("draft", ["X-9"])])
++    for tag in ("fraction", "exponent", "sign", "string")] + [
++    S("r170-i-exponent-e0", POLICY, "s2.2 Numeric forms (1)",
++      "a fraction (`1024.0`), an exponent (`1.024e3`, `1024e0`), a sign (`-1024`) or a JSON string "
++      "(`\"1024\"`) is not that token, and X-9 holds, in every binding state.",
++      [("refusals", ["X-9"]), ("state", "S4"), ("draft", ["X-9"])]),
++    S("r170-i-fraction-s1", POLICY, "s2.2 Numeric forms (1) (every binding state)",
++      "is not that token, and X-9 holds, in every binding state.",
++      [("refusals", ["X-1", "X-9"]), ("state", "S1"), ("draft", ["X-1", "X-9"])]),
++    S("r170-i-fraction-s2", POLICY, "s2.2 Numeric forms (1) (every binding state)",
++      "is not that token, and X-9 holds, in every binding state.",
++      [("refusals", ["X-2", "X-9"]), ("state", "S2"), ("draft", ["X-2", "X-9"])]),
++] + [S("r170-j-" + nm, POLICY, "s11 failure input (j) record 170",
++       "carries one SHA-256 member (a listed file's, or the `completionSha256` of its candidate or "
++       "a role entry) as 64 lowercase hex with no prefix, or with upper-case hex: the completion "
++       "does not read strictly (§2.1, \"Hash forms\"), contributes nothing to X-1, and the decision "
++       "run is unbound: S2, exactly [`X-2`, `X-9`] while DRAFT and [`X-2`] once accepted.",
++       [("refusals", ["X-2"]), ("state", "S2"), ("draft", ["X-2", "X-9"])])
++     for nm in ("listed-bare", "listed-upper", "candidate-bare", "role-bare", "role-upper")] + [
++    S("rc23-hash-written-form", POLICY, "s11 failure input (j) record 170 (upper-case hex, "
++      "candidate entry)",
++      "as 64 lowercase hex with no prefix, or with upper-case hex: the completion does not read "
++      "strictly", [("refusals", ["X-2"]), ("state", "S2"), ("draft", ["X-2", "X-9"])]),
++    S("r170-j-cc-upper", POLICY, "s2.1 Hash forms (Cc)",
++      "a recorded value in Cc is read by `openCandidate`, which refuses any other form, so the "
++      "candidate run is unbound", [("refusals", ["X-2"]), ("state", "S2")]),
++    S("r170-j-s1-two-entries", POLICY, "s2.1 Hash forms (S1)",
++      "Either way X-2's condition holds: S2, with X-2 listed, or S1 when X-1 holds on the other "
++      "decision-slot entries (§11).", [("refusals", ["X-1"]), ("state", "S1")]),
++] + [S("r170-k-" + st, POLICY, "s11 failure input (k) record 170",
++       "its relative read reports it as such, it is not opened, and the completion does not read "
++       "strictly: S2, the listing of (j).",
++       [("refusals", ["X-2"]), ("state", "S2"), ("draft", ["X-2", "X-9"])])
++     for st in ("segment-fifo", "segment-regular", "segment-other")] + [
++    S("r170-l-" + st, POLICY, "s11 failure input (l) record 170",
++      "the completion does not read strictly (no failed open makes a file absent): S2, the listing "
++      "of (j).", [("refusals", ["X-2"]), ("state", "S2"), ("draft", ["X-2", "X-9"])])
++    for st in ("open-fails", "second-read-fails", "second-read-differs", "channel-read-fails",
++               "segment-open-fails")] + [
++    S("r170-m-rundir-" + rd, POLICY, "s11 failure input (m) record 170",
++      "The decision entry's completion is present and lists no file, and its run directory does "
++      "not open or gives no `SecureDirectoryStream`: the completion does not read strictly (§2.1, "
++      "step (i)): S2, the listing of (j).",
++      [("refusals", ["X-2"]), ("state", "S2"), ("draft", ["X-2", "X-9"])])
++    for rd in ("no-open", "not-secure")] + [
++    S("rc44-state-open-fails", POLICY, "s2.1 classification table (A13 RC-53)",
++      "| (iii) File, open | Fails (any exception, including one caused by a link or a missing "
++      "name that the open finds) | Not strict |", [("refusals", ["X-2"]), ("state", "S2")]),
++    S("rc44-state-segment-open-fails", POLICY, "s2.1 classification table (A13 RC-53)",
++      "| (ii) Segment, open | Fails (any exception, including one caused by a link or a missing "
++      "name that the open finds) | Not strict |", [("refusals", ["X-2"]), ("state", "S2")]),
++    S("rc44-state-segment-symlink", POLICY, "s2.1 classification table (A13 RC-53)",
++      "| (ii) Segment, relative read | Fails with `NoSuchFileException` (no file of that name), or "
++      "reports a symbolic link | Absent |", [("refusals", ["X-1"]), ("state", "S1")]),
++    S("rc44-state-channel-read-fails", POLICY, "s2.1 classification table (A13 RC-53)",
++      "| (v) Channel read | Fails (any exception) before the channel's last byte is read | Not "
++      "strict |", [("refusals", ["X-2"]), ("state", "S2")]),
++    S("rc44-state-second-read-missing", POLICY, "s2.1 classification table (A13 RC-53)",
++      "| (iii) File, second read | Fails (any exception, `NoSuchFileException` included)",
++      [("refusals", ["X-2"]), ("state", "S2")]),
++    S("x14-work-work-llm", POLICY, "s11 X-14 (every kind)",
++      "It applies to decision records of every kind; a record of another outcome, or with another "
++      "`matchPath`, does not raise it", [("refusals", ["X-14"]), ("state", "S4")]),
++    S("x14-matchpath-missing", POLICY, "s9 #6 (A13)",
++      "a required member of every record, so a line without it does not decode (X-7)",
++      [("refusals", ["X-4", "X-7"]), ("state", "S4")]),
+     # record 96
+     S("r96-a", R96, "(a)",
+       "| (a) | d1, o1 (`A1`), (d1,o1) ACC | 2 MAPPED, `scr1:H(OPENALEX, A1)`, "
+@@ -3752,7 +4412,9 @@
+        ("row:ALL:componentsUnanchored", "1"),
+        ("row:ALL:componentsWithSingleAssertedOrcid", "3"),
+        ("row:ALL:orcidsSplitAcrossResearchers", "1"),
+-       ("row:ALL:clusterSizeHistogram", [["2", "3"]]), ("items", "4")]),
++       # record 96 predates A13 RC-47, when COMPONENT_BLOCKED was the only kind: its "review
++       # items 4" are the blocked items; (f)'s ORCID-X now adds one split item (ADVERSARIAL)
++       ("row:ALL:clusterSizeHistogram", [["2", "3"]]), ("blockeditems", "4")]),
+     S("r96-g", R96, "(g) invariants",
+       "T-3 1 = 1+0+0; T-4 23 = 12+11 = `SIDES_MENTION`; T-5 12 = 12; T-6 6",
+       [("failed", []), ("refusals", []),
+@@ -3847,7 +4509,8 @@
+     ("rc9-cc-role-entry-absent", [("refusals", ["X-2"]), ("state", "S2")]),
+     ("rc23-identifier-policy-not-compared",
+      [("refusals", []), ("headerrun:identifier:policyLabel", "synthetic-identifier-other")]),
+-    ("rc23-hash-written-form", [("refusals", []), ("state", "S4")]),
++    # A13 RC-55: upper-case hex is no longer accepted (was [] S4 under A12, assumption A-19)
++    ("rc23-hash-written-form", [("refusals", ["X-2"]), ("state", "S2")]),
+     ("rc12-two-entries-one-run", [("refusals", ["X-1"]), ("state", "S1")]),
+     ("rc12-dc-names-p2-records-p1", [("refusals", ["X-1"]), ("state", "S1")]),
+     ("rc22-dc-other-runid", [("refusals", ["X-2"]), ("state", "S2")]),
+@@ -3877,7 +4540,37 @@
+     ("rc42-hardlink-plus-p2", [("refusals", ["X-2"]), ("state", "S2")]),
+     ("rc44-rundir-no-open", [("refusals", ["X-2"]), ("state", "S2")]),
+     ("rc44-rundir-not-secure", [("refusals", ["X-2"]), ("state", "S2")]),
+-] + [("rc9-%s-gate-refuses" % sl, [("refusals", ["X-2"]), ("state", "S2")])
++    # A13 (record 176) adversarial inputs, derived from the rules
++    ("r96-g", [("items", "5"), ("splititems", "1"), ("row:ALL:orcidsSplitAcrossResearchers", "1")]),
++    ("r96-f", [("splititems", "1"), ("splititem:0:rids", ["scr1(A10)", "scr1(A9)"]),
++               ("splititem:0:obs", ["d10/orcid", "d9/orcid"])]),
++    ("r170-h-prime-unresolved", [("class:d11", "UNRESOLVED"),
++                                 ("reasons:o11", ["DECISION_UNRESOLVED"])]),
++    ("r170-h-prime-rejected", [("class:d11", "COVERED_ALL_REJECTED")]),
++    ("x14-conflict-llm", [("refusals", []), ("reasons:d11", ["PAIR_CONFLICT"])]),
++    ("x14-accepted-other-paths", [("refusals", []), ("researchers", "2")]),
++    ("x14-author-mention-researcher-llm", [("refusals", ["X-3", "X-5", "X-14"])]),
++    ("x14-per-record-with-x11-x13", [("refusals", ["X-11", "X-13", "X-14"])]),
++    ("x14-collision-with-llm", [("refusals", ["X-12", "X-14"])]),
++    ("x14-not-evaluated-s2", [("refusals", ["X-2"]), ("state", "S2")]),
++    ("x14-not-evaluated-s1", [("refusals", ["X-1"]), ("state", "S1")]),
++    ("r170-j-upper-with-p2", [("refusals", ["X-2"]), ("state", "S2")]),
++    ("r170-m-rundir-secure", [("refusals", []), ("state", "S4"), ("class:d71", "UNCOVERED")]),
++    ("num-sides-mention-fraction", [("refusals", ["X-10"]), ("failed", ["T-4"])]),
++    ("num-j06-string", [("refusals", ["X-10"]), ("failed", ["T-3"])]),
++    ("num-j06-leading-zero", [("refusals", ["X-10"]), ("failed", ["T-3"])]),
++    ("adv-orcid-split-items",
++     [("refusals", []), ("researchers", "5"), ("row:ALL:componentsUnanchored", "1"),
++      ("row:ALL:orcidsSplitAcrossResearchers", "2"),
++      ("row:ALL:componentsWithSingleAssertedOrcid", "6"), ("splititems", "2"),
++      ("blockeditems", "0"),
++      ("splitall", [[["scr1(A1)", "scr1(A2)", "scr1(A3)"], ["d1/orcid", "d2/orcid", "o3/orcid"]],
++                    [["scr1(A5)", "scr1(A6)"], ["d5/orcid", "o6/orcid"]]])]),
++] + [("r170-j-" + nm, [("refusals", ["X-2"]), ("state", "S2")])
++     for nm in ("candidate-mixed-case", "candidate-prefix-case", "candidate-whitespace",
++                "candidate-short", "candidate-not-string")] + [
++    ("num-rejected-records-" + nm, [("refusals", ["X-2"]), ("state", "S2")])
++    for nm in ("fraction", "string", "minus-zero")] + [("rc9-%s-gate-refuses" % sl, [("refusals", ["X-2"]), ("state", "S2")])
+      for sl in ("candidate", "identifier", "j01", "j02")] + [
+     ("rc9-candidate-%s-differs" % f, [("refusals", ["X-2"]), ("state", "S2")])
+     for f in ("runId", "snapshot", "blockingPolicyVersion", "featureSetVersion", "evidenceClass",
+@@ -3907,6 +4600,8 @@
+     ("group_always_null", True, "x8"), ("obs_first_only", True, "t9-failure-b"),
+     # A7 RC-39: the authorship-v1 year
+     ("year_null", True, "r133-d"),
++    # A13 RC-47: the ORCID split review items
++    ("split_items", False, "x10"), ("split_items", False, "r96-g"),
+     # A2 pass: s7.3 R4 and R5
+     ("hist_per_source", True, "x9-contrast-empty"), ("breakdown_all_only", True, "x1"),
+     ("breakdown_omit_zero", True, "x1"),
+@@ -3996,8 +4691,10 @@
+     ("x7_decision_lines", False, "r121-f3", []),
+     ("x7_identifier_lines", False, "rc29-undecodable-observation", []),
+     ("x7_identifier_lines", False, "rc29-undecodable-group", []),
+-    ("x7_works_per_mention", False, "r133-d2-1-equal", []),
+-    ("x7_works_per_mention", False, "r133-d2-4-absent", []),
++    # A13: with X-7's works-per-mention part off, T-12 (no single works line to recompute the
++    # year from) now refuses through X-10 (was [] under A12, when no invariant read the year)
++    ("x7_works_per_mention", False, "r133-d2-1-equal", ["X-10"]),
++    ("x7_works_per_mention", False, "r133-d2-4-absent", ["X-10"]),
+     ("x8_any_difference", True, "rc17-two-real-classes", ["X-8"]),
+     ("x8_skip_decision", True, "rc30-decision-class-real", []),
+     ("x9_set_compare", True, "rc18-options-repeated", []),
+@@ -4011,7 +4708,6 @@
+     ("absent_ok", True, "rc22-listed-file-absent", []),
+     ("absent_ok", True, "r133-e-symlink", []),
+     ("compare_identifier_policy", True, "rc23-identifier-policy-not-compared", ["X-2"]),
+-    ("hash_bytes_compare", True, "rc23-hash-written-form", ["X-2"]),
+     ("j_policy_from_manifest", True, "r121-f2", ["X-2"]),
+     ("label_include_undecodable", True, "rc24-undecodable-line-other-label", ["X-2"]),
+     ("label_any", True, "rc24-label-not-accepted", []),
+@@ -4026,8 +4722,39 @@
+     ("identity_off", True, "rc42-hardlink-plus-p2", ["X-1"]),
+     ("insecure_dir_ok", True, "rc44-rundir-no-open", ["X-1"]),
+     ("insecure_dir_ok", True, "rc44-rundir-not-secure", ["X-1"]),
+-    ("open_fail_not_strict", True, "rc44-state-open-fails", ["X-2"]),
+-] + [("compare_skip", f, "rc9-candidate-%s-differs" % f, [])
++    # A13 (record 176): RC-48 X-14, RC-52, RC-53, RC-55, RC-56
++    ("open_fail_absent", True, "rc44-state-open-fails", ["X-1"]),
++    ("segment_open_fail_absent", True, "rc44-state-segment-open-fails", ["X-1"]),
++    ("channel_fail_absent", True, "rc44-state-channel-read-fails", ["X-1"]),
++    ("rundir_only_with_files", True, "r170-m-rundir-no-open", []),
++    ("rundir_only_with_files", True, "r170-m-rundir-not-secure", []),
++    ("hex_case_insensitive", True, "rc23-hash-written-form", []),
++    ("hex_case_insensitive", True, "r170-j-listed-upper", []),
++    ("hex_case_insensitive", True, "r170-j-role-upper", []),
++    ("hex_case_insensitive", True, "r170-j-candidate-mixed-case", []),
++    ("hex_case_insensitive", True, "r170-j-cc-upper", []),
++    ("hex_case_insensitive", True, "r170-j-upper-with-p2", ["X-1"]),
++    ("bare_hex_ok", True, "r170-j-listed-bare", []),
++    ("bare_hex_ok", True, "r170-j-candidate-bare", []),
++    ("bare_hex_ok", True, "r170-j-role-bare", []),
++    ("dc_hash_form_off", True, "r170-j-upper-with-p2", ["X-1"]),
++    ("x9_numeric_value", True, "r170-i-fraction", []),
++    ("x9_numeric_value", True, "r170-i-exponent", []),
++    ("x9_numeric_value", True, "r170-i-exponent-e0", []),
++    ("x9_int_lenient", True, "r170-i-string", []),
++    ("count_lenient", True, "num-sides-mention-fraction", []),
++    ("count_lenient", True, "num-j06-string", []),
++    ("count_lenient", True, "num-rejected-records-fraction", []),
++    ("count_lenient", True, "num-rejected-records-string", []),
++    ("x14", False, "r170-h-accepted-llm", []),
++    ("x14", False, "x14-work-work-llm", []),
++    ("x14", False, "x14-per-record-with-x11-x13", ["X-11", "X-13"]),
++    ("x14_any_outcome", True, "r170-h-prime-unresolved", ["X-14"]),
++    ("x14_any_outcome", True, "r170-h-prime-rejected", ["X-14"]),
++    ("x14_any_outcome", True, "x14-conflict-llm", ["X-14"]),
++    ("x14_mention_only", True, "x14-work-work-llm", []),
++] + [("segment_nondir_absent", True, "rc44-state-" + st, ["X-1"])
++     for st in ("segment-regular", "segment-fifo", "segment-other")] + [("compare_skip", f, "rc9-candidate-%s-differs" % f, [])
+      for f in ("runId", "snapshot", "blockingPolicyVersion", "featureSetVersion", "evidenceClass",
+                "completionSha256")] + [
+     ("compare_skip", f, "rc9-%s-%s-differs-%s" % (sl, f, side), [])
+@@ -4164,7 +4891,41 @@
+     def dup_mapping(out, ctx):
+         out["mappingDecisions"].append(copy.deepcopy(out["mappingDecisions"][0]))
+ 
++    def set_all(col, v):
++        def fn(out, ctx):
++            out["table"]["rows"]["ALL"][col] = v
++        return fn
++
++    def set_year(key, v):
++        def fn(out, ctx):
++            for a in out["authorship"]:
++                if a["mentionId"] == ctx["keymap"][key]:
++                    a["year"] = v
++        return fn
++
++    def extra_line(out, ctx):
++        out["authorship"].append({"mentionId": "mnt1:" + "f" * 32, "resolution": None,
++                                  "researcherId": None, "year": DEFAULT_YEAR})
++
+     return [
++        # s11 failure input (n) of record 170 (A13 RC-46, RC-49): outputs that differ from their
++        # recomputation only in one T-11 diagnostic or one authorship year
++        ("x10", "(n) T-11: componentsWithSingleAssertedOrcid written 3 (recomputed 2)",
++         set_all("componentsWithSingleAssertedOrcid", "3"), "T-11"),
++        ("x10", "(n) T-11: orcidsSplitAcrossResearchers written 0 (recomputed 1)",
++         set_all("orcidsSplitAcrossResearchers", "0"), "T-11"),
++        ("s2-consequence", "(n) T-11: componentsWithSingleAssertedOrcid written 0 (recomputed 1)",
++         set_all("componentsWithSingleAssertedOrcid", "0"), "T-11"),
++        ("r133-d", "(n) T-12: year 2024 written for a work of year 2023", set_year("d1", 2024),
++         "T-12"),
++        ("r133-d", "(n) T-12: null written for a work that has a year", set_year("d1", None),
++         "T-12"),
++        ("r133-d-prime", "(n) T-12: a year written for a work that has none",
++         set_year("d1", DEFAULT_YEAR), "T-12"),
++        ("r133-d", "(n) T-12: the year written as the string \"2023\" (not the decoded value)",
++         set_year("d1", "2023"), "T-12"),
++        ("x1", "(n) T-12: an authorship line whose mentionId is no mention of B-3", extra_line,
++         "T-12"),
+         ("x8", "T-9 failure input (A): anchorGroupId null although the group exists", group_null,
+          "T-9"),
+         ("t9-failure-b", "T-9 failure input (B): anchorObservationIds not all of Q", drop_obs,
+@@ -4204,7 +4965,20 @@
+               "`researcher-resolution-v1/S-4.2`, `SOURCE_AUTHOR_KEY`",
+               "`scholarchain.researcher-mapping-input`", "12 ASCII bytes `NOT_RECORDED`",
+               "followed by one LF byte (0x0A)", "`UNCOVERED_REASON_RUN_LEVEL_ONLY`",
+-              "`DIFFERENT_HOMONYM_SUFFIXES`"]:
++              "`DIFFERENT_HOMONYM_SUFFIXES`",
++              # A13 (record 176)
++              "the 7 ASCII bytes `sha256:` followed by 64 lowercase hexadecimal characters (`0` "
++              "to `9`, `a` to `f`), 71 bytes in all, as a JSON string",
++              "is the integer 1024 only as the JSON integer token `1024`",
++              "| X-14 | A decision record of the bound decision run whose `outcome` is ACCEPTED has "
++              "`matchPath` `LLM_ADJUDICATED`",
++              "| X-10 | Any invariant T-1 to T-12 fails after computation |",
++              "`ORCID_SPLIT_ACROSS_RESEARCHERS`",
++              "So a listed file is absent only when the first relative read of one of its "
++              "directory segments, or of the file itself, finds no file of that name or a symbolic "
++              "link",
++              "`matchPath` (EXACT_ID, DETERMINISTIC_BIBLIOGRAPHIC, PROBABILISTIC, LLM_ADJUDICATED), "
++              "a required member of every record, so a line without it does not decode (X-7)"]:
+         t.check("policy constant present: " + s, s in ptext)
+     # 2 framing against frozen id vectors (DATA)
+     with open(os.path.join(root, ID_VECTORS_PATH), "rb") as fh:
+@@ -4270,6 +5044,11 @@
+             continue
+         ok = True
+         for it in o["reviewItems"]:
++            if it["kind"] == "ORCID_SPLIT_ACROSS_RESEARCHERS":
++                ok &= it["researcherIds"] == usort(it["researcherIds"]) and \
++                    it["observationIds"] == usort(it["observationIds"]) and \
++                    len(it["researcherIds"]) >= 2 and len(it["observationIds"]) >= 2
++                continue
+             ok &= it["memberMentionIds"] == usort(it["memberMentionIds"])
+             ok &= it["acceptedDecisionIds"] == usort(it["acceptedDecisionIds"])
+             ok &= it["firedChecks"] == sorted(set(it["firedChecks"]), key=u8)
+@@ -4336,7 +5115,8 @@
+                                     "rc3-provenance-decoy-same-source",
+                                     "rc5-one-record-three-rules",
+                                     "assumption-a13-x2-mismatch-with-x13",
+-                                    "rc11-s3-rejected-with-x13"]), "%r" % hits)
++                                    "rc11-s3-rejected-with-x13",
++                                    "x14-per-record-with-x11-x13"]), "%r" % hits)
+     # 7d with X-13 disabled, T-8 alone does not catch a same-source ACC pair whose component also
+     # holds an OpenAlex member (record 100 O-3 closed only by X-13)
+     c = ctx("x13-dblp-dblp-accepted-minted")
+@@ -4391,10 +5171,11 @@
+         n_x1 += 1
+         cfg = c["run"]["config"]
+         want = ["X-1"] + (["X-6"] if cfg["outsideInputs"] else []) + (
+-            ["X-9"] if cfg["policyStatus"] != "ACCEPTED" else [])
++            ["X-9"] if cfg["policyStatus"] != "ACCEPTED" or cfg["maxClusterMembers"] != "1024"
++            or sorted(cfg["options"]) != sorted(OPTIONS_IN_FORCE) else [])
+         ok &= c["res"]["refusals"] == want
+     t.check("RC-1/RC-11: every S1 vector lists exactly X-1 plus X-6 and X-9 where they hold (%d "
+-            "vectors)" % n_x1, ok and n_x1 == 20)
++            "vectors)" % n_x1, ok and n_x1 == 22)
+     c = ctx("x1-scope-only-x1")
+     t.check("RC-1: x1-scope-only-x1 holds the conditions of X-2, X-3, X-4, X-5, X-7, X-8, X-11, "
+             "X-12 and X-13", derive(c["run"], {"x1_scope_all": True})["refusals"] == [
+@@ -4435,11 +5216,81 @@
+             "so the listing is exactly [`X-9`] while DRAFT (X-10 is not evaluated, §11) and "
+             "[`X-10`] once accepted." in ptext)
+     fi = committed["outputFailureInputs"]
++    fi9 = [x for x in fi if x["description"].startswith("T-9 failure input")]
+     t.check("s7.4 T-9 failure inputs (A)-(E): %d, each fails T-9, [X-10] accepted, [X-9] DRAFT"
+-            % len(fi), len(fi) == 5 and all("T-9" in x["failedInvariants"]
+-                                            and x["refusalsAccepted"] == ["X-10"]
+-                                            and x["refusalsDraft"] == ["X-9"] for x in fi),
+-            "%r" % fi)
++            % len(fi9), len(fi9) == 5 and all("T-9" in x["failedInvariants"]
++                                              and x["refusalsAccepted"] == ["X-10"]
++                                              and x["refusalsDraft"] == ["X-9"] for x in fi9),
++            "%r" % fi9)
++    # s11 failure input (n) of record 170 (A13): outputs that differ only in a T-11 diagnostic or
++    # one authorship year fail exactly that invariant: [X-9] while DRAFT, [X-10] once accepted
++    t.check("transcription present (policy s11 failure input (n) record 170)",
++            "(n) The computed outputs differ from their recomputation only in a written "
++            "`componentsWithSingleAssertedOrcid` or `orcidsSplitAcrossResearchers` (T-11), or only "
++            "in the `year` of one `authorship-v1` line (T-12): no rule other than X-9 and X-10 "
++            "holds: S4, exactly [`X-9`] while DRAFT (X-10 is not evaluated) and [`X-10`] once "
++            "accepted." in ptext)
++    fin = [x for x in fi if x["description"].startswith("(n)")]
++    for tid in ("T-11", "T-12"):
++        sel = [x for x in fin if x["description"].startswith("(n) " + tid)]
++        t.check("s11 (n) %s output-failure inputs: %d, each fails exactly [%s], [X-10] accepted, "
++                "[X-9] DRAFT" % (tid, len(sel), tid),
++                len(sel) >= 3 and all(x["failedInvariants"] == [tid]
++                                      and x["refusalsAccepted"] == ["X-10"]
++                                      and x["refusalsDraft"] == ["X-9"] for x in sel), "%r" % sel)
++    # T-11 and T-12 off (mutations): each (n) input of that invariant is no longer refused
++    for tid, rule in (("T-11", "t11"), ("T-12", "t12")):
++        ok = True
++        for name, desc, fn, want in output_mutations():
++            if not desc.startswith("(n) " + tid):
++                continue
++            c = ctx(name)
++            o = copy.deepcopy(c["res"]["outputs"])
++            fn(o, c)
++            R = dict(DEFAULT_RULES)
++            R[rule] = False
++            ok &= check_invariants(c["run"], o, None, R) == []
++        t.check("rule mutation %s=False: every (n) %s output-failure input then passes (the "
++                "invariant alone catches it)" % (rule, tid), ok)
++    # T-11 is an independent recomputation: it agrees with the reference table on every vector
++    n_t11, ok, bad = 0, True, []
++    for v in specs():
++        c = ctx(v["name"])
++        o = c["res"].get("outputs")
++        if not o:
++            continue
++        n_t11 += 1
++        single, split_n = t11_recompute(c["run"], evaluate(c["run"])["records"])
++        good = (o["table"]["rows"]["ALL"]["componentsWithSingleAssertedOrcid"] == dec(single)
++                and o["table"]["rows"]["ALL"]["orcidsSplitAcrossResearchers"] == dec(split_n)
++                and dec(split_n) == dec(sum(1 for it in o["reviewItems"]
++                                            if it["kind"] == "ORCID_SPLIT_ACROSS_RESEARCHERS")))
++        ok &= good
++        if not good:
++            bad.append(v["name"])
++    t.check("T-11 recomputation equals the written diagnostics, and the split item count equals "
++            "orcidsSplitAcrossResearchers, on every computed vector (%d)" % n_t11,
++            ok and n_t11 > 0, "%r" % bad)
++    # s4.4 review-item keys unique within a run; split items share no researcher and copy no
++    # ORCID value
++    ok, n_items = True, 0
++    for v in specs():
++        c = ctx(v["name"])
++        o = c["res"].get("outputs")
++        if not o:
++            continue
++        keys = [(it["kind"], it.get("componentDigest") or tuple(it["researcherIds"]))
++                for it in o["reviewItems"]]
++        ok &= len(keys) == len(set(keys))
++        rids = [r for it in o["reviewItems"] if it["kind"] == "ORCID_SPLIT_ACROSS_RESEARCHERS"
++                for r in it["researcherIds"]]
++        ok &= len(rids) == len(set(rids))
++        vals = set(ob["value"] for ob in c["run"]["observations"] if "value" in ob)
++        for it in o["reviewItems"]:
++            n_items += 1
++            ok &= not any(v2 in json.dumps(it) for v2 in vals)
++    t.check("s4.4 review-item keys unique, split items share no researcher, no item copies an "
++            "identifier value (%d items)" % n_items, ok and n_items > 0)
+     # s6.3 (A7, RC-39): every authorship year is the year of the one decoding works line of the
+     # mention's run of origin with the mention's workId (recomputed here independently)
+     n_auth, ok = 0, True
+@@ -4463,8 +5314,7 @@
+         o = copy.deepcopy(o)
+         o["table"]["header"]["runs"]["decision"]["completionSha256"] = None
+         return canon(o)
+-    for nm in ("rc26-no-final-lf", "rc31-unread-members", "rc23-hash-written-form", "r121-f2",
+-               "rc44-rundir-through-link"):
++    for nm in ("rc26-no-final-lf", "rc31-unread-members", "r121-f2", "rc44-rundir-through-link"):
+         o = ctx(nm)["res"].get("outputs")
+         base = copy.deepcopy(ctx("x1")["res"]["outputs"])
+         if nm == "r121-f2":

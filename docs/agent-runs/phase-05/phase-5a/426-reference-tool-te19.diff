@@ -1,0 +1,667 @@
+--- /tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/orch-te18/tool.7e64.py	2026-11-10 04:12:14.325308446 -0600
++++ tests/contracts/tools/researcher_resolution_expected.py	2026-11-10 09:00:51.393512180 -0600
+@@ -73,6 +73,27 @@
+ directory, which CFG makes unreadable; its second entry now presents one (input repair, the expected
+ listing is unchanged). D4, D5, D6, D8 and the readers are not modelled (A-39); W-6 (a score decodes
+ as its nearest binary64 value) is what score_ok() already applies.
++Repaired under 5A-TE-19 (422-test-engineer-reference-binding-repair-order.txt; records 415, 418 and
++421), policy unchanged: (1) record 415: the DBLP and OPENALEX rows state `mentionsUncoveredByReason`
++as the three-entry breakdown NO_CROSS_SOURCE_PARTNER, OVER_CAP, ALL_PARTNERS_WITHHELD, each `N/A`
++(s7.3 :473 "one column has one type" and the record layout; A.5 :864), and T-3 requires exactly
++that; (2) record 421: a mention line decodes only when author-mention-v1 accepts it, its nested
++provenance-v1 included (s11 X-7 :684, 'Per record' :738), so a line whose provenance the frozen
++provenance-v1 validator refuses (no source and no sourcesPointer, a repeated source, no version,
++a version that is not a version label) is no mention line for X-5, the shared-slot clause or any
++other rule (mention_decodes()); (3) record 412 FINDING-3: every provenance-v1 value the reference
++writes (decision lines and every emitted record, A.10) carries the nested schemaVersion first and
++meets the frozen validator (a pair record's provenance names a sourcesPointer; a version is
++supplied where the decision-policy text is not a version label), provenance_ok() is as strict as
++that validator, and the Dc `jobs` holds J10's one job (JOBS.md "The `jobs` member of both
++completions"); (4) record 418 M-3: the policy's empty homonym suffix is presented as null (s2
++"Homonym suffixes" :64, s11 :712 (d)), and a works line lists one author per position, in
++position order (work-v1: position equals index), so a second mention line at a taken slot is a
++mentions line only; adv-c1-and-c3's d2 moves from position 3 to 1 for the same reason; (5) record
++418 L-1: STATED items taken from a citation (s0 :32) state only that the rule is in the listing;
++(6) record 418 L-5: JOBS.md R7 is cited as hadoop-engineer's codec rule outside this label; (7)
++record 418 M-2: each outputFailureInputs entry carries outputChange, the records it removes and
++adds and the table or completion it replaces, so a binding can apply it.
+ Standard library only. Never import this file. One file, because `python3 -I` drops the script
+ directory from sys.path.
+ 
+@@ -153,9 +174,10 @@
+ ID_VECTORS_PATH = "tests/contracts/src/test/resources/contracts/id-vectors.independent.json"
+ VECTORS_PATH = ("tests/contracts/src/test/resources/contracts/"
+                 "researcher-resolution-v1-vectors.synthetic.independent.json")
+-WORK_ORDER = ("5A-TE-18 docs/agent-runs/phase-05/phase-5a/"
+-              "408-test-engineer-reference-binding-order.txt "
+-              "(re-pin to the A16 and A16b passes, records 364 and 369; earlier 5A-TE-17, order "
++WORK_ORDER = ("5A-TE-19 docs/agent-runs/phase-05/phase-5a/"
++              "422-test-engineer-reference-binding-repair-order.txt "
++              "(reference repairs of records 415, 418 and 421; earlier 5A-TE-18, order 408, the "
++              "re-pin to the A16 and A16b passes, records 364 and 369; 5A-TE-17, order "
+               "270, the A15e wording pass, record 269; 5A-TE-16, order 263, "
+               "the A15c and A15d deltas, records 249 and 259; 5A-TE-15, order "
+               "245, the combined A15 delta, records 228 and 243; 5A-TE-12, "
+@@ -418,7 +440,12 @@
+                               **dict((k, x[k]) for k in x if k not in CANDIDATE_FEATURE_MEMBERS))
+                          if isinstance(x, dict) else x for x in r["features"]]
+     if isinstance(r.get("provenance"), dict):
+-        p = ordered(r["provenance"], PROV_MEMBERS)
++        # the frozen provenance-v1 codec writes its nested schemaVersion first (A.10, record 301
++        # W-4), then the members in SourceRecords.scala's order
++        p = ordered(r["provenance"], PROV_ORDER)
++        for k in r["provenance"]:
++            if k not in p:
++                p[k] = r["provenance"][k]
+         if isinstance(p.get("sources"), list):
+             p["sources"] = [ordered(s, SOURCE_REF_MEMBERS) if isinstance(s, dict) else s
+                             for s in p["sources"]]
+@@ -427,10 +454,23 @@
+                                                                          "surrogatepass")
+ 
+ 
+-def provenance_ok(p):
+-    """provenance-v1 structure (s9 #13 withdrawn: structure only): exactly its members, producer a
+-    token, sources SourceRef entries, runId a RunId, the optional members null or of their type."""
+-    if not isinstance(p, dict) or set(p) != set(PROV_MEMBERS):
++def provenance_ok(p, nested=True, R=None):
++    """provenance-v1 as the frozen codec decodes it (s3.1 cites provenance-v1; s9 #13 withdrawn:
++    structure only; the rules transcribed from the frozen validator, SourceRecords.scala:62-81, as
++    record 421 and record 412 FINDING-3 read them): exactly its members, the nested schemaVersion
++    `provenance-v1` first when `nested` (a JSON text: decision lines and emitted records, A.10;
++    the abstract mention-line model of the input carries the members only), producer a token,
++    sources SourceRef entries (sourceType of the four, snapshot and recordId tokens) with no entry
++    twice, at least one source or a sourcesPointer, sourcesPointer null or a token, runId a RunId,
++    policyVersion, modelVersion and promptVersion each null or a version label with at least one
++    of the three present, textHash null or the hash form. Mutation: provenance_lenient (the A16
++    reading: no distinctness, no source-or-pointer, no version requirement, model and prompt
++    versions as tokens)."""
++    lenient = R is not None and R.get("provenance_lenient")
++    want = set(PROV_ORDER) if nested else set(PROV_MEMBERS)
++    if not isinstance(p, dict) or set(p) != want:
++        return False
++    if nested and p["schemaVersion"] != PROV_SCHEMA:
+         return False
+     if not is_token(p["producer"]) or not is_run_id(p["runId"]):
+         return False
+@@ -443,14 +483,45 @@
+             return False
+     if p["sourcesPointer"] is not None and not is_token(p["sourcesPointer"]):
+         return False
+-    if p["policyVersion"] is not None and not is_version_label(p["policyVersion"]):
+-        return False
+-    for k in ("modelVersion", "promptVersion"):
+-        if p[k] is not None and not is_token(p[k]):
++    if not lenient:
++        if not p["sources"] and p["sourcesPointer"] is None:
++            return False
++        if len(set(canon(s) for s in p["sources"])) != len(p["sources"]):
++            return False
++        if all(p[k] is None for k in ("policyVersion", "modelVersion", "promptVersion")):
++            return False
++    for k in ("policyVersion", "modelVersion", "promptVersion"):
++        if p[k] is None:
++            continue
++        if not (is_version_label(p[k]) if (k == "policyVersion" or not lenient) else is_token(p[k])):
+             return False
+     return p["textHash"] is None or hash_form_ok(p["textHash"])
+ 
+ 
++def homonym_suffix_ok(v):
++    """author-mention-v1's homonymSuffix (SourceRecords.scala:180, Validation.scala:117-123, as
++    policy s2 'Homonym suffixes' :64 cites it): null, or text that is well formed and not blank
++    (the zero-length string is blank; s2 lists it only so that C-8 is total)."""
++    if v is None:
++        return True
++    return is_str(v) and well_formed(v) and not all(c.isspace() for c in v)
++
++
++def mention_decodes(m, R=None):
++    """Whether a mention line decodes under author-mention-v1 (s11 X-7 :684; record 421): it is
++    not presented as undecodable (`decodes` false), its provenance meets the frozen provenance-v1
++    validator, and its homonymSuffix is null or non-blank text. A line that does not decode is not
++    a mention line for any rule (s11 'Per record' :738): not in B-3, not an X-5 endpoint, not in
++    the shared-slot clause, and it raises X-7. Mutation: mention_decodes_flag_only (only the
++    `decodes` flag is read, as before 5A-TE-19)."""
++    if not m.get("decodes", True):
++        return False
++    if R is not None and R.get("mention_decodes_flag_only"):
++        return True
++    return provenance_ok(m.get("provenance"), nested=False, R=R) \
++        and homonym_suffix_ok(m.get("homonymSuffix"))
++
++
+ def md2_id_ok(v, R=None):
+     """s9 'ID type, no reserved prefix' (A14 RC-64): a MatchDecisionV2Id is exactly `md2:`
+     followed by 32 lowercase hexadecimal characters, validated by that type alone (no reserved
+@@ -581,6 +652,11 @@
+ # stand-in encoder writes nested objects in these orders (the real encoder is domain-engineer's)
+ PROV_MEMBERS = ["producer", "sources", "sourcesPointer", "runId", "policyVersion", "modelVersion",
+                 "promptVersion", "textHash"]
++PROV_SCHEMA = "provenance-v1"                          # A.10 (record 301 W-4): the nested member
++PROV_ORDER = ["schemaVersion"] + PROV_MEMBERS          # as the frozen codec writes it
++PAIR_SOURCES_POINTER = "synthetic-decision-sources"    # test-local (A-7): read by no rule
++PAIR_MODEL_VERSION = "synthetic-model-v0"              # test-local: read by no rule
++DC_JOB = "MatchDecisionJob"                            # JOBS.md: J10's one `jobs` element
+ SOURCE_REF_MEMBERS = ["sourceType", "snapshot", "recordId"]
+ SOURCE_TYPES = ["DBLP", "OPENALEX", "CROSSREF", "ORCID"]
+ DJ_PRODUCER = "MatchDecisionJob"                       # s2.1 Dc producer (A15b RC-90)
+@@ -985,7 +1061,12 @@
+           "evidenceClass": "SYNTHETIC", "files": [],
+           "candidate": {k: cand[k] for k in ("runId", "snapshot", "blockingPolicyVersion",
+                                              "featureSetVersion", "evidenceClass")},
+-          "upstreams": dc_up, "records": 0, "producer": DJ_PRODUCER, "jobs": []}
++          "upstreams": dc_up, "records": 0, "producer": DJ_PRODUCER,
++          # 5A-TE-19 (record 412 FINDING-3): JOBS.md "The `jobs` member of both completions":
++          # at least one element; J10's is exactly one, MatchDecisionJob, with its job
++          # completion's SHA-256 (a test-local value; no rule of this label reads `jobs`, A-16)
++          "jobs": [{"job": DC_JOB, "completionSha256": sha_form(sha256hex(
++              u8("syn-job-completion:" + DC_JOB)))}]}
+     dc["candidate"]["completionSha256"] = cand["completionSha256"]
+     dc["candidate"]["runDir"] = run_dir_path("candidate", cand["runId"])
+     return {"decision": [{"runId": RUN_IDS["decision"], "snapshot": SNAPSHOTS["decision"],
+@@ -1102,10 +1183,16 @@
+ 
+ def pair_provenance(run_of_record, policy):
+     """A pair record's provenance-v1 (s9.1 item 4: it names its own run; values are the scoring
+-    label's and are read by no rule)."""
+-    return {"producer": DJ_PRODUCER, "sources": [], "sourcesPointer": None,
+-            "runId": run_of_record, "policyVersion": policy if is_version_label(policy) else None,
+-            "modelVersion": None, "promptVersion": None, "textHash": None}
++    label's and are read by no rule). 5A-TE-19 (record 412 FINDING-3): a value the frozen
++    provenance-v1 validator accepts, so that the line's decoding is decided by s3.1 alone: the
++    nested schemaVersion (A.10), a test-local sourcesPointer in place of the scoring label's
++    source list (A-7), and, where the record's decision-policy text is not a version label, a
++    test-local modelVersion so that one version is present."""
++    label = policy if is_version_label(policy) else None
++    return {"schemaVersion": PROV_SCHEMA, "producer": DJ_PRODUCER, "sources": [],
++            "sourcesPointer": PAIR_SOURCES_POINTER, "runId": run_of_record, "policyVersion": label,
++            "modelVersion": None if label else PAIR_MODEL_VERSION, "promptVersion": None,
++            "textHash": None}
+ 
+ 
+ def new_record(kind, left, right, outcome, match_path, cand, policy, digest, prov_run):
+@@ -1188,6 +1275,14 @@
+         authors = sorted([m for m in mentions if m["workId"] == works[wkey]
+                           and m["runOfOrigin"] == origin and m.get("decodes", True)],
+                          key=lambda m: m["position"])
++        # 5A-TE-19 (record 418 M-3): a work-v1 line holds one author per position, its index
++        # (SourceRecords.scala WorkRecord.validate), so of two mention lines sharing one slot
++        # (s11 X-7) the works line embeds the first presented; the second is a mentions line only
++        one_per_slot = []
++        for m in authors:
++            if all(x["position"] != m["position"] for x in one_per_slot):
++                one_per_slot.append(m)
++        authors = one_per_slot
+         wl = {"workId": works[wkey], "runOfOrigin": origin,
+               "year": spec.get("years", {}).get(wkey, DEFAULT_YEAR),
+               "authors": [m["mentionId"] for m in authors],
+@@ -1600,6 +1695,12 @@
+     "outcome_r10_off": False,          # RC-159 (D7) (2): a repeated jobs[].job decodes
+     "outcome_q1_refuses": False,       # Q-1 option (b), not adopted: STAGED_NOT_COMMITTED with
+                                        # resolutionPublished true refused
++    # order 422 (5A-TE-19; records 412, 418, 421): the frozen provenance-v1 validator and a mention
++    # line that does not decode
++    "provenance_lenient": False,       # the pre-5A-TE-19 provenance_ok: no source-or-pointer, no
++                                       # distinctness, no version requirement
++    "mention_decodes_flag_only": False,  # only the `decodes` flag decides a mention line
++    "t3_source_split_scalar": False,   # record 415 refused reading: T-3 wants the scalar N/A
+ }
+ 
+ # Negative controls (order 245): `selftest --control NAME` / `--check --control NAME` run the
+@@ -1611,7 +1712,9 @@
+             "copy_trusts_own_dc", "copy_stop_refuses", "list_sorted_distinct",
+             # order 408 (A16/A16b): run paths, CFG, the run-directory pre-read, the outcome codec
+             "run_path_unchecked", "cfg_missing_member_readable", "cfg_nesting_unbounded",
+-            "rundir_preread_off", "outcome_r9_off", "outcome_r10_off", "outcome_q1_refuses"]
++            "rundir_preread_off", "outcome_r9_off", "outcome_r10_off", "outcome_q1_refuses",
++            # order 422 (5A-TE-19)
++            "provenance_lenient", "mention_decodes_flag_only", "t3_source_split_scalar"]
+ 
+ 
+ def endpoint_source(kind, ident, msrc):
+@@ -1760,7 +1863,7 @@
+     return None
+ 
+ 
+-DC_TOP =["schemaVersion", "runId", "snapshot", "decisionPolicyVersion", "evidenceClass", "files",
++DC_TOP = ["schemaVersion", "runId", "snapshot", "decisionPolicyVersion", "evidenceClass", "files",
+           "candidate", "upstreams", "records", "producer", "jobs"]
+ DC_FILE = ["path", "sha256", "bytes"]
+ DC_CAND = ["runId", "snapshot", "blockingPolicyVersion", "featureSetVersion", "evidenceClass",
+@@ -2042,7 +2145,8 @@
+             labels.add(w["provenance"]["policyVersion"])
+             labels.update(w["authorPolicyVersions"])
+     for m in run["mentions"]:
+-        if m["runOfOrigin"] == origin and (m.get("decodes", True) or R["label_include_undecodable"]):
++        if m["runOfOrigin"] == origin and (mention_decodes(m, R)
++                                             or R["label_include_undecodable"]):
+             labels.add(m["provenance"]["policyVersion"])
+     accepted = J01_ACCEPTED if origin == "J01" else J02_ACCEPTED
+     if n_works >= 1 and len(labels) == 1 and (next(iter(labels)) in accepted or R["label_any"]):
+@@ -2142,7 +2246,7 @@
+ 
+ def record_rules(run, lines, records, R, out):
+     """The S4 rules X-3, X-4, X-5, X-7, X-11, X-12 and X-13 (s11 'Per record', s2.2 read sets)."""
+-    mlines = [m for m in run["mentions"] if m.get("decodes", True)]
++    mlines = [m for m in run["mentions"] if mention_decodes(m, R)]
+     mids = set(m["mentionId"] for m in mlines)
+     origins = {}
+     for m in mlines:
+@@ -2212,7 +2316,7 @@
+     # X-7 (s2.2 X-7 row; s11 X-7)
+     if R["x7_decision_lines"] and any(decision_record(b, R=R) is None for b in lines):
+         out.add("X-7d")
+-    if any(not m.get("decodes", True) for m in run["mentions"]):
++    if any(not mention_decodes(m, R) for m in run["mentions"]):
+         out.add("X-7m")
+     if any(not w.get("decodes", True) for w in run["works"]):
+         out.add("X-7l")
+@@ -2362,7 +2466,7 @@
+     # internal working copy: `source` here is the run of origin (s2, RC-3), never a line field;
+     # B-3 is the decoding mention lines of the bound J01 and J02 runs
+     ments = {m["mentionId"]: dict(m, source=mention_source(m, R)) for m in run["mentions"]
+-             if m.get("decodes", True)}
++             if mention_decodes(m, R)}
+     mids = usort(ments)
+     # s3 D-3, D-4 (D-6 handled by X-12 before this point)
+     by_key = {}
+@@ -2565,8 +2669,9 @@
+     """s7.6 'Output provenance' (A15 RC-76, A15b RC-109; A.10): producer PRD, runId RID,
+     policyVersion this label, model/prompt/textHash null; `sources` the mention line's one entry
+     (mention-level artifacts) or empty; `sourcesPointer` null or the bare researcher ID, item ID
+-    or RID."""
+-    return {"producer": PRD, "sources": copy.deepcopy(sources or []), "sourcesPointer": pointer,
++    or RID; the nested schemaVersion `provenance-v1` first (A.10, record 301 W-4)."""
++    return {"schemaVersion": PROV_SCHEMA, "producer": PRD,
++            "sources": copy.deepcopy(sources or []), "sourcesPointer": pointer,
+             "runId": run["resolution"]["runId"], "policyVersion": LABEL, "modelVersion": None,
+             "promptVersion": None, "textHash": None}
+ 
+@@ -2893,9 +2998,12 @@
+                 for t in UNRESOLVED_TOKENS)),
+             "mentionsCoveredAllRejected": dec(len(by["COVERED_ALL_REJECTED"])),
+             "mentionsUncovered": dec(len(by["UNCOVERED"])),
+-            "mentionsUncoveredByReason": (entries(dict((r, copy_counter(cnt, j06_counter(r)))
+-                                                       for r in J06_REASONS))
+-                                          if rname == "ALL" else NA),
++            # s7.3 :473 (record 415): a breakdown is a list of {token, value} entries in every
++            # row ("one column has one type"); the source rows state no split, so each value is
++            # N/A there
++            "mentionsUncoveredByReason": entries(dict(
++                (r, copy_counter(cnt, j06_counter(r)) if rname == "ALL" else NA)
++                for r in J06_REASONS)),
+             "distinctResolvedResearchers": dec(len(res)),
+             "clusterSizeHistogram": [{"memberCount": dec(k), "researchers": dec(hist[k])}
+                                      for k in sorted(hist)],
+@@ -2954,7 +3062,7 @@
+     (componentsWithSingleAssertedOrcid, orcidsSplitAcrossResearchers)."""
+     ml = {}
+     for m in run["mentions"]:
+-        if m.get("decodes", True):
++        if mention_decodes(m):
+             ml[m["mentionId"]] = m
+     outcomes = {}
+     for d in records:
+@@ -3033,12 +3141,14 @@
+     rid_run = run["resolution"]["runId"]
+ 
+     def prov(sources=None, pointer=None):
+-        return {"producer": "ResearcherResolutionJob", "sources": copy.deepcopy(sources or []),
++        # A.10: provenance-v1 with its nested schemaVersion
++        return {"schemaVersion": "provenance-v1", "producer": "ResearcherResolutionJob",
++                "sources": copy.deepcopy(sources or []),
+                 "sourcesPointer": pointer, "runId": rid_run,
+                 "policyVersion": "researcher-resolution-v1", "modelVersion": None,
+                 "promptVersion": None, "textHash": None}
+ 
+-    ml = dict((m["mentionId"], m) for m in run["mentions"] if m.get("decodes", True))
++    ml = dict((m["mentionId"], m) for m in run["mentions"] if mention_decodes(m))
+     # s3: effective decisions, keyed by kind and unordered pair (no reversed record is computed)
+     groups_by = {}
+     for d in records:
+@@ -3348,9 +3458,9 @@
+             "mentionsCoveredAllRejected": str(count("COVERED_ALL_REJECTED")),
+             "mentionsUncovered": str(count("UNCOVERED")),
+             "mentionsUncoveredByReason": [
+-                {"token": r, "value": counter("RECORDS_WITHOUT_CANDIDATE_%s_MENTION" % r)}
+-                for r in ("NO_CROSS_SOURCE_PARTNER", "OVER_CAP", "ALL_PARTNERS_WITHHELD")]
+-            if rn == "ALL" else "N/A",
++                {"token": r, "value": counter("RECORDS_WITHOUT_CANDIDATE_%s_MENTION" % r)
++                 if rn == "ALL" else "N/A"}
++                for r in ("NO_CROSS_SOURCE_PARTNER", "OVER_CAP", "ALL_PARTNERS_WITHHELD")],
+             "distinctResolvedResearchers": str(len(rs)),
+             "clusterSizeHistogram": [{"memberCount": str(sz), "researchers": str(hist[sz])}
+                                      for sz in sorted(hist)],
+@@ -3491,7 +3601,7 @@
+     rc = recompute_all(run, records)
+     rows = out["table"]["rows"]
+     mem = out["membership"]
+-    ml = [m for m in run["mentions"] if m.get("decodes", True)]
++    ml = [m for m in run["mentions"] if mention_decodes(m, R)]
+     mids = [m["mentionId"] for m in ml]
+     src = {m["mentionId"]: mention_source(m) for m in ml}
+     cnt = run["counters"]
+@@ -3565,8 +3675,12 @@
+         if not isinstance(split, dict) or split.get(x) != copy_counter(cnt, j06_counter(x)):
+             f("T-3", "the ALL split for %s is not the counter as recorded" % x)
+     for rn in ("DBLP", "OPENALEX"):
+-        if rows[rn]["mentionsUncoveredByReason"] != NA:
+-            f("T-3", rn + " row states an UNCOVERED split")
++        # record 415: exactly the three tokens, in their fixed order, each N/A (mutation
++        # t3_source_split_scalar: the refused scalar reading)
++        want = NA if R["t3_source_split_scalar"] else [{"token": x, "value": NA}
++                                                        for x in J06_REASONS]
++        if rows[rn]["mentionsUncoveredByReason"] != want:
++            f("T-3", rn + " row does not state the UNCOVERED split as three N/A entries")
+     # T-4
+     sides = cnt.get("SIDES_MENTION", NR)
+     if sides == NR:
+@@ -4033,9 +4147,14 @@
+           "decisions": [["d91", "o91", "ACCEPTED"], ["d92", "o91", "ACCEPTED"]]}
+     add("x9", "policy s10 X9", "Different DBLP homonym suffixes.", x9)
+     x9e = copy.deepcopy(x9)
+-    x9e["suffix"]["d92"] = ""
++    # 5A-TE-19 (record 418 M-3): the policy's empty suffix is null or the zero-length string, and
++    # the zero-length case is unreachable on valid input (s2 'Homonym suffixes' :64: author-
++    # mention-v1 refuses a blank homonymSuffix); it is presented as null (s11 :712 (d)), so this
++    # vector now has the input of x9-contrast-null and is kept under its name for its STATED items
++    x9e["suffix"]["d92"] = None
+     add("x9-contrast-empty", "policy s10 X9 contrast; adversarial C-8 empty suffix one side",
+-        "d92 suffix is the zero-length string.", x9e)
++        "d92 has an empty suffix, presented as null (s2 :64; the zero-length string does not "
++        "decode under author-mention-v1).", x9e)
+     x9n = copy.deepcopy(x9)
+     del x9n["suffix"]["d92"]
+     add("x9-contrast-null", "policy s10 X9 contrast; adversarial C-8 empty suffix one side",
+@@ -4109,8 +4228,9 @@
+     add("r96-d", "record 96 (d)", "", rd)
+     add("r96-e", "record 96 (e)", "", re_)
+     rec = copy.deepcopy(re_)
+-    rec["suffix"]["d8"] = ""
+-    add("r96-e-contrast", "record 96 (e) contrast", "d8 suffix empty (zero-length).", rec)
++    rec["suffix"]["d8"] = None      # 5A-TE-19: the empty suffix presented as null (s2 :64)
++    add("r96-e-contrast", "record 96 (e) contrast",
++        "d8 suffix empty, presented as null (s2 :64).", rec)
+     add("r96-f", "record 96 (f)", "", rf)
+     g = merge(ra, rb, rc, rd, re_, rf, {"mentions": [["d11", "dW11", 0]]},
+               pair_spec("d12", "o12", "dW12", "oW12", "REJECTED"),
+@@ -4122,9 +4242,9 @@
+     c8 = copy.deepcopy(x9)
+     c8["mentions"].append(["d93", "dW93", 0])
+     c8["decisions"].append(["d93", "o91", "ACCEPTED"])
+-    c8["suffix"] = {"d91": "S1", "d92": "", "d93": "S1"}
++    c8["suffix"] = {"d91": "S1", "d92": None, "d93": "S1"}   # 5A-TE-19: empty as null (s2 :64)
+     add("adv-c8-same-and-empty", "adversarial C-8",
+-        "Suffixes S1, empty and S1: one distinct non-empty value, no fire.", c8)
++        "Suffixes S1, empty (null) and S1: one distinct non-empty value, no fire.", c8)
+     c8b = copy.deepcopy(x9)
+     c8b["suffix"] = {"d91": "S1", "d92": "S1 "}
+     add("adv-c8-exact-bytes", "adversarial C-8", "Suffixes 'S1' and 'S1 ' differ as bytes.", c8b)
+@@ -4263,7 +4383,9 @@
+                         ["d2", "o2", "ACCEPTED"]],
+           "openalex": {"o1": ["A1"], "o2": ["A1"]}}
+     add("adv-display-name-tie", "adversarial S-5", "Tie 2-2 goes to the smallest rawName.", dn)
+-    c13 = {"mentions": [["d1", "dW1", 0], ["d2", "dW1", 3], ["o1", "oW1", 0], ["o2", "oW2", 0]],
++    # 5A-TE-19 (record 418 M-3): d2 at position 1, not 3: a work-v1 line's author positions are
++    # its indices 0..n-1, so a works line of authors at 0 and 3 does not decode (X-7)
++    c13 = {"mentions": [["d1", "dW1", 0], ["d2", "dW1", 1], ["o1", "oW1", 0], ["o2", "oW2", 0]],
+            "decisions": [["d1", "o1", "ACCEPTED"], ["d2", "o1", "ACCEPTED"],
+                          ["d2", "o2", "ACCEPTED"], ["d1", "o2", "REJECTED"]],
+            "openalex": {"o1": ["A1"]}}
+@@ -4375,7 +4497,10 @@
+     ev = {"mentions": [["d11", "dW1", 0], ["o11", "oW1", 0], ["d12", "dW1", 0],
+                        ["d13", "dW13", 0], ["o12", "oW12", 0]],
+           "openalex": {"o11": ["A1101"]},
+-          "provenanceSources": {"d13": []},
++          # 5A-TE-19 (record 421): two distinct entries, so d13's line decodes (provenance-v1
++          # accepts it), stays a mention line of B-3 for X-13, and meets X-7's sources clause; an
++          # empty list with no sourcesPointer would not decode and would hide X-13
++          "provenanceSources": {"d13": ["DBLP", "OPENALEX"]},
+           "decisions": [{"pair": ["d11", "o11"], "outcome": "ACCEPTED", "forceId": "x1-ev"},
+                         {"pair": ["d11", "o11"], "outcome": "UNRESOLVED", "forceId": "x1-ev"},
+                         {"pair": ["d12", "o11"], "outcome": "ACCEPTED", "reversed": True},
+@@ -5812,10 +5937,15 @@
+ # resolutionPublished true (JOBS.md R9) and (2) two jobs elements with one `job` (R10); it adds no
+ # further rule (Q-1 option (a): STAGED_NOT_COMMITTED with true decodes); resolutionPublished has
+ # one meaning, whose per-state values are NOT_STAGED false, COMMITTED true, REVOKED false and
+-# REVOCATION_FAILED true (Q-2; the REVOKED and REVOCATION_FAILED values are JOBS.md R7). Reader
+-# consequence: such an outcome does not decode, so (g) fails it as unreadable. The member set,
+-# states and R1-R8 are hadoop-engineer's (JOBS.md, A-40); every case below meets R1-R8 and differs
+-# from its control only in what the policy text decides.
++# REVOCATION_FAILED true (Q-2). Reader consequence: such an outcome does not decode, so (g) fails
++# it as unreadable. The member set, states and R1-R8 are hadoop-engineer's (JOBS.md, A-40). Every
++# case below is built to meet JOBS.md R1-R6 and R8 (selftest checks R2, R3, R5, R7 and R8). Every
++# case meets R7 too except oc-q2-revoked-published and
++# oc-q2-revocation-failed-unpublished (5A-TE-19, record 418 L-5): those two break JOBS.md R7 only,
++# the outcome codec's in-record rule that is hadoop-engineer's and outside this label (s7.6 :541:
++# this label's codec adds no rule beyond (1) and (2)). Their refusal is R7's, cited from JOBS.md
++# (`modules/hadoop/JOBS.md` "In-record rules the codec checks"), and Q-2's per-state values agree
++# with it; no expectation of this label rests on them.
+ OUTCOME_SCHEMA = "resolution-run-outcome-v1"
+ OUTCOME_JOB = "ResearcherResolutionJob"
+ 
+@@ -5846,8 +5976,9 @@
+ 
+ 
+ def outcome_codec_rules(rec, R=None):
+-    """The rules of s7.6 'Outcome-codec requirements' (and Q-2's per-state values) that refuse
+-    the record, in a fixed order: R7 (Q-2), R9 ((1)), R10 ((2)); [] when the record decodes."""
++    """The codec rules that refuse the record, in a fixed order: R7 (JOBS.md, hadoop-engineer's,
++    outside this label; Q-2's per-state values agree with it), R9 (this label's (1)), R10 (this
++    label's (2)); [] when the record decodes."""
+     R = R or DEFAULT_RULES
+     st, pub = rec["resolutionRunCompletion"], rec["resolutionPublished"]
+     out = []
+@@ -5910,13 +6041,15 @@
+         ("oc-q1-staged-not-committed-unpublished", src + "; Q-1 option (a); control",
+          "FAILED, STAGED_NOT_COMMITTED, resolutionPublished false: decodes.",
+          outcome_case_record("FAILED", "STAGED_NOT_COMMITTED", False)),
+-        ("oc-q2-revoked-published", src + "; Q-2 (REVOKED false), JOBS.md R7",
++        ("oc-q2-revoked-published", src + "; Q-2 (REVOKED false); refused by JOBS.md R7, "
++         "hadoop-engineer's codec rule outside this label",
+          "FAILED, REVOKED, resolutionPublished true: refused.",
+          outcome_case_record("FAILED", "REVOKED", True, failure="RESOLUTION_CHECK_REFUSED")),
+         ("oc-q2-revoked-unpublished", src + "; Q-2; control",
+          "FAILED, REVOKED, resolutionPublished false: decodes.",
+          outcome_case_record("FAILED", "REVOKED", False, failure="RESOLUTION_CHECK_REFUSED")),
+-        ("oc-q2-revocation-failed-unpublished", src + "; Q-2 (REVOCATION_FAILED true), JOBS.md R7",
++        ("oc-q2-revocation-failed-unpublished", src + "; Q-2 (REVOCATION_FAILED true); refused "
++         "by JOBS.md R7, hadoop-engineer's codec rule outside this label",
+          "FAILED, REVOCATION_FAILED, resolutionPublished false: refused.",
+          outcome_case_record("FAILED", "REVOCATION_FAILED", False,
+                              failure="RESOLUTION_CHECK_REFUSED")),
+@@ -5945,6 +6078,41 @@
+     return build_run(s)
+ 
+ 
++OUTPUT_LISTS = ["authorship", "membership", "mappingDecisions", "researchers", "reviewItems"]
++OUTPUT_ONES = ["table", "completion"]
++
++
++def output_change(base, changed):
++    """5A-TE-19 (record 418 M-2): a failure input's change of the computed outputs, as data a
++    binding can apply: for each artifact list, the records the change removes and those it adds
++    (as multisets of records, in the record model of `outputs`); for the table and the completion
++    value, the whole changed value. Reference diagnostics (effectiveDecisions, components) are not
++    artifacts and are left out."""
++    out = {}
++    for k in OUTPUT_LISTS:
++        b = [canon(x) for x in base[k]]
++        m = [canon(x) for x in changed[k]]
++        removed, added = [], []
++        rest = list(m)
++        for x, rec in zip(b, base[k]):
++            if x in rest:
++                rest.remove(x)
++            else:
++                removed.append(copy.deepcopy(rec))
++        rest_b = list(b)
++        for x, rec in zip(m, changed[k]):
++            if x in rest_b:
++                rest_b.remove(x)
++            else:
++                added.append(copy.deepcopy(rec))
++        if removed or added:
++            out[k] = {"removed": removed, "added": added}
++    for k in OUTPUT_ONES:
++        if canon(base[k]) != canon(changed[k]):
++            out[k] = copy.deepcopy(changed[k])
++    return out
++
++
+ def generate():
+     out = []
+     for v in specs():
+@@ -5974,12 +6142,19 @@
+                 or desc.startswith("(list)")):
+             continue
+         c = ctx_for(name)
++        if "outputs" not in c["res"]:
++            # only under a negative control (for example t3_source_split_scalar) does a base
++            # vector refuse; record that instead of failing, so that --check reports DIFFERS
++            failure_inputs.append({"baseVector": name, "description": desc,
++                                   "baseRefused": c["res"]["refusals"]})
++            continue
+         o = copy.deepcopy(c["res"]["outputs"])
+         fn(o, c)
+         enc = encoder_refuses_in(desc)
+         result, listing = result_with_outputs(c["run"], o, enc)
+         failure_inputs.append({
+             "baseVector": name, "description": desc,
++            "outputChange": output_change(c["res"]["outputs"], o),
+             "completionEncoder": "refuses" if enc else "accepts",
+             "failedInvariants": sorted(set(t for t, _ in check_invariants(c["run"], o)),
+                                        key=lambda t: int(t[2:])),
+@@ -6054,6 +6229,9 @@
+                                    "change of its computed outputs, the invariants that then "
+                                    "fail, and the listing once accepted and while DRAFT; and the "
+                                    "(d3) inputs of D-3 and the (list) input of s3.1 (A15d). "
++                                   "outputChange (5A-TE-19) is the change as data: per artifact "
++                                   "list the records removed and added, and the whole changed "
++                                   "table or completion value. "
+                                    "completionEncoder is whether the encoder refuses the computed "
+                                    "completion value (A-37); resultAccepted is REFUSED, "
+                                    "OPERATIONAL_STOP or PRODUCED",
+@@ -6077,7 +6255,9 @@
+             "outcomeCodecCases": "s7.6 'Outcome-codec requirements' (A16 RC-159, D7; Q-1, Q-2): "
+                                  "SYNTHETIC resolution-run-outcome-v1 records (JOBS.md member "
+                                  "set, A-40), each with expected.decodes, expected.refusedBy (R7 "
+-                                 "for Q-2's per-state values, R9 for (1), R10 for (2), in that "
++                                 "of JOBS.md, hadoop-engineer's rule outside this label, with "
++                                 "which Q-2's per-state values agree; R9 for (1), R10 for (2); in "
++                                 "that "
+                                  "order) and expected.readerG (NOT_READABLE when the codec "
+                                  "refuses; else ACCEPTED or REFUSED_BY_OUTCOME_RULE for RID and "
+                                  "the decision entry's snapshot)",
+@@ -6218,7 +6398,10 @@
+     "stop label; UNSAFE_RUN_PATH is the policy's. The resolution-run-outcome-v1 cases use "
+     "hadoop-engineer's member set and R1-R8 (JOBS.md, outcome table) only to build records that "
+     "meet them, exitCode 3 for FAILED and the job names ResearcherResolutionJob and "
+-    "SyntheticSecondJob; the expectations are the policy's (1), (2), Q-1 and Q-2 only.",
++    "SyntheticSecondJob; the expectations are the policy's (1), (2), Q-1 and Q-2, except that "
++    "oc-q2-revoked-published and oc-q2-revocation-failed-unpublished break JOBS.md R7 only and "
++    "are refused by R7, hadoop-engineer's codec rule outside this label (5A-TE-19, record 418 "
++    "L-5); every other case meets R1-R8.",
+ ]
+ 
+ # Former assumptions of 5A-TE-7..9 that the A2..A12 passes pinned in the policy text. Each is
+@@ -6357,6 +6540,9 @@
+     parts = path.split(":")
+     if parts[0] == "refusals":
+         return res["refusals"]
++    if parts[0] == "listed":
++        # a citation's item (s0 :32): the rule is in the listing, nothing about the others
++        return parts[1] in res["refusals"]
+     if parts[0] == "state":
+         return res["state"]
+     if parts[0] == "draft":
+@@ -6898,27 +7084,42 @@
+     S("x1-scope-two-policy-versions", POLICY, "s11 X-1 :497 (A5)",
+       "or the versions X-1 reads (§2.2) together name two or more distinct decision-policy "
+       "versions", [("refusals", ["X-1", "X-6"])]),
++    # 5A-TE-19 (records 418 L-1, 421): each item below is taken from a citation, which states
++    # only that the rule's condition holds (s0 :32), so it yields only "X-n is in the listing";
++    # the full listings are the reference's own (s11)
+     S("rc3-provenance-decoy-x1", POLICY, "s2 :56 (A4 RC-16)",
+       "a mention line whose `provenance.sources` does not have exactly one entry, or whose one "
+       "entry's `sourceType` is not its run of origin (`DBLP` for J01, `OPENALEX` for J02), is "
+-      "refused as input integrity (X-7)", [("refusals", ["X-7"]), ("state", "S4")]),
+-    S("rc3-provenance-decoy-same-source", POLICY, "s11 X-13 :509, X-7 :503 (A4 RC-16)",
+-      "where a mention's source is its run of origin (§2)", [("refusals", ["X-7", "X-13"])]),
++      "refused as input integrity (X-7)", [("listed:X-7", True)]),
++    S("rc3-provenance-decoy-same-source", POLICY, "s11 X-13 :690, X-7 :684 (A4 RC-16)",
++      "where a mention's source is its run of origin (§2)",
++      [("listed:X-7", True), ("listed:X-13", True)]),
+     S("rc3-provenance-decoy-same-source", POLICY, "B-4 :46",
+-      "by the mention's source as pinned in §2, its run of origin", [("refusals", ["X-7", "X-13"])]),
+-    S("rc3-provenance-decoy-cross-source", POLICY, "s11 X-7 :503 (A4 RC-16)",
++      "by the mention's source as pinned in §2, its run of origin", [("listed:X-13", True)]),
++    S("rc3-provenance-decoy-cross-source", POLICY, "s11 X-7 :684 (A4 RC-16)",
+       "or that entry's `sourceType` is not the line's run of origin, `DBLP` for J01 and `OPENALEX` "
+-      "for J02", [("refusals", ["X-7"])]),
++      "for J02", [("listed:X-7", True)]),
+ ] + [S(nm, POLICY, "s2 :56",
+-       "a mention line whose `provenance.sources` does not have exactly one entry", [("refusals", ["X-7"])])
++       "a mention line whose `provenance.sources` does not have exactly one entry",
++       [("listed:X-7", True)])
+      for nm in ("rc4-provenance-sources-empty", "rc4-provenance-sources-two",
+                 "rc4-provenance-sources-two-same")] + [
+-    S("rc4-provenance-sources-two", POLICY, "s11 X-7 :503",
++    S("rc4-provenance-sources-two", POLICY, "s11 X-7 :684",
+       "or a mention line's `provenance.sources` does not have exactly one entry, or that entry's "
+-      "`sourceType` is not the line's run of origin", [("refusals", ["X-7"])]),
+-    S("rc4-provenance-and-shared-slot", POLICY, "s11 X-7 :503 (A4 RC-16)",
+-      "two mention lines of the bound J01 and J02 runs together share one (workId, position)",
+-      [("refusals", ["X-7"])]),
++      "`sourceType` is not the line's run of origin", [("listed:X-7", True)]),
++    # record 421: d11 (no source, no pointer) and o11 (one source twice) do not decode, so they
++    # are no mention lines (s11 'Per record' :738): X-7 by the decode clause, and the (d11, o11)
++    # record and o11's openalex-author observation name no mention line of B-3 (X-5 :682)
++    S("rc4-provenance-and-shared-slot", POLICY, "s11 X-7 :684",
++      "a line does not decode under its record contract (`match-decision-v2`, "
++      "`author-mention-v1`, `work-v1`, `exact-identifier-observation-v1`, "
++      "`exact-identifier-group-v1`)", [("listed:X-7", True)]),
++    S("rc4-provenance-and-shared-slot", POLICY, "s11 Per record :738, X-5 :682",
++      "is not a record, a mention line or a `works` line for any rule", [("listed:X-5", True)]),
++    S("rc4-provenance-sources-empty", POLICY, "s11 Per record :738, X-5 :682",
++      "is not a record, a mention line or a `works` line for any rule", [("listed:X-5", True)]),
++    S("rc4-provenance-sources-two-same", POLICY, "s11 Per record :738, X-5 :682",
++      "is not a record, a mention line or a `works` line for any rule", [("listed:X-5", True)]),
+     S("adv-e5c-config-and-decision", POLICY, "s11 Per record (A15 RC-69)",
+       "a line of that declared kind that fails §3.1 (for example one naming the researcher first, "
+       "or one with a non-null `matchPath` or `candidateId`) does not decode and raises X-7 only",
+@@ -7720,9 +7921,11 @@
+     ("x7_source_type", False, "rc3-provenance-decoy-cross-source", []),
+     ("x7_source_type", False, "rc3-provenance-decoy-same-source", ["X-13"]),
+     # A3 RC-4: X-7 on provenance.sources entry count
+-    ("x7_provenance", False, "rc4-provenance-sources-empty", []),
++    # 5A-TE-19 (record 421): rc4-provenance-sources-empty and rc4-provenance-sources-two-same no
++    # longer show this mutation: without the sources clause their d11 line still does not decode
++    # under provenance-v1 (X-7 by the decode clause) and names no mention line (X-5), so the
++    # listing does not move; rc4-provenance-sources-two (two distinct entries, decodes) shows it
+     ("x7_provenance", False, "rc4-provenance-sources-two", []),
+-    ("x7_provenance", False, "rc4-provenance-sources-two-same", []),
+     # A3 RC-5, RC-6, RC-8
+     ("refusal_first_only", True, "rc5-one-record-three-rules", ["X-3"]),
+     ("x3_skip_on_x5", True, "x13-unknown-endpoint-unpublished", ["X-5"]),
+@@ -9641,8 +9844,17 @@
+     for c in oc:
+         rec = c["record"]
+         st = rec["resolutionRunCompletion"]
+-        t.check("A16 outcome case %s meets JOBS.md R1-R8 (R8: sha null exactly when NOT_STAGED; "
+-                "R3: COMMITTED only with SUCCEEDED; R2)" % c["name"],
++        r7_break = c["name"] in ("oc-q2-revoked-published", "oc-q2-revocation-failed-unpublished")
++        r7_ok = not ((st == "REVOKED" and rec["resolutionPublished"])
++                     or (st == "REVOCATION_FAILED" and not rec["resolutionPublished"]))
++        t.check("A16 outcome case %s: R7 %s (5A-TE-19, record 418 L-5: JOBS.md R7 is "
++                "hadoop-engineer's rule outside this label; only the two R7 cases break it, and "
++                "only those are refused by R7)" % (c["name"], "broken" if r7_break else "met"),
++                r7_ok != r7_break
++                and (("R7" in c["expected"]["refusedBy"]) == r7_break)
++                and (not r7_break or c["expected"]["refusedBy"] == ["R7"]))
++        t.check("A16 outcome case %s meets JOBS.md R2, R3, R5 and R8 (R8: sha null exactly when "
++                "NOT_STAGED; R3: COMMITTED only with SUCCEEDED; R2; R5)" % c["name"],
+                 (rec["resolutionRunCompletionSha256"] is None) == (st == "NOT_STAGED")
+                 and (st != "COMMITTED" or rec["outcome"] == "SUCCEEDED")
+                 and ((rec["outcome"] == "SUCCEEDED") == (rec["failureReason"] is None))

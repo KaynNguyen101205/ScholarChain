@@ -1,0 +1,32 @@
+WORK ORDER 5A-DE-A17: implement the A17 decisions in modules/core (records 453 §1, 461)
+
+Owner: domain-engineer. Territory modules/core/** only. BUILD VARIANTS: core (Scala 3) and core212 (Scala 2.12), one
+shared source; compatibility requirement — every change must compile and pass in both. `sbt -java-home
+/usr/lib/jvm/java-17-openjdk-amd64` (only sbt user while this runs); do not wrap `sbt check` in a timeout shorter than
+3000 s. Same process limits as order 435. Policy DRAFT b70802e658697268c928433f0791916cab3bfd8a4a6decd70c5df41a24bc5d87
+(A17; diff `461-researcher-resolution-a17.diff`). Base: P2 commit f4771b29.
+
+Implement per record 461 "Routing … domain-engineer" and the A17 text:
+1. X-3/X-4 literal reading (380 choice 4): a record cites a candidate only when it is the unique published candidate
+   of its kind and canonical pair; two or more → X-3 holds before computation, and the uncited candidates make X-4
+   hold ((an) [X-3, X-4], (an′) [X-4]).
+2. T-1: compares distinct written member `mentionId` sets one-to-one with minted components (not researcher IDs); its
+   per-row class check runs only on rows in B-3.
+3. T-6: counts written rows carrying a non-null `researcherId` with multiplicity (= `mentionsMapped`); a duplicated
+   in-B-3 row fails T-6 ((ak) [T-6, T-7, T-14]).
+4. T-7: exact one-to-one with B-3 (missing, duplicate or extra row each fail).
+5. T-9: reads only rows carrying a `researcherId` and decisions whose `leftId` is a written member; recomputes rung,
+   ID, Q and group from the written members' OBS/GRP; checks each row's `researcherId` and each decision's `rightId`
+   (W-e6); does not widen its read set ((al) [T-1, T-6, T-8, T-10, T-14]). #77 (aj) = [T-1, T-6, T-7, T-14].
+6. 380 choice 2: several `openalex-author` groups for one anchor value → no winner, T-9 fails ((ao): X-10 once
+   accepted). Confirm `groupProblem` gives this.
+7. Q-3: confirm the codec's R10 refuses a repeated `jobs[].job` in a resolution-run outcome (decode fails, "cannot be
+   read").
+8. Keep record 438 R-2 as is (no change to T-10's `authorshipsSafe`).
+Update ResolutionInvariantScopeSpec and other core tests to the new pins; the earlier "OPEN" #77 pin becomes a
+determined test. Add core regressions for (ai)-(ao) and (an′) in both variants.
+Expected cross-module effect: hadoop and spark tests pin the policy SHA (7c7b8abd) and contractTests pins the
+reference's expectations — they are EXPECTED to fail in `sbt check` until their owners re-pin in later orders. Do not
+edit them. Report every failing test outside modules/core by name; any other failure is a defect of your change.
+GATE: core and core212 tests all pass; generator `--check`; `sbt check` run with the expected-failure list; changed
+files with sha256. An ER consult follows. End with the standard report contract.

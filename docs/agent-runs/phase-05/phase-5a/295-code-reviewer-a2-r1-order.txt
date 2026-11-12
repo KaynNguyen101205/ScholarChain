@@ -1,0 +1,16 @@
+WORK ORDER 5A-CR-37: read-only review of the bundled pre-b2 repair (human order 276 §2; record 293)
+
+Owner: code-reviewer. Write nothing. Files (sha256 prefixes in record 293): datasets/scripts/openalex_venue_year_transport.py,
+capture_openalex_venue_year.py, finalize_openalex_venue_year.py, validate_manifest.py; datasets/tests/
+test_openalex_venue_year.py, test_openalex_venue_year_tls.py, openalex_venue_year_states.py, test_cli_and_offline.py;
+datasets/schemas/api-capture.md, manifest-schema.md; datasets/README.md. Base: record 233 (and C3 96372a83 for the b1
+issuance files). Use `git diff` mentally via the HEAD versions (Read) where tracked; test_openalex_venue_year_tls.py is
+untracked (base ea90448c…, record 233).
+
+Review: record 241 findings 1-6 and record 242 resolved; the NetworkInspection exemption is limited to the loopback TLS
+file and asserts the literal 127.0.0.1; production host, URL shapes, request/byte/credit/timeout limits and stops
+unchanged; no hard-coded b1 binding remains in capture, finalizer or validator; b1 consumption still refuses a second b1
+execution, resume, reset or overwrite; b1 and b2 state independent; no network path added; the routine choices are
+within the order; BD-1..BD-5 correctly returned and nothing else behavioral changed silently; tests deterministic and
+offline. Block only on wrong, unsafe, silent-loss, network-reachable, b1-weakening or unresolved order items. Return
+APPROVE or REQUEST_CHANGES with numbered verified findings citing file:line.

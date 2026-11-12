@@ -1,0 +1,20 @@
+WORK ORDER 5A-DSE-A2-R4: harden the runtime egress guard (record 351)
+
+Owner: dataset-engineer. Territory datasets/** only. Python only; no sbt; NO NETWORK; no OpenAlex request; no b2
+issuance or execution; do not touch the b1 order, b1 manifest entry, record 206 or datasets/cache/openalex/**; do not
+edit tests/**; never read the human return file or the gold directory. No scratchpad or redirected output files.
+Base: record 346 hashes (all 49 datasets/tests files in 346-evidence-datasets-tests-sha256.txt).
+
+Fix record 351 findings 1-5 in the guard and its tests: (1) the policy (LOOPBACK, CHECKS, judging functions) captured at
+install time so no later assignment, patch or clear changes it, `installed()` verifies the captured policy, a static rule
+keeping other modules to read-only guard access, and `take_refusals`/`expect_refusal` usable only so that an unexpected
+refusal still fails; (2) Python children: no user site (`-s` or `PYTHONNOUSERSITE=1`), and refuse child environments
+whose PYTHON* variables differ from the parent's beyond the guard's PYTHONPATH; (3) executables resolved exactly as
+the OS will (relative executables refused or resolved against `cwd`; posix_spawnp with the caller's PATH); (4) git pinned
+to `-C <repo root> show <rev>:<path>` with no GIT_* environment variables, openssl pinned to the TLS test's argv shape
+with no OPENSSL_CONF/-engine (if git is needed only by tests/datasets, say so); (5) approve the full (executable, argv,
+env) triple and clear stale approvals. Each fix gets a test that the corresponding record 351 input is refused (use only
+safe off-literal destinations such as 127.0.0.2, and test-written harmless scripts that write a marker file instead of
+reaching any network). Update the residual statement to exactly what remains. Classify anything else; return behavioral
+choices. GATE: full datasets suite, guard, TLS, cli/offline counts; tests/datasets read-only run. Report per
+docs/agents.md with every changed file's sha256 and b1 cache hashes before and after.

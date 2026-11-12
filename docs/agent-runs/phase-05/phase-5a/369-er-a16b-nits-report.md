@@ -1,0 +1,11 @@
+# Record 369: entity-resolution-engineer 5A-ER-P2-A16b — two wording NITs (record 366 findings 4 and 6)
+
+Stored by the orchestrator. Order `368`. Edit tool only (3 edits); read-only commands; no sbt, scratchpad or redirection; no gold, packet, label or return file (owner). Process note (owner-disclosed): a read-only `find modules -name DecisionRunCompletion.scala` timed out and was moved to the background (task bbtx0ylw5); output unused; the orchestrator stopped it with TaskStop and observed no remaining process.
+
+**Orchestrator verification (observed):** policy `c5e6cae1…404e` (snapshot) → **`7c7b8abdfecef00c14e4a2a39c68ab5f73d61778854344042a9ef862ff17eef6`**, 952 lines (unchanged); "DRAFT. Not effective." once; ordered "exactly [...]" sequence identical to A16; diff `369-researcher-resolution-a16b.diff` (3 hunks). Snapshot `scratchpad/orch-a15c/policy.a16b.md`. The orchestrator forwarded the new hash to hadoop's running order 367 for the RR re-pin.
+
+**Changes (owner):** (1) §2.2 CFG item (6) :175 — "a scalar is 1 level, an empty array or object is 1 level, and a non-empty array or object is one level more than its deepest element, as the codec counts (`DecisionRunCompletion.scala:415-431`)" (checked: `deeperThan` pushes the root at depth 1 and children at depth+1). (2) §7.6 :527 — the "never reaches the encoder's refusal of a `runDir`" statement now begins "On a POSIX default file system, where every absolute path starts with `/` (… "Supported input" (a), §2.1)" and adds that the premise is not part of B-2: elsewhere a B-2-accepted slot runDir can break the pin and the refusal is the operational stop of "An emitted record that cannot be encoded" (X-15/X-10 precedence), reported by J11 as FAILED COMPLETION_ENCODE_REFUSED, publishing nothing and staging no completion. (3) §12 A16 entry :750 adds RC-176 and RC-177 (no new version entry). No rule outcome, listing, DRAFT state or ACC change.
+
+**Assumptions:** COMPLETION_ENCODE_REFUSED is hadoop's reason code (JOBS.md :1676, :1791); RC numbering continues from RC-175; the "elsewhere" outcome keeps the precedence at :514. **Risks:** hash changed again (re-pins to c5e6cae1 are stale); nothing in the policy enforces a POSIX default file system (premise stated, not enforced).
+
+NEXT (orchestrator): code-reviewer re-review of the A16 + A16b delta with hadoop's order-367 revision.

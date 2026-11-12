@@ -1,0 +1,352 @@
+diff --git a/modules/hadoop/JOBS.md b/modules/hadoop/JOBS.md
+index 4bb1da2..2747242 100644
+--- a/modules/hadoop/JOBS.md
++++ b/modules/hadoop/JOBS.md
+@@ -1,6 +1,6 @@
+ # ScholarChain Hadoop jobs (Phase 4B2, local mode)
+ 
+-This file describes what exists in `modules/hadoop` today: J01 `DblpExtractJob`, J07 `PublicationTeamJob` and J08 `CoauthorPairExpansionJob`, the driver `DblpPipeline`, the publication gate and the local harness. Local mode only (`mapreduce.framework.name=local`). Nothing here has run on EMR. The sections below add J02 (Phase 4C, 4G), J03 and J04 (Phase 4D, 4H), J05 and J06 (Phase 4E) and J09 `GraphCandidateExportJob` (Phase 4J), each with its own driver, completion and gate.
++This file describes what exists in `modules/hadoop` today: J01 `DblpExtractJob`, J07 `PublicationTeamJob` and J08 `CoauthorPairExpansionJob`, the driver `DblpPipeline`, the publication gate and the local harness. Local mode only (`mapreduce.framework.name=local`). Nothing here has run on EMR. The sections below add J02 (Phase 4C, 4G), J03 and J04 (Phase 4D, 4H), J05 and J06 (Phase 4E) and J09 `GraphCandidateExportJob` (Phase 4J), each with its own driver, completion and gate. The last section fixes the contracts of J10 `MatchDecisionJob` and J11 `ResearcherResolutionJob` (Phase 5A, obligation 4), which are not implemented yet.
+ 
+ All bounds below are unevaluated values for bounded local testing. G1 (raw DBLP shapes) and G2 (ORCID) stay open. The real sample is a re-serialized subset, so it is not evidence of raw DBLP shapes, and synthetic inputs are never evidence of any upstream shape.
+ 
+@@ -1607,3 +1607,339 @@ Work order 4C-HE-1, under the human order `docs/agent-runs/phase-04/phase-4-clos
+ - **No shared mutable state (addendum, regression finding of test-engineer's `NoSharedMutableStateAdversarialSpec`, work order 4C-TE-1).** Eight `Array` fields held as `val`s in global objects, which compile to `static final` arrays that every task of the local JVM shares, are now immutable `scala.collection.immutable.ArraySeq.ofByte` and `ArraySeq.ofInt` values with unboxed `apply`: `EntityRewriter` `CommentOpen`, `CommentClose`, `CdataOpen`, `CdataClose`, `PiOpen`, `PiClose` (`EntityTable.scala`), and `FramingScanner` `CdataWord`, `DoctypeWord`. They were read-only before; the bytes and the behaviour are unchanged. The spec reports 0 hadoop production findings.
+ 
+ **Carried, not attempted here:** RR-4E-1, H-C (1) to (7), and the stack-trace retention for the breach spec. **New carried item:** widening the candidate run's OpenAlex pin past `openalex-slice-v1` needs an entity-resolution-engineer review first.
++
++## J10 MatchDecisionJob and J11 ResearcherResolutionJob: decision and resolution runs (Phase 5A, obligation 4; contracts only)
++
++Work order 5A-HE-I1 (`docs/agent-runs/phase-05/phase-5a/280-hadoop-ob4-h1-jobs-contracts-order.txt`) under human order `phase-5a/276` §1. Specification: `modules/entity-resolution/policy/researcher-resolution-v1.md` (RR below), SHA-256 `aaf3c621a68e7154af72764f4642442cf18c192b6d7442344f6278c6c8e5265e`, **DRAFT, not effective**, approved by the human as the implementation specification. Consult checks of this owner: records `phase-5a/237`, `255` and `264`. This section fixes what RR leaves to `hadoop-engineer`: the J10 and J11 run protocols, the `jobs` member of both completions, J10's outcome contract and outcome rule, the members and states of `resolution-run-outcome-v1`, every operational stop and its token, the reader byte bounds, the in-run check, the F-17 test-only acceptance and the bounded subprocess tests. **Nothing in this section is implemented:** no J10 or J11 job, driver, gate, runner, accepted set or spec exists, and nothing here has run. Every bound is an unevaluated design value for bounded local testing.
++
++**No identity from job logic.** J10 writes only the decision records that an accepted scoring label's `modules/core` function returns. J11 writes only what the `modules/core` resolution, clustering and recomputation functions compute under `researcher-resolution-v1`, and only when RR's SHA-256 is accepted. This module fixes protocol, layout, bounds, gates and counters, and no scoring, clustering, resolution, refusal-rule or invariant semantics (`docs/agents.md`). Codecs and pure functions are `domain-engineer`'s, in shared `modules/core` source for `core` (Scala 3) and `core212` (Scala 2.12); semantics are `entity-resolution-engineer`'s.
++
++**While RR is DRAFT, the real-run path refuses.** ACC is empty, so X-9 holds in every binding state. Every real resolution run is REFUSED with `X-9` in its listing before its run directory exists, and every reader refuses a completion whose `policySha256` is not accepted (`POLICY_NOT_ACCEPTED`). J10 cannot be built before a scoring label is accepted (RR §9.1). Its accepted scoring set is empty, so it refuses every run.
++
++### Names
++
++| Item | J10, the decision run | J11, the resolution run |
++|---|---|---|
++| Driver; local runner (Test classpath) | `DecisionPipeline`; `LocalDecisionRunner` | `ResolutionPipeline`; `LocalResolutionRunner` |
++| Job name and producer token | `MatchDecisionJob` | `ResearcherResolutionJob`. The internal jobs do not each name themselves: every emitted record and the completion carry `producer` `ResearcherResolutionJob` (RR §7.6; record 237 H-1) |
++| Completion (commit point) | `decision-run-completion.json`, `decision-run-completion-v1`, core codec | `resolution-run-completion.json`, `resolution-run-completion-v1` (RRC), core codec |
++| Staged; withdrawn | `_decision-run-completion.json.tmp`; `_decision-run-completion.json.revoked` | `_resolution-run-completion.json.tmp`; `_resolution-run-completion.json.revoked` |
++| Outcome | `run-outcome.json`, `decision-run-outcome-v1`, Hadoop-local | `run-outcome.json`, `resolution-run-outcome-v1`, core codec and core outcome rule |
++| Manifest (read by no rule of RR) | `run-manifest.json`, `decision-run-manifest-v1`, Hadoop-local | `run-manifest.json`, `resolution-run-manifest-v1`, Hadoop-local |
++| Reader | `DecisionRunGate.openDecisionRun` (java.nio, RR §2.1), used by J11 only; J10's own in-run check `DecisionRunGate.openDecisionRunInRun` | `ResolutionGate.openResolution`; in-run check `ResolutionGate.openResolutionInRun` |
++| `PublicationGate.open` | Refuses `MatchDecisionJob` as `DECISION_GATE_REQUIRED` | Refuses every J11 job name as `RESOLUTION_GATE_REQUIRED` |
++| Planned source files | `DecisionPipeline.scala`, `DecisionRunGate.scala` | `ResolutionPipeline.scala`, `ResolutionPublication.scala`, `ResolutionAcceptance.scala` |
++
++### The `jobs` member of both completions (record 255 (5); RR §2.1, §7.6, A.3, A.9)
++
++Dc `jobs` and RRC `jobs` have one shape, checked by the `modules/core` codecs. It is the shape `run-completion-v1` and `candidate-run-completion-v1` already use, made strict:
++
++- A JSON array with at least one element, in run order. The encoder keeps list order. The decoder neither sorts it nor requires a sort.
++- Each element is an object with exactly `job` and `completionSha256`.
++- `job` is a JSON string of 1 to 128 characters. The first is an ASCII upper-case letter, and every other is an ASCII letter or digit. So it is a `Text.isToken` value and one safe path segment. No two elements have one `job`.
++- `completionSha256` is in the hash form of RR §2.1: `sha256:` and 64 lowercase hex characters, as a JSON string. It is the SHA-256 of that job's `job-completion.json` bytes (`job-completion-v1`, "Completion schemas" above).
++- No length bound applies other than the reader's byte bound.
++
++The codecs check only this shape. The exact list is protocol, checked by the in-run checks and `openResolution`, and never by a rule of RR (RR §2.2, "Closed"):
++
++- **J10:** exactly one element, `MatchDecisionJob`.
++- **J11:** exactly `ResolutionPipeline.JobNames`, in run order, whose last element is `ResearcherResolutionJob`. Until the order that implements J11's computation adds earlier internal jobs, `JobNames` is `[ResearcherResolutionJob]`. Adding internal jobs changes this section and the gate constant, and no `modules/core` contract.
++
++Why this shape: a generic list keeps the core codecs free of any job list; run order is the chain order the gates check; a completion that binds no job is never valid, so an empty list is refused by the codec, not left to the gate as in `run-completion-v1`.
++
++### J10 MatchDecisionJob, the decision run (contract only)
++
++J10 carries the producer duties of RR §9.1 item 4.
++
++| Item | Contract |
++|---|---|
++| Buildable when | A human order accepts a scoring label, a work order citing that acceptance adds the label's SHA-256 to J10's accepted scoring set (`modules/hadoop` main source, empty today), and `domain-engineer` has supplied the `match-decision-v2` codec and that label's scoring function. Until then no J10 code is written, and any J10 run is REFUSED `SCORING_POLICY_NOT_ACCEPTED` before any write |
++| Input | Exactly one committed candidate run, opened only through `CandidateGate.openCandidate`: at U1 before the run directory exists, at U2 after the job and at U3 before staging. A refusal, or a differing hash, at U2 or U3 is FAILED `UPSTREAM_CHANGED`. Read: the published `candidates`, Cc, and the `evidenceClass` of the accepted CO. Nothing else of the candidate run is read, and no staged or withheld row |
++| Parameters | `DecisionRunParams(candidate, snapshot, runId, runRoot, scoringPolicyFile, baseCommit, treeStatement, splitBytes, reducers, bounds)`. `candidate` is (run directory, RunId, snapshot). `snapshot` is the decision run's own label under the driver's safe-label rule. It becomes Dc `snapshot`, and so the snapshot of every resolution run that binds the decision run |
++| Mapper | `DecisionCandidateMapper`: `(candidateId, candidate line)`. The line must decode as `match-candidate-v1` and carry the candidate run's labels, or the task fails INTEGRITY `UPSTREAM_DECODE_FAILED` or `UNSUPPORTED_UPSTREAM_POLICY` |
++| Reducer | `DecisionReducer`: exactly one candidate per key; a second value is INTEGRITY `DUPLICATE_UPSTREAM_RECORD`. It calls the scoring function of `modules/core` once and writes exactly the one `match-decision-v2` record it returns, through the core encoder: `candidateId` copied, endpoints in `PairOrder` order, never a self-pair, `dblpSnapshot` and `openalexSnapshot` from Dc's `DBLP_EXTRACT` and `SOURCE_NORMALIZE` entries, `provenance.producer` `MatchDecisionJob`, `provenance.runId` the decision run's RunId, `decisionPolicyVersion` the scoring label. A Left from the function or the encoder is INTEGRITY `DECISION_NOT_PRODUCED`. No candidate is dropped, and job logic never invents, alters or chooses a decision |
++| Output | `MatchDecisionJob/output/decisions/part-r-NNNNN`, one `match-decision-v2` line per published candidate |
++| Rejects | None. A malformed candidate line is an INTEGRITY failure, never a dropped line. The reject total is 0 by construction |
++| Counters | The nine `ScholarChainIngest` README counters, plus `ScholarChainDecision`: `INPUT_CANDIDATES`, `DECISIONS_MENTION_MENTION`, `DECISIONS_WORK_WORK`, `OUTCOME_ACCEPTED`, `OUTCOME_REJECTED`, `OUTCOME_UNRESOLVED`, `OUTCOME_CONFLICT`, `MATCH_PATH_EXACT_ID`, `MATCH_PATH_DETERMINISTIC_BIBLIOGRAPHIC`, `MATCH_PATH_PROBABILISTIC`, `MATCH_PATH_LLM_ADJUDICATED` (11, closed). `INPUT` = `ACCEPTED` = candidate lines; `EMITTED_PAIR` = decision lines. `REJECTED`, `DUPLICATE`, `CONFLICT`, `OVERSIZE_BLOCK`, `MISSING_KEY` and `SCHEMA_FAILURE` are touched with 0 |
++| Driver invariants | `INPUT_CANDIDATES` = Cc `candidates` = decision lines = Σ `DECISIONS_*` = Σ `OUTCOME_*` = Σ `MATCH_PATH_*`; `SCHEMA_FAILURE` = 0. A failure is FAILED `INVARIANT_MISMATCH` |
++
++**Dc as J10 writes it** (members exactly RR §2.1 and Appendix A.3):
++
++- `schemaVersion` `decision-run-completion-v1`; `runId` and `snapshot`, the run's own; `decisionPolicyVersion`, the scoring label; `producer` `MatchDecisionJob`.
++- `evidenceClass`, derived and never given: `SYNTHETIC` when the candidate run's accepted class is `SYNTHETIC`, otherwise `REAL_SAMPLE_DERIVED`.
++- `files`: one entry per decision part file, with `path` relative to the decision run directory (`MatchDecisionJob/output/decisions/part-r-NNNNN`), `sha256` and `bytes`, sorted by `path` under `UnsignedUtf8`; `[]` when there is no line. These paths are relative to the run directory, as RR requires, unlike `job-completion-v1` paths, which are relative to the output directory.
++- `records`: the decision lines of all listed files, as LF counts.
++- `candidate`: Cc's `runId`, `snapshot`, `blockingPolicyVersion` and `featureSetVersion`; CO's `evidenceClass`; `completionSha256`, the SHA-256 of the Cc bytes that `openCandidate` accepted; `runDir`, the candidate run directory as presented, absolute and lexically normalized.
++- `upstreams`: Cc's three `upstreams` entries, sorted by role, each with `role`, `runId`, `snapshot`, `evidenceClass`, `completionSha256` (Cc's `runCompletionSha256`), `runDir` (Cc's `runDir`), and `policyVersion` for `DBLP_EXTRACT` and `SOURCE_NORMALIZE` only. Cc's `IDENTIFIER` `policyVersion` is not copied.
++- `jobs`: `[{"job":"MatchDecisionJob","completionSha256":…}]`.
++
++The core encoder writes Dc. An encoder refusal is FAILED `COMPLETION_ENCODE_REFUSED`, with nothing staged.
++
++**Layout.** `<runRoot>/snapshot=<snapshot>/run=<runId>/` holds `run-manifest.json`, `run-outcome.json`, `decision-run-completion.json` once committed, `hadoop-tmp/`, `MatchDecisionJob/signals/` and `MatchDecisionJob/output/` (`decisions/part-r-NNNNN`, `job-completion.json`, `_SUCCESS` and `.crc` sidecars). Determinism classes C1 to C4 are those of the candidate run. No rule of RR reads a file the Dc does not list (RR §2.2).
++
++**Refusals before the run directory exists** (REFUSED, exit 2, nothing written): `INVALID_PARAMETER`, `UNSAFE_RUN_PATH`, `UNSUPPORTED_JVM`, `SCORING_POLICY_NOT_ACCEPTED`, `RUN_DIRECTORY_OCCUPIED`, `UPSTREAM_REFUSED` (with `openCandidate`'s reason as `innerReason`), `INPUT_LIMIT_EXCEEDED`, `RECORD_LIMIT_EXCEEDED`, `UPSTREAM_LINE_TOO_LARGE` and `PRECONDITION_FAILED`. The leaf is created fail-if-exists, as in J09.
++
++**After the run directory exists.** Order: manifest; job; counter invariants; U2; job completion; U3; stage Dc; final watchdog sample; render the success outcome to a stable length and check `maxWorkDirBytes`; **commit**, the atomic rename to `decision-run-completion.json`; `openDecisionRunInRun`; the counted outcome text. Failures: FAILED with an INTEGRITY reason (`UPSTREAM_DECODE_FAILED`, `UNSUPPORTED_UPSTREAM_POLICY`, `DUPLICATE_UPSTREAM_RECORD`, `DECISION_NOT_PRODUCED`), `JOB_FAILED` (no typed signal), `INVARIANT_MISMATCH`, `UPSTREAM_CHANGED`, `COMPLETION_ENCODE_REFUSED`, or `DECISION_CHECK_REFUSED` (the in-run check refused after the commit, which is withdrawn); BOUND_EXCEEDED `MAX_WORK_DIR_BYTES` or `MAX_DECISION_LINE_BYTES`; TIMED_OUT and TIMED_OUT_KILL_UNCONFIRMED. Every unsuccessful path after the run directory exists ends in `settle`, as in the candidate run.
++
++**J10's in-run check `openDecisionRunInRun`** (private, driver only, after the commit and before the outcome exists) applies the RR §2.1 mechanism to the run's own directory and requires: Dc reads strictly, and its bytes have the staged bytes' SHA-256; every listed file is present with its listed SHA-256 and `bytes`; `records` equals the summed LF counts, with no bytes after a last LF; every line is the canonical encoding of a `match-decision-v2` record; the line count equals Cc `candidates`; and `jobs` is `[MatchDecisionJob]`, whose job completion passes `openJob` and lists exactly the Dc files. It does not apply the outcome rule. These are J10's own writer checks, which RR record 240 (ad′) leaves to this owner: no rule of RR reads `bytes`, `records`, `producer` or `jobs`, and `openDecisionRun` never makes a Dc not strict on their values beyond the codec's checks.
++
++**J10 bounds (unevaluated):** `maxInputBytes` 64 MiB, `maxInputRecords` 2,000,000 and `maxRecordBytes` 8 MiB, from the pre-scan of `candidates` (REFUSED); `maxDecisionLineBytes` 64 KiB (BOUND_EXCEEDED, never a shortened line); `maxWorkDirBytes` 256 MiB; `deadline` 180 s, `killGrace` 10 s, watchdog 250 ms; harness process limit 600 s.
++
++**`decision-run-outcome-v1`** (Hadoop-local, written after `settle` or as the counted success text, never for a REFUSED run). Exactly these members: `schemaVersion`, `runId`, `snapshot`, `evidenceClass`, `outcome`, `exitCode`, `detail`, `failureReason`, `innerReason`, `boundKind`, `killStates`, `peakWorkDirBytes`, `maxWorkDirBytes`, `overshootBytes`, `decisionPolicyVersion`, `decisionPublished`, `decisionRunCompletion`, `decisionRunCompletionSha256`, `manifestWritten`, `upstream` (exactly `runId` and `snapshot` of the candidate run), `jobs` (the J01-style job reports), `startedAt` and `endedAt`. `outcome`, `exitCode` and the kill states are those of "Outcomes and kill states" above, without `REFUSED`. `decisionRunCompletion` is one of `NOT_STAGED`, `STAGED_NOT_COMMITTED`, `COMMITTED`, `REVOKED` and `REVOCATION_FAILED`.
++
++**J10's outcome rule.** It is applied by the outcome read (o) of `openDecisionRun` and by nothing else, to the bytes of the (o) channel. The bytes must be strict UTF-8 (malformed input refused, never replaced) and strict JSON, with exactly the member set above, and: `schemaVersion` `decision-run-outcome-v1`; `runId` and `snapshot` equal to Dc's; `outcome` `SUCCEEDED`; `exitCode` the JSON number token `0`; `decisionRunCompletion` `COMMITTED`; `decisionPublished` `true`; `evidenceClass` `SYNTHETIC` or `REAL_SAMPLE_DERIVED`. Any other value fails the rule, so the row (o) "the bytes fail the outcome rule" applies and the Dc is not strict. No other member is read, as in `CandidateGate.readOutcome`. The outcome is not bound to Dc by a hash (RR §2.1 residual (4); BD-2 under "Residuals and open items").
++
++### J11 ResearcherResolutionJob, the resolution run
++
++#### Parameters, the configuration and the policy file
++
++`ResolutionRunParams(config, policyFile, runId, runRoot, baseCommit, treeStatement, splitBytes, reducers, bounds)`. Runner flags: `--config`, `--policy-file`, `--run-id`, `--run-root`, `--base-commit`, `--tree-statement`, `--log-dir`, `--reducers`, `--split-bytes`, `--process-limit-seconds` and `--kill-grace-seconds`. Any other flag is `INVALID_PARAMETER`. No flag, environment variable, system property or configuration member selects an accepted set (F-17 below).
++
++- **RID** is `runId`.
++- **CFG** is read from `config` with java.nio as bytes, hashed before and after the read, and decoded by the `researcher-resolution-run-config-v1` codec's strict-UTF-8 byte entry point, never by the HOCON `ConfigLoader`.
++- **P** is the bytes of `policyFile`, read once. By default `policyFile` is `modules/entity-resolution/policy/researcher-resolution-v1.md` below the repository root. Its SHA-256, in the hash form, is the value X-9 checks and the value of the header and of RRC `policySha256`. The Status row is never read.
++- **Slot entries.** Each `runDir` is used as presented, lexically normalized (`Path.normalize`), and never resolved against a working directory. A decision-slot entry whose `runDir` is not absolute is sorted by row (i) as "does not open" (not strict). A non-absolute entry of another slot is treated as refused by its gate, so that run is unbound. Binding therefore never depends on the process's working directory (W-3 under "Residuals and open items").
++
++#### Before the run directory exists
++
++Each step runs only if the earlier ones passed. Nothing is written for any of them, the typed result carries the code, and the runner prints it. *Operational* marks an RR §11 operational stop: it lists no X-ID, whether or not a rule's condition would hold on its input, and publishes nothing.
++
++| Step | Check | Result |
++|---|---|---|
++| 1 | Parameters: RunId, run root, a 40-hex `baseCommit`, a tree statement, positive split size, reducers and bounds | REFUSED `INVALID_PARAMETER`, operational |
++| 2 | Run root, log directory, `config` and `policyFile`: absolute, ASCII letters, digits and `/ . _ - =` only | REFUSED `UNSAFE_RUN_PATH`, operational |
++| 3 | JVM guard: `java.specification.version` is 17 | REFUSED `UNSUPPORTED_JVM`, operational |
++| 4 | File-name encoding guard: `sun.jnu.encoding` is `UTF-8` (RR §2.1, "File-name encoding"). The local runner starts its child with `LC_ALL=C.UTF-8` | REFUSED `FILE_NAME_ENCODING_UNSUPPORTED`, operational. The gate reads nothing |
++| 5 | P read | REFUSED `POLICY_FILE_UNREADABLE`, operational |
++| 6 | CFG read strictly; its SHA-256 unchanged across the read | REFUSED `CONFIG_UNREADABLE` or `CONFIG_CHANGED`, operational |
++| 7 | The gate pass and binding (RR B-2, §2.1): `DecisionRunGate.openDecisionRun` on every decision-slot entry; when the decision run is bound, `openCandidate`; when that is bound, `openIdentifier`, `openDblpExtract` and `openSource` with the outcome rule; then the pre-scan of the lines the rules read | The binding state S1 to S4. A passed pre-scan bound is REFUSED `PRESCAN_LIMIT_EXCEEDED`, operational |
++| 8 | Rule evaluation and the refusal listing of RR §11 (X-1 to X-9 and X-11 to X-14, by binding state), computed by `modules/core` functions on the gate pass's inputs | REFUSED `POLICY_REFUSED`, with `policyRefusals` the listing |
++| 9 | The run directory's label, the decision entry's snapshot, passes the driver's safe-label rule | REFUSED `UNSAFE_RUN_PATH`, operational |
++| 10 | Occupancy: `Files.exists(runDir, NOFOLLOW_LINKS)` | REFUSED `RUN_DIRECTORY_OCCUPIED`, operational |
++| 11 | `Files.createDirectories(parent)`, then the leaf with `Files.createDirectory` | `FileAlreadyExistsException`: REFUSED `RUN_DIRECTORY_OCCUPIED`, operational. Any other failure: FAILED `RUN_DIRECTORY_CREATE_FAILED`, with no outcome, because no run directory exists |
++| any | An unexpected non-fatal exception before step 11 | REFUSED `PRECONDITION_FAILED`, operational. The detail names the exception class |
++
++While RR is DRAFT, X-9 holds, so step 8 refuses every real run, and steps 9 to 11 are reached only under acceptance, or under the F-17 test acceptance. Steps 9 and 10 follow the rules so that an operational stop pre-empts the listing of as few inputs as possible.
++
++**The typed result** (`ResolutionRunResult`) holds `outcome`, `exitCode`, `refusalCode`, `bindingState` (`S1` to `S4`, or null when step 7 was not completed), `policyRefusals` (ascending, as RR §11 lists them), `refusalCounts` (for each listed rule, the number of entries, lines or records that meet its condition), `detail` and the pre-run counts below. The runner prints one line, `RESULT outcome=<o> code=<c> state=<s> policyRefusals=<X-…,…>`, then the counts. A malformed input line is never dropped: it raises X-7 and is counted.
++
++**Pre-run counts** (in the typed result, and in the manifest of a run that creates its directory): decision-slot entries; per entry, the completion's classification and the outcome's; listed files present, absent and not strict; decision lines, decision records and lines that are not records; J01 and J02 `mentions` and `works` lines; J03 `observations` lines; J04 `groups` lines; published `candidates` lines.
++
++**Pre-scan bound.** `maxPrescanBytes` (268,435,456) bounds the bytes the gate pass and the pre-scan hold: each present listed decision file's channel bytes, each at most GB, and the upstream lines the rules read (J01 and J02 `mentions` and `works`, J03 `observations`, J04 `groups` and the published `candidates`). `maxPrescanRecords` (4,000,000) bounds their lines. Passing either stops the pre-scan at once. This is not the per-channel bound GB: a channel above GB is sorted *not strict* by the classification table and decides binding (RR §2.1, "Byte bound"); it is never an operational stop.
++
++#### The decision-run gate `DecisionRunGate.openDecisionRun` (RR §2.1)
++
++- **Mechanism.** java.nio only, on a local file system, by exactly RR §2.1 step (i), the completion read (c), the outcome read (o), steps (ii) to (v) and the classification table. It never reads through Hadoop `FileSystem`, never looks a file up by path from the run root, and never calls `Files.isRegularFile`, `Files.readAttributes` or `Files.isSameFile` on a path.
++- **Byte bound.** GB = 67,108,864 bytes per channel read (`DecisionRunGate.ByteBound`), recorded as RRC `decisionGateByteBound`. Reads are in 64 KiB chunks; a channel of exactly GB is accepted; a read that passes GB stops at once, so at most GB + 65,536 bytes are held, and the result is *not strict*. A `private[hadoop]` override of the bound exists for unit tests only, and the runner cannot reach it.
++- **Encoding guard.** Checked before any read. A JVM whose `sun.jnu.encoding` is not `UTF-8` is the operational stop `FILE_NAME_ENCODING_UNSUPPORTED`, never a classification.
++- **Dc.** The completion's channel bytes go to the `decision-run-completion-v1` codec's strict-UTF-8 byte entry point, which makes every lexical check. The gate never re-implements one.
++- **Outcome.** The (o) channel bytes go to J10's outcome rule above.
++- **Listed files.** Steps (ii) to (v) per listed file. No two present files may share a `fileKey`, or the Dc is not strict. Each file's SHA-256 and lines come from its one channel read. The lines are returned whether or not the bytes have the listed SHA-256, because X-1 reads them. No "no unlisted file" rule applies.
++- **Result.** One of: *not strict*, with the step and row; *absent* (the completion's first read finds no file of that name); or *present*, with the Dc bytes, their SHA-256, the decoded Dc, the accepted outcome, and for each listed path either *absent* or *present* with its `fileKey`, SHA-256 and lines (split as RR §3 "Decision lines" states). The decision run is bound (RR B-2 item 1) exactly when the result is present, every listed file is present with its listed SHA-256, and Dc `runId` and `snapshot` equal the entry's.
++- **Platform.** Observed only on OpenJDK 17.0.20.1 on Linux under WSL2 (RR PE-1 to PE-17). Elsewhere it is an ASSUMPTION; where no `SecureDirectoryStream` or no non-null `fileKey` is given, the table sorts the read as *not strict*.
++
++#### The copy pass and the staged copy (RR §2.1, "Staged copy"; RC-133)
++
++After step 11 and the manifest, and before any job runs, the driver applies `openDecisionRun` again to the one decision entry, with the same mechanism and GB. It takes the file list and the SHA-256 values only from the gate pass's Dc, never from its own read. It streams each listed file's channel bytes to `decision-input/part-NNNNN`, numbered from `00000` in the `UnsignedUtf8` order of the listed paths, so the numbering does not depend on Dc's member order. Each copy is written with java.nio (`CREATE_NEW`, no `.crc`), then read back from disk and hashed before any job reads it. The checks run in the order below. The first that applies stops the run: FAILED, exit 3, operational, no X-ID, `resolutionRunCompletion` `NOT_STAGED`, nothing published, with this `failureReason` and the classification row in `detail`:
++
++| `failureReason` | When |
++|---|---|
++| `COPY_PASS_RUN_DIRECTORY` | Step (i) does not open, or gives no `SecureDirectoryStream` |
++| `COPY_PASS_COMPLETION_NOT_PRESENT` | A row (c) sorts the completion absent or not strict |
++| `COPY_PASS_COMPLETION_CHANGED` | The completion is present by (c), and its bytes differ from the gate pass's. Equal bytes read strictly, because the gate pass read them strictly |
++| `COPY_PASS_OUTCOME_NOT_ACCEPTED` | Any row (o) other than *accepted* |
++| `COPY_PASS_FILE_NOT_PRESENT` | A file the gate pass's Dc lists is absent, or not strict by a row (ii) to (v), a passed GB included; or two present files share one `fileKey` |
++| `COPY_NOT_WRITTEN` | A copy cannot be created or written |
++| `COPY_SHA_MISMATCH` | A copy's bytes, read back from disk, do not have the SHA-256 that the gate pass's Dc lists for its file |
++
++The encoding guard is not checked again, because `sun.jnu.encoding` is fixed when the JVM starts. The copy is no artifact of RR §7.6. It is listed in no completion, read by no reader, lies outside every artifact directory, and counts toward `maxWorkDirBytes`.
++
++#### Run layout
++
++```text
++<runRoot>/snapshot=<the decision entry's snapshot>/run=<RID>/
++  run-manifest.json, run-outcome.json, hadoop-tmp/ (scratch)
++  resolution-run-completion.json        (the commit; staged _….tmp; withdrawn _….revoked)
++  decision-input/part-NNNNN             (the staged copy; unpublished)
++  ResearcherResolutionJob/signals/
++  ResearcherResolutionJob/output/
++    authorships|counts|derived-decisions|membership|researchers|review-items/part-r-NNNNN
++    job-completion.json, _SUCCESS, .<name>.crc sidecars
++  <an earlier internal job>/...         (none until the computation order)
++```
++
++- The driver writes `counts/part-r-00000` into the job's output directory after the job ends and before the job's `job-completion.json` is written, so the job completion lists it.
++- On success, `ResearcherResolutionJob/output/` holds the six artifact directories, `job-completion.json`, `_SUCCESS` and `.crc` sidecars, and nothing else: no `stats`, no `rejects`. An internal output exists only in a failed run (below).
++- RRC `artifacts[].files[].path` is relative to the run directory (`ResearcherResolutionJob/output/<directory>/part-r-NNNNN`) and sorted under `UnsignedUtf8` within each artifact. An artifact with no record has no file and `files: []`, because `LazyOutputFormat` writes no empty part file.
++- The job completion of `ResearcherResolutionJob` lists exactly the files of the six artifacts (paths relative to its output directory), with the bytes and SHA-256 values RRC lists.
++- **Determinism**, as RR §7.6 requires: C1, byte-identical artifact files and completion for one set of bound runs, one RID, one reducer count and one split size; C2, any split size gives byte-identical artifact files; C3, reducer counts 1, 2 and 4 give the same multiset of lines in every artifact; C4, another RID gives equal output once RID is masked (the mask set is fixed with the computation order).
++- **Rejects.** None, and there is no reject output. Every malformed upstream or decision line raises X-7, a listed refusal with its count in `refusalCounts`. A line that the gate pass decoded and a job does not decode is an INTEGRITY failure. The reject total is 0 by construction.
++
++#### After the computation: X-15, X-10 and the completion encoder (RR §7.6; RC-132, RC-144; record 264 I-3)
++
++Jobs read the staged copy and the gated upstream files, which are hash-listed at U1 and re-verified at U2 and U3. The computation and its jobs belong to a later order. Fixed now:
++
++1. A computed record that its encoder refuses does not fail its task. It is written to the internal output `encode-refusals` (Hadoop-local `resolution-encode-refusal-v1`: artifact token, record key and codec reason), which is never published and, through `LazyOutputFormat`, exists only when such a refusal occurred.
++2. After the jobs, in this order, with exactly one result per input:
++   1. X-15, on the `researcher-v1` rows as T-14 recomputes them, by `modules/core` functions. If it holds: FAILED `POLICY_REFUSED`, `policyRefusals` `["X-15"]`.
++   2. Otherwise T-1 to T-14 on the computed outputs, with every encode refusal counted as a difference from the recomputation, and on the computed completion value. If one fails: FAILED `POLICY_REFUSED`, `policyRefusals` `["X-10"]`, with `failedInvariants`.
++   3. Otherwise the core encoder encodes the completion. If it refuses: FAILED `COMPLETION_ENCODE_REFUSED`, operational, no X-ID.
++   4. Otherwise the completion is staged.
++3. Every result of item 2 except staging leaves `resolutionRunCompletion` `NOT_STAGED` and publishes nothing. Unpublished intermediate files remain (RR §0, "Refuse").
++
++#### Publication, the commit, the in-run check and `settle`
++
++Order after the run directory exists: run manifest; copy pass; each job, followed by its counter invariants and the after-job sample; U2; X-15, X-10 and the completion encoding (above); job completions; U3; stage the completion; stop the watchdog and take the final sample; render the success outcome to a stable length and check `maxWorkDirBytes`; **the commit**, the single atomic rename `_resolution-run-completion.json.tmp` → `resolution-run-completion.json`; `openResolutionInRun`; the last sample; write the counted outcome text.
++
++- **U2 and U3** reopen the candidate, identifier, J01 and J02 runs through their gates, with their recorded directory, RunId and snapshot, and compare the completion SHA-256 and evidence class. U3 also re-reads the decision run's Dc and outcome by (i), (c) and (o): the Dc bytes must equal the gate pass's, and the outcome must be accepted. The listed decision files are not read again, because the jobs read only the verified copy. Any difference is FAILED `UPSTREAM_CHANGED`, with `innerReason` the gate's code or `DECISION_RUN_CHANGED`.
++- **`settle`.** Every unsuccessful path after the run directory exists ends in it. A commit of this run is withdrawn by renaming it to `_resolution-run-completion.json.revoked`. The run reports `REVOKED` only when the final name is gone and `openResolutionInRun` refuses; otherwise it reports `REVOCATION_FAILED`, with `resolutionPublished` true. With no commit of this run, a final completion that this run did not write is reported with the in-run check's answer (F7), as in the other runs.
++- **The outcome** is written once, through the core encoder: the counted success text, or after `settle`. If the encoder or the write fails, the result says that no outcome was written, and every reader then fails (g).
++
++#### `resolution-run-outcome-v1` (core codec in both variants; members and states fixed here; RR §7.6 (g), A.9)
++
++It is never written for a REFUSED run, which has no run directory. It is read strictly: exactly the member set below, every member present and a null one as JSON `null`, strict UTF-8, strict JSON, and every string well-formed UTF-16 after decoding. Reading is not byte-canonical: member order and insignificant whitespace are free. The encoder writes the members compactly in the order below, with no trailing LF. Counts use RR's count form: digits only, no sign, fraction, exponent or leading zero, within a signed 64-bit integer.
++
++| # | Member | Type | Null | Value |
++|---|---|---|---|---|
++| 1 | `schemaVersion` | string | never | `resolution-run-outcome-v1` |
++| 2 | `runId` | RunId | never | RID |
++| 3 | `snapshot` | token | never | The run directory's snapshot, the decision entry's |
++| 4 | `evidenceClass` | `SYNTHETIC` or `REAL_SAMPLE_DERIVED` | never | RR §7.1 |
++| 5 | `outcome` | `SUCCEEDED`, `FAILED`, `BOUND_EXCEEDED`, `TIMED_OUT` or `TIMED_OUT_KILL_UNCONFIRMED` | never | `REFUSED` is never written |
++| 6 | `exitCode` | count | never | 0, 3, 4, 5 or 6, the outcome's |
++| 7 | `detail` | string of 0 to 1,024 characters, each from U+0020 to U+007E | never | The driver replaces every other character with `?` and truncates, so that the encoder never refuses it (record 266, risk 2) |
++| 8 | `failureReason` | token | null exactly when `SUCCEEDED` | The catalog below |
++| 9 | `innerReason` | token | nullable | A gate's refusal code, or `DECISION_RUN_CHANGED`; null when `SUCCEEDED` |
++| 10 | `boundKind` | token | non-null exactly when `BOUND_EXCEEDED` | `MAX_WORK_DIR_BYTES`, `MAX_OUTPUT_LINE_BYTES`, or a computation bound |
++| 11 | `policyRefusals` | list of strings | never | `[]`, `["X-10"]` or `["X-15"]` |
++| 12 | `failedInvariants` | list of `T-1` to `T-14`, distinct, ascending by number | never | Non-empty exactly when `policyRefusals` is `["X-10"]` |
++| 13 | `unrepresentableResearchers` | count, at least 1 | non-null exactly when `policyRefusals` is `["X-15"]` | The minted researchers whose recomputed row cannot be built |
++| 14 | `killStates` | list of `KILL_REQUESTED`, `KILL_ACKNOWLEDGED`, `KILL_UNCONFIRMED`, distinct, in the order they occurred | never | |
++| 15 | `peakWorkDirBytes`, `maxWorkDirBytes`, `overshootBytes` | count | never | As in the other runs |
++| 16 | `decisionGateByteBound` | count | never | GB, 67,108,864 |
++| 17 | `policySha256` | hash | never | P's SHA-256 |
++| 18 | `resolutionRunCompletion` | `NOT_STAGED`, `STAGED_NOT_COMMITTED`, `COMMITTED`, `REVOKED` or `REVOCATION_FAILED` | never | `COMMITTED` exactly when `SUCCEEDED` |
++| 19 | `resolutionPublished` | boolean | never | True for `COMMITTED` and `REVOCATION_FAILED`, false for `REVOKED`; for `NOT_STAGED` and `STAGED_NOT_COMMITTED`, the in-run check's answer for a final completion this run did not write, otherwise false |
++| 20 | `resolutionRunCompletionSha256` | hash | null exactly when `NOT_STAGED` | The SHA-256 of the staged bytes. Recorded only; no rule or reader compares it (BD-1 under "Residuals and open items") |
++| 21 | `manifestWritten` | boolean | never | |
++| 22 | `jobs` | list, in run order, of objects with exactly `job` (the job-name form above), `jobId` (token), `finalState` (token) and `counters` (an object from a group name to an object from a counter name to a count, both names tokens, holding the ScholarChain groups only) | never | `[]` when no job was submitted |
++| 23 | `startedAt`, `endedAt` | string | never | The text of `java.time.Instant.toString`, which `Instant.parse` reads back to equal text |
++
++**In-record rules the codec checks**, on decode and on encode, as pure functions of the record:
++- R1. `exitCode` is the outcome's code.
++- R2. `SUCCEEDED` exactly when `failureReason` is null. A `SUCCEEDED` record also has `innerReason` and `boundKind` null, `policyRefusals` and `failedInvariants` `[]`, `unrepresentableResearchers` null, `resolutionRunCompletion` `COMMITTED` and `resolutionPublished` true.
++- R3. `COMMITTED` only with `SUCCEEDED`.
++- R4. `boundKind` is non-null exactly when the outcome is `BOUND_EXCEEDED`.
++- R5. `policyRefusals` is non-empty exactly when `failureReason` is `POLICY_REFUSED`, and then the outcome is `FAILED` and the state `NOT_STAGED`.
++- R6. The rules of members 12 and 13.
++- R7. `REVOKED` implies `resolutionPublished` false, and `REVOCATION_FAILED` implies true.
++- R8. `resolutionRunCompletionSha256` is null exactly when the state is `NOT_STAGED`.
++
++**`failureReason` catalog:** `POLICY_REFUSED`; the seven copy-pass tokens; `COMPLETION_ENCODE_REFUSED`; `UPSTREAM_CHANGED`; `RESOLUTION_CHECK_REFUSED`; `INVARIANT_MISMATCH` (a driver counter invariant); `JOB_FAILED` (no typed signal); `RUN_BOUND` (with `boundKind`); `DEADLINE` (both timed-out outcomes); `RUN_PROTOCOL_FAILED` (a non-fatal exception after the run directory exists that no other token names); `SYNTHETIC_ACCEPTANCE_REAL_INPUT` (the F-17 seam only); and the INTEGRITY catalog of J11's jobs, fixed with the computation order. The codec checks the token form only, so the catalog can grow without a core change. It checks the closed sets of `outcome`, `resolutionRunCompletion` and `killStates`.
++
++**The outcome rule** (one pure core function in both variants, `ResolutionOutcomeRule`, called by `ResolutionGate.openResolution` and by the Scala 2.12 reader, on the decoded outcome and the asked-for RunId and snapshot). The first failure is its result:
++
++| Order | Condition | Result |
++|---|---|---|
++| 1 | `runId` is not the asked-for RunId | `OUTCOME_WRONG_RUN` |
++| 2 | `snapshot` is not the asked-for snapshot | `OUTCOME_WRONG_SNAPSHOT` |
++| 3 | `outcome` is not `SUCCEEDED`, or `exitCode` is not 0 | `OUTCOME_NOT_SUCCEEDED` |
++| 4 | `resolutionRunCompletion` is not `COMMITTED` | `OUTCOME_NOT_COMMITTED` |
++| 5 | `resolutionPublished` is not true | `OUTCOME_NOT_PUBLISHED` |
++| — | Otherwise | Accepted |
++
++Steps 4 and 5 are implied by step 3 for a decoded record (R2) and are checked anyway, as `CandidateGate.readOutcome` does. A byte string that does not decode never reaches the rule: the reader refuses it first.
++
++#### Reader byte bounds (RC-145)
++
++| Reader and read | Bound | Over the bound |
++|---|---|---|
++| `openResolution` and `openResolutionInRun`, check (a): the completion, one read | 67,108,864 bytes. Exactly that length is accepted; 64 KiB chunks, so at most the bound + 65,536 bytes are held | (a) fails, `COMPLETION_TOO_LARGE` |
++| `openResolution`, check (g): the outcome, one read | 67,108,864 bytes, read as above | (g) fails, `OUTCOME_NOT_READABLE` |
++| Check (c): the listed files | Σ listed `bytes` at most 268,435,456, summed with `Math.addExact` before any file is opened. Each file is read once in 64 KiB chunks and the read stops after the chunk that passes its listed `bytes` | `RESOLUTION_LIMIT_EXCEEDED`; `WRONG_SIZE` |
++| Check (f): one line | 8,388,608 bytes, J11's own `maxOutputLineBytes`, so no output of a successful J11 run passes it | `RECORD_DECODE_FAILED` |
++| `openDecisionRun`: every channel | GB, 67,108,864 bytes | *Not strict*, which decides binding (RR §2.1) |
++
++The Scala 2.12 reader's bounds are `spark-engineer`'s. If it uses these values, the two readers accept the same J11 output.
++
++#### `ResolutionGate.openResolution(fs, runDir, runId, snapshot)` and `openResolutionInRun` (RR §7.6; RC-134, RC-135, RC-137)
++
++`openResolution` is the public gate of `ResolutionPublication.scala`, in Scala 3. It reads every file of the resolution run directory with java.nio by the RR §2.1 mechanism. `fs` is used only to reopen the Hadoop-gated upstreams. The encoding guard comes first (`FILE_NAME_ENCODING_UNSUPPORTED`). Each step runs only if the earlier ones passed, and the first failure is the only reason. An unmapped `IOException` is `READ_FAILED`. The order puts (g) before (b), so the (g) cases can be reached while ACC is empty (record 264 I-1):
++
++| Step | Check | Codes |
++|---|---|---|
++| (a) | Step (i) on `runDir`; a relative read of `resolution-run-completion.json`; an open only of a regular file with a non-null `fileKey`; a second read with the same `fileKey`; the channel read to its end within the bound; strict UTF-8, strict JSON and the core codec; `runId` and `snapshot` as asked | `NOT_PUBLISHED` (the first read finds no file of that name); `COMPLETION_NOT_REGULAR` (no `SecureDirectoryStream`; a link, FIFO, directory or other file; a null or changed `fileKey`; a failed open); `COMPLETION_TOO_LARGE`; `MALFORMED_RUN_COMPLETION`; `WRONG_RUN_ID`; `WRONG_SNAPSHOT` |
++| (g) | `run-outcome.json` by the same mechanism and bound; the core codec; the core outcome rule | `OUTCOME_NOT_READABLE` (absent, not a regular file, over the bound, not strict, or refused by the codec); `OUTCOME_NOT_SUCCEEDED`, with the rule's token in the detail |
++| (b) | `policySha256` is in ACC (`ResolutionAcceptance.Production`, empty while RR is DRAFT) | `POLICY_NOT_ACCEPTED` |
++| Upstreams | Each RRC `upstreams` entry is reopened with its recorded `runDir`, RunId and snapshot. `DECISION`: `openDecisionRun`, which must be present and strict, with an accepted outcome, every listed file present with its listed SHA-256, and the Dc SHA-256 equal to the recorded `completionSha256`. `CANDIDATE`: `openCandidate`. `IDENTIFIER`: `openIdentifier`. `DBLP_EXTRACT`: `openDblpExtract`. `SOURCE_NORMALIZE`: `openSource` with the outcome rule. The recorded `completionSha256` and `evidenceClass` must equal the gate's; `decisionPolicyVersion` must equal Dc's, and the candidate labels Cc's. The J01 and J02 observed labels are bound by the completion SHA-256 chain and are not derived again | `UPSTREAM_REFUSED`, with the gate's reason in the detail; `UPSTREAM_MISMATCH` |
++| Jobs | `jobs` is `ResolutionPipeline.JobNames`. Each job's `job-completion.json` passes `openJob` for that job, RunId and snapshot, with the listed SHA-256. The last job's listed files are exactly RRC's artifact files | `COMPLETION_MISMATCH` |
++| (c) | The listed-bytes bound; then each listed file by RR §2.1 steps (ii) to (v) below the run-directory handle, present with its listed length and SHA-256, both taken from one read | `RESOLUTION_LIMIT_EXCEEDED`; `MISSING_FILE` (no file of that name, or a link at a segment or at the file); `FILE_NOT_REGULAR`; `WRONG_SIZE`; `WRONG_HASH` |
++| (d) | Each artifact's LF count equals its `records`; no bytes after a last LF | `COMPLETION_MISMATCH` |
++| (e) | A directory that holds a listed file holds nothing but listed files and their `.<name>.crc` sidecars | `UNLISTED_FILE` |
++| (f) | Every line decodes under its artifact's core codec (strict-UTF-8 entry point), with each ID typed by its field | `RECORD_DECODE_FAILED` |
++
++`ResolutionGate.openResolutionInRun` is `private[hadoop]` and is used only by the driver, after the commit and before the outcome exists (RC-134). It applies (a), with the extra requirement that the completion's bytes have the staged bytes' SHA-256; (b), against the acceptance the run was started under; the upstream and jobs steps; and (c) to (f). It does not apply (g), and its result decides the outcome that (g) reads. A refusal after the commit is FAILED `RESOLUTION_CHECK_REFUSED`, with its code as `innerReason`, and `settle` withdraws the commit. The run's own reads of its unpublished files before the commit, for the completion value, X-15 and X-10, are not readers (RR §7.6).
++
++`ResolutionGate.openResolutionWith(fs, runDir, runId, snapshot, acceptance)` is the `private[hadoop]` F-17 seam. `openResolution` is that call with `ResolutionAcceptance.Production`.
++
++#### F-17: the test-only accepted-policy set (human order `phase-5a/276` §1)
++
++- **Production ACC.** `ResolutionAcceptance.Production`, in `ResolutionAcceptance.scala` (main source), is ACC: `Set.empty` while RR is DRAFT. Only a work order that cites the human acceptance record of exactly the bytes it adds may change it, and no DRAFT revision's SHA-256 is ever added. `ResolutionPipeline.run`, `LocalResolutionRunner` and `ResolutionGate.openResolution` use only this set.
++- **The seam.** A `private[hadoop]` `PolicyAcceptance` parameter on `ResolutionPipeline.runWith` and `ResolutionGate.openResolutionWith`, as `PipelineSeams` are test seams. Main source defines the trait and `Production` only. It holds no other acceptance value and no SHA-256 constant other than ACC's.
++- **The test-only set.** `SyntheticPolicyAcceptance`, in `modules/hadoop/src/test/scala`, holds exactly one value: the SHA-256 of a SYNTHETIC stand-in file, `modules/hadoop/src/test/resources/resolution/synthetic-policy-stand-in.txt`, whose text says that it is a test stand-in and not a policy. It never holds the SHA-256 of any revision of RR, the DRAFT `aaf3c621…5265e` included, so no code path ever commits a run under a DRAFT hash. It exists only on the Test classpath, which main source cannot reference because sbt compiles main without it, and in no configuration file.
++- **How synthetic tests reach the commit.** A spec builds SYNTHETIC upstream runs: the existing `Candidate*` fixtures, and a SYNTHETIC decision-run fixture written with the core codecs, not by J10. It points `policyFile` at the stand-in and calls `ResolutionPipeline.runWith(params, SyntheticPolicyAcceptance)` in process, with no FIFO, or through the Test-classpath child main `SyntheticResolutionMain` under `LocalRunSupervisor`. X-9 does not hold for the stand-in's hash under that set, so the run goes through the copy pass, the computation, X-15, X-10, the encoding, staging, the commit, `openResolutionInRun` and the outcome. The spec then reads the run with `openResolutionWith(…, SyntheticPolicyAcceptance)`.
++- **Seam guard.** Before staging, a run under any acceptance other than `Production` requires the run's derived evidence class to be `SYNTHETIC`. Otherwise it stops FAILED `SYNTHETIC_ACCEPTANCE_REAL_INPUT` with nothing staged. The guard changes no listing and does not change X-9.
++- **Required regressions** (`ResolutionAcceptanceSpec`, `LocalResolutionRunnerSpec`):
++  1. `ResolutionAcceptance.Production` is empty. It does not hold `sha256:aaf3c621a68e7154af72764f4642442cf18c192b6d7442344f6278c6c8e5265e`, nor the SHA-256 of the policy file read at test time.
++  2. A normal run with the production acceptance, the actual DRAFT policy file and the same SYNTHETIC chain that the seam commits is REFUSED `POLICY_REFUSED` with `X-9` listed, before its run directory exists. No run directory exists afterwards, and nothing is staged, committed or published. The same holds through `LocalResolutionRunner` in a child JVM.
++  3. The runner with `--policy-file` set to the stand-in is also REFUSED with `X-9`, because only the test set accepts the stand-in's hash.
++  4. Each accepted runner flag, in the combinations the spec lists, still ends REFUSED with `X-9`. The bypass names `--accepted-policy`, `--accept-policy`, `--test-acceptance`, `--synthetic-acceptance` and `--policy-sha256` are `INVALID_PARAMETER`. A configuration with an added member naming an acceptance changes nothing that X-9 reads. No environment variable or system property is read for acceptance.
++  5. The public `openResolution` refuses every run committed through the seam with `POLICY_NOT_ACCEPTED`.
++  6. A seam run whose derived class is not `SYNTHETIC` stops `SYNTHETIC_ACCEPTANCE_REAL_INPUT` with nothing staged.
++
++#### Bounded subprocess tests for the new gates (RR §2.1 item 3; record 237 H-6)
++
++**Harness.** Test-classpath child mains `DecisionGateProbeMain` and `ResolutionGateProbeMain` each print one result line. They run through `LocalRunSupervisor.supervise` with `SupervisorLimits(30.seconds, 5.seconds)`. `supervise` gains an optional child environment (Test classpath), and probes run with `LC_ALL=C.UTF-8`. Trees lie under `modules/hadoop/target/resolution-probes/<case>/`. Each FIFO is made by `ProcessBuilder("mkfifo", path)` with no writer, never in process. A spec fails, and does not skip, when `mkfifo` cannot be started. No in-process test creates or opens a FIFO. Each case runs in its own child. A child that does not exit cleanly within the bound (`TERMINATED_AFTER_TERM`, `TERMINATED_AFTER_KILL` or `TERMINATION_UNCONFIRMED`) fails its test, so a regression that opens a FIFO fails by the bound instead of hanging the suite.
++
++**`DecisionRunGateFifoSpec`** (child) expects, within the bound:
++
++| Object | At the completion's name | At the outcome's name | At a directory segment | At a listed file |
++|---|---|---|---|---|
++| FIFO | Not strict, (c) first read | Not strict, (o) first read | Not strict, (ii) relative read | Not strict, (iii) first read |
++| Symbolic link | Not strict | Not strict | Absent | Absent |
++| Directory | Not strict | Not strict | (a normal segment) | Not strict |
++| Regular file | Present (the control) | Accepted (the control) | Not strict | Present |
++| Missing | Absent | Not strict | Absent | Absent |
++
++Also in a child: two listed paths that are hard links to one file are not strict, and a child started with `LC_ALL=C` stops `FILE_NAME_ENCODING_UNSUPPORTED` with nothing classified. In process (`DecisionRunGateSpec`, regular files, links and directories only): the exact-GB and GB + 1 cases with the test-only bound override, one case at the real GB, malformed UTF-8 in Dc and in the outcome, and each failure of J10's outcome rule.
++
++**Copy-pass cases** (child; F-17 seam; the test seam `ResolutionSeams.betweenPasses` changes the tree after the gate pass): the completion replaced by a FIFO gives `COPY_PASS_COMPLETION_NOT_PRESENT`; the outcome replaced by a FIFO gives `COPY_PASS_OUTCOME_NOT_ACCEPTED`; a listed file replaced by a FIFO gives `COPY_PASS_FILE_NOT_PRESENT`. In process, with no FIFO: changed completion bytes give `COPY_PASS_COMPLETION_CHANGED`, a changed listed file gives `COPY_SHA_MISMATCH`, an unwritable copy gives `COPY_NOT_WRITTEN`, and a run directory moved away gives `COPY_PASS_RUN_DIRECTORY`.
++
++**`ResolutionGateFifoSpec`** (child, on a run committed through the seam): a FIFO, link or directory at `resolution-run-completion.json` gives `COMPLETION_NOT_REGULAR`, and an absent one `NOT_PUBLISHED`; a FIFO, link or directory at `run-outcome.json` gives `OUTCOME_NOT_READABLE`; a FIFO at an artifact directory segment or at a listed part file gives `FILE_NOT_REGULAR`; a link at either gives `MISSING_FILE`. The regular control is accepted by `openResolutionWith(…, SyntheticPolicyAcceptance)` and refused `POLICY_NOT_ACCEPTED` by `openResolution`. **(g) cases** (in process, regular files; RR A.9): an outcome recording `REVOCATION_FAILED`, a committed run with no outcome, an outcome naming another run or snapshot, an outcome that is not `SUCCEEDED`, an outcome with a malformed UTF-8 byte, and an outcome over the bound. Each is refused.
++
++#### J11 bounds (unevaluated)
++
++| Bound | Value | Exceeded |
++|---|---|---|
++| GB, `decisionGateByteBound` | 67,108,864 bytes per channel read | *Not strict* (binding, RR §2.1); never an operational stop |
++| `maxPrescanBytes`, `maxPrescanRecords` | 268,435,456 bytes; 4,000,000 lines | REFUSED `PRESCAN_LIMIT_EXCEEDED`, operational, before the run directory |
++| Reader bounds | The reader byte bounds table above | That table |
++| `maxOutputLineBytes` | 8,388,608 bytes | BOUND_EXCEEDED `MAX_OUTPUT_LINE_BYTES`; never a shortened line |
++| `maxWorkDirBytes` | 536,870,912 bytes, which covers the staged copy, at most `maxPrescanBytes`, plus outputs | BOUND_EXCEEDED `MAX_WORK_DIR_BYTES` (the polled watchdog, the sample after each job, the final sample plus the outcome's bytes, and the last sample) |
++| `deadline`, `killGrace`, watchdog | 180 s per job, 10 s, 250 ms | TIMED_OUT, TIMED_OUT_KILL_UNCONFIRMED |
++| Harness process limit | 600 s (`LocalResolutionRunner`) | Harness exit 7 or 8 |
++
++`maxClusterMembers` = 1024 is RR's (OC-1, read from CFG by X-9), not a run bound.
++
++#### J11 counters
++
++Every J11 job has the nine `ScholarChainIngest` README counters and a closed `ScholarChainResolution` catalog, at most 64 per job. The catalog is fixed with the computation order. `REJECTED` and `MISSING_KEY` are touched with 0 and never incremented, and `SCHEMA_FAILURE` = 0 is a driver invariant. The pre-run counts above are driver counts, not Hadoop counters.
++
++#### Residuals and open items
++
++- RR §2.1 residuals (1) to (4) (an A-B-A swap; a concurrent swap to a FIFO that blocks until the harness limit) apply to `openDecisionRun` and to the reads of `openResolution`.
++- RR residual (5): the candidate, identifier, J01 and J02 gates read by path through Hadoop `FileSystem`, so a FIFO there blocks until the harness limit. Their text reads also decode with `new String(bytes, UTF_8)` (`PublicationIo.readText`, `PublicationGate.scala:202-206`), which replaces malformed input instead of refusing it (ID-1, a defect of this module, for a later order).
++- **BD-1, returned to the human, not adopted.** Should every resolution reader also require the outcome's `resolutionRunCompletionSha256` to equal the SHA-256 of the completion bytes it read, as J09's G5 does? RR fixes the outcome rule as a function of the decoded outcome and the asked-for RunId and snapshot. A check made only by the Scala 3 gate would let the Scala 2.12 reader accept what the Hadoop gate refuses. So the member is recorded and not compared.
++- **BD-2, returned to the human, not adopted.** Should J10's outcome rule require `decisionRunCompletionSha256` to equal the SHA-256 of the Dc bytes? It would change which decision runs bind, and RR states that the outcome is bound by no SHA-256 (§2.1, residual (4)). So the member is recorded and not compared.
++- **W-3, a wording item for `entity-resolution-engineer`.** RR does not say what a non-absolute slot `runDir` is. The rule under "Slot entries" above keeps binding independent of the working directory, and the configuration codec must still represent such an entry without rejecting it (RR §2.2, CFG).
++- J10 waits for an accepted scoring label. J11's computation waits for the `modules/core` resolution, clustering, rule-listing and invariant-recomputation functions.

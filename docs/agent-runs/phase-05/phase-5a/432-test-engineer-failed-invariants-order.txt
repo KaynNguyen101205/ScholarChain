@@ -1,0 +1,23 @@
+WORK ORDER 5A-TE-20: reference fix for FINDING-4 and conversion of its pins (records 428, 430)
+
+Owner: test-engineer. Territory tests/** only. BUILD VARIANT `contractTests` on `core` (Scala 3); D11 2.12 gap
+stays recorded. Same process limits as order 422 (only sbt user; no scratchpad or redirected output; no search from
+`/` or `/home`; nothing under the held-out gold directory; no background command left running; never bypass a denied
+operation). Policy 7c7b8abd… (DRAFT). Core now: ResolutionInvariants 9a6fe839…, ResolutionModel 65636e58….
+
+1. Record 428 D (ER ruling): in the reference, T-1, T-6, T-8 and T-9 take researchers from membership rows only (the
+   `researcherId`s they carry and the rows carrying each), never from `out["researchers"]`; `researcher-v1` rows are
+   read only by T-14 and X-15. Expected: #83, #84, #109, #120 → exactly [T-14]. List every other failure input whose
+   set moves, with the policy line.
+2. Convert the FINDING-4 pin: #73, #83, #84, #109, #120 and #77's T-9/T-10 become ordinary INDEPENDENT checks; #77's
+   T-1/T-6/T-7 stay pinned as "agreed, open under the policy — ER recommendation awaiting the human" (not
+   INDEPENDENT).
+3. Owner risk from record 426: audit the remaining ~130 STATED items that derive a full listing from a quote without
+   "exactly" (policy §0 :32); convert each to an "X-n is in the listing" item unless the cited text states the full
+   listing. Report counts.
+4. Regenerate; selftest, `--check`, every `--control` DIFFERS; leaf diff against c7cefa2d… with every changed expected
+   value listed and justified.
+GATE: `sbt check` fully green, exit 0 (all counts) — this refreshes the test marker. A hadoop test may fail if
+another leftover mode-000 directory exists under modules/hadoop/target from an earlier killed run; if so, report it
+exactly and do not touch modules/**. Do not wrap `sbt check` in a timeout shorter than 3000 s (killed runs leave such
+directories). Changed files with sha256. End with the standard report contract.

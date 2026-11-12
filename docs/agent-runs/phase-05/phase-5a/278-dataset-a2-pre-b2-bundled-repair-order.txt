@@ -1,0 +1,36 @@
+WORK ORDER 5A-DSE-A2-R1: bundled pre-b2 repair of the OpenAlex venue-year transport/capture (human order 276 §2)
+
+Owner: dataset-engineer. Territory: datasets/** (scripts, tests, schemas, manifest only where this order needs it). Python
+only; no sbt. NO NETWORK: no OpenAlex or other external request of any kind; no b2 issuance or execution; no change to
+the b1 order, b1 manifest entry, record 206, or anything under datasets/cache/openalex/openalex-venue-year-2026-11-08-b1/
+(b1 stays consumed; its cache files must keep their hashes: attempt-started 62f96710…, requests.jsonl bff0f5c5…,
+stage-r-report 8007143d…). Never read the human return file or the gold directory.
+
+Base (uncommitted, reviewed): transport c2fbdcb3…, capture 8ed8647e…, test_openalex_venue_year.py 66c3fc33…,
+test_openalex_venue_year_tls.py ea90448c…, api-capture.md 30c7d920… (records 233, 241, 242). b1 issuance committed in C3
+96372a83.
+
+Implement as one bundled change:
+1. Record 241 findings 1-6: (1) a narrow explicit NetworkInspection exemption for the loopback TLS test file only, plus
+   an AST assertion that its only connection address literal is "127.0.0.1"; every other test stays under inspection;
+   (2) platform-tied reset/TLS outcome classes: accept either documented class or skip with a stated reason on other
+   CPython/OpenSSL builds; (3) document Repair B's outcome and credit-attribution changes in api-capture.md; (4)
+   `fullmatch` (or \Z) for _CLASS_NAME_RE/_FRAMING_VALUE_RE; (5) documentation precision items; (6) the full batch-ID
+   prerequisite list.
+2. Record 242: credits_used_header and remaining_header get a length and shape check before logging, like
+   framing_headers; a non-conforming value is not copied.
+3. Batch generalization: capture BATCH_ID/CACHE_DIR/ORDER_PATH, the finalizer's uses, and validator
+   OVY_BATCH_ID/OVY_ORDER_PATH become per-batch configuration bound to that batch's issued order and manifest entry, with
+   no hard-coded b1 binding left. Production endpoint, host, request, byte, credit and timeout limits stay enforced and
+   unchanged.
+Tests (focused, offline): b1 and b2 independent state — distinct order path, manifest entry, cache directory and
+consumption markers; the existing b1 files still prevent a second b1 execution (and resume/reset/overwrite); a
+synthetic b2 configuration (test fixture only, not an issued order, no manifest commitment unless the order requires a
+draft entry — if so, mark it DRAFT/not issued and say so) runs through validation with no b1 value leaking; a test
+fails if any b1 literal remains in the batch-binding code paths. Keep the full datasets suite passing.
+Classify every discrepancy you find as implementation defect, wording correction or behavioral decision; return
+behavioral decisions instead of making them.
+GATE: python3 -B -m unittest for datasets (report exact counts), the venue-year modules, and the TLS file. Report per
+docs/agents.md with every changed file's sha256, b1 cache hashes before and after, and a draft b2 issuance proposal
+(order/manifest/cache paths, request/byte/credit bounds, execution-day rule and treatment of b1's 10 billed credits).
+No scratchpad or redirected output files; never bypass a denied operation.

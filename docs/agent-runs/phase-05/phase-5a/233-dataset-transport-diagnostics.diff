@@ -1,0 +1,1093 @@
+--- a/datasets/schemas/api-capture.md
++++ b/datasets/schemas/api-capture.md
+@@ -124,14 +124,53 @@
+   the retained bodies. A content check that fails after an HTTP 200,
+   including a wrongly typed field or a source group whose count differs from the sum of its year counts (INVALID_ENVELOPE)
+   or an unexpected error (INTERNAL_ERROR), adds a separate line with `content_outcome`; nothing is rewritten.
++  Added by work order 225 (human order 223 section 2; no earlier field or counter changes meaning, and a line written
++  before it simply lacks these fields, which the finalizer does not read):
++  - On every line whose response headers arrived: `framing_headers`, the allowlisted body-framing headers that were
++    present (`content-length`, `transfer-encoding`, `content-encoding`, `content-type`; a value outside the plain
++    header-token shape, or longer than 128 characters, is recorded as `unrecognized`), and `credits_header_observed`, the
++    `X-RateLimit-Credits-Used` integer as soon as the headers arrived (null when absent or not an unsigned integer).
++    `credits_used` is still written only after a completed body read, so a billed request whose body read failed has
++    `credits_header_observed` and no `credits_used`. `credits_header_observed` is a record of what the server stated, not
++    credit accounting: the credit stops still use `credits_used`.
++  - On a PROTOCOL_ERROR or TIMEOUT line only: `failure_class`, a class name and never a message (the class a transport
++    wrapper names as its `original_class`, such as `IncompleteRead`, `RemoteDisconnected` or `ConnectionResetError`, else
++    the exception's own class, such as `SSLError`, `TimeoutError`, `RequestDeadline` for the spent request deadline, or
++    `IncompleteBody` for a Content-Length body that ended early; a name outside `[A-Za-z_][A-Za-z0-9_]{0,63}` is
++    `unrecognized`; null when the capture's own deadline check stopped the body read without an exception), and
++    `failure_phase`, one of `connect` (DNS or TCP connect, or the deadline found spent when connect returned), `tls` (the
++    TLS handshake), `send`, `headers` (awaiting or reading the status line and headers) or `body`; null when unknown.
++    CONNECT_FAILED, TRANSPORT_REFUSED and every other outcome carry neither field.
++  - LIMIT (observed on CPython 3.12.3 with OpenSSL 3.0.13, loopback tests in `datasets/tests/test_openalex_venue_year_tls.py`):
++    `http.client` wraps the socket with `suppress_ragged_eofs`, and `SSL_read_ex` reports a TCP reset as an EOF, so a reset
++    and a TLS end without close_notify both read as an end of stream. After the headers they are recorded as
++    `IncompleteBody` (Content-Length) or `IncompleteRead` (chunked); before the status line as `RemoteDisconnected`. The
++    class therefore does not separate a reset from a clean or ragged close. An invalid TLS record is `SSLError`; its
++    OpenSSL reason is not recorded.
+ - `stage-r/stage-r-report.json`: candidates (source ID, display name, type, matched pattern), `source_searches` (per search
+   `meta_count`, results returned, `complete`) and `source_search_complete`, the core and all-corpus (source, year) counts,
+   the plan for all candidates (with `planned_credits`), `credits_used_total` and `stopped_by` (`outcome` and `seq`, plus
+   `detail` for INTERNAL_ERROR, the Python exception type name; never message text from a response). No work record.
++  Added by work order 225: `credits_header_observed_total` (the sum of the request lines' integer
++  `credits_header_observed`, so credits a server stated for a request whose body was then not read in full stay visible;
++  `credits_used_total` keeps its meaning, credits accounted after completed body reads from the header or
++  `meta.cost_usd`) and `stop_diagnostics` (null, or for a PROTOCOL_ERROR or TIMEOUT stop the stopping request's `seq`,
++  `outcome`, `failure_class`, `failure_phase` and, when its headers arrived, `framing_headers`). `stopped_by` keeps its
++  shape. Precision for the shared stop text (record 157 NITs 2 and 3): an INTERNAL_ERROR raised outside a request (in the
++  stage between requests) sends nothing; and a billed request whose headers stated its credits but whose body read failed
++  is excluded from `credits_used_total` because credits are accounted only after a completed body read, not because no
++  answer stated them: `credits_header_observed_total` shows them.
+ - `stage-f/stage-f-summary.json`: per stratum the mode (all or sample), pages, records, `meta.count` at page 1 and the
+   membership digest (sorted work IDs, LF-terminated); the batch membership digest; `credits_before`, `credits_used`,
+   `credits_total_both_stages`; `stopped_by` (as in the Stage R report: `detail` only for INTERNAL_ERROR, the exception type
+-  name, whether the error was inside a request or elsewhere in the stage).
++  name, whether the error was inside a request or elsewhere in the stage); and, from work order 225,
++  `credits_header_observed_total` and `stop_diagnostics` as in the Stage R report.
++- Transport socket lifetime (work order 225 repair, `openalex_venue_year_transport.py`): the transport closes the socket
++  only after the response's reader is closed, as `socket.makefile` does. The transport that ran batch b1 (sha256
++  `ce080e84…`) closed it as soon as `http.client` handed the connection to the response (an answer that closes the
++  connection, for example with `Connection: close`), so every body receive after the one that carried the headers failed
++  with `OSError` EBADF: a PROTOCOL_ERROR with no body byte. The same transport also now raises `IncompleteBody` when a
++  Content-Length body ends before its stated length (`http.client` returned the short body as complete).
+ - From the finalizer, only when Stage F completed (no stop in the summary or the log, and every byline of 100 authorships
+   refetched): `<batch id>.provenance.jsonl`, then `<batch id>.minimized.jsonl` (the 15 select fields; a truncated byline
+   replaced by its single-entity refetch), so the records never exist without their sidecar. Always: `batch-record.json` (accounting and credits re-derived from the retained
+--- a/datasets/scripts/capture_openalex_venue_year.py
++++ b/datasets/scripts/capture_openalex_venue_year.py
+@@ -58,6 +58,16 @@
+ TOO_MANY_SOURCES, PAGE_SET_INCONSISTENT, RECORD_CAP, SINGLE_GET_CAP and PLAN_REFUSED are checked between requests and send
+ nothing. Credits are counted only from an answer that stated them before the stop, so a billed request that stopped with
+ PROTOCOL_ERROR or TIMEOUT, or with INTERNAL_ERROR before its credits were read, is not counted.
++
++Diagnostics (work order 225, human order 223 section 2; added fields, no existing field or counter changes meaning). A
++PROTOCOL_ERROR or TIMEOUT request line also holds failure_class (a class name only, never a message: the exception the
++transport wrapped, or the exception itself; null when the capture's own deadline check stopped the body read) and
++failure_phase (connect, tls, send, headers or body; null when unknown). Every request line whose response headers arrived
++holds framing_headers (Content-Length, Transfer-Encoding, Content-Encoding and Content-Type when present) and
++credits_header_observed (the X-RateLimit-Credits-Used integer as soon as the headers arrived, null when absent or
++unparsable). credits_used is still set only after a completed body read, so a billed request whose body read failed shows
++credits_header_observed and no credits_used. The Stage R report and the Stage F summary add credits_header_observed_total
++and stop_diagnostics (the stopping request's seq, outcome, failure_class, failure_phase and framing_headers, or null).
+ 
+ Everything is written only into the git-ignored batch directory datasets/cache/openalex/<batch id>/. The finalizer
+ (finalize_openalex_venue_year.py) re-derives the accounting offline. Without flags this script prints the plan and reads
+@@ -108,6 +118,13 @@
+ CREDIT_HEADER = "x-ratelimit-credits-used"
+ REMAINING_HEADER = "x-ratelimit-remaining"
+ _UINT_RE = re.compile(r"^[0-9]{1,9}$")
++# Diagnostics (work order 225, human order 223 section 2): fixed phase tokens, the body-framing header allowlist, and the
++# shapes a recorded class name or header value must have. Nothing else from an exception or a response is recorded here.
++FAILURE_PHASES = ("connect", "tls", "send", "headers", "body")
++FRAMING_HEADERS = ("content-length", "transfer-encoding", "content-encoding", "content-type")
++_CLASS_NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
++_FRAMING_VALUE_RE = re.compile(r"^[A-Za-z0-9 !#$%&'*+.^_`|~/;=,\"-]{0,128}$")
++UNRECOGNIZED = "unrecognized"
+ 
+ 
+ class Refusal(Exception):
+@@ -348,6 +365,38 @@
+     return int(round(units)), "meta.cost_usd", None
+ 
+ 
++def observed_header_credits(headers: dict) -> Optional[int]:
++    """The X-RateLimit-Credits-Used value as soon as the headers arrived, whether or not the body is then read in full: an
++    unsigned integer, else None (absent or not parsable). It is a record of what the server stated, not credit accounting."""
++    header = headers.get(CREDIT_HEADER)
++    return int(header.strip()) if header is not None and _UINT_RE.match(header.strip()) else None
++
++
++def framing_headers(headers: dict) -> dict:
++    """The allowlisted body-framing headers that are present. A value outside the plain header-token shape is recorded as
++    "unrecognized" (it is never copied)."""
++    return {name: (headers[name] if _FRAMING_VALUE_RE.match(headers[name]) else UNRECOGNIZED)
++            for name in FRAMING_HEADERS if name in headers}
++
++
++def failure_class(exc: Optional[BaseException]) -> Optional[str]:
++    """The sanitized class name of a request failure: the class a transport wrapper names as `original_class`, else the
++    exception's own class. Only a class name is recorded, never an exception message. None when no exception was raised
++    (the capture's own deadline check)."""
++    if exc is None:
++        return None
++    original = getattr(exc, "original_class", None)
++    name = original if isinstance(original, str) else type(exc).__name__
++    return name if _CLASS_NAME_RE.match(name) else UNRECOGNIZED
++
++
++def failure_phase(exc: Optional[BaseException], default: Optional[str] = None) -> Optional[str]:
++    """The fixed phase token the transport attached (connect, tls, send, headers), else `default`; None when unknown."""
++    phase = getattr(exc, "failure_phase", None) if exc is not None else None
++    phase = phase if phase in FAILURE_PHASES else default
++    return phase if phase in FAILURE_PHASES else None
++
++
+ class Capture:
+     def __init__(self, policy: dict, batch_dir: Path, stage: str, transport: Any, *, clock: Callable[[], float] = time.monotonic,
+                  sleep: Callable[[float], None] = time.sleep, now: Callable[[], str] = utc_now,
+@@ -373,6 +422,10 @@
+             raise Refusal("the credits used before this stage must be a non-negative integer")
+         self.credits_before = credits_before
+         self.credits_spent = 0
++        # Diagnostics (work order 225): credits stated in response headers, summed for every request whose headers arrived,
++        # even when its body was then not read in full; credits_spent keeps its meaning (accounted after a completed read).
++        self.credits_header_observed = 0
++        self.stop_diagnostics: Optional[dict] = None
+         self.max_credits = self.bounds["max_credits_total"]
+         self.usd_per_credit = policy["credit_accounting"]["usd_per_credit"]
+         self.later_stage_credits = stage_f_ceiling_credits(policy) if stage == "R" else 0
+@@ -429,6 +482,7 @@
+         except Stop:
+             raise
+         except TimeoutError as exc:
++            self.diagnose(entry, "TIMEOUT", exc, failure_phase(exc))
+             self.finish(entry, None, b"", "TIMEOUT")
+             raise Stop("TIMEOUT", "connect or response headers") from exc
+         except OSError as exc:
+@@ -439,6 +493,8 @@
+             # connect or the TLS handshake, before any request byte was sent: CONNECT_FAILED.
+             kind = getattr(exc, "kind", "")
+             outcome = "TRANSPORT_REFUSED" if kind == "refused" else "PROTOCOL_ERROR" if kind in ("protocol", "incomplete") else "CONNECT_FAILED"
++            if outcome == "PROTOCOL_ERROR":
++                self.diagnose(entry, outcome, exc, failure_phase(exc))
+             self.finish(entry, None, b"", outcome)
+             raise Stop(outcome, type(exc).__name__) from exc
+         except Exception as exc:  # noqa: BLE001 - every attempt is logged, whatever went wrong
+@@ -449,10 +505,16 @@
+             status = int(response.status)
+             entry["credits_used_header"] = headers.get(CREDIT_HEADER)
+             entry["remaining_header"] = headers.get(REMAINING_HEADER)
++            # Diagnostics (work order 225): recorded as soon as the headers arrived, before the body is read.
++            entry["framing_headers"] = framing_headers(headers)
++            entry["credits_header_observed"] = observed_header_credits(headers)
++            if entry["credits_header_observed"] is not None:
++                self.credits_header_observed += entry["credits_header_observed"]
+             per_request = self.bounds["max_body_bytes_per_request"]
+             while True:
+                 remaining_time = self.bounds["request_deadline_seconds"] - (self.clock() - started)
+                 if remaining_time <= 0:
++                    self.diagnose(entry, "TIMEOUT", None, "body")  # the capture's own deadline check: no exception was raised
+                     self.finish(entry, status, body, "TIMEOUT")
+                     raise Stop("TIMEOUT", "request deadline")
+                 allowance = min(READ_CHUNK, per_request + 1 - len(body), self.cap_cumulative + 1 - self.cumulative - len(body))
+@@ -463,10 +525,12 @@
+                 try:
+                     chunk = response.read(allowance)
+                 except TimeoutError as exc:
++                    self.diagnose(entry, "TIMEOUT", exc, "body")
+                     self.finish(entry, status, body, "TIMEOUT")
+                     raise Stop("TIMEOUT", "read") from exc
+                 except OSError as exc:
+                     body += bytes(getattr(exc, "partial", b"") or b"")
++                    self.diagnose(entry, "PROTOCOL_ERROR", exc, "body")
+                     self.finish(entry, status, body, "PROTOCOL_ERROR")
+                     raise Stop("PROTOCOL_ERROR", type(exc).__name__) from exc
+                 if not chunk:
+@@ -525,6 +589,17 @@
+             except Exception:  # noqa: BLE001 - closing never changes the outcome
+                 pass
+ 
++    def diagnose(self, entry: dict, outcome: str, exc: Optional[BaseException], phase: Optional[str]) -> None:
++        """Before a PROTOCOL_ERROR or TIMEOUT line is finished: add `failure_class` (a sanitized class name, None when the
++        capture's own deadline check stopped the read) and `failure_phase` (a fixed token, None when unknown) to the line,
++        and keep them, with the framing headers if the headers arrived, as the stage's stop diagnostics."""
++        entry["failure_class"] = failure_class(exc)
++        entry["failure_phase"] = phase if phase in FAILURE_PHASES else None
++        self.stop_diagnostics = {"seq": entry["seq"], "outcome": outcome, "failure_class": entry["failure_class"],
++                                 "failure_phase": entry["failure_phase"]}
++        if "framing_headers" in entry:
++            self.stop_diagnostics["framing_headers"] = entry["framing_headers"]
++
+     def finish_internal_error(self, entry: dict, status: Optional[int], body: bytes) -> None:
+         """Log INTERNAL_ERROR for a request that has no logged outcome yet, so every attempt is logged exactly once."""
+         if "outcome" not in entry:
+@@ -648,6 +723,10 @@
+     report["get_attempts"] = capture.seq
+     report["cumulative_body_bytes"] = capture.cumulative
+     report["credits_used_total"] = capture.credits_spent
++    # Work order 225: credits stated in response headers, also for a request whose body was not read in full (credits_used_total
++    # keeps its meaning), and the stopping request's failure class, phase and framing headers for PROTOCOL_ERROR or TIMEOUT.
++    report["credits_header_observed_total"] = capture.credits_header_observed
++    report["stop_diagnostics"] = capture.stop_diagnostics
+     report["next_step"] = ("The human reviews the candidates and counts, then writes the pin confirmation (pinned source IDs, this "
+                            "report's sha256 and the Stage F plan sha256). Stage F refuses without it.")
+     data = canonical(report)
+@@ -740,6 +819,8 @@
+     summary["cumulative_body_bytes"] = capture.cumulative
+     summary["credits_used"] = capture.credits_spent
+     summary["credits_total_both_stages"] = capture.credits_total
++    summary["credits_header_observed_total"] = capture.credits_header_observed  # work order 225, as in the Stage R report
++    summary["stop_diagnostics"] = capture.stop_diagnostics
+     summary["distinct_records"] = len(records_seen)
+     summary["truncated_byline_refetches"] = len(set(truncated))
+     summary["membership_sha256"] = sha256_hex("".join(f"{w}\n" for w in sorted(records_seen)).encode())
+--- a/datasets/scripts/openalex_venue_year_transport.py
++++ b/datasets/scripts/openalex_venue_year_transport.py
+@@ -36,6 +36,19 @@
+     request may have reached the server and may have been billed. A TimeoutError (including the deadline) stays a
+     TimeoutError in every phase. Body reads raise IncompleteBody or TransportFailure for protocol errors and pass socket
+     errors and timeouts through unchanged.
++  - Diagnostics (work order 225, human order 223 section 2). Every exception request() raises carries `failure_phase`, one
++    of the fixed tokens of FAILURE_PHASES: "connect" (DNS or TCP connect, or the deadline found spent when connect()
++    returned), "tls" (the TLS handshake: a TCP socket existed, or an ssl.SSLError was raised), "send" (sending the request
++    line and headers), "headers" (awaiting or reading the status line and headers). The capture records "body" itself for
++    errors from read(). A wrapper (TransportFailure, RequestSentFailure) carries `original_class`, the class name of the
++    exception it wraps, never its message. A deadline is RequestDeadline, a TimeoutError subclass, so a spent deadline can be
++    told from a socket timeout by class name. A Content-Length body that ends before its stated length (a clean end of stream,
++    including a TLS end without close_notify, which the ssl module reports as end of stream by default) raises IncompleteBody
++    with original_class None; http.client itself only raises IncompleteRead for a chunked body.
++  - Socket lifetime (work order 225 repair). DeadlineSocket.close() closes the socket only after the response's reader is
++    closed, as socket.makefile() does; HttpsResponse.close() closes the response, then the connection. A failure inside
++    request() closes the socket at once. The version that ran batch b1 closed the socket as soon as http.client handed it
++    to the response, so for an answer that closes the connection every body receive after the headers' failed (EBADF).
+ 
+ "Body bytes" are application-level HTTP body bytes returned by read(n) calls, not TCP or TLS traffic.
+ """
+@@ -67,6 +80,7 @@
+ ALLOWED_REQUEST_HEADERS = ("Accept", "Accept-Encoding", "User-Agent")
+ REQUIRED_ACCEPT_ENCODING = "identity"
+ FORBIDDEN_QUERY_WORDS = ("api_key", "mailto", "cursor", "email")
++FAILURE_PHASES = ("connect", "tls", "send", "headers")  # set by request(); the capture adds "body" for read()
+ 
+ 
+ class TransportRefused(OSError):
+@@ -76,13 +90,17 @@
+ 
+ 
+ class TransportFailure(OSError):
+-    """An http.client protocol error, wrapped so callers need only catch OSError. `.partial` holds any bytes it carried."""
++    """An http.client protocol error, wrapped so callers need only catch OSError. `.partial` holds any bytes it carried.
++    `.original_class` is the class name of the wrapped exception (None when nothing is wrapped); `.failure_phase` is the
++    request phase it was raised in (None from read())."""
+ 
+     kind = "protocol"
+ 
+-    def __init__(self, message: str, partial: bytes = b""):
++    def __init__(self, message: str, partial: bytes = b"", *, original_class: str | None = None, failure_phase: str | None = None):
+         super().__init__(message)
+         self.partial = partial
++        self.original_class = original_class
++        self.failure_phase = failure_phase
+ 
+ 
+ class RequestSentFailure(TransportFailure):
+@@ -95,6 +113,10 @@
+     kind = "incomplete"
+ 
+ 
++class RequestDeadline(TimeoutError):
++    """The one request deadline was spent. A TimeoutError, so every caller that handles a timeout handles it unchanged."""
++
++
+ class OversizedRead(OSError):
+     kind = "oversized"
+ 
+@@ -104,7 +126,8 @@
+ 
+ 
+ class _DeadlineReader(io.RawIOBase):
+-    """The raw stream behind DeadlineSocket.makefile: every receive goes through DeadlineSocket.recv_into."""
++    """The raw stream behind DeadlineSocket.makefile: every receive goes through DeadlineSocket.recv_into. It holds one
++    reference on its DeadlineSocket and releases it when closed, as socket.SocketIO does for socket.makefile."""
+ 
+     def __init__(self, owner: "DeadlineSocket"):
+         super().__init__()
+@@ -116,20 +139,34 @@
+     def readinto(self, buffer) -> int:
+         return self._owner.recv_into(buffer)
+ 
++    def close(self) -> None:
++        if not self.closed:
++            super().close()
++            self._owner._release_reader()
++
+ 
+ class DeadlineSocket:
+-    """Wraps the connected socket so that one absolute deadline bounds every send and receive after connect."""
++    """Wraps the connected socket so that one absolute deadline bounds every send and receive after connect.
++
++    Closing follows socket.socket's rule for makefile() (work order 225 repair): close() closes the underlying socket only
++    once every reader from makefile() is closed. http.client depends on it: for an answer that will close the connection
++    (for example one with "Connection: close"), getresponse() closes the connection object and leaves the socket to the
++    response's reader. Before the repair close() closed the socket at once, so any body byte not already buffered with the
++    headers failed with OSError EBADF, a PROTOCOL_ERROR with no body byte. abort() closes the underlying socket at once."""
+ 
+     def __init__(self, sock: Any, deadline_at: float, read_timeout: float, clock: Callable[[], float]):
+         self._sock = sock
+         self._deadline_at = deadline_at
+         self._read_timeout = read_timeout
+         self._clock = clock
++        self._readers = 0
++        self._close_requested = False
++        self._sock_closed = False
+ 
+     def _timeout(self) -> float:
+         left = self._deadline_at - self._clock()
+         if left <= 0:
+-            raise TimeoutError("request deadline")
++            raise RequestDeadline("request deadline")
+         return min(self._read_timeout, left)
+ 
+     def settimeout(self, seconds: float) -> None:
+@@ -147,10 +184,24 @@
+     def makefile(self, mode: str = "rb", *args: Any, **kwargs: Any) -> io.BufferedReader:
+         if mode != "rb":
+             raise ValueError("only a binary read stream is provided")
+-        return io.BufferedReader(_DeadlineReader(self))
++        reader = io.BufferedReader(_DeadlineReader(self))
++        self._readers += 1
++        return reader
++
++    def _release_reader(self) -> None:
++        self._readers -= 1
++        if self._close_requested and self._readers <= 0:
++            self.abort()
+ 
+     def close(self) -> None:
+-        self._sock.close()
++        self._close_requested = True
++        if self._readers <= 0:
++            self.abort()
++
++    def abort(self) -> None:
++        if not self._sock_closed:
++            self._sock_closed = True
++            self._sock.close()
+ 
+ 
+ class HttpsResponse:
+@@ -178,15 +229,26 @@
+         try:
+             data = self._response.read1(size)
+         except http.client.IncompleteRead as exc:
+-            raise IncompleteBody("IncompleteRead", bytes(exc.partial or b"")[:size]) from exc
++            raise IncompleteBody("IncompleteRead", bytes(exc.partial or b"")[:size], original_class=type(exc).__name__) from exc
+         except http.client.HTTPException as exc:
+-            raise TransportFailure(type(exc).__name__, bytes(getattr(exc, "partial", b"") or b"")[:size]) from exc
++            raise TransportFailure(type(exc).__name__, bytes(getattr(exc, "partial", b"") or b"")[:size],
++                                   original_class=type(exc).__name__) from exc
+         if len(data) > size:
+             raise OversizedRead(bytes(data[:size]))
++        if not data and getattr(self._response, "length", None):
++            # http.client returns b"" when a Content-Length body's stream ends early (it raises only for chunked bodies);
++            # its `length` still holds the bytes it expected. That is an incomplete body, not the end of the answer.
++            raise IncompleteBody("Content-Length body ended early")
+         return data
+ 
+     def close(self) -> None:
+-        self._connection.close()
++        """Closes the response (its reader, so the socket is released) and the connection."""
++        try:
++            self._response.close()
++        finally:
++            self._connection.close()
++            if self._sock is not None:
++                self._sock.abort()
+ 
+ 
+ def split_url(url: str) -> tuple[str, str]:
+@@ -233,30 +295,46 @@
+         connection = self._connection_class(host, PORT, timeout=min(connect_timeout, deadline_seconds), context=context)
+         sock = None
+         sending = False  # True from the first send on: from then the request may have reached the server
++        phase = "connect"  # one of FAILURE_PHASES, attached to whatever this method raises
++
++        def close_all() -> None:  # on a failure nothing is handed on: the socket is closed whatever holds a reader
++            connection.close()
++            if sock is not None:
++                sock.abort()
++
+         try:
+-            connection.connect()  # DNS, TCP and TLS; see the module docstring for the DNS limit
++            try:
++                connection.connect()  # DNS, TCP and TLS; see the module docstring for the DNS limit
++            except BaseException as exc:
++                if getattr(connection, "sock", None) is not None or isinstance(exc, ssl.SSLError):
++                    phase = "tls"  # http.client sets .sock to the TCP socket before the TLS handshake
++                raise
+             if self._clock() >= deadline_at:
+-                raise TimeoutError("request deadline reached during connect")
++                raise RequestDeadline("request deadline reached during connect")
+             sock = DeadlineSocket(connection.sock, deadline_at, read_timeout, self._clock)
+             connection.sock = sock
+             send = dict(headers)
+             send["Host"] = host
+             send["Connection"] = "close"
+             sending = True
++            phase = "send"
+             connection.request("GET", path, headers=send)
++            phase = "headers"
+             response = connection.getresponse()
+         except http.client.HTTPException as exc:
+-            connection.close()
+-            raise TransportFailure(type(exc).__name__) from exc
+-        except TimeoutError:
+-            connection.close()
++            close_all()
++            raise TransportFailure(type(exc).__name__, original_class=type(exc).__name__, failure_phase=phase) from exc
++        except TimeoutError as exc:
++            close_all()
++            exc.failure_phase = phase
+             raise
+         except OSError as exc:
+-            connection.close()
++            close_all()
+             if sending:
+-                raise RequestSentFailure(type(exc).__name__) from exc
++                raise RequestSentFailure(type(exc).__name__, original_class=type(exc).__name__, failure_phase=phase) from exc
++            exc.failure_phase = phase
+             raise  # DNS, TCP connect or TLS handshake: no request byte was sent
+         except BaseException:
+-            connection.close()
++            close_all()
+             raise
+         return HttpsResponse(connection, response, sock)
+--- a/datasets/tests/test_openalex_venue_year.py
++++ b/datasets/tests/test_openalex_venue_year.py
+@@ -1717,5 +1717,248 @@
+             self.assertEqual(exp.record_bytes(element), exp.record_bytes(again))
+ 
+ 
++# ----------------------------------------------------------------------------------------------------------------------
++# Work order 225 (human order 223 section 2): failure class and phase, framing headers and the two credit fields, over the
++# in-memory fake transport and the in-memory connection of fake_https_connection (no socket). The loopback TLS cases are in
++# test_openalex_venue_year_tls.py.
++# ----------------------------------------------------------------------------------------------------------------------
++
++# The exact key set of batch b1's one request line (record 218, requests.sanitized.jsonl), written before work order 225.
++B1_LOG_KEYS = {"body_file", "credits_spent_total", "credits_used_header", "cumulative_body_bytes", "endpoint_template", "http_status",
++               "name", "outcome", "planned_credits", "raw_body_byte_length", "raw_body_sha256", "remaining_header", "retrieved_at",
++               "seq", "stage", "url"}
++
++
++class DiagnosticsTests(CaptureTestCase):
++    def run_r(self, responses, policy=None):
++        policy = policy or small_policy()
++        return cap.run_stage_r(policy, self.capture(policy, "R", responses))
++
++    def good(self):
++        return StageRTests.responses(self)
++
++    def test_a_body_failure_after_billed_headers_keeps_both_credit_fields(self):
++        """The b1 case: HTTP 200 headers stating 10 credits, then a socket error before any body byte."""
++        page = FakeResponse(body=b"", headers={"Transfer-Encoding": "chunked"}, read_error=ConnectionResetError(104, "secret-text-1"))
++        report = self.run_r([page])
++        self.assertEqual({"outcome": "PROTOCOL_ERROR", "seq": 1}, report["stopped_by"])  # unchanged shape
++        [entry] = self.log("R")
++        self.assertEqual(("PROTOCOL_ERROR", 200, 0, "10", 10), (entry["outcome"], entry["http_status"], entry["raw_body_byte_length"],
++                                                              entry["credits_used_header"], entry["credits_header_observed"]))
++        self.assertNotIn("credits_used", entry)  # credits_used keeps its meaning: only after a completed body read
++        self.assertEqual(("ConnectionResetError", "body"), (entry["failure_class"], entry["failure_phase"]))
++        self.assertEqual({"content-type": "application/json", "transfer-encoding": "chunked"}, entry["framing_headers"])
++        self.assertEqual((0, 10), (report["credits_used_total"], report["credits_header_observed_total"]))
++        self.assertEqual({"seq": 1, "outcome": "PROTOCOL_ERROR", "failure_class": "ConnectionResetError", "failure_phase": "body",
++                          "framing_headers": {"content-type": "application/json", "transfer-encoding": "chunked"}},
++                         report["stop_diagnostics"])
++        self.assertTrue(B1_LOG_KEYS < set(entry))  # every field of the old line is still written
++        text = (self.dir / "stage-r" / cap.REQUESTS).read_text() + (self.dir / "stage-r" / cap.STAGE_R_REPORT).read_text()
++        self.assertNotIn("secret-text-1", text)  # never an exception message
++
++    def test_body_failure_classes_name_the_wrapped_exception(self):
++        for name, error, expected in (
++            ("chunked stream ended (http.client IncompleteRead)", tr.IncompleteBody("IncompleteRead", b"", original_class="IncompleteRead"), "IncompleteRead"),
++            ("Content-Length stream ended early", tr.IncompleteBody("Content-Length body ended early"), "IncompleteBody"),
++            ("other protocol error", tr.TransportFailure("LineTooLong", original_class="LineTooLong"), "LineTooLong"),
++            ("TLS record error", tr.ssl.SSLEOFError("secret-text-2"), "SSLEOFError"),
++            ("oversized read", tr.OversizedRead(b""), "OversizedRead"),
++            ("an unusable class name", tr.TransportFailure("x", original_class="bad name\n"), "unrecognized"),
++        ):
++            with self.subTest(name=name):
++                self.fresh()
++                report = self.run_r([FakeResponse(body=b"", read_error=error)])
++                entry = self.log("R")[0]
++                self.assertEqual(("PROTOCOL_ERROR", expected, "body"), (entry["outcome"], entry["failure_class"], entry["failure_phase"]))
++                self.assertEqual(expected, report["stop_diagnostics"]["failure_class"])
++                self.assertNotIn("secret-text-2", (self.dir / "stage-r" / cap.REQUESTS).read_text())
++
++    def test_body_timeouts(self):
++        report = self.run_r([FakeResponse(body=b"", read_error=TimeoutError("timed out"))])
++        entry = self.log("R")[0]
++        self.assertEqual(("TIMEOUT", "TimeoutError", "body", 10), (entry["outcome"], entry["failure_class"], entry["failure_phase"],
++                                                                   entry["credits_header_observed"]))
++        self.assertEqual((0, 10), (report["credits_used_total"], report["credits_header_observed_total"]))
++        self.fresh()
++        report = self.run_r([FakeResponse(body=b"", read_error=tr.RequestDeadline("request deadline"))])
++        self.assertEqual(("RequestDeadline", "body"), (self.log("R")[0]["failure_class"], self.log("R")[0]["failure_phase"]))
++        self.fresh()  # the capture's own deadline check raises nothing: class null, phase body
++
++        def slow():
++            self.time.t += 61.0
++
++        report = self.run_r([FakeResponse(body=sources_page(), on_read=slow)])
++        self.assertEqual({"outcome": "TIMEOUT", "seq": 1}, report["stopped_by"])
++        self.assertEqual({"seq": 1, "outcome": "TIMEOUT", "failure_class": None, "failure_phase": "body",
++                          "framing_headers": {"content-type": "application/json"}}, report["stop_diagnostics"])
++
++    def test_request_phase_failures_over_the_real_transport(self):
++        for name, errors, outcome, klass, phase in (
++            ("reset before the status line", {"recv_error": ConnectionResetError(104, "x")}, "PROTOCOL_ERROR", "ConnectionResetError", "headers"),
++            ("broken pipe on send", {"send_error": BrokenPipeError(32, "x")}, "PROTOCOL_ERROR", "BrokenPipeError", "send"),
++            ("TLS record error before the status line", {"recv_error": tr.ssl.SSLEOFError("x")}, "PROTOCOL_ERROR", "SSLEOFError", "headers"),
++            ("empty answer", {}, "PROTOCOL_ERROR", "RemoteDisconnected", "headers"),
++            ("timeout awaiting the headers", {"recv_error": TimeoutError("x")}, "TIMEOUT", "TimeoutError", "headers"),
++            ("timeout on send", {"send_error": TimeoutError("x")}, "TIMEOUT", "TimeoutError", "send"),
++        ):
++            with self.subTest(name=name):
++                self.fresh()
++                report, _ = StageRTests.run_r_over_the_real_transport(self, **errors)
++                [entry] = self.log("R")
++                self.assertEqual((outcome, None, klass, phase), (entry["outcome"], entry["http_status"], entry["failure_class"], entry["failure_phase"]))
++                self.assertNotIn("framing_headers", entry)  # no headers arrived
++                self.assertNotIn("credits_header_observed", entry)
++                self.assertEqual({"seq": 1, "outcome": outcome, "failure_class": klass, "failure_phase": phase}, report["stop_diagnostics"])
++                self.assertEqual((0, 0), (report["credits_used_total"], report["credits_header_observed_total"]))
++
++    def test_other_outcomes_carry_no_failure_diagnostics(self):
++        for name, errors, outcome in (
++            ("connect refused", {"connect_error": ConnectionRefusedError(111, "x")}, "CONNECT_FAILED"),
++            ("TLS handshake", {"connect_error": tr.ssl.SSLCertVerificationError("x")}, "CONNECT_FAILED"),
++        ):
++            with self.subTest(name=name):
++                self.fresh()
++                report, _ = StageRTests.run_r_over_the_real_transport(self, **errors)
++                [entry] = self.log("R")
++                self.assertEqual(outcome, entry["outcome"])
++                self.assertFalse({"failure_class", "failure_phase"} & set(entry))
++                self.assertIsNone(report["stop_diagnostics"])
++        self.fresh()
++        report = self.run_r([FakeResponse(status=503, body=b"{}", credits="0")])
++        entry = self.log("R")[0]
++        self.assertEqual(("HTTP_STATUS_STOP", 0, 0), (entry["outcome"], entry["credits_used"], entry["credits_header_observed"]))
++        self.assertFalse({"failure_class", "failure_phase"} & set(entry))
++        self.assertIsNone(report["stop_diagnostics"])
++
++    def test_a_completed_stage_reports_equal_totals_and_no_stop_diagnostics(self):
++        report = self.run_r(self.good())
++        self.assertIsNone(report["stopped_by"])
++        self.assertIsNone(report["stop_diagnostics"])
++        self.assertEqual((22, 22), (report["credits_used_total"], report["credits_header_observed_total"]))
++        for entry in self.log("R"):
++            self.assertEqual(entry["credits_used"], entry["credits_header_observed"])
++            self.assertEqual({"content-type": "application/json"}, entry["framing_headers"])
++            self.assertFalse({"failure_class", "failure_phase"} & set(entry))
++        self.fresh()  # credits from meta.cost_usd are accounted but were not stated in a header
++        fallback = FakeResponse(body=body({"meta": {"count": 0, "cost_usd": 0.001}, "results": []}), credits=None)
++        report = self.run_r([fallback] + self.good()[1:])
++        self.assertEqual((22, 12), (report["credits_used_total"], report["credits_header_observed_total"]))
++        self.assertIsNone(self.log("R")[0]["credits_header_observed"])
++
++    def test_stage_f_summary_carries_the_same_fields(self):
++        policy = small_policy()
++        plan = cap.stage_f_plan(policy, {"S9000000001": {"1973": 5}}, ["S9000000001"])
++        capture = self.capture(policy, "F", [FakeResponse(body=b"", read_error=ConnectionResetError(104, "x"))], credits_before=22)
++        summary = cap.run_stage_f(policy, capture, plan)
++        self.assertEqual({"outcome": "PROTOCOL_ERROR", "seq": 1}, summary["stopped_by"])
++        self.assertEqual((0, 1), (summary["credits_used"], summary["credits_header_observed_total"]))
++        self.assertEqual(("ConnectionResetError", "body"), (summary["stop_diagnostics"]["failure_class"], summary["stop_diagnostics"]["failure_phase"]))
++
++    def test_framing_header_values_are_sanitized(self):
++        headers = {"content-length": "12", "transfer-encoding": "chunked", "content-encoding": "gzip\r\nx", "content-type": "é",
++                   "x-other": "never kept", "set-cookie": "never kept"}
++        self.assertEqual({"content-length": "12", "transfer-encoding": "chunked", "content-encoding": "unrecognized", "content-type": "unrecognized"},
++                         cap.framing_headers(headers))
++        self.assertEqual("unrecognized", cap.framing_headers({"content-type": "a" * 129})["content-type"])
++        self.assertEqual({}, cap.framing_headers({}))
++        self.assertEqual((10, None, None), (cap.observed_header_credits({"x-ratelimit-credits-used": " 10 "}),
++                                            cap.observed_header_credits({"x-ratelimit-credits-used": "1.5"}), cap.observed_header_credits({})))
++
++    def test_the_finalizer_still_reads_the_old_log_and_the_new_one(self):
++        """b1's request line and report have no work order 225 field; the finalizer accounts both shapes alike."""
++        url = cap.stage_r_urls(POLICY, ["S0"])[0][1]
++        old_line = {"body_file": None, "credits_spent_total": 0, "credits_used_header": "10", "cumulative_body_bytes": 0,
++                    "endpoint_template": url, "http_status": 200, "name": "R1", "outcome": "PROTOCOL_ERROR", "planned_credits": 10,
++                    "raw_body_byte_length": 0, "raw_body_sha256": hashlib.sha256(b"").hexdigest(), "remaining_header": "990",
++                    "retrieved_at": "2026-01-01T00:00:00Z", "seq": 1, "stage": "R", "url": url}
++        self.assertEqual(B1_LOG_KEYS, set(old_line))
++        old_report = {"batch_id": cap.BATCH_ID, "credits_used_total": 0, "cumulative_body_bytes": 0, "get_attempts": 1, "stage": "R",
++                      "stopped_by": {"outcome": "PROTOCOL_ERROR", "seq": 1}}
++        stage_dir = self.dir / "stage-r"
++        stage_dir.mkdir(parents=True)
++        (stage_dir / cap.MARKER).write_bytes(cap.canonical({"batch_id": cap.BATCH_ID, "stage": "R"}))
++        (stage_dir / cap.REQUESTS).write_bytes(cap.canonical(old_line))
++        (stage_dir / cap.STAGE_R_REPORT).write_bytes(cap.canonical(old_report))
++        old = fin.finalize(self.dir, POLICY)
++        self.fresh()
++        self.run_r([FakeResponse(body=b"", read_error=ConnectionResetError(104, "x"))])
++        new = fin.finalize(self.dir, POLICY)
++        for record in (old, new):
++            self.assertEqual((1, 0, 1, {"seq": 1, "outcome": "PROTOCOL_ERROR"}, 0, 0),
++                             tuple(record["stage_r"][k] for k in ("attempted", "accepted", "stopped", "stop", "credits_used", "cumulative_body_bytes")))
++            self.assertEqual({"outcome": "PROTOCOL_ERROR", "seq": 1}, record["stage_r_stopped_by"])
++            self.assertNotIn("stage_f", record)
++
++
++class TransportDiagnosticsTests(unittest.TestCase):
++    """Work order 225: the transport tags each request failure with a fixed phase and the wrapped class name."""
++
++    def request(self, connection_class, clock=lambda: 0.0, deadline=60.0):
++        transport = tr.HttpsTransport(clock=clock, connection_class=connection_class)
++        return transport.request("GET", cap.single_url(POLICY, "W9000000001"), dict(cap.HEADERS), 15.0, 30.0, deadline)
++
++    def test_phases_before_the_first_send(self):
++        class TcpSocket:  # in memory: no socket is opened
++            def close(self):
++                pass
++
++        class TcpThenTimeout(tr.http.client.HTTPSConnection):  # a TCP socket exists, then the TLS handshake times out
++            def connect(self):
++                self.sock = TcpSocket()
++                raise TimeoutError("handshake")
++
++        for name, connection_class, klass, phase in (
++            ("connect refused", fake_https_connection([], connect_error=ConnectionRefusedError(111, "x")), ConnectionRefusedError, "connect"),
++            ("certificate", fake_https_connection([], connect_error=tr.ssl.SSLCertVerificationError("x")), tr.ssl.SSLCertVerificationError, "tls"),
++            ("handshake timeout", TcpThenTimeout, TimeoutError, "tls"),
++        ):
++            with self.subTest(name=name):
++                with self.assertRaises(klass) as raised:
++                    self.request(connection_class)
++                self.assertEqual(phase, raised.exception.failure_phase)
++                self.assertNotIsInstance(raised.exception, tr.TransportFailure)
++
++    def test_wrappers_carry_the_original_class_and_phase(self):
++        for errors, klass, phase in (({"send_error": BrokenPipeError(32, "x")}, "BrokenPipeError", "send"),
++                                     ({"recv_error": ConnectionResetError(104, "x")}, "ConnectionResetError", "headers"),
++                                     ({}, "RemoteDisconnected", "headers")):
++            with self.subTest(klass=klass):
++                with self.assertRaises(tr.TransportFailure) as raised:
++                    self.request(fake_https_connection([], **errors))
++                self.assertEqual((klass, phase, klass), (raised.exception.original_class, raised.exception.failure_phase, str(raised.exception)))
++
++    def test_the_deadline_is_its_own_timeout_class(self):
++        deadline = TransportDeadlineTests()
++        clock, log = deadline.Clock(), []
++        with self.assertRaises(tr.RequestDeadline) as raised:
++            self.request(deadline.connection_class(clock, 61.0, 0.0, log), clock=clock)
++        self.assertEqual("connect", raised.exception.failure_phase)
++        clock, log = deadline.Clock(), []
++        with self.assertRaises(tr.RequestDeadline) as raised:
++            self.request(deadline.connection_class(clock, 0.0, 25.0, log), clock=clock)
++        self.assertEqual("headers", raised.exception.failure_phase)
++        self.assertTrue(issubclass(tr.RequestDeadline, TimeoutError))
++
++    def test_a_content_length_body_that_ends_early_is_incomplete(self):
++        """http.client returns b"" when a Content-Length stream ends early; the transport raises IncompleteBody instead."""
++        answer = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 10\r\n\r\n{\"a\""
++        response = self.request(fake_https_connection([], answer=answer))
++        self.assertEqual(b'{"a"', response.read(100))
++        with self.assertRaises(tr.IncompleteBody) as raised:
++            response.read(100)
++        self.assertIsNone(raised.exception.original_class)
++        chunked = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n"
++        response = self.request(fake_https_connection([], answer=chunked))
++        with self.assertRaises(tr.IncompleteBody) as raised:
++            response.read(100)
++        self.assertEqual("IncompleteRead", raised.exception.original_class)
++        complete = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 2\r\n\r\n{}"
++        response = self.request(fake_https_connection([], answer=complete))
++        self.assertEqual((b"{}", b""), (response.read(100), response.read(100)))
++        unframed = b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n\r\n{}"  # read to the end of the stream
++        response = self.request(fake_https_connection([], answer=unframed))
++        self.assertEqual((b"{}", b""), (response.read(100), response.read(100)))
++
++
+ if __name__ == "__main__":
+     unittest.main()
+--- a/datasets/tests/test_openalex_venue_year_tls.py
++++ b/datasets/tests/test_openalex_venue_year_tls.py
+@@ -0,0 +1,393 @@
++"""Work order 225 (human order 223 section 2): the venue-year capture and transport against a LOOPBACK TLS server.
++
++WHAT THIS SHOWS, AND WHAT IT DOES NOT. Each case runs the actual capture and transport path (Capture.get or run_stage_r,
++then HttpsTransport.request and HttpsResponse.read, over the real http.client and ssl modules and a real TCP and TLS
++connection) against a scripted local server, and asserts the outcome, the failure class and phase, the framing headers and
++both credit fields. The cases demonstrate how representative failures are handled and recorded. They do NOT reproduce the
++cause of batch openalex-venue-year-2026-11-08-b1's R1 PROTOCOL_ERROR, which is unknown: no response from OpenAlex was
++observed beyond the status and headers in the b1 log, and nothing here was derived from one.
++
++NETWORK USE. Only 127.0.0.1: a server thread this module starts on an ephemeral port, which accepts exactly one connection
++and is closed by the test, with fixed local timeouts (SERVER_TIMEOUT, CLIENT_*). No name is resolved and no other address
++is contacted. The test-only seam is HttpsTransport's existing connection_class keyword, which build_real_transport() and the
++command line never pass (test_the_seam_is_not_reachable_from_the_real_cli): LoopbackConnection checks that the transport
++asked for api.openalex.org port 443 and connects to 127.0.0.1 instead, verifying the throwaway certificate with certificate
++and host name checks. Like every test module (test_cli_and_offline NetworkInspection), this one imports no network
++module: ssl, socket and http.client are reached through the transport module, which alone may import them.
++
++CERTIFICATE. A throwaway self-signed certificate (subjectAltName IP 127.0.0.1, valid one day) is generated at test time by
++the openssl command into a TemporaryDirectory and deleted with it. It is a test fixture, not a credential, and is never
++printed. Without an openssl command the module is skipped, which unittest reports as skipped, never as passed.
++"""
++from __future__ import annotations
++
++import ast
++import contextlib
++import copy
++import inspect
++import json
++import shutil
++import struct
++import subprocess
++import tempfile
++import threading
++import unittest
++from pathlib import Path
++
++import dataset_test_support as support  # noqa: F401  (puts datasets/scripts on sys.path)
++
++import capture_openalex_venue_year as cap  # noqa: E402
++import openalex_venue_year_transport as tr  # noqa: E402
++
++# Reached through the transport, the one module allowed to import them (a test module imports no network module).
++_ssl = tr.ssl
++_http_client = tr.http.client
++_socket = tr.http.client.socket
++
++LOOPBACK = "127.0.0.1"
++SERVER_TIMEOUT = 5.0  # every server-side wait and socket operation
++CLIENT_CONNECT_TIMEOUT = 5.0
++CLIENT_READ_TIMEOUT = 5.0
++CLIENT_SHORT_READ_TIMEOUT = 0.5  # the body-read timeout case only
++CLIENT_DEADLINE = 10.0
++OPENSSL = shutil.which("openssl")
++
++POLICY = json.loads((support.REPO_ROOT / cap.POLICY_PATH).read_text(encoding="utf-8"))
++R1_NAME = POLICY["requests"]["stage_r"][0]["name"]
++R1_TEMPLATE = POLICY["requests"]["stage_r"][0]["template"]
++R1_URL = cap.stage_r_urls(POLICY, ["S0"])[0][1]
++BODY = json.dumps({"meta": {"count": 1}, "results": [{"id": "https://openalex.org/S9000000001",
++                                                      "display_name": "Design Automation Conference", "type": "conference"}]}).encode()
++
++
++def headers(framing: bytes) -> bytes:
++    """An HTTP 200 status line and headers stating 10 credits, with the given framing header lines."""
++    return (b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n" + framing
++            + b"X-RateLimit-Credits-Used: 10\r\nX-RateLimit-Remaining: 990\r\nConnection: close\r\n\r\n")
++
++
++def content_length(n: int) -> bytes:
++    return headers(b"Content-Length: %d\r\n" % n)
++
++
++CHUNKED = headers(b"Transfer-Encoding: chunked\r\n")
++
++
++def chunk(data: bytes) -> bytes:
++    return b"%x\r\n" % len(data) + data + b"\r\n"
++
++
++def reset(tls) -> None:
++    """Close with SO_LINGER 0: the kernel sends a TCP reset, and no TLS close_notify is sent."""
++    tls.setsockopt(_socket.SOL_SOCKET, _socket.SO_LINGER, struct.pack("ii", 1, 0))
++    _socket.socket.close(tls)
++
++
++class LoopbackTlsServer:
++    """One TLS connection on 127.0.0.1. After reading the request head it runs `script(server, tls)`."""
++
++    def __init__(self, certificate: Path, private_key: Path, script):
++        self.context = _ssl.SSLContext(_ssl.PROTOCOL_TLS_SERVER)
++        self.context.load_cert_chain(str(certificate), str(private_key))
++        self.listener = _socket.create_server((LOOPBACK, 0))
++        self.listener.settimeout(SERVER_TIMEOUT)
++        self.port = self.listener.getsockname()[1]
++        self.script = script
++        self.headers_received = threading.Event()  # set by SignallingTransport once request() returned
++        self.release = threading.Event()  # set by stop()
++        self.request = b""
++        self.errors: list[str] = []
++        self.thread = threading.Thread(target=self.serve, daemon=True)
++        self.thread.start()
++
++    def serve(self) -> None:
++        tls = None
++        try:
++            raw, peer = self.listener.accept()
++            if peer[0] != LOOPBACK:
++                raise AssertionError("a connection from outside the loopback address")
++            raw.settimeout(SERVER_TIMEOUT)
++            tls = self.context.wrap_socket(raw, server_side=True)
++            while b"\r\n\r\n" not in self.request and len(self.request) < 65536:
++                data = tls.recv(4096)
++                if not data:
++                    break
++                self.request += data
++            self.script(self, tls)
++        except Exception as exc:  # noqa: BLE001 - recorded and asserted empty by every test
++            self.errors.append(type(exc).__name__)
++        finally:
++            if tls is not None:
++                with contextlib.suppress(OSError):
++                    tls.close()
++            self.listener.close()
++
++    def wait_headers_received(self) -> None:
++        if not self.headers_received.wait(SERVER_TIMEOUT):
++            raise AssertionError("the client never returned from request()")
++
++    def stop(self) -> None:
++        self.release.set()
++        self.thread.join(SERVER_TIMEOUT + 1.0)
++
++
++class SignallingTransport:
++    """Delegates every call to the real HttpsTransport and sets the server's headers_received once request() returned
++    (status line and headers parsed), so a scripted failure can follow the headers deterministically."""
++
++    def __init__(self, transport: tr.HttpsTransport, server: LoopbackTlsServer):
++        self.transport = transport
++        self.server = server
++
++    def request(self, *args, **kwargs):
++        response = self.transport.request(*args, **kwargs)
++        self.server.headers_received.set()
++        return response
++
++
++def loopback_connection_class(port: int, certificate: Path, seen: list):
++    """The test-only seam: an http.client.HTTPSConnection to 127.0.0.1:port that trusts only the throwaway certificate."""
++    test_context = _ssl.create_default_context(cafile=str(certificate))  # certificate required, host name checked
++
++    class LoopbackConnection(_http_client.HTTPSConnection):
++        def __init__(self, host, port_, timeout, context):
++            seen.append((host, port_, timeout, context.verify_mode == _ssl.CERT_REQUIRED and context.check_hostname))
++            if (host, port_) != ("api.openalex.org", 443):
++                raise AssertionError("the transport asked for another host")
++            super().__init__(LOOPBACK, port, timeout=timeout, context=test_context)
++
++    return LoopbackConnection
++
++
++# --- scripts (server side) ---------------------------------------------------------------------------------------------
++
++
++def complete_content_length(server, tls):
++    tls.sendall(content_length(len(BODY)) + BODY)
++    server.release.wait(SERVER_TIMEOUT)
++
++
++def complete_chunked(server, tls):
++    tls.sendall(CHUNKED + chunk(BODY[:17]) + chunk(BODY[17:]) + b"0\r\n\r\n")
++    server.release.wait(SERVER_TIMEOUT)
++
++
++def truncated_with_close_notify(server, tls):
++    """20 of the stated bytes, then a clean TLS shutdown (close_notify) and the end of the stream."""
++    tls.sendall(content_length(len(BODY)) + BODY[:20])
++    with contextlib.suppress(OSError):  # the client may close before acknowledging the close_notify
++        tls.unwrap()
++
++
++def chunked_then_tls_end_without_close_notify(server, tls):
++    """Chunked headers, no chunk, then the TCP stream ends without a TLS close_notify."""
++    tls.sendall(CHUNKED)
++    tls.shutdown(_socket.SHUT_RDWR)  # SSLSocket.shutdown drops the TLS layer first: no close_notify is sent
++
++
++def reset_after_headers(server, tls):
++    tls.sendall(content_length(len(BODY)))
++    server.wait_headers_received()
++    reset(tls)
++
++
++def tls_record_error_after_headers(server, tls):
++    """After the headers, bytes that are not a valid TLS record for this session, written under the TLS layer."""
++    tls.sendall(content_length(len(BODY)))
++    server.wait_headers_received()
++    _socket.socket.sendall(tls, b"\x17\x03\x03\x00\x20" + b"\x00" * 32)
++    server.release.wait(SERVER_TIMEOUT)
++
++
++def stall_in_body(server, tls):
++    tls.sendall(content_length(len(BODY)) + BODY[:10])
++    server.release.wait(SERVER_TIMEOUT)
++
++
++def reset_before_headers(server, tls):
++    reset(tls)
++
++
++def headers_then_body(server, tls):
++    tls.sendall(content_length(len(BODY)))
++    server.wait_headers_received()
++    tls.sendall(BODY)
++    server.release.wait(SERVER_TIMEOUT)
++
++
++LARGE = json.dumps({"meta": {"count": 0}, "results": [], "padding": "x" * 300000}).encode()  # about 300 KB, many receives
++
++
++def large_chunked_body(server, tls):
++    tls.sendall(CHUNKED)
++    server.wait_headers_received()
++    for start in range(0, len(LARGE), 7000):
++        tls.sendall(chunk(LARGE[start:start + 7000]))
++    tls.sendall(b"0\r\n\r\n")
++    server.release.wait(SERVER_TIMEOUT)
++
++
++@unittest.skipIf(OPENSSL is None, "no openssl command to generate the throwaway loopback certificate")
++class LoopbackTlsTests(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.certs = tempfile.TemporaryDirectory()
++        cls.certificate = Path(cls.certs.name) / "loopback-certificate.pem"
++        cls.private_key = Path(cls.certs.name) / "loopback-throwaway-private.pem"
++        subprocess.run([OPENSSL, "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
++                        "-keyout", str(cls.private_key), "-out", str(cls.certificate), "-days", "1",
++                        "-subj", "/CN=scholarchain-loopback-test", "-addext", "subjectAltName=IP:127.0.0.1", "-batch"],
++                       check=True, capture_output=True, timeout=60)
++
++    @classmethod
++    def tearDownClass(cls):
++        cls.certs.cleanup()
++
++    def setUp(self):
++        self.tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(self.tmp.cleanup)
++        self.seen: list = []
++
++    def start(self, script, read_timeout=CLIENT_READ_TIMEOUT):
++        """The server, and a capture whose transport is the real HttpsTransport behind the test-only connection seam."""
++        server = LoopbackTlsServer(self.certificate, self.private_key, script)
++        self.addCleanup(server.stop)
++        policy = copy.deepcopy(POLICY)
++        policy["bounds"].update(connect_timeout_seconds=CLIENT_CONNECT_TIMEOUT, read_timeout_seconds=read_timeout,
++                                request_deadline_seconds=CLIENT_DEADLINE)
++        transport = SignallingTransport(tr.HttpsTransport(connection_class=loopback_connection_class(server.port, self.certificate, self.seen)), server)
++        capture = cap.Capture(policy, Path(self.tmp.name) / "batch", "R", transport, sleep=lambda seconds: None,
++                              now=lambda: "2026-01-01T00:00:00Z")
++        return server, policy, capture
++
++    def log(self, capture):
++        return [json.loads(line) for line in (capture.dir / cap.REQUESTS).read_text().splitlines()]
++
++    def finish(self, server):
++        server.stop()
++        self.assertFalse(server.thread.is_alive())
++        self.assertEqual([], server.errors)
++        head = server.request.decode("ascii")
++        self.assertTrue(head.startswith("GET /sources?search=design%20automation%20conference&per_page=50 HTTP/1.1\r\n"))
++        self.assertIn("\r\nHost: api.openalex.org\r\n", head)
++        self.assertIn("\r\nAccept-Encoding: identity\r\n", head)
++        self.assertEqual([("api.openalex.org", 443, CLIENT_CONNECT_TIMEOUT, True)], self.seen)
++
++    def complete(self, script, framing):
++        server, _, capture = self.start(script)
++        capture.begin()
++        received_headers, received = capture.get(R1_NAME, R1_URL, R1_TEMPLATE, 10, 12)
++        self.finish(server)
++        self.assertEqual(BODY, received)
++        [entry] = self.log(capture)
++        self.assertEqual(("HTTP_200", 200, len(BODY), 10, 10, "header"),
++                         (entry["outcome"], entry["http_status"], entry["raw_body_byte_length"], entry["credits_used"],
++                          entry["credits_header_observed"], entry["credits_source"]))
++        self.assertEqual(framing, entry["framing_headers"])
++        self.assertFalse({"failure_class", "failure_phase"} & set(entry))
++        self.assertEqual((10, 10, None), (capture.credits_spent, capture.credits_header_observed, capture.stop_diagnostics))
++
++    def stopped(self, script, outcome, klass, phase, body_bytes, framing, read_timeout=CLIENT_READ_TIMEOUT):
++        """Stage R over the loopback server: R1 fails, the stage stops and writes its report."""
++        server, policy, capture = self.start(script, read_timeout)
++        report = cap.run_stage_r(policy, capture)
++        self.finish(server)
++        self.assertEqual({"outcome": outcome, "seq": 1}, report["stopped_by"])  # unchanged shape
++        [entry] = self.log(capture)
++        self.assertEqual((outcome, klass, phase, body_bytes), (entry["outcome"], entry["failure_class"], entry["failure_phase"],
++                                                               entry["raw_body_byte_length"]))
++        expected = {"seq": 1, "outcome": outcome, "failure_class": klass, "failure_phase": phase}
++        if framing is None:  # no headers arrived
++            self.assertIsNone(entry["http_status"])
++            self.assertFalse({"framing_headers", "credits_header_observed", "credits_used_header"} & set(entry))
++            self.assertEqual((0, 0), (report["credits_used_total"], report["credits_header_observed_total"]))
++        else:
++            self.assertEqual((200, "10", 10), (entry["http_status"], entry["credits_used_header"], entry["credits_header_observed"]))
++            self.assertEqual(framing, entry["framing_headers"])
++            self.assertNotIn("credits_used", entry)  # no completed body read: nothing accounted
++            self.assertEqual((0, 10), (report["credits_used_total"], report["credits_header_observed_total"]))
++            expected["framing_headers"] = framing
++        self.assertEqual(expected, report["stop_diagnostics"])
++        self.assertEqual(1, report["get_attempts"])
++        return entry
++
++    # --- complete answers -------------------------------------------------------------------------------------------
++
++    def test_complete_content_length_answer(self):
++        self.complete(complete_content_length, {"content-length": str(len(BODY)), "content-type": "application/json"})
++
++    def test_complete_chunked_answer(self):
++        self.complete(complete_chunked, {"content-type": "application/json", "transfer-encoding": "chunked"})
++
++    # --- failures after the headers ---------------------------------------------------------------------------------
++
++    def test_truncated_content_length_body_with_close_notify(self):
++        """Before work order 225 this read as a complete 20-byte body (http.client returns b"" at the early end)."""
++        self.stopped(truncated_with_close_notify, "PROTOCOL_ERROR", "IncompleteBody", "body", 20,
++                     {"content-length": str(len(BODY)), "content-type": "application/json"})
++
++    def test_chunked_headers_then_tls_end_without_close_notify(self):
++        """The ssl module reports a TLS end without close_notify as the end of the stream (suppress_ragged_eofs), so
++        http.client raises IncompleteRead before the first chunk: no body byte, after headers stating 10 credits."""
++        self.stopped(chunked_then_tls_end_without_close_notify, "PROTOCOL_ERROR", "IncompleteRead", "body", 0,
++                     {"content-type": "application/json", "transfer-encoding": "chunked"})
++
++    def test_connection_reset_after_headers(self):
++        """Observed on CPython 3.12 with OpenSSL 3 (25 of 25 repeated runs in work order 225): SSL_read_ex reports the TCP
++        reset as an EOF and suppress_ragged_eofs turns it into the end of the stream, so the record is a Content-Length body
++        that ended early (IncompleteBody), not ConnectionResetError. A reset and a TLS end without close_notify look alike."""
++        self.stopped(reset_after_headers, "PROTOCOL_ERROR", "IncompleteBody", "body", 0,
++                     {"content-length": str(len(BODY)), "content-type": "application/json"})
++
++    def test_tls_record_error_after_headers(self):
++        self.stopped(tls_record_error_after_headers, "PROTOCOL_ERROR", "SSLError", "body", 0,
++                     {"content-length": str(len(BODY)), "content-type": "application/json"})
++
++    def test_body_read_timeout(self):
++        self.stopped(stall_in_body, "TIMEOUT", "TimeoutError", "body", 10,
++                     {"content-length": str(len(BODY)), "content-type": "application/json"}, read_timeout=CLIENT_SHORT_READ_TIMEOUT)
++
++    # --- a failure before the headers, for the phase contrast -------------------------------------------------------
++
++    def test_connection_reset_before_the_status_line(self):
++        """As above, the reset reads as an end of stream: http.client raises RemoteDisconnected for the missing status line."""
++        self.stopped(reset_before_headers, "PROTOCOL_ERROR", "RemoteDisconnected", "headers", 0, None)
++
++    # --- the socket-lifetime repair -----------------------------------------------------------------------------------
++
++    def test_a_body_that_arrives_after_the_headers_is_read(self):
++        """The answer closes the connection ("Connection: close"), and the body is sent only after the client returned
++        from request(), so no body byte was buffered with the headers. The transport that ran batch b1 failed here with
++        OSError EBADF after 0 body bytes (PROTOCOL_ERROR), because it closed the socket when http.client handed it to the
++        response; this case and the next are the regression tests for the repair."""
++        self.complete(headers_then_body, {"content-length": str(len(BODY)), "content-type": "application/json"})
++
++    def test_a_large_body_over_many_receives_is_read(self):
++        server, _, capture = self.start(large_chunked_body)
++        capture.begin()
++        _, received = capture.get(R1_NAME, R1_URL, R1_TEMPLATE, 10, 12)
++        self.finish(server)
++        self.assertEqual(LARGE, received)
++        [entry] = self.log(capture)
++        self.assertEqual(("HTTP_200", len(LARGE), 10, 10), (entry["outcome"], entry["raw_body_byte_length"], entry["credits_used"],
++                                                           entry["credits_header_observed"]))
++        self.assertEqual({"content-type": "application/json", "transfer-encoding": "chunked"}, entry["framing_headers"])
++
++
++class SeamTests(unittest.TestCase):
++    def test_the_seam_is_not_reachable_from_the_real_cli(self):
++        """build_real_transport() constructs HttpsTransport with no argument, main() offers no option that could pass one, and
++        the transport's default connection class is http.client.HTTPSConnection to api.openalex.org port 443."""
++        tree = ast.parse(inspect.getsource(cap.build_real_transport))
++        calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "HttpsTransport"]
++        self.assertEqual(1, len(calls))
++        self.assertEqual(([], []), (calls[0].args, calls[0].keywords))
++        options = [node.args[0].value for node in ast.walk(ast.parse(inspect.getsource(cap.main)))
++                   if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "add_argument"]
++        self.assertEqual(["--stage-r", "--stage-f", "--execute", "--confirmation"], options)
++        self.assertIs(_http_client.HTTPSConnection, inspect.signature(tr.HttpsTransport).parameters["connection_class"].default)
++        self.assertEqual((("api.openalex.org",), 443), (tr.ALLOWED_HOSTS, tr.PORT))
++
++
++if __name__ == "__main__":
++    unittest.main()

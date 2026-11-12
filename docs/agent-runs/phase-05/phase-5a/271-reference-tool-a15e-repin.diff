@@ -1,0 +1,51 @@
+52c52,59
+< run-outcome.json (N5), and s3.1's list order, distinctness and CandidateFeature grammar.
+---
+> run-outcome.json (N5), and s3.1's list order, distinctness and CandidateFeature grammar; re-pinned
+> under 5A-TE-17 (270-test-engineer-a15e-repin-order.txt) to the A15e wording pass (record 269, diff
+> 269, RC-143..RC-149): no rule outcome changes in this model. RC-144 (one result per input: X-15
+> whenever it holds; else an invariant failure, or another emitted record's encoder refusal, which
+> the design rule makes a T-9..T-14 failure, gives X-10; else a completion-encoder refusal is a stop)
+> is the order derive() already applies; RC-146/RC-147 (copy-pass rows decide no binding; a failed
+> copy-pass read, copy or verification is a stop) are copy_pass_stop() as it stands; RC-143, RC-145
+> and RC-148 concern the readers (a)-(g) and the run's own pre-commit reads, not modelled (A-39).
+128c135
+< POLICY_SHA256 = "6b798b6cff86490da8dbce0a4f904dba0d66cff7533806ff67dce5bd75779d13"
+---
+> POLICY_SHA256 = "aaf3c621a68e7154af72764f4642442cf18c192b6d7442344f6278c6c8e5265e"
+133,134c140,142
+< WORK_ORDER = ("5A-TE-16 docs/agent-runs/phase-05/phase-5a/263-test-engineer-a15d-repin-order.txt "
+<               "(re-pin to the A15c and A15d deltas, records 249 and 259; earlier 5A-TE-15, order "
+---
+> WORK_ORDER = ("5A-TE-17 docs/agent-runs/phase-05/phase-5a/270-test-engineer-a15e-repin-order.txt "
+>               "(hash re-pin to the A15e wording pass, record 269; earlier 5A-TE-16, order 263, "
+>               "the A15c and A15d deltas, records 249 and 259; 5A-TE-15, order "
+8913,8915c8921,8924
+<         # D-3 (RC-132)
+<         "a computed completion value that its encoder refuses while every invariant T-1 to T-14 "
+<         "holds, and X-15 does not, is an operational stop (§11, \"Operational stops\"), which "
+---
+>         # D-3 (RC-132), worded in A15e as one result for every input (RC-144, record 269)
+>         "and every input has exactly one result: a computed completion value that its encoder "
+>         "refuses while every invariant T-1 to T-14 holds, no other emitted record's encoder "
+>         "refuses and X-15 does not hold is an operational stop (§11, \"Operational stops\"), which "
+8917,8918c8926,8929
+<         "when an invariant fails, X-10 holds whatever the encoder does, and when X-15 holds, X-15 "
+<         "does.",
+---
+>         "when X-15 holds, X-15 does, whatever any encoder does; and when X-15 does not hold and an "
+>         "invariant fails, or another emitted record's encoder refuses (which the design rule above "
+>         "makes a failure of T-9 to T-14), X-10 holds whatever the completion's encoder does (§11: "
+>         "X-10 is evaluated only when no other rule, X-15 included, holds).",
+8920c8931,8939
+<         "holds and X-15 does not",
+---
+>         "holds, no other emitted record's encoder refuses and X-15 does not hold",
+>         "a computed completion value that its encoder refuses while T-1 to T-14 all hold, no other "
+>         "emitted record's encoder refuses and X-15 does not hold (§7.6, \"An emitted record that "
+>         "cannot be encoded\")",
+>         # copy-pass stops and binding (A15e RC-146, RC-147, record 269)
+>         "In the copy pass these rows decide no binding; \"Staged copy\" below states their results "
+>         "there.",
+>         "or when one of its reads, a copy or a copy's verification fails (\"Staged copy\" items (2) "
+>         "and (3) state every copy-pass stop)",

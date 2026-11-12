@@ -1,0 +1,19 @@
+WORK ORDER 5A-HE-I1c: JOBS.md repair for record 289 (human order 276 §1)
+
+Owner: hadoop-engineer. Edit only modules/hadoop/JOBS.md with the Edit tool. No code, no sbt (domain is building), no
+background commands you cannot finish, no process-kill, no recursive find over modules/, no scratchpad or redirection.
+Pre-hash 28ad50318aa67fc60b81fff1e9f0b91066caf0070afe263e5e43b9bc1ff7a6b6 (stop if different). Policy aaf3c621…265e.
+
+Finding 1 (MEDIUM): restore the dropped `_SUCCESS` and no-unlisted-file checks for J10/J11 outputs, or classify the
+narrowing as behavioral and return it. Orchestrator note for your decision (not a direction): RR says the in-run check
+"applies (a) to (f)" and record 264 confirmed it may add stricter checks; enforcing Publication items 1 and 3 in the
+in-run checks (J10 and J11, before the outcome is settled) keeps the module rule without making the Scala 3 public reader
+stricter than the Scala 2.12 reader (the BD-1 concern). If you also want the public `openResolution` to enforce them,
+that diverges the two readers and is behavioral — return it instead of adopting it. Whatever you choose: java.nio below
+the run-directory handle, no-follow walk opening no entry, named codes, FIFO/link/directory cases; reclassify N-3's
+internal-job part.
+Findings 2-4 (NITs): fix the ASCII ordering remark (limit names to ASCII or delete the remark — if limiting, say so for
+domain's codec); add pre-commit checks or explicit documentation for JOB_COMPLETION_TOO_LARGE/COMPLETION_TOO_LARGE and
+correct ":1932 covers"; add the missing tests and name the commit-to-in-run seam.
+Keep W-3 PENDING (ER returned it to the human as behavioral, record 288). Classify anything new as defect / wording /
+behavioral. Report per docs/agents.md with before/after sha256 and each finding → change.

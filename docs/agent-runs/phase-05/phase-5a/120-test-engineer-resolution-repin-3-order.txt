@@ -1,0 +1,13 @@
+WORK ORDER 5A-TE-10: re-pin the researcher-resolution reference to the A4 text (record 117) — ISSUE ONLY AFTER code-reviewer order 118 returns
+
+Owner: test-engineer. Territory: tests/** only. Baseline main 62fb992f99f510092292014d5237bf2a62145321. No sbt.
+Policy: modules/entity-resolution/policy/researcher-resolution-v1.md at the hash the orchestrator states when issuing
+(currently b4e35b405d1a349d676377d0114c431e092d7fad29acdf3c832909fadbd225c4, DRAFT); diff from your last pin:
+docs/agent-runs/phase-05/phase-5a/117-researcher-resolution-a4.diff (and any later repair diff named at issue).
+
+DO: re-pin; implement RC-9..RC-20 exactly as written (binding definition B-2, RC-10 decision-file listing, the S1-S4
+evaluation-scope table, RC-12..RC-20); update `assumption-a13-x2-mismatch-with-x13` and the `rc3-provenance-decoy-*`
+vectors to the pinned rules, reporting each change; add vectors for every binding state and for record 105 (A)-(C) and
+record 115 (E), (E′) failure inputs, each with its single expected list (DRAFT and accepted); add mutations that bite
+on each RC; move A-13 and any other now-pinned assumption to pinnedFormerAssumptions, reporting differences as findings.
+Gate: selftest and --check exact counts against the live policy; git status only your tests/** files.

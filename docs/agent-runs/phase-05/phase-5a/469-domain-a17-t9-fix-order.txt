@@ -1,0 +1,18 @@
+WORK ORDER 5A-DE-A17b: record 467 — remove T-9's model-level group clause; test adjustments
+
+Owner: domain-engineer. Territory modules/core/** only. BUILD VARIANTS core (Scala 3) and core212 (Scala 2.12),
+shared source; both must compile and pass. `sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64` (only sbt user while
+this runs; no timeout shorter than 3000 s on `sbt check`). Same process limits as order 462. Policy: the A17b DRAFT
+(record to be cited at issue; order 468).
+
+1. Remove `model.researchers.forall(_.groupProblem.isEmpty) &&` and its comment (ResolutionInvariants.scala:747-749);
+   keep the per-written-researcher check unchanged (record 467 (3) item 1).
+2. Adjust ResolutionA17Spec.scala:149-162 (record 467 (3) item 2): keep the pre-computation assertions and
+   `groupProblem.isDefined`; with `written(m)` (producers refuse the researcher's rows) assert listing [X-10], that
+   T-9 does not fail because no written row carries the ID, and optionally that T-1 fails; no exact set.
+3. Relabel the "(am)" tests (:36, :56) as "Q-3, resolution run (R10)"; add the byte-equal-candidate regression (two
+   byte-identical candidates plus one record → X-3 count 1, X-4 count 2).
+No other change. GATE: core and core212 tests pass; generator `--check`; `sbt check` exit 0; changed files with
+sha256. End with the standard report contract.
+
+ISSUE LINE (orchestrator): policy = record 470, A17b DRAFT 1637cd05755e39c633e6b4dbe19ab8bfb592ca9166268859fbd461a8e99582e3.

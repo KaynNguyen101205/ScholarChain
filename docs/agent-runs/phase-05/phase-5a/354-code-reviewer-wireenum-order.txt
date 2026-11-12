@@ -1,0 +1,10 @@
+WORK ORDER 5A-CR-49: read-only review of the WireEnum Java-serialization fix (record 353)
+
+Owner: code-reviewer. Write nothing. Build variants core (Scala 3) and core212 (Scala 2.12), shared source. Tracked diff:
+docs/agent-runs/phase-05/phase-5a/353-domain-wireenum-serializable.diff (5 files, +11/-5); new test
+JavaSerializationSpec.scala (b591274d…). Review: the change is additive supertypes only; no wire byte, codec result, ID,
+equals/hashCode, schema version or frozen-contract behaviour changes; singletons keep identity after deserialization in
+both variants; the test really covers every contract registry and every enum value and would fail without the fix (the
+owner's negative control); nothing else in modules/core needed the fix (check the owner's reasoning for records, IDs,
+ReviewFact, KeyResult, WireValue, ExportTable codecs); stated risks (config, serialVersionUID, Kryo) accurate. Return
+APPROVE or REQUEST_CHANGES with numbered verified findings citing file:line.

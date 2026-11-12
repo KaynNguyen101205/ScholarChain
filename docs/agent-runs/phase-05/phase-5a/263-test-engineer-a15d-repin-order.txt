@@ -1,0 +1,19 @@
+WORK ORDER 5A-TE-16: re-pin the independent researcher-resolution reference to the A15c+A15d policy
+
+Owner: test-engineer. Territory: only your two tests/contracts/** reference files (record 248: tool 595fa729…, vectors
+1daa0c28…, pinned to 2372c6cf…). No sbt, no network. New policy 6b798b6cff86490da8dbce0a4f904dba0d66cff7533806ff67dce5bd75779d13 (DRAFT, 933 lines; stop if different).
+Deltas: docs/agent-runs/phase-05/phase-5a/249-researcher-resolution-a15c.diff (2372c6cf → 0525ade1) and
+259-researcher-resolution-a15d.diff (0525ade1 → 6b798b6c); owner reports records 249, 259; reviews 246, 256; checks
+254, 255, 257.
+
+Re-pin against both deltas, deriving independently from the policy text: the corrected A14 annotations (cases (1)-(5),
+(v), (v′), (w), (w‴), (x)) against your A14 vectors; operational stops vs refusals (D-3: X-10 when any invariant fails
+whatever the encoder does, X-15 first, encoder stop only otherwise; gate pass decides binding; copy-pass stops — Dc,
+outcome or completion bytes changed between passes, missing or mismatched copy — as abstract states, never a refusal);
+reader checks (a)/(g) and the in-run exemption only as abstract states if you model readers; list order/distinctness of
+rulesFired, reasonCodes, features (§3.1 :272). Add vectors or output-failure inputs for D-3's two-cause case and the
+copy-pass stops, and a negative control for each (e.g. encoder refusal treated as X-10 while invariants hold; X-10
+suppressed by an encoder refusal; copy pass trusting its own Dc). Report every changed expected output with reason,
+new assumptions, and any rule you cannot pin. Write only your two reference files; no scratchpad or redirected output;
+never bypass a denied operation. GATE: selftest and --check exact counts against the live policy. Report per
+docs/agents.md.

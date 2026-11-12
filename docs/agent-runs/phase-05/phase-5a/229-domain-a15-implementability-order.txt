@@ -1,0 +1,18 @@
+WORK ORDER 5A-DE-P3: field-by-field implementability check of the A15 draft (human order 223 §3; step 2)
+
+Owner: domain-engineer. CHECK ONLY: write no file; return findings in your report. No sbt. Build variants: core (Scala 3)
+and core212 (Scala 2.12) from shared source. Policy: modules/entity-resolution/policy/researcher-resolution-v1.md sha256
+6ddbf32d907c2ec26bfc784ad379932b860581d9d5f5e97bdbe98cfaac3af31d (DRAFT); draft diff docs/agent-runs/phase-05/phase-5a/
+228-researcher-resolution-a15-draft.diff; report record 228; your plans records 175 and 216.
+
+Go through Appendix A (A.1-A.11) row by row and §3.1, §4.4, §7.6, §9: for each field say IMPLEMENTABLE as written, or
+give the exact change needed (type, null rule, byte form, codec rule), in shared source for both variants, without
+changing any frozen contract (match-decision-v1, researcher-v1, authorship-v1 as frozen, ReservedPrefixes, ExternalId and
+namespace codecs). Answer ER's questions D-1..D-7 (record 228) explicitly, including: md2 tag/field order/kind tokens;
+§3.1 per-kind rules; whether strict reading of decision-run-completion-v1 and resolution-run-completion-v1 requires the
+exact member set; review-queue-item-v1 field names and fact encodings, and whether `rqi1:` passes as a provenance
+sourcesPointer token; researcher-count-v1 layout, provenance and `records` counting; reuse of the job-completion-v1
+file-entry codec; whether AnchorKey.create / CanonicalResearcher.validate can refuse an S-5 row for any reason besides the
+squash rule (X-15 scope). Then list the D1-D8 orders that are settled enough to implement under DRAFT. Do not run
+background commands you cannot finish; no process-kill; no recursive find over modules/ (use git ls-files). Return the
+report contract from docs/agents.md.

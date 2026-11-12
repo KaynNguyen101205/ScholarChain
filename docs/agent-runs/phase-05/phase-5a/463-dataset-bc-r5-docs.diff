@@ -1,0 +1,91 @@
+diff --git a/datasets/README.md b/datasets/README.md
+index e4bab45..ba1b725 100644
+--- a/datasets/README.md
++++ b/datasets/README.md
+@@ -37,7 +37,7 @@ This directory records what data ScholarChain may use. Its offline contract cove
+ | `scripts/capture_openalex_venue_year.py` | U4 A2. One bounded OpenAlex venue-year batch per run (kind `openalex-venue-year`), selected by `--batch-id` and bound to that batch's manifest entry, issued order and cache directory; Stage R then Stage F, each at most once per batch. `--stage-r --execute --batch-id ID` and `--stage-f --execute --batch-id ID` refuse before any network use unless the human issued that batch's order and the validator clears the stage. Batch b1 was issued for Stage R only; its Stage R ran once and stopped, and the manifest records it EXECUTED and CONSUMED. Batch b2 is registered DRAFT (not issued) with b1's scope and bounds. Batch ids need a real calendar date and a batch number without a leading zero. Plan only by default; with `--batch-id ID` the plan is printed only for a valid id, and an invalid one is a usage error (exit 2) |
+ | `scripts/openalex_venue_year_transport.py` | That batch's own HTTPS transport (single host `api.openalex.org`, four fixed URL shapes, identity encoding, no redirect, no key or contact address), loaded only after every gate passes |
+ | `scripts/finalize_openalex_venue_year.py` | U4 A2. Offline finalizer (`--finalize --batch-id ID`): re-verifies that batch's directory, re-derives the accounting and credits, and writes the batch record in the ignored cache; the private minimized records and their per-record provenance sidecar only for a Stage F that completed without a stop |
+-| `scripts/build_openalex_venue_year_issuance.py` | U4 A2, batch b2 (work order 5A-DSE-A2-B2P). Offline issuance package builder: from the reviewed b2 DRAFT (checked by sha256) it re-derives b2's ids for the actual UTC issuance date (`batch_identity(date, 2)`) and writes the ISSUED templates with placeholders for b2's own issuance record, executor and retention date (`--templates OUT --issuance-date DATE`, outside `datasets/` only); `--fill` is the issuance change itself and refuses another batch's issuance or ruling record. Plan only by default; it issues and authorizes nothing |
++| `scripts/build_openalex_venue_year_issuance.py` | U4 A2, batch b2 (work order 5A-DSE-A2-B2P). Offline issuance package builder: from the reviewed b2 DRAFT (checked by sha256) it re-derives b2's ids for the actual UTC issuance date (`batch_identity(date, 2)`) and writes the ISSUED templates with placeholders for b2's own issuance record, executor and retention date (`--templates OUT --issuance-date DATE`, outside `datasets/` only); `--fill` is the issuance change itself and refuses another batch's issuance or ruling record. Plan only by default; it issues and authorizes nothing. `schemas/api-capture.md` gives b2's exact issued workflow and how the returned choices BC-R5-1 to BC-R5-8 apply in it (work order 5A-DSE-BC-R5) |
+ | `scripts/audit_cache.py` | Explicit, read-only audit of the downloaded cache against the manifest. Never part of the default tests |
+ | `tests/` | Local `unittest` tests |
+ 
+diff --git a/datasets/schemas/api-capture.md b/datasets/schemas/api-capture.md
+index 4a3a109..4499a5c 100644
+--- a/datasets/schemas/api-capture.md
++++ b/datasets/schemas/api-capture.md
+@@ -159,6 +159,73 @@ BD-1, `OPENALEX_VENUE_YEAR_AUTHORITY_REUSE`):
+   must record that batch id; `batch-record.json`, `captureBatchId` and the `<batch id>.provenance.jsonl` and
+   `<batch id>.minimized.jsonl` names carry it.
+ 
++Batch b2's issued workflow and the returned choices BC-R5-1 to BC-R5-8 (work order 5A-DSE-BC-R5, human order record 453
++section 3; the choices are listed in record 373). The reviewed implementation is retained unchanged; this states how it
++behaves in the one workflow b2 is to be issued for. `<b2 id>` is `batch_identity(<actual UTC issuance date>, 2)`'s batch id.
++The workflow steps are:
++
++- W1, at issuance: `build_openalex_venue_year_issuance.py --fill --root <repository> --issuance-date <actual UTC date>
++  --record <b2's own issuing record> --executor orchestrator --retention-until 2026-11-26`.
++- W2: `validate_manifest.py`. b2 is ISSUED, Stage R is NO_VALIDATOR_BLOCKER and Stage F is blocked by PIN_NOT_CONFIRMED.
++- W3: the executor's checks before the run, including the same-day credit check.
++- W4: `capture_openalex_venue_year.py --stage-r --execute --batch-id <b2 id>`, run once by the orchestrator.
++- W5: `finalize_openalex_venue_year.py --finalize --batch-id <b2 id>`.
++- W6: the files are kept in b2's own directory until 2026-11-26. Deleting them is a separate human-approved step, and
++  Stage F is not authorized.
++
++How each choice applies:
++
++- BC-R5-1 (the guard's GIT_* subset rule): not reached. The egress guard is a test-time guard, and none of the builder,
++  validator, capture or finalizer imports it. It applies only to the datasets test runs that gate the package.
++- BC-R5-2 (the BC-R4-2 options): not reached. They concern the TLS test helper and the guard, which are outside this
++  workflow and outside this pass.
++- BC-R5-3 (the EXECUTED form): reached after W4, by the reviewed manifest change that records the run. It is the one
++  choice that affects the workflow, and only at its close.
++  - If Stage R stops, b2 is recorded EXECUTED in b1's form. That record holds `consumed_state` CONSUMED, b2's own tracked
++    run report, `stage_r` {STOPPED, the stop outcome, 1 to 6 GET attempts, credits per UTC date, b2's
++    `stage-r-report.json` pin} and `stage_f` NOT_RUN. Readiness then reports CONSUMED, with PIN_NOT_CONFIRMED still listed
++    beside it, and both stages NOT_EXECUTABLE.
++  - If Stage R completes (`stopped_by` null, exit 0), the form does not apply, because `run_state` must be STOPPED. A Stage
++    R that stopped before any GET would not fit the form either. b2 then stays ISSUED. The capture refuses a second Stage R
++    because b2's directory holds files, but the validator still reports Stage R NO_VALIDATOR_BLOCKER, because it never
++    reads the cache. Stage F stays blocked by PIN_NOT_CONFIRMED and needs a separate human order.
++  - So, until the source pin is CONFIRMED or a tracked consumed form for a completed Stage R is defined, the files in b2's
++    Stage R directory are the only evidence that b2 is consumed. They must not be deleted, including at the retention
++    date, without a human decision on how the completed Stage R is recorded.
++- BC-R5-4 (the D12 BD-1 scope): reached at W1 and W2.
++  - W1 refuses an issuing record that b1 already cites (record 206), matched by path or by sha256. W2 refuses one too
++    (OPENALEX_VENUE_YEAR_AUTHORITY_REUSE at b2's entry and at its `.order`).
++  - The builder writes b2's one record as both `issuance.human_order` and the documentation `resolution`, in the order
++    and in the entry. One entry may do that.
++  - Records 94, 90 and 80 are the fixed preparation references every batch shares, and they are not compared. b2's own
++    preparation authority, record 358 section B, is cited in b2's issuing record. Retention dates are not compared, so
++    b2's 2026-11-26 is allowed although it equals b1's.
++  - The rule holds in every state, so a later batch can never cite b2's record.
++  - The record's sha256 is fixed at W1 and the validator re-verifies it, so the record must be final before W1.
++    Editing it afterwards fails structural validation, and the capture then refuses.
++- BC-R5-5 (the D12 BD-2 same-day condition): reached at W3. It is a precondition the orchestrator checks, not code.
++  - Before W4, the orchestrator confirms for the UTC day of the run that 112 plus the header-stated usage the tracked
++    execution records list for that day is at most 1,000. Today those records list only 10 credits, on 2026-11-09.
++  - Stage R is at most 6 GETs, each with a 60 s deadline. A run that starts close to 00:00 UTC is checked for both days.
++  - During W4, CREDIT_HEADROOM requires `X-RateLimit-Remaining` to be at least what Stage R still plans: 12 after R1, 2
++    after R2, 1 after R3 and 0 after R4. It does not reserve the 90-credit Stage F ceiling. CREDIT_CAP projects the
++    credits spent, plus what Stage R still plans, plus that 90-credit ceiling, and stops above 112.
++  - This is correct for a Stage-R-only order. A Stage F order runs its own checks.
++  - b2's credits go in b2's own record, per UTC date of its requests, with the accounted and header-stated figures kept
++    apart, and never in b1's record.
++- BC-R5-6 (the D13 edges): reached only with b2's canonical id, which has a real date and N = 2.
++  - The capture's dry-run edge was fixed by work order 5A-DSE-A2-R6.
++  - The unbounded digit count of N is not reached.
++  - `finalize(batch_id=None)` is not reached. W5's command line always passes the shape-checked `--batch-id`, and
++    every started stage's marker must record it. `--batch-dir` is not used.
++- BC-R5-7 (`batch_identity` takes N from the caller): reached at W1 through the builder's fixed `BATCH_NUMBER = 2`. The
++  human supplies only the date. Dates before the drafted date are refused, and a collision with another batch is refused
++  by `API_BATCH_DUPLICATE_ID` and `OPENALEX_VENUE_YEAR_DUPLICATE_ORDER`.
++- BC-R5-8 (the generic EXECUTED refusal text): reached only by another W4 after b2 is recorded EXECUTED. The refusal reads
++  `batch_state is EXECUTED: only an order the human ISSUED is executable`, exits 4, and comes after the manifest and
++  the validator but before the order, policy or export is read and before any transport. Before that record exists, a second W4 is refused with `stage R already ran (its directory holds ...)`, exit
++  4, before any request. The transport object is built first in that case, but it opens no connection.
++
+ Follow-up (work order 5A-DSE-A2-R2; records 300 and 312). The transport applies its four URL shapes with `re.fullmatch`
+ (the patterns are unchanged): with `match`, the closing `$` also matched before a final newline, so a URL ending in one
+ passed the check (the newline was not part of the sent path); it is now refused before any connection, and every URL the

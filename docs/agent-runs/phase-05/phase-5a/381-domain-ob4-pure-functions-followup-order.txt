@@ -1,0 +1,12 @@
+WORK ORDER 5A-DE-I3b: follow-up on the pure resolution functions (records 374, 380)
+
+Owner: domain-engineer. Territory modules/core/** only. BUILD VARIANTS core (Scala 3) and core212 (Scala 2.12), shared
+source. `sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64` (only sbt user while this runs). No scratchpad or
+redirected output; no recursive grep over target; never bypass a denied operation. Policy 7c7b8abd…eef6.
+
+Add: a positive outcome vector (STAGED_NOT_COMMITTED with resolutionPublished true decodes — pins Q-1 option (a)) in
+both builds via the generator; the missing tests for C-6 (> 1024 members), C-8, the X-1 version-only path and a
+count-table tamper for T-11; make the unreachable S4 `case None` branch in `ResolutionRules.evaluate` fail closed.
+Keep domain's choices 1-5 as implemented (record 380: 1, 3, 5 follow from the text; 2 and 4 to be pinned by ER later).
+GATE: `sbt check` exit 0 with all counts (note: sparkAnalytics must pass — spark-engineer's order 375 retargets the
+R9 test; if it is not yet in, report the spark result separately); generator `--check`. Report per docs/agents.md.

@@ -1,0 +1,17 @@
+# Record 387: code-reviewer 5A-CR-54 — re-review of the A2 repair (record 385): APPROVE
+
+Stored by the orchestrator. Order `386`. Read-only (Read, Grep, Glob); no git diff; hashes, unchanged-file scope and b1/record 206 status from record 385; no human return file or gold directory read; BC-R4-2 names not reviewed.
+
+**Verdict: APPROVE** — record 378 findings 1-4 resolved; no new defect; no further hardening proposed; only NITs.
+
+**Resolved:** F1 — `git_added` (`_egress_guard/__init__.py:211-214`) = GIT_* pairs minus the install snapshot (:143); `python_problem` refuses any (:224-227) via `environment(env)` (:198-199, `os.environ` when `env=None`); reaches Popen, posix_spawn and exec through `program_problem` (:281-282); removal allowed; `git_problem` shares the helper (:267-269); a child's snapshot can only be a subset of its parent's (chain claim :69-71 holds apart from accepted N5/N7); tests `test_egress_guard.py:521-561` (inherited `CHILD_ENVIRONMENT` :44; exact inheritance :554; inherited/removed run; changed/added refused :555-561) and :563-597 (record 378's exact input, plus GIT_DIR added, changed inherited GIT_* or added GIT_EDITOR, GIT_PAGER added to `os.environ` with `env=None`; `GUARD.problem` and real `expect_refusal`; removed-all control :596); against the pre-fix guard :586, :589, :594 fail; no other module sets GIT_*. F2 — capture plan-only branch (`capture_openalex_venue_year.py:1068-1076`) calls `batch_order_id` before `print_plan`, EXIT_USAGE with stderr only, `""` caught (`is not None`); execute path unchanged (:1077-1087; EXIT_REFUSED pin `test_openalex_venue_year.py:1510-1511`); test :2647-2667. F3 — `validate_manifest.py:4857-4859`, `manifest-schema.md:578-579` accurate against the code (authority :4846 before order :5124 via :4848, shared `_ovy_authorities` :1849; target `path`/`path.order` :4869). F4 — OPERATIONAL SCOPE (`__init__.py:59-71`) and README.md:58 define installation/"startup" for all three cases and state D14b's scope (test-time guard, not a sandbox or production control; startup configuration trusted; N5-N12 accepted in record 358). Other: record 378/R6 markers only at expected places; no new imports or hardening; the capture change confined to `main()`'s plan-only branch.
+
+## NITs (dataset-engineer; no change required)
+
+1. `__init__.py:48-49` "only tests/datasets runs git, datasets/tests never does" — `test_egress_guard.py:533-542` runs `git -C <root> show` inside a guarded child of a datasets/tests run (wording only).
+2. Refusal messages (:226-227, :269; README.md:58) say "since this process started" while the defined term is installation (:63-69) — in tests/datasets a GIT_* set before the late import is trusted; behaviour matches the documented scope; optional (would re-pin test strings).
+3. `test_egress_guard.py:597` `assertFalse(marker.exists())` alone would also pass pre-fix (`capture_output`, no pager); :586/:589/:594 carry the regression.
+4. INFO — a parent can change HOME/XDG_CONFIG_HOME to point git at a test-written user config; falls under accepted N9 (:84-85); read the scope wording (:63-65) together with N9; no hardening (D15).
+5. LOW (orchestrator, evidence) — append the observed full-suite line to record 385 before treating order 379's gate as met (orchestrator rerun running at review time).
+
+**Disposition:** A2 repair accepted at review level; tests/datasets remains blocked on BC-R4-2 (human) and the test-engineer retarget.

@@ -1,0 +1,38 @@
+WORK ORDER 5A-ER-P2-A15b: consolidated pass — resolve every step-2 finding (human order 223 §3; step 3 of the exercise)
+
+Owner: entity-resolution-engineer. HEAD 4255f3b2…. File: modules/entity-resolution/policy/researcher-resolution-v1.md,
+sha256 6ddbf32d907c2ec26bfc784ad379932b860581d9d5f5e97bdbe98cfaac3af31d (your A15 draft; verify; stop if different). Keep
+DRAFT. PATHS: edit only this file; write nothing else; no sbt; never bypass a denied operation; no process-kill.
+
+This is the ONE consolidated pass: resolve every finding below in the policy text and Appendix A, so code-reviewer can
+review the combined A15 delta and test-engineer can refresh once. Where two checkers conflict, decide it (you own the
+semantics) and say why; where a value is another owner's (producer token, member names, layout), adopt the value that
+owner proposed unless it contradicts the human's direction (order 223 §3 items 1-9). List changes as RC-87 onward.
+
+- Domain (record 239): snapshot members `Text.isToken`; confirm or adjust the pair-kind scoring-member types (reasonCodes,
+  features, score, thresholdSetVersion, adjudicationRef, exactGroupIds, exactConflictIds) — or mark them as explicit
+  dependencies of the scoring label with a stated freeze rule; D-1 tag/kind tokens/member order; D-3 exact-member strict
+  reading for Dc and RRC; D-4 review-item field names and per-check facts; D-5 count table (1) all-string cells and the
+  A.5/§7.1 byte wording, (2) fixed prose not a member, (3) "N/A" present; path well-formed after JSON decoding (Dc and
+  RRC); A.7 "grammar and formula"; RRC counts as signed-64-bit digit strings and `runDir` lexical pin; well-formed UTF-16
+  for every string member; D-7 X-15 scope sentence.
+- Hadoop (record 237): F-1 (reconcile with D-3: name hadoop's extra Dc members — runDir per entry, bytes per file,
+  records, producer, jobs — in the exact member set, unread by your rules); F-2/F-12 the gate reads by a no-follow nio
+  mechanism, never by path; F-3 staged-copy sentence; F-4 UTF-8 path-encoding requirement; F-5 decide: an operational
+  read of the decision run's run-outcome.json (failure → not strict) or a stated residual; F-9 "nothing is published"
+  wording for X-10/X-15; F-10 operational stops are not §11 refusals; F-11 a hadoop-defined `jobs` member in RRC (or state
+  none); F-13 "empty exactly when"; F-14 C1 adds "one recorded reducer count"; F-15 X-9 as "policy SHA-256 not in an
+  accepted set pinned in modules/hadoop, changed only by a work order citing the human acceptance record (empty today)";
+  F-16 the run configuration contract (strict JSON, token text kept) — name it and its owner; adopt H-1..H-8 values
+  (producer tokens J10/J11, names, layout, byte bound 67,108,864, FIFO harness, refusal recording).
+- Spark (record 236): C-1 (J09 separation reason), C-2 (a modules/spark reader may apply the same checks with core212
+  codecs — do not require the hadoop gate for Scala 2.12 readers), C-3 citation.
+- Test-engineer (record 238): (v) "under P1"; F-3 resolution RunId and producer token as §2.2 artifacts; F-4 P in the
+  Header/T-14 read sets; F-5 pin the evidence class for REAL upstreams (or state the single rule); F-6 bring RRC's own
+  members under an invariant (or correct the "Closed" claim); O-1 an emitted record that cannot be encoded — which refusal
+  (state it); O-2 the §3.1 Consequences (1) X-4 parenthetical.
+- Leave to the human (do not decide): record 237 F-17 (whether a SYNTHETIC test commit under a test-injected acceptance
+  is permitted). The real-run/publication path must keep refusing the DRAFT policy.
+Update the §11 tables, examples and Appendix A consistently and re-state every listing that changes. GATE: git status
+shows only this file changed among yours. Report per docs/agents.md with before/after sha256 and line counts, the RC list,
+and a cross-owner resolution table (finding → decision → owner of the resulting value).

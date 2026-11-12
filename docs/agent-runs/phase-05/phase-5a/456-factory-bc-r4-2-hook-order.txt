@@ -1,0 +1,24 @@
+WORK ORDER 5A-FE-BC-R4-2: examine the guard-dangerous denial of the authorized BC-R4-2 test-fixture edit (human order 453 §3)
+
+Owner: factory-engineer. Territory: the agent-control system (.claude/**, CLAUDE.md, the agents ownership file, .mcp.json).
+Any change to a controlled file is a constitutional diff for human ratification; do not self-ratify.
+
+Background: human order 358 D14a authorized BC-R4-2 — the test-time egress guard
+(`datasets/tests/_egress_guard/__init__.py`, owned by dataset-engineer) must allow exactly the three certificate
+commands of the reviewed TLS helper `tests/datasets/loopback_tls.py` (TestPki), with constrained executable,
+arguments, working directory and output paths (ready design in record 373). The dataset-engineer's edit was blocked
+by `.claude/hooks/guard-dangerous.sh` because the command text named the helper's throwaway CA and leaf key file
+names, which match the hook's secret/credential/key patterns (record 373). The edit was not retried with another
+tool and was not rerouted. Human order 453 §3: "Keep genuine credential protection intact. Do not obfuscate names,
+switch tools to evade the denial, or broaden access to arbitrary key files. If the hook requires a manual action from
+me, return the exact small diff and supported action."
+
+Task: (1) read the hook and determine exactly which rule fired and on what (Bash text? Edit/Write content? path?),
+and whether the same edit through the Edit tool would also be denied (answer from the hook's code; do not attempt the
+edit). (2) Propose the smallest reviewed change or supported approval procedure that lets the owner make exactly this
+edit — e.g. a narrowly scoped allowance for those fixed file names inside that one guard file and the TLS helper, or a
+documented human-run step — without weakening protection of real secret files or allowing reads of key material.
+(3) Return the exact diff (not applied unless the human ratifies; say if your role file lets you apply a diff pending
+ratification — if not, do not apply), its regression cases for the hook's fixture suite (`.claude/hooks/test-guard.sh`
+and fixtures), and the exact manual action the human must take. Run `.claude/hooks/validate-agent-files.sh` and the
+guard fixture suite on the current files to show the baseline. End with your report contract.

@@ -1,0 +1,72 @@
+diff --git a/modules/core/src/main/scala/scholarchain/blocking/CandidateFeatures.scala b/modules/core/src/main/scala/scholarchain/blocking/CandidateFeatures.scala
+index 9405c23..e5226cf 100644
+--- a/modules/core/src/main/scala/scholarchain/blocking/CandidateFeatures.scala
++++ b/modules/core/src/main/scala/scholarchain/blocking/CandidateFeatures.scala
+@@ -38,7 +38,7 @@ import scholarchain.domain.{
+ // abstract classes, case objects and pattern-match tables only.
+ 
+ /** The kind of a feature value: COUNT (>= 0), FLAG (0 or 1) or DISTANCE (>= 0). */
+-sealed abstract class FeatureKind(val wire: String)
++sealed abstract class FeatureKind(val wire: String) extends java.io.Serializable
+ 
+ object FeatureKind {
+   case object Count extends FeatureKind("COUNT")
+diff --git a/modules/core/src/main/scala/scholarchain/domain/CrossrefContract.scala b/modules/core/src/main/scala/scholarchain/domain/CrossrefContract.scala
+index c145ad4..216c308 100644
+--- a/modules/core/src/main/scala/scholarchain/domain/CrossrefContract.scala
++++ b/modules/core/src/main/scala/scholarchain/domain/CrossrefContract.scala
+@@ -84,7 +84,7 @@ object CrossrefAuthorName {
+   val Version: String = "crossref-author-name-v1"
+ 
+   /** Which parts of a Crossref author made the raw name. Not a wire value of any record. */
+-  sealed abstract class Basis(val label: String)
++  sealed abstract class Basis(val label: String) extends java.io.Serializable
+ 
+   object Basis {
+     case object GivenFamily extends Basis("GIVEN_FAMILY")
+diff --git a/modules/core/src/main/scala/scholarchain/domain/OpenAlexEntityId.scala b/modules/core/src/main/scala/scholarchain/domain/OpenAlexEntityId.scala
+index 2aca037..3bf0a73 100644
+--- a/modules/core/src/main/scala/scholarchain/domain/OpenAlexEntityId.scala
++++ b/modules/core/src/main/scala/scholarchain/domain/OpenAlexEntityId.scala
+@@ -28,7 +28,7 @@ object OpenAlexEntityId {
+   val UrlPrefix: String = "https://openalex.org/"
+ 
+   /** The entity kinds this object covers. Not a wire value. */
+-  sealed abstract class Kind(val letter: Char, val label: String)
++  sealed abstract class Kind(val letter: Char, val label: String) extends java.io.Serializable
+ 
+   object Kind {
+     case object Work extends Kind('W', "work")
+diff --git a/modules/core/src/main/scala/scholarchain/domain/TextNormalization.scala b/modules/core/src/main/scala/scholarchain/domain/TextNormalization.scala
+index 050aff6..c85e0e4 100644
+--- a/modules/core/src/main/scala/scholarchain/domain/TextNormalization.scala
++++ b/modules/core/src/main/scala/scholarchain/domain/TextNormalization.scala
+@@ -12,7 +12,7 @@ import java.util.Locale
+   * case, and it matches a value without regard to ASCII letter case. The list is part of
+   * `text-normalization-v1`: extending it needs a new version label.
+   */
+-sealed abstract class DoiWrapper(val prefix: String)
++sealed abstract class DoiWrapper(val prefix: String) extends java.io.Serializable
+ 
+ object DoiWrapper {
+   case object HttpsDoiOrg extends DoiWrapper("https://doi.org/")
+diff --git a/modules/core/src/main/scala/scholarchain/domain/WireEnums.scala b/modules/core/src/main/scala/scholarchain/domain/WireEnums.scala
+index a692b62..577d317 100644
+--- a/modules/core/src/main/scala/scholarchain/domain/WireEnums.scala
++++ b/modules/core/src/main/scala/scholarchain/domain/WireEnums.scala
+@@ -14,8 +14,14 @@ import upickle.default.ReadWriter
+ //
+ // Build compatibility: sealed abstract classes and case objects, not the Scala 3 `enum`, so the
+ // same source compiles for core (Scala 3) and core212 (Scala 2.12).
++//
++// Java serialization (record 343): WireEnum extends java.io.Serializable, so every enum base class
++// is serializable and a record holding a member survives a Spark shuffle, spill or broadcast. A
++// member deserializes to its singleton: Scala 2.12 case objects resolve through their generated
++// `readResolve`, Scala 3 objects through `scala.runtime.ModuleSerializationProxy`. No wire value,
++// codec, ID, `equals` or `hashCode` depends on it.
+ 
+-trait WireEnum {
++trait WireEnum extends java.io.Serializable {
+   def wire: String
+ }
+ 

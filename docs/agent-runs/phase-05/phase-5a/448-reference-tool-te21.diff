@@ -1,0 +1,154 @@
+--- /tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/orch-te20/tool.414d.py	2026-11-10 11:10:13.456609612 -0600
++++ tests/contracts/tools/researcher_resolution_expected.py	2026-11-10 12:13:05.367323434 -0600
+@@ -174,6 +174,7 @@
+ import json
+ import math
+ import os
++import re
+ import sys
+ 
+ POLICY_PATH = "modules/entity-resolution/policy/researcher-resolution-v1.md"
+@@ -9163,17 +9164,63 @@
+         t.check("transcription present (%s %s)" % (s["src"], s["ref"]), s["quote"] in text,
+                 s["quote"][:60])
+     # 3b order 432 listing audit (s0 :32): every remaining full-listing item is stated by its quote
+-    # or by its LISTING_BASIS statement of the cited text
+-    def listing_stated(text, path, want):
+-        if path == "refusals" and want == []:
+-            return "no rule holds" in text or "not refused" in text
+-        lists = []
+-        for part in text.split("[")[1:]:
+-            inner = part.split("]")[0]
+-            ids = [x.strip().strip("`") for x in inner.split(",")]
+-            if all(x.startswith("X-") for x in ids):
+-                lists.append(ids)
+-        return "exactly [" in text and want in lists
++    # or by its LISTING_BASIS statement of the cited text. Order 442 (record 441 F-4): a listing
++    # is read with its qualifier, so the DRAFT listing ("exactly [...] while DRAFT") and the
++    # accepted listing ("[...] once accepted", or "exactly [...]" in a clause that opens "once
++    # accepted") are told apart. A `draft` item is compared with the DRAFT listing; a `refusals`
++    # item with the listing of the vector's own state: the DRAFT listing when its ACC lacks this
++    # file's SHA-256 (draft_of, s2.2 ACC), the accepted listing otherwise. The empty accepted
++    # listing is accepted only on a full statement ("once accepted, no rule holds", "no rule holds
++    # once accepted", "once accepted, not refused"), never on a substring such as "not refused by
++    # X-13", and only where the text states no non-empty accepted listing.
++    list_re = re.compile(r"\[(`X-\d+`(?:, `X-\d+`)*)\]")
++    acc_word = r"once (?:it is )?accepted\b"
++    draft_word = r"[Ww]hile (?:this file is )?DRAFT\b"
++    empty_acc_re = re.compile(
++        r"once (?:it is )?accepted,? (?:no rule holds|not refused)(?![ ](?:by|other|for)\b)"
++        r"|(?:no rule holds|not refused) once (?:it is )?accepted\b")
++
++    def qualified_listings(text):
++        """(DRAFT listings, accepted listings) stated in the form "exactly [...]" (s0 :32)."""
++        draft, acc = [], []
++        for m in list_re.finditer(text):
++            ids = [x.strip("`") for x in m.group(1).split(", ")]
++            before, after = text[:m.start()], text[m.end():]
++            sentence = before[before.rfind(". ") + 1:]
++            clause = sentence[sentence.rfind(";") + 1:]
++            exactly = before.endswith("exactly ")
++            if exactly and re.match(r"\s*" + draft_word + r" and " + acc_word, after):
++                draft.append(ids)      # "exactly [L] while DRAFT and once accepted"
++                acc.append(ids)
++            elif exactly and re.match(r"\s*" + draft_word, after):
++                draft.append(ids)      # "exactly [L] while DRAFT"
++            elif re.match(r"\s*" + acc_word, after) and "exactly [" in sentence:
++                acc.append(ids)        # "exactly [D] while DRAFT and [A] once accepted"
++            elif exactly and re.search(acc_word, clause):
++                acc.append(ids)        # "; once accepted, ...: exactly [A]"
++            elif exactly and re.search(draft_word, sentence) and "accepted" not in clause:
++                draft.append(ids)      # "While this file is DRAFT, ... exactly [D]"
++        return draft, acc
++
++    def listing_stated(text, path, want, mode):
++        draft, acc = qualified_listings(text)
++        if path == "draft" or mode == "draft":
++            return want in draft
++        if want == []:
++            return not acc and empty_acc_re.search(text) is not None
++        return want in acc
++
++    stated_ctx = {}
++
++    def vector_mode(name):
++        # the vector's own state: DRAFT when its ACC lacks this file's SHA-256 (s2.2 ACC)
++        if not stated_ctx:
++            stated_ctx[None] = {x["name"]: x for x in specs()}
++        if name not in stated_ctx:
++            run = expand(stated_ctx[None][name])[0]
++            stated_ctx[name] = ("accepted" if sha_form(POLICY_SHA256) in run["acc"]
++                                else "draft")
++        return stated_ctx[name]
+ 
+     for name, (anchor, phrase) in sorted(LISTING_BASIS_TEXT.items()):
+         a = ptext.find(anchor)
+@@ -9191,24 +9238,63 @@
+         return refers in tail and "\n" not in tail[:tail.find(refers)]
+ 
+     n_full = n_quote = n_basis = 0
++    n_mode = {"draft": 0, "refusals/draft": 0, "refusals/accepted": 0, "refusals/empty": 0}
+     for s in STATED:
+         k = (s["vector"], s["ref"], s["quote"][:48])
+         for path, want in s["items"]:
+             if path not in ("refusals", "draft"):
+                 continue
+             n_full += 1
+-            if listing_stated(s["quote"], path, want):
++            mode = "draft" if path == "draft" else vector_mode(s["vector"])
++            n_mode["draft" if path == "draft" else "refusals/" + (
++                "empty" if mode == "accepted" and want == [] else mode)] += 1
++            if listing_stated(s["quote"], path, want, mode):
+                 n_quote += 1
+                 continue
+             basis = LISTING_BASIS.get(k)
+             ok = basis is not None and listing_stated(LISTING_BASIS_TEXT[basis[0]][1], path,
+-                                                       want) and refers_ok(s["quote"],
+-                                                                           basis[1])
++                                                       want, mode) and refers_ok(s["quote"],
++                                                                                 basis[1])
+             n_basis += 1 if ok else 0
+-            t.check("stated full listing %s [%s] %s = %r is stated by the cited text" % (
+-                s["vector"], s["ref"], path, want), ok, "no 'exactly [...]' statement (s0 :32)")
++            t.check("stated full listing %s [%s] %s = %r (%s listing) is stated by the cited "
++                    "text" % (s["vector"], s["ref"], path, want, mode), ok,
++                    "no 'exactly [...]' statement of the %s listing (s0 :32)" % mode)
+     t.check("listing audit counts: %d full-listing items, %d stated by the quote, %d by "
+             "LISTING_BASIS" % (n_full, n_quote, n_basis), n_full == n_quote + n_basis)
++    t.check("listing audit modes: %d draft items; refusals items: %d in a DRAFT-state vector, "
++            "%d accepted non-empty, %d accepted empty" % (
++                n_mode["draft"], n_mode["refusals/draft"], n_mode["refusals/accepted"],
++                n_mode["refusals/empty"]), sum(n_mode.values()) == n_full)
++    # the qualifier reading itself (record 441 F-4): each case is a wrong reading the old
++    # substring check accepted, or a form the policy uses
++    for text, path, want, mode, expect in [
++            ("S2, exactly [`X-2`, `X-9`] while DRAFT and [`X-2`] once accepted", "refusals",
++             ["X-2", "X-9"], "accepted", False),
++            ("S2, exactly [`X-2`, `X-9`] while DRAFT and [`X-2`] once accepted", "draft",
++             ["X-2"], "draft", False),
++            ("S2, exactly [`X-2`, `X-9`] while DRAFT and [`X-2`] once accepted", "refusals",
++             ["X-2"], "accepted", True),
++            ("S2, exactly [`X-2`, `X-9`] while DRAFT and [`X-2`] once accepted", "refusals",
++             ["X-2", "X-9"], "draft", True),
++            ("the run is not refused by X-13", "refusals", [], "accepted", False),
++            ("exactly [`X-9`] while DRAFT; X-13 does not hold, so it is not refused by X-13",
++             "refusals", [], "accepted", False),
++            ("no rule other than X-9 holds", "refusals", [], "accepted", False),
++            ("exactly [`X-9`] while DRAFT, and once accepted no rule holds and the run is not "
++             "refused.", "refusals", [], "accepted", True),
++            ("exactly [`X-9`] while DRAFT and once accepted.", "refusals", ["X-9"], "accepted",
++             True),
++            ("exactly [`X-9`] while DRAFT (X-10 is not evaluated) and [`X-10`] once accepted.",
++             "refusals", ["X-9"], "accepted", False),
++            ("while DRAFT X-9 holds, and the listing is exactly [`X-9`]; once accepted, X-15 "
++             "holds: exactly [`X-15`]", "draft", ["X-15"], "draft", False),
++            ("while DRAFT X-9 holds, and the listing is exactly [`X-9`]; once accepted, X-15 "
++             "holds: exactly [`X-15`]", "refusals", ["X-15"], "accepted", True),
++            ("exactly [`X-1`, `X-9`] while this file is DRAFT, and exactly [`X-1`] once it is "
++             "accepted", "refusals", ["X-1"], "accepted", True)]:
++        t.check("listing qualifier reading: %r %s %r (%s) -> %s" % (text[:50], path, want, mode,
++                                                                   expect),
++                listing_stated(text, path, want, mode) == expect)
+     # 4 stated numbers against the derivation
+     cache = {}
+ 

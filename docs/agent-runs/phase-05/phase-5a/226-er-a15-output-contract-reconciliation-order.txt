@@ -1,0 +1,42 @@
+WORK ORDER 5A-ER-P2-A15: reconcile the whole resolution output contract (human order 223 §3) — step 1 of the exercise
+
+Owner: entity-resolution-engineer (semantic owner). HEAD 4255f3b2…. File: modules/entity-resolution/policy/
+researcher-resolution-v1.md, sha256 6c2b4d99a83d607d55534ee366e3480b42238885aa190e377c70f2deba060530 (verify; stop if
+different). Keep DRAFT. PATHS: edit only this file; write nothing else; never bypass a denied operation; no sbt.
+
+The exercise: you draft now; domain-engineer (implementability), hadoop-engineer (completion/publication/filesystem),
+spark-engineer (typed IDs/reader) and test-engineer (expected records/failures) then check your draft in parallel; you
+resolve all their findings in ONE consolidated pass (step 3); code-reviewer reviews the combined delta. Draft so that
+cross-owner questions can be answered in that one pass.
+
+Resolve every finding of record 216 (F-1..F-15), record 215 O1/O2 (and O3, O4, O6 wording), record 219 F-6 and record
+221 finding 1, following the human's semantic direction (order 223 §3, items 1-9, binding):
+1 Pair decisions (MENTION, WORK) use the four existing matchPath values; derived MENTION_RESEARCHER decisions carry a
+  per-kind null matchPath and provenance citing the accepted decisions they derive from; no invented match path.
+2 Pin per-kind structural validation (what makes a line decode for each kind); malformed records fail decoding → X-7;
+  semantic refusals (X-3, X-5, X-11, X-13, X-14, ...) only after structural decoding; update the §11 tables, listing
+  rules and every example consistently (state each listing that changes).
+3 resolution-run-completion-v1 binds every published artifact: researchers if emitted, membership, counts,
+  authorships, derived decisions and review items — relative paths, byte lengths, sha256 (`sha256:` form), schema
+  versions, policy versions and upstream bindings; reuse the repository's existing publication/completion approach
+  (JOBS.md completion contracts: job-completion-v1, candidate-run-completion-v1 …) where applicable.
+4 authorship-v1 `confidence` null on every line; specify its provenance; T-12 validates every required field and the
+  complete row set.
+5 researcher-v1 behaviour frozen: if a proposed researcher row cannot be represented (e.g. record 216 F-11), the run is
+  refused with an explicitly defined reason (new refusal ID or invariant; define it); never alter a raw name or drop a row.
+  State whether the run emits researcher-v1 rows.
+6 Define the review-queue-item-v1 ID inputs and exact byte encoding for both kinds (COMPONENT_BLOCKED,
+  ORCID_SPLIT_ACROSS_RESEARCHERS) and bind T-13 to that exact definition.
+7 md2/rqi1 compatibility in frozen parsers preserved; no broad Spark prefix rejection that rejects previously valid venue
+  namespaces — the reader decides by the field's declared type and schema boundary (rewrite :375, :503 accordingly).
+8 Specify lexical codec checks (domain) separately from Hadoop filesystem checks (gate); require the real gate to have
+  bounded subprocess tests with actual FIFO inputs.
+9 List the scoring policy's remaining inputs (pair inputDigest, …) as explicit dependencies; keep derived-mapping digest
+  rules (OC-5) distinct.
+Add ONE contract matrix (a policy appendix) covering every field of every output and input contract this label defines
+or reads (match-decision-v2 per kind, decision-run-completion-v1, researcher-membership-v1, researcher-count-v1,
+authorship-v1 as emitted, review-queue-item-v1, resolution-run-completion-v1, researcher-v1 rows if emitted): field,
+producer, type, null rule, byte representation, validation owner (codec / gate / invariant + ID), completion binding, and
+the independent test (reference vector or check name, or "to be added"). List rule changes as RC-68 onward with exact
+before/after. GATE: git status shows only this file changed among yours. Report per docs/agents.md with before/after
+sha256 and line counts, and the list of open cross-owner questions you want each checker to answer.

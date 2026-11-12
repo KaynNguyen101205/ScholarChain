@@ -1,0 +1,29 @@
+WORK ORDER 5A-TE-22: independent re-derivation of the A17 cases, reference fixes, re-pin and controls (human order 453 §1)
+
+Owner: test-engineer. Territory tests/** only (tests/contracts/**). BUILD VARIANT `contractTests` on `core` (Scala
+3); D11 2.12 gap stays recorded. Same process limits as order 442 (only sbt user; no timeout shorter than 3000 s on
+`sbt check`; no scratchpad or redirected output; no search from `/` or `/home`; nothing under the held-out gold
+directory; no background command left running; never bypass a denied operation). Expectations are derived from the
+policy text, never from core output.
+Policy DRAFT e59ddbe534cea75292c4525b1b3f8c5938a6072b8b9e57321fe4f1809a60f45d (A17 + A17b + A17c; diffs
+`461-researcher-resolution-a17.diff`, `470-researcher-resolution-a17b.diff`, `475-researcher-resolution-a17c.diff`;
+ER's normative change list in record 461 and records 470, 475). Core as of record 476 (ResolutionRules 4c16c542…,
+ResolutionInvariants 2839f600…). Reference tool 561fc812…, vectors 669fdfbc…, binding spec 2751ffa7….
+
+1. Re-pin the reference to e59ddbe5….
+2. Independently re-derive from the text and add vectors / failure inputs for every newly settled case: (g″),
+   (ai)-(ao), (an′), the byte-identical-candidate variant of (an), #77 (aj) — now determined: move it from the
+   agreed-open pin to INDEPENDENT — and (ak) for record 441 F-2 (duplicate in-B-3 row affects T-6), (al) for F-3,
+   record 461 item 4. Q-3: the resolution-run outcome codec case (R10) in `outcomeCodecCases`; the J10 case is
+   hadoop's (bindable only if expressible through core).
+3. Reference fixes the A17 text requires: literal X-3/X-4; T-1 comparing distinct written member sets with minted
+   components (not IDs); T-6/T-8 counting rows with multiplicity; T-7 exact one-to-one; T-9 reading only written
+   rows carrying the ID and decisions of written members, two or more groups → no winner, `rightId` check (W-e6), no
+   model-level group clause; (ao) with core's producers: listing [X-10], no exact failing set.
+4. Leaf diff against 669fdfbc… with every changed expected value listed and justified by policy line; selftest,
+   `--check`, every `--control` DIFFERS (add controls for the new readings where cheap); binding accounting asserted
+   (update counts); record 450 NIT-1 (pin the mode counts) while you are there.
+Any core-vs-reference disagreement is a finding, not an edit. GATE: `sbt check` exit 0 (all counts); changed files
+with sha256. End with the standard report contract.
+
+ISSUE LINE (orchestrator): core = record 476; hadoop = record 483; spark = record 481. Issued 2026-11-10.

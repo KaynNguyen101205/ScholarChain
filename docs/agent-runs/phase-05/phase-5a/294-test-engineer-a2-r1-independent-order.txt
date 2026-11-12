@@ -1,0 +1,20 @@
+WORK ORDER 5A-TE-18: update and extend the independent A2 tests for the bundled pre-b2 repair (record 293)
+
+Owner: test-engineer. Territory: tests/datasets/** only. Python only; no sbt; NO NETWORK (loopback only, as before); no
+OpenAlex request; never write under datasets/** or datasets/cache/**; do not read the human return file or the gold
+directory. No scratchpad, /tmp or redirected output files.
+
+Code under test (dataset-engineer, record 293): transport bb8eccd3…, capture 305e369f…, finalizer d67d96c3…, validator
+7e8d7583…. Your files: tests/datasets/loopback_tls.py (4235e521…), tests/datasets/test_venue_year_transport_independent.py
+(945d4e4c…), record 242.
+1. Update the two now-failing tests for the intended changes (B1Comparison batch_id now from the batch directory; mutant
+   C7 pattern after `fullmatch`), keeping each test's purpose; say what each now proves.
+2. Independently test (derive from the code and records 276/293, not from dataset-engineer's tests): b1 and a synthetic
+   b2 have independent state (order, manifest entry, cache directory, consumption markers) using temporary copies only;
+   existing b1 files still refuse a second b1 execution, resume, reset or overwrite; no b1 value is reachable from a b2
+   configuration (try to find one); the NetworkInspection exemption covers only the loopback TLS file and its address
+   check catches a routable or hostname destination; the credit-header shape check (record 242) logs "unrecognized" for
+   non-conforming values while stops still read the raw header; production endpoint/limits unchanged.
+3. Mutation checks for the batch binding and the exemption (report killed/survived).
+GATE: `python3 -B -m unittest discover -s tests/datasets` exact counts, 3 consecutive runs. Report per docs/agents.md
+with both files' sha256 and any production defect found (do not fix production code).

@@ -1,0 +1,22 @@
+WORK ORDER 5A-SE-I2: Spark reader alignment with decisions D3, D7, D8 and record 349/370/372 findings
+
+Owner: spark-engineer. Territory modules/spark/** only. BUILD VARIANT: Scala 2.12 on core212 only. `sbt -java-home
+/usr/lib/jvm/java-17-openjdk-amd64` (only sbt user while this runs). No scratchpad or redirected output; no recursive
+grep/find over modules/ or tests/; never bypass a denied operation. Policy 7c7b8abdfecef00c14e4a2a39c68ab5f73d61778854344042a9ef862ff17eef6
+(DRAFT; reviewed APPROVE, record 372); JOBS.md 9f2c2a66…; core212 per records 353, 374.
+
+1. Restore `sbt check`: your test "(g) OUTCOME_NOT_SUCCEEDED: a NOT_STAGED outcome that says published (BD-W9 vector)"
+   fails because the human's D7 (R9) makes that outcome non-decoding — retarget it to OUTCOME_NOT_READABLE (record 374),
+   and add the R10 (repeated job) case.
+2. D3: the run-directory pre-read follows links (`Files.readAttributes(runDir, BasicFileAttributes.class)`, no
+   LinkOption); the link-to-FIFO case now fails closed promptly (update the pinned residual test; the swap race remains).
+3. D8 BH-S3: (e) checks a sidecar's type with a NOFOLLOW relative read, never opened; regular file only.
+4. JOBS.md (e)/W-S1 alignment (record 370 item 5): failed reads do not stop (e); keep least failed-read path, least
+   violation path and a count (record 349 finding 1 — no unbounded name list); READ_FAILED at the least failed-read path
+   if any read failed; second-attribute-read exception → the step's *_NOT_REGULAR; (g) any throwing read →
+   OUTCOME_NOT_READABLE.
+5. Record 349 findings 2-4 and 6 (non-SAM `PolicyAcceptance` or bytecode check for `openWith` callers; ResolutionNio
+   wording; `readPartition` diagnostic; test cleanup/`finally`/unpersist).
+6. Record 353: drop the MEMORY_ONLY workaround if Java serialization now round-trips, and add a shuffle test.
+Classify discrepancies; return behavioral choices. GATE: `sbt check` exit 0 (all counts); new/changed files with
+sha256. Report per docs/agents.md.

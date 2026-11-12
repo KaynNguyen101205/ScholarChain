@@ -1,0 +1,17 @@
+WORK ORDER 5A-HE-I1b: repair the J10/J11 contracts in JOBS.md for record 283 (human order 276 §1)
+
+Owner: hadoop-engineer. Edit only modules/hadoop/JOBS.md with the Edit tool (no sed -i). No code, no sbt (domain is
+running sbt). No background commands you cannot finish, no process-kill, no recursive find over modules/, no scratchpad
+or redirection. Pre-hash fb40744ad1902fba9ffd10d1760698ae25970944a4878e8df30bf439e7725eed (stop if different). Policy
+aaf3c621…265e unchanged.
+
+Fix record 283 findings 1 (public and in-run gate: no by-path openJob/checkFiles; java.nio strict-UTF-8 job-completion
+read relative to the run-directory handle under a bound; compare with (c)'s reads; FIFO/link/directory cases at
+job-completion.json and fix :1918 expectations), 2 (job completions and counts part written before X-15/X-10/encoding,
+unpublished until commit — or a defined two-phase encoding with its stop), 4 (pre-staging bound check with a named
+boundKind, or aligned bounds), 5 (counters key order, duplicate-key refusal, group-name rule — or drop the group check),
+6 (seam guard before the run directory exists; restate the runner guarantee as regression 3), 7 and 8.
+Finding 3 (W-3, relative slot runDir): do NOT decide it. Mark the non-absolute-runDir rule in JOBS.md as PENDING an ER
+decision (entity-resolution-engineer is classifying it under order 285) and keep I3 slot handling on hold.
+Classify anything new as defect / wording / behavioral (return behavioral). Report per docs/agents.md with before/after
+sha256 and each finding → change (line numbers).

@@ -1,0 +1,16 @@
+WORK ORDER 5A-TE-20: retarget the NetworkInspection probes to the runtime egress guard (record 346)
+
+Owner: test-engineer. Territory tests/datasets/** only. Python only; no sbt; NO NETWORK (loopback only); no OpenAlex
+request; never write under datasets/**; no scratchpad, /tmp or redirected output files; do not read the human return
+file or the gold directory. Code under test: record 346 (guard 438aad1c…, child sitecustomize 10f2bbe1…,
+test_cli_and_offline 413287c3…).
+
+Your 34 failing probes (record 346) test the static checker, which is now the secondary layer. Retarget them: for each
+form, assert that the runtime guard refuses it at run time when the destination is not 127.0.0.1 (use only safe
+off-literal destinations such as 127.0.0.2 or localhost, as the owner did) and that the static layer's current
+behaviour is recorded (caught or not) without failing the suite; flip the inverted `..` probe. Then independently try to
+defeat the runtime guard itself (installation order, opt-out, child processes, audit-hook removal, socket APIs not
+wrapped, IPv6/IPv4-mapped/0.0.0.0/127.0.0.1-alias forms, name resolution before refusal, swallowed refusals) and probe
+for false positives on legitimate tests. Report every defect found (leave failing probes in place for real defects; do
+not fix datasets/** code). GATE: `python3 -B -m unittest discover -s tests/datasets` exact counts, 3 runs. Report per
+docs/agents.md with file hashes.

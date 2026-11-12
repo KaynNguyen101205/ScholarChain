@@ -1,0 +1,24 @@
+WORK ORDER 5A-SE-I1: Scala 2.12 typed-field reader of resolution artifacts (human order 276 §1)
+
+Owner: spark-engineer. Territory modules/spark/** only. BUILD VARIANT: modules/spark is Scala 2.12 and uses core212 ONLY
+(never core or any Scala 3 artifact; no dependency on hadoop). `sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64`
+(you are the only sbt user while this runs). No scratchpad or redirected output files; no recursive grep/find over
+modules/ or tests/; no background command you cannot finish; never bypass a denied operation. Policy aaf3c621…265e
+(DRAFT; implementation specification). Contract: policy §7.6 readers (a)-(g) incl. RC-135/RC-136, Appendix A.9;
+JOBS.md 46775a8d… reader bounds and codes; core212 codecs per records 291, 315, 332 (`ResolutionRunCompletion`,
+`ResolutionRunOutcome`, `ResolutionOutcomeRule.check`, strict-UTF-8 entry points). Your checks: records 236, 254.
+
+Implement the Scala 2.12 resolution reader: (a) completion read once by the §2.1 mechanism (java.nio relative to the
+run-directory handle, NOFOLLOW_LINKS, regular file, reader-declared bound, strict UTF-8 + strict JSON via the core212
+codec, names the asked-for run and snapshot) — reuse the run-directory pre-read approach of record 337 for a FIFO
+runDir; (b) policy hash in the Spark accepted set (production: empty while DRAFT, unreachable from configuration;
+a test-only set on the Test classpath only, holding only a synthetic stand-in hash — F-17 principle, approved by the
+human); (c)-(f) listed files, unlisted entries, typed-field decoding through the core212 codecs; (g) the outcome read the
+same way and judged ONLY by `ResolutionOutcomeRule.check` (no condition of your own). Typed-field ID classification
+by declared type; preserve the frozen graph-export parser, `NonMentionIdPrefixes` and namespace compatibility (record
+223 item 7: no broad prefix rejection). Tests: SYNTHETIC fixtures written with core212 codecs; every reader code and
+order; FIFO/link cases in bounded child JVMs (fail, not skip, without mkfifo); a regression that the DRAFT policy is
+refused by (b) and that no real configuration reaches the test-only set; parity notes vs hadoop's openResolution
+where both apply. Do NOT implement BD-1/BD-3 extras (pending with the human). Classify discrepancies (defect / wording /
+behavioral; return behavioral). GATE: `sbt check` (all counts) and the new specs' counts; list every new/changed file
+with sha256. Report per docs/agents.md.

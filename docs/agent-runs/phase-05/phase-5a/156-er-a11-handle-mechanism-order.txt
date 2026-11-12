@@ -1,0 +1,21 @@
+WORK ORDER 5A-ER-P2-A11: implementable fail-closed file checks in researcher-resolution-v1 (record 155)
+
+Owner: entity-resolution-engineer. Baseline main 62fb992f99f510092292014d5237bf2a62145321.
+File: modules/entity-resolution/policy/researcher-resolution-v1.md, current sha256
+eace17d7ceb42ff292363d2def7f3c8ee4e867fc4585ec61b4b9ff5039493e00 (verify; stop if different). Keep DRAFT.
+Build variants: policy text only. Pre-edit copy and unified diff in your scratchpad, written with Bash (cp, diff -u);
+do not use Write or Edit outside the project.
+
+1 Finding 1 (blocking): replace the "through the opened handle" wording at :84, :86 and its mirrors :40, :94, :524
+  with record 155's revised RC-44 mechanism: directory handles opened without following links (SecureDirectoryStream;
+  unavailable -> every listed file undeterminable); file opened relative to its parent handle with READ and
+  NOFOLLOW_LINKS (failed open -> absent); BasicFileAttributes read relative to the parent handle with NOFOLLOW_LINKS
+  before and after the open; determined only when both reads succeed, both are a regular file, and both give one equal
+  non-null fileKey, which is the identity; hash and lines from the opened channel only; opened but undetermined -> Dc
+  not strict; no lookup from the run root instead. State the A-B-A residual and its SHA-256 bound. Cite the orchestrator
+  probe (record 155, 155-jdk-probe/) as evidence that JDK 17 on Linux provides this. State that under this label decision
+  runs are read from a local file system only (no Hadoop FileSystem/S3 decision runs; JOBS.md:1469). Update the RC-25
+  requirement to match. List this as RC-44 (revised) for the human; check that no §11 listing changes.
+2 NITs 2-4 of record 155 (:44/:86 X-2 wording; parentheticals at :38, :266, :359, :393, :464; D-1 :156).
+Change no other rule. GATE: git status shows only this file changed among yours. Report per docs/agents.md with
+before/after sha256 and line counts, diff path and diff sha256.

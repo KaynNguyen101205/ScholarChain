@@ -1,0 +1,18 @@
+WORK ORDER 5A-HE-P1: completion/publication and file-system check of the A15 draft (human order 223 §3; step 2)
+
+Owner: hadoop-engineer (owner of the decision-run and resolution-run jobs, their gates and run outputs, per the ratified
+95a refinement). CHECK ONLY: write no file; return findings in your report. No sbt. Policy sha256
+6ddbf32d907c2ec26bfc784ad379932b860581d9d5f5e97bdbe98cfaac3af31d (DRAFT); draft diff docs/agent-runs/phase-05/phase-5a/
+228-researcher-resolution-a15-draft.diff; report record 228; probes records 155, 160, 205 (docs/agent-runs/phase-05/
+phase-5a/155-jdk-probe/, 205-jdk-probe-4/).
+
+Check §2.1 (completion read (c), segment/file rules, classification table, byte bound, codec/gate split and the FIFO
+subprocess-test requirement), §7.6 (resolution-run-completion-v1, artifact layout, publication protocol), Appendix A.3,
+A.9, A.10, against modules/hadoop/JOBS.md and the existing gates (PublicationGate, CandidatePublication,
+IdentifierPublication, LocalRunSupervisor): implementable as written or exact change needed. Answer ER's questions H-1..H-8
+(record 228) explicitly: producer token; completion/outcome/gate names and whether the gate reopens upstreams; artifact
+layout and file names, C1 determinism, `files: []` when records = 0; runDir and snapshot layout; the byte bound value; the
+FIFO subprocess-test harness, its bound, and mkfifo availability in this environment and CI; where an X-10/X-15 refusal
+listing is recorded without publishing; decision-run job duties (§9.1 item 4) and any extra Dc members your gate needs.
+Confirm that the real-run/publication gate refuses the DRAFT policy (X-9) and how. Do not run background commands you
+cannot finish; no process-kill; no recursive find over modules/. Return the report contract from docs/agents.md.

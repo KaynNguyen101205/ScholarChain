@@ -1,0 +1,17 @@
+WORK ORDER 5A-DE-I1b: follow-up on the shared-model contracts, part 1 (records 301, 302)
+
+Owner: domain-engineer. Territory modules/core/** only. BUILD VARIANTS: shared source for core (Scala 3) and core212
+(Scala 2.12); every change must pass in both. Additive; no frozen contract change. `sbt -java-home
+/usr/lib/jvm/java-17-openjdk-amd64`. Policy aaf3c621…265e (unchanged). No scratchpad or redirected output files; no
+recursive grep over target; never bypass a denied operation.
+
+Fix record 302 findings 2 (producers return a Left for `Some(null)` and any null member; no encoder throw on producer
+output), 3 (FeatureStatus coverage in the resolution vectors, or narrow the README claim), 4 and record 301's test gap
+(canonical score text for exponent-range and boundary doubles, e.g. 1e-7, 1e-300, 5e-324, 0.1+0.2, max double < 1 —
+pin what both variants write, refuse what the policy refuses; record the upickle version dependence), 5 (document or
+make consistent the producers' list normalization; no behavior change for valid input), 6 (strengthen the test).
+Do NOT change B-1 handling (the human decides between ER options A and B, record 301); do not start part 2
+(resolution-run-completion-v1, resolution-run-outcome-v1, outcome rule) — it waits for the JOBS.md review (order 299).
+Classify anything else as defect / wording / behavioral (return behavioral). GATE: `sbt check` (core, core212,
+contractTests counts) and the generator `--check`; list every changed file with sha256 and the new vector files.
+Report per docs/agents.md.

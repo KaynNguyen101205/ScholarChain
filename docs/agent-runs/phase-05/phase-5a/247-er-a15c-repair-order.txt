@@ -1,0 +1,31 @@
+WORK ORDER 5A-ER-P2-A15c: repair pass on researcher-resolution-v1 for code-reviewer record 246 (human order 223 §3)
+
+Owner: entity-resolution-engineer. Write only modules/entity-resolution/policy/researcher-resolution-v1.md. Write nothing else:
+no scratchpad edit scripts, no redirected output files (use the Edit tool). No sbt. Do not read gold, packet or return files.
+Pre-hash 2372c6cff9201aff2f8db84540a764a7e86d09d8109d80f74161396343066347 (926 lines, DRAFT); stop if different.
+Keep "DRAFT. Not effective." exactly once. Keep ACC empty. Do not decide F-17 (human).
+
+Read record 246 (docs/agent-runs/phase-05/phase-5a/246-code-reviewer-a15-combined-report.md) and fix:
+
+Blocking
+- F1: make the scoring-member freeze rule consistent with §3.1 decoding, X-7/X-4, the Change rule (:11) and §12 (:740).
+  Required outcome: once this file is accepted, no change to any match-decision-v2 member type (scoring members included)
+  can alter what decodes under the accepted bytes; such a change needs match-decision-v3 and a successor (or rebinding) of
+  this label. Before acceptance, changes remain possible under ER consult. State it once and reference it where needed.
+- F2: correct the A14 annotations of §11 (v) and (x) (A14: (v) [X-7, X-9]/[X-7]; (x) [X-3, X-5], or [X-3, X-5, X-14] when
+  ACCEPTED with LLM_ADJUDICATED) and add the RC-68 matchPath swap as case (5) of §3.1 "Consequences for refusal listings";
+  fix the "still" wording and every "no earlier listing changes except RC-69" claim. Check every other §11 "unchanged
+  from A14"/"no A14 listing" annotation against the A14 text (combined diff 243-researcher-resolution-a15-combined.diff)
+  and report each you verified or corrected. A15 listings must not change unless you find one wrong; if so, report it.
+- F3: make the staged copy consistent with refusals decided before computation. Choose one: (a) a second gate read
+  verified against the listed SHA-256, or (b) a refused run may leave an unpublished run directory holding only
+  decision-input/ (and no completion, no output). Apply it in §0, §11, the staged-copy text and any T/X or Appendix A row
+  it touches; state the reason. hadoop-engineer will check it.
+
+Non-blocking (fix unless you give a reason): N1 (Scala 2.12 reader and the resolution outcome: require the outcome rule
+via a core212 codec for resolution-run-outcome-v1, or state the residual explicitly; spark-engineer will check); N2;
+N3; N4; N5; N6. N7/N8: record as dependencies/acceptance notes in §12 if not already.
+
+Add rule changes RC-121 onward and a §12 entry for A15c. Change nothing else.
+Report per docs/agents.md: each finding → exact change (old/new text with line numbers), the F3 option and reason,
+the F2 annotation audit table, new assumptions and risks, and the final sha256 and line count.

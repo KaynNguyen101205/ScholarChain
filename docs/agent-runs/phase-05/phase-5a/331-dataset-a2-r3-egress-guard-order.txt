@@ -1,0 +1,26 @@
+WORK ORDER 5A-DSE-A2-R3: runtime egress guard for the datasets tests, plus record 327 findings (human order 276 §2)
+
+Owner: dataset-engineer. Territory datasets/** only. Python only; no sbt; NO NETWORK; no OpenAlex request; no b2
+issuance or execution; do not touch the b1 order, b1 manifest entry, record 206 or datasets/cache/openalex/**; never
+read the human return file or the gold directory; do not edit tests/**. No scratchpad or redirected output files.
+Base: record 322 hashes.
+
+Records 327 and 330 show the AST checker cannot be closed by enumeration. Implement a RUNTIME EGRESS GUARD as the primary
+control: for every `python3 -B -m unittest discover -s datasets/tests` run (and any single-module run), installed before
+any test module's code runs and with no way for a test module to opt out, refuse (raise, fail the test) every
+in-process socket operation whose destination is not the literal 127.0.0.1 (connect, connect_ex, sendto, sendmsg,
+create_connection, getaddrinfo/gethostbyname of non-literal names, bind to a non-loopback address, and the ssl/http
+paths that reach them). The exempt TLS tests must still pass and must still assert their destination is the literal
+127.0.0.1. Prove the guard with tests that each record 330 BypassesAreReal form now fails at runtime. Keep the AST checks
+as a secondary layer: fix record 327 findings 1-4 and the stale comment (finding 5), and remove the record 330 false
+positives (patch-target exception for the seam rule; `inspect.signature(...).bind`; `mock.Mock(spec=…)`; constants and
+attribute reads such as `tr.ssl.CERT_NONE`, `tr.http.client.responses`, `is_real_network_transport`; `inspect.getdoc`;
+`getattr(x, 'host', None)`; `importlib.reload(cap)`) without reopening a bypass. Child processes and external tools
+(`subprocess`, `os.system`, curl, openssl) are outside an in-process guard: decide whether the datasets tests may spawn
+processes at all (inventory existing uses), guard what you can (e.g. refuse spawning network tools or a python child
+without the guard), and state the residual precisely for human acceptance. Also consider record 330's observed
+`--batch-id` acceptance of impossible dates, `-b0`, `-b01` (classify; return if behavioral).
+Keep production endpoints and limits unchanged. Classify everything (defect / wording / behavioral; return behavioral).
+GATE: full datasets suite, venue-year, TLS, cli/offline counts; tests/datasets read-only run (report which record 330
+probes still fail and why — they test the static checker and will be re-targeted by test-engineer). Report per
+docs/agents.md with every changed file's sha256 and b1 cache hashes before and after.

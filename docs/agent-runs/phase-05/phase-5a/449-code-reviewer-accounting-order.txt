@@ -1,0 +1,10 @@
+WORK ORDER 5A-CR-64: narrow check of record 441 F-1 and F-4 (record 448)
+
+Owner: code-reviewer. Read-only; searches inside tests/contracts and the record directory, excluding target; the
+vectors file is ~10 MB — grep only. Build variant `contractTests` on core (Scala 3).
+Check, against record 441 F-1/F-4 and record 448: binding spec 2751ffa7… — #77 is Partial with the open-T-id gap;
+every disposition count and the 7 not-bindable labels are asserted (drift fails); the "failed invariants emptied"
+control still covers #77; tool 561fc812… (diff 448-reference-tool-te21.diff) — selftest 3b now distinguishes DRAFT
+and accepted listings and accepts an empty accepted listing only on a full statement; the 13 qualifier cases are
+real (the old checker would fail 6). No expected value changed (vectors 669fdfbc… unchanged). Return APPROVE or
+REQUEST_CHANGES with verified findings and owners; keep it narrow.

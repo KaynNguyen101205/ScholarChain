@@ -1,0 +1,26 @@
+WORK ORDER 5A-ER-P2-A4: define binding and the complete refusal-evaluation scope in researcher-resolution-v1 (record 115)
+
+Owner: entity-resolution-engineer. Baseline main 62fb992f99f510092292014d5237bf2a62145321.
+File: modules/entity-resolution/policy/researcher-resolution-v1.md, current sha256
+52ad72e19291d9b671a8ce8dd82a450b1e3eaa008ba05cf6760217f4cb08c050 (verify; stop if different). Keep DRAFT.
+Build variants: policy text only. Pre-edit copy in your scratchpad; return a unified diff.
+
+Three successive reviews (records 105, 112, 115) each found one more combination in which the refusal listing is not
+reproducible. Close the whole class in this pass instead of the single case:
+
+1 Define "bound" exactly (B-1..B-4): for each run kind (decision, candidate, identifier, J01, J02), the condition under
+  which it is bound, and the status of a presented run that is missing, duplicated, or present but not matching field
+  by field. Make X-2 (:401), :51, B-2 (:35) and :414 consistent with that one definition. Recommended (narrowest,
+  consistent with RC-1): a run that is missing or does not match is unbound, and so is every run bound only through it.
+2 Add a complete evaluation-scope table: for each binding state (X-1 holds; the binding part of X-2 holds; only the
+  rejectedRecords part of X-2 holds; all bound), list exactly which of X-1..X-13 are evaluated and against what. Every
+  rule must have a defined target in every state where it is evaluated. Recommended for the first two states:
+  evaluate exactly X-1, X-2, X-6, X-9.
+3 Then sweep X-1..X-13 once more for any other condition whose target or input can be undefined, and fix it in the same
+  pass, listing each.
+4 Record 115 NITs 2 (:275 source = run of origin, as the row token DBLP or OPENALEX), 3 (X-7 also refuses a line
+  whose single sourceType is not its run of origin), 4 (RC-8 wording: "not refused by X-13; X-3, X-4, X-5, X-11 still
+  apply"), 5 (optional :47 wording).
+For each of the reviewer's failure inputs (record 105 A–C, record 115 E and its variant), state the single resulting
+refusal list while DRAFT and when accepted. List every rule change separately for the human. GATE: git status shows only
+this file changed among yours. Report per docs/agents.md with before/after, new sha256, diff path and sha256.

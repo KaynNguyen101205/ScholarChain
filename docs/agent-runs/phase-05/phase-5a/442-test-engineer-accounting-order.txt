@@ -1,0 +1,19 @@
+WORK ORDER 5A-TE-21: record 441 F-1 and F-4 (binding accounting and the selftest 3b check)
+
+Owner: test-engineer. Territory tests/** only. BUILD VARIANT `contractTests` on `core` (Scala 3); D11 2.12 gap
+stays recorded. Same process limits as order 432 (only sbt user; do not wrap `sbt check` in a timeout shorter than
+3000 s; no scratchpad or redirected output; no search from `/` or `/home`; nothing under the held-out gold
+directory; no background command left running; never bypass a denied operation). Policy 7c7b8abd… (DRAFT). No
+expected value changes in this order; core and the reference's derivations are not to be changed.
+
+1. F-1: in ResolutionReferenceBindingSpec, an input with any T-id in OpenUnderPolicy is Partial with gap "T-1, T-6,
+   T-7 open under the policy (record 428 B.2)". Assert every disposition count (vectors fully/partly/not bindable and
+   their gap breakdown; failure inputs likewise) and the failure-input not-bindable labels, so drift fails. Expected
+   failure inputs: 76 fully, 42 partly, 7 not bindable.
+2. F-4: make selftest section 3b distinguish the DRAFT listing from the accepted listing in the cited text, and accept
+   an empty listing only on a full "not refused" / "no rule holds" statement for that input (not a substring such as
+   "not refused by X-13"). If that makes any existing item fail, report it; fix the item only if the cited text
+   clearly states the listing, otherwise convert it to a `listed:` item. Report counts.
+3. Also refresh the stale STATED line references you listed in record 434 if cheap; otherwise leave them and say so.
+GATE: `sbt check` exit 0 (all counts); selftest, `--check` and every `--control`; leaf diff against 669fdfbc…
+(expected: no expected value changes); changed files with sha256. End with the standard report contract.

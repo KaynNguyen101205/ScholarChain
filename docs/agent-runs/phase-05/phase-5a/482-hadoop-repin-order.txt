@@ -1,0 +1,11 @@
+WORK ORDER 5A-HE-A17-PIN: re-pin hadoop's policy citations to the final A17c DRAFT
+
+Owner: hadoop-engineer. Territory modules/hadoop/**. Build: hadoop on `core` (Scala 3). `sbt -java-home
+/usr/lib/jvm/java-17-openjdk-amd64` (only sbt user; no timeout shorter than 3000 s on `sbt check`). Same process
+limits as order 464.
+The policy is now DRAFT e59ddbe534cea75292c4525b1b3f8c5938a6072b8b9e57321fe4f1809a60f45d (A17c; records 470, 475:
+wording only — no clause hadoop implements changed, record 473). Re-pin the literal in ResolutionAcceptanceSpec and
+every JOBS.md citation of the current policy (b70802e6…) to e59ddbe5…; keep historical citations historical. While
+here, record 473's optional item if cheap: a regression for the "or S1 when X-1 holds" branch with a repeated-name
+decision-run outcome. No behaviour change. GATE: `sbt check` exit 0; changed files with sha256. End with the
+standard report contract.

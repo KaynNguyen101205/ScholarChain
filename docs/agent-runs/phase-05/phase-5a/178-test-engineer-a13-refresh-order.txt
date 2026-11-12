@@ -1,0 +1,19 @@
+WORK ORDER 5A-TE-11: refresh the independent researcher-resolution reference against the A13 delta (record 176)
+
+Owner: test-engineer. Territory: tests/** only. Baseline main 62fb992. No sbt, no network.
+Your reference (record 166): tests/contracts/tools/researcher_resolution_expected.py (c5192714…edc7) and
+tests/contracts/src/test/resources/contracts/researcher-resolution-v1-vectors.synthetic.independent.json (bce866a8…3cd6),
+pinned to 54198809…7054. New policy: bc2e9504d294e74014c6e3020a138aba831c6a29e541b4a7127b00e36d3826ee (DRAFT; stop if
+different). Delta: docs/agent-runs/phase-05/phase-5a/176-researcher-resolution-a13.diff; rule changes RC-45..RC-56 in
+record 176 (authority: human order 168 §2).
+
+Refresh against this delta only, deriving independently from the policy text: re-pin; implement T-11 and T-12 as
+independent recomputations, X-14, the RC-53 classification table, RC-55 hash forms, RC-56 numeric forms, RC-52 empty
+completion, the ORCID-split review item (RC-47), `matchPath` on records; add vectors for every new §11 input (h)-(n)
+and for each RC-53 table row (abstract states only — create no real link or FIFO); add output-failure vectors for T-11
+and T-12; add negative controls that each fail the gate for: T-11 off, T-12 off, X-14 off, failed open -> absent,
+upper-case hex accepted, 1024.0 accepted. Report every changed expected output of the record-166 vectors with its
+reason, and every assumption now pinned (move to pinnedFormerAssumptions). Report any rule you cannot pin to one value
+as a finding. PATHS: write only your two tests/** files; no scratchpad writes (the orchestrator holds the pre-refresh
+snapshot); never reroute a denied tool through Bash. GATE: selftest and --check exact counts against the live policy;
+git status shows only your tests/** files changed. Report per docs/agents.md.

@@ -1,0 +1,10 @@
+WORK ORDER 5A-CR-48: read-only review of the datasets runtime egress guard (record 346)
+
+Owner: code-reviewer. Write nothing. Files and hashes in record 346 (base record 322; your record 327; record 330).
+Review: the guard is installed before any test code with no supported opt-out; refuses every in-process non-127.0.0.1
+socket operation (incl. name resolution, IPv6 and mapped forms, bind) and is fail-closed (swallowed refusals still
+fail); child-process policy and its inventory are correct and minimal; record 327 F1-F5 and the record 330 false
+positives resolved without reopening a bypass; production code unchanged except the capture comment; exemption still
+limited to the loopback TLS tests with the literal 127.0.0.1 asserted; b1 untouched; BC-R3-1..9, `--batch-id` and the
+residual honestly stated and correctly returned. Return APPROVE or REQUEST_CHANGES with numbered verified findings
+citing file:line.

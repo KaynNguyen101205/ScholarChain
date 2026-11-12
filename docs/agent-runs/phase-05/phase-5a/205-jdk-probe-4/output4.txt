@@ -1,0 +1,10 @@
+platform: openjdk version "17.0.20.1" 2026-08-18; kernel 6.18.33.2-microsoft-standard-WSL2; fs ext2/ext3
+tree: runA/decision-run-completion.json = regular file (22 bytes); runB/decision-run-completion.json = FIFO (mkfifo, no writer)
+each case: separate JVM under 'timeout 15'
+== runA-checked
+checked: ACCEPT read 22 bytes fileKey=(dev=830,ino=7150677)
+== runB-checked
+checked: REJECT before open (regular=false other=true)
+== runB-naive
+naive: start
+exit codes: runA-checked 0 (ACCEPT), runB-checked 0 (REJECT before open, ~1.1 s wall), runB-naive 124 (timeout: blocked in Files.readAllBytes; 17.0 s wall incl. JVM start)

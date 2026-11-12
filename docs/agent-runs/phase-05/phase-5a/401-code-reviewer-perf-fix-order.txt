@@ -1,0 +1,14 @@
+WORK ORDER 5A-CR-57: re-review of record 391 finding 1 fix (domain order 392, record 399)
+
+Owner: code-reviewer. Read-only. Nothing under /home/namkhanh/scholarchain-er-gold/ and no gold, packet, label or
+return file. Build variants: core (Scala 3) and core212 (Scala 2.12), shared source.
+
+Review: ResolutionModel.scala 6bb34c45… (`innerDecisions`, `researchersByValue`, `sortedByUtf8`, the duplicate-
+mentionId guard), ResolutionInvariants.scala 4dfedc4b… (T-7 observation index), ResolutionRules.scala ec3fbd01…
+(`PassView` shared classification), new specs ResolutionScaleSpec f41e2935…, ResolutionOutcomeRefusalSpec 30e8d045….
+Check: outputs byte-identical on all inputs (orders, ties, the UTF-16 vs unsigned-UTF-8 difference, components of
+one member, decisions with endpoints outside every component, between components); no public signature change;
+the guard reachable only outside the precondition; PassView keeps X-1 decoding nothing with ≥ 2 entries and does not
+change rule order or results; the scale test (50,000 components, thread-CPU budget 30 s, wall-clock fallback) is
+meaningful and not flaky by design; the refusal spec discriminates (each R-vector refused by exactly its rule).
+Input: ER consult record 402 (order 400). Return APPROVE or REQUEST_CHANGES with verified findings and owners.

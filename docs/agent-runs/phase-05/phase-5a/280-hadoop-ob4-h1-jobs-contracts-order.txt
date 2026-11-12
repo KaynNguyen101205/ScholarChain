@@ -1,0 +1,26 @@
+WORK ORDER 5A-HE-I1: obligation-4 J10/J11 contracts in JOBS.md (human order 276 §1)
+
+Owner: hadoop-engineer. Territory: modules/hadoop/** — this order: modules/hadoop/JOBS.md only (documentation of the
+job contracts). No code, no sbt in this order (domain-engineer is running sbt in parallel). No background commands you
+cannot finish, no process-kill, no recursive find over modules/.
+
+Specification: modules/entity-resolution/policy/researcher-resolution-v1.md sha256
+aaf3c621a68e7154af72764f4642442cf18c192b6d7442344f6278c6c8e5265e (DRAFT; human-approved implementation
+specification). Your checks: records 237, 255, 264; ER report 269; domain checks 257, 266.
+
+Define in JOBS.md, consistent with the policy and your existing J01-J09 conventions:
+- J10 (MatchDecisionJob) and J11 (ResearcherResolutionJob) entries: inputs, outputs, run layout, bounds, gates;
+- the decision-run completion `jobs` shape and the resolution-run-completion `jobs` shape (record 255: generic list of
+  {job token, completionSha256}, or justify otherwise);
+- J10's run-outcome contract and outcome rule; `resolution-run-outcome-v1` exact members, types and states (records
+  255, 264); the codec is domain's in shared modules/core and J11 writes through it (RC-136);
+- every operational stop and reason token: pre-scan bound, gate-pass/copy-pass stops (RC-133), COMPLETION_ENCODE_REFUSED
+  (RC-132/144), reader byte bounds for (a)/(g) (RC-145), and the openResolutionInRun contract (RC-134);
+- F-17 (approved by the human): the test-only accepted-policy set — where it lives (test classpath only, never
+  production code or real-run configuration), how synthetic tests reach commit/publication, and the regression that a
+  normal DRAFT run is refused before publication and that no real-run flag enables the bypass;
+- the FIFO/bounded-subprocess test plan for the new gates (§2.1 item 3).
+Classify every discrepancy with the policy as implementation defect, wording correction (report for ER) or behavioral
+decision (stop that item and return it). Report per docs/agents.md with JOBS.md before/after sha256, the exact new
+member sets and tokens (domain will build from them), and the implementation plan for the gate code (next order).
+No scratchpad or redirected output files; never bypass a denied operation.

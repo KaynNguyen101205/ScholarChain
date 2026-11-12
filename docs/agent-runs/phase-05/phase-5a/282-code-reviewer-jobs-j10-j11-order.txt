@@ -1,0 +1,15 @@
+WORK ORDER 5A-CR-35: read-only review of the J10/J11 contracts in modules/hadoop/JOBS.md (human order 276 §1)
+
+Owner: code-reviewer. Write nothing. JOBS.md sha256 fb40744ad1902fba9ffd10d1760698ae25970944a4878e8df30bf439e7725eed
+(from HEAD f2c4ad3e…); diff docs/agent-runs/phase-05/phase-5a/281-hadoop-jobs-j10-j11.diff; owner report record 281.
+Specification: modules/entity-resolution/policy/researcher-resolution-v1.md aaf3c621a68e7154af72764f4642442cf18c192b6d7442344f6278c6c8e5265e
+(DRAFT; human-approved implementation specification).
+
+Review: (1) every contract agrees with the policy (§2.1 gate/copy pass, §7.6 readers (a)-(g), in-run check, RC-132/144
+ordering, Appendix A members and owners) or is a disclosed discrepancy; (2) the owner's classification of ID-1,
+W-1..W-5, BD-1, BD-2 is correct and nothing else is a behavioral change made silently; (3) `resolution-run-outcome-v1`
+members, states, R1-R8 and the outcome-rule order are complete, deterministic and implementable in shared modules/core
+for core (Scala 3) and core212 (Scala 2.12); (4) F-17: the test-only accepted set is unreachable from production code
+and real-run configuration, the six regressions prove a normal DRAFT run is refused before publication, and no real-run
+flag enables the bypass; (5) every stop is fail-closed with no silent loss; bounds consistent; (6) no change to existing
+J01-J09 contracts. Return APPROVE or REQUEST_CHANGES with numbered verified findings citing file:line.

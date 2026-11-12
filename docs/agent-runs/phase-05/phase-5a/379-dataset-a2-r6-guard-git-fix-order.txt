@@ -1,0 +1,15 @@
+WORK ORDER 5A-DSE-A2-R6: repair record 378 findings 1-4
+
+Owner: dataset-engineer. Territory datasets/** only. Python only; no sbt; NO NETWORK; no OpenAlex request; no b2
+creation/issuance; do not edit tests/**; preserve record 206, the b1 cache and the b1 manifest entry as recorded in
+record 373; never read the human return file or the gold directory; no scratchpad or redirected output. BC-R4-2 stays
+unapplied (pending the human) — do not write those fixture file names anywhere.
+Base: record 373 hashes.
+
+Fix record 378: (1) in `python_problem`, refuse a guarded Python child whose GIT_* (key, value) pairs are not a subset
+of the install-time snapshot, so a child's snapshot can never contain a value the parent added or changed; rework the
+test that set GIT_EDITOR before starting a child to use an inherited variable; add a regression that a child started
+with an added GIT_* is refused; update the docstring/README scope text to match; (2) the capture validates `--batch-id`
+before `print_plan` and returns EXIT_USAGE on refusal; (3), (4) wording only. No other hardening. GATE: full datasets
+suite, guard, venue-year, TLS, cli/offline counts; validator. Report per docs/agents.md with changed files' sha256 and
+b1 cache hashes before and after.

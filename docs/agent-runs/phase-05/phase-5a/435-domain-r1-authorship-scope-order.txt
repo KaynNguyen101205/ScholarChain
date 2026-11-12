@@ -1,0 +1,23 @@
+WORK ORDER 5A-DE-I3e: record 433 FINDING R-1 (T-10 authorship-line scope) and the #77 test split
+
+Owner: domain-engineer. Territory modules/core/** only. BUILD VARIANTS: core (Scala 3) and core212 (Scala 2.12), one
+shared source; compatibility requirement — the change must compile and pass in both. `sbt -java-home
+/usr/lib/jvm/java-17-openjdk-amd64` (only sbt user while this runs). Do not wrap `sbt check` in a timeout shorter
+than 3000 s (a killed run leaves mode-000 test directories). Same process limits as order 429. Policy 7c7b8abd…
+(DRAFT). ResolutionInvariants 9a6fe839…, ResolutionInvariantScopeSpec ef59e146….
+
+1. R-1 (record 433): scope T-10's authorship-line `researcherId` check (ResolutionInvariants.scala:733) to lines whose
+   `mentionId` is in B-3, as T-10 (a)-(e) (:486) speak only of mentions of B-3 and emitted decisions; an extra
+   authorship line outside B-3 is T-12's ("and no other line", §6.3). Add a core regression in both variants (extra
+   authorship line outside B-3 with a non-null `researcherId` → T-12, not T-10) and an in-scope control (T-10 still
+   fires for a B-3 line with a wrong `researcherId`).
+2. Record 433 (2): split the #77 analog in ResolutionInvariantScopeSpec into (a) a determined assertion — T-14 in the
+   failing set, T-9 and T-10 not — and (b) a separately named pin "[T-1, T-6, T-7, T-14] under the record 428
+   recommended reading (OPEN, pending human acceptance; W-e2/W-e3)"; qualify the scaladoc ("derived by hand from the
+   policy text" except where marked OPEN).
+3. Optional (record 433 (3) gap): a `rightId`-only regression (a member's decision with a wrong `rightId` → T-9 and
+   T-10).
+No other behaviour change; no public signature change. If any contractTests binding check changes result, report it
+exactly (test-engineer's file — do not edit). An ER consult follows before code review.
+GATE: `sbt check` exit 0 (all counts; must be fully green); generator `--check`; changed files with sha256. End with
+the standard report contract.

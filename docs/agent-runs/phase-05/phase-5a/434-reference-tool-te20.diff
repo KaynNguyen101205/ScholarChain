@@ -1,0 +1,456 @@
+--- /tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/orch-te19/tool.f079.py	2026-11-10 09:49:09.520335560 -0600
++++ tests/contracts/tools/researcher_resolution_expected.py	2026-11-10 10:45:56.767307567 -0600
+@@ -94,6 +94,14 @@
+ (6) record 418 L-5: JOBS.md R7 is cited as hadoop-engineer's codec rule outside this label; (7)
+ record 418 M-2: each outputFailureInputs entry carries outputChange, the records it removes and
+ adds and the table or completion it replaces, so a binding can apply it.
++Corrected under 5A-TE-20 (432-test-engineer-failed-invariants-order.txt; records 428 and 430),
++policy unchanged: (1) record 428 A/D: in check_invariants, T-1, T-6, T-8 and T-9 take researchers
++from the membership rows only, a researcher being a researcherId that membership rows carry and its
++members the rows that carry it (closed read sets :239; researcher-v1 has no member list, A.8
++:898-910); researcher-v1 rows are read by T-14 and X-15 only, so the failure inputs that change only
++researcher-v1 rows fail exactly [T-14] (the refused reading is the control t_reads_researcher_rows);
++(2) record 426 owner risk: every STATED full-listing item is audited against s0 :32 (LISTING_BASIS,
++LISTING_CONVERTED, LISTING_RECITED and selftest section 3b).
+ Standard library only. Never import this file. One file, because `python3 -I` drops the script
+ directory from sys.path.
+ 
+@@ -174,9 +182,11 @@
+ ID_VECTORS_PATH = "tests/contracts/src/test/resources/contracts/id-vectors.independent.json"
+ VECTORS_PATH = ("tests/contracts/src/test/resources/contracts/"
+                 "researcher-resolution-v1-vectors.synthetic.independent.json")
+-WORK_ORDER = ("5A-TE-19 docs/agent-runs/phase-05/phase-5a/"
+-              "422-test-engineer-reference-binding-repair-order.txt "
+-              "(reference repairs of records 415, 418 and 421; earlier 5A-TE-18, order 408, the "
++WORK_ORDER = ("5A-TE-20 docs/agent-runs/phase-05/phase-5a/"
++              "432-test-engineer-failed-invariants-order.txt "
++              "(record 428 D: T-1, T-6, T-8 and T-9 read membership rows only; the STATED "
++              "listing audit; earlier 5A-TE-19, order 422, the reference repairs of records 415, "
++              "418 and 421; 5A-TE-18, order 408, the "
+               "re-pin to the A16 and A16b passes, records 364 and 369; 5A-TE-17, order "
+               "270, the A15e wording pass, record 269; 5A-TE-16, order 263, "
+               "the A15c and A15d deltas, records 249 and 259; 5A-TE-15, order "
+@@ -1701,6 +1711,9 @@
+                                        # distinctness, no version requirement
+     "mention_decodes_flag_only": False,  # only the `decodes` flag decides a mention line
+     "t3_source_split_scalar": False,   # record 415 refused reading: T-3 wants the scalar N/A
++    # order 432 (5A-TE-20; record 428 A/D): T-1, T-6, T-8 and T-9 read researchers from the
++    # membership rows only
++    "t_reads_researcher_rows": False,  # refused reading: they iterate the researcher-v1 rows
+ }
+ 
+ # Negative controls (order 245): `selftest --control NAME` / `--check --control NAME` run the
+@@ -1714,7 +1727,9 @@
+             "run_path_unchecked", "cfg_missing_member_readable", "cfg_nesting_unbounded",
+             "rundir_preread_off", "outcome_r9_off", "outcome_r10_off", "outcome_q1_refuses",
+             # order 422 (5A-TE-19)
+-            "provenance_lenient", "mention_decodes_flag_only", "t3_source_split_scalar"]
++            "provenance_lenient", "mention_decodes_flag_only", "t3_source_split_scalar",
++            # order 432 (5A-TE-20)
++            "t_reads_researcher_rows"]
+ 
+ 
+ def endpoint_source(kind, ident, msrc):
+@@ -3648,9 +3663,16 @@
+                 f("T-1", "mention %s: %s is %r, recomputed %r" % (m, k, r.get(k), t[k]))
+     minted = set(tuple(usort(v)) for v in members_by_rid(truth["membership"]).values())
+     out_by = members_by_rid(mem)
+-    out_members = [tuple(usort(out_by.get(x["researcherId"], []))) for x in out["researchers"]]
+-    if sorted(out_members) != sorted(minted) or set(out_by) != set(
+-            x["researcherId"] for x in out["researchers"]):
++    # record 428 A/D (order 432): for T-1 to T-13 a researcher is a researcherId that membership
++    # rows carry, and its members are the rows that carry it (closed read sets :239; researcher-v1
++    # has no member list, A.8 :898-910); researcher-v1 rows are read by T-14 and X-15 only.
++    # Mutation t_reads_researcher_rows: the refused reading that iterates out["researchers"].
++    if R["t_reads_researcher_rows"]:
++        res_ids = [x["researcherId"] for x in out["researchers"]]
++    else:
++        res_ids = sorted(out_by, key=u8)
++    out_members = [tuple(usort(out_by.get(x, []))) for x in res_ids]
++    if sorted(out_members) != sorted(minted) or set(out_by) != set(res_ids):
+         f("T-1", "the researchers' members are not exactly the minted components")
+     # T-2
+     for rn in ROWS:
+@@ -3705,7 +3727,7 @@
+     if len(eff) != len(run["candidates"]) or keys != ckeys or len(keys) != len(eff):
+         f("T-5", "effective decisions are not one per published candidate")
+     # T-6 (a researcher's members are the membership rows that carry its ID)
+-    total = sum(len(out_by.get(x["researcherId"], [])) for x in out["researchers"])
++    total = sum(len(out_by.get(x, [])) for x in res_ids)
+     if total != num(rows["ALL"]["mentionsMapped"]):
+         f("T-6", "member counts do not add to mentionsMapped")
+     # T-7 (researchers)
+@@ -3721,15 +3743,15 @@
+         if len(rvals(ms, NS_OA)) > 1:
+             f("T-7", "researcher with two OpenAlex author IDs")
+     # T-8
+-    for x in out["researchers"]:
+-        ms = out_by.get(x["researcherId"], [])
++    for x in res_ids:
++        ms = out_by.get(x, [])
+         ss = [src.get(m) for m in ms]
+         if "DBLP" not in ss or "OPENALEX" not in ss or len(ms) < 2:
+-            f("T-8", "researcher %s lacks a DBLP or an OpenAlex member" % x["researcherId"])
+-    # T-9 (per researcher ID that any output names)
++            f("T-8", "researcher %s lacks a DBLP or an OpenAlex member" % x)
++    # T-9 (per researcher ID that membership rows carry; record 428 A)
+     gmap = {(g["namespace"], g["value"]): g["groupId"] for g in run["groups"]
+             if g.get("family", "G") == "G" and g.get("decodes", True)}
+-    rids = set(out_by) | set(x["researcherId"] for x in out["researchers"])
++    rids = set(out_by) | set(res_ids)
+     for rid_ in sorted(rids, key=u8):
+         ms = out_by.get(rid_, [])
+         oa = rvals(ms, NS_OA)
+@@ -6543,6 +6565,9 @@
+     if parts[0] == "listed":
+         # a citation's item (s0 :32): the rule is in the listing, nothing about the others
+         return parts[1] in res["refusals"]
++    if parts[0] == "draftlisted":
++        # the same, for the listing while DRAFT (order 432 listing audit)
++        return parts[1] in ctx["draft"]["refusals"]
+     if parts[0] == "state":
+         return res["state"]
+     if parts[0] == "draft":
+@@ -7654,6 +7679,288 @@
+       "record, §7.1, §7.6) is not in ACC", [("refusals", ["X-9"]), ("draft", ["X-9"])]),
+ ]
+ 
++# ---- order 432 (5A-TE-20; record 426 owner risk): audit of every STATED full-listing item
++# A `refusals` or `draft` item states the full s11 listing of its input, and s0 :32 says "A
++# listing is stated only in the form "exactly [...]", and each such statement is the full s11
++# listing of its input". Such an item is kept only where its quote states that listing (an
++# "exactly [...]" list equal to it, or, for the empty listing once accepted, "no rule holds" or
++# "not refused"), or where LISTING_BASIS names the statement in the cited text that does: the
++# same input's own listing sentence, or that of the input the quote refers to ("the listing of
++# (x)", "the same listing", "As (d)"). Every other full-listing item is replaced, through
++# LISTING_CONVERTED, by "X-n is in the listing" items (listed:X-n and draftlisted:X-n, True, or
++# False where the quote or its table row says the rule does not hold or is not evaluated) for
++# exactly the rules the quote or its row names, and is dropped where they name none. Two policy
++# examples that state no refusal are re-cited to the s11 example rule (LISTING_RECITED), which
++# states their listings. selftest section 3b checks that every remaining full-listing item is
++# stated. Keys are (vector, ref, first 48 characters of the quote), each matching one entry.
++LISTING_BASIS_TEXT = {
++    'AA': ("(aa) The decision entry's completion lists a path with a segment containing U+0000",
++          'S2, exactly [`X-2`, `X-9`] while DRAFT and [`X-2`] once accepted'),
++    'AC': ("(ac) The decision run's `run-outcome.json` is absent",
++          'S2, exactly [`X-2`, `X-9`] while DRAFT and [`X-2`] once accepted'),
++    'BASE': ('the completion is a regular file directly in that directory and is present by the completion read of §2.1',
++          'Under the baseline alone the listing is exactly [`X-9`] while DRAFT, and once accepted no rule holds and the run is not refused.'),
++    'D': ('(d) The bound J01 run holds work `dW1` with `year` 2023',
++          'The state is S4: exactly [`X-9`] while DRAFT, so nothing is written; once accepted, no rule holds'),
++    'E': ('(e) One decision-slot entry R whose completion lists `decisions/part-0` and `decisions/alias`',
++          'S2, exactly [`X-2`, `X-9`] while DRAFT and [`X-2`] once accepted'),
++    'J': ("(j) The decision entry's completion carries one SHA-256 member",
++          'S2, exactly [`X-2`, `X-9`] while DRAFT and [`X-2`] once accepted'),
++    'Q': ("(q) The decision entry's run directory opens and gives a `SecureDirectoryStream`",
++          'S2, exactly [`X-2`, `X-9`] while DRAFT and [`X-2`] once accepted'),
++    'R': ("(r) The bound identifier run's `run-outcome.json` records",
++          'S4, exactly [`X-9`] while DRAFT; once accepted no rule holds, the run is not refused'),
++    'S': ('(s) One decision line, the only one citing its published candidate, is as its baseline record but carries `matchPath`',
++          'S4, exactly [`X-4`, `X-7`, `X-9`] while DRAFT and [`X-4`, `X-7`] once accepted'),
++    'S1C': ('**Failure inputs closed (S1, record 105):**',
++          'the listing is exactly [`X-1`, `X-9`] while this file is DRAFT, and exactly [`X-1`] once it is accepted'),
++    'W': ('(w) As (v), but the line names the researcher first',
++          'exactly [`X-7`, `X-9`] while DRAFT and [`X-7`] once accepted'),
++    'W2': ('(w″) One decision line, the only one citing its published candidate, is as its baseline record but with a null `candidateId`',
++          'exactly [`X-4`, `X-7`, `X-9`] while DRAFT and [`X-4`, `X-7`] once accepted'),
++    'Y': ('(y) The run is as the baseline and as X1',
++          'while DRAFT X-9 holds, X-15 is not evaluated, and the listing is exactly [`X-9`]; once accepted, X-15 holds and X-10 is not evaluated: exactly [`X-15`]'),
++}
++LISTING_BASIS = {
++    ('x1-failure-a-accepted', 's11 X-1 failure input (A) :414 (A3)', '(A) candidate run C and decision runs R1 and R2,'): ('S1C', None),
++    ('x1-failure-b-accepted', 's11 X-1 failure input (B) :414 (A3)', "(B) as (A), but R2 decides only half of C's publ"): ('S1C', None),
++    ('x1-failure-c-accepted', 's11 X-1 failure input (C) :414 (A3)', '(C) R1 and R2 whose completions record different'): ('S1C', None),
++    ('r133-d-prime', "s11 failure input (d') :541", "As (d) with `dW1`'s `year` null: the line's `yea"): ('D', 'As (d)'),
++    ('r133-e-symlink', 's11 failure input (e) :541 (A7)', 'but a listed file is absent, so R is unbound: S2'): ('E', 'the same listing'),
++    ('rc23-hash-written-form', 's11 failure input (j) record 170 (upper-case hex, candidate entry)', 'as 64 lowercase hex with no prefix, or with uppe'): ('J', None),
++    ('r170-k-segment-fifo', 's11 failure input (k) record 170', 'its relative read reports it as such, it is not '): ('J', 'the listing of (j)'),
++    ('r170-k-segment-regular', 's11 failure input (k) record 170', 'its relative read reports it as such, it is not '): ('J', 'the listing of (j)'),
++    ('r170-k-segment-other', 's11 failure input (k) record 170', 'its relative read reports it as such, it is not '): ('J', 'the listing of (j)'),
++    ('r170-l-open-fails', 's11 failure input (l) record 170', 'the completion does not read strictly (no failed'): ('J', 'the listing of (j)'),
++    ('r170-l-second-read-fails', 's11 failure input (l) record 170', 'the completion does not read strictly (no failed'): ('J', 'the listing of (j)'),
++    ('r170-l-second-read-differs', 's11 failure input (l) record 170', 'the completion does not read strictly (no failed'): ('J', 'the listing of (j)'),
++    ('r170-l-channel-read-fails', 's11 failure input (l) record 170', 'the completion does not read strictly (no failed'): ('J', 'the listing of (j)'),
++    ('r170-l-segment-open-fails', 's11 failure input (l) record 170', 'the completion does not read strictly (no failed'): ('J', 'the listing of (j)'),
++    ('r170-m-rundir-no-open', 's11 failure input (m) record 170', "The decision entry's completion is present and l"): ('J', 'the listing of (j)'),
++    ('r170-m-rundir-not-secure', 's11 failure input (m) record 170', "The decision entry's completion is present and l"): ('J', 'the listing of (j)'),
++    ('r204-q-symlink-outside', 's11 failure input (q) record 204 (A14 RC-59)', "the completion's name in it is a FIFO with no wr"): ('Q', None),
++    ('r204-q-fifo-with-p2', 's11 failure input (q) record 204 (A14 RC-59)', "the completion's name in it is a FIFO with no wr"): ('Q', None),
++    ('r204-q-symlink-with-p2', 's11 failure input (q) record 204 (A14 RC-59)', "the completion's name in it is a FIFO with no wr"): ('Q', None),
++    ('r204-q-prime-absent', 's11 failure input (q′) record 204 (A14 RC-59)', "(q′) No file of the completion's name is in the "): ('Q', 'the listing of (q)'),
++    ('r204-q-prime-rundir-no-open-no-completion', 's11 failure input (q′) record 204 (A14 RC-59)', "(q′) No file of the completion's name is in the "): ('Q', 'the listing of (q)'),
++    ('r204-q-prime-rundir-not-secure-no-completion', 's11 failure input (q′) record 204 (A14 RC-59)', "(q′) No file of the completion's name is in the "): ('Q', 'the listing of (q)'),
++    ('r204-q-prime-rundir-no-open-fifo', 's11 failure input (q′) record 204 (A14 RC-59)', "(q′) No file of the completion's name is in the "): ('Q', 'the listing of (q)'),
++    ('r204-q-control-regular', 's11 baseline item (2) (A14: present by the completion read)', 'the completion is a regular file directly in tha'): ('BASE', None),
++    ('r204-r-not-normalized-orcid-string', 's11 failure input (r) record 204; s7.1 (A14 RC-61)', 'once accepted no rule holds, the run is not refu'): ('R', None),
++    ('r204-r-not-normalized-orcid-fraction', 's11 failure input (r) record 204; s7.1 (A14 RC-61)', 'once accepted no rule holds, the run is not refu'): ('R', None),
++    ('r204-r-not-normalized-orcid-exponent', 's11 failure input (r) record 204; s7.1 (A14 RC-61)', 'once accepted no rule holds, the run is not refu'): ('R', None),
++    ('r204-r-not-normalized-orcid-sign', 's11 failure input (r) record 204; s7.1 (A14 RC-61)', 'once accepted no rule holds, the run is not refu'): ('R', None),
++    ('r204-r-not-normalized-orcid-leading-zero', 's11 failure input (r) record 204; s7.1 (A14 RC-61)', 'once accepted no rule holds, the run is not refu'): ('R', None),
++    ('r204-r-not-normalized-orcid-null', 's11 failure input (r) record 204; s7.1 (A14 RC-61)', 'once accepted no rule holds, the run is not refu'): ('R', None),
++    ('r204-r-not-normalized-openalex-author-string', 's11 failure input (r) record 204; s7.1 (A14 RC-61)', 'once accepted no rule holds, the run is not refu'): ('R', None),
++    ('r204-r-not-normalized-openalex-author-fraction', 's11 failure input (r) record 204; s7.1 (A14 RC-61)', 'once accepted no rule holds, the run is not refu'): ('R', None),
++    ('r204-r-not-normalized-openalex-author-sign', 's11 failure input (r) record 204; s7.1 (A14 RC-61)', 'once accepted no rule holds, the run is not refu'): ('R', None),
++    ('r204-r-partners-with-withheld-string', 's11 failure input (r) record 204; s7.1 (A14 RC-61)', 'once accepted no rule holds, the run is not refu'): ('R', None),
++    ('r204-r-partners-with-withheld-fraction', 's11 failure input (r) record 204; s7.1 (A14 RC-61)', 'once accepted no rule holds, the run is not refu'): ('R', None),
++    ('r204-r-partners-with-withheld-sign', 's11 failure input (r) record 204; s7.1 (A14 RC-61)', 'once accepted no rule holds, the run is not refu'): ('R', None),
++    ('r204-u-md1-prefix', 's11 failure input (u) record 204 (A14 RC-64)', 'it does not validate as `MatchDecisionV2Id` (§9,'): ('S', 'the listing of (s)'),
++    ('r204-u-upper-hex', 's11 failure input (u) record 204 (A14 RC-64)', 'it does not validate as `MatchDecisionV2Id` (§9,'): ('S', 'the listing of (s)'),
++    ('r204-u-hex-31', 's11 failure input (u) record 204 (A14 RC-64)', 'it does not validate as `MatchDecisionV2Id` (§9,'): ('S', 'the listing of (s)'),
++    ('r204-u-hex-33', 's11 failure input (u) record 204 (A14 RC-64)', 'it does not validate as `MatchDecisionV2Id` (§9,'): ('S', 'the listing of (s)'),
++    ('r204-u-prefix-upper', 's11 failure input (u) record 204 (A14 RC-64)', 'it does not validate as `MatchDecisionV2Id` (§9,'): ('S', 'the listing of (s)'),
++    ('r204-u-non-hex', 's11 failure input (u) record 204 (A14 RC-64)', 'it does not validate as `MatchDecisionV2Id` (§9,'): ('S', 'the listing of (s)'),
++    ('r204-u-trailing-space', 's11 failure input (u) record 204 (A14 RC-64)', 'it does not validate as `MatchDecisionV2Id` (§9,'): ('S', 'the listing of (s)'),
++    ('r204-u-bare-hex', 's11 failure input (u) record 204 (A14 RC-64)', 'it does not validate as `MatchDecisionV2Id` (§9,'): ('S', 'the listing of (s)'),
++    ('r204-u-empty', 's11 failure input (u) record 204 (A14 RC-64)', 'it does not validate as `MatchDecisionV2Id` (§9,'): ('S', 'the listing of (s)'),
++    ('r204-u-control-other-valid-id', 's11 (w‴) record 226 (A15 RC-70; this A14 control now meets (w‴))', 'is as its baseline record but its `decisionId` i'): ('W2', 'the listing of (w″)'),
++    ('r226-w-prime', 's11 failure input (w-prime) record 226 (A15 RC-69)', 'The further line is instead a MENTION_MENTION li'): ('W', 'the listing of (w)'),
++    ('r226-w-tprime', 's11 failure input (w-triple-prime) record 226 (A15 RC-70)', 'the listing of (w″) (A14: not refused once accep'): ('W2', 'the listing of (w″)'),
++    ('r226-x-pair-cited', 's11 failure input (x) record 226 (A15 RC-68)', 'or a MENTION_RESEARCHER line with a non-null `ma'): ('W', 'the listing of (w)'),
++    ('r226-x-pair-anchor-obs', 's11 failure input (x) record 226 (A15 RC-68)', 'or a MENTION_RESEARCHER line with a non-null `ma'): ('W', 'the listing of (w)'),
++    ('r226-x-pair-anchor-group', 's11 failure input (x) record 226 (A15 RC-68)', 'or a MENTION_RESEARCHER line with a non-null `ma'): ('W', 'the listing of (w)'),
++    ('r226-x-mr-matchpath-probabilistic', 's11 failure input (x) record 226 (A15 RC-68)', 'or a MENTION_RESEARCHER line with a non-null `ma'): ('W', 'the listing of (w)'),
++    ('r226-x-mr-matchpath-llm-adjudicated', 's11 failure input (x) record 226 (A15 RC-68)', 'or a MENTION_RESEARCHER line with a non-null `ma'): ('W', 'the listing of (w)'),
++    ('r226-x-mr-candidate', 's11 failure input (x) record 226 (A15 RC-68)', 'or a MENTION_RESEARCHER line with a non-null `ma'): ('W', 'the listing of (w)'),
++    ('r226-y', 's11 failure input (y) record 226 (A15 RC-75)', 'once accepted, X-15 holds and X-10 is not evalua'): ('Y', None),
++    ('r226-y-case-punct', 's11 failure input (y) record 226 (A15 RC-75)', 'once accepted, X-15 holds and X-10 is not evalua'): ('Y', None),
++    ('r226-y-name-variant', 's11 failure input (y) record 226 (A15 RC-75)', 'once accepted, X-15 holds and X-10 is not evalua'): ('Y', None),
++    ('r226-aa-nul', 's11 failure input (aa) record 226 (A15 RC-79)', "(aa) The decision entry's completion lists a pat"): ('AA', None),
++    ('r226-aa-nul-segment', 's11 failure input (aa) record 226 (A15 RC-79)', "(aa) The decision entry's completion lists a pat"): ('AA', None),
++    ('r226-aa-own-name', 's11 failure input (aa) record 226 (A15 RC-79)', "(aa) The decision entry's completion lists a pat"): ('AA', None),
++    ('r226-ab-completion', 's11 failure input (ab) record 226 (A15 RC-80)', '(ab) The decision-run gate declares a byte bound'): ('AA', 'the listing of (aa)'),
++    ('r226-ab-file', 's11 failure input (ab) record 226 (A15 RC-80)', '(ab) The decision-run gate declares a byte bound'): ('AA', 'the listing of (aa)'),
++    ('r240-ac-prime', 's11 failure input (ac-prime) record 240 (A15b RC-117)', 'As record 121 (F1c), with the listed file holdin'): ('AC', 'the listing of (ac)'),
++    ('r240-ad-top-comment', 's11 failure input (ad) record 240 (A15b RC-90)', 'or carries `producer` other than `MatchDecisionJ'): ('AC', 'the listing of (ac)'),
++    ('r240-ad-identifier-policy-version', 's11 failure input (ad) record 240 (A15b RC-90)', 'or carries `producer` other than `MatchDecisionJ'): ('AC', 'the listing of (ac)'),
++    ('r240-ad-no-producer', 's11 failure input (ad) record 240 (A15b RC-90)', 'or carries `producer` other than `MatchDecisionJ'): ('AC', 'the listing of (ac)'),
++    ('r240-ad-file-no-bytes', 's11 failure input (ad) record 240 (A15b RC-90)', 'or carries `producer` other than `MatchDecisionJ'): ('AC', 'the listing of (ac)'),
++    ('r240-ad-producer-other', 's11 failure input (ad) record 240 (A15b RC-90)', 'or carries `producer` other than `MatchDecisionJ'): ('AC', 'the listing of (ac)'),
++    ('r240-af-lone-surrogate', 's11 failure input (af) record 240 (A15b RC-95)', "(af) The decision entry's completion lists a pat"): ('AC', 'the listing of (ac)'),
++}
++LISTING_CONVERTED = {
++    ('s2-consequence', 's2 :62 (A9)', 'C-4 does not fire and no other check fires, the '):
++        [],
++    ('s8-2-k2000-scope', 's8.2 :393 (A10)', '**a resolution run over k=2000 is refused under '):
++        [('listed:X-2', True), ('draftlisted:X-2', True)],
++    ('s8-2-two-decision-entries', 's8.2 :393 (A10)', 'X-1 instead when X-1 holds, for example when two'):
++        [('listed:X-1', True), ('draftlisted:X-1', True)],
++    ('s8-3-candidate-a-scope', 's8.3 :308', '**No decision run exists**, so under this policy'):
++        [('listed:X-2', True)],
++    ('adv-p1-violation-minted', 'B-4 :37 (A3)', 'is refused (X-13), whether or not its component '):
++        [('listed:X-13', True)],
++    ('adv-p1-violation-minted', 'B-4 :37 (A3)', 'T-8 stays as a check on minted researchers.'):
++        [('listed:X-13', True)],
++    ('adv-p1-violation-unanchored', 'B-4 :37 (A2)', 'is refused (X-13), whether or not its component '):
++        [('listed:X-13', True)],
++    ('x13-dblp-dblp-accepted-blocked', 'B-4 :37 (A2)', 'is refused (X-13), whether or not its component '):
++        [('listed:X-13', True)],
++    ('x13-dblp-dblp-accepted-minted', 's11 X-13 :412', '| X-13 | A MENTION–MENTION decision record, of a'):
++        [('listed:X-13', True)],
++    ('x13-dblp-dblp-rejected', 's11 X-13 :412', 'decision record, of any outcome'):
++        [('listed:X-13', True)],
++    ('x13-dblp-dblp-unresolved', 's11 X-13 :412', 'decision record, of any outcome'):
++        [('listed:X-13', True)],
++    ('x13-dblp-dblp-conflict', 's11 X-13 :412', 'decision record, of any outcome'):
++        [('listed:X-13', True)],
++    ('x13-openalex-openalex-accepted', 's11 X-13 :412', 'DBLP–DBLP or OpenAlex–OpenAlex'):
++        [('listed:X-13', True)],
++    ('x13-openalex-openalex-rejected', 's11 X-13 :412', 'DBLP–DBLP or OpenAlex–OpenAlex'):
++        [('listed:X-13', True)],
++    ('x13-work-work-not-refused', 's11 X-13 :412', '| X-13 | A MENTION–MENTION decision record'):
++        [('listed:X-13', False)],
++    ('x13-with-other-refusals', 's11 refusal listing :511', 'names every rule of this table that is evaluated'):
++        [('listed:X-9', True), ('listed:X-11', True), ('listed:X-13', True)],
++    ('x13-with-other-refusals', 's0 Refuse :29 (A3)', 'names every rule that the refusal listing of §11'):
++        [('listed:X-9', True), ('listed:X-11', True), ('listed:X-13', True)],
++    ('x13-duplicate-records', 's11 refusal listing :511', 'as distinct IDs'):
++        [('listed:X-13', True)],
++    ('refuse-x2-zero-decision-runs', 's11 refusal listing :511', 'X-1 means two or more decision-slot entries or d'):
++        [('listed:X-2', True), ('listed:X-1', False)],
++    ('refuse-x1-two-decision-runs', 's11 refusal listing :511', 'X-1 means two or more decision-slot entries or d'):
++        [('listed:X-1', True)],
++    ('s8-3-candidate-a-scope', 's11 evaluation scope S2 :518', '| S2 | X-1 does not hold, and at least one of th'):
++        [('listed:X-2', True), ('listed:X-3', False), ('listed:X-4', False), ('listed:X-5', False), ('listed:X-7', False), ('listed:X-8', False), ('listed:X-10', False), ('listed:X-11', False), ('listed:X-12', False), ('listed:X-13', False), ('listed:X-14', False), ('listed:X-15', False)],
++    ('x13-same-source-candidate-no-decision', 's11 X-4 :500', '| X-4 | A published candidate of the bound candi'):
++        [('listed:X-4', True)],
++    ('adv-p1-violation-minted', 's11 Per record :545', 'X-15 and X-10 are decided only after computation'):
++        [('listed:X-10', False), ('listed:X-15', False)],
++    ('adv-not-recorded-sides-mention', 's11 Per record :545', 'X-15 and X-10 are decided only after computation'):
++        [('listed:X-10', True)],
++    ('x1-scope-only-x1', 's11 evaluation scope S1 :517 (A4)', '| S1 | X-1 holds. Nothing is bound (B-2 item 1) '):
++        [('listed:X-1', True)],
++    ('x1-scope-only-x1', 's11 evaluation scope S1 :517 (A4)', "X-9: the run configuration, and this file's SHA-"):
++        [('listed:X-2', False), ('listed:X-3', False), ('listed:X-4', False), ('listed:X-5', False), ('listed:X-7', False), ('listed:X-8', False), ('listed:X-10', False), ('listed:X-11', False), ('listed:X-12', False), ('listed:X-13', False), ('listed:X-14', False), ('listed:X-15', False)],
++    ('x1-scope-with-x6-x9', 's11 evaluation scope S1 :517 (A4)', 'X-6: the presented inputs against the five slots'):
++        [('listed:X-1', True), ('listed:X-6', True), ('listed:X-9', True)],
++    ('x1-scope-two-policy-versions', 's11 X-1 :497 (A5)', 'or the versions X-1 reads (§2.2) together name t'):
++        [('listed:X-1', True)],
++    ('adv-e5c-config-and-decision', 's11 Per record (A15 RC-69)', 'a line of that declared kind that fails §3.1 (fo'):
++        [('listed:X-7', True)],
++    ('rc5-one-record-three-rules', 's11 Per record :545', 'In S4, X-3, X-5, X-11, X-12, X-13 and X-14 are e'):
++        [('listed:X-3', True), ('listed:X-11', True), ('listed:X-13', True)],
++    ('rc6-researcher-endpoint-reversed', 's11 Per record :545 (A4 RC-20)', 'X-11 applies to pair records (declared kind MENT'):
++        [('listed:X-11', False)],
++    ('rc6-researcher-endpoint-reversed', 's3.1 table, s11 (w) (A15 RC-69)', 'Fixed by type: the mention is `leftId` and the r'):
++        [],
++    ('rc6-work-work-reversed', 's11 X-11 :507 (A4 RC-20)', '| X-11 | A pair decision record, that is a recor'):
++        [('listed:X-11', True)],
++    ('x13-unknown-endpoint', 's11 Per record :545', 'X-13 holds only when both endpoints are mention '):
++        [('listed:X-5', True), ('listed:X-13', False)],
++    ('x13-unknown-endpoint-unpublished', 's11 Per record :545', 'a record with an endpoint outside B-3 raises X-5'):
++        [('listed:X-5', True), ('listed:X-13', False)],
++    ('x13-work-work-not-refused', 's11 Per record :545 (A4 NIT 4)', 'A same-source WORK–WORK record is not refused by'):
++        [('listed:X-13', False)],
++    ('rc8-work-work-openalex-not-refused', 's11 Per record :545', 'D-2 never reads a WORK–WORK record for clusterin'):
++        [('listed:X-13', False)],
++    ('rc8-work-work-openalex-not-refused', 'B-4 :37 (A3)', 'WORK–WORK records are outside this enforcement, '):
++        [('listed:X-13', False)],
++    ('x7', 's10 X7 :464 (A9)', 'split copied from its J06 counter, which is 1 (§'):
++        [],
++    ('r129-a-absolute', 's2.2 DL(e) :94', 'a Dc(e) that lists a path with an empty, `.` or '):
++        [],
++    ('rc44-rundir-through-link', 's2.1 mechanism (i) :84 (A12)', 'so a symbolic link at or above the run directory'):
++        [],
++    ('assumption-a13-x2-mismatch-with-x13', 's11 evaluation scope S2 :518 (A4)', '| S2 | X-1 does not hold, and at least one of th'):
++        [('listed:X-2', True), ('draftlisted:X-2', True), ('listed:X-1', False)],
++    ('refuse-x2-identifier-rejects', 's11 evaluation scope S3 :519 (A4)', '| S3 | All five runs are bound, and the bound id'):
++        [('listed:X-2', True)],
++    ('rc11-s3-rejected-with-x13', 's11 evaluation scope S3 :519 (A4)', 'it abstains as S2 does'):
++        [('listed:X-2', True), ('draftlisted:X-2', True), ('listed:X-13', False)],
++    ('r170-i-exponent-e0', 's2.2 Numeric forms (1)', 'a fraction (`1024.0`), an exponent (`1.024e3`, `'):
++        [('listed:X-9', True), ('draftlisted:X-9', True)],
++    ('r170-i-fraction-s1', 's2.2 Numeric forms (1) (every binding state)', 'is not that token, and X-9 holds, in every bindi'):
++        [('listed:X-9', True), ('draftlisted:X-9', True)],
++    ('r170-i-fraction-s2', 's2.2 Numeric forms (1) (every binding state)', 'is not that token, and X-9 holds, in every bindi'):
++        [('listed:X-9', True), ('draftlisted:X-9', True)],
++    ('r170-j-cc-upper', 's2.1 Hash forms (Cc)', 'a recorded value in Cc is read by `openCandidate'):
++        [('listed:X-2', True)],
++    ('r170-j-s1-two-entries', 's2.1 Hash forms (S1)', "Either way X-2's condition holds: S2, with X-2 l"):
++        [('listed:X-1', True)],
++    ('rc44-state-open-fails', 's2.1 classification table (A13 RC-53)', '| (iii) File, open | Fails (any exception, inclu'):
++        [],
++    ('rc44-state-segment-open-fails', 's2.1 classification table (A13 RC-53)', '| (ii) Segment, open | Fails (any exception, inc'):
++        [],
++    ('rc44-state-segment-symlink', 's2.1 classification table (A13 RC-53)', '| (ii) Segment, relative read | Fails with `NoSu'):
++        [],
++    ('rc44-state-channel-read-fails', 's2.1 classification table (A13 RC-53)', '| (v) Channel read | Fails (any exception) befor'):
++        [],
++    ('rc44-state-second-read-missing', 's2.1 classification table (A13 RC-53)', '| (iii) File, second read | Fails (any exception'):
++        [],
++    ('x14-work-work-llm', 's11 X-14 (every kind)', 'It applies to decision records of both pair kind'):
++        [('listed:X-14', True)],
++    ('x14-matchpath-missing', 's9 #6 (A13)', 'a required member of every pair record (MENTION_'):
++        [('listed:X-7', True)],
++    ('r96-g', '(g) invariants', 'T-3 1 = 1+0+0; T-4 23 = 12+11 = `SIDES_MENTION`;'):
++        [],
++    ('r204-q-prime-rundir-no-open-no-completion', 's11 record 204 closing note (A14)', 'A decision-slot entry whose run directory does n'):
++        [('listed:X-1', False)],
++    ('r204-q-prime-absent', 's2.1 classification table (c) (A14 RC-59)', '| (c) Completion, first read | Fails with `NoSuc'):
++        [],
++    ('r204-q-symlink', 's2.1 classification table (c) (A14 RC-59)', '| (c) Completion, first read | Fails with any ot'):
++        [],
++    ('r204-r-control-digits', "s7.1 'Header-only counter in another form' (A14 RC-61)", 'A header-only counter is copied only when it is '):
++        [],
++    ('r204-s-not-only-line', "s11 'Per record' (a line that is not a record raises X-7 only)", 'A line that does not decode under its record con'):
++        [('listed:X-7', True)],
++    ('x5-refused-reversed', 's11 record 204 (A14 RC-65: a reversed pair still decodes)', 'A reversed pair record still decodes and raises '):
++        [('listed:X-11', True)],
++    ('r240-ae-escaped-matchpath', 's9 #6 (A15 RC-81)', 'a line that spells a valid value with JSON escap'):
++        [('listed:X-7', True)],
++    ('r240-acc-other-revision', 's11 X-9 (A15b RC-115)', "the SHA-256 of P (this file's exact bytes, the v"):
++        [('listed:X-9', True), ('draftlisted:X-9', True)],
++}
++LISTING_RECITED = [
++    S('s2-consequence', POLICY, "s11 example rule item 3 :712 (order 432 re-citation)",
++      "While this file is DRAFT, X-9 holds in every binding state, so every example's run is "
++      "refused, writes nothing and computes nothing; with no other change that refuses it, "
++      "its listing is exactly [`X-9`].", [("draft", ["X-9"])]),
++    S('s2-consequence', POLICY, "s11 'Every example that states no refusal' :718 (order 432 "
++      "re-citation)", "Every example that states no refusal is, once accepted, not refused",
++      [("refusals", [])]),
++    S('x7', POLICY, "s11 example rule item 3 :712 (order 432 re-citation)",
++      "While this file is DRAFT, X-9 holds in every binding state, so every example's run is "
++      "refused, writes nothing and computes nothing; with no other change that refuses it, "
++      "its listing is exactly [`X-9`].", [("draft", ["X-9"])]),
++    S('x7', POLICY, "s11 'Every example that states no refusal' :718 (order 432 "
++      "re-citation)", "Every example that states no refusal is, once accepted, not refused",
++      [("refusals", [])]),
++]
++
++
++def _audit_listings(stated):
++    """Apply LISTING_CONVERTED; every key of both tables must match exactly one entry."""
++    keys = [(s["vector"], s["ref"], s["quote"][:48]) for s in stated]
++    for k in list(LISTING_BASIS) + list(LISTING_CONVERTED):
++        if keys.count(k) != 1:
++            raise AssertionError("listing audit key matches %d entries: %r" % (keys.count(k), k))
++    out = []
++    for s, k in zip(stated, keys):
++        if k in LISTING_CONVERTED:
++            s = dict(s)
++            s["items"] = [(p, v) for p, v in s["items"] if p.split(":")[0] not in
++                          ("refusals", "draft")] + list(LISTING_CONVERTED[k])
++        out.append(s)
++    return out + LISTING_RECITED
++
++
++STATED = _audit_listings(STATED)
++
++
+ # Expected outcomes the reference must produce for the adversarial vectors (derived from rules;
+ # not policy numbers).
+ ADVERSARIAL = [
+@@ -8855,6 +9162,53 @@
+         text = ptext if s["src"] == POLICY else rtext
+         t.check("transcription present (%s %s)" % (s["src"], s["ref"]), s["quote"] in text,
+                 s["quote"][:60])
++    # 3b order 432 listing audit (s0 :32): every remaining full-listing item is stated by its quote
++    # or by its LISTING_BASIS statement of the cited text
++    def listing_stated(text, path, want):
++        if path == "refusals" and want == []:
++            return "no rule holds" in text or "not refused" in text
++        lists = []
++        for part in text.split("[")[1:]:
++            inner = part.split("]")[0]
++            ids = [x.strip().strip("`") for x in inner.split(",")]
++            if all(x.startswith("X-") for x in ids):
++                lists.append(ids)
++        return "exactly [" in text and want in lists
++
++    for name, (anchor, phrase) in sorted(LISTING_BASIS_TEXT.items()):
++        a = ptext.find(anchor)
++        b = ptext.find(phrase, a) if a >= 0 else -1
++        t.check("listing basis %s: the listing statement follows its input's anchor in one "
++                "paragraph" % name, a >= 0 and ptext.count(anchor) == 1 and b >= 0 and
++                "\n" not in ptext[a:b] and b - a < 4000, anchor[:60])
++
++    def refers_ok(quote, refers):
++        # the reference ("the listing of (x)") is in the quote, or follows it in the same input
++        if refers is None or refers in quote:
++            return True
++        i = ptext.find(quote)
++        tail = ptext[i + len(quote):i + len(quote) + 400] if i >= 0 else ""
++        return refers in tail and "\n" not in tail[:tail.find(refers)]
++
++    n_full = n_quote = n_basis = 0
++    for s in STATED:
++        k = (s["vector"], s["ref"], s["quote"][:48])
++        for path, want in s["items"]:
++            if path not in ("refusals", "draft"):
++                continue
++            n_full += 1
++            if listing_stated(s["quote"], path, want):
++                n_quote += 1
++                continue
++            basis = LISTING_BASIS.get(k)
++            ok = basis is not None and listing_stated(LISTING_BASIS_TEXT[basis[0]][1], path,
++                                                       want) and refers_ok(s["quote"],
++                                                                           basis[1])
++            n_basis += 1 if ok else 0
++            t.check("stated full listing %s [%s] %s = %r is stated by the cited text" % (
++                s["vector"], s["ref"], path, want), ok, "no 'exactly [...]' statement (s0 :32)")
++    t.check("listing audit counts: %d full-listing items, %d stated by the quote, %d by "
++            "LISTING_BASIS" % (n_full, n_quote, n_basis), n_full == n_quote + n_basis)
+     # 4 stated numbers against the derivation
+     cache = {}
+ 

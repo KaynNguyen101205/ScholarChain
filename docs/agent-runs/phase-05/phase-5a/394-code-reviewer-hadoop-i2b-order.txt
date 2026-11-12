@@ -1,0 +1,14 @@
+WORK ORDER 5A-CR-56: read-only review of hadoop I2b, D3 and D9 (record 393)
+
+Owner: code-reviewer. Write nothing. Build: hadoop on core (Scala 3). Files and hashes in record 393; JOBS.md 85ff50c4…
+(diff 393-hadoop-jobs-i2b.diff from 9f2c2a66…); tracked diff 393-hadoop-i2b-tracked.diff; policy 7c7b8abd…. Human
+decisions D3, D9 (record 358); Spark parity reference records 382/388.
+
+Review: D3 pre-read follows links everywhere step (i) is made, no by-path content read, pinned tests real; D9 strict
+UTF-8 at exactly the 26 sites (19 rows) with each site's existing "not strict" code, valid-input bytes and behaviour
+unchanged (J01-J09 results for valid input identical), out-of-scope callers untouched, regressions discriminate (note
+the owner's list of sites where a lenient decoder would also be refused); I2b readers (a)-(g), Upstreams/Jobs steps,
+(p), in-run staged-SHA, R9/R10, shared outcome rule, D8 sidecar type check, (e) precedence and BC-S2-1 identical to
+Spark; F-17 (public `openResolution` always production, seam test-only, regression 5 real; no DRAFT acceptance); item 6
+(no vulnerable authorship caller) correct; BC-H2b-1..8 within RR or correctly returned; no frozen contract or J01-J09
+valid-input behaviour change. Return APPROVE or REQUEST_CHANGES with numbered verified findings citing file:line.

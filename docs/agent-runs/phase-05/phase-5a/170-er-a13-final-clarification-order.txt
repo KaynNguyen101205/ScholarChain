@@ -1,0 +1,50 @@
+WORK ORDER 5A-ER-P2-A13: final bounded clarification pass on researcher-resolution-v1 (human order 168 §2; record 167 §5)
+
+Owner: entity-resolution-engineer. Baseline main 62fb992f99f510092292014d5237bf2a62145321.
+File: modules/entity-resolution/policy/researcher-resolution-v1.md, sha256
+541988099851c878e49080aa63abb44be58cedffddb988ffcc81c87969617054 (verify; stop if different). Keep DRAFT.
+Build variants: policy text only. PATHS: edit only this file. Do not write anywhere else (no scratchpad copies, no
+diffs: the orchestrator holds the pre-edit snapshot and produces the diff). Return everything else in your report.
+Never reroute a tool denied by the guard through Bash.
+
+The human approved RC-1..RC-44 and R1-R6 (order 168 §2) with these choices: RC-11 X-2 not added to S1; RC-35 as
+drafted; RC-39 as drafted; RC-44 as reviewed incl. following the run-directory link; R1/X-13 as narrowed. Make only
+the following changes, each listed in your report as RC-45 onward (rule) or wording, with exact before/after text:
+
+1 Decisions to write in: Q1/H6 state C-8 is dormant on current J01 output and report that limit (where the table or
+  §13 reports limits). Q2 add a T-invariant that independently recomputes orcidsSplitAcrossResearchers and
+  componentsWithSingleAssertedOrcid; a mismatch fails it (X-10). Q3 emit a review item when
+  orcidsSplitAcrossResearchers > 0 (name its type/fields consistent with §4.4/§6.3). Q4/H1 confirm the existing text
+  (NOT_RECORDED in an invariant-read counter refuses; header-only counters keep the marker). Q5/H5 refuse a run in
+  which any ACCEPTED decision is LLM_ADJUDICATED (E2-c): choose the refusal ID (a new X-14 is recommended) and place it
+  in the §11 evaluation-scope table (S4) and §2.2 read sets. Q6 keep OC-5; route implementation to domain-engineer.
+  Q7/H4 state in the Status/§12 that every revision before acceptance was DRAFT and produced no accepted run, and that
+  after acceptance any behavioural change requires a successor label. Q8, Q9/H2, H3: confirm the existing text.
+2 Authorship-year invariant: add a T-invariant that independently recomputes each authorship-v1 line's year from the
+  bound works line (RC-39) and fails on mismatch (X-10).
+3 Record 167 §5 / record 164 O1-O6 / record 166 F-1..F-4, made deterministic:
+  a FIFO/non-directory at a directory segment (verified: orchestrator probe 3, docs/agent-runs/phase-05/phase-5a/
+    155-jdk-probe/Fifo.java, output3.txt — on OpenJDK 17.0.20.1/Linux a no-follow newDirectoryStream on a FIFO segment
+    BLOCKED (timeout exit 124); a NOFOLLOW attribute read relative to the parent handle reports it as other, not a
+    directory; a FIFO file open also blocks; a missing name gives java.nio.file.NoSuchFileException): read each
+    segment's attributes relative to its parent handle before opening it and open only a directory; add an explicit
+    supported-input rule (decision run trees are local, not modified during the run, and contain only directories and
+    regular files; state what the policy guarantees outside it — fail closed where detected, and the residual: a
+    concurrent swap between check and open can still block).
+  b Empty completion (O2/F-1): the run directory is opened for every present Dc whether or not it lists a file (make
+    §2.2 DL(e) unconditional), so a non-opening run directory always makes Dc not strict.
+  c Failed open/read (O3): one deterministic classification for every case — first read NoSuchFileException or symbolic
+    link (segment or file) -> absent; every other failure of any read or open, and any non-directory segment or
+    non-regular file, -> not strict. Remove "any failed open -> absent". State the result for each case in a table.
+  d O4 (human: document it): the run-directory re-pointing residual and its SHA-256 bound.
+  e O5 wording at :84 (iii); O6 note that probe 2 did not show a non-null fileKey (probe 1 did).
+  f F-3 hashes: pin the exact accepted written form of every compared or listed SHA-256 (use the form the cited
+    contracts write, e.g. "sha256:" + 64 lowercase hex, and say whether a bare form is accepted); anything else is
+    not equal (state the resulting refusal).
+  g F-4 numbers: maxClusterMembers must be the JSON integer token 1024 (no fraction, exponent, sign or string); state
+    the same for every other numeric configuration or record value the rules compare.
+  h Mark every platform statement as VERIFIED (cite the probe line) or ASSUMPTION.
+4 Sweep once: confirm the refusal scope is deterministic for every new rule (state its §11 state and listing), and
+  that every §11 failure input and §10 example keeps its stated result, or list each change.
+GATE: git status shows only this file changed among yours. Report per docs/agents.md with before/after sha256 and line
+counts and the exact list of changed lines.

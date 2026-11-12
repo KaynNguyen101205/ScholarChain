@@ -1,0 +1,671 @@
+--- /tmp/claude-1000/-home-namkhanh-ScholarChain/d6ab4403-e83d-4c7d-9854-0dd4121e5fc7/scratchpad/orch-te18/tool.6e4c.py	2026-11-10 04:12:08.662099092 -0600
++++ /home/namkhanh/ScholarChain/tests/contracts/tools/researcher_resolution_expected.py	2026-11-10 01:36:47.653692438 -0600
+@@ -56,7 +56,23 @@
+ the design rule makes a T-9..T-14 failure, gives X-10; else a completion-encoder refusal is a stop)
+ is the order derive() already applies; RC-146/RC-147 (copy-pass rows decide no binding; a failed
+ copy-pass read, copy or verification is a stop) are copy_pass_stop() as it stands; RC-143, RC-145
+-and RC-148 concern the readers (a)-(g) and the run's own pre-commit reads, not modelled (A-39).
++and RC-148 concern the readers (a)-(g) and the run's own pre-commit reads, not modelled (A-39);
++re-pinned under 5A-TE-18 (408-test-engineer-reference-binding-order.txt) to the A16 pass (record
++364, diff 364, RC-150..RC-175) and its A16b wording pass (record 369, diff 369, RC-176, RC-177),
++derived from that text alone: D1 R-W3 (B-2 'Run paths': a slot run directory that is not a
++string, not absolute or has a '.' or '..' segment is the operational stop UNSAFE_RUN_PATH, decided
++after CFG is read and before the gate pass, so no rule is evaluated or listed, DRAFT included) and
++D2 (s2.2 CFG: the pinned list of when the configuration cannot be read, the 64-level nesting count
++of A16b included, an operational stop decided first) are modelled as pre-gate stops, with the two
++s11 'Operational stops' examples as vectors (pre_gate_stop()); D3's run-directory pre-read adds
++the run-directory state 'not-directory' (the pre-read reports a file that is not a directory after
++following any link: never opened, not strict by row (i)), whose one vector (a link to a FIFO at the
++run directory, which hung before A16) is now an S2 binding result; D7's outcome-codec requirements
++(R9, R10), Q-1 option (a) and Q-2's per-state values are SYNTHETIC resolution-run-outcome-v1 cases
++(outcomeCodecCases, A-40). The A15 vector r115-e-prime-two-j01 presented a J01 entry with no run
++directory, which CFG makes unreadable; its second entry now presents one (input repair, the expected
++listing is unchanged). D4, D5, D6, D8 and the readers are not modelled (A-39); W-6 (a score decodes
++as its nearest binary64 value) is what score_ok() already applies.
+ Standard library only. Never import this file. One file, because `python3 -I` drops the script
+ directory from sys.path.
+ 
+@@ -132,13 +148,15 @@
+ import sys
+ 
+ POLICY_PATH = "modules/entity-resolution/policy/researcher-resolution-v1.md"
+-POLICY_SHA256 = "aaf3c621a68e7154af72764f4642442cf18c192b6d7442344f6278c6c8e5265e"
++POLICY_SHA256 = "7c7b8abdfecef00c14e4a2a39c68ab5f73d61778854344042a9ef862ff17eef6"
+ RECORD96_PATH = "docs/agent-runs/phase-05/phase-5a/96-er-researcher-resolution-amendment-report.md"
+ ID_VECTORS_PATH = "tests/contracts/src/test/resources/contracts/id-vectors.independent.json"
+ VECTORS_PATH = ("tests/contracts/src/test/resources/contracts/"
+                 "researcher-resolution-v1-vectors.synthetic.independent.json")
+-WORK_ORDER = ("5A-TE-17 docs/agent-runs/phase-05/phase-5a/270-test-engineer-a15e-repin-order.txt "
+-              "(hash re-pin to the A15e wording pass, record 269; earlier 5A-TE-16, order 263, "
++WORK_ORDER = ("5A-TE-18 docs/agent-runs/phase-05/phase-5a/"
++              "408-test-engineer-reference-binding-order.txt "
++              "(re-pin to the A16 and A16b passes, records 364 and 369; earlier 5A-TE-17, order "
++              "270, the A15e wording pass, record 269; 5A-TE-16, order 263, "
+               "the A15c and A15d deltas, records 249 and 259; 5A-TE-15, order "
+               "245, the combined A15 delta, records 228 and 243; 5A-TE-12, "
+               "order 211; 5A-TE-11, order 178; 5A-TE-10, order 120 as issued by addendum 165; "
+@@ -1568,6 +1586,20 @@
+     "feature_value_any": False,        # RC-141: a CandidateFeature value may be any JSON number
+     "a14_form": False,                 # the A14-annotation audit reading only (RC-122, RC-123,
+                                        # RC-139); never a control and never a vector expectation
++    # A16 / A16b (records 364, 369; RC-150..RC-177). Each value is the pinned reading; a flipped
++    # value is a deliberately wrong reading (the CONTROLS negative controls).
++    "run_path_unchecked": False,       # RC-150 (D1): a slot run directory is not checked, so a
++                                       # relative or dot-segment one is gated and listed
++    "cfg_missing_member_readable": False,  # RC-151 (D2): a missing or added CFG member is read as
++                                       # if absent or ignored, so X-6/X-9 decide it
++    "cfg_nesting_unbounded": False,    # RC-152/RC-176 (D2): no 64-level nesting limit
++    "rundir_preread_off": False,       # RC-154 (D3): no run-directory pre-read, so a run directory
++                                       # that is a link to a FIFO is opened and the open blocks
++    "outcome_r9_off": False,           # RC-159 (D7) (1): NOT_STAGED with resolutionPublished true
++                                       # decodes
++    "outcome_r10_off": False,          # RC-159 (D7) (2): a repeated jobs[].job decodes
++    "outcome_q1_refuses": False,       # Q-1 option (b), not adopted: STAGED_NOT_COMMITTED with
++                                       # resolutionPublished true refused
+ }
+ 
+ # Negative controls (order 245): `selftest --control NAME` / `--check --control NAME` run the
+@@ -1576,7 +1608,10 @@
+             "t14_lenient_cells", "mr_matchpath_any", "t10_full", "md2_formula_unchecked",
+             # order 263 (A15c/A15d): D-3, the copy pass and the s3.1 list rule
+             "encoder_refusal_x10", "encoder_suppresses_x10", "encoder_suppresses_x15",
+-            "copy_trusts_own_dc", "copy_stop_refuses", "list_sorted_distinct"]
++            "copy_trusts_own_dc", "copy_stop_refuses", "list_sorted_distinct",
++            # order 408 (A16/A16b): run paths, CFG, the run-directory pre-read, the outcome codec
++            "run_path_unchecked", "cfg_missing_member_readable", "cfg_nesting_unbounded",
++            "rundir_preread_off", "outcome_r9_off", "outcome_r10_off", "outcome_q1_refuses"]
+ 
+ 
+ def endpoint_source(kind, ident, msrc):
+@@ -1625,7 +1660,107 @@
+     return is_str(v) and v.startswith("/") and "\x00" not in v and well_formed(v)
+ 
+ 
+-DC_TOP = ["schemaVersion", "runId", "snapshot", "decisionPolicyVersion", "evidenceClass", "files",
++# s2.2 CFG "When the configuration cannot be read" (A16 RC-151..RC-153, A16b RC-176) and s1 B-2
++# "Run paths" (A16 RC-150): both are operational stops decided after the configuration is read and
++# before the gate pass, so no run is opened, no gate is called, no input is read and no rule is
++# evaluated or listed, whatever else the input holds (s11 'Operational stops'). The model's config
++# members stand for CFG's: options = identityOptions, outsideInputs = otherInputs,
++# maxClusterMembers (its JSON token as written; may be absent); a slot entry's dir, runId and
++# snapshot are CFG's runDir, runId and snapshot (A-40). The stop labels are test-local (A-35).
++CFG_STOP = "CONFIG_UNREADABLE"
++RUN_PATH_STOP = "UNSAFE_RUN_PATH"
++CFG_MEMBERS = ["maxClusterMembers", "options", "outsideInputs"]
++CFG_REQUIRED = ["options", "outsideInputs"]          # maxClusterMembers may be absent (item (3))
++NESTING_LIMIT = 64                                  # item (6); part of the label (A16 RC-152)
++
++
++def nesting(v):
++    """s2.2 CFG item (6) as A16b states it (RC-176): a scalar is 1 level, an empty array or object
++    is 1 level, and a non-empty array or object is one level more than its deepest element."""
++    if isinstance(v, (list, dict)):
++        kids = list(v.values()) if isinstance(v, dict) else v
++        return 1 if not kids else 1 + max(nesting(k) for k in kids)
++    return 1
++
++
++def strings_well_formed(v):
++    """Every JSON string in v, member names included, is well-formed UTF-16 (CFG item (1))."""
++    if isinstance(v, str):
++        return well_formed(v)
++    if isinstance(v, list):
++        return all(strings_well_formed(x) for x in v)
++    if isinstance(v, dict):
++        return all(well_formed(k) and strings_well_formed(x) for k, x in v.items())
++    return True
++
++
++def cfg_unreadable(run, R):
++    """The reason CFG cannot be read under items (1)-(6) of s2.2 CFG, or None. Item (2)
++    (schemaVersion) and the byte-level part of item (1) are not modelled: every presented
++    configuration here is strict UTF-8 and strict JSON with the right schemaVersion."""
++    cfg = run["config"]
++    lenient = R["cfg_missing_member_readable"]
++    for k in CFG_REQUIRED:
++        if k not in cfg and not lenient:
++            return "item (3): top-level member %s missing" % k
++    for k in cfg:
++        if k not in CFG_MEMBERS and not lenient:
++            return "item (3): top-level member %s not named by the contract" % k
++    for k in CFG_REQUIRED:
++        if k in cfg and not isinstance(cfg[k], list):
++            return "item (4): %s is not an array" % k
++    for s in SLOTS:
++        if not isinstance(run["slots"].get(s), list):
++            return "item (4): slot %s is not an array" % s
++        for e in run["slots"][s]:
++            for m in ("dir", "runId", "snapshot"):
++                if not is_str(e.get(m)):
++                    return "item (5): a %s entry has no string %s" % (s, m)
++            if not all(well_formed(e[m]) for m in ("dir", "runId", "snapshot")):
++                return "item (1): a %s entry holds an ill-formed string" % s
++    kept = [x for k in CFG_REQUIRED for x in cfg.get(k, [])]
++    if "maxClusterMembers" in cfg:
++        try:
++            kept.append(json.loads(cfg["maxClusterMembers"]))
++        except (TypeError, ValueError):
++            pass
++    if not all(strings_well_formed(x) for x in kept):
++        return "item (1): an ill-formed string"
++    if not R["cfg_nesting_unbounded"] and any(nesting(x) > NESTING_LIMIT for x in kept):
++        return "item (6): a kept value nested more than %d levels" % NESTING_LIMIT
++    return None
++
++
++def run_path_problem(p):
++    """B-2 'Run paths' (A16 RC-150): the run directory parses as a path of the local file system
++    (a POSIX default file system, s2.1 'Supported input' (a): no U+0000), is absolute (starts with
++    '/') and has no '.' or '..' segment. None when it meets the rule."""
++    if "\x00" in p:
++        return "does not parse as a local path (U+0000)"
++    if not p.startswith("/"):
++        return "not absolute"
++    if any(seg in (".", "..") for seg in p.split("/")):
++        return "a '.' or '..' segment"
++    return None
++
++
++def pre_gate_stop(run, R):
++    """The operational stop decided after CFG is read and before the gate pass, or None: first a
++    configuration that cannot be read (s2.2 CFG), then a slot run directory that breaks B-2 'Run
++    paths' (s11 'Operational stops': 'A configuration that cannot be read, and a slot run directory
++    that breaks B-2's run-path rule, stop the run ... before the gate pass')."""
++    if cfg_unreadable(run, R) is not None:
++        return CFG_STOP
++    if R["run_path_unchecked"]:
++        return None
++    for s in SLOTS:
++        for e in run["slots"][s]:
++            if run_path_problem(e["dir"]) is not None:
++                return RUN_PATH_STOP
++    return None
++
++
++DC_TOP =["schemaVersion", "runId", "snapshot", "decisionPolicyVersion", "evidenceClass", "files",
+           "candidate", "upstreams", "records", "producer", "jobs"]
+ DC_FILE = ["path", "sha256", "bytes"]
+ DC_CAND = ["runId", "snapshot", "blockingPolicyVersion", "featureSetVersion", "evidenceClass",
+@@ -1750,13 +1885,22 @@
+     st = "missing" if dc is None else e.get("dcState", "regular")
+     rundir_ok = e.get("runDir", "secure") == "secure" or R["insecure_dir_ok"] or (
+         R["rundir_only_with_files"] and dc is not None and not dc.get("files"))
++    if e.get("runDir") == "not-directory" and R["rundir_preread_off"]:
++        # mutation: no run-directory pre-read (A16 RC-154, D3), so step (i) opens a run directory
++        # that is a link to a FIFO with no writer, and the open blocks (PE-18)
++        res["blocked"] = True
++        res["why"] = "the run directory, a link to a FIFO, was opened: the open blocks (PE-18)"
++        return res
+     if R["completion_before_rundir"] and st in COMPLETION_ABSENT:
+         # mutation: the A13 order, in which an absent completion was found before step (i)
+         res["completion"] = "absent"
+         res["why"] = "completion absent"
+         return res
+     # (i) (A14 RC-59): for every decision-slot entry, before its completion is read, the run
+-    # directory is opened; otherwise the completion is not read and does not read strictly
++    # directory is opened; otherwise the completion is not read and does not read strictly. Since
++    # A16 (RC-154) step (i) first makes the run-directory pre-read: 'not-directory' is a run
++    # directory that the pre-read finds not to be a directory after following any link; it is
++    # never opened and is not strict by row (i), as 'no-open' and 'not-secure' are
+     if not rundir_ok:
+         res["why"] = "run directory does not open or gives no SecureDirectoryStream"
+         return res
+@@ -2151,7 +2295,7 @@
+         out.add("X-6")
+     # X-9, s2.2 'Numeric forms' (1) (A13 RC-56): maxClusterMembers is 1024 only as the JSON integer
+     # token `1024`, the four ASCII bytes as written
+-    mcm = cfg["maxClusterMembers"]
++    mcm = cfg.get("maxClusterMembers")       # absent: X-9 (s2.2 CFG, A16 RC-151)
+     int_ok = mcm == MAX_TOKEN or (R["x9_int_lenient"] and mcm == json.dumps(MAX_TOKEN))
+     if R["x9_numeric_value"] and not int_ok:
+         try:
+@@ -2159,7 +2303,7 @@
+             int_ok = not isinstance(v, (bool, str)) and v == MAX_CLUSTER_MEMBERS
+         except (TypeError, ValueError):
+             pass
+-    opts = cfg["options"]
++    opts = cfg.get("options", [])           # absent only under cfg_missing_member_readable
+     opts_ok = (sorted(set(opts)) == sorted(OPTIONS_IN_FORCE)) if R["x9_set_compare"] else (
+         sorted(opts) == sorted(OPTIONS_IN_FORCE) and len(opts) == len(OPTIONS_IN_FORCE))
+     # X-9 (A15b RC-115): P's SHA-256 is not in ACC (a machine check; the Status row is never read)
+@@ -3674,6 +3818,11 @@
+ def derive(run, rules=None, check=True):
+     R = dict(DEFAULT_RULES)
+     R.update(rules or {})
++    # s2.2 CFG and B-2 'Run paths' (A16 RC-150..RC-153): decided before the gate pass, so no
++    # binding state, no rule and no listing, whatever else the input holds (DRAFT included)
++    pre = pre_gate_stop(run, R)
++    if pre:
++        return stopped(None, pre)
+     ev = evaluate(run, R)
+     if ev.get("blocked"):
+         # mutations only (completion_open_fifo, completion_by_path): the run hangs, no listing
+@@ -3725,6 +3874,8 @@
+     []) or ("PRODUCED", []). X-15 first, then X-10 (only when no other rule holds, s11), then the
+     encoder (s7.6, A15d RC-132)."""
+     R = R or DEFAULT_RULES
++    if pre_gate_stop(run, R):
++        return "OPERATIONAL_STOP", []
+     ev = evaluate(run, R)
+     if ev["refusals"]:
+         return "REFUSED", ev["refusals"]
+@@ -4337,6 +4488,7 @@
+     V.extend(specs_a14(x1, x7))
+     V.extend(specs_a15(x1, x2, V))
+     V.extend(specs_a15d(x1, V))
++    V.extend(specs_a16(x1))
+     return V
+ 
+ 
+@@ -4385,7 +4537,9 @@
+     add("r115-e-prime-two-j01", "policy s11 failure input (E') record 115",
+         "Zero decision runs, candidate run C presented, two entries in the J01 slot.",
+         with_(x1, config={"decisionRunIds": []},
++              # the second entry presents its run directory (s2.2 CFG item (5); A16 input repair)
+               patch=[["append", ["slots", "j01"], {"runId": RUN_IDS["j01"],
++                                                    "dir": run_dir_path("j01", RUN_IDS["j01"]),
+                                                     "snapshot": SNAP_DBLP,
+                                                     "evidenceClass": "SYNTHETIC",
+                                                     "completionSha256":
+@@ -5569,6 +5723,220 @@
+     return V
+ 
+ 
++def nest(depth):
++    """A JSON array nested `depth` levels under s2.2 CFG item (6) as A16b counts them: the empty
++    array is 1 level, so nest(1) is [] and nest(n) is [nest(n - 1)]."""
++    v = []
++    for _ in range(depth - 1):
++        v = [v]
++    return v
++
++
++def specs_a16(x1):
++    """Vectors for the A16 and A16b passes (records 364, 369; RC-150..RC-177), only where an
++    expected output changes: B-2 'Run paths' (D1) and s2.2 CFG 'cannot be read' (D2), each an
++    operational stop before the gate pass (the two s11 'Operational stops' examples first), the
++    64-level nesting boundary of A16b, and the run-directory pre-read of step (i) (D3)."""
++    V = []
++
++    def add(name, source, description, spec):
++        V.append({"name": name, "source": source, "description": description, "spec": spec})
++
++    def patched(base, *ops):
++        s_ = copy.deepcopy(base)
++        s_["patch"] = s_.get("patch", []) + [list(op) for op in ops]
++        return s_
++
++    src_d1 = "policy s1 B-2 'Run paths' (A16 RC-150, human order 358 D1); s11 'Operational stops'"
++    src_d2 = ("policy s2.2 CFG 'When the configuration cannot be read' (A16 RC-151..RC-153, human "
++              "order 358 D2; A16b RC-176); s11 'Operational stops'")
++    de1 = run_id("de1")
++    two = copy.deepcopy(x1)
++    two["config"] = {"decisionRunIds": [RUN_IDS["decision"], de1]}
++    two["patch"] = [["set", ["slots", "decision", 1, "dir"], "synthetic/runs/decision/run=" + de1]]
++    add("r364-d1-two-decision-entries-one-relative", src_d1 + " (its first example)",
++        "Two decision-slot entries, the second presenting a relative run directory: stop "
++        "UNSAFE_RUN_PATH before the gate pass, not refused with [X-1] (accepted) or [X-1, X-9] "
++        "(DRAFT).", two)
++    for slot, tag, path in (
++            ("decision", "dotdot", "/synthetic/runs/decision/../decision/run=" + RUN_IDS["decision"]),
++            ("candidate", "dot", "/synthetic/runs/./candidate/run=" + RUN_IDS["candidate"]),
++            ("identifier", "relative", "synthetic/runs/identifier/run=" + RUN_IDS["identifier"]),
++            ("j01", "trailing-dotdot", "/synthetic/runs/j01/run=" + RUN_IDS["j01"] + "/.."),
++            ("j02", "nul", "/synthetic/runs/j02/run=\x00" + RUN_IDS["j02"])):
++        add("r364-d1-%s-%s" % (slot, tag), src_d1,
++            "X1 whose %s entry presents the run directory %s: stop UNSAFE_RUN_PATH before the gate "
++            "pass (was X1's outputs once accepted, [X-9] while DRAFT)." % (slot, json.dumps(path)),
++            patched(x1, ["set", ["slots", slot, 0, "dir"], path]))
++    add("r364-d2-identity-options-missing-other-inputs", src_d2 + " (its second example)",
++        "X1 whose configuration presents one input outside the slots and has no identityOptions "
++        "member: it cannot be read (item (3)), a stop, not refused with [X-6, X-9].",
++        patched(x1, ["del", ["config", "options"]], ["set", ["config", "outsideInputs"],
++                                                      ["crossref"]]))
++    add("r364-d2-other-inputs-missing", src_d2,
++        "X1 whose configuration has no otherInputs member: it cannot be read (item (3)), a stop "
++        "(was X1's outputs).", patched(x1, ["del", ["config", "outsideInputs"]]))
++    add("r364-d2-added-member", src_d2,
++        "X1 whose configuration holds a top-level member the contract does not name: it cannot be "
++        "read (item (3)), a stop (was X1's outputs).",
++        patched(x1, ["set", ["config", "syntheticExtra"], True]))
++    add("r364-d2-identity-options-not-array", src_d2,
++        "X1 whose identityOptions is a JSON string, not an array: it cannot be read (item (4)), a "
++        "stop (was [X-9]).", patched(x1, ["set", ["config", "options"], "E5-A"]))
++    add("r364-d2-entry-snapshot-missing", src_d2,
++        "X1 whose candidate entry has no snapshot member: it cannot be read (item (5)), a stop.",
++        patched(x1, ["del", ["slots", "candidate", 0, "snapshot"]]))
++    add("r364-d2-other-input-lone-surrogate", src_d2,
++        "X1 whose one otherInputs element is a JSON string holding a lone surrogate: it cannot be "
++        "read (item (1)), a stop (was [X-6]).",
++        patched(x1, ["set", ["config", "outsideInputs"], ["\udc00"]]))
++    add("r364-d2-other-input-nested-65", src_d2 + "; item (6) as A16b counts it",
++        "X1 whose one otherInputs element is an array nested 65 levels (the innermost array "
++        "empty, 1 level): it cannot be read (item (6)), a stop (was [X-6]).",
++        patched(x1, ["set", ["config", "outsideInputs"], [nest(NESTING_LIMIT + 1)]]))
++    add("r364-d2-other-input-nested-64", src_d2 + "; item (6) as A16b counts it; boundary control",
++        "X1 whose one otherInputs element is an array nested exactly 64 levels: it reads, and the "
++        "element is one presented input: [X-6].",
++        patched(x1, ["set", ["config", "outsideInputs"], [nest(NESTING_LIMIT)]]))
++    add("r364-d3-rundir-link-to-fifo", "policy s2.1 step (i) run-directory pre-read and row (i) "
++        "(A16 RC-154, human order 358 D3); residual (6)",
++        "X1 whose run directory is a symbolic link to a FIFO with no writer, present before the "
++        "pre-read: the pre-read reports a file that is not a directory, it is never opened and is "
++        "not strict by row (i): S2, [X-2] (before A16 step (i) opened it and blocked).",
++        patched(x1, ["set", ["slots", "decision", 0, "runDir"], "not-directory"]))
++    return V
++
++
++# s7.6 'Outcome-codec requirements' (A16 RC-159, human order 358 D7; Q-1, Q-2): the
++# resolution-run-outcome-v1 codec refuses (1) resolutionRunCompletion NOT_STAGED with
++# resolutionPublished true (JOBS.md R9) and (2) two jobs elements with one `job` (R10); it adds no
++# further rule (Q-1 option (a): STAGED_NOT_COMMITTED with true decodes); resolutionPublished has
++# one meaning, whose per-state values are NOT_STAGED false, COMMITTED true, REVOKED false and
++# REVOCATION_FAILED true (Q-2; the REVOKED and REVOCATION_FAILED values are JOBS.md R7). Reader
++# consequence: such an outcome does not decode, so (g) fails it as unreadable. The member set,
++# states and R1-R8 are hadoop-engineer's (JOBS.md, A-40); every case below meets R1-R8 and differs
++# from its control only in what the policy text decides.
++OUTCOME_SCHEMA = "resolution-run-outcome-v1"
++OUTCOME_JOB = "ResearcherResolutionJob"
++
++
++def outcome_case_record(outcome="SUCCEEDED", state="COMMITTED", published=True, jobs=None,
++                        failure=None, refusals=None, invariants=None):
++    """A resolution-run-outcome-v1 record with JOBS.md's 23 member rows (A-40): RID, the decision
++    entry's snapshot, SYNTHETIC, GB, P's SHA-256; exitCode 0 for SUCCEEDED and 3 for FAILED."""
++    succeeded = outcome == "SUCCEEDED"
++    if jobs is None:
++        jobs = [OUTCOME_JOB]
++    return {
++        "schemaVersion": OUTCOME_SCHEMA, "runId": RESOLUTION_RUN_ID,
++        "snapshot": SNAPSHOTS["decision"], "evidenceClass": "SYNTHETIC", "outcome": outcome,
++        "exitCode": 0 if succeeded else 3, "detail": "",
++        "failureReason": None if succeeded else (failure or "JOB_FAILED"), "innerReason": None,
++        "boundKind": None, "policyRefusals": list(refusals or []),
++        "failedInvariants": list(invariants or []), "unrepresentableResearchers": None,
++        "killStates": [], "peakWorkDirBytes": 0, "maxWorkDirBytes": 1073741824,
++        "overshootBytes": 0, "decisionGateByteBound": GB, "policySha256": sha_form(POLICY_SHA256),
++        "resolutionRunCompletion": state, "resolutionPublished": published,
++        "resolutionRunCompletionSha256": None if state == "NOT_STAGED" else completion_sha(
++            RESOLUTION_RUN_ID),
++        "manifestWritten": True,
++        "jobs": [{"job": j, "jobId": "job_synthetic_%04d" % i, "finalState": "SUCCEEDED",
++                  "counters": {}} for i, j in enumerate(jobs)],
++        "startedAt": "2026-01-01T00:00:00Z", "endedAt": "2026-01-01T00:00:01Z"}
++
++
++def outcome_codec_rules(rec, R=None):
++    """The rules of s7.6 'Outcome-codec requirements' (and Q-2's per-state values) that refuse
++    the record, in a fixed order: R7 (Q-2), R9 ((1)), R10 ((2)); [] when the record decodes."""
++    R = R or DEFAULT_RULES
++    st, pub = rec["resolutionRunCompletion"], rec["resolutionPublished"]
++    out = []
++    if (st == "REVOKED" and pub) or (st == "REVOCATION_FAILED" and not pub):
++        out.append("R7")
++    if st == "NOT_STAGED" and pub and not R["outcome_r9_off"]:
++        out.append("R9")
++    names = [j["job"] for j in rec["jobs"]]
++    if len(set(names)) != len(names) and not R["outcome_r10_off"]:
++        out.append("R10")
++    if st == "STAGED_NOT_COMMITTED" and pub and R["outcome_q1_refuses"]:
++        out.append("Q-1(b)")
++    return out
++
++
++def outcome_reader_g(rec, R=None):
++    """s7.6 (g) on the record for the asked-for RID and the decision entry's snapshot:
++    NOT_READABLE when the codec refuses it, else ACCEPTED exactly when it records a succeeded run
++    whose completion is committed and published (the outcome rule), else REFUSED_BY_OUTCOME_RULE."""
++    if outcome_codec_rules(rec, R):
++        return "NOT_READABLE"
++    ok = (rec["runId"] == RESOLUTION_RUN_ID and rec["snapshot"] == SNAPSHOTS["decision"]
++          and rec["outcome"] == "SUCCEEDED" and rec["exitCode"] == 0
++          and rec["resolutionRunCompletion"] == "COMMITTED" and rec["resolutionPublished"] is True)
++    return "ACCEPTED" if ok else "REFUSED_BY_OUTCOME_RULE"
++
++
++def outcome_cases(R=None):
++    src = "policy s7.6 'Outcome-codec requirements' (A16 RC-159, human order 358 D7)"
++    two = [OUTCOME_JOB, OUTCOME_JOB]
++    distinct = [OUTCOME_JOB, "SyntheticSecondJob"]
++    rows = [
++        ("oc-r9-not-staged-published", src + " (1), R9",
++         "FAILED, NOT_STAGED, resolutionPublished true: refused (a run that never staged claims "
++         "publication).", outcome_case_record("FAILED", "NOT_STAGED", True)),
++        ("oc-r9-not-staged-unpublished-control", src + " (1); control",
++         "FAILED, NOT_STAGED, resolutionPublished false: decodes; (g) refuses it by the outcome "
++         "rule.", outcome_case_record("FAILED", "NOT_STAGED", False)),
++        ("oc-r9-policy-refused-published", src + " (1), R9",
++         "FAILED POLICY_REFUSED [X-10] (T-9), NOT_STAGED, resolutionPublished true: refused.",
++         outcome_case_record("FAILED", "NOT_STAGED", True, failure="POLICY_REFUSED",
++                             refusals=["X-10"], invariants=["T-9"])),
++        ("oc-r10-jobs-repeated-succeeded", src + " (2), R10",
++         "SUCCEEDED, COMMITTED, published, two jobs elements named ResearcherResolutionJob: "
++         "refused, so (g) fails it as unreadable (before A16 (g) accepted it).",
++         outcome_case_record(jobs=two)),
++        ("oc-r10-jobs-distinct-control", src + " (2); control",
++         "SUCCEEDED, COMMITTED, published, two jobs elements with distinct names: decodes, (g) "
++         "accepts it.", outcome_case_record(jobs=distinct)),
++        ("oc-r10-jobs-repeated-failed", src + " (2), R10",
++         "FAILED, STAGED_NOT_COMMITTED, unpublished, two jobs elements with one name: refused.",
++         outcome_case_record("FAILED", "STAGED_NOT_COMMITTED", False, jobs=two)),
++        ("oc-r9-r10-both", src + " (1) and (2)",
++         "FAILED, NOT_STAGED, published, two jobs elements with one name: refused by both.",
++         outcome_case_record("FAILED", "NOT_STAGED", True, jobs=two)),
++        ("oc-q1-staged-not-committed-published", src + "; Q-1 option (a)",
++         "FAILED, STAGED_NOT_COMMITTED, resolutionPublished true: decodes (no rule beyond (1) and "
++         "(2)); (g) refuses it by the outcome rule.",
++         outcome_case_record("FAILED", "STAGED_NOT_COMMITTED", True)),
++        ("oc-q1-staged-not-committed-unpublished", src + "; Q-1 option (a); control",
++         "FAILED, STAGED_NOT_COMMITTED, resolutionPublished false: decodes.",
++         outcome_case_record("FAILED", "STAGED_NOT_COMMITTED", False)),
++        ("oc-q2-revoked-published", src + "; Q-2 (REVOKED false), JOBS.md R7",
++         "FAILED, REVOKED, resolutionPublished true: refused.",
++         outcome_case_record("FAILED", "REVOKED", True, failure="RESOLUTION_CHECK_REFUSED")),
++        ("oc-q2-revoked-unpublished", src + "; Q-2; control",
++         "FAILED, REVOKED, resolutionPublished false: decodes.",
++         outcome_case_record("FAILED", "REVOKED", False, failure="RESOLUTION_CHECK_REFUSED")),
++        ("oc-q2-revocation-failed-unpublished", src + "; Q-2 (REVOCATION_FAILED true), JOBS.md R7",
++         "FAILED, REVOCATION_FAILED, resolutionPublished false: refused.",
++         outcome_case_record("FAILED", "REVOCATION_FAILED", False,
++                             failure="RESOLUTION_CHECK_REFUSED")),
++        ("oc-q2-revocation-failed-published", src + "; Q-2; control",
++         "FAILED, REVOCATION_FAILED, resolutionPublished true: decodes.",
++         outcome_case_record("FAILED", "REVOCATION_FAILED", True,
++                             failure="RESOLUTION_CHECK_REFUSED")),
++        ("oc-q2-committed-control", src + "; Q-2 (COMMITTED true); control",
++         "SUCCEEDED, COMMITTED, resolutionPublished true, one job: decodes, (g) accepts it.",
++         outcome_case_record()),
++    ]
++    out = []
++    for name, source, desc, rec in rows:
++        rules = outcome_codec_rules(rec, R)
++        out.append({"name": name, "source": source, "description": desc, "synthetic": True,
++                    "record": rec, "expected": {"decodes": not rules, "refusedBy": rules,
++                                                "readerG": outcome_reader_g(rec, R)}})
++    return out
++
++
+ def expand(v):
+     s = v["spec"]
+     if "generator" in s:
+@@ -5698,9 +6066,25 @@
+                        "artifacts",
+             "starGenerator": "star(n, A): d0 on dWstar position 0; o1..on on oWstar1..n position "
+                              "0; ACC (d0, oi) for every i; o1 carries A",
++            "preGateStops": "A16 (RC-150..RC-153): a configuration that cannot be read (s2.2 CFG, "
++                            "items (1)-(6); stop CONFIG_UNREADABLE) and then a slot run directory "
++                            "that breaks B-2 'Run paths' (stop UNSAFE_RUN_PATH) are operational "
++                            "stops decided before the gate pass: expected.state null, refused "
++                            "false, refusals [], no outputs, in expected and expectedDraft alike",
++            "runDirectoryStates": "secure | not-secure | no-open | not-directory (A16 RC-154: the "
++                                  "run-directory pre-read reports a file that is not a directory "
++                                  "after following any link; never opened; not strict by row (i))",
++            "outcomeCodecCases": "s7.6 'Outcome-codec requirements' (A16 RC-159, D7; Q-1, Q-2): "
++                                 "SYNTHETIC resolution-run-outcome-v1 records (JOBS.md member "
++                                 "set, A-40), each with expected.decodes, expected.refusedBy (R7 "
++                                 "for Q-2's per-state values, R9 for (1), R10 for (2), in that "
++                                 "order) and expected.readerG (NOT_READABLE when the codec "
++                                 "refuses; else ACCEPTED or REFUSED_BY_OUTCOME_RULE for RID and "
++                                 "the decision entry's snapshot)",
+         },
+         "vectors": out,
+         "outputFailureInputs": failure_inputs,
++        "outcomeCodecCases": outcome_cases(),
+     }
+ 
+ 
+@@ -5824,6 +6208,17 @@
+     "A-39 (A15d) Readers of resolution artifacts (s7.6 checks (a) to (g), the in-run check "
+     "openResolutionInRun, Appendix A.9) are not modelled: this reference states the resolution "
+     "run's own result only.",
++    "A-40 (A16) The configuration's members are modelled as options (identityOptions), "
++    "maxClusterMembers (its JSON token as written; may be absent) and outsideInputs (otherInputs); "
++    "a slot entry's dir, runId and snapshot are CFG's runDir, runId and snapshot. CFG item (2) and "
++    "the byte-level part of item (1) are not modelled (every presented configuration is strict "
++    "UTF-8 and strict JSON with the right schemaVersion). B-2 'Run paths' is judged on a POSIX "
++    "default file system (s7.6, A16b RC-177): absolute means starting with '/', and a run "
++    "directory holding U+0000 does not parse as a local path. CONFIG_UNREADABLE is a test-local "
++    "stop label; UNSAFE_RUN_PATH is the policy's. The resolution-run-outcome-v1 cases use "
++    "hadoop-engineer's member set and R1-R8 (JOBS.md, outcome table) only to build records that "
++    "meet them, exitCode 3 for FAILED and the job names ResearcherResolutionJob and "
++    "SyntheticSecondJob; the expectations are the policy's (1), (2), Q-1 and Q-2 only.",
+ ]
+ 
+ # Former assumptions of 5A-TE-7..9 that the A2..A12 passes pinned in the policy text. Each is
+@@ -8294,6 +8689,12 @@
+         elif res.get("blocked"):
+             # a negative control only (A-27): a run that opens a FIFO completion decides nothing
+             t.check("vector %s is decided (not blocked)" % v["name"], False)
++        elif res.get("operationalStop") in (CFG_STOP, RUN_PATH_STOP):
++            # s11 'Operational stops' (A16 RC-150..RC-153): before the gate pass, so no binding
++            # state, no X-ID, nothing published
++            t.check("vector %s stops before the gate pass (%s): no state, no listing, no outputs"
++                    % (v["name"], res["operationalStop"]), res["refusals"] == []
++                    and "outputs" not in res and res["state"] is None)
+         elif res.get("operationalStop"):
+             # s11 'Operational stops' (A15c/A15d): no X-ID, nothing published, S4 only
+             t.check("vector %s stops operationally (%s): no listing, no outputs, S4" % (
+@@ -8505,11 +8906,14 @@
+     # 7g A4-A12 generic checks over every vector
+     # s0 'Refusal citations', s11 item 3: while DRAFT, X-9 holds in every binding state and X-10 is
+     # never evaluated; the state does not depend on the Status row
++    # (A16: a stop before the gate pass lists nothing in either state, s11 'Operational stops')
+     ok, bad = True, []
+     for v in specs():
+         c = ctx(v["name"])
+         want = sorted((set(c["res"]["refusals"]) - {"X-10", "X-15"}) | {"X-9"},
+                       key=lambda x: int(x[2:]))
++        if c["res"]["state"] is None:
++            want = []
+         good = c["draft"]["refusals"] == want and c["draft"]["state"] == c["res"]["state"]
+         ok &= good
+         if not good:
+@@ -8523,7 +8927,7 @@
+         st, ls = c["res"]["state"], set(c["res"]["refusals"])
+         good = (st == "S1" and "X-1" in ls and ls <= {"X-1", "X-6", "X-9"}) or (
+             st in ("S2", "S3") and "X-2" in ls and ls <= {"X-2", "X-6", "X-9"}) or (
+-            st == "S4" and not ls & {"X-1", "X-2"})
++            st == "S4" and not ls & {"X-1", "X-2"}) or (st is None and not ls)
+         ok &= good
+         if not good:
+             bad.append(v["name"])
+@@ -8532,7 +8936,7 @@
+     for v in specs():
+         st = ctx(v["name"])["res"]["state"]
+         counts[st] = counts.get(st, 0) + 1
+-    t.check("binding states covered: %r" % sorted(counts.items()),
++    t.check("binding states covered: %r" % sorted(counts.items(), key=lambda kv: str(kv[0])),
+             all(counts.get(x, 0) > 0 for x in ("S1", "S2", "S3", "S4")))
+     # s7.4 T-9 failure inputs (A)-(E): exactly [X-9] while DRAFT and [X-10] once accepted
+     t.check("transcription present (policy s7.4 T-9 failure inputs :365)",
+@@ -9162,6 +9566,90 @@
+                 "%r" % r_["refusals"])
+     t.check("s7.5 RUNG2 (the emitted rulesFired) is not sorted under UnsignedUtf8, so a sorted-list "
+             "rule would refuse the reference's own derived decisions", RUNG2 != usort(RUNG2))
++    # 9e A16 / A16b (records 364, 369; order 408)
++    for s in ["stop with `UNSAFE_RUN_PATH` and are not refused with exactly [`X-1`, `X-9`]",
++              "a configuration whose `otherInputs` is non-empty and whose `identityOptions` member "
++              "is missing cannot be read and is not refused with X-6 and X-9",
++              "otherwise the run stops operationally with `UNSAFE_RUN_PATH`",
++              "is nested more than 64 levels, where a scalar is 1 level, an empty array or object "
++              "is 1 level, and a non-empty array or object is one level more than its deepest "
++              "element",
++              "(5) an element of a slot member is not a JSON object with exactly the members "
++              "`runDir`, `runId` and `snapshot`, each a JSON string",
++              "so X-6's condition holds exactly when `otherInputs` is non-empty",
++              "`Files.readAttributes(runDir, BasicFileAttributes.class)` with no `LinkOption`",
++              "When that read reports a file that is not a directory (a regular file, a FIFO, a "
++              "socket, a device or other), the run directory is never opened, and row (i) of the "
++              "classification table sorts the entry not strict.",
++              "(1) an outcome whose `resolutionRunCompletion` is `NOT_STAGED` and whose "
++              "`resolutionPublished` is true",
++              "(2) an outcome whose `jobs` holds two elements with one `job` value",
++              "the codec permits `STAGED_NOT_COMMITTED` with `resolutionPublished` true and adds no "
++              "rule beyond (1) and (2) (option (a))",
++              "`NOT_STAGED`, false (no staged bytes; (1) above and D6)",
++              "`COMMITTED`, true; `REVOKED`, false (the withdrawal is confirmed); "
++              "`REVOCATION_FAILED`, true",
++              "Such an outcome no longer decodes, so (g) fails for it as an outcome that cannot be "
++              "read",
++              "where every absolute path starts with `/`"]:
++        t.check("A16 policy text present: " + s[:70], s in ptext)
++    a16 = [v["name"] for v in specs() if v["name"].startswith("r364-")]
++    stop_names = [nm for nm in a16 if ctx(nm)["res"].get("operationalStop")]
++    t.check("A16: %d of %d r364 vectors stop before the gate pass, each with no state, no X-ID and "
++            "no outputs, and the same stop while DRAFT" % (len(stop_names), len(a16)),
++            len(a16) == 15 and len(stop_names) == 13 and all(
++                ctx(nm)["res"]["state"] is None and ctx(nm)["res"]["refusals"] == []
++                and "outputs" not in ctx(nm)["res"] and ctx(nm)["draft"]["refusals"] == []
++                and ctx(nm)["draft"]["state"] is None for nm in stop_names))
++    t.check("A16 s11 example 1: two decision entries, one relative -> UNSAFE_RUN_PATH (not [X-1, "
++            "X-9])", ctx("r364-d1-two-decision-entries-one-relative")["res"].get(
++                "operationalStop") == RUN_PATH_STOP)
++    t.check("A16 s11 example 2: otherInputs non-empty, identityOptions missing -> cannot be read "
++            "(not [X-6, X-9])", ctx("r364-d2-identity-options-missing-other-inputs")["res"].get(
++                "operationalStop") == CFG_STOP)
++    t.check("A16b nesting boundary: 64 levels read ([X-6]), 65 levels cannot be read",
++            ctx("r364-d2-other-input-nested-64")["res"]["refusals"] == ["X-6"]
++            and ctx("r364-d2-other-input-nested-65")["res"].get("operationalStop") == CFG_STOP
++            and nesting(nest(64)) == 64 and nesting([]) == 1 and nesting({}) == 1
++            and nesting("x") == 1 and nesting([[], 1]) == 2)
++    t.check("A16 D3: a run directory that is a link to a FIFO -> S2 [X-2] (pre-read); without the "
++            "pre-read the open blocks",
++            ctx("r364-d3-rundir-link-to-fifo")["res"]["refusals"] == ["X-2"]
++            and ctx("r364-d3-rundir-link-to-fifo")["res"]["state"] == "S2"
++            and derive(ctx("r364-d3-rundir-link-to-fifo")["run"],
++                       {"rundir_preread_off": True}).get("blocked") is True)
++    t.check("A16 D1: every r364-d1 vector, read with the run-path rule off, is gated and listed or "
++            "completes (the stop is the rule's)", all(
++                not derive(ctx(nm)["run"], {"run_path_unchecked": True}).get("operationalStop")
++                for nm in a16 if nm.startswith("r364-d1-")))
++    t.check("A16: no vector before A16 stops before the gate pass (r115-e-prime-two-j01 repaired: "
++            "its second J01 entry presents a run directory) and r115-e-prime-two-j01 is [X-2]",
++            not any(pre_gate_stop(ctx(v["name"])["run"], DEFAULT_RULES) for v in specs()
++                    if not v["name"].startswith("r364-"))
++            and ctx("r115-e-prime-two-j01")["res"]["refusals"] == ["X-2"])
++    oc = outcome_cases()
++    by = dict((c["name"], c["expected"]) for c in oc)
++    t.check("A16 D7: R9 and R10 each refuse their cases, Q-1 option (a) decodes, Q-2's per-state "
++            "values hold (%d cases)" % len(oc),
++            len(oc) == 14 and by["oc-r9-not-staged-published"]["refusedBy"] == ["R9"]
++            and by["oc-r10-jobs-repeated-succeeded"]["refusedBy"] == ["R10"]
++            and by["oc-r10-jobs-repeated-succeeded"]["readerG"] == "NOT_READABLE"
++            and by["oc-r10-jobs-distinct-control"]["readerG"] == "ACCEPTED"
++            and by["oc-q1-staged-not-committed-published"]["decodes"] is True
++            and by["oc-q2-revoked-published"]["refusedBy"] == ["R7"]
++            and by["oc-q2-revocation-failed-published"]["decodes"] is True)
++    for c in oc:
++        rec = c["record"]
++        st = rec["resolutionRunCompletion"]
++        t.check("A16 outcome case %s meets JOBS.md R1-R8 (R8: sha null exactly when NOT_STAGED; "
++                "R3: COMMITTED only with SUCCEEDED; R2)" % c["name"],
++                (rec["resolutionRunCompletionSha256"] is None) == (st == "NOT_STAGED")
++                and (st != "COMMITTED" or rec["outcome"] == "SUCCEEDED")
++                and ((rec["outcome"] == "SUCCEEDED") == (rec["failureReason"] is None))
++                and (rec["outcome"] != "SUCCEEDED" or (st == "COMMITTED"
++                                                        and rec["resolutionPublished"] is True))
++                and (bool(rec["policyRefusals"]) == (rec["failureReason"] == "POLICY_REFUSED"))
++                and (bool(rec["failedInvariants"]) == (rec["policyRefusals"] == ["X-10"])))
+     # 10 committed vectors file
+     path = os.path.join(root, VECTORS_PATH)
+     if os.path.exists(path):

@@ -1,0 +1,21 @@
+# Record 215: code-reviewer 5A-CR-27 — A14 bounded repair review (record 209): APPROVE
+
+Stored by the orchestrator. Order `210`. Read-only (Read, Grep, Glob); relied on the orchestrator's hashes (policy `6c2b4d99…0530`, diff `73cf3d84…0ecb`); 22 hunks counted; spot checks match. **researcher-resolution-v1 at `6c2b4d99a83d607d55534ee366e3480b42238885aa190e377c70f2deba060530` (646 lines, DRAFT) is approved by code review; human acceptance pending.** No blocking finding.
+
+## Verified
+
+1. Every order 198 §1 item closed as ordered: F-5 (`:362`; T-12 `:437` recomputes the full one-line-per-mention set for all five classes from ML, WL, the T-1 class and T-9 ID; fails on missing, duplicate, extra, differing workId/position/year/resolution/researcherId; per-class representations match `:354-358` and `AuthorshipRecord.validate`, SourceRecords.scala:598-661); O4 (T-13 `:438` recomputes every COMPONENT_BLOCKED and ORCID_SPLIT item as §4.4 states them, ID from the key alone per `:264`); completion FIFO (completion read (c) `:86`, rows `:93-99`, one result per outcome, matches `CompletionCheck.java:12-23`); hash/counter pins (`:76`, `:390`, `:387`; CO counters one result — `readOutcome` CandidatePublication.scala:1222-1251 is the only `run-outcome.json` reader in `openCandidate` :1262-1280; the identifier outcome reader IdentifierPublication.scala:442-476, :537 also checks no counter); out-of-enum matchPath (`:490`, §11 (s)); Q-A (`ReservedPrefixes` unchanged Ids.scala:22-38; additive-ID convention :332-337, :355-359, :385-390; `MatchDecisionV2Id` grammar per `isHashed` :52-54); Q-B (`:220`; `PairOrder.problem` separates self-pair from reversed pair, Utf8Order.scala:132-138; self-pair → X-7; no earlier input uses a self-pair). No other behaviour change beyond in-scope consequences (symlink completion → not strict; missing run directory → not strict with identical consequences; self-pair route → X-7 as Q-B authorized).
+2. New rules deterministic, fail closed, no silent merge or loss; consistently placed (§2.2 rows :193-194, X-10 :203, :579, S4 :594, listing order for (o)-(u)).
+3. T-12/T-13 reachable in S4 and recomputed only from bound inputs.
+4. Every cited code line says what the policy claims (incl. GraphExportReader.scala:100-101).
+5. Probe 4: PE-15..PE-17 match `CompletionCheck.java` and `output4.txt` lines; PA-5, PA-6 marked ASSUMPTION.
+6. §11 (o)-(u) re-derived and match; sweep claim holds.
+
+## Non-blocking findings (for the acceptance request)
+
+- **O1 (low):** `authorship-v1` `confidence` is neither pinned by §6.3 (:352-362) nor compared by T-12 — a CONFLICT line written with `confidence` 0.9 (allowed by SourceRecords.scala:658) refuses nothing, so two conforming implementations can differ; `:214`'s "a computed member that no invariant names … is fixed by the rules above" is untrue for it, and record 209's claim that :214 names `confidence`/`provenance` does not hold (only `:489` mentions confidence). Pre-dates A14; one phrase fixes it (e.g. "`confidence` null on every line").
+- **O2 (low):** under Q-A `VenueId` accepts namespace `md2` (Ids.scala:217-227), while `GraphExportReader` applies the `NonMentionIdPrefixes` test to `venueId` (:625): once `md2:` is listed, a work row with venueId `md2:x` is refused NOT_MENTION_LEVEL — fails closed, but `:503`'s "typed fields keep an md2 ID apart from a source namespace value" does not hold for that reader; reconcile explicitly (spark-engineer, domain-engineer order 212, ER wording).
+- O3 (NIT): Status `:7` and §12 `:627` say A14 covers record 182 O1-O4; it also closes O5.
+- O4 (NIT): `:146` says residual (1) is bounded by the listed SHA-256, but residual (1) now includes the completion A-B-A swap, which no listed SHA-256 bounds (`:118`); dropping residual (2) rests on PA-5 (ASSUMPTION).
+- **O5 (information):** order 198 §1 says "define and implement a check" — the policy defines it and orchestrator probe 4 demonstrates it on JDK 17; the repository codec/gate and its subprocess FIFO test remain to be built (domain-engineer codec, hadoop-engineer gate).
+- O6 (NIT): the probe-4 kernel/file-system statement (`:120`) rests on a harness note (`output4.txt:1`), disclosed but not marked VERIFIED or ASSUMPTION.

@@ -1,0 +1,18 @@
+WORK ORDER 5A-TE-14: independent tests of the A2 transport/capture diagnostics and repairs (human order 223 §2; record 233)
+
+Owner: test-engineer. Territory: tests/** only — put the tests in a new directory, e.g. tests/datasets/ (runnable with
+`python3 -B -m unittest discover -s tests/datasets`). No external network: loopback (127.0.0.1) servers only, fixed
+timeouts; no OpenAlex request; no AWS. Do not modify datasets/** or read datasets/cache/**. No scratchpad or other
+writes outside your test files; temporary files only via Python's tempfile inside a test, cleaned by the test. Never
+bypass a denied operation; if the guard blocks a command (e.g. one naming a key file), do not rename around it.
+
+Derive independently from the code and api-capture.md (not from the owner's tests): (1) exercise the real
+datasets/scripts/openalex_venue_year_transport.py and capture against a local TLS server for: Connection: close with the
+body in a later record (Repair A), keep-alive, Content-Length complete and truncated (Repair B), chunked complete and
+truncated, reset after headers, TLS failure after headers, body stall (TIMEOUT), reset before the status line; assert
+outcome, failure_class, failure_phase, framing_headers, credits_header_observed vs credits_used, and that no response
+text appears in the log; (2) show the b1 transport (`ce080e84…`, recoverable with `git show 4255f3b2:datasets/scripts/
+openalex_venue_year_transport.py` into a tempfile inside the test) fails the Repair-A case and the repaired one passes;
+(3) check that historical fields keep their meaning (an old b1-style log line still parses with the current readers);
+(4) mutation evidence for each repair. Report exact pass/fail counts, any defect found (leave a failing test in place
+and name the owner), and what the tests cannot show. Report per docs/agents.md.

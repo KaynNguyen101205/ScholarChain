@@ -1,0 +1,29 @@
+WORK ORDER 5A-HE-A17: implement the A17 decisions in modules/hadoop, plus order 458 (NIT-3) (records 453 §1/§3, 461)
+
+Owner: hadoop-engineer. Territory modules/hadoop/** (code, tests, JOBS.md). Build: hadoop on `core` (Scala 3).
+`sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64` (only sbt user while this runs; do not wrap `sbt check` in a
+timeout shorter than 3000 s). Same process limits as order 410. Policy DRAFT
+b70802e658697268c928433f0791916cab3bfd8a4a6decd70c5df41a24bc5d87 (A17; `461-researcher-resolution-a17.diff`). Core as
+of domain order 462 (record cited at issue).
+
+1. Q-3: J10's outcome rule (DecisionRunGate) refuses a decision-run outcome with two `jobs` elements sharing one `job`
+   value as "the bytes fail the outcome rule" (row (o)); gate pass → Dc not strict → X-2 per the policy; copy pass and
+   U3 → operational stop. Settle "J10's outcome under D6 and D7" in JOBS.md. Confirm J11's resolution-run outcome with a
+   repeated job name fails (g) as OUTCOME_NOT_READABLE via the core codec (R10).
+2. H-1: `openResolution`'s upstream re-open refuses a recorded upstream `runDir` with a `.` or `..` segment before any
+   open, alike for all five roles (code in JOBS.md; a reader result, not a §11 listing); replace the BC-6 pin with a
+   regression for each role; correct JOBS.md.
+3. W-6 / BC-I3-8: keep `resolutionPublished` true when F7's in-run check throws; add the exception-path test the human
+   asked for if any path is still untested (record 423 added one for STAGED_NOT_COMMITTED — confirm coverage, add the
+   missing one, e.g. a throw inside the gate's own reads); detail wording per record 407 N-1.
+4. W-5: confirm the pre-scan behaviour matches the new B-2 "Operational pre-scan" clause; JOBS.md wording only unless a
+   mismatch.
+5. Correct the stale JOBS.md line that says R9/R10 are not yet in the codec.
+6. Re-pin the policy literal in ResolutionAcceptanceSpec (and any other hadoop pin) to b70802e6….
+7. Order 458 (NIT-3, the six lenient task-side decodes) — follow that file as written.
+Expected cross-module effect: contractTests pins the reference's expectations and spark pins the policy SHA — they
+may fail until their owners' later orders; do not edit them; report each failing test outside modules/hadoop by name.
+GATE: hadoop tests all pass; `sbt check` with the expected-failure list; changed files with sha256. An ER consult
+follows. End with the standard report contract.
+
+ISSUE LINE (orchestrator): core = record 465 (ResolutionRules 4c16c542…, ResolutionInvariants 0a8e70f4…); domain found the hadoop/spark/contract pins do not hash the policy file, so no cross-module failure is expected — re-pin the stale 7c7b8abd literals anyway. Issued 2026-11-10.

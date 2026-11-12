@@ -1,0 +1,26 @@
+WORK ORDER 5A-HE-I2a-b: follow-up on the decision-run gate (record 328)
+
+Owner: hadoop-engineer. Territory modules/hadoop/** (code, tests, JOBS.md). `sbt -java-home
+/usr/lib/jvm/java-17-openjdk-amd64` (only sbt user while this runs). No background commands you cannot finish, no
+process-kill, NO recursive grep/find over modules/ or tests/ (record 321 deviation), no scratchpad or redirected output.
+Base: record 321 hashes; JOBS.md 6e3acf65…; policy aaf3c621…265e.
+
+1. Record 328 finding 1: add a bounded child-JVM probe case for a FIFO (no writer) at the run directory itself (and at a
+   link to one) for `openDecisionRun`; report what JDK 17 actually does. If it blocks: propose the fix and classify it.
+   Records 155/205 observed that an attribute read before open detects a FIFO — if a NOFOLLOW_LINKS attribute read of
+   runDir before step (i) sorts a non-directory as row (i) "does not open" with no change to any RR row or listing, it is
+   an implementation choice within RR; say so with the reasoning, implement it in the shared `openRunDirectory`, and add
+   the test. If it would change an RR step or row, stop and return it for an ER consult. Align JOBS.md (:1931 claim,
+   decision-gate table, residuals) with what you observe.
+2. Finding 2: rename "BD-4" to "BD-F7" at JOBS.md :1682, :1799, :1961.
+3. Finding 3: regressions that `Production` is the only main `PolicyAcceptance` implementation and no main class or
+   main source contains the DRAFT hex digest.
+4. Finding 4 (NIT): byte-count padding; split the public-entry check out of the control test.
+GATE: `sbt check` (all counts) and the specs' counts; list changed files with sha256. Report per docs/agents.md.
+
+AMENDMENT (after record 332, domain part 2): also (5) check domain's `resolution-run-outcome-v1` codec and
+`ResolutionOutcomeRule` (modules/core, record 332) against your JOBS.md contract and report any mismatch; (6) resolve
+domain's wording items W-8 (state the full closed sets: evidenceClass, policyRefusals, failedInvariants), W-9 (whether
+NOT_STAGED ⇒ resolutionPublished false belongs in R1-R8 or is only a writer statement — classify; if adding it to R1-R8
+changes which outcomes decode, return it), W-11 (whether outcome jobs[].job must be distinct — same classification) in
+JOBS.md. Do not edit modules/core.

@@ -1,0 +1,19 @@
+WORK ORDER 5A-DSE-A2-R2: follow-up on the bundled pre-b2 repair (records 300, 312)
+
+Owner: dataset-engineer. Territory datasets/** only. Python only; no sbt; NO NETWORK; no OpenAlex request; no b2
+issuance or execution; do not touch the b1 order, b1 manifest entry, record 206 or datasets/cache/openalex/**; never
+read the human return file or the gold directory. No scratchpad or redirected output files. Base: record 293 hashes.
+
+Fix: record 312 defects (1) `loopback_address_problems` must catch every rebinding form of LOOPBACK (annotated,
+augmented, `:=`, tuple, for-target, parameter default, and any other binding form you find, incl. global/nonlocal and
+deletion) and (2) `socket_uses` must catch reach-through calls whose chain passes through a call and connection-class
+construction or use outside the exempt module; plus record 312's observed gaps (`tr.HttpsTransport().request(...)` with
+the default connection, `getattr` forms, `globals()` rebinding) — fail closed on any form the checker cannot resolve;
+record 300 findings 1 (require every test `HttpsTransport(` call to pass `connection_class`; forbid
+`build_real_transport()` in tests), 2 (credit-header pattern and wording agree), 3 (finalizer validates `--batch-id`
+unconditionally), 4 (docstring); and the transport URL_SHAPES `$` anchor (use fullmatch or \Z) with a test that a URL
+ending in a newline is refused. Keep production endpoint, host, request, byte, credit and timeout limits unchanged.
+test-engineer's two failing tests in tests/datasets/test_venue_year_batches_independent.py must pass afterwards (run
+them; do not edit tests/**). Classify anything else; return behavioral choices. GATE: full datasets suite, venue-year,
+TLS and cli/offline counts, and tests/datasets counts (read-only run). Report per docs/agents.md with every changed
+file's sha256 and b1 cache hashes before and after.

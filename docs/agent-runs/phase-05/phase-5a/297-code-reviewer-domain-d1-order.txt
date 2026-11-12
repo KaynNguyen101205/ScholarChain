@@ -1,0 +1,14 @@
+WORK ORDER 5A-CR-38: read-only review of the obligation-4 shared-model contracts, part 1 (record 291)
+
+Owner: code-reviewer. Write nothing. Build variants: shared source for core (Scala 3) and core212 (Scala 2.12).
+Policy aaf3c621…265e (implementation specification). Code and vectors as listed in record 291 (13 new untracked paths
+under modules/core; hashes in records 291/292). ER consult runs in parallel (order 296).
+
+Review: additive only (no frozen contract change: match-decision-v1, researcher-v1, authorship-v1, provenance-v1,
+ReservedPrefixes, ExternalId/namespace codecs, graph-export-v1); codecs implement the policy text (decode strictness,
+canonical encoding, -0 refusal, signed-64-bit counts, strict UTF-8 entry points, member order, nullness, ID formulas);
+the same bytes in both variants (no collection-order or platform dependence); frozen wire vectors complete for every new
+contract and every §3.1-cited grammar and independent of the Scala code (generator); tests deterministic; public API
+coherent; Dc `jobs` matches JOBS.md; B-1 provisional handling fail-closed. Block only on wrong, non-reproducible,
+silent-merge/loss, cross-variant divergence, frozen-contract change, or a behavioral change made silently. Return APPROVE
+or REQUEST_CHANGES with numbered verified findings citing file:line.

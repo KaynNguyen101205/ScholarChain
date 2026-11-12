@@ -1,0 +1,24 @@
+WORK ORDER 5A-ER-P2-A10: refusal claims outside §11 in researcher-resolution-v1 (record 149)
+
+Owner: entity-resolution-engineer. Baseline main 62fb992f99f510092292014d5237bf2a62145321.
+File: modules/entity-resolution/policy/researcher-resolution-v1.md, current sha256
+25c062490380bab187abe493990c6f7aa090e01ca1dc9a19ad330d50a8dfc37c (verify; stop if different). Keep DRAFT.
+Build variants: policy text only. Pre-edit copy and unified diff in your scratchpad, written with Bash (cp, diff -u);
+do not use Write or Edit outside the project.
+
+Close the class for the whole file, not case by case:
+1 Grep every occurrence of a refusal ID (X-1..X-13) outside §11's own rule definitions and evaluation-scope table.
+  For each sentence that asserts that a run or example is refused, or by which rule, make it true for every input it
+  covers: either state the full qualifier (the §11 evaluation scope decides the listing: while DRAFT also X-9; X-1 or
+  S1 when two or more decision-slot entries are presented; X-10 only when no other rule holds), or replace the claim
+  with a pointer to §11. Record 149 findings 1 (:434, :33) and 2 (:390, :392, :265, :358, :463, :37) and NIT 3 (:317,
+  :79) are instances; fix them and any others you find. Report a table of every occurrence: line, changed or not, why.
+2 NIT 4: §10 preamble: pair notation in examples is unordered unless "stored as" is stated.
+3 NIT 5: :32 placeholders stand for valid values that normalize; distinct placeholders are distinct unless stated.
+4 O1 (rule change, list as RC-44 for the human): if file identity (or regular-file status) cannot be determined
+  through the opened handle — e.g. fileKey null — the completion does not read strictly (fails closed). Add to the RC-25
+  requirement that the codec/gate must say how it determines identity and regular-file status from the opened handle.
+5 O2: add to the RC-25/match-decision-v2 codec requirement that a record stored out of PairOrder must decode (so X-11
+  is reachable, §9 #2), not be rejected at decode.
+Change no other rule. GATE: git status shows only this file changed among yours. Report per docs/agents.md with
+before/after sha256 and line counts, diff path and diff sha256.

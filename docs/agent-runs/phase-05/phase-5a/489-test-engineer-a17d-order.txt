@@ -1,0 +1,15 @@
+WORK ORDER 5A-TE-23: align the reference with A17d (record 488), fix record 486 F-3, re-pin
+
+Owner: test-engineer. Territory tests/** only. BUILD VARIANT `contractTests` on `core` (Scala 3); D11 gap recorded.
+Same process limits as order 479. Policy DRAFT cf75487fbc92c6638bee98ea2652699ae85020d7cb30a57121afcd3b1c18e627 (A17d;
+diff `488-researcher-resolution-a17d.diff`). Reference 40d211b1…, vectors f8044232…, spec 539fd130….
+
+1. A17d F-1 (§2.2 GRP, line 179): groups are counted by distinct group ID, never lines — align `group_counts` (and
+   every use) and add the (ao′) vector (X8 with its family-G line repeated byte for byte → one group; [X-9] while
+   DRAFT, not refused once accepted), derived from the text.
+2. Record 486 F-3: the reference producer must not pick a winning group for (ao); either write no row (as the text's
+   consequence states) or drop the stored failedInvariants for (ao) — say which and why.
+3. Re-pin to cf75487f…; leaf diff against f8044232… with every changed expected value justified; selftest, `--check`,
+   every control DIFFERS (a control for "groups counted as lines" if cheap); accounting asserted.
+Any core-vs-reference disagreement is a finding. GATE: `sbt check` exit 0; changed files with sha256. End with the
+standard report contract.

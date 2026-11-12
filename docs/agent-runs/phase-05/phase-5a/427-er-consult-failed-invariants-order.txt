@@ -1,0 +1,17 @@
+WORK ORDER 5A-ER-C11: policy reading for record 426 FINDING-4 (which T-invariants fail on six failure inputs)
+
+Owner: entity-resolution-engineer. Check-only: write nothing; no sbt; same process limits as order 419 (no search
+from `/` or `/home`; nothing under the held-out gold directory read or enumerated; no redirection; no background
+command; do not open the 10 MB vectors JSON whole — grep named entries). Policy 7c7b8abd… (DRAFT).
+
+Record 426 FINDING-4: for six `outputFailureInputs` both sides list [X-10] but the failed-invariant sets differ
+(J11 records these sets in the outcome's `failedInvariants`): #73 extra derived decision for a non-MAPPED mention —
+reference [T-10], core [T-9, T-10]; #77 extra membership row outside B-3 — reference [T-1, T-6, T-7, T-14], core adds
+T-9, T-10; #83 duplicate researcher rows — reference [T-1, T-6, T-14], core [T-14]; #84 extra researcher row with no
+recomputed researcher — reference [T-1, T-8, T-9, T-14], core [T-14]; #109 and #120 computed researcher row missing —
+reference [T-1, T-6, T-14], core [T-14]. Core: modules/core/.../ResolutionInvariants.scala (T-1..T-14). Reference:
+tests/contracts/tools/researcher_resolution_expected.py.
+For each case answer: does the policy text (§7.4 T-1..T-14 statements and their §2.2 read sets, failure inputs
+(ah) etc.) determine the exact failing set (cite lines)? If yes, which side is wrong (domain-engineer for core,
+test-engineer for the reference). If open, say so, whose decision, and recommend. Note whether
+`failedInvariants` is part of any reader rule or only diagnostic. Wording items separately. Report per docs/agents.md.

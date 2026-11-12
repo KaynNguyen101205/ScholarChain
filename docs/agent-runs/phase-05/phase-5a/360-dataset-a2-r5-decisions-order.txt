@@ -1,0 +1,28 @@
+WORK ORDER 5A-DSE-A2-R5: apply the human's A2 decisions D12-D14 (record 358)
+
+Owner: dataset-engineer. Territory datasets/** only. Python only; no sbt; NO NETWORK; no OpenAlex request; no b2
+issuance or execution; do not edit tests/**; never read the human return file or the gold directory; no scratchpad or
+redirected output. Preserve record 206 and the b1 cache files byte-for-byte. Base: record 356 hashes.
+
+- D12 BD-1/authority reuse: each batch must reference its own issuance authority; the validator rejects a b2 entry or
+  order citing b1's authority (record 206 / issuance human_order / documentation resolution / retention source).
+- D12 BD-2: credits are counted against the UTC day on which the request occurred; a same-day b2 is allowed only if
+  its approved ceiling plus known usage that day fits the daily allowance and runtime headroom checks pass; preserve
+  and document the distinction between b1's observed billed 10 credits (header-stated) and its old capture-accounted
+  zero.
+- D12 BD-3: b2's batch ID and order use the actual UTC issuance date — prepare the mechanism and report the exact
+  proposed values (do not create an issued order).
+- D12 BD-4: record b1's executed/consumed state through a reviewed manifest change to the b1 entry (authorized by the
+  human); record 206 and cached evidence unchanged; the validator must then report b1 as consumed.
+- D12 BD-5: keep the current structural-validation rule.
+- D13: capture, finalizer and validator validate real calendar dates and canonical positive batch numbers
+  (`-b1`, `-b2`, … no leading zero, no `-b0`) consistently; existing b1 identifiers stay valid.
+- D14a: BC-R4-1 allow GIT_* values equal to the trusted startup snapshot (regressions: intended git-show workflow
+  allowed; changed values refused; document that startup configuration is trusted); BC-R4-2 allow the three exact
+  certificate-generation command forms used by tests/datasets/loopback_tls.py with constrained executable, arguments,
+  working directory and output paths.
+- D14b/c: document the accepted residual N5-N12 and the guard's operational scope accurately; keep the other choices.
+No further speculative hardening. GATE: full datasets suite, guard, TLS, cli/offline counts; validator; and
+`python3 -B -m unittest discover -s tests/datasets` (read-only) must run to completion — report its counts (the 34
+record 330 static-probe failures are expected per D15 (b)). Report per docs/agents.md with every changed file's sha256,
+b1 cache hashes before and after, and the draft b2 identity values.

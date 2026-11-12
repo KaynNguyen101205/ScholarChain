@@ -1,0 +1,23 @@
+WORK ORDER 5A-ER-P2-A9: close the unstated-premise class for every example in researcher-resolution-v1 (record 145)
+
+Owner: entity-resolution-engineer. Baseline main 62fb992f99f510092292014d5237bf2a62145321.
+File: modules/entity-resolution/policy/researcher-resolution-v1.md, current sha256
+0327c0b093977dd934c65893e043cbdcf2610c0b8d8b6b361533bf325bb41007 (verify; stop if different). Keep DRAFT.
+Build variants: policy text only. Pre-edit copy and unified diff in your scratchpad, written with Bash (cp, diff -u);
+do not use Write or Edit outside the project (the guard blocks subagents there). Change no rule.
+
+Records 137 and 145 found the same defect twice: an example claims an exact result without fixing every input the
+rules read. Close it for the whole file, not case by case:
+1 Global rule: state once (near the §11 baseline, referenced from §0) that every example and failure input anywhere in
+  this policy is a set of changes to the §11 baseline, and that every member of a named line or record that the example
+  does not state is as in the baseline (record 145 NIT 4). Mark any example that cannot arise through the gates
+  "taken as given" (NIT 3: d″3, d″4, d″5 sub-case).
+2 Sweep EVERY example in the file — §2 (:60 consequence example), §4.4 C-7 (A), (B), §5.4 E5C-2 (not in force: state
+  its premises or mark it non-normative), §7.4 T-9 (A)-(E) and base X8, §10 X1-X10, §11 — and for each check that, under
+  the global rule, its stated result (facts, classes, counts, listing) is the only possible one. Fix each that is not
+  by adding premises; record 145 findings 1 and 2 give the fixes for C-7 (A)/(B) and the T-9 closing sentence
+  ("exactly [X-9] while DRAFT and [X-10] once accepted").
+3 Observation 5: extend the RC-25 requirement so the same-file identity check compares the opened handles' file keys.
+Report a table of every example in the file: location, changed or not, why, and its single result (DRAFT and accepted
+where it is a listing). GATE: git status shows only this file changed among yours. Report per docs/agents.md with
+before/after sha256 and line counts, diff path and diff sha256.

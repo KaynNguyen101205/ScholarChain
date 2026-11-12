@@ -1,0 +1,19 @@
+WORK ORDER 5A-ER-P2-A3: fix the X-1 refusal-listing scope and NITs in researcher-resolution-v1 DRAFT (record 105)
+
+Owner: entity-resolution-engineer. Baseline main 62fb992f99f510092292014d5237bf2a62145321.
+File: modules/entity-resolution/policy/researcher-resolution-v1.md, current sha256
+9e8022b4e49b6c47efaf36a1276ffbcd04c394b76cfab188ab0eea00b8060f00 (verify; stop if different). Keep DRAFT.
+Build variants: policy text only; contracts are proposals for shared modules/core (core Scala 3, core212 Scala 2.12).
+Pre-edit copy in your scratchpad; return a unified diff.
+
+1 Finding 1 (DEFECT): pin evaluation scope when X-1 holds. Recommended (narrowest): option (a) — when X-1 holds, the
+  rules that read decision records against a bound run (X-3, X-4, X-11, X-12, X-13 and the decision part of X-5) are
+  not evaluated; state exactly which rules remain evaluated. You may choose option (b) instead if you state why. Show
+  the reviewer's failure input and its two variants each yield exactly one refusal list.
+2 NIT 2: ":414 zero decision runs is X-2 alone" → "is X-2, not X-1" (keep the every-applicable-rule rule).
+3 NIT 3: :29 §0 "names the rule" → consistent with the refusal-listing rule.
+4 NIT 4: pin a mention's source for X-13 (and §2 :47) as the sourceType of the line's single provenance.sources entry,
+  or as the run of origin — choose one, state it, and say what happens if provenance.sources does not have exactly one
+  entry (that should be an existing refusal or a stated one).
+Change nothing else; list every rule change separately for the human. GATE: git status shows only this file changed
+among yours. Report per docs/agents.md with before/after, new sha256, diff path and sha256.

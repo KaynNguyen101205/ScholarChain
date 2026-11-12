@@ -1,0 +1,23 @@
+WORK ORDER 5A-ER-P2-A7: narrow pass on researcher-resolution-v1 for record 133 findings 1-3 and 5
+
+Owner: entity-resolution-engineer. Baseline main 62fb992f99f510092292014d5237bf2a62145321.
+File: modules/entity-resolution/policy/researcher-resolution-v1.md, current sha256
+10855bc10230e1fd5258659eb8f63017da00e554418dc946c882b61432a0ee27 (verify; stop if different). Keep DRAFT.
+Build variants: policy text only. Pre-edit copy in your scratchpad; return a unified diff. Change nothing else.
+
+1 Finding 1 (blocking): add WL `year` to WL's member list (:97) and to the §6.3 read-set row (:144), replacing the
+  false sentence. State that each authorship-v1 line carries its work's `year`, looked up from the works line with the
+  mention's `workId` in the mention's run of origin, and is null exactly when that work has none (as DblpJobs.scala:323;
+  JOBS.md:1463). Say what happens if no works line, or more than one, has that workId in the run of origin (prefer an
+  existing rule or refusal; if a new refusal is needed, list it). List this as an RC for the human.
+2 Finding 3 (blocking): adopt the preferred option: no path segment below the entry's run directory, the listed file
+  included, may be a symbolic link (checked without following links), and the listed file must be a regular file;
+  otherwise absent. Replace RC-38's canonical-path wording accordingly.
+3 Finding 2: require that no two listed paths name the same file (same file identity, as Files.isSameFile); otherwise
+  Dc does not read strictly. Correct ":84 no listed file is read twice" and ":92 is read once" to follow from it.
+4 Finding 5: add to the RC-25 proposal that the SHA-256 check and the line read use one read of each file (as gate step
+  G8, JOBS.md:1552). Requirement on the codec/gate only, not a new rule.
+State listings for: the record 133 finding 1 input (J01 work year 2023, mention MAPPED: expected line year 2023), the
+finding 2 alias input, the finding 3 in-tree link input, and confirm the record 131 (a)-(c) and earlier listings are
+unchanged. List rule changes as RC-39 onward. GATE: git status shows only this file changed among yours. Report per
+docs/agents.md with before/after sha256 and line counts, diff path and diff sha256.
