@@ -19,11 +19,16 @@ import scholarchain.domain.ResolutionRunConfig
 // regression 5 is in ResolutionGateSpec, as far as it is buildable without J11. SYNTHETIC.
 class ResolutionAcceptanceSpec extends AnyFunSuite {
 
-  /** The exact DRAFT hash of the current policy revision (A16 with the A16b wording pass, record
-    * 369; re-pinned by order 383 from the `aaf3c621…` revision the human approved in order 276).
+  /** The exact DRAFT hash of the current policy revision (A17d: the A17 revision, record 461, with
+    * the A17b and A17c wording passes, records 470 and 475, and the A17d clarification and wording
+    * pass, record 488, which change no clause this module implements, records 473, 493 and 495;
+    * re-pinned by order 496 from `e59ddbe5…f45d`, the A17c bytes order 482 pinned in place of
+    * `b70802e6…5d87`, the A17 bytes order 464 pinned in place of `7c7b8abd…eef6`, the A16 revision
+    * with the A16b wording pass, which order 383 had pinned in place of the `aaf3c621…` revision
+    * the human approved in order 276).
     */
   private val DraftSha256 =
-    "sha256:7c7b8abdfecef00c14e4a2a39c68ab5f73d61778854344042a9ef862ff17eef6"
+    "sha256:cf75487fbc92c6638bee98ea2652699ae85020d7cb30a57121afcd3b1c18e627"
 
   private val repository: Path = DblpTestSupport.repositoryRoot
 

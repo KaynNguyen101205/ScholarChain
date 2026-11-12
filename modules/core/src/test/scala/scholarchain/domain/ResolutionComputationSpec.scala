@@ -161,7 +161,8 @@ object ResolutionWorld {
       rejected: Long = 0L,
       candidateGate: Boolean = true,
       decisionReads: Option[Vector[DecisionEntryRead]] = None,
-      noCrossSourcePartner: Long = 1L
+      noCrossSourcePartner: Long = 1L,
+      groups: Vector[GroupRead] = Vector.empty
   ) {
     def lines: Vector[Array[Byte]] =
       decisions.map(d => ResolutionWire.encodeLine(MatchDecisionV2, d)) ++ extraLines
@@ -248,7 +249,7 @@ object ResolutionWorld {
             role(DcRole.Identifier).completionSha256,
             rejected,
             DecodedLines(observations, 0L),
-            DecodedLines(Vector.empty, 0L),
+            DecodedLines(groups, 0L),
             RecordedCounter.Value(0L),
             RecordedCounter.OtherForm
           )

@@ -299,6 +299,71 @@ class CandidateBlockingV2SeamSpec extends AnyFunSuite {
     )
   }
 
+  // ---- order 458 (record 372 NIT-3, human order 453 section 3): the venues side input is read
+  // strictly. These are another run's published bytes; its gate and J05's pre-scan only hash them,
+  // so before the fix a malformed byte became U+FFFD and `Venue.read` accepted the line.
+
+  /** The first non-empty SOURCE_NORMALIZE venues side input with the first byte of its first line's
+    * `name` value replaced by `replacement`, listed with the result's own SHA-256 (so the reducer's
+    * re-hash passes, as it does for a consistent upstream run whose gate accepted them). `seen`
+    * receives the bytes listed.
+    */
+  private def venueNameBytes(name: String, replacement: Array[Byte])(
+      seen: Array[Byte] => Unit
+  ): CandidateSeams =
+    onSubjects { j =>
+      val conf = j.getConfiguration
+      val dir = PipelineTestSupport.freshRoot(name)
+      Files.createDirectories(dir)
+      var done = false
+      CandidateJobKeys.setVenueInputs(
+        conf,
+        CandidateJobKeys.venueInputs(conf).map { case (role, path, sha) =>
+          val lines = linesAt(conf, path)
+          if (done || role != CandidateRole.SourceNormalize || lines.isEmpty) (role, path, sha)
+          else {
+            done = true
+            val original = lines.map(_ + "\n").mkString.getBytes(StandardCharsets.UTF_8)
+            val marker = "\"name\":\"".getBytes(StandardCharsets.UTF_8)
+            val at = original.indexOfSlice(marker) + marker.length
+            assert(at >= marker.length && original(at) != '"'.toByte, "a non-empty name")
+            assert((original(at) & 0x80) == 0, "the name starts with an ASCII character")
+            val bytes = original.take(at) ++ replacement ++ original.drop(at + 1)
+            seen(bytes)
+            val file = dir.resolve("venues-part")
+            Files.write(file, bytes)
+            (role, file.toUri.toString, "sha256:" + IdHash.hex(IdHash.sha256(bytes)))
+          }
+        }
+      )
+      assert(done, "a non-empty SOURCE_NORMALIZE venues file")
+    }
+
+  test("a venues side input with a malformed UTF-8 byte is FAILED UPSTREAM_DECODE_FAILED") {
+    var listed = Array.emptyByteArray
+    val r = run(
+      "v2-seam-venue-utf8",
+      venueNameBytes("v2-seam-venue-utf8-file", Array(0xff.toByte))(listed = _)
+    )
+    failedWith(r, CandidateIntegrityReason.UpstreamDecodeFailed)
+    assert(r.detail.contains("venues file is not well-formed UTF-8"), r.detail)
+    // The input the fix refuses: decoded leniently, every line is an accepted venue-v1 record.
+    val lenient = new String(listed, StandardCharsets.UTF_8).split("\n").filter(_.nonEmpty)
+    assert(lenient.head.contains("�"), lenient.head)
+    assert(lenient.forall(l => Venue.read(l).isRight), "the lenient text decodes as venue-v1")
+  }
+
+  test("control: the same venues side input with a valid U+FFFD (EF BF BD) there commits") {
+    val r = run(
+      "v2-seam-venue-utf8-control",
+      venueNameBytes("v2-seam-venue-utf8-control-file", Array(0xef, 0xbf, 0xbd).map(_.toByte))(_ =>
+        ()
+      )
+    )
+    assertResult(RunOutcome.Succeeded, r.detail)(r.outcome)
+    assert(r.candidatePublished)
+  }
+
   test("venue inputs listed in a blocking-key-v1 run are FAILED") {
     val r = runCandidate(
       "v1-seam-venue-inputs",

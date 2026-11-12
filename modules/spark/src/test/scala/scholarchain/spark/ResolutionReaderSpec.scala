@@ -179,7 +179,7 @@ class ResolutionReaderSpec extends AnyFunSuite with BeforeAndAfterAll {
   }
 
   test("D3: the run-directory pre-read follows links and reports only a non-directory") {
-    val w = write(fresh("pre-read"))
+    val w = write(fresh("driver-d3"))
     val file = w.runDir.resolveSibling("a-file")
     Files.write(file, Array[Byte]('x'.toByte))
     val toFile = w.runDir.resolveSibling("link-to-file")
@@ -259,6 +259,7 @@ class ResolutionReaderSpec extends AnyFunSuite with BeforeAndAfterAll {
     }
     // An absent run directory is left to step (i) on both paths: refused, not by the pre-read.
     val absent = w.runDir.resolveSibling("absent")
+    assertResult(tasks.map(_.path))(results(absent).map(_.path))
     results(absent).foreach { r =>
       assertResult(Some(RefusalCode.RunDirectoryNotOpened.wire), r)(r.failure.map(_.wire))
       assert(!r.detail.contains("pre-read"), r)
@@ -497,6 +498,32 @@ class ResolutionReaderSpec extends AnyFunSuite with BeforeAndAfterAll {
     Files.write(w.outcomePath, same)
     val r = refusal(openSynthetic(w.runDir))
     assertResult(RefusalCode.OutcomeNotReadable.wire, r)(r.code.wire)
+    assertResult(None)(r.outcomeRule)
+    assert(r.detail.contains("R10"), r)
+  }
+
+  test(
+    "(g) a repeated jobs[].job is OUTCOME_NOT_READABLE, never OUTCOME_NOT_SUCCEEDED, on an outcome " +
+      "the rule would refuse (policy section 7.6 Q-3, human order 453 section 1; core R10)"
+  ) {
+    val other = ResolutionRunSamples.job().copy(job = "OtherResolutionJob")
+    val notSucceeded: ResolutionRunSamples.OutcomeArgs => ResolutionRunSamples.OutcomeArgs =
+      a => notStaged(a).copy(jobs = Vector(ResolutionRunSamples.job(), other))
+    // Control: with two distinct job names the outcome decodes and the rule refuses it, so the
+    // reader's answer would be OUTCOME_NOT_SUCCEEDED if it judged the outcome by its states.
+    ruleRefusal("q3-not-succeeded-control", ResolutionOutcomeRefusal.NotSucceeded)(notSucceeded)
+    val w = write(fresh("q3-not-succeeded-same-name"), outcome = notSucceeded)
+    val same =
+      replaced(
+        w.outcomeBytes,
+        "\"job\":\"OtherResolutionJob\"",
+        "\"job\":\"ResearcherResolutionJob\""
+      )
+    codecRefuses(same, "R10")
+    Files.write(w.outcomePath, same)
+    val r = refusal(openSynthetic(w.runDir))
+    assertResult(RefusalCode.OutcomeNotReadable.wire, r)(r.code.wire)
+    assertResult(None)(r.outcomeRule)
     assert(r.detail.contains("R10"), r)
   }
 

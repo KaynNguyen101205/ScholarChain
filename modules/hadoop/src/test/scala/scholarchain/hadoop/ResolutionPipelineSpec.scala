@@ -29,7 +29,9 @@ import DecisionRunFixture.ok
 // `ResolutionChainFixture`, the F-17 regressions 2 (in process), 5 and 6, the D1 slot `runDir`
 // regressions with the gate-pass seam, the driver obligations of records 380 and 391, the copy
 // pass, F7, the pre-staging bounds, the in-run check through `ResolutionSeams.afterCommit`, step
-// (p)(2) at gate level, BC-6's per-role pin, and the determinism classes C1 to C3.
+// (p)(2) at gate level, H-1's per-role pre-open refusal (which replaces BC-6's pin), Q-3 for a
+// decision outcome with a repeated job name at the gate pass (S2, and S1 with a second decision
+// entry), the copy pass and U3, W-6's exception paths of F7, and the determinism classes C1 to C3.
 class ResolutionPipelineSpec extends AnyFunSuite {
   import ResolutionChainFixture.*
 
@@ -633,6 +635,99 @@ class ResolutionPipelineSpec extends AnyFunSuite {
     }
   }
 
+  // ---- Q-3 (human order 453 section 1; RR section 7.6, (am)): a decision outcome with a repeated
+  // job name cannot be read, so (o) sorts it "the bytes fail the outcome rule" ------------------
+
+  test("Q-3 gate pass: Dc is not strict, so the decision run is unbound: S2, [X-2] or [X-2, X-9]") {
+    val c = prepare("q3-gate-pass")
+    DecisionRunFixture.rewriteOutcomeJobs(c.decision, DecisionRunFixture.repeatedJobs)
+    // Under the test-only acceptance: exactly [X-2], state S2, no run directory.
+    val accepted = synthetic(c)
+    assertResult(RunOutcome.Refused, accepted.resultLine)(accepted.outcome)
+    assertResult(Some(ResolutionPipeline.Refusal.PolicyRefused))(accepted.refusalCode)
+    assertResult(Some("S2"))(accepted.bindingState)
+    assertResult(Vector("X-2"))(accepted.policyRefusals)
+    noRunDirectory(c)
+    // The public run with the DRAFT policy: exactly [X-2, X-9].
+    val draft = ResolutionPipeline.run(c.params.copy(policyFile = Draft))
+    assertResult(Some("S2"))(draft.bindingState)
+    assertResult(Vector("X-2", "X-9"))(draft.policyRefusals)
+    noRunDirectory(c)
+    // The control: distinct job names bind as before (S4 under the test-only acceptance).
+    DecisionRunFixture.rewriteOutcomeJobs(
+      c.decision,
+      Vector(
+        DecisionRunFixture.jobReport("MatchDecisionJob", "job_local_0001"),
+        DecisionRunFixture.jobReport("AnotherJob", "job_local_0002")
+      )
+    )
+    assertResult(Some("S4"))(succeeded(synthetic(c)).bindingState)
+  }
+
+  test("Q-3 copy pass: the same outcome is COPY_PASS_OUTCOME_NOT_ACCEPTED, operational") {
+    val c = copyFails("q3-outcome", ResolutionPipeline.Failure.CopyPassOutcomeNotAccepted) { c =>
+      DecisionRunFixture.rewriteOutcomeJobs(c.decision, DecisionRunFixture.repeatedJobs)
+    }
+    val o = outcomeOf(c.runDir)
+    assert(o.detail.contains("OUTCOME_RULE"), o.detail)
+  }
+
+  test("Q-3 at U3: the same outcome is UPSTREAM_CHANGED with DECISION_RUN_CHANGED, operational") {
+    val c = prepare("q3-u3")
+    // After the copy pass and before U3 (U2 does not read the decision run).
+    val r = synthetic(
+      c,
+      ResolutionSeams(customize =
+        _ => DecisionRunFixture.rewriteOutcomeJobs(c.decision, DecisionRunFixture.repeatedJobs)
+      )
+    )
+    val o = failedWith(
+      r,
+      ResolutionPipeline.Failure.UpstreamChanged,
+      ResolutionCompletionState.NotStaged,
+      Some(ResolutionPipeline.Failure.DecisionRunChanged)
+    )
+    assertResult(3)(r.exitCode)
+    assert(o.policyRefusals.isEmpty && !o.resolutionPublished, o.detail)
+    assert(o.detail.contains("no longer reads strictly"), o.detail)
+  }
+
+  test("Q-3 gate pass with a second decision entry: X-1 holds, so S1, [X-1] or [X-1, X-9]") {
+    // RR section 7.6 Q-3, "or S1 when X-1 holds on the other decision-slot entries" (record 473):
+    // the repeated-name entry is not strict, and the second entry, a bound decision run, reads
+    // strictly; two decision-slot entries make X-1 hold, so S1 is decided before X-2.
+    val c = prepare("q3-s1")
+    DecisionRunFixture.rewriteOutcomeJobs(c.decision, DecisionRunFixture.repeatedJobs)
+    val other = writeDecision(c.dir.resolve("decision-other").resolve("run"))
+    Slots(Vector(decisionEntry(c.decision), decisionEntry(other))).write(c.config)
+    def s1(r: ResolutionRunResult, listing: Vector[String], outcomes: Vector[String]): Unit =
+      withClue(r.resultLine + " " + r.detail) {
+        assertResult(RunOutcome.Refused)(r.outcome)
+        assertResult(Some(ResolutionPipeline.Refusal.PolicyRefused))(r.refusalCode)
+        assertResult(Some("S1"))(r.bindingState)
+        assertResult(listing)(r.policyRefusals)
+        assertResult(Some(2L))(r.refusalCounts.collectFirst { case ("X-1", n) => n })
+        val pre = r.preRunCounts.get
+        assertResult(2L)(pre.decisionEntries)
+        assertResult(outcomes.map("PRESENT" -> _))(pre.entryClassifications)
+        noRunDirectory(c)
+      }
+    val repeated = Vector("NOT_STRICT:OUTCOME_RULE", "ACCEPTED")
+    // Under the test-only acceptance: exactly [X-1], state S1, no run directory.
+    s1(synthetic(c), Vector("X-1"), repeated)
+    // The public run with the DRAFT policy: exactly [X-1, X-9].
+    s1(ResolutionPipeline.run(c.params.copy(policyFile = Draft)), Vector("X-1", "X-9"), repeated)
+    // The control: with distinct job names both entries read strictly, and the listing is the same.
+    DecisionRunFixture.rewriteOutcomeJobs(
+      c.decision,
+      Vector(
+        DecisionRunFixture.jobReport("MatchDecisionJob", "job_local_0001"),
+        DecisionRunFixture.jobReport("AnotherJob", "job_local_0002")
+      )
+    )
+    s1(synthetic(c), Vector("X-1"), Vector("ACCEPTED", "ACCEPTED"))
+  }
+
   // ---- F7 ------------------------------------------------------------------------------------------
 
   /** A strict RRC of this run's RunId and snapshot, written with the core codec at the final name.
@@ -735,8 +830,91 @@ class ResolutionPipelineSpec extends AnyFunSuite {
       o.detail
     )
     assert(!o.detail.contains("accepts"), o.detail)
-    // The current choice (BC-I3-8; W-6 open): publication is not excluded, so recorded true.
+    assert(o.detail.contains("so it validated nothing"), o.detail)
+    // W-6 (RR section 7.6, "An in-run check that throws"): publication is not excluded, so
+    // recorded true; that is no validation, and the outcome stays unsuccessful (refused at (g)).
     assert(o.resolutionPublished && r.resolutionPublished)
+  }
+
+  /** STAGED_NOT_COMMITTED with the staged bytes themselves at the final name. A run of this chain
+    * committed under another run root with the same RunId has byte-identical completion bytes (C1),
+    * and `betweenPasses` copies them to this run's final name, so this run stages the same bytes,
+    * its commit refuses to replace the file, and F7's in-run check with the staged SHA-256 passes
+    * (a) and goes on into the gate's later steps.
+    */
+  private def stagedIdentical(
+      name: String,
+      acceptance: Case => PolicyAcceptance
+  ): (Case, ResolutionRunResult, ResolutionRunOutcome) = {
+    val c = prepare("f7-identical-" + name)
+    val first = succeeded(
+      ResolutionPipeline.runWith(
+        c.params.copy(runRoot = c.dir.resolve("runs-first")),
+        SyntheticPolicyAcceptance
+      )
+    )
+    val bytes = completionBytes(first.runDir.get)
+    val r = ResolutionPipeline.runWith(
+      c.params,
+      acceptance(c),
+      ResolutionSeams(betweenPasses =
+        d => Files.write(d.resolve(ResolutionRunCompletion.FileName), bytes)
+      )
+    )
+    val o = failedWith(
+      r,
+      ResolutionPipeline.Failure.RunProtocolFailed,
+      ResolutionCompletionState.StagedNotCommitted
+    )
+    assert(o.detail.contains("refusing to replace"), o.detail)
+    // The premise: the staged bytes are the bytes at the final name.
+    val staged = Files.readAllBytes(c.runDir.resolve(ResolutionPipeline.StagedName))
+    assert(java.util.Arrays.equals(staged, bytes), "the staged bytes equal the final file's")
+    assertResult(Some(DecisionRunFixture.sha256(bytes)))(o.resolutionRunCompletionSha256)
+    // Once settled, no reader accepts the run: the outcome is not SUCCEEDED (g).
+    assertResult(Some(ResolutionRefusal.OutcomeNotSucceeded))(
+      gateSynthetic(c.runDir).left.toOption.map(_.code)
+    )
+    (c, r, o)
+  }
+
+  test("F7 STAGED_NOT_COMMITTED: the staged bytes at the final name are accepted, published true") {
+    val (_, r, o) = stagedIdentical("accepted", _ => SyntheticPolicyAcceptance)
+    assert(
+      o.detail.endsWith("is present, and the in-run check with the staged SHA-256 accepts it"),
+      o.detail
+    )
+    assert(o.resolutionPublished && r.resolutionPublished)
+  }
+
+  test(
+    "F7 STAGED_NOT_COMMITTED (W-6): a throw inside the in-run check, after its (a) reads, is recorded true"
+  ) {
+    // The acceptance the run was started under throws once the staged file exists. After staging,
+    // its only caller is the in-run check's step (b), which F7's check reaches only after (a) has
+    // read the final name and found the staged SHA-256: the throw is inside the gate, not before it.
+    val (_, r, o) = stagedIdentical(
+      "threw-inside",
+      c =>
+        new PolicyAcceptance {
+          private val staged = c.runDir.resolve(ResolutionPipeline.StagedName)
+          def acceptedSha256s: Set[String] =
+            if (Files.exists(staged, LinkOption.NOFOLLOW_LINKS))
+              throw new UnsupportedOperationException("simulated: a throw inside the in-run check")
+            else SyntheticPolicyAcceptance.acceptedSha256s
+        }
+    )
+    assert(
+      o.detail.contains(
+        "is present, and the in-run check with the staged SHA-256 threw " +
+          "java.lang.UnsupportedOperationException and gave no answer, so it validated nothing; " +
+          "resolutionPublished is recorded true only because publication is not excluded"
+      ),
+      o.detail
+    )
+    assert(!o.detail.contains("accepts"), o.detail)
+    assert(o.resolutionPublished && r.resolutionPublished)
+    assertResult(RunOutcome.Failed)(r.outcome)
   }
 
   // ---- the pre-staging bounds (with the test-only reader-bound override) -----------------------
@@ -973,48 +1151,131 @@ class ResolutionPipelineSpec extends AnyFunSuite {
     )
   }
 
-  // ---- BC-6 (record 396; human decision H-1 open): a recorded runDir with a dot segment -----------
+  // ---- H-1 (human order 453 section 1; RR section 7.6, "A recorded runDir in a reader's re-open";
+  // replaces record 396's BC-6 pin): a recorded upstream runDir with a `.` or `..` element is refused
+  // UPSTREAM_REFUSED before any open of that upstream, alike for all five roles.
+
+  /** The raw local file system, recording the path of every open, status read, existence check and
+    * listing that reaches it (the upstream gates' Hadoop reads).
+    */
+  private final class RecordingFs
+      extends org.apache.hadoop.fs.FilterFileSystem(
+        PublicationIo.raw(PipelineTestSupport.localFileSystem)
+      ) {
+    setConf(new org.apache.hadoop.conf.Configuration())
+    val seen: ArrayBuffer[String] = ArrayBuffer.empty
+    private def note(f: HadoopPath): Unit = seen += f.toUri.getPath
+    override def open(f: HadoopPath, bufferSize: Int): org.apache.hadoop.fs.FSDataInputStream = {
+      note(f)
+      super.open(f, bufferSize)
+    }
+    override def getFileStatus(f: HadoopPath): org.apache.hadoop.fs.FileStatus = {
+      note(f)
+      super.getFileStatus(f)
+    }
+    override def exists(f: HadoopPath): Boolean = {
+      note(f)
+      super.exists(f)
+    }
+    override def listStatus(f: HadoopPath): Array[org.apache.hadoop.fs.FileStatus] = {
+      note(f)
+      super.listStatus(f)
+    }
+  }
+
+  /** A copy of the control run whose recorded `role` entry names `runDir`, everything else as J11
+    * wrote it, encoded with the core codec (which pins only the leading `/`, so it keeps dots).
+    */
+  private def withRecordedRunDir(dir: Path, role: ResolutionUpstreamRole, runDir: String): Unit = {
+    val rrc = completionOf(dir)
+    val ups = rrc.upstreams.map(u => if (u.role == role) u.copy(runDir = runDir) else u)
+    val edited = ok(
+      ResolutionRunCompletion.create(
+        rrc.runId,
+        rrc.snapshot,
+        rrc.policyVersion,
+        rrc.policySha256,
+        rrc.evidenceClass,
+        rrc.producer,
+        rrc.decisionGateByteBound,
+        rrc.jobs,
+        ups,
+        rrc.artifacts
+      )
+    )
+    Files.write(
+      dir.resolve(ResolutionRunCompletion.FileName),
+      ResolutionRunCompletion.write(edited).getBytes(StandardCharsets.UTF_8)
+    )
+  }
 
   test(
-    "BC-6 pin: a '..' runDir is normalized for the four Hadoop-gated roles and used as given for DECISION"
+    "H-1: a recorded runDir with a . or .. element is UPSTREAM_REFUSED before any open, for every role"
   ) {
     ResolutionUpstreamRole.values.foreach { role =>
-      val dir = caseDir("bc6-" + role.wire.toLowerCase).resolve("run")
-      PipelineTestSupport.copyTree(control._2.runDir.get, dir)
-      val rrc = completionOf(dir)
-      val ups = rrc.upstreams.map { u =>
-        if (u.role != role) u
-        else {
-          val p = Paths.get(u.runDir)
-          u.copy(runDir = p.getParent.toString + "/no-such-directory/../" + p.getFileName)
+      withClue(role.wire) {
+        val base = caseDir("h1-" + role.wire.toLowerCase)
+        val dir = base.resolve("run")
+        PipelineTestSupport.copyTree(control._2.runDir.get, dir)
+        // A byte-identical copy of the recorded upstream run, below a parent used by nothing else,
+        // and a directory `x` beside it, so that every dotted form below names the copy once
+        // resolved or normalized (before H-1, each was opened and accepted for every role).
+        val recorded = Paths.get(completionOf(dir).upstreams.find(_.role == role).get.runDir)
+        val parent = base.resolve("sentinel-parent")
+        PipelineTestSupport.copyTree(recorded, parent.resolve("sentinel"))
+        Files.createDirectories(parent.resolve("x"))
+        val hadoopGated = role != ResolutionUpstreamRole.Decision
+        // The control: the copy, recorded without a dot element, is opened and accepted.
+        withRecordedRunDir(dir, role, parent.resolve("sentinel").toString)
+        val seenControl = new RecordingFs
+        val undotted = ResolutionGate.openResolutionWith(
+          seenControl,
+          dir,
+          ResolutionRunFixture.Rid,
+          Snapshot,
+          SyntheticPolicyAcceptance
+        )
+        assert(undotted.isRight, undotted)
+        if (hadoopGated)
+          assert(
+            seenControl.seen.exists(_.startsWith(parent.toString)),
+            "the recorder sees the gate"
+          )
+        Vector(
+          parent.toString + "/x/../sentinel",
+          parent.toString + "/sentinel/.",
+          parent.toString + "/./sentinel",
+          parent.toString + "/x/../sentinel/."
+        ).foreach { dotted =>
+          withClue(dotted) {
+            withRecordedRunDir(dir, role, dotted)
+            val recording = new RecordingFs
+            val read = ResolutionGate.openResolutionWith(
+              recording,
+              dir,
+              ResolutionRunFixture.Rid,
+              Snapshot,
+              SyntheticPolicyAcceptance
+            )
+            assertResult(Some(ResolutionRefusal.UpstreamRefused))(read.left.toOption.map(_.code))
+            val detail = read.left.toOption.get.detail
+            assert(detail.startsWith(role.wire + ": "), detail)
+            assert(detail.contains("has a . or .. element, so this upstream is not opened"), detail)
+            // No read of the copy: nothing below its parent reached the file system.
+            assert(!recording.seen.exists(_.startsWith(parent.toString)), recording.seen)
+          }
         }
       }
-      val dotted = ok(
-        ResolutionRunCompletion.create(
-          rrc.runId,
-          rrc.snapshot,
-          rrc.policyVersion,
-          rrc.policySha256,
-          rrc.evidenceClass,
-          rrc.producer,
-          rrc.decisionGateByteBound,
-          rrc.jobs,
-          ups,
-          rrc.artifacts
-        )
-      )
-      Files.write(
-        dir.resolve(ResolutionRunCompletion.FileName),
-        ResolutionRunCompletion.write(dotted).getBytes(StandardCharsets.UTF_8)
-      )
-      val read = gateSynthetic(dir)
-      if (role == ResolutionUpstreamRole.Decision) {
-        // java.nio, as given: the kernel finds no `no-such-directory`, so step (i) does not open.
-        assertResult(Some(ResolutionRefusal.UpstreamRefused), role)(read.left.toOption.map(_.code))
-        assert(read.left.toOption.exists(_.detail.contains("RUN_DIRECTORY")), read)
-      } else
-        // Hadoop Path(URI) normalizes `..` lexically, so the run that was recorded is opened.
-        assert(read.isRight, role.wire + ": " + read)
+    }
+  }
+
+  test("H-1: the element rule is B-2's: names that only contain dots are not dot elements") {
+    val p = Paths.get("/r/..x/x../.../.x/run")
+    assert(!ResolutionGate.hasDotElement(p))
+    assert(ResolutionPipeline.slotRunDirProblem(p.toString).isEmpty)
+    Vector("/r/./run", "/r/../run", "/r/run/.", "/r/run/..").foreach { s =>
+      assert(ResolutionGate.hasDotElement(Paths.get(s)), s)
+      assertResult(Some("has a . or .. element"), s)(ResolutionPipeline.slotRunDirProblem(s))
     }
   }
 }

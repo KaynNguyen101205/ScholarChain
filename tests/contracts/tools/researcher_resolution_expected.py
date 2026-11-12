@@ -102,6 +102,32 @@ members the rows that carry it (closed read sets :239; researcher-v1 has no memb
 researcher-v1 rows fail exactly [T-14] (the refused reading is the control t_reads_researcher_rows);
 (2) record 426 owner risk: every STATED full-listing item is audited against s0 :32 (LISTING_BASIS,
 LISTING_CONVERTED, LISTING_RECITED and selftest section 3b).
+Re-pinned under 5A-TE-22 (479-test-engineer-a17-order.txt; human order 453 s1; records 461, 470
+and 475) to the A17 pass with its A17b and A17c wording passes, derived from that text alone:
+(1) s11 X-3 literal reading (record 380 choice 4): a record cites a candidate only when it is the
+unique published candidate line of its kind and canonical pair, so two or more lines on one pair
+(byte-identical lines included) are cited by no record (X-3 for every record on the pair, X-4 for
+every such line); (2) s7.4 'Researchers and written members': T-1 compares each researcher's
+distinct written member mentionIds with the minted components (never the IDs) and checks the
+class of every written row of a mention of B-3; T-3, T-6 and T-8 count rows with multiplicity;
+T-7 is the exact one-to-one correspondence with B-3; (3) s7.4 T-9: it reads only the rows that
+carry a researcherId and the emitted decisions whose leftId is a written member, checks each such
+decision's rightId (record 433 W-e6), and, when two or more family-G openalex-author groups carry
+the anchor value (record 380 choice 2), selects no group: no anchorGroupId is then the
+recomputation, in T-9, T-10 and T-14 alike; (4) s7.6 Q-3: a decision-run outcome whose jobs repeat
+a job value fails the outcome read (o) (s11 (am)); (5) the new s11 failure inputs (g''), (ai) to
+(ao), (an') and the byte-identical variant of (an); #77 is (aj), fully determined.
+Aligned under 5A-TE-23 (489-test-engineer-a17d-order.txt) to the A17d pass (record 488, diff 488),
+derived from that text alone: (1) s2.2 GRP (record 486 F-1): a group is identified by its group ID,
+so family-G GRP lines that carry one group ID are one group, byte-identical lines included, and
+every rule that asks whether a group exists for an anchor value, or how many (s6.3, s7.5, s7.4
+T-9), counts distinct group IDs, never lines (group_counts; the refused reading is the control
+grp_counts_lines); the new s11 input (ao') is X8 with its family-G line repeated byte for byte:
+one group, X8's outputs, exactly [X-9] while DRAFT and not refused once accepted; (2) record 486
+F-3: for (ao) the producer of this reference selects no group (it picks no winner), and the
+vector stores only what the text states, the listing [X-10] once accepted and [X-9] while DRAFT,
+with no failedInvariants and no failureMessages, because s7.4 T-9 states that X-10's condition
+holds whatever a producer writes for that component and pins no exact failing set (derive()).
 Standard library only. Never import this file. One file, because `python3 -I` drops the script
 directory from sys.path.
 
@@ -178,12 +204,18 @@ import re
 import sys
 
 POLICY_PATH = "modules/entity-resolution/policy/researcher-resolution-v1.md"
-POLICY_SHA256 = "7c7b8abdfecef00c14e4a2a39c68ab5f73d61778854344042a9ef862ff17eef6"
+POLICY_SHA256 = "cf75487fbc92c6638bee98ea2652699ae85020d7cb30a57121afcd3b1c18e627"
 RECORD96_PATH = "docs/agent-runs/phase-05/phase-5a/96-er-researcher-resolution-amendment-report.md"
 ID_VECTORS_PATH = "tests/contracts/src/test/resources/contracts/id-vectors.independent.json"
 VECTORS_PATH = ("tests/contracts/src/test/resources/contracts/"
                 "researcher-resolution-v1-vectors.synthetic.independent.json")
-WORK_ORDER = ("5A-TE-20 docs/agent-runs/phase-05/phase-5a/"
+WORK_ORDER = ("5A-TE-23 docs/agent-runs/phase-05/phase-5a/489-test-engineer-a17d-order.txt "
+              "(the A17d pass, record 488: s2.2 GRP counts distinct group IDs, s11 (ao'); "
+              "record 486 F-3: no producer winner and no stored failing set for (ao)); "
+              "5A-TE-22 docs/agent-runs/phase-05/phase-5a/479-test-engineer-a17-order.txt "
+              "(human order 453 s1: the A17, A17b and A17c passes, records 461, 470 and 475; "
+              "earlier 5A-TE-21, order 442, record 441 F-1 and F-4); "
+              "5A-TE-20 docs/agent-runs/phase-05/phase-5a/"
               "432-test-engineer-failed-invariants-order.txt "
               "(record 428 D: T-1, T-6, T-8 and T-9 read membership rows only; the STATED "
               "listing audit; earlier 5A-TE-19, order 422, the reference repairs of records 415, "
@@ -1715,6 +1747,23 @@ DEFAULT_RULES = {
     # order 432 (5A-TE-20; record 428 A/D): T-1, T-6, T-8 and T-9 read researchers from the
     # membership rows only
     "t_reads_researcher_rows": False,  # refused reading: they iterate the researcher-v1 rows
+    # order 479 (5A-TE-22; A17, A17b, A17c; human order 453 s1). Each value is the pinned reading;
+    # a flipped value is a deliberately wrong reading (the CONTROLS negative controls).
+    "x3_duplicates_collapse": False,  # record 380 choice 4 refused: candidate lines of one kind
+                                       # and pair collapse into one (the last line's ID), which a
+                                       # record can cite
+    "t9_group_winner": False,         # record 380 choice 2 refused: of two or more family-G
+                                       # groups for one anchor value, one (the last) is selected
+    "t9_no_rightid": False,           # record 433 W-e6 refused: T-9 does not check a decision's
+                                       # rightId
+    "dc_outcome_jobs_repeat_ok": False,  # Q-3 refused: a decision-run outcome whose jobs repeat a
+                                       # job value reads strictly
+    "t6_distinct_members": False,     # W-e2 refused: T-6 counts distinct member mentionIds
+    "t7_ignores_duplicates": False,   # W-e3 refused: T-7 compares the set of row mentionIds, so a
+                                       # duplicate row passes
+    # order 489 (5A-TE-23; A17d, record 486 F-1)
+    "grp_counts_lines": False,        # s2.2 GRP refused: groups for an anchor value are counted
+                                       # as lines, so a byte-identical repeated line is two groups
 }
 
 # Negative controls (order 245): `selftest --control NAME` / `--check --control NAME` run the
@@ -1730,7 +1779,12 @@ CONTROLS = ["x15", "t14_completion", "outcome_read_skipped", "dc_extra_member_ok
             # order 422 (5A-TE-19)
             "provenance_lenient", "mention_decodes_flag_only", "t3_source_split_scalar",
             # order 432 (5A-TE-20)
-            "t_reads_researcher_rows"]
+            "t_reads_researcher_rows",
+            # order 479 (5A-TE-22: A17, A17b, A17c)
+            "x3_duplicates_collapse", "t9_group_winner", "t9_no_rightid",
+            "dc_outcome_jobs_repeat_ok", "t6_distinct_members", "t7_ignores_duplicates",
+            # order 489 (5A-TE-23: A17d)
+            "grp_counts_lines"]
 
 
 def endpoint_source(kind, ident, msrc):
@@ -1974,6 +2028,12 @@ def outcome_problem(o, dc, R):
         return "outcome channel passed the byte bound"
     if not o.get("decodes", True):
         return "outcome does not read strictly"
+    # s7.6 'A repeated job name makes an outcome invalid' (A17 Q-3, A17c): J10's outcome rule
+    # requires, as part of reading the outcome strictly, that no two `jobs` elements share a `job`
+    # value; the bytes then fail the outcome rule (row (o)). `jobs` absent = J10's one job.
+    names = o.get("jobs", [DC_JOB])
+    if len(set(names)) != len(names) and not R["dc_outcome_jobs_repeat_ok"]:
+        return "outcome jobs repeat a job value (Q-3)"
     if o.get("runId", dc["runId"]) != dc["runId"] or o.get("snapshot", dc["snapshot"]) \
             != dc["snapshot"]:
         return "outcome names another run or snapshot"
@@ -2277,11 +2337,21 @@ def record_rules(run, lines, records, R, out):
                or R["x5_any_works_line"])
     if R["x5_work_universe_from_mentions"]:
         wids |= set(w["workId"] for w in run["works"]) | set(m["workId"] for m in mlines)
+    # s11 X-3 (A17, record 380 choice 4, the literal reading; A17b record 467 (c)): the published
+    # candidate lines PC reads, per kind and canonical pair, byte-identical lines counted apart; a
+    # record cites a candidate only when it is the unique line of its kind and pair
     cands = {}
     cand_ids = {}
     for c in run["candidates"]:
-        cands[(c["subjectKind"], c["leftId"], c["rightId"])] = c["candidateId"]
+        cands.setdefault((c["subjectKind"], c["leftId"], c["rightId"]), []).append(
+            c["candidateId"])
         cand_ids[c["candidateId"]] = (c["subjectKind"], c["leftId"], c["rightId"])
+
+    def unique_candidate(key_):
+        ids_ = cands.get(key_, [])
+        if R["x3_duplicates_collapse"]:
+            return ids_[-1] if ids_ else None     # the refused pre-A17 reading
+        return ids_[0] if len(ids_) == 1 else None
     cited = set()
     for d in records:
         kind, l, r = d["subjectKind"], d["leftId"], d["rightId"]
@@ -2298,10 +2368,10 @@ def record_rules(run, lines, records, R, out):
             elif known or not R["x3_skip_on_x5"]:
                 out.add("X-3")
         else:
-            if key in cands:
+            uc = unique_candidate(key)
+            if uc is not None:
                 cited.add(key)
-            if (known or not R["x3_skip_on_x5"]) and (key not in cands
-                                                      or cands[key] != d["candidateId"]):
+            if (known or not R["x3_skip_on_x5"]) and (uc is None or uc != d["candidateId"]):
                 out.add("X-3")
         if R["x13"] and known and (kind == MM or (R["x13_any_kind"] and kind == WW)):
             ck = CAND_KIND_OF[kind]
@@ -2617,8 +2687,18 @@ def compute_core(run, records, R):
             c7[ci["index"]] = entries
     for idx, entries in c7.items():
         info[idx]["fired"]["C-7"] = entries
+    # s2.2 GRP and s7.5 (A17d): a group is its group ID, counted as distinct IDs (group_counts).
+    # When two or more groups carry one anchor value (s11 (ao), taken as given) this producer
+    # selects no group and picks no winner (record 486 F-3; human order 453 s1): it writes null,
+    # which is no more the recomputation than any group ID (s7.4 T-9). derive() stores nothing
+    # derived from that output: the text states X-10 for every producer output and pins no
+    # failing set. The wrong reading t9_group_winner selects the last line's group instead.
     groups = {(g["namespace"], g["value"]): g["groupId"] for g in run["groups"]
               if g.get("family", "G") == "G" and g.get("decodes", True)}
+    n_groups_p = group_counts(run, R)
+    for key_ in list(groups):
+        if n_groups_p.get(key_, 0) >= 2 and not R["t9_group_winner"]:
+            del groups[key_]
     for ci in multi:
         if ci["fired"]:
             ci["status"] = "BLOCKED"
@@ -3146,6 +3226,33 @@ def t11_recompute(run, records):
     return single, split
 
 
+# s7.4 T-9 (A17, record 380 choice 2; A17b): when two or more family-G groups in namespace
+# openalex-author carry one anchor value, this label selects no group and no winner, and no value
+# of anchorGroupId, null included, is then the recomputation. This marker stands for that
+# recomputation: it is no group ID and no null, so every written value differs from it.
+NO_GROUP_RECOMPUTATION = "<no recomputation: two or more family-G groups for one anchor value>"
+
+
+def group_counts(run, R=None):
+    """s2.2 GRP (A17d, record 486 F-1): the number of groups per (namespace, value) of the bound
+    J04 run's decoding family-G lines. A group is identified by its group ID, so lines that carry
+    one group ID are one group, byte-identical lines included: the count is of distinct group IDs,
+    never of lines (the wrong reading grp_counts_lines counts lines). recompute_all reads
+    DEFAULT_RULES, as under --control."""
+    R = R or DEFAULT_RULES
+    ids = {}
+    n = {}
+    for g in run["groups"]:
+        if g.get("decodes", True) and g.get("family", "G") == "G":
+            key = (g["namespace"], g["value"])
+            if R["grp_counts_lines"]:
+                n[key] = n.get(key, 0) + 1
+            else:
+                ids.setdefault(key, set()).add(g["groupId"])
+                n[key] = len(ids[key])
+    return n
+
+
 def recompute_all(run, records):
     """T-10, T-12, T-13 and T-14 (A14 RC-57, RC-58; A15 RC-73, RC-76, RC-77, RC-106), written
     apart from compute_core, emit and make_table on purpose: recompute, from DR, PC, ML, WL, OBS,
@@ -3259,6 +3366,7 @@ def recompute_all(run, records):
             k["facts"]["C-7"] = k.pop("c7")
     groups = dict(((g["namespace"], g["value"]), g["groupId"]) for g in run["groups"]
                   if g.get("decodes", True) and g.get("family", "G") == "G")
+    n_groups = group_counts(run)
     comp_of = {}
     for k in info:
         oa = values(k["members"], NS_OA)
@@ -3272,7 +3380,10 @@ def recompute_all(run, records):
             k["obs"] = sorted(set(o["observationId"] for o in obs if o["namespace"] == NS_OA
                                   and o["value"] == a and o["subjectMentionId"] in
                                   set(k["members"])), key=u8)
-            k["group"] = groups.get((NS_OA, a))
+            # s7.4 T-9 (A17, record 380 choice 2): two or more groups for the anchor value select
+            # no group, so no anchorGroupId (null included) is the recomputation
+            k["group"] = groups.get((NS_OA, a)) if n_groups.get((NS_OA, a), 0) < 2 \
+                or DEFAULT_RULES["t9_group_winner"] else NO_GROUP_RECOMPUTATION
         else:
             k["status"] = "UNRESOLVED"
         k["checks"] = sorted(k["facts"], key=lambda c: int(c[2:]))
@@ -3635,9 +3746,13 @@ def check_invariants(run, out, records=None, R=None):
                 by.setdefault(r["researcherId"], []).append(r["mentionId"])
         return by
 
-    # T-7 (rows)
+    # T-7 (rows; A17, human order 453 s1, W-e3): exactly one-to-one with B-3, so a missing, a
+    # duplicate and an extra row each fail (mutation t7_ignores_duplicates: the set reading)
     ids = [r["mentionId"] for r in mem]
-    if sorted(ids) != sorted(mids) or len(set(ids)) != len(ids):
+    if R["t7_ignores_duplicates"]:
+        if set(ids) != set(mids):
+            f("T-7", "membership rows are not exactly one per mention")
+    elif sorted(ids, key=u8) != sorted(mids, key=u8) or len(set(ids)) != len(ids):
         f("T-7", "membership rows are not exactly one per mention")
     memrow = {}
     for r in mem:
@@ -3653,11 +3768,14 @@ def check_invariants(run, out, records=None, R=None):
         recount = [sum(1 for r in sel if r["class"] == c) for c in CLASSES]
         if parts != recount:
             f("T-1", rn + ": class columns differ from the membership rows")
+    # T-1 per row (A17 s7.4): every written row of a mention of B-3, repeated rows included, has
+    # its mention's recomputed class, reasons and blockingChecks; a row whose mentionId is no
+    # mention of B-3 has none (it fails T-7 and T-14, and T-1 only through the researcher clause)
     trow = {r["mentionId"]: r for r in truth["membership"]}
-    for m in mids:
-        r = memrow.get(m)
-        t = trow[m]
-        if r is None:
+    for r in mem:
+        m = r.get("mentionId")
+        t = trow.get(m)
+        if t is None:
             continue
         for k in ("class", "reasons", "blockingChecks"):
             if r.get(k) != t[k]:
@@ -3727,8 +3845,13 @@ def check_invariants(run, out, records=None, R=None):
             f("T-5", "effective %s decisions differ from published candidates" % kind)
     if len(eff) != len(run["candidates"]) or keys != ckeys or len(keys) != len(eff):
         f("T-5", "effective decisions are not one per published candidate")
-    # T-6 (a researcher's members are the membership rows that carry its ID)
-    total = sum(len(out_by.get(x, [])) for x in res_ids)
+    # T-6 (a researcher's members are the membership rows that carry its ID, counted as rows with
+    # multiplicity, rows outside B-3 included; A17 W-e2, record 441 F-2; mutation
+    # t6_distinct_members: distinct mentionIds)
+    if R["t6_distinct_members"]:
+        total = sum(len(set(out_by.get(x, []))) for x in res_ids)
+    else:
+        total = sum(len(out_by.get(x, [])) for x in res_ids)
     if total != num(rows["ALL"]["mentionsMapped"]):
         f("T-6", "member counts do not add to mentionsMapped")
     # T-7 (researchers)
@@ -3749,9 +3872,12 @@ def check_invariants(run, out, records=None, R=None):
         ss = [src.get(m) for m in ms]
         if "DBLP" not in ss or "OPENALEX" not in ss or len(ms) < 2:
             f("T-8", "researcher %s lacks a DBLP or an OpenAlex member" % x)
-    # T-9 (per researcher ID that membership rows carry; record 428 A)
+    # T-9 (per researcher ID that membership rows carry; record 428 A; A17 s7.4 'Scope'): it reads
+    # only the written rows that carry a researcherId and the emitted decisions whose leftId is a
+    # written member of a researcher, and its read set is not widened (record 441 F-3)
     gmap = {(g["namespace"], g["value"]): g["groupId"] for g in run["groups"]
             if g.get("family", "G") == "G" and g.get("decodes", True)}
+    n_groups = group_counts(run, R)
     rids = set(out_by) | set(res_ids)
     for rid_ in sorted(rids, key=u8):
         ms = out_by.get(rid_, [])
@@ -3765,15 +3891,28 @@ def check_invariants(run, out, records=None, R=None):
         q_ = usort(o["observationId"] for o in obs
                    if o["subjectMentionId"] in set(ms) and o["namespace"] == NS_OA
                    and o["value"] == a)
-        carriers = [memrow[m] for m in ms if m in memrow] + [
-            d for d in out["mappingDecisions"] if d.get("leftId") in set(ms)]
-        for r in carriers:
+        rows_ = [r for r in mem if r.get("researcherId") == rid_]
+        decs_ = [d for d in out["mappingDecisions"] if d.get("leftId") in set(ms)]
+        # two or more groups for the anchor value (record 380 choice 2; A17b): no group and no
+        # winner is selected, so T-9 fails for this researcher whatever its rows and decisions
+        # carry (mutation t9_group_winner: the last group is selected)
+        no_group = n_groups.get((NS_OA, a), 0) >= 2 and not R["t9_group_winner"]
+        if no_group:
+            f("T-9", "two or more family-G groups carry the anchor value: no anchorGroupId is "
+              "its recomputation (%s)" % rid_)
+        for r in rows_ + decs_:
             if r.get("rulesFired") != RUNG2:
                 f("T-9", "rulesFired %r is not the rung 2 pair" % (r.get("rulesFired"),))
             if r.get("anchorObservationIds") != q_:
                 f("T-9", "anchorObservationIds is not all of Q, sorted, distinct")
-            if r.get("anchorGroupId") != gmap.get((NS_OA, a)):
+            if not no_group and r.get("anchorGroupId") != gmap.get((NS_OA, a)):
                 f("T-9", "anchorGroupId does not match the J04 family-G group")
+        # each such decision carries the researcher ID as its rightId (record 433 W-e6; mutation
+        # t9_no_rightid)
+        for d in decs_:
+            if d.get("rightId") != rid_ and not R["t9_no_rightid"]:
+                f("T-9", "the decision of written member %s carries rightId %r, not the "
+                  "researcher ID" % (d.get("leftId"), d.get("rightId")))
     # T-10 (A15 RC-77): (e) researcher IDs outside MAPPED, and the full derived set recomputed
     auth = {}
     for a in out["authorship"]:
@@ -3952,6 +4091,14 @@ def x15_holds(run, records, out, R):
     return any(researcher_row_problem(r) for r in rows)
 
 
+def no_group_selected(run, records):
+    """s7.4 T-9 'Two or more groups' (A17b, A17d): some component the T-14 recomputation mints
+    has an anchor value carried by two or more family-G groups (distinct group IDs, s2.2 GRP), so
+    this label selects no group for it (NO_GROUP_RECOMPUTATION)."""
+    return any(r.get("anchorGroupId") == NO_GROUP_RECOMPUTATION
+               for r in recompute_all(run, records)["membership"].values())
+
+
 def derive(run, rules=None, check=True):
     R = dict(DEFAULT_RULES)
     R.update(rules or {})
@@ -3987,6 +4134,14 @@ def derive(run, rules=None, check=True):
                 "failedInvariants": []}
     if enc and R["encoder_suppresses_x10"]:
         return stopped(ev["state"], ENCODER_STOP)
+    if check and not R["t9_group_winner"] and no_group_selected(run, ev["records"]):
+        # s7.4 T-9 'Two or more groups' and s11 (ao) (A17b, A17d; record 486 F-3): for a minted
+        # component whose anchor value has two or more groups (distinct group IDs, s2.2 GRP), no
+        # anchorGroupId, null included, is the recomputation, so X-10's condition holds whatever
+        # the producer writes (through T-9 when a written row carries the researcher ID, else
+        # through T-1, T-10, T-14 and T-7). The text pins no failing set for that output, so
+        # none is stored: no failedInvariants and no failureMessages
+        return {"refused": True, "state": ev["state"], "refusals": ["X-10"]}
     if check:
         fails = check_invariants(run, out, ev["records"], R)
         if fails:
@@ -4637,6 +4792,7 @@ def specs():
     V.extend(specs_a15(x1, x2, V))
     V.extend(specs_a15d(x1, V))
     V.extend(specs_a16(x1))
+    V.extend(specs_a17(x1, x8))
     return V
 
 
@@ -5955,6 +6111,88 @@ def specs_a16(x1):
     return V
 
 
+def specs_a17(x1, x8):
+    """Vectors for the A17 pass and its A17b and A17c wording passes (human order 453 s1; records
+    461, 470, 475): the s11 failure inputs (g''), (am), (an) with its byte-identical variant, (an')
+    and (ao), each a set of changes to the s11 baseline (X1, or X8 for (ao)), plus controls. The
+    (ai) to (al), W-e6 and record 461 item 4 inputs are output-failure inputs (outputFailureInputs;
+    (ai) is the (z) T-10 (c) input #73 and (aj) the (z) T-14 extra input #77)."""
+    V = []
+
+    def add(name, source, description, spec):
+        V.append({"name": name, "source": source, "description": description, "spec": spec})
+
+    def patched(base, *ops, **kw):
+        s_ = copy.deepcopy(base)
+        for k, v in kw.items():
+            s_[k] = v
+        s_["patch"] = s_.get("patch", []) + [list(op) for op in ops]
+        return s_
+
+    src = "policy s11 failure input (%s) (A17, work order 455; human order 453 s1; %s)"
+    # --- (g''): an OpenAlex mention line that does not decode, endpoint of a decision record
+    add("a17-g-double-prime", src % ("g''", "record 421 W-d4"),
+        "X1 whose OpenAlex mention line o11, an endpoint of the decision record, has "
+        "provenance.sources [] and a null sourcesPointer: the provenance-v1 validator refuses it, "
+        "so the line does not decode (X-7) and the record raises X-5; the record still cites its "
+        "candidate (no X-3, no X-4): [X-5, X-7].", patched(x1, provenanceSources={"o11": []}))
+    # --- (am): the decision run's outcome repeats a job value (Q-3, A17c)
+    add("a17-am-dc-outcome-jobs-repeated", src % ("am", "Q-3; s7.6, A17c"),
+        "X1 whose decision run's run-outcome.json is as the baseline's but whose jobs holds two "
+        "elements with the job value MatchDecisionJob: the outcome read sorts it as not strict "
+        "(row (o), the bytes fail J10's outcome rule): the listing of (ac), S2, [X-2].",
+        patched(x1, ["set", ENTRY0 + ["outcome", "jobs"], [DC_JOB, DC_JOB]]))
+    add("a17-am-control-one-job", src % ("am", "Q-3; control"),
+        "X1 whose decision run's run-outcome.json states its one jobs element MatchDecisionJob "
+        "explicitly (the baseline's): read, X1's outputs.",
+        patched(x1, ["set", ENTRY0 + ["outcome", "jobs"], [DC_JOB]]))
+    # --- (an), its byte-identical variant, and (an'): two candidates of one kind and pair
+    other_cid = hid("mc1", "test-engineer.synthetic-candidate-second", ["a17-an"])
+    second = [["appendCopy", ["candidates", 0], ["candidates"]],
+              ["set", ["candidates", 1, "candidateId"], other_cid]]
+    add("a17-an-two-candidates", src % ("an", "record 380 choice 4"),
+        "X1 whose candidate run publishes, taken as given, a second MENTION-MENTION candidate "
+        "of the pair (d11, o11) with another candidate ID; the one record cites the first ID: "
+        "it cites no candidate (X-3), and neither candidate is cited (X-4): [X-3, X-4].",
+        patched(x1, *second))
+    add("a17-an-two-candidates-cites-second", src % ("an", "record 380 choice 4"),
+        "As a17-an-two-candidates, the record's candidateId the second line's ID: [X-3, X-4].",
+        patched(x1, *second, decisions=[{"pair": ["d11", "o11"], "outcome": "ACCEPTED",
+                                         "candidateIdOverride": other_cid}]))
+    add("a17-an-byte-identical", src % ("an", "record 380 choice 4; record 467 (c), A17b"),
+        "X1 whose candidate run publishes the candidate of (d11, o11) twice, byte-identical (one "
+        "candidate ID, two published lines), the record citing that ID: two lines count as two, "
+        "so neither is cited: [X-3, X-4].",
+        patched(x1, ["appendCopy", ["candidates", 0], ["candidates"]]))
+    add("a17-an-prime-no-record", src % ("an'", "record 380 choice 4"),
+        "As a17-an-two-candidates, but the decision run holds no record on that pair (none at "
+        "all): X-4 holds, and X-3 does not: [X-4].",
+        patched(x1, *second, decisions=[], extraCandidates=[["d11", "o11"]]))
+    # --- (ao): two family-G groups for one anchor value (record 380 choice 2; A17b)
+    other_gid = hid("eig1", "test-engineer.synthetic-group-second", ["a17-ao"])
+    add("a17-ao-two-groups", src % ("ao", "record 380 choice 2; A17b record 467 option (i)"),
+        "X8 whose bound J04 run holds, taken as given, a second family-G group in namespace "
+        "openalex-author for A<q> (A1801) with another group ID: no group is selected, X-10 once "
+        "accepted; the policy states no exact failing set for it, so none is stored (record 486 "
+        "F-3: the reference's producer selects no group, and nothing derived from its output is "
+        "stored).",
+        patched(x8, ["appendCopy", ["groups", 0], ["groups"]],
+                ["set", ["groups", 1, "groupId"], other_gid]))
+    add("a17-ao-control-other-value", src % ("ao", "control: a second group for another value"),
+        "X8 whose bound J04 run also holds a family-G openalex-author group for a value no "
+        "member carries (A9999): one group per anchor value, X8's outputs.",
+        patched(x8, ["appendCopy", ["groups", 0], ["groups"]],
+                ["set", ["groups", 1, "groupId"], other_gid],
+                ["set", ["groups", 1, "value"], "A9999"]))
+    # --- (ao'): the family-G line repeated byte for byte (A17d, record 486 F-1; s2.2 GRP)
+    add("a17-ao-prime-repeated-group-line", src % ("ao'", "A17d, record 486 F-1; s2.2 GRP"),
+        "X8 whose bound J04 run holds the family-G group line of (openalex-author, A<q>) (A1801) "
+        "twice, byte for byte: one group ID, so one group (s2.2 GRP counts distinct group IDs, "
+        "never lines); X8's outputs, not refused once accepted, [X-9] while DRAFT.",
+        patched(x8, ["appendCopy", ["groups", 0], ["groups"]]))
+    return V
+
+
 # s7.6 'Outcome-codec requirements' (A16 RC-159, human order 358 D7; Q-1, Q-2): the
 # resolution-run-outcome-v1 codec refuses (1) resolutionRunCompletion NOT_STAGED with
 # resolutionPublished true (JOBS.md R9) and (2) two jobs elements with one `job` (R10); it adds no
@@ -6031,6 +6269,9 @@ def outcome_reader_g(rec, R=None):
 
 def outcome_cases(R=None):
     src = "policy s7.6 'Outcome-codec requirements' (A16 RC-159, human order 358 D7)"
+    q3 = ("policy s7.6 'A repeated job name makes an outcome invalid' (A17 Q-3, A17c; human "
+          "order 453 s1): for a resolution run, (2) is the shared codec's rule (JOBS.md R10), so "
+          "both readers fail (g) as an outcome that cannot be read")
     two = [OUTCOME_JOB, OUTCOME_JOB]
     distinct = [OUTCOME_JOB, "SyntheticSecondJob"]
     rows = [
@@ -6083,6 +6324,10 @@ def outcome_cases(R=None):
         ("oc-q2-committed-control", src + "; Q-2 (COMMITTED true); control",
          "SUCCEEDED, COMMITTED, resolutionPublished true, one job: decodes, (g) accepts it.",
          outcome_case_record()),
+        ("oc-r10-q3-three-jobs-one-repeated", q3 + "; R10",
+         "SUCCEEDED, COMMITTED, published, three jobs elements of which two share one name (A17 "
+         "Q-3): refused, so (g) fails it as unreadable, never as not succeeded.",
+         outcome_case_record(jobs=[OUTCOME_JOB, "SyntheticSecondJob", OUTCOME_JOB])),
     ]
     out = []
     for name, source, desc, rec in rows:
@@ -6161,8 +6406,9 @@ def generate():
         # s7.4 T-9 failure inputs (A)-(E), s11 failure input (n) of record 170 (T-11, T-12) and
         # s11 failure inputs (o) and (p) of record 204 (T-12, T-13)
         if not (desc.startswith("T-9 failure input") or desc[:3] in ("(n)", "(o)", "(p)", "(z)")
-                or desc[:4] in ("(ag)", "(ah)", "(d3)") or desc.startswith("(closed)")
-                or desc.startswith("(list)")):
+                or desc[:4] in ("(ag)", "(ah)", "(d3)", "(ak)", "(al)")
+                or desc.startswith("(closed)") or desc.startswith("(list)")
+                or desc.startswith("(W-e6)") or desc.startswith("(r461-4)")):
             continue
         c = ctx_for(name)
         if "outputs" not in c["res"]:
@@ -6230,7 +6476,8 @@ def generate():
                           "strict), dcBytesNotJson (the completion's bytes are not strict JSON), "
                           "dc (the completion content with exactly the s2.1 member set; null = no "
                           "file of that name), outcome (the decision run's run-outcome.json: "
-                          "abstract state, channelBytes and the members the outcome rule reads; "
+                          "abstract state, channelBytes and the members the outcome rule reads, "
+                          "jobs being its jobs[].job values, absent = J10's one job (A17 Q-3); "
                           "null = no file), tree (path -> abstract state of the s2.1 mechanism; a "
                           "regular node holds fileKey, optional channelBytes and its decision "
                           "lines, one JSON text or {hex} per line, LF framed, finalLF false = no "
@@ -6247,7 +6494,9 @@ def generate():
                           "(A-37): accepts (absent) | refuses",
             "outputFailureInputs": "s7.4 T-9 failure inputs (A)-(E), s11 failure inputs (n) of "
                                    "record 170, (o) and (p) of record 204, (z) of record 226 and "
-                                   "(ag), (ah) of record 240, and (closed) inputs that change only "
+                                   "(ag), (ah) of record 240, (ak), (al) of the A17 pass ((ai) is "
+                                   "(z) T-10 (c), (aj) is (z) T-14 extra), the record 433 W-e6 and "
+                                   "record 461 item 4 inputs, and (closed) inputs that change only "
                                    "members no invariant recomputes: a base vector, a described "
                                    "change of its computed outputs, the invariants that then "
                                    "fail, and the listing once accepted and while DRAFT; and the "
@@ -6283,7 +6532,8 @@ def generate():
                                  "that "
                                  "order) and expected.readerG (NOT_READABLE when the codec "
                                  "refuses; else ACCEPTED or REFUSED_BY_OUTCOME_RULE for RID and "
-                                 "the decision entry's snapshot)",
+                                 "the decision entry's snapshot); A17 Q-3: an outcome whose jobs "
+                                 "repeat a job value cannot be read (readerG NOT_READABLE)",
         },
         "vectors": out,
         "outputFailureInputs": failure_inputs,
@@ -7678,6 +7928,50 @@ STATED = [
     S("r240-acc-other-revision", POLICY, "s11 X-9 (A15b RC-115)",
       "the SHA-256 of P (this file's exact bytes, the value that the header and the completion "
       "record, §7.1, §7.6) is not in ACC", [("refusals", ["X-9"]), ("draft", ["X-9"])]),
+    # order 479 (5A-TE-22): the A17 failure inputs (g''), (am), (an), (an') and (ao)
+    S("a17-g-double-prime", POLICY, "s11 failure input (g'') (A17, record 421 W-d4)",
+      "so the decision record raises X-5 (§11, \"Per record\"); the record still cites its "
+      "published candidate, so X-3 and X-4 do not hold: S4, exactly [`X-5`, `X-7`, `X-9`] "
+      "while DRAFT and [`X-5`, `X-7`] once accepted",
+      [("refusals", ["X-5", "X-7"]), ("state", "S4"), ("draft", ["X-5", "X-7", "X-9"])]),
+    S("a17-am-dc-outcome-jobs-repeated", POLICY, "s7.6 'A repeated job name makes an outcome "
+      "invalid' (A17 Q-3, A17c)",
+      "The outcome read (o) sorts an outcome that breaks it by the row (o) \"the bytes fail the "
+      "outcome rule\" of §2.1, so in the gate pass Dc is not strict, contributes nothing to X-1 "
+      "(§2.2, DL(e)), and the decision run is unbound, and X-2's condition holds: S2, exactly "
+      "[`X-2`, `X-9`] while DRAFT and [`X-2`] once accepted",
+      [("refusals", ["X-2"]), ("state", "S2"), ("draft", ["X-2", "X-9"])]),
+    S("a17-an-two-candidates", POLICY, "s11 failure input (an) (A17, record 380 choice 4)",
+      "no other rule holds: S4, exactly [`X-3`, `X-4`, `X-9`] while DRAFT and [`X-3`, `X-4`] "
+      "once accepted",
+      [("refusals", ["X-3", "X-4"]), ("state", "S4"), ("draft", ["X-3", "X-4", "X-9"])]),
+    S("a17-an-two-candidates-cites-second", POLICY, "s11 failure input (an) (A17)",
+      "the decision run holds exactly one record on that pair, whose `candidateId` is one of "
+      "those IDs: the record cites no candidate, so X-3 holds, and neither candidate is cited by "
+      "any record, so X-4 holds", [("listed:X-3", True), ("listed:X-4", True)]),
+    S("a17-an-byte-identical", POLICY, "s11 failure input (an), byte-identical variant (A17b, "
+      "record 467 (c))",
+      "no other rule holds: S4, exactly [`X-3`, `X-4`, `X-9`] while DRAFT and [`X-3`, `X-4`] "
+      "once accepted. With the two candidates byte-identical instead (one candidate ID, two "
+      "published lines) and the record's `candidateId` that ID, the listing is the same",
+      [("refusals", ["X-3", "X-4"]), ("state", "S4"), ("draft", ["X-3", "X-4", "X-9"])]),
+    S("a17-an-prime-no-record", POLICY, "s11 failure input (an') (A17)",
+      "X-4 holds, and X-3 does not: S4, exactly [`X-4`, `X-9`] while DRAFT and [`X-4`] once "
+      "accepted", [("refusals", ["X-4"]), ("state", "S4"), ("draft", ["X-4", "X-9"])]),
+    S("a17-ao-two-groups", POLICY, "s11 failure input (ao) (A17, record 380 choice 2; A17b)",
+      "with no exact failing set stated for that output: S4, exactly [`X-9`] while DRAFT (X-10 "
+      "is not evaluated) and [`X-10`] once accepted",
+      [("refusals", ["X-10"]), ("state", "S4"), ("draft", ["X-9"])]),
+    # order 489 (5A-TE-23): the A17d input (ao') (record 486 F-1)
+    S("a17-ao-prime-repeated-group-line", POLICY, "s11 failure input (ao') (A17d, record 486 "
+      "F-1; s2.2 GRP)",
+      "the two lines carry one group ID and are one group (§2.2 GRP), so the component's "
+      "recomputed `anchorGroupId` is that group's ID, as in X8, the outputs are computed as in "
+      "X8, and T-1 to T-14 hold: no rule other than X-9 holds: S4, exactly [`X-9`] while DRAFT, "
+      "and once accepted no rule holds and the run is not refused",
+      [("refusals", []), ("state", "S4"), ("draft", ["X-9"]),
+       ("group:o81", "group(openalex-author,A1801)"),
+       ("group:d81", "group(openalex-author,A1801)"), ("researchers", "1")]),
 ]
 
 # ---- order 432 (5A-TE-20; record 426 owner risk): audit of every STATED full-listing item
@@ -9073,7 +9367,57 @@ def output_mutations():
          "other order (s3.1: the encoder keeps the stored order; the values are T-9's and "
          "T-10's)", rules_fired_reversed, "T-10"),
     ]
-    return base + a14_o + a14_p + a15 + a15d
+    # A17 (human order 453 s1; s11 failure inputs (ak), (al), record 433 W-e6, record 461 item 4):
+    # outputs that differ from the computed ones as each input states; (aj) is (z) T-14 extra
+    # (#77), a copy of d11's row (membership[0] of x1) under mnt1: followed by 32 f characters;
+    # (ai) is (z) T-10 (c) extra (#73), whose decisionId is the s9 #3 function of its members (a
+    # copied decisionId would make the record one its encoder refuses, which (ai) does not state)
+
+    def a17_ak(out, ctx):
+        row = [r for r in out["membership"] if r["mentionId"] == ctx["keymap"]["d11"]][0]
+        out["membership"].append(copy.deepcopy(row))
+
+    def a17_al(out, ctx):
+        for r in out["membership"]:
+            if r["mentionId"] == ctx["keymap"]["d11"]:
+                r.update({"class": "UNRESOLVED", "reasons": ["DECISION_UNRESOLVED"],
+                          "researcherId": None, "rulesFired": None,
+                          "anchorObservationIds": None, "anchorGroupId": None})
+
+    def a17_al_o11(out, ctx):
+        # record 461 item 4: as (al), but the anchor carrier o11's row is the one written
+        # UNRESOLVED, so the researcher's only written member is d11, whose members carry no
+        # openalex-author value: T-9 recomputes rung 4 from the written members (s7.4 T-9 'Scope')
+        for r in out["membership"]:
+            if r["mentionId"] == ctx["keymap"]["o11"]:
+                r.update({"class": "UNRESOLVED", "reasons": ["DECISION_UNRESOLVED"],
+                          "researcherId": None, "rulesFired": None,
+                          "anchorObservationIds": None, "anchorGroupId": None})
+
+    def a17_e6(out, ctx):
+        d = [x for x in out["mappingDecisions"] if x["leftId"] == ctx["keymap"]["o11"]][0]
+        d["rightId"] = researcher_id_openalex("A999999")
+        d["decisionId"] = md2_of_record(d)
+
+    a17 = [
+        ("x1", "(ak) T-6, T-7, T-14: a second membership row byte-equal to d11's", a17_ak, "T-7"),
+        ("x1", "(al) T-1, T-6, T-8, T-10, T-14: d11's row written UNRESOLVED [DECISION_UNRESOLVED] "
+         "with researcherId, rulesFired, anchorObservationIds and anchorGroupId null", a17_al,
+         "T-1"),
+        ("x1", "(W-e6) T-9, T-10: the emitted decision of the written member o11 carries another "
+         "researcher ID as rightId (decisionId recomputed over it)", a17_e6, "T-9"),
+        ("x1", "(r461-4) T-1, T-6, T-8, T-9, T-10, T-14: o11's row (the anchor carrier) written "
+         "UNRESOLVED [DECISION_UNRESOLVED] with researcherId, rulesFired, anchorObservationIds "
+         "and anchorGroupId null", a17_al_o11, "T-9"),
+    ]
+    return base + a14_o + a14_p + a15 + a15d + a17
+
+
+# Record 450 NIT-1 (order 479): the listing-audit mode counts of selftest section 3b, pinned:
+# (draft items, refusals items in a DRAFT-state vector, accepted non-empty, accepted empty). Order
+# 442 printed 173, 3, 158, 23; order 479 adds six draft and six accepted non-empty A17 items;
+# order 489 adds the (ao') draft item and its accepted empty item (A17d).
+LISTING_MODE_COUNTS = (180, 3, 164, 24)
 
 
 def selftest():
@@ -9264,7 +9608,10 @@ def selftest():
     t.check("listing audit modes: %d draft items; refusals items: %d in a DRAFT-state vector, "
             "%d accepted non-empty, %d accepted empty" % (
                 n_mode["draft"], n_mode["refusals/draft"], n_mode["refusals/accepted"],
-                n_mode["refusals/empty"]), sum(n_mode.values()) == n_full)
+                n_mode["refusals/empty"]), sum(n_mode.values()) == n_full
+            # record 450 NIT-1 (order 479): the counts are pinned, so a shift between modes fails
+            and (n_mode["draft"], n_mode["refusals/draft"], n_mode["refusals/accepted"],
+                 n_mode["refusals/empty"]) == LISTING_MODE_COUNTS)
     # the qualifier reading itself (record 441 F-4): each case is a wrong reading the old
     # substring check accepted, or a form the policy uses
     for text, path, want, mode, expect in [
@@ -10274,7 +10621,7 @@ def selftest():
     by = dict((c["name"], c["expected"]) for c in oc)
     t.check("A16 D7: R9 and R10 each refuse their cases, Q-1 option (a) decodes, Q-2's per-state "
             "values hold (%d cases)" % len(oc),
-            len(oc) == 14 and by["oc-r9-not-staged-published"]["refusedBy"] == ["R9"]
+            len(oc) == 15 and by["oc-r9-not-staged-published"]["refusedBy"] == ["R9"]
             and by["oc-r10-jobs-repeated-succeeded"]["refusedBy"] == ["R10"]
             and by["oc-r10-jobs-repeated-succeeded"]["readerG"] == "NOT_READABLE"
             and by["oc-r10-jobs-distinct-control"]["readerG"] == "ACCEPTED"
@@ -10302,6 +10649,147 @@ def selftest():
                                                         and rec["resolutionPublished"] is True))
                 and (bool(rec["policyRefusals"]) == (rec["failureReason"] == "POLICY_REFUSED"))
                 and (bool(rec["failedInvariants"]) == (rec["policyRefusals"] == ["X-10"])))
+    # 9c order 479 (5A-TE-22): the A17, A17b and A17c passes (human order 453 s1)
+    for s_ in [
+            "A record cites a candidate only when that candidate is the unique published "
+            "candidate with the record's subject kind and canonical pair",
+            "so that two or more byte-identical candidates, which carry one candidate ID, count as "
+            "two or more and neither is cited",
+            "it counts rows, with multiplicity: two rows that carry one `mentionId` count twice",
+            "Where T-1 compares a researcher's written members with a minted component, it "
+            "compares their distinct `mentionId` values",
+            "T-1 does not compare researcher IDs, which are T-9's",
+            "so a missing, a duplicate and an extra row each fail T-7",
+            "T-9 reads only the membership rows that carry a `researcherI" + "d` and the emitted "
+            "decisions whose `leftId` is a written member of a researcher (§2.2), and its read "
+            "set is not widened",
+            "(a row's `researcherId`, a decision's `rightId`; record 433 W-e6)",
+            "this label selects no group and picks no winner: no value of `anchorGroupId`, null "
+            "included, is then its recomputation",
+            "In a decision-run outcome (J10's `decision-run-outcome-v1`) and in a resolution-run "
+            "outcome (`resolution-run-outcome-v1`), and in no other outcome, two `jobs` elements "
+            "with one `job` value (equal strings) make the outcome invalid",
+            "exactly [`T-10`] failing", "exactly [`T-1`, `T-6`, `T-7`, `T-14`] failing",
+            "exactly [`T-6`, `T-7`, `T-14`] failing",
+            "exactly [`T-1`, `T-6`, `T-8`, `T-10`, `T-14`] failing"]:
+        t.check("A17 policy text present: " + s_[:70], s_ in ptext)
+    by_desc = dict((x["description"], x) for x in fi)
+
+    def a17_fi(prefix):
+        hits = [x for d_, x in by_desc.items() if d_.startswith(prefix)]
+        return hits[0] if len(hits) == 1 else None
+
+    for prefix, base_, want_ in (
+            ("(z) T-14 extra: a membership row for a mentionId outside B-3", "x1",
+             ["T-1", "T-6", "T-7", "T-14"]),
+            ("(ak) ", "x1", ["T-6", "T-7", "T-14"]),
+            ("(al) ", "x1", ["T-1", "T-6", "T-8", "T-10", "T-14"]),
+            ("(W-e6) ", "x1", ["T-9", "T-10"]),
+            ("(r461-4) ", "x1", ["T-1", "T-6", "T-8", "T-9", "T-10", "T-14"]),
+            ("(z) T-10 (c) extra: a derived decision for a mention that is not MAPPED",
+             "combined-x1-x2-x6-x7", ["T-10"])):
+        x = a17_fi(prefix)
+        t.check("A17 failure input %s on %s: exactly %r failing, [X-10] accepted, [X-9] DRAFT"
+                % (prefix, base_, want_), x is not None and x["baseVector"] == base_
+                and x["failedInvariants"] == want_ and x["refusalsAccepted"] == ["X-10"]
+                and x["refusalsDraft"] == ["X-9"], "%r" % (x,))
+    # (aj) is #77: a copy of d11's row (x1's membership[0]) under mnt1: + 32 f; (ai) is #73
+    c1 = ctx("x1")
+    t.check("A17 (aj) is #77 (x1's first membership row is d11's), and (ai) is #73",
+            c1["res"]["outputs"]["membership"][0]["mentionId"] == c1["keymap"]["d11"]
+            and [x["description"] for x in fi].index(
+                "(z) T-14 extra: a membership row for a mentionId outside B-3") == 77
+            and [x["description"] for x in fi].index(
+                "(z) T-10 (c) extra: a derived decision for a mention that is not MAPPED") == 73)
+    # (ao): T-9 fails for the written researcher whatever anchorGroupId its rows and decisions
+    # carry (either group ID or null); with no written row carrying the ID, T-9 has no input and
+    # X-10 holds through T-1, T-10 and T-14 (A17b)
+    cao = ctx("a17-ao-two-groups")
+    gids = [g["groupId"] for g in cao["run"]["groups"]]
+    recs_ao = evaluate(cao["run"])["records"]
+    out_ao = emit(cao["run"], compute_core(cao["run"], recs_ao, DEFAULT_RULES))
+    ok_ao = len(gids) == 2 and len(set(gids)) == 2
+    for gv in gids + [None]:
+        o = copy.deepcopy(out_ao)
+        for coll in ("membership", "mappingDecisions"):
+            for r in o[coll]:
+                if r.get("rulesFired"):
+                    r["anchorGroupId"] = gv
+        got = set(x for x, _ in check_invariants(cao["run"], o, recs_ao))
+        ok_ao &= "T-9" in got and listing_with_outputs(cao["run"], o) == ["X-10"]
+    o = copy.deepcopy(out_ao)
+    for r in o["membership"]:
+        r["researcherId"] = None
+    got = set(x for x, _ in check_invariants(cao["run"], o, recs_ao))
+    t.check("A17 (ao): T-9 fails with either group ID or null written; with no written row "
+            "carrying the ID, T-9 has no input and T-1, T-10 and T-14 fail: [X-10]",
+            ok_ao and "T-9" not in got and set(["T-1", "T-10", "T-14"]) <= got
+            and listing_with_outputs(cao["run"], o) == ["X-10"], "%r" % sorted(got))
+    # record 486 F-3 (order 489): the producer picks no winner, and the stored (ao) result holds
+    # only the stated listing (no failedInvariants, no failureMessages, no outputs)
+    written_gids = set(r.get("anchorGroupId") for coll in ("membership", "mappingDecisions")
+                       for r in out_ao[coll] if r.get("rulesFired"))
+    t.check("A17d/F-3 (ao): the reference producer selects no group (no written anchorGroupId is "
+            "one of the two group IDs), and the stored result is the listing only",
+            bool(written_gids) and not (written_gids & set(gids))
+            and sorted(cao["res"]) == ["refusals", "refused", "state"]
+            and cao["res"]["refusals"] == ["X-10"] and cao["res"]["state"] == "S4",
+            "%r %r" % (sorted(written_gids, key=repr), cao["res"]))
+    # (ao') (A17d; s2.2 GRP): the family-G line repeated byte for byte is one group, X8's outputs
+    cap = ctx("a17-ao-prime-repeated-group-line")
+    lines_ap = [canon(g) for g in cap["run"]["groups"]]
+    t.check("A17d (ao'): two byte-identical family-G lines, one group ID, counted as one group; "
+            "not refused once accepted, [X-9] while DRAFT, X8's outputs",
+            len(lines_ap) == 2 and lines_ap[0] == lines_ap[1]
+            and group_counts(cap["run"]) == {(NS_OA, cap["run"]["groups"][0]["value"]): 1}
+            and cap["res"]["refused"] is False and cap["res"]["refusals"] == []
+            and cap["draft"]["refusals"] == ["X-9"]
+            and canon(cap["res"].get("outputs")) == canon(ctx("x8")["res"]["outputs"]),
+            "%r" % (cap["res"].get("refusals"),))
+    for s_ in ["counts distinct group IDs, never lines",
+               "family-`G` GRP lines that carry one group ID are one group, byte-identical lines "
+               "included",
+               "means two or more distinct group IDs (record 486 F-1; §11 (ao′))",
+               "(ao′) (record 486 F-1; added by A17d) As X8 (§10), but the bound J04 run holds "
+               "the family-`G` group line of (`openalex-author`, `A<q>`) twice, byte for byte",
+               "(counted as §2.2 GRP states)"]:
+        t.check("A17d policy text present: " + s_[:70], s_ in ptext)
+    t.check("A17 (ao) and its control: [X-10] and [X-9] while DRAFT; another value's group "
+            "changes nothing (X8's outputs)",
+            cao["res"]["refusals"] == ["X-10"] and cao["draft"]["refusals"] == ["X-9"]
+            and canon(ctx("a17-ao-control-other-value")["res"].get("outputs"))
+            == canon(ctx("x8")["res"]["outputs"]))
+    # each new reading is decisive: its wrong reading changes the A17 vectors
+    for rule, name_, check_ in (
+            ("t9_group_winner", "a17-ao-two-groups", lambda r: not r["refused"]),
+            ("x3_duplicates_collapse", "a17-an-two-candidates", lambda r: r["refusals"] == ["X-3"]),
+            # the pre-A17 reading: one effective decision against two candidate lines, T-5, X-10
+            ("x3_duplicates_collapse", "a17-an-byte-identical",
+             lambda r: r["refusals"] == ["X-10"] and r["failedInvariants"] == ["T-5"]),
+            ("dc_outcome_jobs_repeat_ok", "a17-am-dc-outcome-jobs-repeated",
+             lambda r: not r["refused"]),
+            # A17d (record 486 F-1): groups counted as lines make (ao') two groups, X-10
+            ("grp_counts_lines", "a17-ao-prime-repeated-group-line",
+             lambda r: r["refused"] and r["refusals"] == ["X-10"])):
+        # recompute_all reads DEFAULT_RULES (as under --control), so the rule is flipped there too
+        DEFAULT_RULES[rule] = not DEFAULT_RULES[rule]
+        try:
+            got_ = derive(ctx(name_)["run"], {rule: DEFAULT_RULES[rule]})
+        finally:
+            DEFAULT_RULES[rule] = not DEFAULT_RULES[rule]
+        t.check("A17 wrong reading %s changes %s" % (rule, name_), check_(got_), "%r" % (got_,))
+    for rule, prefix, lost in (("t9_no_rightid", "(W-e6) ", "T-9"),
+                               ("t6_distinct_members", "(ak) ", "T-6"),
+                               ("t7_ignores_duplicates", "(ak) ", "T-7")):
+        hit = [m for m in output_mutations() if m[1].startswith(prefix)]
+        ok_r = len(hit) == 1
+        for name_, desc_, fn_, want_ in hit:
+            c_ = ctx(name_)
+            o = copy.deepcopy(c_["res"]["outputs"])
+            fn_(o, c_)
+            ok_r &= lost not in [x for x, _ in check_invariants(
+                c_["run"], o, None, dict(DEFAULT_RULES, **{rule: True}))]
+        t.check("A17 wrong reading %s: %s escapes %s" % (rule, prefix.strip(), lost), ok_r)
     # 10 committed vectors file
     path = os.path.join(root, VECTORS_PATH)
     if os.path.exists(path):

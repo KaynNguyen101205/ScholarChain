@@ -572,12 +572,18 @@ object ResolutionInvariants {
     val rowsByMention = written.membership.groupBy(_.mentionId.value)
     val b3 = model.byMention
     val minted = model.researchers
-    val mintedIds: Map[String, Set[String]] =
-      minted.flatMap(r => r.researcherId.map(id => id.value -> r.members.toSet)).toMap
-    val writtenResearcherMembers: Map[String, Set[String]] = written.membership
-      .flatMap(r => r.researcherId.map(id => id.value -> r.mentionId.value))
-      .groupBy(_._1)
-      .map { case (k, v) => k -> v.map(_._2).toSet }
+    // Researchers and written members (section 7.4; human order 453 section 1, W-e2 and W-e3): for
+    // T-1 to T-13 a researcher is a `researcherId` that written membership rows carry, and its
+    // written members are the rows that carry it, rows outside B-3 and repeated rows included.
+    val memberRows: Vector[ResearcherMembership] =
+      written.membership.filter(_.researcherId.isDefined)
+    val writtenResearchers: Map[String, Vector[ResearcherMembership]] =
+      memberRows.groupBy(_.researcherId.get.value)
+    // A researcher's distinct member `mentionId` values (T-1 and T-7 compare these).
+    val writtenMemberSets: Map[String, Set[String]] =
+      writtenResearchers.map { case (k, rows) => k -> rows.map(_.mentionId.value).toSet }
+    def multiset(sets: Iterable[Set[String]]): Map[Set[String], Int] =
+      sets.groupBy(identity).map { case (k, v) => k -> v.size }
     val classes = Vector(
       "mentionsMapped",
       "mentionsConflict",
@@ -595,11 +601,18 @@ object ResolutionInvariants {
         rowSum(c, r, classes).exists(s => cell(c, r, "mentions").contains(s))
       )
     } && written.membership.forall { row =>
-      b3.get(row.mentionId.value).exists { m =>
+      // The per-row class check runs only on rows in B-3: a row outside B-3 has no recomputed
+      // class, `reasons` or `blockingChecks` (it fails T-7 and T-14, and T-1 only through the
+      // researcher clause below, when it carries a `researcherId`).
+      b3.get(row.mentionId.value).forall { m =>
         row.mentionClass == m.mentionClass && row.reasons == m.reasons &&
         row.blockingChecks == m.blockingChecks
       }
-    } && writtenResearcherMembers == mintedIds
+    } &&
+      // One-to-one: the written members of each researcher are, as distinct `mentionId` values,
+      // the members of one minted component, and each minted component is the member set of
+      // exactly one researcher. Researcher IDs are not compared here (they are T-9's).
+      multiset(writtenMemberSets.values) == multiset(minted.map(_.members.toSet))
 
     val t2 = count.exists { c =>
       ResearcherCount.RowNames.forall(r =>
@@ -638,11 +651,8 @@ object ResolutionInvariants {
     val pcMention = co.candidates.count(_.subjectKind == SourceSubjectKind.Mention)
     val t5 = effMention == pcMention && model.effective.size == co.candidates.size
 
-    val t6 = count.exists(c =>
-      cell(c, "ALL", "mentionsMapped").contains(
-        writtenResearcherMembers.values.map(_.size.toLong).sum
-      )
-    )
+    // T-6: the written rows that carry a non-null `researcherId`, counted with multiplicity.
+    val t6 = count.exists(c => cell(c, "ALL", "mentionsMapped").contains(memberRows.size.toLong))
 
     // Observations indexed by subject once, so each researcher reads only its members' own.
     val observationsBySubject: Map[String, Vector[ObservationRead]] =
@@ -656,18 +666,24 @@ object ResolutionInvariants {
         .map(_.normalizedValue)
         .distinct
         .size
+    // T-7: exactly one-to-one with B-3 (a missing, a duplicate and an extra row each fail); no
+    // mention in two researchers; no researcher's written members carry two ORCIDs or two OpenAlex
+    // author IDs.
     val t7 = rowsByMention.forall(_._2.size == 1) && rowsByMention.keySet == b3.keySet &&
-      writtenResearcherMembers.values.flatten.size == writtenResearcherMembers.values.flatten.toSet.size &&
-      writtenResearcherMembers.values.forall(ms =>
+      writtenMemberSets.values.toVector.flatten.size ==
+      writtenMemberSets.values.toVector.flatten.toSet.size &&
+      writtenMemberSets.values.forall(ms =>
         distinctValues(IdentifierNamespace.Orcid, ms) <= 1 && distinctValues(
           IdentifierNamespace.OpenAlexAuthor,
           ms
         ) <= 1
       )
 
-    val t8 = writtenResearcherMembers.values.forall { ms =>
-      val origins = ms.toVector.flatMap(x => b3.get(x).map(_.origin))
-      ms.size >= 2 && origins.contains(SourceType.Dblp) && origins.contains(SourceType.OpenAlex)
+    // T-8: members counted as rows, with multiplicity; a written member outside B-3 has no run of
+    // origin.
+    val t8 = writtenResearchers.values.forall { rows =>
+      val origins = rows.flatMap(x => b3.get(x.mentionId.value).map(_.origin))
+      rows.size >= 2 && origins.contains(SourceType.Dblp) && origins.contains(SourceType.OpenAlex)
     }
 
     def anchorOf(
@@ -685,37 +701,74 @@ object ResolutionInvariants {
             )
           )
         )
-    // T-9 and T-10 scope (record 428 D). T-9 reads membership rows whose `mentionId` is in B-3 and
-    // derived decisions whose `leftId` is a member of a recomputed researcher; T-10 reads the
-    // `researcherId` of membership rows in B-3 only. A row outside B-3 is a T-14 extra, and any
-    // other derived decision is a T-10 (c)/(e) extra, caught by T-10's set comparison.
-    val inB3: Vector[ResearcherMembership] =
-      written.membership.filter(row => b3.contains(row.mentionId.value))
-    val recomputedMembers: Set[String] = minted.flatMap(_.members).toSet
-    val t9 = model.researchers.forall(_.groupProblem.isEmpty) &&
-      inB3.forall { row =>
-        val got =
-          if (
-            row.researcherId.isEmpty && row.rulesFired.isEmpty && row.anchorObservationIds.isEmpty &&
-            row.anchorGroupId.isEmpty
-          ) None
-          else
-            Some(
-              (
-                row.researcherId.map(_.value).orNull,
-                row.rulesFired.getOrElse(Vector.empty),
-                row.anchorObservationIds.getOrElse(Vector.empty).map(_.value),
-                row.anchorGroupId.map(_.value)
-              )
-            )
-        b3.get(row.mentionId.value).exists(m => got == anchorOf(m))
-      } && written.derivedDecisions.filter(d => recomputedMembers.contains(d.leftId)).forall { d =>
-        b3.get(d.leftId).flatMap(anchorOf).exists { case (id, rules, obs, group) =>
-          d.rightId == id && d.rulesFired == rules &&
-          d.anchorObservationIds.getOrElse(Vector.empty).map(_.value) == obs &&
-          d.anchorGroupId.map(_.value) == group
+    // T-9 scope (human order 453 section 1; record 441 F-3): T-9 reads only the membership rows
+    // that carry a `researcherId` and the emitted decisions whose `leftId` is a written member of a
+    // researcher. Rung, ID, Q and group are recomputed from the written members' OBS and GRP. A row
+    // of a MAPPED mention written non-MAPPED, and a decision whose `leftId` is no written member,
+    // are no input of T-9 (they are judged by T-1, T-6, T-8, T-10 and T-14). Its read set is not
+    // widened (A17b, record 467): a minted component whose ID no written row carries, such as one
+    // with two or more groups for its anchor value, is no input of T-9 either.
+    val oaGroupsByValue: Map[String, Vector[GroupRead]] = runs.identifier.groups.decoded
+      .filter(_.namespace == IdentifierNamespace.OpenAlexAuthor)
+      .groupBy(_.normalizedValue)
+    // The recomputed (ID, rulesFired, anchorObservationIds, anchorGroupId) of a researcher from its
+    // distinct written member `mentionId` values, or None when no researcher may exist (rung 4,
+    // an anchor key that cannot be built, or two or more groups for the anchor value, record 380
+    // choice 2: no group is selected, so no value of `anchorGroupId`, null included, recomputes).
+    def recomputedAnchor(
+        members: Set[String]
+    ): Option[(String, Vector[String], Vector[String], Option[String])] = {
+      val oa = members.toVector
+        .flatMap(x => observationsBySubject.getOrElse(x, Vector.empty))
+        .filter(_.namespace == IdentifierNamespace.OpenAlexAuthor)
+      oa.map(_.normalizedValue).distinct match {
+        case Vector(value) =>
+          val q = UnsignedUtf8.sorted(
+            oa.filter(_.normalizedValue == value).map(_.observationId.value).distinct
+          )
+          val groups = oaGroupsByValue.getOrElse(value, Vector.empty).map(_.groupId.value).distinct
+          val group: Option[Option[String]] = groups match {
+            case Vector()    => Some(None)
+            case Vector(one) => Some(Some(one))
+            case _           => None
+          }
+          for {
+            g <- group
+            key <- AnchorKey.create(SourceType.OpenAlex, value).toOption
+          } yield (
+            StableIds.researcherIdFromAnchor(key).value,
+            ResolutionOutputs.Rung2RulesFired,
+            q,
+            g
+          )
+        case _ => None
+      }
+    }
+    val decisionsByLeft: Map[String, Vector[MatchDecisionV2]] =
+      written.derivedDecisions.groupBy(_.leftId)
+    val t9 =
+      writtenResearchers.forall { case (researcher, rows) =>
+        val members = writtenMemberSets(researcher)
+        recomputedAnchor(members).exists { case (id, rules, obs, group) =>
+          researcher == id &&
+          rows.forall(row =>
+            row.rulesFired.contains(rules) &&
+              row.anchorObservationIds.exists(_.map(_.value) == obs) &&
+              row.anchorGroupId.map(_.value) == group
+          ) &&
+          members.toVector.flatMap(x => decisionsByLeft.getOrElse(x, Vector.empty)).forall { d =>
+            d.rightId == id && d.rulesFired == rules &&
+            d.anchorObservationIds.exists(_.map(_.value) == obs) &&
+            d.anchorGroupId.map(_.value) == group
+          }
         }
       }
+
+    // T-10 reads the `researcherId` of membership rows in B-3 only (record 428 D); a row outside B-3
+    // is a T-14 extra, and any other derived decision is a T-10 (c)/(e) extra, caught by T-10's set
+    // comparison.
+    val inB3: Vector[ResearcherMembership] =
+      written.membership.filter(row => b3.contains(row.mentionId.value))
 
     def expectedId(id: String): Option[String] =
       b3.get(id).flatMap(anchorOf).map(_._1)

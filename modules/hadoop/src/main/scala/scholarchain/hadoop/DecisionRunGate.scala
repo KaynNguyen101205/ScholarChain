@@ -216,17 +216,41 @@ object DecisionRunOutcomeRule {
   /** The evidence classes a decision run writes (JOBS.md, "Dc as J10 writes it"). */
   val EvidenceClasses: Set[String] = Set("SYNTHETIC", "REAL_SAMPLE_DERIVED")
 
+  /** The first `job` value, in `jobs` order, that an earlier element of `jobs` already carries (RR
+    * §7.6, "A repeated job name makes an outcome invalid", human order phase-5a/453 §1, Q-3). Only
+    * object elements with a string `job` member are compared, as equal strings; no other part of
+    * `jobs` is read.
+    */
+  private[hadoop] def repeatedJob(fields: Map[String, WireValue]): Option[String] =
+    fields.get("jobs") match {
+      case Some(WireValue.WArray(elements)) =>
+        val seen = scala.collection.mutable.HashSet.empty[String]
+        elements.iterator
+          .collect { case WireValue.WObject(members) =>
+            members.collectFirst { case ("job", WireValue.WString(v)) => v }
+          }
+          .flatten
+          .find(name => !seen.add(name))
+      case _ => None
+    }
+
   /** Right with the outcome's evidence class when the bytes meet the rule for `dc`, otherwise Left
     * with the first failure. Strict UTF-8 (malformed input refused, never replaced), strict JSON (a
-    * repeated member refused by the parser), exactly the member set, then the values in the order
-    * JOBS.md states them. No other member is read.
+    * repeated member refused by the parser), exactly the member set and no two `jobs` elements with
+    * one `job` value (part of reading strictly: Q-3), then the values in the order JOBS.md states
+    * them. No other member is read.
     */
   def apply(bytes: Array[Byte], dc: DecisionRunCompletion): Either[String, String] =
     StrictUtf8.decode(bytes) match {
       case Left(_)     => Left("the bytes are not well-formed UTF-8")
       case Right(text) =>
         WireJson.parse(text).toOption.flatMap(StrictJson.exactly(_, Members.toSet)) match {
-          case None    => Left("not a strict " + SchemaVersion + " record")
+          case None => Left("not a strict " + SchemaVersion + " record")
+          case Some(f) if repeatedJob(f).isDefined =>
+            Left(
+              "not a strict " + SchemaVersion + " record: two jobs elements have the job value " +
+                repeatedJob(f).get
+            )
           case Some(f) =>
             def str(n: String) = f.get(n).collect { case WireValue.WString(v) => v }
             val problem =

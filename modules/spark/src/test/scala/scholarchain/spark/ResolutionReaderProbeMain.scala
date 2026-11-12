@@ -24,8 +24,9 @@ import scholarchain.spark.ResolutionRunFixture.{completionOf, defaultFiles, Rid,
   *     same tasks. `PROBE result=REFUSED code=<code> preread=<detail names the pre-read>` or
   *     `PROBE result=CHECKED`.
   *
-  * Each line ends with `encoding=<sun.jnu.encoding>`. Both modes use the test-only accepted set and
-  * the production bounds. SYNTHETIC.
+  * Each line ends with `encoding=<sun.jnu.encoding>`. `driver` and `full` use the test-only
+  * accepted set and the production bounds; `partition` and `unlisted` use no accepted set, and
+  * `partition` uses the production line bound. SYNTHETIC.
   */
 object ResolutionReaderProbeMain {
 

@@ -594,23 +594,45 @@ object ResolutionRules {
   ): Map[(SourceSubjectKind, String, String), Vector[PublishedCandidate]] =
     candidates.groupBy(c => (c.subjectKind, c.leftId, c.rightId))
 
-  /** X-3: records that cite no published candidate, or whose `candidateId` is not the ID of the
-    * candidate they cite. The count is the number of such records.
+  /** The published candidate a record cites (X-3), under the literal reading (human order `453`
+    * section 1; record 380 choice 4): the candidate of the record's subject kind and canonical
+    * pair, only when it is the unique published candidate of that kind and pair. When the bound
+    * candidate run publishes two or more of one kind and pair, a record on that pair cites none of
+    * them, whatever its `candidateId`. None for a record that cites no candidate.
+    */
+  private def citedCandidate(
+      index: Map[(SourceSubjectKind, String, String), Vector[PublishedCandidate]],
+      r: MatchDecisionV2
+  ): Option[PublishedCandidate] =
+    citedKey(r).flatMap(index.get).flatMap {
+      case Vector(one) => Some(one)
+      case _           => None
+    }
+
+  /** X-3: records that cite no published candidate (including every record on a pair whose kind and
+    * pair the bound candidate run publishes two or more candidates for), or whose `candidateId` is
+    * not the ID of the candidate they cite. The count is the number of such records.
     */
   def x3(runs: BoundRuns): Option[RuleFinding] = {
     val index = candidateIndex(runs.candidate.candidates)
     val n = runs.records.count { r =>
-      citedKey(r).flatMap(index.get) match {
-        case Some(cs) => !cs.exists(c => r.candidateId.contains(c.candidateId))
-        case None     => true
+      citedCandidate(index, r) match {
+        case Some(c) => !r.candidateId.contains(c.candidateId)
+        case None    => true
       }
     }
     if (n == 0) None else Some(RuleFinding("X-3", n.toLong))
   }
 
-  /** X-4: published candidates cited by no record; the count is their number. */
+  /** X-4: published candidates cited (X-3) by no record; the count is their number. A candidate
+    * that is not the unique one of its kind and pair is cited by no record (record 380 choice 4).
+    */
   def x4(runs: BoundRuns): Option[RuleFinding] = {
-    val cited = runs.records.flatMap(citedKey).toSet
+    val index = candidateIndex(runs.candidate.candidates)
+    val cited = runs.records
+      .flatMap(r => citedCandidate(index, r))
+      .map(c => (c.subjectKind, c.leftId, c.rightId))
+      .toSet
     val n =
       runs.candidate.candidates.count(c => !cited.contains((c.subjectKind, c.leftId, c.rightId)))
     if (n == 0) None else Some(RuleFinding("X-4", n.toLong))

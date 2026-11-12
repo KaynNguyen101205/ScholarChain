@@ -265,6 +265,31 @@ object DecisionRunFixture {
     w.copy(completion = dc, completionBytes = bytes)
   }
 
+  /** One J01-style job report, an element of `decision-run-outcome-v1` `jobs` (Q-3 tests). */
+  def jobReport(job: String, jobId: String): WireValue =
+    Enc.obj(
+      "job" -> Enc.str(job),
+      "jobId" -> Enc.str(jobId),
+      "finalState" -> Enc.str("SUCCEEDED"),
+      "counters" -> Enc.obj()
+    )
+
+  /** Rewrites the outcome of `w` as the committed success with `jobs` as given (Q-3 tests). */
+  def rewriteOutcomeJobs(w: Written, jobs: Vector[WireValue]): Unit =
+    Files.write(
+      w.outcomePath,
+      render(outcomeTree(w.runId, w.snapshot, sha256(w.completionBytes)).map { case (k, v) =>
+        if (k == "jobs") k -> WireValue.WArray(jobs) else k -> v
+      })
+    )
+
+  /** Two job reports with one `job` value (Q-3: the outcome cannot be read). */
+  def repeatedJobs: Vector[WireValue] =
+    Vector(
+      jobReport(DecisionJobNames.Decision, "job_local_0001"),
+      jobReport(DecisionJobNames.Decision, "job_local_0002")
+    )
+
   /** Deletes `dir` and everything below it without following links or opening any file. */
   def deleteTree(dir: Path): Unit =
     if (Files.exists(dir, LinkOption.NOFOLLOW_LINKS)) {

@@ -11,13 +11,18 @@ import ReferenceJson._
 
 // Work orders 5A-TE-18 (docs/agent-runs/phase-05/phase-5a/408, human order 358 D11), 5A-TE-19
 // (422: records 412, 415, 418 and 421), 5A-TE-20 (432: records 428 and 430, the FINDING-4
-// pins converted) and 5A-TE-21 (442: record 441 F-1, open T-ids make a failure input Partial and
-// every disposition count is pinned). BUILD VARIANT: contractTests, Scala 3, against `core` only.
+// pins converted), 5A-TE-21 (442: record 441 F-1, every disposition count is pinned) and 5A-TE-22
+// (479: human order 453 s1, the A17, A17b and A17c passes; #77 is (aj), fully determined, so no
+// T-id is open under the policy any more; #73 is (ai); the new failure inputs (ak), (al), W-e6
+// and record 461 item 4 are pinned; (ao) has no stated failing set) and 5A-TE-23 (489: the A17d
+// pass, record 488: s2.2 GRP counts distinct group IDs, the new s11 input (ao') is bound; record
+// 486 F-3: the (ao) vector stores no failing set). BUILD VARIANT:
+// contractTests, Scala 3, against `core` only.
 // The shared core source also compiles as core212 (Scala 2.12); the Scala 2.12 independent binding
 // is NOT built here (D11): a recorded gap.
 //
 // Binds the Scala 3 core implementation of policy researcher-resolution-v1 (DRAFT, sha256 in the
-// vectors file, 7c7b8abd... at this order) to the independent reference vectors
+// vectors file, cf75487f... at order 489) to the independent reference vectors
 // contracts/researcher-resolution-v1-vectors.synthetic.independent.json, written by
 // tests/contracts/tools/researcher_resolution_expected.py from the policy text only. The vectors
 // are never regenerated to match core. A failing INDEPENDENT test is a disagreement between core
@@ -209,6 +214,9 @@ object ResolutionReferenceBindingSpec {
         if (st != "regular") Some("outcome state " + st)
         else if (overBound(oc.get("channelBytes"))) Some("outcome over the byte bound")
         else if (oc.get("decodes").contains(JBool(false))) Some("outcome does not decode")
+        // policy s7.6 Q-3 (A17, A17c): J10's outcome rule requires distinct jobs[].job values
+        else if (oc.get("jobs").map(arr).exists(js => js.map(str).distinct.size != js.size))
+          Some("outcome jobs repeat a job value (Q-3)")
         else if (oc.get("runId").getOrElse(dc("runId")) != dc("runId")) Some("outcome run")
         else if (oc.get("snapshot").getOrElse(dc("snapshot")) != dc("snapshot"))
           Some("outcome snapshot")
@@ -1018,13 +1026,36 @@ object ResolutionReferenceBindingSpec {
       val completion = ResolutionProducers.expectedCompletion(model)
       val written = ResolutionInvariants.writtenFromModel(model, Some(completion))
       val after = ResolutionInvariants.evaluate(model, written)
-      val expFailed = listing(expected("failedInvariants"))
+      // record 486 F-3 (order 489): the (ao) vector stores no failing set, so this is read only
+      // where one is stored
+      lazy val expFailed = listing(expected("failedInvariants"))
       ind.check(
         "X-15 after computation",
         after.listing.contains("X-15") == expList.contains("X-15"),
         s"reference ${expList.filter(post)}, core ${after.listing}"
       )
-      if (expList.contains("X-10"))
+      if (expList.contains("X-10") && NoStatedFailingSet(name)) {
+        // policy s11 (ao), s7.4 T-9 'Two or more groups' (A17, A17b): the listing is stated; the
+        // failing set is not, so the T-9 consequence is checked on core's own written rows
+        refc.check(
+          "s11 (ao): the reference stores the listing only, no failedInvariants and no " +
+            "failureMessages (record 486 F-3)",
+          expected.get("failedInvariants").isEmpty && expected.get("failureMessages").isEmpty
+        )
+        ind.check(
+          "X-10 after computation (s11 (ao): no exact failing set stated)",
+          after.listing == Vector("X-10"),
+          s"reference ${expList.filter(post)}, core ${after.listing} ${after.failedInvariants}"
+        )
+        val carried = written.membership.exists(_.researcherId.isDefined)
+        val fi = after.failedInvariants.toSet
+        ind.check(
+          "s7.4 T-9 two or more groups: T-9 fails when a written row carries the ID, else it has " +
+            "no input and T-1, T-10 and T-14 fail",
+          if (carried) fi("T-9") else !fi("T-9") && Set("T-1", "T-10", "T-14").subsetOf(fi),
+          s"rows carrying a researcherId: $carried; core ${after.failedInvariants}"
+        )
+      } else if (expList.contains("X-10"))
         ind.check(
           "X-10 after computation, with the failed T-ids",
           after.listing == Vector("X-10") && after.failedInvariants == expFailed,
@@ -1179,36 +1210,18 @@ object ResolutionReferenceBindingSpec {
       "the listing is compared and the reference's T-id set, which reads the refused value as " +
       "written, is not"
 
-  /** Record 428 (the ER ruling on record 426 FINDING-4; order 432). The policy determines the
-    * failed invariants of #73 (exactly [T-10]), #83, #84, #109 and #120 (exactly [T-14]) and #77's
-    * T-9 and T-10 (both hold): each is an ordinary INDEPENDENT check. #77's T-1, T-6 and T-7 are
-    * agreed by core and the reference but open under the policy (record 428 B.2; wording W-e2,
-    * W-e3; the ER recommendation [T-1, T-6, T-7, T-14] awaits the human): #77's INDEPENDENT check
-    * compares every other T-id, and the AGREED-OPEN test pins these three on both sides, so it
-    * fails when either side changes. Keyed by base vector and description: the open T-ids and the
-    * agreed failing subset of them.
-    */
-  val OpenUnderPolicy: Map[(String, String), (Set[String], Vector[String])] = Map(
-    ("x1", "(z) T-14 extra: a membership row for a mentionId outside B-3") ->
-      ((Set("T-1", "T-6", "T-7"), Vector("T-1", "T-6", "T-7")))
-  )
-
-  /** Order 442 (record 441 F-1): the disposition gap of an input with T-ids open under the policy.
-    */
-  def OpenGap(base: String, desc: String): Option[String] =
-    OpenUnderPolicy.get((base, desc)).map { case (open, _) =>
-      open.toVector.sorted.mkString(", ") + " open under the policy (record 428 B.2)"
-    }
-
-  /** Record 428 B: the failed invariants the ruling states for the six FINDING-4 inputs (for #77,
-    * the T-ids outside OpenUnderPolicy). The reference must state exactly these.
+  /** Record 428 B: the failed invariants the ruling states for the six FINDING-4 inputs. #77 is
+    * policy s11 (aj) since A17 (human order 453 s1, W-e2 and W-e3; order 479): exactly [T-1, T-6,
+    * T-7, T-14], no T-id open any more; #73 is s11 (ai), exactly [T-10]. The reference must state
+    * exactly these, and each is an ordinary INDEPENDENT check.
     */
   val Record428: Vector[((String, String), Vector[String])] = Vector(
     (
       "combined-x1-x2-x6-x7",
       "(z) T-10 (c) extra: a derived decision for a mention that is not MAPPED"
     ) -> Vector("T-10"),
-    ("x1", "(z) T-14 extra: a membership row for a mentionId outside B-3") -> Vector("T-14"),
+    ("x1", "(z) T-14 extra: a membership row for a mentionId outside B-3") ->
+      Vector("T-1", "T-6", "T-7", "T-14"),
     ("x1", "(z) T-14 duplicate: two researcher rows carry one researcherId") -> Vector("T-14"),
     ("x1", "(z) T-14 extra: a researcher row for no recomputed researcher") -> Vector("T-14"),
     (
@@ -1218,6 +1231,35 @@ object ResolutionReferenceBindingSpec {
     ("x1", "(d3) encoder refuses and T-14 fails: the computed researcher row is missing") ->
       Vector("T-14")
   )
+
+  /** Order 479 (human order 453 s1): the failed invariants policy s11 states for the A17
+    * output-failure inputs (ak) and (al) ((ai) is #73 and (aj) is #77, both in Record428), the set
+    * derived for the record 433 W-e6 input from s7.4 T-9 (a decision's rightId) and T-10 (d) and
+    * (e), and the set derived for record 461 item 4 (as (al), the anchor carrier o11's row written
+    * UNRESOLVED: T-9 recomputes rung 4 from the written members, s7.4 T-9 'Scope'). Keyed by base
+    * vector and the description's prefix. The reference must state exactly these, and core is
+    * compared with them.
+    */
+  val RecordA17: Vector[((String, String), Vector[String])] = Vector(
+    ("x1", "(ak) ") -> Vector("T-6", "T-7", "T-14"),
+    ("x1", "(al) ") -> Vector("T-1", "T-6", "T-8", "T-10", "T-14"),
+    ("x1", "(W-e6) ") -> Vector("T-9", "T-10"),
+    ("x1", "(r461-4) ") -> Vector("T-1", "T-6", "T-8", "T-9", "T-10", "T-14")
+  )
+
+  /** Policy s11 (ao) (A17, A17b record 467 option (i)): X-10 once accepted, with no exact failing
+    * set stated for the output of the modules/core producers. Since order 489 (record 486 F-3) the
+    * vector stores no failedInvariants and no failureMessages (the reference producer selects no
+    * group, and nothing derived from its output is stored); s7.4 T-9 'Two or more groups' is
+    * checked instead on core's own output (a written row carrying the ID makes T-9 fail; none makes
+    * T-9 have no input, with T-1, T-10 and T-14 failing).
+    */
+  val NoStatedFailingSet: Set[String] = Set("a17-ao-two-groups")
+
+  /** The outputFailureInputs entries bound in full (order 479: 76 before, #77 and four A17 inputs
+    * added).
+    */
+  val BoundFailureInputs: Int = 81
 
   /** The artifact lists of the reference's outputs, with their contract and core's codec. */
   final case class ListArtifact(
@@ -1347,21 +1389,12 @@ object ResolutionReferenceBindingSpec {
       val expFailed = listing(fi("failedInvariants"))
       val expListing = listing(fi("refusalsAccepted")).filter(Set("X-10", "X-15"))
       tids = Some((expFailed, got.failedInvariants))
-      if (!via) OpenUnderPolicy.get((baseName, desc)) match {
-        case None =>
-          ind.check(
-            "failed invariants",
-            got.failedInvariants == expFailed,
-            s"reference $expFailed, core ${got.failedInvariants}"
-          )
-        case Some((open, _)) =>
-          ind.check(
-            "failed invariants the policy determines (" + open.toVector.sorted.mkString(", ") +
-              " open under the policy, record 428 B.2)",
-            got.failedInvariants.filterNot(open) == expFailed.filterNot(open),
-            s"reference $expFailed, core ${got.failedInvariants}"
-          )
-      }
+      if (!via)
+        ind.check(
+          "failed invariants",
+          got.failedInvariants == expFailed,
+          s"reference $expFailed, core ${got.failedInvariants}"
+        )
       ind.check(
         "listing after computation (once accepted)",
         got.listing == expListing,
@@ -1371,13 +1404,10 @@ object ResolutionReferenceBindingSpec {
       case e: AdapterFailure => return nb("adapter: " + e.getMessage)
       case NonFatal(e)       => ind.check("core threw", false, e.toString)
     }
-    // Order 442 (record 441 F-1): an input with T-ids open under the policy is not fully bound;
-    // those T-ids are excluded from its INDEPENDENT check, so its disposition names them.
-    val openGap = OpenGap(baseName, desc).toVector
     val gaps =
       (if (encoderRefuses)
          Vector("completion-encoder refusal is abstract (A-37) and the stop is hadoop's")
-       else Vector.empty) ++ (if (via) Vector(StandInEGap) else Vector.empty) ++ openGap
+       else Vector.empty) ++ (if (via) Vector(StandInEGap) else Vector.empty)
     result(if (gaps.isEmpty) Bound else Partial(gaps.mkString("; ")), ind, via)
   }
 
@@ -1468,18 +1498,27 @@ class ResolutionReferenceBindingSpec extends AnyFunSuite {
   }
 
   test(
-    "AGREED, OPEN UNDER THE POLICY (record 428 B.2; ER recommendation awaiting the human; not " +
-      "INDEPENDENT): #77's T-1, T-6 and T-7, pinned on both sides"
+    "A17 (human order 453 s1; order 479): #77 is s11 (aj), fully determined and Bound; no failure " +
+      "input has a T-id left open under the policy"
   ) {
-    OpenUnderPolicy.foreach { case ((base, desc), (open, agreed)) =>
-      val r = failureResults.find(f => f.base == base && f.description == desc)
-      assert(r.isDefined, s"$base: $desc")
-      assert(!r.get.viaEncodeRefusal && r.get.invariants.isDefined, r.get.toString)
-      val (reference, core) = r.get.invariants.get
-      assert(
-        reference.filter(open) == agreed && core.filter(open) == agreed,
-        s"agreed $agreed; reference $reference, core $core"
-      )
+    val r = failureResults.find(f =>
+      f.base == "x1" && f.description == "(z) T-14 extra: a membership row for a mentionId outside B-3"
+    )
+    assert(r.isDefined)
+    assert(r.get.index == 77 && r.get.disposition == Bound, r.get.toString)
+    assert(r.get.invariants.exists(_._1 == Vector("T-1", "T-6", "T-7", "T-14")), r.get.toString)
+  }
+
+  test(
+    "A17 (order 479): the (ak), (al), W-e6 and record 461 item 4 inputs are compared, and the reference states " +
+      "exactly the policy's failed invariants"
+  ) {
+    RecordA17.foreach { case ((base, prefix), stated) =>
+      val r = failureResults.filter(f => f.base == base && f.description.startsWith(prefix))
+      assert(r.size == 1, s"$base: $prefix")
+      assert(r.head.disposition == Bound && !r.head.viaEncodeRefusal, r.head.toString)
+      assert(r.head.checks >= 2, s"not compared: ${r.head}")
+      assert(r.head.invariants.exists(_._1 == stated), r.head.toString)
     }
   }
 
@@ -1492,8 +1531,7 @@ class ResolutionReferenceBindingSpec extends AnyFunSuite {
       assert(r.isDefined, s"$base: $desc")
       assert(!r.get.viaEncodeRefusal && r.get.invariants.isDefined, r.get.toString)
       assert(r.get.checks >= 2, s"not compared: ${r.get}")
-      val open = OpenUnderPolicy.get((base, desc)).map(_._1).getOrElse(Set.empty[String])
-      assert(r.get.invariants.get._1.filterNot(open) == ruled, r.get.toString)
+      assert(r.get.invariants.get._1 == ruled, r.get.toString)
     }
   }
 
@@ -1559,18 +1597,20 @@ class ResolutionReferenceBindingSpec extends AnyFunSuite {
         s"(presented, refused by core, counted as not decoding): " +
         s"${frozenRefused.keys.toVector.sorted.mkString(", ")}"
     )
-    assert(results.size == vectors.size && vectors.size == 541)
+    assert(results.size == vectors.size && vectors.size == 551)
     assert(vb + vp + vn == results.size)
     assert(
       results.collect { case Result(n, NotBindable(_), _, _, _, _, _, _, _) => n }.toSet ==
         NotBindableNames
     )
-    assert(failureResults.size == failureInputs.size && failureInputs.size == 125)
+    assert(failureResults.size == failureInputs.size && failureInputs.size == 129)
     assert(fb + fp + fn == failureResults.size)
-    assert(outcomeResults.size == 14)
+    assert(outcomeResults.size == 15)
 
     // Order 442 (record 441 F-1): every disposition count, its gap breakdown and the
-    // not-bindable failure inputs are pinned, so drift fails instead of only printing.
+    // not-bindable failure inputs are pinned, so drift fails instead of only printing. Order 479:
+    // nine A17 vectors (eight Bound, (am) through the transcribed gate), four A17 failure inputs
+    // (Bound), #77 Bound, one Q-3 outcome case. Order 489: the A17d vector (ao'), Bound.
     def breakdown(ds: Vector[Disposition]): Map[String, Int] =
       ds.collect {
         case Partial(g)     => "PARTIAL " + g
@@ -1580,7 +1620,7 @@ class ResolutionReferenceBindingSpec extends AnyFunSuite {
     val hadoopOnly = " is hadoop-only (F-17: ResolutionPipelineSpec)"
     val encoderGap = "completion-encoder refusal is abstract (A-37) and the stop is hadoop's"
     val vectorBreakdown = Map(
-      "PARTIAL " + GateGap -> 114,
+      "PARTIAL " + GateGap -> 115,
       "PARTIAL UNSAFE_RUN_PATH stop" + hadoopOnly -> 6,
       "PARTIAL completion-encoder refusal is abstract (A-37) and hadoop's stop" -> 1,
       "PARTIAL copy-pass stop COPY_NOT_WRITTEN" + hadoopOnly -> 1,
@@ -1592,13 +1632,10 @@ class ResolutionReferenceBindingSpec extends AnyFunSuite {
       "PARTIAL copy-pass stop COPY_SHA_MISMATCH" + hadoopOnly -> 1,
       "NOT BINDABLE input stored as inputSha256 only (above 64 mentions, the star generator)" -> 2
     )
-    assert((vb, vp, vn) == (382, 157, 2), (vb, vp, vn))
+    assert((vb, vp, vn) == (391, 158, 2), (vb, vp, vn))
     assert(vectorBreakdown.values.sum == vp + vn)
     assert(breakdown(results.map(_.disposition)) == vectorBreakdown)
-    val openGap = OpenGap("x1", "(z) T-14 extra: a membership row for a mentionId outside B-3")
-    assert(openGap.contains("T-1, T-6, T-7 open under the policy (record 428 B.2)"), openGap)
     val failureBreakdown = Map(
-      "PARTIAL " + openGap.get -> 1,
       "PARTIAL " + encoderGap -> 5,
       "PARTIAL " + encoderGap + "; " + StandInEGap -> 1,
       "PARTIAL " + StandInEGap -> 35,
@@ -1611,7 +1648,7 @@ class ResolutionReferenceBindingSpec extends AnyFunSuite {
         "carry (files, jobs, an upstream's runDir; no invariant recomputes them, s2.2 'Closed')" ->
         5
     )
-    assert((fb, fp, fn) == (76, 42, 7), (fb, fp, fn))
+    assert((fb, fp, fn) == (BoundFailureInputs, 41, 7), (fb, fp, fn))
     assert(failureBreakdown.values.sum == fp + fn)
     assert(breakdown(failureResults.map(_.disposition)) == failureBreakdown)
     assert(
@@ -1629,15 +1666,6 @@ class ResolutionReferenceBindingSpec extends AnyFunSuite {
           "#117 x1: (d3) encoder refuses; no invariant fails: the completion's jobs are not of " +
             "hadoop-engineer"
         )
-    )
-    assert(
-      failureResults.collect {
-        case r if OpenUnderPolicy.contains((r.base, r.description)) =>
-          r.label -> r.disposition
-      } == Vector(
-        "#77 x1: (z) T-14 extra: a membership row for a mentionId outside B-3" ->
-          Partial(openGap.get)
-      )
     )
   }
 
@@ -1822,6 +1850,62 @@ class ResolutionReferenceBindingSpec extends AnyFunSuite {
     )
   }
 
+  test(
+    "NEGATIVE CONTROL INDEPENDENT: (ao) with X-15 for X-10, and a17-an with X-4 dropped, are " +
+      "detected (order 479)"
+  ) {
+    assert(
+      bindWith(
+        "a17-ao-two-groups",
+        e => set(e, List("refusals"), JArr(Vector(JStr("X-15"))))
+      ).independent
+        .exists(_.startsWith("X-15 after computation"))
+    )
+    assert(
+      bindWith(
+        "a17-an-two-candidates",
+        e => set(e, List("refusals"), JArr(Vector(JStr("X-3"))))
+      ).independent
+        .exists(_.startsWith("refusal listing"))
+    )
+  }
+
+  test(
+    "A17d (order 489; s2.2 GRP, s11 (ao')): the byte-identical repeated family-G line binds " +
+      "cleanly and Bound, with X8's outputs, [] once accepted and [X-9] while DRAFT"
+  ) {
+    val n = "a17-ao-prime-repeated-group-line"
+    val r = bindWith(n, identity)
+    assert(r.disposition == Bound, r.toString)
+    assert(r.independent.isEmpty && r.selfConsistency.isEmpty && r.reference.isEmpty, r.toString)
+    assert(r.independentChecks > 0, r.toString)
+    val e = obj(vector(n)("expected"))
+    assert(listing(e("refusals")).isEmpty && listing(e("failedInvariants")).isEmpty)
+    assert(listing(obj(vector(n)("expectedDraft"))("refusals")) == Vector("X-9"))
+    assert(outputs(n) == outputs("x8"))
+  }
+
+  test(
+    "NEGATIVE CONTROL (order 489): (ao') under the groups-counted-as-lines reading ([X-10]) and " +
+      "(ao) with a stored failing set (record 486 F-3) are detected"
+  ) {
+    assert(
+      bindWith(
+        "a17-ao-prime-repeated-group-line",
+        e => set(e, List("refusals"), JArr(Vector(JStr("X-10"))))
+      ).independent.nonEmpty
+    )
+    val clean = bindWith("a17-ao-two-groups", identity)
+    assert(clean.independent.isEmpty && clean.reference.isEmpty, clean.toString)
+    assert(
+      bindWith(
+        "a17-ao-two-groups",
+        e => JObj(e.fields :+ ("failedInvariants" -> JArr(Vector(JStr("T-9")))))
+      ).reference
+        .exists(_.contains("record 486 F-3"))
+    )
+  }
+
   test("NEGATIVE CONTROL INDEPENDENT: an outcome case's decodes flag flipped is detected") {
     cases.foreach { c =>
       val e = obj(c("expected"))
@@ -1834,13 +1918,9 @@ class ResolutionReferenceBindingSpec extends AnyFunSuite {
     "NEGATIVE CONTROL INDEPENDENT: a failure input's failed invariants emptied, or its added " +
       "record dropped, is detected"
   ) {
-    // order 442: #77 is Partial with only its open-T-id gap (record 441 F-1) and stays covered
-    val bound = failureResults.filter(r =>
-      !r.viaEncodeRefusal &&
-        (r.disposition == Bound || OpenGap(r.base, r.description).map(Partial(_)) ==
-          Some(r.disposition))
-    )
-    assert(bound.size == 76 + OpenUnderPolicy.size, bound.size)
+    // order 479: #77 is Bound since A17, so every Bound input is covered
+    val bound = failureResults.filter(r => !r.viaEncodeRefusal && r.disposition == Bound)
+    assert(bound.size == BoundFailureInputs, bound.size)
     bound.foreach { r =>
       val fi = failureInputs(r.index)
       val perturbed = set(fi, List("failedInvariants"), JArr(Vector.empty))

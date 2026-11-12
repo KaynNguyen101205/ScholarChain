@@ -14,14 +14,17 @@ import scholarchain.domain._
 
 /** The Scala 2.12 reader of one published resolution run (`resolution-run-completion-v1`).
   *
-  * Authority: policy `researcher-resolution-v1` (DRAFT `7c7b8abd…eef6`, after the A16
-  * reconciliation of human order phase-5a/358 D1 to D8; the implementation specification of human
-  * order phase-5a/276 section 1 was `aaf3c621…265e`) section 7.6, readers (a) to (g), with RC-135,
-  * RC-136, RC-154 (D3) and RC-160 (D8), and Appendix A.9; JOBS.md `9f2c2a66…`, "Reader byte bounds"
-  * and the codes of `ResolutionGate.openResolution`, whose names this reader reuses so that the two
-  * readers report alike. Scala 2.12: it depends on `core212` only and on no Hadoop-module class,
-  * and it reads every contract through the shared `modules/core` codecs (the outcome codec checks
-  * R1 to R10, R9 and R10 by D7) and the one outcome rule `ResolutionOutcomeRule.check`.
+  * Authority: policy `researcher-resolution-v1` (DRAFT `cf75487f…e627`, A17d, whose changes from
+  * the A17c bytes `e59ddbe5…f45d` are wording only and touch no clause this reader implements;
+  * after the A17 pass of human order phase-5a/453 section 1 (Q-3: a repeated `jobs[].job` makes a
+  * resolution-run outcome one that cannot be read, never one judged by the rule's states) and the
+  * A16 reconciliation of human order phase-5a/358 D1 to D8; the implementation specification of
+  * human order phase-5a/276 section 1 was `aaf3c621…265e`) section 7.6, readers (a) to (g), with
+  * RC-135, RC-136, RC-154 (D3) and RC-160 (D8), and Appendix A.9; JOBS.md `9f2c2a66…`, "Reader byte
+  * bounds" and the codes of `ResolutionGate.openResolution`, whose names this reader reuses so that
+  * the two readers report alike. Scala 2.12: it depends on `core212` only and on no Hadoop-module
+  * class, and it reads every contract through the shared `modules/core` codecs (the outcome codec
+  * checks R1 to R10, R9 and R10 by D7) and the one outcome rule `ResolutionOutcomeRule.check`.
   *
   * WHAT IT MEASURES. Nothing. It validates a resolution run and exposes its six artifacts as typed
   * RDDs. No metric, score or count of researchers is computed here, and no record is changed: every

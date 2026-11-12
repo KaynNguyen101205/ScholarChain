@@ -620,11 +620,8 @@ object ResolutionPipeline {
       case Left(e)  => Some("does not parse as a local path (" + e.getClass.getSimpleName + ")")
       case Right(p) =>
         if (!p.isAbsolute) Some("is not absolute")
-        else {
-          val names = (0 until p.getNameCount).map(i => p.getName(i).toString)
-          if (names.exists(n => n == "." || n == "..")) Some("has a . or .. element")
-          else None
-        }
+        else if (ResolutionGate.hasDotElement(p)) Some("has a . or .. element")
+        else None
     }
 
   /** The detail form of `resolution-run-outcome-v1`: every character outside U+0020 to U+007E is
@@ -2529,8 +2526,11 @@ object ResolutionPipeline {
               false
             )
           case Some(_) =>
-            // A check that throws gives no answer; it is recorded as published (BC-I3-8, W-6 open),
-            // and the detail says that the check threw, never that it accepts.
+            // A check that throws, at any step, gives no answer; it is recorded as published,
+            // because publication is not excluded (RR section 7.6, "An in-run check that throws";
+            // human order phase-5a/453 section 1, W-6; BC-I3-8). That is no validation: the detail
+            // says that the check threw and validated nothing, never that it accepts (record 407
+            // N-1). The outcome stays unsuccessful, so (g) and every public reader refuse the run.
             val answer: Either[Throwable, Boolean] =
               try Right(inRunCheck().isRight)
               catch { case NonFatal(e) => Left(e) }
@@ -2539,8 +2539,8 @@ object ResolutionPipeline {
               case Right(true)  => "accepts it"
               case Right(false) => "refuses it"
               case Left(e)      =>
-                "threw " + e.getClass.getName + " and gave no answer, so publication is not " +
-                  "excluded and resolutionPublished is recorded true"
+                "threw " + e.getClass.getName + " and gave no answer, so it validated nothing; " +
+                  "resolutionPublished is recorded true only because publication is not excluded"
             }
             (
               failure.copy(detail =

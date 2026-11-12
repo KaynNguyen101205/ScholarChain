@@ -1090,7 +1090,19 @@ class SubjectReducer extends CandidateReducer {
         )
       val runId = CandidateJobKeys.string(conf, CandidateJobKeys.runIdKey(role))
       val policy = CandidateJobKeys.string(conf, CandidateJobKeys.policyKey(role))
-      new String(bytes, StandardCharsets.UTF_8).split("\n").filter(_.nonEmpty).foreach { line =>
+      // Strict UTF-8 (order 458, NIT-3): these are another run's published bytes, and no gate
+      // or pre-scan decodes them first (both only hash them), so malformed input is refused here,
+      // never replaced by U+FFFD before `Venue.read`.
+      val text = scholarchain.domain.StrictUtf8.decode(bytes) match {
+        case Right(value) => value
+        case Left(_)      =>
+          throw integrity(
+            context,
+            CandidateIntegrityReason.UpstreamDecodeFailed,
+            "a " + role.wire + " venues file is not well-formed UTF-8"
+          )
+      }
+      text.split("\n").filter(_.nonEmpty).foreach { line =>
         val v = Venue.read(line) match {
           case Right(value) => value
           case Left(errors) =>

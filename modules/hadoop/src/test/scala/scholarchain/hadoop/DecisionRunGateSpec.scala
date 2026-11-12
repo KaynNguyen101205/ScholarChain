@@ -358,6 +358,61 @@ class DecisionRunGateSpec extends AnyFunSuite {
     notStrict(open(w), DecisionGateRow.OutcomeRule, DecisionRunGate.OutcomeName)
   }
 
+  test(
+    "Q-3: two jobs elements with one job value make the outcome unreadable, so the Dc is not strict"
+  ) {
+    val w = written("outcome-repeated-job")
+    rewriteOutcomeJobs(w, repeatedJobs)
+    open(w) match {
+      case DecisionRunRead.NotStrict(row, at, detail) =>
+        assertResult(DecisionGateRow.OutcomeRule)(row)
+        assertResult(DecisionRunGate.OutcomeName)(at)
+        assert(detail.contains("two jobs elements have the job value MatchDecisionJob"), detail)
+      case other => fail("expected not strict, got " + other)
+    }
+    assert(!DecisionRunGate.binds(open(w), w.runId, w.snapshot))
+    // Equal strings only: a repeat later in the list, after a distinct name, is found too.
+    rewriteOutcomeJobs(
+      w,
+      Vector(
+        jobReport("EarlierJob", "job_local_0001"),
+        jobReport(DecisionJobNames.Decision, "job_local_0002"),
+        jobReport("EarlierJob", "job_local_0003")
+      )
+    )
+    notStrict(open(w), DecisionGateRow.OutcomeRule, DecisionRunGate.OutcomeName)
+    // Controls: one element, two distinct names (names differing only in case), and none, pass.
+    Vector(
+      Vector(jobReport(DecisionJobNames.Decision, "job_local_0001")),
+      Vector(
+        jobReport(DecisionJobNames.Decision, "job_local_0001"),
+        jobReport("MATCHDECISIONJOB", "job_local_0002")
+      ),
+      Vector.empty
+    ).foreach { jobs =>
+      rewriteOutcomeJobs(w, jobs)
+      withClue(jobs)(assert(DecisionRunGate.binds(present(open(w)), w.runId, w.snapshot)))
+    }
+  }
+
+  test("Q-3: the repeated-job check precedes the value checks, whatever else the outcome holds") {
+    val w = written("outcome-repeated-job-first")
+    Files.write(
+      w.outcomePath,
+      render(outcomeTree(w.runId, w.snapshot, sha256(w.completionBytes)).map { case (k, v) =>
+        if (k == "jobs") k -> WireValue.WArray(repeatedJobs)
+        else if (k == "outcome") k -> WireValue.WString("FAILED")
+        else k -> v
+      })
+    )
+    open(w) match {
+      case DecisionRunRead.NotStrict(DecisionGateRow.OutcomeRule, _, detail) =>
+        assert(detail.contains("not a strict decision-run-outcome-v1 record"), detail)
+        assert(!detail.contains("SUCCEEDED"), detail)
+      case other => fail("expected not strict by the outcome rule, got " + other)
+    }
+  }
+
   test("the outcome rule reads no other member: a REAL_SAMPLE_DERIVED class and any detail pass") {
     val w = written("outcome-other-members")
     rewriteOutcome(w)(fields =>

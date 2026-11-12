@@ -194,6 +194,16 @@ object ResolutionGate {
   val JobCompletionFile: String = PublicationLayout.JobCompletionFile
   val OutputDirName: String = PublicationLayout.OutputDirName
 
+  /** True when a name element of `p` is `.` or `..`: the element rule of RR B-2's run-path rule,
+    * shared by J11's step 6a (`ResolutionPipeline.slotRunDirProblem`) and the upstream step's
+    * re-open of a recorded `runDir` (H-1). Reads nothing.
+    */
+  private[hadoop] def hasDotElement(p: Path): Boolean =
+    (0 until p.getNameCount).exists { i =>
+      val n = p.getName(i).toString
+      n == "." || n == ".."
+    }
+
   private type R[A] = Either[ResolutionRefused, A]
 
   private def refuse[A](code: ResolutionRefusal, detail: String): R[A] =
@@ -755,6 +765,14 @@ object ResolutionGate {
       local match {
         case Left(e) =>
           refused(u, "the recorded runDir is not a local path: " + e.getClass.getSimpleName)
+        case Right(dir) if ResolutionGate.hasDotElement(dir) =>
+          // H-1 (human order phase-5a/453 section 1; RR section 7.6, "A recorded runDir in a
+          // reader's re-open"): judged on its path elements before any open of this upstream,
+          // alike for all five roles; never normalized, resolved or opened.
+          refused(
+            u,
+            "the recorded runDir has a . or .. element, so this upstream is not opened (H-1)"
+          )
         case Right(dir) =>
           val hadoopDir = new HadoopPath(dir.toUri)
           u.role match {
