@@ -677,6 +677,57 @@ class FreezeManifestBinding(unittest.TestCase):
         self.assertEqual(text.count("\n"), 1)
         self._assert_detected(text, "WO-RETURN", allowed_count=18)
 
+    def _assert_only_lost_branch_reports(self, text, rule, line_no, allowed_count):
+        """Precondition: the masked text alone has no `rule` hit, so only the `lost` re-report in
+        scan_freeze_manifest can report it. Then: exactly one `rule` violation, on line_no, carrying
+        the original (unmasked) line, while the allowance is still listed."""
+        spans = freeze_tool_source_spans(self.REL, text)
+        self.assertEqual(len(spans), allowed_count, spans)
+        chars = list(text)
+        for start, end, _d in spans:
+            chars[start:end] = " " * (end - start)
+        masked = "".join(chars)
+        self.assertEqual([h for h in scan_text(self.REL, masked) if h[2] == rule], [],
+                         "precondition: the masked scan must not see %s by itself" % rule)
+        self.assertTrue(any(h[2] == rule for h in scan_text(self.REL, text)),
+                        "precondition: the unmasked text must hold a %s hit" % rule)
+        v, allowed = self._assert_detected(text, rule, allowed_count=allowed_count)
+        hits = [h for h in v if h[2] == rule]
+        self.assertEqual(len(hits), 1, v)
+        self.assertEqual(hits[0][:3], (self.REL, line_no, rule))
+        self.assertEqual(hits[0][3], text.splitlines()[line_no - 1].strip()[:160])
+        self.assertEqual([h for h in v if h[2] != rule], [], v)
+
+    def test_hit_lost_by_masking_an_allowed_path_is_re_reported(self):
+        """A-1 (record 760, work order 5A-TE-A1): an allowed tool-source path token that itself holds
+        part of a non-WO-EVALPKG match. `human_reviewed` is a valid identifier, so
+        .../evaluation/human_reviewed.scala is allowed and its own hits are WO-EVALPKG only; with an
+        x.csv on the same line the original line matches WO-RETURN, and blanking the token removes
+        the match. Only the `lost` re-report keeps it a violation."""
+        hr = tool_path("human_reviewed")
+        self.assertEqual({h[2] for h in scan_text(self.REL, hr)}, {"WO-EVALPKG"})
+        # Token before the .csv (first WO-RETURN alternative), compact one-line manifest.
+        after = manifest(tool_paths=[tool_path("Join"), hr], indent=None,
+                         extra=lambda d: d.__setitem__("tail", "x.csv"))
+        self.assertLess(after.index(hr), after.index("x.csv"))
+        self.assertEqual(after.count("\n"), 1)
+        self._assert_only_lost_branch_reports(after, "WO-RETURN", 1, 2)
+        # .csv before the token (second WO-RETURN alternative).
+        before = manifest(tool_paths=[tool_path("Join"), hr], indent=None, statement="x.csv")
+        self.assertLess(before.index("x.csv"), before.index(hr))
+        self._assert_only_lost_branch_reports(before, "WO-RETURN", 1, 2)
+        # Pretty-printed manifest with the token and an x.csv member joined on one later line, so the
+        # re-report must carry that line's number, not line 1.
+        pretty = manifest(tool_paths=[tool_path("Join"), hr],
+                          extra=lambda d: d["code"]["toolSources"][1].__setitem__("sha256", "x.csv"))
+        sep = '",\n' + " " * 8 + '"sha256": "x.csv"'
+        self.assertEqual(pretty.count(hr + sep), 1)
+        pretty = pretty.replace(hr + sep, hr + '", "sha256": "x.csv"')
+        self.assertEqual(json.loads(pretty)["code"]["toolSources"][1], {"path": hr, "sha256": "x.csv"})
+        line_no = next(n for n, line in enumerate(pretty.splitlines(), 1) if hr in line)
+        self.assertGreater(line_no, 1)
+        self._assert_only_lost_branch_reports(pretty, "WO-RETURN", line_no, 2)
+
     def test_non_conforming_files_get_no_allowance(self):
         good = manifest()
         for rel, text in (
