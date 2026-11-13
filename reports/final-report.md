@@ -1,6 +1,6 @@
 # ScholarChain final report
 
-This is the project's final report. Only section 8 is written. It was written under work order 5A-DOC-D07 (record 769), for requirement R-X6 of [record 558](../docs/agent-runs/phase-05/phase-5a/558-official-phase5-requirements.md), and updated under work order 5A-DOC-D07-2 (record 789), which adds the delivered state of the human order 768 workstreams (§8.9), and then under work order 5A-DOC-D07-3 (record 793), which adds the R-B11 follow-up fixes (record 792), the batch 3 review (record 790) and the L2 run against the r8 jar (record 791), and then under work order 5A-DOC-D07-4 (record 797, reported in record 798), which replaces the pending R-B11 re-check statements with the verdict of record 795.
+This is the project's final report. Only section 8 is written. It was written under work order 5A-DOC-D07 (record 769), for requirement R-X6 of [record 558](../docs/agent-runs/phase-05/phase-5a/558-official-phase5-requirements.md), and updated under work order 5A-DOC-D07-2 (record 789), which adds the delivered state of the human order 768 workstreams (§8.9), and then under work order 5A-DOC-D07-3 (record 793), which adds the R-B11 follow-up fixes (record 792), the batch 3 review (record 790) and the L2 run against the r8 jar (record 791), and then under work order 5A-DOC-D07-4 (record 797, reported in record 798), which replaces the pending R-B11 re-check statements with the verdict of record 795, and then under work order 5A-DOC-805 ([record 818](../docs/agent-runs/phase-05/phase-5a/818-docs-threat-model-and-status-order.txt)), which updates the R-B1, R-B3 and R-X3 status in §8.5 and links the threat model, and then under work order 5A-DOC-805-B ([record 847](../docs/agent-runs/phase-05/phase-5a/847-docs-rb1-rb3-refresh-order.txt)), which refreshes the R-B1 and R-B3 status in §8.5, and then under work order 5A-DOC-805-C ([record 855](../docs/agent-runs/phase-05/phase-5a/855-docs-final-refresh-order.txt)), which records the consult, code-review and final-check results in §8.5 and restates residual R2, and then under work order 5A-DOC-805-D ([record 862](../docs/agent-runs/phase-05/phase-5a/862-docs-threat-model-fix-order.txt)), which corrects two wordings and one test-count attribution in §8.5.
 
 ## Sections 1 to 7
 
@@ -19,7 +19,7 @@ The full deliverable D07 is [docs/phase-05-entity-resolution-D07.md](../docs/pha
 - **Blocking and features.**
   - Blocking under [`blocking-key-v1`](../modules/entity-resolution/policy/blocking-key-v1.md) generates candidate pairs only, and a shared key is never evidence of identity.
   - [`candidate-features-v1`](../modules/entity-resolution/policy/candidate-features-v1.md) measures 18 WORK features and 22 MENTION features.
-  - There is no venue, affiliation, citation-neighbourhood or source-reliability evidence.
+  - The evaluated labels have no venue, affiliation, citation-neighbourhood or source-reliability evidence (R-B3; §8.5).
 - **Scoring policy.** [`match-scoring-v1`](../modules/entity-resolution/policy/match-scoring-v1.md) applies an evidence hierarchy:
   1. exact identifier: DOI for works, ORCID for author mentions;
   2. deterministic bibliographic rules;
@@ -52,6 +52,8 @@ The full deliverable D07 is [docs/phase-05-entity-resolution-D07.md](../docs/pha
   |---|---|---|---|---|
   | `b2` | primary | salted hash rank | 44 | 132 |
   | `4e` | secondary | DOI-selected | 5 | 19 |
+
+  The project owner confirms that they personally labeled all 200 evaluation pairs before receiving assistance.
 
   The development set is 13 WORK and 90 MENTION pairs. It is unlabeled and record-disjoint from the 200.
 - **Metrics** ([`er-evaluation-v1`](../modules/entity-resolution/policy/er-evaluation-v1.md)).
@@ -111,7 +113,17 @@ Across the whole real J10 runs, the stub band holds 530 of b2's 582 unresolved d
 ### 8.5 Threat-model limitations
 
 - **Policy limits.** `match-scoring-v1` §10 states eight limits: no calibration data, a score that is not a probability, a small sample, recall among blocked candidates only, a narrow population, feature and identifier gaps, an LLM path without coverage, and development pairs that measure no accuracy.
-- **R-X3 (poisoned records, fabricated identifiers).** Record 767 marks it partial. The controls are DOI corroboration with CONFLICT, and the closed LLM output, where a fabricated identifier can appear only as an extra member or a wrong echo, and every failure is an abstention.
+- **R-X3 (poisoned records, fabricated identifiers and edges): partial.** Record 767 marks it partial, and no record cited here changes that. The consolidated threat model is [docs/phase-05-threat-model.md](../docs/phase-05-threat-model.md).
+  - **Controls.** DOI corroboration with CONFLICT; J03 identifier refusals and J04 exact-ID conflicts; `GraphEdge` shape checks; and the closed LLM output, where a fabricated identifier can appear only as an extra member or a wrong echo, and every failure is an abstention.
+  - **New tests.** Two synthetic suites, `ThreatPoisonedRecordAdversarialSpec` (10 tests) and `ThreatFabricationAdversarialSpec` (15 tests), pin these controls and pass in the owner's runs ([record 833](../docs/agent-runs/phase-05/phase-5a/833-test-engineer-threat-tests-report.md)). They ran inside the 2,400 `hadoop` tests of the full offline `sbt check` in [record 843](../docs/agent-runs/phase-05/phase-5a/843-full-check-805-1.md) and again in [record 854](../docs/agent-runs/phase-05/phase-5a/854-full-check-805-2.md), both exit 0. Code review: APPROVE ([record 850](../docs/agent-runs/phase-05/phase-5a/850-code-reviewer-805-code-report.md) Part B), with residuals R1 to R4 accurate to the code.
+  - **Residuals, each needing a decision by the human to accept or route it.** R1: a cross-source copy of a DOI and its bibliography is ACCEPTED. R2: a pair of bylines of a poisoned or conflicted work is still a pairwise MENTION ACCEPT by `D-M-SAME-WORK-SLOT-NAME` despite the work-level conflict; the test pins the pairwise ACCEPT, not a merge by a resolution run (record 850). R3: one duplicate DOI turns the legitimate record's WORK candidates into CONFLICT. R4: edge evidence is not tied to its endpoints or window.
+- **R-B1 and R-B3 (identifier namespaces and features): still partial in the evaluated configuration.** The DRAFT successors [`exact-identifier-v2`](../modules/entity-resolution/policy/exact-identifier-v2.md) (arXiv, Semantic Scholar, repository URL) and [`candidate-features-v3`](../modules/entity-resolution/policy/candidate-features-v3.md) (citation neighbourhood, source reliability) are not accepted.
+  - Both are at revision D5. Changes were requested in records 819, 824, 830 and 836, and `code-reviewer` then approved D5 of both as internally consistent and ready to put to the human for acceptance ([record 842](../docs/agent-runs/phase-05/phase-5a/842-code-reviewer-specs-d5-report.md)). Neither is accepted.
+  - Open human decisions: OQ-EI-1, OQ-EI-2 and OQ-EI-5, and PC-11, which `candidate-features-v3` inherits. The verification tasks OQ-EI-3 and OQ-EI-4 remain before acceptance (record 842).
+  - Unwired DRAFT code in `modules/core`, for both build variants, now covers both specifications: the `candidate-features-v3` computations ([record 832](../docs/agent-runs/phase-05/phase-5a/832-domain-cf3-unwired-report.md), updated in record 844), and the `exact-identifier-v2` normalizers, K1 rule and router ([record 844](../docs/agent-runs/phase-05/phase-5a/844-domain-ei2-and-cf3-pc46-report.md)). The spec vectors that core can express are synthetic tests (the J03-level and slice-level vectors are for adoption), and the owner's latest run passed `core/test` and `core212/test` with 2,759 tests each (record 844). The `entity-resolution-engineer` consult is CONSULT-APPROVE ([record 846](../docs/agent-runs/phase-05/phase-5a/846-er-consult-domain-draft-code-report.md)), and the `code-reviewer` verdict is APPROVE (record 850 Part A), on the condition that the final full check passes with this code present.
+  - The final full offline `sbt check` (record 854) passed with exit 0 with this code present, which meets that condition: `core` and `core212` 2,759 tests each, `hadoop` 2,400, `contractTests` 2,218, `entityResolution` 160 and `sparkAnalytics` 181. The earlier full check (record 843) did not cover the order-838 code of record 844.
+  - Nothing is wired: no evaluated label, job or configuration changed.
+  - Real batches exercise none of the new namespaces or features. D07 §1.1 lists the fields absent from the acquired data and why ([record 827](../docs/agent-runs/phase-05/phase-5a/827-dataset-field-presence-report.md)).
 - **Stub coverage.** The stub gives zero adjudication coverage, so these LLM controls have never met a live model.
 - **L3 content scan residuals.** The path-class counts at the freeze tree are:
 
