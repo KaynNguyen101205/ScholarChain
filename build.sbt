@@ -197,7 +197,16 @@ lazy val storage = project
 lazy val rag = project
   .in(file("modules/rag"))
   .dependsOn(core, storage)
-  .settings(scala3Project, testedProject)
+  .settings(
+    scala3Project,
+    testedProject,
+    // Independent RAG runtime tests compile here against this project's Test classpath, so they
+    // need no sbt project of their own. sbt skips a root that does not exist.
+    Test / unmanagedSourceDirectories +=
+      (ThisBuild / baseDirectory).value / "tests/adversarial/rag-runtime/src/test/scala",
+    Test / unmanagedResourceDirectories +=
+      (ThisBuild / baseDirectory).value / "tests/adversarial/rag-runtime/src/test/resources"
+  )
 
 lazy val services = project
   .in(file("modules/services"))

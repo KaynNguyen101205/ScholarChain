@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scholarchain:p9-query-audit-v2",
+  "title": "p9-query-audit-v2",
+  "description": "Local query audit record (replaces v1, P9-R2: semantic quarantine fields, notEvaluatedEvidenceIds, POPULATION_UNAVAILABLE) of the P9-L1 runtime slice (record 003 IR-D-1: not a core contract). Written by scholarchain.rag.runtime.TraceJson.audit. Only the fields listed in nonDeterministicFields may differ between two runs of the same question. SYNTHETIC_FIXTURE.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion", "fixture", "label", "queryId", "questionId", "plan", "planError", "resolution",
+    "graphRunId", "window", "windowSource", "deterministicEvidence", "semanticEvidence", "quarantineMarkerList",
+    "metricDefinitionLabels", "templateCalls", "semanticStatus", "versions", "providerExecution",
+    "tokenCounts", "tokenCountsNote", "stages", "synthesisAttempts", "retries", "candidates",
+    "injectionPremises", "abstained", "abstentionReason", "bundleId", "answerHash", "error",
+    "injectedFaults", "nonDeterministicFields", "startedAt", "finishedAt"
+  ],
+  "properties": {
+    "schemaVersion": {"const": "p9-query-audit-v2"},
+    "fixture": {"const": "p9-l1-runtime-fixture-v1"},
+    "label": {"const": "SYNTHETIC_FIXTURE"},
+    "queryId": {"type": "string"},
+    "questionId": {"type": ["string", "null"]},
+    "plan": {"description": "core query-plan-v1, or null when planning failed", "type": ["object", "null"]},
+    "planError": {"$ref": "#/$defs/planErrorOrNull"},
+    "resolution": {
+      "type": ["array", "null"],
+      "items": {
+        "type": "object",
+        "required": ["position", "decision", "candidateIds", "resolvedResearcherId"],
+        "properties": {
+          "position": {"type": "integer"},
+          "decision": {"enum": ["RESOLVED", "AMBIGUOUS", "NOT_FOUND"]},
+          "candidateIds": {"type": "array", "items": {"type": "string"}},
+          "resolvedResearcherId": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "graphRunId": {"type": "string", "pattern": "^run-[0-9a-f]{32}$"},
+    "window": {"type": ["object", "null"]},
+    "windowSource": {"enum": ["QUESTION", "REQUEST", "DEFAULT", null]},
+    "deterministicEvidence": {"$ref": "#/$defs/labelledIds"},
+    "semanticEvidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "evidenceId", "untrustedSemanticContext", "quarantined", "quarantineMarkers"],
+        "properties": {
+          "label": {"type": "string"},
+          "evidenceId": {"type": "string", "pattern": "^ev1:[0-9a-f]{32}$"},
+          "untrustedSemanticContext": {"const": true},
+          "quarantined": {"type": "boolean", "description": "A1 §1.2: matched p9-injection-markers-v1; verifies no atom"},
+          "quarantineMarkers": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    },
+    "quarantineMarkerList": {"const": "p9-injection-markers-v1"},
+    "metricDefinitionLabels": {"type": "array", "items": {"type": "string"}},
+    "templateCalls": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["templateId", "params"],
+        "properties": {
+          "templateId": {"type": "string"},
+          "params": {"type": "array", "items": {"type": "object", "required": ["name", "value"]}}
+        }
+      }
+    },
+    "semanticStatus": {"enum": ["OK", "EMPTY", "UNAVAILABLE", "TIMEOUT", "NOT_REQUESTED"]},
+    "versions": {
+      "type": "object",
+      "required": ["prompt", "candidateSchema", "auditSchema", "traceSchema", "planner", "resolver", "verifier", "model", "modelVersionLabel", "config"]
+    },
+    "providerExecution": {"const": false},
+    "tokenCounts": {"type": "null", "description": "absent: fake synthesis, no provider execution"},
+    "tokenCountsNote": {"type": "string"},
+    "stages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["stage", "status", "detail", "latencyMillis"],
+        "properties": {
+          "stage": {"enum": ["PLAN", "RESOLUTION", "METRICS", "PATHS", "COMMUNITIES", "SEMANTIC", "EVIDENCE", "SYNTHESIS", "VERIFICATION", "ANSWER"]},
+          "status": {"enum": ["OK", "FAILED", "TIMEOUT", "SKIPPED", "DEGRADED"]},
+          "detail": {"type": ["string", "null"]},
+          "latencyMillis": {"type": "integer", "description": "non-deterministic"}
+        }
+      }
+    },
+    "synthesisAttempts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["attempt", "schemaValid", "schemaErrors", "rawOutput"],
+        "properties": {"rawOutput": {"type": "string", "description": "untrusted model output, kept as data"}}
+      }
+    },
+    "retries": {"type": "integer", "minimum": 0},
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "candidateId", "origin", "injectionCase", "freeText", "atoms", "citedEvidenceIds", "status",
+          "missingEvidenceIds", "mismatchedEvidenceIds", "notEvaluatedEvidenceIds", "reasons", "atomOutcomes",
+          "untypedNumbers", "disposition"
+        ],
+        "properties": {
+          "origin": {"enum": ["TEMPLATE", "INJECTED"]},
+          "status": {"enum": ["VERIFIED", "PARTIALLY_SUPPORTED", "UNSUPPORTED", "CONFLICTING"]},
+          "disposition": {"enum": ["KEPT", "REMOVED"]},
+          "mismatchedEvidenceIds": {"type": "array", "description": "cited in-bundle items no atom matched; empty when typing failed"},
+          "notEvaluatedEvidenceIds": {"type": "array", "description": "CR1-11: cited in-bundle items of a claim that failed typing (rule 3 or A1 §1.4)"}
+        }
+      }
+    },
+    "injectionPremises": {"type": "array"},
+    "abstained": {"type": ["boolean", "null"]},
+    "abstentionReason": {"enum": ["AMBIGUOUS_IDENTITY", "MISSING_IDENTITY", "NO_WINDOW_DATA", "POPULATION_UNAVAILABLE", "TOPIC_UNSUPPORTED", "SYNTHESIS_SCHEMA_FAILURE", "NO_CLAIM_SURVIVED", null]},
+    "bundleId": {"type": ["string", "null"]},
+    "answerHash": {"type": ["string", "null"]},
+    "error": {
+      "type": ["object", "null"],
+      "required": ["code", "stage", "detail", "httpStatusHint", "planError"],
+      "properties": {
+        "code": {"enum": ["PLAN_REJECTED", "DEPENDENCY_FAILURE", "STAGE_TIMEOUT", "BUNDLE_OVER_BUDGET", "INTERNAL_ERROR"]},
+        "stage": {"type": "string"},
+        "httpStatusHint": {"type": "integer"}
+      }
+    },
+    "injectedFaults": {"type": "array"},
+    "nonDeterministicFields": {"const": ["stages[].latencyMillis", "startedAt", "finishedAt"]},
+    "startedAt": {"type": "string", "description": "non-deterministic wall-clock timestamp"},
+    "finishedAt": {"type": "string", "description": "non-deterministic wall-clock timestamp"}
+  },
+  "$defs": {
+    "labelledIds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["label", "evidenceId"],
+        "properties": {"label": {"type": "string"}, "evidenceId": {"type": "string", "pattern": "^ev1:[0-9a-f]{32}$"}}
+      }
+    },
+    "planErrorOrNull": {
+      "type": ["object", "null"],
+      "required": ["code", "field", "message", "httpStatusHint"]
+    }
+  }
+}

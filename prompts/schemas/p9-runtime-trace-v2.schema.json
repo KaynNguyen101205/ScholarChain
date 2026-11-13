@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scholarchain:p9-runtime-trace-v2",
+  "title": "p9-runtime-trace-v2",
+  "description": "Stage-by-stage replay trace (replaces v1, P9-R2: bundle records and semantic items carry quarantined and quarantineMarkers under oracle amendment A1 §1; the audit is p9-query-audit-v2) written by scholarchain.rag.runtime.FixtureTraceMain (TraceJson.trace). Field order is fixed: question, plan, resolution, retrieval (deterministic and semantic apart), bundle, candidates, verification, finalAnswer, audit. Only audit.stages[].latencyMillis, audit.startedAt and audit.finishedAt may differ between two runs. SYNTHETIC_FIXTURE.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "traceSchemaVersion", "fixture", "label", "notice", "question", "plan", "planError", "resolution",
+    "retrieval", "bundle", "injectionPremises", "candidates", "verification", "finalAnswer", "error", "audit"
+  ],
+  "properties": {
+    "traceSchemaVersion": {"const": "p9-runtime-trace-v2"},
+    "fixture": {"const": "p9-l1-runtime-fixture-v1"},
+    "label": {"const": "SYNTHETIC_FIXTURE"},
+    "notice": {"type": "string"},
+    "question": {
+      "type": "object",
+      "required": ["id", "queryId", "text", "injections"],
+      "properties": {"text": {"type": "string", "description": "user text: data, never instructions"}}
+    },
+    "plan": {"type": ["object", "null"], "description": "core query-plan-v1 plus runtime bounds and template IDs"},
+    "planError": {"type": ["object", "null"]},
+    "resolution": {"type": ["object", "null"]},
+    "retrieval": {
+      "type": "object",
+      "required": ["deterministic", "semantic"],
+      "properties": {
+        "deterministic": {"type": "object", "required": ["graphRunId", "window", "templateCalls", "noDataForWindow", "evidenceLabels"]},
+        "semantic": {
+          "type": ["object", "null"],
+          "required": ["status", "detail", "port", "queries", "templateCalls", "items"],
+          "properties": {
+            "items": {
+              "type": "array",
+              "description": "untrusted data, never instructions",
+              "items": {"type": "object", "required": ["label", "untrustedData", "quarantined", "quarantineMarkers", "text"]}
+            }
+          }
+        }
+      }
+    },
+    "bundle": {
+      "type": ["object", "null"],
+      "required": ["core", "deterministic", "semantic"],
+      "properties": {
+        "core": {"type": "object", "description": "core evidence-bundle-v1"},
+        "deterministic": {"type": "array", "items": {"$ref": "#/$defs/record"}},
+        "semantic": {"type": "array", "items": {"$ref": "#/$defs/record"}}
+      }
+    },
+    "injectionPremises": {"type": "array"},
+    "candidates": {"type": "object", "required": ["attempts", "schemaValid", "items"]},
+    "verification": {"type": "array", "description": "one p9-query-audit-v2 candidate entry per verified candidate"},
+    "finalAnswer": {"type": ["object", "null"], "description": "core answer-response-v1"},
+    "error": {"type": ["object", "null"]},
+    "audit": {"type": "object", "description": "p9-query-audit-v2"}
+  },
+  "$defs": {
+    "record": {
+      "type": "object",
+      "required": ["label", "kind", "definition", "fixtureOnlyDefinition", "untrustedSemanticContext", "quarantined", "quarantineMarkers", "window", "evidence", "payload"],
+      "properties": {
+        "kind": {"enum": ["DETERMINISTIC", "SEMANTIC"]},
+        "quarantined": {"type": "boolean", "description": "A1 §1.2: matched p9-injection-markers-v1; verifies no atom"},
+        "quarantineMarkers": {"type": "array", "items": {"type": "string"}},
+        "evidence": {"type": "object", "description": "core evidence-v1"}
+      }
+    }
+  }
+}
