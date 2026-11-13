@@ -6,7 +6,9 @@ package scholarchain.storage.embedding
 import java.nio.file.Path
 
 /** One query result. For cosine, `score` is the cosine similarity (higher is closer); for
-  * euclidean, it is the distance (lower is closer). Ties break by vector key.
+  * euclidean, it is the distance (lower is closer). Ties break by vector key. `metadata` is the
+  * live entry's effective metadata: the referenced metadata record's after a metadata-only update
+  * (PB1), the vector file's own otherwise.
   */
 final case class QueryHit(
     rank: Int,
@@ -76,8 +78,9 @@ object LocalVectorQuery {
             else if (fp.distanceMetric == DistanceMetric.Cosine && queryVector.forall(_ == 0.0f))
               Left(QueryError.InvalidQuery("an all-zero query vector has no cosine direction"))
             else {
+              // Each live entry is read as served: with its effective metadata (PB1).
               val scored = store.live(gid).entries.flatMap { e =>
-                store.readVector(gid, e.vectorKey).map { v =>
+                store.readLive(gid, e).map { v =>
                   val s = fp.distanceMetric match {
                     case DistanceMetric.Cosine    => cosine(queryVector, v.values)
                     case DistanceMetric.Euclidean => euclidean(queryVector, v.values)

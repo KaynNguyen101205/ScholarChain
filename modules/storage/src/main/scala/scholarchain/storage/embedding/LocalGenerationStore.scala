@@ -25,8 +25,19 @@ final case class StoredVector(
     provenance: Provenance
 )
 
-/** The live entry of one logical chunk: the one revision a query may return. */
-final case class LiveEntry(chunk: LogicalChunk, vectorKey: String, contentRevision: String)
+/** The live entry of one logical chunk: the one revision a query may return.
+  *
+  * `metadataRecord` (PB1, P8-L2) is the reference of a `MetadataRecord` whose metadata and
+  * provenance the entry serves in place of the vector file's own; `None` (the P8-L1 form, and every
+  * entry without a metadata-only update) serves the vector file's own. It is written to `live.json`
+  * only when present.
+  */
+final case class LiveEntry(
+    chunk: LogicalChunk,
+    vectorKey: String,
+    contentRevision: String,
+    metadataRecord: Option[String] = None
+)
 
 /** A revision taken out of the live set. Its vector file stays on disk; nothing is deleted. */
 final case class RetiredEntry(
@@ -66,15 +77,29 @@ object GenerationManifest {
   /** `IdHash.preimage` tag of the membership digest. */
   val DigestTag: String = "scholarchain.p8l1.generation-membership"
 
+  /** Separates the content revision from a metadata record reference in the digest field. */
+  val MetadataRefSeparator: String = " metadataRecord="
+
   /** `sha256:<64 hex>` over `IdHash.preimage(DigestTag, "v1", fields)`, where the fields are the
     * logical index name, the entry count, then per entry in logical-chunk order its logical
     * document ID, chunk ordinal (decimal), vector key and content revision. Input order never
     * changes it.
+    *
+    * PB1 (P8-L2): for an entry with a `metadataRecord`, the fourth field is the content revision
+    * followed by `MetadataRefSeparator` and the reference, so the digest covers the reference. An
+    * entry without one keeps exactly the P8-L1 field, so the digest of a live set without metadata
+    * updates is unchanged. The content revision is always exactly `sha256:<64 hex>`, so the two
+    * forms of the field cannot be confused.
     */
   def membershipDigest(index: LogicalIndex, entries: Vector[LiveEntry]): String = {
     val fields = Vector(index.name, entries.size.toString) ++
       entries.sortBy(_.chunk).flatMap { e =>
-        Vector(e.chunk.logicalDocumentId, e.chunk.ordinal.toString, e.vectorKey, e.contentRevision)
+        Vector(
+          e.chunk.logicalDocumentId,
+          e.chunk.ordinal.toString,
+          e.vectorKey,
+          e.contentRevision + e.metadataRecord.fold("")(MetadataRefSeparator + _)
+        )
       }
     "sha256:" + IdHash.hex(IdHash.sha256(IdHash.preimage(DigestTag, "v1", fields)))
   }
@@ -156,8 +181,10 @@ final case class GenerationVerification(
   * indexes/<logical index>/generations/<fingerprint ID>/generation.json
   * indexes/<logical index>/generations/<fingerprint ID>/live.json committed live set
   * indexes/<logical index>/generations/<fingerprint ID>/vectors/chk1_<hex>.json
+  * indexes/<logical index>/generations/<fingerprint ID>/metadata/<64 hex>.json   PB1 records
   * }}}
-  * A vector file is written once and never replaced; a generation directory is never removed.
+  * A vector file and a metadata record are written once and never replaced; a generation directory
+  * is never removed.
   */
 final class LocalGenerationStore(stateDir: Path) {
 
@@ -174,6 +201,10 @@ final class LocalGenerationStore(stateDir: Path) {
 
   def vectorPath(id: GenerationId, key: String): Path =
     generationDir(id).resolve("vectors").resolve(VectorKey.fileName(key))
+
+  /** The file of a metadata record reference, or why the reference is malformed. */
+  def metadataRecordPath(id: GenerationId, ref: String): Either[String, Path] =
+    MetadataRecord.hexOf(ref).map(h => generationDir(id).resolve("metadata").resolve(h + ".json"))
 
   def exists(id: GenerationId): Boolean = Files.isRegularFile(infoPath(id))
 
@@ -341,7 +372,8 @@ final class LocalGenerationStore(stateDir: Path) {
             LiveEntry(
               chunk(e),
               LocalFiles.str(e, "vectorKey"),
-              LocalFiles.str(e, "contentRevision")
+              LocalFiles.str(e, "contentRevision"),
+              LocalFiles.optStr(e, "metadataRecord")
             )
           },
           o("retired").arr.toVector.map { x =>
@@ -422,12 +454,15 @@ final class LocalGenerationStore(stateDir: Path) {
         "generationId" -> id.value,
         "liveCount" -> set.entries.size,
         "entries" -> ujson.Arr.from(set.entries.sortBy(_.chunk).map { e =>
-          ujson.Obj(
+          val o = ujson.Obj(
             "logicalDocumentId" -> e.chunk.logicalDocumentId,
             "chunkOrdinal" -> e.chunk.ordinal,
             "vectorKey" -> e.vectorKey,
             "contentRevision" -> e.contentRevision
           )
+          // PB1: written only when present, so a live set without updates keeps its P8-L1 bytes.
+          e.metadataRecord.foreach(r => o("metadataRecord") = r)
+          o
         }),
         "retired" -> ujson.Arr.from(set.retired.map { r =>
           ujson.Obj(
@@ -491,6 +526,163 @@ final class LocalGenerationStore(stateDir: Path) {
         provenance
       )
     }
+
+  /** The live entry `e` of `id` as served: its vector with the effective metadata and provenance,
+    * which are the referenced metadata record's when `e.metadataRecord` is set (PB1) and the vector
+    * file's own otherwise. None when the vector or the referenced record cannot be read or does not
+    * match the entry.
+    */
+  def readLive(id: GenerationId, e: LiveEntry): Option[StoredVector] =
+    readVector(id, e.vectorKey).flatMap(v => effective(id, e, v).toOption)
+
+  /** Like `readLive`, with the reason when the entry cannot be served, and never throws (P8-S11):
+    * the vector file must exist, parse, and hold the entry's key, chunk and content revision under
+    * the generation's fingerprint ID, and its effective metadata record, when referenced, must
+    * verify (`effective`).
+    */
+  private[embedding] def readLiveChecked(
+      id: GenerationId,
+      e: LiveEntry
+  ): Either[String, StoredVector] =
+    (try Right(readVector(id, e.vectorKey))
+    catch {
+      case scala.util.control.NonFatal(err) =>
+        Left("vector " + e.vectorKey + " cannot be read: " + err.getMessage)
+    }).flatMap {
+      case None => Left("vector " + e.vectorKey + " is missing")
+      case Some(v)
+          if v.vectorKey != e.vectorKey || v.chunk != e.chunk ||
+            v.contentRevision != e.contentRevision || v.fingerprintId != id.fingerprintId =>
+        Left(
+          "vector " + e.vectorKey + " does not hold " + e.chunk + " at " + e.contentRevision +
+            " under " + id.fingerprintId
+        )
+      case Some(v) => effective(id, e, v)
+    }
+
+  /** `v` (the vector of entry `e`) with the effective metadata and provenance of `e`. */
+  private def effective(
+      id: GenerationId,
+      e: LiveEntry,
+      v: StoredVector
+  ): Either[String, StoredVector] =
+    e.metadataRecord match {
+      case None      => Right(v)
+      case Some(ref) =>
+        readMetadataRecord(id, ref).flatMap { r =>
+          val mismatch = Vector(
+            "vectorKey" -> (r.vectorKey != e.vectorKey),
+            "logical chunk" -> (r.chunk != e.chunk),
+            "contentRevision" -> (r.contentRevision != e.contentRevision),
+            "fingerprintId" -> (r.fingerprintId != id.fingerprintId)
+          ).collect { case (k, true) => k }
+          if (mismatch.nonEmpty)
+            Left(
+              "metadata record " + ref + " disagrees with the entry on " + mismatch.mkString(", ")
+            )
+          else Right(v.copy(metadata = r.metadata, provenance = r.provenance))
+        }
+    }
+
+  /** Reads the metadata record `ref` of `id`, requiring its bytes to hash to the reference. Never
+    * throws: a missing, altered or unreadable record is a Left with the reason.
+    */
+  def readMetadataRecord(id: GenerationId, ref: String): Either[String, MetadataRecord] =
+    metadataRecordPath(id, ref).flatMap { path =>
+      if (!Files.isRegularFile(path)) Left("metadata record " + ref + " is missing")
+      else
+        try {
+          val bytes = Files.readAllBytes(path)
+          if (MetadataRecord.refOfBytes(bytes) != ref)
+            Left("metadata record " + ref + " does not hash to its reference; it was altered")
+          else Right(MetadataRecord.fromJson(ujson.read(bytes)))
+        } catch {
+          case scala.util.control.NonFatal(err) =>
+            Left("metadata record " + ref + " cannot be read: " + err.getMessage)
+        }
+    }
+
+  /** Validates, then writes `record` once and returns its reference (PB1). The vector at the
+    * record's key must exist in `id`, hold the record's chunk and revision, and pass `check` with
+    * the record's metadata and provenance in place of its own. An existing file at the reference is
+    * never replaced: identical bytes are accepted, anything else is refused.
+    */
+  private[embedding] def writeMetadataRecord(
+      id: GenerationId,
+      fingerprint: EmbeddingFingerprint,
+      record: MetadataRecord
+  ): Either[String, String] = {
+    val bytes = MetadataRecord.bytes(record)
+    val ref = MetadataRecord.refOfBytes(bytes)
+    recordProblem(id, fingerprint, record) match {
+      case Some(p) => Left("metadata record for " + record.vectorKey + " refused: " + p)
+      case None    =>
+        metadataRecordPath(id, ref).flatMap { path =>
+          if (Files.isRegularFile(path)) {
+            if (java.util.Arrays.equals(Files.readAllBytes(path), bytes)) Right(ref)
+            else
+              Left("metadata record " + ref + " already exists with other bytes; never overwritten")
+          } else {
+            LocalFiles.writeAtomic(path, bytes)
+            Right(ref)
+          }
+        }
+    }
+  }
+
+  /** The reason `writeMetadataRecord` would refuse `record`, checked without any write (P8-S11);
+    * None when the write would succeed. Covers the validation and the create-only rule.
+    */
+  private[embedding] def metadataRecordProblem(
+      id: GenerationId,
+      fingerprint: EmbeddingFingerprint,
+      record: MetadataRecord
+  ): Option[String] =
+    recordProblem(id, fingerprint, record) match {
+      case Some(p) => Some("metadata record for " + record.vectorKey + " refused: " + p)
+      case None    =>
+        val bytes = MetadataRecord.bytes(record)
+        val ref = MetadataRecord.refOfBytes(bytes)
+        metadataRecordPath(id, ref) match {
+          case Left(err)                                => Some(err)
+          case Right(path) if Files.isRegularFile(path) =>
+            val same =
+              try java.util.Arrays.equals(Files.readAllBytes(path), bytes)
+              catch { case scala.util.control.NonFatal(_) => false }
+            if (same) None
+            else
+              Some("metadata record " + ref + " already exists with other bytes; never overwritten")
+          case Right(_) => None
+        }
+    }
+
+  /** The validation part of `writeMetadataRecord`. */
+  private def recordProblem(
+      id: GenerationId,
+      fingerprint: EmbeddingFingerprint,
+      record: MetadataRecord
+  ): Option[String] =
+    if (fingerprint.id != id.fingerprintId)
+      Some("generation " + id + " is not " + fingerprint.id)
+    else if (record.fingerprintId != id.fingerprintId)
+      Some("record fingerprint " + record.fingerprintId + " differs from generation " + id)
+    else
+      (try Right(readVector(id, record.vectorKey))
+      catch {
+        case scala.util.control.NonFatal(e) => Left(e.getMessage)
+      }) match {
+        case Left(err)   => Some("vector " + record.vectorKey + " cannot be read: " + err)
+        case Right(None) => Some("vector " + record.vectorKey + " is missing")
+        case Right(Some(v))
+            if v.chunk != record.chunk || v.contentRevision != record.contentRevision =>
+          Some(
+            "vector " + record.vectorKey + " does not hold " + record.chunk + " at " +
+              record.contentRevision
+          )
+        case Right(Some(v)) =>
+          check(fingerprint, v.copy(metadata = record.metadata, provenance = record.provenance))
+            .map(_.toString)
+      }
 
   /** The first reason `record` may not be written under `fingerprint`, checked before any write:
     * key length, fingerprint ID, dimension (declared and actual), finite values, non-zero for
@@ -614,10 +806,13 @@ final class LocalGenerationStore(stateDir: Path) {
 
   /** Problems with `candidate` as the live set of `id`; empty means it may be committed.
     *
-    * Completeness: every `expected` entry is present exactly once, at its key and revision, and no
-    * chunk or key appears twice. Compatibility: every live vector exists, matches its entry, and
-    * passes `check` under the generation's fingerprint (so its fingerprint ID and dimension match).
-    * Integrity: every live vector's `textPointer` resolves and its text hashes to the revision.
+    * Completeness: every `expected` entry is present exactly once, at its key and revision (and
+    * metadata record reference), and no chunk or key appears twice. Compatibility: every live
+    * vector exists, matches its entry, and passes `check` under the generation's fingerprint (so
+    * its fingerprint ID and dimension match). Integrity: every live vector's `textPointer` resolves
+    * and its text hashes to the revision. PB1: an entry's metadata record must exist, hash to its
+    * reference, name the entry's key, chunk, revision and the generation's fingerprint, and pass
+    * `check` (metadata schema, limits and consistency) in place of the vector's own metadata.
     */
   def validateLiveSet(
       id: GenerationId,
@@ -649,11 +844,21 @@ final class LocalGenerationStore(stateDir: Path) {
           if (v.contentRevision != e.contentRevision)
             out += "vector " + e.vectorKey + " is at another revision"
           check(fingerprint, v).foreach(r => out += "vector " + e.vectorKey + " " + r)
-          v.metadata.str("textPointer") match {
-            case None    => out += "vector " + e.vectorKey + " has no textPointer"
-            case Some(p) =>
-              documents.resolve(p, v.contentRevision).left.foreach { err =>
-                out += "vector " + e.vectorKey + " text " + err
+          // PB1: an entry with a metadata record serves the record's metadata and provenance, so
+          // they pass the same checks; the vector file's own are still checked above.
+          effective(id, e, v) match {
+            case Left(p)    => out += "vector " + e.vectorKey + " " + p
+            case Right(eff) =>
+              if (e.metadataRecord.isDefined)
+                check(fingerprint, eff).foreach { r =>
+                  out += "vector " + e.vectorKey + " metadata record " + r
+                }
+              eff.metadata.str("textPointer") match {
+                case None    => out += "vector " + e.vectorKey + " has no textPointer"
+                case Some(p) =>
+                  documents.resolve(p, eff.contentRevision).left.foreach { err =>
+                    out += "vector " + e.vectorKey + " text " + err
+                  }
               }
           }
       }

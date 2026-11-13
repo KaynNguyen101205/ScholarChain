@@ -31,10 +31,12 @@ import Emb._
 // as evidence; owner of the repair: storage-engineer (work order P8-S8).
 //
 // The PB1 control is separate and must not be conflated with PB5: R2 differs between runs 1 and 2
-// only in sourcePointer (a non-key field), so documentType and the vector key are equal. It pins
-// the documented PB1 limitation (EMBEDDING-LOCAL.md "Promotion blockers" item 1): the carried
-// chunk is accepted with the target's stored metadata, which stays stale. When PB1 is resolved,
-// that control is updated by its owner's decision, not by the PB5 repair.
+// only in sourcePointer (a non-key field), so documentType and the vector key are equal. Until
+// work order P8-T6 it pinned the PB1 limitation (the carried chunk accepted with the target's
+// stored, stale metadata). P8-T6 updates it to the local rule of P8-L2 record 016 section 3: the
+// switch back is accepted under the same key and fa's vector file is never rewritten, but the
+// carried chunk's served (effective) source-document metadata is reconciled to the selected
+// generation's (fb's sourcePointer), with fa's model-specific fields.
 
 /** Shared synthetic fixture of the PB5 reproduction and its PB1 control. */
 object Pb5 {
@@ -273,7 +275,8 @@ class Pb5CarriedIdentitySpec extends AnyFunSuite with TempDirs {
 
   test(
     "PB1 control (not PB5): a non-key sourcePointer change keeps the key; the carried chunk is " +
-      "accepted with fa's stored, stale metadata"
+      "reconciled to fb's selected sourcePointer with fa's key, vector file and model fields " +
+      "(P8-L2 record 016 s3)"
   ) {
     val sc = scenario("pb1-control", r2(run2, sourcePointer = PointerAlt))
     // Between steps 1 and 2 only sourcePointer changed: same documentType, same key.
@@ -289,10 +292,23 @@ class Pb5CarriedIdentitySpec extends AnyFunSuite with TempDirs {
       assert(s.keyOf == Map(chunk1 -> k1, chunk2 -> k2t0))
       assert(s.keys == Set(k1, k2t0))
       assert(s.documentTypeOf == Map(k1 -> Some(T0), k2t0 -> Some(T0)))
-      // The carried chunk keeps fa's stored metadata: the step-2 pointer is not applied (PB1).
+      // fa's vector file for R2 is never rewritten: its own (file) metadata keeps the run-1
+      // pointer. `served` reads the vector files, not the effective metadata.
       assert(s.sourcePointerOf(k2t0) == Some(PointerRun1))
       assert(s.vectors(k2t0).fingerprintId == fa.id)
       assert(queriedKeys(sc.dir, genA) == Map(k1 -> Some(T0), k2t0 -> Some(T0)))
+      // Record 016 s3: the served (effective) metadata of the carried chunk is reconciled to the
+      // selected generation's source-document metadata (fb's step-2 pointer), with fa's
+      // model-specific fields.
+      val hit = LocalVectorQuery
+        .query(sc.dir, X, vec(fa.modelId, fa.dimension, textOf(2)), fa, 10)
+        .fold(e => throw new AssertionError("query refused: " + e), identity)
+        .find(_.vectorKey == k2t0)
+      assert(hit.map(_.chunk) == Some(chunk2))
+      assert(hit.flatMap(_.metadata.str("sourcePointer")) == Some(PointerAlt))
+      assert(hit.flatMap(_.metadata.str("documentType")) == Some(T0))
+      assert(hit.flatMap(_.metadata.str("modelId")) == Some(fa.modelId))
+      assert(hit.flatMap(_.metadata.str("fingerprintId")) == Some(fa.id))
     }
     val u = diff(sc.unrelatedAfterStep1, snapshot(sc.dir, under = underU))
     assert(u.isEmpty, "unrelated index changed:\n" + u.mkString("\n"))

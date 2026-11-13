@@ -11,8 +11,11 @@ import Emb._
 // Work order P8-T1 item 8. Claims attacked (EMBEDDING-LOCAL.md, "Manifest queue state machine" and
 // "Bounds"): a transient failure is retried up to maxAttempts attempts per unit and run, counting
 // the first; exhaustion is a transient rejection that is never marked successful; a permanent
-// failure has exactly 1 attempt; an ordinary exception is a transient failure; batch, text and
-// unit bounds hold, and a refused run writes nothing.
+// failure is never marked successful and, under the P8-L2 PB2 isolation policy (record
+// docs/agent-runs/phase-08/p8-l2/001-orchestrator-plan-and-frozen-expectations.md section 3.2),
+// a multi-unit batch failure is retried with each unit alone while a single-unit permanent failure
+// has exactly 1 attempt; an ordinary exception is a transient failure; batch, text and unit bounds
+// hold, and a refused run writes nothing.
 class RetryBoundsSpec extends AnyFunSuite with TempDirs {
 
   private val f = fp()
@@ -73,7 +76,16 @@ class RetryBoundsSpec extends AnyFunSuite with TempDirs {
     assert(p3.calls == 1)
   }
 
-  test("claim: a permanent failure has exactly 1 attempt and is never marked successful") {
+  // Updated by work order P8-T5 (P8-L2). Before: "a permanent failure has exactly 1 attempt",
+  // with each rejection at attempts 1 and 2 texts sent (decision F3). Now pinned to record 001
+  // section 3.2 (PB2) and its section 4 expected-change note: a permanent failure of a call with
+  // more than one unit is not attributed to any unit; each unit returns to PENDING and is sent
+  // alone. With 2 units and every call permanent: 3 calls ([2], [1], [1]), 4 texts, each unit
+  // attempts 2, both FAILED_PERMANENT, code provider-permanent.
+  test(
+    "claim: a permanent failure of a 2-unit batch is isolated per unit (3 calls, 4 texts, " +
+      "2 attempts each) and is never marked successful"
+  ) {
     val run = runId(0x8004)
     val dir = tempDir("permanent")
     val p = scripted(f) { (_, _, _) => Left(EmbeddingFailure.Permanent("p8t1 injected permanent")) }
@@ -82,12 +94,34 @@ class RetryBoundsSpec extends AnyFunSuite with TempDirs {
     assert(report.rejections.size == 2)
     assert(
       report.rejections.forall(r =>
-        r.permanent && r.attempts == 1 && r.code == "provider-permanent"
-      )
+        r.permanent && r.attempts == 2 && r.code == "provider-permanent"
+      ),
+      report.render
     )
     assert(queueItems(dir, run, X).forall(_.state == QueueState.FailedPermanent))
+    assert(queueItems(dir, run, X).forall(_.attempts == 2))
     assert(report.overall.vectorsWritten == 0)
-    assert(p.sent.size == 2, "each unit sent once")
+    assert(p.calls == 3, "one batch call, then each unit alone")
+    assert(p.batchSizes == Vector(2, 1, 1), p.batchSizes.toString)
+    assert(p.sent.size == 4, "each unit sent once in the batch and once alone")
+    assert(report.overall.embeddingCalls == 4)
+  }
+
+  // Added by work order P8-T5: the single-unit half of record 001 section 3.2 keeps the old
+  // "exactly 1 attempt" claim for a call with one unit.
+  test("claim: a permanent failure of a single-unit call has exactly 1 attempt") {
+    val run = runId(0x800c)
+    val dir = tempDir("permanent-single")
+    val p = scripted(f) { (_, _, _) => Left(EmbeddingFailure.Permanent("p8t1 injected permanent")) }
+    val report = ok(ingestion(dir).run(run, manyUnits(X, 1, run), all(p)))
+    assert(!report.success)
+    assert(
+      report.rejections.map(r => (r.permanent, r.attempts, r.code, r.detail)) ==
+        Vector((true, 1, "provider-permanent", "p8t1 injected permanent")),
+      report.render
+    )
+    assert(p.calls == 1)
+    assert(queueItems(dir, run, X).map(_.state) == Vector(QueueState.FailedPermanent))
   }
 
   test(

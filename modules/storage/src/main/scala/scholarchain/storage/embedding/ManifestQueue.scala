@@ -14,6 +14,8 @@ import java.nio.file.Path
   * planning: already current in the selected generation -> SKIPPED_CURRENT
   * planning: identical vector already stored in the target generation -> SUCCEEDED (reused)
   * resume:   IN_PROGRESS (stale, its process is gone) -> PENDING, attempts kept
+  * PB2:      IN_PROGRESS --permanent failure of a call with > 1 unit, attempts < maxAttempts-->
+  *           PENDING with sendAlone = true (the unit is sent alone from then on in the run)
   * }}}
   * SUCCEEDED, SKIPPED_CURRENT and FAILED_PERMANENT are terminal for the run. FAILED_RETRYABLE with
   * `attempts == maxAttempts` is terminal too (retry limit reached) and is reported as a transient
@@ -40,7 +42,12 @@ object QueueState {
 /** One recorded failed attempt. `attempt` is 0 for a rejection decided before any provider call. */
 final case class FailureRecord(attempt: Int, permanent: Boolean, code: String, detail: String)
 
-/** One durable queue item: one unique unit of one run, addressed by its vector key. */
+/** One durable queue item: one unique unit of one run, addressed by its vector key.
+  *
+  * `sendAlone` (PB2, P8-L2) marks a unit returned to `PENDING` by a permanent failure of a call
+  * with more than one unit: every later attempt of the unit in this run is a single-unit call. It
+  * is written to the item file only when true, so an item without it keeps its P8-L1 bytes.
+  */
 final case class QueueItem(
     runId: String,
     logicalIndex: LogicalIndex,
@@ -53,7 +60,8 @@ final case class QueueItem(
     attempts: Int,
     maxAttempts: Int,
     reused: Boolean,
-    failures: Vector[FailureRecord]
+    failures: Vector[FailureRecord],
+    sendAlone: Boolean = false
 ) {
 
   /** Whether another attempt may be made in this run. */
@@ -147,7 +155,13 @@ final class ManifestQueue(stateDir: Path, runId: String) {
       }
     }
 
-  private def toJson(i: QueueItem): ujson.Obj = ujson.Obj(
+  private def toJson(i: QueueItem): ujson.Obj = {
+    val o = itemJson(i)
+    if (i.sendAlone) o("sendAlone") = true
+    o
+  }
+
+  private def itemJson(i: QueueItem): ujson.Obj = ujson.Obj(
     "schemaVersion" -> "p8l1-local-queue-item-v1",
     "label" -> LocalPreparation.FileLabel,
     "runId" -> i.runId,
@@ -197,6 +211,11 @@ final class ManifestQueue(stateDir: Path, runId: String) {
           LocalFiles.str(f, "code"),
           LocalFiles.str(f, "detail")
         )
+      },
+      o.obj.get("sendAlone") match {
+        case Some(ujson.Bool(b)) => b
+        case None                => false
+        case _                   => throw new LocalStateCorrupt("sendAlone must be a boolean")
       }
     )
   }

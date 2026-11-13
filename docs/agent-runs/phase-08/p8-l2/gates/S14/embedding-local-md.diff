@@ -1,0 +1,137 @@
+--- /tmp/claude-1000/-home-namkhanh-ScholarChain-phase08-embedding/f7862819-ae24-4bb8-9886-7edf4f2b476a/scratchpad/EMBEDDING-LOCAL.before.md	2026-11-13 15:51:44.781284720 -0600
++++ modules/storage/EMBEDDING-LOCAL.md	2026-11-13 15:52:21.316936949 -0600
+@@ -412,6 +412,24 @@
+      A resume that finds the reconciliation already committed by its interrupted invocation
+      writes nothing new for it (pinned by `CarriedMetadataReconciliationSpec`, "interrupted
+      reconciling switch").
++     Recovery by a different run (CM-8, record 031). The reconciling switch is interrupted after
++     its commit and before `select`. The selection does not move. A later run with a different
++     run ID, the same fingerprint and the chunk still carried then completes the switch. The
++     target's effective record already matches the selected generation on the compared fields,
++     so that run writes no record (`metadataUpdated` 0, no `carried-metadata-reconciled` event).
++     It re-commits the target, because a non-selected target is never `UNCHANGED`, and then
++     selects it. Run attribution then differs by artifact:
++     - the served record keeps its writer's metadata `runId`, here the interrupted run; its
++       provenance is still the selected generation's, whole;
++     - the re-commit records the committing run in the manifest's `committedByRunId`
++       (`GenerationManifest.of(gid, rid, entries)`);
++     - `select` records the selecting run in `selectedByRunId` of `selected.json`.
++
++     So the run that wrote a served record can differ from the run that committed and selected
++     its generation. This is the documented local contract, not a defect. Which run a served
++     record should claim is deferred (see "Run attribution (deferred)" under "Resolved locally
++     (P8-L2 continuation): carried-chunk metadata"). Pinned by test-engineer's
++     `CarriedMetadataSpec` CM-8, and the reconciliation itself by its CM-7.
+   4. The selection has moved to a generation the target does not cover: it holds a chunk absent
+      from this run's input that the target's committed live set lacks, holds at a different
+      revision, or holds under a different vector key. The commit is blocked with
+@@ -419,7 +437,8 @@
+ 
+   Branches 2, 3 and 4 are not pinned by a resume test. Only branch 1 is. The coverage rule that
+   branches 3 and 4 apply is pinned outside a resume by `ReviewRepairsSpec` (F1) and
+-  `CarriedIdentitySpec` (PB5). A later run selects exactly its own candidate membership.
++  `CarriedIdentitySpec` (PB5). CM-8 is a recovery by a different run ID, not a resume. A later
++  run selects exactly its own candidate membership.
+ - Crash between `live.json` and `generation.json`. The persisted live set no longer matches the
+   recorded manifest, so `select` refuses the generation, and `verify` reports the mismatch. For a
+   non-selected target, the next run under its fingerprint rebuilds the candidate and commits it,
+@@ -428,6 +447,8 @@
+   later run under that fingerprint therefore validates and recommits the live set
+   (`LIVE_SET_UPDATED`), which records the manifest again.
+ - The query path does not read the manifest. It serves the selected generation's `live.json`.
++  See "Query check" for the integrity checks the query applies and those it does not, including
++  the unresolved malformed `metadataRecord` fallback.
+ - Metadata records (P8-L2). An entry's `metadataRecord` reference is part of its membership: the
+   digest field of such an entry is its content revision followed by ` metadataRecord=` and the
+   reference. An entry without a reference keeps exactly the P8-L1 field, so the digest of a live
+@@ -524,6 +545,44 @@
+ distance, ordered ascending. Ties break by key. This is fake-contract evidence only and does not
+ measure semantic quality.
+ 
++Query-time integrity is partial. Not all integrity checks are applied at query time, and complete
++query-time integrity is not claimed.
++
++- Implemented in the query path (`LocalVectorQuery.query`, `LocalGenerationStore.readLive`,
++  `effective`, `readMetadataRecord`), skipping the entry on failure:
++  - missing vector: the live entry's vector file does not exist;
++  - record hash: the referenced metadata record has an invalid reference, or is missing,
++    unreadable, or does not hash to its reference;
++  - identity agreement: the record disagrees with the entry on vector key, logical chunk, content
++    revision or fingerprint ID.
++- Not applied at query time. `select` and `verify` apply them (`manifestProblems`,
++  `validateLiveSet`), and the query does not:
++  - the manifest: the live count and membership digest against the recorded manifest;
++  - the vector file's agreement with its entry on key, chunk, revision and fingerprint ID;
++  - the write checks on the vector and on the effective metadata (schema, limits, consistency,
++    dimension, finite values);
++  - resolution of the text pointer and its hash against the content revision.
++
++  The vector file itself carries no hash.
++
++Unresolved integrity limitation: a malformed `metadataRecord` falls back silently. It is untested
++and unresolved.
++
++- Behaviour. In `live.json`, a `metadataRecord` value that is present but is not a JSON string,
++  for example a number, an object or `null`, is read as absent. `LocalFiles.optStr` returns `None`
++  for it (`LocalGenerationStore.live`, `LocalGenerationStore.scala:376`). The entry then has no
++  reference, so `readLive` returns the vector file's own metadata and provenance. Those are
++  possibly older than the record the entry referenced, for example from before a PB1 update or a
++  carried-metadata reconciliation. The query serves them with no error and without skipping the
++  entry.
++- Detection. `select` and `verify` detect it through the membership digest. The entry's digest
++  field loses its ` metadataRecord=` reference, so `live.json` no longer matches the recorded
++  manifest (`manifest-mismatch:` at `select`). The query path does not read the manifest, so a
++  selected generation in this state is served with the fallback metadata.
++- Status. No test pins this behaviour. No query-time check for it is implemented, and no
++  recovery is documented here. A string value that is not a valid reference is different: it is
++  caught at query time (record hash, above).
++
+ ## Promotion blockers (must be resolved before real integration)
+ 
+ PB1 and PB2 were deliberate behaviours of the P8-L1 seam. Work order P8-S9 (local order P8-L2)
+@@ -797,7 +856,23 @@
+ - Residuals.
+   - A provenance `runId`-only difference is not reconciled: the target's own record is served
+     with its own run ID (record 023 section 2 rule 3). The run is a run/audit fact, out of scope
+-    (record 015).
++    (record 015). This CM-6c exception is unchanged by the CM-7 and CM-8 work (record 031).
++    CM-7 is a different case. Its producer runs differ and a source-document field
++    (`sourcePointer`) differs too, so the digests differ, and the composed record takes the
++    selected provenance whole, including its `runId`. Its metadata `runId` is the reconciling
++    run.
++  - Run attribution (deferred). A served record keeps its writer's metadata `runId`. A
++    generation's manifest records the run that last committed it, and `selected.json` records
++    the run that selected it. As implemented, the live set of a selected generation can
++    therefore hold records written by different runs. In CM-8 the served R2 record was written
++    by the interrupted run, and its generation was committed and selected by a later run. The
++    following are deferred to D-2/D-4, and nothing is redesigned here:
++    - which run a served record should claim (writer, committer or selector);
++    - whether serving membership may span writer runs;
++    - the run vocabulary (for example a `loadRunId` or `producerRunId`);
++    - run gating before top K.
++
++    The local query applies no run filter.
+   - A version difference is blocked, never repaired. Storage has no unit for a carried chunk, so
+     it cannot decide which producer claim is current.
+   - The reconciliation reads the selected generation's live entries, so a corrupted selected
+@@ -810,7 +885,9 @@
+   `textHash` that is not the content revision, a version difference that appears after the
+   pre-check and is blocked at the commit, PB5 precedence, PB3, an interrupted reconciling
+   switch), `CarriedIdentitySpec` "PB1 control", and test-engineer's `CarriedMetadataSpec` and
+-  `Pb5CarriedIdentitySpec` "PB1 control".
++  `Pb5CarriedIdentitySpec` "PB1 control". In `CarriedMetadataSpec`, CM-7 pins a reconciliation
++  with different producer runs and equal provenance versions. CM-8 pins the run attribution
++  after an interrupted reconciling switch is completed by a different run (record 031).
+ 
+ ### Resolved locally earlier (PB3, PB5)
+ 
+@@ -868,6 +945,9 @@
+   persist, but an incomplete candidate is never served (disposition 1).
+ - Embedding and validation are sequential, and validation reads every live vector of the
+   committed generation.
++- Query-time integrity is partial (see "Query check"). The malformed `metadataRecord` fallback is
++  an unresolved and untested integrity limitation. It serves the vector file's own, possibly
++  older, metadata, and only `select` and `verify` detect it.
+ - Commit and selection swap are separate writes: `live.json`, then `generation.json`, then
+   `selected.json`. An interruption between them leaves a target that is committed but not
+   selected, or a `live.json` that does not match its recorded manifest. A committed target that

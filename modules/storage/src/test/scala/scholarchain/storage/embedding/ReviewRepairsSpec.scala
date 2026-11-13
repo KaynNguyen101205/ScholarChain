@@ -1,6 +1,9 @@
 package scholarchain.storage.embedding
 
-// Feature tests for the P8-S2 repairs of code-review P8-CR1 findings F1, F2, F3, F4 and F7.
+// Feature tests for the P8-S2 repairs of code-review P8-CR1 findings F1, F2, F3, F4 and F7. Work
+// order P8-S9 (P8-L2) replaced the pinned F2 limitation and F3 decision with tests of the PB1
+// metadata-only update and the PB2 failure isolation (F3 stays as the tested fallback), and F1(b)
+// now observes the switch pre-check (no fpB generation, nothing embedded).
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, StandardOpenOption}
@@ -102,13 +105,19 @@ class ReviewRepairsSpec extends AnyFunSuite {
       assert(ri.outcome.problems.exists(_.contains("missing from the candidate")))
       assert(report.exitCode == ExitCodes.CompletedWithRejections)
       assert(ri.counts.selectedGenerationChanged == 0)
-      assert(ri.counts.generationsCreated == 1 && ri.counts.vectorsWritten == 1)
+      // P8-L2 switch pre-check: the switch is blocked before embedding, so no fpB generation is
+      // created and nothing is embedded or written (P8-L1: generationsCreated 1, vectorsWritten 1).
+      assert(ri.counts.generationsCreated == 0 && ri.counts.vectorsWritten == 0)
+      assert(ri.counts.embeddingCalls == 0)
       assert(ri.counts.absentFromInput == 1 && ri.absentFromInput == Vector(r2v1.logicalChunk))
 
       assert(store.selected(ResearcherProfile).map(_.generationId) == Some(genA))
       assert(keys(store, genA) == Set(right(r1.vectorKey), right(r2v1.vectorKey)))
-      val infoB = store.info(genB)
-      assert(infoB.exists(i => !i.selectable && i.lastValidation.exists(!_.passed)))
+      // P8-L1: fpB existed, not selectable, with a failed validation. Now it is never created.
+      assert(store.info(genB).isEmpty)
+      assert(
+        !Files.exists(dir.resolve("indexes/" + ResearcherProfile.name + "/generations/" + fpB.id))
+      )
       assert(store.live(genB) == LiveSet.empty)
       val q = FakeProvider.vector(fpA, r2v1.text, 8)
       val hits = right(LocalVectorQuery.query(dir, ResearcherProfile, q, fpA, 10))
@@ -159,12 +168,14 @@ class ReviewRepairsSpec extends AnyFunSuite {
     }
   }
 
-  // ---- F2: metadata-only change (documented limitation) -------------------------------------
+  // ---- PB1 (formerly the F2 pinned limitation): metadata-only update ------------------------
 
-  test("F2 pinned limitation: a metadata-only change is already current and keeps old metadata") {
+  test("PB1 (replaces F2 pinned limitation): a metadata-only change is recorded with 0 calls") {
     withState { dir =>
       val store = new LocalGenerationStore(dir)
       right(new EmbeddingIngestion(dir).run(runId(1), Vector(r1), allWith(fpA)))
+      val vectorFile = store.vectorPath(genA, right(r1.vectorKey))
+      val vectorBytes = Files.readAllBytes(vectorFile)
       val changed = r1.copy(sourcePointer = "synthetic-fixture:moved")
       assert(right(changed.vectorKey) == right(r1.vectorKey), "the key does not see metadata")
       val provider = new FakeProvider(fpA)
@@ -174,45 +185,85 @@ class ReviewRepairsSpec extends AnyFunSuite {
       )
       assert(report.success && report.exitCode == ExitCodes.Success)
       val c = report.index(ResearcherProfile).counts
-      assert(c.alreadyCurrent == 1 && c.embeddingCalls == 0 && c.vectorsWritten == 0)
-      assert(report.index(ResearcherProfile).outcome == CommitOutcome.Unchanged)
+      // P8-L1 (F2): alreadyCurrent 1, outcome UNCHANGED, and run 1's metadata kept being served.
+      assert(c.alreadyCurrent == 0 && c.metadataUpdated == 1)
+      assert(c.embeddingCalls == 0 && c.vectorsWritten == 0 && c.reusedVectors == 0)
+      assert(report.index(ResearcherProfile).outcome == CommitOutcome.LiveSetUpdated)
       assert(provider.calls == 0)
+      // The vector file is never rewritten: it keeps run 1's bytes and metadata.
+      assert(Files.readAllBytes(vectorFile).sameElements(vectorBytes))
       val stored = store.readVector(genA, right(r1.vectorKey)).get
       assert(stored.metadata.str("sourcePointer") == Some(r1.sourcePointer))
       assert(stored.metadata.str("runId") == Some(runId(1).value))
+      // The live entry references a metadata record, and the served chunk carries its metadata.
+      val entry = store.live(genA).entries.head
+      assert(entry.metadataRecord.isDefined)
+      val served = store.readLive(genA, entry).get
+      assert(served.metadata.str("sourcePointer") == Some(changed.sourcePointer))
+      assert(served.metadata.str("runId") == Some(runId(2).value))
+      assert(served.values == stored.values)
+      assert(store.verify(genA).ok)
     }
   }
 
-  // ---- F3: batch-level permanent failure (documented decision) ------------------------------
+  // ---- PB2 (formerly the F3 pinned decision): permanent failure isolation -------------------
 
-  test("F3 pinned decision: a permanent batch failure fails every unit of the batch, 1 attempt") {
+  private def threePapers = Vector(
+    unit(PaperAbstract, "work:W1", "Synthetic W1."),
+    unit(PaperAbstract, "work:W2", "Synthetic W2."),
+    unit(PaperAbstract, "work:W3", "Synthetic W3.")
+  )
+
+  test("PB2 (replaces F3 pinned decision): one bad text in a batch of 3 is isolated per unit") {
     withState { dir =>
-      val units = Vector(
-        unit(PaperAbstract, "work:W1", "Synthetic W1."),
-        unit(PaperAbstract, "work:W2", "Synthetic W2."),
-        unit(PaperAbstract, "work:W3", "Synthetic W3.")
-      )
+      val units = threePapers
       val provider = new FakeProvider(fpA, maxBatchSize = 4, permanentTexts = Set(units(1).text))
       val report =
         right(new EmbeddingIngestion(dir).run(runId(1), units, Map(PaperAbstract -> provider)))
-      assert(provider.calls == 1 && provider.batchSizes == Vector(3))
-      assert(report.rejections.size == 3)
-      assert(
-        report.rejections.forall(r =>
-          r.code == "provider-permanent" && r.permanent && r.attempts == 1 &&
-            r.detail.startsWith("batch-level failure applied to all 3 units of the batch: ")
-        )
-      )
+      // P8-L1 (F3): 1 call of 3, 3 rejections with the batch-level detail, attempts 1 each.
+      assert(provider.calls == 4 && provider.batchSizes == Vector(3, 1, 1, 1))
+      assert(report.rejections.size == 1)
+      val r = report.rejections.head
+      assert(r.vectorKey == Some(right(units(1).vectorKey)))
+      assert(r.logicalDocumentId == Some("work:W2") && r.chunkOrdinal == Some(0))
+      assert(r.code == "provider-permanent" && r.permanent && r.attempts == 2)
+      assert(r.detail == "simulated unsupported input")
       val c = report.index(PaperAbstract).counts
-      assert(c.embeddingCalls == 3 && c.vectorsWritten == 0 && c.rejected == 3)
+      assert(c.embeddingCalls == 6 && c.vectorsWritten == 2 && c.rejected == 1)
       assert(blockedCode(report.index(PaperAbstract).outcome) == Some("incomplete"))
       assert(new LocalGenerationStore(dir).selected(PaperAbstract).isEmpty)
-      // A single-unit batch names no batch scope.
+      // A single-unit batch names no batch scope; under a new run ID only W2 is sent, once.
       val single = new FakeProvider(fpA, maxBatchSize = 1, permanentTexts = Set(units(1).text))
       val rep2 = right(
         new EmbeddingIngestion(dir).run(runId(2), units, Map(PaperAbstract -> single))
       )
       assert(rep2.rejections.map(_.detail) == Vector("simulated unsupported input"))
+      assert(single.textsSent == Vector(units(1).text) && rep2.rejections.head.attempts == 1)
+    }
+  }
+
+  test("F3 fallback: a unit at maxAttempts is not isolated and keeps the batch-level detail") {
+    withState { dir =>
+      val units = threePapers
+      val provider = new FakeProvider(fpA, maxBatchSize = 4, permanentTexts = Set(units(1).text))
+      val report = right(
+        new EmbeddingIngestion(dir, IngestionBounds.Default.copy(maxAttempts = 1))
+          .run(runId(1), units, Map(PaperAbstract -> provider))
+      )
+      assert(provider.calls == 1 && provider.batchSizes == Vector(3))
+      assert(report.rejections.size == 3)
+      assert(
+        report.rejections.forall(r =>
+          r.code == "provider-permanent" && r.permanent && r.attempts == 1 &&
+            r.detail == "batch-level failure applied to all 3 units of the batch: " +
+            "simulated unsupported input"
+        ),
+        report.render
+      )
+      val items = new ManifestQueue(dir, runId(1).value).items(PaperAbstract)
+      assert(items.map(_.state).toSet == Set[QueueState](QueueState.FailedPermanent))
+      assert(items.forall(!_.sendAlone))
+      assert(blockedCode(report.index(PaperAbstract).outcome) == Some("incomplete"))
     }
   }
 

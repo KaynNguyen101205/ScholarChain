@@ -3,7 +3,8 @@ package scholarchain.storage.embedding
 // Feature tests for work order P8-S8 (PB5): a chunk carried into a generation switch, absent from
 // the run's input, must be held by the target under the selected generation's vector key (vector
 // identity), not only at the selected content revision. The PB1 control at the end pins that a
-// non-key metadata difference is still the documented PB1 limitation, not PB5.
+// non-key metadata difference is not PB5: the switch selects, and since work order P8-S11 the
+// carried chunk's served source-document metadata is reconciled to the selected generation's.
 
 import java.nio.file.Files
 
@@ -294,7 +295,10 @@ class CarriedIdentitySpec extends AnyFunSuite {
 
   // ---- PB1 control (not PB5) ------------------------------------------------------------------
 
-  test("PB1 control (not PB5): a non-key sourcePointer difference keeps the key; switch selects") {
+  test(
+    "PB1 control (not PB5): a non-key sourcePointer difference keeps the key; the switch selects " +
+      "and the carried chunk serves fb's sourcePointer with fa's key, vector file and model fields"
+  ) {
     withState { dir =>
       val store = new LocalGenerationStore(dir)
       val r2moved = r2t0.copy(sourcePointer = "synthetic-fixture:moved")
@@ -305,20 +309,38 @@ class CarriedIdentitySpec extends AnyFunSuite {
         store.readVector(genB, k2t0).flatMap(_.metadata.str("sourcePointer")) ==
           Some(r2moved.sourcePointer)
       )
-      val report = right(new EmbeddingIngestion(dir).run(runId(3), Vector(r1, p1), providers(fpA)))
-      // Documented PB1 limitation: same identity, so the carried chunk is accepted with fa's
-      // stored metadata, and the step-2 sourcePointer is not served.
+      val aFile = Files.readAllBytes(store.vectorPath(genA, k2t0)).toVector
+      val pa = new FakeProvider(fpA)
+      val report = right(
+        new EmbeddingIngestion(dir)
+          .run(runId(3), Vector(r1, p1), Map(X -> pa, U -> new FakeProvider(fpA)))
+      )
+      // P8-S11 (record 016 s3): same identity, so the carried chunk is accepted under fa's key,
+      // and its served source-document metadata is reconciled to fb's (the selected generation),
+      // through a new metadata record of fa; fa's vector file is never rewritten.
       assert(report.success, report.render)
       assert(report.index(X).outcome == CommitOutcome.Selected)
+      assert(pa.calls == 0 && report.index(X).counts.metadataUpdated == 1)
       assert(store.selected(X).map(_.generationId) == Some(genA))
       assert(
         served(store) ==
           Map(r1.logicalChunk -> (k1, Some(T0)), r2t0.logicalChunk -> (k2t0, Some(T0)))
       )
+      // The vector file keeps its own run-1 metadata, byte for byte.
       assert(
         store.readVector(genA, k2t0).flatMap(_.metadata.str("sourcePointer")) ==
           Some(r2t0.sourcePointer)
       )
+      assert(Files.readAllBytes(store.vectorPath(genA, k2t0)).toVector == aFile)
+      // The served (effective) metadata.
+      val hit = right(
+        LocalVectorQuery.query(dir, X, FakeProvider.vector(fpA, r2t0.text, 8), fpA, 10)
+      ).find(_.vectorKey == k2t0)
+      assert(hit.flatMap(_.metadata.str("sourcePointer")) == Some(r2moved.sourcePointer))
+      assert(hit.flatMap(_.metadata.str("documentType")) == Some(T0))
+      assert(hit.flatMap(_.metadata.str("modelId")) == Some(fpA.modelId))
+      assert(hit.flatMap(_.metadata.str("fingerprintId")) == Some(fpA.id))
+      assert(hit.flatMap(_.metadata.str("runId")) == Some(runId(3).value))
     }
   }
 }

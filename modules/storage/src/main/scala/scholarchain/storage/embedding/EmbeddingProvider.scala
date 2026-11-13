@@ -12,7 +12,9 @@ package scholarchain.storage.embedding
   *     `min(maxBatchSize, IngestionBounds.maxBatchSize)` in one call.
   *   - `embed` returns exactly one vector per text, in the same order, or a classified failure. A
   *     transient failure is retried by storage up to `IngestionBounds.maxAttempts` attempts per
-  *     unit; a permanent failure is never retried in the same run.
+  *     unit. A permanent failure of a call with one text is that unit's and is never retried in the
+  *     same run; a permanent failure of a call with more texts is not attributed to any of them,
+  *     and each unit below its attempt limit is sent again alone (P8-L2, PB2).
   *   - An ordinary exception (`scala.util.control.NonFatal`) is recorded as a transient failure. A
   *     fatal throwable, including `InterruptedException`, is not caught: it ends the invocation and
   *     leaves the in-progress queue items for the resume path.
