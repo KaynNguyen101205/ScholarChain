@@ -1,0 +1,727 @@
+diff --git a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Basics.scala b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Basics.scala
+index 4b1a3dc..cff4e12 100644
+--- a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Basics.scala
++++ b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Basics.scala
+@@ -70,6 +70,10 @@ object Codes {
+   // Order 681 item 1 (EV R7 §9 item 1, §11 E1): the authorization names the first published
+   // report's freeze manifest, and it is this one. Stricter than EV's breach label: refused at E2.
+   val HeldOutSameFreeze = "HELD_OUT_RESULT_UNDER_THIS_FREEZE"
++  // Review 780 P1-1 (work order 783 item 4): the authorization says no report was published
++  // (heldOutResultFreezeSha256 null) while the freeze manifest pins the EV §1.1 b2 or 4e set, on
++  // which the held-out report was published (record 766). Refused at E2, before any return file.
++  val HeldOutAlreadyPublished = "HELD_OUT_RESULT_ALREADY_PUBLISHED"
+   // Order 681 item 5 (record 682 R7-F1): the run hashes of the freeze manifest are verified at E2
+   // under the codes below (SET_NOT_IN_FREEZE, DECISION_RUN_INVALID,
+   // DECISION_FILES_DIFFER_FROM_FREEZE, RUN_OUTCOME_INVALID, J11_RUN_INVALID).
+diff --git a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Evaluation.scala b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Evaluation.scala
+index b0da258..6182b4f 100644
+--- a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Evaluation.scala
++++ b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Evaluation.scala
+@@ -55,6 +55,7 @@ final case class SetResult(
+     errors: Vector[ErrorSelection],
+     grid: Vector[(Kind, Either[String, Vector[SensitivityCell]])],
+     sweep: Vector[(Kind, Either[String, Vector[SensitivityCell]])],
++    ablation: Vector[(Kind, Either[String, Vector[AblationCell]])],
+     pairs: Vector[JoinedPair],
+     refusals: Vector[String]
+ )
+@@ -127,10 +128,10 @@ object Evaluation {
+           case None    => Left(NotComputed("no J11 resolution input for this set", Vector.empty))
+           case Some(r) => ClusterLevel.table(pairs, r)
+         }
+-        def sens(
++        def sens[C](
+             k: Kind,
+-            compute: Vector[JoinedPair] => Either[Vector[String], Vector[SensitivityCell]]
+-        ): Either[NotComputed, Vector[SensitivityCell]] =
++            compute: Vector[JoinedPair] => Either[Vector[String], Vector[C]]
++        ): Either[NotComputed, Vector[C]] =
+           p.sensitivity.find(_._1 == k).flatMap(_._2) match {
+             case Some(nc) => Left(nc)
+             case None     =>
+@@ -145,9 +146,13 @@ object Evaluation {
+           }
+         val grids = Kind.ordered.map(k => k -> sens(k, Sensitivity.grid))
+         val sweeps = Kind.ordered.map(k => k -> sens(k, Sensitivity.sweep))
++        // EV §6 ablation through the core scorer (work order 783 item 3); its frozen-cell
++        // self-check already ran label-free in PreLabel, with the grid's.
++        val ablations = Kind.ordered.map(k => k -> sens(k, Ablation.cells))
+         val refusals =
+           (cluster.left.toSeq.flatMap(_.cardLines) ++
+-            (grids ++ sweeps).flatMap(_._2.left.toSeq.flatMap(_.cardLines))).distinct.toVector
++            (grids ++ sweeps).flatMap(_._2.left.toSeq.flatMap(_.cardLines)) ++
++            ablations.flatMap(_._2.left.toSeq.flatMap(_.cardLines))).distinct.toVector
+         Right(
+           SetResult(
+             p.set,
+@@ -160,6 +165,7 @@ object Evaluation {
+             Kind.ordered.map(k => ErrorAnalysis.select(p.set, k, pairs)),
+             grids.map { case (k, e) => k -> e.left.map(_.reason) },
+             sweeps.map { case (k, e) => k -> e.left.map(_.reason) },
++            ablations.map { case (k, e) => k -> e.left.map(_.reason) },
+             pairs,
+             refusals
+           )
+diff --git a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Join.scala b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Join.scala
+index 01cc648..c5333fa 100644
+--- a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Join.scala
++++ b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Join.scala
+@@ -2,7 +2,7 @@ package scholarchain.evaluation
+ 
+ import java.nio.charset.StandardCharsets
+ 
+-import scholarchain.domain.{SourceRef, SourceType, StrictUtf8}
++import scholarchain.domain.{SourceRef, SourceType, StrictUtf8, UnsignedUtf8}
+ 
+ /** One package-manifest entry as the join reads it (record 535 §2; EV §2).
+   *
+@@ -213,9 +213,23 @@ object PackageEntries {
+   *
+   * The slot positions exist only inside K, so they cannot be recomputed independently: the
+   * pre-label check recomputes K's kind, dblpKey and openalexW from the SourceRefs, and P likewise.
++  * The top-level digests the b2 builder writes (record 760 B-1; record 764 C4; work order 771 A):
++  *   - `membershipSha256`: 64 lowercase hex, optionally prefixed `sha256:`; it must equal the
++  *     SHA-256 of the cards' candidate IDs, each followed by LF, the lines sorted by code point
++  *     (`membershipLines`);
++  *   - `keyMembershipSha256`: the same form; it must equal the SHA-256 of the key lines,
++  *     `join(U+001F, K) + LF` per card, sorted by code point (`keyLines`), K being the fields as
++  *     read above (a position as its canonical decimal string);
++  *   - `toolSha256`: the same form; it is the builder's own SHA-256, which this tool cannot
++  *     recompute, so only its form is checked.
++  *
+   * The other top-level members, besides `schema` and `cards`, are checked for presence only. The
+   * membership digest is recomputed from the cards' candidate IDs and must equal the freeze
+   * manifest's.
++  *
++  * The 14-member shape that the frozen revision read (without the three digests) is refused as
++  * lacking members: the b2 builder never writes it, and accepting it would admit a manifest whose
++  * stated digests cannot be checked (work order 771 A).
+   */
+ object IssuedPackageManifest {
+ 
+@@ -238,9 +252,60 @@ object IssuedPackageManifest {
+     "exclusionsByReasonAndKind",
+     "eligible",
+     "issued",
+-    "cards"
++    "cards",
++    "toolSha256",
++    "membershipSha256",
++    "keyMembershipSha256"
+   )
+ 
++  /** The three digest members of work order 771 A, in `TopKeys`. */
++  val DigestKeys: Vector[String] = Vector("toolSha256", "membershipSha256", "keyMembershipSha256")
++
++  private val Us = "\u001f"
++
++  /** The builder's membership text: each candidate ID + LF, the lines sorted by code point. */
++  def membershipLines(ids: Vector[String]): String =
++    UnsignedUtf8.sorted(ids.map(_ + "\n")).mkString
++
++  /** The builder's key-line text: `join(U+001F, K) + LF` per card, sorted by code point. */
++  def keyLines(ks: Vector[Vector[String]]): String =
++    UnsignedUtf8.sorted(ks.map(_.mkString(Us) + "\n")).mkString
++
++  /** A stated digest member: 64 lowercase hex, optionally `sha256:`-prefixed, as the 64 hex. */
++  private def statedDigest(v: ujson.Value): Option[String] = v match {
++    case ujson.Str(s) => Digests.plain(s)
++    case _            => None
++  }
++
++  /** Work order 771 A: the form of the three digest members, and the two recomputable ones equal to
++    * the digests recomputed from the cards. Problems name the member only, never a value.
++    */
++  private[evaluation] def digestProblems(
++      v: ujson.Obj,
++      es: Vector[PackageEntry]
++  ): Vector[String] = {
++    val formed = DigestKeys.map(k => k -> statedDigest(v(k))).toMap
++    val form = DigestKeys.collect {
++      case k if formed(k).isEmpty => "the issued manifest's " + k + " is not a SHA-256"
++    }
++    def recomputed(text: => String): Option[String] =
++      scala.util.Try(Digests.sha256Hex(text)).toOption
++    def compare(k: String, what: String, text: => String): Option[String] =
++      formed(k).flatMap { stated =>
++        recomputed(text) match {
++          case None => Some("the " + what + " cannot be recomputed from the cards")
++          case Some(d) if d != stated =>
++            Some(
++              "the issued manifest's " + k + " differs from the " + what + " recomputed from the cards"
++            )
++          case Some(_) => None
++        }
++      }
++    form ++
++      compare("membershipSha256", "membership digest", membershipLines(es.map(_.candidateId))) ++
++      compare("keyMembershipSha256", "key-line digest", keyLines(es.map(_.k)))
++  }
++
+   val CardKeys: Vector[String] =
+     Vector("cardNo", "candidateId", "kind", "K", "leftId", "rightId", "left", "right", "cardSha256")
+ 
+@@ -360,7 +425,8 @@ object IssuedPackageManifest {
+               Form
+             )
+             val problems =
+-              PackageMembership.problems(pe.membership) ++ PackageEntries.numberingProblems(es)
++              PackageMembership.problems(pe.membership) ++
++                PackageEntries.numberingProblems(es) ++ digestProblems(v, es)
+             if (problems.nonEmpty) Left(problems) else Right(pe)
+           }
+         case _ => Left(Vector("the issued manifest's cards member is not a non-empty array"))
+diff --git a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/PreLabel.scala b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/PreLabel.scala
+index 6bc409b..25bb347 100644
+--- a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/PreLabel.scala
++++ b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/PreLabel.scala
+@@ -29,8 +29,10 @@ final case class PreparedSet(
+   *   - J11 class coverage for every MENTION entry: both mentions have an RR §6.1 class, with a
+   *     researcher ID exactly for MAPPED (EV §4.3; `researcher-membership-v1` has one row per
+   *     mention of B-3, RR §7.4) — any failure refuses;
+-  *   - the sensitivity self-check and rule coverage over every grid and sweep cell (EV §6) — a
+-  *     failure never refuses: that kind's sensitivity is "not computed", with a count-only reason.
++  *   - the sensitivity self-check and rule coverage over every grid and sweep cell, and the
++  *     ablation's frozen-cell self-check through the core scorer (EV §6; work order 783) — a
++  *     failure never refuses: that kind's grid, sweep and ablation are "not computed", with a
++  *     count-only reason.
+   *
+   * The path checks, the reservation, the freeze verification and the report-location check of E3
+   * are the runner's (`Runner.fromFiles`), all before any return file is opened.
+@@ -93,7 +95,8 @@ object PreLabel {
+           val cards = found.map(_._1).distinct.size
+           Some(
+             NotComputed(
+-              "the sensitivity self-check or rule coverage failed on " + cards + " of " +
++              "the sensitivity self-check (grid rule and W, and the ablation's frozen guard " +
++                "variant through the core scorer) or rule coverage failed on " + cards + " of " +
+                 items.size + " " + k.token + " pairs; the reasons by pair are in the private " +
+                 "refusal list; the headline is unaffected",
+               found.map { case (card, m) => at(set, card) + "sensitivity: " + m }
+diff --git a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Report.scala b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Report.scala
+index 73c226a..4ca6319 100644
+--- a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Report.scala
++++ b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Report.scala
+@@ -177,6 +177,34 @@ object Report {
+         (if (showTier1) " " + c.tier1Conflicts + " | " + c.tier1Rejections + " |" else "")
+     }
+ 
++  /** The ablation text of EV §6 (work order 783 item 3). */
++  val AblationStatement: String =
++    "Ablation (EV §6): at the frozen thresholds, the core scorer " +
++      "(scholarchain.matching.MatchScoringVariants.evaluateUnderVariant) reruns tiers 1 to 3 on " +
++      "each joined decision's recorded features with the guard variant named in the row; this " +
++      "tool computes no score. Every ablation changes the guard only: tiers 1 and 2, every weight " +
++      "and W stay frozen. Under the offline stub every band pair is UNRESOLVED. The frozen guard " +
++      "variant reproduced every joined decision's rule, W and outcome before any label was read; " +
++      "otherwise the kind's grid, sweep and ablation are not computed. \"changed\" counts pairs " +
++      "whose outcome differs from the recorded one. Post-hoc only; no ablation selects a guard."
++
++  private def ablationTable(cells: Vector[AblationCell]): Vector[String] =
++    Vector(
++      "| ablation | changed | changes | precision | recall | F1 | coverage | unresolved | conflict |",
++      "|---" * 9 + "|"
++    ) ++ cells.map { c =>
++      val m = c.metrics
++      val moves =
++        if (c.transitions.isEmpty) "none"
++        else
++          c.transitions
++            .map { case ((f, t), n) => f.token + " to " + t.token + ": " + n }
++            .mkString("; ")
++      "| " + c.spec.description + " | " + c.changed + " | " + moves + " | " + pct(m.precision) +
++        " | " + pct(m.recall) + " | " + m.f1.fold("N/A")(pct) + " | " + pct(m.coverage) + " | " +
++        pct(m.unresolved) + " | " + pct(m.conflict) + " |"
++    }
++
+   /** EV §1.3 (record 607 O4): in synthetic-label test mode every value that stands in for a
+     * real-run value (a commit, a run ID, a SHA-256, a digest) is written with the prefix `SYN-`.
+     */
+@@ -250,6 +278,7 @@ object Report {
+     b += "## Provenance"
+     b += ""
+     b += "- Mode: `" + r.mode.token + "`"
++    b += "- Tool revision: `" + EvaluationCli.ToolRevision + "` (" + EvaluationCli.RevisionStatement + ")"
+     b += "- Freeze manifest SHA-256: `" + syn(
+       r,
+       r.freezeSha256
+@@ -375,11 +404,9 @@ object Report {
+     b += ""
+     b += "No cell is the policy's performance; the headline is the frozen cell. Cells are recomputed " +
+       "from each decision's deciding rule and POINTS=<W>. INCOMPLETE marks cells where a pair's " +
+-      "outcome needs the core scorer's guard status; those pairs are read as unresolved. The guard " +
+-      "ablation and the G_S ablation (" + Sensitivity.GsAblation.mkString(
+-        ", "
+-      ) + ") are not computed: " +
+-      "they need the core scoring function (record 664), which this tool revision does not call."
++      "outcome needs the core scorer's guard status; those pairs are read as unresolved."
++    b += ""
++    b += AblationStatement
+     r.sets.foreach { s =>
+       s.grid.foreach { case (k, cs) =>
+         b += ""
+@@ -399,6 +426,15 @@ object Report {
+           case Right(c)     => b ++= gridTable(c, showTier1 = true)
+         }
+       }
++      s.ablation.foreach { case (k, cs) =>
++        b += ""
++        b += "#### " + s.set + " / " + k.token + ": ablation (A = 38, R = -9, T_L = 9)"
++        b += ""
++        cs match {
++          case Left(reason) => b += "Not computed: " + reason + "."
++          case Right(c)     => b ++= ablationTable(c)
++        }
++      }
+     }
+     b += ""
+     b += "## Limits"
+@@ -487,6 +523,30 @@ object Report {
+     "tier1Rejections" -> c.tier1Rejections.toDouble
+   )
+ 
++  private def ablationJson(e: Either[String, Vector[AblationCell]]): ujson.Value =
++    e.fold(
++      reason => ujson.Obj("notComputed" -> reason),
++      cs =>
++        ujson.Arr.from(cs.map { c =>
++          ujson.Obj(
++            "id" -> c.spec.id,
++            "description" -> c.spec.description,
++            "variant" -> ujson.Obj(
++              "singleGroupGuard" -> c.spec.variant.singleGroupGuard,
++              "sideConflictGuard" -> c.spec.variant.sideConflictGuard,
++              "sameWorkPositionGuard" -> c.spec.variant.sameWorkPositionGuard,
++              "namedRowRequired" -> c.spec.variant.namedRowRequired,
++              "G_S" -> c.spec.variant.supportingGroupMin.toDouble
++            ),
++            "changed" -> c.changed.toDouble,
++            "transitions" -> ujson.Arr.from(c.transitions.map { case ((f, t), n) =>
++              ujson.Obj("from" -> f.token, "to" -> t.token, "n" -> n.toDouble)
++            }),
++            "metrics" -> metricsJson(c.metrics)
++          )
++        })
++    )
++
+   private def attemptJson(r: EvaluationResult, a: AttemptLog.AttemptSummary): ujson.Value =
+     ujson.Obj(
+       "attempt" -> a.attempt.toDouble,
+@@ -561,6 +621,7 @@ object Report {
+   private def jsonBody(r: EvaluationResult): ujson.Value =
+     ujson.Obj(
+       "schemaVersion" -> "er-evaluation-report-v1",
++      "toolRevision" -> EvaluationCli.ToolRevision,
+       "mode" -> r.mode.token,
+       "banner" -> banners(r)._1,
+       "freezeManifestSha256" -> syn(r, r.freezeSha256),
+@@ -665,7 +726,10 @@ object Report {
+             "heading" -> Sensitivity.Heading,
+             "grid" -> ujson.Obj.from(s.grid.map { case (k, cs) => k.token -> cellsJson(cs) }),
+             "tlSweep" -> ujson.Obj.from(s.sweep.map { case (k, cs) => k.token -> cellsJson(cs) }),
+-            "ablation" -> "not computed: needs the core scoring function (record 664)"
++            "ablationStatement" -> AblationStatement,
++            "ablation" -> ujson.Obj.from(s.ablation.map { case (k, cs) =>
++              k.token -> ablationJson(cs)
++            })
+           )
+         )
+       }),
+diff --git a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Runner.scala b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Runner.scala
+index 57a47e2..4e6b070 100644
+--- a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Runner.scala
++++ b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Runner.scala
+@@ -771,6 +771,21 @@ object Runner {
+   */
+ object EvaluationCli {
+ 
++  /** The tool revision marker (work order 5A-ER-EVAL-R8, record 771 C). The evaluator frozen by
++    * `er-evaluation-freeze-v1` (2ccedbb5…, jar 72ed5638…) prints no marker; every revision after it
++    * prints this one in its help text and in both reports, so a report from a successor revision
++    * cannot be mistaken for the frozen one. Bump it with every successor revision.
++    */
++  val ToolRevision: String = "er-evaluation-tool-r8"
++
++  val RevisionStatement: String =
++    "Tool revision " + ToolRevision + " (work orders 5A-ER-EVAL-R8 and R8B, records 771 and " +
++      "783): a successor " +
++      "development revision. It is not the evaluator frozen by er-evaluation-freeze-v1 " +
++      "(2ccedbb5), which prints no revision marker. A report under this revision needs its own " +
++      "freeze manifest and authorization, and on the 200 evaluation pairs it is not held-out " +
++      "(EV section 9)."
++
+   val Usage: String =
+     "usage: help\n" +
+       "       synthetic [--report-dir <abs dir> --gold-root <abs dir>]\n" +
+@@ -808,7 +823,10 @@ object EvaluationCli {
+       "otherwise the freeze-manifest SHA-256 of the first published report) and " +
+       "labelsSeenDuringTuning (a JSON boolean). The report is labeled held-out only when the " +
+       "first is null and the second false; it is refused at E2 when the first equals this " +
+-      "freeze manifest."
++      "freeze manifest. This revision also refuses at E2 (" + Codes.HeldOutAlreadyPublished +
++      ") an authorization whose first member is null when the freeze manifest pins the EV " +
++      "section 1.1 set b2 or 4e: their held-out report was published under freeze 2ccedbb5 " +
++      "(record 766), so a report from this revision on them is never held-out."
+ 
+   val SyntheticTreeResidual: String =
+     "Synthetic-tree residual (review 680 I2): synthetic-files opens a return file only inside a " +
+@@ -821,7 +839,16 @@ object EvaluationCli {
+   val ExitStatus: String = "Exit status: 0 done, 1 refused, 2 usage, 3 technical failure."
+ 
+   val Help: String =
+-    Vector(Usage, Residual, Attempts, HeldOut, SyntheticTreeResidual, ConsoleResidual, ExitStatus)
++    Vector(
++      RevisionStatement,
++      Usage,
++      Residual,
++      Attempts,
++      HeldOut,
++      SyntheticTreeResidual,
++      ConsoleResidual,
++      ExitStatus
++    )
+       .mkString("\n\n")
+ 
+   def options(args: Vector[String]): Either[String, Map[String, String]] =
+diff --git a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Sensitivity.scala b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Sensitivity.scala
+index ef87798..25c3939 100644
+--- a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Sensitivity.scala
++++ b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Sensitivity.scala
+@@ -21,9 +21,15 @@ final case class SensitivityCell(
+   * decision's recorded rule and `POINTS=<W>`; it writes no decision record and returns report data
+   * only. No configuration reads it.
+   *
+-  * Scope of this version. The core scorer (`MatchScoring`, domain-engineer) is not yet in core, so
+-  * the guard ablation and the `G_S` ablation of EV §6 are not computed; a tier-3 pair below the
+-  * frozen T_A whose cell puts it at or above A is INDETERMINATE.
++  * Scope of this version. A tier-3 pair below the frozen T_A whose cell puts it at or above A is
++  * INDETERMINATE.
++  *
++  * The guard and `G_S` ablations of EV §6 are in `Ablation` (work orders 771 B and 783 item 3). The
++  * frozen evaluator (freeze 2ccedbb5) predated the core scorer (record 664) and reported them as
++  * not computed. This revision calls the core function `MatchScoringVariants.evaluateUnderVariant`
++  * (record 782) on each decision's recorded features and reimplements no scoring. Its frozen-cell
++  * self-check is part of `preCheck`, so one failure makes a kind's grid, sweep and ablation all
++  * "not computed" (EV §6 "Failure degrades, never refuses the headline").
+   */
+ object Sensitivity {
+ 
+@@ -127,7 +133,9 @@ object Sensitivity {
+       TlSweep.map(tl => Thresholds(Frozen.a, Frozen.r, tl))
+ 
+   /** The label-free pre-check (review 605 finding 1): the self-check, then rule coverage, that is
+-    * every decision recomputable in every cell. Empty when sensitivity can be computed.
++    * every decision recomputable in every cell, then the ablation's frozen-cell self-check and
++    * coverage through the core scorer (`Ablation.selfCheck`, work order 783 item 3). Empty when the
++    * grid, the sweep and the ablation can all be computed.
+     */
+   def preCheck(items: Vector[(Int, ScoredDecision)]): Vector[(Int, String)] = {
+     val coverage = for {
+@@ -135,7 +143,7 @@ object Sensitivity {
+       t <- AllThresholds
+       m <- recompute(d, t).left.toOption
+     } yield card -> m
+-    (selfCheck(items) ++ coverage).distinct
++    (selfCheck(items) ++ coverage ++ Ablation.selfCheck(items)).distinct
+   }
+ 
+   def cell(pairs: Vector[JoinedPair], t: Thresholds): Either[Vector[String], SensitivityCell] = {
+diff --git a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Session.scala b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Session.scala
+index 1382be8..14a68b0 100644
+--- a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Session.scala
++++ b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Session.scala
+@@ -69,6 +69,30 @@ object HeldOutStatus {
+   val LabelsSeenDuringTuning = "not held-out (labels seen during tuning)"
+ }
+ 
++/** The held-out result already published on the 200 evaluation pairs (review 780 P1-1, work order
++  * 783 item 4): the first report under any freeze manifest on the EV §1.1 sets `b2` and `4e` was
++  * published under freeze `er-evaluation-freeze-v1` 2ccedbb5 (record 766). So no report from this
++  * tool revision on those sets is held-out (EV §9 item 1), and an evaluate authorization that says
++  * otherwise is refused.
++  *
++  * The sets are recognized by the fixed EV §1.1 membership digests, never by injected test
++  * constants: `b2` by its full digest and `4e` by the published prefix and suffix that the freeze
++  * check uses (`FreezeManifest.Real`). With the fixed constants every evaluate-mode freeze manifest
++  * pins `b2`, so in production this revision never writes the HELD-OUT banner.
++  */
++object PublishedHeldOut {
++  val FreezeSha256Short = "2ccedbb5"
++  val Record = "record 766"
++
++  def pinsEvaluationSets(m: FreezeManifest): Boolean =
++    m.sets.exists { s =>
++      s.membershipSha256 == FreezeManifest.Real.B2Membership || (
++        s.membershipSha256.startsWith(FreezeManifest.Real.FourEMembershipPrefix) &&
++          s.membershipSha256.endsWith(FreezeManifest.Real.FourEMembershipSuffix)
++      )
++    }
++}
++
+ object Authorization {
+   val SchemaVersion = "er-evaluation-authorization-v1"
+   val HeldOutMember = "heldOutResultFreezeSha256"
+@@ -255,7 +279,7 @@ final class EvaluationSession private[evaluation] (val mode: Mode, constants: Re
+             )
+           )
+         )
+-      case Some((_, sha)) =>
++      case Some((manifest, sha)) =>
+         val p = Authorization.problems(a) ++
+           (if (mode == Mode.Evaluate) Authorization.evaluateProblems(a) else Vector.empty)
+         if (p.nonEmpty) Left(Refusal.tag(Codes.AuthorizationInvalid, p))
+@@ -279,6 +303,23 @@ final class EvaluationSession private[evaluation] (val mode: Mode, constants: Re
+               )
+             )
+           )
++        else if (
++          mode == Mode.Evaluate && a.heldOutResultFreezeSha256.contains(None) &&
++          PublishedHeldOut.pinsEvaluationSets(manifest)
++        )
++          // Review 780 P1-1 (work order 783 item 4): refuse rather than relabel, so the wrong
++          // statement in the authorization stays visible and no HELD-OUT banner can be written.
++          Left(
++            Vector(
++              Refusal(
++                Codes.HeldOutAlreadyPublished,
++                "the authorization records no published report (heldOutResultFreezeSha256 null), " +
++                  "but the freeze manifest pins an EV §1.1 set (b2 or 4e), whose held-out report " +
++                  "was published under freeze " + PublishedHeldOut.FreezeSha256Short + " (" +
++                  PublishedHeldOut.Record + "); name that freeze manifest (EV §9 item 1)"
++              )
++            )
++          )
+         else {
+           auth = Some(a)
+           log += "AUTHORIZATION_VERIFIED " + a.recordRef
+diff --git a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/SyntheticFixtures.scala b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/SyntheticFixtures.scala
+index 9b2114d..91d96ec 100644
+--- a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/SyntheticFixtures.scala
++++ b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/SyntheticFixtures.scala
+@@ -2,6 +2,7 @@ package scholarchain.evaluation
+ 
+ import java.nio.charset.StandardCharsets
+ 
++import scholarchain.blocking.CandidateFeatures
+ import scholarchain.domain.*
+ 
+ /** One synthetic pair: a `SYN-` name, its constructed decision and its constructed label. Labels
+@@ -22,7 +23,8 @@ final case class SynPair(
+     leftClass: MentionClass,
+     rightClass: MentionClass,
+     leftResearcher: Option[String],
+-    rightResearcher: Option[String]
++    rightResearcher: Option[String],
++    features: Vector[(String, (FeatureStatus, Option[Long]))] = Vector.empty
+ )
+ 
+ /** A complete synthetic evaluation input. */
+@@ -118,8 +120,153 @@ object SyntheticFixtures {
+   private val R4 = Some("SYN-researcher-4")
+   private val R5 = Some("SYN-researcher-5")
+ 
+-  /** The synthetic pair table. Each row's rule, path, outcome and W follow `match-scoring-v1`
+-    * (DRAFT) at the frozen thresholds; the label is the constructed truth of the row.
++  // ---- candidate-features-v1 feature lists (work order 783 item 3) ------------------------------
++
++  type F = (FeatureStatus, Option[Long])
++  private def pv(v: Long): F = (FeatureStatus.Present, Some(v))
++  private val mb: F = (FeatureStatus.MissingBoth, None)
++  private val na: F = (FeatureStatus.NotApplicable, None)
++
++  /** Neutral values for every WORK entry of `candidate-features-v1`: no DOI, no conflict, no title
++    * token, no author, no year. Under `match-scoring-v1` they give W = 0.
++    */
++  val WorkDefaults: Map[String, F] = Map(
++    "authors.countLeft" -> pv(0),
++    "authors.countRight" -> pv(0),
++    "authors.firstFamilyEqual" -> mb,
++    "authors.keyInter" -> pv(0),
++    "authors.keyUnion" -> pv(0),
++    "authors.positionalFamilyEqualCount" -> pv(0),
++    "exactId.conflictsLeft" -> pv(0),
++    "exactId.conflictsRight" -> pv(0),
++    "exactId.doiDisjoint" -> mb,
++    "exactId.doiShared" -> mb,
++    "title.foldedEqual" -> pv(0),
++    "title.tokenCountLeft" -> pv(0),
++    "title.tokenCountRight" -> pv(0),
++    "title.tokenInter" -> pv(0),
++    "title.tokenUnion" -> pv(0),
++    "title.tokensEqual" -> pv(0),
++    "venue.equal" -> na,
++    "year.distance" -> mb
++  )
++
++  /** Neutral values for every MENTION entry of `candidate-features-v1` (W = 0). */
++  val MentionDefaults: Map[String, F] = Map(
++    "affiliation.institutionInter" -> na,
++    "coauthor.keyInter" -> mb,
++    "coauthor.keyUnion" -> mb,
++    "exactId.conflictsLeft" -> pv(0),
++    "exactId.conflictsRight" -> pv(0),
++    "exactId.orcidDisjoint" -> mb,
++    "exactId.orcidShared" -> mb,
++    "name.familyEditDistance" -> na,
++    "name.familyEqual" -> mb,
++    "name.firstGivenEqual" -> na,
++    "name.foldedEqual" -> pv(0),
++    "name.initialsCompatible" -> mb,
++    "name.tokenInter" -> pv(0),
++    "name.tokenUnion" -> pv(0),
++    "position.left" -> pv(0),
++    "position.right" -> pv(0),
++    "teamSize.left" -> pv(1),
++    "teamSize.right" -> pv(1),
++    "work.exactIdShared" -> mb,
++    "work.titleTokenInter" -> pv(0),
++    "work.titleTokenUnion" -> pv(0),
++    "work.yearDistance" -> mb
++  )
++
++  /** The full `candidate-features-v1` list of a kind, in catalog order: the neutral values with
++    * `overrides` applied. An override that names no entry of the kind's catalog is ignored, so a
++    * test that copies a pair into the other kind gets a valid list whose replay does not match.
++    */
++  def catalogFeatures(kind: Kind, overrides: Vector[(String, F)]): Vector[CandidateFeature] = {
++    val (catalog, defaults) = kind match {
++      case Kind.Work    => (CandidateFeatures.workCatalog, WorkDefaults)
++      case Kind.Mention => (CandidateFeatures.mentionCatalog, MentionDefaults)
++    }
++    val values = defaults ++ overrides.filter(o => defaults.contains(o._1))
++    catalog.map { spec =>
++      val (status, value) = values(spec.name)
++      right(CandidateFeature.create(spec.name, status, value))
++    }
++  }
++
++  // Building blocks, in match-scoring-v1 §3.3 and §4.3 terms.
++  private def title(tokensEqual: Long, inter: Long, union: Long): Vector[(String, F)] = Vector(
++    "title.tokensEqual" -> pv(tokensEqual),
++    "title.tokenInter" -> pv(inter),
++    "title.tokenUnion" -> pv(union),
++    "title.tokenCountLeft" -> pv(union),
++    "title.tokenCountRight" -> pv(union)
++  )
++  private val title40 = title(1, 3, 3) // TITLE_TOKENS_EQUAL +40 (3 tokens: no tier 2)
++  private val title40Long = title(1, 5, 5) // TITLE_TOKENS_EQUAL +40 (5 tokens: tier 2 can fire)
++  private val title10 = title(1, 2, 2) // TITLE_TOKENS_EQUAL_SHORT +10
++  private val title30 = title(0, 9, 10) // TITLE_J_GE_90 +30
++  private val title0 = title(0, 5, 10) // TITLE_J_GE_50 0
++  private val titleM20 = title(0, 3, 10) // TITLE_J_GE_30 -20
++  private def year(d: Long) = Vector("year.distance" -> pv(d))
++  private def doi(shared: Long) =
++    Vector("exactId.doiShared" -> pv(shared), "exactId.doiDisjoint" -> pv(1L - shared))
++  private def orcid(shared: Long) =
++    Vector("exactId.orcidShared" -> pv(shared), "exactId.orcidDisjoint" -> pv(1L - shared))
++  private def authorKeys(inter: Long, union: Long) =
++    Vector("authors.keyInter" -> pv(inter), "authors.keyUnion" -> pv(union))
++  private def firstFamily(v: Long) = Vector("authors.firstFamilyEqual" -> pv(v))
++  private def coauthors(inter: Long, union: Long) =
++    Vector("coauthor.keyInter" -> pv(inter), "coauthor.keyUnion" -> pv(union))
++  private val familyAndGiven = // FAMILY_AND_GIVEN_EQUAL +25
++    Vector("name.familyEqual" -> pv(1), "name.firstGivenEqual" -> pv(1))
++  private val familyInitials = // FAMILY_EQUAL_INITIALS_COMPATIBLE +12
++    Vector("name.familyEqual" -> pv(1), "name.initialsCompatible" -> pv(1))
++  private val familyGivenDifferent = // FAMILY_EQUAL_GIVEN_DIFFERENT -25
++    Vector("name.familyEqual" -> pv(1), "name.firstGivenEqual" -> pv(0))
++  private val sameWorkDoi = Vector("work.exactIdShared" -> pv(1)) // S = DOI +20
++  private val sameWorkTitle = Vector( // S = TITLE +15
++    "work.titleTokenInter" -> pv(9),
++    "work.titleTokenUnion" -> pv(10),
++    "work.yearDistance" -> pv(0)
++  )
++
++  /** Each pair's feature overrides. Under `match-scoring-v1` (the core scorer) they reproduce the
++    * pair's deciding rule, W and outcome (band pairs UNRESOLVED under the stub); the comment gives
++    * the group sums. `Order783Spec` checks every pair through `GuardVariant.Frozen`.
++    */
++  val FeatureOverrides: Map[String, Vector[(String, F)]] = Map(
++    "SYN-W01" -> (doi(1) ++ title40 ++ year(0) ++ firstFamily(1)), // 40 + 10 + 10 = 60
++    "SYN-W02" -> (doi(1) ++ title10 ++ year(0)), // 10 + 10 = 20
++    "SYN-W03" -> (doi(0) ++ titleM20), // -20
++    "SYN-W04" -> (doi(0) ++ title30), // 30 >= T_L: contradicted
++    // Tier 2: 40 + 10 + (10 - 5 + 0) = 55; equal author counts (0 and 0, team size unknown).
++    "SYN-W05" -> (title40Long ++ year(0) ++ firstFamily(1) ++ authorKeys(2, 10)),
++    "SYN-W06" -> (title30 ++ year(0) ++ authorKeys(5, 10)), // 30 + 10 + 5 = 45, TITLE and YEAR
++    "SYN-W07" -> (title30 ++ year(0)), // 30 + 10 = 40, TITLE and YEAR
++    "SYN-W08" -> (title0 ++ year(2) ++ firstFamily(0)), // 0 - 5 - 10 = -15
++    "SYN-W09" -> (title10 ++ year(0)), // 20: LLM band
++    "SYN-W10" -> Vector.empty, // 0: near neutral
++    "SYN-W11" -> title40, // 40, TITLE alone: single-group guard
++    "SYN-W12" -> (titleM20 ++ year(0)), // -20 + 10 = -10
++    "SYN-W13" -> title30, // 30: LLM band
++    "SYN-W14" -> (doi(0) ++ authorKeys(5, 10)), // 5 < T_L: rejected
++    "SYN-M01" -> (orcid(1) ++ familyInitials ++ coauthors(2, 3)), // 12 + 18 = 30
++    "SYN-M02" -> (sameWorkDoi ++ familyInitials), // 12 + (20 + 10) = 42, tier 2 same slot
++    "SYN-M03" -> (familyAndGiven ++ coauthors(2, 3)), // 25 + 18 = 43, NAME and COAUTHOR
++    "SYN-M04" -> (familyAndGiven ++ coauthors(3, 4)), // 25 + 25 = 50
++    "SYN-M05" -> (familyGivenDifferent ++ coauthors(1, 2)), // -25 + 10 = -15
++    "SYN-M06" -> (familyAndGiven ++ coauthors(0, 4)), // 25 - 5 = 20: LLM band
++    "SYN-M07" -> Vector("name.familyEqual" -> pv(1)), // FAMILY_EQUAL_ONLY 5
++    "SYN-M08" -> (orcid(1) ++ familyGivenDifferent ++ sameWorkTitle), // -25 + (15 + 10) = 0
++    // 25 + (20 - 5) = 40, NAME and WORK_CONTEXT, positions differ: same-work position guard.
++    "SYN-M09" -> (sameWorkDoi ++ familyAndGiven ++ Vector("position.right" -> pv(1))),
++    // FAMILY_DIFFERENT -30 + COAUTHOR_1 10 = -20 < T_L: rejected.
++    "SYN-M10" -> (orcid(0) ++ Vector("name.familyEqual" -> pv(0)) ++ coauthors(1, 2))
++  )
++
++  /** The synthetic pair table. Each row's rule, path, outcome and W are what the core scorer
++    * (`match-scoring-v1`) gives its catalog-complete feature list (`FeatureOverrides`) at the
++    * frozen thresholds, under the offline stub; the label is the constructed truth of the row.
+     */
+   val Pairs: Vector[SynPair] = Vector(
+     p(
+@@ -429,7 +576,7 @@ object SyntheticFixtures {
+       "N",
+       (CoveredAllRejected, CoveredAllRejected)
+     )
+-  )
++  ).map(s => s.copy(features = FeatureOverrides.getOrElse(s.name, Vector.empty)))
+ 
+   private def sources(s: SynPair): (SourceRef, SourceRef) = {
+     val work = s.name + "-work"
+@@ -468,10 +615,9 @@ object SyntheticFixtures {
+       if (decided)
+         Some(math.floor(1.0 / (1.0 + StrictMath.pow(2.0, -s.w / 10.0)) * 10000.0 + 0.5) / 10000.0)
+       else None
+-    val feature = right(CandidateFeature.create("SYN-feature", FeatureStatus.Present, Some(1L)))
+     val scoring = DecisionScoring(
+       s.codes :+ (Points.Prefix + s.w),
+-      Vector(feature),
++      catalogFeatures(s.kind, s.features),
+       score,
+       Some("match-thresholds-v1"),
+       if (llm) Some("adj1:" + hex32(s.name + "-adjudication")) else None,
+diff --git a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/SyntheticTree.scala b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/SyntheticTree.scala
+index 2d2fc5b..e78237d 100644
+--- a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/SyntheticTree.scala
++++ b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/SyntheticTree.scala
+@@ -80,7 +80,9 @@ object SyntheticTree {
+ 
+   private def utf8(s: String): Array[Byte] = s.getBytes(StandardCharsets.UTF_8)
+ 
+-  /** The SYN form of the issued blind-package manifest (`IssuedPackageManifest`). */
++  /** The SYN form of the issued blind-package manifest (`IssuedPackageManifest`), with the 17
++    * top-level members of the b2 builder (work order 771 A).
++    */
+   def issuedManifest(
+       entries: PackageEntries,
+       decisions: Map[String, (String, String)]
+@@ -120,7 +122,15 @@ object SyntheticTree {
+           "exclusionsByReasonAndKind" -> ujson.Obj(),
+           "eligible" -> ujson.Obj(),
+           "issued" -> ujson.Obj(),
+-          "cards" -> ujson.Arr.from(cards)
++          "cards" -> ujson.Arr.from(cards),
++          // Work order 771 A: the three digest members of the b2 builder (17 members in all).
++          "toolSha256" -> SyntheticFixtures.hex64("SYN-builder"),
++          "membershipSha256" -> Digests.sha256Hex(
++            IssuedPackageManifest.membershipLines(entries.entries.map(_.candidateId))
++          ),
++          "keyMembershipSha256" -> Digests.sha256Hex(
++            IssuedPackageManifest.keyLines(entries.entries.map(_.k))
++          )
+         ),
+         indent = 2
+       )

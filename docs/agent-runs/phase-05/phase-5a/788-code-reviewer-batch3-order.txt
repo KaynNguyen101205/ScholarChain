@@ -1,0 +1,22 @@
+Work order 5A-REVIEW-768-B3 (record 788), under human order record 768 items 3 and 4. Agent: code-reviewer (read-only).
+Write nothing; return the report as text (stored as record 790). Never open /home/namkhanh/scholarchain-er-gold, return
+CSVs, /home/namkhanh/scholarchain-er-private-*, /home/namkhanh/scholarchain-er-inputs-*, pool/ or real run data; never
+copy an identifier into your report. Return APPROVE or REQUEST_CHANGES per part with verified findings.
+Part 1. domain-engineer order 778 (record 782), with entity-resolution-engineer's consult ACCEPT (record 787):
+  modules/core/src/main/scala/scholarchain/matching/MatchScoringVariants.scala (4724848d...) and its spec
+  MatchScoringVariantsSpec.scala; modules/core/src/main/scala/scholarchain/domain/MatchDecisionV3.scala (fd76a831...) and
+  MatchDecisionV3Spec.scala. Check: additive new files only; none of the 18 freeze-pinned scorer sources changed
+  (compare to modules/entity-resolution/evaluation/freeze/er-evaluation-freeze-v1.json code.scorerSources); both build
+  variants (no Scala-3-only syntax); the guard-variant semantics against match-scoring-v1.md §3 to §5.1 and EV §6
+  "Ablation"; the Frozen invariant evidence; the v3 codec against the DRAFT spec D2
+  modules/entity-resolution/policy/match-decision-v3-decided-at.md (8f32c6f8...): members, decidedAt format, ID
+  independence, projection/lift, reader rules; nothing wired into J10/J11/registries.
+Part 2. The DRAFT spec D2 changes (P4-1, P4-2 of record 780) - editorial only.
+Part 3. entity-resolution-engineer orders 771 Part B and 783 (records 775, 787): the cumulative diff
+  docs/agent-runs/phase-05/phase-5a/787-er-r8-evaluator-cumulative.diff plus the new files
+  modules/entity-resolution/src/main/scala/scholarchain/evaluation/Ablation.scala (807bdec6...) and
+  modules/entity-resolution/src/test/scala/scholarchain/evaluation/Order783Spec.scala (e0a5701a...). Check: ablations
+  call the core API only (no scoring reimplemented), match EV §6 exactly, keep the POST-HOC heading and the self-check
+  fallback; the decisions-only path reads no label; the P1-1 refusal (HELD_OUT_RESULT_ALREADY_PUBLISHED) happens before
+  any return file is opened and cannot be bypassed for the EV §1.1 sets; the synthetic fixture changes; no change to
+  the freeze manifest, accepted policies or published report; the frozen evaluation remains reproducible.

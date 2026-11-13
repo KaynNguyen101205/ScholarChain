@@ -1,0 +1,14 @@
+Work order 5A-REVIEW-768-B2 (record 784), under human order record 768 item 2. Agent: code-reviewer (read-only).
+Write nothing; return the report as text (stored as record 785). Never open /home/namkhanh/scholarchain-er-gold, any return
+CSV, /home/namkhanh/scholarchain-er-private-*, /home/namkhanh/scholarchain-er-inputs-* or pool/ membership files. You may
+read the export manifests under modules/hadoop/target/5a/export-768/ (counts and hashes; do not open part files) and
+never copy an identifier into your report.
+Review the R-B11 local export (record 781): modules/hadoop/src/main/scala/scholarchain/hadoop/DecisionExport.scala
+(f0cfebb0...), modules/hadoop/src/test/scala/scholarchain/hadoop/LocalDecisionExportRunner.scala (c285950a...),
+modules/hadoop/src/test/scala/scholarchain/hadoop/DecisionExportSpec.scala (336d1a97...), and the new JOBS.md section
+(modules/hadoop/JOBS.md 8af04475..., git diff of that file). Check: the layout equals record 558 R-B11 / match-scoring-v1
+§12; the input is opened only through the existing decision-run gate; byte identity and the manifest's binding to
+Dc; never-overwrite and atomic publication (judge the stated empty-directory rename residual); refusal and failure
+codes; no change to J10, its outputs or accepted sets; no S3/network; determinism; tests cover success, hash mismatch,
+existing target and non-committed run; the reported real-run counts are consistent with record 735. Return APPROVE or
+REQUEST_CHANGES with verified findings in the docs/agents.md contract.

@@ -1,0 +1,43 @@
+Work order 5A-ER-EVAL-R8 (record 771), under human order record 768 items 3 and 4. Agent: entity-resolution-engineer.
+Owned paths: modules/entity-resolution/** (source and tests). Do not edit the accepted policy files' bytes, the freeze
+manifest (modules/entity-resolution/evaluation/freeze/**) or the published report. Do not commit. Do not open the
+gold root, return CSVs, /home/namkhanh/scholarchain-er-private-*, /home/namkhanh/scholarchain-er-inputs-*, pool/, or any
+real run data; use synthetic fixtures only. No label is read under this order, and nothing runs on the 200 pairs.
+
+This is a successor DEVELOPMENT revision of the evaluation tool on main. The frozen evaluator stays reproducible
+through the detached C4 worktree /home/namkhanh/scholarchain-e2-c4-32b660f, the jar copy
+/home/namkhanh/scholarchain-er-inputs-e1-2ccedbb5/evaluator.jar (72ed5638...) and freeze 2ccedbb5 (records 757, 766).
+Changing tool sources on main means check-freeze against the main working tree no longer binds; that is expected, and
+any test that asserts the committed freeze binds the main tree must instead be scoped to the frozen bytes (say how).
+
+A. Issued-manifest reader (record 760 B-1; record 764 C4). The issued b2 manifest written by
+   docs/agent-runs/phase-05/phase-5a/pool/build_blind_package_b2.py (read lines 540-560 only) has 17 top-level members;
+   IssuedPackageManifest.TopKeys (Join.scala) lacks toolSha256, membershipSha256 and keyMembershipSha256. Make the
+   reader accept exactly those three additional members and verify them: membershipSha256 (optionally "sha256:"-
+   prefixed if the builder writes it so; check its form) must equal the membership digest recomputed from the cards;
+   keyMembershipSha256 must equal the key-line digest (sorted join(U+001F, K) + LF lines); toolSha256 must be a well-
+   formed SHA-256. Any other unknown member still refuses. Synthetic regression tests: the 17-member shape is accepted;
+   a wrong membershipSha256 or keyMembershipSha256 refuses; an 18th unknown member refuses; the previous 14-member shape
+   (if still accepted, say so and why) behaves as you decide and document.
+B. R-E5 ablations (EV §6 "Ablation"). Root cause (Sensitivity.scala scaladoc): the tool predates the core scorer
+   (record 664) and never called it. Implement the guard ablation (all guards off; each guard off alone) and the three
+   supporting-group variants (i), (ii) G_S = 1, (iii) G_S = 15 exactly as EV §6 states ("every ablation changes the guard
+   only"; weights frozen), by calling the core scoring function in modules/core (MatchScoringV1 and its config) on the
+   joined decisions' recorded features; do not reimplement scoring in this module. If the core API offers no way to
+   vary the guards or G_S without changing scoring semantics, STOP that part and return BLOCKED-ON domain-engineer
+   with the exact minimal API you need (signature, semantics, both build variants), and still finish part A. Wire the
+   results into the sensitivity section of the report (keeping the POST-HOC heading and "not computed" fallback), with
+   synthetic tests that check the frozen-cell self-check and at least one pair whose outcome changes under each
+   ablation. Also provide a label-free "decisions only" check, if natural, that reports outcome-change counts per
+   ablation without labels.
+C. Bump whatever tool revision marker the tool prints so a report from this revision cannot be mistaken for the frozen
+   one. State the exact command a future authorized post-hoc supplement on the 200 pairs would use (a new freeze manifest
+   under this revision, a new authorization, a new private directory and a new report location), and how the report
+   would be labeled under EV §9 (not held-out). Do not run it.
+Gate: SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh -batch "entityResolution/test"
+then the same with "entityResolution/assembly" (report the new jar sha256; it must differ from 72ed5638... and
+the old jar copy must be untouched). Report in the docs/agents.md contract with exact test counts.
+
+Shared build note: another agent may run sbt on this build at the same time. If sbt reports that a server is already
+running or waits on a lock, wait (sleep-free: retry after your other work) and run again; never kill another sbt or
+java process, and never delete target/ directories.

@@ -1,0 +1,26 @@
+Work order 5A-ER-EVAL-R8B (record 783), under human order record 768 items 3 and 4. Agent: entity-resolution-engineer.
+Owned paths: modules/entity-resolution/** (source, tests and your DRAFT policy file). Do not edit accepted policy bytes,
+the freeze manifest or the published report; do not edit modules/core (domain-engineer's). Do not commit. Synthetic
+inputs only; no label, no real run data, nothing on the 200 pairs. Shared build note as in order 771.
+
+1. Consult review (docs/agents.md: needed before code-reviewer) of domain-engineer's order-778 work (record 782):
+   modules/core/src/main/scala/scholarchain/matching/MatchScoringVariants.scala (4724848d...) and its spec, against
+   match-scoring-v1.md §3 to §5.1 and EV §6 "Ablation" (every ablation changes the guard only); and
+   modules/core/src/main/scala/scholarchain/domain/MatchDecisionV3.scala (fd76a831...) and its spec, against your DRAFT
+   modules/entity-resolution/policy/match-decision-v3-decided-at.md §2 to §4. Return ACCEPT or REQUEST_CHANGES per part.
+2. DRAFT spec revision D2 for review 780 (docs/agent-runs/phase-05/phase-5a/780-code-reviewer-batch1-report.md):
+   P4-1 (add the §6 item 4 human decision to §8 as O-4) and P4-2 (the two cross-references to §6 item 5). Editorial
+   only; no change to members, format or semantics; state the new sha256 and that the codec still conforms.
+3. Part B of order 771 (record 775): wire the EV §6 ablations into the evaluator by calling
+   MatchScoringVariants.evaluateUnderVariant on each joined decision's recorded features (no scoring reimplemented
+   here): all guards off; each guard off alone; (i) named-row off G_S 10; (ii) named-row off G_S 1; (iii) named-row on
+   G_S 15; keep the POST-HOC heading, the frozen-cell self-check (Frozen must reproduce every joined decision's outcome,
+   else "not computed" with the reason) and the band-under-stub rule (band pairs UNRESOLVED). Synthetic tests: the
+   self-check, one changed outcome per ablation, the "not computed" fallback. Add a label-free "decisions only" mode
+   or function that reports per-ablation outcome-change counts from a decision run's features without any label.
+4. Review 780 P1-1: r8 must not emit a HELD-OUT banner for these 200 pairs: refuse (with a console code) an evaluate
+   authorization whose heldOutResultFreezeSha256 is null while the sets are the EV §1.1 b2/4e sets (a held-out report
+   already exists, record 766), or force the not-held-out label; choose and test. P1-3: fix the scaladoc names.
+Gate: SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh -batch "entityResolution/scalafmtCheckAll"
+"entityResolution/test" "entityResolution/assembly"; report the new jar sha256 and test counts. Report in the
+docs/agents.md contract, with the consult verdicts first.

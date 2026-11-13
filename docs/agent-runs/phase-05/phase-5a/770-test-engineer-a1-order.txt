@@ -1,0 +1,13 @@
+Work order 5A-TE-A1 (record 770), under human order record 768 item 3. Agent: test-engineer.
+Owned path you may edit: tests/evaluation/test_l1_leakage_guard.py only. No other file. Do not run sbt; do not commit.
+Do not open the gold root, return CSVs or pool/.
+Close finding A-1 of record 760 (docs/agent-runs/phase-05/phase-5a/760-code-reviewer-e1pre-report.md, Part A): the
+`lost` re-report branch in scan_freeze_manifest is untested. Add an in-memory negative control in which masking an
+allowed code.toolSources[].path token removes (part of) a non-WO-EVALPKG match, so that only the `lost` branch reports
+it (the reviewer's example: a valid identifier tool-source path such as .../evaluation/human_reviewed.scala with an
+x.csv on the same line, so WO-RETURN spans the token). Show by a mutation run on a copy outside the repository that
+deleting the `lost` branch makes the new test fail, and that the current file passes. Keep every existing test.
+Gate: python3 -I -B -m unittest discover -s tests/evaluation -t tests/evaluation -p test_l1_leakage_guard.py -v, and
+the whole tests/evaluation suite with ER_EVAL_JAVA=/usr/lib/jvm/java-17-openjdk-amd64/bin/java and
+ER_EVAL_CLI_JAR=/home/namkhanh/ScholarChain/modules/entity-resolution/target/scala-3.3.9/entityResolution-assembly-0.1.0-SNAPSHOT.jar.
+Report exact counts, before/after sha256 and the mutation result, in the docs/agents.md contract.

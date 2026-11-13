@@ -1,0 +1,9 @@
+Work order 5A-REVIEW-768-B4 (record 794), under human order record 768 item 2. Agent: code-reviewer (read-only).
+Write nothing; return the report as text (stored as record 795). Same forbidden paths as order 784; you may read the
+export manifests under modules/hadoop/target/5a/export-768*/ (counts and hashes only, no part files); never copy an
+identifier. Re-check findings F1 to F4 of your review record 785 against the fixes of record 792:
+modules/hadoop/src/main/scala/scholarchain/hadoop/DecisionExport.scala (c0f30872...), DecisionExportSpec.scala
+(d19e41b3...), modules/hadoop/JOBS.md (30b12434...; the new export section and line ~1885). Verify each fix and its tests,
+the step-9 directory-creation correction, the test seams (production uses no-op seams only), the documented residuals,
+that the mutation evidence is consistent with the tests, that J10 and its outputs are untouched, and that nothing new
+regresses the APPROVE of record 785. Return APPROVE or REQUEST_CHANGES with verified findings in the docs/agents.md contract.

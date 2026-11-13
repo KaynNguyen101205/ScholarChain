@@ -1,0 +1,19 @@
+Work order 5A-ER-DECIDEDAT (record 772), under human order record 768 item 3 ("For decidedAt, respect the frozen
+contract and implement an additive successor if required"). Agent: entity-resolution-engineer (semantics owner of
+match-decision contracts, docs/agents.md path refinements). Owned path you may write: one new DRAFT policy file under
+modules/entity-resolution/policy/ (for example match-decision-v3-decided-at.md); do not edit any accepted policy's bytes,
+any source file, or the freeze. Do not commit. Do not open the gold root, return CSVs, pool/ or real run data.
+
+Context: record 558 R-B10 ("each decision preserves its source ID, candidate target, features, rules fired, versions,
+confidence, reason codes, timestamp and run ID"); record 564 noted "No timestamp in md2 (md1 had decidedAt)"; EV §2
+uses the run's run-outcome.json startedAt/endedAt as decision time; J10 determinism (decision lines byte-identical
+across rebuilt chains, modules/hadoop/JOBS.md J10 section) and the frozen match-decision-v2 contract
+(modules/core MatchDecisionV2.scala) and the pins in freeze 2ccedbb5 must not change.
+Rule and specify: (1) whether R-B10 requires an additive successor; (2) if so, the successor's label (e.g.
+match-decision-v3) and exact semantics of decidedAt: its source (it must keep decision lines deterministic and
+reproducible, e.g. a run-level declared decision time bound to the run, never wall-clock per record), format (UTC
+ISO-8601 with fixed precision), relation to Dc/run-outcome times, and every other v2 member unchanged; (3) reader rules
+(v2 lines still read; v3 lines read; mixed runs?); (4) what adopting it in J10 would require (a new Production
+configuration and human acceptance; not done now); (5) the evaluator's treatment. Write the DRAFT spec file, then
+report its path and sha256, in the docs/agents.md contract. domain-engineer implements the codec afterwards under your
+consult review.

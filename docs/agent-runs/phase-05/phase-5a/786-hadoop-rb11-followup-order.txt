@@ -1,0 +1,18 @@
+Work order 5A-HE-RB11-2 (record 786), under human order record 768 item 2. Agent: hadoop-engineer.
+Owned paths: modules/hadoop/**. Do not commit. No S3/AWS/network. Do not open the gold root, return CSVs or pool/.
+Fix findings F1 to F4 of review record 785 (docs/agent-runs/phase-05/phase-5a/785-code-reviewer-rb11-report.md) in
+DecisionExport.scala, DecisionExportSpec.scala and JOBS.md:
+ F1: on a move failure, re-check the target; if anything exists there, return REFUSED EXPORT_TARGET_EXISTS (staging
+     cleaned up), else FAILED EXPORT_PUBLISH_FAILED; or claim the target first (your choice; document it and the residual);
+     add a test (simulate the appearing target through a test seam if needed).
+ F2: refuse when the export root and the run directory overlap after resolving real paths of existing ancestors (both
+     directions) or when either path traverses a symlink; tests for both reviewer inputs.
+ F3: one test per untested REFUSED and FAILED code listed in the review, plus a symlink at the target; fix the spec
+     header claim if any code stays untestable (say why).
+ F4: correct JOBS.md line 1885 and the listed-path order wording.
+Do not change the existing real exports under modules/hadoop/target/5a/export-768/ (they stay as evidence); if the
+change alters the manifest bytes for the same input, say so and re-run the entry point for b2 and 4e into a NEW root
+modules/hadoop/target/5a/export-768-r2/ and compare. Gate: SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh
+-batch "hadoop/scalafmtCheckAll" "hadoop/test". Shared build note: another agent may run sbt; if a server is running or
+a lock is held, retry later; never kill another sbt or java process; never delete target/. Report in the docs/agents.md
+contract with test counts and new file hashes.

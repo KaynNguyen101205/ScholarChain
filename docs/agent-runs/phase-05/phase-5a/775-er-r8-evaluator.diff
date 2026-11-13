@@ -1,0 +1,260 @@
+diff --git a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Join.scala b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Join.scala
+index 01cc648..e40832e 100644
+--- a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Join.scala
++++ b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Join.scala
+@@ -2,7 +2,7 @@ package scholarchain.evaluation
+ 
+ import java.nio.charset.StandardCharsets
+ 
+-import scholarchain.domain.{SourceRef, SourceType, StrictUtf8}
++import scholarchain.domain.{SourceRef, SourceType, StrictUtf8, UnsignedUtf8}
+ 
+ /** One package-manifest entry as the join reads it (record 535 §2; EV §2).
+   *
+@@ -213,9 +213,23 @@ object PackageEntries {
+   *
+   * The slot positions exist only inside K, so they cannot be recomputed independently: the
+   * pre-label check recomputes K's kind, dblpKey and openalexW from the SourceRefs, and P likewise.
++  * The top-level digests the b2 builder writes (record 760 B-1; record 764 C4; work order 771 A):
++  *   - `membershipSha256`: 64 lowercase hex, optionally prefixed `sha256:`; it must equal the
++  *     SHA-256 of the cards' candidate IDs, each followed by LF, the lines sorted by code point
++  *     (`MembershipLines`);
++  *   - `keyMembershipSha256`: the same form; it must equal the SHA-256 of the key lines,
++  *     `join(U+001F, K) + LF` per card, sorted by code point (`KeyLines`), K being the fields as
++  *     read above (a position as its canonical decimal string);
++  *   - `toolSha256`: the same form; it is the builder's own SHA-256, which this tool cannot
++  *     recompute, so only its form is checked.
++  *
+   * The other top-level members, besides `schema` and `cards`, are checked for presence only. The
+   * membership digest is recomputed from the cards' candidate IDs and must equal the freeze
+   * manifest's.
++  *
++  * The 14-member shape that the frozen revision read (without the three digests) is refused as
++  * lacking members: the b2 builder never writes it, and accepting it would admit a manifest whose
++  * stated digests cannot be checked (work order 771 A).
+   */
+ object IssuedPackageManifest {
+ 
+@@ -238,9 +252,60 @@ object IssuedPackageManifest {
+     "exclusionsByReasonAndKind",
+     "eligible",
+     "issued",
+-    "cards"
++    "cards",
++    "toolSha256",
++    "membershipSha256",
++    "keyMembershipSha256"
+   )
+ 
++  /** The three digest members of work order 771 A, in `TopKeys`. */
++  val DigestKeys: Vector[String] = Vector("toolSha256", "membershipSha256", "keyMembershipSha256")
++
++  private val Us = "\u001f"
++
++  /** The builder's membership text: each candidate ID + LF, the lines sorted by code point. */
++  def membershipLines(ids: Vector[String]): String =
++    UnsignedUtf8.sorted(ids.map(_ + "\n")).mkString
++
++  /** The builder's key-line text: `join(U+001F, K) + LF` per card, sorted by code point. */
++  def keyLines(ks: Vector[Vector[String]]): String =
++    UnsignedUtf8.sorted(ks.map(_.mkString(Us) + "\n")).mkString
++
++  /** A stated digest member: 64 lowercase hex, optionally `sha256:`-prefixed, as the 64 hex. */
++  private def statedDigest(v: ujson.Value): Option[String] = v match {
++    case ujson.Str(s) => Digests.plain(s)
++    case _            => None
++  }
++
++  /** Work order 771 A: the form of the three digest members, and the two recomputable ones equal to
++    * the digests recomputed from the cards. Problems name the member only, never a value.
++    */
++  private[evaluation] def digestProblems(
++      v: ujson.Obj,
++      es: Vector[PackageEntry]
++  ): Vector[String] = {
++    val formed = DigestKeys.map(k => k -> statedDigest(v(k))).toMap
++    val form = DigestKeys.collect {
++      case k if formed(k).isEmpty => "the issued manifest's " + k + " is not a SHA-256"
++    }
++    def recomputed(text: => String): Option[String] =
++      scala.util.Try(Digests.sha256Hex(text)).toOption
++    def compare(k: String, what: String, text: => String): Option[String] =
++      formed(k).flatMap { stated =>
++        recomputed(text) match {
++          case None => Some("the " + what + " cannot be recomputed from the cards")
++          case Some(d) if d != stated =>
++            Some(
++              "the issued manifest's " + k + " differs from the " + what + " recomputed from the cards"
++            )
++          case Some(_) => None
++        }
++      }
++    form ++
++      compare("membershipSha256", "membership digest", membershipLines(es.map(_.candidateId))) ++
++      compare("keyMembershipSha256", "key-line digest", keyLines(es.map(_.k)))
++  }
++
+   val CardKeys: Vector[String] =
+     Vector("cardNo", "candidateId", "kind", "K", "leftId", "rightId", "left", "right", "cardSha256")
+ 
+@@ -360,7 +425,8 @@ object IssuedPackageManifest {
+               Form
+             )
+             val problems =
+-              PackageMembership.problems(pe.membership) ++ PackageEntries.numberingProblems(es)
++              PackageMembership.problems(pe.membership) ++
++                PackageEntries.numberingProblems(es) ++ digestProblems(v, es)
+             if (problems.nonEmpty) Left(problems) else Right(pe)
+           }
+         case _ => Left(Vector("the issued manifest's cards member is not a non-empty array"))
+diff --git a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Report.scala b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Report.scala
+index 73c226a..580e496 100644
+--- a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Report.scala
++++ b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Report.scala
+@@ -250,6 +250,7 @@ object Report {
+     b += "## Provenance"
+     b += ""
+     b += "- Mode: `" + r.mode.token + "`"
++    b += "- Tool revision: `" + EvaluationCli.ToolRevision + "` (" + EvaluationCli.RevisionStatement + ")"
+     b += "- Freeze manifest SHA-256: `" + syn(
+       r,
+       r.freezeSha256
+@@ -378,8 +379,7 @@ object Report {
+       "outcome needs the core scorer's guard status; those pairs are read as unresolved. The guard " +
+       "ablation and the G_S ablation (" + Sensitivity.GsAblation.mkString(
+         ", "
+-      ) + ") are not computed: " +
+-      "they need the core scoring function (record 664), which this tool revision does not call."
++      ) + ") are not computed: " + Sensitivity.AblationNotComputed + "."
+     r.sets.foreach { s =>
+       s.grid.foreach { case (k, cs) =>
+         b += ""
+@@ -561,6 +561,7 @@ object Report {
+   private def jsonBody(r: EvaluationResult): ujson.Value =
+     ujson.Obj(
+       "schemaVersion" -> "er-evaluation-report-v1",
++      "toolRevision" -> EvaluationCli.ToolRevision,
+       "mode" -> r.mode.token,
+       "banner" -> banners(r)._1,
+       "freezeManifestSha256" -> syn(r, r.freezeSha256),
+@@ -665,7 +666,7 @@ object Report {
+             "heading" -> Sensitivity.Heading,
+             "grid" -> ujson.Obj.from(s.grid.map { case (k, cs) => k.token -> cellsJson(cs) }),
+             "tlSweep" -> ujson.Obj.from(s.sweep.map { case (k, cs) => k.token -> cellsJson(cs) }),
+-            "ablation" -> "not computed: needs the core scoring function (record 664)"
++            "ablation" -> ("not computed: " + Sensitivity.AblationNotComputed)
+           )
+         )
+       }),
+diff --git a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Runner.scala b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Runner.scala
+index 57a47e2..df686b6 100644
+--- a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Runner.scala
++++ b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Runner.scala
+@@ -771,6 +771,20 @@ object Runner {
+   */
+ object EvaluationCli {
+ 
++  /** The tool revision marker (work order 5A-ER-EVAL-R8, record 771 C). The evaluator frozen by
++    * `er-evaluation-freeze-v1` (2ccedbb5…, jar 72ed5638…) prints no marker; every revision after it
++    * prints this one in its help text and in both reports, so a report from a successor revision
++    * cannot be mistaken for the frozen one. Bump it with every successor revision.
++    */
++  val ToolRevision: String = "er-evaluation-tool-r8"
++
++  val RevisionStatement: String =
++    "Tool revision " + ToolRevision + " (work order 5A-ER-EVAL-R8, record 771): a successor " +
++      "development revision. It is not the evaluator frozen by er-evaluation-freeze-v1 " +
++      "(2ccedbb5), which prints no revision marker. A report under this revision needs its own " +
++      "freeze manifest and authorization, and on the 200 evaluation pairs it is not held-out " +
++      "(EV section 9)."
++
+   val Usage: String =
+     "usage: help\n" +
+       "       synthetic [--report-dir <abs dir> --gold-root <abs dir>]\n" +
+@@ -821,7 +835,16 @@ object EvaluationCli {
+   val ExitStatus: String = "Exit status: 0 done, 1 refused, 2 usage, 3 technical failure."
+ 
+   val Help: String =
+-    Vector(Usage, Residual, Attempts, HeldOut, SyntheticTreeResidual, ConsoleResidual, ExitStatus)
++    Vector(
++      RevisionStatement,
++      Usage,
++      Residual,
++      Attempts,
++      HeldOut,
++      SyntheticTreeResidual,
++      ConsoleResidual,
++      ExitStatus
++    )
+       .mkString("\n\n")
+ 
+   def options(args: Vector[String]): Either[String, Map[String, String]] =
+diff --git a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Sensitivity.scala b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Sensitivity.scala
+index ef87798..548d86d 100644
+--- a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Sensitivity.scala
++++ b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/Sensitivity.scala
+@@ -21,9 +21,17 @@ final case class SensitivityCell(
+   * decision's recorded rule and `POINTS=<W>`; it writes no decision record and returns report data
+   * only. No configuration reads it.
+   *
+-  * Scope of this version. The core scorer (`MatchScoring`, domain-engineer) is not yet in core, so
+-  * the guard ablation and the `G_S` ablation of EV §6 are not computed; a tier-3 pair below the
+-  * frozen T_A whose cell puts it at or above A is INDETERMINATE.
++  * Scope of this version. A tier-3 pair below the frozen T_A whose cell puts it at or above A is
++  * INDETERMINATE.
++  *
++  * Why the guard and `G_S` ablations of EV §6 are not computed (work order 771 B). Root cause: this
++  * tool was written before the core scorer existed (record 664) and never called it. The core
++  * scorer now exists (`scholarchain.matching.MatchScoringV1`), but its public API cannot vary a
++  * guard or `G_S`: `decide` applies the label constants only, `G_S` is a label constant read by
++  * `GroupResult.supports`, and the tier-3 table (`tier3`, `evaluate`) is package-private. Computing
++  * an ablation here would mean reimplementing the tier-3 table, which this tool must not do. The
++  * minimal core API is requested from domain-engineer (BLOCKED-ON in the record-771 report); until
++  * it exists the ablations are reported as not computed, with `AblationNotComputed` as the reason.
+   */
+ object Sensitivity {
+ 
+@@ -35,6 +43,11 @@ object Sensitivity {
+   val TlSweep: Vector[Long] = Vector(0L, 5L, 9L, 15L, 20L)
+   val GsAblation: Vector[Long] = Vector(1L, 15L)
+ 
++  /** The tracked reason for the not-computed ablations (counts-free, no input value). */
++  val AblationNotComputed: String =
++    "the core scorer (MatchScoringV1, record 664) exposes no guard or G_S variant, and this tool " +
++      "does not reimplement scoring (work order 771 B)"
++
+   private val StubRules = Set("L-ROUTED", "L-STUB-ABSTAIN", "L-NOT-ADJUDICATED")
+   private val Guards =
+     Set("P-SINGLE-GROUP-GUARD", "P-SIDE-CONFLICT-GUARD", "P-SAME-WORK-POSITION-GUARD")
+diff --git a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/SyntheticTree.scala b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/SyntheticTree.scala
+index 2d2fc5b..e78237d 100644
+--- a/modules/entity-resolution/src/main/scala/scholarchain/evaluation/SyntheticTree.scala
++++ b/modules/entity-resolution/src/main/scala/scholarchain/evaluation/SyntheticTree.scala
+@@ -80,7 +80,9 @@ object SyntheticTree {
+ 
+   private def utf8(s: String): Array[Byte] = s.getBytes(StandardCharsets.UTF_8)
+ 
+-  /** The SYN form of the issued blind-package manifest (`IssuedPackageManifest`). */
++  /** The SYN form of the issued blind-package manifest (`IssuedPackageManifest`), with the 17
++    * top-level members of the b2 builder (work order 771 A).
++    */
+   def issuedManifest(
+       entries: PackageEntries,
+       decisions: Map[String, (String, String)]
+@@ -120,7 +122,15 @@ object SyntheticTree {
+           "exclusionsByReasonAndKind" -> ujson.Obj(),
+           "eligible" -> ujson.Obj(),
+           "issued" -> ujson.Obj(),
+-          "cards" -> ujson.Arr.from(cards)
++          "cards" -> ujson.Arr.from(cards),
++          // Work order 771 A: the three digest members of the b2 builder (17 members in all).
++          "toolSha256" -> SyntheticFixtures.hex64("SYN-builder"),
++          "membershipSha256" -> Digests.sha256Hex(
++            IssuedPackageManifest.membershipLines(entries.entries.map(_.candidateId))
++          ),
++          "keyMembershipSha256" -> Digests.sha256Hex(
++            IssuedPackageManifest.keyLines(entries.entries.map(_.k))
++          )
+         ),
+         indent = 2
+       )

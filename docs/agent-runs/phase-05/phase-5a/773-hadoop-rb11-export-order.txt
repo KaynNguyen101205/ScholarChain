@@ -1,0 +1,26 @@
+Work order 5A-HE-RB11 (record 773), under human order record 768 item 2. Agent: hadoop-engineer.
+Owned paths: modules/hadoop/** (source, tests, JOBS.md). Do not commit. No S3, AWS or network; no new acquisition.
+Do not open the gold root, return CSVs or pool/. You may read the existing committed real J10 runs under
+modules/hadoop/target/5a/real-728/{b2,4e}/j10/ (system outputs, no labels).
+
+Implement the local mapping of a committed J10 decision run to the README layout match-decisions/policy=<...>/run_id=<...>/
+(record 558 R-B11; match-scoring-v1.md §12 Hadoop row; modules/hadoop/JOBS.md "Open: the README layout of J10's output").
+Read README.md for any stated detail of that layout. Requirements: a normal local export entry point (a runner with
+flags, like the existing local runners) that takes an explicit committed J10 run directory and an export root; opens the
+run through the existing decision-run gate (Dc and listed files verified by hash; evidence class recorded); writes
+<exportRoot>/match-decisions/policy=<decisionPolicyVersion>/run_id=<runId>/ with the decision records byte-identical
+(or a documented, lossless re-partitioning) plus an export manifest/completion naming the source run, Dc SHA-256,
+per-file SHA-256 and byte counts, record counts by outcome and kind, the policy and threshold-set versions; publishes
+atomically (staging then rename) and never overwrites; refuses on any verification failure. It does not change J10,
+its outputs or its accepted sets, and it writes nothing to S3 (the S3 copy is storage-engineer's, Phase 7, separately
+authorized). Tests: synthetic run fixtures for success, refusal on hash mismatch, on an existing target, and on a
+non-committed run. Then exercise the entry point on the two existing real runs
+(b2 run-5a72800000000000000000000000b2a0, 4e run-5a728000000000000000000000004ea0) into
+modules/hadoop/target/5a/export-768/ and verify: record counts equal Dc's (2,347 and 24), outcome counts equal
+record 735 (b2 392/1,353/582/20; 4e 19/0/4/1), and the exported bytes re-hash to the source hashes. Update JOBS.md.
+Gate: SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh -batch "hadoop/test" (JDK 17,
+offline). Report paths, counts, hashes and test counts in the docs/agents.md contract.
+
+Shared build note: another agent may run sbt on this build at the same time. If sbt reports that a server is already
+running or waits on a lock, wait (sleep-free: retry after your other work) and run again; never kill another sbt or
+java process, and never delete target/ directories.

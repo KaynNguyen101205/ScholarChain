@@ -1,0 +1,43 @@
+Work order 5A-DOM-R8 (record 778), under human order record 768 items 3 and 4. Agent: domain-engineer.
+Build variants: core (Scala 3) and core212 (Scala 2.12) share one source set under modules/core/src/{main,test}/scala;
+every line you write must compile and pass in BOTH variants (no Scala-3-only syntax). Owned path: modules/core/**.
+Do not commit. Do not open the gold root, return CSVs, pool/ or real run data. Synthetic tests only.
+
+HARD CONSTRAINT: additive NEW files only. Do not modify any of these 18 files, which freeze 2ccedbb5 pins as scorer
+sources (and match-scoring-v1 cites Values/IdHash by hash): under modules/core/src/main/scala/scholarchain/:
+matching/DecisionInputs.scala matching/FeatureView.scala matching/LlmOutputValidator.scala matching/MatchScore.scala
+matching/MatchScoringConfig.scala matching/MatchScoringDigest.scala matching/MatchScoringV1.scala
+matching/OfflineStubAdjudicator.scala domain/MatchDecisionV2.scala domain/LlmAdjudication.scala
+domain/DecisionRunCompletion.scala domain/PairReviewQueueItem.scala domain/MatchCandidates.scala
+domain/SourceRecords.scala domain/Values.scala domain/IdHash.scala domain/ResolutionIds.scala config/ConfigFields.scala.
+A new file in package scholarchain.matching may use private[matching] members. If either part below cannot be done
+without editing a pinned file, STOP that part and return BLOCKED-ON with the exact edit you would need.
+
+Part A. Guard-variant evaluation for the EV §6 ablation (requested in record 775, by entity-resolution-engineer):
+  final case class GuardVariant(singleGroupGuard: Boolean, sideConflictGuard: Boolean, sameWorkPositionGuard: Boolean,
+    namedRowRequired: Boolean, supportingGroupMin: Long); object GuardVariant { val Frozen = GuardVariant(true, true, true,
+    true, MatchScoringV1.G_S) }
+  final case class VariantEvaluation(tier: Int, rule: String, outcome: Option[MatchOutcome], path: MatchPath, w: Long,
+    supportingGroups: Int)
+  def evaluateUnderVariant(kind: SourceSubjectKind, features: Vector[CandidateFeature], variant: GuardVariant):
+    Either[MatchingRefusal, VariantEvaluation]   (in a new object, e.g. MatchScoringVariants)
+  Semantics (match-scoring-v1.md §3 to §5 and EV §6 "Ablation", read both): same feature-list admission checks as
+  `admit`; tiers 1 and 2 and the weights, T_A/T_L/T_R unchanged; in tier 3 a group supports when
+  (!namedRowRequired || named) && sum >= supportingGroupMin; a disabled guard drops its clause/row; outcome None means
+  routed to the LLM band. "Every ablation changes the guard only." Required test: with GuardVariant.Frozen the result
+  reproduces decide's tier, rule and pre-band outcome for every case in the existing core scoring test vectors and
+  synthetic fixtures (state how many); plus, for each EV §6 variant (all guards off; each guard off alone; (i) named
+  off G_S 10; (ii) named off G_S 1; (iii) named on G_S 15), a synthetic case whose outcome differs from Frozen. No
+  configuration reads it; J10 never calls it.
+Part B. The match-decision-v3 codec per the DRAFT spec modules/entity-resolution/policy/match-decision-v3-decided-at.md
+  (sha256 c9a6bac09867186e101f705e034f247005712c3453afef179f1705a416e94c7a; read it fully): a new contract
+  match-decision-v3 (v2's 24 members unchanged + decidedAt before provenance; the 20-byte UTC format and refusals; the
+  v2 projection and v3 lift; reader rules: v2 reader unchanged, v3 reader v3-only, a dual reader dispatching on
+  schemaVersion, never inventing decidedAt), in new files only. It is not wired into J10, J11 or the evaluator, and
+  nothing adopts it (the spec is DRAFT; adoption needs human acceptance, record 776). Tests: round-trip, every format
+  refusal case of the spec, projection/lift inverses, v2 reader refusing v3, dual reader, member order.
+Gate: SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh -batch "core/test" "core212/test"
+and "core/scalafmtCheckAll"; show sha256sum of the 18 pinned files unchanged (compare to the freeze manifest values).
+Shared build note: another agent may run sbt at the same time; if sbt reports a running server or waits on a lock, retry
+later; never kill another sbt or java process and never delete target/. Report in the docs/agents.md contract.
+entity-resolution-engineer then gives a consult review (docs/agents.md) before code-reviewer.
