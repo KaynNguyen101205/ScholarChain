@@ -1,0 +1,107 @@
+Work order 5A-ER-FREEZE (record 749), under human order 728 and resume plan record 743 step 6.
+Agent: entity-resolution-engineer. Owned path written: modules/entity-resolution/evaluation/freeze/er-evaluation-freeze-v1.json
+(one new file). Write nothing else. Do not run sbt, git commit, or the evaluation CLI; the orchestrator runs
+check-freeze, the L3 rescan, the commit and the gate.
+
+Goal. Write the er-evaluation-freeze-v1 manifest of EV §8 (modules/entity-resolution/policy/er-evaluation-v1.md,
+ACCEPTED 514c0e01...) for evaluate mode, so that it parses under FreezeManifest.parse(bytes, Mode.Evaluate) and
+FreezeManifest.bindingProblems is empty against the working tree. Follow the field names and types of
+FreezeManifest.toJson (modules/entity-resolution/src/main/scala/scholarchain/evaluation/FreezeManifest.scala) exactly,
+and the byte form of FreezeManifest.write: ujson two-space indentation, keys in toJson order, numbers as integers,
+one final LF. Read that file and SyntheticFixtures.freezeManifest for the shape; do not change any source.
+
+Leakage limits. You receive counts, digests, run IDs, labels and repository-relative paths only. The manifest must
+hold no candidate, mention or work ID, no DBLP key, no OpenAlex work or author ID and no dblp:/openalex: token
+(EV §8 item 6; FreezeManifest.idClassesIn). Do not open: anything under docs/agent-runs/phase-05/phase-5a/pool/,
+/home/namkhanh/scholarchain-er-gold, any return CSV, or the decision part files (their hashes are given below).
+You may read policy files, sources, the prompt pin, acceptance records and the run completion JSON files named below.
+
+Values (verify every repository-file hash yourself with sha256sum; report any difference and stop):
+
+evidenceClass: REAL_SAMPLE_DERIVED
+writtenAtUtc: the UTC time when you write the file, form YYYY-MM-DDTHH:MM:SSZ.
+
+1. policies (path, sha256, status, acceptanceRecord):
+   match-scoring-v1        modules/entity-resolution/policy/match-scoring-v1.md         447f264a731075634741b746cd26b10f26cd97710511db639cb043db08905594  ACCEPTED  docs/agent-runs/phase-05/phase-5a/acceptance-match-scoring-v1.md
+   llm-adjudication-v1     modules/entity-resolution/policy/llm-adjudication-v1.md      a7f31b037c5fe96e4798c7983b257147c08ab363cd08763604d8b57411e93662  ACCEPTED  docs/agent-runs/phase-05/phase-5a/acceptance-llm-adjudication-v1.md
+   er-evaluation-v1        modules/entity-resolution/policy/er-evaluation-v1.md         514c0e019028ec9aaa01edb2f83ac962ef8059a28cc1e86df989b4759d9038f4  ACCEPTED  docs/agent-runs/phase-05/phase-5a/acceptance-er-evaluation-v1.md
+   researcher-resolution-v1 modules/entity-resolution/policy/researcher-resolution-v1.md d537eacdb6ce12a20fde78641c1ed4e344361cffc95a3cbdfa6168d78debfe53  ACCEPTED  docs/agent-runs/phase-05/phase-5a/acceptance-researcher-resolution-v1.md
+   candidate-features-v1   modules/entity-resolution/policy/candidate-features-v1.md    6069a14b01719c09ca5fcf83abf8c6420af2062f6a24033639a33e9f609200ca  status and record: as that file's own Status row states its freeze (FROZEN, work order 4E-ER-POLICY-1); give the repository-relative record path that froze it if one exists, otherwise a short statement naming the work order
+   blocking-key-v1         modules/entity-resolution/policy/blocking-key-v1.md          3699513d86b59a78b605ae6eec165abfd163099119e92b8c90a3384355b524ad  same rule as candidate-features-v1
+   laPinnedSha256: a7f31b037c5fe96e4798c7983b257147c08ab363cd08763604d8b57411e93662 (confirm it is the value in the
+   "Inputs, pinned" row of match-scoring-v1.md, as FreezeManifest.laPinFromScoring reads it).
+2. thresholds: thresholdSetVersion match-thresholds-v1, T_A 38, T_L 9, T_R -9, G_S 10; scoreFunction: the score
+   function text exactly as match-scoring-v1.md states it (quote it from the policy; ID-free); guards
+   P-SINGLE-GROUP-GUARD, P-SIDE-CONFLICT-GUARD, P-SAME-WORK-POSITION-GUARD (in that order).
+3. adjudicator: policyVersion llm-adjudication-v1, promptVersion llm-offline-stub-noprompt-v1, modelVersion
+   llm-offline-stub-v1, promptSha256 "none: stub", maxAdjudicationsPerFill "stub: not applicable";
+   promptPin: pinPath prompts/adjudication/llm-adjudication-v1/prompt-pin.json, pinSha256
+   c40be5d333f4fec4dfd129c300ce7f13abab2dc0159aafa5efdd8612ee347f34, promptVersion llm-adjudication-prompt-v3,
+   promptPath prompts/adjudication/llm-adjudication-v1/prompt.md, promptSha256
+   d83c7721b2a16ba3256226b914692fc7be38ef79154a824f9de93093cd781ded.
+4. code: commit 32b660f38778eeee5d4fcd7b6451cae38a1f0eb9 (HEAD; it contains C1 b72fb18 and C2 9f63bc9, the scorer and
+   tooling commits; the freeze commit will be its child). cleanTrees: modules/core, modules/hadoop,
+   modules/entity-resolution. cleanTreeStatement: state that the orchestrator verified git status --porcelain empty
+   for those three trees at that commit, that the J10 runs used build variant core (Scala 3) with configuration
+   modules/hadoop/src/test/resources/decision/decision-local-profile-v1.conf (sha256
+   cf2427ff0c3e027bdc58f8f1b2850eae94f06425c2d990cd3fc1fef18ffbd9ba; record 735 asks the manifest to record this),
+   and that the Git facts are verified at E2 by the orchestrator (EV §8 residual).
+   scorerSources: every shared-root modules/core source file that implements the match-scoring-v1 score, thresholds,
+   guards, the offline stub adjudicator and the match-decision-v2 record, with its sha256 (you choose the list as
+   the policy owner and justify it in your report; at least the scholarchain/matching/* files and
+   scholarchain/domain/{MatchDecisionV2,LlmAdjudication,DecisionRunCompletion}.scala if they implement those).
+   toolSources: every file under modules/entity-resolution/src/main/scala/scholarchain/evaluation/ with its sha256.
+   j10BuildVariant: core.
+   featureSetVersion candidate-features-v1; blockingPolicyVersion blocking-key-v1.
+   contracts: match-decision-v2, match-candidate-v1, provenance-v1, decision-run-completion-v1,
+   resolution-run-completion-v1, each pinned "commit:32b660f38778eeee5d4fcd7b6451cae38a1f0eb9".
+5 and 6. sets (both evaluable; A-1 holds: the 4e base run carries blocking-key-v1 and candidate-features-v1):
+   b2: baseRunId run-5ab20000000000000000000000003d0a, baseCompletionSha256
+       8fed90fee11a1f9e91ee31eebb06a4453a191f820d0d5a6936ce6d6541dcaab4, decisionRunId
+       run-5a72800000000000000000000000b2a0, dcSha256 40dffd589a70e3f9d4805bcfa9ef7284e98ee67dac2e5ecedf305f0058a451ce,
+       dcEvidenceClass REAL_SAMPLE_DERIVED, decisionFiles
+       [MatchDecisionJob/output/decisions/part-r-00000 9ca0c00e2dce3ed73b35fd70cf898e26cb98793e8e8d2fd250a47f772172af3d,
+        MatchDecisionJob/output/decisions/part-r-00001 4a5b4e6cbd057f4fb28ce7f03488acdd9d716a812e14b4941ea14a187fb53da6],
+       runOutcomeSha256 44e52753340e03e738694de4424482e9361edce0828df9c421c43dc460043dd2, j11RunId
+       run-5a72800000000000000000000000b2c0, j11CompletionSha256
+       b59349f3d2ef5ad8f280cecc4aba7ce32743e7cd3cc4b9fb3834bffcb6de9640, j11EvidenceClass REAL_SAMPLE_DERIVED;
+       notEvaluableReason null; zipSha256 9c632e4dbdba1a53d5e54db19162abb82ec4ed7e99937f91d01d818f2bf6e96c;
+       membershipSha256 6f5902db8b952bc7a248988a7dc00b1c2c1eff0b6dd0d377e49d411008430c93;
+       keyLineSha256 0a29a47b7393ea0999deb6ba0262d03666053612e2cec312ff794703497cfd00.
+   4e: baseRunId run-4e000000000000000000000000000d0a, baseCompletionSha256
+       ba8f3767d5397336e7e20b2bafe39713f2b08cd5a67e324d3e6e6deb5ece5fd4, decisionRunId
+       run-5a728000000000000000000000004ea0, dcSha256 3083354e82387894d3437ca84fa68ab192c22f3f8137bca430408c26d79d2dc9,
+       dcEvidenceClass REAL_SAMPLE_DERIVED, decisionFiles
+       [MatchDecisionJob/output/decisions/part-r-00000 48375f18ff7c5dfe52c1f7f9b6572a716ffd15613f8dfd5cb36266e5ef497cfe,
+        MatchDecisionJob/output/decisions/part-r-00001 0b4623c1a1c041aa8d3d7ff623e72283145777b14418253575bb43f902a8c7c5],
+       runOutcomeSha256 0159c215c5c5a67537066950af6cf6fe2d5fb2cd26a5e738656d64b364ca0262, j11RunId
+       run-5a728000000000000000000000004ec0, j11CompletionSha256
+       3a1c6feee2aba6cc300e1ec92257d60c9206e91157d4d0a84dd8be094de0a601, j11EvidenceClass REAL_SAMPLE_DERIVED;
+       notEvaluableReason null; zipSha256 null (the 24-pair package of record 169 has no ZIP digest in EV §1.1);
+       membershipSha256 3f1e11fa075ba1db5e480dcdc1bce8c490ce7727745fdc155de7a57d514849a4; keyLineSha256 null.
+   You may confirm the run digests against the completion files under modules/hadoop/target/5a/real-728/{b2,4e}/
+   {j10,j11}/runs/*/run=*/ (decision-run-completion.json, run-outcome.json, resolution-run-completion.json).
+7. development (record 747; tool reviewed in records 746 and 751):
+   selected true; statement: one or two sentences saying the set was selected by the orchestrator's SD-14 tool under
+   EV §10 from base run B, record-disjoint from the 200, all eligible pairs taken (N rule), unlabeled, counts and
+   digests only, exclusion counts are per reason met (a pair may meet several), and naming records 746, 747 and 751;
+   selectionToolSha256 66c1c4ce1e8a2a3dc785d2c9111aa7c4d9d3191e33878890f10c7d5318513176;
+   reviewRecord docs/agent-runs/phase-05/phase-5a/751-code-reviewer-sd14-rereview-report.md;
+   selectionReportSha256 1261ba3fa4c42335b9898480b509890f8a3a518589c18ee81d0c68ac2421b5db;
+   membershipSha256 463b2fbc941ca5d00bce9a7b96d4553dac7090c40517b880161f859343e2db12;
+   selectedByKind {MENTION 90, WORK 13};
+   exclusionsByKind {MENTION {a 132, b 258, c 2117, d 323}, WORK {a 44, b 55, c 127, d 4}};
+   intersections {K {vs176 0, vs24 0}, P {vs176 0, vs24 0}, candidateId {vs176 0, vs24 0},
+                  dblpKey {vs176 0, vs24 0}, openalexWorkId {vs176 0, vs24 0}}.
+8. leakageGuard: l1Record docs/agent-runs/phase-05/phase-5a/748-guards-l1-l2-and-evaluator-jar.md; l2Record the same
+   path; l3ScanToolSha256 33d84e5a4aad5f2dd1413ff79e74c0c358e8df404dab17e3d089cb64178b1fda;
+   l3CountsByPathClass {fixtures 0, other 887, policy 0, prompts 0, testResources 43} (files with a hit; the
+   orchestrator rescans the freeze tree and will return the order if any count differs);
+   l4Statement: one sentence that L4 is the evaluation tool's hash checks of EV §8 (check-freeze and E2/E3).
+9. grid: accept [26, 32, 38, 43, 51], reject [-21, -13, -9, -3, -1], tl [0, 5, 9, 15, 20], gs [1, 15],
+   errorSalt er-eval-errors-v1 (confirm against Sensitivity.scala and ErrorAnalysis.scala).
+10. writtenAtUtc as above.
+
+Gate (yours): python3 -I -c json.load on the file; confirm no member matches the FreezeManifest.idClassesIn shapes;
+sha256sum every repository file you pinned. Report the manifest's SHA-256 and every value you chose (scorer list,
+status statements), using the report contract of docs/agents.md.

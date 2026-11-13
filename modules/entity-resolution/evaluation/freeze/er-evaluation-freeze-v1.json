@@ -1,0 +1,406 @@
+{
+  "schemaVersion": "er-evaluation-freeze-v1",
+  "evidenceClass": "REAL_SAMPLE_DERIVED",
+  "writtenAtUtc": "2026-11-13T00:16:52Z",
+  "policies": [
+    {
+      "label": "match-scoring-v1",
+      "path": "modules/entity-resolution/policy/match-scoring-v1.md",
+      "sha256": "447f264a731075634741b746cd26b10f26cd97710511db639cb043db08905594",
+      "status": "ACCEPTED",
+      "acceptanceRecord": "docs/agent-runs/phase-05/phase-5a/acceptance-match-scoring-v1.md"
+    },
+    {
+      "label": "llm-adjudication-v1",
+      "path": "modules/entity-resolution/policy/llm-adjudication-v1.md",
+      "sha256": "a7f31b037c5fe96e4798c7983b257147c08ab363cd08763604d8b57411e93662",
+      "status": "ACCEPTED",
+      "acceptanceRecord": "docs/agent-runs/phase-05/phase-5a/acceptance-llm-adjudication-v1.md"
+    },
+    {
+      "label": "er-evaluation-v1",
+      "path": "modules/entity-resolution/policy/er-evaluation-v1.md",
+      "sha256": "514c0e019028ec9aaa01edb2f83ac962ef8059a28cc1e86df989b4759d9038f4",
+      "status": "ACCEPTED",
+      "acceptanceRecord": "docs/agent-runs/phase-05/phase-5a/acceptance-er-evaluation-v1.md"
+    },
+    {
+      "label": "researcher-resolution-v1",
+      "path": "modules/entity-resolution/policy/researcher-resolution-v1.md",
+      "sha256": "d537eacdb6ce12a20fde78641c1ed4e344361cffc95a3cbdfa6168d78debfe53",
+      "status": "ACCEPTED",
+      "acceptanceRecord": "docs/agent-runs/phase-05/phase-5a/acceptance-researcher-resolution-v1.md"
+    },
+    {
+      "label": "candidate-features-v1",
+      "path": "modules/entity-resolution/policy/candidate-features-v1.md",
+      "sha256": "6069a14b01719c09ca5fcf83abf8c6420af2062f6a24033639a33e9f609200ca",
+      "status": "FROZEN",
+      "acceptanceRecord": "docs/agent-runs/phase-04/phase-4e/09-orchestrator-policy-acceptance.md"
+    },
+    {
+      "label": "blocking-key-v1",
+      "path": "modules/entity-resolution/policy/blocking-key-v1.md",
+      "sha256": "3699513d86b59a78b605ae6eec165abfd163099119e92b8c90a3384355b524ad",
+      "status": "FROZEN",
+      "acceptanceRecord": "docs/agent-runs/phase-04/phase-4e/09-orchestrator-policy-acceptance.md"
+    }
+  ],
+  "laPinnedSha256": "a7f31b037c5fe96e4798c7983b257147c08ab363cd08763604d8b57411e93662",
+  "thresholds": {
+    "thresholdSetVersion": "match-thresholds-v1",
+    "T_A": 38,
+    "T_L": 9,
+    "T_R": -9,
+    "G_S": 10,
+    "scoreFunction": "`score` = round4(1 / (1 + 2^(−W/10))). The computation is `1.0 / (1.0 + StrictMath.pow(2.0, -W / 10.0))` in binary64, then `Math.floor(x * 10000.0 + 0.5) / 10000.0`.",
+    "guards": [
+      "P-SINGLE-GROUP-GUARD",
+      "P-SIDE-CONFLICT-GUARD",
+      "P-SAME-WORK-POSITION-GUARD"
+    ]
+  },
+  "adjudicator": {
+    "policyVersion": "llm-adjudication-v1",
+    "promptVersion": "llm-offline-stub-noprompt-v1",
+    "modelVersion": "llm-offline-stub-v1",
+    "promptSha256": "none: stub",
+    "maxAdjudicationsPerFill": "stub: not applicable",
+    "promptPin": {
+      "pinPath": "prompts/adjudication/llm-adjudication-v1/prompt-pin.json",
+      "pinSha256": "c40be5d333f4fec4dfd129c300ce7f13abab2dc0159aafa5efdd8612ee347f34",
+      "promptVersion": "llm-adjudication-prompt-v3",
+      "promptPath": "prompts/adjudication/llm-adjudication-v1/prompt.md",
+      "promptSha256": "d83c7721b2a16ba3256226b914692fc7be38ef79154a824f9de93093cd781ded"
+    }
+  },
+  "code": {
+    "commit": "32b660f38778eeee5d4fcd7b6451cae38a1f0eb9",
+    "cleanTrees": [
+      "modules/core",
+      "modules/hadoop",
+      "modules/entity-resolution"
+    ],
+    "cleanTreeStatement": "The orchestrator verified that git status --porcelain is empty for modules/core, modules/hadoop and modules/entity-resolution at commit 32b660f38778eeee5d4fcd7b6451cae38a1f0eb9. Both J10 decision runs used build variant core (Scala 3) with configuration modules/hadoop/src/test/resources/decision/decision-local-profile-v1.conf (sha256 cf2427ff0c3e027bdc58f8f1b2850eae94f06425c2d990cd3fc1fef18ffbd9ba; record 735). The evaluation tool runs no Git, so the orchestrator verifies these Git facts (HEAD equals this commit, clean trees, manifest committed) at E2 and records the observed output (EV §8 residual).",
+    "scorerSources": [
+      {
+        "path": "modules/core/src/main/scala/scholarchain/matching/DecisionInputs.scala",
+        "sha256": "e131803c45fa95e44803d9b18e4cc41408efbc3966b34629aa17b4953adaedaf"
+      },
+      {
+        "path": "modules/core/src/main/scala/scholarchain/matching/FeatureView.scala",
+        "sha256": "f5dcb20eed4b7c79a23892bc01c921d9249e361baacd39edd69acd9ece83f727"
+      },
+      {
+        "path": "modules/core/src/main/scala/scholarchain/matching/LlmOutputValidator.scala",
+        "sha256": "fd5bb769f571d1fc623f1f184cf23d9ca714d73d1e244dcbf770762a950074cc"
+      },
+      {
+        "path": "modules/core/src/main/scala/scholarchain/matching/MatchScore.scala",
+        "sha256": "a18896a7a5fd6cd9261d9619f057e2e3f68f79552e77c795ce928256feed3179"
+      },
+      {
+        "path": "modules/core/src/main/scala/scholarchain/matching/MatchScoringConfig.scala",
+        "sha256": "26eeddbf7f96cbcba388bfe9ce8650b666c2a57b0c22d6f94191ec9e8bb40ec3"
+      },
+      {
+        "path": "modules/core/src/main/scala/scholarchain/matching/MatchScoringDigest.scala",
+        "sha256": "0e2c59d6ef36bc4cad006c8c1030a32ca2c0e22bd6829fbc23cd0173b066d300"
+      },
+      {
+        "path": "modules/core/src/main/scala/scholarchain/matching/MatchScoringV1.scala",
+        "sha256": "dd7bf3d92d5e4a0ffcabc79d131bffcead279ea12deef7a618d8abce22d0106d"
+      },
+      {
+        "path": "modules/core/src/main/scala/scholarchain/matching/OfflineStubAdjudicator.scala",
+        "sha256": "8717b6d40384d564b25dec6a3821cdeaa5ec593d0a77ec16534a2b08aa57b863"
+      },
+      {
+        "path": "modules/core/src/main/scala/scholarchain/domain/MatchDecisionV2.scala",
+        "sha256": "78f57310d40aae7cf3fc6e040e63d5a5eb1212514784716848a96d9b7a32c849"
+      },
+      {
+        "path": "modules/core/src/main/scala/scholarchain/domain/LlmAdjudication.scala",
+        "sha256": "efd84f6435dfb813b1ceca559615007fc0259742bcec75be20fa6dea1658c9ce"
+      },
+      {
+        "path": "modules/core/src/main/scala/scholarchain/domain/DecisionRunCompletion.scala",
+        "sha256": "2fd180798dfe4a5de8a86857c4c986f0c2b302e4f0756c4ef222d9b80dd35915"
+      },
+      {
+        "path": "modules/core/src/main/scala/scholarchain/domain/PairReviewQueueItem.scala",
+        "sha256": "05974f4d80fcfc36821a83c7cf4553ed1092b0b1f577b310b6d73481a6b0f9e7"
+      },
+      {
+        "path": "modules/core/src/main/scala/scholarchain/domain/MatchCandidates.scala",
+        "sha256": "ea71c15deb97607b14ee44ccc1263501336b0809b052cd1bb6477a83446edcf1"
+      },
+      {
+        "path": "modules/core/src/main/scala/scholarchain/domain/SourceRecords.scala",
+        "sha256": "933b633828c760324da2853ced993affea4aa6a19dddc3a77ea1fce79cc2c5be"
+      },
+      {
+        "path": "modules/core/src/main/scala/scholarchain/domain/Values.scala",
+        "sha256": "2f8191cce84585bec5fd2aae16fcd0509dfcd02e434012ed9e639e54b33fd80d"
+      },
+      {
+        "path": "modules/core/src/main/scala/scholarchain/domain/IdHash.scala",
+        "sha256": "ed6843d7fba3dc8244d94690e682afaddde641b5eb29863b43fd9d5f27ae5b0f"
+      },
+      {
+        "path": "modules/core/src/main/scala/scholarchain/domain/ResolutionIds.scala",
+        "sha256": "0a1c6ef2faea78a3b7a5b4ce3666f81a975dc5fc01b2776a601e49657f9bb544"
+      },
+      {
+        "path": "modules/core/src/main/scala/scholarchain/config/ConfigFields.scala",
+        "sha256": "aa425019307f19b8919b5d2b849e62b5b6a250655fa2d845a98c5683540b9c3a"
+      }
+    ],
+    "toolSources": [
+      {
+        "path": "modules/entity-resolution/src/main/scala/scholarchain/evaluation/AttemptLog.scala",
+        "sha256": "7c4ad6021cd107c60cfc552762717752cd553115da8ea3ac423f890b85577ecd"
+      },
+      {
+        "path": "modules/entity-resolution/src/main/scala/scholarchain/evaluation/Basics.scala",
+        "sha256": "20d0a6e2d975d8446d1754aa9227b06fbd21e844743f6b5e8b7f83d47811bc54"
+      },
+      {
+        "path": "modules/entity-resolution/src/main/scala/scholarchain/evaluation/ClusterLevel.scala",
+        "sha256": "f1c98789d2aeb8c7b4881eb404d1cea4007053982561b74cac1783c388b508fb"
+      },
+      {
+        "path": "modules/entity-resolution/src/main/scala/scholarchain/evaluation/Decisions.scala",
+        "sha256": "5a42019276c7daac96db4a5ee40f1f5700aae1b30fb9b2bd55b0a9c3dd0bf276"
+      },
+      {
+        "path": "modules/entity-resolution/src/main/scala/scholarchain/evaluation/ErrorAnalysis.scala",
+        "sha256": "a120a4de32a23d43a672ff5c764db987bc63212abb3a5f80a059d41e6c7e18e7"
+      },
+      {
+        "path": "modules/entity-resolution/src/main/scala/scholarchain/evaluation/Evaluation.scala",
+        "sha256": "0b0b3eab55f6c93b6c4689b77fad1e65e00c20e1857b804e9c8faa4aaf7d3101"
+      },
+      {
+        "path": "modules/entity-resolution/src/main/scala/scholarchain/evaluation/FreezeManifest.scala",
+        "sha256": "a76a12fafa5f60f90cc3b314ab2d5354ec74e3c6a6248bf689ba67f87631a1da"
+      },
+      {
+        "path": "modules/entity-resolution/src/main/scala/scholarchain/evaluation/Join.scala",
+        "sha256": "f9ee19b19bd8a0da12ac75af1a2b220c643da314e9fd89e1057dc31e68c70cd0"
+      },
+      {
+        "path": "modules/entity-resolution/src/main/scala/scholarchain/evaluation/Metrics.scala",
+        "sha256": "e325a8aab37734931b21c762d465a7680b91c8d4ac9da17b339bb675fc549a6f"
+      },
+      {
+        "path": "modules/entity-resolution/src/main/scala/scholarchain/evaluation/PathGuard.scala",
+        "sha256": "28853082c7bec1c154e5751c9108e8fc4feba9854babcc6eb64da8d84651621a"
+      },
+      {
+        "path": "modules/entity-resolution/src/main/scala/scholarchain/evaluation/PreLabel.scala",
+        "sha256": "ca31ed2732ea965e84aef2ad82a87d4d8bf57e77c97db873c970761de65681c3"
+      },
+      {
+        "path": "modules/entity-resolution/src/main/scala/scholarchain/evaluation/Report.scala",
+        "sha256": "bed9786b3c58b2e270a2943e288c71fba661b21852470f9e2ac8fb82162150ea"
+      },
+      {
+        "path": "modules/entity-resolution/src/main/scala/scholarchain/evaluation/ReturnFile.scala",
+        "sha256": "14895013698f835a8f4db43f55b7466cdf9aa7bf8f13ed2e76d2387c60615736"
+      },
+      {
+        "path": "modules/entity-resolution/src/main/scala/scholarchain/evaluation/Runner.scala",
+        "sha256": "a0d9ecb1f14728be270c1ed566ac9adcf32f4ce2dda943208bb892c7c020cd15"
+      },
+      {
+        "path": "modules/entity-resolution/src/main/scala/scholarchain/evaluation/Sensitivity.scala",
+        "sha256": "30217da531be3ece9bd3f357392dc6935b2f12efa83800cf4708bedd473d237a"
+      },
+      {
+        "path": "modules/entity-resolution/src/main/scala/scholarchain/evaluation/Session.scala",
+        "sha256": "bb06de2a14118313ee1368a0bcc09c427596f63dd2dd6a097175cb6ab249fd98"
+      },
+      {
+        "path": "modules/entity-resolution/src/main/scala/scholarchain/evaluation/SyntheticFixtures.scala",
+        "sha256": "842c700b903a7ee35099d57c4c8aa04863bb1affae4360e544e814d66eed6bae"
+      },
+      {
+        "path": "modules/entity-resolution/src/main/scala/scholarchain/evaluation/SyntheticTree.scala",
+        "sha256": "073fb85e4150c39f7c06d605283cc1f18ff76a76d41479aa1ee010fecfde88f5"
+      }
+    ],
+    "j10BuildVariant": "core"
+  },
+  "featureSetVersion": "candidate-features-v1",
+  "blockingPolicyVersion": "blocking-key-v1",
+  "contracts": [
+    {
+      "name": "match-decision-v2",
+      "pin": "commit:32b660f38778eeee5d4fcd7b6451cae38a1f0eb9"
+    },
+    {
+      "name": "match-candidate-v1",
+      "pin": "commit:32b660f38778eeee5d4fcd7b6451cae38a1f0eb9"
+    },
+    {
+      "name": "provenance-v1",
+      "pin": "commit:32b660f38778eeee5d4fcd7b6451cae38a1f0eb9"
+    },
+    {
+      "name": "decision-run-completion-v1",
+      "pin": "commit:32b660f38778eeee5d4fcd7b6451cae38a1f0eb9"
+    },
+    {
+      "name": "resolution-run-completion-v1",
+      "pin": "commit:32b660f38778eeee5d4fcd7b6451cae38a1f0eb9"
+    }
+  ],
+  "sets": [
+    {
+      "set": "b2",
+      "binding": {
+        "baseRunId": "run-5ab20000000000000000000000003d0a",
+        "baseCompletionSha256": "8fed90fee11a1f9e91ee31eebb06a4453a191f820d0d5a6936ce6d6541dcaab4",
+        "decisionRunId": "run-5a72800000000000000000000000b2a0",
+        "dcSha256": "40dffd589a70e3f9d4805bcfa9ef7284e98ee67dac2e5ecedf305f0058a451ce",
+        "dcEvidenceClass": "REAL_SAMPLE_DERIVED",
+        "decisionFiles": [
+          {
+            "path": "MatchDecisionJob/output/decisions/part-r-00000",
+            "sha256": "9ca0c00e2dce3ed73b35fd70cf898e26cb98793e8e8d2fd250a47f772172af3d"
+          },
+          {
+            "path": "MatchDecisionJob/output/decisions/part-r-00001",
+            "sha256": "4a5b4e6cbd057f4fb28ce7f03488acdd9d716a812e14b4941ea14a187fb53da6"
+          }
+        ],
+        "runOutcomeSha256": "44e52753340e03e738694de4424482e9361edce0828df9c421c43dc460043dd2",
+        "j11RunId": "run-5a72800000000000000000000000b2c0",
+        "j11CompletionSha256": "b59349f3d2ef5ad8f280cecc4aba7ce32743e7cd3cc4b9fb3834bffcb6de9640",
+        "j11EvidenceClass": "REAL_SAMPLE_DERIVED"
+      },
+      "notEvaluableReason": null,
+      "zipSha256": "9c632e4dbdba1a53d5e54db19162abb82ec4ed7e99937f91d01d818f2bf6e96c",
+      "membershipSha256": "6f5902db8b952bc7a248988a7dc00b1c2c1eff0b6dd0d377e49d411008430c93",
+      "keyLineSha256": "0a29a47b7393ea0999deb6ba0262d03666053612e2cec312ff794703497cfd00"
+    },
+    {
+      "set": "4e",
+      "binding": {
+        "baseRunId": "run-4e000000000000000000000000000d0a",
+        "baseCompletionSha256": "ba8f3767d5397336e7e20b2bafe39713f2b08cd5a67e324d3e6e6deb5ece5fd4",
+        "decisionRunId": "run-5a728000000000000000000000004ea0",
+        "dcSha256": "3083354e82387894d3437ca84fa68ab192c22f3f8137bca430408c26d79d2dc9",
+        "dcEvidenceClass": "REAL_SAMPLE_DERIVED",
+        "decisionFiles": [
+          {
+            "path": "MatchDecisionJob/output/decisions/part-r-00000",
+            "sha256": "48375f18ff7c5dfe52c1f7f9b6572a716ffd15613f8dfd5cb36266e5ef497cfe"
+          },
+          {
+            "path": "MatchDecisionJob/output/decisions/part-r-00001",
+            "sha256": "0b4623c1a1c041aa8d3d7ff623e72283145777b14418253575bb43f902a8c7c5"
+          }
+        ],
+        "runOutcomeSha256": "0159c215c5c5a67537066950af6cf6fe2d5fb2cd26a5e738656d64b364ca0262",
+        "j11RunId": "run-5a728000000000000000000000004ec0",
+        "j11CompletionSha256": "3a1c6feee2aba6cc300e1ec92257d60c9206e91157d4d0a84dd8be094de0a601",
+        "j11EvidenceClass": "REAL_SAMPLE_DERIVED"
+      },
+      "notEvaluableReason": null,
+      "zipSha256": null,
+      "membershipSha256": "3f1e11fa075ba1db5e480dcdc1bce8c490ce7727745fdc155de7a57d514849a4",
+      "keyLineSha256": null
+    }
+  ],
+  "development": {
+    "selected": true,
+    "statement": "The development set was selected by the orchestrator's SD-14 development-selection tool under EV §10 from base run B, record-disjoint from the 200 evaluation pairs, taking all eligible pairs under the N rule; it is unlabeled, and only counts and digests reach this manifest. Exclusion counts are per reason met (a pair may meet several reasons); the tool was reviewed in records 746 and 751 and run in record 747.",
+    "selectionToolSha256": "66c1c4ce1e8a2a3dc785d2c9111aa7c4d9d3191e33878890f10c7d5318513176",
+    "reviewRecord": "docs/agent-runs/phase-05/phase-5a/751-code-reviewer-sd14-rereview-report.md",
+    "selectionReportSha256": "1261ba3fa4c42335b9898480b509890f8a3a518589c18ee81d0c68ac2421b5db",
+    "membershipSha256": "463b2fbc941ca5d00bce9a7b96d4553dac7090c40517b880161f859343e2db12",
+    "selectedByKind": {
+      "MENTION": 90,
+      "WORK": 13
+    },
+    "exclusionsByKind": {
+      "MENTION": {
+        "a": 132,
+        "b": 258,
+        "c": 2117,
+        "d": 323
+      },
+      "WORK": {
+        "a": 44,
+        "b": 55,
+        "c": 127,
+        "d": 4
+      }
+    },
+    "intersections": {
+      "K": {
+        "vs176": 0,
+        "vs24": 0
+      },
+      "P": {
+        "vs176": 0,
+        "vs24": 0
+      },
+      "candidateId": {
+        "vs176": 0,
+        "vs24": 0
+      },
+      "dblpKey": {
+        "vs176": 0,
+        "vs24": 0
+      },
+      "openalexWorkId": {
+        "vs176": 0,
+        "vs24": 0
+      }
+    }
+  },
+  "leakageGuard": {
+    "l1Record": "docs/agent-runs/phase-05/phase-5a/748-guards-l1-l2-and-evaluator-jar.md",
+    "l2Record": "docs/agent-runs/phase-05/phase-5a/748-guards-l1-l2-and-evaluator-jar.md",
+    "l3ScanToolSha256": "33d84e5a4aad5f2dd1413ff79e74c0c358e8df404dab17e3d089cb64178b1fda",
+    "l3CountsByPathClass": {
+      "fixtures": 0,
+      "other": 887,
+      "policy": 0,
+      "prompts": 0,
+      "testResources": 43
+    },
+    "l4Statement": "L4 is the evaluation tool's hash checks of EV §8 (check-freeze, and E2 and E3 before any label is read) over the policies, prompt pin, scorer and tool sources, runs, development digest and zero counts."
+  },
+  "grid": {
+    "accept": [
+      26,
+      32,
+      38,
+      43,
+      51
+    ],
+    "reject": [
+      -21,
+      -13,
+      -9,
+      -3,
+      -1
+    ],
+    "tl": [
+      0,
+      5,
+      9,
+      15,
+      20
+    ],
+    "gs": [
+      1,
+      15
+    ],
+    "errorSalt": "er-eval-errors-v1"
+  }
+}

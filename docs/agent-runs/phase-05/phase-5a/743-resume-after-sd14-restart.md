@@ -13,8 +13,19 @@ Written by the orchestrator before the session restart that the SD-14 ratificati
 | SD-14 617a applied | docs/agents.md 3b04942a…; record 742 |
 | C3 ownership commit | `c2ee0230c60f8bd6497934ecf9c06119c7eb3524` |
 | Real J10 → queue → J11, both cohorts | record 735 (order 733); outputs under `modules/hadoop/target/5a/real-728/` |
-| Spark 2.12 reader on the J11 runs | record of order 734 |
-| C4 evidence commit (records 609 onward, excluding `pool/`) | see the bottom of this file once written |
+| Spark 2.12 reader on the J11 runs | record 744 (both ACCEPTED; counts equal to record 735; no graph build exists, which is Phase 6 scope) |
+| C4 evidence commit (records 609–744, excluding `pool/`) | `32b660f38778eeee5d4fcd7b6451cae38a1f0eb9` (156 paths) |
+
+Run identifiers for freeze item 5, all under `modules/hadoop/target/5a/real-728/`:
+
+| Cohort | J10 RunId | Dc | run-outcome | J11 RunId | J11 completion |
+|---|---|---|---|---|---|
+| b2 | `run-5a72800000000000000000000000b2a0` | 40dffd58… | 44e52753… | `run-5a72800000000000000000000000b2c0` | b59349f3… |
+| 4e | `run-5a728000000000000000000000004ea0` | 3083354e… | 0159c215… | `run-5a728000000000000000000000004ec0` | 3a1c6fee… |
+
+The decision-file SHA-256s are listed in record 735. The full hashes are in the files themselves; recompute them with sha256sum at freeze time.
+
+**Last full gate:** `check` passed through the network-isolated wrapper on the C2 code bytes (record 738, `modules/hadoop/target/wo730/check.out.txt`). C3 and C4 changed only docs. Step 8 reruns the gate after the freeze commit.
 
 ## Remaining steps after the restart (authorized by record 728; no further proposal)
 

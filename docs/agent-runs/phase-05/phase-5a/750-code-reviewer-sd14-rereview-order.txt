@@ -1,0 +1,22 @@
+Work order 5A-SD14-REREVIEW (record 750), under human order 728 and SD-14. Agent: code-reviewer (read-only).
+Write nothing; return the report as text (stored as record 751).
+
+Re-review of the revision answering your review 746 (docs/agent-runs/phase-05/phase-5a/746-code-reviewer-sd14-tools-report.md,
+REQUEST_CHANGES: F1, F2 MEDIUM; F3, F4, F5 LOW). Same specification (EV §10 and §13, er-evaluation-v1.md 514c0e01...),
+same "Do NOT open" list as order 745 (docs/agent-runs/phase-05/phase-5a/745-code-reviewer-sd14-tools-order.txt):
+no membership file, nothing under /home/namkhanh/scholarchain-er-gold, no return CSV, no run data.
+
+Files (pool/ = docs/agent-runs/phase-05/phase-5a/pool/):
+  l3_content_scan.py               rev 2  sha256 33d84e5a4aad5f2dd1413ff79e74c0c358e8df404dab17e3d089cb64178b1fda
+  l3_controls.py                   rev 2  sha256 6c587f68e8b18ca00a4a429aa922d3864b607d18c2a875c20c2549a83f7cab8f
+  select_development_controls.py   rev 2  sha256 c6b6a8ff84b5cd98ffab6869df1df49f231113e2d57eeb876ae82beb47b1ab48 (adds the hash lines only)
+  select_development_set.py        unchanged sha256 66c1c4ce1e8a2a3dc785d2c9111aa7c4d9d3191e33878890f10c7d5318513176
+  rev-1 files for diffing: pool/superseded/l3_content_scan.r1.py, pool/superseded/l3_controls.r1.py
+Outputs: pool/l3-controls-run2.out.json, pool/select-development-controls-run3.out.json,
+  pool/l3-scan-r2-c4-32b660f.json and .console.json (C4 tree, PASS, counts and hit paths identical to rev 1's run).
+The orchestrator's summary of the changes is in record 747, section "Revision after review 746".
+
+Check that each of F1 to F5 is resolved without a regression, that the rev-2 class rules match EV §13 (refusing:
+prompts, policy, development and synthetic fixtures; an earlier phase's sample fixture listed for the human), that
+the control outputs bind the bytes they tested, and anything new. Return APPROVE or REQUEST_CHANGES with verified
+findings, in the report contract of docs/agents.md.
