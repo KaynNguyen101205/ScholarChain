@@ -2,7 +2,7 @@ package scholarchain.evaluation
 
 import java.nio.charset.StandardCharsets
 
-import scholarchain.domain.{SourceRef, SourceType, StrictUtf8}
+import scholarchain.domain.{SourceRef, SourceType, StrictUtf8, UnsignedUtf8}
 
 /** One package-manifest entry as the join reads it (record 535 §2; EV §2).
   *
@@ -213,9 +213,23 @@ object PackageEntries {
   *
   * The slot positions exist only inside K, so they cannot be recomputed independently: the
   * pre-label check recomputes K's kind, dblpKey and openalexW from the SourceRefs, and P likewise.
+  * The top-level digests the b2 builder writes (record 760 B-1; record 764 C4; work order 771 A):
+  *   - `membershipSha256`: 64 lowercase hex, optionally prefixed `sha256:`; it must equal the
+  *     SHA-256 of the cards' candidate IDs, each followed by LF, the lines sorted by code point
+  *     (`membershipLines`);
+  *   - `keyMembershipSha256`: the same form; it must equal the SHA-256 of the key lines,
+  *     `join(U+001F, K) + LF` per card, sorted by code point (`keyLines`), K being the fields as
+  *     read above (a position as its canonical decimal string);
+  *   - `toolSha256`: the same form; it is the builder's own SHA-256, which this tool cannot
+  *     recompute, so only its form is checked.
+  *
   * The other top-level members, besides `schema` and `cards`, are checked for presence only. The
   * membership digest is recomputed from the cards' candidate IDs and must equal the freeze
   * manifest's.
+  *
+  * The 14-member shape that the frozen revision read (without the three digests) is refused as
+  * lacking members: the b2 builder never writes it, and accepting it would admit a manifest whose
+  * stated digests cannot be checked (work order 771 A).
   */
 object IssuedPackageManifest {
 
@@ -238,8 +252,59 @@ object IssuedPackageManifest {
     "exclusionsByReasonAndKind",
     "eligible",
     "issued",
-    "cards"
+    "cards",
+    "toolSha256",
+    "membershipSha256",
+    "keyMembershipSha256"
   )
+
+  /** The three digest members of work order 771 A, in `TopKeys`. */
+  val DigestKeys: Vector[String] = Vector("toolSha256", "membershipSha256", "keyMembershipSha256")
+
+  private val Us = "\u001f"
+
+  /** The builder's membership text: each candidate ID + LF, the lines sorted by code point. */
+  def membershipLines(ids: Vector[String]): String =
+    UnsignedUtf8.sorted(ids.map(_ + "\n")).mkString
+
+  /** The builder's key-line text: `join(U+001F, K) + LF` per card, sorted by code point. */
+  def keyLines(ks: Vector[Vector[String]]): String =
+    UnsignedUtf8.sorted(ks.map(_.mkString(Us) + "\n")).mkString
+
+  /** A stated digest member: 64 lowercase hex, optionally `sha256:`-prefixed, as the 64 hex. */
+  private def statedDigest(v: ujson.Value): Option[String] = v match {
+    case ujson.Str(s) => Digests.plain(s)
+    case _            => None
+  }
+
+  /** Work order 771 A: the form of the three digest members, and the two recomputable ones equal to
+    * the digests recomputed from the cards. Problems name the member only, never a value.
+    */
+  private[evaluation] def digestProblems(
+      v: ujson.Obj,
+      es: Vector[PackageEntry]
+  ): Vector[String] = {
+    val formed = DigestKeys.map(k => k -> statedDigest(v(k))).toMap
+    val form = DigestKeys.collect {
+      case k if formed(k).isEmpty => "the issued manifest's " + k + " is not a SHA-256"
+    }
+    def recomputed(text: => String): Option[String] =
+      scala.util.Try(Digests.sha256Hex(text)).toOption
+    def compare(k: String, what: String, text: => String): Option[String] =
+      formed(k).flatMap { stated =>
+        recomputed(text) match {
+          case None => Some("the " + what + " cannot be recomputed from the cards")
+          case Some(d) if d != stated =>
+            Some(
+              "the issued manifest's " + k + " differs from the " + what + " recomputed from the cards"
+            )
+          case Some(_) => None
+        }
+      }
+    form ++
+      compare("membershipSha256", "membership digest", membershipLines(es.map(_.candidateId))) ++
+      compare("keyMembershipSha256", "key-line digest", keyLines(es.map(_.k)))
+  }
 
   val CardKeys: Vector[String] =
     Vector("cardNo", "candidateId", "kind", "K", "leftId", "rightId", "left", "right", "cardSha256")
@@ -360,7 +425,8 @@ object IssuedPackageManifest {
               Form
             )
             val problems =
-              PackageMembership.problems(pe.membership) ++ PackageEntries.numberingProblems(es)
+              PackageMembership.problems(pe.membership) ++
+                PackageEntries.numberingProblems(es) ++ digestProblems(v, es)
             if (problems.nonEmpty) Left(problems) else Right(pe)
           }
         case _ => Left(Vector("the issued manifest's cards member is not a non-empty array"))

@@ -177,6 +177,34 @@ object Report {
         (if (showTier1) " " + c.tier1Conflicts + " | " + c.tier1Rejections + " |" else "")
     }
 
+  /** The ablation text of EV §6 (work order 783 item 3). */
+  val AblationStatement: String =
+    "Ablation (EV §6): at the frozen thresholds, the core scorer " +
+      "(scholarchain.matching.MatchScoringVariants.evaluateUnderVariant) reruns tiers 1 to 3 on " +
+      "each joined decision's recorded features with the guard variant named in the row; this " +
+      "tool computes no score. Every ablation changes the guard only: tiers 1 and 2, every weight " +
+      "and W stay frozen. Under the offline stub every band pair is UNRESOLVED. The frozen guard " +
+      "variant reproduced every joined decision's rule, W and outcome before any label was read; " +
+      "otherwise the kind's grid, sweep and ablation are not computed. \"changed\" counts pairs " +
+      "whose outcome differs from the recorded one. Post-hoc only; no ablation selects a guard."
+
+  private def ablationTable(cells: Vector[AblationCell]): Vector[String] =
+    Vector(
+      "| ablation | changed | changes | precision | recall | F1 | coverage | unresolved | conflict |",
+      "|---" * 9 + "|"
+    ) ++ cells.map { c =>
+      val m = c.metrics
+      val moves =
+        if (c.transitions.isEmpty) "none"
+        else
+          c.transitions
+            .map { case ((f, t), n) => f.token + " to " + t.token + ": " + n }
+            .mkString("; ")
+      "| " + c.spec.description + " | " + c.changed + " | " + moves + " | " + pct(m.precision) +
+        " | " + pct(m.recall) + " | " + m.f1.fold("N/A")(pct) + " | " + pct(m.coverage) + " | " +
+        pct(m.unresolved) + " | " + pct(m.conflict) + " |"
+    }
+
   /** EV §1.3 (record 607 O4): in synthetic-label test mode every value that stands in for a
     * real-run value (a commit, a run ID, a SHA-256, a digest) is written with the prefix `SYN-`.
     */
@@ -250,6 +278,7 @@ object Report {
     b += "## Provenance"
     b += ""
     b += "- Mode: `" + r.mode.token + "`"
+    b += "- Tool revision: `" + EvaluationCli.ToolRevision + "` (" + EvaluationCli.RevisionStatement + ")"
     b += "- Freeze manifest SHA-256: `" + syn(
       r,
       r.freezeSha256
@@ -375,11 +404,9 @@ object Report {
     b += ""
     b += "No cell is the policy's performance; the headline is the frozen cell. Cells are recomputed " +
       "from each decision's deciding rule and POINTS=<W>. INCOMPLETE marks cells where a pair's " +
-      "outcome needs the core scorer's guard status; those pairs are read as unresolved. The guard " +
-      "ablation and the G_S ablation (" + Sensitivity.GsAblation.mkString(
-        ", "
-      ) + ") are not computed: " +
-      "they need the core scoring function (record 664), which this tool revision does not call."
+      "outcome needs the core scorer's guard status; those pairs are read as unresolved."
+    b += ""
+    b += AblationStatement
     r.sets.foreach { s =>
       s.grid.foreach { case (k, cs) =>
         b += ""
@@ -397,6 +424,15 @@ object Report {
         cs match {
           case Left(reason) => b += "Not computed: " + reason + "."
           case Right(c)     => b ++= gridTable(c, showTier1 = true)
+        }
+      }
+      s.ablation.foreach { case (k, cs) =>
+        b += ""
+        b += "#### " + s.set + " / " + k.token + ": ablation (A = 38, R = -9, T_L = 9)"
+        b += ""
+        cs match {
+          case Left(reason) => b += "Not computed: " + reason + "."
+          case Right(c)     => b ++= ablationTable(c)
         }
       }
     }
@@ -487,6 +523,30 @@ object Report {
     "tier1Rejections" -> c.tier1Rejections.toDouble
   )
 
+  private def ablationJson(e: Either[String, Vector[AblationCell]]): ujson.Value =
+    e.fold(
+      reason => ujson.Obj("notComputed" -> reason),
+      cs =>
+        ujson.Arr.from(cs.map { c =>
+          ujson.Obj(
+            "id" -> c.spec.id,
+            "description" -> c.spec.description,
+            "variant" -> ujson.Obj(
+              "singleGroupGuard" -> c.spec.variant.singleGroupGuard,
+              "sideConflictGuard" -> c.spec.variant.sideConflictGuard,
+              "sameWorkPositionGuard" -> c.spec.variant.sameWorkPositionGuard,
+              "namedRowRequired" -> c.spec.variant.namedRowRequired,
+              "G_S" -> c.spec.variant.supportingGroupMin.toDouble
+            ),
+            "changed" -> c.changed.toDouble,
+            "transitions" -> ujson.Arr.from(c.transitions.map { case ((f, t), n) =>
+              ujson.Obj("from" -> f.token, "to" -> t.token, "n" -> n.toDouble)
+            }),
+            "metrics" -> metricsJson(c.metrics)
+          )
+        })
+    )
+
   private def attemptJson(r: EvaluationResult, a: AttemptLog.AttemptSummary): ujson.Value =
     ujson.Obj(
       "attempt" -> a.attempt.toDouble,
@@ -561,6 +621,7 @@ object Report {
   private def jsonBody(r: EvaluationResult): ujson.Value =
     ujson.Obj(
       "schemaVersion" -> "er-evaluation-report-v1",
+      "toolRevision" -> EvaluationCli.ToolRevision,
       "mode" -> r.mode.token,
       "banner" -> banners(r)._1,
       "freezeManifestSha256" -> syn(r, r.freezeSha256),
@@ -665,7 +726,10 @@ object Report {
             "heading" -> Sensitivity.Heading,
             "grid" -> ujson.Obj.from(s.grid.map { case (k, cs) => k.token -> cellsJson(cs) }),
             "tlSweep" -> ujson.Obj.from(s.sweep.map { case (k, cs) => k.token -> cellsJson(cs) }),
-            "ablation" -> "not computed: needs the core scoring function (record 664)"
+            "ablationStatement" -> AblationStatement,
+            "ablation" -> ujson.Obj.from(s.ablation.map { case (k, cs) =>
+              k.token -> ablationJson(cs)
+            })
           )
         )
       }),

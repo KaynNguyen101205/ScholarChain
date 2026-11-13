@@ -70,6 +70,10 @@ object Codes {
   // Order 681 item 1 (EV R7 §9 item 1, §11 E1): the authorization names the first published
   // report's freeze manifest, and it is this one. Stricter than EV's breach label: refused at E2.
   val HeldOutSameFreeze = "HELD_OUT_RESULT_UNDER_THIS_FREEZE"
+  // Review 780 P1-1 (work order 783 item 4): the authorization says no report was published
+  // (heldOutResultFreezeSha256 null) while the freeze manifest pins the EV §1.1 b2 or 4e set, on
+  // which the held-out report was published (record 766). Refused at E2, before any return file.
+  val HeldOutAlreadyPublished = "HELD_OUT_RESULT_ALREADY_PUBLISHED"
   // Order 681 item 5 (record 682 R7-F1): the run hashes of the freeze manifest are verified at E2
   // under the codes below (SET_NOT_IN_FREEZE, DECISION_RUN_INVALID,
   // DECISION_FILES_DIFFER_FROM_FREEZE, RUN_OUTCOME_INVALID, J11_RUN_INVALID).

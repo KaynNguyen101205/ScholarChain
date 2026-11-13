@@ -21,9 +21,15 @@ final case class SensitivityCell(
   * decision's recorded rule and `POINTS=<W>`; it writes no decision record and returns report data
   * only. No configuration reads it.
   *
-  * Scope of this version. The core scorer (`MatchScoring`, domain-engineer) is not yet in core, so
-  * the guard ablation and the `G_S` ablation of EV §6 are not computed; a tier-3 pair below the
-  * frozen T_A whose cell puts it at or above A is INDETERMINATE.
+  * Scope of this version. A tier-3 pair below the frozen T_A whose cell puts it at or above A is
+  * INDETERMINATE.
+  *
+  * The guard and `G_S` ablations of EV §6 are in `Ablation` (work orders 771 B and 783 item 3). The
+  * frozen evaluator (freeze 2ccedbb5) predated the core scorer (record 664) and reported them as
+  * not computed. This revision calls the core function `MatchScoringVariants.evaluateUnderVariant`
+  * (record 782) on each decision's recorded features and reimplements no scoring. Its frozen-cell
+  * self-check is part of `preCheck`, so one failure makes a kind's grid, sweep and ablation all
+  * "not computed" (EV §6 "Failure degrades, never refuses the headline").
   */
 object Sensitivity {
 
@@ -127,7 +133,9 @@ object Sensitivity {
       TlSweep.map(tl => Thresholds(Frozen.a, Frozen.r, tl))
 
   /** The label-free pre-check (review 605 finding 1): the self-check, then rule coverage, that is
-    * every decision recomputable in every cell. Empty when sensitivity can be computed.
+    * every decision recomputable in every cell, then the ablation's frozen-cell self-check and
+    * coverage through the core scorer (`Ablation.selfCheck`, work order 783 item 3). Empty when the
+    * grid, the sweep and the ablation can all be computed.
     */
   def preCheck(items: Vector[(Int, ScoredDecision)]): Vector[(Int, String)] = {
     val coverage = for {
@@ -135,7 +143,7 @@ object Sensitivity {
       t <- AllThresholds
       m <- recompute(d, t).left.toOption
     } yield card -> m
-    (selfCheck(items) ++ coverage).distinct
+    (selfCheck(items) ++ coverage ++ Ablation.selfCheck(items)).distinct
   }
 
   def cell(pairs: Vector[JoinedPair], t: Thresholds): Either[Vector[String], SensitivityCell] = {

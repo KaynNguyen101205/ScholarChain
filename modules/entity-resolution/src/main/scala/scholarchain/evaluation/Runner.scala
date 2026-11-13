@@ -771,6 +771,21 @@ object Runner {
   */
 object EvaluationCli {
 
+  /** The tool revision marker (work order 5A-ER-EVAL-R8, record 771 C). The evaluator frozen by
+    * `er-evaluation-freeze-v1` (2ccedbb5…, jar 72ed5638…) prints no marker; every revision after it
+    * prints this one in its help text and in both reports, so a report from a successor revision
+    * cannot be mistaken for the frozen one. Bump it with every successor revision.
+    */
+  val ToolRevision: String = "er-evaluation-tool-r8"
+
+  val RevisionStatement: String =
+    "Tool revision " + ToolRevision + " (work orders 5A-ER-EVAL-R8 and R8B, records 771 and " +
+      "783): a successor " +
+      "development revision. It is not the evaluator frozen by er-evaluation-freeze-v1 " +
+      "(2ccedbb5), which prints no revision marker. A report under this revision needs its own " +
+      "freeze manifest and authorization, and on the 200 evaluation pairs it is not held-out " +
+      "(EV section 9)."
+
   val Usage: String =
     "usage: help\n" +
       "       synthetic [--report-dir <abs dir> --gold-root <abs dir>]\n" +
@@ -808,7 +823,10 @@ object EvaluationCli {
       "otherwise the freeze-manifest SHA-256 of the first published report) and " +
       "labelsSeenDuringTuning (a JSON boolean). The report is labeled held-out only when the " +
       "first is null and the second false; it is refused at E2 when the first equals this " +
-      "freeze manifest."
+      "freeze manifest. This revision also refuses at E2 (" + Codes.HeldOutAlreadyPublished +
+      ") an authorization whose first member is null when the freeze manifest pins the EV " +
+      "section 1.1 set b2 or 4e: their held-out report was published under freeze 2ccedbb5 " +
+      "(record 766), so a report from this revision on them is never held-out."
 
   val SyntheticTreeResidual: String =
     "Synthetic-tree residual (review 680 I2): synthetic-files opens a return file only inside a " +
@@ -821,7 +839,16 @@ object EvaluationCli {
   val ExitStatus: String = "Exit status: 0 done, 1 refused, 2 usage, 3 technical failure."
 
   val Help: String =
-    Vector(Usage, Residual, Attempts, HeldOut, SyntheticTreeResidual, ConsoleResidual, ExitStatus)
+    Vector(
+      RevisionStatement,
+      Usage,
+      Residual,
+      Attempts,
+      HeldOut,
+      SyntheticTreeResidual,
+      ConsoleResidual,
+      ExitStatus
+    )
       .mkString("\n\n")
 
   def options(args: Vector[String]): Either[String, Map[String, String]] =

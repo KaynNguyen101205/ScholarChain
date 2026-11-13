@@ -80,7 +80,9 @@ object SyntheticTree {
 
   private def utf8(s: String): Array[Byte] = s.getBytes(StandardCharsets.UTF_8)
 
-  /** The SYN form of the issued blind-package manifest (`IssuedPackageManifest`). */
+  /** The SYN form of the issued blind-package manifest (`IssuedPackageManifest`), with the 17
+    * top-level members of the b2 builder (work order 771 A).
+    */
   def issuedManifest(
       entries: PackageEntries,
       decisions: Map[String, (String, String)]
@@ -120,7 +122,15 @@ object SyntheticTree {
           "exclusionsByReasonAndKind" -> ujson.Obj(),
           "eligible" -> ujson.Obj(),
           "issued" -> ujson.Obj(),
-          "cards" -> ujson.Arr.from(cards)
+          "cards" -> ujson.Arr.from(cards),
+          // Work order 771 A: the three digest members of the b2 builder (17 members in all).
+          "toolSha256" -> SyntheticFixtures.hex64("SYN-builder"),
+          "membershipSha256" -> Digests.sha256Hex(
+            IssuedPackageManifest.membershipLines(entries.entries.map(_.candidateId))
+          ),
+          "keyMembershipSha256" -> Digests.sha256Hex(
+            IssuedPackageManifest.keyLines(entries.entries.map(_.k))
+          )
         ),
         indent = 2
       )

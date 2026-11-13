@@ -69,6 +69,30 @@ object HeldOutStatus {
   val LabelsSeenDuringTuning = "not held-out (labels seen during tuning)"
 }
 
+/** The held-out result already published on the 200 evaluation pairs (review 780 P1-1, work order
+  * 783 item 4): the first report under any freeze manifest on the EV §1.1 sets `b2` and `4e` was
+  * published under freeze `er-evaluation-freeze-v1` 2ccedbb5 (record 766). So no report from this
+  * tool revision on those sets is held-out (EV §9 item 1), and an evaluate authorization that says
+  * otherwise is refused.
+  *
+  * The sets are recognized by the fixed EV §1.1 membership digests, never by injected test
+  * constants: `b2` by its full digest and `4e` by the published prefix and suffix that the freeze
+  * check uses (`FreezeManifest.Real`). With the fixed constants every evaluate-mode freeze manifest
+  * pins `b2`, so in production this revision never writes the HELD-OUT banner.
+  */
+object PublishedHeldOut {
+  val FreezeSha256Short = "2ccedbb5"
+  val Record = "record 766"
+
+  def pinsEvaluationSets(m: FreezeManifest): Boolean =
+    m.sets.exists { s =>
+      s.membershipSha256 == FreezeManifest.Real.B2Membership || (
+        s.membershipSha256.startsWith(FreezeManifest.Real.FourEMembershipPrefix) &&
+          s.membershipSha256.endsWith(FreezeManifest.Real.FourEMembershipSuffix)
+      )
+    }
+}
+
 object Authorization {
   val SchemaVersion = "er-evaluation-authorization-v1"
   val HeldOutMember = "heldOutResultFreezeSha256"
@@ -255,7 +279,7 @@ final class EvaluationSession private[evaluation] (val mode: Mode, constants: Re
             )
           )
         )
-      case Some((_, sha)) =>
+      case Some((manifest, sha)) =>
         val p = Authorization.problems(a) ++
           (if (mode == Mode.Evaluate) Authorization.evaluateProblems(a) else Vector.empty)
         if (p.nonEmpty) Left(Refusal.tag(Codes.AuthorizationInvalid, p))
@@ -276,6 +300,23 @@ final class EvaluationSession private[evaluation] (val mode: Mode, constants: Re
               Refusal(
                 Codes.HeldOutSameFreeze,
                 "the held-out result was published under this freeze manifest (EV §9 item 1)"
+              )
+            )
+          )
+        else if (
+          mode == Mode.Evaluate && a.heldOutResultFreezeSha256.contains(None) &&
+          PublishedHeldOut.pinsEvaluationSets(manifest)
+        )
+          // Review 780 P1-1 (work order 783 item 4): refuse rather than relabel, so the wrong
+          // statement in the authorization stays visible and no HELD-OUT banner can be written.
+          Left(
+            Vector(
+              Refusal(
+                Codes.HeldOutAlreadyPublished,
+                "the authorization records no published report (heldOutResultFreezeSha256 null), " +
+                  "but the freeze manifest pins an EV §1.1 set (b2 or 4e), whose held-out report " +
+                  "was published under freeze " + PublishedHeldOut.FreezeSha256Short + " (" +
+                  PublishedHeldOut.Record + "); name that freeze manifest (EV §9 item 1)"
               )
             )
           )

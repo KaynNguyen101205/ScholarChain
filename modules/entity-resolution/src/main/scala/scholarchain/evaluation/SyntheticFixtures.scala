@@ -2,6 +2,7 @@ package scholarchain.evaluation
 
 import java.nio.charset.StandardCharsets
 
+import scholarchain.blocking.CandidateFeatures
 import scholarchain.domain.*
 
 /** One synthetic pair: a `SYN-` name, its constructed decision and its constructed label. Labels
@@ -22,7 +23,8 @@ final case class SynPair(
     leftClass: MentionClass,
     rightClass: MentionClass,
     leftResearcher: Option[String],
-    rightResearcher: Option[String]
+    rightResearcher: Option[String],
+    features: Vector[(String, (FeatureStatus, Option[Long]))] = Vector.empty
 )
 
 /** A complete synthetic evaluation input. */
@@ -118,8 +120,153 @@ object SyntheticFixtures {
   private val R4 = Some("SYN-researcher-4")
   private val R5 = Some("SYN-researcher-5")
 
-  /** The synthetic pair table. Each row's rule, path, outcome and W follow `match-scoring-v1`
-    * (DRAFT) at the frozen thresholds; the label is the constructed truth of the row.
+  // ---- candidate-features-v1 feature lists (work order 783 item 3) ------------------------------
+
+  type F = (FeatureStatus, Option[Long])
+  private def pv(v: Long): F = (FeatureStatus.Present, Some(v))
+  private val mb: F = (FeatureStatus.MissingBoth, None)
+  private val na: F = (FeatureStatus.NotApplicable, None)
+
+  /** Neutral values for every WORK entry of `candidate-features-v1`: no DOI, no conflict, no title
+    * token, no author, no year. Under `match-scoring-v1` they give W = 0.
+    */
+  val WorkDefaults: Map[String, F] = Map(
+    "authors.countLeft" -> pv(0),
+    "authors.countRight" -> pv(0),
+    "authors.firstFamilyEqual" -> mb,
+    "authors.keyInter" -> pv(0),
+    "authors.keyUnion" -> pv(0),
+    "authors.positionalFamilyEqualCount" -> pv(0),
+    "exactId.conflictsLeft" -> pv(0),
+    "exactId.conflictsRight" -> pv(0),
+    "exactId.doiDisjoint" -> mb,
+    "exactId.doiShared" -> mb,
+    "title.foldedEqual" -> pv(0),
+    "title.tokenCountLeft" -> pv(0),
+    "title.tokenCountRight" -> pv(0),
+    "title.tokenInter" -> pv(0),
+    "title.tokenUnion" -> pv(0),
+    "title.tokensEqual" -> pv(0),
+    "venue.equal" -> na,
+    "year.distance" -> mb
+  )
+
+  /** Neutral values for every MENTION entry of `candidate-features-v1` (W = 0). */
+  val MentionDefaults: Map[String, F] = Map(
+    "affiliation.institutionInter" -> na,
+    "coauthor.keyInter" -> mb,
+    "coauthor.keyUnion" -> mb,
+    "exactId.conflictsLeft" -> pv(0),
+    "exactId.conflictsRight" -> pv(0),
+    "exactId.orcidDisjoint" -> mb,
+    "exactId.orcidShared" -> mb,
+    "name.familyEditDistance" -> na,
+    "name.familyEqual" -> mb,
+    "name.firstGivenEqual" -> na,
+    "name.foldedEqual" -> pv(0),
+    "name.initialsCompatible" -> mb,
+    "name.tokenInter" -> pv(0),
+    "name.tokenUnion" -> pv(0),
+    "position.left" -> pv(0),
+    "position.right" -> pv(0),
+    "teamSize.left" -> pv(1),
+    "teamSize.right" -> pv(1),
+    "work.exactIdShared" -> mb,
+    "work.titleTokenInter" -> pv(0),
+    "work.titleTokenUnion" -> pv(0),
+    "work.yearDistance" -> mb
+  )
+
+  /** The full `candidate-features-v1` list of a kind, in catalog order: the neutral values with
+    * `overrides` applied. An override that names no entry of the kind's catalog is ignored, so a
+    * test that copies a pair into the other kind gets a valid list whose replay does not match.
+    */
+  def catalogFeatures(kind: Kind, overrides: Vector[(String, F)]): Vector[CandidateFeature] = {
+    val (catalog, defaults) = kind match {
+      case Kind.Work    => (CandidateFeatures.workCatalog, WorkDefaults)
+      case Kind.Mention => (CandidateFeatures.mentionCatalog, MentionDefaults)
+    }
+    val values = defaults ++ overrides.filter(o => defaults.contains(o._1))
+    catalog.map { spec =>
+      val (status, value) = values(spec.name)
+      right(CandidateFeature.create(spec.name, status, value))
+    }
+  }
+
+  // Building blocks, in match-scoring-v1 §3.3 and §4.3 terms.
+  private def title(tokensEqual: Long, inter: Long, union: Long): Vector[(String, F)] = Vector(
+    "title.tokensEqual" -> pv(tokensEqual),
+    "title.tokenInter" -> pv(inter),
+    "title.tokenUnion" -> pv(union),
+    "title.tokenCountLeft" -> pv(union),
+    "title.tokenCountRight" -> pv(union)
+  )
+  private val title40 = title(1, 3, 3) // TITLE_TOKENS_EQUAL +40 (3 tokens: no tier 2)
+  private val title40Long = title(1, 5, 5) // TITLE_TOKENS_EQUAL +40 (5 tokens: tier 2 can fire)
+  private val title10 = title(1, 2, 2) // TITLE_TOKENS_EQUAL_SHORT +10
+  private val title30 = title(0, 9, 10) // TITLE_J_GE_90 +30
+  private val title0 = title(0, 5, 10) // TITLE_J_GE_50 0
+  private val titleM20 = title(0, 3, 10) // TITLE_J_GE_30 -20
+  private def year(d: Long) = Vector("year.distance" -> pv(d))
+  private def doi(shared: Long) =
+    Vector("exactId.doiShared" -> pv(shared), "exactId.doiDisjoint" -> pv(1L - shared))
+  private def orcid(shared: Long) =
+    Vector("exactId.orcidShared" -> pv(shared), "exactId.orcidDisjoint" -> pv(1L - shared))
+  private def authorKeys(inter: Long, union: Long) =
+    Vector("authors.keyInter" -> pv(inter), "authors.keyUnion" -> pv(union))
+  private def firstFamily(v: Long) = Vector("authors.firstFamilyEqual" -> pv(v))
+  private def coauthors(inter: Long, union: Long) =
+    Vector("coauthor.keyInter" -> pv(inter), "coauthor.keyUnion" -> pv(union))
+  private val familyAndGiven = // FAMILY_AND_GIVEN_EQUAL +25
+    Vector("name.familyEqual" -> pv(1), "name.firstGivenEqual" -> pv(1))
+  private val familyInitials = // FAMILY_EQUAL_INITIALS_COMPATIBLE +12
+    Vector("name.familyEqual" -> pv(1), "name.initialsCompatible" -> pv(1))
+  private val familyGivenDifferent = // FAMILY_EQUAL_GIVEN_DIFFERENT -25
+    Vector("name.familyEqual" -> pv(1), "name.firstGivenEqual" -> pv(0))
+  private val sameWorkDoi = Vector("work.exactIdShared" -> pv(1)) // S = DOI +20
+  private val sameWorkTitle = Vector( // S = TITLE +15
+    "work.titleTokenInter" -> pv(9),
+    "work.titleTokenUnion" -> pv(10),
+    "work.yearDistance" -> pv(0)
+  )
+
+  /** Each pair's feature overrides. Under `match-scoring-v1` (the core scorer) they reproduce the
+    * pair's deciding rule, W and outcome (band pairs UNRESOLVED under the stub); the comment gives
+    * the group sums. `Order783Spec` checks every pair through `GuardVariant.Frozen`.
+    */
+  val FeatureOverrides: Map[String, Vector[(String, F)]] = Map(
+    "SYN-W01" -> (doi(1) ++ title40 ++ year(0) ++ firstFamily(1)), // 40 + 10 + 10 = 60
+    "SYN-W02" -> (doi(1) ++ title10 ++ year(0)), // 10 + 10 = 20
+    "SYN-W03" -> (doi(0) ++ titleM20), // -20
+    "SYN-W04" -> (doi(0) ++ title30), // 30 >= T_L: contradicted
+    // Tier 2: 40 + 10 + (10 - 5 + 0) = 55; equal author counts (0 and 0, team size unknown).
+    "SYN-W05" -> (title40Long ++ year(0) ++ firstFamily(1) ++ authorKeys(2, 10)),
+    "SYN-W06" -> (title30 ++ year(0) ++ authorKeys(5, 10)), // 30 + 10 + 5 = 45, TITLE and YEAR
+    "SYN-W07" -> (title30 ++ year(0)), // 30 + 10 = 40, TITLE and YEAR
+    "SYN-W08" -> (title0 ++ year(2) ++ firstFamily(0)), // 0 - 5 - 10 = -15
+    "SYN-W09" -> (title10 ++ year(0)), // 20: LLM band
+    "SYN-W10" -> Vector.empty, // 0: near neutral
+    "SYN-W11" -> title40, // 40, TITLE alone: single-group guard
+    "SYN-W12" -> (titleM20 ++ year(0)), // -20 + 10 = -10
+    "SYN-W13" -> title30, // 30: LLM band
+    "SYN-W14" -> (doi(0) ++ authorKeys(5, 10)), // 5 < T_L: rejected
+    "SYN-M01" -> (orcid(1) ++ familyInitials ++ coauthors(2, 3)), // 12 + 18 = 30
+    "SYN-M02" -> (sameWorkDoi ++ familyInitials), // 12 + (20 + 10) = 42, tier 2 same slot
+    "SYN-M03" -> (familyAndGiven ++ coauthors(2, 3)), // 25 + 18 = 43, NAME and COAUTHOR
+    "SYN-M04" -> (familyAndGiven ++ coauthors(3, 4)), // 25 + 25 = 50
+    "SYN-M05" -> (familyGivenDifferent ++ coauthors(1, 2)), // -25 + 10 = -15
+    "SYN-M06" -> (familyAndGiven ++ coauthors(0, 4)), // 25 - 5 = 20: LLM band
+    "SYN-M07" -> Vector("name.familyEqual" -> pv(1)), // FAMILY_EQUAL_ONLY 5
+    "SYN-M08" -> (orcid(1) ++ familyGivenDifferent ++ sameWorkTitle), // -25 + (15 + 10) = 0
+    // 25 + (20 - 5) = 40, NAME and WORK_CONTEXT, positions differ: same-work position guard.
+    "SYN-M09" -> (sameWorkDoi ++ familyAndGiven ++ Vector("position.right" -> pv(1))),
+    // FAMILY_DIFFERENT -30 + COAUTHOR_1 10 = -20 < T_L: rejected.
+    "SYN-M10" -> (orcid(0) ++ Vector("name.familyEqual" -> pv(0)) ++ coauthors(1, 2))
+  )
+
+  /** The synthetic pair table. Each row's rule, path, outcome and W are what the core scorer
+    * (`match-scoring-v1`) gives its catalog-complete feature list (`FeatureOverrides`) at the
+    * frozen thresholds, under the offline stub; the label is the constructed truth of the row.
     */
   val Pairs: Vector[SynPair] = Vector(
     p(
@@ -429,7 +576,7 @@ object SyntheticFixtures {
       "N",
       (CoveredAllRejected, CoveredAllRejected)
     )
-  )
+  ).map(s => s.copy(features = FeatureOverrides.getOrElse(s.name, Vector.empty)))
 
   private def sources(s: SynPair): (SourceRef, SourceRef) = {
     val work = s.name + "-work"
@@ -468,10 +615,9 @@ object SyntheticFixtures {
       if (decided)
         Some(math.floor(1.0 / (1.0 + StrictMath.pow(2.0, -s.w / 10.0)) * 10000.0 + 0.5) / 10000.0)
       else None
-    val feature = right(CandidateFeature.create("SYN-feature", FeatureStatus.Present, Some(1L)))
     val scoring = DecisionScoring(
       s.codes :+ (Points.Prefix + s.w),
-      Vector(feature),
+      catalogFeatures(s.kind, s.features),
       score,
       Some("match-thresholds-v1"),
       if (llm) Some("adj1:" + hex32(s.name + "-adjudication")) else None,

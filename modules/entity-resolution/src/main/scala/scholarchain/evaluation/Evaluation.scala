@@ -55,6 +55,7 @@ final case class SetResult(
     errors: Vector[ErrorSelection],
     grid: Vector[(Kind, Either[String, Vector[SensitivityCell]])],
     sweep: Vector[(Kind, Either[String, Vector[SensitivityCell]])],
+    ablation: Vector[(Kind, Either[String, Vector[AblationCell]])],
     pairs: Vector[JoinedPair],
     refusals: Vector[String]
 )
@@ -127,10 +128,10 @@ object Evaluation {
           case None    => Left(NotComputed("no J11 resolution input for this set", Vector.empty))
           case Some(r) => ClusterLevel.table(pairs, r)
         }
-        def sens(
+        def sens[C](
             k: Kind,
-            compute: Vector[JoinedPair] => Either[Vector[String], Vector[SensitivityCell]]
-        ): Either[NotComputed, Vector[SensitivityCell]] =
+            compute: Vector[JoinedPair] => Either[Vector[String], Vector[C]]
+        ): Either[NotComputed, Vector[C]] =
           p.sensitivity.find(_._1 == k).flatMap(_._2) match {
             case Some(nc) => Left(nc)
             case None     =>
@@ -145,9 +146,13 @@ object Evaluation {
           }
         val grids = Kind.ordered.map(k => k -> sens(k, Sensitivity.grid))
         val sweeps = Kind.ordered.map(k => k -> sens(k, Sensitivity.sweep))
+        // EV §6 ablation through the core scorer (work order 783 item 3); its frozen-cell
+        // self-check already ran label-free in PreLabel, with the grid's.
+        val ablations = Kind.ordered.map(k => k -> sens(k, Ablation.cells))
         val refusals =
           (cluster.left.toSeq.flatMap(_.cardLines) ++
-            (grids ++ sweeps).flatMap(_._2.left.toSeq.flatMap(_.cardLines))).distinct.toVector
+            (grids ++ sweeps).flatMap(_._2.left.toSeq.flatMap(_.cardLines)) ++
+            ablations.flatMap(_._2.left.toSeq.flatMap(_.cardLines))).distinct.toVector
         Right(
           SetResult(
             p.set,
@@ -160,6 +165,7 @@ object Evaluation {
             Kind.ordered.map(k => ErrorAnalysis.select(p.set, k, pairs)),
             grids.map { case (k, e) => k -> e.left.map(_.reason) },
             sweeps.map { case (k, e) => k -> e.left.map(_.reason) },
+            ablations.map { case (k, e) => k -> e.left.map(_.reason) },
             pairs,
             refusals
           )

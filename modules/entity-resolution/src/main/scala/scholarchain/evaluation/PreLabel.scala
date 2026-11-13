@@ -29,8 +29,10 @@ final case class PreparedSet(
   *   - J11 class coverage for every MENTION entry: both mentions have an RR §6.1 class, with a
   *     researcher ID exactly for MAPPED (EV §4.3; `researcher-membership-v1` has one row per
   *     mention of B-3, RR §7.4) — any failure refuses;
-  *   - the sensitivity self-check and rule coverage over every grid and sweep cell (EV §6) — a
-  *     failure never refuses: that kind's sensitivity is "not computed", with a count-only reason.
+  *   - the sensitivity self-check and rule coverage over every grid and sweep cell, and the
+  *     ablation's frozen-cell self-check through the core scorer (EV §6; work order 783) — a
+  *     failure never refuses: that kind's grid, sweep and ablation are "not computed", with a
+  *     count-only reason.
   *
   * The path checks, the reservation, the freeze verification and the report-location check of E3
   * are the runner's (`Runner.fromFiles`), all before any return file is opened.
@@ -93,7 +95,8 @@ object PreLabel {
           val cards = found.map(_._1).distinct.size
           Some(
             NotComputed(
-              "the sensitivity self-check or rule coverage failed on " + cards + " of " +
+              "the sensitivity self-check (grid rule and W, and the ablation's frozen guard " +
+                "variant through the core scorer) or rule coverage failed on " + cards + " of " +
                 items.size + " " + k.token + " pairs; the reasons by pair are in the private " +
                 "refusal list; the headline is unaffected",
               found.map { case (card, m) => at(set, card) + "sensitivity: " + m }
