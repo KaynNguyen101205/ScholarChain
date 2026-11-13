@@ -1584,6 +1584,102 @@ any invalid vector is rejected whole; two vectors with one key in a request are 
 earlier writes (record 003 lists read-after-write consistency as unverified). Not modelled:
 throughput limits, KMS, pagination, deletes.
 
+## Load locks
+
+`LoadLocks` (`scholarchain.storage.dynamodb`, WO-7C-1, R8-2) holds one lock per load resource so
+two runs cannot write the same graph target or vector index at once. It is not wired into any
+loader yet: until a later work order does that, the serial-loading operating rule stays in force.
+
+Resources: `LoadResource.GraphTarget(id)` and `LoadResource.VectorIndex(bucket, indexName)`. Every
+component must match the storage-local grammar `load-lock-component-v1`: 1 to 63 characters, the
+first a lowercase ASCII letter or digit, the rest lowercase letters, digits, `.`, `_` or `-`. An
+invalid component, an empty or duplicate resource list, or an invalid token is rejected before any
+store call.
+
+Key, one item per resource in the RunLedger table: `pk = LOCK#<kind>#<components joined by #>`,
+`sk = HOLDER`, with `kind` `GRAPH_TARGET` (the id) or `VECTOR_INDEX` (bucket, then index name).
+The encoding is injective: no component contains `#`, the kind tokens differ, and each kind has a
+fixed number of components, so splitting the key on `#` gives the resource back
+(`LoadLockKeys.resourceOf`). `VectorIndex("a.b", "c")` and `VectorIndex("a", "b.c")` therefore get
+different keys, and a graph target never shares a key with an index. `LOCK#` is distinct from the
+ledger's `RUN#`.
+
+Item: `recordType = load-lock-v1`, `resourceKind`, `graphTargetId` or `bucket` and `indexName`,
+`contentHash` over `{resourceKind, components}` only, `holder` (`FREE` or an attempt token) and
+`holderRun` (the holding run ID, NULL when FREE). Every read checks record type, key, kind,
+components and hash against the request. An item that fails a check, a held item without a valid
+`holderRun`, or a FREE item with one is refused and never treated as free.
+
+Attempt tokens (`load-lock-attempt-token-v1`): 1 to 128 characters, the first an ASCII letter or
+digit, the rest letters, digits, `.`, `_`, `:` or `-`, and never `FREE`. Every new attempt must use
+a token never used before; the lock cannot check this (L1).
+
+`acquire(runId, token, resources)` works in canonical order (partition key, unsigned UTF-8). For
+each resource it creates the FREE item if no item exists, then classifies the lock. It tracks its
+own writes in its own bounded retry loop, because `compareAndSet`'s `Unchanged` cannot tell this
+invocation's write after a lost acknowledgement from a lock held on entry. It keeps one "write that
+may be in effect" state (none, FREE-to-token, or adoption from a previous token). Only an
+`UNKNOWN_OUTCOME` reply sets it (an `Applied` reply decides the classification at once).
+`ConditionFailed`, any other failure, and every read that shows FREE or another holder clear it.
+
+| Observed | Classification | Write | Rolled back by this invocation |
+|---|---|---|---|
+| `FREE` | `NewlyAcquired` when the compare-and-set (`holder == FREE`, hash) applies, or when a later read shows `holder == token` while that compare-and-set's last reply was `UNKNOWN_OUTCOME`. After a `ConditionFailed` reply, a read of `holder == token` is `HeldOnEntry` instead | `holder = token`, `holderRun = run` | Yes, if acquisition stops |
+| `FREE`, outcome still unknown at the retry bound | `Uncertain` | as above | Yes, if acquisition stops (it always does) |
+| `holder == token`, `holderRun == run`, with no write of this invocation that may be in effect | `HeldOnEntry` | None | Never |
+| `holderRun == run`, another token | `Adopted(previous)`: compare-and-set on `holder == previous`, `holderRun == run`, hash | `holder = token` | Never |
+| Adoption outcome still unknown at the bound | `AdoptionUncertain` | as above | Never |
+| `holderRun` is another run | `Refused`, naming that run | None | Not applicable |
+| Unreadable item, identity mismatch, missing `holderRun` | `Refused` | None | Not applicable |
+| Store failures until the bound, with no write of this invocation that may be in effect | `Failed` | None | Not applicable |
+
+Acquisition stops at the first resource that is not `NewlyAcquired`, `HeldOnEntry` or `Adopted`;
+later resources are `NotAttempted` and never read or written. Before returning, it rolls back, in
+reverse order, only the `NewlyAcquired` and `Uncertain` resources, each by a compare-and-set on
+`holder == token` and `holderRun == run` that sets `holder = FREE` and `holderRun = NULL`. The
+result is `RolledBack` (applied, or a read shows FREE), `NotHeld` (another holder, left untouched)
+or `RetainedUncertain` (not confirmed). A rollback is conditioned on this invocation's token, and
+a lock is classified `NewlyAcquired` or `Uncertain` only when this invocation's own FREE-to-token
+write applied or may have applied. So, as long as no other invocation runs concurrently with the
+same token (L1), a rollback cannot free another attempt's lock: an attempt that adopted it holds a
+different token, and a concurrent same-token holder seen after a `ConditionFailed` reply is
+`HeldOnEntry` and is not rolled back. A lost acknowledgement never counts as success; only an
+applied write or a confirming read does. `AcquireResult` lists every resource with its classification and rollback, and names the resources
+the run still holds (`heldByRun`) or may hold (`possiblyHeldByRun`).
+
+`release(runId, resources)` reads the run through `RunLedgerStore.read` first and refuses, with no
+lock write, unless the run is `PUBLISHED` or `ABANDONED`: an absent run, `PLANNED`, `LOADING`,
+`VALIDATING` and `FAILED` are refused, so `FAILED` keeps its locks. Both releasable states are
+terminal, so the read cannot go stale before the lock write. Per resource: held by this run, a
+compare-and-set on the observed token and `holderRun == run` sets it FREE (`Released`, from an
+applied reply or a FREE read after this call's `UNKNOWN_OUTCOME` reply); already FREE, including
+FREE after a `ConditionFailed` reply because another call freed it, is `AlreadyFree`; no item is
+`NoLockItem`; another run's lock is `Refused` and untouched.
+
+Supported recovery for a retained or uncertain lock of run R: (1) R calls `acquire` again, with
+the same token (`HeldOnEntry`) or a new one (`Adopted`); or (2) R moves to `ABANDONED`
+(`PLANNED -> ABANDONED` or `FAILED -> ABANDONED`), then calls `release`. There is no lease or
+expiry.
+
+| Operation | Lookup key | Returned fields | Boundedness | Provenance path | Write and replay rule | Owning producer |
+|---|---|---|---|---|---|---|
+| Acquire locks | `LOCK#<kind>#<components>` / `HOLDER`, one per resource | classification and rollback per resource | One item per requested resource; each step under the retry bound | `holderRun` names the run, `holder` the attempt | Create-only FREE item; compare-and-set on `holder`, `holderRun`, `contentHash`; same-token replay writes nothing | storage loader (`storage-engineer`) |
+| Release locks | `RUN#<runId>` / `LEDGER`, then each lock item | outcome per resource | One ledger read plus one item per resource | ledger state checked first | Only in `PUBLISHED` or `ABANDONED`; compare-and-set to FREE; replay `AlreadyFree` | storage loader |
+
+Open decisions (record 001 §4.7), not settled by this slice:
+
+- L1: attempt-token uniqueness and generation belong to the loader wiring. Residual same-token
+  ambiguity, which the current primitives cannot remove: suppose two invocations run concurrently
+  with one token. One sends a FREE-to-token compare-and-set whose reply is `UNKNOWN_OUTCOME` and
+  which did not apply, and its reads then fail until the bound. It is `Uncertain`, and its rollback
+  (conditioned on that shared token) can free a lock the other invocation acquired. To exclude
+  this, a token must be unique per running invocation, not merely per attempt. Reusing a token
+  after the earlier invocation has returned (recovery path 1) is unaffected.
+- L2: wiring must create the ledger entry before acquiring locks, or recovery path 2 is unavailable.
+- L3: adoption lets concurrent attempts of one run share protection; refusing a second live attempt
+  needs a liveness signal that does not exist.
+- L4: no lease or expiry; a crashed run holds its locks until recovery path 1 or 2.
+
 ## Cross-store publication rule
 
 There is no cross-store atomic transaction. Each store commits on its own, the RunLedger records one

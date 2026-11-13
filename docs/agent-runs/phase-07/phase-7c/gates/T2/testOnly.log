@@ -1,0 +1,93 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase07-storage-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase07-storage/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase07-storage/)
+[success] Total time: 2 s, completed Nov 13, 2026, 4:58:15 PM
+[success] Total time: 0 s, completed Nov 13, 2026, 4:58:15 PM
+[info] LoadLocksSpec:
+[info] - key aliasing: concatenation-equal bucket/index pairs map to distinct keys
+[info] - key aliasing: keys are injective with a left inverse across graph targets and indexes
+[info] - key aliasing: the grammar rejects the separator and other bad components before any call
+[info] - invalid tokens, empty and duplicate requests are rejected with no store call
+[info] - the lock item: identity-only content hash, FREE holder with NULL holderRun
+[info] - graph-only overlap: the second run is refused on the graph lock, naming the holder run
+[info] - index-only overlap: refused on the shared index; newly acquired locks are rolled back
+[info] - disjoint resources: both runs acquire everything
+[info] - partial acquisition: stop at the refusal, roll back only newly acquired, in reverse
+[info] - same-run retry with the same token: every resource HeldOnEntry and no write
+[info] - same-run retry with a new token adopts; the old attempt's rollback changes nothing
+[info] - lost acknowledgement with retries: NewlyAcquired, confirmed by the read-back
+[info] - lost acknowledgement, 1 attempt: Uncertain then RolledBack; a later invocation recovers
+[info] - lost acknowledgement, 1 attempt, rollback also unconfirmed: RetainedUncertain, recovered
+[info] - lost acknowledgement of an adoption, 1 attempt: AdoptionUncertain and never rolled back
+[info] - ambiguous rollback outcome, 1 attempt: RetainedUncertain, never reported FREE
+[info] - ambiguous rollback outcome with retries: confirmed by read, or retained if unreadable
+[info] - store failures on the acquiring write never yield acquired without a confirming read
+[info] - a read failure is never treated as FREE
+[info] - a stored item whose identity or shape differs from the request is refused, never free
+[info] - terminal release: refused with no lock write unless PUBLISHED or ABANDONED
+[info] - terminal release after PUBLISHED frees only that run's locks; a lost ack is confirmed
+[info] - R1-1: a same-token acquire lands first; ConditionFailed then Held(T, R) is HeldOnEntry
+[info] - R1-2: adoption ConditionFailed, then FREE: NewlyAcquired and rolled back at the stop
+[info] - R1-2: adoption ConditionFailed, then a FREE CAS with a lost ack at the bound: Uncertain
+[info] - R1-3: a release that meets ConditionFailed and then reads FREE reports AlreadyFree
+[info] LoadLockAdversarialSpec:
+[info] - graph-only overlap: refused on the graph lock naming the holder, nothing of B remains
+[info] - graph-only overlap after an earlier graph target: B's newly acquired lock is rolled back
+[info] - index-only overlap: refused on the shared index, B's new locks rolled back, A untouched
+[info] - disjoint resources: both runs acquire everything
+[info] - partial acquisition rolls back only what this invocation moved from FREE
+[info] - same-run retry with the same token: every resource HeldOnEntry and no write
+[info] - same-run retry with a new token adopts, and stays protected after a later stop
+[info] - an older attempt's rollback after a newer attempt adopted its lock releases nothing
+[info] - adoption between the old attempt's rollback read and its rollback write survives
+[info] - a different run presenting the holder's token is refused and changes nothing
+[info] - lost ack, one attempt: not reported acquired, result matches store, retry recovers
+[info] - lost ack on acquire and on rollback, one attempt: retained, reported, and recoverable
+[info] - lost ack, several attempts: acquired only after a read shows this token
+[info] - lost ack, several attempts, then a refusal: the confirmed own write is rolled back
+[info] - lost ack on an adoption, several attempts: Adopted, and not rolled back at a stop
+[info] - lost ack on an adoption, one attempt: not reported held, never rolled back
+[info] - unknown outcome on a rollback that did not apply: RetainedUncertain, lock still held
+[info] - lost ack on a rollback that applied: never reported RolledBack without a read
+[info] - lost ack on a rollback with retries: RolledBack confirmed by the read-back
+[info] - ambiguous release outcomes are never reported Released without confirmation
+[info] - release is refused with no lock write for an absent run
+[info] - release is refused with no lock write for PLANNED
+[info] - release is refused with no lock write for LOADING
+[info] - release is refused with no lock write for VALIDATING
+[info] - release is refused with no lock write for FAILED
+[info] - after PUBLISHED release frees only that run's locks; another run acquires
+[info] - after ABANDONED release frees only that run's locks; another run acquires
+[info] - FAILED keeps its locks until ABANDONED, then release frees them
+[info] - bucket/index pairs whose concatenations coincide never share a lock key
+[info] - over a component alphabet, keys are injective and decode back to their resource
+[info] - separator-bearing or out-of-grammar components are rejected before any store call
+[info] - a stored item whose identity differs from the request is refused, never free
+[info] - every interleaving of two runs over overlapping sets leaves one holder per resource
+[info] - an uncertain lock blocks another run until the holder recovers or rolls back
+[info] - invalid attempt tokens and requests are rejected before any store call
+[info] - a read failure is never treated as FREE
+[info] - injected store failures never yield acquired without a confirming read
+[info] - a lock created by a lost-ack put is still classified and acquired safely
+[info] - an ABANDONED run cannot release a lock that another run took after it
+[info] - R1-1: a same-token acquire racing the FREE CAS is not rolled back (refused at Y, 1 attempts)
+[info] - R1-1: a same-token acquire racing the FREE CAS is not rolled back (refused at Y, 4 attempts)
+[info] - R1-1: a same-token acquire racing the FREE CAS is not rolled back (reads of Y fail to the bound, 1 attempts)
+[info] - R1-1: a same-token acquire racing the FREE CAS is not rolled back (reads of Y fail to the bound, 4 attempts)
+[info] - R1-2: retaken from FREE after a failed adoption is NewlyAcquired and rolled back (out-of-band FREE)
+[info] - R1-2: retaken from FREE with a lost ack, several attempts: NewlyAcquired, rolled back (out-of-band FREE)
+[info] - R1-2: retaken from FREE with a lost ack at the bound: Uncertain, not AdoptionUncertain (out-of-band FREE)
+[info] - R1-2: one attempt, adoption meets ConditionFailed: nothing claimed, X stays FREE (out-of-band FREE)
+[info] - R1-2: retaken from FREE after a failed adoption is NewlyAcquired and rolled back (release after ABANDONED)
+[info] - R1-2: retaken from FREE with a lost ack, several attempts: NewlyAcquired, rolled back (release after ABANDONED)
+[info] - R1-2: retaken from FREE with a lost ack at the bound: Uncertain, not AdoptionUncertain (release after ABANDONED)
+[info] - R1-2: one attempt, adoption meets ConditionFailed: nothing claimed, X stays FREE (release after ABANDONED)
+[info] - R1-3: a release whose CAS meets another caller's release reports AlreadyFree
+[info] Run completed in 1 second.
+[info] Total number of tests run: 78
+[info] Suites: completed 2, aborted 0
+[info] Tests: succeeded 78, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 2 s, completed Nov 13, 2026, 4:58:17 PM
