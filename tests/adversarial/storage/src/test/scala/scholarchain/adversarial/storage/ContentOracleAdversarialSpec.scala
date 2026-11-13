@@ -786,4 +786,667 @@ class ContentOracleAdversarialSpec extends AnyFunSuite {
       assert(num(f, "rowCount") == Oracle.expected(name).size.toString, name)
     }
   }
+
+  // ---- Neptune: header types and typed values of every staged file (T1, Phase 7B, R3-6) ---------
+  //
+  // R3-6 (phase-7a records 025 and 028): the row oracle above drops each header's `:Type`, so
+  // property types were not checked independently. This section checks them.
+  //
+  // Sources of every expectation, all hand-written below:
+  //  - Format rules: phase-7b record 003, quoting the AWS openCypher CSV page (system columns,
+  //    `name:Type` headers, the type list and the Int and Long ranges, no space, comma, CR or LF
+  //    in a header, each system column once and case-sensitive, RFC 4180).
+  //  - Types: core field types. TimeWindow(startYear: Int, endYear: Int) (Values.scala:45);
+  //    CoauthorEdge jointPublicationCount: Long, firstCollaborationYear and lastCollaborationYear:
+  //    Int (GraphRecords.scala:24-26, encoded Enc.long and Enc.int at :148-150); WorkRecord
+  //    year: Option[Int] (SourceRecords.scala:251, always Some here); AuthorMention position: Int,
+  //    not negative (SourceRecords.scala:135, :177); AuthorshipRecord position: Int
+  //    (SourceRecords.scala:601). Every ID, name, title, version, digest, outcome and pointer is
+  //    text in core, so String.
+  //  - Property lists, required values and the used type set: STORAGE.md "Load files" ("Types
+  //    used: String, Int, Long"; "No field is empty"; system column order; property columns in
+  //    unsigned UTF-8 order; nodeId and edgeId equal :ID) and "Represented model" (provenance per
+  //    class; the COAUTHORED_WITH property list; producerRunId on Researcher, Work, AuthorMention,
+  //    AUTHORED, RESOLVES_TO and COAUTHORED_WITH; DatasetSnapshot carries no run), "Edge-class
+  //    status" (endpoint labels), "Validation of the serialized files" (window, years) and
+  //    "Keys and identity" (the scholarchain-artifact:// pointer form).
+  //  - Names STORAGE.md's tables do not list (displayName, identityBasis, title, rawName,
+  //    mentionId and position on AUTHORED, workId on RESOLVES_TO) are the names the reviewed T2
+  //    row oracle above already pins; only their types are new here, from core.
+  // Nothing here calls LoadFileBuilder, OpenCypherCsv, LoadFileParser or any storage serializer
+  // or parser, and nothing reads the golden CSV files.
+  //
+  // Empty values: STORAGE.md says "No field is empty" (record 003 allows an empty typed value,
+  // but the project contract is stricter, and every listed property is required on its class),
+  // so an empty value is a problem in every column. Whole numbers must be canonical decimal (an
+  // optional minus, no leading zero), the project's stricter reading of "a whole number".
+  private object TypeOracle {
+
+    /** Record 003, "Data types": every type the openCypher CSV format defines. */
+    val FormatTypes: Set[String] = Set(
+      "Bool",
+      "Boolean",
+      "Byte",
+      "Short",
+      "Int",
+      "Long",
+      "Float",
+      "Double",
+      "String",
+      "DateTime",
+      "Char",
+      "Date",
+      "LocalDate",
+      "LocalDateTime",
+      "Duration",
+      "Point"
+    )
+
+    /** STORAGE.md "Load files": "Types used: String, Int, Long". */
+    val UsedTypes: Set[String] = Set("String", "Int", "Long")
+
+    // Record 003: Int is -2^31 through 2^31 - 1, Long is -2^63 through 2^63 - 1. BigInt, so an
+    // overflowing value is detected rather than wrapped.
+    val IntMin: BigInt = -BigInt(2).pow(31)
+    val IntMax: BigInt = BigInt(2).pow(31) - 1
+    val LongMin: BigInt = -BigInt(2).pow(63)
+    val LongMax: BigInt = BigInt(2).pow(63) - 1
+
+    private val Whole = "-?(0|[1-9][0-9]*)".r
+
+    def range(t: String): Option[(BigInt, BigInt)] = t match {
+      case "Int"  => Some(IntMin -> IntMax)
+      case "Long" => Some(LongMin -> LongMax)
+      case _      => None
+    }
+
+    /** Why `v` is not a value of type `t`, or None. Only Int and Long constrain a value; String
+      * accepts any text (record 003).
+      */
+    def valueProblem(v: String, t: String): Option[String] = range(t) match {
+      case None             => None
+      case Some((min, max)) =>
+        if (!Whole.matches(v)) Some("'" + v + "' is not a whole number, so not a valid " + t)
+        else {
+          val n = BigInt(v)
+          Option.when(n < min || n > max)(
+            "'" + v + "' is outside the " + t + " range [" + min + ", " + max + "]"
+          )
+        }
+    }
+
+    def wholeValue(v: String): Option[BigInt] = Option.when(Whole.matches(v))(BigInt(v))
+
+    enum Kind {
+      case Node(label: String)
+      case Rel(relType: String, startLabel: String, endLabel: String)
+    }
+
+    final case class FileSpec(kind: Kind, props: Vector[(String, String)]) {
+      def system: Vector[String] = kind match {
+        case Kind.Node(_)      => Vector(":ID", ":LABEL")
+        case Kind.Rel(_, _, _) => Vector(":ID", ":START_ID", ":END_ID", ":TYPE")
+      }
+    }
+
+    final case class Ctx(loadRun: String, policy: String, windowStart: Int, windowEnd: Int)
+
+    private val S = "String"
+    private val I = "Int"
+    private val L = "Long"
+
+    /** The hand-written expected (name, type) list of every file of the oracle load. */
+    val expected: Map[String, FileSpec] = Map(
+      "nodes-Researcher.csv" -> FileSpec(
+        Kind.Node("Researcher"),
+        Vector(
+          "displayName" -> S,
+          "identityBasis" -> S,
+          "nodeId" -> S,
+          "policyVersion" -> S,
+          "producerRunId" -> S,
+          "runId" -> S,
+          "snapshot" -> S,
+          "sourceEvidence" -> S
+        )
+      ),
+      "nodes-Work.csv" -> FileSpec(
+        Kind.Node("Work"),
+        Vector(
+          "nodeId" -> S,
+          "producerRunId" -> S,
+          "runId" -> S,
+          "snapshot" -> S,
+          "source" -> S,
+          "sourceRecordId" -> S,
+          "title" -> S,
+          "year" -> I
+        )
+      ),
+      "nodes-AuthorMention.csv" -> FileSpec(
+        Kind.Node("AuthorMention"),
+        Vector(
+          "nodeId" -> S,
+          "policyVersion" -> S,
+          "position" -> I,
+          "producerRunId" -> S,
+          "rawName" -> S,
+          "resolution" -> S,
+          "runId" -> S,
+          "sourceEvidence" -> S,
+          "workId" -> S
+        )
+      ),
+      "nodes-DatasetSnapshot.csv" -> FileSpec(
+        Kind.Node("DatasetSnapshot"),
+        Vector("nodeId" -> S, "snapshot" -> S, "source" -> S)
+      ),
+      "relationships-AUTHORED.csv" -> FileSpec(
+        Kind.Rel("AUTHORED", "Researcher", "Work"),
+        Vector(
+          "edgeId" -> S,
+          "mentionId" -> S,
+          "policyVersion" -> S,
+          "position" -> I,
+          "producerRunId" -> S,
+          "runId" -> S,
+          "sourceEvidence" -> S
+        )
+      ),
+      "relationships-RESOLVES_TO.csv" -> FileSpec(
+        Kind.Rel("RESOLVES_TO", "AuthorMention", "Researcher"),
+        Vector(
+          "edgeId" -> S,
+          "policyVersion" -> S,
+          "producerRunId" -> S,
+          "runId" -> S,
+          "sourceEvidence" -> S,
+          "workId" -> S
+        )
+      ),
+      "relationships-DERIVED_FROM.csv" -> FileSpec(
+        Kind.Rel("DERIVED_FROM", "Work", "DatasetSnapshot"),
+        Vector("edgeId" -> S, "policyVersion" -> S, "runId" -> S, "sourceEvidence" -> S)
+      ),
+      "relationships-COAUTHORED_WITH.csv" -> FileSpec(
+        Kind.Rel("COAUTHORED_WITH", "Researcher", "Researcher"),
+        Vector(
+          "edgeId" -> S,
+          "firstCollaborationYear" -> I,
+          "jointPublicationCount" -> L,
+          "lastCollaborationYear" -> I,
+          "policyVersion" -> S,
+          "producerRunId" -> S,
+          "runId" -> S,
+          "sourceEvidence" -> S,
+          "supportingWorksPointer" -> S,
+          "windowEndYear" -> I,
+          "windowStartYear" -> I
+        )
+      )
+    )
+
+    /** The file names of the oracle load, in a fixed order. */
+    val fileNames: Vector[String] = expected.toVector.map(_._1).sorted
+
+    /** Provenance and evidence properties (work order T1, B.6): String-typed and non-empty. */
+    val ProvenanceNames: Vector[String] =
+      Vector("policyVersion", "runId", "producerRunId", "sourceEvidence", "supportingWorksPointer")
+
+    /** How many data rows, and how many values of each declared type, were judged. */
+    final case class Tally(rows: Int, typed: Map[String, Int]) {
+      def +(o: Tally): Tally = {
+        val types = (typed.toVector ++ o.typed.toVector).map(_._1).distinct
+        Tally(
+          rows + o.rows,
+          types.map(t => t -> (typed.getOrElse(t, 0) + o.typed.getOrElse(t, 0))).toMap
+        )
+      }
+    }
+
+    /** Record terminators: every CR is followed by LF, every LF follows a CR, and the file ends
+      * with CRLF (RFC 4180 and the project's CRLF contract). Returns the problems and the records.
+      */
+    def records(text: String): (Vector[String], Vector[String]) = {
+      val problems = Vector.newBuilder[String]
+      if (!text.endsWith("\r\n")) problems += "the file does not end with CRLF"
+      text.indices.foreach { i =>
+        val ch = text.charAt(i)
+        if (ch == '\n' && (i == 0 || text.charAt(i - 1) != '\r'))
+          problems += "bare LF at character " + i
+        if (ch == '\r' && (i + 1 >= text.length || text.charAt(i + 1) != '\n'))
+          problems += "bare CR at character " + i
+      }
+      if (text.contains("\"")) problems += "a quoted field: this oracle's inputs need no quoting"
+      val body = if (text.endsWith("\r\n")) text.dropRight(2) else text
+      val recs = if (body.isEmpty) Vector.empty else body.split("\r\n", -1).toVector
+      (problems.result(), recs)
+    }
+
+    private def baseName(h: String): String =
+      if (h.startsWith(":")) h else h.takeWhile(_ != ':')
+
+    private def fieldsOf(record: String): Vector[String] = record.split(",", -1).toVector
+
+    /** Node ID to label from the :ID and :LABEL columns of node files, and duplicate node IDs. */
+    def nodeLabels(texts: Vector[(String, String)]): (Map[String, String], Vector[String]) = {
+      val pairs = texts.flatMap { case (name, text) =>
+        expected.get(name).map(_.kind) match {
+          case Some(Kind.Node(_)) =>
+            val recs = records(text)._2
+            if (recs.isEmpty) Vector.empty
+            else {
+              val header = fieldsOf(recs.head)
+              val (iId, iLabel) = (header.indexOf(":ID"), header.indexOf(":LABEL"))
+              if (iId < 0 || iLabel < 0) Vector.empty
+              else
+                recs.tail.map(fieldsOf).collect {
+                  case f if f.size == header.size => f(iId) -> f(iLabel)
+                }
+            }
+          case _ => Vector.empty
+        }
+      }
+      val duplicates = pairs.groupBy(_._1).toVector.collect {
+        case (id, ps) if ps.size > 1 => "node :ID " + id + " is staged " + ps.size + " times"
+      }
+      (pairs.toMap, duplicates.sorted)
+    }
+
+    /** Every problem of one file against its hand-written spec, and what was judged. */
+    def checkFile(
+        fileName: String,
+        text: String,
+        spec: FileSpec,
+        nodes: Map[String, String],
+        ctx: Ctx
+    ): (Vector[String], Tally) = {
+      val out = Vector.newBuilder[String]
+      def problem(m: String): Unit = out += fileName + ": " + m
+      val typedCount = scala.collection.mutable.Map.empty[String, Int]
+
+      val (terminators, recs) = records(text)
+      terminators.foreach(problem)
+      if (recs.isEmpty) problem("no header row")
+      val header = recs.headOption.map(fieldsOf).getOrElse(Vector.empty)
+
+      // 1. Header characters and system columns.
+      header.foreach { h =>
+        if (h.exists(c => c == ' ' || c == ',' || c == '\r' || c == '\n'))
+          problem("header '" + h + "' contains a space, comma, CR or LF")
+        if (h.isEmpty) problem("an empty header")
+      }
+      spec.system.foreach { sc =>
+        val n = header.count(_ == sc)
+        if (n != 1) problem("system column " + sc + " appears " + n + " times, expected once")
+      }
+      header.filter(h => h.startsWith(":") && !spec.system.contains(h)).foreach { h =>
+        problem("unexpected system column " + h + " (system headers are case-sensitive)")
+      }
+      if (header.take(spec.system.size) != spec.system)
+        problem("header starts " + header.take(spec.system.size) + ", expected " + spec.system)
+
+      // 2. Property headers: name:Type, a format type, a used type, the expected (name, type).
+      val declared: Vector[(String, String)] = header.filterNot(_.startsWith(":")).flatMap { h =>
+        h.split(":", -1).toVector match {
+          case Vector(n, t) if n.nonEmpty && t.nonEmpty =>
+            if (!FormatTypes.contains(t))
+              problem("header " + h + ": " + t + " is not an openCypher CSV type (record 003)")
+            else if (!UsedTypes.contains(t))
+              problem(
+                "header " + h + ": " + t + " is not a type STORAGE.md uses (String, Int, Long)"
+              )
+            Vector(n -> t)
+          case _ =>
+            problem("header '" + h + "' is not name:Type")
+            Vector.empty
+        }
+      }
+      declared.groupBy(_._1).toVector.foreach { case (n, ds) =>
+        if (ds.size > 1) problem("property " + n + " is declared " + ds.size + " times")
+      }
+      val declaredType = declared.toMap
+      val expectedType = spec.props.toMap
+      spec.props.foreach { case (n, t) =>
+        declaredType.get(n) match {
+          case None              => problem("missing property column " + n + ":" + t)
+          case Some(d) if d != t => problem("property " + n + " declared " + d + ", expected " + t)
+          case _                 => ()
+        }
+      }
+      declared.filterNot(d => expectedType.contains(d._1)).foreach { case (n, t) =>
+        problem("unexpected property column " + n + ":" + t)
+      }
+      val names = declared.map(_._1)
+      if (names.zip(names.drop(1)).exists { case (x, y) => UnsignedUtf8.compare(x, y) >= 0 })
+        problem("property columns are not in unsigned UTF-8 order: " + names)
+
+      // 3 to 6. Values.
+      val rows = recs.drop(1)
+      rows.zipWithIndex.foreach { case (rec, ix) =>
+        val r = "row " + (ix + 1)
+        val fields = fieldsOf(rec)
+        if (fields.size != header.size)
+          problem(r + " has " + fields.size + " fields, header has " + header.size)
+        else {
+          val row = header.map(baseName).zip(fields).toMap
+          header.zip(fields).foreach { case (h, v) =>
+            if (v.isEmpty)
+              problem(r + " " + baseName(h) + " is empty (STORAGE.md: no field is empty)")
+          }
+          // 3. Every value conforms to its declared type, and to its expected type.
+          declared.foreach { case (n, t) =>
+            row.get(n).filter(_.nonEmpty).foreach { v =>
+              typedCount(t) = typedCount.getOrElse(t, 0) + 1
+              valueProblem(v, t).foreach(m => problem(r + " " + n + ":" + t + ": " + m))
+              expectedType
+                .get(n)
+                .filter(_ != t)
+                .flatMap(valueProblem(v, _))
+                .foreach(m => problem(r + " " + n + " (expected type): " + m))
+            }
+          }
+          // 4. Identifiers, labels, types and endpoints.
+          val id = row.getOrElse(":ID", "")
+          spec.kind match {
+            case Kind.Node(label) =>
+              if (!row.get("nodeId").contains(id)) problem(r + " nodeId differs from :ID " + id)
+              if (!row.get(":LABEL").contains(label))
+                problem(r + " :LABEL is " + row.get(":LABEL") + ", expected " + label)
+            case Kind.Rel(relType, startLabel, endLabel) =>
+              if (!row.get("edgeId").contains(id)) problem(r + " edgeId differs from :ID " + id)
+              if (!row.get(":TYPE").contains(relType))
+                problem(r + " :TYPE is " + row.get(":TYPE") + ", expected " + relType)
+              Vector(":START_ID" -> startLabel, ":END_ID" -> endLabel).foreach { case (c, want) =>
+                val target = row.getOrElse(c, "")
+                nodes.get(target) match {
+                  case None => problem(r + " " + c + " " + target + " is not a staged node :ID")
+                  case Some(got) if got != want =>
+                    problem(r + " " + c + " " + target + " is a " + got + ", expected " + want)
+                  case _ => ()
+                }
+              }
+          }
+          // 5. Numeric and year properties.
+          def num(n: String): Option[BigInt] = row.get(n).flatMap(wholeValue)
+          num("position").foreach { p =>
+            if (p < 0) problem(r + " position " + p + " is negative (core: must not be negative)")
+          }
+          num("windowStartYear").foreach { y =>
+            if (y != ctx.windowStart)
+              problem(r + " windowStartYear " + y + " is not the load window start")
+          }
+          num("windowEndYear").foreach { y =>
+            if (y != ctx.windowEnd)
+              problem(r + " windowEndYear " + y + " is not the load window end")
+          }
+          val first = num("firstCollaborationYear")
+          val last = num("lastCollaborationYear")
+          (first.toVector ++ last.toVector).foreach { y =>
+            if (y < ctx.windowStart || y > ctx.windowEnd)
+              problem(r + " collaboration year " + y + " is outside the load window")
+          }
+          for (f <- first; l <- last if f > l)
+            problem(r + " first collaboration year " + f + " is after the last " + l)
+          num("jointPublicationCount").foreach { c =>
+            if (c < 1) problem(r + " jointPublicationCount " + c + " is not >= 1")
+          }
+          // 6. Provenance and evidence: String-typed, non-empty (above), well formed.
+          ProvenanceNames.filter(row.contains).foreach { n =>
+            if (!declaredType.get(n).contains("String"))
+              problem(r + " " + n + " is declared " + declaredType.get(n) + ", expected String")
+          }
+          row.get("runId").foreach { v =>
+            if (v != ctx.loadRun) problem(r + " runId " + v + " is not the load run")
+            if (RunId.parse(v).isLeft) problem(r + " runId " + v + " is not a core run ID")
+          }
+          row.get("producerRunId").filter(_.nonEmpty).foreach { v =>
+            if (RunId.parse(v).isLeft) problem(r + " producerRunId " + v + " is not a core run ID")
+          }
+          row.get("policyVersion").foreach { v =>
+            if (v != ctx.policy) problem(r + " policyVersion " + v + " is not the load policy")
+          }
+          row.get("supportingWorksPointer").filter(_.nonEmpty).foreach { v =>
+            if (!v.startsWith("scholarchain-artifact://"))
+              problem(
+                r + " supportingWorksPointer " + v + " is not a scholarchain-artifact:// pointer"
+              )
+          }
+        }
+      }
+      val iId = header.indexOf(":ID")
+      val ids = rows.map(fieldsOf).collect { case f if iId >= 0 && iId < f.size => f(iId) }
+      ids.groupBy(identity).toVector.foreach { case (i, xs) =>
+        if (xs.size > 1) problem(":ID " + i + " appears " + xs.size + " times")
+      }
+      (out.result(), Tally(rows.size, typedCount.toMap))
+    }
+
+    /** Every problem of a whole load: node IDs across files, relationship IDs, each file. */
+    def checkLoad(texts: Vector[(String, String)], ctx: Ctx): (Vector[String], Tally) = {
+      val (nodes, duplicateNodes) = nodeLabels(texts)
+      val relIds = texts.flatMap { case (name, text) =>
+        expected.get(name).map(_.kind) match {
+          case Some(Kind.Rel(_, _, _)) =>
+            records(text)._2.drop(1).map(r => fieldsOf(r).headOption.getOrElse(""))
+          case _ => Vector.empty
+        }
+      }
+      val duplicateRels = relIds.groupBy(identity).toVector.collect {
+        case (i, xs) if xs.size > 1 => "relationship :ID " + i + " is staged " + xs.size + " times"
+      }
+      val perFile = texts.flatMap { case (name, text) =>
+        expected.get(name) match {
+          case Some(spec) => Vector(checkFile(name, text, spec, nodes, ctx))
+          case None       => Vector(Vector("unexpected file " + name) -> Tally(0, Map.empty))
+        }
+      }
+      (
+        duplicateNodes ++ duplicateRels.sorted ++ perFile.flatMap(_._1),
+        perFile.map(_._2).foldLeft(Tally(0, Map.empty))(_ + _)
+      )
+    }
+  }
+
+  private val oracleCtx =
+    TypeOracle.Ctx(Oracle.load.value, PolicyRevision, Oracle.win.startYear, Oracle.win.endYear)
+
+  test("Neptune types: every staged file has the format's system columns and hand-derived types") {
+    // The staged file set itself is pinned by "every staged row equals the row derived ...";
+    // `stored` fails here if any expected file is missing.
+    val objects = loadedOracle()
+    val texts = TypeOracle.fileNames.map { n =>
+      n -> text(stored(objects, "adv-graph/" + csvPrefix + n))
+    }
+    val (problems, tally) = TypeOracle.checkLoad(texts, oracleCtx)
+    assert(problems.isEmpty, problems.mkString("\n"))
+    // Not vacuous on the real load: 9 node rows and 11 relationship rows were judged, with
+    // Int values (2 work years, 4 mention positions, 4 AUTHORED positions, 4 COAUTHORED_WITH
+    // years) and the one Long jointPublicationCount among them.
+    assert(tally.rows == 20, tally)
+    assert(tally.typed.get("Int").contains(2 + 4 + 4 + 4), tally)
+    assert(tally.typed.get("Long").contains(1), tally)
+    assert(tally.typed.toVector.map(_._1).toSet == Set("String", "Int", "Long"), tally)
+  }
+
+  // ---- the type oracle is not vacuous: hand-written bad files are each reported ----------------
+
+  private object Bad {
+    val prod: String = Oracle.producer.value
+    val load: String = Oracle.load.value
+    val WorkSpec: TypeOracle.FileSpec = TypeOracle.expected("nodes-Work.csv")
+    val CoSpec: TypeOracle.FileSpec = TypeOracle.expected("relationships-COAUTHORED_WITH.csv")
+    val GoodWork: String =
+      ":ID,:LABEL,nodeId:String,producerRunId:String,runId:String,snapshot:String,source:String," +
+        "sourceRecordId:String,title:String,year:Int\r\n" +
+        "dblp:adv/v-1,Work,dblp:adv/v-1," + prod + "," + load +
+        ",adv-snapshot-v1,DBLP,adv/v-1,Vacuity Work,2021\r\n"
+    val GoodCo: String =
+      ":ID,:START_ID,:END_ID,:TYPE,edgeId:String,firstCollaborationYear:Int," +
+        "jointPublicationCount:Long,lastCollaborationYear:Int,policyVersion:String," +
+        "producerRunId:String,runId:String,sourceEvidence:String,supportingWorksPointer:String," +
+        "windowEndYear:Int,windowStartYear:Int\r\n" +
+        "ce1:vac,scr1:va,scr1:vb,COAUTHORED_WITH,ce1:vac,2020,2,2022," + PolicyRevision + "," +
+        prod + "," + load + ",ce1:vac,scholarchain-artifact://graph/vacuity,2022,2020\r\n"
+    val CoNodes: Map[String, String] = Map("scr1:va" -> "Researcher", "scr1:vb" -> "Researcher")
+
+    def work(t: String): Vector[String] =
+      TypeOracle.checkFile("nodes-Work.csv", t, WorkSpec, Map.empty, oracleCtx)._1
+    def co(t: String, nodes: Map[String, String] = CoNodes): Vector[String] =
+      TypeOracle.checkFile("relationships-COAUTHORED_WITH.csv", t, CoSpec, nodes, oracleCtx)._1
+
+    /** `good` with the first `from` replaced by `to`; fails if `from` is absent. */
+    def mutate(good: String, from: String, to: String): String = {
+      val i = good.indexOf(from)
+      assert(i >= 0, "mutation target '" + from + "' is not in the good text")
+      good.substring(0, i) + to + good.substring(i + from.length)
+    }
+
+    def reports(problems: Vector[String], needle: String, what: String): Unit =
+      assert(
+        problems.exists(_.contains(needle)),
+        what + ": no problem contains '" + needle + "' in " + problems
+      )
+  }
+
+  test("Neptune types: the checker accepts the hand-written good files and the range boundaries") {
+    import Bad.*
+    assert(work(GoodWork).isEmpty, work(GoodWork))
+    assert(co(GoodCo).isEmpty, co(GoodCo))
+    // The range boundaries are accepted, so the ranges are not too tight. The extreme Int year
+    // is a type check only: STORAGE.md places no window rule on Work.year.
+    assert(work(mutate(GoodWork, ",2021\r\n", ",2147483647\r\n")).isEmpty)
+    assert(work(mutate(GoodWork, ",2021\r\n", ",-2147483648\r\n")).isEmpty)
+    assert(co(mutate(GoodCo, ",2020,2,2022,", ",2020,9223372036854775807,2022,")).isEmpty)
+  }
+
+  test("Neptune types: each hand-written bad file is reported (the checker is not vacuous)") {
+    import Bad.*
+    // Header types.
+    reports(
+      work(mutate(GoodWork, "year:Int", "year:String")),
+      "year declared String, expected Int",
+      "year:String"
+    )
+    reports(
+      work(mutate(GoodWork, "year:Int", "year:Integer")),
+      "not an openCypher CSV type",
+      "year:Integer"
+    )
+    reports(
+      work(mutate(GoodWork, "year:Int", "year:Double")),
+      "not a type STORAGE.md uses",
+      "year:Double"
+    )
+    reports(work(mutate(GoodWork, "year:Int", "year")), "is not name:Type", "untyped header")
+    reports(
+      co(mutate(GoodCo, "jointPublicationCount:Long", "jointPublicationCount:Int")),
+      "jointPublicationCount declared Int, expected Long",
+      "count declared Int"
+    )
+    reports(
+      work(mutate(GoodWork, ",title:String", "")),
+      "missing property column title:String",
+      "missing column"
+    )
+    // Header characters and system columns.
+    reports(
+      work(mutate(GoodWork, "sourceRecordId:String", "source RecordId:String")),
+      "contains a space",
+      "space in a header"
+    )
+    reports(
+      work(mutate(GoodWork, ":ID,:LABEL", ":id,:LABEL")),
+      "unexpected system column :id",
+      "lower-case :id"
+    )
+    reports(
+      work(mutate(GoodWork, ":ID,:LABEL", ":id,:LABEL")),
+      "system column :ID appears 0 times",
+      "no :ID"
+    )
+    reports(
+      work(mutate(GoodWork, ":ID,:LABEL,", ":ID,:LABEL,:LABEL,")),
+      "system column :LABEL appears 2 times",
+      ":LABEL twice"
+    )
+    reports(
+      co(mutate(GoodCo, ",:TYPE,", ",:LABEL,")),
+      "unexpected system column :LABEL",
+      ":LABEL in a relationship file"
+    )
+    // Values against their types.
+    reports(
+      work(mutate(GoodWork, ",2021\r\n", ",2147483648\r\n")),
+      "outside the Int range",
+      "Int 2^31"
+    )
+    reports(
+      work(mutate(GoodWork, ",2021\r\n", ",-2147483649\r\n")),
+      "outside the Int range",
+      "Int -2^31 - 1"
+    )
+    reports(work(mutate(GoodWork, ",2021\r\n", ",2021.0\r\n")), "not a whole number", "2021.0")
+    reports(
+      co(mutate(GoodCo, ",2020,2,2022,", ",2020,9223372036854775808,2022,")),
+      "outside the Long range",
+      "Long 2^63"
+    )
+    reports(work(mutate(GoodWork, ",Vacuity Work,", ",,")), "title is empty", "empty value")
+    // Identifiers and endpoints.
+    reports(
+      work(mutate(GoodWork, "Work,dblp:adv/v-1,", "Work,dblp:adv/v-2,")),
+      "nodeId differs from :ID",
+      "nodeId"
+    )
+    reports(
+      work(mutate(GoodWork, "dblp:adv/v-1,Work,", "dblp:adv/v-1,Venue,")),
+      ":LABEL is Some(Venue)",
+      "label"
+    )
+    reports(
+      co(mutate(GoodCo, "COAUTHORED_WITH,ce1:vac,", "COAUTHORED_WITH,ce1:other,")),
+      "edgeId differs from :ID",
+      "edgeId"
+    )
+    reports(co(GoodCo, CoNodes - "scr1:vb"), ":END_ID scr1:vb is not a staged node", "endpoint")
+    reports(
+      co(GoodCo, CoNodes + ("scr1:vb" -> "Work")),
+      "is a Work, expected Researcher",
+      "endpoint label"
+    )
+    // Numeric and year properties.
+    reports(
+      co(mutate(GoodCo, ",2020,2,2022,", ",2022,2,2020,")),
+      "is after the last",
+      "first > last"
+    )
+    reports(
+      co(mutate(GoodCo, ",2020,2,2022,", ",2019,2,2022,")),
+      "outside the load window",
+      "year 2019"
+    )
+    reports(co(mutate(GoodCo, ",2020,2,2022,", ",2020,0,2022,")), "is not >= 1", "count 0")
+    reports(
+      co(mutate(GoodCo, ",2022,2020\r\n", ",2023,2020\r\n")),
+      "is not the load window end",
+      "window end"
+    )
+    // Provenance and evidence.
+    reports(co(mutate(GoodCo, "," + load + ",", ",run-other,")), "is not the load run", "runId")
+    reports(
+      co(mutate(GoodCo, "scholarchain-artifact://graph/vacuity", "")),
+      "supportingWorksPointer is empty",
+      "empty pointer"
+    )
+    reports(
+      co(mutate(GoodCo, "scholarchain-artifact://graph/vacuity", "s3://x/y")),
+      "is not a scholarchain-artifact:// pointer",
+      "pointer form"
+    )
+    // CRLF.
+    reports(work(mutate(GoodWork, "year:Int\r\n", "year:Int\n")), "bare LF", "bare LF")
+    reports(work(mutate(GoodWork, "Vacuity Work", "Vacuity\rWork")), "bare CR", "bare CR")
+    reports(work(GoodWork.stripSuffix("\r\n")), "does not end with CRLF", "no final CRLF")
+  }
 }

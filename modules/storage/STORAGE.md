@@ -13,7 +13,10 @@ the four-store replay experiment. Upstream dependencies and the Phase 8 proposal
 `HANDOFFS.md`. Repair SR1 (after review R1 and adversarial run T1) adds one policy per Neptune load,
 the load run and producer run as two properties, one definition of an unresolved mention, the run
 gate for Neptune and vector results, run-tied supporting-work resolution, parsed manifest row
-counts, and the expired-session rule.
+counts, and the expired-session rule. Phase 7B (order S1) adds the QuerySession TTL-versus-retry
+construction check (N4), job-recovery tests and the current resubmission behavior of the Neptune
+loader (N3), the current optional status of `producerRunId` (N2), and the consumer-facing
+`UPSTREAM-VALIDATION.md`. Decisions D-1 to D-6 remain pending and are not implemented.
 
 ## Packages
 
@@ -632,6 +635,53 @@ ID is not reused and its evidence bundles stay under the same `QUERY#<queryId>` 
 TTL deletion the key is free and a create is `Created`; preventing query-ID reuse across that
 deletion belongs to whoever mints query IDs.
 
+Construction constraint: TTL versus retry window (finding N4, Phase 7B). `create` checks expiry
+before it compares hashes, so a lost-acknowledgement retry that reads back its own session after
+the expiry instant would report `Rejected`. `QuerySessionStore` therefore refuses, at construction
+and with `IllegalArgumentException` like the `ttlSeconds > 0` check, any `ttlSeconds` below
+`QuerySessionStore.minimumTtlSeconds(retrier.policy)`. The TTL policy itself is unchanged: the
+caller sets `ttlSeconds`, readers treat `expiresAt <= now` as absent, and a create over an expired
+item is `Rejected`. The other four tables still have no TTL.
+
+| Quantity | Unit | Source |
+|---|---|---|
+| `t0` (`createdAtMillis`) | ms, store clock | read once by `create`, before the retry loop |
+| `expiresAt` | s | `floorDiv(t0, 1000) + ttlSeconds`, computed once |
+| expiry instant | ms | `1000 * expiresAt`, as early as `t0 - 999 + 1000 * ttlSeconds` (floor rounding loses up to 999 ms) |
+| latest attempt start | ms | `t0 + maxElapsedMillis`: the Retrier refuses a backoff when `elapsed + delay > maxElapsedMillis` |
+
+Implemented inequality, applied when `maxAttempts >= 2`:
+
+```text
+1000 * ttlSeconds >= maxElapsedMillis + 1000
+minimumTtlSeconds = ceil((maxElapsedMillis + 1000) / 1000)    (1 when maxAttempts == 1)
+```
+
+It is the condition `t0 + maxElapsedMillis < t0 - 999 + 1000 * ttlSeconds` in whole milliseconds.
+With `maxAttempts == 1` there is no retry, so no self-write re-read can occur and any positive TTL
+is accepted. The backoff sum `backoffBefore(2) + ... + backoffBefore(maxAttempts)` is not used as a
+tighter bound: it is a lower bound on the last attempt's start, not an upper bound, because
+operation durations add to elapsed time and the policy has no per-attempt timeout. Only the
+deadline bounds attempt starts.
+
+Worked example (`maxAttempts` 4, `maxElapsedMillis` 60000): the minimum is 61 s, and 60 s is
+refused. At 60 s and `t0 = …999 ms`, the expiry instant is `t0 + 59001 ms`, before the latest
+attempt start `t0 + 60000 ms`. At 61 s it is `t0 + 60001 ms`, so a lost acknowledgement retried at
+the latest start reads the session as live and resolves `Unchanged`
+(`QuerySessionRetryWindowSpec`). For `maxElapsedMillis` 60001 the minimum is 62 s.
+
+Residual the check cannot bound, an ADAPTER-WIRING REQUIREMENT, not solved here: the read-back
+happens after the final attempt's `putItem` (and the `getItem` itself), and nothing in
+`RetryPolicy` bounds how long those calls take. The margin `1000 * ttlSeconds - 1000 -
+maxElapsedMillis` ms (0 ms at the minimum TTL) must cover (a) the time between `create` reading
+`t0` and the Retrier's first attempt, (b) any oversleep of the production `Sleeper` past the
+requested delay, and (c) the duration of the final attempt's `putItem` and `getItem`. A production
+wiring must therefore give each DynamoDB call a per-call timeout and choose `ttlSeconds` so that the
+margin exceeds (a) + (b) + the sum of those timeouts, and must pass the store and its Retrier the
+same clock (the constructor cannot check this, because the Retrier does not expose its clock).
+`QuerySessionRetryWindowSpec` shows a final put of 1 ms past a 0 ms margin ending `Rejected`.
+`markAnswered` is not affected: its compare-and-set checks "already done" before expiry.
+
 | Operation | Lookup key | Returned fields | Boundedness | Provenance path | Write and replay rule | Owning producer |
 |---|---|---|---|---|---|---|
 | Create a session | `QUERY#<queryId>` / `SESSION` | none | One item | `questionHash`, configuration, prompt, model and fusion versions | Create-only; replay `Unchanged`; other versions `Rejected`; over an expired item `Rejected` | runtime (`service-engineer` routes, `rag-engineer` plans), through this adapter |
@@ -869,6 +919,14 @@ gates by it. `producerRunId` is the run that produced the element's core record
 `AuthorMention`, `AUTHORED`, `RESOLVES_TO` and `COAUTHORED_WITH`. The other elements are not built
 from one core record with provenance and carry only `runId` (`DatasetSnapshot` carries neither).
 
+`producerRunId` is OPTIONAL for the validator today (finding N2). The builder always emits it on
+the six classes above (`LoadProvenanceSpec`, "every element carries the load run as runId and its
+record's run as producerRunId"), but it is in none of `LoadValidation.RequiredNodeProperties`,
+`CoauthorProperties` or `RequiredRelationshipProperties`. A file without it passes; when present it
+must parse as a core run ID. `LoadValidationSpec`, "N2 current behavior", pins this. Whether it
+becomes required wherever a core record is the source is part of pending decision D-2 and is not
+decided.
+
 One policy per load. Every element's `policyVersion` is the load's `policyRevision`, and the
 relationship IDs are minted with it, so the builder REFUSES a load in which a researcher's or an
 authorship's `provenance.policyVersion`, a coauthor edge's `policyVersion`, or a coauthor edge's
@@ -907,7 +965,7 @@ differs from the complete supporting-work set, unknown supporting works or works
 both endpoints, first or last years that differ from the supporting works, a
 `supportingWorksPointer` that is not an artifact pointer, a mention `resolution` that is not a core
 match outcome, a `RESOLVES_TO` from a mention that is not `ACCEPTED`, a `runId` or `producerRunId`
-that is not a core run ID, a `runId` other than the load run or a `policyVersion` other than the
+that is not a core run ID (a missing `producerRunId` is accepted; see N2 above), a `runId` other than the load run or a `policyVersion` other than the
 load's policy revision (the loader always passes the load identity), and supplied counts
 (`storage-supplied-graph-counts-v1`) that differ from the rows. An invalid load stages nothing.
 
@@ -1097,24 +1155,60 @@ loader parameters and the status of every edge class. The fixture's manifest:
 | Interrupted load | Elements inserted before the interruption persist. A fresh loader restages nothing new, and its RESUME job skips the files already loaded and reloads the rest; rows already present with identical content are no-ops (assumption below). |
 | Lost acknowledgement of a started job | The job ran; the retry submits RESUME, which skips every loaded file. `created` is a lower bound, as in S1. |
 | Transient job failure | Retried under the policy; the resubmitted RESUME job loads only what is left. |
+| Retryable failure reading a returned job's status | The same job ID is re-read under the same retry budget; no second job is submitted. If the budget ends first, the files are `Failed` with a retryable failure naming the job ID (Phase 7B). |
 | Conflicting content under an existing ID | An error, never an update: the job fails, files count `Rejected`, and the stored element keeps its values. Every element carries `runId`, so a later run over the same IDs is a conflict, not a silent update; reloading a changed graph needs a rebuild or an explicit update policy, which is a human decision (see `HANDOFFS.md`). |
 | Different bytes under the same run's staging key | Staging is `Rejected` and no job starts. |
 
 `counts` for Neptune counts load files: created = files a job of this call loaded, unchanged = files
 skipped as already loaded, rejected = files blocked by a permanent error, failed = files left
-unloaded at the retry bound, retried = job resubmissions. After a successful job the loader reads
+unloaded at the retry bound, retried = job resubmissions (`jobAttempts - 1`). The report also
+gives `jobAttempts` = `startLoad` calls and, since Phase 7B, `statusRereads` = attempts that
+re-read the status of a job ID already held instead of submitting a job. Both draw on one retry
+budget, so `jobAttempts + statusRereads` is the attempt count, at most `maxAttempts`. The meaning
+of `retried` and `jobAttempts` is unchanged: before Phase 7B every attempt called `startLoad`, so
+the two definitions coincided. After a successful job the loader reads
 every node and relationship back by ID and compares it with its parsed row. The manifest's
 `rowCount` per file is the number of PARSED data rows, so a quoted field holding CR or LF does not
 inflate it; `nodeCount` and `relationshipCount` are their sums.
 
 Port contract on job status (`NeptuneLoaderPort.jobStatus`): it returns a job only in a terminal
 state (`Completed` or `Failed`), and `None` only when no such job exists; there is no in-progress
-state. The loader reads the status once per submission and resubmits a RESUME job after a missing
-job or a retryable failure, so an adapter for the real, asynchronous loader must itself poll the
-job, under a bounded number of polls with the injected `Clock` and `Sleeper`, and report a job still
-running at its bound as a non-retryable failure naming the job ID, never as `None` or a retryable
-failure: a resubmission while the first job runs is not modelled. The in-memory fake runs each job
-to completion inside `startLoad`.
+state. The loader resubmits a RESUME job after a missing job (`None`) or a terminal retryable
+`Failed`. After a retryable failure of `jobStatus` itself it re-reads the same job ID within its one
+retry budget; when the budget ends it reports the load `Failed` (retryable), and a later load call
+would submit a new RESUME job. An adapter for the real, asynchronous loader must therefore itself
+poll the job, under a bounded number of polls with the injected `Clock` and `Sleeper`, and report a
+job still running at its bound as a non-retryable failure naming the job ID, never as `None` or a
+retryable failure: a resubmission while the first job runs is not modelled. The in-memory fake runs
+each job to completion inside `startLoad`.
+
+Job recovery under this port (finding N3, Phase 7B). Covered by `NeptuneLoaderSpec` with the fake
+or a test-local port: a completed job ends the load (clean load, identical repeat); a lost
+acknowledgement of a completed job is followed by a RESUME that skips every file; a transient job
+failure is followed by a RESUME that loads only the rest, and no file is loaded by both jobs; a
+permanent job failure stops the load with one job; and a job reported unfinished at the adapter's
+poll bound (`PERMANENT_VALIDATION` naming the job ID) stops the load after exactly one `startLoad`.
+CURRENT BEHAVIOR (changed in Phase 7B, order S2): (1) after a lost `startLoad` acknowledgement the
+loader has no job ID and submits a new RESUME job (unchanged); (2) after a `None` status, or a
+terminal `Failed` with a retryable failure, it submits a new RESUME job (unchanged); (3) after a
+retryable failure of `jobStatus(jobId)` for a job ID that `startLoad` returned, it keeps that ID and
+re-reads its status in the next attempt instead of submitting another job, within the same single
+retry budget (no nested retry); a terminal retryable `Failed` or `None` then releases the ID. Before
+S2, case (3) submitted a new RESUME job. Tests: "N3: one transient status failure, then Completed",
+"N3: status failures until the budget ends", "N3: a job reported absent (None) is resubmitted; a
+retryable status failure is re-read", and "N3: a status failure, then a terminal retryable Failed
+job, releases the ID and resubmits". The port has no operation to find an existing job, and there
+is no in-progress `JobState`, by design. These fake results are not evidence of Neptune's behavior.
+
+AWS VERIFICATION REQUIREMENT (NOT RUN): a separately approved, bounded AWS suite must show what
+Neptune does when a RESUME job is submitted for the same source while an earlier job for that
+source is still running: whether it is refused, queued or run concurrently; whether any file is
+loaded twice or concurrently; and whether the final graph and the loader's record of loaded files
+equal those of a single job. It applies to cases (1) and (2) above and to a later load call after
+case (3) ends `Failed`. Until then, that resubmission is safe only under the unverified
+assumption that a concurrent or queued RESUME job cannot load a file twice. Looking up an existing
+job before resubmitting would change the port contract; it is a proposal awaiting an owner
+decision, not implemented.
 
 The fake (`InMemoryNeptune`) models only: `opencypher`, RESUME skipping, `failOnError` TRUE,
 no-update-by-default and explicit relationship IDs. ASSUMPTIONS it adds, to be checked by a future

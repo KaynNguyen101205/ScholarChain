@@ -254,4 +254,39 @@ class LoadValidationSpec extends AnyFunSuite {
     )
     assertRejected(G.loadFiles :+ venue, "pending upstream")
   }
+
+  // ---- N2: producerRunId is carried by the builder but not required by the validator ----------
+
+  test(
+    "N2 current behavior: files without producerRunId pass validation (requirement pending D-2)"
+  ) {
+    val stripped = parsed.map {
+      case f: ParsedFile.NodeFile =>
+        LoadFileBuilder.nodeFile(
+          f.label,
+          f.rows.map(r => r.copy(properties = r.properties - "producerRunId"))
+        )
+      case f: ParsedFile.RelationshipFile =>
+        LoadFileBuilder.relationshipFile(
+          f.edgeClass,
+          f.rows.map(r => r.copy(properties = r.properties - "producerRunId"))
+        )
+    }
+    assert(G.loadFiles.exists(_.content.decodeUtf8.toOption.get.contains("producerRunId")))
+    assert(!stripped.exists(_.content.decodeUtf8.toOption.get.contains("producerRunId")))
+    assert(
+      LoadValidation.validate(
+        stripped,
+        F.window,
+        F.graphCounts,
+        G.supportingMap,
+        Some(LoadIdentity(F.runId, F.ResolutionPolicy))
+      ) == Vector.empty
+    )
+    Vector(
+      LoadValidation.CoauthorProperties,
+      LoadValidation.RequiredRelationshipProperties
+    ).foreach(ps => assert(!ps.contains("producerRunId")))
+    assert(LoadValidation.RequiredNodeProperties.values.forall(!_.contains("producerRunId")))
+  }
 }

@@ -73,6 +73,32 @@ Decision needed before the branches merge: which branch owns the canonical S3 Ve
 contract and validation (index definitions, limits, metadata schema, filters, key format and
 read-before-write), and whether the other branch adapts to it or is reduced to callers of it.
 
+## Phase 7B notes (order S1)
+
+LOCAL FIXTURE RESULTS; AWS RESULTS: NOT RUN. None of these notes chooses a pending decision.
+
+- Consumer-facing validation package for Phase 6 and Phase 8 producers: `UPSTREAM-VALIDATION.md`
+  (input types, fixtures, malformed-input tests, commands, readiness per check).
+- N2, `producerRunId` (P6-1 to P6-3, P6-10): the builder emits it on `Researcher`, `Work`,
+  `AuthorMention`, `AUTHORED`, `RESOLVES_TO` and `COAUTHORED_WITH` from core `provenance.runId`; the
+  validator does not require it today (`scholarchain.storage.neptune.LoadValidationSpec`, "N2
+  current behavior"). Whether it becomes required is pending decision D-2.
+- N3, Neptune job recovery: after a lost `startLoad` acknowledgement, a `None` status, or a terminal
+  retryable `Failed` job, the loader submits a new RESUME job; the port cannot look up an existing
+  job. Since order S2, a retryable failure reading the status of a job ID that `startLoad` returned
+  re-reads that job within the one retry budget instead of submitting another
+  (`scholarchain.storage.neptune.NeptuneLoaderSpec`, "N3" tests). AWS VERIFICATION REQUIREMENT
+  (NOT RUN): a separately approved AWS suite must show what Neptune does with a RESUME job submitted
+  for the same source while an earlier job still runs (refused, queued or concurrent; any file
+  loaded twice; final graph and loaded-file record equal to a single job). A fake's result is not
+  evidence of Neptune's behavior. A lookup after a lost `startLoad` acknowledgement is a
+  port-contract proposal, not implemented.
+- N4, QuerySession TTL (runtime wiring by `service-engineer` and `rag-engineer`, through this
+  adapter): `QuerySessionStore` refuses a `ttlSeconds` below
+  `ceil((maxElapsedMillis + 1000) / 1000)` when the retry policy allows a retry. The wiring must
+  also bound each DynamoDB call with a per-call timeout inside the remaining margin (`STORAGE.md`,
+  QuerySession).
+
 ## Owner-specific requests prepared, not executed
 
 - `domain-engineer` (both `core` and `core212`): add the five DynamoDB logical tables and the reports

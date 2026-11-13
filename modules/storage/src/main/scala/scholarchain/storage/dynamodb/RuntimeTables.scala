@@ -213,6 +213,12 @@ final case class QuerySessionView(
   * reused; its evidence bundles stay under the same `QUERY#<queryId>` partition). Once TTL has
   * deleted the item, the key is free and `create` is Created; preventing reuse of a query ID across
   * that deletion is the job of whoever mints query IDs.
+  *
+  * Construction constraint (finding N4): because the expiry check runs before the hash comparison,
+  * a lost-acknowledgement retry that re-reads this create's own item after `expiresAt` would report
+  * Rejected. The constructor therefore refuses a `ttlSeconds` below
+  * [[QuerySessionStore.minimumTtlSeconds]] of the retrier's policy. See STORAGE.md, QuerySession,
+  * for the derivation and the residual the check cannot bound (the duration of the final attempt).
   */
 final class QuerySessionStore(
     port: ConditionalTablePort,
@@ -222,6 +228,10 @@ final class QuerySessionStore(
     ttlSeconds: Long
 ) {
   require(ttlSeconds > 0, "ttlSeconds must be positive")
+  {
+    val problem = QuerySessionStore.ttlProblem(ttlSeconds, retrier.policy)
+    require(problem.isEmpty, problem.getOrElse(""))
+  }
 
   val table: String = tables(LogicalTable.QuerySession)
   private val writer = new ConditionalItemWriter(port, table, retrier)
@@ -321,6 +331,46 @@ final class QuerySessionStore(
           expires <- f.n(TtlAttribute)
         } yield QuerySessionView(session, state, bundle, created, expires)).map(Some(_))
     }
+}
+
+object QuerySessionStore {
+
+  /** The smallest `ttlSeconds` under which a retry of `create` cannot START after the session's
+    * expiry instant, for the given retry policy.
+    *
+    * Timeline, all on the one injected clock: `t0` is the time `create` reads (`createdAtMillis`);
+    * `expiresAt = floorDiv(t0, 1000) + ttlSeconds`; an item is expired at `t` when `expiresAt <=
+    * floorDiv(t, 1000)`, that is from the instant `1000 * expiresAt`, which can be as early as `t0 -
+    * 999 + 1000 * ttlSeconds` (floor rounding loses up to 999 ms). A self-write re-read happens
+    * only in attempt 2 or later, and the Retrier starts no attempt more than `maxElapsedMillis`
+    * after the first attempt began. So the latest attempt start is before the expiry instant iff
+    * `t0 + maxElapsedMillis < t0 - 999 + 1000 * ttlSeconds`, i.e. `1000 * ttlSeconds >=
+    * maxElapsedMillis + 1000`.
+    *
+    * With `maxAttempts == 1` there is no retry, so no self-write re-read can occur and the minimum
+    * is 1. The backoff sum is NOT used as a tighter bound: operation durations add to elapsed time
+    * and the policy has no per-attempt timeout, so only `maxElapsedMillis` bounds attempt starts.
+    */
+  def minimumTtlSeconds(policy: RetryPolicy): Long =
+    if (policy.maxAttempts <= 1) 1L
+    else {
+      val m = policy.maxElapsedMillis
+      // ceil((m + 1000) / 1000), written without overflow for any m >= 0.
+      m / 1000L + 1L + (if (m % 1000L == 0L) 0L else 1L)
+    }
+
+  /** Why `ttlSeconds` is too short for `policy`, or None. */
+  def ttlProblem(ttlSeconds: Long, policy: RetryPolicy): Option[String] = {
+    val minimum = minimumTtlSeconds(policy)
+    Option.when(ttlSeconds < minimum)(
+      "ttlSeconds (" + ttlSeconds + " s) must be at least " + minimum + " s for this retry " +
+        "policy: with maxAttempts " + policy.maxAttempts + " a retry may start up to " +
+        "maxElapsedMillis (" + policy.maxElapsedMillis + " ms) after the first attempt, and " +
+        "expiresAt is rounded down to whole seconds (up to 999 ms), so ttlSeconds * 1000 must be " +
+        ">= maxElapsedMillis + 1000 ms, or a lost-acknowledgement retry could find its own " +
+        "session expired"
+    )
+  }
 }
 
 // ---- EvidenceBundle ------------------------------------------------------------------------------

@@ -86,7 +86,7 @@ class NeptuneLoaderSpec extends AnyFunSuite {
     b.graph.faults.inject("neptune.start", Fault.LoseAcknowledgement)()
     val r = loader(b).load(G.neptuneInput())
     assert(r.loaded)
-    assert(r.jobAttempts == 2)
+    assert(r.jobAttempts == 2 && r.statusRereads == 0, "no job ID, so RESUME is resubmitted")
     assert(r.counts == WriteCounts(0, 10, 0, 1, 0))
     assert(b.graph.jobHistory.size == 2)
     assert(b.graph.jobHistory(1).files.forall(_._2 == FileLoadResult.SkippedAlreadyLoaded))
@@ -190,6 +190,150 @@ class NeptuneLoaderSpec extends AnyFunSuite {
         .toSet
       assert(authors.contains(rel.start) && authors.contains(rel.end))
     }
+  }
+
+  // ---- N3: job recovery within the existing port (startLoad, jobStatus; terminal states only) ---
+  // Fake-level results only. They are not evidence of Neptune's behavior while a job still runs.
+
+  private def loadedNames(s: LoadJobStatus): Set[String] =
+    s.files.collect { case (n, FileLoadResult.Loaded) => n }.toSet
+
+  test("N3 transient job failure: the RESUME resubmission applies no file twice") {
+    val b = backend()
+    b.graph.faults.inject("neptune.file", Fault.FailBefore(FailureClass.Transient))(
+      _.endsWith("relationships-COAUTHORED_WITH.csv")
+    )
+    val r = loader(b).load(G.neptuneInput())
+    assert(r.loaded, r.state)
+    val jobs = b.graph.jobHistory
+    assert(jobs.size == 2)
+    val (first, second) = (jobs(0), jobs(1))
+    assert(first.state.isInstanceOf[JobState.Failed] && second.state == JobState.Completed)
+    assert(loadedNames(first).size == 6)
+    assert(loadedNames(first).intersect(loadedNames(second)).isEmpty, "no file loaded twice")
+    assert((loadedNames(first) ++ loadedNames(second)) == G.loadFiles.map(_.fileName).toSet)
+    assert(
+      second.files.collect { case (n, FileLoadResult.SkippedAlreadyLoaded) => n }.toSet ==
+        loadedNames(first)
+    )
+    assert(first.inserted + second.inserted == G.NodeCount + G.RelationshipCount)
+    assert(first.identical == 0 && second.identical == 0, "no row was applied a second time")
+    assert(r.jobAttempts == 2 && r.statusRereads == 0 && r.counts.retried == 1)
+  }
+
+  test("N3 permanent job failure: the loader stops without resubmitting") {
+    val b = backend()
+    b.graph.faults.inject("neptune.file", Fault.FailBefore(FailureClass.PermanentValidation))(
+      _.endsWith("relationships-COAUTHORED_WITH.csv")
+    )
+    val r = loader(b).load(G.neptuneInput())
+    assert(!r.loaded)
+    assert(r.jobAttempts == 1 && b.graph.jobHistory.size == 1 && r.counts.retried == 0)
+    assert(r.counts == WriteCounts(6, 0, 4, 0, 0), r.counts)
+    assert(
+      r.files.toMap.apply("relationships-COAUTHORED_WITH.csv").isInstanceOf[ItemOutcome.Rejected]
+    )
+  }
+
+  /** A test-local port: `startLoad` counts calls and returns `stub-job-<n>`; `jobStatus` answers
+    * from `status`. Nothing is loaded.
+    */
+  private final class ScriptedLoader(status: String => Either[StoreFailure, Option[LoadJobStatus]])
+      extends NeptuneLoaderPort {
+    var starts = 0
+    var statusCalls = Vector.empty[String]
+    def startLoad(source: ObjectRef, parameters: LoaderParameters): Either[StoreFailure, String] = {
+      starts += 1
+      Right("stub-job-" + starts)
+    }
+    def jobStatus(jobId: String): Either[StoreFailure, Option[LoadJobStatus]] = {
+      statusCalls :+= jobId
+      status(jobId)
+    }
+  }
+
+  private def scriptedLoad(b: Backend, port: ScriptedLoader): NeptuneLoadReport =
+    new NeptuneGraphLoader(
+      b.objects,
+      TestSupport.zones,
+      port,
+      b.graph,
+      TestSupport.timing().retrier
+    ).load(G.neptuneInput())
+
+  test("N3 job unfinished at the adapter's poll bound: one startLoad, no resubmission") {
+    val b = backend()
+    val port = new ScriptedLoader(id =>
+      Left(StoreFailure.permanent("job " + id + " is not terminal at the adapter's poll bound"))
+    )
+    val r = scriptedLoad(b, port)
+    assert(port.starts == 1)
+    assert(port.statusCalls == Vector("stub-job-1"))
+    assert(r.jobAttempts == 1 && r.statusRereads == 0 && r.jobs.isEmpty)
+    assert(!r.loaded)
+    assert(r.state.asInstanceOf[LoadState.NotLoaded].reasons.exists(_.contains("stub-job-1")))
+    assert(r.counts == WriteCounts(0, 0, 10, 0, 0))
+    assert(WriteCounts.of(r.staged) == WriteCounts(11, 0, 0, 0, 0))
+    assert(b.graph.allNodes.isEmpty && b.graph.allRelationships.isEmpty)
+  }
+
+  test("N3: a job reported absent (None) is resubmitted; a retryable status failure is re-read") {
+    // None means no such job, so the loader submits RESUME again, up to the attempt bound. A
+    // retryable status failure keeps the job ID and re-reads it within the same budget.
+    val none = new ScriptedLoader(_ => Right(None))
+    val r1 = scriptedLoad(backend(), none)
+    assert(none.starts == 4 && r1.jobAttempts == 4 && r1.statusRereads == 0)
+    assert(none.statusCalls == Vector("stub-job-1", "stub-job-2", "stub-job-3", "stub-job-4"))
+    assert(!r1.loaded && r1.counts == WriteCounts(0, 0, 0, 3, 10), r1.counts)
+
+    val retryable =
+      new ScriptedLoader(id => Left(StoreFailure.transient("status of " + id + " unavailable")))
+    val r2 = scriptedLoad(backend(), retryable)
+    assert(retryable.starts == 1 && r2.jobAttempts == 1 && r2.statusRereads == 3)
+    assert(retryable.statusCalls == Vector.fill(4)("stub-job-1"))
+    assert(!r2.loaded && r2.counts == WriteCounts(0, 0, 0, 0, 10), r2.counts)
+  }
+
+  test("N3: one transient status failure, then Completed: exactly one startLoad, Loaded") {
+    val b = backend()
+    b.graph.faults.inject("neptune.status", Fault.FailBefore(FailureClass.Transient))()
+    val r = loader(b).load(G.neptuneInput())
+    assert(r.loaded, r.state)
+    assert(b.graph.jobHistory.size == 1, "no second job was submitted")
+    assert(r.jobAttempts == 1 && r.statusRereads == 1 && r.counts.retried == 0)
+    assert(r.counts == WriteCounts(10, 0, 0, 0, 0), r.counts)
+    assert(r.jobs.size == 1 && r.jobs.head.state == JobState.Completed)
+  }
+
+  test("N3: status failures until the budget ends: one startLoad, Failed (retryable), job named") {
+    val b = backend()
+    b.graph.faults.inject("neptune.status", Fault.FailBefore(FailureClass.Throttled), times = 10)()
+    val r = loader(b).load(G.neptuneInput())
+    assert(!r.loaded)
+    assert(b.graph.jobHistory.size == 1, "exactly one startLoad")
+    assert(r.jobAttempts == 1 && r.statusRereads == 3 && r.counts.retried == 0)
+    assert(r.counts == WriteCounts(0, 0, 0, 0, 10), r.counts)
+    val jobId = b.graph.jobHistory.head.jobId
+    r.files.foreach { case (n, o) =>
+      val f = o.asInstanceOf[ItemOutcome.Failed].failure
+      assert(f.failureClass.retryable && f.message.contains("status of job " + jobId), (n, f))
+    }
+    assert(r.state.asInstanceOf[LoadState.NotLoaded].reasons.exists(_.contains(jobId)))
+  }
+
+  test(
+    "N3: a status failure, then a terminal retryable Failed job, releases the ID and resubmits"
+  ) {
+    val b = backend()
+    b.graph.faults.inject("neptune.file", Fault.FailBefore(FailureClass.Transient))(
+      _.endsWith("relationships-COAUTHORED_WITH.csv")
+    )
+    b.graph.faults.inject("neptune.status", Fault.FailBefore(FailureClass.Transient))()
+    val r = loader(b).load(G.neptuneInput())
+    assert(r.loaded, r.state)
+    assert(b.graph.jobHistory.size == 2)
+    assert(r.jobAttempts == 2 && r.statusRereads == 1 && r.counts.retried == 1)
+    assert(r.counts == WriteCounts(10, 0, 0, 1, 0), r.counts)
   }
 
   test("the fake refuses loader options it does not model") {

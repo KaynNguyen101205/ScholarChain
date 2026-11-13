@@ -476,7 +476,11 @@ class DynamoDbAdversarialSpec extends AnyFunSuite {
   }
 
   test("a session is absent to readers from the second its expiresAt is reached") {
-    val env = new Env()
+    // N4 (Phase 7B, record 008): QuerySessionStore refuses a ttlSeconds below its retry policy's
+    // minimum, ceil((maxElapsedMillis + 1000) / 1000) s. The default adversarial policy (60000 ms)
+    // needs 61 s, so this TTL-60 test now uses maxElapsed 59000 ms, whose minimum is exactly 60 s.
+    // No retry happens in this test, so every clock advance and assertion keeps its meaning.
+    val env = new Env(maxElapsed = 59000L)
     val store = new QuerySessionStore(env.port, tableNames, env.time.retrier, env.time.clock, 60L)
     val q = ok(QueryId.parse("qry-adv0ttl02"))
     assert(store.create(session(q)).outcome == ItemOutcome.Created)
@@ -491,7 +495,11 @@ class DynamoDbAdversarialSpec extends AnyFunSuite {
   }
 
   test("a session replay with other versions is a conflict") {
-    val env = new Env()
+    // N4 (Phase 7B, record 008): QuerySessionStore refuses a ttlSeconds below its retry policy's
+    // minimum, ceil((maxElapsedMillis + 1000) / 1000) s. The default adversarial policy (60000 ms)
+    // needs 61 s, so this TTL-60 test now uses maxElapsed 59000 ms, whose minimum is exactly 60 s.
+    // No retry happens in this test, so every clock advance and assertion keeps its meaning.
+    val env = new Env(maxElapsed = 59000L)
     val store = new QuerySessionStore(env.port, tableNames, env.time.retrier, env.time.clock, 60L)
     val q = ok(QueryId.parse("qry-adv0ttl03"))
     assert(store.create(session(q)).outcome == ItemOutcome.Created)
@@ -504,7 +512,11 @@ class DynamoDbAdversarialSpec extends AnyFunSuite {
     // STORAGE.md: readers treat expiresAt <= now as absent; Unchanged means the backend already
     // holds the requested state. A create that returns Unchanged over an expired item leaves the
     // caller with a session that get() reports absent and markAnswered() refuses.
-    val env = new Env()
+    // N4 (Phase 7B, record 008): QuerySessionStore refuses a ttlSeconds below its retry policy's
+    // minimum, ceil((maxElapsedMillis + 1000) / 1000) s. The default adversarial policy (60000 ms)
+    // needs 61 s, so this TTL-60 test now uses maxElapsed 59000 ms, whose minimum is exactly 60 s.
+    // No retry happens in this test, so every clock advance and assertion keeps its meaning.
+    val env = new Env(maxElapsed = 59000L)
     val store = new QuerySessionStore(env.port, tableNames, env.time.retrier, env.time.clock, 60L)
     val q = ok(QueryId.parse("qry-adv0ttl04"))
     assert(store.create(session(q)).outcome == ItemOutcome.Created)

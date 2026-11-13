@@ -55,9 +55,12 @@ final case class LoadJobStatus(
   * [[Clock]] and [[Sleeper]], until the job is terminal, and must report an unfinished job at its
   * bound as a failure that is NOT retryable (`PERMANENT_VALIDATION` naming the job ID), never as
   * `None` or a retryable failure. Reason: [[NeptuneGraphLoader]] resubmits a RESUME job after a
-  * retryable failure or a missing job, and a resubmission while the first job still runs is not
-  * modelled (record 003 documents queueing only with `queueRequest`). The in-memory fake runs each
-  * job to completion inside `startLoad`, so it satisfies the contract trivially.
+  * missing job or a terminal retryable failure; after a retryable failure of `jobStatus` itself it
+  * re-reads the same job ID within its one retry budget, and when that budget ends it reports the
+  * load Failed (retryable), so a later load call would submit a new RESUME job. A resubmission
+  * while the first job still runs is not modelled (record 003 documents queueing only with
+  * `queueRequest`). The in-memory fake runs each job to completion inside `startLoad`, so it
+  * satisfies the contract trivially.
   */
 trait NeptuneLoaderPort {
   def startLoad(source: ObjectRef, parameters: LoaderParameters): Either[StoreFailure, String]
@@ -289,8 +292,14 @@ enum LoadState {
   * unchanged = files every job of this call skipped because an earlier job had loaded them (after a
   * lost acknowledgement this includes this call's own first job, so created is a lower bound),
   * rejected = files blocked by a permanent error, failed = files left unloaded when the retry bound
-  * stopped, retried = job resubmissions. `staged` holds the create-only writes of the files and the
-  * manifest to ordinary S3.
+  * stopped, retried = job resubmissions (`jobAttempts - 1`, at least 0). `staged` holds the
+  * create-only writes of the files and the manifest to ordinary S3.
+  *
+  * `jobAttempts` = `startLoad` calls (job submissions) of this call. `statusRereads` = attempts of
+  * the job phase that re-read the status of a job ID already held, instead of calling `startLoad`
+  * (Phase 7B, N3). Both share one retry budget: `jobAttempts + statusRereads` is the number of
+  * attempts the Retrier made, at most `maxAttempts`. Before Phase 7B every attempt called
+  * `startLoad`, so `jobAttempts` equalled the attempt count and `statusRereads` did not exist.
   */
 final case class NeptuneLoadReport(
     runId: RunId,
@@ -298,6 +307,7 @@ final case class NeptuneLoadReport(
     staged: Vector[ItemResult],
     jobs: Vector[LoadJobStatus],
     jobAttempts: Int,
+    statusRereads: Int,
     files: Vector[(String, ItemOutcome)],
     counts: WriteCounts,
     state: LoadState
@@ -313,9 +323,12 @@ final case class NeptuneLoadReport(
   *   2. Stage every file and the load manifest create-only in the graph zone
   *      (`neptune-load/csv/...` and `neptune-load/manifest/...`). Identical replay is Unchanged; a
   *      different file under the same run key is Rejected and nothing is loaded.
-  *   3. Start a RESUME job over the source prefix under the retry policy. A lost acknowledgement or
-  *      a transient job failure is retried; the resubmitted RESUME job skips files already loaded.
-  *      A permanent error (for example conflicting content under an existing ID) stops the load.
+  *   3. Start a RESUME job over the source prefix under the retry policy. A lost acknowledgement of
+  *      `startLoad`, a missing job or a transient job failure is retried by submitting RESUME
+  *      again; the resubmitted job skips files already loaded. A retryable failure to read the
+  *      status of a job ID already returned is retried by re-reading that job, not by submitting
+  *      another. A permanent error (for example conflicting content under an existing ID) stops the
+  *      load.
   *   4. Read every node and relationship back by ID and compare it with the parsed file row.
   *
   * Idempotency comes from the backend: immutable staged files, the loader's record of loaded files,
@@ -447,6 +460,7 @@ final class NeptuneGraphLoader(
           Vector.empty,
           Vector.empty,
           0,
+          0,
           files.map(f => f.fileName -> ItemOutcome.Rejected("invalid load")),
           WriteCounts(0, 0, files.size, 0, 0),
           LoadState.NotLoaded(problems)
@@ -476,6 +490,7 @@ final class NeptuneGraphLoader(
             staged,
             Vector.empty,
             0,
+            0,
             files.map(_.fileName -> outcome),
             if (permanent) WriteCounts(0, 0, files.size, 0, 0)
             else WriteCounts(0, 0, 0, 0, files.size),
@@ -484,11 +499,38 @@ final class NeptuneGraphLoader(
         } else {
           val source = ArtifactKeys.ref(zones, LogicalZone.Graph, sourcePrefix(input))
           val seen = mutable.ArrayBuffer.empty[LoadJobStatus]
+          // One retry budget for the whole job phase (N3, Phase 7B). `held` is a job ID that
+          // `startLoad` returned but whose status read failed retryably: while it is held, an
+          // attempt re-reads that job's status instead of submitting another job. A terminal
+          // retryable Failed or a `None` (no such job) releases it, so the next attempt submits
+          // RESUME. A lost `startLoad` acknowledgement yields no job ID, so it still resubmits.
+          var held: Option[String] = None
+          var submissions = 0
+          var rereads = 0
           val run = retrier.run { _ =>
-            loader.startLoad(source, parameters).flatMap { jobId =>
-              loader.jobStatus(jobId).flatMap {
-                case None => Left(StoreFailure.unknownOutcome("job " + jobId + " not found"))
-                case Some(status) =>
+            val jobId: Either[StoreFailure, String] = held match {
+              case Some(id) =>
+                rereads += 1
+                Right(id)
+              case None =>
+                submissions += 1
+                loader.startLoad(source, parameters)
+            }
+            jobId.flatMap { id =>
+              loader.jobStatus(id) match {
+                case Left(f) if f.failureClass.retryable =>
+                  held = Some(id)
+                  Left(
+                    StoreFailure(f.failureClass, "status of job " + id + " unknown: " + f.message)
+                  )
+                case Left(f) =>
+                  held = None
+                  Left(f)
+                case Right(None) =>
+                  held = None
+                  Left(StoreFailure.unknownOutcome("job " + id + " not found"))
+                case Right(Some(status)) =>
+                  held = None
                   seen += status
                   status.state match {
                     case JobState.Completed => Right(status)
@@ -524,7 +566,7 @@ final class NeptuneGraphLoader(
             n -> outcome
           }
           val base = WriteCounts.of(outcomes.map { case (n, o) => ItemResult(n, o, 1) })
-          val counts = base.copy(retried = math.max(0, run.attempts - 1))
+          val counts = base.copy(retried = math.max(0, submissions - 1))
           val state = run.result match {
             case Left(f)  => LoadState.NotLoaded(Vector("load job failed: " + f))
             case Right(_) =>
@@ -536,7 +578,8 @@ final class NeptuneGraphLoader(
             Some(manifest),
             staged,
             seen.toVector,
-            run.attempts,
+            submissions,
+            rereads,
             outcomes,
             counts,
             state

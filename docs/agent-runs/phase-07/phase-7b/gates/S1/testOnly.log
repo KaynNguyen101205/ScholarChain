@@ -1,0 +1,83 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase07-storage-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase07-storage/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase07-storage/)
+[info] compiling 1 Scala source to /home/namkhanh/ScholarChain-phase07-storage/modules/storage/target/scala-3.3.9/test-classes ...
+[info] done compiling
+[info] LoadValidationSpec:
+[info] - a missing endpoint is rejected
+[info] - a self-pair is rejected
+[info] - swapped COAUTHORED_WITH endpoint order is rejected
+[info] - a duplicate relationship ID is rejected
+[info] - collaboration years outside the window are rejected
+[info] - first collaboration year after the last is rejected
+[info] - a window other than the load window is rejected, and the ID no longer matches
+[info] - a weight that differs from the supporting-work count is rejected
+[info] - weights are never accumulated: a doubled weight on replay input is rejected
+[info] - an unknown supporting work is rejected
+[info] - a supporting work that one endpoint did not author is rejected
+[info] - a missing supporting-work set or pointer is rejected
+[info] - supplied counts that differ from the files are rejected
+[info] - a RESOLVES_TO from an unresolved mention is rejected
+[info] - a relationship ID that is not the core formula is rejected
+[info] - wrong endpoint labels and node ID grammar are rejected
+[info] - byte-level defects in the serialized files are rejected
+[info] - a file of a pending class is refused
+[info] - N2 current behavior: files without producerRunId pass validation (requirement pending D-2)
+[info] StorageDocGoldenSpec:
+[info] - every golden example in STORAGE.md equals its golden file byte for byte
+[info] - every golden file is embedded in STORAGE.md exactly once
+[info] - the five DynamoDB tables each have a golden item example
+[info] - each store section has an access-pattern table with the required columns
+[info] - the edge-class status table in STORAGE.md matches the code
+[info] QuerySessionRetryWindowSpec:
+[info] - minimumTtlSeconds is ceil((maxElapsedMillis + 1000) / 1000) whenever a retry is possible
+[info] - maxElapsedMillis 60000: 61 s is the smallest accepted TTL and 60 s the largest refused
+[info] - maxElapsedMillis 60001: 62 s is the smallest accepted TTL and 61 s the largest refused
+[info] - maxAttempts 1 allows any positive TTL: with no retry there is no self-write re-read
+[info] - maxAttempts 1: a lost acknowledgement is Failed and the session is never re-read
+[info] - the bound is exact at every millisecond offset of the creation time
+[info] - accepted TTL: a lost acknowledgement retried at the latest permitted start is Unchanged
+[info] - an attempt that would start past maxElapsedMillis is never made
+[info] - residual: the check bounds attempt starts only; a final put outlasting the margin is Rejected
+[info] RuntimeTablesSpec:
+[info] - EntityLinkCache: golden items for an accepted and an unresolved mention
+[info] - EntityLinkCache: create, identical replay, conflict, and the policy revision in the key
+[info] - EntityLinkCache: an unresolved mention is cached without identity; ACCEPTED needs a researcher
+[info] - EntityLinkCache: a tampered item is not served
+[info] - QuerySession: golden item with a numeric epoch-seconds TTL
+[info] - QuerySession: create, identical replay, and conflicting versions
+[info] - QuerySession: an expired session is not served even though the item still exists
+[info] - QuerySession: re-creating an expired, undeleted session is Rejected and keeps the item
+[info] - QuerySession: OPEN -> ANSWERED is compare-and-set; the same bundle replays, another is rejected
+[info] - QuerySession: the TTL must be positive
+[info] - EvidenceBundle: golden item holding the exact core record
+[info] - EvidenceBundle: create, identical replay, conflict, decode, and bounded listing
+[info] - ArtifactRegistry: golden item for the coauthor-edges artifact of the fixture run
+[info] - ArtifactRegistry: registering a published run, replay, conflict, and versions per artifact
+[info] - only QuerySession items carry a TTL attribute
+[info] NeptuneLoaderSpec:
+[info] - a clean load stages ten files and a manifest, loads 14 nodes and 17 relationships, and verifies
+[info] - an identical repeat with a fresh loader skips every file and changes nothing
+[info] - an interrupted load keeps what it loaded; a fresh loader resumes it; a replay is unchanged
+[info] - a lost acknowledgement of a persisted load is retried and resolved from backend state
+[info] - a transient file failure fails the job; the RESUME resubmission loads only what is left
+[info] - transient failures past the attempt bound leave the load failed and unverified
+[info] - conflicting content under existing IDs is detected and never replaces stored values
+[info] - different bytes under the same run's staging key block the load before any job starts
+[info] - an invalid load stages nothing
+[info] - replays never duplicate a relationship or accumulate an edge weight
+[info] - the edge's evidence pointer resolves through the published S3 run to its supporting works
+[info] - N3 transient job failure: the RESUME resubmission applies no file twice
+[info] - N3 permanent job failure: the loader stops without resubmitting
+[info] - N3 job unfinished at the adapter's poll bound: one startLoad, no resubmission
+[info] - N3 current behavior: a job reported as None or with a retryable failure is resubmitted
+[info] - N3 current behavior: a failed status read of a known job ID resubmits RESUME (fake)
+[info] - the fake refuses loader options it does not model
+[info] Run completed in 1 second, 316 milliseconds.
+[info] Total number of tests run: 65
+[info] Suites: completed 5, aborted 0
+[info] Tests: succeeded 65, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 12 s, completed Nov 13, 2026, 10:40:32 AM
