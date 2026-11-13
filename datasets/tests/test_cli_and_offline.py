@@ -753,6 +753,9 @@ ORCID_ANCHOR_OFFLINE = ("select_orcid_anchor_cohort.py", "project_orcid_anchor.p
 VENUE_YEAR_CORE = "capture_openalex_venue_year.py"
 VENUE_YEAR_TRANSPORT = "openalex_venue_year_transport.py"
 VENUE_YEAR_OFFLINE = ("finalize_openalex_venue_year.py", "export_dblp_private_reserialized.py", "build_openalex_venue_year_issuance.py")
+# Work order 5A-DS-FIELDS (record 810): the counts-only field-presence counter reads tracked samples and pinned private
+# files in the ignored cache, prints counts only and writes at most one --out file; no network or process import.
+FIELD_PRESENCE_TOOLS = ("count_field_presence.py",)
 # Phase 4F: the DBLP raw-evidence tools read the held DTD or dump once (step 1b) or derived files only, and write derived
 # or tracked sample files. Like the samplers they are network-free and hold no network or process import.
 RAW_EVIDENCE_TOOLS = (
@@ -781,7 +784,7 @@ def network_free_script_paths():
         support.SCRIPTS_DIR / ORCID_WORKS_CORE,
         support.SCRIPTS_DIR / ORCID_ANCHOR_CORE,
         support.SCRIPTS_DIR / VENUE_YEAR_CORE,
-    ] + [support.SCRIPTS_DIR / name for name in RAW_EVIDENCE_TOOLS + ORCID_WORKS_OFFLINE + ORCID_ANCHOR_OFFLINE + VENUE_YEAR_OFFLINE]
+    ] + [support.SCRIPTS_DIR / name for name in RAW_EVIDENCE_TOOLS + ORCID_WORKS_OFFLINE + ORCID_ANCHOR_OFFLINE + VENUE_YEAR_OFFLINE + FIELD_PRESENCE_TOOLS]
 
 
 class NetworkInspection(unittest.TestCase):
@@ -796,6 +799,7 @@ class NetworkInspection(unittest.TestCase):
                 + RAW_EVIDENCE_TOOLS
                 + ORCID_WORKS_OFFLINE
                 + ORCID_ANCHOR_OFFLINE
+                + FIELD_PRESENCE_TOOLS
             ),
             sorted(path.name for path in support.SCRIPTS_DIR.glob("*.py")),
         )
