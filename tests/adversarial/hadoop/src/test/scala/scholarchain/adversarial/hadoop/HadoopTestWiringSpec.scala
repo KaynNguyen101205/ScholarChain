@@ -143,7 +143,10 @@ class HadoopTestWiringSpec extends AnyFunSuite {
       // 4C-TE-1: no global mutable state in hadoop and core main classes.
       "SharedStateChecker" -> "SharedStateChecker.tasty",
       "NoSharedStateFixtures" -> "NoSharedStateFixtures.tasty",
-      "NoSharedMutableStateAdversarialSpec" -> "NoSharedMutableStateAdversarialSpec.tasty"
+      "NoSharedMutableStateAdversarialSpec" -> "NoSharedMutableStateAdversarialSpec.tasty",
+      // 5A-TE-RX3 (record 812): threat model R-X3, poisoned records and fabrications.
+      "ThreatPoisonedRecordAdversarialSpec" -> "ThreatPoisonedRecordAdversarialSpec.tasty",
+      "ThreatFabricationAdversarialSpec" -> "ThreatFabricationAdversarialSpec.tasty"
     )
     assertResult(named.map(_._1).toSet)(sourceNames.toSet)
     assertResult(Vector.empty)(named.filterNot { case (_, tasty) => tastyNames(tasty) })
