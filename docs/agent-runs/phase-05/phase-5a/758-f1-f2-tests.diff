@@ -1,0 +1,740 @@
+diff --git a/tests/evaluation/test_cli_blackbox.py b/tests/evaluation/test_cli_blackbox.py
+index a8fe2c7..d2a02a3 100644
+--- a/tests/evaluation/test_cli_blackbox.py
++++ b/tests/evaluation/test_cli_blackbox.py
+@@ -55,6 +55,14 @@ New R7 cases: the lock, a torn tail, a trailing run, an unrecorded unparseable l
+ non-empty orphan, a failed append, failed publication (staging-name collision, unwritable parent,
+ the report location appearing before the rename), an existing report location (five kinds), and
+ evaluate mode refusing an EV entry that is not ACCEPTED in the freeze manifest.
++
++Work order 5A-TE-F1F2 (record 756), F-2: the concurrent pair (Lock) also accepts the loser's
++PRIVATE_DIR_NAME_EXISTS_AT_CREATE refusal, the createDirectory race EV R7 5 part 2 "The directory"
++specifies, but only when the private output directory was absent before both invocations started and
++the loser's console says no attempt was reserved; a variant with the directory present must never
++see it. Each round also checks that the loser opens no return file (opens equal a solo completed
++run's, measured in the same test) and publishes nothing. ER_EVAL_CONCURRENT_ROUNDS sets the number
++of rounds of both concurrent tests (default 2).
+ """
+ 
+ import csv
+@@ -1749,38 +1757,207 @@ class Lock(EvidenceAsserts, unittest.TestCase):
+         self.assertEqual([e["attempt"] for e in fx.events() if e["event"] == "reserved"], [1])
+ 
+     def test_two_concurrent_invocations_one_publishes(self):
+-        """Two invocations started together on one fixture: exactly one completes and publishes; the
+-        other refuses (lock not granted before reservation, or E3 if it ran after publication); the
+-        log holds whole, non-interleaved attempts."""
+-        outcomes = []
+-        for _round in range(2):
+-            fx = Fixture()
+-            cmd = [JAVA, "-jar", JAR] + fx.args()
+-            procs = [subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+-                                      stdin=subprocess.DEVNULL) for _ in range(2)]
+-            res = [(p.wait(timeout=CLI_TIMEOUT_S), p.stdout.read(), p.stderr.read()) for p in procs]
+-            for p in procs:
+-                p.stdout.close()
+-                p.stderr.close()
+-            rcs = sorted(r[0] for r in res)
+-            self.assertEqual(rcs, [0, 1], res)
+-            loser = [r for r in res if r[0] == 1][0]
+-            codes = console_codes(loser[1], loser[2])
+-            self.assertIn(codes, ({"ATTEMPT_LOCK_NOT_GRANTED": 1}, {"REPORT_LOCATION_EXISTS": 1}), loser)
+-            for r in res:
+-                self.assert_console_codes_only(r[1], r[2])
+-            log = fx.log()
+-            self.assertEqual(log["unparseable"], [])
+-            self.assertFalse(log["torn_tail"])
+-            self.assert_contiguous(fx)
+-            self.assert_common_fields(fx)
+-            self.assertEqual(sum(1 for e in fx.events() if e["event"] == "published"), 1)
+-            reserved = [e["attempt"] for e in fx.events() if e["event"] == "reserved"]
+-            self.assertEqual(sorted(n for n in fx.private_top() if n.startswith("attempt-")),
+-                             ["attempt-%03d" % n for n in reserved])
+-            self.assertEqual(fx.staging(), [])
+-            outcomes.append(sorted(codes))
+-        sys.stderr.write("\n[CLI] concurrent pair: loser codes per round %r\n" % outcomes)
++        """Two invocations started together on one fixture whose private output directory is absent:
++        exactly one completes and publishes; the other refuses before reservation (lock not granted,
++        or the EV R7 createDirectory race), or at E3 if it ran after publication; the log holds whole,
++        non-interleaved attempts; the loser opens no return file and publishes nothing.
++        Rounds: ER_EVAL_CONCURRENT_ROUNDS (default 2)."""
++        baseline = _solo_return_opens(self)
++        kinds = []
++        for _round in range(concurrent_rounds()):
++            kinds.append(_concurrent_round(self, Fixture(), precreate_private=False, baseline_opens=baseline))
++        _report_kinds("absent private directory", kinds, baseline)
++
++    def test_two_concurrent_invocations_private_dir_present(self):
++        """The same pair when the private output directory already exists (empty) before both start.
++        No createDirectory race is possible, so PRIVATE_DIR_NAME_EXISTS_AT_CREATE fails the test here
++        (work order 5A-TE-F1F2 F-2). Rounds: ER_EVAL_CONCURRENT_ROUNDS."""
++        baseline = _solo_return_opens(self)
++        kinds = []
++        for _round in range(concurrent_rounds()):
++            kinds.append(_concurrent_round(self, Fixture(), precreate_private=True, baseline_opens=baseline))
++        _report_kinds("private directory present", kinds, baseline)
++
++
++CONCURRENT_ROUNDS_ENV = "ER_EVAL_CONCURRENT_ROUNDS"
++CONCURRENT_ROUNDS_DEFAULT = 2
++RACE_CODE = "PRIVATE_DIR_NAME_EXISTS_AT_CREATE"
++
++
++def concurrent_rounds():
++    raw = os.environ.get(CONCURRENT_ROUNDS_ENV, "")
++    if raw == "":
++        return CONCURRENT_ROUNDS_DEFAULT
++    if not re.fullmatch(r"[1-9][0-9]{0,3}", raw):
++        raise AssertionError("%s must be an integer from 1 to 9999, got %r" % (CONCURRENT_ROUNDS_ENV, raw))
++    return int(raw)
++
++
++def console_lines(out, err):
++    return out.splitlines() + err.splitlines()
++
++
++def loser_refusal_kind(out, err, private_dir_absent_at_start):
++    """Classify the losing invocation's console (EV 5 "The path checks", item 5, EV 11 E3).
++    Returns 'lock', 'create-race' or 'e3'; raises AssertionError for anything else.
++    'create-race' is accepted only when the private output directory was absent when both
++    invocations started, and only with the console saying no attempt was reserved."""
++    lines = console_lines(out, err)
++    if lines == ["REFUSED", "ATTEMPT_LOCK_NOT_GRANTED 1", "no attempt reserved"]:
++        return "lock"
++    if lines == ["REFUSED", RACE_CODE + " 1", "no attempt reserved"]:
++        if private_dir_absent_at_start is not True:
++            raise AssertionError("%s while the private output directory existed before both invocations "
++                                 "started: no createDirectory race is possible (EV 5 part 2 'The directory'); "
++                                 "console %r" % (RACE_CODE, lines))
++        return "create-race"
++    if lines == ["REFUSED", "REPORT_LOCATION_EXISTS 1", "attempt 2 REFUSED at E3; labels read: false"]:
++        return "e3"
++    raise AssertionError("unexpected losing console (absent at start: %r): %r" % (private_dir_absent_at_start, lines))
++
++
++def _solo_return_opens(tc):
++    """Baseline: return-file opens of one completed, published run on a fresh fixture."""
++    fx = Fixture()
++    w = fx.watch()
++    rc, out, err = fx.run(watch=w)
++    tc.assertEqual(rc, 0, out + err)
++    tc.assertEqual([e["event"] for e in fx.events()], ["reserved", "opened", "end", "published"])
++    n = w.opens("return")
++    tc.assertGreaterEqual(n, 1, "instrumentation saw no return-file open on a completed run: %s" % w.summary())
++    return n
++
++
++def _concurrent_round(tc, fx, precreate_private, baseline_opens):
++    if precreate_private:
++        os.makedirs(fx.private_dir)
++        tc.assertEqual(os.listdir(fx.private_dir), [])
++    absent = not os.path.lexists(fx.private_dir)
++    tc.assertEqual(absent, not precreate_private, "precondition: private output directory state before start")
++    tc.assertFalse(os.path.lexists(fx.report_dir), "precondition: nothing at the report location")
++    w = fx.watch()
++    cmd = [JAVA, "-jar", JAR] + fx.args()
++    procs = [subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
++                              stdin=subprocess.DEVNULL) for _ in range(2)]
++    res = [(p.wait(timeout=CLI_TIMEOUT_S), p.stdout.read(), p.stderr.read()) for p in procs]
++    for p in procs:
++        p.stdout.close()
++        p.stderr.close()
++    w.drain()
++    tc.assertEqual(sorted(r[0] for r in res), [0, 1], res)
++    winner = [r for r in res if r[0] == 0][0]
++    loser = [r for r in res if r[0] == 1][0]
++    for r in res:
++        tc.assert_console_codes_only(r[1], r[2])
++    kind = loser_refusal_kind(loser[1], loser[2], absent)
++
++    # The winner: attempt 1 completed and printed the hashes of what it published.
++    wl = console_lines(winner[1], winner[2])
++    tc.assertEqual(wl[-1], "attempt 1 COMPLETED", winner)
++    printed = dict(line.split(" ", 1) for line in wl[:-1])
++    tc.assertEqual(set(printed), set(REPORT_FILES), winner)
++
++    # The log: whole, non-interleaved; one reserved attempt (two only after publication, E3).
++    log = fx.log()
++    tc.assertEqual(log["unparseable"], [])
++    tc.assertFalse(log["torn_tail"])
++    tc.assert_contiguous(fx)
++    tc.assert_common_fields(fx)
++    seq = [(e["event"], e["attempt"]) for e in fx.events()]
++    head = [("reserved", 1), ("opened", 1), ("end", 1), ("published", 1)]
++    if kind == "e3":
++        tc.assertEqual(seq, head + [("reserved", 2), ("end", 2)], seq)
++        tc.assert_logged_refusal(fx, 2, "E3", "REPORT_LOCATION_EXISTS", labels_read=False, opened=0)
++    else:
++        tc.assertEqual(seq, head, seq)
++    tc.assertEqual(sum(1 for e in fx.events() if e["event"] == "published"), 1)
++    tc.assertEqual(sum(1 for e in fx.events() if e["event"] == "opened"), 1, "a second attempt opened a return file")
++    end1 = fx.events(1)[2]
++    tc.assertEqual((end1["outcome"].lower(), end1["step"], end1["labelsRead"]), ("completed", "E7", True))
++    reserved = [e["attempt"] for e in fx.events() if e["event"] == "reserved"]
++    tc.assertEqual(sorted(n for n in fx.private_top() if n.startswith("attempt-")),
++                   ["attempt-%03d" % n for n in reserved])
++    tc.assertEqual([n for n in fx.private_top() if not n.startswith("attempt-")], ["attempts.jsonl"])
++
++    # Return-file opens: no more than a single completed run makes (baseline measured on a solo run).
++    tc.assertEqual(w.opens("return"), baseline_opens, "return-file opens differ from one completed run: %s"
++                   % w.summary())
++
++    # The report location holds exactly the winner's publication, and nothing else was created.
++    tc.assertEqual(fx.report_listing(), sorted(REPORT_FILES))
++    published = [e for e in fx.events() if e["event"] == "published"][0]
++    for name in REPORT_FILES:
++        digest = sha256_file(os.path.join(fx.report_dir, name))
++        tc.assertEqual(digest, printed[name], name)
++        tc.assertEqual(digest, published["files"][name], name)
++        tc.assertEqual(digest, sha256_file(os.path.join(fx.private_dir, "attempt-001", "report", name)), name)
++    tc.assertEqual([a["attempt"] for a in fx.report_json()["attempts"]], [1])
++    tc.assertEqual(fx.report_json()["attempts"][0]["publication"], "publishing: this report")
++    tc.assertEqual(fx.staging(), [])
++    tc.assertEqual([nm for nm, _k in w.named("report-parent", "CREATE")], [fx.staging_name(1)],
++                   "the report location's parent was written by another attempt: %s" % w.summary())
++    creates = [nm for nm, _k in w.named("fixture-root", "CREATE") if nm == os.path.basename(fx.private_dir)]
++    tc.assertEqual(len(creates), 1 if absent else 0, "private output directory creations: %s" % w.summary())
++    return kind
++
++
++def _report_kinds(what, kinds, baseline):
++    counts = {k: kinds.count(k) for k in ("lock", "create-race", "e3")}
++    sys.stderr.write("\n[CLI] concurrent pair (%s): rounds %d; loser kinds %r; per round %r; return opens per round "
++                     "%d (solo baseline)\n" % (what, len(kinds), counts, kinds, baseline))
++
++
++class LoserClassification(unittest.TestCase):
++    """F-2 acceptance rule for the losing console, without the JVM (but under setUpModule's skip)."""
++
++    LOCK = ("", "REFUSED\nATTEMPT_LOCK_NOT_GRANTED 1\nno attempt reserved\n")
++    RACE = ("", "REFUSED\n" + RACE_CODE + " 1\nno attempt reserved\n")
++    E3 = ("", "REFUSED\nREPORT_LOCATION_EXISTS 1\nattempt 2 REFUSED at E3; labels read: false\n")
++
++    def test_accepted_forms(self):
++        self.assertEqual(loser_refusal_kind(*self.LOCK, private_dir_absent_at_start=True), "lock")
++        self.assertEqual(loser_refusal_kind(*self.LOCK, private_dir_absent_at_start=False), "lock")
++        self.assertEqual(loser_refusal_kind(*self.RACE, private_dir_absent_at_start=True), "create-race")
++        self.assertEqual(loser_refusal_kind(*self.E3, private_dir_absent_at_start=False), "e3")
++
++    def test_race_code_refused_when_the_directory_pre_existed_or_state_unknown(self):
++        for absent in (False, None):
++            with self.assertRaises(AssertionError):
++                loser_refusal_kind(*self.RACE, private_dir_absent_at_start=absent)
++
++    def test_race_code_refused_unless_no_attempt_was_reserved(self):
++        for err in ("REFUSED\n" + RACE_CODE + " 1\n",
++                    "REFUSED\n" + RACE_CODE + " 1\nattempt 1 REFUSED at E2; labels read: false\n",
++                    "REFUSED\n" + RACE_CODE + " 1\nno attempt reserved\nattempt 1 COMPLETED\n",
++                    "REFUSED\n" + RACE_CODE + " 2\nno attempt reserved\n",
++                    "REFUSED\n" + RACE_CODE + " 1\nATTEMPT_LOCK_NOT_GRANTED 1\nno attempt reserved\n"):
++            with self.assertRaises(AssertionError, msg=err):
++                loser_refusal_kind("", err, private_dir_absent_at_start=True)
++
++    def test_other_codes_and_extra_text_refused(self):
++        for out, err in (("", "REFUSED\nPRIVATE_DIR_IN_REPOSITORY 1\nno attempt reserved\n"),
++                         ("", "REFUSED\nREPORT_LOCATION_EXISTS 1\nattempt 2 REFUSED at E3; labels read: true\n"),
++                         ("", "REFUSED\nATTEMPT_LOCK_NOT_GRANTED 1\nno attempt reserved\nsyn-id-1\n"),
++                         ("er-evaluation-report.md " + "0" * 64, self.LOCK[1])):
++            with self.assertRaises(AssertionError, msg=err):
++                loser_refusal_kind(out, err, private_dir_absent_at_start=True)
++
++    def test_round_count_variable(self):
++        old = os.environ.get(CONCURRENT_ROUNDS_ENV)
++        try:
++            os.environ.pop(CONCURRENT_ROUNDS_ENV, None)
++            self.assertEqual(concurrent_rounds(), CONCURRENT_ROUNDS_DEFAULT)
++            os.environ[CONCURRENT_ROUNDS_ENV] = "25"
++            self.assertEqual(concurrent_rounds(), 25)
++            for bad in ("0", "-1", "x", "1.5", "01"):
++                os.environ[CONCURRENT_ROUNDS_ENV] = bad
++                with self.assertRaises(AssertionError):
++                    concurrent_rounds()
++        finally:
++            if old is None:
++                os.environ.pop(CONCURRENT_ROUNDS_ENV, None)
++            else:
++                os.environ[CONCURRENT_ROUNDS_ENV] = old
+ 
+ 
+ # ----------------------------------------------------------------------------------------------
+diff --git a/tests/evaluation/test_l1_leakage_guard.py b/tests/evaluation/test_l1_leakage_guard.py
+index 009dbf0..06dde8a 100644
+--- a/tests/evaluation/test_l1_leakage_guard.py
++++ b/tests/evaluation/test_l1_leakage_guard.py
+@@ -32,11 +32,27 @@ Allowed with listing. modules/entity-resolution/policy/** is the entity-resoluti
+ specification. EV section 13 lets modules/entity-resolution/** name the return-file format, and
+ a policy document cannot execute, so its hits are listed in the output and do not fail.
+ 
++Freeze-manifest tool sources (work order 5A-TE-F1F2, record 756, F-1). EV section 8 item 4 requires
++the freeze manifest to record "the SHA-256 ... of each evaluation tool source file", so a committed
++manifest names every tool source path, which WO-EVALPKG matches. Exactly those references are
++allowed with listing, and nothing else in the file. The binding is structural: a file directly
++under modules/entity-resolution/evaluation/freeze/ named *.json is parsed with a position-tracking
++JSON reader; it must be one JSON object with no duplicate key anywhere and a schemaVersion of the
++form er-evaluation-freeze-vN. Only the string tokens at code.toolSources[i].path whose decoded
++value has the exact form modules/entity-resolution/src/main/scala/scholarchain/evaluation/<Name>.scala
++(Name an identifier), written without escapes, and whose own hits are WO-EVALPKG only, are blanked;
++the file is then scanned as usual, so every other hit in it (another WO-EVALPKG form or location,
++WO-GOLD, WO-RETURN, WO-HEADER, and the EV-13 set if in scope) still fails. A line hit of any rule
++other than WO-EVALPKG that the blanking removed also fails. An unparseable or non-conforming file
++gets no allowance at all.
++
+ Never opened. Symbolic links (their link text is checked for the gold-directory name, the target is
+ not read) and files ending in .csv or .zip (their names are checked only).
+ """
+ 
+ import fnmatch
++import json
++import json.decoder
+ import os
+ import re
+ import sys
+@@ -76,6 +92,14 @@ EV_RULES = (
+ )
+ RETURN_NAME_GLOB = "*human-reviewed*.csv"
+ 
++FREEZE_DIR = "modules/entity-resolution/evaluation/freeze/"
++FREEZE_FILE_RX = re.compile(re.escape(FREEZE_DIR) + r"[^/]+\.json")
++FREEZE_SCHEMA_RX = re.compile(r"er-evaluation-freeze-v[0-9]+")
++TOOL_SOURCE_RX = re.compile(
++    re.escape("modules/entity-resolution/src/main/scala/scholarchain/evaluation/") + r"[A-Za-z_][A-Za-z0-9_]*\.scala"
++)
++TOOL_SOURCE_JSON_PATH = ("code", "toolSources", int, "path")
++
+ 
+ def is_excluded(rel):
+     """True when rel (a POSIX path relative to ROOT) is outside the guard's scope."""
+@@ -113,9 +137,161 @@ def scan_name(rel):
+     return []
+ 
+ 
++class _JsonShapeError(ValueError):
++    pass
++
++
++_JSON_WS = " \t\n\r"
++_JSON_NUMBER = re.compile(r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?")
++
++
++def parse_json_spans(text):
++    """Strict position-tracking JSON reader. Returns (value, spans) where spans lists, for every
++    string VALUE (not key), (json_path, start, end, decoded); json_path is a tuple of keys and list
++    indices, and text[start:end] is the token including its quotes. Raises _JsonShapeError on any
++    syntax error, trailing content or duplicate key."""
++    spans = []
++
++    def ws(i):
++        while i < len(text) and text[i] in _JSON_WS:
++            i += 1
++        return i
++
++    def string(i):
++        if i >= len(text) or text[i] != '"':
++            raise _JsonShapeError("string expected at %d" % i)
++        try:
++            return json.decoder.scanstring(text, i + 1, True)
++        except ValueError as e:
++            raise _JsonShapeError(str(e))
++
++    def value(i, path):
++        i = ws(i)
++        if i >= len(text):
++            raise _JsonShapeError("value expected at end")
++        c = text[i]
++        if c == "{":
++            obj, i = {}, ws(i + 1)
++            if i < len(text) and text[i] == "}":
++                return obj, i + 1
++            while True:
++                key, i = string(ws(i))
++                if key in obj:
++                    raise _JsonShapeError("duplicate key %r" % key)
++                i = ws(i)
++                if i >= len(text) or text[i] != ":":
++                    raise _JsonShapeError("':' expected at %d" % i)
++                obj[key], i = value(i + 1, path + (key,))
++                i = ws(i)
++                if i < len(text) and text[i] == ",":
++                    i += 1
++                    continue
++                if i < len(text) and text[i] == "}":
++                    return obj, i + 1
++                raise _JsonShapeError("',' or '}' expected at %d" % i)
++        if c == "[":
++            arr, i = [], ws(i + 1)
++            if i < len(text) and text[i] == "]":
++                return arr, i + 1
++            while True:
++                v, i = value(i, path + (len(arr),))
++                arr.append(v)
++                i = ws(i)
++                if i < len(text) and text[i] == ",":
++                    i += 1
++                    continue
++                if i < len(text) and text[i] == "]":
++                    return arr, i + 1
++                raise _JsonShapeError("',' or ']' expected at %d" % i)
++        if c == '"':
++            s, end = string(i)
++            spans.append((path, i, end, s))
++            return s, end
++        for lit, v in (("true", True), ("false", False), ("null", None)):
++            if text.startswith(lit, i):
++                return v, i + len(lit)
++        m = _JSON_NUMBER.match(text, i)
++        if m:
++            return json.loads(m.group(0)), m.end()
++        raise _JsonShapeError("unexpected %r at %d" % (c, i))
++
++    val, end = value(0, ())
++    if ws(end) != len(text):
++        raise _JsonShapeError("trailing content at %d" % ws(end))
++    if val != json.loads(text):
++        raise _JsonShapeError("reader disagrees with json.loads")
++    return val, spans
++
++
++def _path_matches(path, pattern):
++    if len(path) != len(pattern):
++        return False
++    for p, q in zip(path, pattern):
++        if q is int:
++            if type(p) is not int:
++                return False
++        elif p != q:
++            return False
++    return True
++
++
++def freeze_tool_source_spans(rel, text):
++    """The (start, end, decoded) spans of the allowed tool-source path tokens of a freeze
++    manifest, or [] when rel/text is not a conforming freeze manifest (then nothing is allowed)."""
++    if not FREEZE_FILE_RX.fullmatch(rel):
++        return []
++    try:
++        doc, spans = parse_json_spans(text)
++    except (_JsonShapeError, ValueError, RecursionError):
++        return []
++    if not isinstance(doc, dict) or not FREEZE_SCHEMA_RX.fullmatch(str(doc.get("schemaVersion"))):
++        return []
++    out = []
++    for path, start, end, decoded in spans:
++        if not _path_matches(path, TOOL_SOURCE_JSON_PATH):
++            continue
++        if not TOOL_SOURCE_RX.fullmatch(decoded) or text[start:end] != '"' + decoded + '"':
++            continue
++        own = {h[2] for h in scan_text(rel, decoded)}
++        if own != {"WO-EVALPKG"}:
++            continue
++        out.append((start, end, decoded))
++    return out
++
++
++def scan_freeze_manifest(rel, text):
++    """Returns (violations, allowed) for one freeze-manifest candidate's text."""
++    spans = freeze_tool_source_spans(rel, text)
++    if not spans:
++        return scan_text(rel, text), []
++    chars = list(text)
++    for start, end, _d in spans:
++        chars[start:end] = " " * (end - start)
++    masked = "".join(chars)
++    violations = scan_text(rel, masked)
++    orig_lines, masked_lines = text.splitlines(), masked.splitlines()
++    rules = WO_RULES + (EV_RULES if in_ev_scope(rel) else ())
++    for no, (o, m) in enumerate(zip(orig_lines, masked_lines), 1):
++        if o == m:
++            continue
++        lost = {r for r, rx in rules if rx.search(o)} - {r for r, rx in rules if rx.search(m)} - {"WO-EVALPKG"}
++        for r in sorted(lost):
++            violations.append((rel, no, r, o.strip()[:160]))
++    allowed = []
++    for start, _end, decoded in spans:
++        no = len((text[:start] + "x").splitlines())
++        allowed.append((rel, no, "WO-EVALPKG", "code.toolSources[].path " + decoded))
++    return violations, allowed
++
++
++def is_freeze_allowance(hit):
++    return hit[0].startswith(FREEZE_DIR) and hit[2] == "WO-EVALPKG" and hit[3].startswith("code.toolSources[].path ")
++
++
+ def evaluate(entries):
+     """entries: iterable of (rel, kind, payload); kind is 'text' (payload str), 'link' (payload
+-    link text) or 'unopened' (payload None). Returns (violations, allowed_doc_hits, stats)."""
++    link text) or 'unopened' (payload None). Returns (violations, allowed_hits, stats); allowed_hits
++    holds policy-document hits and freeze-manifest tool-source hits (is_freeze_allowance)."""
+     violations, allowed, stats = [], [], {"text": 0, "link": 0, "unopened": 0, "excluded": 0}
+     for rel, kind, payload in entries:
+         if is_excluded(rel):
+@@ -123,6 +299,11 @@ def evaluate(entries):
+             continue
+         stats[kind] += 1
+         hits = scan_name(rel)
++        if kind == "text" and FREEZE_FILE_RX.fullmatch(rel):
++            v, a = scan_freeze_manifest(rel, payload)
++            violations.extend(hits + v)
++            allowed.extend(a)
++            continue
+         if kind == "text":
+             hits += scan_text(rel, payload)
+         elif kind == "link" and GOLD_NAME in payload.lower():
+@@ -188,19 +369,43 @@ class TreeScan(unittest.TestCase):
+         for h in self.violations:
+             sys.stderr.write("[L1]   %s:%d %s: %s\n" % h)
+         by_file = {}
+-        for rel, _no, rule, _line in self.allowed:
++        policy = [h for h in self.allowed if not is_freeze_allowance(h)]
++        freeze = [h for h in self.allowed if is_freeze_allowance(h)]
++        for rel, _no, rule, _line in policy:
+             by_file.setdefault(rel, {}).setdefault(rule, 0)
+             by_file[rel][rule] += 1
+-        sys.stderr.write("[L1] allowed policy-document hits (listed, not failing): %d\n" % len(self.allowed))
++        sys.stderr.write("[L1] allowed policy-document hits (listed, not failing): %d\n" % len(policy))
+         for rel in sorted(by_file):
+             sys.stderr.write(
+                 "[L1]   %s %s\n" % (rel, ", ".join("%s=%d" % kv for kv in sorted(by_file[rel].items())))
+             )
++        sys.stderr.write(
++            "[L1] allowed freeze-manifest tool-source hits (EV 8 item 4; listed, not failing): %d\n" % len(freeze)
++        )
++        for h in freeze:
++            sys.stderr.write("[L1]   %s:%d %s: %s\n" % h)
+         self.assertGreater(s["text"], 100, "scan reached too few files; scope roots missing?")
+ 
+     def test_no_label_reference_outside_evaluation_tool(self):
+         assert_clean(self.violations)
+ 
++    def test_committed_freeze_manifest_tool_sources_are_the_allowed_hits(self):
++        """F-1 positive control on the real file: every allowed freeze hit is one of its
++        code.toolSources[].path values, each listed once, and they are all of them (18 at freeze
++        er-evaluation-freeze-v1, SHA-256 2ccedbb5...)."""
++        rel = FREEZE_DIR + "er-evaluation-freeze-v1.json"
++        full = os.path.join(ROOT, rel)
++        if not os.path.isfile(full):
++            self.skipTest("no committed freeze manifest at " + rel)
++        with open(full, "r", encoding="latin-1") as fh:
++            doc = json.load(fh)
++        expected = sorted(e["path"] for e in doc["code"]["toolSources"])
++        self.assertEqual(len(expected), 18)
++        got = sorted(h[3][len("code.toolSources[].path "):] for h in self.allowed
++                     if is_freeze_allowance(h) and h[0] == rel)
++        self.assertEqual(got, expected)
++        self.assertEqual([h for h in self.violations if h[0].startswith(FREEZE_DIR)], [])
++
+ 
+ class GuardBites(unittest.TestCase):
+     """In-memory planted lines. No repository file is edited."""
+@@ -311,5 +516,212 @@ class GuardBites(unittest.TestCase):
+         self._assert_quiet("modules/core/src/main/scala/P.scala", self.BENIGN)
+ 
+ 
++# The 18 tool source names of freeze er-evaluation-freeze-v1 (record 753), for in-memory manifests.
++TOOL_NAMES = (
++    "AttemptLog", "Basics", "ClusterLevel", "Decisions", "ErrorAnalysis", "Evaluation", "FreezeManifest", "Join",
++    "Metrics", "PathGuard", "PreLabel", "Report", "ReturnFile", "Runner", "Sensitivity", "Session",
++    "SyntheticFixtures", "SyntheticTree",
++)
++TOOL_PREFIX = "modules/entity-resolution/src/main/scala/scholarchain/" + "evaluation/"
++
++
++def tool_path(name):
++    return TOOL_PREFIX + name + ".scala"
++
++
++def manifest(tool_paths=None, scorer_paths=(), statement="The orchestrator verified the trees.", extra=None,
++             indent=2):
++    """An in-memory freeze manifest shaped like the committed one."""
++    doc = {
++        "schemaVersion": "er-evaluation-freeze-v1",
++        "code": {
++            "commit": "0" * 40,
++            "cleanTreeStatement": statement,
++            "scorerSources": [{"path": p, "sha256": "a" * 64} for p in scorer_paths],
++            "toolSources": [{"path": p, "sha256": "b" * 64}
++                            for p in (tool_paths if tool_paths is not None else [tool_path(n) for n in TOOL_NAMES])],
++        },
++    }
++    if extra:
++        extra(doc)
++    return json.dumps(doc, indent=indent, ensure_ascii=False) + "\n"
++
++
++class FreezeManifestBinding(unittest.TestCase):
++    """F-1 (work order 5A-TE-F1F2): only code.toolSources[].path tool-source references of a freeze
++    manifest are allowed. In-memory; no repository file is edited."""
++
++    REL = FREEZE_DIR + "er-evaluation-freeze-v1.json"
++
++    def _eval(self, text, rel=None):
++        v, allowed, _ = evaluate([(rel or self.REL, "text", text)])
++        return v, allowed
++
++    def _assert_detected(self, text, rule, rel=None, allowed_count=None):
++        v, allowed = self._eval(text, rel)
++        self.assertTrue(any(h[2] == rule for h in v), "expected %s, got violations %r" % (rule, v))
++        with self.assertRaises(AssertionError):
++            assert_clean(v)
++        if allowed_count is not None:
++            self.assertEqual(len(allowed), allowed_count, allowed)
++        return v, allowed
++
++    # -- positive controls
++
++    def test_the_18_tool_sources_are_allowed_and_listed(self):
++        v, allowed = self._eval(manifest())
++        self.assertEqual(v, [])
++        self.assertEqual(len(allowed), 18)
++        self.assertTrue(all(is_freeze_allowance(h) for h in allowed))
++        self.assertEqual(sorted(h[3].split(" ", 1)[1] for h in allowed), sorted(tool_path(n) for n in TOOL_NAMES))
++        lines = manifest().splitlines()
++        for rel, no, rule, _ in allowed:
++            self.assertEqual((rel, rule), (self.REL, "WO-EVALPKG"))
++            self.assertIn(TOOL_PREFIX, lines[no - 1], "listed line number does not hold the path")
++
++    def test_without_the_allowance_the_same_manifest_would_fail(self):
++        """The rule still bites on the same bytes outside the freeze directory (control for the control)."""
++        v, allowed = self._eval(manifest(), rel="modules/entity-resolution/evaluation/x.json")
++        self.assertEqual(len([h for h in v if h[2] == "WO-EVALPKG"]), 18)
++        self.assertEqual(allowed, [])
++
++    def test_compact_one_line_manifest_is_allowed(self):
++        v, allowed = self._eval(manifest(indent=None))
++        self.assertEqual(v, [])
++        self.assertEqual(len(allowed), 18)
++
++    # -- negative controls: prohibited references in a freeze manifest are still detected
++
++    def test_import_form_in_a_statement_member(self):
++        for stmt in ("import scholarchain.evaluation.ReturnFile", "val r = _root_.scholarchain.evaluation.Runner",
++                     'Class.forName("scholarchain.evaluation.Runner")', "export scholarchain . evaluation.*"):
++            v, allowed = self._assert_detected(manifest(statement=stmt), "WO-EVALPKG", allowed_count=18)
++            self.assertEqual(len(v), 1, (stmt, v))
++
++    def test_tool_source_path_outside_code_tool_sources(self):
++        p = tool_path("ReturnFile")
++        cases = (
++            manifest(scorer_paths=[p]),
++            manifest(statement=p),
++            manifest(statement="see " + p + " for the reader"),
++            manifest(extra=lambda d: d.__setitem__("toolSources", [{"path": p}])),
++            manifest(extra=lambda d: d["code"]["toolSources"][0].__setitem__("note", p)),
++            manifest(extra=lambda d: d["code"]["toolSources"][0].__setitem__("sha256", p)),
++            manifest(extra=lambda d: d["code"].__setitem__("toolSources", d["code"]["toolSources"] + [[p]])),
++            manifest(extra=lambda d: d["code"].__setitem__("toolSources", d["code"]["toolSources"] + [p])),
++            manifest(extra=lambda d: d["code"]["toolSources"][0].__setitem__("path", {"path": p})),
++            manifest(extra=lambda d: d.__setitem__("p", {"code": {"toolSources": [{"path": p}]}})),
++        )
++        for text in cases:
++            v, allowed = self._assert_detected(text, "WO-EVALPKG")
++            self.assertEqual(len(v), 1, v)
++
++    def test_right_prefix_but_not_a_scala_file_of_that_package(self):
++        bad = (
++            TOOL_PREFIX + "Runner.class",
++            TOOL_PREFIX + "Runner.scala.bak",
++            TOOL_PREFIX + "Runner.scalax",
++            TOOL_PREFIX + "sub/Runner.scala",
++            TOOL_PREFIX + "../Runner.scala",
++            TOOL_PREFIX + ".scala",
++            TOOL_PREFIX + "Run-ner.scala",
++            TOOL_PREFIX + "Runner.scala ",
++            " " + TOOL_PREFIX + "Runner.scala",
++            "./" + TOOL_PREFIX + "Runner.scala",
++            TOOL_PREFIX,
++            TOOL_PREFIX.replace("src/main", "src/test") + "RunnerSpec.scala",
++            TOOL_PREFIX.replace("entity-resolution", "hadoop") + "Runner.scala",
++            "scholarchain.evaluation.Runner",
++            "/home/x/ScholarChain/" + TOOL_PREFIX + "Runner.scala",
++        )
++        for p in bad:
++            v, allowed = self._assert_detected(manifest(tool_paths=[tool_path("Join"), p]), "WO-EVALPKG",
++                                               allowed_count=1)
++            self.assertEqual(len(v), 1, (p, v))
++
++    def test_escaped_spelling_of_an_allowed_path_is_not_allowed(self):
++        """The decoded value has the allowed form, but the token is not written verbatim."""
++        text = manifest(tool_paths=[tool_path("Join")]).replace("evaluation/Join.scala", "evaluation/Join.\\u0073cala")
++        self.assertIn("\\u0073", text)
++        self.assertEqual(json.loads(text)["code"]["toolSources"][0]["path"], tool_path("Join"))
++        self._assert_detected(text, "WO-EVALPKG", allowed_count=0)
++
++    def test_extra_reference_on_the_same_line_as_an_allowed_path(self):
++        text = manifest(indent=None, statement="import scholarchain.evaluation.Join")
++        self._assert_detected(text, "WO-EVALPKG", allowed_count=18)
++
++    def test_gold_directory_name(self):
++        for stmt in ("/home/user/" + GOLD_NAME + "/b2", GOLD_NAME.upper()):
++            self._assert_detected(manifest(statement=stmt), "WO-GOLD", allowed_count=18)
++        self._assert_detected(manifest(tool_paths=[tool_path("Join"), "/home/u/" + GOLD_NAME + "/b2/Join.scala"]),
++                              "WO-GOLD", allowed_count=1)
++
++    def test_return_file_header(self):
++        hdr = ",".join(["candidate_id", "label", "id_conflict", "evidence_note"])
++        self._assert_detected(manifest(statement="header " + hdr), "WO-HEADER", allowed_count=18)
++        split = manifest(extra=lambda d: d.__setitem__("columns", ["candidate_id", "label", "id_conflict",
++                                                                   "evidence_note"]), indent=None)
++        self._assert_detected(split, "WO-HEADER", allowed_count=18)
++
++    def test_return_file_name(self):
++        self._assert_detected(manifest(statement="read ScholarChain-24-human-reviewed.csv"), "WO-RETURN",
++                              allowed_count=18)
++
++    def test_hit_of_another_rule_spanning_an_allowed_path_still_fails(self):
++        """A WO-RETURN match whose span crosses the blanked tool-source tokens is not lost."""
++        text = manifest(indent=None, statement="human-reviewed",
++                        extra=lambda d: d.__setitem__("tail", "x.csv"))
++        i, j, k = text.index("human-reviewed"), text.index(TOOL_PREFIX), text.index("x.csv")
++        self.assertLess(i, j)
++        self.assertLess(j, k)
++        self.assertEqual(text.count("\n"), 1)
++        self._assert_detected(text, "WO-RETURN", allowed_count=18)
++
++    def test_non_conforming_files_get_no_allowance(self):
++        good = manifest()
++        for rel, text in (
++            (FREEZE_DIR + "sub/er-evaluation-freeze-v1.json", good),
++            (FREEZE_DIR + "er-evaluation-freeze-v1.txt", good),
++            ("modules/hadoop/evaluation/freeze/er-evaluation-freeze-v1.json", good),
++            ("modules/entity-resolution/evaluation/freezer/er-evaluation-freeze-v1.json", good),
++            (self.REL, good.replace('"er-evaluation-freeze-v1"', '"er-evaluation-report-v1"')),
++            (self.REL, good.replace('"schemaVersion": "er-evaluation-freeze-v1",', "")),
++            (self.REL, good + "x"),
++            (self.REL, good.rstrip() + ",{}"),
++            (self.REL, good.rstrip()[:-1]),
++            (self.REL, "[" + good + "]"),
++            (self.REL, good.replace('"commit"', '"code": {}, "commit"', 1).replace(
++                '"schemaVersion"', '"code": {"toolSources": []}, "schemaVersion"', 1)),
++        ):
++            v, allowed = self._eval(text, rel=rel)
++            self.assertEqual(allowed, [], rel)
++            self.assertGreaterEqual(len([h for h in v if h[2] == "WO-EVALPKG"]), 18, rel)
++
++    def test_duplicate_key_gets_no_allowance(self):
++        text = manifest(tool_paths=[tool_path("Join")]).replace(
++            '"path": "%s"' % tool_path("Join"), '"path": "%s", "path": "x"' % tool_path("Join"))
++        self._assert_detected(text, "WO-EVALPKG", allowed_count=0)
++
++    def test_ev13_set_still_applies_where_in_scope(self):
++        """EV-13 is out of scope for modules/entity-resolution; the shared scanner still reports it in a
++        conforming JSON file in scope, so the freeze path adds no EV-13 exemption."""
++        v = evaluate([("modules/core/x.json", "text", manifest(statement="UNCERTAIN id_conflict"))])[0]
++        self.assertTrue({"EV-LABEL", "EV-COLUMN"} <= {h[2] for h in v}, v)
++        v, allowed = self._eval(manifest(statement="UNCERTAIN id_conflict ReturnFile"))
++        self.assertEqual((v, len(allowed)), ([], 18))
++
++    def test_parser_matches_json_loads_and_records_value_paths(self):
++        text = manifest()
++        doc, spans = parse_json_spans(text)
++        self.assertEqual(doc, json.loads(text))
++        tool = [s for s in spans if _path_matches(s[0], TOOL_SOURCE_JSON_PATH)]
++        self.assertEqual(len(tool), 18)
++        for _p, start, end, decoded in tool:
++            self.assertEqual(text[start:end], '"' + decoded + '"')
++        for bad in ('{"a": 1,}', '{"a": 01}', '{"a": tru}', '{"a": 1} 2', '{"a": NaN}', '{"a": "\x01"}'):
++            with self.assertRaises(ValueError, msg=bad):
++                parse_json_spans(bad)
++
++
+ if __name__ == "__main__":
+     unittest.main()

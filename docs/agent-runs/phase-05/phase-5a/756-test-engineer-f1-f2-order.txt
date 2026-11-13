@@ -1,0 +1,49 @@
+Work order 5A-TE-F1F2 (record 756), under human order record 755 ("Tests" paragraph). Agent: test-engineer.
+Owned paths you may edit: tests/evaluation/test_l1_leakage_guard.py and tests/evaluation/test_cli_blackbox.py only.
+No change to the evaluator, thresholds, policies, decisions, jar, freeze manifest or any file outside those two.
+Do not run sbt; do not commit. Do not open anything under /home/namkhanh/scholarchain-er-gold, any return CSV, or
+docs/agent-runs/phase-05/phase-5a/pool/.
+
+Background: record 753 (docs/agent-runs/phase-05/phase-5a/753-freeze-commit-check-freeze-e2-gate.md), section
+"Python suites". Raw failures: modules/entity-resolution/target/wo728-freeze/pyeval.out.txt and l2-rerun2.out.txt.
+
+F-1 (test_l1_leakage_guard.py). The committed freeze manifest
+modules/entity-resolution/evaluation/freeze/er-evaluation-freeze-v1.json must name the 18 evaluation tool source
+paths (EV §8 item 4: "the SHA-256 ... of each evaluation tool source file"), which WO-EVALPKG flags. Required:
+  - Recognize ONLY the required tool-source path references in the freeze manifest: a WO-EVALPKG hit is allowed
+    (listed in the output like the policy-document hits, not failing) only when the file is a freeze manifest under
+    modules/entity-resolution/evaluation/freeze/ and the hit is a `code.toolSources[].path` value of that JSON
+    whose value has the exact form modules/entity-resolution/src/main/scala/scholarchain/evaluation/<Name>.scala.
+    Bind it structurally (parse the JSON; do not trust line text alone). Every other hit in that file (any other
+    WO-EVALPKG form or location, WO-GOLD, WO-RETURN, WO-HEADER, and the EV-13 set if in scope) still fails.
+  - Negative controls (in-memory, like the existing GuardBites tests): a prohibited reference in a freeze manifest
+    is still detected, at least: an import/use form of scholarchain.evaluation in a statement member; the same
+    tool-source path placed outside code.toolSources (e.g. in scorerSources or a statement); a path of the right
+    prefix but not a .scala file under that package; the gold-directory name; the return-file header. Plus a positive
+    control that the real 18 paths are allowed and listed.
+  - The tree scan on the current tree must pass, listing 18 allowed freeze-manifest hits.
+
+F-2 (test_cli_blackbox.py, Lock.test_two_concurrent_invocations_one_publishes). The loser sometimes refuses with
+PRIVATE_DIR_NAME_EXISTS_AT_CREATE: both invocations find the private output directory absent and race on
+Files.createDirectory (EV R6 change log, review 653 finding A: "creating the private output directory with
+Files.createDirectory ... when absent ... a failed createDirectory at reservation now refuses"; EV §5 "The path
+checks, and one attempt at a time"). Required:
+  - Accept PRIVATE_DIR_NAME_EXISTS_AT_CREATE only in the race EV permits: the private output directory was absent
+    when both invocations started (assert that precondition in the fixture), and the loser's console says no
+    attempt was reserved. Keep ATTEMPT_LOCK_NOT_GRANTED and REPORT_LOCATION_EXISTS as the other accepted codes.
+    The alternative code must fail the test in any other situation (e.g. a pre-existing private directory).
+  - Keep, and where the instrumentation allows strengthen, assertions that the losing invocation opens no return file
+    and publishes nothing: exactly one reserved attempt and one published report in the log; return-file opens no
+    more than a single completed run makes (measure that baseline in the same test or state the bound); the report
+    location holds exactly the winner's publication; the loser's console carries codes and counts only.
+  - Repeat the concurrency test: add a way to run more rounds (for example an environment variable for the round
+    count) and report a run of at least 20 rounds.
+
+Gate (yours): run, with ER_EVAL_JAVA=/usr/lib/jvm/java-17-openjdk-amd64/bin/java and
+ER_EVAL_CLI_JAR=/home/namkhanh/ScholarChain/modules/entity-resolution/target/scala-3.3.9/entityResolution-assembly-0.1.0-SNAPSHOT.jar
+(sha256 72ed5638...24dd):
+  python3 -I -B -m unittest discover -s tests/evaluation -t tests/evaluation -v   (whole suite)
+  python3 -I -B -m unittest discover -s tests/matching -t tests/matching
+  the concurrency test alone with >= 20 rounds.
+Report exact pass/fail counts, the before/after SHA-256 of both files, and a unified diff summary, in the report
+contract of docs/agents.md.

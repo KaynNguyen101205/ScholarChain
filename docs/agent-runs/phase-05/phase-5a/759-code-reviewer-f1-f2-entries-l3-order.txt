@@ -1,0 +1,46 @@
+Work order 5A-REVIEW-E1PRE (record 759), under human order record 755 (docs/agent-runs/phase-05/phase-5a/755-human-order-e1-evaluation.md).
+Agent: code-reviewer (read-only). Write nothing; return the report as text (stored as record 760).
+Return APPROVE or REQUEST_CHANGES per part, with verified findings, in the report contract of docs/agents.md.
+
+Do NOT open: anything under /home/namkhanh/scholarchain-er-gold (including the return CSVs and the packets ZIP);
+any file under /home/namkhanh/scholarchain-er-inputs-e1-2ccedbb5 except authorization-e1-2ccedbb5.json; the membership
+files in docs/agent-runs/phase-05/phase-5a/pool/; run data under modules/hadoop/target or docs/agent-runs/phase-04/**/raw.
+You need no identifier value and no label.
+
+Part A. The F-1/F-2 test-only repairs (record 758; diff docs/agent-runs/phase-05/phase-5a/758-f1-f2-tests.diff;
+current files tests/evaluation/test_l1_leakage_guard.py c44c56f4... and tests/evaluation/test_cli_blackbox.py
+4d85549e...; background record 753 "Python suites"). The human's requirements (record 755, "Tests"):
+  F-1: recognize ONLY the required tool-source path references in the freeze manifest
+       (modules/entity-resolution/evaluation/freeze/er-evaluation-freeze-v1.json, code.toolSources[].path, EV §8 item 4);
+       retain a negative control proving a prohibited reference is still detected.
+  F-2: accept the alternative refusal PRIVATE_DIR_NAME_EXISTS_AT_CREATE only in the race EV permits (EV §5 "The path
+       checks, and one attempt at a time"; EV change log R6 / review 653 finding A); keep assertions that the losing
+       invocation opens no return file and publishes nothing; repeat the concurrency test.
+  Check that the allowance cannot be widened by any manifest content (location, form, escapes, duplicates, other
+  rules), that every pre-existing L1 rule is unchanged elsewhere, that the F-2 acceptance is tied to the precondition,
+  and that no change touches a frozen byte (the freeze manifest pins no tests/** path).
+
+Part B. The E1 package-entries builder docs/agent-runs/phase-05/phase-5a/pool/build_e1_entries.py (sha256
+09395dd5116120461a95aaf7808a1c5d861671a4cb73a164e409216a171af9c9) and its run output
+pool/build-e1-entries-run1.out.json (counts and digests only). It reuses select_development_set.py (66c1c4ce...,
+reviewed in records 746 and 751) and the builder 1a478062.... Check against EV §1.1 and §2, record 535 §2 and the
+evaluator's PackageEntries / IssuedPackageManifest readers
+(modules/entity-resolution/src/main/scala/scholarchain/evaluation/Join.scala) and Runner.entriesFor: that the 4e own
+form follows er-evaluation-package-entries-v1 and binds the freeze manifest's 4e base run, completion and membership;
+that the b2 file is the issued manifest member byte for byte, opened only after the ZIP SHA-256 check, with no other
+gold-root file listed or opened and no return file reachable; and that nothing it writes is in the repository.
+Also check the authorization /home/namkhanh/scholarchain-er-inputs-e1-2ccedbb5/authorization-e1-2ccedbb5.json against
+Session.scala Authorization.parse/problems/evaluateProblems and PathGuard.locations (repo-root will be the detached
+C4 worktree /home/namkhanh/scholarchain-e2-c4-32b660f), and record 757.
+
+Part C. The L3 limitation the human accepted conditionally (record 755, "E2 and leakage"): "historical source-record
+IDs and documentation-only matches outside the prohibited L3 classes as disclosed in record 747, provided the review
+confirms no label-bearing, tuning, or prohibited fixture use". Use the hit-path lists in
+pool/l3-scan-r2-c5-d672e2e.json (paths and counts only; testResources 43, other 887) and record 747. For the hit
+paths, by path, git history (dates and commit messages are fine: use Grep/Glob/Read only) and file role, confirm or
+refute: (1) none is a label-bearing file (no return-file columns, label values or gold path); (2) none is a tuning
+input of the frozen configuration (policies, thresholds, prompts, prompt examples, features, development fixtures,
+scorer sources pinned by the freeze manifest); (3) none is a prohibited (development or synthetic) fixture. Note
+modules/core/src/main/scala/scholarchain/domain/OpenAlexEntityId.scala explicitly: is it among the scorer sources the
+freeze manifest pins (code.scorerSources)? You may read hit files to judge their role but must not copy any identifier
+into your report.

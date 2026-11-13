@@ -1,0 +1,18 @@
+Work order 5A-REVIEW-B1FIX (record 763), under human order record 755. Agent: code-reviewer (read-only). Write
+nothing; return the report as text (stored as record 765). Same "Do NOT open" list as order 759, except that you may read
+/home/namkhanh/scholarchain-er-inputs-e1-2ccedbb5/authorization-e1-2ccedbb5-r2.json (and the r1 file) for comparison.
+
+Recheck your finding B-1 (record 760) after remedy (a):
+  - pool/build_e1_b2_ownform.py, sha256 1aba7d2b19345c284b330170fe9ec45018933e5b84d75f168cc021fec6db9fbe, and its run
+    output pool/build-e1-b2-ownform-run1.out.json (counts and digests only): new file b2-entries.json sha256
+    2787c76dd2c8734a1200c6c83ba0fca4508e90d7152d7507201211dc317d562e.
+  - authorization r2: authorization-e1-2ccedbb5-r2.json, sha256 16d698d232cee3820109d98d882fdd7edb6606fdede4e5df23ab998e0d6b1102;
+    it differs from r1 (68dfbc59...) only in set b2's packageEntries/packageEntriesSha256 and recordRef.
+Check, against Join.scala (PackageEntries.fromJson, keys, numberingProblems, PackageMembership), Runner.entriesFor and
+prepareSet, and PreLabel.prepare (what the own form must satisfy for the join, the K/P recomputation and the decision
+binding), that the own-form b2 file will be accepted label-free at E3 and joins exactly the 176 decisions, that the
+transcription is faithful (K copied, P projected, positions from K, SourceRefs copied), and that the (leftId, rightId)
+check the builder performs replaces the issued form's check. Also confirm the 4e file's member set check, and that
+no other E2/E3 precondition you can see from the source would refuse with these inputs (repo-root = the detached C4
+worktree /home/namkhanh/scholarchain-e2-c4-32b660f; report location, private directory and return paths as in r2).
+Return APPROVE or REQUEST_CHANGES with verified findings, in the report contract of docs/agents.md.
