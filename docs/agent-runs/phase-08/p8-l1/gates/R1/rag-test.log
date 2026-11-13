@@ -1,0 +1,77 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase08-embedding-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase08-embedding/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase08-embedding/)
+[info] FixtureAndConfigurationsSpec:
+[info] - the bundled fixture has the pinned SHA-256 and loads
+[info] - six units: one per logical index for units 1-5, unit 6 an exact duplicate of unit 1
+[info] - work units carry synthetic provenance, policies, local source pointers and IDs
+[info] - the fixture text is synthetic and labeled so
+[info] - fixture input order does not change the work units
+[info] - altered fixture bytes are refused by the hash check and the strict parser
+[info] - configurations A, C and D match record 002 exactly
+[info] - configuration fingerprint IDs: same dimension, different IDs, pinned values
+[info] RenderV1Spec:
+[info] - the five fixture documents render to the golden texts, hashes and document IDs
+[info] - each document type maps to its logical index and document type
+[info] - rendering is deterministic across calls and independent of set input order
+[info] - a path is ordered: reversing it changes the text and the logical document ID
+[info] - no run ID, model or fingerprint enters the text, document ID or vector key
+[info] - the representative paper is labeled as a synthetic summary, not a real abstract
+[info] - invalid inputs are refused with a reason
+[info] - optional lines are omitted when empty, never rendered blank
+[info] ChunkV1Spec:
+[info] - the policy constants are documented values
+[info] - a text at or under the limit is one chunk with ordinal 0 and the exact text
+[info] - a split prefers the last line feed, keeping it at the end of the earlier chunk
+[info] - without a line feed in the window, a split falls back to the last space
+[info] - without a boundary, a split cuts at the last code point boundary and never splits one
+[info] - chunking is deterministic
+[info] - null, blank and ill-formed texts, whitespace-only chunks and too many chunks are refused
+[info] - every fixture document is one chunk below the limit
+[info] - a long rendered document becomes several work units with ordinals from 0
+[info] ProviderConfigSpec:
+[info] - the example parses and validates
+[info] - fake is selected by default, with configuration A's fingerprints
+[info] - bedrock is preserved as a selectable option but refused while disabled and placeholder
+[info] - voyage is an explicit fallback option, never automatic, and refused
+[info] - even with execution enabled and quota verified, placeholders and no adapter refuse
+[info] - every bedrock and voyage model value is a non-executable placeholder
+[info] - the example holds no secret-like value, and credentials are name placeholders only
+[info] - a secret value, a non-placeholder secret name, includes and substitutions are refused
+[info] - the fake entry must match configuration A and the computed fingerprint
+[info] SemanticContextV1Spec:
+[info] - a context item carries key, index, type, IDs, score, revision, pointer, verified excerpt and provenance
+[info] - the rendered context states the data and metric policies and the fake label
+[info] - an instruction inside retrieved text stays a quoted excerpt, never structure
+[info] - bounds: item count, excerpt bytes and total bytes
+[info] - a tampered text file or inconsistent metadata drops the hit instead of repairing it
+[info] FakeEmbedderSpec:
+[info] - the algorithm reproduces the independently computed golden vectors exactly
+[info] - vectors are identical across provider instances and batches
+[info] - every vector is finite, non-zero and of unit L2 norm
+[info] - model ID, model version input and dimension all change the vector
+[info] - the fingerprint declares provider, model, dimension, normalization and input type
+[info] - an undefined fake model version is refused at construction
+[info] - fault: wrong dimension returns 16 honest values for a declared 8
+[info] - fault: non-finite places NaN at the position
+[info] - fault: transient failures for the first N calls, then success
+[info] - fault: permanent failure on every call
+[info] - fault: fatal interruption throws InterruptedException on the named call only
+[info] - through storage: transient failures within the retry limit end in success
+[info] - through storage: transient failures past the retry limit are a transient rejection
+[info] - through storage: permanent failure, NaN and wrong dimension are permanent after 1 attempt
+[info] - through storage: a fatal interruption ends the invocation and the run resumes
+[info] LocalEmbeddingMainSpec:
+[info] - Runs A, B, C and D reproduce record 002's expected counts, exits and invariants
+[info] - ingest twice with one run ID resumes without new calls; a different input is refused
+[info] - usage errors and a non-fake provider are refused with exit 3 and write nothing
+[info] - a query against an empty state is a typed refusal
+[info] - the summary is identical for two fresh state directories, apart from the path
+[info] Run completed in 2 seconds, 788 milliseconds.
+[info] Total number of tests run: 59
+[info] Suites: completed 7, aborted 0
+[info] Tests: succeeded 59, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 6 s, completed Nov 13, 2026, 1:24:20 AM
