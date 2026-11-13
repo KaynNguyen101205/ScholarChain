@@ -55,6 +55,14 @@ New R7 cases: the lock, a torn tail, a trailing run, an unrecorded unparseable l
 non-empty orphan, a failed append, failed publication (staging-name collision, unwritable parent,
 the report location appearing before the rename), an existing report location (five kinds), and
 evaluate mode refusing an EV entry that is not ACCEPTED in the freeze manifest.
+
+Work order 5A-TE-F1F2 (record 756), F-2: the concurrent pair (Lock) also accepts the loser's
+PRIVATE_DIR_NAME_EXISTS_AT_CREATE refusal, the createDirectory race EV R7 5 part 2 "The directory"
+specifies, but only when the private output directory was absent before both invocations started and
+the loser's console says no attempt was reserved; a variant with the directory present must never
+see it. Each round also checks that the loser opens no return file (opens equal a solo completed
+run's, measured in the same test) and publishes nothing. ER_EVAL_CONCURRENT_ROUNDS sets the number
+of rounds of both concurrent tests (default 2).
 """
 
 import csv
@@ -1749,38 +1757,207 @@ class Lock(EvidenceAsserts, unittest.TestCase):
         self.assertEqual([e["attempt"] for e in fx.events() if e["event"] == "reserved"], [1])
 
     def test_two_concurrent_invocations_one_publishes(self):
-        """Two invocations started together on one fixture: exactly one completes and publishes; the
-        other refuses (lock not granted before reservation, or E3 if it ran after publication); the
-        log holds whole, non-interleaved attempts."""
-        outcomes = []
-        for _round in range(2):
-            fx = Fixture()
-            cmd = [JAVA, "-jar", JAR] + fx.args()
-            procs = [subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                      stdin=subprocess.DEVNULL) for _ in range(2)]
-            res = [(p.wait(timeout=CLI_TIMEOUT_S), p.stdout.read(), p.stderr.read()) for p in procs]
-            for p in procs:
-                p.stdout.close()
-                p.stderr.close()
-            rcs = sorted(r[0] for r in res)
-            self.assertEqual(rcs, [0, 1], res)
-            loser = [r for r in res if r[0] == 1][0]
-            codes = console_codes(loser[1], loser[2])
-            self.assertIn(codes, ({"ATTEMPT_LOCK_NOT_GRANTED": 1}, {"REPORT_LOCATION_EXISTS": 1}), loser)
-            for r in res:
-                self.assert_console_codes_only(r[1], r[2])
-            log = fx.log()
-            self.assertEqual(log["unparseable"], [])
-            self.assertFalse(log["torn_tail"])
-            self.assert_contiguous(fx)
-            self.assert_common_fields(fx)
-            self.assertEqual(sum(1 for e in fx.events() if e["event"] == "published"), 1)
-            reserved = [e["attempt"] for e in fx.events() if e["event"] == "reserved"]
-            self.assertEqual(sorted(n for n in fx.private_top() if n.startswith("attempt-")),
-                             ["attempt-%03d" % n for n in reserved])
-            self.assertEqual(fx.staging(), [])
-            outcomes.append(sorted(codes))
-        sys.stderr.write("\n[CLI] concurrent pair: loser codes per round %r\n" % outcomes)
+        """Two invocations started together on one fixture whose private output directory is absent:
+        exactly one completes and publishes; the other refuses before reservation (lock not granted,
+        or the EV R7 createDirectory race), or at E3 if it ran after publication; the log holds whole,
+        non-interleaved attempts; the loser opens no return file and publishes nothing.
+        Rounds: ER_EVAL_CONCURRENT_ROUNDS (default 2)."""
+        baseline = _solo_return_opens(self)
+        kinds = []
+        for _round in range(concurrent_rounds()):
+            kinds.append(_concurrent_round(self, Fixture(), precreate_private=False, baseline_opens=baseline))
+        _report_kinds("absent private directory", kinds, baseline)
+
+    def test_two_concurrent_invocations_private_dir_present(self):
+        """The same pair when the private output directory already exists (empty) before both start.
+        No createDirectory race is possible, so PRIVATE_DIR_NAME_EXISTS_AT_CREATE fails the test here
+        (work order 5A-TE-F1F2 F-2). Rounds: ER_EVAL_CONCURRENT_ROUNDS."""
+        baseline = _solo_return_opens(self)
+        kinds = []
+        for _round in range(concurrent_rounds()):
+            kinds.append(_concurrent_round(self, Fixture(), precreate_private=True, baseline_opens=baseline))
+        _report_kinds("private directory present", kinds, baseline)
+
+
+CONCURRENT_ROUNDS_ENV = "ER_EVAL_CONCURRENT_ROUNDS"
+CONCURRENT_ROUNDS_DEFAULT = 2
+RACE_CODE = "PRIVATE_DIR_NAME_EXISTS_AT_CREATE"
+
+
+def concurrent_rounds():
+    raw = os.environ.get(CONCURRENT_ROUNDS_ENV, "")
+    if raw == "":
+        return CONCURRENT_ROUNDS_DEFAULT
+    if not re.fullmatch(r"[1-9][0-9]{0,3}", raw):
+        raise AssertionError("%s must be an integer from 1 to 9999, got %r" % (CONCURRENT_ROUNDS_ENV, raw))
+    return int(raw)
+
+
+def console_lines(out, err):
+    return out.splitlines() + err.splitlines()
+
+
+def loser_refusal_kind(out, err, private_dir_absent_at_start):
+    """Classify the losing invocation's console (EV 5 "The path checks", item 5, EV 11 E3).
+    Returns 'lock', 'create-race' or 'e3'; raises AssertionError for anything else.
+    'create-race' is accepted only when the private output directory was absent when both
+    invocations started, and only with the console saying no attempt was reserved."""
+    lines = console_lines(out, err)
+    if lines == ["REFUSED", "ATTEMPT_LOCK_NOT_GRANTED 1", "no attempt reserved"]:
+        return "lock"
+    if lines == ["REFUSED", RACE_CODE + " 1", "no attempt reserved"]:
+        if private_dir_absent_at_start is not True:
+            raise AssertionError("%s while the private output directory existed before both invocations "
+                                 "started: no createDirectory race is possible (EV 5 part 2 'The directory'); "
+                                 "console %r" % (RACE_CODE, lines))
+        return "create-race"
+    if lines == ["REFUSED", "REPORT_LOCATION_EXISTS 1", "attempt 2 REFUSED at E3; labels read: false"]:
+        return "e3"
+    raise AssertionError("unexpected losing console (absent at start: %r): %r" % (private_dir_absent_at_start, lines))
+
+
+def _solo_return_opens(tc):
+    """Baseline: return-file opens of one completed, published run on a fresh fixture."""
+    fx = Fixture()
+    w = fx.watch()
+    rc, out, err = fx.run(watch=w)
+    tc.assertEqual(rc, 0, out + err)
+    tc.assertEqual([e["event"] for e in fx.events()], ["reserved", "opened", "end", "published"])
+    n = w.opens("return")
+    tc.assertGreaterEqual(n, 1, "instrumentation saw no return-file open on a completed run: %s" % w.summary())
+    return n
+
+
+def _concurrent_round(tc, fx, precreate_private, baseline_opens):
+    if precreate_private:
+        os.makedirs(fx.private_dir)
+        tc.assertEqual(os.listdir(fx.private_dir), [])
+    absent = not os.path.lexists(fx.private_dir)
+    tc.assertEqual(absent, not precreate_private, "precondition: private output directory state before start")
+    tc.assertFalse(os.path.lexists(fx.report_dir), "precondition: nothing at the report location")
+    w = fx.watch()
+    cmd = [JAVA, "-jar", JAR] + fx.args()
+    procs = [subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                              stdin=subprocess.DEVNULL) for _ in range(2)]
+    res = [(p.wait(timeout=CLI_TIMEOUT_S), p.stdout.read(), p.stderr.read()) for p in procs]
+    for p in procs:
+        p.stdout.close()
+        p.stderr.close()
+    w.drain()
+    tc.assertEqual(sorted(r[0] for r in res), [0, 1], res)
+    winner = [r for r in res if r[0] == 0][0]
+    loser = [r for r in res if r[0] == 1][0]
+    for r in res:
+        tc.assert_console_codes_only(r[1], r[2])
+    kind = loser_refusal_kind(loser[1], loser[2], absent)
+
+    # The winner: attempt 1 completed and printed the hashes of what it published.
+    wl = console_lines(winner[1], winner[2])
+    tc.assertEqual(wl[-1], "attempt 1 COMPLETED", winner)
+    printed = dict(line.split(" ", 1) for line in wl[:-1])
+    tc.assertEqual(set(printed), set(REPORT_FILES), winner)
+
+    # The log: whole, non-interleaved; one reserved attempt (two only after publication, E3).
+    log = fx.log()
+    tc.assertEqual(log["unparseable"], [])
+    tc.assertFalse(log["torn_tail"])
+    tc.assert_contiguous(fx)
+    tc.assert_common_fields(fx)
+    seq = [(e["event"], e["attempt"]) for e in fx.events()]
+    head = [("reserved", 1), ("opened", 1), ("end", 1), ("published", 1)]
+    if kind == "e3":
+        tc.assertEqual(seq, head + [("reserved", 2), ("end", 2)], seq)
+        tc.assert_logged_refusal(fx, 2, "E3", "REPORT_LOCATION_EXISTS", labels_read=False, opened=0)
+    else:
+        tc.assertEqual(seq, head, seq)
+    tc.assertEqual(sum(1 for e in fx.events() if e["event"] == "published"), 1)
+    tc.assertEqual(sum(1 for e in fx.events() if e["event"] == "opened"), 1, "a second attempt opened a return file")
+    end1 = fx.events(1)[2]
+    tc.assertEqual((end1["outcome"].lower(), end1["step"], end1["labelsRead"]), ("completed", "E7", True))
+    reserved = [e["attempt"] for e in fx.events() if e["event"] == "reserved"]
+    tc.assertEqual(sorted(n for n in fx.private_top() if n.startswith("attempt-")),
+                   ["attempt-%03d" % n for n in reserved])
+    tc.assertEqual([n for n in fx.private_top() if not n.startswith("attempt-")], ["attempts.jsonl"])
+
+    # Return-file opens: no more than a single completed run makes (baseline measured on a solo run).
+    tc.assertEqual(w.opens("return"), baseline_opens, "return-file opens differ from one completed run: %s"
+                   % w.summary())
+
+    # The report location holds exactly the winner's publication, and nothing else was created.
+    tc.assertEqual(fx.report_listing(), sorted(REPORT_FILES))
+    published = [e for e in fx.events() if e["event"] == "published"][0]
+    for name in REPORT_FILES:
+        digest = sha256_file(os.path.join(fx.report_dir, name))
+        tc.assertEqual(digest, printed[name], name)
+        tc.assertEqual(digest, published["files"][name], name)
+        tc.assertEqual(digest, sha256_file(os.path.join(fx.private_dir, "attempt-001", "report", name)), name)
+    tc.assertEqual([a["attempt"] for a in fx.report_json()["attempts"]], [1])
+    tc.assertEqual(fx.report_json()["attempts"][0]["publication"], "publishing: this report")
+    tc.assertEqual(fx.staging(), [])
+    tc.assertEqual([nm for nm, _k in w.named("report-parent", "CREATE")], [fx.staging_name(1)],
+                   "the report location's parent was written by another attempt: %s" % w.summary())
+    creates = [nm for nm, _k in w.named("fixture-root", "CREATE") if nm == os.path.basename(fx.private_dir)]
+    tc.assertEqual(len(creates), 1 if absent else 0, "private output directory creations: %s" % w.summary())
+    return kind
+
+
+def _report_kinds(what, kinds, baseline):
+    counts = {k: kinds.count(k) for k in ("lock", "create-race", "e3")}
+    sys.stderr.write("\n[CLI] concurrent pair (%s): rounds %d; loser kinds %r; per round %r; return opens per round "
+                     "%d (solo baseline)\n" % (what, len(kinds), counts, kinds, baseline))
+
+
+class LoserClassification(unittest.TestCase):
+    """F-2 acceptance rule for the losing console, without the JVM (but under setUpModule's skip)."""
+
+    LOCK = ("", "REFUSED\nATTEMPT_LOCK_NOT_GRANTED 1\nno attempt reserved\n")
+    RACE = ("", "REFUSED\n" + RACE_CODE + " 1\nno attempt reserved\n")
+    E3 = ("", "REFUSED\nREPORT_LOCATION_EXISTS 1\nattempt 2 REFUSED at E3; labels read: false\n")
+
+    def test_accepted_forms(self):
+        self.assertEqual(loser_refusal_kind(*self.LOCK, private_dir_absent_at_start=True), "lock")
+        self.assertEqual(loser_refusal_kind(*self.LOCK, private_dir_absent_at_start=False), "lock")
+        self.assertEqual(loser_refusal_kind(*self.RACE, private_dir_absent_at_start=True), "create-race")
+        self.assertEqual(loser_refusal_kind(*self.E3, private_dir_absent_at_start=False), "e3")
+
+    def test_race_code_refused_when_the_directory_pre_existed_or_state_unknown(self):
+        for absent in (False, None):
+            with self.assertRaises(AssertionError):
+                loser_refusal_kind(*self.RACE, private_dir_absent_at_start=absent)
+
+    def test_race_code_refused_unless_no_attempt_was_reserved(self):
+        for err in ("REFUSED\n" + RACE_CODE + " 1\n",
+                    "REFUSED\n" + RACE_CODE + " 1\nattempt 1 REFUSED at E2; labels read: false\n",
+                    "REFUSED\n" + RACE_CODE + " 1\nno attempt reserved\nattempt 1 COMPLETED\n",
+                    "REFUSED\n" + RACE_CODE + " 2\nno attempt reserved\n",
+                    "REFUSED\n" + RACE_CODE + " 1\nATTEMPT_LOCK_NOT_GRANTED 1\nno attempt reserved\n"):
+            with self.assertRaises(AssertionError, msg=err):
+                loser_refusal_kind("", err, private_dir_absent_at_start=True)
+
+    def test_other_codes_and_extra_text_refused(self):
+        for out, err in (("", "REFUSED\nPRIVATE_DIR_IN_REPOSITORY 1\nno attempt reserved\n"),
+                         ("", "REFUSED\nREPORT_LOCATION_EXISTS 1\nattempt 2 REFUSED at E3; labels read: true\n"),
+                         ("", "REFUSED\nATTEMPT_LOCK_NOT_GRANTED 1\nno attempt reserved\nsyn-id-1\n"),
+                         ("er-evaluation-report.md " + "0" * 64, self.LOCK[1])):
+            with self.assertRaises(AssertionError, msg=err):
+                loser_refusal_kind(out, err, private_dir_absent_at_start=True)
+
+    def test_round_count_variable(self):
+        old = os.environ.get(CONCURRENT_ROUNDS_ENV)
+        try:
+            os.environ.pop(CONCURRENT_ROUNDS_ENV, None)
+            self.assertEqual(concurrent_rounds(), CONCURRENT_ROUNDS_DEFAULT)
+            os.environ[CONCURRENT_ROUNDS_ENV] = "25"
+            self.assertEqual(concurrent_rounds(), 25)
+            for bad in ("0", "-1", "x", "1.5", "01"):
+                os.environ[CONCURRENT_ROUNDS_ENV] = bad
+                with self.assertRaises(AssertionError):
+                    concurrent_rounds()
+        finally:
+            if old is None:
+                os.environ.pop(CONCURRENT_ROUNDS_ENV, None)
+            else:
+                os.environ[CONCURRENT_ROUNDS_ENV] = old
 
 
 # ----------------------------------------------------------------------------------------------
