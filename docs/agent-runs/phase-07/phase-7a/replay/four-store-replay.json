@@ -1,0 +1,1679 @@
+{
+  "mismatchCount": 0,
+  "notes": [
+    "Synthetic fixture only; fakes model only the record-003 behaviors each store documents. AWS RESULTS: NOT RUN.",
+    "Every load uses a fresh loader over retained fake backends; nothing remembers earlier calls.",
+    "Counts: S3 objects (6 artifacts + manifest + completion pointer); Neptune load files; DynamoDB items (6 EntityLinkCache + 6 ArtifactRegistry + 1 EvidenceBundle); S3 Vectors vectors (5 in 3 indexes). retried counts extra attempts.",
+    "After a lost acknowledgement the retry finds this load's own write, so created is a lower bound.",
+    "Interrupted loads: S3 crash after 3 object writes; Neptune after 16 element inserts; DynamoDB after 5 item writes; S3 Vectors after 3 vector writes (one batch partially applied)."
+  ],
+  "rowCount": 208,
+  "rows": [
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "1 clean load",
+      "store": "S3"
+    },
+    {
+      "actual": "created=8 unchanged=0 rejected=0 retried=0 failed=0",
+      "expected": "created=8 unchanged=0 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "1 clean load",
+      "store": "S3"
+    },
+    {
+      "actual": "8",
+      "expected": "8",
+      "match": true,
+      "metric": "logical count",
+      "step": "1 clean load",
+      "store": "S3"
+    },
+    {
+      "actual": "8 keys, sha256:f21cb4aee46711d90a8dbe953b6b8aec3ae362776967a6b58ef47a6867adac58",
+      "expected": "8 keys, sha256:f21cb4aee46711d90a8dbe953b6b8aec3ae362776967a6b58ef47a6867adac58",
+      "match": true,
+      "metric": "stable key set",
+      "step": "1 clean load",
+      "store": "S3"
+    },
+    {
+      "actual": "sha256:355251b27207d9fa32766ae5aae19407e12e7c984cd3ec65027bd4cd5af6a7db",
+      "expected": "sha256:355251b27207d9fa32766ae5aae19407e12e7c984cd3ec65027bd4cd5af6a7db",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "1 clean load",
+      "store": "S3"
+    },
+    {
+      "actual": "consumable through its completion pointer",
+      "expected": "consumable through its completion pointer",
+      "match": true,
+      "metric": "completion",
+      "step": "1 clean load",
+      "store": "S3"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "1 clean load",
+      "store": "S3"
+    },
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "2 identical repeat",
+      "store": "S3"
+    },
+    {
+      "actual": "created=0 unchanged=8 rejected=0 retried=0 failed=0",
+      "expected": "created=0 unchanged=8 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "2 identical repeat",
+      "store": "S3"
+    },
+    {
+      "actual": "8",
+      "expected": "8",
+      "match": true,
+      "metric": "logical count",
+      "step": "2 identical repeat",
+      "store": "S3"
+    },
+    {
+      "actual": "8 keys, sha256:f21cb4aee46711d90a8dbe953b6b8aec3ae362776967a6b58ef47a6867adac58",
+      "expected": "8 keys, sha256:f21cb4aee46711d90a8dbe953b6b8aec3ae362776967a6b58ef47a6867adac58",
+      "match": true,
+      "metric": "stable key set",
+      "step": "2 identical repeat",
+      "store": "S3"
+    },
+    {
+      "actual": "sha256:355251b27207d9fa32766ae5aae19407e12e7c984cd3ec65027bd4cd5af6a7db",
+      "expected": "sha256:355251b27207d9fa32766ae5aae19407e12e7c984cd3ec65027bd4cd5af6a7db",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "2 identical repeat",
+      "store": "S3"
+    },
+    {
+      "actual": "consumable through its completion pointer",
+      "expected": "consumable through its completion pointer",
+      "match": true,
+      "metric": "completion",
+      "step": "2 identical repeat",
+      "store": "S3"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "2 identical repeat",
+      "store": "S3"
+    },
+    {
+      "actual": "interrupted (SimulatedCrash)",
+      "expected": "interrupted (SimulatedCrash)",
+      "match": true,
+      "metric": "outcome",
+      "step": "3 interrupted load",
+      "store": "S3"
+    },
+    {
+      "actual": "3",
+      "expected": "3",
+      "match": true,
+      "metric": "logical count",
+      "step": "3 interrupted load",
+      "store": "S3"
+    },
+    {
+      "actual": "yes",
+      "expected": "yes",
+      "match": true,
+      "metric": "stored items are a subset of the clean state, each with clean content",
+      "step": "3 interrupted load",
+      "store": "S3"
+    },
+    {
+      "actual": "not consumable",
+      "expected": "not consumable",
+      "match": true,
+      "metric": "completion",
+      "step": "3 interrupted load",
+      "store": "S3"
+    },
+    {
+      "actual": "unresolved",
+      "expected": "unresolved",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "3 interrupted load",
+      "store": "S3"
+    },
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "4 recovery, fresh loader",
+      "store": "S3"
+    },
+    {
+      "actual": "created=5 unchanged=3 rejected=0 retried=0 failed=0",
+      "expected": "created=5 unchanged=3 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "4 recovery, fresh loader",
+      "store": "S3"
+    },
+    {
+      "actual": "8",
+      "expected": "8",
+      "match": true,
+      "metric": "logical count",
+      "step": "4 recovery, fresh loader",
+      "store": "S3"
+    },
+    {
+      "actual": "8 keys, sha256:f21cb4aee46711d90a8dbe953b6b8aec3ae362776967a6b58ef47a6867adac58",
+      "expected": "8 keys, sha256:f21cb4aee46711d90a8dbe953b6b8aec3ae362776967a6b58ef47a6867adac58",
+      "match": true,
+      "metric": "stable key set",
+      "step": "4 recovery, fresh loader",
+      "store": "S3"
+    },
+    {
+      "actual": "sha256:355251b27207d9fa32766ae5aae19407e12e7c984cd3ec65027bd4cd5af6a7db",
+      "expected": "sha256:355251b27207d9fa32766ae5aae19407e12e7c984cd3ec65027bd4cd5af6a7db",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "4 recovery, fresh loader",
+      "store": "S3"
+    },
+    {
+      "actual": "consumable through its completion pointer",
+      "expected": "consumable through its completion pointer",
+      "match": true,
+      "metric": "completion",
+      "step": "4 recovery, fresh loader",
+      "store": "S3"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "4 recovery, fresh loader",
+      "store": "S3"
+    },
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "5 further replay",
+      "store": "S3"
+    },
+    {
+      "actual": "created=0 unchanged=8 rejected=0 retried=0 failed=0",
+      "expected": "created=0 unchanged=8 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "5 further replay",
+      "store": "S3"
+    },
+    {
+      "actual": "8",
+      "expected": "8",
+      "match": true,
+      "metric": "logical count",
+      "step": "5 further replay",
+      "store": "S3"
+    },
+    {
+      "actual": "8 keys, sha256:f21cb4aee46711d90a8dbe953b6b8aec3ae362776967a6b58ef47a6867adac58",
+      "expected": "8 keys, sha256:f21cb4aee46711d90a8dbe953b6b8aec3ae362776967a6b58ef47a6867adac58",
+      "match": true,
+      "metric": "stable key set",
+      "step": "5 further replay",
+      "store": "S3"
+    },
+    {
+      "actual": "sha256:355251b27207d9fa32766ae5aae19407e12e7c984cd3ec65027bd4cd5af6a7db",
+      "expected": "sha256:355251b27207d9fa32766ae5aae19407e12e7c984cd3ec65027bd4cd5af6a7db",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "5 further replay",
+      "store": "S3"
+    },
+    {
+      "actual": "consumable through its completion pointer",
+      "expected": "consumable through its completion pointer",
+      "match": true,
+      "metric": "completion",
+      "step": "5 further replay",
+      "store": "S3"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "5 further replay",
+      "store": "S3"
+    },
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "6 lost acknowledgement",
+      "store": "S3"
+    },
+    {
+      "actual": "created=7 unchanged=1 rejected=0 retried=1 failed=0",
+      "expected": "created=7 unchanged=1 rejected=0 retried=1 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "6 lost acknowledgement",
+      "store": "S3"
+    },
+    {
+      "actual": "8",
+      "expected": "8",
+      "match": true,
+      "metric": "logical count",
+      "step": "6 lost acknowledgement",
+      "store": "S3"
+    },
+    {
+      "actual": "8 keys, sha256:f21cb4aee46711d90a8dbe953b6b8aec3ae362776967a6b58ef47a6867adac58",
+      "expected": "8 keys, sha256:f21cb4aee46711d90a8dbe953b6b8aec3ae362776967a6b58ef47a6867adac58",
+      "match": true,
+      "metric": "stable key set",
+      "step": "6 lost acknowledgement",
+      "store": "S3"
+    },
+    {
+      "actual": "sha256:355251b27207d9fa32766ae5aae19407e12e7c984cd3ec65027bd4cd5af6a7db",
+      "expected": "sha256:355251b27207d9fa32766ae5aae19407e12e7c984cd3ec65027bd4cd5af6a7db",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "6 lost acknowledgement",
+      "store": "S3"
+    },
+    {
+      "actual": "consumable through its completion pointer",
+      "expected": "consumable through its completion pointer",
+      "match": true,
+      "metric": "completion",
+      "step": "6 lost acknowledgement",
+      "store": "S3"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "6 lost acknowledgement",
+      "store": "S3"
+    },
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "1 clean load",
+      "store": "Neptune"
+    },
+    {
+      "actual": "created=10 unchanged=0 rejected=0 retried=0 failed=0",
+      "expected": "created=10 unchanged=0 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "1 clean load",
+      "store": "Neptune"
+    },
+    {
+      "actual": "created=11 unchanged=0 rejected=0 retried=0 failed=0",
+      "expected": "created=11 unchanged=0 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "staged load objects (10 CSV + manifest)",
+      "step": "1 clean load",
+      "store": "Neptune"
+    },
+    {
+      "actual": "1 relationship, jointPublicationCount=2",
+      "expected": "1 relationship, jointPublicationCount=2",
+      "match": true,
+      "metric": "COAUTHORED_WITH duplicates and weight",
+      "step": "1 clean load",
+      "store": "Neptune"
+    },
+    {
+      "actual": "31",
+      "expected": "31",
+      "match": true,
+      "metric": "logical count",
+      "step": "1 clean load",
+      "store": "Neptune"
+    },
+    {
+      "actual": "31 keys, sha256:65a92e9a79bea08094196b1cbaa80b09f980a2d8d362e2eba68c55f4b6b81132",
+      "expected": "31 keys, sha256:65a92e9a79bea08094196b1cbaa80b09f980a2d8d362e2eba68c55f4b6b81132",
+      "match": true,
+      "metric": "stable key set",
+      "step": "1 clean load",
+      "store": "Neptune"
+    },
+    {
+      "actual": "sha256:d4adc9844296ebbf16c463e88293861a46cf26ce8ec8d3cae717add282e69d1c",
+      "expected": "sha256:d4adc9844296ebbf16c463e88293861a46cf26ce8ec8d3cae717add282e69d1c",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "1 clean load",
+      "store": "Neptune"
+    },
+    {
+      "actual": "10/10 load files loaded",
+      "expected": "10/10 load files loaded",
+      "match": true,
+      "metric": "completion",
+      "step": "1 clean load",
+      "store": "Neptune"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2; Work nodes AUTHORED by both endpoints",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2; Work nodes AUTHORED by both endpoints",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "1 clean load",
+      "store": "Neptune"
+    },
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "2 identical repeat",
+      "store": "Neptune"
+    },
+    {
+      "actual": "created=0 unchanged=10 rejected=0 retried=0 failed=0",
+      "expected": "created=0 unchanged=10 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "2 identical repeat",
+      "store": "Neptune"
+    },
+    {
+      "actual": "created=0 unchanged=11 rejected=0 retried=0 failed=0",
+      "expected": "created=0 unchanged=11 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "staged load objects (10 CSV + manifest)",
+      "step": "2 identical repeat",
+      "store": "Neptune"
+    },
+    {
+      "actual": "1 relationship, jointPublicationCount=2",
+      "expected": "1 relationship, jointPublicationCount=2",
+      "match": true,
+      "metric": "COAUTHORED_WITH duplicates and weight",
+      "step": "2 identical repeat",
+      "store": "Neptune"
+    },
+    {
+      "actual": "31",
+      "expected": "31",
+      "match": true,
+      "metric": "logical count",
+      "step": "2 identical repeat",
+      "store": "Neptune"
+    },
+    {
+      "actual": "31 keys, sha256:65a92e9a79bea08094196b1cbaa80b09f980a2d8d362e2eba68c55f4b6b81132",
+      "expected": "31 keys, sha256:65a92e9a79bea08094196b1cbaa80b09f980a2d8d362e2eba68c55f4b6b81132",
+      "match": true,
+      "metric": "stable key set",
+      "step": "2 identical repeat",
+      "store": "Neptune"
+    },
+    {
+      "actual": "sha256:d4adc9844296ebbf16c463e88293861a46cf26ce8ec8d3cae717add282e69d1c",
+      "expected": "sha256:d4adc9844296ebbf16c463e88293861a46cf26ce8ec8d3cae717add282e69d1c",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "2 identical repeat",
+      "store": "Neptune"
+    },
+    {
+      "actual": "10/10 load files loaded",
+      "expected": "10/10 load files loaded",
+      "match": true,
+      "metric": "completion",
+      "step": "2 identical repeat",
+      "store": "Neptune"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2; Work nodes AUTHORED by both endpoints",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2; Work nodes AUTHORED by both endpoints",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "2 identical repeat",
+      "store": "Neptune"
+    },
+    {
+      "actual": "interrupted (SimulatedCrash)",
+      "expected": "interrupted (SimulatedCrash)",
+      "match": true,
+      "metric": "outcome",
+      "step": "3 interrupted load",
+      "store": "Neptune"
+    },
+    {
+      "actual": "16",
+      "expected": "16",
+      "match": true,
+      "metric": "logical count",
+      "step": "3 interrupted load",
+      "store": "Neptune"
+    },
+    {
+      "actual": "yes",
+      "expected": "yes",
+      "match": true,
+      "metric": "stored items are a subset of the clean state, each with clean content",
+      "step": "3 interrupted load",
+      "store": "Neptune"
+    },
+    {
+      "actual": "5/10 load files loaded",
+      "expected": "5/10 load files loaded",
+      "match": true,
+      "metric": "completion",
+      "step": "3 interrupted load",
+      "store": "Neptune"
+    },
+    {
+      "actual": "unresolved",
+      "expected": "unresolved",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "3 interrupted load",
+      "store": "Neptune"
+    },
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "4 recovery, fresh loader",
+      "store": "Neptune"
+    },
+    {
+      "actual": "created=5 unchanged=5 rejected=0 retried=0 failed=0",
+      "expected": "created=5 unchanged=5 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "4 recovery, fresh loader",
+      "store": "Neptune"
+    },
+    {
+      "actual": "created=0 unchanged=11 rejected=0 retried=0 failed=0",
+      "expected": "created=0 unchanged=11 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "staged load objects (10 CSV + manifest)",
+      "step": "4 recovery, fresh loader",
+      "store": "Neptune"
+    },
+    {
+      "actual": "1 relationship, jointPublicationCount=2",
+      "expected": "1 relationship, jointPublicationCount=2",
+      "match": true,
+      "metric": "COAUTHORED_WITH duplicates and weight",
+      "step": "4 recovery, fresh loader",
+      "store": "Neptune"
+    },
+    {
+      "actual": "31",
+      "expected": "31",
+      "match": true,
+      "metric": "logical count",
+      "step": "4 recovery, fresh loader",
+      "store": "Neptune"
+    },
+    {
+      "actual": "31 keys, sha256:65a92e9a79bea08094196b1cbaa80b09f980a2d8d362e2eba68c55f4b6b81132",
+      "expected": "31 keys, sha256:65a92e9a79bea08094196b1cbaa80b09f980a2d8d362e2eba68c55f4b6b81132",
+      "match": true,
+      "metric": "stable key set",
+      "step": "4 recovery, fresh loader",
+      "store": "Neptune"
+    },
+    {
+      "actual": "sha256:d4adc9844296ebbf16c463e88293861a46cf26ce8ec8d3cae717add282e69d1c",
+      "expected": "sha256:d4adc9844296ebbf16c463e88293861a46cf26ce8ec8d3cae717add282e69d1c",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "4 recovery, fresh loader",
+      "store": "Neptune"
+    },
+    {
+      "actual": "10/10 load files loaded",
+      "expected": "10/10 load files loaded",
+      "match": true,
+      "metric": "completion",
+      "step": "4 recovery, fresh loader",
+      "store": "Neptune"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2; Work nodes AUTHORED by both endpoints",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2; Work nodes AUTHORED by both endpoints",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "4 recovery, fresh loader",
+      "store": "Neptune"
+    },
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "5 further replay",
+      "store": "Neptune"
+    },
+    {
+      "actual": "created=0 unchanged=10 rejected=0 retried=0 failed=0",
+      "expected": "created=0 unchanged=10 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "5 further replay",
+      "store": "Neptune"
+    },
+    {
+      "actual": "created=0 unchanged=11 rejected=0 retried=0 failed=0",
+      "expected": "created=0 unchanged=11 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "staged load objects (10 CSV + manifest)",
+      "step": "5 further replay",
+      "store": "Neptune"
+    },
+    {
+      "actual": "1 relationship, jointPublicationCount=2",
+      "expected": "1 relationship, jointPublicationCount=2",
+      "match": true,
+      "metric": "COAUTHORED_WITH duplicates and weight",
+      "step": "5 further replay",
+      "store": "Neptune"
+    },
+    {
+      "actual": "31",
+      "expected": "31",
+      "match": true,
+      "metric": "logical count",
+      "step": "5 further replay",
+      "store": "Neptune"
+    },
+    {
+      "actual": "31 keys, sha256:65a92e9a79bea08094196b1cbaa80b09f980a2d8d362e2eba68c55f4b6b81132",
+      "expected": "31 keys, sha256:65a92e9a79bea08094196b1cbaa80b09f980a2d8d362e2eba68c55f4b6b81132",
+      "match": true,
+      "metric": "stable key set",
+      "step": "5 further replay",
+      "store": "Neptune"
+    },
+    {
+      "actual": "sha256:d4adc9844296ebbf16c463e88293861a46cf26ce8ec8d3cae717add282e69d1c",
+      "expected": "sha256:d4adc9844296ebbf16c463e88293861a46cf26ce8ec8d3cae717add282e69d1c",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "5 further replay",
+      "store": "Neptune"
+    },
+    {
+      "actual": "10/10 load files loaded",
+      "expected": "10/10 load files loaded",
+      "match": true,
+      "metric": "completion",
+      "step": "5 further replay",
+      "store": "Neptune"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2; Work nodes AUTHORED by both endpoints",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2; Work nodes AUTHORED by both endpoints",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "5 further replay",
+      "store": "Neptune"
+    },
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "6 lost acknowledgement",
+      "store": "Neptune"
+    },
+    {
+      "actual": "created=0 unchanged=10 rejected=0 retried=1 failed=0",
+      "expected": "created=0 unchanged=10 rejected=0 retried=1 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "6 lost acknowledgement",
+      "store": "Neptune"
+    },
+    {
+      "actual": "created=11 unchanged=0 rejected=0 retried=0 failed=0",
+      "expected": "created=11 unchanged=0 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "staged load objects (10 CSV + manifest)",
+      "step": "6 lost acknowledgement",
+      "store": "Neptune"
+    },
+    {
+      "actual": "1 relationship, jointPublicationCount=2",
+      "expected": "1 relationship, jointPublicationCount=2",
+      "match": true,
+      "metric": "COAUTHORED_WITH duplicates and weight",
+      "step": "6 lost acknowledgement",
+      "store": "Neptune"
+    },
+    {
+      "actual": "31",
+      "expected": "31",
+      "match": true,
+      "metric": "logical count",
+      "step": "6 lost acknowledgement",
+      "store": "Neptune"
+    },
+    {
+      "actual": "31 keys, sha256:65a92e9a79bea08094196b1cbaa80b09f980a2d8d362e2eba68c55f4b6b81132",
+      "expected": "31 keys, sha256:65a92e9a79bea08094196b1cbaa80b09f980a2d8d362e2eba68c55f4b6b81132",
+      "match": true,
+      "metric": "stable key set",
+      "step": "6 lost acknowledgement",
+      "store": "Neptune"
+    },
+    {
+      "actual": "sha256:d4adc9844296ebbf16c463e88293861a46cf26ce8ec8d3cae717add282e69d1c",
+      "expected": "sha256:d4adc9844296ebbf16c463e88293861a46cf26ce8ec8d3cae717add282e69d1c",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "6 lost acknowledgement",
+      "store": "Neptune"
+    },
+    {
+      "actual": "10/10 load files loaded",
+      "expected": "10/10 load files loaded",
+      "match": true,
+      "metric": "completion",
+      "step": "6 lost acknowledgement",
+      "store": "Neptune"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2; Work nodes AUTHORED by both endpoints",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2; Work nodes AUTHORED by both endpoints",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "6 lost acknowledgement",
+      "store": "Neptune"
+    },
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "1 clean load",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "created=13 unchanged=0 rejected=0 retried=0 failed=0",
+      "expected": "created=13 unchanged=0 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "1 clean load",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "13",
+      "expected": "13",
+      "match": true,
+      "metric": "logical count",
+      "step": "1 clean load",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "13 keys, sha256:52a8224fcfdf7daee908e92fef50b135ef559a44f77099c9f1bdb0c349a467af",
+      "expected": "13 keys, sha256:52a8224fcfdf7daee908e92fef50b135ef559a44f77099c9f1bdb0c349a467af",
+      "match": true,
+      "metric": "stable key set",
+      "step": "1 clean load",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "sha256:4cc97e5a813fe6d7b92be6c621c0e02dfb1d24dd678f844454af955371c3eb19",
+      "expected": "sha256:4cc97e5a813fe6d7b92be6c621c0e02dfb1d24dd678f844454af955371c3eb19",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "1 clean load",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "13/13 items readable and valid",
+      "expected": "13/13 items readable and valid",
+      "match": true,
+      "metric": "completion",
+      "step": "1 clean load",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "1 clean load",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "2 identical repeat",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "created=0 unchanged=13 rejected=0 retried=0 failed=0",
+      "expected": "created=0 unchanged=13 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "2 identical repeat",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "13",
+      "expected": "13",
+      "match": true,
+      "metric": "logical count",
+      "step": "2 identical repeat",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "13 keys, sha256:52a8224fcfdf7daee908e92fef50b135ef559a44f77099c9f1bdb0c349a467af",
+      "expected": "13 keys, sha256:52a8224fcfdf7daee908e92fef50b135ef559a44f77099c9f1bdb0c349a467af",
+      "match": true,
+      "metric": "stable key set",
+      "step": "2 identical repeat",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "sha256:4cc97e5a813fe6d7b92be6c621c0e02dfb1d24dd678f844454af955371c3eb19",
+      "expected": "sha256:4cc97e5a813fe6d7b92be6c621c0e02dfb1d24dd678f844454af955371c3eb19",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "2 identical repeat",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "13/13 items readable and valid",
+      "expected": "13/13 items readable and valid",
+      "match": true,
+      "metric": "completion",
+      "step": "2 identical repeat",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "2 identical repeat",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "interrupted (SimulatedCrash)",
+      "expected": "interrupted (SimulatedCrash)",
+      "match": true,
+      "metric": "outcome",
+      "step": "3 interrupted load",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "5",
+      "expected": "5",
+      "match": true,
+      "metric": "logical count",
+      "step": "3 interrupted load",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "yes",
+      "expected": "yes",
+      "match": true,
+      "metric": "stored items are a subset of the clean state, each with clean content",
+      "step": "3 interrupted load",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "5/13 items readable and valid",
+      "expected": "5/13 items readable and valid",
+      "match": true,
+      "metric": "completion",
+      "step": "3 interrupted load",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "unresolved",
+      "expected": "unresolved",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "3 interrupted load",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "4 recovery, fresh loader",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "created=8 unchanged=5 rejected=0 retried=0 failed=0",
+      "expected": "created=8 unchanged=5 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "4 recovery, fresh loader",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "13",
+      "expected": "13",
+      "match": true,
+      "metric": "logical count",
+      "step": "4 recovery, fresh loader",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "13 keys, sha256:52a8224fcfdf7daee908e92fef50b135ef559a44f77099c9f1bdb0c349a467af",
+      "expected": "13 keys, sha256:52a8224fcfdf7daee908e92fef50b135ef559a44f77099c9f1bdb0c349a467af",
+      "match": true,
+      "metric": "stable key set",
+      "step": "4 recovery, fresh loader",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "sha256:4cc97e5a813fe6d7b92be6c621c0e02dfb1d24dd678f844454af955371c3eb19",
+      "expected": "sha256:4cc97e5a813fe6d7b92be6c621c0e02dfb1d24dd678f844454af955371c3eb19",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "4 recovery, fresh loader",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "13/13 items readable and valid",
+      "expected": "13/13 items readable and valid",
+      "match": true,
+      "metric": "completion",
+      "step": "4 recovery, fresh loader",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "4 recovery, fresh loader",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "5 further replay",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "created=0 unchanged=13 rejected=0 retried=0 failed=0",
+      "expected": "created=0 unchanged=13 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "5 further replay",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "13",
+      "expected": "13",
+      "match": true,
+      "metric": "logical count",
+      "step": "5 further replay",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "13 keys, sha256:52a8224fcfdf7daee908e92fef50b135ef559a44f77099c9f1bdb0c349a467af",
+      "expected": "13 keys, sha256:52a8224fcfdf7daee908e92fef50b135ef559a44f77099c9f1bdb0c349a467af",
+      "match": true,
+      "metric": "stable key set",
+      "step": "5 further replay",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "sha256:4cc97e5a813fe6d7b92be6c621c0e02dfb1d24dd678f844454af955371c3eb19",
+      "expected": "sha256:4cc97e5a813fe6d7b92be6c621c0e02dfb1d24dd678f844454af955371c3eb19",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "5 further replay",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "13/13 items readable and valid",
+      "expected": "13/13 items readable and valid",
+      "match": true,
+      "metric": "completion",
+      "step": "5 further replay",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "5 further replay",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "6 lost acknowledgement",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "created=12 unchanged=1 rejected=0 retried=1 failed=0",
+      "expected": "created=12 unchanged=1 rejected=0 retried=1 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "6 lost acknowledgement",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "13",
+      "expected": "13",
+      "match": true,
+      "metric": "logical count",
+      "step": "6 lost acknowledgement",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "13 keys, sha256:52a8224fcfdf7daee908e92fef50b135ef559a44f77099c9f1bdb0c349a467af",
+      "expected": "13 keys, sha256:52a8224fcfdf7daee908e92fef50b135ef559a44f77099c9f1bdb0c349a467af",
+      "match": true,
+      "metric": "stable key set",
+      "step": "6 lost acknowledgement",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "sha256:4cc97e5a813fe6d7b92be6c621c0e02dfb1d24dd678f844454af955371c3eb19",
+      "expected": "sha256:4cc97e5a813fe6d7b92be6c621c0e02dfb1d24dd678f844454af955371c3eb19",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "6 lost acknowledgement",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "13/13 items readable and valid",
+      "expected": "13/13 items readable and valid",
+      "match": true,
+      "metric": "completion",
+      "step": "6 lost acknowledgement",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "6 lost acknowledgement",
+      "store": "DynamoDB"
+    },
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "1 clean load",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "created=5 unchanged=0 rejected=0 retried=0 failed=0",
+      "expected": "created=5 unchanged=0 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "1 clean load",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "created=5 unchanged=0 rejected=0 retried=0 failed=0",
+      "expected": "created=5 unchanged=0 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "text objects in ordinary S3",
+      "step": "1 clean load",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "5",
+      "expected": "5",
+      "match": true,
+      "metric": "logical count",
+      "step": "1 clean load",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "5 keys, sha256:eb4a7af7e89dade2e2b7a636afd90e52c3eda2214a1fe010994da111cb819553",
+      "expected": "5 keys, sha256:eb4a7af7e89dade2e2b7a636afd90e52c3eda2214a1fe010994da111cb819553",
+      "match": true,
+      "metric": "stable key set",
+      "step": "1 clean load",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "sha256:9269dbfb4745b208abf8b486085c34b245f325b677478cac4f7003bc4bb309d1",
+      "expected": "sha256:9269dbfb4745b208abf8b486085c34b245f325b677478cac4f7003bc4bb309d1",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "1 clean load",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "5/5 vectors stored identically, text resolved by hash",
+      "expected": "5/5 vectors stored identically, text resolved by hash",
+      "match": true,
+      "metric": "completion",
+      "step": "1 clean load",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "1 clean load",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "2 identical repeat",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "created=0 unchanged=5 rejected=0 retried=0 failed=0",
+      "expected": "created=0 unchanged=5 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "2 identical repeat",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "created=0 unchanged=5 rejected=0 retried=0 failed=0",
+      "expected": "created=0 unchanged=5 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "text objects in ordinary S3",
+      "step": "2 identical repeat",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "5",
+      "expected": "5",
+      "match": true,
+      "metric": "logical count",
+      "step": "2 identical repeat",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "5 keys, sha256:eb4a7af7e89dade2e2b7a636afd90e52c3eda2214a1fe010994da111cb819553",
+      "expected": "5 keys, sha256:eb4a7af7e89dade2e2b7a636afd90e52c3eda2214a1fe010994da111cb819553",
+      "match": true,
+      "metric": "stable key set",
+      "step": "2 identical repeat",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "sha256:9269dbfb4745b208abf8b486085c34b245f325b677478cac4f7003bc4bb309d1",
+      "expected": "sha256:9269dbfb4745b208abf8b486085c34b245f325b677478cac4f7003bc4bb309d1",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "2 identical repeat",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "5/5 vectors stored identically, text resolved by hash",
+      "expected": "5/5 vectors stored identically, text resolved by hash",
+      "match": true,
+      "metric": "completion",
+      "step": "2 identical repeat",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "2 identical repeat",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "interrupted (SimulatedCrash)",
+      "expected": "interrupted (SimulatedCrash)",
+      "match": true,
+      "metric": "outcome",
+      "step": "3 interrupted load",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "3",
+      "expected": "3",
+      "match": true,
+      "metric": "logical count",
+      "step": "3 interrupted load",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "yes",
+      "expected": "yes",
+      "match": true,
+      "metric": "stored items are a subset of the clean state, each with clean content",
+      "step": "3 interrupted load",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "3/5 vectors stored identically, text resolved by hash",
+      "expected": "3/5 vectors stored identically, text resolved by hash",
+      "match": true,
+      "metric": "completion",
+      "step": "3 interrupted load",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "unresolved",
+      "expected": "unresolved",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "3 interrupted load",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "4 recovery, fresh loader",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "created=2 unchanged=3 rejected=0 retried=0 failed=0",
+      "expected": "created=2 unchanged=3 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "4 recovery, fresh loader",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "created=1 unchanged=4 rejected=0 retried=0 failed=0",
+      "expected": "created=1 unchanged=4 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "text objects in ordinary S3",
+      "step": "4 recovery, fresh loader",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "5",
+      "expected": "5",
+      "match": true,
+      "metric": "logical count",
+      "step": "4 recovery, fresh loader",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "5 keys, sha256:eb4a7af7e89dade2e2b7a636afd90e52c3eda2214a1fe010994da111cb819553",
+      "expected": "5 keys, sha256:eb4a7af7e89dade2e2b7a636afd90e52c3eda2214a1fe010994da111cb819553",
+      "match": true,
+      "metric": "stable key set",
+      "step": "4 recovery, fresh loader",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "sha256:9269dbfb4745b208abf8b486085c34b245f325b677478cac4f7003bc4bb309d1",
+      "expected": "sha256:9269dbfb4745b208abf8b486085c34b245f325b677478cac4f7003bc4bb309d1",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "4 recovery, fresh loader",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "5/5 vectors stored identically, text resolved by hash",
+      "expected": "5/5 vectors stored identically, text resolved by hash",
+      "match": true,
+      "metric": "completion",
+      "step": "4 recovery, fresh loader",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "4 recovery, fresh loader",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "5 further replay",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "created=0 unchanged=5 rejected=0 retried=0 failed=0",
+      "expected": "created=0 unchanged=5 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "5 further replay",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "created=0 unchanged=5 rejected=0 retried=0 failed=0",
+      "expected": "created=0 unchanged=5 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "text objects in ordinary S3",
+      "step": "5 further replay",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "5",
+      "expected": "5",
+      "match": true,
+      "metric": "logical count",
+      "step": "5 further replay",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "5 keys, sha256:eb4a7af7e89dade2e2b7a636afd90e52c3eda2214a1fe010994da111cb819553",
+      "expected": "5 keys, sha256:eb4a7af7e89dade2e2b7a636afd90e52c3eda2214a1fe010994da111cb819553",
+      "match": true,
+      "metric": "stable key set",
+      "step": "5 further replay",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "sha256:9269dbfb4745b208abf8b486085c34b245f325b677478cac4f7003bc4bb309d1",
+      "expected": "sha256:9269dbfb4745b208abf8b486085c34b245f325b677478cac4f7003bc4bb309d1",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "5 further replay",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "5/5 vectors stored identically, text resolved by hash",
+      "expected": "5/5 vectors stored identically, text resolved by hash",
+      "match": true,
+      "metric": "completion",
+      "step": "5 further replay",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "5 further replay",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "completed",
+      "expected": "completed",
+      "match": true,
+      "metric": "outcome",
+      "step": "6 lost acknowledgement",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "created=3 unchanged=2 rejected=0 retried=2 failed=0",
+      "expected": "created=3 unchanged=2 rejected=0 retried=2 failed=0",
+      "match": true,
+      "metric": "created/unchanged/rejected/retried/failed",
+      "step": "6 lost acknowledgement",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "created=5 unchanged=0 rejected=0 retried=0 failed=0",
+      "expected": "created=5 unchanged=0 rejected=0 retried=0 failed=0",
+      "match": true,
+      "metric": "text objects in ordinary S3",
+      "step": "6 lost acknowledgement",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "5",
+      "expected": "5",
+      "match": true,
+      "metric": "logical count",
+      "step": "6 lost acknowledgement",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "5 keys, sha256:eb4a7af7e89dade2e2b7a636afd90e52c3eda2214a1fe010994da111cb819553",
+      "expected": "5 keys, sha256:eb4a7af7e89dade2e2b7a636afd90e52c3eda2214a1fe010994da111cb819553",
+      "match": true,
+      "metric": "stable key set",
+      "step": "6 lost acknowledgement",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "sha256:9269dbfb4745b208abf8b486085c34b245f325b677478cac4f7003bc4bb309d1",
+      "expected": "sha256:9269dbfb4745b208abf8b486085c34b245f325b677478cac4f7003bc4bb309d1",
+      "match": true,
+      "metric": "canonical content hash",
+      "step": "6 lost acknowledgement",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "5/5 vectors stored identically, text resolved by hash",
+      "expected": "5/5 vectors stored identically, text resolved by hash",
+      "match": true,
+      "metric": "completion",
+      "step": "6 lost acknowledgement",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "expected": "dblp:synthetic/phase7a/work-1,dblp:synthetic/phase7a/work-2",
+      "match": true,
+      "metric": "evidence pointer -> supporting works",
+      "step": "6 lost acknowledgement",
+      "store": "S3 Vectors"
+    },
+    {
+      "actual": "published",
+      "expected": "published",
+      "match": true,
+      "metric": "outcome",
+      "step": "A1 clean publication",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "S3 loaded from PENDING; NEPTUNE loaded from PENDING; S3_VECTORS loaded from PENDING; DYNAMODB loaded from PENDING",
+      "expected": "S3 loaded from PENDING; NEPTUNE loaded from PENDING; S3_VECTORS loaded from PENDING; DYNAMODB loaded from PENDING",
+      "match": true,
+      "metric": "stage actions",
+      "step": "A1 clean publication",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "run PUBLISHED; S3 VERIFIED, NEPTUNE VERIFIED, S3_VECTORS VERIFIED, DYNAMODB VERIFIED",
+      "expected": "run PUBLISHED; S3 VERIFIED, NEPTUNE VERIFIED, S3_VECTORS VERIFIED, DYNAMODB VERIFIED",
+      "match": true,
+      "metric": "ledger",
+      "step": "A1 clean publication",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "local-fixture-bucket/zone-reports/runs/run=run-31d1b67903273e03efc7ccaecf17c2f7/_PUBLISHED.json",
+      "expected": "local-fixture-bucket/zone-reports/runs/run=run-31d1b67903273e03efc7ccaecf17c2f7/_PUBLISHED.json",
+      "match": true,
+      "metric": "last object written",
+      "step": "A1 clean publication",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "Created",
+      "expected": "Created",
+      "match": true,
+      "metric": "publication pointer",
+      "step": "A1 clean publication",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "consumable",
+      "expected": "consumable",
+      "match": true,
+      "metric": "run",
+      "step": "A1 clean publication",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "sha256:d4adc9844296ebbf16c463e88293861a46cf26ce8ec8d3cae717add282e69d1c",
+      "expected": "sha256:d4adc9844296ebbf16c463e88293861a46cf26ce8ec8d3cae717add282e69d1c",
+      "match": true,
+      "metric": "Neptune content hash",
+      "step": "A1 clean publication",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "sha256:4cc97e5a813fe6d7b92be6c621c0e02dfb1d24dd678f844454af955371c3eb19",
+      "expected": "sha256:4cc97e5a813fe6d7b92be6c621c0e02dfb1d24dd678f844454af955371c3eb19",
+      "match": true,
+      "metric": "DynamoDB content hash",
+      "step": "A1 clean publication",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "sha256:9269dbfb4745b208abf8b486085c34b245f325b677478cac4f7003bc4bb309d1",
+      "expected": "sha256:9269dbfb4745b208abf8b486085c34b245f325b677478cac4f7003bc4bb309d1",
+      "match": true,
+      "metric": "S3 Vectors content hash",
+      "step": "A1 clean publication",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "published",
+      "expected": "published",
+      "match": true,
+      "metric": "outcome",
+      "step": "A2 identical replay",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "no stage loaded",
+      "expected": "no stage loaded",
+      "match": true,
+      "metric": "stage actions",
+      "step": "A2 identical replay",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "Unchanged",
+      "expected": "Unchanged",
+      "match": true,
+      "metric": "publication pointer",
+      "step": "A2 identical replay",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "interrupted (SimulatedCrash)",
+      "expected": "interrupted (SimulatedCrash)",
+      "match": true,
+      "metric": "outcome",
+      "step": "B1 crash in S3_VECTORS stage",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "run LOADING; S3 VERIFIED, NEPTUNE VERIFIED, S3_VECTORS LOADING, DYNAMODB PENDING",
+      "expected": "run LOADING; S3 VERIFIED, NEPTUNE VERIFIED, S3_VECTORS LOADING, DYNAMODB PENDING",
+      "match": true,
+      "metric": "ledger",
+      "step": "B1 crash in S3_VECTORS stage",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "not consumable",
+      "expected": "not consumable",
+      "match": true,
+      "metric": "run",
+      "step": "B1 crash in S3_VECTORS stage",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "published",
+      "expected": "published",
+      "match": true,
+      "metric": "outcome",
+      "step": "B2 recovery",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "S3 skipped: VERIFIED; NEPTUNE skipped: VERIFIED; S3_VECTORS loaded from LOADING; DYNAMODB loaded from PENDING",
+      "expected": "S3 skipped: VERIFIED; NEPTUNE skipped: VERIFIED; S3_VECTORS loaded from LOADING; DYNAMODB loaded from PENDING",
+      "match": true,
+      "metric": "stage actions",
+      "step": "B2 recovery",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "run PUBLISHED; S3 VERIFIED, NEPTUNE VERIFIED, S3_VECTORS VERIFIED, DYNAMODB VERIFIED",
+      "expected": "run PUBLISHED; S3 VERIFIED, NEPTUNE VERIFIED, S3_VECTORS VERIFIED, DYNAMODB VERIFIED",
+      "match": true,
+      "metric": "ledger",
+      "step": "B2 recovery",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "consumable",
+      "expected": "consumable",
+      "match": true,
+      "metric": "run",
+      "step": "B2 recovery",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "sha256:9269dbfb4745b208abf8b486085c34b245f325b677478cac4f7003bc4bb309d1",
+      "expected": "sha256:9269dbfb4745b208abf8b486085c34b245f325b677478cac4f7003bc4bb309d1",
+      "match": true,
+      "metric": "S3 Vectors content hash",
+      "step": "B2 recovery",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "not published",
+      "expected": "not published",
+      "match": true,
+      "metric": "outcome",
+      "step": "C1 NEPTUNE stage fails",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "run FAILED; S3 VERIFIED, NEPTUNE FAILED, S3_VECTORS PENDING, DYNAMODB PENDING",
+      "expected": "run FAILED; S3 VERIFIED, NEPTUNE FAILED, S3_VECTORS PENDING, DYNAMODB PENDING",
+      "match": true,
+      "metric": "ledger",
+      "step": "C1 NEPTUNE stage fails",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "not consumable",
+      "expected": "not consumable",
+      "match": true,
+      "metric": "run",
+      "step": "C1 NEPTUNE stage fails",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "published",
+      "expected": "published",
+      "match": true,
+      "metric": "outcome",
+      "step": "C2 recovery",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "S3 skipped: VERIFIED; NEPTUNE loaded from FAILED; S3_VECTORS loaded from PENDING; DYNAMODB loaded from PENDING",
+      "expected": "S3 skipped: VERIFIED; NEPTUNE loaded from FAILED; S3_VECTORS loaded from PENDING; DYNAMODB loaded from PENDING",
+      "match": true,
+      "metric": "stage actions",
+      "step": "C2 recovery",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "run PUBLISHED; S3 VERIFIED, NEPTUNE VERIFIED, S3_VECTORS VERIFIED, DYNAMODB VERIFIED",
+      "expected": "run PUBLISHED; S3 VERIFIED, NEPTUNE VERIFIED, S3_VECTORS VERIFIED, DYNAMODB VERIFIED",
+      "match": true,
+      "metric": "ledger",
+      "step": "C2 recovery",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "interrupted (SimulatedCrash)",
+      "expected": "interrupted (SimulatedCrash)",
+      "match": true,
+      "metric": "outcome",
+      "step": "D1 crash before the pointer",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "run PUBLISHED; S3 VERIFIED, NEPTUNE VERIFIED, S3_VECTORS VERIFIED, DYNAMODB VERIFIED",
+      "expected": "run PUBLISHED; S3 VERIFIED, NEPTUNE VERIFIED, S3_VECTORS VERIFIED, DYNAMODB VERIFIED",
+      "match": true,
+      "metric": "ledger",
+      "step": "D1 crash before the pointer",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "not consumable",
+      "expected": "not consumable",
+      "match": true,
+      "metric": "run",
+      "step": "D1 crash before the pointer",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "published",
+      "expected": "published",
+      "match": true,
+      "metric": "outcome",
+      "step": "D2 recovery",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "no stage loaded",
+      "expected": "no stage loaded",
+      "match": true,
+      "metric": "stage actions",
+      "step": "D2 recovery",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "Created",
+      "expected": "Created",
+      "match": true,
+      "metric": "publication pointer",
+      "step": "D2 recovery",
+      "store": "Cross-store"
+    },
+    {
+      "actual": "consumable",
+      "expected": "consumable",
+      "match": true,
+      "metric": "run",
+      "step": "D2 recovery",
+      "store": "Cross-store"
+    }
+  ],
+  "schemaVersion": "storage-replay-report-v1",
+  "title": "Phase 7A four-store replay and partial-failure experiment (LOCAL FIXTURE RESULTS)"
+}

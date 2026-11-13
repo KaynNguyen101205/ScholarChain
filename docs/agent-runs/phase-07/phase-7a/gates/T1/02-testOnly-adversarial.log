@@ -1,0 +1,137 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase07-storage-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase07-storage/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase07-storage/)
+[info] RetryAdversarialSpec:
+[info] - retries stop at maxAttempts with the documented exponential, capped, jitter-free delays
+[info] - every retryable class is retried to the bound
+[info] - retries stop before a backoff that would end after maxElapsedMillis
+[info] - time spent inside an attempt counts toward the elapsed bound
+[info] - a permanent validation failure is never retried, even after retryable failures
+[info] - an invalid retry policy is refused
+[info] - S3 writes: retryable failures end Failed at the bound, permanent ones Rejected at once
+[info] - S3 writes: a lost acknowledgement is Unchanged with one retry and one stored object
+[info] - S3 writes: a lost acknowledgement followed only by failed read-backs ends Failed, not Created
+[info] - DynamoDB: a lost acknowledgement on create and on compare-and-set is Unchanged, applied once
+[info] - DynamoDB: a permanent failure on a conditional write is Rejected after one attempt
+[info] - DynamoDB batch: a lost acknowledgement is resent and every item counts Created once
+[info] - S3 Vectors: a lost acknowledgement resolves by read-back as Unchanged with no second put
+[info] - S3 Vectors: transient put failures end Failed at the elapsed bound with nothing stored
+[info] S3PublicationAdversarialSpec:
+[info] - the same immutable key with different content is Rejected and the published run keeps its bytes
+[info] - a widened replay under a published run ID conflicts on the manifest and changes nothing visible
+[info] - an invalid plan writes nothing and every artifact is Rejected
+[info] - checksum-mismatched evidence stops publication before the manifest
+[info] - missing evidence stops publication before the manifest
+[info] - an artifact whose stored bytes differ at read-back stops publication before the manifest
+[info] - the completion pointer is written last, after every artifact and evidence object was read back
+[info] - a crash after any number of persists leaves no consumable run, and a fresh publisher completes it
+[info] - the reader refuses a run without a completion pointer, or with a pointer that does not match
+[info] - a lost acknowledgement on the completion pointer resolves as Unchanged with one retry
+[info] - supporting works resolve only through the published run
+[info] DynamoDbAdversarialSpec:
+[info] - a different identity under one run ID is Rejected and no stage item is written
+[info] - a conflicting create-only item is never overwritten, and an identical one is Unchanged
+[info] - entity-link decisions are create-only per mention and policy revision
+[info] - readers recompute contentHash and refuse a tampered item
+[info] - every run and stage transition outside the published state machine is Rejected with no store call
+[info] - every transition of the published state machine is accepted from its source state
+[info] - a stale transition is Rejected and leaves state and version untouched
+[info] - requesting the state a run is already in is Unchanged and does not bump the version
+[info] - a concurrent change between read and update makes the transition stale, not applied
+[info] - PUBLISHED is refused until every required stage is VERIFIED
+[info] - a forged VERIFIED stage of another store does not satisfy a required stage
+[info] - a batch with two requests for one item is refused whole before any call
+[info] - a batch holds at most 25 requests
+[info] - an item over 400 KB or a key over its byte bound refuses the whole batch
+[info] - persistent UnprocessedItems stop at the attempt bound and are reported Failed
+[info] - persistent UnprocessedItems stop at the elapsed bound before a backoff would overrun it
+[info] - only QuerySession items carry the TTL attribute, as epoch seconds
+[info] - a session is absent to readers from the second its expiresAt is reached
+[info] - a session replay with other versions is a conflict
+[info] - re-creating an expired session does not report success for a session readers cannot see *** FAILED ***
+[info]   again.outcome.succeeded was true, and scholarchain.adversarial.storage.AdversarialStorageSupport.ok[scala.Option[scholarchain.storage.dynamodb.QuerySessionView]](store.get(q)).isDefined was false ItemResult(QUERY#qry-adv0ttl04 | SESSION,Unchanged,1) (DynamoDbAdversarialSpec.scala:513)
+[info] CrossStoreAdversarialSpec:
+[info] - a crash after any number of table persists leaves no consumable run, and recovery completes it
+[info] - a crash after any number of object persists leaves no consumable run, and recovery completes it
+[info] - stages run in publication order S3, NEPTUNE, S3_VECTORS, DYNAMODB whatever the loader order
+[info] - a failed stage leaves the run FAILED and unconsumable; recovery skips the VERIFIED stage
+[info] - a crash inside a stage loader is resumed by rerunning that stage only
+[info] - a run PUBLISHED in the ledger without its pointer is not consumable until the pointer is written
+[info] - an identical replay loads no stage and leaves the pointer Unchanged
+[info] - a pointer with unexpected bytes is not consumable and is never replaced
+[info] - an ABANDONED run loads nothing and never becomes consumable
+[info] - a different ledger identity under the same run ID publishes nothing
+[info] NeptuneAdversarialSpec:
+[info] - the hand-built baseline graph is valid, so every refusal below is the mutation's
+[info] - a self-pair is refused
+[info] - swapped (non-canonical) endpoint order is refused
+[info] - a COAUTHORED_WITH ID that is not the core coauthorEdgeId is refused
+[info] - a duplicate relationship ID is refused, within one class and across classes
+[info] - a window other than the load window is refused
+[info] - collaboration years outside the window are refused
+[info] - first collaboration year after the last is refused
+[info] - first and last years that differ from the supporting works are refused
+[info] - a weight that differs from the supporting-work count is refused even when counts agree
+[info] - an unknown supporting work, or one not AUTHORED by both endpoints, is refused
+[info] - a dangling evidence pointer is refused
+[info] - a relationship with a missing endpoint node is refused
+[info] - supplied counts that differ from the rows are refused
+[info] - duplicate node IDs and nodeId properties that differ from :ID are refused
+[info] - node IDs outside their label's core grammar are refused
+[info] - the unmodified researcher file parses, so each malformed variant below is refused for its defect
+[info] - malformed CSV quoting and record endings are refused
+[info] - invalid UTF-8 is refused
+[info] - malformed headers are refused
+[info] - a row label that differs from its file, and non-canonical integers, are refused
+[info] - relationship headers out of system order are refused
+[info] - file names outside the contract, pending classes and split classes are refused
+[info] - fields holding commas, quotes, CR and LF round-trip through the writer exactly
+[info] - the load manifest row count equals the parsed data rows when a field holds a line break *** FAILED ***
+[info]   3 did not equal 1 nodes-Work.csv: manifest rowCount 3, parsed rows 1 (NeptuneAdversarialSpec.scala:612)
+[info] - a loaded title with a line break reads back equal to its row
+[info] - different bytes under the same run's staging keys are Rejected and no job starts
+[info] - an identical replay loads nothing new and keeps one element per ID
+[info] - conflicting content under an existing ID fails the job and never updates the element
+[info] - RESUME over an already loaded prefix skips every file
+[info] - unmodelled loader options are refused rather than imitated
+[info] - every template is read-only and well declared
+[info] - binding rejects unknown parameters and unknown bounds
+[info] - binding rejects limit and depth outside their bounds
+[info] - binding rejects missing, ill-typed and out-of-grammar parameters
+[info] - caller values travel only in the parameters field, never in the query text
+[info] VectorStoreAdversarialSpec:
+[info] - every document of a key that appears twice in one load is Rejected before any call
+[info] - a PutVectors request holding one key twice is refused whole and stores nothing
+[info] - the same key with different content in a later load is a conflict and is never overwritten
+[info] - an identical replay by a fresh loader is Unchanged and issues no put
+[info] - another embedding model or configuration revision for an index is refused whole
+[info] - a stored vector of another model under the same key is Rejected, not overwritten
+[info] - a vector whose dimension differs from the index is Rejected before any put
+[info] - NaN, +Infinity, -Infinity and float32 overflow are refused for every metric
+[info] - an all-zero vector is refused under cosine, including -0.0 and float32 underflow
+[info] - documents missing required metadata are Rejected while a complete one is stored
+[info] - oversized filterable metadata is Rejected by the loader before any put
+[info] - the filterable 2 KB, total 40 KB and 50-key metadata limits hold at their boundaries
+[info] - metadata keys outside the contract are Rejected by the loader
+[info] - a PutVectors request holds 1 to 500 vectors
+[info] - a load of 501 documents is split into puts of at most 500 and reads of at most 100
+[info] - vector keys are 1 to 1024 characters of well-formed text
+[info] - $startsWith is accepted only on an index declared ENHANCED
+[info] - empty $and, $or, $in and $nin are refused
+[info] - wrong operand types are refused
+[info] - malformed, unsupported and non-filterable filters are refused
+[info] - valid filters parse, and filters are bounded in constraints and depth
+[info] - query topK is bounded to 1 to 10,000
+[info] - a stored vector resolves to text whose hash it pins, and a tampered text is refused
+[info] Run completed in 2 seconds, 714 milliseconds.
+[info] Total number of tests run: 114
+[info] Suites: completed 6, aborted 0
+[info] Tests: succeeded 112, failed 2, canceled 0, ignored 0, pending 0
+[info] *** 2 TESTS FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.adversarial.storage.DynamoDbAdversarialSpec
+[error] 	scholarchain.adversarial.storage.NeptuneAdversarialSpec
+[error] (storage / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 5 s, completed Nov 13, 2026, 4:10:47 AM

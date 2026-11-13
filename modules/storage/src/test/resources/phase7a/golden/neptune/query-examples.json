@@ -1,0 +1,44 @@
+[
+  {
+    "parameters": {
+      "researcherId": "scr1:366c182663cd8a45d0b0acbba666fbc2",
+      "windowEndYear": 2022,
+      "windowStartYear": 2020
+    },
+    "query": "MATCH (a:Researcher {nodeId: $researcherId})-[c:COAUTHORED_WITH]-(b:Researcher)\nWHERE c.windowStartYear = $windowStartYear AND c.windowEndYear = $windowEndYear\nRETURN b.nodeId AS collaboratorId, c.edgeId AS edgeId,\n  c.jointPublicationCount AS jointPublicationCount,\n  c.firstCollaborationYear AS firstCollaborationYear,\n  c.lastCollaborationYear AS lastCollaborationYear,\n  c.supportingWorksPointer AS supportingWorksPointer, c.runId AS runId\nORDER BY jointPublicationCount DESC, collaboratorId ASC\nLIMIT 25",
+    "template": "collaborators-in-window"
+  },
+  {
+    "parameters": {
+      "edgeId": "ce1:cdc84036044b18077117c4c948c8bec1"
+    },
+    "query": "MATCH (a:Researcher)-[c:COAUTHORED_WITH {edgeId: $edgeId}]->(b:Researcher)\nRETURN c.edgeId AS edgeId, a.nodeId AS researcherA, b.nodeId AS researcherB,\n  c.windowStartYear AS windowStartYear, c.windowEndYear AS windowEndYear,\n  c.jointPublicationCount AS jointPublicationCount,\n  c.firstCollaborationYear AS firstCollaborationYear,\n  c.lastCollaborationYear AS lastCollaborationYear,\n  c.supportingWorksPointer AS supportingWorksPointer,\n  c.policyVersion AS policyVersion, c.runId AS runId\nLIMIT 1",
+    "template": "coauthor-edge-evidence"
+  },
+  {
+    "parameters": {
+      "fromResearcherId": "scr1:366c182663cd8a45d0b0acbba666fbc2",
+      "toResearcherId": "scr1:67901ca5c3c60e6e2dfe3273c40ed90b",
+      "windowEndYear": 2022,
+      "windowStartYear": 2020
+    },
+    "query": "MATCH p = (a:Researcher {nodeId: $fromResearcherId})-[:COAUTHORED_WITH*1..3]-(b:Researcher {nodeId: $toResearcherId})\nWHERE all(r IN relationships(p) WHERE r.windowStartYear = $windowStartYear AND r.windowEndYear = $windowEndYear)\nRETURN [n IN nodes(p) | n.nodeId] AS researcherIds,\n  [r IN relationships(p) | r.edgeId] AS edgeIds,\n  [r IN relationships(p) | r.runId] AS edgeRunIds, length(p) AS hops\nORDER BY hops ASC\nLIMIT 10",
+    "template": "collaboration-path"
+  },
+  {
+    "parameters": {
+      "workId": "dblp:synthetic/phase7a/work-2"
+    },
+    "query": "MATCH (m:AuthorMention {workId: $workId})\nOPTIONAL MATCH (m)-[:RESOLVES_TO]->(r:Researcher)\nRETURN m.nodeId AS mentionId, m.position AS position, m.resolution AS resolution,\n  r.nodeId AS researcherId, m.runId AS runId\nORDER BY position ASC\nLIMIT 10",
+    "template": "work-mentions"
+  },
+  {
+    "parameters": {
+      "fromYear": 2020,
+      "researcherId": "scr1:366c182663cd8a45d0b0acbba666fbc2",
+      "toYear": 2022
+    },
+    "query": "MATCH (r:Researcher {nodeId: $researcherId})-[a:AUTHORED]->(w:Work)\nWHERE w.year >= $fromYear AND w.year <= $toYear\nRETURN w.nodeId AS workId, w.year AS year, w.title AS title, a.runId AS runId\nORDER BY year ASC, workId ASC\nLIMIT 50",
+    "template": "researcher-works"
+  }
+]

@@ -192,7 +192,16 @@ lazy val sparkAnalytics = project
 lazy val storage = project
   .in(file("modules/storage"))
   .dependsOn(core)
-  .settings(scala3Project, testedProject)
+  .settings(
+    scala3Project,
+    testedProject,
+    // Independent storage tests compile here against this project's Test classpath, so they need no
+    // sbt project of their own. sbt skips a root that does not exist.
+    Test / unmanagedSourceDirectories +=
+      (ThisBuild / baseDirectory).value / "tests/adversarial/storage/src/test/scala",
+    Test / unmanagedResourceDirectories +=
+      (ThisBuild / baseDirectory).value / "tests/adversarial/storage/src/test/resources"
+  )
 
 lazy val rag = project
   .in(file("modules/rag"))
@@ -238,7 +247,7 @@ lazy val contractTests = project
   )
 
 // The one definition of the projects that must run at least one test.
-lazy val requiredTestProjects = Seq(core, core212, hadoop, sparkAnalytics, contractTests)
+lazy val requiredTestProjects = Seq(core, core212, hadoop, sparkAnalytics, storage, contractTests)
 
 lazy val projectTestOutcome = Def.task(thisProject.value.id -> (Test / executeTests).value)
 
