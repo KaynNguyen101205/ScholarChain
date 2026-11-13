@@ -1,0 +1,29 @@
+Work order 5A-ER-RB1RB3 (record 809), under human order record 805 item 1. Agent: entity-resolution-engineer.
+Owned paths you may write: NEW DRAFT policy files under modules/entity-resolution/policy/ only. Do not edit any accepted
+or frozen policy bytes (match-scoring-v1, llm-adjudication-v1, er-evaluation-v1, researcher-resolution-v1,
+candidate-features-v1/v2, blocking-key-v1/v2, exact-identifier-v1 text if any), the freeze or the published report.
+No code. No sbt. No commit. Never open the gold root, return CSVs, private/inputs dirs, pool/ or real run data.
+Context: the read-only inventory in this order's companion record 813 (it will be stored; meanwhile its findings are:
+R-B1 - arXiv ID, Semantic Scholar ID and repository URL have no namespace, normalizer, assertion or J03 index;
+WorkRecord.arxivId exists but every producer writes None; none of the three occurs in the acquired DBLP/OpenAlex/
+Crossref/ORCID samples; DBLP ee/url and OpenAlex ids/landing_page_url carry them in principle; the OpenAlex author ID
+has no pair feature. R-B3 - citation neighbourhood and source reliability are missing from candidate-features-v1/v2;
+OpenAlex referenced_works/cited_by_count/related_works are never requested, Crossref reference is absent,
+is-referenced-by-count is present but not stored, DBLP <cite> is absent; no CITES edge class).
+Write two DRAFT successor specifications, not adopted by anything, each stating exactly what an adoption would require
+(new labels, J01/J02/J03 changes, a new scoring label, human acceptance) and how nothing frozen changes:
+ A. exact-identifier-v2 (DRAFT): namespaces arXiv ID (new-style YYMM.NNNNN[vN] and old-style archive/NNNNNNN, version
+    handling, case, prefixes arXiv:/https://arxiv.org/abs|pdf/), Semantic Scholar paper ID (40-hex SHA and CorpusId
+    forms), and repository URL (canonical forms for github.com, gitlab.com, bitbucket.org, zenodo DOIs vs records,
+    case/trailing .git/ slash rules), each with grammar, normalization, refusal cases, source fields that would carry
+    it (DBLP ee/url, OpenAlex ids/landing_page_url/locations, Crossref relation/link), eligibility as an exact-ID
+    key, and the exact-ID tier semantics they would get (e.g. arXiv as a WORK exact key with DOI-like corroboration;
+    repository URL as supporting evidence only). Also say whether the OpenAlex author ID should become a MENTION
+    feature and why/why not.
+ B. candidate-features-v3 (DRAFT): add citation-neighbourhood features (e.g. shared referenced works, Jaccard of
+    reference sets, co-citation) and source-reliability features (a per-source prior from SourceType and provenance,
+    e.g. curated DBLP vs aggregated OpenAlex vs publisher Crossref; and record-level completeness signals), with exact
+    definitions, value domains, MISSING/NOT_APPLICABLE rules when the data lacks the field (which is the case for all
+    acquired real data for citations), and synthetic test vectors (expected values) for the domain implementation.
+Report the two paths and sha256s in the docs/agents.md contract. domain-engineer implements them later under your
+consult review; code-reviewer reviews.

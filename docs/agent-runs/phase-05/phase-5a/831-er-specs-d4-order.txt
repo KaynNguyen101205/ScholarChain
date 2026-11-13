@@ -1,0 +1,20 @@
+Work order 5A-ER-RB1RB3-D4 (record 831), under human order record 805 item 1. Agent: entity-resolution-engineer.
+Owned paths: modules/entity-resolution/policy/exact-identifier-v2.md and candidate-features-v3.md (your DRAFT files) only.
+No code, no sbt, no commit; do not edit any accepted or frozen policy. Same forbidden paths as orders 809, 820 and 825.
+Revise both DRAFTs (D4) for review record 830 (docs/agent-runs/phase-05/phase-5a/830-code-reviewer-specs-d3-report.md):
+ N1 (MEDIUM) the undisclosed widening of `doi` observations through router step 1c on OpenAlex location URLs. Choose and
+    state one option. The orchestrator's preference, unless you have a policy reason against it, is to RESTRICT step 1c
+    to DBLP links and the dedicated DOI fields (a DOI in an OpenAlex location URL is counted, not observed; state what
+    happens to routed arXiv/Zenodo location DOIs), because it keeps v1's `doi` observation sources unchanged and needs no
+    new human decision. If you keep the widening instead, disclose it in §3.1, §4 "Effect on DX", §6, §7.1, §10 and
+    CF3 §10, add vectors and a residual risk, and list it as a new human decision OQ-EI-6 next to OQ-EI-2.
+    Either way add router vectors for a DOI landing page in a location.
+ N2 define the repository-url normalizer's result for a Zenodo DOI given as a doi.org URL or bare (refusal, by analogy
+    with A33), with a vector;
+ N3 name CandidateSide.validate's pair branch (MatchCandidates.scala ~2417-2433) in CF3 §11 item 6 as a dispatch point
+    needing a v3 branch;
+ I-A mark R15 unit-test-only; I-B add a Zenodo FP vector and the OQ-EI-2 dependency note; I-C fix CF3 §10's stale "D2".
+Do not change any CF3 §9 vector or any definition/status rule/invariant that domain-engineer is implementing under order
+826; if a finding forces it, list each changed ID in the change log.
+Add a D4 change-log entry to each file. Report new sha256s, exact vector counts, a reversal check to D3
+(741c8e50... and 0fd47ff5...), and confirm every accepted/frozen policy hash is unchanged. docs/agents.md report contract.

@@ -1,0 +1,21 @@
+Work order 5A-REVIEW-805-B (record 817), under human order record 805 items 1 and 4. Agent: code-reviewer (read-only).
+Write nothing; return the report as text (stored as record 819). Never open the gold root, return CSVs, private/inputs
+dirs, the pool/ membership files, the synthetic control repositories (pool/audit-controls-*) or their -result files;
+never copy an identifier into your report.
+
+Part A. Re-review of the pre-push audit after your review 814 (docs/agent-runs/phase-05/phase-5a/814-code-reviewer-push-audit-report.md):
+  pool/push_audit.py rev 3 (30131413...), pool/push_audit_controls.py rev 3 (a80a9cdf...), pool/push-audit-reviewed-lines.json
+  (29f1923a...), the controls output pool/push-audit-controls-7.out.json, the audit output pool/push-audit-r3c.json (paths and
+  counts only) and record 815 (disposition of each finding, triage of rev 2's false positives, the 716->916 correction).
+  Rev 1 and rev 2 are in pool/superseded/ for diffing. Check each of F1-F14 resolved without new false negatives (in
+  particular the narrowings of rev 3: secret values need letter+digit+lowercase; label words in UPPER case or labeling
+  phrases plus delimited/short rows; review lines strip links and references), the disposition mechanism's safety
+  (keyed to blob+line+sha256; cannot clear another line or file), and that CLEAR on HEAD 37eb4e5 is now meaningful.
+Part B. The two DRAFT successor specifications of record 816:
+  modules/entity-resolution/policy/exact-identifier-v2.md (f3a5ab49...) and
+  modules/entity-resolution/policy/candidate-features-v3.md (8a8785d3...). Check against record 558 R-B1 and R-B3, the frozen
+  contracts and code they extend (ExactIdentifiers.scala, SourceAssertions.scala, CandidateFeatures.scala,
+  candidate-features-v1/v2, blocking-key-v1/v2, match-scoring-v1), internal consistency of grammars, normalization, routing,
+  tier semantics, feature definitions, status rules and synthetic vectors (spot-recompute several), that nothing frozen or
+  accepted changes, that the adoption requirements are complete, and that the open questions are correctly the human's.
+Return APPROVE or REQUEST_CHANGES per part with verified findings, in the docs/agents.md contract.

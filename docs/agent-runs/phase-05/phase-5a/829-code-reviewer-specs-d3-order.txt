@@ -1,0 +1,18 @@
+Work order 5A-REVIEW-805-D (record 829), under human order record 805 item 1. Agent: code-reviewer (read-only).
+Write nothing; return the report as text (stored as record 830). Never open the gold root, return CSVs, private/inputs
+dirs, or anything under docs/agent-runs/phase-05/phase-5a/pool/; never copy an identifier.
+
+Re-review of the two DRAFT specifications at D3 after your review 824
+(docs/agent-runs/phase-05/phase-5a/824-code-reviewer-specs-d2-report.md):
+  modules/entity-resolution/policy/exact-identifier-v2.md   D3 741c8e502244d59c62d7efa822bf58d041ed6ba9f405603b63a4d2f511b22354
+  modules/entity-resolution/policy/candidate-features-v3.md D3 0fd47ff5a6c707bd447edf0645de6e002033df6b499a8bd36ce66c1c2ae71a3f
+Owner's report: record 828 (docs/agent-runs/phase-05/phase-5a/828-er-specs-d3-report.md); order 825.
+Check F1-F4 and I1-I3 resolved without new contradictions against the v1 code and accepted policies you read in 824
+(TextNormalization.lexicalDoi, SourceAssertions/SourceIdentifierNormalization.normalize, ExactIdentifiers.keyProblem,
+MatchCandidates dispatch points, blocking-key-v1, candidate-features-v1 §2.7, match-scoring-v1 §3.1). Recompute the new
+vectors (EI FP1-FP6, R14-R18, A36, A37, G34-G37) and confirm the count (113: A 37, R 18, S 15, G 37, FP 6), and that
+CF3 §9 is unchanged from D2. Assess the owner-flagged new semantics (FP6; case-insensitive reserved segments; case-
+sensitive path literals; the shared-slice naming rule) for soundness, and whether any is a human decision.
+State whether exact-identifier-v2 D3 is now precise enough for domain-engineer to implement the normalizers and router as
+additive, unwired core code with the spec vectors as tests, with no semantic choice left to the implementer.
+Return APPROVE or REQUEST_CHANGES with verified findings, in the docs/agents.md report contract.

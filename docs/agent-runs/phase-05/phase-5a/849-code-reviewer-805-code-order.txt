@@ -1,0 +1,20 @@
+Work order 5A-REVIEW-805-G (record 849), under human order record 805 item 1. Agent: code-reviewer (read-only).
+Write nothing; return the report as text (stored as record 850). Never open the gold root, return CSVs, private/inputs
+dirs, or anything under docs/agent-runs/phase-05/phase-5a/pool/; never copy an identifier.
+
+Adversarial code review of the uncommitted code of order 805 (diff against HEAD 37eb4e5):
+A. Unwired DRAFT core code (shared modules/core source; both variants core = Scala 3 and core212 = Scala 2.12 must
+   compile and pass; additive and unwired): the eight files of record 844
+   (docs/agent-runs/phase-05/phase-5a/844-domain-ei2-and-cf3-pc46-report.md), with records 832 and 846 (ER consult,
+   CONSULT-APPROVE) and the D5 specs (modules/entity-resolution/policy/exact-identifier-v2.md 25651139...,
+   candidate-features-v3.md 533b52d9...). Check: correctness against the spec (spot-recompute vectors), that nothing is
+   wired (no existing file changed; git status shows only new files under modules/core), no Scala-3-only syntax in
+   shared source, no pinned file changed (record 778 list), tests not vacuous, refusals never throw.
+B. R-X3 threat tests (record 833): tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/
+   ThreatPoisonedRecordAdversarialSpec.scala, ThreatFabricationAdversarialSpec.scala, and the HadoopTestWiringSpec.scala
+   diff. Check that each pinned control and residual assertion is real (would fail if the control were removed), that
+   fixtures are synthetic, and that the residual statements R1-R4 are accurate to the code.
+C. Dataset field-presence work (record 827): datasets/scripts/count_field_presence.py, datasets/tests/
+   test_field_presence.py, the datasets/tests/test_cli_and_offline.py and datasets/README.md diffs. Check offline-only,
+   read-only, value-free output, checksum verification, and the planted-value test.
+Return APPROVE or REQUEST_CHANGES per part (A, B, C) with verified findings, in the docs/agents.md report contract.

@@ -1,0 +1,14 @@
+Work order 5A-DS-FIELDS (record 810), under human order record 805 item 1 ("Document exactly which fields are absent
+from the acquired data"). Agent: dataset-engineer. Owned path: datasets/** (write one new document, e.g.
+datasets/schemas/phase5-identifier-and-feature-field-presence.md). No acquisition, no network, no AWS, no sbt, no commit.
+Never open the gold root, return CSVs, private/inputs dirs or docs/agent-runs/phase-05/phase-5a/pool/.
+For every acquired dataset in datasets/dataset-manifest.yaml and its samples under datasets/samples/** (DBLP export and
+raw subset, OpenAlex api-pilot and venue-year samples, Crossref cohort, ORCID samples), and for the requested field
+lists in datasets/sampling-policy/*.json, state field by field, with exact counts measured now by a label-free script
+you keep under datasets/scripts/ (counts only, never values): presence/absence of DOI, arXiv ID (DBLP ee/url arxiv links;
+OpenAlex ids.arxiv / locations / landing_page_url), Semantic Scholar ID, repository URL (github/gitlab/bitbucket/zenodo
+patterns), ORCID, OpenAlex work and author IDs, affiliation/institution, venue, citations/references
+(OpenAlex referenced_works, cited_by_count, related_works; Crossref reference, is-referenced-by-count; DBLP cite), and any
+source-reliability signal. For each absent field say whether it was not requested (policy), forbidden by the manifest
+validator, or not present in the source sample, citing file:line. State plainly that no new acquisition was done.
+Report the document and script paths, sha256s and the counts table in the docs/agents.md contract.

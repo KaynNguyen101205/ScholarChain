@@ -1,0 +1,18 @@
+Work order 5A-ER-RB1RB3-D5 (record 837), under human order record 805 item 1. Agent: entity-resolution-engineer.
+Owned paths: modules/entity-resolution/policy/exact-identifier-v2.md and candidate-features-v3.md (your DRAFT files) only.
+No code, no sbt, no commit; do not edit any accepted or frozen policy. Same forbidden paths as orders 809-831.
+Do not write anywhere outside the repository (no /tmp copies); use read-only comparisons or in-memory scripts.
+Revise both DRAFTs (D5) for review record 836 (docs/agent-runs/phase-05/phase-5a/836-code-reviewer-specs-d4-report.md):
+ F1 (MEDIUM) EI-v2 §8 item 4: state the v2 J03 R3 cross-check under a routed DBLP `doi` (JOBS.md line 920,
+    IdentifierObservations.scala:280-289): e.g. when d starts with 10.48550/arxiv. or 10.5281/zenodo. the DOI keys are {}
+    (and what the routed keys must be), otherwise exactly {d}; two or more keys imply doi = None. Add J03-level vectors.
+ L1 CF3: settle the location of the Crossref reference member selector as follows (orchestrator's choice, to keep the
+    core API on selected strings): core takes the selected `reference[*].DOI` strings; the member-level selector (string
+    DOI only; null/numeric/missing DOI and non-object members dropped) belongs to the future crossref-slice-v2. Mark
+    RE5's member-level rows (and a new non-object-member vector) as slice-level, and state which RE rows are core tests.
+ I1 CF3 line 57: correct the wording (the `...` exclusion is an addition to J01's rule).
+ I2 EI §4: define "origin namespace doi" for routed values (recognized as a DOI at step 1), as an adoption note.
+Do not change any EI vector or any CF3 vector/definition that domain-engineer implements under order 838 (EI-v2 D4
+normalizers/K1/router; CF3 PC-46 delta) unless a finding forces it; list any changed ID in the change log.
+Add a D5 change-log entry to each file. Report new sha256s, exact vector counts, and confirm every accepted/frozen
+policy hash is unchanged. docs/agents.md report contract.

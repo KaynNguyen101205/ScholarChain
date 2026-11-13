@@ -1,0 +1,31 @@
+Work order 5A-DOM-CF3 (record 826), under human order record 805 item 1. Agent: domain-engineer.
+Build variants: core (Scala 3) and core212 (Scala 2.12) share one source set under modules/core/src/{main,test}/scala;
+every line you write must compile and pass in BOTH variants (no Scala-3-only syntax, no version-specific root).
+Owned path: modules/core/**. Do not commit. Do not open the gold root, return CSVs, private/inputs dirs,
+docs/agent-runs/phase-05/phase-5a/pool/ or real run data. Synthetic tests only.
+
+Implement the computations of the DRAFT specification modules/entity-resolution/policy/candidate-features-v3.md
+(D2, sha256 ad665a3ad38507d298cab45979a4bff99112aabe3ce7bf4c08c1f6dfb75a4a53; read it fully, and review record 824,
+docs/agent-runs/phase-05/phase-5a/824-code-reviewer-specs-d2-report.md) as ADDITIVE, UNWIRED core code: the CODE entry
+kind and its validation; RF, OWN and CB with self-citation removal; the new WORK and MENTION entries and their status
+rules (NOT_APPLICABLE / MISSING / PRESENT); K and SC; the catalog (29 and 32 entries), name order and vocabulary ban.
+Tests: every §9 vector (including §9.1, §9.1a, T1-T14, Q1-Q6, C1-C7, M1-M6) and every §4.1 / §7 invariant, as feature
+tests in both variants. Name the label constants as DRAFT (e.g. candidate-features-v3 marked draft in a comment); no
+configuration reads them.
+
+HARD CONSTRAINTS:
+- Additive NEW files only. Do not modify any existing file under modules/core, and in particular none of the 18 files
+  that freeze 2ccedbb5 pins (list in record 778, docs/agent-runs/phase-05/phase-5a/778-domain-ablation-api-and-md3-codec-order.txt).
+- Do not change, extend or call into a dispatch that would wire the DRAFT: BlockingPolicy.supported/bindingFor,
+  CandidateFeatures.supported/labelPairs/bindingFor, MatchCandidates codecFor, CandidateSide.schemaVersion,
+  isV1Pair/isV2Pair/onlyPair. No candidate-side-v3 codec, no new candidate ID, no blocking-key-v3.
+- If a part cannot be done without editing an existing file, STOP that part and return BLOCKED-ON with the exact edit.
+- If the spec leaves a semantic choice open, do not choose: report it as an assumption needing entity-resolution-engineer.
+  entity-resolution-engineer is revising the spec to D3 in parallel (order 825); implement D2 as written.
+Gate: SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh -batch "core/test" "core212/test"
+"core/scalafmtCheckAll"; show sha256sum of the 18 pinned files unchanged (compare to the freeze manifest values).
+SHARED BUILD RULE: only one sbt process may run in /home/namkhanh/ScholarChain at a time (concurrent runs caused J03
+timeouts). Before starting sbt, check with `pgrep -af xsbt.boot` and readlink /proc/<pid>/cwd that no java/sbt process has
+cwd /home/namkhanh/ScholarChain; if one does, wait and recheck (other worktrees such as ScholarChain-phase06 do not count).
+Never kill another sbt or java process and never delete target/. Report in the docs/agents.md contract.
+entity-resolution-engineer then gives a consult review before code-reviewer.

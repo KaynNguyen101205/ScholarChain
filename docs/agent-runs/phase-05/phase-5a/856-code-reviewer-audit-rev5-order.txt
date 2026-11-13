@@ -1,0 +1,14 @@
+Work order 5A-REVIEW-805-I (record 856), under human order record 805 item 4. Agent: code-reviewer (read-only).
+Write nothing; return the report as text (stored as record 857). Same access limits as order 851
+(docs/agent-runs/phase-05/phase-5a/851-code-reviewer-805-audit-docs-order.txt): you MAY read pool/push_audit.py,
+pool/push_audit_controls.py, pool/push_audit_hitlines.py, pool/push-audit-dispositions.json,
+pool/push-audit-controls-9.out.json, pool/push-audit-r5.json (paths and counts only), pool/superseded/push_audit.r4.py
+and pool/superseded/push_audit.r3.py; nothing else under pool/. Never copy an identifier.
+
+Re-review of the pre-push audit rev 5 (record 853, docs/agent-runs/phase-05/phase-5a/853-push-audit-rev5.md) after your
+review 852 Part A: check A-1 to A-8 resolved with no new false negative (diff rev 4 -> rev 5); that path-name protected
+values block, are never clearable and are listed only in withheld form, and that the output guard still holds; that a
+blob disposition clears NON_TEXT only and BOM-marked UTF-16/32 is still scanned; that the 40 added dispositions are
+justified by their stated reasons (spot-check several lines in the repository by path; report no values); that the
+controls cover each change; and that the A-9 evidence (origin/main line SHAs) is adequate.
+Return APPROVE or REQUEST_CHANGES with verified findings, in the docs/agents.md report contract.

@@ -1,0 +1,37 @@
+Work order 5A-DOC-805 (record 818), under human order record 805 items 1 and 2. Agent: documentation-engineer.
+Owned paths you may write: docs/** except docs/agents.md, docs/agent-runs/** and docs/incidents/**; reports/final-report.md.
+No code, no sbt, no commit. Never open the gold root, return CSVs, private/inputs dirs, or
+docs/agent-runs/phase-05/phase-5a/pool/; never copy an identifier (mc1:/mnt1: IDs, DBLP keys, OpenAlex IDs of real
+records). Use published aggregates and the cited records only; invent no result. Do NOT edit the published held-out
+report docs/phase-05-evaluation-2ccedbb5/** or any committed record; historical snapshots stay as they are.
+Keep D07 line 106 and final-report §8.1 line 56 (the owner-attribution sentence, record 806/807) and the 176 b2 / 24 4e
+counts unchanged.
+
+Read first: the human order docs/agent-runs/phase-05/phase-5a/805-human-order-rb1-rb3-rx3-audit.md, record 813 (the
+R-B1/R-B3/R-X3 inventory), records 816, 822, 824, 828, 830 (DRAFT successor specs and reviews; D4 is in progress under
+order 831), 827 (field presence; datasets/schemas/phase5-identifier-and-feature-field-presence.md), 832 (CF3 DRAFT
+implemented as unwired core code with synthetic tests), 833 (R-X3 threat tests and residuals R1-R4), 821 (pre-push
+audit rev 4), 815 (the 716 -> 916 correction).
+
+1. NEW docs/phase-05-threat-model.md: the Phase 5 entity-resolution threat model (R-X3), consolidated. For each threat -
+   poisoned source records; fabricated identifiers; fabricated or unsupported graph edges; LLM output fabrication and
+   record-text prompt injection; leakage of held-out, label or private data into tuning or into a push; credentials in
+   the outgoing history - give: the control(s), the owner (docs/agents.md role), the test or evidence that exercises it
+   (record and test-suite name, e.g. ThreatPoisonedRecordAdversarialSpec, ThreatFabricationAdversarialSpec, LA §2,
+   MS §3.1, L3 scan, push audit), and the residual risk with its status. Include residuals R1-R4 of record 833, the stub
+   (zero live coverage), the open live blocker (U+0085/U+2028/U+2029), the L3 residuals, and the push-audit result by
+   category only (record 821: one blocking path awaiting a human decision; no labels, notes, return data or credentials).
+   Mark which residuals need a human decision (accept, or route to the named owner). No identifiers.
+2. docs/phase-05-entity-resolution-D07.md:
+   a. Update the R-B1 and R-B3 status lines (§1, ~lines 42-43) and their detail: still partial in the evaluated
+      configuration; DRAFT successor specifications exist (exact-identifier-v2, candidate-features-v3; under review,
+      not accepted, human questions OQ-EI-1, -2, -5); CF3 is implemented as unwired DRAFT core code with synthetic
+      vector tests (record 832); exactly which fields are absent from the acquired data and why (summary table from
+      record 827 / the datasets schema doc, linked; counts only); real batches exercise none of the new namespaces.
+   b. Update the R-X3 passage (~line 254) to point to the new threat model and summarize the new tests and residuals.
+   c. Correct "716" to "916" wherever D07 states the number of protected values (~lines 273, 314, 517, 531), citing
+      record 815; check for any other occurrence.
+3. reports/final-report.md §8 (incl. §8.5): the same R-B1/R-B3/R-X3 status updates in brief, linking the threat model;
+   correct any "716" occurrence.
+4. Link check of every link you add or touch; report each changed line range.
+Report in the docs/agents.md contract with sha256 of every file you wrote.

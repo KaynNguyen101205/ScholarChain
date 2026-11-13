@@ -1,0 +1,36 @@
+Work order 5A-DOM-EI2 (record 838), under human order record 805 item 1. Agent: domain-engineer.
+Build variants: core (Scala 3) and core212 (Scala 2.12) share one source set under modules/core/src/{main,test}/scala;
+every line must compile and pass in BOTH variants (no Scala-3-only syntax, no version-specific root).
+Owned path: modules/core/**. Do not commit. Do not open the gold root, return CSVs, private/inputs dirs,
+docs/agent-runs/phase-05/phase-5a/pool/ or real run data. Synthetic tests only.
+
+Specs (DRAFT D4; read fully): modules/entity-resolution/policy/exact-identifier-v2.md
+(2bb67f10fc38917d9582fbb24990e76003a5e8200681b4b7ba1a89cba6e6ce44) and candidate-features-v3.md
+(b22f4e7fd66afdce445f4aac705de50be845807dc295f1bf8ed4de930ff6cbfa). Read review record 836
+(docs/agent-runs/phase-05/phase-5a/836-code-reviewer-specs-d4-report.md), "Implementation readiness" (a) and (b).
+entity-resolution-engineer is writing D5 in parallel (order 837); it changes no vector you implement (F1 concerns J03 in
+modules/hadoop, outside this order). Implement D4 as written.
+
+(a) CF3 PC-46 delta to your existing DRAFT files (record 832): co-citation entries NOT_APPLICABLE on a comparable
+    cross-snapshot pair (use SideExtrasV3.source.snapshot; checked before presence rules); replace the old "all seven
+    citation.* NA together" invariant test with the D4 invariant; add T15, T16, M7, RE1-RE4 and RE6 as core tests. RE5's
+    null/numeric/non-object member rows are slice-level (the core takes selected DOI strings): test only its string rows.
+    Keep T7, T8, T10, T11 within one snapshot. You may edit the four files you created under order 826 (they are new
+    and uncommitted); no other existing file.
+(b) EI-v2 as additive, unwired core code in NEW files: the arxiv, semantic-scholar-paper, semantic-scholar-corpus and
+    repository-url normalizers with their contexts (dedicated vs link), the K1 fixed-point rule including FP6/FP7, and the
+    router with its complete outcome partition and counter names (incl. NOT_NORMALIZED_DOI, LOCATION_URL_DOI_NOT_OBSERVED),
+    built on the v1 SourceIdentifierNormalization.normalize(doi, _) and TextNormalization.lexicalDoi without changing
+    them. Tests: every EI vector A1-A37, R1-R25, S1-S15, G1-G39, FP1-FP7 (report any vector you could not express, with
+    the reason; do not choose semantics).
+
+HARD CONSTRAINTS: new files only, except the four order-826 files; none of the 18 freeze-pinned files (list in record
+778) and no other existing file changes; nothing wired (no change to ExactIdentifiers/SourceAssertions namespace sets,
+BlockingPolicy/CandidateFeatures supported/labelPairs/bindingFor, MatchCandidates dispatch, J01-J07, configuration).
+If a part needs an existing-file edit or an open semantic choice, STOP that part and return BLOCKED-ON with specifics.
+Gate: SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh -batch "core/test" "core212/test"
+"core/scalafmtCheckAll"; sha256sum of the 18 pinned files unchanged versus the freeze manifest.
+SHARED BUILD RULE: only one sbt process may run in /home/namkhanh/ScholarChain at a time. Before each sbt start, list
+`pgrep -f sbt-launch` and `readlink /proc/<pid>/cwd`; if any has cwd /home/namkhanh/ScholarChain, wait and recheck
+(the orchestrator's full check is running now). Never kill another process; never delete target/.
+Report in the docs/agents.md contract. entity-resolution-engineer then gives a consult review before code-reviewer.

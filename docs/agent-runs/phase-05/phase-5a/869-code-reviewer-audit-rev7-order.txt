@@ -1,0 +1,11 @@
+Work order 5A-REVIEW-805-M (record 869), under human order record 805 item 4. Agent: code-reviewer (read-only).
+Write nothing; return the report as text (stored as record 870). You MAY read pool/push_audit.py, pool/push_audit_controls.py,
+pool/push-audit-controls-11.out.json, pool/superseded/push_audit.r6.py and pool/superseded/push_audit_controls.r6.py;
+nothing else under pool/. Never copy an identifier.
+Re-review of the pre-push audit rev 7 after your review 864 (docs/agent-runs/phase-05/phase-5a/864-code-reviewer-audit-rev6-report.md):
+check G-1 to G-5 resolved by the rev 6 -> rev 7 diff (secret_assignment with NAME_PLAIN/NAME_TYPED and VALUE_READINGS;
+controls cred/after-placeholder.txt, cred/escaped-slash.json, cred/typed-eq.yaml, bz2/xz/zlib/broken-gzip label blobs,
+both output-guard branches with asserted stop reasons) and that rev 7 adds no false negative relative to the union of
+rev 4, rev 5 and rev 6 detection. The controls output reports the rev 7 tool and controls SHA-256 values. Distinguish
+regressions (blocking) from the already-listed residual false negatives (non-blocking, for the human).
+Return APPROVE or REQUEST_CHANGES with verified findings, in the docs/agents.md report contract.

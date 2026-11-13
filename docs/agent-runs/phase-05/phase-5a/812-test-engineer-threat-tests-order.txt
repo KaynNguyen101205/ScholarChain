@@ -1,0 +1,21 @@
+Work order 5A-TE-RX3 (record 812), under human order record 805 item 1 (R-X3 threat model: poisoned source records;
+fabricated identifiers and edges). Agent: test-engineer. Owned path: tests/** (choose tests/adversarial/** or a new
+tests/threat/** area that an existing sbt test project already compiles - say which and why; if a new area needs a build
+change, STOP and return BLOCKED-ON build-engineer). No production edits. Synthetic fixtures only (SYN- IDs). Never open
+the gold root, return CSVs, private/inputs dirs or pool/. No commit.
+Write adversarial tests that pin the CURRENT behaviour of existing controls (do not change production code; a test that
+exposes a defect is reported, not fixed):
+ 1. Poisoned source record: a record that copies another record's DOI and its bibliographic fields (title, year,
+    authors) - show what J03/J04 exact-ID conflict detection and match-scoring-v1 corroboration do (D07 says it would pass
+    corroboration; pin that as a documented residual) and what a poisoned record that copies the DOI but not the
+    bibliography yields (expected: X-W-DOI-SHARED-UNCORROBORATED -> CONFLICT).
+ 2. Fabricated identifiers: an ORCID with a bad checksum, a DOI that does not normalize, an OpenAlex ID of the wrong
+    kind, a duplicated identifier on two records of one snapshot (KEY_ON_MULTIPLE_RECORDS_OF_ONE_SNAPSHOT), two ORCIDs on
+    one mention (MULTIPLE_VALUES_ON_SUBJECT) - each refused or flagged by the existing normalizers/J04.
+ 3. LLM-fabricated identifiers: LlmOutputValidator refuses an output carrying an extra identifier member or a changed
+    echoed ID (MEMBER_SET, ID_ECHO_MISMATCH) - reuse existing core APIs.
+ 4. Fabricated edges: GraphEdge refuses a self-pair or wrong order and a recomputed ge1 ID mismatch; and pin, as a
+    documented residual, that a well-formed edge citing non-existent evidence is accepted by shape checks alone.
+Gate: the relevant sbt test project(s) through SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh
+-batch "<project>/testOnly <your specs>" and then "<project>/test" (JDK 17, offline). Only you run sbt now; still, never
+kill another sbt process. Report every test, which control it pins, and the residuals, in the docs/agents.md contract.
