@@ -8,200 +8,233 @@ import scholarchain.storage.replay.*
 import scholarchain.storage.s3.*
 
 import AdversarialStorageSupport.*
+import GuardedRunFixtures.*
 
 // Adversarial cross-store publication tests. Expectations come from modules/storage/STORAGE.md,
-// section "Cross-store publication rule": no consumable run without `_PUBLISHED.json` holding the
-// expected bytes, recovery by a fresh coordinator over retained state, VERIFIED stages skipped,
-// and the publication order S3, NEPTUNE, S3_VECTORS, DYNAMODB. Owner of any production defect these
-// expose: storage-engineer.
+// sections "Cross-store publication rule" and "Guarded run": no consumable run without
+// `_PUBLISHED.json` holding the expected bytes, recovery by a fresh coordinator over retained
+// state, VERIFIED stages skipped, and the publication order S3, NEPTUNE, S3_VECTORS, DYNAMODB.
+//
+// Since WO-7C-3 the whole-run dispatch is internal, so every whole-run call goes through the
+// production entry point GuardedRunCoordinator.execute, with the production GraphStage and
+// VectorStage over fake ports, and S3 and DYNAMODB stages declaring NotGraphOrVector. Crashes and
+// failures are injected through the fake ports (FaultInjector), never through stage wrappers.
+// Every execute uses a fresh attempt token. Owner of any production defect these expose:
+// storage-engineer.
 class CrossStoreAdversarialSpec extends AnyFunSuite {
 
   private val run = runId("cross-store")
 
-  /** Retained backends shared by every coordinator and loader instance of one scenario. */
+  /** Retained backends shared by every coordinator and stage instance of one scenario. */
   private final class World {
-    val time: Timing = timing()
-    val objectFaults = new FaultInjector
-    val tableFaults = new FaultInjector
-    val objects = new InMemoryObjectStore(objectFaults)
-    val backend: InMemoryTables = tables(tableFaults)
-    val plan: RunPlan = twoArtifactPlan(run)
-    val entry: RunLedgerEntry = ledgerEntry(run, StoreKind.values.toVector)
-    val calls = scala.collection.mutable.Map.empty[StoreKind, Int].withDefaultValue(0)
-    var failNeptune = false
-    var crashIn: Option[StoreKind] = None
+    val b = new GuardedBackends
+    val g = new GraphTargetWorld("adv-cross-graph", b)
+    val setup: RunSetup =
+      RunSetup(run, g, Vector(1, 2), Vector(VectorPlanPart(topicSpec, topicDocs(run, 0 until 3))))
+    val entry: RunLedgerEntry = setup.entry
+    private var tokens = 0
 
-    def ledger(): RunLedgerStore = new RunLedgerStore(backend, tableNames, time.retrier, time.clock)
-    def publisher(): CrossStorePublisher =
-      new CrossStorePublisher(ledger(), objects, zones, time.retrier)
-
-    private def counted(store: StoreKind)(body: => StageResult): StageResult = {
-      calls(store) += 1
-      if (crashIn.contains(store)) {
-        crashIn = None
-        throw new SimulatedCrash("crash inside the " + store.wire + " loader")
-      }
-      body
+    /** One live invocation with a fresh token and fresh stage instances. */
+    def execute(
+        e: RunLedgerEntry = entry,
+        stages: Vector[PlannedStageLoader] = setup.stages(b)
+    ): GuardedRunReport = {
+      tokens += 1
+      g.coordinator.execute(e, stages, "cross-" + tokens)
     }
 
-    /** Fresh loader instances: S3 publishes the plan for real, DYNAMODB registers the published run
-      * for real, NEPTUNE and S3_VECTORS are idempotent stand-ins.
-      */
-    def loaders(): Vector[StageLoader] = Vector(
-      new StageLoader {
-        val store = StoreKind.S3
-        def loadAndVerify() = counted(store) {
-          val report = new S3RunPublisher(objects, zones, time.retrier).publish(plan)
-          val opened = new S3RunReader(objects, zones).open(run)
-          StageResult(report.published && opened.isRight, report.counts, Vector.empty)
-        }
-      },
-      new StageLoader {
-        val store = StoreKind.Neptune
-        def loadAndVerify() = counted(store) {
-          if (failNeptune) StageResult(false, WriteCounts.zero, Vector("injected verify failure"))
-          else StageResult(true, WriteCounts.zero, Vector.empty)
-        }
-      },
-      new StageLoader {
-        val store = StoreKind.S3Vectors
-        def loadAndVerify() = counted(store)(StageResult(true, WriteCounts.zero, Vector.empty))
-      },
-      new StageLoader {
-        val store = StoreKind.DynamoDb
-        def loadAndVerify() = counted(store) {
-          val registry =
-            new ArtifactRegistryStore(backend, tableNames, time.retrier, time.clock)
-          new S3RunReader(objects, zones).open(run) match {
-            case Left(m)          => StageResult(false, WriteCounts.zero, Vector(m))
-            case Right(published) =>
-              registry.registerRun(published) match {
-                case Left(m)        => StageResult(false, WriteCounts.zero, Vector(m))
-                case Right(results) =>
-                  val ids = published.manifest.artifacts.flatMap(_.artifactId.toOption)
-                  val readBack = ids.forall(id => registry.get(id, run).exists(_.isDefined))
-                  StageResult(
-                    results.forall(_.outcome.succeeded) && readBack,
-                    WriteCounts.of(results),
-                    Vector.empty
-                  )
-              }
-          }
-        }
-      }
-    )
+    def objectFaults: FaultInjector = b.objectFaults
+    def tableFaults: FaultInjector = b.tableFaults
+    def consumable: Boolean = ok(g.coordinator.isPublished(run))
+    def pointerPresent: Boolean = b.pointer(run).isDefined
+    def stageStates: Map[StoreKind, StageState] = b.stageStates(run)
+    def runState: Option[RunState] = b.state(run)
+    def locksFree: Boolean = setup.resources.forall(r => b.lockHolder(r).forall(_._1 == "FREE"))
 
-    def consumable: Boolean = ok(publisher().isPublished(entry))
-    def pointerPresent: Boolean = objects.snapshot.exists(_._1 == publisher().pointerRef(run))
-    def stageStates: Map[StoreKind, StageState] =
-      ledger().stages(run).toOption.getOrElse(Vector.empty).toMap
-    def runState: Option[RunState] = ledger().read(run).toOption.flatten.map(_.state)
+    /** Stores the dispatch loaded (not skipped) in one report, in dispatch order. */
+    def loaded(r: GuardedRunReport): Vector[StoreKind] =
+      r.dispatch.toVector.flatMap(_.stages.filter(_.result.isDefined).map(_.store))
+
+    def dataWrites(from: Int): Vector[Call] =
+      b.log.since(from).filter(_.group == Group.StageData)
   }
 
-  private def cleanCounts(): (Int, Int, World) = {
+  /** A clean run, with the table persist count at the moment the pointer write is attempted. */
+  private def cleanCounts(): (Int, Int, Int, World) = {
     val w = new World
-    val report = w.publisher().publish(w.entry, w.loaders())
-    assert(report.published, report.state)
-    (w.tableFaults.persisted, w.objectFaults.persisted, w)
+    var tablesAtPointer = -1
+    w.b.log.onEntry = c => if (c.group == Group.Pointer) tablesAtPointer = w.tableFaults.persisted
+    val report = w.execute()
+    w.b.log.onEntry = _ => ()
+    assert(report.published, report.outcome)
+    assert(tablesAtPointer > 0)
+    (w.tableFaults.persisted, w.objectFaults.persisted, tablesAtPointer, w)
   }
 
-  /** Crash after `n` persists in one backend, check nothing is consumable, then recover. */
-  private def crashThenRecover(n: Int, inTables: Boolean, reference: World): Unit = {
+  private def strip(i: Item): Map[String, AttrValue] =
+    i.attributes -- Set("createdAtMillis", "updatedAtMillis")
+
+  /** Crash after `n` persists in one backend, check what is consumable, then recover. */
+  private def crashThenRecover(
+      n: Int,
+      faults: World => FaultInjector,
+      backend: String,
+      pointerWrittenFrom: Int,
+      reference: World
+  ): Unit = {
     val w = new World
-    (if (inTables) w.tableFaults else w.objectFaults).crashAfterPersists(n)
-    assertThrows[SimulatedCrash](w.publisher().publish(w.entry, w.loaders()))
-    val label = (if (inTables) "tables" else "objects") + " crash after " + n + " persists"
-    assert(!w.consumable, label)
-    assert(!w.pointerPresent, label)
-    assert(w.runState != Some(RunState.Published) || !w.pointerPresent, label)
+    faults(w).crashAfterPersists(n)
+    assertThrows[SimulatedCrash](w.execute())
+    val label = backend + " crash after " + n + " persists"
+    if (n < pointerWrittenFrom) {
+      assert(!w.consumable, label)
+      assert(!w.pointerPresent, label)
+    } else {
+      // Changed expectation: the lock release follows the pointer, so a crash there leaves an
+      // already consumable run whose locks recovery must release.
+      assert(w.consumable && w.runState == Some(RunState.Published), label)
+    }
+    assert(w.runState != Some(RunState.Published) || w.consumable == w.pointerPresent, label)
 
     val verifiedAtCrash = w.stageStates.collect { case (s, StageState.Verified) => s }.toSet
-    w.tableFaults.clear()
-    w.objectFaults.clear()
-    w.calls.clear()
-    val recovery = w.publisher().publish(w.entry, w.loaders())
-    assert(recovery.published, (label, recovery.state))
+    w.b.objectFaults.clear()
+    w.b.tableFaults.clear()
+    w.b.vectorFaults.clear()
+    w.g.faults.clear()
+    w.b.stageCalls.clear()
+    val recovery = w.execute()
+    assert(recovery.published, (label, recovery.outcome))
     assert(w.consumable, label)
-    verifiedAtCrash.foreach(s => assert(w.calls(s) == 0, (label, s, w.calls)))
+    verifiedAtCrash.foreach(s => assert(!w.loaded(recovery).contains(s), (label, s, recovery)))
+    verifiedAtCrash
+      .filter(s => s == StoreKind.S3 || s == StoreKind.DynamoDb)
+      .foreach(s => assert(w.b.stageCalls(s) == 0, (label, s)))
     assert(w.stageStates.values.forall(_ == StageState.Verified), label)
     assert(w.runState == Some(RunState.Published), label)
+    assert(w.locksFree, label)
     // Recovery converges to exactly the clean state of every store.
-    assert(w.objects.snapshot == reference.objects.snapshot, label)
+    assert(w.b.objects.snapshot == reference.b.objects.snapshot, label)
     LogicalTable.values.foreach { t =>
-      val strip = (i: Item) => i.attributes -- Set("createdAtMillis", "updatedAtMillis")
       assert(
-        w.backend
-          .items(tableNames(t))
-          .map(strip) == reference.backend.items(tableNames(t)).map(strip),
+        w.b.tbl.items(tableNames(t)).map(strip) == reference.b.tbl.items(tableNames(t)).map(strip),
         (label, t)
       )
     }
+    assert(
+      w.b.vectorStore.vectorsOf(VectorBucket, topicSpec.indexName) ==
+        reference.b.vectorStore.vectorsOf(VectorBucket, topicSpec.indexName),
+      label
+    )
+    assert(w.g.neptune.allNodes.toSet == reference.g.neptune.allNodes.toSet, label)
+    assert(w.g.neptune.allRelationships.toSet == reference.g.neptune.allRelationships.toSet, label)
   }
 
   test(
-    "a crash after any number of table persists leaves no consumable run, and recovery completes it"
+    "a crash after any number of table persists leaves no consumable run before the pointer, and recovery completes it"
   ) {
-    val (tablePersists, _, reference) = cleanCounts()
-    assert(tablePersists > 0)
-    (0 until tablePersists).foreach(n => crashThenRecover(n, inTables = true, reference))
+    val (tablePersists, _, tablesAtPointer, reference) = cleanCounts()
+    assert(tablePersists > tablesAtPointer)
+    (0 until tablePersists).foreach(n =>
+      crashThenRecover(n, _.tableFaults, "tables", tablesAtPointer, reference)
+    )
+    info("table crash points: " + tablePersists + "; pointer attempted after " + tablesAtPointer)
   }
 
   test(
     "a crash after any number of object persists leaves no consumable run, and recovery completes it"
   ) {
-    val (_, objectPersists, reference) = cleanCounts()
-    assert(objectPersists == 5)
-    (0 until objectPersists).foreach(n => crashThenRecover(n, inTables = false, reference))
+    val (_, objectPersists, _, reference) = cleanCounts()
+    // S3 staging (2 artifacts, manifest, completion), Neptune load files, vector text and binding,
+    // and the pointer, which is the last object persisted.
+    assert(objectPersists > 5)
+    assert(reference.b.objects.persistOrder.last == reference.b.pointerRef(run))
+    (0 until objectPersists).foreach(n =>
+      crashThenRecover(n, _.objectFaults, "objects", objectPersists, reference)
+    )
+    info("object crash points: " + objectPersists)
+  }
+
+  test("a crash after any number of vector row persists inside VectorStage is recovered") {
+    val (_, _, _, reference) = cleanCounts()
+    val rows = reference.b.vectorFaults.persisted
+    assert(rows == 3)
+    (0 until rows).foreach(n =>
+      crashThenRecover(n, _.b.vectorFaults, "vector rows", Int.MaxValue, reference)
+    )
+  }
+
+  test("a crash after any number of graph row persists inside GraphStage is recovered") {
+    val (_, _, _, reference) = cleanCounts()
+    val rows = reference.g.faults.persisted
+    assert(rows > 0)
+    (0 until rows).foreach(n =>
+      crashThenRecover(n, _.g.faults, "graph rows", Int.MaxValue, reference)
+    )
+    info("graph row crash points: " + rows)
   }
 
   test(
-    "stages run in publication order S3, NEPTUNE, S3_VECTORS, DYNAMODB whatever the loader order"
+    "stages run in publication order S3, NEPTUNE, S3_VECTORS, DYNAMODB whatever the stage order"
   ) {
     val w = new World
-    var order = Vector.empty[StoreKind]
-    val wrapped = w.loaders().reverse.map { l =>
-      new StageLoader {
-        val store = l.store
-        def loadAndVerify() = { order :+= store; l.loadAndVerify() }
-      }
-    }
-    assert(w.publisher().publish(w.entry, wrapped).published)
+    val from = w.b.log.mark("execute with reversed stages")
+    val r = w.execute(stages = w.setup.stages(w.b).reverse)
+    assert(r.published, r.outcome)
+    val order = Vector(StoreKind.S3, StoreKind.Neptune, StoreKind.S3Vectors, StoreKind.DynamoDb)
+    assert(w.loaded(r) == order)
+    // The same order observed at the ports: S3 completion, then the Neptune load, then the vector
+    // index, then the DynamoDB stage's first item.
+    val calls = w.b.log.since(from)
+    val completion =
+      calls.indexWhere(c => c.op == "s3.putIfAbsent" && c.target.endsWith("_COMPLETE.json"))
+    val startLoad = calls.indexWhere(_.op == "neptune.startLoad")
+    val createIndex = calls.indexWhere(_.op == "vectors.createIndex")
+    val ddb = calls.indexWhere(c => c.group == Group.StageData && c.op.startsWith("ddb."))
     assert(
-      order == Vector(StoreKind.S3, StoreKind.Neptune, StoreKind.S3Vectors, StoreKind.DynamoDb)
+      0 <= completion && completion < startLoad && startLoad < createIndex && createIndex < ddb,
+      (completion, startLoad, createIndex, ddb)
     )
   }
 
   test("a failed stage leaves the run FAILED and unconsumable; recovery skips the VERIFIED stage") {
     val w = new World
-    w.failNeptune = true
-    val failed = w.publisher().publish(w.entry, w.loaders())
+    w.g.faults.inject("neptune.start", Fault.FailBefore(FailureClass.PermanentValidation))()
+    val from = w.b.log.mark("execute with a permanent Neptune load-start failure")
+    val failed = w.execute()
     assert(!failed.published)
     assert(w.runState == Some(RunState.Failed))
     assert(w.stageStates(StoreKind.S3) == StageState.Verified)
     assert(w.stageStates(StoreKind.Neptune) == StageState.Failed)
     assert(w.stageStates(StoreKind.S3Vectors) == StageState.Pending)
-    assert(w.calls(StoreKind.S3Vectors) == 0 && w.calls(StoreKind.DynamoDb) == 0)
+    assert(w.loaded(failed) == Vector(StoreKind.S3, StoreKind.Neptune))
+    val after = w.dataWrites(from)
+    assert(after.forall(c => !c.op.startsWith("vectors.") && !c.op.startsWith("ddb.")), after)
+    assert(w.b.stageCalls(StoreKind.DynamoDb) == 0)
     assert(!w.consumable && !w.pointerPresent)
+    assert(!w.locksFree) // a FAILED run keeps its locks
 
-    w.failNeptune = false
-    w.calls.clear()
-    val recovered = w.publisher().publish(w.entry, w.loaders())
-    assert(recovered.published, recovered.state)
-    assert(w.calls(StoreKind.S3) == 0)
-    assert(w.calls(StoreKind.Neptune) == 1)
-    assert(w.consumable)
+    w.g.faults.clear()
+    w.b.stageCalls.clear()
+    val recovered = w.execute()
+    assert(recovered.published, recovered.outcome)
+    assert(w.b.stageCalls(StoreKind.S3) == 0)
+    assert(w.loaded(recovered).headOption == Some(StoreKind.Neptune))
+    assert(w.loaded(recovered).count(_ == StoreKind.Neptune) == 1)
+    assert(w.consumable && w.locksFree)
   }
 
-  test("a crash inside a stage loader is resumed by rerunning that stage only") {
+  test("a crash inside a stage's port is resumed by rerunning that stage only") {
     val w = new World
-    w.crashIn = Some(StoreKind.S3Vectors)
-    assertThrows[SimulatedCrash](w.publisher().publish(w.entry, w.loaders()))
+    w.b.vectorFaults.inject("vectors.put", Fault.Crash)()
+    assertThrows[SimulatedCrash](w.execute())
     assert(w.stageStates(StoreKind.S3Vectors) == StageState.Loading)
     assert(!w.consumable)
-    w.calls.clear()
-    assert(w.publisher().publish(w.entry, w.loaders()).published)
-    assert(w.calls(StoreKind.S3) == 0 && w.calls(StoreKind.Neptune) == 0)
-    assert(w.calls(StoreKind.S3Vectors) == 1 && w.calls(StoreKind.DynamoDb) == 1)
+    w.b.stageCalls.clear()
+    val r = w.execute()
+    assert(r.published, r.outcome)
+    assert(w.b.stageCalls(StoreKind.S3) == 0)
+    assert(w.loaded(r) == Vector(StoreKind.S3Vectors, StoreKind.DynamoDb))
+    assert(w.b.stageCalls(StoreKind.DynamoDb) == 1)
   }
 
   test(
@@ -209,62 +242,70 @@ class CrossStoreAdversarialSpec extends AnyFunSuite {
   ) {
     val w = new World
     w.objectFaults.inject("s3.put", Fault.Crash)(_.endsWith("_PUBLISHED.json"))
-    assertThrows[SimulatedCrash](w.publisher().publish(w.entry, w.loaders()))
+    assertThrows[SimulatedCrash](w.execute())
     assert(w.runState == Some(RunState.Published))
     assert(!w.consumable)
     w.objectFaults.clear()
-    w.calls.clear()
-    val report = w.publisher().publish(w.entry, w.loaders())
+    w.b.stageCalls.clear()
+    val report = w.execute()
     assert(report.published)
     assert(report.pointer.map(_.outcome) == Some(ItemOutcome.Created))
-    assert(w.calls.values.sum == 0, w.calls)
-    assert(w.consumable)
+    assert(report.dispatch.isEmpty && report.writes.stageDispatches == 0)
+    assert(w.b.stageCalls.values.sum == 0, w.b.stageCalls)
+    assert(w.consumable && w.locksFree)
   }
 
   test("an identical replay loads no stage and leaves the pointer Unchanged") {
     val w = new World
-    assert(w.publisher().publish(w.entry, w.loaders()).published)
-    w.calls.clear()
-    val replay = w.publisher().publish(w.entry, w.loaders())
+    assert(w.execute().published)
+    w.b.stageCalls.clear()
+    val replay = w.execute()
     assert(replay.published)
     assert(replay.pointer.map(_.outcome) == Some(ItemOutcome.Unchanged))
-    assert(w.calls.values.sum == 0)
+    assert(replay.writes.stageDispatches == 0)
+    assert(w.b.stageCalls.values.sum == 0)
   }
 
   test("a pointer with unexpected bytes is not consumable and is never replaced") {
     val w = new World
     val forged = ByteContent.utf8("{\"forged\":true}\n")
-    w.objects.replaceOutOfBand(w.publisher().pointerRef(run), forged)
+    w.b.objects.replaceOutOfBand(w.b.pointerRef(run), forged)
     assert(!w.consumable)
-    val report = w.publisher().publish(w.entry, w.loaders())
+    val report = w.execute()
     assert(!report.published)
     assert(!w.consumable)
-    assert(w.objects.snapshot.find(_._1 == w.publisher().pointerRef(run)).map(_._2) == Some(forged))
+    assert(w.b.pointer(run) == Some(forged))
   }
 
   test("an ABANDONED run loads nothing and never becomes consumable") {
     val w = new World
-    assert(w.ledger().create(w.entry).forall(_.outcome.succeeded))
+    assert(w.b.rawLedger.create(w.entry).forall(_.outcome.succeeded))
     assert(
-      w.ledger()
+      w.b.rawLedger
         .transition(run, RunState.Planned, RunState.Abandoned)
         .outcome == ItemOutcome.Created
     )
-    val report = w.publisher().publish(w.entry, w.loaders())
-    assert(!report.published)
-    assert(w.calls.values.sum == 0)
+    val from = w.b.log.mark("execute an ABANDONED run")
+    val report = w.execute()
+    assert(report.outcome == GuardedRunOutcome.Abandoned)
+    assert(report.writes.stageDispatches == 0)
+    assert(w.dataWrites(from).isEmpty)
+    assert(w.b.stageCalls.values.sum == 0)
     assert(!w.consumable && !w.pointerPresent)
   }
 
   test("a different ledger identity under the same run ID publishes nothing") {
     val w = new World
-    assert(w.publisher().publish(w.entry, w.loaders()).published)
+    assert(w.execute().published)
     val other = ledgerEntry(run, StoreKind.values.toVector, ContentHash.ofText("other plan"))
-    w.calls.clear()
-    val report = w.publisher().publish(other, w.loaders())
+    w.b.stageCalls.clear()
+    val from = w.b.log.mark("execute another identity under the same run ID")
+    val report = w.execute(e = other)
     assert(!report.published)
-    assert(w.calls.values.sum == 0)
-    assert(!ok(w.publisher().isPublished(other)))
+    assert(report.writes.stageDispatches == 0)
+    assert(w.dataWrites(from).isEmpty)
+    assert(w.b.stageCalls.values.sum == 0)
+    assert(!ok(w.b.publisher.isPublished(other)))
     assert(w.consumable)
   }
 }

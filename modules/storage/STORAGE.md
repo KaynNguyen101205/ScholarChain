@@ -1587,8 +1587,9 @@ throughput limits, KMS, pagination, deletes.
 ## Load locks
 
 `LoadLocks` (`scholarchain.storage.dynamodb`, WO-7C-1, R8-2) holds one lock per load resource so
-two runs cannot write the same graph target or vector index at once. It is not wired into any
-loader yet: until a later work order does that, the serial-loading operating rule stays in force.
+two runs cannot write the same graph target or vector index at once. Since WO-7C-3 it is wired
+into the production entry point `GuardedRunCoordinator.execute` ("Guarded run" below). The
+serial-loading operating rule, with at most one live invocation per run, stays in force.
 
 Resources: `LoadResource.GraphTarget(id)` and `LoadResource.VectorIndex(bucket, indexName)`. Every
 component must match the storage-local grammar `load-lock-component-v1`: 1 to 63 characters, the
@@ -1684,10 +1685,10 @@ Open decisions (record 001 §4.7), not settled by this slice:
 
 `PreWriteGuard` (`scholarchain.storage.replay`, WO-7C-2; record 028 D-3 Option A item 4; R8-1) is a
 standalone, read-only check of one complete graph-and-vector plan before the run's first write.
-**Production orchestration is pending:** no `StageLoader`, loader or `CrossStorePublisher` calls it
-yet, and the baseline has no complete-plan entry point. `PreWriteGuardSpec` shows the intended
-ordering with a local driver (guard first; only on `Passed`, one recording write step that runs the
-real per-store loaders). Load locks are not wired either, so loads stay serialized: the guard is
+Since WO-7C-3 the production entry point `GuardedRunCoordinator.execute` ("Guarded run" below)
+builds the plan from the stages that execute and runs the guard under the load locks.
+`PreWriteGuardSpec` also shows the ordering with a local driver (guard first; only on `Passed`, one
+recording write step that runs the real per-store loaders). Loads stay serialized: the guard is
 check-then-act and sound only while one run loads a graph and index set at a time.
 
 Input: `PreWritePlan(loadRun, graph: Option[NeptuneLoadInput], vectors: Vector[VectorPlanPart])`,
@@ -1696,8 +1697,8 @@ names, so the caller must pass every write the run will make: the whole `Neptune
 graph file is built from it) and every bound physical index with all of its documents.
 `graph = None` is the caller's declaration that the run writes no graph; the guard then reads no
 graph element. An empty plan (`graph = None` and no vector parts) returns `Passed` after zero reads.
-The production-orchestration work order must therefore build the plan from the complete set of
-stage inputs, never from a subset. Ports: `GraphReadPort`,
+The production orchestration must therefore build the plan from the complete set of stage inputs,
+never from a subset; `execute` does so from its `GraphStage` and `VectorStage`. Ports: `GraphReadPort`,
 `VectorStorePort`, `ObjectStorePort`, the `ZoneMap` and the vector bucket. The guard calls only
 `node`, `relationship`, `getIndex`, `getVectors` and `get`; it never calls a mutator.
 
@@ -1773,13 +1774,131 @@ only, not ordinary S3 staging or DynamoDB.
 
 | Operation | Lookup key | Returned fields | Boundedness | Provenance path | Write and replay rule | Owning producer |
 |---|---|---|---|---|---|---|
-| Pre-write check | every planned node and relationship ID; per index, its name, binding key and planned vector keys | outcome, findings, read counts | One read per planned element, one `getIndex` and one binding `get` per index, `ceil(keys / 100)` `getVectors` calls per existing index | stored `runId`, embedding model and configuration revision | Read only; refuses foreign, missing or malformed ownership, changed content, unknown classes, incompatible definitions or bindings, model changes and every read failure | storage loader (`storage-engineer`); orchestration pending |
+| Pre-write check | every planned node and relationship ID; per index, its name, binding key and planned vector keys | outcome, findings, read counts | One read per planned element, one `getIndex` and one binding `get` per index, `ceil(keys / 100)` `getVectors` calls per existing index | stored `runId`, embedding model and configuration revision | Read only; refuses foreign, missing or malformed ownership, changed content, unknown classes, incompatible definitions or bindings, model changes and every read failure | storage loader (`storage-engineer`), through `GuardedRunCoordinator.execute` |
+
+## Guarded run
+
+`GuardedRunCoordinator.execute(entry, stages, attemptToken)` (`scholarchain.storage.replay`,
+WO-7C-3) is the production whole-run entry point for fresh loads and resumes. The whole-run
+dispatch `CrossStorePublisher.publish` is `private[storage]` and is called only by `execute`. The
+run gate `isPublished` stays public, on the publisher and on the coordinator. Call path:
+`execute` → validation → `RunLedgerStore.create` and `read` → (by state) target-set record →
+`LoadLocks.acquire` → `PreWriteGuard.check` → `CrossStorePublisher.publish` →
+`StageLoader.loadAndVerify` per store → `LoadLocks.release`.
+
+Limits of the boundary (R5-2). It closes only the whole-run publish path. Single-stage writes stay
+public and unguarded: `GraphStage.loadAndVerify`, `VectorStage.loadAndVerify`,
+`NeptuneGraphLoader.load` and `VectorLoader.load` can be called from any module that depends on
+storage, and they write Neptune or S3 Vectors with no lock and no guard. `private[storage]` is a
+Scala package qualifier, so it is also open to any compilation unit that declares a package under
+`scholarchain.storage`, including one in a module that depends on storage. Production loads must use
+`GuardedRunCoordinator.execute`; that is a usage rule, not something the compiler enforces.
+Narrowing the stage write surface is left to a later work order.
+
+The coordinator is built from the ports the guard reads: a `GraphTargetPorts` (a
+`LoadResource.GraphTarget` ID bound to the bulk-loader and graph-read ports of that target), the
+vector port, the object port, the zone map and the vector bucket.
+
+Graph-target identity (R5-3). The graph-target ID is supplied by the caller that composes the
+`GraphTargetPorts`; storage neither derives it from the endpoint configuration nor checks it against
+the physical graph. Mapping each ID to exactly one physical graph, and each physical graph to exactly
+one ID, is a configuration obligation of that composing caller. If two IDs name one physical graph,
+their runs take disjoint `GRAPH_TARGET` locks, so two runs can load that graph at once and the guard,
+which is check-then-act, no longer protects them. The binding that `execute` does check is by
+reference identity within one coordinator: a `GraphStage` must hold the same `GraphTargetPorts`
+instance as the coordinator, and a `VectorStage` the same vector port, object port and zone map
+instances and an equal bucket name.
+
+Stages (`PlannedStageLoader`, which declares a `GuardInput`):
+
+| Store | Required stage | Declaration |
+|---|---|---|
+| NEPTUNE | the production `GraphStage(ports, objects, zones, retrier, input)` | `Graph(input, target)`; it loads exactly `input` through `ports` |
+| S3_VECTORS | the production `VectorStage(vectors, objects, zones, bucket, retrier, parts)` | `Vectors(bucket, parts)`; it loads exactly `parts` into `bucket`, then reads every vector back (hash and text) |
+| S3, DYNAMODB | any `PlannedStageLoader` | `NotGraphOrVector(reason)`, with a non-empty reason; the guard does not check its content, but its writes, including S3 staging, follow the guard |
+
+`execute` rejects the run before any store call (`Rejected`, zero writes) when:
+- the attempt token breaks `load-lock-attempt-token-v1`, or the ledger entry is invalid;
+- the stages do not cover the required stores exactly once;
+- a NEPTUNE stage is not a `GraphStage`, or an S3_VECTORS stage is not a `VectorStage`;
+- another stage declares a graph or vector input, or gives no reason;
+- the graph stage holds other `GraphTargetPorts` or another zone map than the coordinator;
+- the graph input's run, window, snapshot, schema or policy revision differs from the entry;
+- the vector stage holds another vector port, object port, zone map or bucket than the coordinator;
+- it declares no part, two parts bind one index, or a document names another run;
+- a target breaks `load-lock-component-v1`, or there is no graph or vector target at all.
+
+Target set (closes F-B): one create-only item in the RunLedger table, key `RUN#<runId>` /
+`TARGETS`, `recordType = run-targets-v1`, holding the lock partition keys of every target in unsigned
+UTF-8 order and a `contentHash` over `{runId, resources}`. Only a `PLANNED` run may write it: through
+`ConditionalItemWriter.createOnly`, after the ledger entry exists and before any lock. An existing
+item with another `contentHash` is a conflict and the run stops (`TargetsRefused`) with no lock and
+no data write; an `Unchanged` result is confirmed by reading the item back, and anything but an exact
+match of the decoded set also stops with `TargetsRefused`. `execute` writes the item while the run is
+still `PLANNED`, and only `publish` moves `PLANNED` to `LOADING`, so every `LOADING` or `FAILED` run
+that `execute` drove already has one. Lock release and terminal cleanup use the recorded set, never
+the caller's.
+
+State machine, after `create` and `read`:
+
+| Ledger state | What `execute` does |
+|---|---|
+| `PUBLISHED` | Terminal replay. No acquire, no guard, no stage dispatch, no serving promotion. The pointer is completed or confirmed from the ledger entry through the same create-only write `publish` uses: an existing matching pointer is `Unchanged` (a write attempt with no content change, reported as success), a missing one is `Created`, a conflicting one is reported as `NotPublished` (conflict), and an unresolved outcome as `NotPublished` (unresolved). Then this run's residual locks are released over the recorded set. With no recorded set, nothing is released and nothing is inferred from caller input; a note says so. |
+| `ABANDONED` | Lock cleanup over the recorded set only; no pointer write. With no recorded set, no lock write either. |
+| `VALIDATING` | Existing recovery. The recorded set must exist, be readable and equal the declared one, or the run stops with `TargetsRefused` and no lock call; ownership is confirmed by acquiring it (held on entry or adopted); then `publish` moves the run to `PUBLISHED` and writes the pointer with no stage dispatch; then release. |
+| `PLANNED` | Initialize the target set create-only, or confirm an existing one matches exactly (above); then acquire the full set (anything short of `acquired` stops, with the existing LoadLocks rollback and recovery); run the guard on the plan built from the same `GraphStage` and `VectorStage`; only on `Passed`, dispatch through `publish`; release only after a ledger read confirms `PUBLISHED`. |
+| `LOADING`, `FAILED` | Read the recorded target set first. Absent, unreadable or different from the declared set: `TargetsRefused` before any TARGETS write, lock call, guard, stage dispatch, transition or pointer write; the caller's set is never adopted. Equal: acquire, guard and dispatch as for `PLANNED` (VERIFIED stages are skipped as before). |
+
+An interrupted `PLANNED` run (for example a crash before its first lock) may still initialize its
+target set on the next `execute`, because nothing has been loaded for it. A `LOADING`, `FAILED` or
+`VALIDATING` run without a recorded target set (one created before `run-targets-v1`, or loaded
+outside `execute`) is different: its original targets cannot be verified, so `execute` refuses to
+resume it and the refusal leaves its ledger state unchanged. The only ledger-supported ways out of
+such a state lead to `ABANDONED`: `LOADING` → `FAILED` → `ABANDONED`, `FAILED` → `ABANDONED`, and
+`VALIDATING` → `FAILED` → `ABANDONED` (`RunState.transitions`). `execute` then performs no lock write
+for it, because no set is recorded. Any data the earlier load wrote stays in place; removing it is
+destructive physical cleanup. WO-7C-3 documents these routes only: it authorizes no operator state
+change and no physical cleanup.
+
+A guard refusal or read failure stops with `GuardStopped`: the locks are kept and the ledger state is
+unchanged. From `PLANNED` or `FAILED` the run can be retried with a fresh token (the locks are
+adopted) or moved to `ABANDONED` and cleaned up. A `LOADING` run (left by a crash) can be retried but
+cannot move to `ABANDONED` directly, because the ledger allows `LOADING` only to `VALIDATING` or
+`FAILED`. Recovery route for a guard-stopped `LOADING` run (R5-4), an operator procedure that no code
+automates, run only while no invocation of the run is live:
+1. `RunLedgerStore.transition(runId, RunState.Loading, RunState.Failed)`;
+2. then either `RunLedgerStore.transition(runId, RunState.Failed, RunState.Abandoned)`, or, after
+   the cause of the refusal is resolved, retry through `execute` with a fresh token (`FAILED` moves
+   back to `LOADING` and the whole guard runs again);
+3. for an abandoned run, call `execute` once more: in `ABANDONED` it only releases the run's locks
+   over the recorded target set.
+
+A `FAILED` dispatch keeps the locks. A crash propagates out of `execute` with the locks
+held; rerunning `execute` recovers.
+
+`GuardedRunReport` returns the ledger path, the target-set write, the recorded set, the acquire,
+guard, dispatch, pointer and release results, notes and `WriteTally(coordination, stageDispatches,
+pointerWrites)`, counted at method entry: coordination counts every `putItem` and `updateItem` on the
+coordinator's table port (ledger, stage, target-set and lock items, including failed writes);
+stage dispatches count `loadAndVerify` calls; pointer writes count `putIfAbsent` calls for the
+pointer. The stages' own data writes are not visible to the coordinator; `GuardedRunSpec` counts
+them with spies.
+
+Operating rules and limits: loads stay serialized, and at most one live invocation per run exists at
+a time. The caller supplies a fresh attempt token per live invocation (L1); `execute` checks its
+grammar but cannot prove uniqueness. LOCAL FIXTURE RESULTS over fakes; AWS RESULTS: NOT RUN.
+
+| Operation | Lookup key | Returned fields | Boundedness | Provenance path | Write and replay rule | Owning producer |
+|---|---|---|---|---|---|---|
+| Execute a guarded run | `RUN#<runId>` / `LEDGER`, `STAGE#<store>`, `TARGETS`; one `LOCK#...` / `HOLDER` per target | ledger path, lock, guard, dispatch, pointer and release results, write tally | One target-set item; one lock item per target; the guard's bounded reads; one dispatch per non-VERIFIED stage | the ledger entry, the recorded target set, `holderRun` | Target set create-only, compared on resume; locks by compare-and-set; data only after the guard passes; release only in `PUBLISHED` or `ABANDONED` | storage loader (`storage-engineer`) |
 
 ## Cross-store publication rule
 
 There is no cross-store atomic transaction. Each store commits on its own, the RunLedger records one
 stage per store, and the run publication pointer, written last, is the only signal that a run is
-published. `CrossStorePublisher` implements the rule.
+published. `CrossStorePublisher` implements the rule as an internal (`private[storage]`) dispatch;
+production runs must reach it through `GuardedRunCoordinator.execute` ("Guarded run" above, which
+also states the limits of that boundary: single-stage loaders stay public and unguarded).
 
 1. Create the RunLedger run (`PLANNED`) and one `PENDING` stage per required store, create-only.
 2. Move the run to `LOADING`, from `PLANNED` or, for recovery, from `FAILED`.

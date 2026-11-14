@@ -431,9 +431,11 @@ class FourStoreReplaySpec extends AnyFunSuite {
   ): Unit =
     rows += ReplayRow(Cross, step, metric, expected, actual)
 
-  private def actions(r: CrossStoreReport): String =
-    if (r.stages.isEmpty) "no stage loaded"
-    else r.stages.map(a => a.store.wire + " " + a.action).mkString("; ")
+  private def actions(r: GuardedRunReport): String = {
+    val stages = r.dispatch.map(_.stages).getOrElse(Vector.empty)
+    if (stages.isEmpty) "no stage loaded"
+    else stages.map(a => a.store.wire + " " + a.action).mkString("; ")
+  }
 
   private def published(b: Backends): String =
     H.coordinator(b).isPublished(H.ledgerEntry) match {
@@ -445,14 +447,15 @@ class FourStoreReplaySpec extends AnyFunSuite {
   private val allVerified =
     "run PUBLISHED; S3 VERIFIED, NEPTUNE VERIFIED, S3_VECTORS VERIFIED, DYNAMODB VERIFIED"
 
-  private def publish(b: Backends): Either[String, CrossStoreReport] =
-    try Right(H.coordinator(b).publish(H.ledgerEntry, H.stages(b)))
+  /** One run through the production entry point `GuardedRunCoordinator.execute` (WO-7C-3). */
+  private def publish(b: Backends): Either[String, GuardedRunReport] =
+    try Right(H.execute(b))
     catch { case _: SimulatedCrash => Left("interrupted (SimulatedCrash)") }
 
-  private def outcome(r: Either[String, CrossStoreReport]): String =
-    r.fold(identity, x => if (x.published) "published" else "not published: " + x.state)
+  private def outcome(r: Either[String, GuardedRunReport]): String =
+    r.fold(identity, x => if (x.published) "published" else "not published: " + x.outcome)
 
-  private def pointerOutcome(r: Either[String, CrossStoreReport]): String =
+  private def pointerOutcome(r: Either[String, GuardedRunReport]): String =
     r.toOption.flatMap(_.pointer).map(_.outcome.toString).getOrElse("not written")
 
   private def crossStore(rows: Rows): Unit = {

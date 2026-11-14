@@ -16,6 +16,18 @@ final class Backends(vectorMode: IndexMode = IndexMode.Classic) {
   val graph = new InMemoryNeptune(objects)
   val vectors = new InMemoryVectorStore(vectorMode)
   val tables: InMemoryTables = TestSupport.freshTables()
+
+  /** The one graph target of these backends, bound to the fake graph's loader and read ports. */
+  lazy val graphPorts: GraphTargetPorts =
+    new GraphTargetPorts(LoadResource.GraphTarget(StageHarness.GraphTargetId), graph, graph)
+
+  private var tokens = 0
+
+  /** A fresh attempt token per live invocation (LoadLocks L1). */
+  def nextToken(): String = synchronized {
+    tokens += 1
+    "harness-attempt-" + tokens
+  }
 }
 
 /** Fixture stage loaders and backend observers. Every loader is built FRESH per call, with a fresh
@@ -33,8 +45,10 @@ object StageHarness {
   def loadS3(b: Backends): PublicationReport =
     new S3RunPublisher(b.objects, zones, timing.retrier).publish(F.plan())
 
-  final class S3Stage(b: Backends) extends StageLoader {
+  final class S3Stage(b: Backends) extends PlannedStageLoader {
     val store: StoreKind = StoreKind.S3
+    def guardInput: GuardInput =
+      GuardInput.NotGraphOrVector("S3 run artifacts: create-only objects, not graph or vectors")
     def loadAndVerify(): StageResult = {
       val r = loadS3(b)
       val opened = reader(b).open(F.runId)
@@ -56,20 +70,11 @@ object StageHarness {
     new NeptuneGraphLoader(b.objects, zones, b.graph, b.graph, t.retrier).load(G.neptuneInput())
   }
 
-  final class NeptuneStage(b: Backends) extends StageLoader {
-    val store: StoreKind = StoreKind.Neptune
-    def loadAndVerify(): StageResult = {
-      val r = loadNeptune(b)
-      StageResult(
-        r.loaded,
-        r.counts,
-        r.state match {
-          case LoadState.NotLoaded(rs) => rs
-          case LoadState.Loaded        => Vector.empty
-        }
-      )
-    }
-  }
+  val GraphTargetId = "local-fixture-graph"
+
+  /** The production NEPTUNE stage over the fixture input, bound to the backends' graph target. */
+  def graphStage(b: Backends, input: NeptuneLoadInput = G.neptuneInput()): GraphStage =
+    new GraphStage(b.graphPorts, b.objects, zones, timing.retrier, input)
 
   // ---- DynamoDB ------------------------------------------------------------------------------
 
@@ -119,8 +124,12 @@ object StageHarness {
 
   val DynamoItemCount = 13
 
-  final class DynamoStage(b: Backends) extends StageLoader {
+  final class DynamoStage(b: Backends) extends PlannedStageLoader {
     val store: StoreKind = StoreKind.DynamoDb
+    def guardInput: GuardInput =
+      GuardInput.NotGraphOrVector(
+        "DynamoDB runtime items: conditional writes, not graph or vectors"
+      )
     def loadAndVerify(): StageResult =
       loadDynamo(b) match {
         case Left(m)        => StageResult(false, WriteCounts.zero, Vector(m))
@@ -164,25 +173,15 @@ object StageHarness {
     }
   }
 
-  final class VectorStage(b: Backends) extends StageLoader {
-    val store: StoreKind = StoreKind.S3Vectors
-    def loadAndVerify(): StageResult = {
-      val reports = loadVectors(b)
-      val counts = reports.map(_.counts).foldLeft(WriteCounts.zero)(_ + _)
-      val ok = reports.forall(_.vectors.forall(_.outcome.succeeded)) &&
-        vectorsResolvable(b) == expectedVectors.size
-      StageResult(
-        ok,
-        counts,
-        reports.flatMap(_.vectors).collect {
-          case r if !r.outcome.succeeded => r.toString
-        }
-      )
-    }
-  }
+  lazy val vectorParts: Vector[VectorPlanPart] =
+    G.replayLoads.map { case (spec, docs) => VectorPlanPart(spec, docs) }
 
-  def stages(b: Backends): Vector[StageLoader] =
-    Vector(new S3Stage(b), new NeptuneStage(b), new DynamoStage(b), new VectorStage(b))
+  /** The production S3_VECTORS stage over the replay load, in the backends' vector bucket. */
+  def vectorStage(b: Backends, parts: Vector[VectorPlanPart] = vectorParts): VectorStage =
+    new VectorStage(b.vectors, b.objects, zones, G.VectorBucket, timing.retrier, parts)
+
+  def stages(b: Backends): Vector[PlannedStageLoader] =
+    Vector(new S3Stage(b), graphStage(b), new DynamoStage(b), vectorStage(b))
 
   // ---- the cross-store run --------------------------------------------------------------------
 
@@ -204,8 +203,33 @@ object StageHarness {
     new RunLedgerStore(b.tables, TestSupport.tableNames, t.retrier, t.clock)
   }
 
+  /** The publisher, for its public run gate, pointer key and pointer bytes only. */
   def coordinator(b: Backends): CrossStorePublisher =
     new CrossStorePublisher(ledger(b), b.objects, zones, timing.retrier)
+
+  /** The production whole-run entry point over the backends. */
+  def guarded(b: Backends): GuardedRunCoordinator = {
+    val t = timing
+    new GuardedRunCoordinator(
+      b.tables,
+      TestSupport.tableNames,
+      b.objects,
+      zones,
+      b.graphPorts,
+      b.vectors,
+      G.VectorBucket,
+      t.retrier,
+      t.clock
+    )
+  }
+
+  /** One live invocation of `execute` with a fresh token. */
+  def execute(
+      b: Backends,
+      entry: RunLedgerEntry = ledgerEntry,
+      stages: Option[Vector[PlannedStageLoader]] = None
+  ): GuardedRunReport =
+    guarded(b).execute(entry, stages.getOrElse(this.stages(b)), b.nextToken())
 
   def ledgerStates(b: Backends): String = {
     val l = ledger(b)

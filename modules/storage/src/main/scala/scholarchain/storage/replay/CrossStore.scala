@@ -56,6 +56,11 @@ final case class CrossStoreReport(
   * says which stages are done, and every loader is idempotent, so a crash at any point is resumed
   * by rerunning. A crash after PUBLISHED and before the pointer is completed by writing the
   * pointer.
+  *
+  * Since WO-7C-3 the whole-run dispatch is internal: the production entry point is
+  * [[GuardedRunCoordinator.execute]], which records the target set, takes the load locks and runs
+  * the whole-plan pre-write guard before it calls `publish`. The run gate (`isPublished`) stays
+  * public.
   */
 final class CrossStorePublisher(
     ledger: RunLedgerStore,
@@ -105,7 +110,22 @@ final class CrossStorePublisher(
       case Some(v)                                  => isPublished(v.entry)
     }
 
-  def publish(entry: RunLedgerEntry, loaders: Vector[StageLoader]): CrossStoreReport = {
+  /** Writes, or confirms, the run publication pointer create-only: Created, Unchanged for identical
+    * bytes, Rejected for a conflicting pointer, Failed when the outcome stays unresolved. The one
+    * pointer write of [[publish]], and of the PUBLISHED terminal replay of
+    * [[GuardedRunCoordinator.execute]].
+    */
+  private[storage] def completePointer(entry: RunLedgerEntry): ItemResult =
+    writer.write(pointerRef(entry.runId), pointerBytes(entry))
+
+  /** The internal, unguarded whole-run dispatch (WO-7C-3). Only [[GuardedRunCoordinator.execute]]
+    * calls it, after the target locks are held and the whole-plan pre-write guard has passed; it is
+    * not a production entry point.
+    */
+  private[storage] def publish(
+      entry: RunLedgerEntry,
+      loaders: Vector[StageLoader]
+  ): CrossStoreReport = {
     val ledgerLog = Vector.newBuilder[ItemResult]
     val actions = Vector.newBuilder[StageAction]
     def stop(reason: String): CrossStoreReport =
@@ -260,7 +280,7 @@ final class CrossStorePublisher(
                   step(ledger.transition(entry.runId, RunState.Validating, RunState.Published)))
                 if (!published) stop("run could not be PUBLISHED")
                 else {
-                  val p = writer.write(pointerRef(entry.runId), pointerBytes(entry))
+                  val p = completePointer(entry)
                   CrossStoreReport(
                     entry.runId,
                     ledgerLog.result(),

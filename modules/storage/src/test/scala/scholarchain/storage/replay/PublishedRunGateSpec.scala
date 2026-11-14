@@ -17,8 +17,9 @@ class PublishedRunGateSpec extends AnyFunSuite {
   private val spec = G.spec(VectorIndexKind.ResearcherProfile)
   private val probe = G.profileAlpha.embedding
 
-  private def publish(b: Backends): Option[CrossStoreReport] =
-    try Some(H.coordinator(b).publish(H.ledgerEntry, H.stages(b)))
+  /** One run through the production entry point `GuardedRunCoordinator.execute` (WO-7C-3). */
+  private def publish(b: Backends): Option[GuardedRunReport] =
+    try Some(H.execute(b))
     catch { case _: SimulatedCrash => None }
 
   private def raw(b: Backends): Vector[QueryMatch] =
@@ -51,7 +52,11 @@ class PublishedRunGateSpec extends AnyFunSuite {
     assert(H.ledgerStates(b).startsWith("run PUBLISHED"))
     assert(H.coordinator(b).isPublished(F.runId) == Right(false))
     assert(raw(b).size == 2 && gated(b).isEmpty)
-    assert(publish(b).exists(_.published))
+    val recovered = publish(b)
+    assert(recovered.exists(_.published))
+    // Terminal replay: no stage dispatch, one pointer write, no fresh acquisition.
+    assert(recovered.exists(r => r.writes.stageDispatches == 0 && r.writes.pointerWrites == 1))
+    assert(recovered.exists(r => r.acquire.isEmpty && r.guard.isEmpty))
     assert(H.coordinator(b).isPublished(F.runId) == Right(true))
     assert(gated(b) == raw(b))
   }
