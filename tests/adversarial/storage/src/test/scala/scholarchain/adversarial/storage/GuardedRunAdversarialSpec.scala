@@ -33,6 +33,9 @@ object GuardedRunFixtures {
     case Coordination extends Group("A")
     case StageData extends Group("B")
     case Pointer extends Group("C")
+
+    /** WO-7C-4: provisioning mutations (binding object writes and createIndex). */
+    case Provisioning extends Group("P")
     case Read extends Group("r")
     case Marker extends Group("=")
   }
@@ -44,20 +47,26 @@ object GuardedRunFixtures {
       keys: Vector[String] = Vector.empty
   ) {
     def isWrite: Boolean =
-      group == Group.Coordination || group == Group.StageData || group == Group.Pointer
+      group == Group.Coordination || group == Group.StageData || group == Group.Pointer ||
+        group == Group.Provisioning
   }
 
-  final case class Tally(coordination: Int, stageData: Int, pointer: Int) {
+  final case class Tally(coordination: Int, stageData: Int, pointer: Int, provisioning: Int = 0) {
     override def toString: String =
-      "coordination=" + coordination + ", stageData=" + stageData + ", pointer=" + pointer
+      "coordination=" + coordination + ", stageData=" + stageData + ", pointer=" + pointer +
+        ", provisioning=" + provisioning
   }
 
   def tally(calls: Vector[Call]): Tally =
     Tally(
       calls.count(_.group == Group.Coordination),
       calls.count(_.group == Group.StageData),
-      calls.count(_.group == Group.Pointer)
+      calls.count(_.group == Group.Pointer),
+      calls.count(_.group == Group.Provisioning)
     )
+
+  /** A binding object key (v1 or v2 location). */
+  def isBindingKey(key: String): Boolean = key.contains("/vector-index-bindings/")
 
   final class CallLog {
     val calls: ArrayBuffer[Call] = ArrayBuffer.empty
@@ -95,7 +104,9 @@ object GuardedRunFixtures {
   final class SpyObjects(inner: ObjectStorePort, log: CallLog) extends ObjectStorePort {
     def putIfAbsent(ref: ObjectRef, content: ByteContent): Either[StoreFailure, PutOutcome] = {
       log += Call(
-        if (isPointerKey(ref.key)) Group.Pointer else Group.StageData,
+        if (isPointerKey(ref.key)) Group.Pointer
+        else if (isBindingKey(ref.key)) Group.Provisioning
+        else Group.StageData,
         "s3.putIfAbsent",
         ref.key
       )
@@ -138,7 +149,7 @@ object GuardedRunFixtures {
         bucket: String,
         definition: IndexDefinition
     ): Either[StoreFailure, CreateIndexOutcome] = {
-      log += Call(Group.StageData, "vectors.createIndex", definition.indexName)
+      log += Call(Group.Provisioning, "vectors.createIndex", definition.indexName)
       inner.createIndex(bucket, definition)
     }
     def getIndex(
@@ -263,6 +274,101 @@ object GuardedRunFixtures {
       inner.queryVectors(bucket, indexName, query, topK, filter)
   }
 
+  /** WO-7C-4 (T6): physical index incarnations, below the spies. The fakes cannot delete an index,
+    * so this layer models, per index name: `lose` (the index is gone: getIndex is Right(None) and
+    * every data call fails as the fake does for a missing index), `recreateEmpty` (a NEW, empty
+    * incarnation with the same definition) and `restoreIdentical` (a new incarnation holding a copy
+    * of the lost records). Unaffected names reach the base store.
+    */
+  final class IncarnationVectors(base: InMemoryVectorStore, bucketOf: String)
+      extends VectorStorePort {
+    private val lost = mutable.Set.empty[String]
+    private val replaced = mutable.Map.empty[String, InMemoryVectorStore]
+
+    def lose(name: String): Unit = { lost += name; replaced -= name }
+
+    private def incarnation(name: String, d: IndexDefinition): InMemoryVectorStore = {
+      val s = new InMemoryVectorStore(IndexMode.Classic)
+      assert(s.createIndex(bucketOf, d) == Right(CreateIndexOutcome.Created))
+      lost -= name
+      replaced(name) = s
+      s
+    }
+    def recreateEmpty(name: String, d: IndexDefinition): Unit = incarnation(name, d)
+    def restoreIdentical(name: String, d: IndexDefinition, records: Vector[VectorRecord]): Unit =
+      if (records.nonEmpty) assert(incarnation(name, d).putVectors(bucketOf, name, records).isRight)
+      else incarnation(name, d)
+
+    private def route(name: String): Option[VectorStorePort] =
+      if (lost(name)) None else Some(replaced.getOrElse(name, base))
+    private def missing[A](name: String): Either[StoreFailure, A] =
+      Left(StoreFailure.permanent("index " + name + " not found"))
+
+    def createIndex(
+        bucket: String,
+        definition: IndexDefinition
+    ): Either[StoreFailure, CreateIndexOutcome] =
+      route(definition.indexName) match {
+        case None    => missing[CreateIndexOutcome](definition.indexName)
+        case Some(p) => p.createIndex(bucket, definition)
+      }
+    def getIndex(bucket: String, indexName: String): Either[StoreFailure, Option[IndexDefinition]] =
+      route(indexName) match {
+        case None    => Right(None)
+        case Some(p) => p.getIndex(bucket, indexName)
+      }
+    def putVectors(
+        bucket: String,
+        indexName: String,
+        vectors: Vector[VectorRecord]
+    ): Either[StoreFailure, Unit] =
+      route(indexName) match {
+        case None    => missing[Unit](indexName)
+        case Some(p) => p.putVectors(bucket, indexName, vectors)
+      }
+    def getVectors(
+        bucket: String,
+        indexName: String,
+        keys: Vector[String]
+    ): Either[StoreFailure, Vector[VectorRecord]] =
+      route(indexName) match {
+        case None    => missing[Vector[VectorRecord]](indexName)
+        case Some(p) => p.getVectors(bucket, indexName, keys)
+      }
+    def queryVectors(
+        bucket: String,
+        indexName: String,
+        query: Vector[Float],
+        topK: Int,
+        filter: Option[VectorFilter]
+    ): Either[StoreFailure, Vector[QueryMatch]] =
+      route(indexName) match {
+        case None    => missing[Vector[QueryMatch]](indexName)
+        case Some(p) => p.queryVectors(bucket, indexName, query, topK, filter)
+      }
+  }
+
+  /** WO-7C-4 (E1): rewrites the entity tag of binding objects on read, below the spies, so a test
+    * can change the etag while the bytes (and their SHA-256) stay equal.
+    */
+  final class EtagObjects(inner: ObjectStorePort) extends ObjectStorePort {
+    var bindingEtagSuffix: String = ""
+    def putIfAbsent(ref: ObjectRef, content: ByteContent): Either[StoreFailure, PutOutcome] =
+      inner.putIfAbsent(ref, content)
+    def get(ref: ObjectRef): Either[StoreFailure, Option[StoredObject]] =
+      inner
+        .get(ref)
+        .map(
+          _.map(o =>
+            if (isBindingKey(ref.key) && bindingEtagSuffix.nonEmpty)
+              o.copy(etag = o.etag + bindingEtagSuffix)
+            else o
+          )
+        )
+    def list(bucket: String, prefix: String, maxKeys: Int): Either[StoreFailure, Vector[String]] =
+      inner.list(bucket, prefix, maxKeys)
+  }
+
   // ---- data fixtures -------------------------------------------------------------------------
 
   val VectorBucket = "adv-guarded-vector-bucket"
@@ -288,6 +394,12 @@ object GuardedRunFixtures {
     spec(VectorIndexKind.TopicInstitutionSummary, "adv-guarded-topic-v1")
   val profileSpec: VectorIndexSpec =
     spec(VectorIndexKind.ResearcherProfile, "adv-guarded-profile-v1")
+
+  /** WO-7C-4 Case 2: V0, a distinct physical index serving the same logical index and fingerprint
+    * as V1 (`topicSpec`).
+    */
+  val topicV0Spec: VectorIndexSpec =
+    spec(VectorIndexKind.TopicInstitutionSummary, "adv-guarded-topic-v0")
 
   /** A non-zero vector of exactly representable float32 values. */
   private def vec(seed: Int): Vector[Double] =
@@ -387,8 +499,15 @@ object GuardedRunFixtures {
 
   // ---- environment ---------------------------------------------------------------------------
 
-  /** Retained backends shared by every coordinator, stage and run of one scenario. */
-  final class GuardedBackends {
+  /** Retained backends shared by every coordinator, stage and run of one scenario.
+    *
+    * WO-7C-4: the indexes in `provisioned` are provisioned through the shared test-side helper
+    * (index plus binding v2 for [[AdversarialProvisioning.Release]]) on the RAW fakes at
+    * construction, before observation, because the release loader no longer provisions.
+    */
+  final class GuardedBackends(
+      provisioned: Vector[VectorIndexSpec] = Vector(topicSpec, profileSpec)
+  ) {
     val time: Timing = timing()
     val objectFaults = new FaultInjector
     val tableFaults = new FaultInjector
@@ -396,16 +515,29 @@ object GuardedRunFixtures {
     val objects = new InMemoryObjectStore(objectFaults)
     val tbl: InMemoryTables = tables(tableFaults)
     val vectorStore = new InMemoryVectorStore(IndexMode.Classic, vectorFaults)
-    val scripted = new ScriptedVectors(vectorStore)
+    val incarnations = new IncarnationVectors(vectorStore, VectorBucket)
+    val scripted = new ScriptedVectors(incarnations)
+    val etags = new EtagObjects(objects)
+
+    provisioned.foreach(s =>
+      AdversarialProvisioning.provision(vectorStore, objects, zones, VectorBucket, s)
+    )
+
+    /** Object persists made by the test-side provisioning, before any observed call. */
+    val provisioningObjectPersists: Int = objectFaults.persisted
 
     val log = new CallLog
-    val spyObjects = new SpyObjects(objects, log)
+    val spyObjects = new SpyObjects(etags, log)
     val coordTables = new SpyTables(tbl, log, Group.Coordination)
     val stageTables = new SpyTables(tbl, log, Group.StageData)
     val spyVectors = new SpyVectors(scripted, log)
 
     /** loadAndVerify calls of the S3 and DYNAMODB test stages. */
     val stageCalls: mutable.Map[StoreKind, Int] =
+      mutable.Map.empty[StoreKind, Int].withDefaultValue(0)
+
+    /** verifyPresent calls of the S3 and DYNAMODB test stages. */
+    val presenceCalls: mutable.Map[StoreKind, Int] =
       mutable.Map.empty[StoreKind, Int].withDefaultValue(0)
 
     def rawLedger: RunLedgerStore = new RunLedgerStore(tbl, tableNames, time.retrier, time.clock)
@@ -448,7 +580,9 @@ object GuardedRunFixtures {
     val ports: GraphTargetPorts =
       new GraphTargetPorts(resource, new SpyLoader(neptune, b.log), new SpyGraph(seeded, b.log))
 
-    /** A fresh coordinator (a fresh process) over the shared, retained backends. */
+    /** A fresh coordinator (a fresh process) over the shared, retained backends. Whole-run calls
+      * use [[exec]] (the default release) or `execute(..., releaseId)` directly.
+      */
     def coordinator: GuardedRunCoordinator =
       new GuardedRunCoordinator(
         b.coordTables,
@@ -477,6 +611,24 @@ object GuardedRunFixtures {
         val opened = new S3RunReader(b.spyObjects, zones).open(run)
         StageResult(report.published && opened.isRight, report.counts, Vector.empty)
       }
+
+      /** Read-only: opens the run through the completion pointer and the manifest (checksum pinned
+        * by the pointer), then reads every manifest artifact and checks it against the manifest
+        * checksum (S3RunReader.read), all through the observed object port.
+        */
+      def verifyPresent(): PresenceResult = {
+        b.presenceCalls(store) += 1
+        val reader = new S3RunReader(b.spyObjects, zones)
+        reader.open(run) match {
+          case Left(m)          => PresenceResult.of(Vector("S3 run " + run.value + ": " + m))
+          case Right(published) =>
+            PresenceResult.of(
+              published.manifest.artifacts.flatMap(_.artifactId.toOption).flatMap { id =>
+                reader.read(published, id).left.toOption.map("S3 artifact " + id + ": " + _)
+              }
+            )
+        }
+      }
     }
 
   /** The DYNAMODB stage: registers the S3-published run in ArtifactRegistry and reads it back. */
@@ -504,7 +656,36 @@ object GuardedRunFixtures {
             }
         }
       }
+
+      /** Read-only: every ArtifactRegistry item this stage registers is read back by ID and run
+        * through the stage's own (observed) table port; the expected IDs come from the S3 run.
+        */
+      def verifyPresent(): PresenceResult = {
+        b.presenceCalls(store) += 1
+        val registry =
+          new ArtifactRegistryStore(b.stageTables, tableNames, b.time.retrier, b.time.clock)
+        new S3RunReader(b.spyObjects, zones).open(run) match {
+          case Left(m)          => PresenceResult.of(Vector("registry source run: " + m))
+          case Right(published) =>
+            PresenceResult.of(
+              published.manifest.artifacts.flatMap(_.artifactId.toOption).flatMap { id =>
+                registry.get(id, run) match {
+                  case Right(Some(_)) => Vector.empty
+                  case other          => Vector("registry item " + id + ": " + other)
+                }
+              }
+            )
+        }
+      }
     }
+
+  /** Whole-run calls with the default release (WO-7C-4 added the explicit releaseId). */
+  extension (c: GuardedRunCoordinator)
+    def exec(
+        entry: RunLedgerEntry,
+        stages: Vector[PlannedStageLoader],
+        token: String
+    ): GuardedRunReport = c.execute(entry, stages, token, AdversarialProvisioning.Release)
 
   /** One run's inputs: its graph target and works, and its vector parts. */
   final case class RunSetup(
@@ -521,7 +702,16 @@ object GuardedRunFixtures {
     def graphStage(b: GuardedBackends): GraphStage =
       new GraphStage(graph.ports, b.spyObjects, zones, b.time.retrier, input)
     def vectorStage(b: GuardedBackends, ps: Vector[VectorPlanPart] = parts): VectorStage =
-      new VectorStage(b.spyVectors, b.spyObjects, zones, VectorBucket, b.time.retrier, ps)
+      new VectorStage(
+        b.spyVectors,
+        b.spyObjects,
+        zones,
+        VectorBucket,
+        b.time.retrier,
+        AdversarialProvisioning.Release,
+        ps,
+        AdversarialProvisioning.declarations(ps)
+      )
 
     /** Fresh stage instances, in publication order. */
     def stages(b: GuardedBackends): Vector[PlannedStageLoader] =
@@ -674,8 +864,11 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
   private def assertGuardBeforeData(r: GuardedRunReport, slice: Vector[Call]): Unit = {
     val (first, end) = guardWindow(slice)
     val window = slice.slice(first, end)
-    assert(window.forall(c => GuardReadOps(c.op)), window)
-    assert(window.size == guardReads(r.guard.get).calls, (window.size, r.guard))
+    // WO-7C-4: on a resume, the read-only verifyPresent of the VERIFIED stages follows the guard
+    // inside the same write-free window, so the window starts with exactly the guard's reads.
+    val guardCalls = guardReads(r.guard.get).calls
+    assert(window.size >= guardCalls, (window.size, r.guard))
+    assert(window.take(guardCalls).forall(c => GuardReadOps(c.op)), window)
     val acquireWrites = slice.indices.filter(i => isLockWrite(slice(i)) && i < first)
     assert(
       acquireWrites.nonEmpty || r.acquire.exists(
@@ -707,7 +900,7 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
 
     val (r, slice) =
       traced(b, "T1 " + label + ": A execute, token a-1")(
-        g.coordinator.execute(a.entry, a.stages(b), "a-1")
+        g.coordinator.exec(a.entry, a.stages(b), "a-1")
       )
     assert(r.outcome == GuardedRunOutcome.GuardStopped, r)
     check(r.guard.getOrElse(fail("no guard outcome: " + r)), slice)
@@ -759,7 +952,7 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
     "T1b: a read failure in the SECOND vector batch stops the run with zero data and pointer writes"
   ) {
     t1("read failure in batch 2") { (b, _) =>
-      b.seedIndex(topicSpec.definition)
+      // WO-7C-4: the index is already provisioned (empty) by the test-side helper.
       b.scripted.getVectorsFailures((topicSpec.indexName, 1)) = FailureClass.Transient
     } { (o, slice) =>
       o match {
@@ -816,7 +1009,7 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
         atFirstGuardRead = Some(a.resources.map(b.lockHolder))
 
     val (r, slice) =
-      traced(b, "T2: A execute, token a-1")(g.coordinator.execute(a.entry, a.stages(b), "a-1"))
+      traced(b, "T2: A execute, token a-1")(g.coordinator.exec(a.entry, a.stages(b), "a-1"))
     b.log.onEntry = _ => ()
     assert(r.outcome == GuardedRunOutcome.Published, r)
 
@@ -899,7 +1092,7 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
       )
       val (r, slice) =
         traced(b, "A execute, token a-1 (vector put fails permanently)")(
-          gA.coordinator.execute(a.entry, a.stages(b), "a-1")
+          gA.coordinator.exec(a.entry, a.stages(b), "a-1")
         )
       b.vectorFaults.clear()
       assert(r.acquire.exists(_.acquired), r)
@@ -917,7 +1110,7 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
     def blockedB(token: String): (GuardedRunReport, Vector[Call]) = {
       val (r, slice) =
         traced(b, "B execute, token " + token + " (A holds the shared lock)")(
-          gB.coordinator.execute(bRun.entry, bRun.stages(b), token)
+          gB.coordinator.exec(bRun.entry, bRun.stages(b), token)
         )
       r.outcome match {
         case GuardedRunOutcome.LocksNotAcquired(_) => ()
@@ -951,7 +1144,7 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
     def bProceeds(token: String): (GuardedRunReport, Vector[Call]) = {
       val (r, slice) =
         traced(b, "B execute, token " + token + " (after A released)")(
-          gB.coordinator.execute(bRun.entry, bRun.stages(b), token)
+          gB.coordinator.exec(bRun.entry, bRun.stages(b), token)
         )
       val acq = r.acquire.getOrElse(fail("no acquire"))
       assert(acq.acquired, acq)
@@ -979,7 +1172,7 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
 
     // Resume A with a FRESH token: the guard reruns before any further data write.
     val (a2, s2) =
-      traced(b, "A resume, fresh token a-2")(gA.coordinator.execute(a.entry, a.stages(b), "a-2"))
+      traced(b, "A resume, fresh token a-2")(gA.coordinator.exec(a.entry, a.stages(b), "a-2"))
     val acq = a2.acquire.getOrElse(fail("no acquire"))
     assert(acq.acquired)
     assert(acq.locks.forall(_.classification == LockClassification.Adopted("a-1")), acq.locks)
@@ -1030,7 +1223,7 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
     assert(b.rawLedger.transition(runA, RunState.Failed, RunState.Abandoned).outcome.succeeded)
     val (r, slice) =
       traced(b, "A execute, fresh token a-2 (ABANDONED)")(
-        gA.coordinator.execute(a.entry, a.stages(b), "a-2")
+        gA.coordinator.exec(a.entry, a.stages(b), "a-2")
       )
     assert(r.outcome == GuardedRunOutcome.Abandoned, r)
     assert(r.acquire.isEmpty && r.guard.isEmpty && r.dispatch.isEmpty && r.pointer.isEmpty)
@@ -1062,7 +1255,7 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
       if (c.group == Group.Pointer)
         b.tableFaults.inject("ddb.update", Fault.Crash)(_.startsWith("LOCK#"))
     crashed(b, "A execute, token a-1 (crash at the first release write)")(
-      g.coordinator.execute(a.entry, a.stages(b), "a-1")
+      g.coordinator.exec(a.entry, a.stages(b), "a-1")
     )
     b.log.onEntry = _ => ()
     b.tableFaults.clear()
@@ -1073,7 +1266,7 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
 
     val (r, slice) =
       traced(b, "A terminal replay, fresh token a-2")(
-        g.coordinator.execute(a.entry, a.stages(b), "a-2")
+        g.coordinator.exec(a.entry, a.stages(b), "a-2")
       )
     assert(r.outcome == GuardedRunOutcome.Published, r)
     assert(r.acquire.isEmpty && r.guard.isEmpty && r.dispatch.isEmpty, r)
@@ -1093,7 +1286,7 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
     // A second replay with the locks already free writes nothing.
     val (r2, slice2) =
       traced(b, "A terminal replay again, fresh token a-3")(
-        g.coordinator.execute(a.entry, a.stages(b), "a-3")
+        g.coordinator.exec(a.entry, a.stages(b), "a-3")
       )
     assert(r2.outcome == GuardedRunOutcome.Published)
     assert(r2.release.exists(_.resources.forall(_._2 == ReleaseOutcome.AlreadyFree)))
@@ -1111,7 +1304,21 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
       calls += 1
       StageResult(true, WriteCounts.zero, Vector.empty)
     }
+    def verifyPresent(): PresenceResult = {
+      calls += 1
+      PresenceResult.of(Vector.empty)
+    }
   }
+
+  private def stageWith(
+      b: GuardedBackends,
+      vectors: VectorStorePort,
+      bucket: String,
+      release: String,
+      parts: Vector[VectorPlanPart],
+      decls: Map[String, BindingDeclaration]
+  ): VectorStage =
+    new VectorStage(vectors, b.spyObjects, zones, bucket, b.time.retrier, release, parts, decls)
 
   test(
     "T3: a writing stage with a missing or mismatched guard input is rejected before any store call"
@@ -1151,20 +1358,66 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
       "VectorStage writing another bucket" -> { (b, _, a) =>
         replace(
           a.stages(b),
-          new VectorStage(
+          stageWith(
+            b,
             b.spyVectors,
-            b.spyObjects,
-            zones,
             "adv-other-vector-bucket",
-            b.time.retrier,
-            a.parts
+            AdversarialProvisioning.Release,
+            a.parts,
+            AdversarialProvisioning.declarations(a.parts)
           )
         )
       },
       "VectorStage over another vector port" -> { (b, _, a) =>
         replace(
           a.stages(b),
-          new VectorStage(b.vectorStore, b.spyObjects, zones, VectorBucket, b.time.retrier, a.parts)
+          stageWith(
+            b,
+            b.vectorStore,
+            VectorBucket,
+            AdversarialProvisioning.Release,
+            a.parts,
+            AdversarialProvisioning.declarations(a.parts)
+          )
+        )
+      },
+      "VectorStage declaring another release than execute (E4)" -> { (b, _, a) =>
+        replace(
+          a.stages(b),
+          stageWith(
+            b,
+            b.spyVectors,
+            VectorBucket,
+            "adv-release-other",
+            a.parts,
+            AdversarialProvisioning.declarations(a.parts)
+          )
+        )
+      },
+      "VectorStage with no binding declaration for a planned index" -> { (b, _, a) =>
+        replace(
+          a.stages(b),
+          stageWith(b, b.spyVectors, VectorBucket, AdversarialProvisioning.Release, a.parts, Map())
+        )
+      },
+      "VectorStage with a malformed fingerprint declaration" -> { (b, _, a) =>
+        replace(
+          a.stages(b),
+          stageWith(
+            b,
+            b.spyVectors,
+            VectorBucket,
+            AdversarialProvisioning.Release,
+            a.parts,
+            a.parts
+              .map(p =>
+                p.spec.indexName -> BindingDeclaration(
+                  GenerationRef(p.spec.kind.logicalName, "efp1-not-hex"),
+                  AdversarialProvisioning.fingerprint("m")
+                )
+              )
+              .toMap
+          )
         )
       },
       "GraphStage bound to other ports with the same target ID" -> { (b, g, a) =>
@@ -1204,6 +1457,9 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
       "the required NEPTUNE stage is missing" -> { (b, _, a) =>
         a.stages(b).filterNot(_.store == StoreKind.Neptune)
       },
+      "the required S3_VECTORS stage is missing" -> { (b, _, a) =>
+        a.stages(b).filterNot(_.store == StoreKind.S3Vectors)
+      },
       "two stages for one store" -> { (b, _, a) =>
         a.stages(b) :+ s3Stage(b, runA)
       }
@@ -1220,7 +1476,7 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
       )
       val stages = build(b, g, a)
       val (r, slice) =
-        traced(b, "rejected: " + label)(g.coordinator.execute(a.entry, stages, "a-1"))
+        traced(b, "rejected: " + label)(g.coordinator.exec(a.entry, stages, "a-1"))
       r.outcome match {
         case GuardedRunOutcome.Rejected(reasons) => assert(reasons.nonEmpty, label)
         case other => fail(label + ": expected Rejected, got " + other)
@@ -1229,7 +1485,12 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
       assert(r.writes == WriteTally(0, 0, 0), (label, r.writes))
       assert(b.stageCalls.values.sum == 0, label)
       stages.collect { case c: CountingStage => c }.foreach(c => assert(c.calls == 0, label))
-      assert(b.tbl.writeCallCount == 0 && b.objects.putCallCount == 0, label)
+      // WO-7C-4: only the test-side provisioning (before observation) wrote objects.
+      assert(
+        b.tbl.writeCallCount == 0 &&
+          b.objects.putCallCount == b.provisioningObjectPersists,
+        label
+      )
       traces += render(b.log.all, names) + "  reasons: " + r.outcome
     }
     info(traces.mkString("\n"))
@@ -1245,14 +1506,14 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
       a.stages(b).map(x => if (x.store == StoreKind.S3Vectors) a.vectorStage(b, wider) else x)
     val (r1, s1) =
       traced(b, "A resume, fresh token a-2, one more index")(
-        gA.coordinator.execute(a.entry, widerStages, "a-2")
+        gA.coordinator.exec(a.entry, widerStages, "a-2")
       )
     // (2) another graph target
     val gC = new GraphTargetWorld("adv-graph-c", b)
     val c = a.copy(graph = gC)
     val (r2, s2) =
       traced(b, "A resume, fresh token a-3, another graph target")(
-        gC.coordinator.execute(c.entry, c.stages(b), "a-3")
+        gC.coordinator.exec(c.entry, c.stages(b), "a-3")
       )
     Seq((r1, s1), (r2, s2)).foreach { case (r, slice) =>
       r.outcome match {
@@ -1346,13 +1607,36 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
           (if (targetsItem.isDefined) ", recorded matching TARGETS" else ", no TARGETS") +
           ": A execute, token " + token
       )(
-        g.coordinator.execute(alt.entry, alt.stages(b), token)
+        g.coordinator.exec(alt.entry, alt.stages(b), token)
       )
 
     /** The guard, read-only over the raw ports, on the alternative plan: would it pass? */
+    /** The v2 pins the alternative set would record (actual binding digest, observed etag). */
+    def altPins: Vector[BindingPin] =
+      alt.parts.map { p =>
+        val ref = IndexBinding.ref(zones, VectorBucket, p.spec.indexName)
+        val o = b.objects.get(ref).toOption.flatten.getOrElse(fail("no binding at " + ref))
+        BindingPin(
+          VectorBucket,
+          p.spec.indexName,
+          IndexBinding.relativeKey(VectorBucket, p.spec.indexName),
+          o.content.checksum,
+          o.etag
+        )
+      }
+
+    /** WO-7C-4: the STRICT guard, read-only over the raw ports, on the alternative plan. */
     def guardControl(): PreWriteOutcome =
       new PreWriteGuard(g.neptune, b.vectorStore, b.objects, zones, VectorBucket)
-        .check(PreWritePlan(runA, Some(alt.input), alt.parts))
+        .checkProvisioned(
+          PreWritePlan(runA, Some(alt.input), alt.parts),
+          alt.parts.map { p =>
+            p.spec.indexName -> ProvisionedTarget(
+              AdversarialProvisioning.binding(p.spec, VectorBucket),
+              altPins.find(_.indexName == p.spec.indexName).get.sha256
+            )
+          }.toMap
+        )
 
     /** Lock items held for run A under a legacy token, seeded raw before observation. */
     def seedLegacyLocks(): Unit = {
@@ -1402,7 +1686,9 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
     assert(
       c.b.tbl.putItem(
         tableNames(LogicalTable.RunLedger),
-        c.g.coordinator.targetsItem(runA, c.alt.resources),
+        // WO-7C-4 (E6): a nonterminal resume needs run-targets-v2 with the binding pins.
+        c.g.coordinator
+          .targetsItemV2(runA, AdversarialProvisioning.Release, c.alt.resources, c.altPins),
         Condition.AttributeNotExists(KeySchema.PartitionKey)
       ) == Right(WriteAck.Applied)
     )
@@ -1511,7 +1797,7 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
       RunSetup(runA, g, Vector(1, 2), Vector(VectorPlanPart(topicSpec, topicDocs(runA, 0 until 5))))
     b.objectFaults.inject("s3.put", Fault.Crash)(_.endsWith("/_PUBLISHED.json"))
     crashed(b, "A execute, token a-1 (crash at the pointer write)")(
-      g.coordinator.execute(a.entry, a.stages(b), "a-1")
+      g.coordinator.exec(a.entry, a.stages(b), "a-1")
     )
     b.objectFaults.clear()
     assert(b.state(runA) == Some(RunState.Published))
@@ -1525,7 +1811,7 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
     val (b, g, a) = publishedWithoutPointer()
     val dataBefore = b.objects.snapshot
     val (r, slice) =
-      traced(b, "A recovery, fresh token a-2")(g.coordinator.execute(a.entry, a.stages(b), "a-2"))
+      traced(b, "A recovery, fresh token a-2")(g.coordinator.exec(a.entry, a.stages(b), "a-2"))
     assert(r.outcome == GuardedRunOutcome.Published, r)
     assert(r.ledgerPath == Vector(RunState.Published))
     assert(r.acquire.isEmpty && r.guard.isEmpty && r.dispatch.isEmpty)
@@ -1550,12 +1836,12 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
     val a =
       RunSetup(runA, g, Vector(1, 2), Vector(VectorPlanPart(topicSpec, topicDocs(runA, 0 until 5))))
     val (first, _) =
-      traced(b, "A execute, token a-1")(g.coordinator.execute(a.entry, a.stages(b), "a-1"))
+      traced(b, "A execute, token a-1")(g.coordinator.exec(a.entry, a.stages(b), "a-1"))
     assert(first.published)
     val before = b.objects.snapshot
     val (r, slice) =
       traced(b, "A replay, fresh token a-2 (pointer exists and matches)")(
-        g.coordinator.execute(a.entry, a.stages(b), "a-2")
+        g.coordinator.exec(a.entry, a.stages(b), "a-2")
       )
     assert(r.outcome == GuardedRunOutcome.Published, r)
     assert(r.pointer.map(_.outcome) == Some(ItemOutcome.Unchanged))
@@ -1576,7 +1862,7 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
     b.objects.replaceOutOfBand(b.pointerRef(runA), forged)
     val (r, slice) =
       traced(b, "A recovery, fresh token a-2 (conflicting pointer)")(
-        g.coordinator.execute(a.entry, a.stages(b), "a-2")
+        g.coordinator.exec(a.entry, a.stages(b), "a-2")
       )
     r.outcome match {
       case GuardedRunOutcome.NotPublished(reasons) =>
@@ -1601,7 +1887,7 @@ class GuardedRunAdversarialSpec extends AnyFunSuite {
     )
     val (r, slice) =
       traced(b, "A recovery, fresh token a-2 (pointer write keeps failing)")(
-        g.coordinator.execute(a.entry, a.stages(b), "a-2")
+        g.coordinator.exec(a.entry, a.stages(b), "a-2")
       )
     r.outcome match {
       case GuardedRunOutcome.NotPublished(reasons) =>

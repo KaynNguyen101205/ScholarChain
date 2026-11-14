@@ -5,6 +5,7 @@ import org.scalatest.funsuite.AnyFunSuite
 import scholarchain.domain.*
 import scholarchain.storage.common.*
 import scholarchain.storage.fixture.GraphAndVectorFixture as G
+import scholarchain.storage.fixture.Provisioning
 import scholarchain.storage.fixture.TestSupport
 import scholarchain.storage.s3.*
 
@@ -13,8 +14,49 @@ class VectorLoaderSpec extends AnyFunSuite {
 
   private final case class Backend(vectors: InMemoryVectorStore, objects: InMemoryObjectStore)
 
-  private def backend(mode: IndexMode = IndexMode.Classic) =
-    Backend(new InMemoryVectorStore(mode), new InMemoryObjectStore)
+  /** Fake backends with the profile index provisioned (test-only P12/P14 stand-in, WO-7C-4): the
+    * loader is consume-only and never creates an index or writes a binding.
+    */
+  private def backend(mode: IndexMode = IndexMode.Classic, provisioned: Boolean = true) = {
+    val b = Backend(new InMemoryVectorStore(mode), new InMemoryObjectStore)
+    if (provisioned) Provisioning.provision(b.vectors, b.objects, TestSupport.zones, profile)
+    b
+  }
+
+  /** Counts `createIndex` calls at method entry; everything else passes through. */
+  private final class CountingVectors(u: VectorStorePort) extends VectorStorePort {
+    var creates = 0
+    def createIndex(
+        bucket: String,
+        definition: IndexDefinition
+    ): Either[StoreFailure, CreateIndexOutcome] = {
+      creates += 1
+      u.createIndex(bucket, definition)
+    }
+    def getIndex(bucket: String, indexName: String): Either[StoreFailure, Option[IndexDefinition]] =
+      u.getIndex(bucket, indexName)
+    def putVectors(
+        bucket: String,
+        indexName: String,
+        vectors: Vector[VectorRecord]
+    ): Either[StoreFailure, Unit] = u.putVectors(bucket, indexName, vectors)
+    def getVectors(
+        bucket: String,
+        indexName: String,
+        keys: Vector[String]
+    ): Either[StoreFailure, Vector[VectorRecord]] = u.getVectors(bucket, indexName, keys)
+    def queryVectors(
+        bucket: String,
+        indexName: String,
+        query: Vector[Float],
+        topK: Int,
+        filter: Option[VectorFilter]
+    ): Either[StoreFailure, Vector[QueryMatch]] =
+      u.queryVectors(bucket, indexName, query, topK, filter)
+  }
+
+  private def bindingWrites(b: Backend): Int =
+    b.objects.persistOrder.count(_.key.contains("vector-index-bindings/"))
 
   private def loader(b: Backend, maxAttempts: Int = 4) =
     new VectorLoader(
@@ -56,8 +98,9 @@ class VectorLoaderSpec extends AnyFunSuite {
     val first = loader(b).load(profile, docs)
     assert(first.counts == WriteCounts(2, 0, 0, 0, 0))
     assert(first.textCounts == WriteCounts(2, 0, 0, 0, 0))
+    // WO-7C-4: the binding and the index are read, never written: Unchanged on every load.
     assert(
-      first.binding.outcome == ItemOutcome.Created && first.index.outcome == ItemOutcome.Created
+      first.binding.outcome == ItemOutcome.Unchanged && first.index.outcome == ItemOutcome.Unchanged
     )
     val before = stored(b)
     val again = loader(b).load(profile, docs)
@@ -132,8 +175,10 @@ class VectorLoaderSpec extends AnyFunSuite {
     )
     assert(r.counts == WriteCounts(0, 0, 2, 0, 0))
     assert(stored(b) == before)
-    // The migration path: the same pin under a new index version loads cleanly beside the old one.
+    // The migration path: the same pin under a new, separately provisioned index version loads
+    // cleanly beside the old one.
     val rebuilt = v2.copy(definition = v2.definition.copy(indexName = "researcher-profile-v2"))
+    Provisioning.provision(b.vectors, b.objects, TestSupport.zones, rebuilt)
     assert(loader(b).load(rebuilt, docs).counts == WriteCounts(2, 0, 0, 0, 0))
     assert(stored(b) == before)
   }
@@ -216,6 +261,75 @@ class VectorLoaderSpec extends AnyFunSuite {
     assert(r.counts == WriteCounts(0, 0, 0, 4, 2))
     assert(stored(b).isEmpty)
     assert(r.textCounts.created == 2)
+  }
+
+  test("E7 a direct load never writes a binding and never calls createIndex") {
+    val b = backend()
+    val counting = new CountingVectors(b.vectors)
+    val before = bindingWrites(b)
+    val l = new VectorLoader(
+      counting,
+      b.objects,
+      TestSupport.zones,
+      G.VectorBucket,
+      TestSupport.timing().retrier
+    )
+    assert(l.load(profile, docs).counts == WriteCounts(2, 0, 0, 0, 0))
+    assert(l.load(profile, docs).counts == WriteCounts(0, 2, 0, 0, 0))
+    assert(counting.creates == 0)
+    assert(bindingWrites(b) == before)
+  }
+
+  test("E7 a missing index or binding refuses the load, with no fallback to creation") {
+    val zones = TestSupport.zones
+    // Nothing provisioned: the binding is missing; nothing is created or written.
+    val none = backend(provisioned = false)
+    val c1 = new CountingVectors(none.vectors)
+    val l1 = new VectorLoader(c1, none.objects, zones, G.VectorBucket, TestSupport.timing().retrier)
+    val r1 = l1.load(profile, docs)
+    assert(r1.binding.outcome.asInstanceOf[ItemOutcome.Rejected].reason.contains("no binding v2"))
+    assert(r1.counts == WriteCounts(0, 0, 2, 0, 0))
+    assert(c1.creates == 0 && none.vectors.indexNames(G.VectorBucket).isEmpty)
+    assert(none.objects.putCallCount == 0)
+
+    // A binding without its index (the index disappeared): Rejected, never recreated.
+    val gone = backend(provisioned = false)
+    Provisioning.publishBinding(gone.objects, zones, Provisioning.binding(profile))
+    val c2 = new CountingVectors(gone.vectors)
+    val l2 = new VectorLoader(c2, gone.objects, zones, G.VectorBucket, TestSupport.timing().retrier)
+    val r2 = l2.load(profile, docs)
+    assert(r2.index.outcome.asInstanceOf[ItemOutcome.Rejected].reason.contains("never creates"))
+    assert(r2.counts == WriteCounts(0, 0, 2, 0, 0))
+    assert(c2.creates == 0 && gone.vectors.indexNames(G.VectorBucket).isEmpty)
+
+    // A legacy v1 binding is not accepted on the release path.
+    val legacy = backend(provisioned = false)
+    Provisioning.createIndex(legacy.vectors, profile.definition, G.VectorBucket)
+    Provisioning.publishBytes(
+      legacy.objects,
+      IndexBinding.ref(zones, G.VectorBucket, profile.indexName),
+      loader(legacy).bindingBytes(profile)
+    )
+    val r3 = loader(legacy).load(profile, docs)
+    assert(r3.binding.outcome.asInstanceOf[ItemOutcome.Rejected].reason.contains("not a valid v2"))
+    assert(stored(legacy).isEmpty)
+  }
+
+  test("binding v2 renders canonically and the reader refuses anything else") {
+    val b = Provisioning.binding(profile)
+    val text = b.bytes.decodeUtf8.toOption.get
+    assert(text.startsWith("{\n  \"bucket\": \"" + G.VectorBucket + "\",\n"))
+    assert(text.contains("\"schemaVersion\": \"storage-vector-index-binding-v2\""))
+    assert(IndexBinding.parse(b.bytes) == Right(b))
+    // Non-canonical but equivalent bytes (compact JSON) are refused.
+    assert(IndexBinding.parse(ByteContent.utf8(CanonicalJson.render(b.wire))).isLeft)
+    // A bad fingerprint, an unknown field and V0/V1 locations.
+    val bad = b.copy(modelFingerprint = "efp1-XYZ")
+    assert(IndexBinding.parse(bad.bytes).left.toOption.get.exists(_.contains("modelFingerprint")))
+    assert(
+      IndexBinding.relativeKey(G.VectorBucket, "researcher-profile-v1") !=
+        IndexBinding.relativeKey(G.VectorBucket, "researcher-profile-v2")
+    )
   }
 
   test("a large load is split into puts of at most 500 vectors") {

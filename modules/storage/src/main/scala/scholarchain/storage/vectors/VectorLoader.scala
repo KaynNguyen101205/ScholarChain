@@ -90,12 +90,13 @@ final case class VectorLoadReport(
   *
   *   1. Validate every document and build its record (key, float32 data, compact metadata). Invalid
   *      documents and every document of a key that appears twice are Rejected before any call.
-  *   2. Write the index binding create-only to ordinary S3 (semantic-context
-  *      `vector-index-bindings/index=<name>/binding.json`): index definition, embedding model and
-  *      configuration revision, metadata schema and declared mode. A different binding for the same
-  *      index name is a conflict, and the whole load is Rejected: migrate by rebuilding into a new
-  *      index version.
-  *   3. Create the index, or confirm an existing one has the same definition.
+  *   2. Read the index binding v2 (semantic-context
+  *      `vector-index-bindings/v2/bucket=<bucket>/index=<name>/binding.json`, [[IndexBinding]]) and
+  *      check it strictly against the spec. An absent, invalid or different binding Rejects the
+  *      whole load: migrate by rebuilding into a new index version. The loader never writes a
+  *      binding (WO-7C-4); bindings are published outside storage.
+  *   3. Read the index (`getIndex`): it must already exist with the same definition. The loader
+  *      never creates an index; a missing index Rejects the load, with no fallback to creation.
   *   4. Write each document's authoritative text create-only to ordinary S3 at a content-addressed
   *      key, BEFORE its vector, so a vector never points at missing text.
   *   5. Read before write (GetVectors, at most 100 keys per call): an identical stored record is
@@ -132,6 +133,11 @@ final class VectorLoader(
     "s3://" + r.bucket + "/" + r.key
   }
 
+  /** The legacy v1 binding location and bytes (`storage-vector-index-binding-v1`). Since WO-7C-4
+    * the loader neither writes nor accepts a v1 binding on the release path; these remain for the
+    * standalone default mode of [[scholarchain.storage.replay.PreWriteGuard]] and for the v1 golden
+    * example.
+    */
   def bindingRef(spec: VectorIndexSpec): ObjectRef =
     ArtifactKeys.ref(
       zones,
@@ -198,30 +204,80 @@ final class VectorLoader(
     else Right(VectorRecord(keyE.toOption.get, dataE.toOption.get, metadata))
   }
 
-  private def ensureIndex(spec: VectorIndexSpec): ItemResult = {
-    val run = retrier.run { _ =>
-      vectors.createIndex(vectorBucket, spec.definition).flatMap {
-        case CreateIndexOutcome.Created  => Right(ItemOutcome.Created)
-        case CreateIndexOutcome.Conflict =>
-          vectors.getIndex(vectorBucket, spec.indexName).flatMap {
-            case Some(d) if d == spec.definition => Right(ItemOutcome.Unchanged)
-            case Some(d)                         =>
-              Right(
-                ItemOutcome
-                  .Rejected("index " + spec.indexName + " exists with another definition: " + d)
-              )
-            case None =>
-              Left(StoreFailure.transient("409 but index " + spec.indexName + " not readable"))
-          }
-      }
-    }
-    val outcome = run.result match {
+  private def outcomeOf(run: RetryResult[ItemOutcome]): ItemOutcome =
+    run.result match {
       case Right(o)                                                      => o
       case Left(f) if f.failureClass == FailureClass.PermanentValidation =>
         ItemOutcome.Rejected(f.toString)
       case Left(f) => ItemOutcome.Failed(f)
     }
-    ItemResult("index " + spec.indexName, outcome, run.attempts)
+
+  /** Read-only: the physical index must already exist with exactly `spec.definition`. The loader
+    * never creates an index (WO-7C-4); an absent index is Rejected, a read failure Failed.
+    */
+  def checkIndex(spec: VectorIndexSpec): ItemResult = {
+    val run = retrier.run { _ =>
+      vectors.getIndex(vectorBucket, spec.indexName).map {
+        case Some(d) if d == spec.definition => ItemOutcome.Unchanged
+        case Some(d)                         =>
+          ItemOutcome.Rejected("index " + spec.indexName + " exists with another definition: " + d)
+        case None =>
+          ItemOutcome.Rejected(
+            "index " + spec.indexName + " does not exist in bucket " + vectorBucket +
+              "; the loader never creates an index (it is provisioned outside storage)"
+          )
+      }
+    }
+    ItemResult("index " + spec.indexName, outcomeOf(run), run.attempts)
+  }
+
+  /** Read-only: the binding v2 object of `spec` in this bucket must exist, parse strictly, and
+    * agree with `spec` (and with `expected`, when given). The loader never writes a binding.
+    */
+  def checkBinding(spec: VectorIndexSpec, expected: Option[IndexBindingV2]): ItemResult = {
+    val ref = IndexBinding.ref(zones, vectorBucket, spec.indexName)
+    val rebuild = "; rebuild into a new index version"
+    val run = retrier.run { _ =>
+      objects.get(ref).map {
+        case None =>
+          ItemOutcome.Rejected(
+            "no binding v2 at " + ref + "; bindings are published outside storage and the " +
+              "loader never writes one"
+          )
+        case Some(o) =>
+          IndexBinding.parse(o.content) match {
+            case Left(ps) =>
+              ItemOutcome.Rejected(
+                "binding at " + ref + " is not a valid v2 binding: " + ps.mkString("; ")
+              )
+            case Right(b) =>
+              val own = Vector(
+                Option.when(b.bucket != vectorBucket)("bucket " + b.bucket),
+                Option.when(b.indexName != spec.indexName)("indexName " + b.indexName),
+                Option
+                  .when(b.logicalIndex != spec.kind.logicalName)("logicalIndex " + b.logicalIndex),
+                Option.when(b.definition != spec.definition)("definition " + b.definition),
+                Option.when(b.metadataSchema != MetadataSchema.Version)(
+                  "metadataSchema " + b.metadataSchema
+                ),
+                Option.when(b.embeddingModel != spec.embedding.model)(
+                  "embeddingModel " + b.embeddingModel
+                ),
+                Option.when(b.embeddingConfigRevision != spec.embedding.configRevision)(
+                  "embeddingConfigRevision " + b.embeddingConfigRevision
+                ),
+                Option.when(b.declaredMode != spec.mode)("declaredMode " + b.declaredMode.wire)
+              ).flatten ++ expected.toVector.flatMap(IndexBinding.differences(b, _))
+              if (own.isEmpty) ItemOutcome.Unchanged
+              else
+                ItemOutcome.Rejected(
+                  "index " + spec.indexName + " is bound to another definition, model or " +
+                    "configuration (" + own.mkString("; ") + ")" + rebuild
+                )
+          }
+      }
+    }
+    ItemResult("binding " + ref, outcomeOf(run), run.attempts)
   }
 
   private def blocked(reason: ItemResult): ItemOutcome = reason.outcome match {
@@ -311,7 +367,15 @@ final class VectorLoader(
     batch.flatMap(r => decided.get(r.key).orElse(leftover.find(_.key == r.key)))
   }
 
-  def load(spec: VectorIndexSpec, docs: Vector[VectorDocument]): VectorLoadReport = {
+  /** Consume-only (WO-7C-4): it never writes a binding and never calls `createIndex`. The binding
+    * and the index are checked by reads first; vectors are written only when both are present and
+    * agree. When `expected` is given, the stored binding must equal it field for field.
+    */
+  def load(
+      spec: VectorIndexSpec,
+      docs: Vector[VectorDocument],
+      expected: Option[IndexBindingV2] = None
+  ): VectorLoadReport = {
     val specProblems = spec.problems
     val label = (d: VectorDocument) => VectorKeys.key(d).getOrElse(d.chunkId.value)
     if (specProblems.nonEmpty) {
@@ -337,18 +401,7 @@ final class VectorLoader(
         )
       case (d, Right(r)) => Right(d -> r)
     }
-    val binding = writer.write(bindingRef(spec), bindingBytes(spec)) match {
-      case ItemResult(k, ItemOutcome.Rejected(reason), a) =>
-        ItemResult(
-          k,
-          ItemOutcome.Rejected(
-            "index " + spec.indexName + " is bound to another definition, model or configuration; " +
-              "rebuild into a new index version (" + reason + ")"
-          ),
-          a
-        )
-      case other => other
-    }
+    val binding = checkBinding(spec, expected)
     if (!binding.outcome.succeeded)
       return VectorLoadReport(
         spec.indexName,
@@ -357,7 +410,7 @@ final class VectorLoader(
         Vector.empty,
         initial.map(_.fold(identity, { case (_, r) => ItemResult(r.key, blocked(binding), 0) }))
       )
-    val index = ensureIndex(spec)
+    val index = checkIndex(spec)
     if (!index.outcome.succeeded)
       return VectorLoadReport(
         spec.indexName,

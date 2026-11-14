@@ -31,7 +31,8 @@ final case class CrossStoreReport(
     ledger: Vector[ItemResult],
     stages: Vector[StageAction],
     pointer: Option[ItemResult],
-    state: CrossStoreState
+    state: CrossStoreState,
+    presence: Vector[(StoreKind, PresenceResult)] = Vector.empty
 ) {
   def published: Boolean = state == CrossStoreState.Published
 }
@@ -120,21 +121,25 @@ final class CrossStorePublisher(
 
   /** The internal, unguarded whole-run dispatch (WO-7C-3). Only [[GuardedRunCoordinator.execute]]
     * calls it, after the target locks are held and the whole-plan pre-write guard has passed; it is
-    * not a production entry point.
+    * not a production entry point. Since WO-7C-4 it calls `verifyPresent` on every stage, VERIFIED
+    * ones included, before LOADING -> VALIDATING and before VALIDATING -> PUBLISHED; missing data
+    * moves the run to FAILED with no PUBLISHED transition and no pointer.
     */
   private[storage] def publish(
       entry: RunLedgerEntry,
-      loaders: Vector[StageLoader]
+      loaders: Vector[PlannedStageLoader]
   ): CrossStoreReport = {
     val ledgerLog = Vector.newBuilder[ItemResult]
     val actions = Vector.newBuilder[StageAction]
+    val presence = Vector.newBuilder[(StoreKind, PresenceResult)]
     def stop(reason: String): CrossStoreReport =
       CrossStoreReport(
         entry.runId,
         ledgerLog.result(),
         actions.result(),
         None,
-        CrossStoreState.NotPublished(Vector(reason))
+        CrossStoreState.NotPublished(Vector(reason)),
+        presence.result()
       )
     def step(r: ItemResult): Boolean = {
       ledgerLog += r
@@ -269,27 +274,63 @@ final class CrossStorePublisher(
             stagesOk match {
               case Left(reason) => stop(reason)
               case Right(_)     =>
-                val validated =
-                  v.state match {
-                    case RunState.Published  => true
-                    case RunState.Validating => true
-                    case _                   =>
-                      step(ledger.transition(entry.runId, RunState.Loading, RunState.Validating))
-                  }
-                val published = validated && (v.state == RunState.Published ||
-                  step(ledger.transition(entry.runId, RunState.Validating, RunState.Published)))
-                if (!published) stop("run could not be PUBLISHED")
-                else {
-                  val p = completePointer(entry)
-                  CrossStoreReport(
-                    entry.runId,
-                    ledgerLog.result(),
-                    actions.result(),
-                    Some(p),
-                    if (p.outcome.succeeded) CrossStoreState.Published
-                    else
-                      CrossStoreState.NotPublished(Vector("publication pointer not written: " + p))
+                // WO-7C-4: every stage's required data, VERIFIED stages included, is read back
+                // through the stage's own inputs and ports before LOADING -> VALIDATING and again
+                // before VALIDATING -> PUBLISHED. Missing data moves the run to FAILED (both
+                // transitions are supported); nothing is published and no pointer is written.
+                def present(from: RunState, when: String): Either[String, Unit] = {
+                  val checked = CrossStorePublisher.PublicationOrder.flatMap(s =>
+                    byStore.get(s).map(l => s -> l.verifyPresent())
                   )
+                  presence ++= checked
+                  val missing = checked.collect {
+                    case (s, p) if !p.present => s.wire + ": " + p.reasons.mkString("; ")
+                  }
+                  if (missing.isEmpty) Right(())
+                  else {
+                    step(ledger.transition(entry.runId, from, RunState.Failed))
+                    Left("required data not present " + when + ": " + missing.mkString(" | "))
+                  }
+                }
+                def publishTransition(): Either[String, Unit] =
+                  Either.cond(
+                    step(ledger.transition(entry.runId, RunState.Validating, RunState.Published)),
+                    (),
+                    "run could not be PUBLISHED"
+                  )
+                val result: Either[String, Unit] = v.state match {
+                  case RunState.Published  => Right(())
+                  case RunState.Validating =>
+                    present(RunState.Validating, "before VALIDATING -> PUBLISHED")
+                      .flatMap(_ => publishTransition())
+                  case _ =>
+                    for {
+                      _ <- present(RunState.Loading, "before LOADING -> VALIDATING")
+                      _ <- Either.cond(
+                        step(ledger.transition(entry.runId, RunState.Loading, RunState.Validating)),
+                        (),
+                        "run could not be PUBLISHED"
+                      )
+                      _ <- present(RunState.Validating, "before VALIDATING -> PUBLISHED")
+                      _ <- publishTransition()
+                    } yield ()
+                }
+                result match {
+                  case Left(reason) => stop(reason)
+                  case Right(_)     =>
+                    val p = completePointer(entry)
+                    CrossStoreReport(
+                      entry.runId,
+                      ledgerLog.result(),
+                      actions.result(),
+                      Some(p),
+                      if (p.outcome.succeeded) CrossStoreState.Published
+                      else
+                        CrossStoreState.NotPublished(
+                          Vector("publication pointer not written: " + p)
+                        ),
+                      presence.result()
+                    )
                 }
             }
         }

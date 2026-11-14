@@ -40,7 +40,7 @@ class CrossStoreAdversarialSpec extends AnyFunSuite {
         stages: Vector[PlannedStageLoader] = setup.stages(b)
     ): GuardedRunReport = {
       tokens += 1
-      g.coordinator.execute(e, stages, "cross-" + tokens)
+      g.coordinator.exec(e, stages, "cross-" + tokens)
     }
 
     def objectFaults: FaultInjector = b.objectFaults
@@ -68,7 +68,14 @@ class CrossStoreAdversarialSpec extends AnyFunSuite {
     w.b.log.onEntry = _ => ()
     assert(report.published, report.outcome)
     assert(tablesAtPointer > 0)
-    (w.tableFaults.persisted, w.objectFaults.persisted, tablesAtPointer, w)
+    // WO-7C-4: the test-side provisioning persisted binding objects before the run; they are not
+    // crash points of the run.
+    (
+      w.tableFaults.persisted,
+      w.objectFaults.persisted - w.b.provisioningObjectPersists,
+      tablesAtPointer,
+      w
+    )
   }
 
   private def strip(i: Item): Map[String, AttrValue] =
@@ -188,7 +195,10 @@ class CrossStoreAdversarialSpec extends AnyFunSuite {
     val completion =
       calls.indexWhere(c => c.op == "s3.putIfAbsent" && c.target.endsWith("_COMPLETE.json"))
     val startLoad = calls.indexWhere(_.op == "neptune.startLoad")
-    val createIndex = calls.indexWhere(_.op == "vectors.createIndex")
+    // WO-7C-4: the vector stage never calls createIndex (consume-only); its first data write is
+    // putVectors, and no provisioning call may appear at all.
+    val createIndex = calls.indexWhere(_.op == "vectors.putVectors")
+    assert(calls.forall(_.group != Group.Provisioning), calls.filter(_.group == Group.Provisioning))
     val ddb = calls.indexWhere(c => c.group == Group.StageData && c.op.startsWith("ddb."))
     assert(
       0 <= completion && completion < startLoad && startLoad < createIndex && createIndex < ddb,

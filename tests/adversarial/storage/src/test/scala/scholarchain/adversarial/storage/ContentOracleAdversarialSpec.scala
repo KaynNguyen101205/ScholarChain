@@ -413,6 +413,8 @@ class ContentOracleAdversarialSpec extends AnyFunSuite {
       docRun,
       embedding
     )
+    // WO-7C-4: the consume-only loader needs the index and binding v2 provisioned (test-side, raw).
+    AdversarialProvisioning.provision(store, objects, zones, VectorBucket, spec)
     assert(loader.load(spec, Vector(doc)).vectors.map(_.outcome) == Vector(ItemOutcome.Created))
     val records = store.vectorsOf(VectorBucket, "researcher-profile-v1")
     assert(records.size == 1)

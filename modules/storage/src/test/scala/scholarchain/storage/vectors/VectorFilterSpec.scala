@@ -84,14 +84,18 @@ class VectorFilterSpec extends AnyFunSuite {
   test("fake evaluation: CLASSIC filters after top K, ENHANCED before") {
     val loaderOf = (mode: IndexMode) => {
       val store = new InMemoryVectorStore(mode)
+      val objects = new scholarchain.storage.s3.InMemoryObjectStore
+      val zones = scholarchain.storage.fixture.TestSupport.zones
       val l = new VectorLoader(
         store,
-        new scholarchain.storage.s3.InMemoryObjectStore,
-        scholarchain.storage.fixture.TestSupport.zones,
+        objects,
+        zones,
         G.VectorBucket,
         scholarchain.storage.fixture.TestSupport.timing().retrier
       )
       val spec = G.spec(VectorIndexKind.ResearcherProfile, mode = mode)
+      // WO-7C-4: the loader is consume-only; provision the index and binding (test-only) first.
+      scholarchain.storage.fixture.Provisioning.provision(store, objects, zones, spec)
       assert(l.load(spec, Vector(G.profileAlpha, G.profileBeta)).counts.created == 2)
       (l, spec)
     }

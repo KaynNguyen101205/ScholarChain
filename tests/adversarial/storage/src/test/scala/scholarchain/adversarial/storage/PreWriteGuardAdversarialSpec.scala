@@ -460,7 +460,38 @@ class PreWriteGuardAdversarialSpec extends AnyFunSuite {
       val r = new NeptuneGraphLoader(objects, zones, neptune, neptune, timing().retrier).load(input)
       assert(r.loaded, r.state)
     }
+
+    /** WO-7C-4 (E2): the loader is consume-only, so seeding first reproduces, test-side and raw,
+      * the state the pre-WO-7C-4 loader left behind: the index (if absent) and the legacy v1
+      * binding that the standalone default guard mode reads, plus the binding v2 the consume-only
+      * loader now requires. Then the real loader writes the texts and vectors.
+      */
+    def provisionLikeLegacy(spec: VectorIndexSpec): Unit = {
+      provisionV2(spec)
+      val legacy = rawVectorLoader.bindingRef(spec)
+      if (objects.get(legacy).toOption.flatten.isEmpty)
+        assert(objects.putIfAbsent(legacy, rawVectorLoader.bindingBytes(spec)).isRight)
+    }
+
+    /** Test-side provisioning (P12/P14 stand-in): index if absent, binding v2 if absent. */
+    def provisionV2(spec: VectorIndexSpec): Unit = {
+      val needIndex = store.getIndex(VectorBucket, spec.indexName) == Right(None)
+      val needBinding =
+        objects.get(IndexBinding.ref(zones, VectorBucket, spec.indexName)).toOption.flatten.isEmpty
+      if (needIndex || needBinding)
+        AdversarialProvisioning.provision(
+          store,
+          objects,
+          zones,
+          VectorBucket,
+          spec,
+          createIndex = needIndex,
+          writeBinding = needBinding
+        )
+    }
+
     def seedVectors(spec: VectorIndexSpec, docs: Vector[VectorDocument]): Unit = {
+      provisionLikeLegacy(spec)
       val r = rawVectorLoader.load(spec, docs)
       assert(r.vectors.forall(_.outcome.succeeded), r.vectors)
     }
@@ -493,6 +524,9 @@ class PreWriteGuardAdversarialSpec extends AnyFunSuite {
           .load(input)
       }
       plan.vectors.foreach { p =>
+        // WO-7C-4: the consume-only loader never provisions; the local driver provisions the
+        // planned index test-side on the RAW fakes (unobserved) as P12/P14 would, then loads.
+        provisionV2(p.spec)
         vectorReports += new VectorLoader(sVectors, sObjects, zones, VectorBucket, retrier)
           .load(p.spec, p.documents)
       }
@@ -1242,7 +1276,11 @@ class PreWriteGuardAdversarialSpec extends AnyFunSuite {
 
     // The spies observe the writes the step makes, so the zero-write assertions are not vacuous.
     val after = env.log.all.drop(step + 1).map(_.op).toSet
-    MutatorOps.filterNot(_ == "ddb.updateItem").foreach(op => assert(after.contains(op), op))
+    // WO-7C-4 (E7): the consume-only loader never calls createIndex, so the step must NOT show it.
+    MutatorOps
+      .filterNot(op => op == "ddb.updateItem" || op == "vectors.createIndex")
+      .foreach(op => assert(after.contains(op), op))
+    assert(!after.contains("vectors.createIndex"), "the write step created an index")
     assert(env.neptuneReports.size == 1 && env.neptuneReports.head.loaded)
     val byIndex = env.vectorReports.map(r => r.indexName -> r).toMap
     assert(byIndex(profileSpec.indexName).counts == WriteCounts(3, 0, 0, 0, 0))

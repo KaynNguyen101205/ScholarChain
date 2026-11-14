@@ -8,6 +8,7 @@ import scholarchain.domain.*
 import scholarchain.storage.common.*
 import scholarchain.storage.dynamodb.*
 import scholarchain.storage.fixture.GraphAndVectorFixture as G
+import scholarchain.storage.fixture.Provisioning
 import scholarchain.storage.fixture.SyntheticFixture as F
 import scholarchain.storage.fixture.TestSupport
 import scholarchain.storage.neptune.*
@@ -321,6 +322,9 @@ class PreWriteGuardSpec extends AnyFunSuite {
     )
     assert(v2.definition == profileSpec.definition)
     rig.seedVectors(v2, Vector(G.profileAlpha))
+    // The standalone default mode compares the LEGACY v1 binding location (WO-7C-2 rule, kept);
+    // since WO-7C-4 the loader never writes it, so the fixture writes v2's v1 binding directly.
+    assert(rig.objects.putIfAbsent(rig.loader.bindingRef(v2), rig.loader.bindingBytes(v2)).isRight)
     val o = rig.observe()
     val out = o.guard.check(vectorPlan(VectorPlanPart(profileSpec, Vector(G.profileAlpha))))
     assert(
@@ -856,7 +860,11 @@ object PreWriteGuardSpec {
       if (!r.loaded) sys.error("graph seed failed: " + r.state)
     }
 
+    /** Test-only seeding (WO-7C-4): provision the index and its binding v2, then load through the
+      * consume-only loader. All through the raw fakes, before observation.
+      */
     def seedVectors(spec: VectorIndexSpec, docs: Vector[VectorDocument]): Unit = {
+      Provisioning.provision(vectors, objects, zones, spec)
       val r = loader.load(spec, docs)
       val all = Vector(r.binding, r.index) ++ r.vectors
       if (!all.forall(_.outcome.succeeded)) sys.error("vector seed failed: " + all)
@@ -916,10 +924,13 @@ object PreWriteGuardSpec {
         plan.graph.map(
           new NeptuneGraphLoader(o.objects, zones, o.neptune, o.neptune, retrier).load(_)
         )
-      val vectors = plan.vectors.map(p =>
+      // WO-7C-4: the loader is consume-only, so this local write step first provisions each index
+      // (test-only P12/P14 stand-in, idempotent) through the same spied ports, then loads.
+      val vectors = plan.vectors.map { p =>
+        Provisioning.provision(o.vectors, o.objects, zones, p.spec)
         new VectorLoader(o.vectors, o.objects, zones, G.VectorBucket, retrier)
           .load(p.spec, p.documents)
-      )
+      }
       Driven(outcome, Some(WriteStepResult(graph, vectors)))
     }
   }

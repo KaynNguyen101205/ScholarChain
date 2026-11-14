@@ -1489,11 +1489,14 @@ ENHANCED, and treats an absent key as matching `$ne` and `$nin` (assumption).
 
 1. Validate every document and build its record; invalid documents and every document of a key that
    appears twice are `Rejected` before any call.
-2. Write the index binding create-only: semantic-context
-   `vector-index-bindings/index=<indexName>/binding.json` pins the definition, the embedding model
-   and configuration revision, the metadata schema and the declared mode. A different binding under
-   the same index name is a conflict, and the whole load is `Rejected`.
-3. Create the index, or confirm that the existing one (409) has the same definition.
+2. Read the index binding v2 (WO-7C-4, "Provisioned release targets" below): semantic-context
+   `vector-index-bindings/v2/bucket=<bucket>/index=<indexName>/binding.json` must exist, parse
+   strictly and agree with the spec (definition, embedding model and configuration revision,
+   metadata schema, declared mode, logical index, bucket and index), and with the expected binding
+   when the caller passes one. Anything else `Rejects` the whole load. The loader never writes a
+   binding.
+3. Read the index (`getIndex`): it must already exist with the same definition. The loader never
+   calls `createIndex`; a missing index `Rejects` the whole load, with no fallback to creation.
 4. Write each text object create-only, then read before write (GetVectors, at most 100 keys): an
    identical stored record is `Unchanged`; a record of another model or configuration is `Rejected`
    as a model mismatch; any other difference is `Rejected` as a conflict. Because PutVectors
@@ -1504,9 +1507,13 @@ ENHANCED, and treats an absent key as matching `$ne` and `$nin` (assumption).
    one is put again.
 
 An embedding model or configuration change never mixes vectors in one index: the binding conflicts
-and the loader refuses. The migration path is a rebuild into a new index version (for example
-`researcher-profile-v2`) with its own binding, which `VectorLoaderSpec` exercises; retiring the old
-index is a destructive action that needs human approval.
+and the loader refuses. The migration path is a rebuild into a new, separately provisioned index
+version (for example `researcher-profile-v2`) with its own binding, which `VectorLoaderSpec`
+exercises; retiring the old index is a destructive action that needs human approval.
+
+The golden binding below is the LEGACY v1 rendering (`storage-vector-index-binding-v1`, still
+produced by `VectorLoader.bindingBytes` for the standalone guard's default mode). Since WO-7C-4 the
+loader neither writes nor accepts it on the release path.
 
 ### Golden examples
 
@@ -1573,7 +1580,7 @@ The binding of `researcher-profile-v1` and the stored record of the fixture's pr
 
 | Operation | Lookup key | Returned fields | Boundedness | Provenance path | Write and replay rule | Owning producer |
 |---|---|---|---|---|---|---|
-| Ensure an index | semantic-context `vector-index-bindings/index=<name>/binding.json`, then CreateIndex | none | One binding and one index | Binding pins model, configuration and schema | Binding create-only; 409 with the same definition `Unchanged`; anything else `Rejected`, rebuild into a new index version | storage loader (`storage-engineer`) |
+| Check a provisioned index | semantic-context `vector-index-bindings/v2/bucket=<bucket>/index=<name>/binding.json`, then GetIndex | the binding v2, the index definition | One binding read and one index read | Binding pins release, generation, model fingerprint, model, configuration and schema | Read only (WO-7C-4): absent, invalid or different binding or index `Rejected`; never created here; provisioning belongs to P12, binding publication to P13/P14 | storage loader (`storage-engineer`) |
 | Store documents | text object `semantic-text/<documentType>/sha256=<hex>.txt`, then the vector key | none | At most 500 vectors per put, 100 keys per read | `runId`, `chunkId`, `textHash`, `textS3Uri`, `embeddingModel`, `embeddingConfigRevision` | Text first; read before write; identical `Unchanged`; conflict or model mismatch `Rejected`; never overwritten | `storage-engineer` stores; `rag-engineer` renders, chunks and versions the model |
 | Query an index | index, query vector, filter | key, distance, metadata | topK 1 to 10,000; at most 100 filter constraints | Metadata leads to the text and its run | Read only. Runtime callers use `publishedQuery`, which drops every match whose `runId` is not published; because `runId` is non-filterable this runs after top K, so fewer than K matches can return | runtime retrieval (`rag-engineer`) through this adapter |
 | Get vectors by key | index, keys | key, data, metadata | At most 100 keys | as above | Read only | storage loader |
@@ -1781,10 +1788,27 @@ only, not ordinary S3 staging or DynamoDB.
 `GuardedRunCoordinator.execute(entry, stages, attemptToken)` (`scholarchain.storage.replay`,
 WO-7C-3) is the production whole-run entry point for fresh loads and resumes. The whole-run
 dispatch `CrossStorePublisher.publish` is `private[storage]` and is called only by `execute`. The
-run gate `isPublished` stays public, on the publisher and on the coordinator. Call path:
-`execute` → validation → `RunLedgerStore.create` and `read` → (by state) target-set record →
-`LoadLocks.acquire` → `PreWriteGuard.check` → `CrossStorePublisher.publish` →
-`StageLoader.loadAndVerify` per store → `LoadLocks.release`.
+run gate `isPublished` stays public, on the publisher and on the coordinator. Call path, as
+implemented since WO-7C-4:
+1. `execute(entry, stages, attemptToken, releaseId)`.
+2. Validation, with no store call.
+3. `RunLedgerStore.create`, then `read`.
+4. By ledger state:
+   - `PLANNED`: `pinBindings` (reads every target binding), then `run-targets-v2` create-only.
+   - `LOADING`, `FAILED`: `checkRecorded`, which reads and compares the recorded v2 target set.
+5. For `PLANNED`, `LOADING` and `FAILED`:
+   1. `LoadLocks.acquire` over the recorded set.
+   2. `PreWriteGuard.checkProvisioned`, the strict guard.
+   3. `verifiedStagesPresent`: `verifyPresent` on the VERIFIED stages.
+   4. `CrossStorePublisher.publish`, which calls `StageLoader.loadAndVerify` per non-VERIFIED store,
+      then `verifyPresent` on every stage before `LOADING` → `VALIDATING` and again before
+      `VALIDATING` → `PUBLISHED`, then writes the pointer.
+   5. `LoadLocks.release` after a ledger read confirms `PUBLISHED`.
+6. `VALIDATING`: `checkRecorded`, then `LoadLocks.acquire`, then `publish`, which dispatches no stage
+   and runs `verifyPresent` on every stage before `VALIDATING` → `PUBLISHED`, then the pointer; then
+   `LoadLocks.release`.
+7. `PUBLISHED`: `completePointer`, then release over the recorded set.
+8. `ABANDONED`: release over the recorded set.
 
 Limits of the boundary (R5-2). It closes only the whole-run publish path. Single-stage writes stay
 public and unguarded: `GraphStage.loadAndVerify`, `VectorStage.loadAndVerify`,
@@ -1794,6 +1818,10 @@ Scala package qualifier, so it is also open to any compilation unit that declare
 `scholarchain.storage`, including one in a module that depends on storage. Production loads must use
 `GuardedRunCoordinator.execute`; that is a usage rule, not something the compiler enforces.
 Narrowing the stage write surface is left to a later work order.
+
+WO-7C-4 changed the call to `execute(entry, stages, attemptToken, releaseId)`. It also added the
+binding pins, the strict guard and the presence checks in the call path above. "Provisioned release
+targets" below describes them.
 
 The coordinator is built from the ports the guard reads: a `GraphTargetPorts` (a
 `LoadResource.GraphTarget` ID bound to the bulk-loader and graph-read ports of that target), the
@@ -1814,7 +1842,7 @@ Stages (`PlannedStageLoader`, which declares a `GuardInput`):
 | Store | Required stage | Declaration |
 |---|---|---|
 | NEPTUNE | the production `GraphStage(ports, objects, zones, retrier, input)` | `Graph(input, target)`; it loads exactly `input` through `ports` |
-| S3_VECTORS | the production `VectorStage(vectors, objects, zones, bucket, retrier, parts)` | `Vectors(bucket, parts)`; it loads exactly `parts` into `bucket`, then reads every vector back (hash and text) |
+| S3_VECTORS | the production `VectorStage(vectors, objects, zones, bucket, retrier, releaseId, parts, declarations)` | `Vectors(bucket, parts)`, plus per index a `BindingDeclaration` (WO-7C-4); it loads exactly `parts` into `bucket` through the consume-only loader, then reads every vector back (hash and text) |
 | S3, DYNAMODB | any `PlannedStageLoader` | `NotGraphOrVector(reason)`, with a non-empty reason; the guard does not check its content, but its writes, including S3 staging, follow the guard |
 
 `execute` rejects the run before any store call (`Rejected`, zero writes) when:
@@ -1829,8 +1857,10 @@ Stages (`PlannedStageLoader`, which declares a `GuardInput`):
 - a target breaks `load-lock-component-v1`, or there is no graph or vector target at all.
 
 Target set (closes F-B): one create-only item in the RunLedger table, key `RUN#<runId>` /
-`TARGETS`, `recordType = run-targets-v1`, holding the lock partition keys of every target in unsigned
-UTF-8 order and a `contentHash` over `{runId, resources}`. Only a `PLANNED` run may write it: through
+`TARGETS`. Since WO-7C-4 new runs write `recordType = run-targets-v2` (lock resources, release and
+binding pins; "Provisioned release targets" below); `run-targets-v1`, holding only the lock
+partition keys of every target in unsigned UTF-8 order and a `contentHash` over
+`{runId, resources}`, is still read for terminal cleanup. Only a `PLANNED` run may write it: through
 `ConditionalItemWriter.createOnly`, after the ledger entry exists and before any lock. An existing
 item with another `contentHash` is a conflict and the run stops (`TargetsRefused`) with no lock and
 no data write; an `Unchanged` result is confirmed by reading the item back, and anything but an exact
@@ -1845,9 +1875,9 @@ State machine, after `create` and `read`:
 |---|---|
 | `PUBLISHED` | Terminal replay. No acquire, no guard, no stage dispatch, no serving promotion. The pointer is completed or confirmed from the ledger entry through the same create-only write `publish` uses: an existing matching pointer is `Unchanged` (a write attempt with no content change, reported as success), a missing one is `Created`, a conflicting one is reported as `NotPublished` (conflict), and an unresolved outcome as `NotPublished` (unresolved). Then this run's residual locks are released over the recorded set. With no recorded set, nothing is released and nothing is inferred from caller input; a note says so. |
 | `ABANDONED` | Lock cleanup over the recorded set only; no pointer write. With no recorded set, no lock write either. |
-| `VALIDATING` | Existing recovery. The recorded set must exist, be readable and equal the declared one, or the run stops with `TargetsRefused` and no lock call; ownership is confirmed by acquiring it (held on entry or adopted); then `publish` moves the run to `PUBLISHED` and writes the pointer with no stage dispatch; then release. |
-| `PLANNED` | Initialize the target set create-only, or confirm an existing one matches exactly (above); then acquire the full set (anything short of `acquired` stops, with the existing LoadLocks rollback and recovery); run the guard on the plan built from the same `GraphStage` and `VectorStage`; only on `Passed`, dispatch through `publish`; release only after a ledger read confirms `PUBLISHED`. |
-| `LOADING`, `FAILED` | Read the recorded target set first. Absent, unreadable or different from the declared set: `TargetsRefused` before any TARGETS write, lock call, guard, stage dispatch, transition or pointer write; the caller's set is never adopted. Equal: acquire, guard and dispatch as for `PLANNED` (VERIFIED stages are skipped as before). |
+| `VALIDATING` | Existing recovery. The recorded set must exist, be readable, be `run-targets-v2` and equal the declared one (resources, release, binding digests), or the run stops with `TargetsRefused` (or `TargetReadFailed`) and no lock call; ownership is confirmed by acquiring it (held on entry or adopted); then `publish` checks every stage's presence, moves the run to `PUBLISHED` and writes the pointer with no stage dispatch; then release. |
+| `PLANNED` | Read and pin every target binding (reads only), then initialize `run-targets-v2` create-only, or confirm an existing one matches exactly (above); then acquire the full set (anything short of `acquired` stops, with the existing LoadLocks rollback and recovery); run the strict guard on the plan built from the same `GraphStage` and `VectorStage`; only on `Passed`, dispatch through `publish`; release only after a ledger read confirms `PUBLISHED`. |
+| `LOADING`, `FAILED` | Read the recorded target set first. Absent, unreadable, `run-targets-v1`, or different from the declared resources, release or binding digests: `TargetsRefused` (`TargetReadFailed` for a read `Left`) before any TARGETS write, lock call, guard, stage dispatch, transition or pointer write; the caller's set is never adopted. Equal: acquire, run the strict guard, check the presence of every VERIFIED stage's data (`NotPresent` stops with locks kept and the ledger state unchanged), then dispatch (VERIFIED stages are skipped as before). |
 
 An interrupted `PLANNED` run (for example a crash before its first lock) may still initialize its
 target set on the next `execute`, because nothing has been loaded for it. A `LOADING`, `FAILED` or
@@ -1892,6 +1922,175 @@ grammar but cannot prove uniqueness. LOCAL FIXTURE RESULTS over fakes; AWS RESUL
 |---|---|---|---|---|---|---|
 | Execute a guarded run | `RUN#<runId>` / `LEDGER`, `STAGE#<store>`, `TARGETS`; one `LOCK#...` / `HOLDER` per target | ledger path, lock, guard, dispatch, pointer and release results, write tally | One target-set item; one lock item per target; the guard's bounded reads; one dispatch per non-VERIFIED stage | the ledger entry, the recorded target set, `holderRun` | Target set create-only, compared on resume; locks by compare-and-set; data only after the guard passes; release only in `PUBLISHED` or `ABANDONED` | storage loader (`storage-engineer`) |
 
+## Provisioned release targets
+
+WO-7C-4 (records 040 and 041). A release run consumes physical vector indexes and their bindings;
+it never creates them. P12 provisions the physical index, P13 packages the binding and P14
+publishes it, under their own authorization. Storage only reads them. There is no main-source
+provisioner; tests provision through `scholarchain.storage.fixture.Provisioning` (test source only).
+
+**Binding v2** (`storage-vector-index-binding-v2`, `IndexBinding` and `IndexBindingV2`):
+
+| Field | Meaning |
+|---|---|
+| `schemaVersion` | `storage-vector-index-binding-v2` |
+| `releaseId` | the caller-supplied release (E4); same grammar as a lock component |
+| `logicalIndex` | one of the five logical index names |
+| `bucket`, `indexName` | the physical index |
+| `dataType`, `dimension`, `distanceMetric`, `nonFilterableMetadataKeys` | the index definition |
+| `metadataSchema`, `embeddingModel`, `embeddingConfigRevision` | as in v1 |
+| `generation` | `{logicalIndex, fingerprintId}` |
+| `modelFingerprint` | the embedding-model fingerprint, kept separate from `generation` (E5) |
+| `declaredMode` | `CLASSIC` or `ENHANCED` |
+
+- Bytes are pretty canonical JSON (sorted keys, two-space indent, one final LF). The reader accepts
+  only that exact rendering, exactly these fields, valid values, and `generation.logicalIndex ==
+  logicalIndex`. It refuses v1 bytes and any unknown bytes on the release path.
+- Location: semantic-context `vector-index-bindings/v2/bucket=<bucket>/index=<indexName>/binding.json`.
+  It names the physical index, so two physical indexes (V0, V1) never share a binding object, even
+  with the same fingerprint. One physical index therefore serves one release; a new release on a
+  new generation uses a new physical index.
+- PROVISIONAL representation (E5): `generation` mirrors the Phase 8 local seam
+  `GenerationId(logicalIndex, fingerprintId)` as reference data only. Both fingerprints are treated
+  as opaque values checked for the syntax `efp1-` plus 64 lowercase hex characters; storage never
+  recomputes them and has no dependency on the Phase 8 branch. Pending the shared contract.
+
+Example (the fixture's profile binding; illustrative, not a golden file; the fingerprint is fixture
+data, not the Phase 8 algorithm):
+
+```json
+{
+  "bucket": "local-vector-bucket",
+  "dataType": "float32",
+  "declaredMode": "CLASSIC",
+  "dimension": 8,
+  "distanceMetric": "cosine",
+  "embeddingConfigRevision": "synthetic-embedding-config-v1",
+  "embeddingModel": "synthetic-embedding-model-v1",
+  "generation": {
+    "fingerprintId": "efp1-d30bc8ffe50f4a081074babb64e453dc01e6a451cffc6910f2bf967647cf99e1",
+    "logicalIndex": "researcher-profile-v1"
+  },
+  "indexName": "researcher-profile-v1",
+  "logicalIndex": "researcher-profile-v1",
+  "metadataSchema": "storage-vector-metadata-v1",
+  "modelFingerprint": "efp1-d30bc8ffe50f4a081074babb64e453dc01e6a451cffc6910f2bf967647cf99e1",
+  "nonFilterableMetadataKeys": [
+    "chunkId",
+    "embeddingConfigRevision",
+    "embeddingModel",
+    "metadataSchema",
+    "runId",
+    "textHash",
+    "textS3Uri"
+  ],
+  "releaseId": "fixture-release-1",
+  "schemaVersion": "storage-vector-index-binding-v2"
+}
+```
+
+**Release declaration.** `execute(entry, stages, attemptToken, releaseId)` takes an explicit
+release. It need not equal the ledger run ID. The `VectorStage` declares the same release and, per
+index, a `BindingDeclaration(generation, modelFingerprint)`. Its expected binding is
+`IndexBinding.expected(spec, bucket, releaseId, declaration)`. `execute` rejects, before any store
+call:
+- a different release on the stage;
+- a planned index without a declaration, or a declaration for an unplanned index;
+- an expected binding that breaks the schema.
+
+**Durable pins: `run-targets-v2`.** Only a PLANNED run writes it, create-only, before any lock,
+after reading every target binding. Before writing, each binding must be present, valid and equal
+to the expected one; a read `Left` is `TargetReadFailed`, and anything else is `TargetsRefused`.
+Fields:
+- `runId`;
+- `releaseId`;
+- `resources`: the lock partition keys, in order;
+- `bindings`: one map per vector target, `{bucket, indexName, bindingKey, bindingSha256, etag}`;
+- `contentHash` over run, release, resources and each pin's `bucket`, `indexName`, `bindingKey` and
+  `bindingSha256`.
+
+The SHA-256 of the binding's actual bytes is the authoritative pin (E1). The etag is diagnostic
+only: it is excluded from the hash and never compared, so a changed etag with an equal digest
+passes. Object versionIds are not supported: `ObjectStorePort` exposes none, so the pin is the
+byte digest alone.
+
+LOADING, FAILED and VALIDATING require a readable v2 item that equals the declaration exactly, etag
+aside: same resources, same release, and same binding digests. This means a resume cannot
+substitute the release or a binding. A nonterminal run that has only `run-targets-v1` refuses a
+guarded resume, because its binding pins are unavailable. PUBLISHED and ABANDONED cleanup releases
+the recorded v1 or v2 resources, never caller input. Missing-TARGETS handling is unchanged ("Guarded
+run").
+
+**Strict guard** (`PreWriteGuard.checkProvisioned`, used by `execute`), per planned index, under the
+locks:
+- `getIndex`:
+  - `Right(None)` is `TARGET_UNAVAILABLE`;
+  - `Left` is a read failure;
+  - a definition other than the plan's is refused.
+- The binding object, read with `get`:
+  - absent is `BINDING_MISSING`;
+  - `Left` is a read failure;
+  - not a strict v2 binding is `BINDING_MALFORMED`;
+  - a digest other than the pin, or any field other than the expected binding, is
+    `BINDING_CONFLICT`;
+  - an observed index definition other than the binding's is refused.
+- Then the existing ownership and collision checks on every planned key.
+
+An empty provisioned index passes. The standalone default `check` is unchanged.
+
+**Consume-only loader.** `VectorLoader.load(spec, docs, expected)` reads the binding and `getIndex`
+first, and writes vectors only when both are present and agree. It never writes a binding and never
+calls `createIndex`. A target that disappears fails the load; there is no fallback to creation.
+
+**Presence before publication.** Every `PlannedStageLoader` has a read-only `verifyPresent()` that
+uses the stage's original inputs and ports.
+
+| Stage | What `verifyPresent` reads and requires |
+|---|---|
+| `GraphStage` | builds and parses the load files from its input, then reads every planned node and relationship by ID through the graph-read port; each must equal its load row |
+| `VectorStage` | per part: `getIndex` (exists, planned definition); the binding v2 (present, strict, equal to the expected binding, hence the expected digest); every planned key through `getVectors` (at most 100 per call), its content hash and its text |
+| S3 stage (test fixture) | opens the run through its completion pointer and manifest, then reads every manifest artifact and checks its checksum |
+| DynamoDB stage (test fixture) | reads every expected EntityLinkCache, ArtifactRegistry and EvidenceBundle item back and checks it decodes to the expected record |
+
+The internal `publish` calls it for every stage, VERIFIED ones included:
+- before `LOADING` → `VALIDATING`;
+- before `VALIDATING` → `PUBLISHED`, which also covers VALIDATING recovery.
+
+On failure the run moves to `FAILED`. There is no `PUBLISHED` transition and no pointer, the locks
+stay held, and the report lists the affected stores (`CrossStoreReport.presence`,
+`GuardedRunReport.presence`). A resumed LOADING or FAILED run also checks the presence of its
+VERIFIED stages after the strict guard and before any new data write. Failure gives `NotPresent`,
+with the locks kept and the ledger state unchanged.
+
+**Content, not physical incarnation (E3).** These checks prove content. They do not prove which
+physical incarnation holds it. `getIndex` exposes only the definition (no ARN, creation identity or
+versionId), so an index deleted and recreated with identical contents, or a binding rewritten with
+identical bytes, is indistinguishable through these ports. A recreated *empty* index is detected
+only when the vector stage is already VERIFIED: `verifiedStagesPresent` on resume, and the presence
+checks inside `publish`, find that stage's keys missing. For a PENDING, LOADING or FAILED vector
+stage, a recreation under the same bucket and index name, with identical binding bytes, is
+indistinguishable from the original (E3) and is treated as restoration: the stage reloads its
+documents, and the run publishes after both presence checks pass.
+
+**Target stability and recovery.**
+- Stability between verification and publication depends on P12/P14 not changing the targets.
+  Storage cannot enforce it.
+- A run whose target is lost or changed cannot be resumed through `execute`. Either restore the
+  original target through P12/P14 under separate authorization (identical bytes, and the same data
+  for VERIFIED stages), or abandon the run and start a new run. A different physical index, meaning a
+  different bucket or index name, needs a new run. A same-name recreation is not a different
+  physical index here; see the restoration rule above.
+- This order authorizes no destructive cleanup and no operator state change.
+
+**API boundary.** The guarantees above (zero data writes, zero provisioning calls and zero pointer
+writes on refusal) hold only at `GuardedRunCoordinator.execute`. The direct APIs stay public:
+`VectorLoader.load` is consume-only but unguarded and unlocked, and the stage classes and
+`NeptuneGraphLoader.load` are also public.
+
+Remaining limits: LOCAL FIXTURE RESULTS over fakes, AWS RESULTS: NOT RUN. Real error mapping,
+identity, versioning and race behavior are unverified. There is no graph-target existence check in
+the port.
+
 ## Cross-store publication rule
 
 There is no cross-store atomic transaction. Each store commits on its own, the RunLedger records one
@@ -1906,7 +2105,9 @@ also states the limits of that boundary: single-stage loaders stay public and un
    its idempotent loader, which reads its writes back, then move it to `LOADED` and `VERIFIED`. A
    failed stage moves to `FAILED`, the run moves to `FAILED`, and publication stops.
 4. Move the run to `VALIDATING`, then `PUBLISHED`; the ledger refuses `PUBLISHED` unless every
-   required stage is `VERIFIED` (S1).
+   required stage is `VERIFIED` (S1). Since WO-7C-4, before each of the two transitions every
+   stage's `verifyPresent` reads its data back, VERIFIED stages included; missing data moves the run
+   to `FAILED` (`LOADING` → `FAILED` or `VALIDATING` → `FAILED`) with no pointer.
 5. Write the run publication pointer create-only: reports `runs/run=<runId>/_PUBLISHED.json`
    (`storage-run-publication-v1`: run ID, plan hash, ledger identity hash, publication order).
 

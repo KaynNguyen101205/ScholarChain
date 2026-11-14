@@ -4,6 +4,7 @@ import scholarchain.domain.*
 import scholarchain.storage.common.*
 import scholarchain.storage.dynamodb.*
 import scholarchain.storage.fixture.GraphAndVectorFixture as G
+import scholarchain.storage.fixture.Provisioning
 import scholarchain.storage.fixture.SyntheticFixture as F
 import scholarchain.storage.fixture.TestSupport
 import scholarchain.storage.neptune.*
@@ -61,7 +62,28 @@ object StageHarness {
         }
       )
     }
+
+    /** Opens the run through its completion pointer and manifest, then reads every manifest
+      * artifact and checks its checksum. Reads only.
+      */
+    def verifyPresent(): PresenceResult = s3Present(b)
   }
+
+  def s3Present(b: Backends): PresenceResult =
+    reader(b).open(F.runId) match {
+      case Left(m)    => PresenceResult.of(Vector("S3 run not open: " + m))
+      case Right(run) =>
+        PresenceResult.of(run.manifest.artifacts.flatMap { a =>
+          b.objects.get(ArtifactKeys.ref(zones, a.zone, a.relativeKey)) match {
+            case Left(f)        => Vector("read " + a.relativeKey + " failed: " + f)
+            case Right(None)    => Vector(a.relativeKey + " is missing")
+            case Right(Some(o)) =>
+              Option
+                .when(o.content.checksum != a.contentChecksum)(a.relativeKey + " checksum differs")
+                .toVector
+          }
+        })
+    }
 
   // ---- Neptune -------------------------------------------------------------------------------
 
@@ -141,6 +163,18 @@ object StageHarness {
             results.collect { case r if !r.outcome.succeeded => r.toString }
           )
       }
+
+    /** Reads every expected item back and checks it decodes to the expected record. */
+    def verifyPresent(): PresenceResult = {
+      val readable = dynamoReadable(b)
+      PresenceResult.of(
+        Option
+          .when(readable != DynamoItemCount)(
+            readable + "/" + DynamoItemCount + " DynamoDB items readable and valid"
+          )
+          .toVector
+      )
+    }
   }
 
   // ---- S3 Vectors ----------------------------------------------------------------------------
@@ -148,8 +182,20 @@ object StageHarness {
   def vectorLoader(b: Backends): VectorLoader =
     new VectorLoader(b.vectors, b.objects, zones, G.VectorBucket, timing.retrier)
 
+  /** TEST-ONLY provisioning (P12/P14 stand-in) of the three replay indexes and their bindings v2,
+    * through the raw ports. Idempotent.
+    */
+  def provisionVectors(b: Backends): Unit =
+    G.replayLoads.foreach { case (spec, _) =>
+      Provisioning.provision(b.vectors, b.objects, zones, spec)
+    }
+
+  /** The replay load through the consume-only loader, after test provisioning. */
   def loadVectors(b: Backends): Vector[VectorLoadReport] = {
-    G.replayLoads.map { case (spec, docs) => vectorLoader(b).load(spec, docs) }
+    provisionVectors(b)
+    G.replayLoads.map { case (spec, docs) =>
+      vectorLoader(b).load(spec, docs, Some(Provisioning.binding(spec)))
+    }
   }
 
   lazy val expectedVectors: Vector[(String, VectorRecord)] = {
@@ -176,9 +222,20 @@ object StageHarness {
   lazy val vectorParts: Vector[VectorPlanPart] =
     G.replayLoads.map { case (spec, docs) => VectorPlanPart(spec, docs) }
 
-  /** The production S3_VECTORS stage over the replay load, in the backends' vector bucket. */
+  /** The production S3_VECTORS stage over the replay load, in the backends' vector bucket, for the
+    * fixture release, with the fixture binding declaration of every part.
+    */
   def vectorStage(b: Backends, parts: Vector[VectorPlanPart] = vectorParts): VectorStage =
-    new VectorStage(b.vectors, b.objects, zones, G.VectorBucket, timing.retrier, parts)
+    new VectorStage(
+      b.vectors,
+      b.objects,
+      zones,
+      G.VectorBucket,
+      timing.retrier,
+      Provisioning.ReleaseId,
+      parts,
+      Provisioning.declarations(parts.map(_.spec))
+    )
 
   def stages(b: Backends): Vector[PlannedStageLoader] =
     Vector(new S3Stage(b), graphStage(b), new DynamoStage(b), vectorStage(b))
@@ -223,13 +280,23 @@ object StageHarness {
     )
   }
 
-  /** One live invocation of `execute` with a fresh token. */
+  /** One live invocation of `execute` with a fresh token, for the fixture release. The replay
+    * indexes are provisioned first (test-only, idempotent, through the raw ports), as P12/P14 would
+    * have done before a release run.
+    */
   def execute(
       b: Backends,
       entry: RunLedgerEntry = ledgerEntry,
       stages: Option[Vector[PlannedStageLoader]] = None
-  ): GuardedRunReport =
-    guarded(b).execute(entry, stages.getOrElse(this.stages(b)), b.nextToken())
+  ): GuardedRunReport = {
+    provisionVectors(b)
+    guarded(b).execute(
+      entry,
+      stages.getOrElse(this.stages(b)),
+      b.nextToken(),
+      Provisioning.ReleaseId
+    )
+  }
 
   def ledgerStates(b: Backends): String = {
     val l = ledger(b)

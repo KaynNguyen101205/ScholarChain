@@ -215,6 +215,8 @@ class RetryAdversarialSpec extends AnyFunSuite {
         Vector(0.25, -0.5, 0.75 + n, 1.0)
       )
     }
+    // WO-7C-4: the consume-only loader needs the index and binding v2 provisioned (test-side, raw).
+    AdversarialProvisioning.provision(vectors, objects, zones, "adv-vector-bucket", spec)
     faults.inject("vectors.put", Fault.LoseAcknowledgement)()
     val report = loader.load(spec, Vector(doc(1), doc(2)))
     assert(report.vectors.map(_.outcome) == Vector(ItemOutcome.Unchanged, ItemOutcome.Unchanged))
@@ -228,8 +230,8 @@ class RetryAdversarialSpec extends AnyFunSuite {
     val faults = new FaultInjector
     val vectors = new InMemoryVectorStore(IndexMode.Classic, faults)
     val t = timing(maxAttempts = 100, maxElapsedMillis = 1000L)
-    val loader =
-      new VectorLoader(vectors, new InMemoryObjectStore(), zones, "adv-vector-bucket", t.retrier)
+    val objects = new InMemoryObjectStore()
+    val loader = new VectorLoader(vectors, objects, zones, "adv-vector-bucket", t.retrier)
     val spec = VectorIndexSpec(
       VectorIndexKind.ResearcherProfile,
       IndexDefinition(
@@ -255,6 +257,8 @@ class RetryAdversarialSpec extends AnyFunSuite {
       runId("retry-elapsed"),
       Vector(1.0, 2.0)
     )
+    // WO-7C-4: the consume-only loader needs the index and binding v2 provisioned (test-side, raw).
+    AdversarialProvisioning.provision(vectors, objects, zones, "adv-vector-bucket", spec)
     faults.inject("vectors.put", Fault.FailBefore(FailureClass.Throttled), times = 1000)()
     val report = loader.load(spec, Vector(d))
     val result = report.vectors.head

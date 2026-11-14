@@ -93,6 +93,18 @@ class VectorStoreAdversarialSpec extends AnyFunSuite {
     val store = new InMemoryVectorStore(mode)
     val port = new RecordingVectors(store)
     def loader(): VectorLoader = new VectorLoader(port, objects, zones, VectorBucket, time.retrier)
+
+    // WO-7C-4 (E2, E7): the loader is consume-only, so each physical index is provisioned once,
+    // test-side, on the RAW fakes, the first time a load names it. A later load of another spec
+    // under an already provisioned name meets the ORIGINAL binding and index (the mismatch cases).
+    private val provisioned = scala.collection.mutable.Set.empty[String]
+    def ensure(s: VectorIndexSpec): Unit =
+      if (provisioned.add(s.indexName))
+        AdversarialProvisioning.provision(store, objects, zones, VectorBucket, s)
+    def load(s: VectorIndexSpec, docs: Vector[VectorDocument]): VectorLoadReport = {
+      ensure(s)
+      loader().load(s, docs)
+    }
     def stored(name: String = "researcher-profile-v1"): Vector[VectorRecord] =
       store.vectorsOf(VectorBucket, name)
     def textObjects: Vector[String] =
@@ -111,7 +123,7 @@ class VectorStoreAdversarialSpec extends AnyFunSuite {
     val conflicting = profile(r1, text = "text b", embedding = vec(2))
     val identical = profile(r2)
     val other = profile(r3)
-    val report = env.loader().load(spec(), Vector(a, conflicting, identical, identical, other))
+    val report = env.load(spec(), Vector(a, conflicting, identical, identical, other))
     val results = report.vectors
     assert(results.size == 5)
     assert(results.take(4).forall(r => isRejected(r.outcome) && r.attempts == 0), results)
@@ -141,14 +153,14 @@ class VectorStoreAdversarialSpec extends AnyFunSuite {
     "the same key with different content in a later load is a conflict and is never overwritten"
   ) {
     val env = new Env()
-    val first = env.loader().load(spec(), Vector(profile(r1)))
+    val first = env.load(spec(), Vector(profile(r1)))
     assert(first.vectors.map(_.outcome) == Vector(ItemOutcome.Created))
     val before = env.stored()
     val putsBefore = env.store.putCallCount
 
-    val changedVector = env.loader().load(spec(), Vector(profile(r1, embedding = vec(9))))
+    val changedVector = env.load(spec(), Vector(profile(r1, embedding = vec(9))))
     assert(isRejected(changedVector.vectors.head.outcome), changedVector.vectors)
-    val changedText = env.loader().load(spec(), Vector(profile(r1, text = "a different text")))
+    val changedText = env.load(spec(), Vector(profile(r1, text = "a different text")))
     assert(isRejected(changedText.vectors.head.outcome), changedText.vectors)
 
     assert(env.store.putCallCount == putsBefore)
@@ -157,9 +169,9 @@ class VectorStoreAdversarialSpec extends AnyFunSuite {
 
   test("an identical replay by a fresh loader is Unchanged and issues no put") {
     val env = new Env()
-    env.loader().load(spec(), Vector(profile(r1), profile(r2)))
+    env.load(spec(), Vector(profile(r1), profile(r2)))
     val puts = env.store.putCallCount
-    val replay = env.loader().load(spec(), Vector(profile(r1), profile(r2)))
+    val replay = env.load(spec(), Vector(profile(r1), profile(r2)))
     assert(replay.vectors.map(_.outcome) == Vector(ItemOutcome.Unchanged, ItemOutcome.Unchanged))
     assert(replay.counts == WriteCounts(0, 2, 0, 0, 0))
     assert(env.store.putCallCount == puts)
@@ -169,14 +181,14 @@ class VectorStoreAdversarialSpec extends AnyFunSuite {
 
   test("another embedding model or configuration revision for an index is refused whole") {
     val env = new Env()
-    env.loader().load(spec(), Vector(profile(r1)))
+    env.load(spec(), Vector(profile(r1)))
     val before = env.stored()
     val puts = env.store.putCallCount
 
     val otherModel = spec(embedding = EmbeddingPin("adv-embedding-model-v2", pin.configRevision))
     val otherConfig = spec(embedding = EmbeddingPin(pin.model, "adv-embedding-config-v2"))
     Vector(otherModel, otherConfig).foreach { s =>
-      val report = env.loader().load(s, Vector(profile(r1), profile(r2)))
+      val report = env.load(s, Vector(profile(r1), profile(r2)))
       assert(isRejected(report.binding.outcome), report.binding)
       assert(report.vectors.forall(r => isRejected(r.outcome)), report.vectors)
       assert(report.counts.created == 0)
@@ -189,14 +201,14 @@ class VectorStoreAdversarialSpec extends AnyFunSuite {
       name = "researcher-profile-v2",
       embedding = EmbeddingPin("adv-embedding-model-v2", pin.configRevision)
     )
-    val report = env.loader().load(rebuilt, Vector(profile(r1), profile(r2)))
+    val report = env.load(rebuilt, Vector(profile(r1), profile(r2)))
     assert(report.vectors.map(_.outcome) == Vector(ItemOutcome.Created, ItemOutcome.Created))
     assert(env.stored() == before)
   }
 
   test("a stored vector of another model under the same key is Rejected, not overwritten") {
     val env = new Env()
-    env.loader().load(spec(), Vector(profile(r1)))
+    env.load(spec(), Vector(profile(r1)))
     val original = env.stored().head
     val foreign = original.copy(metadata =
       original.metadata + ("embeddingModel" -> MetaValue.Str("foreign-model-v9"))
@@ -204,7 +216,7 @@ class VectorStoreAdversarialSpec extends AnyFunSuite {
     assert(env.store.putVectors(VectorBucket, "researcher-profile-v1", Vector(foreign)).isRight)
     val puts = env.store.putCallCount
 
-    val report = env.loader().load(spec(), Vector(profile(r1)))
+    val report = env.load(spec(), Vector(profile(r1)))
     val outcome = report.vectors.head.outcome
     assert(isRejected(outcome), outcome)
     assert(rejectedReason(outcome).toLowerCase.contains("model"), outcome)
@@ -242,7 +254,7 @@ class VectorStoreAdversarialSpec extends AnyFunSuite {
         val values = vec(1).updated(3, v)
         assert(VectorChecks.data(values, s.definition).isLeft, (metric, v))
         val env = new Env()
-        val report = env.loader().load(s, Vector(profile(r1, embedding = values)))
+        val report = env.load(s, Vector(profile(r1, embedding = values)))
         assert(isRejected(report.vectors.head.outcome), (metric, v, report.vectors))
         assert(env.port.puts.isEmpty)
         assert(env.loader().query(s, values, 3, None).isLeft, (metric, v))
@@ -263,7 +275,7 @@ class VectorStoreAdversarialSpec extends AnyFunSuite {
     val underflow = Vector.fill(8)(1e-50)
     Vector(zeros, negativeZeros, underflow).foreach { values =>
       val env = new Env()
-      val report = env.loader().load(spec(), Vector(profile(r1, embedding = values)))
+      val report = env.load(spec(), Vector(profile(r1, embedding = values)))
       assert(isRejected(report.vectors.head.outcome), (values, report.vectors))
       assert(env.port.puts.isEmpty)
       assert(env.loader().query(spec(), values, 3, None).isLeft)
@@ -271,7 +283,7 @@ class VectorStoreAdversarialSpec extends AnyFunSuite {
     // Record 003 states the all-zero rule for cosine only, so euclidean accepts it.
     val env = new Env()
     val euclid = spec(name = "researcher-profile-euclid-v1", metric = DistanceMetric.Euclidean)
-    val report = env.loader().load(euclid, Vector(profile(r1, embedding = zeros)))
+    val report = env.load(euclid, Vector(profile(r1, embedding = zeros)))
     assert(report.vectors.map(_.outcome) == Vector(ItemOutcome.Created))
   }
 
@@ -281,7 +293,7 @@ class VectorStoreAdversarialSpec extends AnyFunSuite {
     val env = new Env()
     val missing = profile(r1, references = Some(Map.empty))
     val complete = profile(r2)
-    val report = env.loader().load(spec(), Vector(missing, complete))
+    val report = env.load(spec(), Vector(missing, complete))
     assert(isRejected(report.vectors(0).outcome), report.vectors)
     assert(report.vectors(1).outcome == ItemOutcome.Created)
 
@@ -306,10 +318,10 @@ class VectorStoreAdversarialSpec extends AnyFunSuite {
       "edgeIds" -> MetaValue.StrList(Vector("ce1:" + hex32("adv-edge")))
     )
     Vector("edgeIds", "pathLength", "startResearcherId").foreach { dropped =>
-      val r = new Env().loader().load(pathSpec, Vector(path(full - dropped, dropped)))
+      val r = new Env().load(pathSpec, Vector(path(full - dropped, dropped)))
       assert(isRejected(r.vectors.head.outcome), (dropped, r.vectors))
     }
-    val good = new Env().loader().load(pathSpec, Vector(path(full, "full")))
+    val good = new Env().load(pathSpec, Vector(path(full, "full")))
     assert(good.vectors.map(_.outcome) == Vector(ItemOutcome.Created), good.vectors)
 
     val topicSpec =
@@ -328,10 +340,10 @@ class VectorStoreAdversarialSpec extends AnyFunSuite {
         run,
         vec(5)
       )
-    val neither = new Env().loader().load(topicSpec, Vector(summary(Map.empty)))
+    val neither = new Env().load(topicSpec, Vector(summary(Map.empty)))
     assert(isRejected(neither.vectors.head.outcome), neither.vectors)
     val withTopic =
-      new Env().loader().load(topicSpec, Vector(summary(Map("topicId" -> MetaValue.Str(topic)))))
+      new Env().load(topicSpec, Vector(summary(Map("topicId" -> MetaValue.Str(topic)))))
     assert(withTopic.vectors.map(_.outcome) == Vector(ItemOutcome.Created), withTopic.vectors)
   }
 
@@ -349,7 +361,7 @@ class VectorStoreAdversarialSpec extends AnyFunSuite {
         Map("researcherId" -> MetaValue.Str(r2.value), "topicId" -> MetaValue.Str("sct1:x"))
       )
     )
-    val report = env.loader().load(spec(), Vector(big, small))
+    val report = env.load(spec(), Vector(big, small))
     assert(isRejected(report.vectors(0).outcome), report.vectors)
     assert(report.vectors(1).outcome == ItemOutcome.Created, report.vectors)
     assert(env.port.puts.flatten.toVector == Vector(profileKey(r2)))
@@ -416,7 +428,7 @@ class VectorStoreAdversarialSpec extends AnyFunSuite {
         Map("researcherId" -> MetaValue.Str(r2.value), "runId" -> MetaValue.Str("forged"))
       )
     )
-    val report = env.loader().load(spec(), Vector(extra, overlap))
+    val report = env.load(spec(), Vector(extra, overlap))
     assert(report.vectors.forall(r => isRejected(r.outcome)), report.vectors)
     assert(env.port.puts.isEmpty)
   }
@@ -441,7 +453,7 @@ class VectorStoreAdversarialSpec extends AnyFunSuite {
     val docs = (0 until 501).toVector.map(i =>
       profile(researcher("bulk-" + i), text = "bulk text " + i, embedding = vec(i))
     )
-    val report = env.loader().load(spec(), docs)
+    val report = env.load(spec(), docs)
     assert(report.counts == WriteCounts(501, 0, 0, 0, 0), report.counts)
     assert(env.port.puts.nonEmpty && env.port.puts.forall(p => p.nonEmpty && p.size <= 500))
     assert(env.port.puts.map(_.size).sum == 501)
@@ -585,7 +597,7 @@ class VectorStoreAdversarialSpec extends AnyFunSuite {
 
   test("query topK is bounded to 1 to 10,000") {
     val env = new Env()
-    env.loader().load(spec(), Vector(profile(r1)))
+    env.load(spec(), Vector(profile(r1)))
     assert(env.loader().query(spec(), vec(1), 0, None).isLeft)
     assert(env.loader().query(spec(), vec(1), 10001, None).isLeft)
     assert(env.loader().query(spec(), vec(1), 10000, None).map(_.size) == Right(1))
@@ -602,7 +614,7 @@ class VectorStoreAdversarialSpec extends AnyFunSuite {
 
   test("a stored vector resolves to text whose hash it pins, and a tampered text is refused") {
     val env = new Env()
-    env.loader().load(spec(), Vector(profile(r1, text = "the authoritative text")))
+    env.load(spec(), Vector(profile(r1, text = "the authoritative text")))
     val stored = env.stored().head
     assert(env.loader().resolveText(stored) == Right("the authoritative text"))
     val textKey = env.textObjects.head

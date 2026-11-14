@@ -14,14 +14,18 @@ class CrossStorePublisherSpec extends AnyFunSuite {
 
   test("loaders must cover the required stores exactly once; nothing is written otherwise") {
     val b = new Backends
+    // WO-7C-4: H.execute first provisions the replay indexes (test-only, raw ports); count only the
+    // writes after that.
+    H.provisionVectors(b)
+    val puts = b.objects.putCallCount
     val r = H.execute(b, stages = Some(H.stages(b).take(3)))
     assert(!r.published)
     assert(r.outcome.isInstanceOf[GuardedRunOutcome.Rejected], r.outcome)
-    assert(b.tables.writeCallCount == 0 && b.objects.putCallCount == 0)
+    assert(b.tables.writeCallCount == 0 && b.objects.putCallCount == puts)
     val dup = H.execute(b, stages = Some(H.stages(b) :+ H.stages(b).head))
     assert(!dup.published)
     assert(dup.outcome.isInstanceOf[GuardedRunOutcome.Rejected], dup.outcome)
-    assert(b.tables.writeCallCount == 0 && b.objects.putCallCount == 0)
+    assert(b.tables.writeCallCount == 0 && b.objects.putCallCount == puts)
   }
 
   test("a run with another identity under the same run ID is refused by the ledger") {

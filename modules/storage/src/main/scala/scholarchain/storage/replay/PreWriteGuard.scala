@@ -102,7 +102,21 @@ enum FindingKind(val wire: String) {
 
   /** A read returned `Left`. It is never treated as absence or as a pass. */
   case ReadFailure extends FindingKind("READ_FAILURE")
+
+  /** Strict mode: a planned physical index does not exist (`getIndex` returned `Right(None)`). */
+  case TargetUnavailable extends FindingKind("TARGET_UNAVAILABLE")
+
+  /** Strict mode: no binding v2 object exists for a planned physical index. */
+  case BindingMissing extends FindingKind("BINDING_MISSING")
+
+  /** Strict mode: the binding object is not a valid, canonical binding v2. */
+  case BindingMalformed extends FindingKind("BINDING_MALFORMED")
 }
+
+/** What the strict mode of the guard expects for one bound physical index (WO-7C-4): the binding
+  * the release declares, and the SHA-256 of the binding bytes pinned in the run's target set.
+  */
+final case class ProvisionedTarget(expected: IndexBindingV2, pinnedSha256: String)
 
 final case class GuardFinding(kind: FindingKind, subject: String, detail: String) {
   override def toString: String = kind.wire + " " + subject + ": " + detail
@@ -154,10 +168,17 @@ enum PreWriteOutcome {
   * A standalone, READ-ONLY check of one complete graph-and-vector plan, made before the run's first
   * write. It calls only `GraphReadPort.node` and `.relationship`, `VectorStorePort.getIndex` and
   * `.getVectors`, and `ObjectStorePort.get` (the index binding). It never calls a mutator, and it
-  * does not retry: every `Left` is a read failure. Production orchestration (calling it from the
-  * cross-store publisher before staging) is NOT wired; it is a separate work order. Loads stay
-  * serialized: the guard is check-then-act and is sound only while one run loads a graph and index
-  * set at a time.
+  * does not retry: every `Left` is a read failure. Production orchestration calls it from
+  * [[GuardedRunCoordinator.execute]] (WO-7C-3), under the load locks and before the first data
+  * write, in the strict mode of [[checkProvisioned]] (WO-7C-4). Loads stay serialized: the guard is
+  * check-then-act and is sound only while one run loads a graph and index set at a time.
+  *
+  * Two modes. The standalone default ([[check]]) treats an absent index as no collision (R8-1) and
+  * compares an existing legacy v1 binding with the one the plan implies. The strict mode
+  * ([[checkProvisioned]]) requires every planned index to be provisioned: an absent index is
+  * TARGET_UNAVAILABLE, and the binding v2 object must exist, parse strictly, match its pinned
+  * SHA-256 and equal the expected binding, and the observed index definition must equal both the
+  * plan and the binding. In both modes every `Left` is a read failure and an empty index passes.
   *
   * Order: validate the whole plan (no read on failure), then read every planned node, then every
   * planned relationship, then, per vector part in plan order, `getIndex`, the binding object, and
@@ -292,13 +313,52 @@ final class PreWriteGuard(
     val problems =
       g.left.toOption.getOrElse(Vector.empty) ++ v.left.toOption.getOrElse(Vector.empty)
     if (problems.nonEmpty) PreWriteOutcome.InvalidPlan(problems)
-    else read(plan.loadRun, g.toOption.get, v.toOption.get)
+    else read(plan.loadRun, g.toOption.get, v.toOption.get, None)
+  }
+
+  /** The strict mode (WO-7C-4), used by `execute`: `targets` names, per planned index, the binding
+    * the release expects and its pinned SHA-256. A planned index without a target, or a target of
+    * another bucket or index, makes the plan invalid before any read.
+    */
+  def checkProvisioned(
+      plan: PreWritePlan,
+      targets: Map[String, ProvisionedTarget]
+  ): PreWriteOutcome = {
+    val g = plan.graph match {
+      case None        => Right(None)
+      case Some(input) => graphRows(plan.loadRun, input).map(Some(_))
+    }
+    val v = vectorParts(plan.loadRun, plan.vectors)
+    val names = plan.vectors.map(_.spec.indexName)
+    val targetProblems =
+      names.filterNot(targets.contains).map("vectors " + _ + ": no provisioned target declared") ++
+        targets.keys.toVector.sorted
+          .filterNot(names.contains)
+          .map("target " + _ + " is not a planned index") ++
+        targets.toVector.sortBy(_._1).flatMap { case (n, t) =>
+          Vector(
+            Option.when(t.expected.bucket != vectorBucket)(
+              "target " + n + ": binding bucket " + t.expected.bucket + " is not " + vectorBucket
+            ),
+            Option.when(t.expected.indexName != n)(
+              "target " + n + ": binding index is " + t.expected.indexName
+            ),
+            Option.when(!ContentHash.isValid(t.pinnedSha256))(
+              "target " + n + ": pinned digest is not a sha256 hash"
+            )
+          ).flatten
+        }
+    val problems = g.left.toOption.getOrElse(Vector.empty) ++
+      v.left.toOption.getOrElse(Vector.empty) ++ targetProblems
+    if (problems.nonEmpty) PreWriteOutcome.InvalidPlan(problems)
+    else read(plan.loadRun, g.toOption.get, v.toOption.get, Some(targets))
   }
 
   private def read(
       loadRun: RunId,
       rows: Option[GraphRows],
-      parts: Vector[VectorPart]
+      parts: Vector[VectorPart],
+      strict: Option[Map[String, ProvisionedTarget]]
   ): PreWriteOutcome = {
     val failures = Vector.newBuilder[GuardFinding]
     val refusals = Vector.newBuilder[GuardFinding]
@@ -325,8 +385,76 @@ final class PreWriteGuard(
       }
     }
 
-    parts.foreach { part =>
-      val spec = part.spec
+    def strictPart(spec: VectorIndexSpec, target: ProvisionedTarget): Boolean = {
+      val name = spec.indexName
+      indexes += 1
+      // getIndex first. In strict mode an absent index is a refusal; every Left is a read failure.
+      val observed: Option[IndexDefinition] = vectors.getIndex(vectorBucket, name) match {
+        case Left(f) =>
+          failures += GuardFinding(FindingKind.ReadFailure, "index " + name, "getIndex: " + f)
+          None
+        case Right(None) =>
+          refusals += GuardFinding(
+            FindingKind.TargetUnavailable,
+            "index " + name,
+            "does not exist in bucket " + vectorBucket + "; strict mode requires a provisioned index"
+          )
+          None
+        case Right(Some(d)) =>
+          if (d != spec.definition)
+            refusals += GuardFinding(
+              FindingKind.IndexDefinitionIncompatible,
+              "index " + name,
+              "exists with another definition than the plan: " + d
+            )
+          Some(d)
+      }
+      bindings += 1
+      val ref = IndexBinding.ref(zones, vectorBucket, name)
+      objects.get(ref) match {
+        case Left(f) =>
+          failures += GuardFinding(FindingKind.ReadFailure, "binding " + name, "get: " + f)
+        case Right(None) =>
+          refusals += GuardFinding(
+            FindingKind.BindingMissing,
+            "binding " + name,
+            "no object at " + ref
+          )
+        case Right(Some(o)) =>
+          if (o.content.checksum != target.pinnedSha256)
+            refusals += GuardFinding(
+              FindingKind.BindingConflict,
+              "binding " + name,
+              "bytes digest " + o.content.checksum + " differs from the pinned " + target.pinnedSha256
+            )
+          IndexBinding.parse(o.content) match {
+            case Left(ps) =>
+              refusals += GuardFinding(
+                FindingKind.BindingMalformed,
+                "binding " + name,
+                ps.mkString("; ")
+              )
+            case Right(b) =>
+              val diffs = IndexBinding.differences(b, target.expected)
+              if (diffs.nonEmpty)
+                refusals += GuardFinding(
+                  FindingKind.BindingConflict,
+                  "binding " + name,
+                  diffs.mkString("; ")
+                )
+              observed.filter(_ != b.definition).foreach { d =>
+                refusals += GuardFinding(
+                  FindingKind.IndexDefinitionIncompatible,
+                  "index " + name,
+                  "observed definition " + d + " differs from the binding's " + b.definition
+                )
+              }
+          }
+      }
+      observed.contains(spec.definition)
+    }
+
+    def standalonePart(spec: VectorIndexSpec): Boolean = {
       val name = spec.indexName
       indexes += 1
       // R8-1: getIndex first. Right(None) is an absent index; every Left is a read failure.
@@ -344,8 +472,8 @@ final class PreWriteGuard(
           )
           false
       }
-      // The binding pins model, configuration, metadata schema and declared mode, which the index
-      // definition does not; the loader writes it create-only, so another one would refuse the load.
+      // Standalone diagnostic only: a LEGACY v1 binding, if present, must match the plan. Since
+      // WO-7C-4 the loader neither writes nor reads v1 (only v2), so this gates no load (R8-3).
       bindings += 1
       val bindingRef = naming.bindingRef(spec)
       objects.get(bindingRef) match {
@@ -361,6 +489,11 @@ final class PreWriteGuard(
                 "definition, model or configuration"
             )
       }
+      readKeys
+    }
+
+    def readVectors(part: VectorPart, readKeys: Boolean): Unit = {
+      val name = part.spec.indexName
       if (readKeys) {
         val wanted = part.records.map(r => r.key -> r).toMap
         part.records.grouped(VectorLimits.MaxGetVectors).zipWithIndex.foreach { (group, batch) =>
@@ -389,6 +522,14 @@ final class PreWriteGuard(
           }
         }
       }
+    }
+
+    parts.foreach { part =>
+      val readKeys = strict match {
+        case Some(ts) => strictPart(part.spec, ts(part.spec.indexName))
+        case None     => standalonePart(part.spec)
+      }
+      readVectors(part, readKeys)
     }
 
     val reads = GuardReads(nodes, rels, indexes, bindings, gets, keys)
