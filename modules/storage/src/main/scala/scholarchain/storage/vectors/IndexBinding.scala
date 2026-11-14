@@ -211,9 +211,21 @@ object IndexBinding {
 
   /** Reads binding bytes strictly: UTF-8 JSON, the v2 schema, exactly the v2 fields, every field
     * valid, and bytes equal to the canonical rendering. A v1 binding and any unknown bytes are
-    * refused: neither may serve a release.
+    * refused: neither may serve a release. It is [[decode]] followed by the canonical-bytes rule.
     */
   def parse(content: ByteContent): Either[Vector[String], IndexBindingV2] =
+    decode(content).flatMap { b =>
+      if (b.bytes != content)
+        Left(Vector("binding bytes are not the canonical rendering of their content"))
+      else Right(b)
+    }
+
+  /** The shared decoder (WO-7C-5): every rule of [[parse]] except the canonical-bytes rule, so key
+    * order and whitespace are free. UTF-8 JSON, the v2 schema (v1 and unknown schemas refused),
+    * exactly the v2 fields, and every field valid ([[problems]]). Used by [[parse]] and by the
+    * render command of [[IndexBindingTool]].
+    */
+  def decode(content: ByteContent): Either[Vector[String], IndexBindingV2] =
     content.decodeUtf8.left
       .map(Vector(_))
       .flatMap(text => WireJson.parse(text).left.map(_.map(_.toString)))
@@ -292,10 +304,7 @@ object IndexBinding {
               )
               decoded.left.map(Vector(_)).flatMap { b =>
                 val ps = problems(b)
-                if (ps.nonEmpty) Left(ps)
-                else if (b.bytes != content)
-                  Left(Vector("binding bytes are not the canonical rendering of their content"))
-                else Right(b)
+                if (ps.nonEmpty) Left(ps) else Right(b)
               }
             case other => Left(Vector("unknown binding schemaVersion " + other))
           }
