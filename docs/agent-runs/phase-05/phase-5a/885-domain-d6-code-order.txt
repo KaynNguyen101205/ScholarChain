@@ -1,0 +1,23 @@
+Work order 5A-DOM-876 (record 885), under human order record 876 item 4. Agent: domain-engineer.
+Build variants: core (Scala 3) and core212 (Scala 2.12), shared source under modules/core/src/{main,test}/scala only;
+every line must compile and pass in BOTH variants. Owned path: modules/core/**. Do not commit. Synthetic tests only;
+never open the gold root, return CSVs, private dirs or docs/agent-runs/phase-05/phase-5a/pool/.
+
+Update the unwired DRAFT code you wrote under orders 826/838 (records 832, 844; files listed in record 844) to the DRAFT
+specs exact-identifier-v2.md D6 (3c90056ee43b3821427c827e1237eb5d92a173661554e80b8af9bb47b1a09d80, APPROVED in
+record 886) and candidate-features-v3.md D6 (a7a0835fe4a1cbd012aa6eea518d0d2e770dcf7cb87926fdd1975ffccbea2bdd).
+Read the owner's report record 883 and review record 886. Implement: the GitLab documented reserved lists and the
+project-name last-segment refusal; EI-PC-10 (router reads primary_location/best_oa_location URLs, de-duplicated by raw
+text against locations, counter LOCATION_URL_DUPLICATE); EI-PC-12 / R-EI-8 as far as they touch the router or features
+(no link field is read: abstention); the five new CF3 WORK entries (arxivDisjoint, arxivShared, repositoryShared,
+s2CorpusShared, s2PaperShared) with §2.7-§2.9, PC-48..PC-50 and the 14-32 -> 16-19/23-37 renumbering (catalog 32 -> 37,
+name order); tests: every new vector (EI R26-R32, G40-G44; CF3 IX1-IX17) plus the F2 pair of record 886 (WORK pair x × y
+under both bindings: v1 doiShared 1, doiDisjoint 0, the five identifier entries NOT_APPLICABLE, conflicts 0/0; v2 doi
+entries MISSING_BOTH, arxivShared 1, arxivDisjoint 0, the other identifier entries MISSING_BOTH, conflicts 0/0).
+entity-resolution-engineer is writing CF3 D7 in parallel (order 887: text fixes and that F2 vector only); do not wait.
+HARD CONSTRAINTS as in order 838: only the order-826/838 files and new files; no existing tracked file outside them; no
+freeze-pinned file (record 778 list); nothing wired. If a semantic choice is open, STOP that part and report it.
+Gate: SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh -batch "core/test" "core212/test"
+"core/scalafmtCheckAll"; sha256sum of the 18 pinned files vs the freeze manifest. Do NOT run a full `check`.
+SHARED BUILD RULE: before each sbt start run `pgrep -f sbt-launch` and readlink /proc/<pid>/cwd; if any has cwd
+/home/namkhanh/ScholarChain, wait. Never kill another process; never delete target/. docs/agents.md report contract.

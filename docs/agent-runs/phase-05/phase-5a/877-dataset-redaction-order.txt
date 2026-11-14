@@ -1,0 +1,53 @@
+Work order 5A-DS-REDACT (record 877), under human order record 876 item 1. Agent: dataset-engineer.
+Owned paths: datasets/** (not tests/**). No network, no acquisition, no AWS, no sbt, no commit, no git history operation.
+Never print, log, write to a tracked file, or put in your report any raw DBLP key, OpenAlex work ID, the HMAC key, or any
+private-file content. Report counts, digests and pass/fail only.
+
+Context. datasets/sampling-policy/openalex-venue-year-v1.json (SHA-256 1c010d5caea3e2e4...ef8, git blob c1939444...)
+holds five held-out pool-01 work pairs in exclusions.pool_01_work_pairs (10 raw strings). The human chose to publish a
+sanitized history. The orchestrator has written a PRIVATE input outside Git:
+  /home/namkhanh/scholarchain-er-private-exclusions-876/venue-year-v1-exclusions.private.json   (mode 0600)
+  sha256 5c62e45dc494bdf9ecf031a8a7c38bcf1554473a29637faa0245b7e32f01600d
+  JSON members: schema, policyPath, originalPolicySha256, originalPolicyGitBlob, hmacKeyHex (32 random bytes),
+  pairs [{dblp_key, openalex_work_id}] in the policy's order. You may READ it (read-only); never copy it into the repo.
+Plain SHA-256 digests of these IDs are enumerable from public ID lists, so the construction is keyed:
+  digest(v) = "hmac-sha256:" + HMAC-SHA256(key, UTF-8 bytes of v).hexdigest().
+
+Build (new files under datasets/ unless stated):
+1. datasets/scripts/redact_venue_year_exclusions.py (stdlib only, offline) with subcommands, each taking
+   --private PATH (must be outside the repository; refuse otherwise):
+   a. redact: rewrite the policy file IN PLACE by replacing each of the 10 raw value strings with its digest, changing no
+      other byte (so substituting the raw values back reproduces the original bytes exactly); write the attestation
+      datasets/sampling-policy/openalex-venue-year-v1.redaction.json: schema, policyPath, originalSha256,
+      originalGitBlob, sanitizedSha256, construction text, keyFingerprint = HMAC-SHA256(key,
+      "scholarchain-venue-year-v1-key-id"), privateInputSha256, redactedPointers (the 10 JSON pointers). Idempotent:
+      refuse if already redacted and the attestation disagrees.
+   b. verify: reconstruct the original bytes from the sanitized file + private input; check SHA-256 == originalSha256 and
+      the git blob id (sha1 of "blob <len>\0"+bytes) == originalGitBlob; check the attestation fields.
+   c. equivalence: on the EXISTING inputs, show the same five exclusions still take effect: recompute the pool-01 work
+      pairs as the policy's pairs_derived_from states (DOI equality between datasets/samples/dblp-real/dblp-real-sample.xml
+      and datasets/samples/api-pilot/openalex/openalex-works.minimized.jsonl), digest them and require set equality
+      with the sanitized policy's five digest pairs; then, on the b2 venue-year minimized records in the ignored cache (if
+      present, pinned SHA-256 as in record 827), count records matched by OpenAlex work-ID digest versus by raw ID and
+      require equal counts. Output counts and digests only.
+   d. enumeration: show whether digests can be matched back by enumerating public IDs: over every DBLP key and OpenAlex
+      work ID in the existing local samples/cache, count how many of the 10 values are recovered by plain SHA-256 (the
+      unkeyed construction) and by the HMAC digests WITHOUT the key (e.g. trying keys derived from public strings: 0
+      expected). Counts only.
+2. Run `redact` on the real policy file (the working tree is the main checkout; the orchestrator will carry the
+   sanitized blob into the rewritten history), then `verify`, `equivalence`, `enumeration`.
+3. Consumer: datasets/scripts/validate_manifest.py where it compares the policy file's SHA-256 with pins (manifest
+   entries, acquisition orders, batch/provenance records): accept a mismatch only when the attestation exists, its
+   sanitizedSha256 equals the file's actual SHA-256 and its originalSha256 equals the pin; report it as an informational
+   note, never silently. Do NOT edit capture_openalex_venue_year.py or finalize_openalex_venue_year.py or any file whose
+   SHA-256 is pinned by an issued order or batch record (check first; if the validator itself is pinned, STOP that part
+   and report BLOCKED-ON with the pin). Do NOT change dataset-manifest.yaml pins or acquisition-orders/*.yaml.
+4. Tests under datasets/tests/ (synthetic only: synthetic IDs, a synthetic key, a temp private file outside the repo
+   tree): redact/verify round-trip byte-exactness, refusal of an in-repo private path, refusal on a tampered digest,
+   validator acceptance with a valid attestation and refusal with a wrong one, and that no raw value reaches stdout.
+   Register the new script in the inventory test as before (record 827). Run the full dataset suite and the validator;
+   report exact counts and the validator exit compared with baseline datasets/target/5a-ds810/validator.out.txt.
+5. List every tracked test or file OUTSIDE datasets/** that pins 1c010d5c... or reads the exclusions (e.g.
+   tests/datasets/test_venue_year_batches_independent.py, owner test-engineer) with the exact change it needs; do not
+   edit them.
+Report in the docs/agents.md contract, with sha256 of every file you wrote and the before/after policy SHA-256.

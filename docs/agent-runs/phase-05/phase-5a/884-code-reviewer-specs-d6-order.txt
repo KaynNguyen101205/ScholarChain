@@ -1,0 +1,17 @@
+Work order 5A-REVIEW-876-A (record 884), under human order record 876 item 4. Agent: code-reviewer (read-only).
+Write nothing; return the report as text (stored as record 886). Never open the gold root, return CSVs, private dirs or
+docs/agent-runs/phase-05/phase-5a/pool/; never copy an identifier.
+Review, in dependency order:
+ 1. modules/entity-resolution/policy/exact-identifier-v2.md D6 3c90056ee43b3821427c827e1237eb5d92a173661554e80b8af9bb47b1a09d80
+ 2. modules/entity-resolution/policy/candidate-features-v3.md D6 a7a0835fe4a1cbd012aa6eea518d0d2e770dcf7cb87926fdd1975ffccbea2bdd
+ 3. modules/entity-resolution/policy/match-decision-v3-decided-at.md D3 e82a01bdfe58d3c802d131e808d3404771be80031663126768cf98a671c49982
+Diff against HEAD (D5 / D2 are the committed bytes: `git` is not available to you, so compare with your review records
+842 and earlier; the owner's report is record 883, docs/agent-runs/phase-05/phase-5a/883-er-specs-d6-and-decisions-report.md).
+Check against the human decisions in record 876 item 4 (OQ-EI-5 first; OQ-EI-1 rule quoted; OQ-EI-2 routing; OQ-EI-3/4
+results of record 878) and item 3 (O-1..O-4): each implemented exactly, nothing beyond them decided silently; the five
+owner-flagged judgement calls (EI-PC-12 strictness, R-EI-8, PC-49/PC-50, GitLab project-name refusal, archive list);
+internal consistency; recompute the new vectors (EI R26-R32, G40-G44; CF3 IX1-IX17) and spot-check renumbered CF3
+entries; that no accepted or frozen policy is restated or changed; that acceptance vs production adoption and the
+evaluated configuration are kept distinct. State per file whether it is ready to put to the human for acceptance and
+whether the D6 specs are precise enough for domain-engineer to update the unwired core code without semantic choices.
+Return APPROVE or REQUEST_CHANGES per file with verified findings, in the docs/agents.md report contract.

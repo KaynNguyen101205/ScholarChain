@@ -1,0 +1,20 @@
+Work order 5A-TE-876 (record 902), under human order record 876 item 1. Agent: test-engineer.
+Owned paths: tests/** only (here tests/datasets/**). No sbt (Python only), no commit, no network. Never print or write
+any raw DBLP key, OpenAlex work ID, the HMAC key or private-file content; do not open the private input, the gold root,
+return CSVs or docs/agent-runs/phase-05/phase-5a/pool/.
+Context: the working tree is branch publication/phase5-sanitized (a local rewrite of history in which only the policy
+file datasets/sampling-policy/openalex-venue-year-v1.json was substituted by its keyed-redacted form; see
+docs/agent-runs/phase-05/phase-5a/sanitization/README.md and commit-map.tsv). dataset-engineer updated the consumers
+(record 901, docs/agent-runs/phase-05/phase-5a/901-dataset-consumer-update-report.md). Apply the five changes listed in
+record 901 "Remaining changes for test-engineer": (1) and (3) copy the attestation
+datasets/sampling-policy/openalex-venue-year-v1.redaction.json into temporary roots; (2) ProductionUnchanged keeps the
+pinned original 1c010d5c... and accepts MATCH or ATTESTED_REDACTION via redact_venue_year_exclusions.pin_status;
+(4) TrackedPackage keeps CAPTURE_SHA256/VALIDATOR_SHA256 as the identity of the code that executed b2 and checks them
+against the executed git blobs (capture 5dd1d6ca32a8fcfc88fdf77e4601df13d6231cba, validator
+b75fdd0fa1ece1fc08302946b585081acbb82685, present in the sanitized history), then pins the current versions
+separately (capture 2a30e0be..., validator f6c8a12c...); (5) remap the original commit constants (DRAFT_COMMIT a57de70e...,
+B1_COMMIT 4255f3b2...) to their sanitized images from sanitization/commit-map.tsv, and if a test reads the policy file
+at such a commit, accept the attested redaction there. Keep every assertion's intent; do not weaken a check beyond the
+attested-redaction acceptance. Run `python3 -B -m unittest discover -s tests/datasets` and report exact counts against
+the documented baseline (134 run, the 34 record-330 probe failures expected and unchanged; target: no other failure or
+error). Report files changed with sha256 in the docs/agents.md report contract.

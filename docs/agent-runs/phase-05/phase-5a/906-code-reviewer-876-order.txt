@@ -1,0 +1,20 @@
+Work order 5A-REVIEW-876-E (record 906), under human order record 876 items 1, 2 and 5. Agent: code-reviewer (read-only).
+Write nothing; return the report as text (stored as record 907). Never open the gold root, return CSVs, private dirs
+(including /home/namkhanh/scholarchain-er-private-exclusions-876/) or docs/agent-runs/phase-05/phase-5a/pool/; never copy
+an identifier. The working tree is branch publication/phase5-sanitized (main stays f8dc8b4).
+Review:
+ A. Keyed redaction and consumers (records 896, 901): datasets/scripts/redact_venue_year_exclusions.py, the attestation
+    datasets/sampling-policy/openalex-venue-year-v1.redaction.json, the sanitized policy diff (only 10 values replaced),
+    validate_manifest.py and capture_openalex_venue_year.py diffs (attested acceptance only, any other mismatch still an
+    error), datasets/tests changes. Check: keyed construction sound (key outside Git; fingerprint only), byte-exact
+    reconstruction claim, equivalence and enumeration methods, no raw value/key in tracked files or outputs, no
+    weakening beyond the attested case, record 896's exposure finding stated accurately.
+ B. Independent tests (record 905): the three tests/datasets diffs; intent preserved, executed-code identity checks.
+ C. Sanitized history tooling (docs/agent-runs/phase-05/phase-5a/sanitization/): history_substitution.py (rewrite and
+    verify), commit-map.tsv, README.md - correctness of the substitution and reconstruction method, and whether the
+    README's limitations are complete and accurate.
+ D. Documentation (record 904): D07, final-report and threat-model diffs: claims trace to records 876-905, nothing
+    overstated (no push claimed; no acceptance claimed; PC-11 unconfirmed; re-derivable membership open), attribution and
+    176/24 unchanged.
+ E. .gitignore (record 882).
+Return APPROVE or REQUEST_CHANGES per part with verified findings, in the docs/agents.md report contract.

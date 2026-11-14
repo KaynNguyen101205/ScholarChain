@@ -1,0 +1,9 @@
+Work order 5A-BUILD-876 (record 880), under human order record 876 item 5. Agent: build-engineer.
+Owned path: .gitignore only. No sbt (the orchestrator runs the final gate), no commit.
+Add one narrow ignore rule for the orchestrator's SD-14 working directory docs/agent-runs/phase-05/phase-5a/pool/
+(record 751 residual N-5): anchored to that exact directory (e.g. `/docs/agent-runs/phase-05/phase-5a/pool/`), with a
+one-line comment citing records 751 N-5 and 876. It must not ignore any other path. Verify with `git check-ignore -v`
+on a path inside pool/ (ignored) and on docs/agent-runs/phase-05/phase-5a/876-human-order-sanitize-and-decisions.md and
+docs/agent-runs/phase-05/phase-5a/pool-summary.json-like siblings outside pool/ (not ignored), and that
+`git status --porcelain --untracked-files=all -- docs/agent-runs/phase-05/phase-5a/pool` lists nothing afterwards.
+Do not open any file under pool/. Report the diff and outputs in the docs/agents.md contract.
