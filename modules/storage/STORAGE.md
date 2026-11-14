@@ -1680,6 +1680,101 @@ Open decisions (record 001 §4.7), not settled by this slice:
   needs a liveness signal that does not exist.
 - L4: no lease or expiry; a crashed run holds its locks until recovery path 1 or 2.
 
+## Pre-write collision guard
+
+`PreWriteGuard` (`scholarchain.storage.replay`, WO-7C-2; record 028 D-3 Option A item 4; R8-1) is a
+standalone, read-only check of one complete graph-and-vector plan before the run's first write.
+**Production orchestration is pending:** no `StageLoader`, loader or `CrossStorePublisher` calls it
+yet, and the baseline has no complete-plan entry point. `PreWriteGuardSpec` shows the intended
+ordering with a local driver (guard first; only on `Passed`, one recording write step that runs the
+real per-store loaders). Load locks are not wired either, so loads stay serialized: the guard is
+check-then-act and sound only while one run loads a graph and index set at a time.
+
+Input: `PreWritePlan(loadRun, graph: Option[NeptuneLoadInput], vectors: Vector[VectorPlanPart])`,
+one `VectorPlanPart(spec, documents)` per bound physical index. The guard checks only what the plan
+names, so the caller must pass every write the run will make: the whole `NeptuneLoadInput` (every
+graph file is built from it) and every bound physical index with all of its documents.
+`graph = None` is the caller's declaration that the run writes no graph; the guard then reads no
+graph element. An empty plan (`graph = None` and no vector parts) returns `Passed` after zero reads.
+The production-orchestration work order must therefore build the plan from the complete set of
+stage inputs, never from a subset. Ports: `GraphReadPort`,
+`VectorStorePort`, `ObjectStorePort`, the `ZoneMap` and the vector bucket. The guard calls only
+`node`, `relationship`, `getIndex`, `getVectors` and `get`; it never calls a mutator.
+
+`check(plan)` returns a `PreWriteOutcome`:
+
+| Outcome | When |
+|---|---|
+| `InvalidPlan(problems)` | The plan fails the existing build or validation, or a guard plan rule. No read is made. |
+| `Passed(reads)` | Every read succeeded and nothing was refused. Only this releases the write step. |
+| `Refused(findings, reads)` | Every read succeeded and at least one check refused. |
+| `ReadFailed(failures, refusals, reads)` | At least one read returned `Left`. Refusals found by other reads are reported too. |
+
+Each `GuardFinding` has a `FindingKind`: `FOREIGN_OWNERSHIP`, `MISSING_OWNERSHIP`,
+`MALFORMED_OWNERSHIP`, `SAME_RUN_CONTENT_DIFFERS`, `RUN_LESS_CONTENT_DIFFERS`,
+`UNKNOWN_CLASSIFICATION`, `INDEX_DEFINITION_INCOMPATIBLE`, `BINDING_CONFLICT`,
+`MODEL_REVISION_MISMATCH`, `VECTOR_CONFLICT`, `UNEXPECTED_RECORD` or `READ_FAILURE`. `GuardReads`
+counts the calls per operation.
+
+Plan rules, before any read: the graph part is built and validated as `NeptuneGraphLoader.prepare`
+does (`LoadFileBuilder.build`, `LoadValidation.validate` with the load identity, then parsing), and
+its run must be the load run. Every planned row must be classified, run-owned rows must carry the
+load run as string `runId`, and run-less rows must carry no `runId`. Each vector part's spec must be
+valid; every document is built by `VectorLoader.record` and must name the load run; keys must be
+unique in a part; and no index may be bound by two parts.
+
+Classification list (`GuardClassification`); anything else is unknown and refused, in the plan or
+in a stored element:
+
+| Class | Ownership |
+|---|---|
+| `Researcher`, `Work`, `AuthorMention`, `TextChunk` | run-owned |
+| `DatasetSnapshot` | run-less (the only one) |
+| `AUTHORED`, `RESOLVES_TO`, `COAUTHORED_WITH`, `DERIVED_FROM`, `SUPPORTED_BY` | run-owned |
+| `Venue`, `Institution`, `Topic`, `PUBLISHED_IN`, `AFFILIATED_WITH`, `HAS_TOPIC` | not listed (pending upstream): refused |
+
+Graph rules, for every planned node and then every planned relationship ID:
+
+- An absent element clears the check.
+- A stored label or type that is not classified is refused.
+- Run-owned: the stored `runId` must be a string core run ID equal to the load run. Otherwise it is
+  foreign, missing or malformed, and refused. With the load run, the existing `verify` rule applies:
+  label or type, endpoints and properties must equal the planned row, or it is refused.
+- Run-less (`DatasetSnapshot`): the stored label and complete property map must equal the planned
+  row; an extra property, including `runId`, is refused.
+
+Vector rules (R8-1), per part in plan order:
+
+1. `getIndex` first. `Right(None)` is an absent index: no `getVectors` for it, and the check
+   continues with the rest of the plan. Every `Left` (any failure class) is a read failure, never
+   absence.
+2. An existing index must equal `spec.definition`, or it is refused, with no `createIndex` and no
+   `getVectors`.
+3. The binding object (`vector-index-bindings/index=<name>/binding.json`) is read with `get`.
+   Reading it is needed: the definition does not pin the embedding model, configuration, metadata
+   schema or declared mode, and the loader writes the binding create-only, so a different stored
+   binding would refuse the vector load after earlier stages had written. Absent is fine; different
+   bytes are `BINDING_CONFLICT`; a `Left` is a read failure. It is read even when the index is
+   absent, because a binding can outlive a failed index creation.
+4. Every planned key is read with `getVectors`, in plan order, at most `VectorLimits.MaxGetVectors`
+   (100) keys per call. A failed batch is a read failure. A returned key that was not asked for is
+   refused.
+5. Each stored record: a `runId` of another run, missing, or not a string run ID is refused; another
+   embedding model or configuration revision is refused (the model-change rejection, as
+   `VectorLoader.classify`); with the load run and model, a different content hash is refused as a
+   conflict, and an identical record passes (replay).
+
+Order and completeness: graph nodes, graph relationships, then vector parts. The guard collects
+every reason and does not stop at the first refusal or read failure, so every planned ID and key
+is read unless its index is absent, incompatible, or its `getIndex` failed. It does not retry: a
+caller may run it again. Limits: LOCAL FIXTURE RESULTS over fakes; the real service's missing-index
+and failure responses are unverified (AWS RESULTS: NOT RUN); the guard covers Neptune and S3 Vectors
+only, not ordinary S3 staging or DynamoDB.
+
+| Operation | Lookup key | Returned fields | Boundedness | Provenance path | Write and replay rule | Owning producer |
+|---|---|---|---|---|---|---|
+| Pre-write check | every planned node and relationship ID; per index, its name, binding key and planned vector keys | outcome, findings, read counts | One read per planned element, one `getIndex` and one binding `get` per index, `ceil(keys / 100)` `getVectors` calls per existing index | stored `runId`, embedding model and configuration revision | Read only; refuses foreign, missing or malformed ownership, changed content, unknown classes, incompatible definitions or bindings, model changes and every read failure | storage loader (`storage-engineer`); orchestration pending |
+
 ## Cross-store publication rule
 
 There is no cross-store atomic transaction. Each store commits on its own, the RunLedger records one
