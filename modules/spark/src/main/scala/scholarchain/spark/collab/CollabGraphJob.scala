@@ -1,0 +1,306 @@
+package scholarchain.spark.collab
+
+import java.io.{BufferedReader, InputStreamReader}
+import java.nio.charset.StandardCharsets
+
+import scala.collection.mutable.ArrayBuffer
+
+import org.apache.hadoop.fs.Path
+import org.apache.spark.sql.SparkSession
+
+import scholarchain.domain.RunIdAllocator
+
+/** The spark-submit entry point of the temporal collaboration graph.
+  *
+  * {{{
+  * spark-submit --class scholarchain.spark.collab.CollabGraphJob <jar> \
+  *   --export <J09 export root> \
+  *   --mapping-kind resolution --resolution-run <J11 run dir> \
+  *   --resolution-run-id <run-...> --snapshot <snapshot> \
+  *   --windows 2020-2020,2021-2021,2020-2021 \
+  *   [--compare 2020-2020>2021-2021] [--path-pairs-file <tsv>] \
+  *   [--supplied-partition-file <tsv> --supplied-partition-label <label>] \
+  *   [--graph-run-id run-<32 hex>] [--lpa-seed 0] [--lpa-max-iterations 50] \
+  *   [--checkpoint-interval 5] [--max-path-depth 50] [--output-partitions 2] \
+  *   [--max-component-iterations 100] [--max-coreness-rounds 1000] [--max-path-walk-steps n] \
+  *   [--authorize-fixture-rule-on-real-input] \
+  *   --checkpoint-dir <dir> --out <dir>
+  * }}}
+  *
+  * In this baseline the production mapping source is PENDING (record 07, decision 1):
+  * `--mapping-kind resolution` returns MAPPING_SOURCE_UNAVAILABLE and names the missing inputs.
+  * Fixture mappings are test only; the src/test runner `CollabGraphLocalRun` supplies them through
+  * `MappingResolver`.
+  *
+  * Exit codes: 0 COMPLETE; 1 written with a status other than COMPLETE (INVARIANT_FAILED,
+  * READBACK_FAILED or VERIFY_FAILED); 2 usage or configuration; 3 refusal (input, mapping,
+  * iteration limit, output).
+  */
+object CollabGraphJob {
+
+  /** Chooses the mapping for a run. Production resolves `resolution` only. */
+  trait MappingResolver {
+    def resolve(
+        spark: SparkSession,
+        args: Map[String, String],
+        input: CollabInput
+    ): Either[CollabRefusal, MentionMapping]
+  }
+
+  object ProductionResolver extends MappingResolver {
+    def resolve(
+        spark: SparkSession,
+        args: Map[String, String],
+        input: CollabInput
+    ): Either[CollabRefusal, MentionMapping] =
+      args.get("mapping-kind") match {
+        case Some("resolution") =>
+          val missing =
+            Vector("resolution-run", "resolution-run-id", "snapshot").filterNot(args.contains)
+          Left(
+            CollabRefusal(
+              CollabRefusal.MappingSourceUnavailable,
+              MentionMapping.ResolutionPending +
+                (if (missing.nonEmpty)
+                   " Missing arguments: " + missing.map("--" + _).mkString(", ") + "."
+                 else "") +
+                " Required input: an accepted researcher-resolution-v1 J11 run (policy " +
+                MentionMapping.ProductionPolicySha256 + ") whose DBLP upstream equals the export's " +
+                input.provenance.upstreamRunId + " / " + input.provenance.snapshot + "."
+            )
+          )
+        case Some(other) =>
+          Left(
+            CollabRefusal(
+              CollabRefusal.InvalidConfig,
+              "the production CLI accepts --mapping-kind resolution only (got " + other +
+                "); fixture mappings are test-only"
+            )
+          )
+        case None => Left(CollabRefusal(CollabRefusal.InvalidConfig, "--mapping-kind is required"))
+      }
+  }
+
+  /** Reads the input of a run. Production reads a J09 export. */
+  trait InputSource {
+    def open(spark: SparkSession, args: Map[String, String]): Either[CollabRefusal, CollabInput]
+  }
+
+  object ExportSource extends InputSource {
+    def open(spark: SparkSession, args: Map[String, String]): Either[CollabRefusal, CollabInput] =
+      args.get("export") match {
+        case None       => Left(CollabRefusal(CollabRefusal.InvalidConfig, "--export is required"))
+        case Some(root) => ExportInput.open(spark, new Path(root))
+      }
+  }
+
+  val Flags: Set[String] = Set(
+    "export",
+    "mapping-kind",
+    "resolution-run",
+    "resolution-run-id",
+    "snapshot",
+    "fixture-mapping",
+    "windows",
+    "compare",
+    "path-pairs-file",
+    "supplied-partition-file",
+    "supplied-partition-label",
+    "graph-run-id",
+    "lpa-seed",
+    "lpa-max-iterations",
+    "checkpoint-interval",
+    "max-path-depth",
+    "output-partitions",
+    "max-component-iterations",
+    "max-coreness-rounds",
+    "max-path-walk-steps",
+    "authorize-fixture-rule-on-real-input",
+    "checkpoint-dir",
+    "out",
+    "synthetic-known-graph"
+  )
+
+  /** Flags that take no value: present means true. */
+  val BooleanFlags: Set[String] = Set("authorize-fixture-rule-on-real-input")
+
+  def parseArgs(argv: Array[String]): Either[String, Map[String, String]] = {
+    val out = scala.collection.mutable.LinkedHashMap.empty[String, String]
+    var i = 0
+    var error: Option[String] = None
+    while (error.isEmpty && i < argv.length) {
+      val a = argv(i)
+      if (!a.startsWith("--")) error = Some("unexpected argument " + a)
+      else {
+        val name = a.substring(2)
+        if (!Flags.contains(name)) error = Some("unknown flag --" + name)
+        else if (out.contains(name)) error = Some("repeated flag --" + name)
+        else if (BooleanFlags.contains(name)) out += name -> "true"
+        else if (i + 1 >= argv.length || argv(i + 1).startsWith("--"))
+          error = Some("flag --" + name + " needs a value")
+        else {
+          out += name -> argv(i + 1)
+          i += 1
+        }
+      }
+      i += 1
+    }
+    error.toLeft(out.toMap)
+  }
+
+  private def textLines(spark: SparkSession, file: String): Vector[String] = {
+    val path = new Path(file)
+    val fs = path.getFileSystem(spark.sparkContext.hadoopConfiguration)
+    val reader = new BufferedReader(new InputStreamReader(fs.open(path), StandardCharsets.UTF_8))
+    try {
+      val lines = ArrayBuffer.empty[String]
+      var line = reader.readLine()
+      while (line != null) {
+        val t = line.trim
+        if (t.nonEmpty && !t.startsWith("#")) lines += t
+        line = reader.readLine()
+      }
+      lines.toVector
+    } finally reader.close()
+  }
+
+  private def tsvPairs(
+      lines: Vector[String],
+      what: String
+  ): Either[String, Vector[(String, String)]] = {
+    val parsed = lines.map(_.split("\t", -1))
+    parsed.find(_.length != 2) match {
+      case Some(bad) => Left(what + " lines need two tab-separated fields: " + bad.mkString("\\t"))
+      case None      => Right(parsed.map(p => (p(0), p(1))))
+    }
+  }
+
+  private def int(args: Map[String, String], key: String, default: Int): Either[String, Int] =
+    args.get(key) match {
+      case None    => Right(default)
+      case Some(v) =>
+        try Right(v.toInt)
+        catch { case _: NumberFormatException => Left("--" + key + " must be an integer") }
+    }
+
+  /** Builds the configuration from parsed arguments. Small config files are read on the driver. */
+  def configOf(spark: SparkSession, args: Map[String, String]): Either[String, CollabConfig] = {
+    def sequence[A](xs: Vector[Either[String, A]]): Either[String, Vector[A]] =
+      xs.collectFirst { case Left(e) => e }.toLeft(xs.collect { case Right(a) => a })
+    for {
+      windowsText <- args.get("windows").toRight("--windows is required")
+      windows <- sequence(windowsText.split(",").toVector.map(TimeWindowSpec.parse))
+      comparisons <- sequence(
+        args
+          .get("compare")
+          .toVector
+          .flatMap(_.split(",").toVector)
+          .map { c =>
+            c.split(">", -1) match {
+              case Array(e, l) =>
+                for {
+                  ew <- TimeWindowSpec.parse(e)
+                  lw <- TimeWindowSpec.parse(l)
+                } yield WindowComparison(ew, lw)
+              case _ => Left("--compare entries are <window>><window>: " + c)
+            }
+          }
+      )
+      paths <- args.get("path-pairs-file") match {
+        case None    => Right(Vector.empty[(String, String)])
+        case Some(f) => tsvPairs(textLines(spark, f), "path pair")
+      }
+      supplied <- args.get("supplied-partition-file") match {
+        case None    => Right(None)
+        case Some(f) =>
+          args.get("supplied-partition-label") match {
+            case None => Left("--supplied-partition-label is required with a supplied partition")
+            case Some(label) =>
+              tsvPairs(textLines(spark, f), "supplied partition").map(m =>
+                Some(SuppliedPartition(label, m))
+              )
+          }
+      }
+      seed <- args.get("lpa-seed") match {
+        case None    => Right(CollabConfig.DefaultLpa.seed)
+        case Some(v) =>
+          try Right(v.toLong)
+          catch { case _: NumberFormatException => Left("--lpa-seed must be an integer") }
+      }
+      maxIter <- int(args, "lpa-max-iterations", CollabConfig.DefaultLpa.maxIterations)
+      interval <- int(args, "checkpoint-interval", CollabConfig.DefaultCheckpointInterval)
+      depth <- int(args, "max-path-depth", CollabConfig.DefaultMaxPathDepth)
+      parts <- int(args, "output-partitions", CollabConfig.DefaultOutputPartitions)
+      componentIterations <-
+        int(args, "max-component-iterations", CollabConfig.DefaultMaxComponentIterations)
+      corenessRounds <- int(args, "max-coreness-rounds", CollabConfig.DefaultMaxCorenessRounds)
+      walkSteps <- args.get("max-path-walk-steps") match {
+        case None    => Right(None)
+        case Some(_) => int(args, "max-path-walk-steps", 0).map(n => Some(n))
+      }
+      checkpointDir <- args.get("checkpoint-dir").toRight("--checkpoint-dir is required")
+    } yield CollabConfig(
+      graphRunId = args.getOrElse("graph-run-id", new RunIdAllocator().allocate().value),
+      windows = windows,
+      pathQueries = paths.map { case (s, t) => PathQuery(s, t) },
+      suppliedPartition = supplied,
+      comparisons = comparisons,
+      lpa = LpaParams(seed, maxIter),
+      checkpointDir = checkpointDir,
+      checkpointInterval = interval,
+      maxComponentIterations = componentIterations,
+      maxCorenessRounds = corenessRounds,
+      maxPathDepth = depth,
+      outputPartitions = parts,
+      maxPathWalkSteps = walkSteps,
+      authorizeFixtureRuleOnRealInput = args.contains("authorize-fixture-rule-on-real-input")
+    )
+  }
+
+  sealed abstract class Outcome(val exitCode: Int, val message: String)
+  final case class Done(written: CollabOutputs.Written)
+      extends Outcome(
+        if (written.status == "COMPLETE") 0 else 1,
+        "status " + written.status + "; manifest " + written.manifestPath + " " +
+          written.manifestSha256
+      )
+  final case class Usage(problem: String) extends Outcome(2, "usage: " + problem)
+  final case class Refused(refusal: CollabRefusal)
+      extends Outcome(3, "refused " + refusal.code + ": " + refusal.detail)
+
+  def run(
+      spark: SparkSession,
+      argv: Array[String],
+      inputSource: InputSource,
+      resolver: MappingResolver,
+      toolVersions: Vector[(String, String)]
+  ): Outcome =
+    parseArgs(argv).flatMap(a => configOf(spark, a).map(c => (a, c))) match {
+      case Left(problem)         => Usage(problem)
+      case Right((args, config)) =>
+        args.get("out") match {
+          case None      => Usage("--out is required")
+          case Some(out) =>
+            val result = for {
+              input <- inputSource.open(spark, args)
+              mapping <- resolver.resolve(spark, args, input)
+              built <- CollabGraph.build(spark, input, mapping, config)
+              written <- CollabOutputs.write(spark, built, new Path(out), toolVersions)
+            } yield written
+            result match {
+              case Left(r) =>
+                if (r.code == CollabRefusal.InvalidConfig) Usage(r.detail) else Refused(r)
+              case Right(w) => Done(w)
+            }
+        }
+    }
+
+  def main(argv: Array[String]): Unit = {
+    val spark = SparkSession.builder().appName("scholarchain-collab-graph").getOrCreate()
+    val outcome =
+      try run(spark, argv, ExportSource, ProductionResolver, Vector.empty)
+      finally spark.stop()
+    System.err.println(outcome.message)
+    if (outcome.exitCode != 0) sys.exit(outcome.exitCode)
+  }
+}

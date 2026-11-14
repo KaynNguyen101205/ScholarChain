@@ -186,7 +186,14 @@ lazy val sparkAnalytics = project
     libraryDependencies += "org.apache.spark" %% "spark-sql" % ledger.value("spark") % Provided,
     Test / fork := true,
     Test / parallelExecution := false,
-    Test / javaOptions ++= sparkTestJvmOptions
+    Test / javaOptions ++= sparkTestJvmOptions,
+    // Independent Spark tests compile here against this project's Test classpath, so they need no
+    // sbt project of their own. They stay out of the job jar, which reads the Runtime classpath.
+    // sbt skips a root that does not exist.
+    Test / unmanagedSourceDirectories +=
+      (ThisBuild / baseDirectory).value / "tests/adversarial/spark/src/test/scala",
+    Test / unmanagedResourceDirectories +=
+      (ThisBuild / baseDirectory).value / "tests/adversarial/spark/src/test/resources"
   )
 
 lazy val storage = project

@@ -1,0 +1,200 @@
+Human work order, received 2026-11-12 in the main-checkout orchestrator session (verbatim).
+
+Act as the ScholarChain Claude Code orchestrator. Execute this work order through the repository-defined owning agents. Begin now; do not stop after producing a plan.
+
+WORK ORDER: PHASE-06-LOCAL-PREP-01
+Primary implementation owner: spark-engineer.
+Scope: independent local Spark graph preparation, execution, verification, and review.
+
+Human-provided context:
+- WSL repository: ~/ScholarChain.
+- Official local assignment: ~/cs441-reference/course-project/README.md.
+- Accepted Phase 4 closure: 6a4182d921fed1d625607a66621ff443b14a51db.
+- Phase 4 report addendum: 234cc8ccafaa29a6a35791bcc91c0465b687d8df.
+- The instructor permitted opening later phases for parallel preparation. Record this as the human's statement, not independently verified instructor evidence.
+- Phase 5 remains open. Its 200-pair evaluation reconciliation belongs to its own workflow. Do not inspect, copy, modify, or consume evaluation labels or individual review sheets for this work.
+- Accepted real identity decisions and their contracts remain integration dependencies.
+
+1. VERIFY SOURCES, OWNERSHIP, AND CHECKPOINT
+
+Before writing:
+- Read the complete local assignment.
+- Read CLAUDE.md, applicable AGENTS.md files, docs/agents.md, relevant agent definitions, permission rules, hooks, build configuration, dependency ledger, and phase acceptance procedure.
+- Inspect the Phase 4 closure and addendum, J09 export/input contracts, existing Spark reader, and relevant published Phase 5 contracts.
+- Discover actual paths and sbt project IDs. Do not assume the assignment's example directory names match this repository.
+- Record the local assignment commit, file hash, and relevant requirements. Do not silently update the reference checkout.
+- Record branch, full HEAD, upstream, git status, staged changes, and git worktree list.
+- Verify both supplied commits and their ancestry. Do not assume HEAD equals either commit.
+
+Preserve the active Phase 5 checkout and all its staged, unstaged, and untracked work. Do not reset, stash, clean, switch its branch, or run formatters/builds against it.
+
+Use an existing isolated Phase 6 checkout if its baseline and purpose are established. Otherwise, this work order selects the verified addendum commit 234cc8ccafaa29a6a35791bcc91c0465b687d8df as the committed baseline for fixture preparation. Create a separate worktree, preferably ~/ScholarChain-phase06, on a new phase-06 preparation branch. Never overwrite an existing directory or branch.
+
+Work exclusively inside the isolated checkout after creation. Re-read its applicable instructions before dispatching implementation. If a supplied commit is unavailable or ancestry contradicts the stated baseline, report the discrepancy and continue independent read-only preparation; do not substitute an arbitrary baseline.
+
+2. ROUTE WORK THROUGH OWNERS
+
+Invoke spark-engineer for graph implementation within its actual owned paths.
+Route independent tests to test-engineer and review to code-reviewer according to repository rules. Reviewers must not repair implementation.
+
+Coordinate shared build files, domain models, schemas, dependency pins, scripts, and documentation through their recorded owners. Worktree isolation does not override ownership.
+
+Reuse existing published contracts and the Phase 4 J09 reader where applicable. Do not modify Phase 5 producers, identity policies, or constitutional files to make fixtures pass.
+
+Keep running independent local work when an individual dependency is missing. Record a precise blocker for the affected item only.
+
+3. IMPLEMENT A HAND-CHECKABLE TEMPORAL GRAPH
+
+Implement real Spark transformations using the existing supported Scala/Spark stack. Production graph algorithms must not collect the entire graph onto the driver. Bounded collection of tiny test results for assertions is allowed and must remain test-only.
+
+Use this proposed synthetic acceptance fixture. It is fixture evidence, never real researcher evidence.
+
+Core publications:
+- w1, 2020: A, B, C
+- w2, 2020: D, E, F
+- w3, 2021: C, D
+- w4, 2021: A, B
+- w5, 2021: D, E_alias_1, E_alias_2
+- w6, 2021: G
+
+Synthetic accepted mappings:
+- E_alias_1 -> E
+- E_alias_2 -> E
+
+Give these mappings an explicit fixture-only policy/version. Serialize through the accepted input contract if available. Otherwise use a clearly named fixture adapter; do not present its schema as the accepted Phase 5 contract.
+
+After mapping, w5 has two distinct researchers, D and E. Deduplicate canonical authorship per canonical work and researcher. Remove the E–E self-pair. Count D–E only once for w5.
+
+For the inclusive 2020–2021 window, expected undirected edges and weights:
+- A–B: 2
+- A–C: 1
+- B–C: 1
+- C–D: 1
+- D–E: 2
+- D–F: 1
+- E–F: 1
+
+Expected researcher metrics, using distinct canonical authors per work:
+researcher | P | C | T | A | M | W
+A | 2 | 2 | 3 | 3/2 | 2 | 3
+B | 2 | 2 | 3 | 3/2 | 2 | 3
+C | 2 | 3 | 3 | 3/2 | 2 | 3
+D | 3 | 3 | 4 | 4/3 | 2 | 4
+E | 2 | 2 | 3 | 3/2 | 2 | 3
+F | 1 | 2 | 2 | 2 | 2 | 2
+G | 1 | 0 | 0 | 0 | 0 | 0
+
+Here P, C, T, A, M, W have the assignment's definitions. Distinguish author-team size from number of coauthors. Preserve every work tied for a reported maximum.
+
+Additional expected invariants:
+- 7 researcher nodes; 7 undirected edges; total edge weight 9.
+- Sum of distinct degrees 14; sum of weighted degrees 18.
+- Components {A,B,C,D,E,F} and {G}; sizes 6 and 1.
+- Largest-component fraction 6/7; one singleton.
+- Shortest A–F path has 3 hops: A–C–D–F, with supporting publication evidence.
+- G is unreachable from A; distinguish unreachable from missing researcher.
+- Coreness is 2 for A–F and 0 for G.
+
+Independently verify these expectations before using them as acceptance assertions. If an expectation is wrong, explain the calculation and correction; never change actual output merely to match this prompt.
+
+Run at least the 2020-only, 2021-only, and combined windows. Derive expected results independently for each, including window-specific nodes, edge weights, first/last collaboration years, team metrics, components, paths, and coreness. State the node inclusion rule explicitly.
+
+4. EXERCISE UNCERTAINTY AND DEDUPLICATION
+
+Add a separate unresolved-mention fixture:
+- w7, 2021: A and unresolved mention U.
+
+Preserve U and the original mention-level authorship evidence. Do not silently treat U as an accepted distinct canonical researcher, merge U into A, or present the resolved subset as the true complete author team.
+
+Use the published policy for incomplete works if one exists. Otherwise adopt an explicitly fixture-only inclusion rule, report resolved and unresolved counts separately, and mark the real policy decision as pending. Keep the core fixture's expected table separate from this case.
+
+Add meaningful cases for:
+- Duplicate input rows and reversed pair order.
+- Multiple mention pairs collapsing to one canonical pair within one work.
+- Repeated collaborations across distinct works.
+- Duplicate source work records mapping to one canonical work, where the published contract supports this.
+- Window boundaries and missing/invalid years.
+- Dangling references and rejected integrity violations.
+- Repartitioned input producing equivalent results.
+
+5. COMMUNITIES AND BRIDGE METRICS
+
+Run an actual documented Spark community method supported by the existing stack. Record parameters, seeds, tie behavior, convergence limits, and whether edge weights are used.
+
+Validate membership coverage, community sizes, cross-community edges, and reproducibility or documented nondeterminism. Compare partitions independently of arbitrary community label IDs. Do not force a community algorithm to return two triangles by hardcoding its output.
+
+Separately test bridge calculations against the explicit reference partition:
+{A,B,C}, {D,E,F}, {G}.
+
+For this partition:
+- C and D each have unweighted cross-community degree 1.
+- C and D each connect directly to one external community.
+- Their unweighted participation coefficient is 4/9.
+- All other nodes have cross-community degree 0; define the isolate convention.
+
+Label this as a supplied-partition metric test. Also compute and report bridge metrics against the algorithm's detected communities. Never describe supplied memberships as discovered communities.
+
+6. READER CONTRACT, OUTPUTS, AND LOCAL EXECUTION
+
+Document and exercise:
+- Actual J09 reader symbols, input paths, schemas, identifiers, partition assumptions, and reuse boundaries.
+- Canonical researcher/work mapping inputs and their schema and policy revisions.
+- Mention-level evidence retained separately from canonical tables.
+- Work deduplication, canonical pair ordering, distinct-work weights, time-window semantics, unresolved handling, and referential integrity.
+- Supporting work IDs for edges, metrics, maxima, and paths.
+
+Run the existing J09-compatible fixture/readback independently where available. Label any existing real mention-level readback separately from synthetic canonical analytics; it is not accepted real canonical integration.
+
+Complete independent local preparation for partitioned outputs, local manifests, and deterministic semantic summaries derived from fixture results where the existing ownership and contracts permit. Mark unverified downstream contracts as proposals. Do not call embeddings or external models.
+
+Emit a reproducible local run manifest, counts, rejected records, invariant failures, output locations, tool versions, Spark configuration, partition counts, and available DAG/shuffle evidence. Explain joins, aggregation/shuffle boundaries, and iterative checkpointing.
+
+Run targeted Spark tests, a bounded local Spark integration run, and sbt check with the appropriate owners. Record exact commands, exit codes, failures, cancellations, and limitations. Fix findings through their owners and rerun affected checks.
+
+7. RECORD THE EXACT INTEGRATION CASE
+
+For every remaining dependency, report:
+- Producer owner.
+- Exact artifact path or published contract name.
+- Required revision: commit/hash, schema version, and policy version.
+- Observed revision, or explicitly NOT YET PUBLISHED/ACCEPTED.
+- Required supporting work IDs and provenance.
+- Consumer adapter/job.
+- Exact runnable command that will replay the integration case.
+- Expected assertions and acceptance evidence.
+
+The principal remaining case is:
+accepted Phase 5 researcher/work decisions + Phase 4 authorship/pair evidence
+-> canonical authorship
+-> distinct canonical researcher teams
+-> deduplicated weighted temporal graph
+-> analytics and evidence readback.
+
+Implement the consumer entry point and independent contract tests now where possible. Provide a concrete rerun command using the implemented CLI; clearly identify unavailable input artifacts rather than inventing paths or reporting a skipped integration as passed.
+
+8. REVIEW AND HANDOFF
+
+Preserve the work order, agent reports, expected-versus-actual results, test evidence, review findings, repairs, and dependency ledger under the repository's established ownership rules.
+
+Require independent review of correctness, ownership, uncertainty, provenance, distributed execution, and reproducibility. Route repairs to owners.
+
+Return:
+- Verified checkpoint and isolated worktree/baseline.
+- Files changed and responsible owners.
+- Known-graph expected-versus-actual results.
+- Commands actually run and test/review outcomes.
+- Spark reader/input contract and output artifacts.
+- What is ready for storage, retrieval, or another phase.
+- Exact remaining integration dependencies and rerun commands.
+- A concise HQ handoff.
+
+Distinguish local preparation status, real integration status, review status, and whole-phase status. Follow the repository's report vocabulary. Do not claim Phase 6 complete, fabricate human acceptance, merge, commit, or push before the applicable human acceptance procedure.
+
+AUTHORIZATION BOUNDARY
+
+This work order authorizes local preparation only.
+No AWS execution, deployment, paid external calls, or new scholarly data acquisition.
+The combined runtime ceiling is USD 25 across AWS and external providers; this ceiling does not authorize spending.
+The assignment's bounded EMR run remains outstanding until separately authorized and executed.
+
+Start with source/checkpoint verification, establish isolation, then implement and run every independent local item.

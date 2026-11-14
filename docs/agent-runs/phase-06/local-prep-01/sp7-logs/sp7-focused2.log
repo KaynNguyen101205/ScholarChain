@@ -1,0 +1,49 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase06-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase06/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase06/)
+[info] scalafmt: Formatting 1 Scala sources (/home/namkhanh/ScholarChain-phase06/modules/spark)...
+[success] Total time: 4 s, completed Nov 13, 2026, 4:41:42 PM
+[info] scalafmt: Formatting 3 Scala sources (/home/namkhanh/ScholarChain-phase06)...
+[info] scalafmt: Formatting 2 Scala sources (/home/namkhanh/ScholarChain-phase06)...
+[success] Total time: 1 s, completed Nov 13, 2026, 4:41:42 PM
+[info] compiling 1 Scala source to /home/namkhanh/ScholarChain-phase06/modules/spark/target/scala-2.12/test-classes ...
+[warn] /home/namkhanh/ScholarChain-phase06/modules/spark/src/test/scala/scholarchain/spark/collab/MappingContentSpec.scala:565:31: match may not be exhaustive.
+[warn] It would fail on the following inputs: WArray(_), WBool(_), WNull, WNumber(_), WString(_)
+[warn]       val mp = mappingBlock(ok(WireJson.parse(text)) match { case WObject(f) => f.toMap })
+[warn]                               ^
+[warn] /home/namkhanh/ScholarChain-phase06/modules/spark/src/test/scala/scholarchain/spark/collab/MappingContentSpec.scala:460:28: The outer reference in this type test cannot be checked at run time.
+[warn]   private final case class ResolutionStub(rowsSeq: Vector[MappingRow]) extends MentionMapping {
+[warn]                            ^
+[warn] two warnings found
+[info] done compiling
+[info] MappingContentSpec:
+26/11/13 16:41:52 WARN Utils: Your hostname, Kayane resolves to a loopback address: 127.0.1.1; using 10.255.255.254 instead (on interface lo)
+26/11/13 16:41:52 WARN Utils: Set SPARK_LOCAL_IP if you need to bind to another address
+26/11/13 16:41:52 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+[info] - byte snapshot: one read, hashed and parsed; a file replaced after the read changes nothing
+[info] - decoding: the snapshot parser equals the pre-SP-7 streaming parser, refusals included
+[info] - (a) parse-equivalent byte variants: distinct digests of the raw bytes, identical rows
+26/11/13 16:42:07 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+[info] - (a) graph results: every table identical across byte variants except the run ID *** FAILED ***
+[info]   rejected-records vs run-000000000000000000000000000607a2: Expected Set("graphRunId"), but got Set() (MappingContentSpec.scala:276)
+[info] - v1 TSV_FILE manifests: digest of the actual file, BOUND, consumer MATCH and MISMATCH
+[info] - (c) v1 refusal: a TSV_FILE mapping without a well-formed digest cannot build
+[info] - (c) the publishing rule: origins, kinds and digests
+[info] - (c) the writer refuses a TSV_FILE result without a digest before creating anything
+[info] - IN_MEMORY: published with a null digest, NOT_APPLICABLE, policySha256 null, verifies
+[info] - RESOLUTION_RUN: published with a null digest (G1), NOT_APPLICABLE, production policy
+[info] - the production resolver still refuses: MAPPING_SOURCE_UNAVAILABLE
+[info] - v0: a valid historical manifest still verifies and is UNAVAILABLE_FOR_BYTE_VERIFICATION
+[info] - (d) v0: an invalid historical manifest is still refused, as before
+[info] - v1 read rule: a TSV_FILE manifest without its digest, or with a bad one, is malformed
+[info] Run completed in 2 minutes, 13 seconds.
+[info] Total number of tests run: 14
+[info] Suites: completed 1, aborted 0
+[info] Tests: succeeded 13, failed 1, canceled 0, ignored 0, pending 0
+[info] *** 1 TEST FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.spark.collab.MappingContentSpec
+[error] (sparkAnalytics / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 142 s (0:02:22.0), completed Nov 13, 2026, 4:44:05 PM
