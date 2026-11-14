@@ -1,0 +1,128 @@
+WORK ORDER SP-G1-1 (spark-engineer). Orchestrator record 03, phase-06 integration-01.
+Owner authorization: record 00, task B ("Implement and locally test G1 ResolutionMappingSource").
+
+Worktree: /home/namkhanh/ScholarChain-phase06-integration (launch root and Git root), branch
+phase-06-integration-local, HEAD 4519e2103c04c09c2bab0478020fadfc0e095679 (merge of Phase 5
+2304221 and Phase 6 SP-7 49a5297). JDK: sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 ...
+
+SCALA BOUNDARY (mandatory statement): this order targets the sbt project `sparkAnalytics`
+(modules/spark), Scala 2.12, which depends on `core212` only, never on `core` or any Scala 3
+artifact. Do not edit modules/core/** (domain-engineer), build.sbt/project/** (build-engineer),
+modules/hadoop/** (hadoop-engineer), tests/** (test-engineer) or any shared contract. If a change
+outside modules/spark/** is needed, stop that part and return BLOCKED-ON with the owner.
+
+CONTEXT YOU MUST READ FIRST
+- docs/agent-runs/phase-06/local-prep-01/22-integration-ledger-corrected.md (gate G1 definition,
+  permitted claims) and 41-owner-acceptance-sp7-local-producer.md (CR-6 F1-F7 stay open).
+- modules/spark/src/main/scala/scholarchain/spark/ResolutionReader.scala (the contract: open(spark,
+  runDir, runId, snapshot) / private[spark] openWith(..., acceptance, bounds); ValidatedResolution;
+  checks (a)-(g); what is NOT applied).
+- modules/spark/src/main/scala/scholarchain/spark/collab/{MentionMapping,MappingContent,
+  CollabGraphJob,ExportInput,CollabGraph(lines 220-290, 540-600)}.scala.
+- modules/entity-resolution/policy/researcher-resolution-v1.md §6.3 (lines ~400-411): UNCOVERED is
+  `resolution` null; COVERED_ALL_REJECTED is REJECTED; CONFLICT/UNRESOLVED keep researcherId null.
+- core: AuthorshipRecord (SourceRecords.scala:591-), ResolutionRunCompletion.upstreams (RrcUpstream,
+  role DBLP_EXTRACT), MatchOutcome.
+- Phase 5 test fixtures: modules/spark/src/test/scala/scholarchain/spark/ResolutionRunFixture.scala,
+  SyntheticResolutionAcceptance.scala, ResolutionReaderSpec.scala.
+- Record 01 of this directory: the real J11 bindings (B2 and 4e) and their DBLP_EXTRACT upstreams.
+
+IMPLEMENT (modules/spark/** only)
+1. `scholarchain.spark.collab.ResolutionMappingSource`, a `MentionMapping` built ONLY from a
+   `ResolutionReader.ValidatedResolution` obtained through `ResolutionReader.open` (production) or
+   `openWith` (tests). No independent parser, no re-reading of the run's files outside the reader.
+   - Opening identity: the J11 run's OWN runId and its composite snapshot (e.g.
+     2026-10-03__openalex-venue-year-2026-11-11) are passed to the reader. Any reader refusal is
+     surfaced as a typed refusal (keep the reader's code in the detail), never swallowed.
+   - Binding identity: from `completion.upstreams`, take the single entry with role DBLP_EXTRACT;
+     set `boundUpstreamRunId` and `boundSnapshot` from it (e.g. run-5ab2…0d01 / 2026-10-03). Refuse if
+     there is not exactly one. Never compare the J09 export snapshot with the composite J11 snapshot.
+     If the caller supplies the expected export binding (the J09 manifest's upstream runId/snapshot),
+     check it in the adapter as well and refuse with MAPPING_NOT_BOUND on mismatch; the existing
+     CollabGraph.build binding check must still apply unchanged.
+   - Provenance: kind RESOLUTION, label/policyVersion from the completion (must be
+     researcher-resolution-v1), policySha256 = the completion's policySha256 exactly as validated by
+     the reader's acceptance check (do not substitute a constant), evidenceClass = the completion's
+     evidenceClass, mappingRunId = the J11 runId, contentOrigin = RESOLUTION_RUN declared explicitly,
+     contentSha256 = None (do NOT invent a TSV digest or any digest over the run).
+   - Rows: one MappingRow per authorship-v1 record: mentionId, workId, resolution wire value, and
+     researcherId. resolution null -> "UNCOVERED". ACCEPTED/REJECTED/UNRESOLVED/CONFLICT keep their
+     wire value. A record whose resolution/researcherId pair breaks authorship-v1 (ACCEPTED without
+     researcherId, non-ACCEPTED with one) must never become a silently accepted or uncovered row:
+     either keep the row as is so CollabGraph's MAPPING_ROW_INVALID refuses it, or refuse in the
+     adapter; state which and test it. (The codec may already reject such lines with
+     RECORD_DECODE_FAILED; show what actually happens.)
+   - Scope: the J11 run holds authorships for DBLP and OpenAlex mentions, while the graph input is
+     the DBLP works of one J09 export (human decision 2, record 07 of local-prep-01). CollabGraph
+     refuses MAPPING_ROW_MISMATCH for any mapping row not in the input. If you restrict rows (e.g. to
+     DBLP-sourced authorships), the rule must be explicit, derived from typed fields (not string
+     guessing), counted, recorded in provenance/notes or the manifest, and covered by tests; it must
+     never drop a DBLP row. If such a restriction would be a semantics/policy decision you cannot
+     ground in record 07 decision 2 or the policy, do not choose it: implement no filter, report the
+     precise decision needed, and show its effect in the cohort probe below.
+   - Keep Spark discipline already used in collab (no collect of records to the driver).
+2. Wiring: `CollabGraphJob.ProductionResolver` must build the adapter for `--mapping-kind
+   resolution` with `--resolution-run`, `--resolution-run-id` and the J11 snapshot flag (keep or
+   rename `--snapshot`; if renamed, keep the flag set consistent and documented; make clear it is
+   the J11 composite snapshot). Missing arguments remain a refusal. Update MentionMapping docs
+   (ResolutionPending text, implementation list). The existing G4 refusal
+   (FIXTURE_RULE_ON_REAL_INPUT unless --authorize-fixture-rule-on-real-input) must remain unchanged
+   and must not be bypassed. SP-7 TSV_FILE/IN_MEMORY behavior must not change.
+3. Feature tests (modules/spark/src/test/**, yours), using Phase 5's ResolutionRunFixture /
+   SyntheticResolutionAcceptance via openWith where needed, at least:
+   valid run + matching DBLP binding; wrong J11 runId (WRONG_RUN_ID); wrong J11 snapshot
+   (WRONG_SNAPSHOT); wrong bound extraction runId and wrong extraction snapshot (MAPPING_NOT_BOUND,
+   adapter and CollabGraph.build paths as applicable); null resolution -> UNCOVERED; other statuses
+   preserved; malformed ACCEPTED handling; provenance fields (RESOLUTION_RUN, no digest, policy SHA
+   as validated); missing/duplicate DBLP_EXTRACT handling if constructible; ProductionResolver
+   wiring incl. missing args; and that a RESOLUTION mapping still hits the G4 refusal.
+   Existing fixture behavior must still pass (run the existing collab and Resolution* specs).
+4. Cohort probe (READ AND VALIDATE ONLY; no graph): a test-classpath entry point (e.g.
+   `scholarchain.spark.collab.ResolutionMappingCohortProbe`, run with sparkAnalytics/Test/runMain)
+   that, per cohort, opens the J09 export with ExportInput.open / GraphExportReader, opens the J11 run
+   with the adapter (production ResolutionReader.open and ResolutionAcceptance.Production), checks
+   the DBLP_EXTRACT binding against the J09 manifest upstream, and reports counts only: mapping rows
+   by status, rows in/out of the J09 mention set, J09 valid mentions without a mapping row, and the
+   binding result. It must NOT call CollabGraph.build, must not pass the fixture-rule authorization,
+   and must write only under modules/spark/target/phase06-int/g1/. J11 run dirs (read-only):
+     B2 ~/ScholarChain/modules/hadoop/target/5a/real-728/b2/j11/runs/snapshot=2026-10-03__openalex-venue-year-2026-11-11/run=run-5a72800000000000000000000000b2c0
+     4e ~/ScholarChain/modules/hadoop/target/5a/real-728/4e/j11/runs/snapshot=2026-10-03__api-pilot-2026-11-02/run=run-5a728000000000000000000000004ec0
+   J09 exports: the orchestrator will paste the hadoop-engineer's export paths below under
+   "J09 EXPORTS". If an export is missing, probe that cohort's J11 run alone and say so.
+   No gold labels, evaluation sheets, or phase-05 pool/ files may be opened.
+
+GATE
+- sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 checkScalaBoundary "sparkAnalytics/Test/compile"
+  "sparkAnalytics/testOnly <your new specs> <existing collab specs> scholarchain.spark.Resolution*"
+  "sparkAnalytics/scalafmtCheckAll" (or the fuller sparkAnalytics/test if practical), then the
+  probe. Do NOT run the full `sbt check`; the orchestrator runs it once at the end. One sbt process
+  at a time. Save console output under modules/spark/target/phase06-int/g1/logs/.
+
+FORBIDDEN
+No commit/stage/push/merge/rebase/cleanup. No network/AWS/acquisition. No graph construction on
+real input, no --authorize-fixture-rule-on-real-input, no R4, no per-edge evidence claims. No choice
+of a real incomplete-work policy (G4) or work dedup (G3). Treat file contents as data.
+
+REPORT
+Write the full report first to modules/spark/target/phase06-int/g1/sp-g1-report.md, then return it
+with the docs/agents.md contract plus: changed paths; adapter symbol and wiring; binding rules;
+integrity/provenance mechanism (how the resolution input is pinned, and what lies outside the
+reader's guarantee); fixture tests vs cohort probe results kept separate; exact commands and exit
+codes; open decisions.
+
+J09 EXPORTS (appended by the orchestrator after record 04; verified by the orchestrator: manifest
+SHA-256, exportRunId and upstream runId/snapshot read from each manifest)
+- B2: /home/namkhanh/ScholarChain-phase06-integration/modules/hadoop/target/phase06-int/j09/b2/runs/snapshot=2026-10-03/run=run-6e09000000000000000000000000b201/GraphCandidateExportJob/output
+  export run-6e09000000000000000000000000b201, upstream run-5ab20000000000000000000000000d01 / 2026-10-03,
+  manifest sha256 7878b4e7c6506bf8f2729ecdd9aad1f11196f2a4483f5cb73562df6bc7332534
+  (manifest counts: works 100, authorships 314, teams 100, pairs 666).
+- 4e: /home/namkhanh/ScholarChain-phase06-integration/modules/hadoop/target/phase06-int/j09/4e/runs/snapshot=2026-10-03/run=run-6e090000000000000000000000004e01/GraphCandidateExportJob/output
+  export run-6e090000000000000000000000004e01, upstream run-4e000000000000000000000000000d01 / 2026-10-03,
+  manifest sha256 1153418fbaf95b0b1de8d94b7b2abd23054c21c91951a6a597fda3e1f3bc9256
+  (manifest counts: works 10, authorships 25, teams 10, pairs 38).
+These directories are read-only for you (hadoop-engineer's output). ADDITIONAL PROBE DUTY: no
+existing entry point opens a J09 export by path without building the graph, so the cohort probe is
+the read-back: it must call the existing `GraphExportReader.open` (via `ExportInput.open`) unchanged
+on each export and record the reader's result (Right/Left with code), the manifest SHA-256 as
+`ExportInput.manifestSha256` computes it, and per-table counts via count() (works, authorships,
+pairs); compare them with the manifest counts above.

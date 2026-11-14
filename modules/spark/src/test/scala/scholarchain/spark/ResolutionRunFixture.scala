@@ -137,7 +137,9 @@ object ResolutionRunFixture {
       policySha256: String,
       runId: RunId,
       snapshot: String,
-      editArtifacts: Vector[RrcArtifact] => Vector[RrcArtifact]
+      editArtifacts: Vector[RrcArtifact] => Vector[RrcArtifact],
+      upstreams: Vector[RrcUpstream] = ResolutionRunSamples.upstreams,
+      evidenceClass: String = "SYNTHETIC"
   ): ResolutionRunCompletion =
     ResolutionFixtures.ok(
       ResolutionRunCompletion.create(
@@ -145,11 +147,11 @@ object ResolutionRunFixture {
         snapshot,
         ResolutionOutputs.PolicyLabel,
         policySha256,
-        "SYNTHETIC",
+        evidenceClass,
         ResolutionOutputs.Producer,
         Some(ResolutionRunSamples.Gb),
         Vector(DcJob(Job, IdHash.textHash("synthetic job completion of " + Job))),
-        ResolutionRunSamples.upstreams,
+        upstreams,
         editArtifacts(artifactsOf(files))
       )
     )
@@ -160,6 +162,9 @@ object ResolutionRunFixture {
   /** Writes a SYNTHETIC committed run at `runDir`: the artifact files, the non-artifact files of
     * the layout (`_SUCCESS`, `job-completion.json`, `run-manifest.json`, a checksum sidecar beside
     * the first listed AUTHORSHIPS file when it exists), the completion and its succeeded outcome.
+    * `upstreams` and `evidenceClass` (defaults: the core samples and SYNTHETIC) let a test bind the
+    * run to a chosen DBLP_EXTRACT upstream (phase-06 G1); the files stay SYNTHETIC whatever class
+    * the completion states.
     */
   def write(
       runDir: Path,
@@ -168,7 +173,9 @@ object ResolutionRunFixture {
       completionRunId: RunId = Rid,
       completionSnapshot: String = Snapshot,
       editArtifacts: Vector[RrcArtifact] => Vector[RrcArtifact] = identity,
-      outcome: OutcomeArgs => OutcomeArgs = identity
+      outcome: OutcomeArgs => OutcomeArgs = identity,
+      upstreams: Vector[RrcUpstream] = ResolutionRunSamples.upstreams,
+      evidenceClass: String = "SYNTHETIC"
   ): Written = {
     Files.createDirectories(runDir)
     files.foreach { case (relative, bytes) =>
@@ -193,7 +200,15 @@ object ResolutionRunFixture {
         Array[Byte](1, 2, 3)
       )
     val completion =
-      completionOf(files, policySha256, completionRunId, completionSnapshot, editArtifacts)
+      completionOf(
+        files,
+        policySha256,
+        completionRunId,
+        completionSnapshot,
+        editArtifacts,
+        upstreams,
+        evidenceClass
+      )
     val completionBytes = Utf8.encode(ResolutionRunCompletion.write(completion))
     Files.write(runDir.resolve(ResolutionRunCompletion.FileName), completionBytes)
     val args = outcome(

@@ -42,6 +42,25 @@ object CollabOutputs {
     * UNAVAILABLE_FOR_BYTE_VERIFICATION).
     */
   val ManifestSchemaVersionV0: String = "collab-graph-run-manifest-v0"
+
+  /** SP-PROJ-1, a Spark-local DRAFT: v1 plus `inputs.mapping.projection`, the
+    * `ResolutionMappingProjection` rule (`dblp-source-projection-v0`) and its counts
+    * (`ResolutionMappingProjection.manifestBlock`). The writer publishes it exactly when the
+    * mapping carries a projection (a projected `ResolutionMappingSource`); every other run is
+    * published as v1, byte-for-byte as before. Compatibility: `readVerified` reads v0 under its
+    * original rules, v1 under the v1 rules, and v2 under the v1 rules plus the projection rule
+    * (`ResolutionMappingProjection.manifestProblem`); `inspectMappingContent` reads v2 as v1.
+    *
+    * SP-PROJ-2 changed this DRAFT revision's field set before any publication or acceptance: the
+    * projection block now also records `export` (`exportRunId`, `manifestSha256` of the J09 export
+    * projected onto), checked at write and read. `readVerified` also refuses a projection block
+    * under any other `schemaVersion`, and a block whose exclusions contradict its declared sources.
+    */
+  val ManifestSchemaVersionV2: String = "collab-graph-run-manifest-v2"
+
+  /** The revision a result is published under: v2 with a projection, v1 otherwise. */
+  def revisionOf(mapping: MappingProvenance): String =
+    if (mapping.projection.isDefined) ManifestSchemaVersionV2 else ManifestSchemaVersion
   val DigestJobGroupId: String = "scholarchain.collab-graph.digests"
 
   private val PathMetacharacters: String = ",{}[]*?\\"
@@ -207,7 +226,9 @@ object CollabOutputs {
 
   /** Writes the run. Before anything is created, the mapping's content binding must satisfy the v1
     * publishing rule (`MappingContent.problem`; refusal `MAPPING_CONTENT_DIGEST_INVALID`), as
-    * `CollabGraph.build` already checked. Order (record 23, P1):
+    * `CollabGraph.build` already checked, and a projection record the v2 publishing rule
+    * (`ResolutionMappingProjection.publishingProblem`; refusal `MAPPING_PROJECTION_INVALID`). The
+    * manifest revision is `revisionOf(result.mapping)`. Order (record 23, P1):
     *   1. write every table;
     *   2. one closed-world listing, and the digests of exactly its data files;
     *   3. read back only those files and compare each table with its computed rows;
@@ -230,8 +251,15 @@ object CollabOutputs {
     val dirText = dir.toUri.getPath
     val badName = result.tables.map(_.name).find(n => tableNameProblem(n).isDefined)
     val contentProblem = MappingContent.problem(result.mapping)
+    val projectionProblem = ResolutionMappingProjection.publishingProblem(
+      result.mapping,
+      result.input,
+      result.counts.find(_._1 == "mapping.rows").map(_._2)
+    )
     if (contentProblem.isDefined)
       Left(CollabRefusal(CollabRefusal.MappingContentDigestInvalid, contentProblem.get))
+    else if (projectionProblem.isDefined)
+      Left(CollabRefusal(CollabRefusal.MappingProjectionInvalid, projectionProblem.get))
     else if (dirText.exists(c => PathMetacharacters.indexOf(c) >= 0))
       Left(
         CollabRefusal(
@@ -575,10 +603,13 @@ object CollabOutputs {
     *      (`VERIFY_PATH_INVALID`);
     *   4. the manifest reads (a checksum-sidecar mismatch is a refusal) and parses
     *      (`VERIFY_MANIFEST_MALFORMED`: table names are one plain segment, files lie in the
-    *      declared layout, schemas parse; for revision v1 only, the mapping content binding is
+    *      declared layout, schemas parse; for revisions v1 and v2, the mapping content binding is
     *      BOUND or NOT_APPLICABLE, so a v1 TSV_FILE mapping without a well-formed digest is
-    *      malformed). A v0 manifest is read under exactly its original rules: no digest is required
-    *      and none is invented;
+    *      malformed; for v2 only, `inputs.mapping.projection` meets
+    *      `ResolutionMappingProjection.manifestProblem`; under any other `schemaVersion`, known,
+    *      unknown or absent, an `inputs.mapping.projection` key is malformed). A v0 manifest
+    *      without that key is read under exactly its original rules: no digest is required and none
+    *      is invented;
     *   5. its status is COMPLETE (`VERIFY_STATUS_NOT_COMPLETE`);
     *   6. ONE closed-world listing of files and directories: every file is a manifest-listed data
     *      file or legitimate metadata (`_SUCCESS`, the sidecar of a listed file or of `_SUCCESS`,
@@ -651,7 +682,7 @@ object CollabOutputs {
                           val decl = ds.collect { case Right(d) => d }
                           if (decl.map(_.table).distinct.size != decl.size)
                             Left("a table is declared twice")
-                          else v1MappingProblem(m).toLeft((m, decl))
+                          else revisionMappingProblem(m).toLeft((m, decl))
                       }
                     case _ => Left("no outputs array")
                   }
@@ -680,18 +711,57 @@ object CollabOutputs {
       }
   }
 
-  /** The v1-only manifest rule of `readVerified`: the mapping content binding must be BOUND or
-    * NOT_APPLICABLE. Any other revision (v0 included) gets no new rule here.
+  /** The revision rules of `readVerified`:
+    *   - (SP-PROJ-2, TE P-20, CR-PROJ-1 finding 1, narrow part) an `inputs.mapping.projection` key,
+    *     whatever its value (null included), is malformed under any `schemaVersion` other than v2:
+    *     v0, v1, an unknown string, a non-string value or none. The writer records a projection
+    *     only under v2 (`revisionOf`), so a relabelled or downgraded v2 manifest never passes with
+    *     an unchecked projection record;
+    *   - for v1 and v2 the mapping content binding must be BOUND or NOT_APPLICABLE; for v2 the
+    *     projection block must also meet `ResolutionMappingProjection.manifestProblem`.
+    * STILL ACCEPTED, unchanged (no revision allow-list; CR-6 F3 stays open and needs its own
+    * order): a manifest WITHOUT that key whose `schemaVersion` is v0 (its original rules), or is an
+    * unknown string, a non-string value or absent (no revision rule here at all); v1 under the v1
+    * rules.
     */
-  private def v1MappingProblem(m: Map[String, WireValue]): Option[String] =
+  private def revisionMappingProblem(m: Map[String, WireValue]): Option[String] = {
+    val version = m.get("schemaVersion")
+    if (version != Some(WString(ManifestSchemaVersionV2)) && hasProjectionKey(m))
+      Some(
+        "inputs.mapping.projection is recorded only under " + ManifestSchemaVersionV2 +
+          ", found under schemaVersion " + (version match {
+            case Some(WString(v)) => v
+            case Some(_)          => "(not a string)"
+            case None             => "(absent)"
+          })
+      )
+    else revisionRuleProblem(m)
+  }
+
+  /** Whether `inputs.mapping` is an object holding a `projection` key (any value). */
+  private def hasProjectionKey(m: Map[String, WireValue]): Boolean =
+    m.get("inputs") match {
+      case Some(WObject(inputs)) =>
+        inputs.exists {
+          case ("mapping", WObject(mapping)) => mapping.exists(_._1 == "projection")
+          case _                             => false
+        }
+      case _ => false
+    }
+
+  private def revisionRuleProblem(m: Map[String, WireValue]): Option[String] =
     m.get("schemaVersion") match {
-      case Some(WString(v)) if v == ManifestSchemaVersion =>
-        MappingContent.bindingOf(m) match {
+      case Some(WString(v)) if v == ManifestSchemaVersion || v == ManifestSchemaVersionV2 =>
+        val binding = MappingContent.bindingOf(m) match {
           case Left(problem)                                           => Some(problem)
           case Right(u: MappingContent.UnavailableForByteVerification) =>
             Some("v1 manifest: a TSV_FILE mapping without its content digest (" + u.reason + ")")
           case Right(_) => None
         }
+        binding.orElse(
+          if (v == ManifestSchemaVersionV2) ResolutionMappingProjection.manifestProblem(m)
+          else None
+        )
       case _ => None
     }
 
@@ -926,10 +996,15 @@ object CollabOutputs {
     val effectiveConf =
       (sparkConf.filterNot { case (k, _) => sqlKeys.contains(k) } ++ sqlConf).sortBy(_._1)
     obj(
-      "schemaVersion" -> WString(ManifestSchemaVersion),
+      "schemaVersion" -> WString(revisionOf(r.mapping)),
       "contractStatus" -> WString(
-        "DRAFT Spark-local manifest revision v1 (v0 plus inputs.mapping.contentOrigin and " +
-          "contentSha256); output schemas collab-metrics-v0 are not published modules/core contracts"
+        if (r.mapping.projection.isDefined)
+          "DRAFT Spark-local manifest revision v2 (v1 plus inputs.mapping.projection: the " +
+            ResolutionMappingProjection.RuleVersion + " rule and its counts); output schemas " +
+            "collab-metrics-v0 are not published modules/core contracts"
+        else
+          "DRAFT Spark-local manifest revision v1 (v0 plus inputs.mapping.contentOrigin and " +
+            "contentSha256); output schemas collab-metrics-v0 are not published modules/core contracts"
       ),
       "graphRunId" -> WString(c.graphRunId),
       "status" -> WString(status),
@@ -960,17 +1035,21 @@ object CollabOutputs {
         "evidenceClass" -> WString(r.input.evidenceClass),
         "exportPolicyVersion" -> opt(r.input.exportPolicyVersion),
         "upstreamPolicyVersion" -> WString(r.input.upstreamPolicyVersion),
-        "mapping" -> obj(
-          "kind" -> WString(r.mapping.kind),
-          "label" -> WString(r.mapping.label),
-          "policyVersion" -> WString(r.mapping.policyVersion),
-          "policySha256" -> opt(r.mapping.policySha256),
-          "evidenceClass" -> WString(r.mapping.evidenceClass),
-          "mappingRunId" -> WString(r.mapping.mappingRunId),
-          "boundUpstreamRunId" -> WString(r.mapping.boundUpstreamRunId),
-          "boundSnapshot" -> WString(r.mapping.boundSnapshot),
-          "contentOrigin" -> WString(r.mapping.contentOrigin),
-          "contentSha256" -> opt(r.mapping.contentSha256)
+        "mapping" -> WObject(
+          Vector(
+            "kind" -> WString(r.mapping.kind),
+            "label" -> WString(r.mapping.label),
+            "policyVersion" -> WString(r.mapping.policyVersion),
+            "policySha256" -> opt(r.mapping.policySha256),
+            "evidenceClass" -> WString(r.mapping.evidenceClass),
+            "mappingRunId" -> WString(r.mapping.mappingRunId),
+            "boundUpstreamRunId" -> WString(r.mapping.boundUpstreamRunId),
+            "boundSnapshot" -> WString(r.mapping.boundSnapshot),
+            "contentOrigin" -> WString(r.mapping.contentOrigin),
+            "contentSha256" -> opt(r.mapping.contentSha256)
+          ) ++ r.mapping.projection.toVector.map(d =>
+            "projection" -> ResolutionMappingProjection.manifestBlock(d)
+          )
         )
       ),
       "windows" -> WArray(c.windows.map { w =>

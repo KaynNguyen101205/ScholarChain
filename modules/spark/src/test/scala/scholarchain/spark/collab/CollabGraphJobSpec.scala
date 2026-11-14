@@ -7,8 +7,9 @@ import scholarchain.spark.GraphExportReaderSpec
 import scholarchain.spark.collab.CollabGraphJob.{Done, Refused, Usage}
 import scholarchain.spark.collab.CollabTestSupport._
 
-/** The CLI: argument parsing, the production resolver's fail-closed answer in this baseline, and an
-  * end-to-end run of the test runner's sources through the same `run`.
+/** The CLI: argument parsing, the production resolver's fail-closed answers (missing arguments,
+  * reader refusals; its G1 wiring is in `ResolutionMappingSourceSpec`), and an end-to-end run of
+  * the test runner's sources through the same `run`.
   */
 class CollabGraphJobSpec extends AnyFunSuite with LocalSparkSuite {
 
@@ -96,14 +97,15 @@ class CollabGraphJobSpec extends AnyFunSuite with LocalSparkSuite {
     )
 
   test(
-    "production CLI: resolution mapping is PENDING in this baseline; refused with named inputs"
+    "production CLI: resolution mapping needs its three arguments; a reader refusal is typed"
   ) {
     production("--mapping-kind", "resolution") match {
       case r @ Refused(refusal) =>
         assertResult(3)(r.exitCode)
         assertResult(CollabRefusal.MappingSourceUnavailable)(refusal.code)
-        assert(refusal.detail.contains("ResolutionMappingSource is PENDING"))
-        assert(refusal.detail.contains("--resolution-run, --resolution-run-id, --snapshot"))
+        assert(
+          refusal.detail.contains("--resolution-run, --resolution-run-id, --resolution-snapshot")
+        )
         assert(refusal.detail.contains(GraphExportReaderSpec.S2.upstreamRunId))
         info(refusal.detail)
       case other => fail(other.toString)
@@ -115,12 +117,14 @@ class CollabGraphJobSpec extends AnyFunSuite with LocalSparkSuite {
       "/nonexistent/j11-run",
       "--resolution-run-id",
       "run-00000000000000000000000000000000",
-      "--snapshot",
+      "--resolution-snapshot",
       "2026-10-03"
     ) match {
-      case Refused(refusal) =>
-        assertResult(CollabRefusal.MappingSourceUnavailable)(refusal.code)
-        assert(!refusal.detail.contains("Missing arguments"))
+      case r @ Refused(refusal) =>
+        // G1: the production resolver now opens ResolutionMappingSource; the reader refuses.
+        assertResult(3)(r.exitCode)
+        assertResult(CollabRefusal.MappingSourceRefused)(refusal.code)
+        assert(refusal.detail.startsWith("RUN_DIRECTORY_NOT_OPENED: "), refusal.detail)
       case other => fail(other.toString)
     }
     assert(!java.nio.file.Files.exists(dir.resolve("prod-out")))

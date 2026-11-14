@@ -1,0 +1,41 @@
+WORK ORDER SP-G1-2 (spark-engineer), repair of CR-G1-1 findings. Orchestrator record 11.
+Owner authorization: record 00 ("Route repairs to owners").
+
+Worktree /home/namkhanh/ScholarChain-phase06-integration, branch phase-06-integration-local, HEAD
+4519e21 plus the uncommitted SP-G1-1 delta (pinned in 07-g1-delta-files.sha256) and TE-G1-1 tests
+(record 10). SCALA BOUNDARY: sbt project sparkAnalytics, Scala 2.12, core212 only; edit
+modules/spark/** only. JDK: sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64.
+
+Read docs/agent-runs/phase-06/integration-01/09-cr-g1-report.md. Repair exactly these findings, each
+with a feature test (or an adjusted existing test) in modules/spark/src/test/**:
+1. LOW: after CollabGraph.build returns (refusal or success) on the CLI path
+   (CollabGraphJob.run, ~338-343), release the ResolutionMappingSource reader cache, without a
+   change to MentionMapping's public contract that breaks existing implementations (a narrow
+   pattern-match on the concrete type or an optional hook with a no-op default are both fine;
+   state your choice). Do not change any refusal code or exit code.
+2. LOW: MentionMapping.ProductionPolicySha256 must not throw on an empty accepted set (no
+   `.head` on a possibly empty collection in an object initializer). labelProblem semantics
+   (membership in ResolutionAcceptance.Production) and F-17 compliance (no second literal of the
+   accepted digest in main source) must stay. If the refusal message names the set, render it
+   deterministically.
+3. LOW: ResolutionMappingCohortProbe `allowedRootOf` must accept only this worktree's own
+   modules/spark/target/phase06-int/g1 (anchored on the actual repository root the probe runs in),
+   and refuse look-alike paths in other checkouts, matching its documentation.
+4. NIT: rename/realign MappingContentSpec.scala:507 ("the production resolver still refuses:
+   MAPPING_SOURCE_UNAVAILABLE") so its name and assertion describe today's behavior.
+Not in scope: finding 5 (optional label check), finding 6 (manifest revision, D-1), any other
+change. Do not touch tests/** (test-engineer) or records.
+
+GATE (one sbt at a time; save logs under modules/spark/target/phase06-int/g1/logs/ with new numbers):
+sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 "sparkAnalytics/Test/compile"
+ "sparkAnalytics/testOnly scholarchain.spark.ResolutionAcceptanceSpec scholarchain.spark.collab.ResolutionMappingSourceSpec scholarchain.spark.collab.MappingContentSpec scholarchain.spark.collab.CollabGraphJobSpec scholarchain.spark.collab.RealInputGateSpec scholarchain.spark.adversarial.g1.TeG1ResolutionMappingSpec scholarchain.adversarial.spark.collab.Te1MappingContentSpec"
+ "sparkAnalytics/scalafmtCheckAll"
+Do NOT run the full sparkAnalytics/test or sbt check (the orchestrator runs one sbt check next), and
+do NOT re-run the cohort probe against real cohorts unless finding 3's change requires a check; if
+so, run it only with --out inside this worktree's g1 directory and new file names.
+
+FORBIDDEN: commit/stage/push, network/AWS, graph build on real input, the fixture-rule authorization
+on real input, edits outside modules/spark/**.
+
+REPORT: write to modules/spark/target/phase06-int/g1/sp-g1-repair-report.md first, then return it
+with the docs/agents.md contract, the changed files with SHA-256, and exact commands/exit codes/counts.

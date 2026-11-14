@@ -1,0 +1,65 @@
+WORK ORDER TE-G1-1 (test-engineer). Orchestrator record 06, phase-06 integration-01.
+Owner authorization: record 00 sections 3-4 ("Use independent tests for the new behavior under the
+established ownership rules").
+
+Worktree /home/namkhanh/ScholarChain-phase06-integration, branch phase-06-integration-local, HEAD
+4519e2103c04c09c2bab0478020fadfc0e095679 plus the uncommitted SP-G1-1 delta under modules/spark/**.
+JDK: sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64.
+SCALA BOUNDARY: your tests live under tests/adversarial/spark/src/test/** and compile into the
+sbt project `sparkAnalytics` as Scala 2.12 Test sources (build.sbt adds that root; .scalafmt.conf
+sets dialect scala212). They may use core212 and modules/spark classes only; no Scala 3 syntax or
+artifact. Write only under tests/** (yours). No production edits; if a test exposes a defect, keep
+the failing test, report it, and do not fix production code.
+
+SUBJECT UNDER TEST (read the code, form your own view; do not rely on the implementer's report)
+- modules/spark/src/main/scala/scholarchain/spark/collab/ResolutionMappingSource.scala (new)
+- CollabGraphJob.ProductionResolver wiring (flags --mapping-kind resolution, --resolution-run,
+  --resolution-run-id, --resolution-snapshot), MentionMapping.labelProblem, MappingContent rules,
+  CollabGraph.build binding and G4 checks, and modules/spark/src/main/scala/scholarchain/spark/
+  ResolutionReader.scala (the contract the adapter must reuse). Phase 5 fixtures:
+  modules/spark/src/test/scala/scholarchain/spark/{ResolutionRunFixture,SyntheticResolutionAcceptance}.scala.
+  Policy: modules/entity-resolution/policy/researcher-resolution-v1.md §6.3 (UNCOVERED = resolution
+  null; COVERED_ALL_REJECTED = REJECTED).
+
+REQUIREMENTS THE OWNER STATED (test them adversarially)
+1. The adapter uses ResolutionReader, not an independent parser; any reader refusal surfaces typed.
+2. contentOrigin RESOLUTION_RUN declared explicitly; no contentSha256 (no invented digest);
+   policySha256 is what the reader's acceptance check validated; SP-7 TSV_FILE / IN_MEMORY behavior
+   unchanged.
+3. Absent/null resolution -> UNCOVERED; ACCEPTED/REJECTED/UNRESOLVED/CONFLICT preserved.
+4. Malformed ACCEPTED records (ACCEPTED without researcherId, non-ACCEPTED with one) never become
+   silently accepted or uncovered rows.
+5. Binding: the J11 run's own runId and composite snapshot open the run; the export is bound only
+   through the completion's DBLP_EXTRACT upstream runId and snapshot; the J09 snapshot is never
+   compared with the composite J11 snapshot.
+6. Focused cases required: valid run + matching extraction binding; wrong resolution run ID; wrong
+   bound extraction run ID; wrong resolution snapshot; wrong extraction snapshot; null -> UNCOVERED;
+   existing fixture behavior preserved; G4 refusal (FIXTURE_RULE_ON_REAL_INPUT...) still applies to a
+   RESOLUTION mapping and is not bypassable without the explicit flag. Add adversarial cases you
+   find worthwhile (e.g. a composite snapshot equal to the extraction snapshot, an extraction
+   snapshot that equals the J09 one while the run ID differs, upstream entries of other roles that
+   match the export, the CLI flag rename and the old --snapshot flag, reader refusal codes passing
+   through ProductionResolver with the right CLI exit code).
+Use only synthetic fixtures (Phase 5 ResolutionRunFixture, S2/known-graph fixtures, temp dirs under
+modules/spark/target or your own target dir). Do NOT read the real cohort artifacts under
+~/ScholarChain or modules/hadoop/target in tests, do not build a graph on real input, do not pass
+--authorize-fixture-rule-on-real-input on real input.
+
+ALSO
+- tests/adversarial/spark/src/test/scala/scholarchain/adversarial/spark/collab/Te1MappingContentSpec.scala
+  ~lines 812-826 asserts MAPPING_SOURCE_UNAVAILABLE with the old "snapshot" flag and the comment
+  "the real source is pending". That test now passes for a different reason (a missing
+  --resolution-snapshot). Update it (yours) so it asserts what it means today, and say what you did.
+
+GATE
+sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 "sparkAnalytics/Test/compile"
+"sparkAnalytics/testOnly <your specs> scholarchain.adversarial.spark.collab.Te1MappingContentSpec
+scholarchain.spark.collab.ResolutionMappingSourceSpec" "sparkAnalytics/scalafmtCheckAll"
+(format with sbt fmt or sparkAnalytics/scalafmtAll only your files if needed). Do NOT run the full
+sparkAnalytics/test or sbt check (the orchestrator runs one full sbt check at the end). One sbt
+process at a time. Save console output under tests/target/phase06-int/te-g1/logs/.
+
+FORBIDDEN: production edits, commit/stage/push, network/AWS, gold labels or evaluation sheets.
+
+REPORT: write first to tests/target/phase06-int/te-g1/te-g1-report.md, then return it with the
+docs/agents.md contract and exact pass/fail counts per spec, each test's name, and any defect found.

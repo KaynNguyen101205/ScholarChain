@@ -1,0 +1,113 @@
+Owner order received 2026-11-14 after record 16, in the session launched in
+~/ScholarChain-phase06-integration (verbatim).
+
+Implement the owner-authorized LOCAL G1 mapping projection. Respond entirely in English.
+
+CURRENT SCOPE
+Verify the complete J11 output through ResolutionReader before selecting DBLP mappings. Preserve J11 canonical researcher IDs and null-resolution → UNCOVERED.
+
+Acceptance, staging and commit remain pending. G4, graph production, R4 and per-edge evidence verification are outside this order.
+
+1. CHECKPOINT AND PRESERVATION
+
+Confirm session launch root, Git root, branch, HEAD, current changes and active tasks.
+
+Expected worktree:
+~/ScholarChain-phase06-integration
+Expected baseline:
+4519e2103c04c09c2bab0478020fadfc0e095679
+
+Preserve the existing uncommitted G1 work. Read integration-01 records 00–16.
+
+Keep record 13 byte-identical as the historical inventory of the 13 reviewed files. Verify its entries before editing. Preserve recoverability of those source bytes through the approved evidence workflow.
+
+If projection work has already begun, resume it without duplicating tasks or builds.
+
+Use spark-engineer for implementation, test-engineer for independent tests, and code-reviewer for read-only review. Route repairs through owners.
+
+2. PROJECTION SEMANTICS
+
+Implement this order:
+A. ResolutionReader validates the entire J11 output.
+B. Determine each mapping row's source using the actual accepted schema.
+C. Exclude legitimate non-DBLP rows by source.
+D. Validate DBLP rows against the cohort's bound extraction and J09 export.
+
+Do not filter files or rows before complete reader verification. An invalid OpenAlex record must not evade reader validation merely because it will later be outside graph scope.
+
+Preserve:
+- Canonical researcher IDs exactly as J11 produced them.
+- Null resolution → UNCOVERED.
+- Existing status semantics.
+- The distinction between J11's own run/composite snapshot and its DBLP_EXTRACT upstream run/snapshot.
+
+Do not recompute identity components on the projected subset.
+
+Use an explicit schema-backed source discriminator. If the schema cannot distinguish sources reliably, report the precise contract/owner question rather than inventing a prefix heuristic.
+
+A DBLP row with incorrect binding, an unexpected DBLP mention, a duplicate/ambiguous match, or a missing required DBLP mapping must produce an explicit error under the applicable contract. Do not count these as legitimate OpenAlex exclusions.
+
+Keep the existing graph-side coverage/binding checks. Do not weaken MAPPING_ROW_MISMATCH to make the projection pass.
+
+3. REUSE EXISTING J09 EXPORTS
+
+Use the B2 and 4e exports from integration-01. Verify their recorded identity/checksums as necessary; do not regenerate them.
+
+Expected extraction bindings:
+- B2: run-5ab20000000000000000000000000d01
+- 4e: run-4e000000000000000000000000000d01
+- Extraction snapshot: 2026-10-03
+
+Obtain actual paths and J11 identities from the existing records, not reconstructed paths.
+
+4. REQUIRED TESTS
+
+Cover:
+- Valid mixed-source input: complete verification precedes projection.
+- Invalid out-of-scope input: reader refusal is preserved.
+- Correct DBLP binding and exact export coverage.
+- Incorrect extraction run and snapshot.
+- DBLP rows absent from the expected export and missing expected mappings.
+- Null resolution remains UNCOVERED.
+- Canonical IDs and other statuses remain unchanged.
+- Diagnostic counts distinguish legitimate source exclusions from errors.
+
+Use independent tests and route implementation failures back to spark-engineer.
+
+Exercise the updated reader/adapter/projection against the existing real B2 and 4e artifacts, without constructing a graph or invoking the graph CLI.
+
+5. COHORT RESULTS
+
+Return a separate row for each cohort:
+- Input J11 run, extraction binding and reused J09 export.
+- Total input mapping rows.
+- Out-of-scope rows, broken down by source.
+- DBLP rows matched to the export.
+- UNCOVERED count within the projected DBLP set.
+- Other projected statuses.
+- Every mismatch/refusal category and count.
+
+Make count reconciliation explicit. Do not publish a successful result when a required DBLP binding or coverage check fails.
+
+Earlier observations of 20,475/44 total rows and 314/25 matched DBLP rows are predecessor evidence, not assertions to force the new run to satisfy.
+
+6. SUCCESSOR ACCEPTANCE PACKAGE
+
+Run focused checks first, then the repository-required final checks once the delta is frozen. Reuse historical logs as historical evidence; do not describe them as results from the new bytes.
+
+Obtain independent review of the final projection delta.
+
+Prepare a successor inventory and acceptance package that identifies:
+- Record-13 predecessor and preserved hashes.
+- Exact changed paths and owners.
+- Actual projection rule and diagnostic representation.
+- Fixture tests versus real-artifact probes.
+- Commands, exit codes, cancellations and review findings.
+- Fresh source inventory and evidence hashes.
+- Remaining blockers for G4, graph production and R4.
+
+If recording the rule requires a manifest change, identify its local draft revision and compatibility behavior explicitly. Do not claim cross-phase shared-contract acceptance.
+
+Keep CR-6 findings and earlier open limitations in the ledger. Do not silently close them.
+
+Stop with the updated package for owner acceptance. No staging, commit, push, merge, rebase, acquisition, AWS/provider execution or spending.

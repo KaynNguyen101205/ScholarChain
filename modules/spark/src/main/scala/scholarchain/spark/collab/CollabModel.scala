@@ -268,6 +268,21 @@ final case class CollabRefusal(code: String, detail: String)
 object CollabRefusal {
   val InvalidConfig: String = "INVALID_CONFIG"
   val MappingSourceUnavailable: String = "MAPPING_SOURCE_UNAVAILABLE"
+
+  /** G1: `ResolutionReader` refused the resolution run; the detail starts with the reader's code.
+    */
+  val MappingSourceRefused: String = "MAPPING_SOURCE_REFUSED"
+
+  /** G1: the resolution run completion does not name exactly one DBLP_EXTRACT upstream. */
+  val MappingUpstreamInvalid: String = "MAPPING_UPSTREAM_INVALID"
+
+  /** SP-PROJ-1: the DBLP projection of a validated resolution run onto a J09 export found errors
+    * (`ResolutionMappingProjection`); the detail lists every error category with its count.
+    */
+  val MappingProjectionRefused: String = "MAPPING_PROJECTION_REFUSED"
+
+  /** SP-PROJ-1: a projection record that the manifest revision v2 publishing rule refuses. */
+  val MappingProjectionInvalid: String = "MAPPING_PROJECTION_INVALID"
   val MappingLabelInvalid: String = "MAPPING_LABEL_INVALID"
   val MappingNotBound: String = "MAPPING_NOT_BOUND"
   val MappingRowInvalid: String = "MAPPING_ROW_INVALID"

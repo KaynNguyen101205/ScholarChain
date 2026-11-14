@@ -15,7 +15,8 @@ import scholarchain.domain.WireValue._
   * revision `collab-graph-run-manifest-v1` on:
   *   - `contentOrigin`: where the mapping rows came from. `TSV_FILE` (a fixture TSV read from a
   *     file), `IN_MEMORY` (rows built in memory, no backing bytes) or `RESOLUTION_RUN` (a
-  *     researcher-resolution run; byte binding of that run is gate G1, outside SP-7).
+  *     researcher-resolution run, `ResolutionMappingSource`, gate G1: its listed files are pinned
+  *     by `ResolutionReader` against the run's completion, and no digest is recorded here).
   *   - `contentSha256`: `sha256:<64 lowercase hex>` over the exact bytes that were parsed, for
   *     `TSV_FILE`; null for the other origins.
   *
@@ -114,15 +115,18 @@ object MappingContent {
   val ReasonHistoricalV0: String = "HISTORICAL_V0_NO_CONTENT_DIGEST"
   val ReasonV1DigestMissing: String = "V1_TSV_FILE_WITHOUT_CONTENT_DIGEST"
 
-  /** The mapping-content binding of a parsed manifest (its top-level fields). Left is a manifest
-    * this API cannot classify: an unknown or missing schemaVersion, or a malformed v1 mapping block
-    * (unknown origin, a digest that is not well formed, a digest on a non-TSV origin).
+  /** The mapping-content binding of a parsed manifest (its top-level fields); a v2 manifest is read
+    * as v1. Left is a manifest this API cannot classify: an unknown or missing schemaVersion, or a
+    * malformed v1 mapping block (unknown origin, a digest that is not well formed, a digest on a
+    * non-TSV origin).
     */
   def bindingOf(manifest: Map[String, WireValue]): Either[String, Binding] =
     manifest.get("schemaVersion") match {
       case Some(WString(v)) if v == CollabOutputs.ManifestSchemaVersionV0 =>
         Right(UnavailableForByteVerification(ReasonHistoricalV0))
-      case Some(WString(v)) if v == CollabOutputs.ManifestSchemaVersion =>
+      case Some(WString(v))
+          if v == CollabOutputs.ManifestSchemaVersion || v == CollabOutputs.ManifestSchemaVersionV2 =>
+        // v2 (SP-PROJ-1) keeps v1's mapping-content block unchanged; the messages say v1.
         val mapping = manifest.get("inputs") match {
           case Some(WObject(in)) =>
             in.toMap.get("mapping") match {

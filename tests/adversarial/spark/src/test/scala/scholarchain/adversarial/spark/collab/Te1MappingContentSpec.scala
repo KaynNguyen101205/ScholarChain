@@ -809,21 +809,36 @@ class Te1MappingContentSpec extends AnyFunSuite with LocalSparkSuite {
     assert((mb / "policySha256").str != (mb / "mappingRunId").str)
     assertResult(Right(MappingContent.NotApplicable(ResolutionRun)))(binding(p.dir))
     assert(verified(p.dir).isRight)
-    // The production resolver still refuses (the real source is pending).
-    assertResult("MAPPING_SOURCE_UNAVAILABLE")(
-      code(
-        CollabGraphJob.ProductionResolver.resolve(
-          spark,
-          Map(
-            "mapping-kind" -> "resolution",
-            "resolution-run" -> "x",
-            "resolution-run-id" -> MappingRun,
-            "snapshot" -> Snapshot
-          ),
-          inputOf(spark, Works)
-        )
-      )
+    // The production resolver now opens ResolutionMappingSource (gate G1, SP-G1-1; updated by
+    // TE-G1-1). The old `snapshot` key is not one of its arguments: given only that key, it refuses
+    // MAPPING_SOURCE_UNAVAILABLE naming the missing --resolution-snapshot and opens nothing. With
+    // the three G1 arguments over a run directory that does not exist, the reader's own refusal
+    // surfaces typed as MAPPING_SOURCE_REFUSED with the reader code first in the detail.
+    val noSuchRun = freshDir("res").resolve("no-such-run").toString
+    val oldKey = CollabGraphJob.ProductionResolver.resolve(
+      spark,
+      Map(
+        "mapping-kind" -> "resolution",
+        "resolution-run" -> noSuchRun,
+        "resolution-run-id" -> MappingRun,
+        "snapshot" -> Snapshot
+      ),
+      inputOf(spark, Works)
     )
+    assertResult("MAPPING_SOURCE_UNAVAILABLE")(code(oldKey))
+    assert(oldKey.left.get.detail.contains("Missing arguments: --resolution-snapshot."), oldKey)
+    val absentRun = CollabGraphJob.ProductionResolver.resolve(
+      spark,
+      Map(
+        "mapping-kind" -> "resolution",
+        "resolution-run" -> noSuchRun,
+        "resolution-run-id" -> MappingRun,
+        "resolution-snapshot" -> Snapshot
+      ),
+      inputOf(spark, Works)
+    )
+    assertResult("MAPPING_SOURCE_REFUSED")(code(absentRun))
+    assert(absentRun.left.get.detail.startsWith("RUN_DIRECTORY_NOT_OPENED: "), absentRun)
   }
 
   // ---- (7) v0 versus v1 ---------------------------------------------------------------------------

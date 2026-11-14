@@ -9,7 +9,7 @@ import scholarchain.spark.collab.CollabTestSupport._
 /** Record 23 part C: a real-input run must not silently apply the fixture incomplete-work rule. The
   * input here is the SYNTHETIC known graph RELABELLED as real (REAL_RESERIALIZED), with a test-only
   * RESOLUTION mapping stub: it exercises the gate only and is no evidence of anything real. The
-  * production CLI's real mode stays MAPPING_SOURCE_UNAVAILABLE (CollabGraphJobSpec).
+  * production `ResolutionMappingSource` meets the same gate (`ResolutionMappingSourceSpec`).
   */
 class RealInputGateSpec extends AnyFunSuite with LocalSparkSuite {
 

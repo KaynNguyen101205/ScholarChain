@@ -2,13 +2,14 @@ package scholarchain.spark.collab
 
 import java.io.{BufferedReader, InputStreamReader}
 import java.nio.charset.StandardCharsets
+import java.nio.file.{InvalidPathException, Paths}
 
 import scala.collection.mutable.ArrayBuffer
 
 import org.apache.hadoop.fs.Path
 import org.apache.spark.sql.SparkSession
 
-import scholarchain.domain.RunIdAllocator
+import scholarchain.domain.{RunId, RunIdAllocator}
 
 /** The spark-submit entry point of the temporal collaboration graph.
   *
@@ -16,7 +17,7 @@ import scholarchain.domain.RunIdAllocator
   * spark-submit --class scholarchain.spark.collab.CollabGraphJob <jar> \
   *   --export <J09 export root> \
   *   --mapping-kind resolution --resolution-run <J11 run dir> \
-  *   --resolution-run-id <run-...> --snapshot <snapshot> \
+  *   --resolution-run-id <run-...> --resolution-snapshot <J11 snapshot> \
   *   --windows 2020-2020,2021-2021,2020-2021 \
   *   [--compare 2020-2020>2021-2021] [--path-pairs-file <tsv>] \
   *   [--supplied-partition-file <tsv> --supplied-partition-label <label>] \
@@ -27,10 +28,20 @@ import scholarchain.domain.RunIdAllocator
   *   --checkpoint-dir <dir> --out <dir>
   * }}}
   *
-  * In this baseline the production mapping source is PENDING (record 07, decision 1):
-  * `--mapping-kind resolution` returns MAPPING_SOURCE_UNAVAILABLE and names the missing inputs.
-  * Fixture mappings are test only; the src/test runner `CollabGraphLocalRun` supplies them through
-  * `MappingResolver`.
+  * `--mapping-kind resolution` opens `ResolutionMappingSource` (gate G1) on the local J11 run
+  * directory `--resolution-run`, with the J11 run's OWN identity: `--resolution-run-id` and
+  * `--resolution-snapshot`, the J11 run's own (composite) snapshot, for example
+  * `2026-10-03__openalex-venue-year-2026-11-11`. It is not the extraction snapshot: the export is
+  * bound through the run's DBLP_EXTRACT upstream, which must equal the export manifest's upstream
+  * run and snapshot (MAPPING_NOT_BOUND), and `CollabGraph.build` checks that binding again. The
+  * validated run is then projected onto the export's DBLP mentions (`ResolutionMappingProjection`,
+  * SP-PROJ-1): any projection error is MAPPING_PROJECTION_REFUSED with every error category's
+  * count. A missing argument is MAPPING_SOURCE_UNAVAILABLE; a reader refusal is
+  * MAPPING_SOURCE_REFUSED with the reader's code first in the detail. The projected mapping is then
+  * still refused by `CollabGraph.build` as FIXTURE_RULE_ON_REAL_INPUT_UNAUTHORIZED unless
+  * `--authorize-fixture-rule-on-real-input` is given for a human-authorized narrow real-input test
+  * (gate G4 open). Fixture mappings are test only; the src/test runner `CollabGraphLocalRun`
+  * supplies them through `MappingResolver`.
   *
   * Exit codes: 0 COMPLETE; 1 written with a status other than COMPLETE (INVARIANT_FAILED,
   * READBACK_FAILED or VERIFY_FAILED); 2 usage or configuration; 3 refusal (input, mapping,
@@ -48,6 +59,11 @@ object CollabGraphJob {
   }
 
   object ProductionResolver extends MappingResolver {
+
+    /** The arguments `--mapping-kind resolution` needs. */
+    val ResolutionArguments: Vector[String] =
+      Vector("resolution-run", "resolution-run-id", "resolution-snapshot")
+
     def resolve(
         spark: SparkSession,
         args: Map[String, String],
@@ -55,20 +71,51 @@ object CollabGraphJob {
     ): Either[CollabRefusal, MentionMapping] =
       args.get("mapping-kind") match {
         case Some("resolution") =>
-          val missing =
-            Vector("resolution-run", "resolution-run-id", "snapshot").filterNot(args.contains)
-          Left(
-            CollabRefusal(
-              CollabRefusal.MappingSourceUnavailable,
-              MentionMapping.ResolutionPending +
-                (if (missing.nonEmpty)
-                   " Missing arguments: " + missing.map("--" + _).mkString(", ") + "."
-                 else "") +
-                " Required input: an accepted researcher-resolution-v1 J11 run (policy " +
-                MentionMapping.ProductionPolicySha256 + ") whose DBLP upstream equals the export's " +
-                input.provenance.upstreamRunId + " / " + input.provenance.snapshot + "."
+          val missing = ResolutionArguments.filterNot(args.contains)
+          if (missing.nonEmpty)
+            Left(
+              CollabRefusal(
+                CollabRefusal.MappingSourceUnavailable,
+                MentionMapping.ResolutionPending +
+                  " Missing arguments: " + missing.map("--" + _).mkString(", ") + "." +
+                  " Required input: an accepted researcher-resolution-v1 J11 run (policy " +
+                  MentionMapping.ProductionAcceptedRendered + ") whose DBLP_EXTRACT upstream " +
+                  "equals " +
+                  "the export's " + input.provenance.upstreamRunId + " / " +
+                  input.provenance.snapshot + "."
+              )
             )
-          )
+          else {
+            val runIdText = args("resolution-run-id")
+            val runDirText = args("resolution-run")
+            RunId.parse(runIdText) match {
+              case Left(errors) =>
+                Left(
+                  CollabRefusal(
+                    CollabRefusal.InvalidConfig,
+                    "--resolution-run-id is not a RunId: " + errors.mkString("; ")
+                  )
+                )
+              case Right(runId) =>
+                val runDir: Either[CollabRefusal, java.nio.file.Path] =
+                  try Right(Paths.get(runDirText))
+                  catch {
+                    case e: InvalidPathException =>
+                      Left(
+                        CollabRefusal(
+                          CollabRefusal.InvalidConfig,
+                          "--resolution-run is not a local path: " + e.getMessage
+                        )
+                      )
+                  }
+                runDir.flatMap(dir =>
+                  ResolutionMappingSource
+                    .openProjected(spark, dir, runId, args("resolution-snapshot"), input)
+                    .left
+                    .map(_.toCollab)
+                )
+            }
+          }
         case Some(other) =>
           Left(
             CollabRefusal(
@@ -99,7 +146,7 @@ object CollabGraphJob {
     "mapping-kind",
     "resolution-run",
     "resolution-run-id",
-    "snapshot",
+    "resolution-snapshot",
     "fixture-mapping",
     "windows",
     "compare",
@@ -284,7 +331,7 @@ object CollabGraphJob {
             val result = for {
               input <- inputSource.open(spark, args)
               mapping <- resolver.resolve(spark, args, input)
-              built <- CollabGraph.build(spark, input, mapping, config)
+              built <- releasingMapping(mapping)(CollabGraph.build(spark, input, mapping, config))
               written <- CollabOutputs.write(spark, built, new Path(out), toolVersions)
             } yield written
             result match {
@@ -294,6 +341,24 @@ object CollabGraphJob {
             }
         }
     }
+
+  /** Runs `body` (the CLI path runs `CollabGraph.build`) and then releases the mapping's own cache,
+    * whether `body` returns a refusal, a result or throws (SP-G1-2, CR-G1-1 finding 1). The only
+    * mapping with a cache is `ResolutionMappingSource` (the reader's MEMORY_AND_DISK records), so a
+    * narrow match on that concrete type calls its `release()`; every other `MentionMapping` is left
+    * alone, and the trait is unchanged. Releasing after `build` costs no re-read: `build` evaluates
+    * the mapping rows (more than once: the `mapping.rows` count and the frame it checkpoints) only
+    * before its eager reliable checkpoint (the frame counted as `mapping.rowsDistinct`), and the
+    * written outputs depend on that checkpoint, not on the reader's cache (CR-G1-2 NIT 1). Refusal
+    * codes and exit codes are those of `body`.
+    */
+  private[collab] def releasingMapping[A](mapping: MentionMapping)(body: => A): A =
+    try body
+    finally
+      mapping match {
+        case r: ResolutionMappingSource => r.release()
+        case _                          => ()
+      }
 
   def main(argv: Array[String]): Unit = {
     val spark = SparkSession.builder().appName("scholarchain-collab-graph").getOrCreate()

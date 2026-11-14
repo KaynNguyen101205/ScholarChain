@@ -1,0 +1,52 @@
+WORK ORDER SP-PROJ-2 (spark-engineer), repair. Orchestrator record 25, phase-06 integration-01.
+Owner authorization: record 17 ("Route repairs through owners").
+
+Worktree /home/namkhanh/ScholarChain-phase06-integration, HEAD 4519e21 plus the uncommitted delta
+(pins: 20-sp-proj-files.sha256; the test-engineer files changed since, see record 24). JDK: sbt
+-java-home /usr/lib/jvm/java-17-openjdk-amd64. SCALA BOUNDARY: sbt project sparkAnalytics, Scala 2.12,
+core212 only; edit modules/spark/** only. Do NOT edit tests/** (test-engineer's P-19/P-20 tests are
+the acceptance criteria and must not be altered), modules/core, build files or records.
+
+Read records 23 (code review CR-PROJ-1) and 24 (test-engineer TE-PROJ-1, with failing tests P-19 and
+P-20 in tests/adversarial/spark/src/test/scala/scholarchain/spark/adversarial/g1/
+TeProjResolutionMappingProjectionSpec.scala ~lines 1205 and 1227; logs/te-proj/10-gate.log 182-187).
+
+REPAIR EXACTLY:
+R1 (TE P-19): the v2 manifest rule (ResolutionMappingProjection.manifestProblem / readVerified) must
+   refuse a projection record whose exclusions contradict its declared sources: the keys of
+   `excludedBySourceType` must be exactly the source types of `excludedSources` (with non-negative
+   counts summing to excludedRows), and excludedRows > 0 requires a non-empty `excludedSources`.
+   Refusal: VERIFY_MANIFEST_MALFORMED (as for other v2 tampering).
+R2 (TE P-20 and CR-PROJ-1 finding 1, narrow part): `inputs.mapping.projection` present under any
+   revision other than collab-graph-run-manifest-v2 must be refused (VERIFY_MANIFEST_MALFORMED);
+   v0/v1 manifests without the block must keep verifying exactly as before. Do NOT add a general
+   revision allow-list (unknown/absent revision strings stay CR-6 F3, which needs its own order);
+   state precisely what remains accepted.
+R3 (CR-PROJ-1 finding 2): record the export identity (exportRunId and export manifest SHA-256) in the
+   v2 projection block, and at write time (publishingProblem) refuse when it differs from the build
+   input's provenance or when matchedRows differs from the mapping's row count; readVerified checks
+   the recorded export identity against the manifest's own input record. Keep the refusal codes
+   (MAPPING_PROJECTION_INVALID at write, VERIFY_MANIFEST_MALFORMED at read).
+R4 (CR-PROJ-1 finding 3): openProjected must release the reader cache when projection throws, too
+   (try/catch or finally), without masking the original exception.
+Each with feature tests in modules/spark/src/test/**. No other behavior change; graph-side checks
+and G4 untouched; refusal and exit codes otherwise unchanged. The v2 field additions are a change to
+the Spark-local DRAFT v2 revision (not yet published or accepted): state that v2's field set changed
+and that no v2 manifest exists outside test temp dirs and the earlier probe (the probe wrote text
+reports, not manifests; confirm).
+
+GATE (one sbt at a time; logs under modules/spark/target/phase06-int/g1-proj/logs/ continuing the
+numbering):
+sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 checkScalaBoundary "sparkAnalytics/Test/compile"
+ "sparkAnalytics/testOnly scholarchain.spark.collab.* scholarchain.spark.Resolution* scholarchain.spark.adversarial.g1.* scholarchain.adversarial.spark.collab.*"
+ "sparkAnalytics/scalafmtCheckAll"
+All tests, including P-19 and P-20, must pass. Then re-run the cohort probe for B2 and 4e with NEW
+output file names under modules/spark/target/phase06-int/g1-proj/ (do not overwrite probe-b2.txt /
+probe-4e.txt), so the real-artifact results come from the final bytes. No sbt check, no full
+sparkAnalytics/test, no graph build, no graph CLI, no authorization on real input.
+
+FORBIDDEN: commit/stage/push, network/AWS, edits outside modules/spark/**, gold labels/eval sheets.
+
+REPORT: write first to modules/spark/target/phase06-int/g1-proj/sp-proj-repair-report.md, then return
+it with the docs/agents.md contract, changed files with SHA-256, exact commands/exit codes/counts,
+and the new probe outputs (per cohort, all categories and reconciliation).

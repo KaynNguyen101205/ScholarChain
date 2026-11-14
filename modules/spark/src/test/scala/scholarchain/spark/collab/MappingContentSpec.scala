@@ -504,13 +504,39 @@ class MappingContentSpec extends AnyFunSuite with LocalSparkSuite {
     )
   }
 
-  test("the production resolver still refuses: MAPPING_SOURCE_UNAVAILABLE") {
-    val r = CollabGraphJob.ProductionResolver.resolve(
+  test(
+    "production resolver: without its J11 run arguments MAPPING_SOURCE_UNAVAILABLE, naming them; " +
+      "with them it opens the run (an absent run: MAPPING_SOURCE_REFUSED)"
+  ) {
+    // SP-G1-2 (CR-G1-1 finding 4): the source is no longer pending. Only missing arguments give
+    // MAPPING_SOURCE_UNAVAILABLE; given them, the resolver opens the run through the reader.
+    val missing = CollabGraphJob.ProductionResolver.resolve(
       spark,
       Map("mapping-kind" -> "resolution"),
       kgInput
     )
-    assertResult(Left(CollabRefusal.MappingSourceUnavailable))(r.left.map(_.code))
+    assertResult(Left(CollabRefusal.MappingSourceUnavailable))(missing.left.map(_.code))
+    val detail = missing.left.get.detail
+    assert(
+      detail.contains(
+        "Missing arguments: " +
+          CollabGraphJob.ProductionResolver.ResolutionArguments.map("--" + _).mkString(", ") + "."
+      ),
+      detail
+    )
+    assert(detail.contains(MentionMapping.ProductionAcceptedRendered), detail)
+    val absent = CollabGraphJob.ProductionResolver.resolve(
+      spark,
+      Map(
+        "mapping-kind" -> "resolution",
+        "resolution-run" -> dir.resolve("no-such-j11-run").toString,
+        "resolution-run-id" -> "run-000000000000000000000000000607b4",
+        "resolution-snapshot" -> "synthetic-no-such-snapshot"
+      ),
+      kgInput
+    )
+    assertResult(Left(CollabRefusal.MappingSourceRefused))(absent.left.map(_.code))
+    assert(absent.left.get.detail.startsWith("RUN_DIRECTORY_NOT_OPENED: "), absent.left.get.detail)
   }
 
   // ---- v0 compatibility and v1 read rules ------------------------------------------------------

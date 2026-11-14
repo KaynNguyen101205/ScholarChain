@@ -1,0 +1,35 @@
+cohort 4e
+exportRoot /home/namkhanh/ScholarChain-phase06-integration/modules/hadoop/target/phase06-int/j09/4e/runs/snapshot=2026-10-03/run=run-6e090000000000000000000000004e01/GraphCandidateExportJob/output
+file graph-export-manifest.json sha256:1153418fbaf95b0b1de8d94b7b2abd23054c21c91951a6a597fda3e1f3bc9256 9919
+file job-completion.json sha256:421e1fe7e89a34beb5aeec752b29e5212b6ca95b0baf7d3ed003629a40503e50 6146
+file _SUCCESS sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855 0
+file run-manifest.json sha256:71cc04e7be222df2bdfc8cf7c920ffa11e0b6e251a943e7f7c83f2d9be8712ad 7374
+file run-outcome.json sha256:3697c2815608dc5b27eda73d71c72b12d0bcb5b4d5d04c75654d51c649d47b76 2266
+tmp/revoked present: []
+PASS schemaVersion graph-export-manifest-v1
+PASS run.exportRunId == run-6e090000000000000000000000004e01
+PASS run.upstream.runId == run-4e000000000000000000000000000d01
+PASS run.upstream.snapshot == 2026-10-03
+PASS content.snapshot == 2026-10-03
+PASS upstream runCompletionSha256 == live DBLP run-completion.json
+PASS upstream runOutcomeSha256 == live DBLP run-outcome.json
+PASS upstream runManifestSha256 == live DBLP run-manifest.json
+PASS upstream DblpExtractJob job-completion == live
+PASS upstream PublicationTeamJob job-completion == live
+PASS upstream CoauthorPairExpansionJob job-completion == live
+PASS exportJobCompletionSha256 == job-completion.json
+PASS outcome.exportManifestSha256 == manifest sha
+PASS outcome SUCCEEDED/exit 0/published/COMMITTED
+PASS outcome runId/snapshot/upstream
+PASS run-manifest runId/snapshot
+PASS all 35 listed files: bytes, sha256, trailing LF
+PASS listed bytes 63993 == outcome.exportBytes 63993
+on-disk table files not listed: ['authorships/year=1973/.part-r-00000.crc', 'authorships/year=1978/.part-r-00000.crc', 'authorships/year=1981/.part-r-00000.crc', 'authorships/year=1983/.part-r-00001.crc', 'authorships/year=1988/.part-r-00001.crc', 'authorships/year=2002/.part-r-00001.crc', 'authorships/year=2005/.part-r-00001.crc', 'authorships/year=2007/.part-r-00001.crc', 'authorships/year=2017/.part-r-00000.crc', 'authorships/year=2022/.part-r-00001.crc'] count 35
+PASS table authorships rowCount 25 == LF 25 == partition sum 25 (partitions 10, schema authorship-v1)
+PASS table pairs rowCount 38 == LF 38 == partition sum 38 (partitions 5, schema coauthor-pair-candidate-v1)
+PASS table teams rowCount 10 == LF 10 == partition sum 10 (partitions 10, schema publication-team-v1)
+PASS table works rowCount 10 == LF 10 == partition sum 10 (partitions 10, schema work-v1)
+counts workNodeCount=10 mentionNodeCount=25 authoredEdgeCount=25 mentionPairEdgeCount=38 isolatedMentionCount=5 zeroAuthorWorkCount=0
+content level=MENTION source=DBLP evidenceClass=REAL_RESERIALIZED matchDecisions=NONE upstreamPolicyVersion=dblp-slice-v1 exportPolicyVersion=graph-export-v1 producingCommit=4519e2103c04c09c2bab0478020fadfc0e095679
+RESULT ALL PASS
+EXIT=0
