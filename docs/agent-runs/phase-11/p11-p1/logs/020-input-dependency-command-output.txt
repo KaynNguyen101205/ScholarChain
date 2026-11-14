@@ -1,0 +1,255 @@
+# Read-only git output captured by the orchestrator at 2026-11-14T08:12:47Z in /home/namkhanh/ScholarChain-phase11-tests
+
+$ git worktree list --porcelain
+worktree /home/namkhanh/ScholarChain
+HEAD 230422145a660b03444128554724a0e8b9c8239e
+branch refs/heads/publication/phase5-sanitized
+
+worktree /home/namkhanh/ScholarChain-phase06
+HEAD 49a5297f29abff9141c274c8c4ea14fe6b08b320
+branch refs/heads/phase-06-local-prep
+
+worktree /home/namkhanh/ScholarChain-phase06-integration
+HEAD 4519e2103c04c09c2bab0478020fadfc0e095679
+branch refs/heads/phase-06-integration-local
+
+worktree /home/namkhanh/ScholarChain-phase07-storage
+HEAD aae84ab8ee287823b47f199c5adfccd0c8598e26
+branch refs/heads/phase-07-storage-local
+
+worktree /home/namkhanh/ScholarChain-phase08-embedding
+HEAD 3fba7b012be5c8cd7f4ec4578511fa4d8d397a36
+branch refs/heads/phase-08-embedding-local
+
+worktree /home/namkhanh/ScholarChain-phase09-rag
+HEAD 46f0428f3a94d16a22fbbd1c514ae70c2610c034
+branch refs/heads/phase-09-rag-local
+
+worktree /home/namkhanh/ScholarChain-phase10-services
+HEAD 632801a496f85dbc75b46c9ab3a3a53ffc7627e4
+branch refs/heads/phase-10-services-local
+
+worktree /home/namkhanh/ScholarChain-phase11-tests
+HEAD 234cc8ccafaa29a6a35791bcc91c0465b687d8df
+branch refs/heads/phase-11-adversarial-local
+
+worktree /home/namkhanh/ScholarChain-phase13
+HEAD 234cc8ccafaa29a6a35791bcc91c0465b687d8df
+branch refs/heads/phase13/automation-local
+
+worktree /home/namkhanh/scholarchain-e2-c4-32b660f
+HEAD 32b660f38778eeee5d4fcd7b6451cae38a1f0eb9
+detached
+
+
+$ git for-each-ref --format="%(refname) %(objectname) %(committerdate:iso-strict) %(subject)" refs/heads refs/remotes
+refs/heads/main f8dc8b4cda26bdba4980e14c9e7bae982a1ba704 2026-11-13T09:20:41-06:00 phase-05: records 873-875 for human order 805 (audit rev 8 review APPROVE, final audit and preservation, return)
+refs/heads/phase-06-integration-local 4519e2103c04c09c2bab0478020fadfc0e095679 2026-11-13T23:55:38-06:00 merge: integrate Phase 6 SP-7 (49a5297) into Phase 5 baseline (2304221) for local co-compilation
+refs/heads/phase-06-local-prep 49a5297f29abff9141c274c8c4ea14fe6b08b320 2026-11-13T23:33:30-06:00 phase-06 spark-engineer: add local graph analytics and mapping byte binding
+refs/heads/phase-07-storage-local aae84ab8ee287823b47f199c5adfccd0c8598e26 2026-11-13T23:13:25-06:00 phase-07 storage-engineer: add local pre-write collision checks
+refs/heads/phase-08-embedding-local 3fba7b012be5c8cd7f4ec4578511fa4d8d397a36 2026-11-13T16:34:37-06:00 feat(embedding): add verified local metadata reconciliation and failure isolation
+refs/heads/phase-09-rag-local 46f0428f3a94d16a22fbbd1c514ae70c2610c034 2026-11-13T15:34:15-06:00 feat(rag): add verified local runtime Graph-RAG slice (P9-L1)
+refs/heads/phase-10-services-local 632801a496f85dbc75b46c9ab3a3a53ffc7627e4 2026-11-13T23:40:53-06:00 feat(services): add local three-unit REST slice over P9 fixture runtime (P10-L1)
+refs/heads/phase-11-adversarial-local 234cc8ccafaa29a6a35791bcc91c0465b687d8df 2026-11-08T09:43:26-06:00 docs: clarify Phase 4 report attribution
+refs/heads/phase13/automation-local 234cc8ccafaa29a6a35791bcc91c0465b687d8df 2026-11-08T09:43:26-06:00 docs: clarify Phase 4 report attribution
+refs/heads/publication/phase5-sanitized 230422145a660b03444128554724a0e8b9c8239e 2026-11-13T20:22:22-06:00 phase-05: records 876-912 for human order 876, the sanitization tooling and map, and gate output 876-1
+refs/heads/tooltest-876 09b5bbf6b744f15f5ad547eaccfb597bc18e41bf 2026-11-13T09:20:41-06:00 phase-05: records 873-875 for human order 805 (audit rev 8 review APPROVE, final audit and preservation, return)
+refs/remotes/origin/main 230422145a660b03444128554724a0e8b9c8239e 2026-11-13T20:22:22-06:00 phase-05: records 876-912 for human order 876, the sanitization tooling and map, and gate output 876-1
+
+$ git reflog show --date=iso origin/main | head -3
+2304221 refs/remotes/origin/main@{2026-11-13 23:01:33 -0600}: update by push
+234cc8c refs/remotes/origin/main@{2026-11-08 09:48:21 -0600}: update by push
+6a4182d refs/remotes/origin/main@{2026-11-08 08:21:22 -0600}: update by push
+
+$ git rev-list --parents -n1 230422145a660b03444128554724a0e8b9c8239e; git merge-base --is-ancestor 234cc8c 230422145a660b03444128554724a0e8b9c8239e; git rev-list --count 234cc8c..230422145a660b03444128554724a0e8b9c8239e; git log -1 --format=%B 230422145a660b03444128554724a0e8b9c8239e
+230422145a660b03444128554724a0e8b9c8239e a7704c4e5d19df3fb52da5d06d8819d6b94c09c3
+ancestor-of-234cc8c: yes
+38
+phase-05: records 876-912 for human order 876, the sanitization tooling and map, and gate output 876-1
+
+Orders, agent reports, reviews and orchestrator decisions for the sanitized publication branch,
+the successor drafts, routing and documentation; sanitization/ holds the single-blob substitution
+tool, the original-to-sanitized commit map and the reader verification README.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+
+$ git rev-list --parents -n1 49a5297f29abff9141c274c8c4ea14fe6b08b320; git merge-base --is-ancestor 234cc8c 49a5297f29abff9141c274c8c4ea14fe6b08b320; git rev-list --count 234cc8c..49a5297f29abff9141c274c8c4ea14fe6b08b320; git log -1 --format=%B 49a5297f29abff9141c274c8c4ea14fe6b08b320
+49a5297f29abff9141c274c8c4ea14fe6b08b320 234cc8ccafaa29a6a35791bcc91c0465b687d8df
+ancestor-of-234cc8c: yes
+1
+phase-06 spark-engineer: add local graph analytics and mapping byte binding
+
+- Adds scholarchain.spark.collab to sparkAnalytics (Scala 2.12, core212):
+  canonical authorship under fixture rule FX-COMPLETE-WORK-1, window-scoped
+  ce1 edges, P/C/T/A/M/W metrics, components, paths, coreness, label-
+  propagation communities, bridge metrics, temporal comparison, and
+  closed-world verified Parquet publication with readVerified.
+- SP-7: TSV-backed fixture mappings record inputs.mapping.contentSha256
+  (contentOrigin TSV_FILE) under draft manifest collab-graph-run-manifest-v1.
+  v0 manifests stay readable and report UNAVAILABLE_FOR_BYTE_VERIFICATION.
+- build.sbt adds tests/adversarial/spark as sparkAnalytics Test roots, and
+  .scalafmt.conf formats them as Scala 2.12. Independent adversarial tests
+  are added under tests/adversarial/spark.
+- docs/agent-runs/phase-06/local-prep-01 holds orders, reports, reviews
+  CR-1..CR-6, full-check logs, and inventories (record 32 pre-SP-7, record 38
+  accepted). The final sbt check exited 0, and CR-6 approved.
+- The owner accepted SP-7 as local producer work only, on the record-38
+  snapshot (record 41). All evidence is SYNTHETIC or SYNTHETIC_DERIVED.
+  Manifest v1 is a draft. G1-G6, real integration and CR-6 F1-F7 remain
+  open, and Phase 6 remains open.
+
+
+$ git rev-list --parents -n1 4519e2103c04c09c2bab0478020fadfc0e095679; git merge-base --is-ancestor 234cc8c 4519e2103c04c09c2bab0478020fadfc0e095679; git rev-list --count 234cc8c..4519e2103c04c09c2bab0478020fadfc0e095679; git log -1 --format=%B 4519e2103c04c09c2bab0478020fadfc0e095679
+4519e2103c04c09c2bab0478020fadfc0e095679 230422145a660b03444128554724a0e8b9c8239e 49a5297f29abff9141c274c8c4ea14fe6b08b320
+ancestor-of-234cc8c: yes
+40
+merge: integrate Phase 6 SP-7 (49a5297) into Phase 5 baseline (2304221) for local co-compilation
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+
+$ git rev-list --parents -n1 aae84ab8ee287823b47f199c5adfccd0c8598e26; git merge-base --is-ancestor 234cc8c aae84ab8ee287823b47f199c5adfccd0c8598e26; git rev-list --count 234cc8c..aae84ab8ee287823b47f199c5adfccd0c8598e26; git log -1 --format=%B aae84ab8ee287823b47f199c5adfccd0c8598e26
+aae84ab8ee287823b47f199c5adfccd0c8598e26 47c79145031883a05dde1c192923395282ed194c
+ancestor-of-234cc8c: yes
+4
+phase-07 storage-engineer: add local pre-write collision checks
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+
+$ git rev-list --parents -n1 3fba7b012be5c8cd7f4ec4578511fa4d8d397a36; git merge-base --is-ancestor 234cc8c 3fba7b012be5c8cd7f4ec4578511fa4d8d397a36; git rev-list --count 234cc8c..3fba7b012be5c8cd7f4ec4578511fa4d8d397a36; git log -1 --format=%B 3fba7b012be5c8cd7f4ec4578511fa4d8d397a36
+3fba7b012be5c8cd7f4ec4578511fa4d8d397a36 eed8da8ec816e5393cdbf1f3a089a803eecc8c29
+ancestor-of-234cc8c: yes
+3
+feat(embedding): add verified local metadata reconciliation and failure isolation
+
+Local preparation only (P8-L2), accepted by the project owner. Not real
+integration; D-1..D-6/D13 not approved. Full Phase 8 remains open.
+
+- storage: PB1 metadata-only update without re-embedding (create-only
+  metadata records); PB2 per-unit isolation of permanent batch failures;
+  switch coverage pre-check before any provider call; carried-chunk
+  metadata reconciliation to the selected generation's source-document
+  fields, or explicit carried-metadata-unreconcilable rejection
+  (including differing provenance versions).
+- tests: independent adversarial suites (PB1, PB2, switch pre-check,
+  carried metadata CM-1..CM-8) and module tests.
+- docs: EMBEDDING-LOCAL.md rules, CM-6c exception, CM-8 writer/committer/
+  selector attribution, unresolved malformed-metadataRecord limitation.
+- evidence: docs/agent-runs/phase-08/p8-l2 records 000-034, gates, Runs A-D.
+
+Final sbt check exit 0 (rag 299, storage 122); reviews CR12, CR14 tests,
+CR15 approve. Fakes only; no provider, AWS or real-data results.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+
+$ git rev-list --parents -n1 46f0428f3a94d16a22fbbd1c514ae70c2610c034; git merge-base --is-ancestor 234cc8c 46f0428f3a94d16a22fbbd1c514ae70c2610c034; git rev-list --count 234cc8c..46f0428f3a94d16a22fbbd1c514ae70c2610c034; git log -1 --format=%B 46f0428f3a94d16a22fbbd1c514ae70c2610c034
+46f0428f3a94d16a22fbbd1c514ae70c2610c034 234cc8ccafaa29a6a35791bcc91c0465b687d8df
+ancestor-of-234cc8c: yes
+1
+feat(rag): add verified local runtime Graph-RAG slice (P9-L1)
+
+P9-L1 local preparation only. Accepted as LOCAL PREPARATION ONLY by the
+project owner (record 027; proposal record 026 b3010869; snapshot J db3e8afa).
+Synthetic fixture p9-l1-runtime-fixture-v1. Not an accepted integration
+contract. Full Phase 9 remains open.
+
+- rag: scholarchain.rag.runtime typed planner (allowlisted operations and
+  templates, validated bounds), ambiguity-preserving resolver, fixture metric,
+  path and community ports pinned to one run and window, SemanticContextSource
+  consumer seam with a SYNTHETIC_FIXTURE fake, evidence bundles on core
+  evidence-v1 and evidence-bundle-v1 IDs, offline synthesis fake, separate
+  claim verifier (record 002 rules plus amendment A1 quarantine and number
+  tokens), local p9-query-audit-v2, typed failures (422, 429, 502, 504, 500).
+- prompts: answer-synthesis-v2 (quotes semantic-context-v1 consumer rules from
+  33ca7b0), claim-verification-v2, query-planner-v2; schemas
+  p9-synthesis-candidates-v2, p9-query-audit-v2, p9-runtime-trace-v2.
+- tests: 121 rag module tests; 459 independent adversarial tests under
+  tests/adversarial/rag-runtime; build.sbt wires them into rag's Test classpath.
+- evidence: docs/agent-runs/phase-09/p9-l1 records 000-027 (oracle record 002
+  rev 7 and amendment A1 rev 3; owner acceptance record 027).
+
+sbt check exit 0 (rag 580; contractTests 912, core 1737, core212 1737,
+hadoop 1980, sparkAnalytics 97). Twelve fixture questions reproduce in fresh
+processes; injected "5 distinct coauthors" claim removed as CONFLICTING.
+code-reviewer APPROVE (CR5 on snapshot I, CR5b on J). NOT RUN: real Phase 5-8
+inputs, providers, AWS, spending. Open: KL-1, KL-2, KL-4, KL-5 (real-registry
+name matching prerequisite), KL-6.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+
+$ git rev-list --parents -n1 632801a496f85dbc75b46c9ab3a3a53ffc7627e4; git merge-base --is-ancestor 234cc8c 632801a496f85dbc75b46c9ab3a3a53ffc7627e4; git rev-list --count 234cc8c..632801a496f85dbc75b46c9ab3a3a53ffc7627e4; git log -1 --format=%B 632801a496f85dbc75b46c9ab3a3a53ffc7627e4
+632801a496f85dbc75b46c9ab3a3a53ffc7627e4 46f0428f3a94d16a22fbbd1c514ae70c2610c034
+ancestor-of-234cc8c: yes
+2
+feat(services): add local three-unit REST slice over P9 fixture runtime (P10-L1)
+
+query-api, evidence-api and graph-api run as separate loopback JVMs over the
+accepted P9-L1 SYNTHETIC_FIXTURE runtime (record 002 revision 6). Includes the
+services Test roots (P10-B1), service-engineer and test-engineer suites, the
+R17 examples, SERVICES-LOCAL.md, and records 000-027.
+
+Accepted by the owner as LOCAL PREPARATION ONLY (record 028, outside this
+commit). sbt check exit 0 (services 160); CR1b APPROVE on inventory v2.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+
+$ git diff --stat=160 234cc8c 2304221 -- (code and policies used by P11)
+ modules/core/src/main/scala/scholarchain/blocking/BlockingPolicy.scala                        | 215 +++++++++++--
+ modules/core/src/main/scala/scholarchain/blocking/BlockingText.scala                          |  69 ++++-
+ modules/core/src/main/scala/scholarchain/blocking/CandidateFeatures.scala                     | 135 +++++++-
+ modules/core/src/main/scala/scholarchain/domain/TextNormalization.scala                       |   2 +-
+ modules/entity-resolution/policy/acceptance-templates/er-evaluation-v1.status-accepted.txt    |   1 +
+ modules/entity-resolution/policy/acceptance-templates/llm-adjudication-v1.status-accepted.txt |   1 +
+ modules/entity-resolution/policy/acceptance-templates/match-scoring-v1.status-accepted.txt    |   1 +
+ modules/entity-resolution/policy/blocking-key-v2.md                                           | 433 ++++++++++++++++++++++++++
+ modules/entity-resolution/policy/candidate-features-v2.md                                     | 217 +++++++++++++
+ modules/entity-resolution/policy/candidate-features-v3.md                                     | 748 +++++++++++++++++++++++++++++++++++++++++++++
+ modules/entity-resolution/policy/er-evaluation-v1.md                                          | 462 ++++++++++++++++++++++++++++
+ modules/entity-resolution/policy/exact-identifier-v2.md                                       | 637 ++++++++++++++++++++++++++++++++++++++
+ modules/entity-resolution/policy/llm-adjudication-v1.md                                       | 251 +++++++++++++++
+ modules/entity-resolution/policy/match-decision-v3-decided-at.md                              | 179 +++++++++++
+ modules/entity-resolution/policy/match-scoring-v1.md                                          | 568 ++++++++++++++++++++++++++++++++++
+ modules/entity-resolution/policy/researcher-resolution-v1.md                                  | 963 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ modules/entity-resolution/policy/scoring-decision-sheet.md                                    | 204 +++++++++++++
+ modules/hadoop/JOBS.md                                                                        | 795 +++++++++++++++++++++++++++++++++++++++++++++++-
+ 18 files changed, 5832 insertions(+), 49 deletions(-)
+
+$ git grep -n tests/adversarial/spark 49a5297 -- build.sbt
+49a5297:build.sbt:194:      (ThisBuild / baseDirectory).value / "tests/adversarial/spark/src/test/scala",
+49a5297:build.sbt:196:      (ThisBuild / baseDirectory).value / "tests/adversarial/spark/src/test/resources"
+
+$ git grep -l ClaimVerifier 46f0428 -- modules/rag/src/main
+46f0428:modules/rag/src/main/scala/scholarchain/rag/runtime/ClaimVerifier.scala
+46f0428:modules/rag/src/main/scala/scholarchain/rag/runtime/RuntimePipeline.scala
+
+$ git ls-tree --name-only 2304221 modules/entity-resolution/policy/acceptance-templates/
+modules/entity-resolution/policy/acceptance-templates/er-evaluation-v1.status-accepted.txt
+modules/entity-resolution/policy/acceptance-templates/llm-adjudication-v1.status-accepted.txt
+modules/entity-resolution/policy/acceptance-templates/match-scoring-v1.status-accepted.txt
+
+$ git show 49a5297:docs/agent-runs/phase-06/local-prep-01/41-owner-acceptance-sp7-local-producer.md | head -20
+# Owner acceptance of SP-7, local producer work only (orchestrator transcription)
+
+**Authority:** the human owner's order received 2026-11-13 after record 40, transcribed verbatim below. The orchestrator records the decision as written. It adds no scope, signature or commit hash.
+
+**Recorded decision, in the owner's own terms:**
+- **Accepted:** SP-7, as LOCAL PRODUCER WORK ONLY, on the 143-file snapshot listed in record 38. Inventory SHA-256: `57d0ef6a339d24c73839362c0dc78471b3c5699ee24d19be8788eca3aef96989`.
+- **Retained:** all seven CR-6 findings (F1–F7) stay in the ledger.
+- **Still a draft:** manifest `collab-graph-run-manifest-v1`, pending shared-contract agreement.
+- **Still open:** gates G1–G6 and real integration.
+- **Authorized:** preparation of a reviewable commit proposal. **Not authorized:** staging and committing.
+
+**Not recorded here, because the owner did not decide it:**
+- acceptance of Phase 6 as a whole;
+- acceptance of any shared contract;
+- acceptance of real integration;
+- any commit or push.
+
+**Pin check at transcription:** `38-successor-tree-sp7.sha256` hashed to the owner's pin, and all 143 entries verified against the working tree with `sha256sum -c`. No source edit was found after the accepted snapshot.
+
+## Owner order (verbatim)
