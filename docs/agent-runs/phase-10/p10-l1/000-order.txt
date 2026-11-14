@@ -1,0 +1,292 @@
+Record 000: human work order P10-L1, verbatim as received by the orchestrator session launched in
+/home/namkhanh/ScholarChain on 2026-11-13. Archived by the orchestrator; the text between the
+fences is the owner's message exactly as given.
+
+-----BEGIN HUMAN ORDER-----
+SCHOLARCHAIN — PHASE 10 / P10-L1
+Local Scala REST wiring over the accepted P9-L1 runtime
+
+Act as the repository-defined main orchestrator. Delegate implementation
+to service-engineer and route other artifact changes to their owners.
+Respond in English. Execute the authorized local work; do not stop after
+a plan.
+
+AUTHORIZATION AND CHECKPOINT
+
+Phase 9 P9-L1 is accepted and committed as LOCAL PREPARATION ONLY:
+
+Worktree: /home/namkhanh/ScholarChain-phase09-rag
+Branch: phase-09-rag-local
+Commit: 46f0428f3a94d16a22fbbd1c514ae70c2610c034
+Single parent: 234cc8ccafaa29a6a35791bcc91c0465b687d8df
+Records: docs/agent-runs/phase-09/p9-l1/
+
+Record 027 contains acceptance.
+Record 026 contains the acceptance proposal, inventory, and integration
+prerequisites. Its SHA-256 is:
+b3010869ab6139b9a0a67f8852696c93d2e532aa603ed497601f39128fb5c9c7
+
+The reported P9 index is clean. Commit-handoff record 028 is the only
+untracked file. Preserve it without committing, moving, or deleting it.
+
+This work order selects the committed P9-L1 SHA above as the baseline
+for a NEW isolated Phase 10 checkout. Creating a worktree/branch from
+that existing commit is authorized. No merge, cherry-pick, rebase,
+push, or additional commit is authorized.
+
+Preserve the active Phase 5 checkout and all uncommitted work. Phase 5
+remains OPEN; do not inspect or import its held-out labels or ballots.
+
+Local preparation only:
+- Loopback HTTP processes, deterministic fixtures, local build and tests.
+- No AWS execution, external synthesis/embedding calls, data acquisition,
+  deployment, enabling MCP servers, or runtime spending.
+- USD 25 is the combined project runtime ceiling, not permission to spend.
+
+1. READ AND VERIFY BEFORE EDITING
+
+Read the complete official assignment:
+~/cs441-reference/course-project/README.md.
+
+Read applicable AGENTS.md, CLAUDE.md, docs/agents.md, relevant agent role
+files, existing service/API contracts, and approved build conventions.
+
+Inspect both the main repository and Phase 9 checkout read-only:
+- Actual branch, HEAD, parent, staged/unstaged/untracked status.
+- Existing worktrees and any Phase 10 checkout.
+- P9 commit scope and availability of the accepted records.
+- Record 026 hash and acceptance scope in record 027.
+
+Locate exact record filenames rather than guessing them. Read:
+- Record 023 §8.
+- Corrections in records 024–026.
+- Record 026 integration prerequisites.
+- Relevant known-limit records for KL-1, KL-2, KL-4, KL-5, and KL-6.
+
+Inspect committed scholarchain.rag.runtime implementation for exact
+symbols, signatures, published entry points, evidence references,
+typed failures, and audit/explain fields.
+
+The reported P9 results are historical evidence:
+580 tests, full sbt check, repeated deterministic fixtures, CR5/CR5b.
+Do not report them as Phase 10 checks or independently rerun results.
+
+If verification disagrees with the handoff, report the discrepancy
+precisely before relying on the affected artifact.
+
+2. CREATE AN ISOLATED PHASE 10 CHECKOUT
+
+Prefer a suitable existing Phase 10 checkout only after verifying its
+baseline, purpose, ownership, and outstanding changes.
+
+Otherwise create a new Phase 10 worktree and branch from exactly:
+46f0428f3a94d16a22fbbd1c514ae70c2610c034
+
+Choose an unused path/branch; do not overwrite an existing checkout.
+Record the exact baseline and initial status.
+
+Do not alter the Phase 9 working tree, index, record 028, or branch.
+Do not stash, reset, clean, or switch the active Phase 5 checkout.
+
+Keep Phase 9 paused. Its committed code is a dependency for this slice.
+
+3. RESPECT OWNERSHIP AND SERVICE BOUNDARIES
+
+service-engineer writes modules/services/** and its module-local tests.
+
+Route all other necessary edits through the orchestrator:
+- Build structure, dependencies, packaging, docker/**: build-engineer.
+- Shared core contracts: domain-engineer.
+- Storage implementation: storage-engineer.
+- Runtime/RAG implementation: rag-engineer.
+- Independent tests under tests/**: test-engineer.
+- Root scripts and infrastructure: infra-engineer.
+- Documentation and phase evidence: follow current ownership rules.
+
+Do not widen authority or edit constitutional files as an implementation
+shortcut. Serialize shared-file edits.
+
+Use Scala 3 and the approved dependency graph. Routes remain thin.
+Do not move graph algorithms, planning, synthesis, or verification into
+the transport layer.
+
+Follow the existing agreed service boundaries. The final architecture
+requires at least three independently deployable runtime services.
+Demonstrate separately runnable local service units or identify the
+exact remaining packaging dependency; multiple route groups alone do
+not prove independent deployment.
+
+4. WIRE THE ACCEPTED P9 LOCAL RUNTIME
+
+Use the published typed runtime entry point and existing synthetic
+dependencies wherever possible. Do not rebuild a competing planner,
+resolver, evidence model, renderer, or verifier inside services.
+
+Use fixture p9-l1-runtime-fixture-v1 for the first lifecycle.
+Keep all fixture outputs explicitly labeled synthetic/local.
+
+Reuse published contracts. Where storage or service-facing contracts
+are absent, use clearly provisional service-local ports/fakes and
+record the producer contract needed to replace them.
+
+Do not copy or integrate Phase 8 implementation. P9 already references
+semantic-context-v1 consumer rules from accepted P8 commit 33ca7b0.
+The P8/P9 rag-block build.sbt conflict is not authorized for resolution
+under this work order.
+
+Any necessary service build change must preserve the inherited P9 build
+configuration and be owned by build-engineer.
+
+Do not edit P9 to manufacture a convenient REST signature. Report a
+missing adapter/contract and continue independent service work.
+
+5. IMPLEMENT OR EXERCISE THE REQUIRED ROUTES
+
+- POST /v1/query
+- GET /v1/jobs/{jobId}
+- GET /v1/jobs/{jobId}/result
+- GET /v1/evidence/{evidenceId}
+- GET /v1/graph/nodes/{nodeId}
+- GET /v1/graph/nodes/{nodeId}/neighbors
+- GET /v1/explain/{queryId}
+- GET /healthz and /readyz on each service unit
+- GET /metrics where applicable
+
+Support synchronous and asynchronous query behavior according to the
+published service contract.
+
+Required P9 error mapping:
+- Invalid query ID: HTTP 400.
+- Unsupported constraints or retrieval plan: HTTP 422.
+- Per-query evidence/context budget exceeded: HTTP 429.
+- Preserve each plan error's own status hint.
+
+Phase 10 owns the final typed HTTP error body.
+For the context-budget failure, P9 proposes retryable=false. Verify its
+recorded definition and document the adopted transport policy rather
+than treating every 429 as automatically retryable.
+
+Bundle-limit and timeout replay switches are local test aids, are not
+audited, and MUST NOT be exposed through REST request fields, query
+parameters, headers, or public endpoints. Use test injection internally.
+
+Exercise:
+- Validated JSON, unsupported constraints, bounded request/result sizes.
+- Request and trace IDs, including error paths and downstream propagation.
+- Idempotency-Key replay, conflicting payloads, and concurrent duplicates.
+- Explicit idempotency retention, scope, and restart limitations.
+- Bounded job polling, states, timestamps, stages, errors, and result links.
+- Stable bounded graph pagination, depth, edge types, and timeouts.
+- Bounded retries, retry eligibility, and circuit breaker behavior.
+- Approved local authentication and authorization behavior.
+- Explain/audit fields without hidden chain-of-thought or secrets.
+- Health versus readiness during dependency failure.
+
+Bind local servers to loopback. Fixture readiness must identify its mode.
+Do not report real integration readiness when real adapters are missing.
+
+Preserve researcher ambiguity. KL-5 requires resolver and renderer
+disambiguation to use the same agreed key; equal keys retain every
+matching candidate and never prove identity equivalence. Do not invent
+a new identity policy in services.
+
+6. FIRST DELIVERABLE: RUN THE REAL LOCAL HTTP SEQUENCE
+
+Implement and actually execute:
+
+1. Start the required service units in explicit fixture mode.
+2. Check health and readiness.
+3. POST a valid query that reaches the accepted P9 runtime.
+4. If asynchronous, poll with a fixed deadline and maximum attempts.
+5. Fetch the result.
+6. Extract an actual returned claim's evidence ID.
+7. Retrieve that evidence and the query's explain/audit record.
+8. Assert consistent query/claim/evidence/provenance/audit linkage.
+9. Replay the POST to demonstrate idempotency.
+10. Exercise one expected typed error.
+11. Stop only the processes started by this run.
+
+Return exact working directory, startup commands, request commands,
+expected HTTP statuses, and expected JSON values/fields.
+Clearly identify dynamic IDs.
+
+Discover actual sbt projects and main classes. Do not invent runnable
+commands or claim success without observed execution.
+
+Keep executable runners in owned paths. Root scripts/** requires
+infra-engineer.
+
+7. TEST, REVIEW, AND REPORT
+
+Cover all assignment-required Phase 10 cases:
+- Successful synchronous query.
+- Asynchronous lifecycle.
+- Invalid JSON.
+- Unsupported constraint.
+- Missing evidence.
+- Idempotent repeated request.
+- Timeout and downstream failure.
+- Unauthorized request.
+- Health/readiness distinction.
+- Full query-to-evidence lifecycle with fakes.
+
+Add meaningful checks for the implemented bounds, pagination,
+idempotency conflict/concurrency, trace propagation, exact P9 error
+mapping, and non-exposure of internal replay switches.
+
+Run focused tests, the executable HTTP lifecycle, and sbt check.
+Record commands, exit codes, pass/fail/canceled counts, and evidence.
+Distinguish P9 inherited coverage from new Phase 10 coverage.
+
+Use test-engineer for independent verification and code-reviewer for
+read-only review of a precisely identified candidate scope.
+Owners repair findings; obtain a fresh verdict after repairs.
+
+The orchestrator assembles Phase 10 records under the permitted evidence
+path. Do not fabricate acceptance, signatures, or commit records.
+
+Prepare an early handoff for Phases 12–13:
+- Service boundaries and entry points.
+- Endpoint/schema artifact paths and revision hashes.
+- Ports, configuration variable names, authentication requirements.
+- Health/readiness contracts.
+- Timeout/retry/breaker/idempotency policies.
+- Exact local smoke sequence and expected assertions.
+- Remaining packaging and real-adapter requirements.
+
+Do not send external messages. Include this handoff for the owner to relay.
+
+For each dependency record:
+producer/owner | exact artifact/contract | required and observed revision |
+blocked capability | exact rerun command.
+
+Use NOT PUBLISHED where a revision does not exist.
+
+Keep real integration OPEN, including:
+- Phase 5 accepted researcher registry and match-key policy.
+- Phase 6 accepted metrics/paths/communities and compatible provenance.
+- Phase 7 storage read ports.
+- Phase 8 compatible semantic adapter.
+- Authorized real synthesis provider.
+- KL-1 injection-rule gaps and KL-6 prompt-content hash pinning before
+  real provider execution.
+- Other recorded known limits and the 30-question benchmark.
+
+Do not resolve the authorization history of docs-only commit eed8da8 by
+assumption. Leave it to HQ/Phase 8 unless an exact dependency requires
+consultation; do not block unrelated HTTP work on it.
+
+Return:
+- Actual checkout, branch, baseline, final HEAD, and changed paths.
+- Completed local functionality.
+- Exact executed request sequence and expected response.
+- Test evidence and review verdict.
+- Contracts ready for Phases 12–13.
+- Dependencies with producer, artifact, revision, and rerun command.
+- Fixture results versus real integration status.
+- Next owner acceptance action.
+
+No additional commit, push, merge, cherry-pick, rebase, cloud execution,
+provider call, or spending. Continue every independent authorized local
+item while individual dependencies are pending.
+-----END HUMAN ORDER-----

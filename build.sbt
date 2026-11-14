@@ -215,6 +215,12 @@ lazy val services = project
   .settings(
     scala3Project,
     testedProject,
+    // Independent REST service tests compile here against this project's Test classpath, so they
+    // need no sbt project of their own. sbt skips a root that does not exist.
+    Test / unmanagedSourceDirectories +=
+      (ThisBuild / baseDirectory).value / "tests/integration/services/src/test/scala",
+    Test / unmanagedResourceDirectories +=
+      (ThisBuild / baseDirectory).value / "tests/integration/services/src/test/resources",
     dockerBaseImage := ledger.value("containerBaseImage"),
     dockerRepository := None,
     dockerUpdateLatest := false,
