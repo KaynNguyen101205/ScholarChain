@@ -1,0 +1,111 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase06-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase06/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase06/)
+[info] scalafmt: Formatting 1 Scala sources (/home/namkhanh/ScholarChain-phase06/modules/spark)...
+[info] scalafmt: Formatting 1 Scala sources (/home/namkhanh/ScholarChain-phase06/modules/spark)...
+[info] scalafmt: Reformatted 1 Scala sources
+[success] Total time: 8 s, completed Nov 13, 2026, 12:54:03 PM
+[info] scalafmt: Formatting 3 Scala sources (/home/namkhanh/ScholarChain-phase06)...
+[info] scalafmt: Formatting 2 Scala sources (/home/namkhanh/ScholarChain-phase06)...
+[success] Total time: 1 s, completed Nov 13, 2026, 12:54:05 PM
+[info] compiling 1 Scala source to /home/namkhanh/ScholarChain-phase06/modules/spark/target/scala-2.12/classes ...
+[info] done compiling
+[info] compiling 1 Scala source to /home/namkhanh/ScholarChain-phase06/modules/spark/target/scala-2.12/test-classes ...
+[info] done compiling
+[info] ReaderHardeningSpec:
+26/11/13 12:54:35 WARN Utils: Your hostname, Kayane resolves to a loopback address: 127.0.1.1; using 10.255.255.254 instead (on interface lo)
+26/11/13 12:54:35 WARN Utils: Set SPARK_LOCAL_IP if you need to bind to another address
+26/11/13 12:54:35 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/11/13 12:54:59 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+[info] - B1a: a file appearing between readback and the second listing gives VERIFY_FAILED
+[info] - B1b: a listed, correctly digested file that Spark hides is refused as VERIFY_UNREAD_FILE
+[info] - B1c: a listed file changed after materialization is refused as VERIFY_CHANGED_DURING_READ
+[info] - N2: a run path with a glob or path-list character is refused as VERIFY_PATH_INVALID
+[info] - N3: a legitimately empty declared table verifies as empty
+[info] - N3: a declared-empty table whose directory or _SUCCESS is gone is refused
+[info] - N6: readVerified's jobs: digest collects only in the digest group, no graph collect
+[info]   + group scholarchain.collab-graph.digests: collect at CollabOutputs.scala 
+[info]   + group scholarchain.collab-graph.verify.footers: parquet at CollabOutputs.scala 
+[info]   + group scholarchain.collab-graph.verify: localCheckpoint at CollabOutputs.scala, count at CollabOutputs.scala 
+[info] - N6: a manifest that disagrees with its checksum sidecar is refused, not thrown
+[info] - N6: a symbolic link anywhere in the run directory is refused as VERIFY_PATH_INVALID
+[info] - N-a: a hidden data file present at the first listing makes write's readback fail
+[info] - N-b: an unexpected directory, empty or not, is refused; partition directories pass
+[info] - N-g: a run under a directory named 'a b' (space) is COMPLETE and verifies
+[info] - N-g: a run under a directory named 'p%20q' (literal %20) is COMPLETE and verifies
+[info] - N-g: a run under a directory named 'p%25q' (literal %25) is COMPLETE and verifies
+[info] - N-g: a run under a directory named 'h#q' (hash) is COMPLETE and verifies
+[info] - N-g: a run under a directory named 'café-ü中' (non-ASCII) is COMPLETE and verifies *** FAILED ***
+[info]   java.lang.IllegalArgumentException: Bad escape
+[info]   at java.base/sun.nio.fs.UnixUriUtils.fromUri(UnixUriUtils.java:88)
+[info]   at java.base/sun.nio.fs.UnixFileSystemProvider.getPath(UnixFileSystemProvider.java:102)
+[info]   at java.base/java.nio.file.Path.of(Path.java:203)
+[info]   at java.base/java.nio.file.Paths.get(Paths.java:98)
+[info]   at scholarchain.spark.collab.ReaderHardeningSpec.writeUnder(ReaderHardeningSpec.scala:473)
+[info]   at scholarchain.spark.collab.ReaderHardeningSpec.$anonfun$new$40(ReaderHardeningSpec.scala:491)
+[info]   at org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85)
+[info]   at org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83)
+[info]   at org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104)
+[info]   at org.scalatest.Transformer.apply(Transformer.scala:22)
+[info]   ...
+[info] - N-g: path-list and glob characters are refused by design, by write and by readVerified
+[info] Te1ReaderContractSpec:
+[info] - F1 reproduction: per variant, readVerified accepted AND returned data differs is a defect
+[info]   + Spark on the classpath: 3.5.8 (org.apache.spark.SPARK_VERSION 3.5.8) 
+[info]   + V01 | canonical-authorships/_x=1.snappy.parquet | verify VERIFY_UNLISTED_FILE [canonical-authorships/_x=1.snappy.parquet] | readVerified: not returned (refused) | read: FORGED 1, rows 6/5 | spark.read: FORGED 1, rows 6/5 
+[info]   + V02 | coauthor-edges/window=2020-2021/_x=1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/window=2020-2021/_x=1.snappy.parquet] | readVerified: not returned (refused) | read: FORGED 1, rows 4/3 | spark.read: FORGED 1, rows 4/3 
+[info]   + V03 | coauthor-edges/_x=1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/_x=1.snappy.parquet] | readVerified: not returned (refused) | read: no forged, rows 3/3 | spark.read: no forged, rows 3/3 
+[info]   + V04 | canonical-authorships/_forged.snappy.parquet | verify VERIFY_UNLISTED_FILE [canonical-authorships/_forged.snappy.parquet] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V05 | canonical-authorships/_SUCCESS | verify ACCEPTED | readVerified: no forged, rows 5/5 | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V06 | canonical-authorships/_SUCCESS=1.snappy.parquet | verify VERIFY_UNLISTED_FILE [canonical-authorships/_SUCCESS=1.snappy.parquet] | readVerified: not returned (refused) | read: FORGED 1, rows 6/5 | spark.read: FORGED 1, rows 6/5 
+[info]   + V07 | canonical-authorships/_metadata | verify VERIFY_UNLISTED_FILE [canonical-authorships/_metadata] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V08 | canonical-authorships/_common_metadata | verify VERIFY_UNLISTED_FILE [canonical-authorships/_common_metadata] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V09 | canonical-authorships/.hidden.snappy.parquet | verify VERIFY_UNLISTED_FILE [canonical-authorships/.hidden.snappy.parquet] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V10 | canonical-authorships/.forged.crc | verify VERIFY_UNLISTED_FILE [canonical-authorships/.forged.crc] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V11 | coauthor-edges/_window=2020-2021/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/_window=2020-2021/, coauthor-edges/_window=2020-2021/part-00000-te1.snappy.] | readVerified: not returned (refused) | read: ERROR AssertionError: assertion failed: Conflicting partition column names detected: | spark.read: ERROR AssertionError: assertion failed: Conflicting partition column names detected: 
+[info]   + V12 | coauthor-edges/.window=2020-2021/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/.window=2020-2021/, coauthor-edges/.window=2020-2021/part-00000-te1.snappy.] | readVerified: not returned (refused) | read: no forged, rows 3/3 | spark.read: no forged, rows 3/3 
+[info]   + V13 | coauthor-edges/window=2020-2021/nested/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/window=2020-2021/nested/, coauthor-edges/window=2020-2021/nested/part-00000] | readVerified: not returned (refused) | read: FORGED 1, rows 4/3 | spark.read: FORGED 1, rows 4/3 
+[info]   + V14 | coauthor-edges/window=2020-2021/_nested/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/window=2020-2021/_nested/, coauthor-edges/window=2020-2021/_nested/part-000] | readVerified: not returned (refused) | read: no forged, rows 3/3 | spark.read: no forged, rows 3/3 
+[info]   + V15 | coauthor-edges/window=2020-2021/_x=1/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/window=2020-2021/_x=1/, coauthor-edges/window=2020-2021/_x=1/part-00000-te1] | readVerified: not returned (refused) | read: ERROR AssertionError: assertion failed: Conflicting partition column names detected: | spark.read: ERROR AssertionError: assertion failed: Conflicting partition column names detected: 
+[info]   + V16 | canonical-authorships/part-99999-te1.snappy.parquet._COPYING_ | verify VERIFY_UNLISTED_FILE [canonical-authorships/part-99999-te1.snappy.parquet._COPYING_] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V17 | coauthor-edges/window=2099-2099/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/window=2099-2099/, coauthor-edges/window=2099-2099/part-00000-te1.snappy.pa] | readVerified: not returned (refused) | read: FORGED 1, rows 4/3 | spark.read: FORGED 1, rows 4/3 
+[info]   + V18 | canonical-authorships/_temporary/0/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [canonical-authorships/_temporary/, canonical-authorships/_temporary/0/, canonical-authorsh] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info] - TE-1 verifier rule covers every file Spark actually read in every variant
+[info]   + rule conservative (flags, Spark did not read): V03 _x=1.snappy.parquet 
+[info] - F1 time-of-check: a listed file rewritten after readVerified returns is read unverified
+[info]   + after verification, the returned frame read: no forged, rows 5/5 
+[info] - contract: missing, extra, renamed and modified data files are refused with specific codes
+[info]   + missing -> VERIFY_MISSING_FILE; extra -> VERIFY_UNLISTED_FILE; renamed -> VERIFY_MISSING_FILE; renamed to a skipped name -> VERIFY_MISSING_FILE; modified -> VERIFY_DIGEST_MISMATCH; missing table directory -> VERIFY_MISSING_FILE; every file of a table removed -> VERIFY_MISSING_FILE 
+[info] - contract: an untouched run verifies; rows, schema, provenance and inventory match the manifest
+[info] - contract: Run A (19 tables) and Run B (18 tables) each verify against their own manifest
+[info]   + 60682/60683: A SYNTHETIC, B SYNTHETIC_DERIVED 
+[info]   + 60684/60685: A SYNTHETIC, B SYNTHETIC_DERIVED 
+[info]   + 60686/60687: A SYNTHETIC, B SYNTHETIC_DERIVED 
+[info] - publication: a forged file present before the write-time readback blocks COMPLETE
+[info]   + status READBACK_FAILED; readVerified: VERIFY_STATUS_NOT_COMPLETE 
+[info] - publication: data planted after the write-time readback must not be published COMPLETE
+[info]   + status VERIFY_FAILED; late file listed in manifest: false; readVerified VERIFY_STATUS_NOT_COMPLETE; forged rows returned -1 
+[info] - publication: readVerified refuses a run whose manifest status is not COMPLETE
+[info]   + readVerified on an INVARIANT_FAILED run: VERIFY_STATUS_NOT_COMPLETE 
+[info] - SP-3 declared values: manifest-only edits are refused (rows, schema, run ID, class, status)
+[info]   + manifest-only edits: rows -> VERIFY_ROW_COUNT_MISMATCH; schema -> VERIFY_SCHEMA_MISMATCH; graphRunId -> VERIFY_PROVENANCE_MISMATCH; evidenceClass -> VERIFY_PROVENANCE_MISMATCH; status -> VERIFY_STATUS_NOT_COMPLETE 
+[info] - SP-3 integration block: the base SYNTHETIC run is FIXTURE, gates G1-G6 open, no claim of integration
+[info] - a declared-empty table must keep its directory and _SUCCESS (deleting either is refused)
+[info] - N-g: a run written under a directory named 'a b' (space) is COMPLETE and verifies
+[info]   + parent 'a b': write status COMPLETE; readVerified ACCEPTED; rows returned/declared bridge-metrics 3/3, canonical-authorships 5/5, coauthor-edges 3/3, communities 3/3, community-summary 1/1, component-summary 1/1, components 3/3, mention-evidence 5/5, path-hops 1/1, paths 1/1, rejected-records 0/0, researcher-metrics 3/3, semantic-summaries 7/7, unresolved-mentions 0/0, window-summary 1/1, work-inclusion 2/2 
+[info]   + parent 'a b', manifest status patched to COMPLETE: readVerified ACCEPTED 
+[info] - N-g: a run written under a directory named 'p%20q' (percent) is COMPLETE and verifies
+[info]   + parent 'p%20q': write status COMPLETE; readVerified ACCEPTED; rows returned/declared bridge-metrics 3/3, canonical-authorships 5/5, coauthor-edges 3/3, communities 3/3, community-summary 1/1, component-summary 1/1, components 3/3, mention-evidence 5/5, path-hops 1/1, paths 1/1, rejected-records 0/0, researcher-metrics 3/3, semantic-summaries 7/7, unresolved-mentions 0/0, window-summary 1/1, work-inclusion 2/2 
+[info]   + parent 'p%20q', manifest status patched to COMPLETE: readVerified ACCEPTED 
+[info] Run completed in 5 minutes, 49 seconds.
+[info] Total number of tests run: 31
+[info] Suites: completed 2, aborted 0
+[info] Tests: succeeded 30, failed 1, canceled 0, ignored 0, pending 0
+[info] *** 1 TEST FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.spark.collab.ReaderHardeningSpec
+[error] (sparkAnalytics / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 377 s (0:06:17.0), completed Nov 13, 2026, 1:00:21 PM
+EXIT=1

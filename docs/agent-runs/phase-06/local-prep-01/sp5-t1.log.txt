@@ -1,0 +1,175 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase06-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase06/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase06/)
+[info] scalafmt: Formatting 4 Scala sources (/home/namkhanh/ScholarChain-phase06/modules/spark)...
+[info] scalafmt: Formatting 2 Scala sources (/home/namkhanh/ScholarChain-phase06/modules/spark)...
+[info] scalafmt: Reformatted 2 Scala sources
+[info] scalafmt: Reformatted 1 Scala sources
+[success] Total time: 4 s, completed Nov 13, 2026, 12:12:59 PM
+[info] scalafmt: Formatting 3 Scala sources (/home/namkhanh/ScholarChain-phase06)...
+[info] scalafmt: Formatting 2 Scala sources (/home/namkhanh/ScholarChain-phase06)...
+[success] Total time: 0 s, completed Nov 13, 2026, 12:12:59 PM
+[info] compiling 4 Scala sources to /home/namkhanh/ScholarChain-phase06/modules/spark/target/scala-2.12/classes ...
+[info] done compiling
+[info] compiling 2 Scala sources to /home/namkhanh/ScholarChain-phase06/modules/spark/target/scala-2.12/test-classes ...
+[info] done compiling
+[info] InputIntegritySpec:
+26/11/13 12:13:15 WARN Utils: Your hostname, Kayane resolves to a loopback address: 127.0.1.1; using 10.255.255.254 instead (on interface lo)
+26/11/13 12:13:15 WARN Utils: Set SPARK_LOCAL_IP if you need to bind to another address
+26/11/13 12:13:15 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/11/13 12:13:26 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+[info] - every invariant passes on the messy input
+[info] - duplicate input rows collapse; integrity violations are rejected records, not dropped silently
+[info] - B1: a work with a rejected mention row, or with no mention, is excluded entirely
+[info] - multiple mentions of one researcher on one work collapse to one canonical authorship
+[info] - repeated collaboration across distinct works, reversed order, and window boundaries
+[info] - every work tied for M is listed: A in 2019-2021 has M = 1 on x1 and x2 (x3 excluded)
+[info] - null-year works are in no window and are counted; D (only on x5) is not a node
+[info] - duplicate source works are NOT merged: identity-v0 keeps x3 and x4 (same team) apart
+[info]   + GAP: no published work-link contract supports merging duplicate source works; v0 is identity 
+[info] - exclusion reasons distinguish REJECTED, CONFLICT and UNCOVERED mapping classes
+[info] - R4/R5: a work with several reasons keeps all of them, primary by precedence, with IDs
+[info] - N1: two rejected rows of one mention give one mention ID and a count of 1
+[info] - B2: a rejected row with a null mentionId still excludes its work (R1 on rows)
+[info] - refusal: MAPPING_NOT_BOUND when the mapping is bound to another upstream run
+[info] - refusal: a FIXTURE mapping may not carry researcher-resolution-v1 or a non-SYNTHETIC class
+[info] - refusal: MAPPING_COVERAGE_MISMATCH when a valid mention (U) has no mapping row
+[info] - refusal: MAPPING_ROW_MISMATCH for a mapping row naming an unknown (mentionId, workId)
+[info] - refusal: MAPPING_CONFLICT for two different decisions on one mention
+[info] - refusal: MAPPING_ROW_INVALID for ACCEPTED without a researcher or a researcher on UNRESOLVED
+[info] - refusal: INVALID_CONFIG for a bad window, run ID or limit
+[info] ReaderHardeningSpec:
+[info] - B1a: a file appearing between readback and the second listing gives VERIFY_FAILED
+[info] - B1b: a listed, correctly digested file that Spark hides is refused as VERIFY_UNREAD_FILE
+[info] - B1c: a listed file changed after materialization is refused as VERIFY_CHANGED_DURING_READ
+[info] - N2: a run path with a glob or path-list character is refused as VERIFY_PATH_INVALID
+[info] - N3: a legitimately empty declared table verifies as empty
+[info] - N3: a declared-empty table whose directory or _SUCCESS is gone is refused
+[info] - N6: readVerified's jobs: digest collects only in the digest group, no graph collect
+[info]   + group scholarchain.collab-graph.digests: collect at CollabOutputs.scala 
+[info]   + group scholarchain.collab-graph.verify.footers: parquet at CollabOutputs.scala 
+[info]   + group scholarchain.collab-graph.verify: localCheckpoint at CollabOutputs.scala, count at CollabOutputs.scala 
+[info] - N6: a manifest that disagrees with its checksum sidecar is refused, not thrown
+[info] - N6: a symbolic link anywhere in the run directory is refused as VERIFY_PATH_INVALID
+[info] - N-a: a hidden data file present at the first listing makes write's readback fail
+[info] - N-b: an unexpected directory, empty or not, is refused; partition directories pass
+[info] KnownGraphSpec:
+[info] - the run is SYNTHETIC, every invariant passes, and nothing was rejected
+[info]   + PASS works: distinct rows = valid + rejected = 6 
+[info]   + PASS mentions: distinct rows = valid + rejected = 14 
+[info]   + PASS no INCLUDED work has a rejected mention row, a non-ACCEPTED mention or zero mentions = 0 
+[info]   + PASS works: valid = included + excluded = 6 
+[info]   + PASS mentions: valid = on included works + on excluded works = 14 
+[info]   + PASS mentions on included works are all ACCEPTED = 0 
+[info]   + PASS accepted mentions on included works = supporting mentions of canonical authorships = 14 
+[info]   + PASS canonical authorships are distinct per (work, researcher) = 0 
+[info]   + PASS no windowed authorship on an excluded work = 0 
+[info]   + PASS edges: canonical order a < b, no self-pair = 0 
+[info]   + PASS edges: weight = number of supporting works = 0 
+[info]   + PASS edges: first/last year inside the window = 0 
+[info]   + PASS edges: ce1 edge ID present = 0 
+[info]   + PASS edges: one row per (window, a, b) = 0 
+[info]   + PASS nodes: P >= 1, M <= C <= W, M <= T, maxTeamSize = M + 1 = 0 
+[info]   + PASS nodes: W = T under FX-COMPLETE-WORK-1 (every coauthor slot is a resolved researcher) = 0 
+[info]   + PASS nodes: 0 <= coreness <= C = 0 
+[info]   + PASS nodes are ACCEPTED researchers = 0 
+[info]   + PASS components: every node exactly once = 0 
+[info]   + PASS components: no edge joins two components = 0 
+[info]   + PASS communities: every node exactly once = 0 
+[info]   + PASS paths: REACHABLE has hops = |path| - 1 = 0 
+[info]   + PASS paths: every hop names an edge with supporting works = 0 
+[info]   + PASS bridges: degree = C for every node and partition = 0 
+[info]   + PASS window: sum C = 2 |E| = 0 
+[info]   + PASS window: sum W = 2 sum weight = 0 
+[info]   + PASS window: component sizes sum to nodes = 0 
+[info]   + PASS window: input works = included + excluded = 0 
+[info]   + PASS communities: sizes sum to nodes = 0 
+[info]   + PASS communities: internal + cross/2 edges = edges = 0 
+[info]   + PASS J08 pairs mapped through ACCEPTED mentions (self-pairs dropped, deduplicated) = researcher pairs per work = 0 
+[info]   + PASS plans: no broadcast exchange in any recorded stage frame (no join side reaches the driver) = 0 
+[info] - w5: two distinct researchers, E counted once, no E-E self-pair, D-E once for w5
+[info] - w1-w6 2020-2020: node set (node inclusion rule) and P, C, T, A, M with every tied work, W
+[info] - w1-w6 2020-2020: edges, weights, first/last years, supporting works and ce1 IDs
+[info] - w1-w6 2020-2020: totals, components, largest fraction (tie-aware), singletons, work counts
+[info] - w1-w6 2020-2020: selected shortest paths keep reachable, unreachable and missing distinct
+[info] - w1-w6 2020-2020: SUPPLIED-partition bridge metrics {A,B,C},{D,E,F},{G} with the isolate convention
+[info] - w1-w6 2021-2021: node set (node inclusion rule) and P, C, T, A, M with every tied work, W
+[info] - w1-w6 2021-2021: edges, weights, first/last years, supporting works and ce1 IDs
+[info] - w1-w6 2021-2021: totals, components, largest fraction (tie-aware), singletons, work counts
+[info] - w1-w6 2021-2021: selected shortest paths keep reachable, unreachable and missing distinct
+[info] - w1-w6 2021-2021: SUPPLIED-partition bridge metrics {A,B,C},{D,E,F},{G} with the isolate convention
+[info] - w1-w6 2020-2021: node set (node inclusion rule) and P, C, T, A, M with every tied work, W
+[info] - w1-w6 2020-2021: edges, weights, first/last years, supporting works and ce1 IDs
+[info] - w1-w6 2020-2021: totals, components, largest fraction (tie-aware), singletons, work counts
+[info] - w1-w6 2020-2021: selected shortest paths keep reachable, unreachable and missing distinct
+[info] - w1-w6 2020-2021: SUPPLIED-partition bridge metrics {A,B,C},{D,E,F},{G} with the isolate convention
+[info] - temporal comparison 2020-2020 > 2021-2021: continuing, new and ended collaborations
+[info] - work identity: canonical work = J09 workId (identity-v0); duplicate source works are not merged
+[info] - detected communities: coverage, sizes, cross-community edges and independent bridge check
+[info]   + label propagation: (communities.method,weighted label propagation, partially asynchronous (spark-sql, no GraphX)); (communities.weighted,true (score = sum of edge weights = distinct shared works)); (communities.seed,0); (communities.maxIterations,50); (communities.tieRule,a node whose current label ties the maximum keeps it; otherwise the maximum-score label with the smallest sha2('<seed>:'+label), then the smallest label); (communities.activation,pmod(xxhash64(seed, iteration, window, researcherId), 2) = 0 updates in that iteration); (communities.updates,4); (communities.converged,true); (communities.labelIndependentId,communityId = smallest member researcherId) 
+[info]   + 2020-2020 detected communities: {A,B,C} {D,E,F} 
+[info]   + 2021-2021 detected communities: {A,B} {C,D,E} {G} 
+[info]   + 2020-2021 detected communities: {A,B,C} {D,E,F} {G} 
+[info] - supplied vs detected partitions are compared without label IDs
+[info]   + 2020-2020: detected vs supplied identical = true, cells 2, detected 2, supplied 2 
+[info]   + 2020-2021: detected vs supplied identical = true, cells 3, detected 3, supplied 3 
+[info]   + 2021-2021: detected vs supplied identical = false, cells 4, detected 3, supplied 3 
+[info] - semantic summaries are deterministic text from computed values, marked PROPOSAL
+[info]   + Researcher scr1:0000000000000000000000000000000d in window 2020-2021 (closed years 2020-2021): 3 works (P); 3 distinct coauthors (C); 4 coauthor slots (T); average coauthors per work 4/3 (A); at most 2 coauthors on one work (M), a team of 3 authors, on dblp:synthetic/phase06/w2; collaboration weight 4 distinct shared works (W); component scr1:0000000000000000000000000000000a of 6 researchers; coreness 2; detected community scr1:0000000000000000000000000000000d. Evidence class SYNTHETIC; mapping FIXTURE spark-fixture-mapping-v0 (policy spark-fixture-mapping-v0); a work is excluded entirely when a mention row is integrity-rejected, when a mention is mapped UNRESOLVED, CONFLICT, REJECTED or UNCOVERED, or when it has no author mentions, under fixture rule FX-COMPLETE-WORK-1 (not an accepted real-data policy); graph run run-00000000000000000000000000060610. 
+[info] - outputs: partitioned Parquet, readback equal, manifest written last with digests
+[info]   + manifest file:/home/namkhanh/ScholarChain-phase06/modules/spark/target/collab-spec/KnownGraphSpec/core-14909524989940909047/out/run=run-00000000000000000000000000060610/collab-graph-run-manifest.json sha256:c23eb85f50e893b4d3fd3222635ca993a87e860728a26e1ecff258d6a124514d 
+[info] - verified read: refuses a tampered, missing or unlisted file; reads an intact run
+[info] - verified read: manifest-declared status, rows, schema, provenance and layout are enforced
+[info] - verified read: returned frames are materialized and never re-read the files
+[info] - R6: G (single-author w6) is a node in every window with w6: 2021-2021 and 2020-2021
+[info] Te1ReaderContractSpec:
+[info] - F1 reproduction: per variant, readVerified accepted AND returned data differs is a defect
+[info]   + Spark on the classpath: 3.5.8 (org.apache.spark.SPARK_VERSION 3.5.8) 
+[info]   + V01 | canonical-authorships/_x=1.snappy.parquet | verify VERIFY_UNLISTED_FILE | readVerified: not returned (refused) | read: FORGED 1, rows 6/5 | spark.read: FORGED 1, rows 6/5 
+[info]   + V02 | coauthor-edges/window=2020-2021/_x=1.snappy.parquet | verify VERIFY_UNLISTED_FILE | readVerified: not returned (refused) | read: FORGED 1, rows 4/3 | spark.read: FORGED 1, rows 4/3 
+[info]   + V03 | coauthor-edges/_x=1.snappy.parquet | verify VERIFY_UNLISTED_FILE | readVerified: not returned (refused) | read: no forged, rows 3/3 | spark.read: no forged, rows 3/3 
+[info]   + V04 | canonical-authorships/_forged.snappy.parquet | verify VERIFY_UNLISTED_FILE | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V05 | canonical-authorships/_SUCCESS | verify ACCEPTED | readVerified: no forged, rows 5/5 | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V06 | canonical-authorships/_SUCCESS=1.snappy.parquet | verify VERIFY_UNLISTED_FILE | readVerified: not returned (refused) | read: FORGED 1, rows 6/5 | spark.read: FORGED 1, rows 6/5 
+[info]   + V07 | canonical-authorships/_metadata | verify VERIFY_UNLISTED_FILE | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V08 | canonical-authorships/_common_metadata | verify VERIFY_UNLISTED_FILE | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V09 | canonical-authorships/.hidden.snappy.parquet | verify VERIFY_UNLISTED_FILE | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V10 | canonical-authorships/.forged.crc | verify VERIFY_UNLISTED_FILE | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V11 | coauthor-edges/_window=2020-2021/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE | readVerified: not returned (refused) | read: ERROR AssertionError: assertion failed: Conflicting partition column names detected: | spark.read: ERROR AssertionError: assertion failed: Conflicting partition column names detected: 
+[info]   + V12 | coauthor-edges/.window=2020-2021/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE | readVerified: not returned (refused) | read: no forged, rows 3/3 | spark.read: no forged, rows 3/3 
+[info]   + V13 | coauthor-edges/window=2020-2021/nested/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE | readVerified: not returned (refused) | read: FORGED 1, rows 4/3 | spark.read: FORGED 1, rows 4/3 
+[info]   + V14 | coauthor-edges/window=2020-2021/_nested/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE | readVerified: not returned (refused) | read: no forged, rows 3/3 | spark.read: no forged, rows 3/3 
+[info]   + V15 | coauthor-edges/window=2020-2021/_x=1/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE | readVerified: not returned (refused) | read: ERROR AssertionError: assertion failed: Conflicting partition column names detected: | spark.read: ERROR AssertionError: assertion failed: Conflicting partition column names detected: 
+[info]   + V16 | canonical-authorships/part-99999-te1.snappy.parquet._COPYING_ | verify VERIFY_UNLISTED_FILE | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V17 | coauthor-edges/window=2099-2099/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE | readVerified: not returned (refused) | read: FORGED 1, rows 4/3 | spark.read: FORGED 1, rows 4/3 
+[info]   + V18 | canonical-authorships/_temporary/0/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info] - TE-1 verifier rule covers every file Spark actually read in every variant
+[info]   + rule conservative (flags, Spark did not read): V03 _x=1.snappy.parquet 
+[info] - F1 time-of-check: a listed file rewritten after readVerified returns is read unverified
+[info]   + after verification, the returned frame read: no forged, rows 5/5 
+[info] - contract: missing, extra, renamed and modified data files are refused with specific codes
+[info]   + missing -> VERIFY_MISSING_FILE; extra -> VERIFY_UNLISTED_FILE; renamed -> VERIFY_MISSING_FILE; renamed to a skipped name -> VERIFY_MISSING_FILE; modified -> VERIFY_DIGEST_MISMATCH; missing table directory -> VERIFY_MISSING_FILE; every file of a table removed -> VERIFY_MISSING_FILE 
+[info] - contract: an untouched run verifies; rows, schema, provenance and inventory match the manifest
+[info] - contract: Run A (19 tables) and Run B (18 tables) each verify against their own manifest
+[info]   + 60682/60683: A SYNTHETIC, B SYNTHETIC_DERIVED 
+[info]   + 60684/60685: A SYNTHETIC, B SYNTHETIC_DERIVED 
+[info]   + 60686/60687: A SYNTHETIC, B SYNTHETIC_DERIVED 
+[info] - publication: a forged file present before the write-time readback blocks COMPLETE
+[info]   + status READBACK_FAILED; readVerified: VERIFY_STATUS_NOT_COMPLETE 
+[info] - publication: data planted after the write-time readback must not be published COMPLETE
+[info]   + status VERIFY_FAILED; late file listed in manifest: false; readVerified VERIFY_STATUS_NOT_COMPLETE; forged rows returned -1 
+[info] - publication: readVerified refuses a run whose manifest status is not COMPLETE
+[info]   + readVerified on an INVARIANT_FAILED run: VERIFY_STATUS_NOT_COMPLETE 
+[info] - SP-3 declared values: manifest-only edits are refused (rows, schema, run ID, class, status)
+[info]   + manifest-only edits: rows -> VERIFY_ROW_COUNT_MISMATCH; schema -> VERIFY_SCHEMA_MISMATCH; graphRunId -> VERIFY_PROVENANCE_MISMATCH; evidenceClass -> VERIFY_PROVENANCE_MISMATCH; status -> VERIFY_STATUS_NOT_COMPLETE 
+[info] - SP-3 integration block: the base SYNTHETIC run is FIXTURE, gates G1-G6 open, no claim of integration
+[info] - a declared-empty table must keep its directory and _SUCCESS (deleting either is refused)
+[info] Run completed in 3 minutes, 42 seconds.
+[info] Total number of tests run: 69
+[info] Suites: completed 4, aborted 0
+[info] Tests: succeeded 69, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 237 s (0:03:57.0), completed Nov 13, 2026, 12:16:56 PM
+EXIT=0
