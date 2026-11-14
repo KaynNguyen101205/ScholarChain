@@ -756,6 +756,10 @@ VENUE_YEAR_OFFLINE = ("finalize_openalex_venue_year.py", "export_dblp_private_re
 # Work order 5A-DS-FIELDS (record 810): the counts-only field-presence counter reads tracked samples and pinned private
 # files in the ignored cache, prints counts only and writes at most one --out file; no network or process import.
 FIELD_PRESENCE_TOOLS = ("count_field_presence.py",)
+# Work order 5A-DS-REDACT (record 877): the keyed redaction of the venue-year policy exclusions reads the policy, its
+# attestation, pinned samples and a private input outside the repository, prints counts and digests only and writes the
+# policy and attestation files alone; no network or process import.
+REDACTION_TOOLS = ("redact_venue_year_exclusions.py",)
 # Phase 4F: the DBLP raw-evidence tools read the held DTD or dump once (step 1b) or derived files only, and write derived
 # or tracked sample files. Like the samplers they are network-free and hold no network or process import.
 RAW_EVIDENCE_TOOLS = (
@@ -784,7 +788,8 @@ def network_free_script_paths():
         support.SCRIPTS_DIR / ORCID_WORKS_CORE,
         support.SCRIPTS_DIR / ORCID_ANCHOR_CORE,
         support.SCRIPTS_DIR / VENUE_YEAR_CORE,
-    ] + [support.SCRIPTS_DIR / name for name in RAW_EVIDENCE_TOOLS + ORCID_WORKS_OFFLINE + ORCID_ANCHOR_OFFLINE + VENUE_YEAR_OFFLINE + FIELD_PRESENCE_TOOLS]
+    ] + [support.SCRIPTS_DIR / name for name in RAW_EVIDENCE_TOOLS + ORCID_WORKS_OFFLINE + ORCID_ANCHOR_OFFLINE + VENUE_YEAR_OFFLINE + FIELD_PRESENCE_TOOLS
+                                         + REDACTION_TOOLS]
 
 
 class NetworkInspection(unittest.TestCase):
@@ -800,6 +805,7 @@ class NetworkInspection(unittest.TestCase):
                 + ORCID_WORKS_OFFLINE
                 + ORCID_ANCHOR_OFFLINE
                 + FIELD_PRESENCE_TOOLS
+                + REDACTION_TOOLS
             ),
             sorted(path.name for path in support.SCRIPTS_DIR.glob("*.py")),
         )

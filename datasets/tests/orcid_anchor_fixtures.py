@@ -63,7 +63,8 @@ _VALIDATOR_INPUTS = None
 def validator_inputs() -> tuple[str, ...]:
     """4K-CAP-DSE-6: every tracked file the manifest validator reads for the tracked manifest, besides the samples tree.
 
-    Found once by recording the validator's three repository-path helpers (default_path_exists, repo_file_sha256, _repo_yaml)
+    Found once by recording the validator's repository-path helpers (default_path_exists, repo_file_sha256, _repo_yaml and,
+    records 877/896, _repo_bytes, which reads a redacted policy and its attestation)
     while it validates the tracked manifest on the real tree. A datasets/cache path is refused BEFORE the helper runs, so this
     never stats or reads the cache. The capture's validator gate then sees, in a workspace, the same inputs as on the real tree."""
     global _VALIDATOR_INPUTS
@@ -80,7 +81,8 @@ def validator_inputs() -> tuple[str, ...]:
 
         with mock.patch.object(vm, "default_path_exists", record(vm.default_path_exists)), \
                 mock.patch.object(vm, "repo_file_sha256", record(vm.repo_file_sha256)), \
-                mock.patch.object(vm, "_repo_yaml", record(vm._repo_yaml)):
+                mock.patch.object(vm, "_repo_yaml", record(vm._repo_yaml)), \
+                mock.patch.object(vm, "_repo_bytes", record(vm._repo_bytes)):
             result = vm.validate_text(support.manifest_text(), vm.load_sample_tree(REAL))
         if not result.structural_pass:
             raise AssertionError("the tracked manifest does not pass structural validation")

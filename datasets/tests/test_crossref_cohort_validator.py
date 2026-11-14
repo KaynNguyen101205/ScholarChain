@@ -163,6 +163,17 @@ class TrackedManifest(unittest.TestCase):
         vm.report(vm.validate_text(support.manifest_text()), out)
         baseline = BASELINE.read_text(encoding="utf-8").split("\n")
         current = out.text.split("\n")
+        # Records 877/896: the keyed redaction of the venue-year policy adds one NOTE line per batch entry that pins it (b1, b2),
+        # right after the STRUCTURAL VALIDITY line. Removed first and checked exactly; no other line changes.
+        notes = [line for line in current if line.startswith("  NOTE ")]
+        if (support.REPO_ROOT / vm.redaction.ATTESTATION_PATH).is_file():
+            self.assertEqual(["  NOTE api_capture_batches[4].policy.sha256: INFO ", "  NOTE api_capture_batches[5].policy.sha256: INFO "],
+                             [line[:len("  NOTE api_capture_batches[4].policy.sha256: INFO ")] for line in notes])
+            self.assertTrue(all(" differs from pin 1c010d5caea3e2e4...: " in line for line in notes))
+            self.assertEqual(current[1:1 + len(notes)], notes)
+        else:
+            self.assertEqual([], notes)
+        current = [line for line in current if not line.startswith("  NOTE ")]
         # U4 A2 (work order 94): one more section, printed only when an openalex-venue-year entry exists, after the ORCID section: its
         # heading, the entry's NOT_EXECUTABLE line and its blocker lines. Removed first and checked exactly. 5A-DSE-9: exactly the
         # tracked state's lines (states.classify accepts only the reviewed DRAFT or the reviewed issuance change): DRAFT, the line

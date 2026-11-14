@@ -47,6 +47,10 @@ from typing import Any, Callable, Iterable, Optional
 
 import yaml
 
+# Work order 5A-DS-REDACT (records 877, 896): the stdlib-only, value-free rule that accepts a keyed redaction of a pinned
+# sampling-policy file through its attestation. Imported, not copied, so the validator and the capture gate apply one rule.
+import redact_venue_year_exclusions as redaction
+
 EXIT_ALL_READY = 0
 EXIT_STRUCTURAL_FAIL = 1
 EXIT_USAGE = 2
@@ -1337,6 +1341,9 @@ class ValidationResult:
     batch_readiness: list[BatchReadiness] = field(default_factory=list)
     # U4 A2: one record per openalex-venue-year batch entry. It does not change exit_code or source readiness.
     venue_year_readiness: list["VenueYearReadiness"] = field(default_factory=list)
+    # Records 877/896: informational notes, such as an attested redaction of a pinned policy file. A note is not an issue, does
+    # not change exit_code, and is always printed.
+    notes: list[str] = field(default_factory=list)
 
     @property
     def all_sources_evaluated(self) -> bool:
@@ -1547,6 +1554,35 @@ def repo_file_sha256(path: Any) -> Optional[str]:
         return hashlib.sha256(target.read_bytes()).hexdigest()
     except OSError:
         return None
+
+
+def _repo_bytes(path: Any) -> Optional[bytes]:
+    """The bytes of a regular, non-link repository file, or None when it cannot be read."""
+    if not (isinstance(path, str) and is_canonical_repo_path(path)):
+        return None
+    target = REPO_ROOT / path
+    try:
+        if target.is_symlink() or not target.is_file():
+            return None
+        return target.read_bytes()
+    except OSError:
+        return None
+
+
+REDACTABLE_PREFIX = "datasets/sampling-policy/"
+
+
+def attested_redaction_note(file_path: str, pinned: str, actual: str) -> Optional[str]:
+    """Records 877/896: the INFO note when a sampling-policy file whose SHA-256 (actual) differs from its pin is a keyed
+    redaction of the pinned original that its attestation records; None otherwise, and the mismatch stays an issue. The
+    file's bytes must hash to actual, so a substituted copy is never judged by another file's attestation."""
+    if not (file_path.startswith(REDACTABLE_PREFIX) and file_path.endswith(".json")):
+        return None
+    data = _repo_bytes(file_path)
+    if data is None or hashlib.sha256(data).hexdigest() != actual:
+        return None
+    status, note = redaction.attested_redaction(file_path, pinned, data, _repo_bytes(redaction.attestation_path_for(file_path)))
+    return note if status == redaction.ATTESTED_REDACTION else None
 
 
 def _repo_yaml(path: str) -> Any:
@@ -1885,6 +1921,7 @@ class _Checker:
         self.samples = samples
         self.path_exists = path_exists
         self.issues: list[Issue] = []
+        self.notes: list[str] = []
         self._release_identifiers: Optional[tuple[set[str], set[str]]] = None
         self._artifact_bytes = 0
         self._ovy_order_ids: dict[str, str] = {}  # openalex-venue-year order id -> the entry path that holds it
@@ -5425,7 +5462,11 @@ class _Checker:
             if actual is None:
                 self.add("MISSING_FILE", f"{path}.path", f"{file_path} is absent")
             elif actual != digest:
-                self.add("API_BATCH_HASH_MISMATCH", f"{path}.sha256", f"does not equal the sha256 of {file_path}")
+                note = attested_redaction_note(file_path, digest, actual)
+                if note is None:
+                    self.add("API_BATCH_HASH_MISMATCH", f"{path}.sha256", f"does not equal the sha256 of {file_path}")
+                else:
+                    self.notes.append(f"{path}.sha256: {note}")
 
     def check_api_input(self, node: Any, path: str) -> None:
         if not isinstance(node, dict):
@@ -6732,7 +6773,8 @@ def validate_document(
         readiness = {}
         batch_readiness = []
         venue_year_readiness = []
-    return ValidationResult(checker.issues, readiness, _stage_summary(doc), batch_readiness, venue_year_readiness)
+    return ValidationResult(checker.issues, readiness, _stage_summary(doc), batch_readiness, venue_year_readiness,
+                            checker.notes)
 
 
 def _stage_summary(doc: dict) -> str:
@@ -6764,6 +6806,8 @@ def report(result: ValidationResult, stream: Any = None) -> None:
     print(f"STRUCTURAL VALIDITY: {'PASS' if result.structural_pass else 'FAIL'}", file=out)
     for issue in result.issues:
         print(f"  {issue}", file=out)
+    for note in result.notes:
+        print(f"  NOTE {note}", file=out)
     if result.structural_pass:
         print(f"ASSIGNMENT FIELDS: {len(SPEC_FIELD_PATHS)} of {len(SPEC_FIELD_PATHS)} present per source", file=out)
     else:

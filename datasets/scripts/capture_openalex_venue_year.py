@@ -979,7 +979,11 @@ def gate(repo_root: Path, stage: str, batch_id: str, confirmation: Optional[Path
     check_batch_binding(repo_root, entry, batch_id, vm.load_yaml_strict)
     policy, policy_sha = load_policy(repo_root)
     if policy_sha != entry["policy"]["sha256"]:
-        raise Refusal("the policy file does not match the manifest pin")
+        # Records 877/896: the one accepted difference is a keyed redaction of the pinned original that the policy's
+        # attestation records (the validator above reports it as a NOTE). Every other difference is still refused.
+        import redact_venue_year_exclusions as redaction
+        if redaction.pin_status(repo_root, POLICY_PATH, entry["policy"]["sha256"])[0] != redaction.ATTESTED_REDACTION:
+            raise Refusal("the policy file does not match the manifest pin")
     export = (repo_root / policy["dblp_side"]["path"]).read_bytes()
     if sha256_hex(export) != policy["dblp_side"]["sha256"]:
         raise Refusal("the private DBLP export does not match its pinned sha256")

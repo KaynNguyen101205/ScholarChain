@@ -27,9 +27,17 @@ import capture_openalex_venue_year as cap  # noqa: E402
 import finalize_openalex_venue_year as fin  # noqa: E402
 import openalex_venue_year_transport as tr  # noqa: E402
 import export_dblp_private_reserialized as exp  # noqa: E402
+import redact_venue_year_exclusions as rve  # noqa: E402
 
 REPO_ROOT = support.REPO_ROOT
 POLICY = json.loads((REPO_ROOT / cap.POLICY_PATH).read_text(encoding="utf-8"))
+
+
+def policy_copies() -> list[tuple[str, bytes | None]]:
+    """The policy and, when the tracked policy is a keyed redaction (records 877/896), its attestation, for a temporary root."""
+    attestation = REPO_ROOT / rve.ATTESTATION_PATH
+    return [(cap.POLICY_PATH, (REPO_ROOT / cap.POLICY_PATH).read_bytes()),
+            (rve.ATTESTATION_PATH, attestation.read_bytes() if attestation.is_file() else None)]
 # Work order 5A-DSE-A2-R1: synthetic test-only batch ids (a far-future date, so never an issued batch). FIXTURE_BATCH_ID names
 # the batch directory of the generic capture and finalizer cases; B2_BATCH_ID is the synthetic b2 configuration, which is
 # not an issued order, has no manifest entry in the tracked manifest, and exists only in the copies these tests build.
@@ -1431,7 +1439,7 @@ class GateTests(unittest.TestCase):
         """A temporary root holding a manifest copy, the policy copy, the given order (and record) copies and, if given, a
         stand-in for the private export."""
         root = Path(tmp)
-        copies = [(cap.MANIFEST_PATH, manifest_text.encode("utf-8")), (cap.POLICY_PATH, (REPO_ROOT / cap.POLICY_PATH).read_bytes()),
+        copies = [(cap.MANIFEST_PATH, manifest_text.encode("utf-8"))] + policy_copies() + [
                   (POLICY["dblp_side"]["path"], export)] + list((files or {}).items())
         for rel, data in copies:
             if data is not None:
@@ -2334,7 +2342,9 @@ class BatchIndependenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / cap.POLICY_PATH).parent.mkdir(parents=True)
-            (root / cap.POLICY_PATH).write_bytes((REPO_ROOT / cap.POLICY_PATH).read_bytes())
+            for rel, data in policy_copies():
+                if data is not None:
+                    (root / rel).write_bytes(data)
             b1_dir = self.b1_replica(root)
             before = self.snapshot(b1_dir)
             # b1, with every gate passed: its own files refuse it before any request.
