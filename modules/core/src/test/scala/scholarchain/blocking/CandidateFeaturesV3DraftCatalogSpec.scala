@@ -9,7 +9,9 @@ import SideBuildersV3._
 
 /** DRAFT `candidate-features-v3` (spec D2, SHA-256 ad665a3a...4a53, work order 5A-DOM-CF3, record
   * 826; no catalog entry, kind, name or allowed-status set changed in D4, SHA-256 b22f4e7f...cbfa,
-  * record 838), checked by hand against the policy text: the 29 and 32 entry catalogs in name order
+  * record 838; D6, SHA-256 a7a0835f...2bdd, record 885, adds the five identifier entries and
+  * renumbers WORK entries 14-32 to 16-19 and 23-37; D7, SHA-256 a0479ed8...f7b4, changes no catalog
+  * entry), checked by hand against the policy text: the 29 and 37 entry catalogs in name order
   * (sections 3 and 4), the `CODE` kind and its validation (section 1, C5), the reference namespaces
   * and `RF` rules (2.1, 2.2), the citer sets (2.3), source class and completeness (2.5, 2.6, Q1 to
   * Q6, C1 to C7), side validation (section 7, C4), the vocabulary ban (section 13) and that the
@@ -68,10 +70,15 @@ class CandidateFeaturesV3DraftCatalogSpec extends AnyFunSuite {
     "citation.refCountRight",
     "citation.refInter",
     "citation.refUnion",
+    "exactId.arxivDisjoint",
+    "exactId.arxivShared",
     "exactId.conflictsLeft",
     "exactId.conflictsRight",
     "exactId.doiDisjoint",
     "exactId.doiShared",
+    "exactId.repositoryShared",
+    "exactId.s2CorpusShared",
+    "exactId.s2PaperShared",
     "record.completenessLeft",
     "record.completenessRight",
     "source.classLeft",
@@ -98,11 +105,11 @@ class CandidateFeaturesV3DraftCatalogSpec extends AnyFunSuite {
 
   // ---- catalog -------------------------------------------------------------------------------------
 
-  test("catalogs: 29 MENTION and 32 WORK entries, exactly the spec's names in name order") {
+  test("catalogs: 29 MENTION and 37 WORK entries, exactly the spec's names in name order") {
     val m = CandidateFeaturesV3Draft.mentionCatalog
     val w = CandidateFeaturesV3Draft.workCatalog
     assertResult(29)(m.size)
-    assertResult(32)(w.size)
+    assertResult(37)(w.size)
     assertResult(mentionNames)(m.map(_.name))
     assertResult(workNames)(w.map(_.name))
     assert(UnsignedUtf8.isStrictlyAscending(m.map(_.name)))
@@ -132,8 +139,14 @@ class CandidateFeaturesV3DraftCatalogSpec extends AnyFunSuite {
     lt("citation.refCountLeft", "citation.refCountRight")
     lt("citation.refCountRight", "citation.refInter")
     lt("citation.refInter", "citation.refUnion")
-    lt("citation.refUnion", "exactId.conflictsLeft")
-    lt("exactId.doiShared", "record.completenessLeft")
+    lt("citation.refUnion", "exactId.arxivDisjoint")
+    // (D6) the identifier entries
+    lt("exactId.arxivDisjoint", "exactId.arxivShared")
+    lt("exactId.arxivShared", "exactId.conflictsLeft")
+    lt("exactId.doiShared", "exactId.repositoryShared")
+    lt("exactId.repositoryShared", "exactId.s2CorpusShared")
+    lt("exactId.s2CorpusShared", "exactId.s2PaperShared")
+    lt("exactId.s2PaperShared", "record.completenessLeft")
     lt("source.classRight", "title.foldedEqual")
   }
 
@@ -151,7 +164,7 @@ class CandidateFeaturesV3DraftCatalogSpec extends AnyFunSuite {
     )(described(CandidateFeaturesV3Draft.newMentionEntries))
   }
 
-  test("the 11 new WORK entries: kinds, allowed statuses and code tables") {
+  test("the 16 new WORK entries: kinds, allowed statuses and code tables (D6: five FLAG entries)") {
     assertResult(
       Vector(
         ("citation.coCitedByInter", "COUNT", all5, ""),
@@ -161,12 +174,57 @@ class CandidateFeaturesV3DraftCatalogSpec extends AnyFunSuite {
         ("citation.refCountRight", "COUNT", "NOT_APPLICABLE,MISSING_RIGHT,PRESENT", ""),
         ("citation.refInter", "COUNT", all5, ""),
         ("citation.refUnion", "COUNT", all5, ""),
+        ("exactId.arxivDisjoint", "FLAG", all5, ""),
+        ("exactId.arxivShared", "FLAG", all5, ""),
+        ("exactId.repositoryShared", "FLAG", all5, ""),
+        ("exactId.s2CorpusShared", "FLAG", all5, ""),
+        ("exactId.s2PaperShared", "FLAG", all5, ""),
         ("record.completenessLeft", "COUNT", "PRESENT", ""),
         ("record.completenessRight", "COUNT", "PRESENT", ""),
         ("source.classLeft", "CODE", "PRESENT", "1,2,3"),
         ("source.classRight", "CODE", "PRESENT", "1,2,3")
       )
     )(described(CandidateFeaturesV3Draft.newWorkEntries))
+    assertResult(16)(CandidateFeaturesV3Draft.newWorkEntries.size)
+    assertResult(5)(CandidateFeaturesV3Draft.identifierEntries.size)
+  }
+
+  test("D6 renumbering: the spec's WORK entry numbers 1 to 37, and D5's 14-32 are 16-19, 23-37") {
+    val w = CandidateFeaturesV3Draft.workCatalog.map(_.name)
+    def number(name: String): Int = w.indexOf(name) + 1
+    assertResult(14)(number("exactId.arxivDisjoint"))
+    assertResult(15)(number("exactId.arxivShared"))
+    assertResult(20)(number("exactId.repositoryShared"))
+    assertResult(21)(number("exactId.s2CorpusShared"))
+    assertResult(22)(number("exactId.s2PaperShared"))
+    // every D5 entry 14 to 32 moves exactly as the D6 change log lists it
+    val d5To14 = Vector(
+      "exactId.conflictsLeft" -> 16,
+      "exactId.conflictsRight" -> 17,
+      "exactId.doiDisjoint" -> 18,
+      "exactId.doiShared" -> 19,
+      "record.completenessLeft" -> 23,
+      "record.completenessRight" -> 24,
+      "source.classLeft" -> 25,
+      "source.classRight" -> 26,
+      "title.foldedEqual" -> 27,
+      "title.tokenCountLeft" -> 28,
+      "title.tokenCountRight" -> 29,
+      "title.tokenInter" -> 30,
+      "title.tokenUnion" -> 31,
+      "title.tokensEqual" -> 32,
+      "venue.equal" -> 33,
+      "venue.nameEqual" -> 34,
+      "venue.nameTokenInter" -> 35,
+      "venue.nameTokenUnion" -> 36,
+      "year.distance" -> 37
+    )
+    assertResult(19)(d5To14.size)
+    d5To14.zipWithIndex.foreach { case ((name, d6), i) =>
+      withClue(name + " (D5 entry " + (14 + i) + "): ") { assertResult(d6)(number(name)) }
+    }
+    // entries 1 to 13 keep their numbers
+    assertResult(workNames.take(13))(w.take(13))
   }
 
   test("every v2 entry keeps its name, kind and allowed statuses (section 0)") {
@@ -202,8 +260,9 @@ class CandidateFeaturesV3DraftCatalogSpec extends AnyFunSuite {
         FeatureKindV3.values.map(_.wire) ++
         ReferenceNamespace.values.map(_.wire) ++
         SourceClass.values.map(_.wire) ++
-        Vector(V3, "candidate-side-v3", "blocking-key-v3")
-    assertResult(29 + 32 + 4 + 3 + 3 + 3)(words.size)
+        Vector(V3, "candidate-side-v3", "blocking-key-v3") ++
+        Vector("AX", "S2P", "S2C", "RU")
+    assertResult(29 + 37 + 4 + 3 + 3 + 3 + 4)(words.size)
     for (word <- words; b <- banned)
       assert(!word.toLowerCase(java.util.Locale.ROOT).contains(b), word + " contains " + b)
   }
@@ -519,11 +578,21 @@ class CandidateFeaturesV3DraftCatalogSpec extends AnyFunSuite {
     val s2 = ok(SourceRef.create(SourceType.SemanticScholar, "synthetic-snapshot-cf3", "9900001"))
     Vector(orcid, s2).foreach { src =>
       val r =
-        SideExtrasV3.create(SourceSubjectKind.Work, "openalex:W9000001", src, None, None, anyK)
+        SideExtrasV3.create(
+          SourceSubjectKind.Work,
+          "openalex:W9000001",
+          src,
+          None,
+          None,
+          anyK,
+          V1,
+          None
+        )
       assert(r.isLeft)
       assert(r.fold(es => es.exists(_.path == "source.sourceType"), _ => false))
     }
-    val s2Work = SideExtrasV3.create(SourceSubjectKind.Work, workIdOf(s2), s2, None, None, anyK)
+    val s2Work =
+      SideExtrasV3.create(SourceSubjectKind.Work, workIdOf(s2), s2, None, None, anyK, V1, None)
     assert(s2Work.isLeft)
   }
 
@@ -531,7 +600,7 @@ class CandidateFeaturesV3DraftCatalogSpec extends AnyFunSuite {
     val src = oa("W9000007", "synthetic-snapshot-cf3")
     val id = workIdOf(src)
     def make(rf: Refs, cb: Refs, kind: SourceSubjectKind = SourceSubjectKind.Work) =
-      SideExtrasV3.create(kind, id, src, rf, cb, anyK)
+      SideExtrasV3.create(kind, id, src, rf, cb, anyK, V1, None)
     assert(make(Some(Vector(ow("W9100016"))), Some(Vector())).isRight)
     assert(make(None, None).isRight)
     // RF present but empty
@@ -547,33 +616,86 @@ class CandidateFeaturesV3DraftCatalogSpec extends AnyFunSuite {
     assert(make(Some(Vector(ow("W9100016"), ow("W9100016"))), None).isLeft)
     // subject must be the work of the source
     assert(
-      SideExtrasV3.create(SourceSubjectKind.Work, "openalex:W9000008", src, None, None, anyK).isLeft
+      SideExtrasV3
+        .create(SourceSubjectKind.Work, "openalex:W9000008", src, None, None, anyK, V1, None)
+        .isLeft
     )
     // DBLP: the placeholder is not a key
     val d = dblp("conf/syn/A20")
     assert(
       SideExtrasV3
-        .create(SourceSubjectKind.Work, workIdOf(d), d, Some(Vector(dk("..."))), None, anyK)
+        .create(
+          SourceSubjectKind.Work,
+          workIdOf(d),
+          d,
+          Some(Vector(dk("..."))),
+          None,
+          anyK,
+          V1,
+          None
+        )
         .isLeft
     )
     // Crossref OWN must be a fixed point of the doi rule
     val upper = crossref("10.9999/SYN.0001", "synthetic-snapshot-cf3")
     assert(
-      SideExtrasV3.create(SourceSubjectKind.Work, workIdOf(upper), upper, None, None, anyK).isLeft
+      SideExtrasV3
+        .create(SourceSubjectKind.Work, workIdOf(upper), upper, None, None, anyK, V1, None)
+        .isLeft
     )
     // MENTION: no CB, K2 is 1
     val m = mentionX(src, 0, "ana lopez", None)
     assert(
       SideExtrasV3
-        .create(SourceSubjectKind.Mention, m.subjectId, src, None, Some(Vector()), anyK)
+        .create(SourceSubjectKind.Mention, m.subjectId, src, None, Some(Vector()), anyK, V1, None)
         .isLeft
     )
     val noTeam = CompletenessChecklist.of(Some(2020), Vector(), false, false, false)
     assert(
-      SideExtrasV3.create(SourceSubjectKind.Mention, m.subjectId, src, None, None, noTeam).isLeft
+      SideExtrasV3
+        .create(SourceSubjectKind.Mention, m.subjectId, src, None, None, noTeam, V1, None)
+        .isLeft
     )
-    assert(SideExtrasV3.create(SourceSubjectKind.Topic, id, src, None, None, anyK).isLeft)
+    assert(SideExtrasV3.create(SourceSubjectKind.Topic, id, src, None, None, anyK, V1, None).isLeft)
     assert(make(null, None).isLeft)
+  }
+
+  test("O1 (record 895): null or unpaired-surrogate elements are refused, never thrown") {
+    val unpaired = 0xd800.toChar.toString
+    val src = oa("W9000007", "synthetic-snapshot-cf3")
+    val id = workIdOf(src)
+    def make(rf: Refs, cb: Refs) =
+      SideExtrasV3.create(SourceSubjectKind.Work, id, src, rf, cb, anyK, V1, None)
+    val bad = Vector(
+      Vector(ow(unpaired), ow("W9100016")),
+      Vector(ow("W9100016"), ow(unpaired)),
+      Vector(ow(null), ow("W9100016")),
+      Vector(ow("W9100016"), ow(null)),
+      Vector(ReferenceElement(null, "W9100016"), ow("W9100017"))
+    )
+    bad.foreach { elements =>
+      withClue(elements.toString + ": ") {
+        assert(make(Some(elements), None).isLeft)
+        assert(make(None, Some(elements)).isLeft)
+        assert(!ReferenceElement.isStrictlyAscending(elements))
+      }
+    }
+    assert(!ReferenceElement.isStrictlyAscending(null))
+    assert(!ReferenceElement.isStrictlyAscending(Vector(null, ow("W9100016"))))
+    assert(ReferenceElement.isStrictlyAscending(Vector(ow("W9100016"), ow("W9100017"))))
+    // citerSets: a reference list of two or more with such an element is refused, not thrown
+    val s = "synthetic-snapshot-cf3-o1"
+    bad.foreach { elements =>
+      withClue(elements.toString + ": ") {
+        assert(
+          CandidateFeaturesV3Draft
+            .citerSets(Vector(oa("W9000001", s) -> Some(elements)), sliceReadsReferences = true)
+            .isLeft
+        )
+      }
+    }
+    // valid sides are unchanged
+    assert(make(Some(Vector(ow("W9100016"), ow("W9100017"))), Some(Vector())).isRight)
   }
 
   // ---- unwired -------------------------------------------------------------------------------------

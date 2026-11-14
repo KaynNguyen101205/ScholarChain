@@ -2,9 +2,9 @@ package scholarchain.blocking
 
 import scholarchain.domain._
 
-/** Builds synthetic inputs for the DRAFT `candidate-features-v3` specs (spec D2, record 826). Every
-  * work ID, key, DOI, name and snapshot is invented. Shared test source for the `core` and
-  * `core212` variants.
+/** Builds synthetic inputs for the DRAFT `candidate-features-v3` specs (spec D2, record 826; the D6
+  * identifier binding, record 885). Every work ID, key, DOI, name and snapshot is invented. Shared
+  * test source for the `core` and `core212` variants.
   */
 object SideBuildersV3 {
   import Fixtures.ok
@@ -34,6 +34,12 @@ object SideBuildersV3 {
   def dk(key: String): ReferenceElement = ReferenceElement(ReferenceNamespace.DblpKey, key)
   def doi(d: String): ReferenceElement = ReferenceElement(ReferenceNamespace.Doi, d)
 
+  /** The `exact-identifier-v1` binding of every D5 vector (spec D6, section 9). */
+  val V1: IdentifierBindingV3Draft = IdentifierBindingV3Draft.ExactIdentifierV1
+
+  /** The `exact-identifier-v2` binding of the section 9.7 vectors (D6). */
+  val V2: IdentifierBindingV3Draft = IdentifierBindingV3Draft.ExactIdentifierV2
+
   /** An arbitrary valid checklist, for vectors that do not read K. */
   val anyK: CompletenessChecklist =
     CompletenessChecklist.of(Some(2020), Vector("ana lopez"), false, false, true)
@@ -54,7 +60,17 @@ object SideBuildersV3 {
   }
 
   def workX(src: SourceRef, rf: Refs, cb: Refs, k: CompletenessChecklist = anyK): SideExtrasV3 =
-    ok(SideExtrasV3.create(SourceSubjectKind.Work, workIdOf(src), src, rf, cb, k))
+    ok(SideExtrasV3.create(SourceSubjectKind.Work, workIdOf(src), src, rf, cb, k, V1, None))
+
+  /** A WORK side under an `exact-identifier-v2` binding, with its four identifier sets. */
+  def workX2(
+      src: SourceRef,
+      sets: WorkIdentifierSetsV3Draft,
+      rf: Refs = None,
+      cb: Refs = None,
+      k: CompletenessChecklist = anyK
+  ): SideExtrasV3 =
+    ok(SideExtrasV3.create(SourceSubjectKind.Work, workIdOf(src), src, rf, cb, k, V2, Some(sets)))
 
   def workX(w: SnapWork): SideExtrasV3 = workX(w.source, w.rf, w.cb)
 
@@ -72,7 +88,9 @@ object SideBuildersV3 {
         src,
         rf,
         None,
-        k
+        k,
+        V1,
+        None
       )
     )
 

@@ -4,6 +4,7 @@ import scholarchain.domain.{
   CandidateFeature,
   CandidateSide,
   Errors,
+  ExactIdentifierRulesV2Draft,
   FeatureStatus,
   IdentifierNamespace,
   PairOrder,
@@ -20,9 +21,12 @@ import scholarchain.domain.{
 
 // DRAFT policy candidate-features-v3: citation-neighbourhood and source-reliability features.
 // The only specification is the DRAFT modules/entity-resolution/policy/candidate-features-v3.md,
-// revision D4 (SHA-256 b22f4e7f...cbfa, owner entity-resolution-engineer). It is NOT ACCEPTED and
-// adopted by nothing (work order 5A-DOM-CF3, record 826; the D4 delta PC-46, work order
-// 5A-DOM-EI2, record 838).
+// revision D7 (SHA-256 a0479ed8...f7b4, owner entity-resolution-engineer; D7 changed only text
+// and added IX18 and IX19 over D6 a7a0835f...2bdd), written against the DRAFT
+// exact-identifier-v2.md D6 (3c90056e...9d80). It is NOT ACCEPTED and adopted by nothing (work
+// order 5A-DOM-CF3, record 826; the D4 delta PC-46, work order 5A-DOM-EI2, record 838; the D6
+// identifier entries, work order 5A-DOM-876, record 885). Sections 2.7 to 2.9 are in
+// IdentifierBindingV3Draft.scala.
 //
 // UNWIRED. Nothing here is reachable from a run, a configuration or a codec. This file does not
 // add the label to CandidateFeatures.supported, labelPairs or bindingFor, to BlockingPolicy, to the
@@ -32,8 +36,9 @@ import scholarchain.domain.{
 // version. Adoption needs every item of the spec's section 11.
 //
 // CANDIDATE GENERATION ONLY; NOT IDENTITY, NOT A MATCH. A feature is a measured fact about two
-// records. Citation absence is never negative evidence, and a source class is a nominal code, not
-// a reliability weight (spec section 8).
+// records. Citation absence is never negative evidence, a source class is a nominal code, not a
+// reliability weight, and a 0, MISSING or NOT_APPLICABLE identifier entry is never negative
+// evidence (spec section 8).
 //
 // Build compatibility: shared source for `core` (Scala 3) and `core212` (Scala 2.12). Sealed
 // abstract classes, case objects and pattern-match tables only.
@@ -165,8 +170,16 @@ object ReferenceElement {
   def sortedDistinct(elements: Vector[ReferenceElement]): Vector[ReferenceElement] =
     elements.distinct.sorted(ordering)
 
+  /** Strictly ascending by (namespace, value) under UnsignedUtf8. False, never a throw, for a null
+    * list, a null element, namespace or value, or a value that is not well-formed UTF-16 (an
+    * unpaired surrogate), so that UnsignedUtf8.compare is never reached with them (record 895, O1).
+    */
   def isStrictlyAscending(elements: Vector[ReferenceElement]): Boolean =
-    !elements.sliding(2).exists(p => p.size == 2 && compare(p(0), p(1)) >= 0)
+    elements != null &&
+      elements.forall(x =>
+        x != null && x.namespace != null && x.value != null && Text.isWellFormed(x.value)
+      ) &&
+      !elements.sliding(2).exists(p => p.size == 2 && compare(p(0), p(1)) >= 0)
 }
 
 /** The nominal source class `SC(x)` (spec section 2.5). The code has no order: 1 < 3 says nothing
@@ -295,6 +308,10 @@ object CompletenessChecklist {
   *   - `citers`: `CB` of the work. Always None on a MENTION side. On a WORK side, None when absent;
   *     otherwise strictly ascending and possibly empty.
   *   - `completeness`: `K` of the (own) work.
+  *   - `identifierBinding` (D6): the bound identifier label of the run (section 2.7). The run's
+  *     blocking label would state it; no blocking label does yet, so it is carried here.
+  *   - `identifierSets` (D6): `AX`, `S2P`, `S2C` and `RU` of the work (section 2.8). Present on a
+  *     WORK side under an `exact-identifier-v2` binding, absent otherwise.
   */
 sealed abstract case class SideExtrasV3(
     subjectKind: SourceSubjectKind,
@@ -302,7 +319,9 @@ sealed abstract case class SideExtrasV3(
     source: SourceRef,
     references: Option[Vector[ReferenceElement]],
     citers: Option[Vector[ReferenceElement]],
-    completeness: CompletenessChecklist
+    completeness: CompletenessChecklist,
+    identifierBinding: IdentifierBindingV3Draft,
+    identifierSets: Option[WorkIdentifierSetsV3Draft]
 ) {
 
   def sourceType: SourceType = source.sourceType
@@ -325,12 +344,34 @@ object SideExtrasV3 {
       source: SourceRef,
       references: Option[Vector[ReferenceElement]],
       citers: Option[Vector[ReferenceElement]],
-      completeness: CompletenessChecklist
+      completeness: CompletenessChecklist,
+      identifierBinding: IdentifierBindingV3Draft,
+      identifierSets: Option[WorkIdentifierSetsV3Draft]
   ): Either[Vector[ValidationError], SideExtrasV3] = {
-    val errors = problems(subjectKind, subjectId, source, references, citers, completeness)
+    val errors = problems(
+      subjectKind,
+      subjectId,
+      source,
+      references,
+      citers,
+      completeness,
+      identifierBinding,
+      identifierSets
+    )
     if (errors.nonEmpty) Left(errors)
     else
-      Right(new SideExtrasV3(subjectKind, subjectId, source, references, citers, completeness) {})
+      Right(
+        new SideExtrasV3(
+          subjectKind,
+          subjectId,
+          source,
+          references,
+          citers,
+          completeness,
+          identifierBinding,
+          identifierSets
+        ) {}
+      )
   }
 
   private def elementProblems(
@@ -343,20 +384,23 @@ object SideExtrasV3 {
     if (elements == null || elements.exists(_ == null))
       e.add(path, "must not be null or contain null")
     else {
+      var allValid = true
       elements.zipWithIndex.foreach { case (x, i) =>
-        if (x.namespace != rns)
+        if (x.namespace != rns) {
+          allValid = false
           e.add(
             path + "[" + i + "].namespace",
             "must be " + rns.wire + ", the RNS of the side's source type"
           )
-        else if (!ReferenceNamespace.isFixedPoint(rns, x.value))
+        } else if (!ReferenceNamespace.isFixedPoint(rns, x.value)) {
+          allValid = false
           e.add(path + "[" + i + "].value", "must be a fixed point of the " + rns.wire + " rule")
+        }
       }
-      e.when(
-        !ReferenceElement.isStrictlyAscending(elements),
-        path,
-        "must be strictly ascending by (namespace, value) under UnsignedUtf8"
-      )
+      // The order is checked only when every element passed, so UnsignedUtf8.compare is never
+      // reached with a null or an unpaired surrogate (record 895, O1).
+      if (allValid && !ReferenceElement.isStrictlyAscending(elements))
+        e.add(path, "must be strictly ascending by (namespace, value) under UnsignedUtf8")
       e.when(
         elements.contains(own),
         path,
@@ -364,16 +408,50 @@ object SideExtrasV3 {
       )
     }
 
-  /** Spec section 7, "Validation of a side". Any other side is invalid and is never repaired. */
+  /** Spec section 7, "Validation of a side". Any other side is invalid and is never repaired. The
+    * D6 rules: the binding is `exact-identifier-v1` or `exact-identifier-v2`; under v1 the four
+    * identifier sets are absent; under v2 they are present on a WORK side and absent on a MENTION
+    * side (each set's elements are checked by [[WorkIdentifierSetsV3Draft.create]]). The rule that
+    * no `DX` or `WIDV` value has a routed prefix reads the v2 side and is checked by
+    * [[CandidateFeaturesV3Draft.compute]].
+    */
   def problems(
       subjectKind: SourceSubjectKind,
       subjectId: String,
       source: SourceRef,
       references: Option[Vector[ReferenceElement]],
       citers: Option[Vector[ReferenceElement]],
-      completeness: CompletenessChecklist
+      completeness: CompletenessChecklist,
+      identifierBinding: IdentifierBindingV3Draft,
+      identifierSets: Option[WorkIdentifierSetsV3Draft]
   ): Vector[ValidationError] = {
     val e = new Errors
+    e.when(
+      identifierBinding == null,
+      "identifierBinding",
+      "is required: exact-identifier-v1 or exact-identifier-v2"
+    )
+    e.when(identifierSets == null, "identifierSets", "must not be null")
+    if (identifierBinding != null && identifierSets != null)
+      identifierBinding match {
+        case IdentifierBindingV3Draft.ExactIdentifierV1 =>
+          e.when(
+            identifierSets.isDefined,
+            "identifierSets",
+            "must be absent under an exact-identifier-v1 binding"
+          )
+        case IdentifierBindingV3Draft.ExactIdentifierV2 =>
+          e.when(
+            subjectKind == SourceSubjectKind.Work && identifierSets.isEmpty,
+            "identifierSets",
+            "must be present on a WORK side under an exact-identifier-v2 binding"
+          )
+          e.when(
+            subjectKind == SourceSubjectKind.Mention && identifierSets.isDefined,
+            "identifierSets",
+            "must be absent on a MENTION side"
+          )
+      }
     e.when(
       subjectKind != SourceSubjectKind.Work && subjectKind != SourceSubjectKind.Mention,
       "subjectKind",
@@ -469,7 +547,21 @@ object CandidateFeaturesV3Draft {
       spec("work.citationRefUnion", FeatureKindV3.Count, citationStatuses)
     )
 
-  /** The 11 entries v3 adds to a WORK pair, in name order. */
+  /** The five identifier entries of D6 (WORK entries 14, 15, 20, 21 and 22), in name order. FLAG,
+    * with NOT_APPLICABLE under an `exact-identifier-v1` binding (PC-48). There is no `…Disjoint`
+    * entry for `repository-url` or Semantic Scholar (EI-PC-8).
+    */
+  def identifierEntries: Vector[FeatureSpecV3] =
+    Vector(
+      "exactId.arxivDisjoint",
+      "exactId.arxivShared",
+      "exactId.repositoryShared",
+      "exactId.s2CorpusShared",
+      "exactId.s2PaperShared"
+    ).map(n => spec(n, FeatureKindV3.Flag, citationStatuses))
+
+  /** The 16 entries v3 adds to a WORK pair, in name order: 11 of D5 and the 5 identifier entries.
+    */
   def newWorkEntries: Vector[FeatureSpecV3] =
     Vector(
       spec("citation.coCitedByInter", FeatureKindV3.Count, citationStatuses),
@@ -487,7 +579,7 @@ object CandidateFeaturesV3Draft {
       ),
       spec("citation.refInter", FeatureKindV3.Count, citationStatuses),
       spec("citation.refUnion", FeatureKindV3.Count, citationStatuses)
-    ) ++ completenessAndClass
+    ) ++ identifierEntries ++ completenessAndClass
 
   private def byName(specs: Vector[FeatureSpecV3]): Vector[FeatureSpecV3] =
     specs.sortBy(_.name)(UnsignedUtf8.ordering)
@@ -498,8 +590,8 @@ object CandidateFeaturesV3Draft {
   def mentionCatalog: Vector[FeatureSpecV3] =
     byName(CandidateFeatures.mentionCatalogV2.map(lift) ++ newMentionEntries)
 
-  /** The 32 WORK entries of section 4, in name order: the 21 v2 entries, unchanged, and the 11 new
-    * ones.
+  /** The 37 WORK entries of section 4, in name order: the 21 v2 entries, unchanged, and the 16 new
+    * ones (D6: 32 -> 37).
     */
   def workCatalog: Vector[FeatureSpecV3] =
     byName(CandidateFeatures.workCatalogV2.map(lift) ++ newWorkEntries)
@@ -713,15 +805,25 @@ object CandidateFeaturesV3Draft {
         "must equal the left side's subject kind"
       )
       PairOrder.problem(left.subjectId, right.subjectId).foreach(m => e.add("right.subjectId", m))
+      e.when(
+        left.identifierBinding != right.identifierBinding,
+        "right.identifierBinding",
+        "must equal the left side's: a run never mixes two identifier bindings (PC-49)"
+      )
       e.result
     }
 
-  /** The new entries of the DRAFT catalog of the pair's kind (7 MENTION, 11 WORK), in name order.
+  /** The new entries of the DRAFT catalog of the pair's kind (7 MENTION, 16 WORK), in name order.
     * `left` and `right` must be in `PairOrder` canonical order. Two sides are comparable when their
     * `RNS` are equal; otherwise every citation entry is NOT_APPLICABLE before any presence check.
     * On a comparable WORK pair whose two sides' snapshots (`source.snapshot`) differ, the two
     * co-citation entries are NOT_APPLICABLE before any presence check, and the reference and
     * direct-citation entries stay defined (spec D4 section 2.4, "Snapshots", PC-46).
+    *
+    * The five identifier entries (D6): NOT_APPLICABLE under an `exact-identifier-v1` binding
+    * (PC-48); otherwise MISSING by side when the side's set is empty, otherwise PRESENT. Identifier
+    * values are compared across source types, so the comparability and snapshot rules of section
+    * 2.4 do not reach them.
     */
   def newFeatures(
       left: SideExtrasV3,
@@ -756,6 +858,23 @@ object CandidateFeaturesV3Draft {
           val rCbMissing = right.citers.isEmpty
           val oneSnapshot = left.source.snapshot == right.source.snapshot
           val coCited = comparable && oneSnapshot
+          val bound = left.identifierBinding == IdentifierBindingV3Draft.ExactIdentifierV2
+          def ids(f: WorkIdentifierSetsV3Draft => Vector[String]) = {
+            val l = left.identifierSets.map(f).getOrElse(Vector.empty[String])
+            val r = right.identifierSets.map(f).getOrElse(Vector.empty[String])
+            (l.toSet, r.toSet)
+          }
+          def shared(f: WorkIdentifierSetsV3Draft => Vector[String], disjoint: Boolean) = {
+            val (l, r) = ids(f)
+            citation(bound, l.isEmpty, r.isEmpty)(flag((l intersect r).isEmpty == disjoint))
+          }
+          val identifiers = Vector(
+            shared(_.arxiv, disjoint = true),
+            shared(_.arxiv, disjoint = false),
+            shared(_.repository, disjoint = false),
+            shared(_.s2Corpus, disjoint = false),
+            shared(_.s2Paper, disjoint = false)
+          )
           Vector(
             citation(coCited, lCbMissing, rCbMissing)((lCb intersect rCb).size.toLong),
             citation(coCited, lCbMissing, rCbMissing)((lCb union rCb).size.toLong),
@@ -764,7 +883,7 @@ object CandidateFeaturesV3Draft {
             citation(comparable, false, rMissing)(rRf.size.toLong),
             inter,
             union
-          ) ++ kAndClass
+          ) ++ identifiers ++ kAndClass
         }
       val specs = newEntries(left.subjectKind)
       val built = specs.zip(computed).map { case (s, c) =>
@@ -861,6 +980,17 @@ object CandidateFeaturesV3Draft {
           fromSide != c,
           p + "Extras.completeness",
           "must equal the checklist the side's values give"
+        )
+        e.when(
+          x.identifierBinding == IdentifierBindingV3Draft.ExactIdentifierV2 &&
+            s.identifiers.exists(i =>
+              i.namespace == IdentifierNamespace.Doi &&
+                ExactIdentifierRulesV2Draft.isRoutedDoi(i.normalizedValue)
+            ),
+          p + ".identifiers",
+          "no DX or WIDV value starts with " +
+            ExactIdentifierRulesV2Draft.RoutedDoiPrefixes.mkString(" or ") +
+            " under an exact-identifier-v2 binding"
         )
       }
       if (e.result.nonEmpty) Left(e.result)

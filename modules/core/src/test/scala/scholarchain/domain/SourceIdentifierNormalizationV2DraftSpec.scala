@@ -2,11 +2,12 @@ package scholarchain.domain
 
 import org.scalatest.funsuite.AnyFunSuite
 
-/** DRAFT `exact-identifier-v2` (spec D4, SHA-256 2bb67f10...ce44; work order 5A-DOM-EI2, record
-  * 838): the normalizer vectors of section 11, checked by hand against the policy text. A1 to A37
-  * (11.1, `arxiv`), S1 to S15 (11.3, Semantic Scholar), G1 to G39 (11.4, `repository-url`) and FP1
-  * to FP7 (11.5, the K1 fixed-point rule). Every value is synthetic. The code under test is
-  * unwired: no run, configuration or codec reaches it.
+/** DRAFT `exact-identifier-v2` (spec D4, SHA-256 2bb67f10...ce44, work order 5A-DOM-EI2, record
+  * 838; D6, SHA-256 3c90056e...9d80, work order 5A-DOM-876, record 885): the normalizer vectors of
+  * section 11, checked by hand against the policy text. A1 to A37 (11.1, `arxiv`), S1 to S15 (11.3,
+  * Semantic Scholar), G1 to G44 (11.4, `repository-url`; G40 to G44 and GitLab's documented
+  * reserved lists are D6) and FP1 to FP7 (11.5, the K1 fixed-point rule). Every value is synthetic.
+  * The code under test is unwired: no run, configuration or codec reaches it.
   *
   * Shared test source for the `core` and `core212` variants.
   */
@@ -278,11 +279,16 @@ class SourceIdentifierNormalizationV2DraftSpec extends AnyFunSuite {
     ("G36", "https://bitbucket.org/DASHBOARD/repo", None),
     ("G37", "https://zenodo.org/Records/9000001", None),
     ("G38", "https://doi.org/10.5281/zenodo.9000001", None),
-    ("G39", "10.5281/zenodo.9000001", None)
+    ("G39", "10.5281/zenodo.9000001", None),
+    ("G40", "https://gitlab.com/uploads/project", None),
+    ("G41", "https://gitlab.com/group/raw", None),
+    ("G42", "https://gitlab.com/group/info/lfs/objects", None),
+    ("G43", "https://gitlab.com/group/Blob", None),
+    ("G44", "https://gitlab.com/environments/folders", None)
   )
 
-  test("11.4: repository-url vectors G1 to G39, in both contexts") {
-    assertResult((1 to 39).map("G" + _).toVector)(repoRows.map(_._1))
+  test("11.4: repository-url vectors G1 to G44, in both contexts") {
+    assertResult((1 to 44).map("G" + _).toVector)(repoRows.map(_._1))
     val rows: Vector[Row] =
       repoRows.flatMap { case (id, raw, expected) =>
         Vector((id, Link, raw, expected), (id, Dedicated, raw, expected))
@@ -329,13 +335,13 @@ class SourceIdentifierNormalizationV2DraftSpec extends AnyFunSuite {
         (
           "GitLab 20 segments",
           Link,
-          "https://gitlab.com/" + Vector.fill(20)("s").mkString("/"),
-          Some("https://gitlab.com/" + Vector.fill(20)("s").mkString("/"))
+          "https://gitlab.com/" + Vector.fill(20)("g").mkString("/"),
+          Some("https://gitlab.com/" + Vector.fill(20)("g").mkString("/"))
         ),
         (
           "GitLab 21 segments",
           Link,
-          "https://gitlab.com/" + Vector.fill(21)("s").mkString("/"),
+          "https://gitlab.com/" + Vector.fill(21)("g").mkString("/"),
           None
         ),
         ("GitLab one segment", Link, "https://gitlab.com/group", None),
@@ -378,6 +384,139 @@ class SourceIdentifierNormalizationV2DraftSpec extends AnyFunSuite {
         ("bare host", Link, "https://github.com", None),
         ("host only and /", Link, "https://github.com/", None)
       )
+    )
+  }
+
+  test("2.3 (D6, OQ-EI-3): GitLab's documented reserved lists, entry for entry") {
+    import SourceIdentifierNormalizationV2Draft._
+    assertResult(
+      Vector(
+        "-",
+        ".well-known",
+        "404.html",
+        "422.html",
+        "500.html",
+        "502.html",
+        "503.html",
+        "admin",
+        "api",
+        "apple-touch-icon.png",
+        "assets",
+        "dashboard",
+        "deploy.html",
+        "explore",
+        "favicon.ico",
+        "favicon.png",
+        "files",
+        "groups",
+        "health_check",
+        "help",
+        "import",
+        "jwt",
+        "login",
+        "oauth",
+        "profile",
+        "projects",
+        "public",
+        "robots.txt",
+        "s",
+        "search",
+        "sitemap",
+        "sitemap.xml",
+        "sitemap.xml.gz",
+        "slash-command-logo.png",
+        "snippets",
+        "unsubscribes",
+        "uploads",
+        "users",
+        "v2"
+      )
+    )(GitLabReserved)
+    assertResult(39)(GitLabReserved.size)
+    assertResult(
+      Vector(
+        "-",
+        "badges",
+        "blame",
+        "blob",
+        "builds",
+        "commits",
+        "create",
+        "create_dir",
+        "edit",
+        "environments/folders",
+        "files",
+        "find_file",
+        "gitlab-lfs/objects",
+        "info/lfs/objects",
+        "new",
+        "preview",
+        "raw",
+        "refs",
+        "tree",
+        "update",
+        "wikis"
+      )
+    )(GitLabReservedProjectNames)
+    assertResult(21)(GitLabReservedProjectNames.size)
+    // the GitHub and Bitbucket lists are unchanged by D6 (host-undocumented; refusal = abstention)
+    assertResult(28)(GitHubReserved.size)
+    assertResult(Vector("account", "dashboard", "product", "repo", "site"))(BitbucketReserved)
+  }
+
+  test("2.3 (D6): every reserved GitLab first segment is refused, in any ASCII case") {
+    import SourceIdentifierNormalizationV2Draft.GitLabReserved
+    GitLabReserved.foreach { name =>
+      Vector(name, name.toUpperCase(java.util.Locale.ROOT)).foreach { first =>
+        withClue(first + ": ") {
+          assertResult(None)(n(RepositoryUrl, Link, "https://gitlab.com/" + first + "/project"))
+        }
+      }
+      // the same text as a later, non-final segment is not a first segment
+      if (name != "-" && name != ".well-known")
+        assertResult(Some("https://gitlab.com/group/" + name + "/project"))(
+          n(RepositoryUrl, Link, "https://gitlab.com/group/" + name + "/project")
+        )
+    }
+  }
+
+  test("2.3 (D6): every reserved GitLab project name is refused as the trailing segments") {
+    import SourceIdentifierNormalizationV2Draft.GitLabReservedProjectNames
+    GitLabReservedProjectNames.foreach { name =>
+      withClue(name + ": ") {
+        assertResult(None)(n(RepositoryUrl, Link, "https://gitlab.com/group/" + name))
+        // ASCII case-insensitive (EI-PC-13), and compared after the one .git removal of step 4
+        assertResult(None)(
+          n(
+            RepositoryUrl,
+            Link,
+            "https://gitlab.com/group/" + name.toUpperCase(java.util.Locale.ROOT)
+          )
+        )
+        assertResult(None)(n(RepositoryUrl, Link, "https://gitlab.com/group/" + name + ".git"))
+        // not the last segment: only the trailing segments are compared
+        if (name != "-")
+          assertResult(Some("https://gitlab.com/group/" + name + "/project"))(
+            n(RepositoryUrl, Link, "https://gitlab.com/group/" + name + "/project")
+          )
+      }
+    }
+    // a multi-segment name needs all its segments: partial trailing matches are accepted
+    assertResult(Some("https://gitlab.com/group/lfs/objects"))(
+      n(RepositoryUrl, Link, "https://gitlab.com/group/lfs/objects")
+    )
+    assertResult(Some("https://gitlab.com/group/folders"))(
+      n(RepositoryUrl, Link, "https://gitlab.com/group/folders")
+    )
+    assertResult(Some("https://gitlab.com/group/rawdata"))(
+      n(RepositoryUrl, Link, "https://gitlab.com/group/rawdata")
+    )
+    // the GitHub and Bitbucket grammars do not read GitLab's project-name list
+    assertResult(Some("https://github.com/owner/raw"))(
+      n(RepositoryUrl, Link, "https://github.com/owner/raw")
+    )
+    assertResult(Some("https://bitbucket.org/workspace/blob"))(
+      n(RepositoryUrl, Link, "https://bitbucket.org/workspace/blob")
     )
   }
 

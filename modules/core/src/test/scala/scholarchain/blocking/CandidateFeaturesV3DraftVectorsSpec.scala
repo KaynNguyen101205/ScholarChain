@@ -12,8 +12,10 @@ import SideBuildersV3._
   * text: the synthetic snapshots of sections 9.1 and 9.1a, the WORK vectors T1 to T14 (9.2), the
   * MENTION vectors M1 to M6 (9.5), the real-data statuses (9.4), the cross-snapshot vectors T15,
   * T16 and M7 and the reference-element vectors RE1 to RE6 (9.6), and the invariants of section 4.1
-  * in their D4 form. Every value is synthetic. The code under test is unwired: no run,
-  * configuration or codec reaches it.
+  * in their D4 form. Every vector here is under an `exact-identifier-v1` binding (spec D6, section
+  * 9; record 885), so the five identifier entries are NOT_APPLICABLE and every D5 value is
+  * unchanged; the D6 vectors IX1 to IX19 are in CandidateFeaturesV3DraftIdentifierSpec. Every value
+  * is synthetic. The code under test is unwired: no run, configuration or codec reaches it.
   *
   * Shared test source for the `core` and `core212` variants.
   */
@@ -395,7 +397,9 @@ class CandidateFeaturesV3DraftVectorsSpec extends AnyFunSuite {
           l.source,
           l.references,
           Some(Vector()),
-          l.completeness
+          l.completeness,
+          V1,
+          None
         )
         .isLeft
     )
@@ -542,7 +546,7 @@ class CandidateFeaturesV3DraftVectorsSpec extends AnyFunSuite {
 
   // ---- full catalog through the v2 sides -----------------------------------------------------------
 
-  test("compute: 32 WORK entries; the 21 v2 entries are exactly candidate-features-v2's") {
+  test("compute: 37 WORK entries; the 21 v2 entries are exactly candidate-features-v2's") {
     val title = "a synthetic study of citation graphs"
     val sideA =
       SideBuildersV2.work2(srcA, title, Some(2021), Vector("maria lopez"), Some("syn conf"))
@@ -552,7 +556,7 @@ class CandidateFeaturesV3DraftVectorsSpec extends AnyFunSuite {
     val xa = workX(wa.source, wa.rf, wa.cb, kA)
     val xb = workX(wb.source, wb.rf, wb.cb, kB)
     val all = ok(CandidateFeaturesV3Draft.compute(sideA, sideB, xa, xb))
-    assertResult(32)(all.size)
+    assertResult(37)(all.size)
     assertResult(CandidateFeaturesV3Draft.workCatalog.map(_.name))(all.map(_.name))
     assertResult(Vector())(CandidateFeaturesV3Draft.featureProblems(SourceSubjectKind.Work, all))
     val v2 = ok(CandidateFeatures.compute(sideA, sideB))
@@ -577,7 +581,7 @@ class CandidateFeaturesV3DraftVectorsSpec extends AnyFunSuite {
     def extras(s: CandidateSide): SideExtrasV3 = {
       val rf = if (s.source == srcA) wa.rf else wc.rf
       val k = ok(CompletenessChecklist.fromSide(s, false, true))
-      ok(SideExtrasV3.create(s.subjectKind, s.subjectId, s.source, rf, None, k))
+      ok(SideExtrasV3.create(s.subjectKind, s.subjectId, s.source, rf, None, k, V1, None))
     }
     val all = ok(CandidateFeaturesV3Draft.compute(l, r, extras(l), extras(r)))
     assertResult(29)(all.size)

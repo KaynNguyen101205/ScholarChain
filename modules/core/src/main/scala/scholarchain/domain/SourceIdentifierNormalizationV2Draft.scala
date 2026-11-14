@@ -2,8 +2,9 @@ package scholarchain.domain
 
 // DRAFT policy exact-identifier-v2: arXiv, Semantic Scholar and repository-URL namespaces.
 // The only specification is the DRAFT modules/entity-resolution/policy/exact-identifier-v2.md,
-// revision D4 (SHA-256 2bb67f10...ce44, owner entity-resolution-engineer). It is NOT ACCEPTED and
-// adopted by nothing (work order 5A-DOM-EI2, record 838).
+// revision D6 (SHA-256 3c90056e...9d80, owner entity-resolution-engineer; approved for the human in
+// review record 886). It is NOT ACCEPTED and adopted by nothing (work order 5A-DOM-EI2, record 838;
+// the D6 delta, work order 5A-DOM-876, record 885).
 //
 // UNWIRED. Nothing here is reachable from a run, a configuration or a codec. This file does not
 // change IdentifierNamespace, SourceIdentifierNormalization (v1), ExactIdentifierRules (indexable,
@@ -86,7 +87,8 @@ object IdentifierNamespaceV2Draft {
   *     namespace, for example a future `WorkRecord.arxivId`, or a corpus-ID field for
   *     `semantic-scholar-corpus`. Every form of the namespace is accepted.
   *   - `Link`: a field that holds URLs of any kind (DBLP `sourceUrls[j]`, OpenAlex
-  *     `locations[k].landing_page_url` and `.pdf_url`). Only the URL forms are accepted.
+  *     `locations[k].landing_page_url` and `.pdf_url`, and (D6) the `landing_page_url` and
+  *     `pdf_url` of `primary_location` and `best_oa_location`). Only the URL forms are accepted.
   */
 sealed abstract class IdentifierContextV2Draft(val label: String) extends java.io.Serializable
 
@@ -207,7 +209,10 @@ object SourceIdentifierNormalizationV2Draft {
 
   val ArxivHosts: Vector[String] = Vector("arxiv.org", "www.arxiv.org", "export.arxiv.org")
 
-  /** The closed old-style archive list of section 2.1, folded. OQ-EI-3 must verify it. */
+  /** The closed old-style archive list of section 2.1, folded. The policy owner's list: arXiv's
+    * pages give no complete enumeration (D6, record 878, OQ-EI-3 closed). An archive outside it is
+    * refused, which is abstention.
+    */
   val ArxivOldStyleArchives: Vector[String] = Vector(
     "acc-phys",
     "adap-org",
@@ -266,7 +271,8 @@ object SourceIdentifierNormalizationV2Draft {
   val RepositoryHosts: Vector[String] = GitHubHosts ++ GitLabHosts ++ BitbucketHosts ++ ZenodoHosts
 
   /** The closed reserved first-segment lists of section 2.3, compared ASCII case-insensitively on
-    * every host. OQ-EI-3 must verify them.
+    * every host (EI-PC-13). The GitHub and Bitbucket lists are the policy owner's lists, not
+    * documented by those hosts (D6, record 878): a refusal on them is abstention only.
     */
   val GitHubReserved: Vector[String] = Vector(
     "about",
@@ -299,17 +305,79 @@ object SourceIdentifierNormalizationV2Draft {
     "trending"
   )
 
+  /** GitLab's documented reserved top-level group names (D6, record 878; 39 names), compared with
+    * the first segment. `-` and `.well-known` are already refused by the segment grammar and are
+    * listed so that the list is the documented one.
+    */
   val GitLabReserved: Vector[String] = Vector(
     "-",
+    ".well-known",
+    "404.html",
+    "422.html",
+    "500.html",
+    "502.html",
+    "503.html",
     "admin",
     "api",
+    "apple-touch-icon.png",
+    "assets",
     "dashboard",
+    "deploy.html",
     "explore",
+    "favicon.ico",
+    "favicon.png",
+    "files",
     "groups",
+    "health_check",
     "help",
+    "import",
+    "jwt",
+    "login",
+    "oauth",
+    "profile",
     "projects",
+    "public",
+    "robots.txt",
+    "s",
     "search",
-    "users"
+    "sitemap",
+    "sitemap.xml",
+    "sitemap.xml.gz",
+    "slash-command-logo.png",
+    "snippets",
+    "unsubscribes",
+    "uploads",
+    "users",
+    "v2"
+  )
+
+  /** GitLab's documented reserved project names (D6, record 878; 21 names), refused as the last
+    * segment. A name holding `/` is compared with the same number of trailing segments joined by
+    * `/`, whenever the path has at least that many segments. ASCII case-insensitive, after the one
+    * `.git` removal of step 4.
+    */
+  val GitLabReservedProjectNames: Vector[String] = Vector(
+    "-",
+    "badges",
+    "blame",
+    "blob",
+    "builds",
+    "commits",
+    "create",
+    "create_dir",
+    "edit",
+    "environments/folders",
+    "files",
+    "find_file",
+    "gitlab-lfs/objects",
+    "info/lfs/objects",
+    "new",
+    "preview",
+    "raw",
+    "refs",
+    "tree",
+    "update",
+    "wikis"
   )
 
   val BitbucketReserved: Vector[String] = Vector("account", "dashboard", "product", "repo", "site")
@@ -494,6 +562,16 @@ object SourceIdentifierNormalizationV2Draft {
   private def reserved(first: String, list: Vector[String]): Boolean =
     list.exists(r => DraftAscii.equalsIgnoringCase(first, r))
 
+  /** True when the trailing segments of `segs` equal a reserved GitLab project name (D6): a name of
+    * `k` segments is compared with the last `k` segments joined by `/`, when there are at least
+    * `k`.
+    */
+  private def reservedGitLabProject(segs: Vector[String]): Boolean =
+    GitLabReservedProjectNames.exists { name =>
+      val k = name.split("/", -1).length
+      segs.size >= k && DraftAscii.equalsIgnoringCase(segs.takeRight(k).mkString("/"), name)
+    }
+
   private def keptCaseSegment(s: String, max: Int): Boolean =
     s.nonEmpty && s.length <= max && segmentChars(s, lowerOnly = false) &&
       s.charAt(0) != '-' && s.charAt(0) != '.'
@@ -525,7 +603,7 @@ object SourceIdentifierNormalizationV2Draft {
           val last = segs.last
           val ok =
             segs.size >= 2 && segs.size <= 20 && segs.forall(s => keptCaseSegment(s, 255)) &&
-              !reserved(segs.head, GitLabReserved) &&
+              !reserved(segs.head, GitLabReserved) && !reservedGitLabProject(segs) &&
               !DraftAscii.endsWithIgnoringCase(last, ".git") &&
               !DraftAscii.endsWithIgnoringCase(last, ".atom")
           if (ok) Some("https://gitlab.com/" + segs.mkString("/")) else None

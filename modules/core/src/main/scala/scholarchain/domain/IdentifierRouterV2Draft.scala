@@ -1,13 +1,18 @@
 package scholarchain.domain
 
 // DRAFT policy exact-identifier-v2, section 4: the link and DOI router. Specification: the DRAFT
-// modules/entity-resolution/policy/exact-identifier-v2.md, revision D4 (SHA-256 2bb67f10...ce44,
-// owner entity-resolution-engineer). NOT ACCEPTED, adopted by nothing (work order 5A-DOM-EI2,
-// record 838).
+// modules/entity-resolution/policy/exact-identifier-v2.md, revision D6 (SHA-256 3c90056e...9d80,
+// owner entity-resolution-engineer; approved for the human in review record 886). NOT ACCEPTED,
+// adopted by nothing (work order 5A-DOM-EI2, record 838; the D6 delta, work order 5A-DOM-876,
+// record 885).
 //
 // UNWIRED. No job, codec or configuration calls this router. J03 keeps exact-identifier-v1 and its
 // own DOI handling (including DBLP_LINKS_NOT_DOI, which is not part of this partition). An outcome
 // here is an in-memory value: there is no observation-v2 record and no counter group.
+//
+// No input kind is a relation field (EI-PC-7, EI-PC-12): no value this router reads is an explicit
+// source link between a preprint and its publication (spec section 5.1.2), so nothing here can
+// support SAME for such a pair. Abstention on those pairs belongs to a successor scoring label.
 //
 // Build compatibility: shared source for `core` (Scala 3) and `core212` (Scala 2.12).
 
@@ -19,8 +24,12 @@ object RouterInputV2Draft {
   /** A DBLP `sourceUrls[j]` value (link context). */
   case object DblpLink extends RouterInputV2Draft("DBLP sourceUrls[j]")
 
-  /** An OpenAlex `locations[k].landing_page_url` or `.pdf_url` value (link context). */
-  case object OpenAlexLocation extends RouterInputV2Draft("OpenAlex locations[k] URL")
+  /** An OpenAlex location value (link context): `locations[k].landing_page_url` or `.pdf_url`, or
+    * (D6, EI-PC-10) a `landing_page_url` or `pdf_url` of `primary_location` or `best_oa_location`
+    * that de-duplication offers ([[IdentifierRouterV2Draft.routeOpenAlexWork]]). Every rule for an
+    * OpenAlex location value applies to all six paths alike.
+    */
+  case object OpenAlexLocation extends RouterInputV2Draft("OpenAlex location URL")
 
   /** A dedicated DOI field value: OpenAlex `doi` or `ids.doi`, or Crossref `DOI`. */
   case object DedicatedDoiField extends RouterInputV2Draft("dedicated DOI field")
@@ -74,6 +83,13 @@ object RouterCountersV2Draft {
     */
   val LocationUrlDoiNotObserved: String = "LOCATION_URL_DOI_NOT_OBSERVED"
 
+  /** (D6, EI-PC-10) A `primary_location` or `best_oa_location` URL whose raw text is byte-equal to
+    * a value already offered for the same work from an earlier path. It is withheld before step 1
+    * and never offered, so [[IdentifierRouterV2Draft.route]] never returns it; only
+    * [[IdentifierRouterV2Draft.routeOpenAlexWork]] does.
+    */
+  val LocationUrlDuplicate: String = "LOCATION_URL_DUPLICATE"
+
   val NotNormalizedArxiv: String = IdentifierNamespaceV2Draft.Arxiv.notNormalizedCounter
   val NotNormalizedSemanticScholarPaper: String =
     IdentifierNamespaceV2Draft.SemanticScholarPaper.notNormalizedCounter
@@ -113,7 +129,10 @@ object IdentifierRouterV2Draft {
         Vector(Arxiv, SemanticScholarPaper, SemanticScholarCorpus, RepositoryUrl)
     }
 
-  /** The counters an input kind can end in (spec section 4, the outcome partition). */
+  /** The counters an input kind can end in (spec section 4, the outcome partition). For an OpenAlex
+    * location value this includes (D6) `LOCATION_URL_DUPLICATE`, which de-duplication assigns
+    * before step 1 ([[routeOpenAlexWork]]); [[route]] itself never returns it.
+    */
   def possibleCounters(kind: RouterInputV2Draft): Vector[String] =
     kind match {
       case DedicatedDoiField =>
@@ -123,7 +142,7 @@ object IdentifierRouterV2Draft {
           NotNormalizedNew :+ DblpLinksUnclassified
       case OpenAlexLocation =>
         Vector(LocationUrlDoiNotObserved, NotNormalizedArxivDoi, NotNormalizedZenodoDoi) ++
-          NotNormalizedNew :+ LocationUrlUnclassified
+          NotNormalizedNew ++ Vector(LocationUrlUnclassified, LocationUrlDuplicate)
     }
 
   /** True when `outcome` lies in the partition of `kind`. */
@@ -208,4 +227,77 @@ object IdentifierRouterV2Draft {
         else Counted(DblpLinksUnclassified)
     }
   }
+
+  /** The offer order and de-duplication of spec section 4, "Location objects outside `locations`"
+    * (D6, EI-PC-10), for the location values of one OpenAlex work. Values are offered in this
+    * order: for `k` ascending, `locations[k].landing_page_url` then `locations[k].pdf_url` (no
+    * de-duplication among them, as in D5); then `primary_location.landing_page_url`,
+    * `primary_location.pdf_url`, `best_oa_location.landing_page_url` and
+    * `best_oa_location.pdf_url`. A value of one of the last four paths whose raw text equals a
+    * value already offered for the work is not offered: it ends in `LOCATION_URL_DUPLICATE`. The
+    * test is on raw text, before any normalization, so two spellings of one identifier are both
+    * offered (R31). A null or missing object or URL member offers nothing and is not counted (R28).
+    * Every offered value is routed as an OpenAlex location value under its own path.
+    *
+    * Refused (Left): a null `work`, or a null `locations` or element.
+    */
+  def routeOpenAlexWork(
+      work: OpenAlexWorkLocationsV2Draft
+  ): Either[Vector[ValidationError], Vector[RoutedLocationV2Draft]] =
+    if (work == null) Left(Vector(ValidationError("work", "is required")))
+    else if (
+      work.locations == null || work.locations.exists(_ == null) ||
+      work.primaryLocation == null || work.bestOaLocation == null
+    )
+      Left(Vector(ValidationError("work", "must not hold null; use None for an absent object")))
+    else {
+      val inLocations: Vector[(String, Option[String])] =
+        work.locations.zipWithIndex.flatMap { case (l, k) =>
+          Vector(
+            ("locations[" + k + "].landing_page_url", l.landingPageUrl),
+            ("locations[" + k + "].pdf_url", l.pdfUrl)
+          )
+        }
+      def outside(name: String, o: Option[OpenAlexLocationUrlsV2Draft]) =
+        Vector(
+          (name + ".landing_page_url", o.flatMap(_.landingPageUrl)),
+          (name + ".pdf_url", o.flatMap(_.pdfUrl))
+        )
+      val others =
+        outside("primary_location", work.primaryLocation) ++
+          outside("best_oa_location", work.bestOaLocation)
+      val firstPart = inLocations.collect { case (path, Some(u)) if u != null => (path, u) }
+      val offered = scala.collection.mutable.HashSet.empty[String]
+      firstPart.foreach(p => offered += p._2)
+      val head = firstPart.map { case (path, u) =>
+        RoutedLocationV2Draft(path, decide(OpenAlexLocation, u))
+      }
+      val tail =
+        others.collect { case (path, Some(u)) if u != null => (path, u) }.map { case (path, u) =>
+          if (offered.contains(u)) RoutedLocationV2Draft(path, Counted(LocationUrlDuplicate))
+          else {
+            offered += u
+            RoutedLocationV2Draft(path, decide(OpenAlexLocation, u))
+          }
+        }
+      Right(head ++ tail)
+    }
 }
+
+/** The two URL members of one OpenAlex location object read by the proposed `openalex-slice-v3`.
+  * None is a null or missing member.
+  */
+final case class OpenAlexLocationUrlsV2Draft(landingPageUrl: Option[String], pdfUrl: Option[String])
+
+/** The location values of one OpenAlex work: `locations` in array order, and the `primary_location`
+  * and `best_oa_location` objects, None when null or missing (D6, EI-PC-10). An in-memory value
+  * only: no slice reads these members today.
+  */
+final case class OpenAlexWorkLocationsV2Draft(
+    locations: Vector[OpenAlexLocationUrlsV2Draft],
+    primaryLocation: Option[OpenAlexLocationUrlsV2Draft],
+    bestOaLocation: Option[OpenAlexLocationUrlsV2Draft]
+)
+
+/** One location value of a work with its own path and its one outcome. */
+final case class RoutedLocationV2Draft(path: String, outcome: RouteOutcomeV2Draft)

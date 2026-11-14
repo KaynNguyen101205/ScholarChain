@@ -2,11 +2,13 @@ package scholarchain.domain
 
 import org.scalatest.funsuite.AnyFunSuite
 
-/** DRAFT `exact-identifier-v2` (spec D4, SHA-256 2bb67f10...ce44; work order 5A-DOM-EI2, record
-  * 838): the router of section 4, checked by hand against the policy text. Vectors R1 to R25
-  * (11.2), the outcome partition of each input kind with every member reached, and the D4 rule that
-  * `doi` is observed from DBLP links and dedicated DOI fields only. Every value is synthetic. The
-  * code under test is unwired: no run, configuration or codec reaches it.
+/** DRAFT `exact-identifier-v2` (spec D4, SHA-256 2bb67f10...ce44, work order 5A-DOM-EI2, record
+  * 838; D6, SHA-256 3c90056e...9d80, work order 5A-DOM-876, record 885): the router of section 4,
+  * checked by hand against the policy text. Vectors R1 to R32 (11.2; R26 to R32 are the D6 location
+  * objects outside `locations`, EI-PC-10), the outcome partition of each input kind with every
+  * member reached, and the D4 rule that `doi` is observed from DBLP links and dedicated DOI fields
+  * only. Every value is synthetic. The code under test is unwired: no run, configuration or codec
+  * reaches it.
   *
   * Shared test source for the `core` and `core212` variants.
   */
@@ -160,6 +162,181 @@ class IdentifierRouterV2DraftSpec extends AnyFunSuite {
     assertResult(Counted("LOCATION_URL_DOI_NOT_OBSERVED"))(r(OpenAlexLocation, r16)) // R25
   }
 
+  // ---- 11.2 (D6, OQ-EI-4, EI-PC-10): location objects outside `locations` -------------------------
+
+  private def loc(landing: Option[String], pdf: Option[String]): OpenAlexLocationUrlsV2Draft =
+    OpenAlexLocationUrlsV2Draft(landing, pdf)
+
+  private def work(
+      locations: Vector[OpenAlexLocationUrlsV2Draft],
+      primary: Option[OpenAlexLocationUrlsV2Draft] = None,
+      best: Option[OpenAlexLocationUrlsV2Draft] = None
+  ): Vector[RoutedLocationV2Draft] =
+    IdentifierRouterV2Draft.routeOpenAlexWork(
+      OpenAlexWorkLocationsV2Draft(locations, primary, best)
+    ) match {
+      case Right(v) =>
+        v.foreach(x => assert(IdentifierRouterV2Draft.inPartition(OpenAlexLocation, x.outcome)))
+        v
+      case Left(e) => fail("refused: " + e)
+    }
+
+  private def at(path: String, o: RouteOutcomeV2Draft) = RoutedLocationV2Draft(path, o)
+
+  test("R26 (D6): a primary_location value equal to a locations value is a duplicate") {
+    val u = "https://arxiv.org/abs/2101.00020"
+    assertResult(
+      Vector(
+        at("locations[0].landing_page_url", obs(Arxiv, "2101.00020")),
+        at("primary_location.landing_page_url", Counted("LOCATION_URL_DUPLICATE"))
+      )
+    )(work(Vector(loc(Some(u), None)), primary = Some(loc(Some(u), None))))
+  }
+
+  test("R27 (D6): a primary_location value outside locations is observed under its own path") {
+    assertResult(
+      Vector(
+        at("locations[0].landing_page_url", obs(Arxiv, "2101.00099")),
+        at("primary_location.pdf_url", obs(Arxiv, "2101.00021"))
+      )
+    )(
+      work(
+        Vector(loc(Some("https://arxiv.org/abs/2101.00099"), None)),
+        primary = Some(loc(None, Some("https://arxiv.org/pdf/2101.00021v2")))
+      )
+    )
+    // with no locations at all
+    assertResult(Vector(at("primary_location.pdf_url", obs(Arxiv, "2101.00021"))))(
+      work(Vector(), primary = Some(loc(None, Some("https://arxiv.org/pdf/2101.00021v2"))))
+    )
+  }
+
+  test("R28 (D6): a null object or a null URL member offers nothing and is not counted") {
+    assertResult(Vector())(work(Vector(), primary = Some(loc(None, None)), best = None))
+    assertResult(Vector())(work(Vector(loc(None, None))))
+  }
+
+  test("R29 (D6): best_oa_location equal to primary_location is a duplicate of it") {
+    val z = "https://zenodo.org/records/9000005"
+    assertResult(
+      Vector(
+        at("primary_location.landing_page_url", obs(RepositoryUrl, z)),
+        at("best_oa_location.landing_page_url", Counted("LOCATION_URL_DUPLICATE"))
+      )
+    )(work(Vector(), primary = Some(loc(Some(z), None)), best = Some(loc(Some(z), None))))
+  }
+
+  test("R30 (D6): a DOI in primary_location is a location DOI: counted, never observed as doi") {
+    assertResult(
+      Vector(
+        at("primary_location.landing_page_url", Counted("LOCATION_URL_DOI_NOT_OBSERVED"))
+      )
+    )(work(Vector(), primary = Some(loc(Some("https://doi.org/10.9999/SYN.0020"), None))))
+  }
+
+  test("R31 (D6): raw texts that differ are both offered; one distinct value, no S conflict") {
+    val o = work(
+      Vector(loc(Some("https://arxiv.org/abs/2101.00022"), None)),
+      primary = Some(loc(Some("http://arxiv.org/abs/2101.00022v2"), None))
+    )
+    assertResult(
+      Vector(
+        at("locations[0].landing_page_url", obs(Arxiv, "2101.00022")),
+        at("primary_location.landing_page_url", obs(Arxiv, "2101.00022"))
+      )
+    )(o)
+    assertResult(1)(o.map(_.outcome).distinct.size)
+  }
+
+  test("R32 (D6): a best_oa_location value outside locations can add an arxiv S conflict") {
+    val o = work(
+      Vector(loc(Some("https://arxiv.org/abs/2101.00023"), None)),
+      best = Some(loc(None, Some("https://arxiv.org/pdf/2101.00024")))
+    )
+    assertResult(
+      Vector(
+        at("locations[0].landing_page_url", obs(Arxiv, "2101.00023")),
+        at("best_oa_location.pdf_url", obs(Arxiv, "2101.00024"))
+      )
+    )(o)
+    // two distinct arxiv values on one subject: an arxiv S conflict
+    assertResult(2)(
+      o.collect { case RoutedLocationV2Draft(_, Observed(Arxiv, v, _)) => v }.distinct.size
+    )
+  }
+
+  test("EI-PC-10: offer order, no de-duplication among locations, every value routed alike") {
+    val a = "https://arxiv.org/abs/2101.00030"
+    val d = "https://doi.org/10.48550/arXiv.2101.00031"
+    val o = work(
+      Vector(loc(Some(a), Some(a)), loc(Some(d), None)),
+      primary = Some(loc(Some(d), Some(a))),
+      best = Some(loc(Some("https://example.org/x"), Some("https://example.org/x")))
+    )
+    assertResult(
+      Vector(
+        at("locations[0].landing_page_url", obs(Arxiv, "2101.00030")),
+        at("locations[0].pdf_url", obs(Arxiv, "2101.00030")),
+        at("locations[1].landing_page_url", routed(Arxiv, "2101.00031")),
+        at("primary_location.landing_page_url", Counted("LOCATION_URL_DUPLICATE")),
+        at("primary_location.pdf_url", Counted("LOCATION_URL_DUPLICATE")),
+        at("best_oa_location.landing_page_url", Counted("LOCATION_URL_UNCLASSIFIED")),
+        at("best_oa_location.pdf_url", Counted("LOCATION_URL_DUPLICATE"))
+      )
+    )(o)
+    // each offered value has the outcome of route(OpenAlexLocation, u)
+    assertResult(r(OpenAlexLocation, d))(o(2).outcome)
+    // the test is byte equality of raw text: a case difference is not a duplicate
+    assertResult(
+      Vector(
+        at("locations[0].landing_page_url", obs(Arxiv, "2101.00030")),
+        at("primary_location.landing_page_url", obs(Arxiv, "2101.00030"))
+      )
+    )(
+      work(
+        Vector(loc(Some(a), None)),
+        primary = Some(loc(Some("HTTPS://arxiv.org/abs/2101.00030"), None))
+      )
+    )
+    // when the two objects are members of locations, the result equals D5's (all duplicates)
+    val members =
+      work(Vector(loc(Some(a), Some(d))), Some(loc(Some(a), Some(d))), Some(loc(Some(a), None)))
+    assertResult(Vector(obs(Arxiv, "2101.00030"), routed(Arxiv, "2101.00031")))(
+      members.map(_.outcome).collect { case x: Observed => x }
+    )
+    assertResult(3)(members.count(_.outcome == Counted(LocationUrlDuplicate)))
+  }
+
+  test("routeOpenAlexWork refuses null input") {
+    assert(IdentifierRouterV2Draft.routeOpenAlexWork(null).isLeft)
+    assert(
+      IdentifierRouterV2Draft
+        .routeOpenAlexWork(OpenAlexWorkLocationsV2Draft(null, None, None))
+        .isLeft
+    )
+    assert(
+      IdentifierRouterV2Draft
+        .routeOpenAlexWork(OpenAlexWorkLocationsV2Draft(Vector(null), None, None))
+        .isLeft
+    )
+    assert(
+      IdentifierRouterV2Draft
+        .routeOpenAlexWork(OpenAlexWorkLocationsV2Draft(Vector(), null, None))
+        .isLeft
+    )
+  }
+
+  test("EI-PC-12: no input kind is a relation field, so no routed value is an explicit link") {
+    // the three kinds are exactly the self-asserted fields of section 4; Crossref relation and
+    // arXiv metadata are read by no kind
+    assertResult(Vector(DblpLink, OpenAlexLocation, DedicatedDoiField))(RouterInputV2Draft.values)
+    assert(
+      !RouterInputV2Draft.values.exists(
+        _.label.toLowerCase(java.util.Locale.ROOT).contains("relation")
+      )
+    )
+  }
+
   // ---- the outcome partition -----------------------------------------------------------------------
 
   private val hex = "0123456789abcdef0123456789abcdef01234567"
@@ -199,9 +376,21 @@ class IdentifierRouterV2DraftSpec extends AnyFunSuite {
     OpenAlexLocation -> "https://example.org/landing"
   )
 
+  /** (D6) LOCATION_URL_DUPLICATE is assigned before step 1 by the work-level routing only. */
+  private val duplicateReach: Vector[RouteOutcomeV2Draft] =
+    work(
+      Vector(loc(Some("https://example.org/landing"), None)),
+      primary = Some(loc(Some("https://example.org/landing"), None))
+    )
+      .map(_.outcome)
+
   test("4: every outcome lies in its kind's partition, and every member is reached") {
+    assertResult(Vector(Counted(LocationUrlUnclassified), Counted(LocationUrlDuplicate)))(
+      duplicateReach
+    )
     RouterInputV2Draft.values.foreach { kind =>
-      val outcomes = reach.filter(_._1 == kind).map(x => r(kind, x._2))
+      val outcomes = reach.filter(_._1 == kind).map(x => r(kind, x._2)) ++
+        (if (kind == OpenAlexLocation) duplicateReach else Vector.empty[RouteOutcomeV2Draft])
       withClue(kind.label + ": ") {
         assertResult(IdentifierRouterV2Draft.possibleNamespaces(kind).toSet)(
           outcomes.collect { case Observed(ns, _, _) => ns }.toSet
@@ -242,7 +431,7 @@ class IdentifierRouterV2DraftSpec extends AnyFunSuite {
         "LOCATION_URL_DOI_NOT_OBSERVED",
         "NOT_NORMALIZED_ARXIV_DOI",
         "NOT_NORMALIZED_ZENODO_DOI"
-      ) ++ newCounters :+ "LOCATION_URL_UNCLASSIFIED"
+      ) ++ newCounters ++ Vector("LOCATION_URL_UNCLASSIFIED", "LOCATION_URL_DUPLICATE")
     )(possibleCounters(OpenAlexLocation))
     // never NOT_NORMALIZED_DOI and never doi on a location; v1's DBLP_LINKS_NOT_DOI is in no part
     assert(!possibleCounters(OpenAlexLocation).contains(NotNormalizedDoi))
