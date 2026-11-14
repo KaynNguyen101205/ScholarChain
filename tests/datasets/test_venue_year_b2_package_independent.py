@@ -1,6 +1,6 @@
 """Independent tests of the actual b2 package: the ISSUED and EXECUTED batch openalex-venue-year-2026-11-11-b2 as the tree
 now records it (work order 5A-TE-B2-RETARGET, record 587; record 563 section 3 gap; human order record 556 section 1),
-and the historical DRAFT it was issued from (commit a57de70e, read through `git show`).
+and the historical DRAFT it was issued from (original commit a57de70e, read through `git show` at its sanitized image).
 
 Derived from datasets/scripts/{build_openalex_venue_year_issuance,capture_openalex_venue_year,finalize_openalex_venue_year,
 openalex_venue_year_transport,validate_manifest}.py and the tracked records 516, 520, 522, 524, 528, 530 and 563, not from
@@ -48,12 +48,28 @@ Change log against the pre-retarget file (sha256 93202e39…, not preserved; rec
   issuance of record 516 created that file by design. The tracked-order tests replace it.
 - Deleted (record 595 finding 1): ConsumedB2NeverRunsAgain.test_the_gate_refuses_both_stages_on_the_tracked_tree, which
   called gate() on the real root. Temporary-root refusal tests cover it.
+
+Retargeted by work order 5A-TE-876 (record 902, human order record 876 item 1, record 901) for the sanitized publication
+history (docs/agent-runs/phase-05/phase-5a/sanitization/):
+- the tracked policy file is the keyed redaction of the pinned original 1c010d5c...; base_files() copies its attestation
+  datasets/sampling-policy/openalex-venue-year-v1.redaction.json into every temporary root;
+- CAPTURE_SHA256 and VALIDATOR_SHA256 stay the identity of the code that executed b2, now checked against the executed git
+  blobs (capture 5dd1d6ca..., validator b75fdd0f...) read at EXECUTED_COMMIT, the sanitized image of the original b2
+  execution commit 13403b16; the current capture and validator, which also accept the attested redaction, are pinned
+  separately (CURRENT_CAPTURE_SHA256, CURRENT_VALIDATOR_SHA256). The current capture is checked to be the executed capture
+  with exactly one hunk replaced, the attested-redaction acceptance. For the validator only the executed lines it drops are
+  checked (VALIDATOR_REMOVED_LINES, record 907 B-2); its added lines are fixed only by CURRENT_VALIDATOR_SHA256, not
+  checked line by line. The redaction module both import is pinned too (REDACTION_SHA256);
+- the Stage R runs of (8) use the current capture, so their marker names CURRENT_CAPTURE_SHA256;
+- DRAFT_COMMIT is the sanitized image of the original DRAFT commit a57de70e (commit-map.tsv). The DRAFT order, manifest and
+  LICENSES.md read there are pinned by SHA-256 above; the policy file is never read at a commit.
 """
 from __future__ import annotations
 
 import contextlib
 import copy
 import dataclasses
+import difflib
 import functools
 import hashlib
 import io
@@ -75,8 +91,10 @@ import build_openalex_venue_year_issuance as BUILDER  # noqa: E402
 import capture_openalex_venue_year as CAPTURE  # noqa: E402
 import finalize_openalex_venue_year as FINALIZE  # noqa: E402
 import openalex_venue_year_transport as TRANSPORT  # noqa: E402
+import redact_venue_year_exclusions as REDACTION  # noqa: E402
 import validate_manifest as VM  # noqa: E402
 import test_venue_year_batches_independent as BATCHES  # noqa: E402  (module object only: its classes are not collected here)
+import test_venue_year_transport_independent as TRANSPORT_TESTS  # noqa: E402  (module object only, for its commit constants)
 
 # Code under test: the scripts that executed b2 (records 528, 563 section 2) and the validator of record 530.
 CAPTURE_SHA256 = "4557484632036506a8e02801c14390a76c6cc270c863bb51eb66c00766fde228"
@@ -84,9 +102,35 @@ TRANSPORT_SHA256 = "3bb69d0bdf41012c21c543c4e94ac47890459beaa48e972c5d4a6281911f
 BUILDER_SHA256 = "6d1e1f7c5cac732c31b578f247b23c8f99b9abf0f051bcdb2c18e311b273372b"
 FINALIZER_SHA256 = "8041ff2062e3de324bbe585cd4f643f272ff91006300e20f9cf74dce99f0c8ef"
 VALIDATOR_SHA256 = "0cffcf791573dcf4852021d2470b595a9c6f5b7c43416bcb7785dc16ddf46b9d"
+# Record 902: the git blobs of the executed capture and validator, read at the sanitized image of the commit that registered
+# b2's execution (original 13403b16, records 502-534), and the current versions that accept the attested redaction.
+ORIGINAL_EXECUTED_COMMIT = "13403b16e2ad49facbc82f4fa43c8b3a6ee078b9"
+EXECUTED_COMMIT = "88b3aeb1392d543baf74d84791bb0a2ac81542dc"
+CAPTURE_GIT_BLOB = "5dd1d6ca32a8fcfc88fdf77e4601df13d6231cba"
+VALIDATOR_GIT_BLOB = "b75fdd0fa1ece1fc08302946b585081acbb82685"
+CURRENT_CAPTURE_SHA256 = "2a30e0bee57cb2b4d0b4363ea35d22a0b1149eefddb4deac51e4a215172382ea"  # record 901
+CURRENT_VALIDATOR_SHA256 = "f6c8a12c68c7f2b8cb7dc7cb245150cdf2ff3856357e0dff59aa976ef83db90b"  # record 901
+REDACTION_SHA256 = "868de54b0e64422efef0d5e48617254d0944f8e88efe0ec4283d393ec18fee1e"  # record 901, A-1 patch of record 907
+# The executed capture's one refused-pin line, and what the current capture has in its place (record 901: +5/-1).
+CAPTURE_EXECUTED_PIN_LINES = '        raise Refusal("the policy file does not match the manifest pin")\n'
+CAPTURE_CURRENT_PIN_LINES = (
+    "        # Records 877/896: the one accepted difference is a keyed redaction of the pinned original that the policy's\n"
+    "        # attestation records (the validator above reports it as a NOTE). Every other difference is still refused.\n"
+    "        import redact_venue_year_exclusions as redaction\n"
+    "        if redaction.pin_status(repo_root, POLICY_PATH, entry[\"policy\"][\"sha256\"])[0] != redaction.ATTESTED_REDACTION:\n"
+    '            raise Refusal("the policy file does not match the manifest pin")\n')
+# The only executed validator lines the current validator drops (record 901: +46/-2). The added lines are not listed here;
+# CURRENT_VALIDATOR_SHA256 alone fixes them (record 907 B-2).
+VALIDATOR_REMOVED_LINES = [
+    '                self.add("API_BATCH_HASH_MISMATCH", f"{path}.sha256", f"does not equal the sha256 of {file_path}")',
+    "    return ValidationResult(checker.issues, readiness, _stage_summary(doc), batch_readiness, venue_year_readiness)",
+]
 
 # The b2 lifecycle in tracked evidence.
-DRAFT_COMMIT = "a57de70e69205faf6b95f878f249bc3aaf2bf866"  # the reviewed DRAFT (records 416, 420)
+# The reviewed DRAFT (records 416, 420): original commit a57de70e, read at its sanitized image (commit-map.tsv).
+ORIGINAL_DRAFT_COMMIT = "a57de70e69205faf6b95f878f249bc3aaf2bf866"
+DRAFT_COMMIT = "3ccc4e73c35108b38d5ec41f37536aa22f13d390"
+SANITIZATION_MAP = "docs/agent-runs/phase-05/phase-5a/sanitization/commit-map.tsv"
 DRAFT_ORDER_SHA256 = "bbc5173dffcece187f2580966530c499a5976eeca5ff239fcf8b8923bd8336de"
 DRAFT_MANIFEST_SHA256 = "3f4836ab09b8910a8c38e971b07388a520aa1e18eddc3f30dffd038e6bf0cde1"
 ISSUED_ORDER_SHA256 = "0036c648b943f044424b24529d4a067a7b5f0b0141172831b8de933df1fc4dff"  # O, record 516
@@ -152,6 +196,16 @@ def tracked_bytes(relative: str) -> bytes:
     return (REPO_ROOT / relative).read_bytes()
 
 
+def git_blob_id(data: bytes) -> str:
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def replace_exactly_once(text: str, old: str, new: str) -> str:
+    if text.count(old) != 1:
+        raise AssertionError(f"expected exactly one occurrence, found {text.count(old)}")
+    return text.replace(old, new)
+
+
 @functools.lru_cache(maxsize=None)
 def committed(path: str, commit: str = DRAFT_COMMIT) -> bytes:
     """`git -C <root> show <hex commit>:<path>`: the one git form the datasets egress guard allows (record 358 D14a)."""
@@ -160,7 +214,8 @@ def committed(path: str, commit: str = DRAFT_COMMIT) -> bytes:
 
 
 def draft_inputs() -> tuple[str, str, str]:
-    """The builder's three inputs as committed in a57de70e: the DRAFT order, the DRAFT manifest and LICENSES.md."""
+    """The builder's three inputs as committed in a57de70e (DRAFT_COMMIT, its sanitized image): the DRAFT order, the DRAFT
+    manifest and LICENSES.md."""
     return tuple(committed(p).decode("utf-8") for p in (PROPOSED["order_path"], CAPTURE.MANIFEST_PATH, BUILDER.LICENSES_PATH))
 
 
@@ -427,6 +482,7 @@ def base_files() -> dict[str, bytes]:
     """The files every temporary root holds besides the manifest and the b2 order: b1's order, the policy, the synthetic
     issuance record and export, and synthetic stand-ins for b1's Stage R files."""
     files = {BATCHES.B1_ORDER_PATH: tracked_bytes(BATCHES.B1_ORDER_PATH), CAPTURE.POLICY_PATH: tracked_bytes(CAPTURE.POLICY_PATH),
+             REDACTION.ATTESTATION_PATH: tracked_bytes(REDACTION.ATTESTATION_PATH),
              SYNTHETIC_RECORD: SYNTHETIC_RECORD_BYTES, BATCHES.EXPORT_PATH: BATCHES.synthetic_export()}
     for name, data in B1_STAND_INS.items():
         files[B1_DIR + "stage-r/" + name] = data
@@ -584,11 +640,42 @@ def stage_argv(stage: str, batch_id: str = B2) -> list[str]:
 
 class TrackedPackage(GuardedCase):
     def test_code_under_test_is_the_code_that_executed_b2(self):
-        for name, pin in (("capture_openalex_venue_year.py", CAPTURE_SHA256), ("openalex_venue_year_transport.py", TRANSPORT_SHA256),
-                          ("build_openalex_venue_year_issuance.py", BUILDER_SHA256),
-                          ("finalize_openalex_venue_year.py", FINALIZER_SHA256), ("validate_manifest.py", VALIDATOR_SHA256)):
+        """The transport, builder and finalizer are byte-identical to the code that executed b2. The capture and validator
+        that executed b2 are the git blobs read at EXECUTED_COMMIT, with their pinned SHA-256; the tracked ones are the
+        current pinned versions. The current capture is the executed one with exactly the attested-redaction hunk replaced.
+        The current validator drops exactly VALIDATOR_REMOVED_LINES from the executed one; its added lines are bounded only by
+        CURRENT_VALIDATOR_SHA256 (record 907 B-2)."""
+        for name, pin in (("openalex_venue_year_transport.py", TRANSPORT_SHA256), ("build_openalex_venue_year_issuance.py", BUILDER_SHA256),
+                          ("finalize_openalex_venue_year.py", FINALIZER_SHA256),
+                          ("capture_openalex_venue_year.py", CURRENT_CAPTURE_SHA256), ("validate_manifest.py", CURRENT_VALIDATOR_SHA256),
+                          ("redact_venue_year_exclusions.py", REDACTION_SHA256)):
             with self.subTest(script=name):
                 self.assertEqual(sha256((SCRIPTS / name).read_bytes()), pin)
+        for name, blob, pin in (("capture_openalex_venue_year.py", CAPTURE_GIT_BLOB, CAPTURE_SHA256),
+                                ("validate_manifest.py", VALIDATOR_GIT_BLOB, VALIDATOR_SHA256)):
+            with self.subTest(executed=name):
+                executed = committed("datasets/scripts/" + name, EXECUTED_COMMIT)
+                self.assertEqual((git_blob_id(executed), sha256(executed)), (blob, pin))
+        executed = committed("datasets/scripts/capture_openalex_venue_year.py", EXECUTED_COMMIT).decode("utf-8")
+        current = (SCRIPTS / "capture_openalex_venue_year.py").read_text(encoding="utf-8")
+        self.assertEqual(replace_exactly_once(executed, CAPTURE_EXECUTED_PIN_LINES, CAPTURE_CURRENT_PIN_LINES), current,
+                         "the current capture is the executed one with only the attested-redaction acceptance added")
+        executed = committed("datasets/scripts/validate_manifest.py", EXECUTED_COMMIT).decode("utf-8").splitlines()
+        current = (SCRIPTS / "validate_manifest.py").read_text(encoding="utf-8").splitlines()
+        removed = [line[2:] for line in difflib.ndiff(executed, current) if line.startswith("- ")]
+        self.assertEqual(removed, VALIDATOR_REMOVED_LINES, "the current validator drops no other executed line")
+
+    def test_commit_constants_are_the_sanitized_images_of_the_cited_commits(self):
+        """Record 902 item 5: each commit these tests read is the sanitized image of the original commit the records cite."""
+        rows = [line.split("\t") for line in tracked_bytes(SANITIZATION_MAP).decode("utf-8").splitlines()]
+        self.assertTrue(rows and all(len(row) == 4 for row in rows), "commit-map.tsv has four columns")
+        image = {row[0]: row[1] for row in rows}
+        for original, sanitized in ((ORIGINAL_DRAFT_COMMIT, DRAFT_COMMIT), (ORIGINAL_EXECUTED_COMMIT, EXECUTED_COMMIT),
+                                    (BATCHES.ORIGINAL_B1_COMMIT, BATCHES.B1_COMMIT),
+                                    (TRANSPORT_TESTS.ORIGINAL_B1_COMMIT, TRANSPORT_TESTS.B1_COMMIT)):
+            with self.subTest(original=original):
+                self.assertEqual(image.get(original), sanitized)
+                self.assertNotEqual(original, sanitized, "a commit holding the policy file changed its ID")
 
     def test_identity_is_the_issuance_date_rederivation(self):
         self.assertEqual(BUILDER.PROPOSED, PROPOSED)
@@ -1063,7 +1150,8 @@ class IssuedStageROverLoopbackTls(LoopbackCase):
                                  (batch_id, None, 4, 22))
                 self.assertEqual(report["credits_header_observed_total"], 22)
                 self.assertEqual([c["source_id"] for c in report["candidates"]], [SOURCE])
-                self.assertEqual((marker["batch_id"], marker["stage"], marker["script_sha256"]), (batch_id, "R", CAPTURE_SHA256))
+                # Record 902: this run uses the current capture, so the marker names its current pin.
+                self.assertEqual((marker["batch_id"], marker["stage"], marker["script_sha256"]), (batch_id, "R", CURRENT_CAPTURE_SHA256))
                 self.assertEqual(marker["transport_sha256"], TRANSPORT_SHA256)
                 self.assertEqual([json.loads(line)["outcome"] for line in log_text.splitlines()], ["HTTP_200"] * 4)
                 for marker_text in RESPONSE_MARKERS:

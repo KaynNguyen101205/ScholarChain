@@ -26,6 +26,15 @@ ISSUED form (no execution block, the ISSUED note), because b1's tracked entry is
 EXECUTED before its files are consulted, and its files still refuse a run when the entry is (counterfactually) ISSUED; the
 manifest is no longer pinned whole, b1's section is; BD-1 (another batch's issuance record) and D13 (real date, b[1-9][0-9]*)
 are asserted. The real b2 package itself is tested in test_venue_year_b2_package_independent.py.
+
+Retargeted by work order 5A-TE-876 (record 902, human order record 876 item 1, record 901) for the sanitized publication
+history (docs/agent-runs/phase-05/phase-5a/sanitization/): the tracked policy file is the keyed redaction of the pinned
+original 1c010d5c..., attested by datasets/sampling-policy/openalex-venue-year-v1.redaction.json. Every temporary root also
+holds a copy of that attestation, so the gate's policy pin check sees the same attested redaction as the real tree.
+ProductionUnchanged keeps the pinned original and accepts the policy file only as MATCH or ATTESTED_REDACTION through
+redact_venue_year_exclusions.pin_status, and in the ATTESTED_REDACTION case only with the pinned sanitized policy bytes and
+the pinned attestation bytes (record 907 B-1). B1_COMMIT is the sanitized image of the original commit 4255f3b2 in
+sanitization/commit-map.tsv; no test here reads the policy file at that commit.
 """
 from __future__ import annotations
 
@@ -53,6 +62,7 @@ if str(DATASET_TESTS) not in sys.path:
 import capture_openalex_venue_year as CAPTURE  # noqa: E402
 import finalize_openalex_venue_year as FINALIZE  # noqa: E402
 import openalex_venue_year_transport as TRANSPORT  # noqa: E402
+import redact_venue_year_exclusions as REDACTION  # noqa: E402  (the attested-redaction rule, records 877/896/901)
 import validate_manifest as VM  # noqa: E402
 import test_cli_and_offline as NETINSPECT  # noqa: E402  (dataset-engineer's NetworkInspection rules: the exemption under test)
 
@@ -72,14 +82,19 @@ B1_FILE_SHA256_PREFIX = {"attempt-started.json": "62f96710", "requests.jsonl": "
 B1_SECTION_SHA256 = "c25fee5a07da26f16d7bdf1191495c37f4acdd017df37611e64d04a4d905aa57"
 B1_READINESS = (B1, "NOT_EXECUTABLE", "NOT_EXECUTABLE", ["CONSUMED", "PIN_NOT_CONFIRMED"])  # record 373: EXECUTED and CONSUMED
 B1_ORDER_SHA256 = "3ab7b94943622ca43968cbf1a2e1bd4de2b8ee5a3caca1eec4ea12743987143f"
-POLICY_SHA256 = "1c010d5caea3e2e41fbd445b051771981316bfdd46d136226c54139c9ead9ef8"
+POLICY_SHA256 = "1c010d5caea3e2e41fbd445b051771981316bfdd46d136226c54139c9ead9ef8"  # the pinned original (record 876)
+# Record 907 B-1: the sanitized policy bytes and the attestation, pinned so that the attestation cannot vouch for itself.
+SANITIZED_POLICY_SHA256 = "a2e0a470694745c7b22587d892598a4a2d5fa7c1dfe1ea17602fa86363d76fcf"
+ATTESTATION_SHA256 = "0a26917c5b2eace7b2d0b4e28038c66f05f9cce73348285721c2b5d065decb94"
 RECORD_206 = "docs/agent-runs/phase-05/phase-5a/206-human-order-u4-a2-exec-r-issued.txt"
 RECORD_206_SHA256 = "f9ce99039144c536016d6ef878571bd82e50829f1739dd5f388e09e9ce409942"
 B2_ISSUANCE = "docs/agent-runs/phase-05/phase-5a/te18-synthetic-b2-issuance.txt"
 B2_ISSUANCE_BYTES = b"Synthetic test fixture (work order 5A-TE-18): not a human order, never in the repository.\n"
 B1_RETENTION, B2_RETENTION = '"2026-11-26"', '"2099-03-31"'
 EXPORT_PATH = "te18-synthetic/dblp-export.xml"
-B1_COMMIT = "4255f3b2"  # the code that ran batch b1 (record 242)
+# The code that ran batch b1 (record 242): original commit 4255f3b2, whose sanitized image (commit-map.tsv) this is.
+ORIGINAL_B1_COMMIT = "4255f3b2b1d05eb6d2823fd5bb9f0089e48197f3"
+B1_COMMIT = "a38e09aff0eabb669ebe9fb359e32d0d32af6fd6"
 POLICY = json.loads((REPO_ROOT / CAPTURE.POLICY_PATH).read_bytes())
 EXIT_OK, EXIT_STOPPED, EXIT_USAGE, EXIT_REFUSED = 0, 1, 2, 4
 HAVE_B1_FILES = all((REAL_B1_STAGE_R / name).is_file() for name in B1_FILES)
@@ -130,6 +145,7 @@ def build_root(tmp: Path, *, with_b2: bool = True, entry_edits=(), order_edits=(
     manifest = (REPO_ROOT / CAPTURE.MANIFEST_PATH).read_text(encoding="utf-8")
     b1_order = (REPO_ROOT / B1_ORDER_PATH).read_bytes()
     files = {B1_ORDER_PATH: b1_order, CAPTURE.POLICY_PATH: (REPO_ROOT / CAPTURE.POLICY_PATH).read_bytes(),
+             REDACTION.ATTESTATION_PATH: (REPO_ROOT / REDACTION.ATTESTATION_PATH).read_bytes(),
              B2_ISSUANCE: B2_ISSUANCE_BYTES, EXPORT_PATH: synthetic_export()}
     start, end = b1_entry_span(manifest)
     b1_entry = manifest[start:end]
@@ -865,7 +881,19 @@ class ProductionUnchanged(unittest.TestCase):
         cls._tmp.cleanup()
 
     def test_policy_file_is_the_pinned_one_and_its_bounds_are_the_coded_ones(self):
-        self.assertEqual(sha256((REPO_ROOT / CAPTURE.POLICY_PATH).read_bytes()), POLICY_SHA256)
+        """The policy file is the pinned original, or its keyed redaction as the tracked attestation records it (record
+        876): pin_status needs no private input. An attestation cannot vouch for itself (record 907 A-1/B-1): when the status
+        is ATTESTED_REDACTION, the policy bytes must be the pinned sanitized bytes and the attestation the pinned attestation,
+        so an edited policy with a matching rewritten attestation fails here."""
+        status, note = REDACTION.pin_status(REPO_ROOT, CAPTURE.POLICY_PATH, POLICY_SHA256)
+        self.assertIn(status, ("MATCH", REDACTION.ATTESTED_REDACTION), note)
+        if status == REDACTION.ATTESTED_REDACTION:
+            policy_bytes = (REPO_ROOT / CAPTURE.POLICY_PATH).read_bytes()
+            attestation_bytes = (REPO_ROOT / REDACTION.ATTESTATION_PATH).read_bytes()
+            self.assertEqual((sha256(policy_bytes), sha256(attestation_bytes)), (SANITIZED_POLICY_SHA256, ATTESTATION_SHA256))
+            attestation = json.loads(attestation_bytes)
+            self.assertEqual((attestation["originalSha256"], attestation["sanitizedSha256"]),
+                             (POLICY_SHA256, SANITIZED_POLICY_SHA256))
         self.assertEqual({key: POLICY["bounds"][key] for key in VM.OVY_BOUNDS}, VM.OVY_BOUNDS)
         self.assertEqual(VM.OVY_BOUNDS["max_credits_total"], 112)
         self.assertEqual(CAPTURE.stage_r_planned_credits(POLICY) + CAPTURE.stage_f_ceiling_credits(POLICY), 112)

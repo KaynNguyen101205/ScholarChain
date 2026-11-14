@@ -40,7 +40,10 @@ import openalex_venue_year_transport as TRANSPORT  # noqa: E402
 POLICY = json.loads((REPO_ROOT / "datasets" / "sampling-policy" / "openalex-venue-year-v1.json").read_bytes())
 R1 = POLICY["requests"]["stage_r"][0]
 NOW = "2026-11-09T00:00:00Z"
-B1_COMMIT = "4255f3b2"
+# The code that ran batch b1: original commit 4255f3b2, read at its sanitized image (record 902; sanitization/commit-map.tsv).
+# Only the transport and capture sources are read there, never the policy file.
+ORIGINAL_B1_COMMIT = "4255f3b2b1d05eb6d2823fd5bb9f0089e48197f3"
+B1_COMMIT = "a38e09aff0eabb669ebe9fb359e32d0d32af6fd6"
 B1_TRANSPORT_SHA256 = "ce080e8426eb3270e4c18d613e586a1fe0bfcb2bc3caf87be4841d8d9fdf6f74"
 B1_CAPTURE_SHA256 = "72bdedad9afb5331fc0f103292ccbc77800a552923c2ed7fe26905d1512471e5"
 CT = "application/json; charset=utf-8"
