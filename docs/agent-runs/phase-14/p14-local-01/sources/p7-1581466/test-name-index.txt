@@ -1,0 +1,54 @@
+== tests/adversarial/storage/src/test/scala/scholarchain/adversarial/storage/ProvisionedReleaseAdversarialSpec.scala
+275:  test("Case 1 fresh load: a broken FINAL target or binding gives B=0, P=0, C=0; A by kind") {
+322:  test("Case 1 FAILED resume with recorded matching v2 targets: a broken FINAL target is refused") {
+373:  test("Case 1 positive control: valid provisioned targets publish fresh and on resume with P=0") {
+504:  test("Case 2 I1: V1 lost after earlier stages wrote data, before the vector stage") {
+544:  test("Case 2 I2: V1 lost after vector verification, before publication") {
+580:  test("Case 2 I3: V1 lost during VALIDATING recovery") {
+630:  test("E7 direct VectorLoader.load never writes a binding and never calls createIndex") {
+758:  test("E1: an etag-only change with an equal binding digest passes the resume") {
+774:  test("E4: a resume cannot substitute the release or the binding digests") {
+852:  test("E6: a nonterminal run with run-targets-v1 is refused on guarded resume, no lock touched") {
+870:  test("E6: terminal v1 cleanup releases only the recorded resources, never the caller's") {
+== modules/storage/src/test/scala/scholarchain/storage/replay/GuardedRunSpec.scala
+46:  test("T1 a foreign vector in the second batch stops the run: zero data and pointer writes") {
+72:  test("T1 a failed second vector batch stops the run; a retry with a fresh token publishes") {
+100:  test("T1 a graph read failure after earlier graph lookups stops the run") {
+121:  test("T2 a valid run confirms every lock, completes the guard, then writes, then releases") {
+167:  test("T3 different graphs, one shared index: B is blocked while A is FAILED, then proceeds") {
+224:  test("T3 same graph, different indexes: B is blocked while A is FAILED; ABANDONED releases B") {
+270:  test("a resume with another target set is refused before any lock or data write") {
+298:  test("VALIDATING recovery confirms the recorded locks and publishes with no stage dispatch") {
+323:  test("a crash after PUBLISHED is recovered with zero dispatches and one pointer write") {
+355:  test("a conflicting or unresolved pointer after PUBLISHED is reported, with no dispatch") {
+397:  test("missing, mismatched or ambiguous declarations are rejected with no store call") {
+560:  test("S7 seeded PLANNED run without TARGETS initializes them create-only, then proceeds") {
+575:  test("S7 seeded PLANNED run with a different recorded target set is refused before any lock") {
+587:  test("S7 seeded LOADING and FAILED runs without TARGETS are refused; valid targets not adopted") {
+607:  test("S7 an unreadable recorded TARGETS item refuses a LOADING run with no write") {
+622:  test("S7 seeded LOADING run with matching recorded TARGETS resumes and publishes") {
+645:  test("S7 seeded VALIDATING run without TARGETS is refused with no write beyond ledger create") {
+656:  test("S7 seeded PUBLISHED run without TARGETS: pointer completion only, zero lock writes") {
+675:  test("S7 seeded ABANDONED run without TARGETS writes no pointer and no lock") {
+786:  test("S9 Case 1 FAILED resume: a removed or replaced binding is refused; identical bytes pass") {
+825:  test("S9 a resume cannot substitute the release or its binding digests") {
+876:  test("S9 I1/I2 a binding lost before VALIDATING fails publication; refused while missing") {
+913:  test("S9 a recreated empty index does not satisfy a VERIFIED vector stage on resume") {
+934:  test("S9 I3 VALIDATING recovery with a lost target moves the run to FAILED, no pointer") {
+956:  test("S9 run-targets-v1: nonterminal resume refused; ABANDONED cleanup uses the v1 resources") {
+983:  test("the target-set item records the sorted resources and is read back exactly") {
+== modules/storage/src/test/scala/scholarchain/storage/vectors/VectorLoaderSpec.scala
+75:  test("golden examples: the index binding and one stored vector record") {
+96:  test("a clean load writes text first, then vectors; an identical repeat is Unchanged") {
+116:  test("every stored vector resolves to its authoritative text in ordinary S3 by hash") {
+134:  test("a later run with identical text and embedding under the same key is a conflict (P8-12)") {
+148:  test("conflicting content under an existing key is rejected and the stored vector is kept") {
+186:  test("a stored vector of another model under the same key is rejected as a model mismatch") {
+204:  test("duplicate keys in one load are rejected before any call") {
+225:  test("invalid documents are rejected and valid ones in the same load still land") {
+233:  test("a persisted put with a lost acknowledgement resolves as Unchanged by reading back") {
+243:  test("a batch interrupted after one vector is recovered by a fresh loader") {
+266:  test("E7 a direct load never writes a binding and never calls createIndex") {
+283:  test("E7 a missing index or binding refuses the load, with no fallback to creation") {
+318:  test("binding v2 renders canonically and the reader refuses anything else") {
+335:  test("a large load is split into puts of at most 500 vectors") {

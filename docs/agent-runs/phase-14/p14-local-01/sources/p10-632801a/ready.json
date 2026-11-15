@@ -1,0 +1,26 @@
+{
+  "schemaVersion": "p10-ready-v1",
+  "unit": "query-api",
+  "status": "READY",
+  "mode": "FIXTURE",
+  "realIntegrationReady": false,
+  "checks": [
+    {
+      "name": "runtime",
+      "status": "UP",
+      "adapter": "P9_SYNTHETIC_FIXTURE"
+    },
+    {
+      "name": "recordStore",
+      "status": "UP",
+      "adapter": "LOCAL_DIRECTORY_PROVISIONAL"
+    }
+  ],
+  "limits": [
+    "idempotency records are process-local: a restart forgets them and replicas do not share them (replacement: D-P7)",
+    "jobs are process-local: a restart forgets them and replicas do not share them (replacement: D-P7)",
+    "persisted query records survive a restart in the local record directory (LOCAL_DIRECTORY_PROVISIONAL)"
+  ],
+  "dataMode": "SYNTHETIC_FIXTURE",
+  "fixture": "p9-l1-runtime-fixture-v1"
+}

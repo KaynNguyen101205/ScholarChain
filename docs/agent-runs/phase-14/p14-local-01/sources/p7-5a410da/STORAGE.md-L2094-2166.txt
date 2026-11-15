@@ -1,0 +1,73 @@
+## Binding render and verify tool
+
+`scholarchain.storage.vectors.IndexBindingTool` (WO-7C-5) is a local command for P13 packaging.
+It renders and verifies binding v2 files. It never touches an object store and never creates an
+index: provisioning (P12) and binding publication (P14) stay outside it.
+
+| Command | What it does |
+|---|---|
+| `render <input.json> <output.json>` | Decodes the input with the shared decoder `IndexBinding.decode`. That is every rule of the strict reader except the canonical-bytes rule, so key order and whitespace are free, but the input must hold exactly the v2 fields, including `schemaVersion`. It then writes exactly `IndexBindingV2.bytes` (`CanonicalJson.pretty`) and checks those bytes with `IndexBinding.parse`. |
+| `verify <binding.json>` | Reads the file's raw bytes and runs `IndexBinding.parse`, with no normalization or repair. It succeeds only when `parse` does. |
+
+Output file of `render`:
+- If no file exists, it is created. The bytes go to a temporary file in the output's directory,
+  which is then hard-linked to the output name. The link fails if the name exists, so an existing
+  file is never overwritten or partially written.
+- On a file system with POSIX attributes, the temporary file's permissions are set explicitly to
+  `rw-r--r--` (0644) with `Files.setPosixFilePermissions` before linking, so the created output has
+  mode 0644. Without that step `Files.createTempFile` would leave it owner-only (0600). On a file
+  system without POSIX attributes the step is skipped, and the platform's default for a new
+  temporary file applies.
+- The temporary file is removed unless the process is killed. If the removal fails, a
+  `render: WARNING` line goes to stderr, and the exit code already computed is kept. The leftover
+  `.binding-render-*.tmp` file in the output's directory may then be deleted by hand.
+- If a file exists with identical bytes, the result is success (`UNCHANGED`) and the file is not
+  touched.
+- If a file exists with other bytes, it is preserved and reported (`CONFLICT`), with the length and
+  digest of both.
+- The output's directory must already exist, and the file system must support hard links;
+  otherwise the result is an I/O error.
+
+Reports: `render: CREATED|UNCHANGED output=<path> bytes=<n> sha256:<64 hex>` and
+`verify: OK path=<path> bytes=<n> sha256:<64 hex>` go to stdout. `INVALID`, `CONFLICT` and
+`IO_ERROR` reports, with the reasons, go to stderr. Lengths and digests are taken from the actual
+output or input bytes. Nothing but the binding bytes is written into the output file.
+
+| Exit code | Meaning |
+|---|---|
+| 0 | success |
+| 2 | usage error |
+| 3 | invalid binding: render input fails the decoder, or verify fails `parse` (for example one extra LF, reformatted bytes, a v1 binding) |
+| 4 | I/O error |
+| 5 | output conflict; the existing file is preserved |
+
+Invocation (JDK 17), from the worktree root:
+
+```text
+sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 --error "export storage/Runtime/fullClasspath"
+java -cp <the printed classpath> scholarchain.storage.vectors.IndexBindingTool render <input.json> <binding.json>
+java -cp <the printed classpath> scholarchain.storage.vectors.IndexBindingTool verify <binding.json>
+```
+
+- The classpath is the last line `export` prints. It is the compiled `storage` and `core` classes
+  plus the Scala 3 library, uPickle/ujson and Typesafe Config jars from the local coursier cache.
+- `main` exits with the code through `sys.exit`. `run(args, out, err)` is the in-process form that
+  tests use.
+- `sbt runMain` is unsupported: `main` calls `sys.exit` inside sbt's JVM. Use the `java -cp` form.
+
+JSON escaping. Of the binding's fields, only `embeddingModel` admits a value that needs JSON
+escaping. Its rule (`EmbeddingPin.problems`) is `Text.isToken`: non-empty, at most
+`Limits.MaxTokenLength` characters, well-formed, and no whitespace or control character. It
+therefore admits `"` and `\`, but no control character. `IndexBindingToolSpec` renders
+`synthetic-"quoted"\model-v1`, which is written as `synthetic-\"quoted\"\\model-v1`. Every other
+field's grammar excludes both characters:
+- `releaseId` and `bucket` use the lock-component grammar;
+- `embeddingConfigRevision` is a version label;
+- `indexName` uses the storage-local index-name grammar: lowercase ASCII letters, digits, `-` and
+  `.`;
+- the remaining fields are fixed values, enumerations or `efp1-` hex.
+
+`IndexBindingToolSpec` writes only under fresh temporary directories in
+`modules/storage/target/phase7c/binding-tool/`. LOCAL RESULTS; P13 packaging itself is not part of
+this module.
+
