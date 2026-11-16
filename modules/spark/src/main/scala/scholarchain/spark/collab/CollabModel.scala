@@ -250,7 +250,12 @@ final case class CollabConfig(
     maxPathDepth: Int,
     outputPartitions: Int,
     maxPathWalkSteps: Option[Int] = None,
-    authorizeFixtureRuleOnRealInput: Boolean = false
+    authorizeFixtureRuleOnRealInput: Boolean = false,
+    /** The selected incomplete-work policy (SP-G4-1): None keeps the historical fixture rule
+      * FX-COMPLETE-WORK-1 with its unchanged real-input refusal; `Some(name)` must name one of
+      * `IncompleteWorkPolicy.Known`. G4-RESOLVED-PAIRS-v0 is applied only when named here.
+      */
+    incompleteWorkPolicy: Option[String] = None
 )
 
 object CollabConfig {
@@ -299,6 +304,14 @@ object CollabRefusal {
   val OutputExists: String = "OUTPUT_EXISTS"
   val OutputInvalid: String = "OUTPUT_INVALID"
   val FixtureRuleOnRealInput: String = "FIXTURE_RULE_ON_REAL_INPUT_UNAUTHORIZED"
+
+  /** SP-G4-1: G4-RESOLVED-PAIRS-v0 needs the J08 pairs table of the input (its evidence names the
+    * contributing J08 pair of every kept contribution); an input without pairs is refused.
+    */
+  val PolicyPairsRequired: String = "POLICY_PAIRS_REQUIRED"
+
+  /** SP-G4-1: a G4 result whose policy record (tables, lineage) the v3 publishing rule refuses. */
+  val PolicyRecordInvalid: String = "POLICY_RECORD_INVALID"
   val EvidenceUnclassified: String = "EVIDENCE_UNCLASSIFIED"
   val VerifyPathInvalid: String = "VERIFY_PATH_INVALID"
   val VerifyStatusNotComplete: String = "VERIFY_STATUS_NOT_COMPLETE"

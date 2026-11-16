@@ -56,9 +56,11 @@ final case class MappingProvenance(
   *     records of one `researcher-resolution-v1` run read through the Phase 5 `ResolutionReader`,
   *     contentOrigin RESOLUTION_RUN, bound to the run's DBLP_EXTRACT upstream. Its production
   *     wiring is `CollabGraphJob.ProductionResolver`, which projects it onto the J09 export's DBLP
-  *     mentions (`ResolutionMappingProjection`, SP-PROJ-1). A RESOLUTION mapping is still refused
-  *     by `CollabGraph.build` with FIXTURE_RULE_ON_REAL_INPUT_UNAUTHORIZED unless a
-  *     human-authorized narrow real-input test passes the explicit authorization (gate G4 open).
+  *     mentions (`ResolutionMappingProjection`, SP-PROJ-1). A RESOLUTION mapping under the
+  *     historical fixture rule is still refused by `CollabGraph.build` with
+  *     FIXTURE_RULE_ON_REAL_INPUT_UNAUTHORIZED unless a human-authorized narrow real-input test
+  *     passes the explicit authorization; it builds under the explicitly selected owner policy
+  *     G4-RESOLVED-PAIRS-v0 (SP-G4-1, `IncompleteWorkPolicy`).
   */
 trait MentionMapping {
   def provenance: MappingProvenance

@@ -58,9 +58,19 @@ object CollabOutputs {
     */
   val ManifestSchemaVersionV2: String = "collab-graph-run-manifest-v2"
 
+  /** SP-G4-1, a Spark-local DRAFT: v2's fields plus the top-level `incompleteWorkPolicy` block
+    * (`G4Manifest`). Published exactly when the run's policy is G4-RESOLVED-PAIRS-v0. Named
+    * `-v3-g4` because the bare `-v3` literal is pinned as an unknown revision by an existing test.
+    */
+  val ManifestSchemaVersionV3G4: String = "collab-graph-run-manifest-v3-g4"
+
   /** The revision a result is published under: v2 with a projection, v1 otherwise. */
   def revisionOf(mapping: MappingProvenance): String =
     if (mapping.projection.isDefined) ManifestSchemaVersionV2 else ManifestSchemaVersion
+
+  /** The revision of a result: v3-g4 under G4-RESOLVED-PAIRS-v0, else `revisionOf(mapping)`. */
+  def revisionOfResult(r: CollabResult): String =
+    if (r.isG4) ManifestSchemaVersionV3G4 else revisionOf(r.mapping)
   val DigestJobGroupId: String = "scholarchain.collab-graph.digests"
 
   private val PathMetacharacters: String = ",{}[]*?\\"
@@ -227,8 +237,10 @@ object CollabOutputs {
   /** Writes the run. Before anything is created, the mapping's content binding must satisfy the v1
     * publishing rule (`MappingContent.problem`; refusal `MAPPING_CONTENT_DIGEST_INVALID`), as
     * `CollabGraph.build` already checked, and a projection record the v2 publishing rule
-    * (`ResolutionMappingProjection.publishingProblem`; refusal `MAPPING_PROJECTION_INVALID`). The
-    * manifest revision is `revisionOf(result.mapping)`. Order (record 23, P1):
+    * (`ResolutionMappingProjection.publishingProblem`; refusal `MAPPING_PROJECTION_INVALID`), and a
+    * G4 result the policy-record rule (`G4Manifest.publishingProblem`; refusal
+    * `POLICY_RECORD_INVALID`). The manifest revision is `revisionOfResult(result)`: v3-g4 under
+    * G4-RESOLVED-PAIRS-v0, else `revisionOf(result.mapping)`. Order (record 23, P1):
     *   1. write every table;
     *   2. one closed-world listing, and the digests of exactly its data files;
     *   3. read back only those files and compare each table with its computed rows;
@@ -256,10 +268,13 @@ object CollabOutputs {
       result.input,
       result.counts.find(_._1 == "mapping.rows").map(_._2)
     )
+    val policyProblem = G4Manifest.publishingProblem(result)
     if (contentProblem.isDefined)
       Left(CollabRefusal(CollabRefusal.MappingContentDigestInvalid, contentProblem.get))
     else if (projectionProblem.isDefined)
       Left(CollabRefusal(CollabRefusal.MappingProjectionInvalid, projectionProblem.get))
+    else if (policyProblem.isDefined)
+      Left(CollabRefusal(CollabRefusal.PolicyRecordInvalid, policyProblem.get))
     else if (dirText.exists(c => PathMetacharacters.indexOf(c) >= 0))
       Left(
         CollabRefusal(
@@ -624,7 +639,9 @@ object CollabOutputs {
     *      in both directions (`VERIFY_UNREAD_FILE`); that same frame is MATERIALIZED (an eager
     *      local checkpoint); then the same files are digested again (`VERIFY_CHANGED_DURING_READ`);
     *   10. per-table row counts equal the manifest (`VERIFY_ROW_COUNT_MISMATCH`), and no row's
-    *       graphRunId or evidenceClass differs from the manifest (`VERIFY_PROVENANCE_MISMATCH`).
+    *       graphRunId or evidenceClass differs from the manifest (`VERIFY_PROVENANCE_MISMATCH`);
+    *   11. v3-g4 only (SP-G4-1R, R5): the `incompleteWorkPolicy.counts` that one verified table
+    *       recounts (`g4CountProblem`) equal those recounts (`VERIFY_ROW_COUNT_MISMATCH`).
     *
     * Jobs: digest collects in `DigestJobGroupId`, the footer schema merge in `FooterJobGroupId`,
     * everything else in `VerifyJobGroupId`. No graph data is collected to the driver.
@@ -705,11 +722,93 @@ object CollabOutputs {
                 case (Some(status), _, _) if status != "COMPLETE" =>
                   refuse(CollabRefusal.VerifyStatusNotComplete, "manifest status " + status)
                 case (Some(_), Some(runIdValue), Some(evidence)) =>
-                  verifyComplete(spark, fs, dir, decl, runIdValue, evidence)
+                  verifyComplete(spark, fs, dir, decl, runIdValue, evidence).flatMap { frames =>
+                    g4CountProblem(spark, m, frames) match {
+                      case Some(problem) => refuse(CollabRefusal.VerifyRowCountMismatch, problem)
+                      case None          => Right(frames)
+                    }
+                  }
               }
           }
       }
   }
+
+  /** The block counts a v3-g4 run's materialized tables confirm (SP-G4-1R, R5), each recounted from
+    * the verified frame: `mentionPairCandidates` (rows of `mention-pair-candidates`), the four
+    * per-status counts `pairsOnExcludedWorks`, `pairsExcludedUnresolvedEndpoint`,
+    * `pairsExcludedCanonicalSelfPair`, `pairsKept` (rows of that table by `pairStatus`), and
+    * `worksComplete`, `worksIncomplete` (INCLUDED rows of `work-inclusion` by
+    * `resolutionCoverage`). Count jobs only, in `VerifyJobGroupId`; nothing is collected.
+    *
+    * NOT cross-checked here: `edgeEvidenceRows` against the `edge-evidence` row count (R5's first
+    * item, BLOCKED in SP-G4-1R: test-engineer's re-seal helper rewrites `edge-evidence` without
+    * re-sealing this count, so the check would refuse every re-sealed copy its R4 tests rely on);
+    * the per-endpoint-status counts, `workContributions` and `consolidatedDuplicateMentionPairs`
+    * (they need joins, not a recount of one table). Other revisions: None.
+    */
+  private def g4CountProblem(
+      spark: SparkSession,
+      m: Map[String, WireValue],
+      frames: Map[String, DataFrame]
+  ): Option[String] =
+    if (m.get("schemaVersion") != Some(WString(ManifestSchemaVersionV3G4))) None
+    else {
+      import IncompleteWorkPolicy._
+      val declared: Map[String, Long] = m.get(G4Manifest.BlockKey) match {
+        case Some(WObject(b)) =>
+          b.toMap.get("counts") match {
+            case Some(WObject(c)) =>
+              c.flatMap {
+                case (k, WNumber(t)) => scala.util.Try(t.toLong).toOption.map(k -> _)
+                case _               => None
+              }.toMap
+            case _ => Map.empty
+          }
+        case _ => Map.empty
+      }
+      val candidates = frames.get(CandidateTable)
+      val inclusion = frames.get("work-inclusion")
+      if (candidates.isEmpty || inclusion.isEmpty)
+        Some("v3-g4 run: " + CandidateTable + " and work-inclusion are required")
+      else if (
+        !candidates.get.columns.contains("pairStatus") ||
+        !inclusion.get.columns.contains("resolutionCoverage")
+      )
+        Some("v3-g4 run: pairStatus or resolutionCoverage column missing")
+      else
+        CollabGraph.inJobGroup(spark, VerifyJobGroupId, "CollabOutputs.verify.g4Counts") {
+          val c = candidates.get
+          val included = inclusion.get.filter(col("status") === lit("INCLUDED"))
+          val recounted: Vector[(String, Long)] = Vector(
+            "mentionPairCandidates" -> c.count(),
+            "pairsOnExcludedWorks" -> c
+              .filter(col("pairStatus") === lit(PairOnExcludedWork))
+              .count(),
+            "pairsExcludedUnresolvedEndpoint" ->
+              c.filter(col("pairStatus") === lit(PairUnresolvedEndpoint)).count(),
+            "pairsExcludedCanonicalSelfPair" ->
+              c.filter(col("pairStatus") === lit(PairCanonicalSelfPair)).count(),
+            "pairsKept" -> c.filter(col("pairStatus") === lit(PairKept)).count(),
+            "worksComplete" ->
+              included.filter(col("resolutionCoverage") === lit(CoverageComplete)).count(),
+            "worksIncomplete" ->
+              included.filter(col("resolutionCoverage") === lit(CoverageResolvedSubset)).count()
+          )
+          val bad = recounted.filterNot { case (k, n) => declared.get(k).contains(n) }
+          if (bad.isEmpty) None
+          else
+            Some(
+              "v3-g4 " + G4Manifest.BlockKey + ".counts disagree with the verified tables: " +
+                bad
+                  .map { case (k, n) =>
+                    k + " declared " + declared
+                      .get(k)
+                      .fold("(absent)")(_.toString) + ", tables " + n
+                  }
+                  .mkString("; ")
+            )
+        }
+    }
 
   /** The revision rules of `readVerified`:
     *   - (SP-PROJ-2, TE P-20, CR-PROJ-1 finding 1, narrow part) an `inputs.mapping.projection` key,
@@ -719,14 +818,30 @@ object CollabOutputs {
     *     an unchecked projection record;
     *   - for v1 and v2 the mapping content binding must be BOUND or NOT_APPLICABLE; for v2 the
     *     projection block must also meet `ResolutionMappingProjection.manifestProblem`.
+    *   - (SP-G4-1R, R4) under v0, v1 and v2, `preG4RuleProblem`: `scope.incompleteWorkRule`, where
+    *     present, must be a fixture-rule value of the revision, and the G4-only outputs
+    *     `edge-evidence` and `mention-pair-candidates` must not be declared.
     * STILL ACCEPTED, unchanged (no revision allow-list; CR-6 F3 stays open and needs its own
-    * order): a manifest WITHOUT that key whose `schemaVersion` is v0 (its original rules), or is an
-    * unknown string, a non-string value or absent (no revision rule here at all); v1 under the v1
-    * rules.
+    * order): a manifest WITHOUT those keys whose `schemaVersion` is v0 (its original rules plus
+    * R4), or is an unknown string, a non-string value or absent (no revision rule here at all, so a
+    * G4 run relabelled with an unknown or absent revision and its block removed still reads
+    * VERIFIED; the R4 verifier refuses it as R4_NOT_APPLICABLE); v1 under the v1 rules plus R4. A
+    * consistent rewrite to a pre-G4 revision that also sets the rule to the fixture rule and drops
+    * the G4-only tables is the unsigned-manifest class (P-L1) and is not detected.
     */
   private def revisionMappingProblem(m: Map[String, WireValue]): Option[String] = {
     val version = m.get("schemaVersion")
-    if (version != Some(WString(ManifestSchemaVersionV2)) && hasProjectionKey(m))
+    val isV3G4 = version == Some(WString(ManifestSchemaVersionV3G4))
+    if (!isV3G4 && m.contains(G4Manifest.BlockKey))
+      Some(
+        G4Manifest.BlockKey + " is recorded only under " + ManifestSchemaVersionV3G4 +
+          ", found under schemaVersion " + (version match {
+            case Some(WString(v)) => v
+            case Some(_)          => "(not a string)"
+            case None             => "(absent)"
+          })
+      )
+    else if (version != Some(WString(ManifestSchemaVersionV2)) && !isV3G4 && hasProjectionKey(m))
       Some(
         "inputs.mapping.projection is recorded only under " + ManifestSchemaVersionV2 +
           ", found under schemaVersion " + (version match {
@@ -749,8 +864,78 @@ object CollabOutputs {
       case _ => false
     }
 
+  /** The `scope.incompleteWorkRule` values each pre-G4 revision accepts (SP-G4-1R, R4). v1 and v2
+    * were only ever written under FX-COMPLETE-WORK-1. v0 also accepts FX-COMPLETE-WORK-0, the label
+    * the historical local-prep v0 runs carry (for example runs 60680 to 60683 of the phase-06
+    * local-prep worktree), so those historical manifests keep verifying unchanged.
+    */
+  val PreG4IncompleteWorkRules: Map[String, Vector[String]] = Map(
+    ManifestSchemaVersionV0 -> Vector("FX-COMPLETE-WORK-0", CollabModel.IncompleteWorkRule),
+    ManifestSchemaVersion -> Vector(CollabModel.IncompleteWorkRule),
+    ManifestSchemaVersionV2 -> Vector(CollabModel.IncompleteWorkRule)
+  )
+
+  /** R4 (SP-G4-1R; CR-G4-1 LOW 1) under v0, v1 and v2 only: a G4 run relabelled to a pre-G4
+    * revision is refused when its `scope.incompleteWorkRule`, where present, is not a fixture-rule
+    * value of that revision (`PreG4IncompleteWorkRules`), or when it declares the G4-only outputs
+    * `edge-evidence` or `mention-pair-candidates`. A manifest with no `scope` object or no rule key
+    * is unchanged (the rule applies where present). Unknown or absent revision strings are NOT
+    * covered (no revision allow-list; CR-6 F3).
+    */
+  private def preG4RuleProblem(m: Map[String, WireValue], version: String): Option[String] = {
+    val allowed = PreG4IncompleteWorkRules(version)
+    val rule = m.get("scope") match {
+      case Some(WObject(scope)) => scope.find(_._1 == "incompleteWorkRule").map(_._2)
+      case _                    => None
+    }
+    val ruleProblem = rule match {
+      case None                                    => None
+      case Some(WString(r)) if allowed.contains(r) => None
+      case Some(other)                             =>
+        Some(
+          version + " manifest: scope.incompleteWorkRule " + (other match {
+            case WString(r) => r
+            case _          => "(not a string)"
+          }) + " is not " + allowed.mkString(" or ") + "; a " +
+            IncompleteWorkPolicy.G4ResolvedPairs + " run is published only as " +
+            ManifestSchemaVersionV3G4
+        )
+    }
+    ruleProblem.orElse {
+      val g4Only = Vector(IncompleteWorkPolicy.EvidenceTable, IncompleteWorkPolicy.CandidateTable)
+      val declared = m.get("outputs") match {
+        case Some(WArray(items)) =>
+          items.collect { case WObject(f) => f.toMap.get("table") }.collect {
+            case Some(WString(t)) => t
+          }
+        case _ => Vector.empty
+      }
+      val found = g4Only.filter(declared.contains)
+      if (found.isEmpty) None
+      else
+        Some(
+          version + " manifest declares " + found.mkString(", ") + ", recorded only under " +
+            ManifestSchemaVersionV3G4
+        )
+    }
+  }
+
   private def revisionRuleProblem(m: Map[String, WireValue]): Option[String] =
     m.get("schemaVersion") match {
+      case Some(WString(v)) if v == ManifestSchemaVersionV3G4 =>
+        // v3-g4 (SP-G4-1): the v1 mapping-content rule, the v2 projection rule when the block is
+        // present, and the G4 policy block.
+        val binding = MappingContent.bindingOf(m) match {
+          case Left(problem)                                           => Some(problem)
+          case Right(u: MappingContent.UnavailableForByteVerification) =>
+            Some("v3-g4 manifest: a TSV_FILE mapping without its content digest (" + u.reason + ")")
+          case Right(_) => None
+        }
+        binding
+          .orElse(
+            if (hasProjectionKey(m)) ResolutionMappingProjection.manifestProblem(m) else None
+          )
+          .orElse(G4Manifest.manifestProblem(m))
       case Some(WString(v)) if v == ManifestSchemaVersion || v == ManifestSchemaVersionV2 =>
         val binding = MappingContent.bindingOf(m) match {
           case Left(problem)                                           => Some(problem)
@@ -758,11 +943,14 @@ object CollabOutputs {
             Some("v1 manifest: a TSV_FILE mapping without its content digest (" + u.reason + ")")
           case Right(_) => None
         }
-        binding.orElse(
-          if (v == ManifestSchemaVersionV2) ResolutionMappingProjection.manifestProblem(m)
-          else None
-        )
-      case _ => None
+        preG4RuleProblem(m, v)
+          .orElse(binding)
+          .orElse(
+            if (v == ManifestSchemaVersionV2) ResolutionMappingProjection.manifestProblem(m)
+            else None
+          )
+      case Some(WString(v)) if v == ManifestSchemaVersionV0 => preG4RuleProblem(m, v)
+      case _                                                => None
     }
 
   /** The mapping-content binding a run's manifest records, from the manifest alone (no data file is
@@ -939,7 +1127,53 @@ object CollabOutputs {
   }
 
   /** The integration level the run may claim and the gates still open (record 22). */
-  def integrationBlock(r: CollabResult): WireValue = {
+  def integrationBlock(r: CollabResult): WireValue =
+    if (r.isG4) integrationBlockG4(r) else integrationBlockFixtureRule(r)
+
+  /** SP-G4-1: the integration block of a G4 run. A real-input G4 run is LOCAL_REAL_INPUT_G4_DRAFT:
+    * real inputs under an owner-authorized Spark-local draft policy, never integrated or canonical.
+    */
+  val G4RealInputLevel: String = "LOCAL_REAL_INPUT_G4_DRAFT"
+
+  val G4Limitations: Vector[String] = Vector(
+    IncompleteWorkPolicy.G3Limitation,
+    "incomplete works under " + IncompleteWorkPolicy.G4ResolvedPairs + ", an owner-authorized " +
+      "Spark-local draft policy (integration-02 record 00); not a policy published by " +
+      "entity-resolution-engineer; acceptance pending",
+    "team-size, coauthor-slot and average-coauthor metrics are RESOLVED-SUBSET measures, never " +
+      "complete canonical author-team sizes",
+    "Spark-local DRAFT output schemas collab-metrics-v0 and " + IncompleteWorkPolicy.EvidenceVersion +
+      "; manifest " + ManifestSchemaVersionV3G4 + " is a local draft (G5 open)",
+    "local execution only (G6 open)",
+    "never canonical, integrated or accepted analytics"
+  )
+
+  private def integrationBlockG4(r: CollabResult): WireValue = {
+    val level = r.evidenceClass match {
+      case "REAL_SAMPLE_DERIVED" => G4RealInputLevel
+      case other                 => CollabGraph.integrationLevelOf(other)
+    }
+    obj(
+      "integrationLevel" -> WString(level),
+      "openGates" -> WArray(CollabModel.OpenGates.map(WString)),
+      "workCanonicalization" -> WString(CollabModel.WorkCanonicalization),
+      "incompleteWorkRule" -> WString(r.policy),
+      "incompleteWorkRuleStatus" -> WString(IncompleteWorkPolicy.G4Status),
+      "fixtureRuleOnRealInputAuthorized" -> WBool(r.config.authorizeFixtureRuleOnRealInput),
+      "limitations" -> WArray(G4Limitations.map(WString)),
+      "claim" -> WString(level match {
+        case "FIXTURE"           => "fixture-verified local implementation on SYNTHETIC input"
+        case "SYNTHETIC_DERIVED" =>
+          "real-derived mention rows with a SYNTHETIC mapping; no real identity, not integration"
+        case G4RealInputLevel =>
+          "local real-input run under the owner-authorized draft policy " + r.policy +
+            "; not integrated, not canonical, no shared-contract conformance"
+        case other => other
+      })
+    )
+  }
+
+  private def integrationBlockFixtureRule(r: CollabResult): WireValue = {
     val level = CollabGraph.integrationLevelOf(r.evidenceClass)
     obj(
       "integrationLevel" -> WString(level),
@@ -995,10 +1229,15 @@ object CollabOutputs {
     // One value per key: the session's runtime value replaces the context's start-up value.
     val effectiveConf =
       (sparkConf.filterNot { case (k, _) => sqlKeys.contains(k) } ++ sqlConf).sortBy(_._1)
-    obj(
-      "schemaVersion" -> WString(revisionOf(r.mapping)),
+    val manifest = obj(
+      "schemaVersion" -> WString(revisionOfResult(r)),
       "contractStatus" -> WString(
-        if (r.mapping.projection.isDefined)
+        if (r.isG4)
+          "DRAFT Spark-local manifest revision " + ManifestSchemaVersionV3G4 + " (v2's fields plus " +
+            "incompleteWorkPolicy: the " + r.policy + " policy, its counts and the " +
+            IncompleteWorkPolicy.EvidenceVersion + " edge evidence); output schemas " +
+            "collab-metrics-v0 are not published modules/core contracts"
+        else if (r.mapping.projection.isDefined)
           "DRAFT Spark-local manifest revision v2 (v1 plus inputs.mapping.projection: the " +
             ResolutionMappingProjection.RuleVersion + " rule and its counts); output schemas " +
             "collab-metrics-v0 are not published modules/core contracts"
@@ -1018,9 +1257,13 @@ object CollabOutputs {
         "workCanonicalizerNote" -> WString(
           "identity on the J09 workId; duplicate source works are NOT merged (no work-link-v1 contract)"
         ),
-        "incompleteWorkRule" -> WString(CollabModel.IncompleteWorkRule),
-        "incompleteWorkRuleStatus" -> WString(CollabModel.IncompleteWorkRuleStatus),
-        "incompleteWorkRuleDetail" -> WString(CollabModel.IncompleteWorkRuleDetail),
+        "incompleteWorkRule" -> WString(r.policy),
+        "incompleteWorkRuleStatus" -> WString(
+          if (r.isG4) IncompleteWorkPolicy.G4Status else CollabModel.IncompleteWorkRuleStatus
+        ),
+        "incompleteWorkRuleDetail" -> WString(
+          if (r.isG4) IncompleteWorkPolicy.G4RuleText else CollabModel.IncompleteWorkRuleDetail
+        ),
         "nodeInclusionRule" -> WString(CollabModel.NodeInclusionRule),
         "windowSemantics" -> WString(CollabModel.WindowSemantics)
       ),
@@ -1159,5 +1402,14 @@ object CollabOutputs {
       "sparkConf" -> WObject(effectiveConf.map { case (k, v) => k -> WString(v) }),
       "runDirectory" -> WString(dir.toString)
     )
+    // v3-g4 only: the policy block, placed right after `scope`. Other revisions are unchanged.
+    manifest match {
+      case WObject(fields) if r.isG4 =>
+        WObject(fields.flatMap {
+          case ("scope", v) => Vector("scope" -> v, G4Manifest.BlockKey -> G4Manifest.block(r))
+          case other        => Vector(other)
+        })
+      case other => other
+    }
   }
 }

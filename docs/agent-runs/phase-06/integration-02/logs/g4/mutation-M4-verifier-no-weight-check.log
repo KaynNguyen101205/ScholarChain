@@ -1,0 +1,43 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase06-integration-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase06-integration/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase06-integration/)
+[info] compiling 2 Scala sources to /home/namkhanh/ScholarChain-phase06-integration/modules/spark/target/scala-2.12/classes ...
+[info] done compiling
+[info] EdgeEvidenceVerifierSpec:
+26/11/14 19:28:45 WARN Utils: Your hostname, Kayane resolves to a loopback address: 127.0.1.1; using 10.255.255.254 instead (on interface lo)
+26/11/14 19:28:45 WARN Utils: Set SPARK_LOCAL_IP if you need to bind to another address
+26/11/14 19:28:45 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/11/14 19:28:58 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+[info] - negative: tampered weight, firstYear and lastYear are each caught on their edge *** FAILED ***
+[info]   Expected Set("2020-2021 ce1:d0ab831f75d668e684ce00b1eb0e5ab4"), but got Set() verifier=r4-edge-evidence-verifier-v0
+[info]   status=PASS
+[info]   graphRunId=run-0000000000000000000000000006a5a1
+[info]   manifest=collab-graph-run-manifest-v3-g4 sha256:e56df86caf44f4d832d69be0ca188b33e006d683b797fe5e79ab89135ba649c6
+[info]   edges verified 16 / 16 (failed 0, edge-table rows 16, orphan evidence keys 0)
+[info]   evidence rows 22 (failing 0)
+[info]   lineage PASS j09.exportRunId recorded=null bound=null
+[info]   lineage PASS j09.manifestSha256 recorded=null bound=null
+[info]   lineage PASS dblpExtract.runId recorded=run-00000000000000000000000000060601 bound=run-00000000000000000000000000060601
+[info]   lineage PASS dblpExtract.snapshot recorded=synthetic-phase06-v0 bound=synthetic-phase06-v0
+[info]   lineage PASS mapping.kind recorded=FIXTURE bound=FIXTURE
+[info]   lineage PASS j11.runId recorded=run-00000000000000000000000000060602 bound=run-00000000000000000000000000060602
+[info]   lineage PASS j11.snapshot recorded=null bound=null
+[info]   lineage PASS j11.policySha256 recorded=null bound=null
+[info]   lineage PASS j11.boundUpstreamRunId recorded=run-00000000000000000000000000060601 bound=run-00000000000000000000000000060601
+[info]   lineage PASS j11.boundSnapshot recorded=synthetic-phase06-v0 bound=synthetic-phase06-v0
+[info]   lineage PASS j11.projectionRule recorded=null bound=null
+[info]   lineage PASS evidence.lineage.exportRunId recorded=null bound=null
+[info]   lineage PASS evidence.lineage.resolutionRunId recorded=run-00000000000000000000000000060602 bound=run-00000000000000000000000000060602
+[info]   note the run was read through CollabOutputs.readVerified; manifest bytes identical before and after
+[info]   note every exported edge and every evidence row was checked; nothing was sampled (EdgeEvidenceVerifierSpec.scala:122)
+[info] Run completed in 1 minute, 3 seconds.
+[info] Total number of tests run: 1
+[info] Suites: completed 1, aborted 0
+[info] Tests: succeeded 0, failed 1, canceled 0, ignored 0, pending 0
+[info] *** 1 TEST FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.spark.collab.EdgeEvidenceVerifierSpec
+[error] (sparkAnalytics / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 80 s (0:01:20.0), completed Nov 14, 2026, 7:29:47 PM

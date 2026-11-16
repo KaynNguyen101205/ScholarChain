@@ -1,6 +1,7 @@
 package scholarchain.spark.collab
 
-import org.apache.spark.sql.{Column, DataFrame, SparkSession}
+import org.apache.spark.sql.{Column, DataFrame, Dataset, Encoders, Row, SparkSession}
+import org.apache.spark.sql.execution.LogicalRDD
 import org.apache.spark.sql.functions._
 import org.apache.spark.sql.types.{IntegerType, StringType}
 
@@ -11,14 +12,61 @@ import scholarchain.spark.collab.CollabModel._
   * checkpoint directory); the others are local checkpoints (executor block storage, memory and
   * disk). Limit: a local checkpoint has no lineage, so an executor lost between two reliable
   * checkpoints fails the job (fail closed; rerun). `interval = 1` makes every iteration reliable.
+  *
+  * Statistics (SP-G4-3): Spark 3.5's `checkpoint` and `localCheckpoint` copy the size estimate of
+  * the plan they cut into the new leaf. Without row counts, Spark estimates a join whose sides have
+  * no distinct keys as the PRODUCT of their sizes. An iteration that joins its state with a frame
+  * derived from that state (coreness: `current LEFT JOIN peel`) therefore squares the carried
+  * estimate every iteration, until the next checkpoint throws `ArithmeticException: BigInteger
+  * would overflow supported range` (about 26 coreness rounds on the real B2 cohort). So each
+  * returned frame is rebuilt on the SAME checkpointed RDD, output partitioning, output ordering and
+  * constraints, with no carried statistics: its estimate is Spark's default for an RDD of unknown
+  * size (`spark.sql.defaultSizeInBytes`), and every iteration's estimate is bounded by its own
+  * fixed plan shape. Rows, partitioning and lineage cut are those of the checkpoint.
+  *
+  * Plan consequence: a size estimate selects only the join strategy here. The graph session sets
+  * both broadcast thresholds to -1 and leaves `spark.sql.join.preferSortMergeJoin` at its default
+  * (true), so every equi-join stays a sort-merge join on either estimate: the physical plan, its
+  * exchanges and its row order do not change; only the logical estimate does.
+  *
+  * Limit: `LogicalRDD` is a Spark internal API (`org.apache.spark.sql.execution`), used as pinned
+  * by the build (Spark 3.5.8). A checkpoint that does not yield a `LogicalRDD` leaf fails closed.
   */
 final class IterationState(interval: Int) {
-  def apply(df: DataFrame, iteration: Int): DataFrame =
-    if (iteration % interval == 0) df.checkpoint(eager = true)
-    else df.localCheckpoint(eager = true)
+  def apply(df: DataFrame, iteration: Int): DataFrame = {
+    val cut =
+      if (iteration % interval == 0) df.checkpoint(eager = true)
+      else df.localCheckpoint(eager = true)
+    IterationState.withoutCarriedStatistics(cut)
+  }
 
   /** Kept for callers; checkpointed blocks are released by Spark's context cleaner. */
   def release(df: DataFrame): Unit = ()
+}
+
+object IterationState {
+
+  /** The checkpointed frame `cut` on a new leaf with the same output attributes, checkpointed RDD,
+    * output partitioning, output ordering, streaming flag and constraints, and no carried
+    * statistics.
+    */
+  def withoutCarriedStatistics(cut: DataFrame): DataFrame =
+    cut.queryExecution.logical match {
+      case leaf: LogicalRDD =>
+        val session = cut.sparkSession
+        val fresh = LogicalRDD(
+          leaf.output,
+          leaf.rdd,
+          leaf.outputPartitioning,
+          leaf.outputOrdering,
+          leaf.isStreaming
+        )(session, None, Some(leaf.constraints))
+        new Dataset[Row](session, fresh, Encoders.row(fresh.schema))
+      case other =>
+        throw new IllegalStateException(
+          "IterationState: a checkpoint did not yield a LogicalRDD leaf but " + other.nodeName
+        )
+    }
 }
 
 /** Per-window iterative graph algorithms over the undirected researcher graph, in Spark SQL. Every

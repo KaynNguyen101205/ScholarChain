@@ -24,9 +24,15 @@ import scholarchain.domain.{RunId, RunIdAllocator}
   *   [--graph-run-id run-<32 hex>] [--lpa-seed 0] [--lpa-max-iterations 50] \
   *   [--checkpoint-interval 5] [--max-path-depth 50] [--output-partitions 2] \
   *   [--max-component-iterations 100] [--max-coreness-rounds 1000] [--max-path-walk-steps n] \
-  *   [--authorize-fixture-rule-on-real-input] \
+  *   [--authorize-fixture-rule-on-real-input | --incomplete-work-policy G4-RESOLVED-PAIRS-v0] \
   *   --checkpoint-dir <dir> --out <dir>
   * }}}
+  *
+  * `--incomplete-work-policy <name>` (SP-G4-1) selects the incomplete-work policy by name:
+  * `G4-RESOLVED-PAIRS-v0`, the owner's real-input rule (integration-02 record 00), or
+  * `FX-COMPLETE-WORK-1`, the historical fixture rule. Without it the fixture rule applies and a
+  * RESOLUTION mapping or real input keeps its unchanged refusal (no silent default). G4 together
+  * with `--authorize-fixture-rule-on-real-input` is a usage error.
   *
   * `--mapping-kind resolution` opens `ResolutionMappingSource` (gate G1) on the local J11 run
   * directory `--resolution-run`, with the J11 run's OWN identity: `--resolution-run-id` and
@@ -163,6 +169,7 @@ object CollabGraphJob {
     "max-coreness-rounds",
     "max-path-walk-steps",
     "authorize-fixture-rule-on-real-input",
+    "incomplete-work-policy",
     "checkpoint-dir",
     "out",
     "synthetic-known-graph"
@@ -300,7 +307,8 @@ object CollabGraphJob {
       maxPathDepth = depth,
       outputPartitions = parts,
       maxPathWalkSteps = walkSteps,
-      authorizeFixtureRuleOnRealInput = args.contains("authorize-fixture-rule-on-real-input")
+      authorizeFixtureRuleOnRealInput = args.contains("authorize-fixture-rule-on-real-input"),
+      incompleteWorkPolicy = args.get("incomplete-work-policy")
     )
   }
 

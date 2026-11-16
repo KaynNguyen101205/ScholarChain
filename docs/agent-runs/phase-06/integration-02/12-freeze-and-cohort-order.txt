@@ -1,0 +1,63 @@
+Record 12, phase-06 integration-02: orchestrator freeze note, then work order SP-G4-2.
+
+FREEZE NOTE (orchestrator)
+- After SP-G4-1R (record 10) the delta is 19 files, pinned in 11-g4-frozen-files.sha256
+  (sha256 8db93a46fd669fe784f8eeb4c0f42bac49b12269d1ca567f7c6b8dfd72954b6d); frozen diff
+  11-g4-frozen.diff (ef9cbccf...9c16). 15 under modules/spark/** (spark-engineer), 4 under
+  tests/adversarial/spark/.../g4/ (test-engineer).
+- Gate on these bytes: logs/g4/20-gate-1.log exit 0 (464 passed, 0 failed, 3 canceled historical
+  guards; includes all test-engineer g4 specs, R-09 passing unchanged), confirmation log 22 exit 0.
+- R5 first item (readVerified recount of counts.edgeEvidenceRows) is NOT implemented: carried as stated
+  limit P-G4-L1 (orchestrator decision; it would require a test-engineer reseal change and another
+  round; the R4 verifier independently checks every evidence row against every edge).
+- ResolutionReader.scala (Phase 5 accepted reader) received an ADDITIVE field completionSha256 computed
+  from the same single completion read; no check or refusal changed (orchestrator read the diff).
+  Flag for owner awareness at acceptance.
+- CR-G4-2 (read-only re-review of the frozen delta) runs in parallel with SP-G4-2 below. If it requests
+  changes affecting graph/evidence bytes, SP-G4-2 outputs are superseded and the cohorts are rerun.
+
+WORK ORDER SP-G4-2 (spark-engineer): real cohort graph runs and exhaustive R4, B2 and 4e.
+Owner authorization: record 00 sections 4-6.
+
+Worktree /home/namkhanh/ScholarChain-phase06-integration, HEAD b8d56b0 plus the frozen 19-file delta.
+JDK: sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64. SCALA BOUNDARY: sbtproject sparkAnalytics
+(Scala 2.12, core212 only). THIS ORDER EDITS NO SOURCE: before and after the runs, verify
+`sha256sum -c docs/agent-runs/phase-06/integration-02/11-g4-frozen-files.sha256` = 19/19 OK. If a
+run exposes a defect, stop, preserve all outputs and logs, and report it (no code change here).
+Do not touch docs/agent-runs/phase-06/integration-01/commit.txt.
+
+1. PRE-RUN INPUT CHECKS (read-only; record outputs): for each cohort, from integration-02 record 01:
+   - J11 completion SHA-256 equals record 01 (B2 b59349f3d2ef5ad8f280cecc4aba7ce32743e7cd3cc4b9fb3834bffcb6de9640,
+     4e 3a1c6feee2aba6cc300e1ec92257d60c9206e91157d4d0a84dd8be094de0a601);
+   - J09 graph-export-manifest SHA-256 equals record 01 (B2 7878b4e7...2534, 4e 1153418f...9256);
+   - a tree fingerprint (sorted sha256 of every file) of each J11 run dir and J09 export dir, taken
+     again after all runs, must be identical. Inputs are read-only; never regenerate J09.
+2. GRAPH RUNS: the CollabGraphLocalRun commands of record 03 / record 10 (unchanged flags):
+   B2 --windows 1973-2025, graph run id run-6a400000000000000000000000000b21; 4e --windows 1983-2022,
+   graph run id run-6a4000000000000000000000000004e1; --incomplete-work-policy G4-RESOLVED-PAIRS-v0;
+   --mapping-kind resolution with the J11 run dir/runId/composite snapshot of record 01; NEVER
+   --authorize-fixture-rule-on-real-input. Fresh, non-existing checkpoint and --out dirs under
+   modules/spark/target/phase06-int/g4/<cohort>/ (git-ignored). If a target exists, use a new
+   suffix; do not overwrite.
+3. R4: CollabEdgeEvidenceVerifierLocalRun on each materialized graph run, re-opening the same bound
+   inputs, output to a fresh dir under modules/spark/target/phase06-int/g4/<cohort>/. Record the full
+   summary JSON, the edge-verification and failing-evidence table row counts, and exit code.
+   If any edge fails: preserve edge IDs, windows, failing references and reasons; do NOT report PASS.
+   If a cohort has zero edges: report NO_EDGES_NOT_VERIFIED with the input/status/policy causes and
+   state that zero-edge coverage exercises no positive per-edge verification.
+4. COUNTS (from the materialized manifests/tables; separately per cohort; label each family):
+   input works, mentions, J08 pairs; works with >=1 non-ACCEPTED mapping (incomplete) and excluded works
+   by reason; mention-pair candidates by status (kept / unresolved endpoint by endpoint status /
+   canonical self-pair / on excluded work); work contributions and within-work consolidations; exported
+   canonical edges and total weight per window; verified edges / total; violations by category with
+   edge IDs. Report which works fall outside the window (record 01: a 1973 work in 4e) and why.
+   Explain differences from the exploratory 77/0 and 280/14 probes from the actual inputs, policy and
+   dedup rules; do not force them.
+5. readVerified of each graph run (the verifier does this) and the manifest revision/policy recorded.
+
+FORBIDDEN: any source edit, commit/stage/push, network/AWS, J09/J11 regeneration, fixture authorization
+on real input, gold labels/eval sheets/pool dirs.
+
+REPORT: write first to modules/spark/target/phase06-int/g4/sp-g4-cohort-report.md, then return it with
+the docs/agents.md contract: exact commands, exit codes, output locations, input hashes/fingerprints
+before and after, full lineage IDs per role, per-cohort counts, R4 coverage, and pin check results.

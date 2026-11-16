@@ -65,11 +65,13 @@ import scholarchain.spark.ResolutionReader.ValidatedResolution
   *
   * PINNING AND ITS LIMITS. The resolution input is pinned by the reader: the completion's listed
   * files, each read once with its byte count and SHA-256 checked against the completion, and the
-  * persisted result re-checked on any re-read. Outside the reader's guarantee: the completion's own
-  * bytes are not hashed or recorded in the graph manifest; the outcome's
-  * `resolutionRunCompletionSha256` is not compared; upstream runs (the DBLP_EXTRACT run included)
-  * are not reopened, so `completionSha256` of the upstream is not verified here; the policy bytes
-  * are not read (only their SHA-256 string is checked against the accepted set); local POSIX only.
+  * persisted result re-checked on any re-read. The completion's own bytes are hashed by the reader
+  * (`ValidatedResolution.completionSha256`, SP-G4-1R R3); only a G4 run records that SHA-256 (in
+  * the v3-g4 `evidence.lineage`, compared by the R4 verifier), v1 and v2 manifests do not. Outside
+  * the reader's guarantee: the outcome's `resolutionRunCompletionSha256` is not compared; upstream
+  * runs (the DBLP_EXTRACT run included) are not reopened, so `completionSha256` of the upstream is
+  * not verified here; the policy bytes are not read (only their SHA-256 string is checked against
+  * the accepted set); local POSIX only.
   */
 final class ResolutionMappingSource private (
     val validated: ValidatedResolution,

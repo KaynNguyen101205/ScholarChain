@@ -125,8 +125,10 @@ object MappingContent {
       case Some(WString(v)) if v == CollabOutputs.ManifestSchemaVersionV0 =>
         Right(UnavailableForByteVerification(ReasonHistoricalV0))
       case Some(WString(v))
-          if v == CollabOutputs.ManifestSchemaVersion || v == CollabOutputs.ManifestSchemaVersionV2 =>
-        // v2 (SP-PROJ-1) keeps v1's mapping-content block unchanged; the messages say v1.
+          if v == CollabOutputs.ManifestSchemaVersion || v == CollabOutputs.ManifestSchemaVersionV2 ||
+            v == CollabOutputs.ManifestSchemaVersionV3G4 =>
+        // v2 (SP-PROJ-1) and v3-g4 (SP-G4-1) keep v1's mapping-content block unchanged; the
+        // messages say v1.
         val mapping = manifest.get("inputs") match {
           case Some(WObject(in)) =>
             in.toMap.get("mapping") match {

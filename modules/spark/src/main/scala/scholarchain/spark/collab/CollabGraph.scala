@@ -38,8 +38,16 @@ final class CollabResult(
     val algorithms: Vector[(String, String)],
     val shuffleEvidence: Vector[(String, Int)],
     val inputPartitions: Vector[(String, Int)],
-    persisted: Vector[DataFrame]
+    persisted: Vector[DataFrame],
+    /** The effective incomplete-work policy (SP-G4-1). The default keeps every existing
+      * construction meaning the historical fixture rule.
+      */
+    val policy: String = IncompleteWorkPolicy.FixtureCompleteWork1,
+    /** The bound-input lineage stamped on edge evidence; recorded for a G4 run only. */
+    val lineage: Option[EvidenceLineage] = None
 ) {
+  def isG4: Boolean = policy == IncompleteWorkPolicy.G4ResolvedPairs
+
   def table(name: String): DataFrame =
     tables
       .find(_.name == name)
@@ -73,7 +81,12 @@ final class CollabResult(
   * merged because no work-merge contract exists. Under the fixture rule FX-COMPLETE-WORK-1 (record
   * 21) a work with an integrity-rejected mention row, a non-ACCEPTED mention or no author mentions
   * is excluded entirely from the graph and kept in the evidence tables with every applicable
-  * reason.
+  * reason. Under the explicitly selected owner policy G4-RESOLVED-PAIRS-v0 (SP-G4-1,
+  * `IncompleteWorkPolicy`) identity status never excludes a work: a mention pair is kept only when
+  * both mentions are ACCEPTED to two different researchers, the work keeps its other pairs, team
+  * sizes (T, M, maxTeamSize, A) are RESOLVED-SUBSET measures, and the run adds the
+  * `mention-pair-candidates` and `edge-evidence` tables (`edge-evidence-v0`, verified by
+  * `CollabEdgeEvidenceVerifier`); integrity-rejected rows still exclude their whole work.
   *
   * DISTRIBUTION: the only driver-returning action is `count()`. Joins and aggregations are shuffles
   * (listed in `shuffleEvidence`); windows are assigned by a narrow `explode` over a literal window
@@ -95,6 +108,10 @@ object CollabGraph {
     ExclusionUncovered -> "excludedUncovered",
     ExclusionNoMentions -> "excludedNoAuthorMentions"
   )
+
+  /** G4 only (SP-G4-1): the extra window-summary reason column. */
+  val G4ReasonColumns: Seq[(String, String)] =
+    Seq(IncompleteWorkPolicy.ExclusionIntegrityPair -> "excludedIntegrityRejectedPair")
 
   /** Shuffle and broadcast exchanges in a frame's physical plan. Cached or checkpointed inputs are
     * leaves, so only the exchanges added by this frame count. Planning only; no job runs.
@@ -166,6 +183,15 @@ object CollabGraph {
     if (config.outputPartitions < 1) problems += "outputPartitions must be >= 1"
     if (config.checkpointDir == null || config.checkpointDir.isEmpty)
       problems += "checkpointDir is required"
+    config.incompleteWorkPolicy.foreach { p =>
+      if (!IncompleteWorkPolicy.Known.contains(p))
+        problems += "unknown incomplete-work policy " + p + " (known: " +
+          IncompleteWorkPolicy.Known.mkString(", ") + ")"
+      else if (p == IncompleteWorkPolicy.G4ResolvedPairs && config.authorizeFixtureRuleOnRealInput)
+        problems += "the fixture-rule authorization (--authorize-fixture-rule-on-real-input) " +
+          "applies to " + IncompleteWorkRule + " only; it never selects or accompanies " +
+          IncompleteWorkPolicy.G4ResolvedPairs
+    }
     if (problems.isEmpty) None else Some(problems.mkString("; "))
   }
 
@@ -255,6 +281,7 @@ object CollabGraph {
                 )
               )
             else if (
+              config.incompleteWorkPolicy.forall(_ == IncompleteWorkRule) &&
               (mp.kind == MentionMapping.KindResolution ||
                 evidenceClassOf(input.provenance, mp) == "REAL_SAMPLE_DERIVED") &&
               !config.authorizeFixtureRuleOnRealInput
@@ -269,10 +296,22 @@ object CollabGraph {
                     "real-input test; the run is then stamped NARROW_REAL_INPUT with its limits."
                 )
               )
+            else if (
+              config.incompleteWorkPolicy.contains(IncompleteWorkPolicy.G4ResolvedPairs) &&
+              input.pairs.isEmpty
+            )
+              Left(
+                CollabRefusal(
+                  CollabRefusal.PolicyPairsRequired,
+                  IncompleteWorkPolicy.G4ResolvedPairs + " needs the input's J08 pairs table: " +
+                    "every kept contribution names its J08 pair"
+                )
+              )
             else {
+              val policy = config.incompleteWorkPolicy.getOrElse(IncompleteWorkRule)
               prepareSession(spark, config)
               inJobGroup(spark, JobGroupId, "CollabGraph.build")(
-                new Builder(spark, input, mapping, config).run()
+                new Builder(spark, input, mapping, config, policy).run()
               )
             }
         }
@@ -282,9 +321,17 @@ object CollabGraph {
       spark: SparkSession,
       input: CollabInput,
       mapping: MentionMapping,
-      config: CollabConfig
+      config: CollabConfig,
+      policy: String
   ) {
     import spark.implicits._
+
+    /** SP-G4-1: the owner's real-input rule G4-RESOLVED-PAIRS-v0; otherwise the historical fixture
+      * rule FX-COMPLETE-WORK-1, whose code path below is unchanged.
+      */
+    private val g4: Boolean = policy == IncompleteWorkPolicy.G4ResolvedPairs
+    private val lineage: EvidenceLineage =
+      EvidenceLineage.of(config.graphRunId, input.provenance, mapping)
 
     private val mp = mapping.provenance
     private val held = ArrayBuffer.empty[DataFrame]
@@ -352,11 +399,22 @@ object CollabGraph {
 
     /** The closing sentence of every semantic summary: what kind of evidence it rests on. */
     private val provenanceSentence: String =
-      " Evidence class " + runEvidenceClass + "; mapping " + mp.kind + " " + mp.label +
-        " (policy " + mp.policyVersion + "); a work is excluded entirely when a mention row is " +
-        "integrity-rejected, when a mention is mapped UNRESOLVED, CONFLICT, REJECTED or UNCOVERED, " +
-        "or when it has no author mentions, under fixture rule " + IncompleteWorkRule + " (" +
-        "not an accepted real-data policy); graph run " + config.graphRunId + "."
+      if (!g4)
+        " Evidence class " + runEvidenceClass + "; mapping " + mp.kind + " " + mp.label +
+          " (policy " + mp.policyVersion + "); a work is excluded entirely when a mention row is " +
+          "integrity-rejected, when a mention is mapped UNRESOLVED, CONFLICT, REJECTED or UNCOVERED, " +
+          "or when it has no author mentions, under fixture rule " + IncompleteWorkRule + " (" +
+          "not an accepted real-data policy); graph run " + config.graphRunId + "."
+      else
+        " Evidence class " + runEvidenceClass + "; mapping " + mp.kind + " " + mp.label +
+          " (policy " + mp.policyVersion + "); under " + IncompleteWorkPolicy.G4ResolvedPairs +
+          " (owner-authorized Spark-local draft, not a published policy) a coauthor pair is kept " +
+          "only when both mentions are ACCEPTED to two different researchers, pairs with a " +
+          "non-ACCEPTED mention are excluded while the work keeps its other pairs, canonical " +
+          "self-pairs are dropped and duplicate pairs within a work count once; works with an " +
+          "integrity-rejected row or no author mentions are excluded; team sizes are over the " +
+          "resolved subset of each work; DBLP works only (identity-v0, no work-link-v1); graph run " +
+          config.graphRunId + "."
 
     /** Tables built from input and mapping evidence only; the rest derive from the canonical graph
       * and also carry metricVersion.
@@ -624,6 +682,16 @@ object CollabGraph {
         .filter(col("workId").isNotNull)
         .groupBy("workId")
         .agg(count(lit(1)).as("inputMentionRowCount"))
+      // G4 only: integrity-rejected J08 pair rows per work (malformed data, never repaired).
+      val rejectedPairsPerWork: Option[DataFrame] =
+        if (!g4) None
+        else
+          pairsChecked.map(
+            _.filter(col("reason").isNotNull && col("workId").isNotNull)
+              .groupBy("workId")
+              .agg(count(lit(1)).as("integrityRejectedPairRowCount"))
+          )
+      val rejectedPairRows = coalesce(col("integrityRejectedPairRowCount"), lit(0L))
       val rejectedRows = coalesce(col("integrityRejectedRowCount"), lit(0L))
       val rejectedN = coalesce(col("integrityRejectedMentionCount"), lit(0L))
       val unresolvedN = coalesce(col("nonAcceptedMentionCount"), lit(0L))
@@ -634,6 +702,15 @@ object CollabGraph {
       // pass MAPPING_ROW_INVALID; it is still caught by the last mapping test, fail closed.
       val otherNonAccepted =
         unresolvedN > NonAcceptedClasses.map(c => classN(c._3)).reduce(_ + _)
+      // G4: identity status never excludes a work; only malformed data and R3 do.
+      val applicableG4: Seq[Column] = Seq(
+        when(rejectedRows > lit(0L), lit(ExclusionIntegrity)),
+        when(rejectedPairRows > lit(0L), lit(IncompleteWorkPolicy.ExclusionIntegrityPair)),
+        when(
+          coalesce(col("inputMentionRowCount"), lit(0L)) === lit(0L),
+          lit(ExclusionNoMentions)
+        )
+      )
       val applicable: Seq[Column] =
         Seq(when(rejectedRows > lit(0L), lit(ExclusionIntegrity))) ++
           NonAcceptedClasses.map { case (_, why, countColumn, _) =>
@@ -647,12 +724,29 @@ object CollabGraph {
             coalesce(col("inputMentionRowCount"), lit(0L)) === lit(0L),
             lit(ExclusionNoMentions)
           )
-      val reasons = filter(array(applicable: _*), (x: Column) => x.isNotNull)
+      val reasons =
+        filter(array((if (g4) applicableG4 else applicable): _*), (x: Column) => x.isNotNull)
+      val inclusionJoined = validWorks
+        .join(perWork, Seq("workId"), "left")
+        .join(rejectedPerWork, Seq("workId"), "left")
+        .join(rowsPerWork, Seq("workId"), "left")
+      val inclusionBase =
+        rejectedPairsPerWork.fold(inclusionJoined)(p =>
+          inclusionJoined.join(p, Seq("workId"), "left")
+        )
+      // G4 columns: pair-integrity rows and the work's resolution coverage.
+      val g4InclusionColumns: Seq[Column] =
+        if (!g4) Seq.empty
+        else
+          Seq(
+            rejectedPairRows.as("integrityRejectedPairRowCount"),
+            when(mentionN === lit(0L), lit(IncompleteWorkPolicy.CoverageNoMentions))
+              .when(unresolvedN > lit(0L), lit(IncompleteWorkPolicy.CoverageResolvedSubset))
+              .otherwise(lit(IncompleteWorkPolicy.CoverageComplete))
+              .as("resolutionCoverage")
+          )
       val workInclusion = persist(
-        validWorks
-          .join(perWork, Seq("workId"), "left")
-          .join(rejectedPerWork, Seq("workId"), "left")
-          .join(rowsPerWork, Seq("workId"), "left")
+        inclusionBase
           .withColumn("reasons", reasons)
           .select(
             Seq(
@@ -678,36 +772,75 @@ object CollabGraph {
               when(size(col("reasons")) > lit(0), element_at(col("reasons"), 1))
                 .as("exclusionReason"),
               col("reasons").as("exclusionReasons"),
-              lit(IncompleteWorkRule).as("incompleteWorkRule"),
+              lit(policy).as("incompleteWorkRule"),
               col("source"),
               col("sourceRecordId"),
               col("upstreamRunId"),
               col("upstreamPolicyVersion"),
               runId.as("graphRunId")
-            ): _*
+            ) ++ g4InclusionColumns: _*
           )
       )
       val nIncludedWorks =
         counted("works.included", workInclusion.filter(col("status") === "INCLUDED"))
       val nExcludedWorks =
         counted("works.excluded", workInclusion.filter(col("status") === "EXCLUDED"))
-      ExclusionReasons.foreach { r =>
+      val policyReasons =
+        if (g4) IncompleteWorkPolicy.G4ExclusionReasons else ExclusionReasons
+      policyReasons.foreach { r =>
         counted("works.excluded." + r, workInclusion.filter(col("exclusionReason") === lit(r)))
       }
       // R5: works for which each reason applies, primary or not.
-      ExclusionReasons.foreach { r =>
+      policyReasons.foreach { r =>
         counted(
           "works.withReason." + r,
           workInclusion.filter(array_contains(col("exclusionReasons"), r))
         )
       }
-      zero(
-        "no INCLUDED work has a rejected mention row, a non-ACCEPTED mention or zero mentions",
-        workInclusion.filter(
-          col("status") === "INCLUDED" && (col("integrityRejectedRowCount") > lit(0L) ||
-            col("nonAcceptedMentionCount") > lit(0L) || col("mentionCount") === lit(0L))
+      if (!g4)
+        zero(
+          "no INCLUDED work has a rejected mention row, a non-ACCEPTED mention or zero mentions",
+          workInclusion.filter(
+            col("status") === "INCLUDED" && (col("integrityRejectedRowCount") > lit(0L) ||
+              col("nonAcceptedMentionCount") > lit(0L) || col("mentionCount") === lit(0L))
+          )
         )
-      )
+      else {
+        zero(
+          "G4: no INCLUDED work has an integrity-rejected mention or J08 pair row or zero mentions",
+          workInclusion.filter(
+            col("status") === "INCLUDED" && (col("integrityRejectedRowCount") > lit(0L) ||
+              col("integrityRejectedPairRowCount") > lit(0L) || col("mentionCount") === lit(0L))
+          )
+        )
+        zero(
+          "G4: a work is RESOLVED_SUBSET iff it has a non-ACCEPTED mention",
+          workInclusion.filter(
+            (col("nonAcceptedMentionCount") > lit(0L)) =!=
+              (col("resolutionCoverage") === lit(IncompleteWorkPolicy.CoverageResolvedSubset))
+          )
+        )
+        counted(
+          "g4.works.complete",
+          workInclusion.filter(
+            col("status") === "INCLUDED" &&
+              col("resolutionCoverage") === lit(IncompleteWorkPolicy.CoverageComplete)
+          )
+        )
+        counted(
+          "g4.works.incomplete",
+          workInclusion.filter(
+            col("status") === "INCLUDED" &&
+              col("resolutionCoverage") === lit(IncompleteWorkPolicy.CoverageResolvedSubset)
+          )
+        )
+        counted(
+          "g4.works.excludedWithNonAcceptedMention",
+          workInclusion.filter(
+            col("status") === "EXCLUDED" && col("nonAcceptedMentionCount") > lit(0L)
+          )
+        )
+      }
       equal("works: valid = included + excluded", nValidWorks, nIncludedWorks + nExcludedWorks)
 
       val mentionEvidence = persist(
@@ -757,15 +890,35 @@ object CollabGraph {
         nValidMentions,
         nOnIncluded + nOnExcluded
       )
-      zero(
-        "mentions on included works are all ACCEPTED",
-        mentionEvidence.filter(col("workStatus") === "INCLUDED" && !accepted)
-      )
+      if (!g4)
+        zero(
+          "mentions on included works are all ACCEPTED",
+          mentionEvidence.filter(col("workStatus") === "INCLUDED" && !accepted)
+        )
+      // G4: accepted mentions on INCLUDED works are the canonical authorships; the non-ACCEPTED
+      // mentions of INCLUDED works stay as evidence only (resolution coverage).
+      val nAcceptedOnIncluded =
+        if (!g4) nOnIncluded
+        else {
+          IncompleteWorkPolicy.NonAcceptedStatuses.foreach { cls =>
+            counted(
+              "g4.mentions.onIncludedWorks." + cls,
+              mentionEvidence.filter(col("workStatus") === "INCLUDED" && col("resolution") === cls)
+            )
+          }
+          counted(
+            "g4.mentions.acceptedOnIncludedWorks",
+            mentionEvidence.filter(col("workStatus") === "INCLUDED" && accepted)
+          )
+        }
 
       val canonicalAuthorships = checkpointed(
         "canonical-authorships",
         mentionEvidence
-          .filter(col("workStatus") === "INCLUDED")
+          .filter(
+            if (g4) col("workStatus") === "INCLUDED" && accepted
+            else col("workStatus") === "INCLUDED"
+          )
           .groupBy("canonicalWorkId", "researcherId", "year")
           .agg(
             sort_array(collect_list(col("mentionId"))).as("supportingMentionIds"),
@@ -785,7 +938,7 @@ object CollabGraph {
       counted("canonicalAuthorships", canonicalAuthorships)
       equal(
         "accepted mentions on included works = supporting mentions of canonical authorships",
-        nOnIncluded,
+        nAcceptedOnIncluded,
         canonicalAuthorships.select(explode(col("supportingMentionIds"))).count()
       )
       zero(
@@ -805,7 +958,16 @@ object CollabGraph {
         )
       )
       val teams = windowed.groupBy("window", "workId").agg(count(lit(1)).as("teamSize"))
-      val authored = persist(windowed.join(teams, Seq("window", "workId")))
+      // Under G4 `teamSize` is the RESOLVED-SUBSET team size: distinct ACCEPTED researchers.
+      val authoredBase = windowed.join(teams, Seq("window", "workId"))
+      val authored = persist(
+        if (!g4) authoredBase
+        else
+          authoredBase.join(
+            workInclusion.select(col("workId"), col("resolutionCoverage")),
+            Seq("workId")
+          )
+      )
       zero(
         "no windowed authorship on an excluded work",
         authored.join(
@@ -880,6 +1042,11 @@ object CollabGraph {
           .filter(col("n") > 1)
       )
 
+      // ---- G4: mention-pair candidates, work contributions, edge evidence -----------------------
+      val g4Tables: Vector[OutputTable] =
+        if (!g4) Vector.empty
+        else g4Evidence(workInclusion, mentionEvidence, validPairs.get, canonicalAuthorships, edges)
+
       val adjacency = checkpointed(
         "adjacency",
         edges
@@ -903,15 +1070,25 @@ object CollabGraph {
       )
 
       // ---- node metrics --------------------------------------------------------------------------
+      val nodeColumns: Seq[Column] = Seq(
+        countDistinct(col("workId")).as("works"),
+        sum(col("teamSize") - lit(1L)).as("coauthorSlots"),
+        max(col("teamSize") - lit(1L)).as("maxCoauthors"),
+        sort_array(collect_list(col("workId"))).as("workIds")
+      ) ++ (if (!g4) Seq.empty
+            else
+              Seq(
+                sum(
+                  when(
+                    col("resolutionCoverage") === lit(IncompleteWorkPolicy.CoverageResolvedSubset),
+                    lit(1L)
+                  ).otherwise(lit(0L))
+                ).as("resolvedSubsetWorks")
+              ))
       val nodeBase = persist(
         authored
           .groupBy("window", "windowStart", "windowEnd", "researcherId")
-          .agg(
-            countDistinct(col("workId")).as("works"),
-            sum(col("teamSize") - lit(1L)).as("coauthorSlots"),
-            max(col("teamSize") - lit(1L)).as("maxCoauthors"),
-            sort_array(collect_list(col("workId"))).as("workIds")
-          )
+          .agg(nodeColumns.head, nodeColumns.tail: _*)
       )
       shuffles += "researcher-metrics.base" -> exchanges(nodeBase)
       val maxWorks = authored
@@ -1034,7 +1211,12 @@ object CollabGraph {
               col("coreness"),
               col("communityId"),
               lit(MetricVersion).as("metricVersion")
-            ) ++ mappingColumns ++ Seq(runId.as("graphRunId")): _*
+            ) ++ (if (!g4) Seq.empty
+                  else
+                    Seq(
+                      lit(IncompleteWorkPolicy.CoverageResolvedSubset).as("teamSizeBasis"),
+                      col("resolvedSubsetWorks")
+                    )) ++ mappingColumns ++ Seq(runId.as("graphRunId")): _*
           )
       )
       zero(
@@ -1047,7 +1229,10 @@ object CollabGraph {
         )
       )
       zero(
-        "nodes: W = T under FX-COMPLETE-WORK-1 (every coauthor slot is a resolved researcher)",
+        if (!g4)
+          "nodes: W = T under FX-COMPLETE-WORK-1 (every coauthor slot is a resolved researcher)"
+        else
+          "nodes: W = T under G4-RESOLVED-PAIRS-v0 (both count resolved-subset coauthor slots)",
         metrics.filter(col("weightedDegree") =!= col("coauthorSlots"))
       )
       zero(
@@ -1187,12 +1372,29 @@ object CollabGraph {
       val windowsFrame = config.windows
         .map(w => (w.id, w.startYear, w.endYear))
         .toDF("window", "windowStart", "windowEnd")
-      val reasonCountColumns: Seq[Column] = ReasonColumns.map { case (reason, column) =>
-        sum(when(array_contains(col("exclusionReasons"), reason), lit(1L)).otherwise(lit(0L)))
-          .as(column)
-      }
+      val reasonCountColumns: Seq[Column] =
+        (ReasonColumns ++ (if (!g4) Seq.empty else G4ReasonColumns)).map { case (reason, column) =>
+          sum(when(array_contains(col("exclusionReasons"), reason), lit(1L)).otherwise(lit(0L)))
+            .as(column)
+        } ++ (if (!g4) Seq.empty
+              else
+                Seq(
+                  sum(
+                    when(
+                      col("status") === "INCLUDED" &&
+                        col("resolutionCoverage") ===
+                        lit(IncompleteWorkPolicy.CoverageResolvedSubset),
+                      lit(1L)
+                    ).otherwise(lit(0L))
+                  ).as("includedResolvedSubsetWorks")
+                ))
       val workCounts =
-        inWindows(workInclusion.select("workId", "year", "status", "exclusionReasons"))
+        inWindows(
+          workInclusion.select(
+            (Seq("workId", "year", "status", "exclusionReasons") ++
+              (if (g4) Seq("resolutionCoverage") else Seq.empty)).map(col): _*
+          )
+        )
           .groupBy("window")
           .agg(
             count(lit(1)).as("inputWorks"),
@@ -1241,41 +1443,46 @@ object CollabGraph {
           .join(tie, Seq("window"), "left")
           .join(commAgg, Seq("window"), "left")
           .select(
-            col("window"),
-            col("windowStart"),
-            col("windowEnd"),
-            z("inputWorks"),
-            z("includedWorks"),
-            z("excludedWorks"),
-            z("excludedIntegrityRejected"),
-            z("excludedUnresolved"),
-            z("excludedConflict"),
-            z("excludedMappingRejected"),
-            z("excludedUncovered"),
-            z("excludedNoAuthorMentions"),
-            z("nodes"),
-            z("edges"),
-            z("totalWeight"),
-            z("sumDegree"),
-            z("sumWeightedDegree"),
-            z("sumCoauthorSlots"),
-            z("components"),
-            z("componentNodes"),
-            z("largestComponentSize"),
-            z("largestComponentTieCount"),
-            coalesce(col("largestComponentSize"), lit(0L)).as("largestComponentFractionNumerator"),
-            coalesce(col("nodes"), lit(0L)).as("largestComponentFractionDenominator"),
-            when(
-              coalesce(col("nodes"), lit(0L)) > lit(0L),
-              col("largestComponentSize").cast("double") / col("nodes").cast("double")
-            )
-              .as("largestComponentFraction"),
-            z("singletons"),
-            coalesce(col("maxCoreness"), lit(0)).as("maxCoreness"),
-            z("detectedCommunities"),
-            lit(NodeInclusionRule).as("nodeInclusionRule"),
-            lit(IncompleteWorkRule).as("incompleteWorkRule"),
-            runId.as("graphRunId")
+            (Seq(
+              col("window"),
+              col("windowStart"),
+              col("windowEnd"),
+              z("inputWorks"),
+              z("includedWorks"),
+              z("excludedWorks"),
+              z("excludedIntegrityRejected"),
+              z("excludedUnresolved"),
+              z("excludedConflict"),
+              z("excludedMappingRejected"),
+              z("excludedUncovered"),
+              z("excludedNoAuthorMentions"),
+              z("nodes"),
+              z("edges"),
+              z("totalWeight"),
+              z("sumDegree"),
+              z("sumWeightedDegree"),
+              z("sumCoauthorSlots"),
+              z("components"),
+              z("componentNodes"),
+              z("largestComponentSize"),
+              z("largestComponentTieCount"),
+              coalesce(col("largestComponentSize"), lit(0L))
+                .as("largestComponentFractionNumerator"),
+              coalesce(col("nodes"), lit(0L)).as("largestComponentFractionDenominator"),
+              when(
+                coalesce(col("nodes"), lit(0L)) > lit(0L),
+                col("largestComponentSize").cast("double") / col("nodes").cast("double")
+              )
+                .as("largestComponentFraction"),
+              z("singletons"),
+              coalesce(col("maxCoreness"), lit(0)).as("maxCoreness"),
+              z("detectedCommunities"),
+              lit(NodeInclusionRule).as("nodeInclusionRule"),
+              lit(policy).as("incompleteWorkRule"),
+              runId.as("graphRunId")
+            ) ++ (if (!g4) Seq.empty
+                  else
+                    Seq(z("excludedIntegrityRejectedPair"), z("includedResolvedSubsetWorks")))): _*
           )
       )
       zero(
@@ -1480,10 +1687,19 @@ object CollabGraph {
         lit("RESEARCHER_WINDOW").as("subjectKind"),
         col("researcherId").as("subjectId"),
         format_string(
-          "Researcher %s in window %s (closed years %d-%d): %d works (P); %d distinct coauthors (C); " +
-            "%d coauthor slots (T); average coauthors per work %d/%d (A); at most %d coauthors on one " +
-            "work (M), a team of %d authors, on %s; collaboration weight %d distinct shared works (W); " +
-            "component %s of %d researchers; coreness %d; detected community %s.",
+          if (!g4)
+            "Researcher %s in window %s (closed years %d-%d): %d works (P); %d distinct coauthors (C); " +
+              "%d coauthor slots (T); average coauthors per work %d/%d (A); at most %d coauthors on one " +
+              "work (M), a team of %d authors, on %s; collaboration weight %d distinct shared works (W); " +
+              "component %s of %d researchers; coreness %d; detected community %s."
+          else
+            "Researcher %s in window %s (closed years %d-%d): %d works (P); %d distinct resolved " +
+              "coauthors (C); %d resolved-subset coauthor slots (T); average resolved coauthors " +
+              "per work %d/%d (A); at most %d resolved coauthors on one work (M), a " +
+              "resolved-subset team of %d ACCEPTED " +
+              "researchers (not a complete author-team size), on %s; collaboration weight %d " +
+              "distinct shared works (W); component %s of %d researchers; coreness %d; detected " +
+              "community %s.",
           col("researcherId"),
           col("window"),
           col("windowStart"),
@@ -1533,12 +1749,20 @@ object CollabGraph {
           lit("WINDOW").as("subjectKind"),
           col("window").as("subjectId"),
           format_string(
-            "Window %s (closed years %d-%d): %d input works, %d included, %d excluded by fixture rule %s " +
-              "(works per cause, every applicable cause counted: integrity-rejected mention %d, " +
-              "unresolved mention %d, conflict mention %d, mapping-rejected mention %d, uncovered " +
-              "mention %d, no author mentions %d); %d researcher " +
-              "nodes; %d edges of total weight %d; %d components, the largest has %d of %d nodes (%d " +
-              "component(s) tied for largest); %d singletons; max coreness %d; %d detected communities.",
+            if (!g4)
+              "Window %s (closed years %d-%d): %d input works, %d included, %d excluded by fixture rule %s " +
+                "(works per cause, every applicable cause counted: integrity-rejected mention %d, " +
+                "unresolved mention %d, conflict mention %d, mapping-rejected mention %d, uncovered " +
+                "mention %d, no author mentions %d); %d researcher " +
+                "nodes; %d edges of total weight %d; %d components, the largest has %d of %d nodes (%d " +
+                "component(s) tied for largest); %d singletons; max coreness %d; %d detected communities."
+            else
+              "Window %s (closed years %d-%d): %d input works, %d included, %d excluded under policy %s " +
+                "(identity status never excludes a work; per-class exclusion counts integrity-rejected " +
+                "mention %d, unresolved %d, conflict %d, mapping-rejected %d, uncovered %d are works " +
+                "excluded for that cause, no author mentions %d); %d researcher " +
+                "nodes; %d edges of total weight %d; %d components, the largest has %d of %d nodes (%d " +
+                "component(s) tied for largest); %d singletons; max coreness %d; %d detected communities.",
             col("window"),
             col("windowStart"),
             col("windowEnd"),
@@ -1562,8 +1786,24 @@ object CollabGraph {
             col("singletons"),
             col("maxCoreness"),
             col("detectedCommunities")
-          ).as("text"),
-          coalesce(col("includedWorkIds"), array().cast("array<string>")).as("evidenceWorkIds")
+          ).as("text0"),
+          coalesce(col("includedWorkIds"), array().cast("array<string>")).as("evidenceWorkIds"),
+          (if (!g4) lit("")
+           else
+             format_string(
+               " %d included works have a non-ACCEPTED mention and contribute their resolved " +
+                 "subset only (RESOLVED_SUBSET); %d works are excluded for an integrity-rejected J08 " +
+                 "pair row.",
+               col("includedResolvedSubsetWorks"),
+               col("excludedIntegrityRejectedPair")
+             )).as("textG4")
+        )
+        .select(
+          col("window"),
+          col("subjectKind"),
+          col("subjectId"),
+          concat(col("text0"), col("textG4")).as("text"),
+          col("evidenceWorkIds")
         )
       val summaries = checkpointed(
         "semantic-summaries",
@@ -1649,7 +1889,7 @@ object CollabGraph {
             windowed = false,
             Seq("comparison", "researcherA", "researcherB")
           )
-        )
+        ) ++ g4Tables
 
       val provenanced = tables.map(t => t.copy(frame = withProvenance(t.name, t.frame)))
 
@@ -1679,7 +1919,278 @@ object CollabGraph {
           algorithms.toVector,
           shuffles.toVector,
           inputPartitions,
-          held.toVector
+          held.toVector,
+          policy,
+          if (g4) Some(lineage) else None
+        )
+      )
+    }
+
+    /** G4-RESOLVED-PAIRS-v0 (SP-G4-1): the mention-pair candidates of every work, their statuses,
+      * the work contributions and the Spark-local edge evidence (`edge-evidence-v0`), with the
+      * policy's counts and invariants. Everything stays distributed: joins and aggregations are
+      * shuffles and the only driver-returning action is `count()`.
+      *
+      * Candidates are DERIVED from the valid mentions of each work (the self-join below), as the
+      * graph's own edges are (canonical-authorship self-join); each candidate is matched to its J08
+      * pair of the input's pairs table, and the invariants below require the two sets to agree on
+      * every INCLUDED work, so every kept contribution names its J08 pair.
+      */
+    private def g4Evidence(
+        workInclusion: DataFrame,
+        mentionEvidence: DataFrame,
+        validPairs: DataFrame,
+        canonicalAuthorships: DataFrame,
+        edges: DataFrame
+    ): Vector[OutputTable] = {
+      import IncompleteWorkPolicy._
+      val m =
+        mentionEvidence.select("workId", "mentionId", "resolution", "researcherId", "workStatus")
+      val endA = m.select(
+        col("workId"),
+        col("mentionId").as("mentionIdA"),
+        col("resolution").as("resolutionA"),
+        col("researcherId").as("researcherIdA"),
+        col("workStatus")
+      )
+      val endB = m.select(
+        col("workId"),
+        col("mentionId").as("mentionIdB"),
+        col("resolution").as("resolutionB"),
+        col("researcherId").as("researcherIdB")
+      )
+      val j08 = validPairs.select(
+        col("workId"),
+        col("mentionIdA"),
+        col("mentionIdB"),
+        lit(true).as("j08PairPresent")
+      )
+      val included = col("workStatus") === "INCLUDED"
+      val bothAccepted =
+        col("resolutionA") === lit(Accepted) && col("resolutionB") === lit(Accepted)
+      val status =
+        when(!included, lit(PairOnExcludedWork))
+          .when(!bothAccepted, lit(PairUnresolvedEndpoint))
+          .when(col("researcherIdA") === col("researcherIdB"), lit(PairCanonicalSelfPair))
+          .otherwise(lit(PairKept))
+      val candidates = checkpointed(
+        CandidateTable,
+        endA
+          .join(endB, Seq("workId"))
+          .filter(col("mentionIdA") < col("mentionIdB"))
+          .join(
+            workInclusion.select(col("workId"), col("year").as("workYear")),
+            Seq("workId")
+          )
+          .join(j08, Seq("workId", "mentionIdA", "mentionIdB"), "left")
+          .withColumn("pairStatus", status)
+          .select(
+            col("workId"),
+            col("workYear"),
+            col("workStatus"),
+            col("mentionIdA"),
+            col("mentionIdB"),
+            col("resolutionA"),
+            col("resolutionB"),
+            col("researcherIdA"),
+            col("researcherIdB"),
+            col("pairStatus"),
+            when(
+              col("pairStatus") === lit(PairKept),
+              least(col("researcherIdA"), col("researcherIdB"))
+            )
+              .as("canonicalResearcherA"),
+            when(
+              col("pairStatus") === lit(PairKept),
+              greatest(col("researcherIdA"), col("researcherIdB"))
+            ).as("canonicalResearcherB"),
+            coalesce(col("j08PairPresent"), lit(false)).as("j08PairPresent"),
+            lit(policy).as("incompleteWorkPolicy"),
+            runId.as("graphRunId")
+          )
+      )
+      val nCandidates = counted("g4.mentionPairs.candidates", candidates)
+      val byStatus = PairStatuses.map { st =>
+        st -> counted("g4.mentionPairs." + st, candidates.filter(col("pairStatus") === lit(st)))
+      }.toMap
+      equal(
+        "G4: mention-pair candidates = on excluded works + unresolved endpoint + canonical " +
+          "self-pair + kept",
+        nCandidates,
+        PairStatuses.map(byStatus).sum
+      )
+      // Per non-ACCEPTED status: excluded candidates with >= 1 endpoint of that status (a pair
+      // with two different non-ACCEPTED endpoints counts under both).
+      NonAcceptedStatuses.foreach { st =>
+        counted(
+          "g4.mentionPairs." + PairUnresolvedEndpoint + ".endpointStatus." + st,
+          candidates.filter(
+            col("pairStatus") === lit(PairUnresolvedEndpoint) &&
+              (col("resolutionA") === lit(st) || col("resolutionB") === lit(st))
+          )
+        )
+      }
+      counted("g4.mentionPairs.j08Matched", candidates.filter(col("j08PairPresent")))
+      counted("g4.j08Pairs.valid", validPairs)
+      val includedWorks = workInclusion.filter(col("status") === "INCLUDED").select("workId")
+      zero(
+        "G4: on INCLUDED works the mention-pair candidates are exactly the valid J08 pairs",
+        bothWays(
+          candidates.filter(included).select("workId", "mentionIdA", "mentionIdB"),
+          validPairs
+            .join(includedWorks, Seq("workId"), "left_semi")
+            .select("workId", "mentionIdA", "mentionIdB")
+        )
+      )
+      zero(
+        "G4: a kept candidate has two ACCEPTED endpoints, two different researchers and its J08 pair",
+        candidates.filter(
+          col("pairStatus") === lit(PairKept) && (!bothAccepted ||
+            col("researcherIdA").isNull || col("researcherIdA") === col("researcherIdB") ||
+            !col("j08PairPresent"))
+        )
+      )
+
+      // ---- contributions: kept pairs of one work naming one canonical pair count once ----------
+      val kept = candidates.filter(col("pairStatus") === lit(PairKept))
+      val contributions = persist(
+        kept
+          .groupBy("workId", "workYear", "canonicalResearcherA", "canonicalResearcherB")
+          .agg(count(lit(1)).as("workMentionPairCount"))
+      )
+      val nContributions = counted("g4.workContributions", contributions)
+      // Counted independently of the grouping above: every kept pair after the first (smallest
+      // mention IDs) of its (work, canonical pair) is a consolidated duplicate.
+      val rank = org.apache.spark.sql.expressions.Window
+        .partitionBy("workId", "canonicalResearcherA", "canonicalResearcherB")
+        .orderBy(col("mentionIdA"), col("mentionIdB"))
+      val nConsolidated = counted(
+        "g4.workContributions.consolidatedDuplicateMentionPairs",
+        kept.withColumn("__rank", row_number().over(rank)).filter(col("__rank") > lit(1))
+      )
+      counted(
+        "g4.workContributions.withConsolidation",
+        contributions.filter(col("workMentionPairCount") > lit(1L))
+      )
+      equal(
+        "G4: kept mention pairs = work contributions + consolidated duplicate mention pairs",
+        byStatus(PairKept),
+        nContributions + nConsolidated
+      )
+      val ca = canonicalAuthorships.select(col("canonicalWorkId").as("workId"), col("researcherId"))
+      zero(
+        "G4: work contributions = researcher pairs per work of the canonical authorships",
+        bothWays(
+          contributions.select(
+            col("workId"),
+            col("canonicalResearcherA").as("a"),
+            col("canonicalResearcherB").as("b")
+          ),
+          ca.select(col("workId"), col("researcherId").as("a"))
+            .join(ca.select(col("workId"), col("researcherId").as("b")), Seq("workId"))
+            .filter(col("a") < col("b"))
+            .distinct()
+        )
+      )
+
+      // ---- edge evidence: one row per (window, edge, work, kept mention pair) --------------------
+      def litOpt(v: Option[String]): Column = v.map(lit).getOrElse(lit(null).cast("string"))
+      val perWindow = inWindows(
+        kept
+          .join(
+            contributions.select(
+              "workId",
+              "canonicalResearcherA",
+              "canonicalResearcherB",
+              "workMentionPairCount"
+            ),
+            Seq("workId", "canonicalResearcherA", "canonicalResearcherB")
+          )
+          .withColumn("year", col("workYear"))
+      )
+      val evidence = checkpointed(
+        EvidenceTable,
+        perWindow
+          .join(
+            edges.select(
+              col("window"),
+              col("researcherA").as("canonicalResearcherA"),
+              col("researcherB").as("canonicalResearcherB"),
+              col("edgeId")
+            ),
+            Seq("window", "canonicalResearcherA", "canonicalResearcherB"),
+            "left"
+          )
+          .select(
+            col("window"),
+            col("windowStart"),
+            col("windowEnd"),
+            col("edgeId"),
+            col("canonicalResearcherA").as("researcherA"),
+            col("canonicalResearcherB").as("researcherB"),
+            col("workId"),
+            col("workYear"),
+            col("mentionIdA"),
+            col("mentionIdB"),
+            col("resolutionA"),
+            col("resolutionB"),
+            col("researcherIdA"),
+            col("researcherIdB"),
+            col("j08PairPresent"),
+            col("workMentionPairCount"),
+            lit(policy).as("incompleteWorkPolicy"),
+            lit(EvidenceVersion).as("edgeEvidenceVersion"),
+            litOpt(lineage.exportRunId).as("exportRunId"),
+            litOpt(lineage.exportManifestSha256).as("exportManifestSha256"),
+            lit(lineage.dblpExtractRunId).as("dblpExtractRunId"),
+            lit(lineage.dblpExtractSnapshot).as("dblpExtractSnapshot"),
+            lit(lineage.resolutionRunId).as("resolutionRunId"),
+            litOpt(lineage.resolutionSnapshot).as("resolutionSnapshot"),
+            litOpt(lineage.resolutionPolicySha256).as("resolutionPolicySha256"),
+            litOpt(lineage.projectionRule).as("projectionRule"),
+            runId.as("graphRunId")
+          )
+      )
+      counted("g4.edgeEvidence.rows", evidence)
+      zero(
+        "G4 edge evidence: every row names an exported edge",
+        evidence.filter(col("edgeId").isNull)
+      )
+      zero(
+        "G4 edge evidence: every exported edge has evidence",
+        edges.select("window", "edgeId").join(evidence, Seq("window", "edgeId"), "left_anti")
+      )
+      val perEdge = evidence
+        .groupBy("window", "edgeId")
+        .agg(
+          countDistinct(col("workId")).as("evidenceWorks"),
+          sort_array(collect_set(col("workId"))).as("evidenceWorkIds"),
+          min(col("workYear")).as("evidenceFirstYear"),
+          max(col("workYear")).as("evidenceLastYear")
+        )
+      zero(
+        "G4 edge evidence: weight, supportingWorkIds and first/last year equal the evidence",
+        edges
+          .join(perEdge, Seq("window", "edgeId"))
+          .filter(
+            col("weight") =!= col("evidenceWorks") ||
+              !(sort_array(col("supportingWorkIds")) <=> col("evidenceWorkIds")) ||
+              !(col("firstYear") <=> col("evidenceFirstYear")) ||
+              !(col("lastYear") <=> col("evidenceLastYear"))
+          )
+      )
+      Vector(
+        OutputTable(
+          CandidateTable,
+          candidates,
+          windowed = false,
+          Seq("workId", "mentionIdA", "mentionIdB")
+        ),
+        OutputTable(
+          EvidenceTable,
+          evidence,
+          windowed = true,
+          Seq("edgeId", "workId", "mentionIdA", "mentionIdB")
         )
       )
     }

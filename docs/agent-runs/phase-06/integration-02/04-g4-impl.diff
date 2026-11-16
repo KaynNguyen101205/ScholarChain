@@ -1,0 +1,4071 @@
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/CollabGraph.scala b/modules/spark/src/main/scala/scholarchain/spark/collab/CollabGraph.scala
+index 3690029..b6181eb 100644
+--- a/modules/spark/src/main/scala/scholarchain/spark/collab/CollabGraph.scala
++++ b/modules/spark/src/main/scala/scholarchain/spark/collab/CollabGraph.scala
+@@ -38,8 +38,16 @@ final class CollabResult(
+     val algorithms: Vector[(String, String)],
+     val shuffleEvidence: Vector[(String, Int)],
+     val inputPartitions: Vector[(String, Int)],
+-    persisted: Vector[DataFrame]
++    persisted: Vector[DataFrame],
++    /** The effective incomplete-work policy (SP-G4-1). The default keeps every existing
++      * construction meaning the historical fixture rule.
++      */
++    val policy: String = IncompleteWorkPolicy.FixtureCompleteWork1,
++    /** The bound-input lineage stamped on edge evidence; recorded for a G4 run only. */
++    val lineage: Option[EvidenceLineage] = None
+ ) {
++  def isG4: Boolean = policy == IncompleteWorkPolicy.G4ResolvedPairs
++
+   def table(name: String): DataFrame =
+     tables
+       .find(_.name == name)
+@@ -73,7 +81,12 @@ final class CollabResult(
+   * merged because no work-merge contract exists. Under the fixture rule FX-COMPLETE-WORK-1 (record
+   * 21) a work with an integrity-rejected mention row, a non-ACCEPTED mention or no author mentions
+   * is excluded entirely from the graph and kept in the evidence tables with every applicable
+-  * reason.
++  * reason. Under the explicitly selected owner policy G4-RESOLVED-PAIRS-v0 (SP-G4-1,
++  * `IncompleteWorkPolicy`) identity status never excludes a work: a mention pair is kept only when
++  * both mentions are ACCEPTED to two different researchers, the work keeps its other pairs, team
++  * sizes (T, M, maxTeamSize, A) are RESOLVED-SUBSET measures, and the run adds the
++  * `mention-pair-candidates` and `edge-evidence` tables (`edge-evidence-v0`, verified by
++  * `CollabEdgeEvidenceVerifier`); integrity-rejected rows still exclude their whole work.
+   *
+   * DISTRIBUTION: the only driver-returning action is `count()`. Joins and aggregations are shuffles
+   * (listed in `shuffleEvidence`); windows are assigned by a narrow `explode` over a literal window
+@@ -96,6 +109,10 @@ object CollabGraph {
+     ExclusionNoMentions -> "excludedNoAuthorMentions"
+   )
+ 
++  /** G4 only (SP-G4-1): the extra window-summary reason column. */
++  val G4ReasonColumns: Seq[(String, String)] =
++    Seq(IncompleteWorkPolicy.ExclusionIntegrityPair -> "excludedIntegrityRejectedPair")
++
+   /** Shuffle and broadcast exchanges in a frame's physical plan. Cached or checkpointed inputs are
+     * leaves, so only the exchanges added by this frame count. Planning only; no job runs.
+     */
+@@ -166,6 +183,15 @@ object CollabGraph {
+     if (config.outputPartitions < 1) problems += "outputPartitions must be >= 1"
+     if (config.checkpointDir == null || config.checkpointDir.isEmpty)
+       problems += "checkpointDir is required"
++    config.incompleteWorkPolicy.foreach { p =>
++      if (!IncompleteWorkPolicy.Known.contains(p))
++        problems += "unknown incomplete-work policy " + p + " (known: " +
++          IncompleteWorkPolicy.Known.mkString(", ") + ")"
++      else if (p == IncompleteWorkPolicy.G4ResolvedPairs && config.authorizeFixtureRuleOnRealInput)
++        problems += "the fixture-rule authorization (--authorize-fixture-rule-on-real-input) " +
++          "applies to " + IncompleteWorkRule + " only; it never selects or accompanies " +
++          IncompleteWorkPolicy.G4ResolvedPairs
++    }
+     if (problems.isEmpty) None else Some(problems.mkString("; "))
+   }
+ 
+@@ -255,6 +281,7 @@ object CollabGraph {
+                 )
+               )
+             else if (
++              config.incompleteWorkPolicy.forall(_ == IncompleteWorkRule) &&
+               (mp.kind == MentionMapping.KindResolution ||
+                 evidenceClassOf(input.provenance, mp) == "REAL_SAMPLE_DERIVED") &&
+               !config.authorizeFixtureRuleOnRealInput
+@@ -269,10 +296,22 @@ object CollabGraph {
+                     "real-input test; the run is then stamped NARROW_REAL_INPUT with its limits."
+                 )
+               )
++            else if (
++              config.incompleteWorkPolicy.contains(IncompleteWorkPolicy.G4ResolvedPairs) &&
++              input.pairs.isEmpty
++            )
++              Left(
++                CollabRefusal(
++                  CollabRefusal.PolicyPairsRequired,
++                  IncompleteWorkPolicy.G4ResolvedPairs + " needs the input's J08 pairs table: " +
++                    "every kept contribution names its J08 pair"
++                )
++              )
+             else {
++              val policy = config.incompleteWorkPolicy.getOrElse(IncompleteWorkRule)
+               prepareSession(spark, config)
+               inJobGroup(spark, JobGroupId, "CollabGraph.build")(
+-                new Builder(spark, input, mapping, config).run()
++                new Builder(spark, input, mapping, config, policy).run()
+               )
+             }
+         }
+@@ -282,10 +321,18 @@ object CollabGraph {
+       spark: SparkSession,
+       input: CollabInput,
+       mapping: MentionMapping,
+-      config: CollabConfig
++      config: CollabConfig,
++      policy: String
+   ) {
+     import spark.implicits._
+ 
++    /** SP-G4-1: the owner's real-input rule G4-RESOLVED-PAIRS-v0; otherwise the historical fixture
++      * rule FX-COMPLETE-WORK-1, whose code path below is unchanged.
++      */
++    private val g4: Boolean = policy == IncompleteWorkPolicy.G4ResolvedPairs
++    private val lineage: EvidenceLineage =
++      EvidenceLineage.of(config.graphRunId, input.provenance, mapping)
++
+     private val mp = mapping.provenance
+     private val held = ArrayBuffer.empty[DataFrame]
+     private val counts = ArrayBuffer.empty[(String, Long)]
+@@ -352,11 +399,22 @@ object CollabGraph {
+ 
+     /** The closing sentence of every semantic summary: what kind of evidence it rests on. */
+     private val provenanceSentence: String =
+-      " Evidence class " + runEvidenceClass + "; mapping " + mp.kind + " " + mp.label +
+-        " (policy " + mp.policyVersion + "); a work is excluded entirely when a mention row is " +
+-        "integrity-rejected, when a mention is mapped UNRESOLVED, CONFLICT, REJECTED or UNCOVERED, " +
+-        "or when it has no author mentions, under fixture rule " + IncompleteWorkRule + " (" +
+-        "not an accepted real-data policy); graph run " + config.graphRunId + "."
++      if (!g4)
++        " Evidence class " + runEvidenceClass + "; mapping " + mp.kind + " " + mp.label +
++          " (policy " + mp.policyVersion + "); a work is excluded entirely when a mention row is " +
++          "integrity-rejected, when a mention is mapped UNRESOLVED, CONFLICT, REJECTED or UNCOVERED, " +
++          "or when it has no author mentions, under fixture rule " + IncompleteWorkRule + " (" +
++          "not an accepted real-data policy); graph run " + config.graphRunId + "."
++      else
++        " Evidence class " + runEvidenceClass + "; mapping " + mp.kind + " " + mp.label +
++          " (policy " + mp.policyVersion + "); under " + IncompleteWorkPolicy.G4ResolvedPairs +
++          " (owner-authorized Spark-local draft, not a published policy) a coauthor pair is kept " +
++          "only when both mentions are ACCEPTED to two different researchers, pairs with a " +
++          "non-ACCEPTED mention are excluded while the work keeps its other pairs, canonical " +
++          "self-pairs are dropped and duplicate pairs within a work count once; works with an " +
++          "integrity-rejected row or no author mentions are excluded; team sizes are over the " +
++          "resolved subset of each work; DBLP works only (identity-v0, no work-link-v1); graph run " +
++          config.graphRunId + "."
+ 
+     /** Tables built from input and mapping evidence only; the rest derive from the canonical graph
+       * and also carry metricVersion.
+@@ -624,6 +682,16 @@ object CollabGraph {
+         .filter(col("workId").isNotNull)
+         .groupBy("workId")
+         .agg(count(lit(1)).as("inputMentionRowCount"))
++      // G4 only: integrity-rejected J08 pair rows per work (malformed data, never repaired).
++      val rejectedPairsPerWork: Option[DataFrame] =
++        if (!g4) None
++        else
++          pairsChecked.map(
++            _.filter(col("reason").isNotNull && col("workId").isNotNull)
++              .groupBy("workId")
++              .agg(count(lit(1)).as("integrityRejectedPairRowCount"))
++          )
++      val rejectedPairRows = coalesce(col("integrityRejectedPairRowCount"), lit(0L))
+       val rejectedRows = coalesce(col("integrityRejectedRowCount"), lit(0L))
+       val rejectedN = coalesce(col("integrityRejectedMentionCount"), lit(0L))
+       val unresolvedN = coalesce(col("nonAcceptedMentionCount"), lit(0L))
+@@ -634,6 +702,15 @@ object CollabGraph {
+       // pass MAPPING_ROW_INVALID; it is still caught by the last mapping test, fail closed.
+       val otherNonAccepted =
+         unresolvedN > NonAcceptedClasses.map(c => classN(c._3)).reduce(_ + _)
++      // G4: identity status never excludes a work; only malformed data and R3 do.
++      val applicableG4: Seq[Column] = Seq(
++        when(rejectedRows > lit(0L), lit(ExclusionIntegrity)),
++        when(rejectedPairRows > lit(0L), lit(IncompleteWorkPolicy.ExclusionIntegrityPair)),
++        when(
++          coalesce(col("inputMentionRowCount"), lit(0L)) === lit(0L),
++          lit(ExclusionNoMentions)
++        )
++      )
+       val applicable: Seq[Column] =
+         Seq(when(rejectedRows > lit(0L), lit(ExclusionIntegrity))) ++
+           NonAcceptedClasses.map { case (_, why, countColumn, _) =>
+@@ -647,12 +724,29 @@ object CollabGraph {
+             coalesce(col("inputMentionRowCount"), lit(0L)) === lit(0L),
+             lit(ExclusionNoMentions)
+           )
+-      val reasons = filter(array(applicable: _*), (x: Column) => x.isNotNull)
++      val reasons =
++        filter(array((if (g4) applicableG4 else applicable): _*), (x: Column) => x.isNotNull)
++      val inclusionJoined = validWorks
++        .join(perWork, Seq("workId"), "left")
++        .join(rejectedPerWork, Seq("workId"), "left")
++        .join(rowsPerWork, Seq("workId"), "left")
++      val inclusionBase =
++        rejectedPairsPerWork.fold(inclusionJoined)(p =>
++          inclusionJoined.join(p, Seq("workId"), "left")
++        )
++      // G4 columns: pair-integrity rows and the work's resolution coverage.
++      val g4InclusionColumns: Seq[Column] =
++        if (!g4) Seq.empty
++        else
++          Seq(
++            rejectedPairRows.as("integrityRejectedPairRowCount"),
++            when(mentionN === lit(0L), lit(IncompleteWorkPolicy.CoverageNoMentions))
++              .when(unresolvedN > lit(0L), lit(IncompleteWorkPolicy.CoverageResolvedSubset))
++              .otherwise(lit(IncompleteWorkPolicy.CoverageComplete))
++              .as("resolutionCoverage")
++          )
+       val workInclusion = persist(
+-        validWorks
+-          .join(perWork, Seq("workId"), "left")
+-          .join(rejectedPerWork, Seq("workId"), "left")
+-          .join(rowsPerWork, Seq("workId"), "left")
++        inclusionBase
+           .withColumn("reasons", reasons)
+           .select(
+             Seq(
+@@ -678,36 +772,75 @@ object CollabGraph {
+               when(size(col("reasons")) > lit(0), element_at(col("reasons"), 1))
+                 .as("exclusionReason"),
+               col("reasons").as("exclusionReasons"),
+-              lit(IncompleteWorkRule).as("incompleteWorkRule"),
++              lit(policy).as("incompleteWorkRule"),
+               col("source"),
+               col("sourceRecordId"),
+               col("upstreamRunId"),
+               col("upstreamPolicyVersion"),
+               runId.as("graphRunId")
+-            ): _*
++            ) ++ g4InclusionColumns: _*
+           )
+       )
+       val nIncludedWorks =
+         counted("works.included", workInclusion.filter(col("status") === "INCLUDED"))
+       val nExcludedWorks =
+         counted("works.excluded", workInclusion.filter(col("status") === "EXCLUDED"))
+-      ExclusionReasons.foreach { r =>
++      val policyReasons =
++        if (g4) IncompleteWorkPolicy.G4ExclusionReasons else ExclusionReasons
++      policyReasons.foreach { r =>
+         counted("works.excluded." + r, workInclusion.filter(col("exclusionReason") === lit(r)))
+       }
+       // R5: works for which each reason applies, primary or not.
+-      ExclusionReasons.foreach { r =>
++      policyReasons.foreach { r =>
+         counted(
+           "works.withReason." + r,
+           workInclusion.filter(array_contains(col("exclusionReasons"), r))
+         )
+       }
+-      zero(
+-        "no INCLUDED work has a rejected mention row, a non-ACCEPTED mention or zero mentions",
+-        workInclusion.filter(
+-          col("status") === "INCLUDED" && (col("integrityRejectedRowCount") > lit(0L) ||
+-            col("nonAcceptedMentionCount") > lit(0L) || col("mentionCount") === lit(0L))
++      if (!g4)
++        zero(
++          "no INCLUDED work has a rejected mention row, a non-ACCEPTED mention or zero mentions",
++          workInclusion.filter(
++            col("status") === "INCLUDED" && (col("integrityRejectedRowCount") > lit(0L) ||
++              col("nonAcceptedMentionCount") > lit(0L) || col("mentionCount") === lit(0L))
++          )
+         )
+-      )
++      else {
++        zero(
++          "G4: no INCLUDED work has an integrity-rejected mention or J08 pair row or zero mentions",
++          workInclusion.filter(
++            col("status") === "INCLUDED" && (col("integrityRejectedRowCount") > lit(0L) ||
++              col("integrityRejectedPairRowCount") > lit(0L) || col("mentionCount") === lit(0L))
++          )
++        )
++        zero(
++          "G4: a work is RESOLVED_SUBSET iff it has a non-ACCEPTED mention",
++          workInclusion.filter(
++            (col("nonAcceptedMentionCount") > lit(0L)) =!=
++              (col("resolutionCoverage") === lit(IncompleteWorkPolicy.CoverageResolvedSubset))
++          )
++        )
++        counted(
++          "g4.works.complete",
++          workInclusion.filter(
++            col("status") === "INCLUDED" &&
++              col("resolutionCoverage") === lit(IncompleteWorkPolicy.CoverageComplete)
++          )
++        )
++        counted(
++          "g4.works.incomplete",
++          workInclusion.filter(
++            col("status") === "INCLUDED" &&
++              col("resolutionCoverage") === lit(IncompleteWorkPolicy.CoverageResolvedSubset)
++          )
++        )
++        counted(
++          "g4.works.excludedWithNonAcceptedMention",
++          workInclusion.filter(
++            col("status") === "EXCLUDED" && col("nonAcceptedMentionCount") > lit(0L)
++          )
++        )
++      }
+       equal("works: valid = included + excluded", nValidWorks, nIncludedWorks + nExcludedWorks)
+ 
+       val mentionEvidence = persist(
+@@ -757,15 +890,35 @@ object CollabGraph {
+         nValidMentions,
+         nOnIncluded + nOnExcluded
+       )
+-      zero(
+-        "mentions on included works are all ACCEPTED",
+-        mentionEvidence.filter(col("workStatus") === "INCLUDED" && !accepted)
+-      )
++      if (!g4)
++        zero(
++          "mentions on included works are all ACCEPTED",
++          mentionEvidence.filter(col("workStatus") === "INCLUDED" && !accepted)
++        )
++      // G4: accepted mentions on INCLUDED works are the canonical authorships; the non-ACCEPTED
++      // mentions of INCLUDED works stay as evidence only (resolution coverage).
++      val nAcceptedOnIncluded =
++        if (!g4) nOnIncluded
++        else {
++          IncompleteWorkPolicy.NonAcceptedStatuses.foreach { cls =>
++            counted(
++              "g4.mentions.onIncludedWorks." + cls,
++              mentionEvidence.filter(col("workStatus") === "INCLUDED" && col("resolution") === cls)
++            )
++          }
++          counted(
++            "g4.mentions.acceptedOnIncludedWorks",
++            mentionEvidence.filter(col("workStatus") === "INCLUDED" && accepted)
++          )
++        }
+ 
+       val canonicalAuthorships = checkpointed(
+         "canonical-authorships",
+         mentionEvidence
+-          .filter(col("workStatus") === "INCLUDED")
++          .filter(
++            if (g4) col("workStatus") === "INCLUDED" && accepted
++            else col("workStatus") === "INCLUDED"
++          )
+           .groupBy("canonicalWorkId", "researcherId", "year")
+           .agg(
+             sort_array(collect_list(col("mentionId"))).as("supportingMentionIds"),
+@@ -785,7 +938,7 @@ object CollabGraph {
+       counted("canonicalAuthorships", canonicalAuthorships)
+       equal(
+         "accepted mentions on included works = supporting mentions of canonical authorships",
+-        nOnIncluded,
++        nAcceptedOnIncluded,
+         canonicalAuthorships.select(explode(col("supportingMentionIds"))).count()
+       )
+       zero(
+@@ -805,7 +958,16 @@ object CollabGraph {
+         )
+       )
+       val teams = windowed.groupBy("window", "workId").agg(count(lit(1)).as("teamSize"))
+-      val authored = persist(windowed.join(teams, Seq("window", "workId")))
++      // Under G4 `teamSize` is the RESOLVED-SUBSET team size: distinct ACCEPTED researchers.
++      val authoredBase = windowed.join(teams, Seq("window", "workId"))
++      val authored = persist(
++        if (!g4) authoredBase
++        else
++          authoredBase.join(
++            workInclusion.select(col("workId"), col("resolutionCoverage")),
++            Seq("workId")
++          )
++      )
+       zero(
+         "no windowed authorship on an excluded work",
+         authored.join(
+@@ -880,6 +1042,11 @@ object CollabGraph {
+           .filter(col("n") > 1)
+       )
+ 
++      // ---- G4: mention-pair candidates, work contributions, edge evidence -----------------------
++      val g4Tables: Vector[OutputTable] =
++        if (!g4) Vector.empty
++        else g4Evidence(workInclusion, mentionEvidence, validPairs.get, canonicalAuthorships, edges)
++
+       val adjacency = checkpointed(
+         "adjacency",
+         edges
+@@ -903,15 +1070,25 @@ object CollabGraph {
+       )
+ 
+       // ---- node metrics --------------------------------------------------------------------------
++      val nodeColumns: Seq[Column] = Seq(
++        countDistinct(col("workId")).as("works"),
++        sum(col("teamSize") - lit(1L)).as("coauthorSlots"),
++        max(col("teamSize") - lit(1L)).as("maxCoauthors"),
++        sort_array(collect_list(col("workId"))).as("workIds")
++      ) ++ (if (!g4) Seq.empty
++            else
++              Seq(
++                sum(
++                  when(
++                    col("resolutionCoverage") === lit(IncompleteWorkPolicy.CoverageResolvedSubset),
++                    lit(1L)
++                  ).otherwise(lit(0L))
++                ).as("resolvedSubsetWorks")
++              ))
+       val nodeBase = persist(
+         authored
+           .groupBy("window", "windowStart", "windowEnd", "researcherId")
+-          .agg(
+-            countDistinct(col("workId")).as("works"),
+-            sum(col("teamSize") - lit(1L)).as("coauthorSlots"),
+-            max(col("teamSize") - lit(1L)).as("maxCoauthors"),
+-            sort_array(collect_list(col("workId"))).as("workIds")
+-          )
++          .agg(nodeColumns.head, nodeColumns.tail: _*)
+       )
+       shuffles += "researcher-metrics.base" -> exchanges(nodeBase)
+       val maxWorks = authored
+@@ -1034,7 +1211,12 @@ object CollabGraph {
+               col("coreness"),
+               col("communityId"),
+               lit(MetricVersion).as("metricVersion")
+-            ) ++ mappingColumns ++ Seq(runId.as("graphRunId")): _*
++            ) ++ (if (!g4) Seq.empty
++                  else
++                    Seq(
++                      lit(IncompleteWorkPolicy.CoverageResolvedSubset).as("teamSizeBasis"),
++                      col("resolvedSubsetWorks")
++                    )) ++ mappingColumns ++ Seq(runId.as("graphRunId")): _*
+           )
+       )
+       zero(
+@@ -1047,7 +1229,10 @@ object CollabGraph {
+         )
+       )
+       zero(
+-        "nodes: W = T under FX-COMPLETE-WORK-1 (every coauthor slot is a resolved researcher)",
++        if (!g4)
++          "nodes: W = T under FX-COMPLETE-WORK-1 (every coauthor slot is a resolved researcher)"
++        else
++          "nodes: W = T under G4-RESOLVED-PAIRS-v0 (both count resolved-subset coauthor slots)",
+         metrics.filter(col("weightedDegree") =!= col("coauthorSlots"))
+       )
+       zero(
+@@ -1187,12 +1372,29 @@ object CollabGraph {
+       val windowsFrame = config.windows
+         .map(w => (w.id, w.startYear, w.endYear))
+         .toDF("window", "windowStart", "windowEnd")
+-      val reasonCountColumns: Seq[Column] = ReasonColumns.map { case (reason, column) =>
+-        sum(when(array_contains(col("exclusionReasons"), reason), lit(1L)).otherwise(lit(0L)))
+-          .as(column)
+-      }
++      val reasonCountColumns: Seq[Column] =
++        (ReasonColumns ++ (if (!g4) Seq.empty else G4ReasonColumns)).map { case (reason, column) =>
++          sum(when(array_contains(col("exclusionReasons"), reason), lit(1L)).otherwise(lit(0L)))
++            .as(column)
++        } ++ (if (!g4) Seq.empty
++              else
++                Seq(
++                  sum(
++                    when(
++                      col("status") === "INCLUDED" &&
++                        col("resolutionCoverage") ===
++                        lit(IncompleteWorkPolicy.CoverageResolvedSubset),
++                      lit(1L)
++                    ).otherwise(lit(0L))
++                  ).as("includedResolvedSubsetWorks")
++                ))
+       val workCounts =
+-        inWindows(workInclusion.select("workId", "year", "status", "exclusionReasons"))
++        inWindows(
++          workInclusion.select(
++            (Seq("workId", "year", "status", "exclusionReasons") ++
++              (if (g4) Seq("resolutionCoverage") else Seq.empty)).map(col): _*
++          )
++        )
+           .groupBy("window")
+           .agg(
+             count(lit(1)).as("inputWorks"),
+@@ -1241,41 +1443,46 @@ object CollabGraph {
+           .join(tie, Seq("window"), "left")
+           .join(commAgg, Seq("window"), "left")
+           .select(
+-            col("window"),
+-            col("windowStart"),
+-            col("windowEnd"),
+-            z("inputWorks"),
+-            z("includedWorks"),
+-            z("excludedWorks"),
+-            z("excludedIntegrityRejected"),
+-            z("excludedUnresolved"),
+-            z("excludedConflict"),
+-            z("excludedMappingRejected"),
+-            z("excludedUncovered"),
+-            z("excludedNoAuthorMentions"),
+-            z("nodes"),
+-            z("edges"),
+-            z("totalWeight"),
+-            z("sumDegree"),
+-            z("sumWeightedDegree"),
+-            z("sumCoauthorSlots"),
+-            z("components"),
+-            z("componentNodes"),
+-            z("largestComponentSize"),
+-            z("largestComponentTieCount"),
+-            coalesce(col("largestComponentSize"), lit(0L)).as("largestComponentFractionNumerator"),
+-            coalesce(col("nodes"), lit(0L)).as("largestComponentFractionDenominator"),
+-            when(
+-              coalesce(col("nodes"), lit(0L)) > lit(0L),
+-              col("largestComponentSize").cast("double") / col("nodes").cast("double")
+-            )
+-              .as("largestComponentFraction"),
+-            z("singletons"),
+-            coalesce(col("maxCoreness"), lit(0)).as("maxCoreness"),
+-            z("detectedCommunities"),
+-            lit(NodeInclusionRule).as("nodeInclusionRule"),
+-            lit(IncompleteWorkRule).as("incompleteWorkRule"),
+-            runId.as("graphRunId")
++            (Seq(
++              col("window"),
++              col("windowStart"),
++              col("windowEnd"),
++              z("inputWorks"),
++              z("includedWorks"),
++              z("excludedWorks"),
++              z("excludedIntegrityRejected"),
++              z("excludedUnresolved"),
++              z("excludedConflict"),
++              z("excludedMappingRejected"),
++              z("excludedUncovered"),
++              z("excludedNoAuthorMentions"),
++              z("nodes"),
++              z("edges"),
++              z("totalWeight"),
++              z("sumDegree"),
++              z("sumWeightedDegree"),
++              z("sumCoauthorSlots"),
++              z("components"),
++              z("componentNodes"),
++              z("largestComponentSize"),
++              z("largestComponentTieCount"),
++              coalesce(col("largestComponentSize"), lit(0L))
++                .as("largestComponentFractionNumerator"),
++              coalesce(col("nodes"), lit(0L)).as("largestComponentFractionDenominator"),
++              when(
++                coalesce(col("nodes"), lit(0L)) > lit(0L),
++                col("largestComponentSize").cast("double") / col("nodes").cast("double")
++              )
++                .as("largestComponentFraction"),
++              z("singletons"),
++              coalesce(col("maxCoreness"), lit(0)).as("maxCoreness"),
++              z("detectedCommunities"),
++              lit(NodeInclusionRule).as("nodeInclusionRule"),
++              lit(policy).as("incompleteWorkRule"),
++              runId.as("graphRunId")
++            ) ++ (if (!g4) Seq.empty
++                  else
++                    Seq(z("excludedIntegrityRejectedPair"), z("includedResolvedSubsetWorks")))): _*
+           )
+       )
+       zero(
+@@ -1480,10 +1687,18 @@ object CollabGraph {
+         lit("RESEARCHER_WINDOW").as("subjectKind"),
+         col("researcherId").as("subjectId"),
+         format_string(
+-          "Researcher %s in window %s (closed years %d-%d): %d works (P); %d distinct coauthors (C); " +
+-            "%d coauthor slots (T); average coauthors per work %d/%d (A); at most %d coauthors on one " +
+-            "work (M), a team of %d authors, on %s; collaboration weight %d distinct shared works (W); " +
+-            "component %s of %d researchers; coreness %d; detected community %s.",
++          if (!g4)
++            "Researcher %s in window %s (closed years %d-%d): %d works (P); %d distinct coauthors (C); " +
++              "%d coauthor slots (T); average coauthors per work %d/%d (A); at most %d coauthors on one " +
++              "work (M), a team of %d authors, on %s; collaboration weight %d distinct shared works (W); " +
++              "component %s of %d researchers; coreness %d; detected community %s."
++          else
++            "Researcher %s in window %s (closed years %d-%d): %d works (P); %d distinct coauthors (C); " +
++              "%d resolved-subset coauthor slots (T); average resolved coauthors per work %d/%d (A); " +
++              "at most %d resolved coauthors on one work (M), a resolved-subset team of %d ACCEPTED " +
++              "researchers (not a complete author-team size), on %s; collaboration weight %d " +
++              "distinct shared works (W); component %s of %d researchers; coreness %d; detected " +
++              "community %s.",
+           col("researcherId"),
+           col("window"),
+           col("windowStart"),
+@@ -1533,12 +1748,20 @@ object CollabGraph {
+           lit("WINDOW").as("subjectKind"),
+           col("window").as("subjectId"),
+           format_string(
+-            "Window %s (closed years %d-%d): %d input works, %d included, %d excluded by fixture rule %s " +
+-              "(works per cause, every applicable cause counted: integrity-rejected mention %d, " +
+-              "unresolved mention %d, conflict mention %d, mapping-rejected mention %d, uncovered " +
+-              "mention %d, no author mentions %d); %d researcher " +
+-              "nodes; %d edges of total weight %d; %d components, the largest has %d of %d nodes (%d " +
+-              "component(s) tied for largest); %d singletons; max coreness %d; %d detected communities.",
++            if (!g4)
++              "Window %s (closed years %d-%d): %d input works, %d included, %d excluded by fixture rule %s " +
++                "(works per cause, every applicable cause counted: integrity-rejected mention %d, " +
++                "unresolved mention %d, conflict mention %d, mapping-rejected mention %d, uncovered " +
++                "mention %d, no author mentions %d); %d researcher " +
++                "nodes; %d edges of total weight %d; %d components, the largest has %d of %d nodes (%d " +
++                "component(s) tied for largest); %d singletons; max coreness %d; %d detected communities."
++            else
++              "Window %s (closed years %d-%d): %d input works, %d included, %d excluded under policy %s " +
++                "(identity status never excludes a work; per-class exclusion counts integrity-rejected " +
++                "mention %d, unresolved %d, conflict %d, mapping-rejected %d, uncovered %d are works " +
++                "excluded for that cause, no author mentions %d); %d researcher " +
++                "nodes; %d edges of total weight %d; %d components, the largest has %d of %d nodes (%d " +
++                "component(s) tied for largest); %d singletons; max coreness %d; %d detected communities.",
+             col("window"),
+             col("windowStart"),
+             col("windowEnd"),
+@@ -1562,8 +1785,24 @@ object CollabGraph {
+             col("singletons"),
+             col("maxCoreness"),
+             col("detectedCommunities")
+-          ).as("text"),
+-          coalesce(col("includedWorkIds"), array().cast("array<string>")).as("evidenceWorkIds")
++          ).as("text0"),
++          coalesce(col("includedWorkIds"), array().cast("array<string>")).as("evidenceWorkIds"),
++          (if (!g4) lit("")
++           else
++             format_string(
++               " %d included works have a non-ACCEPTED mention and contribute their resolved " +
++                 "subset only (RESOLVED_SUBSET); %d works are excluded for an integrity-rejected J08 " +
++                 "pair row.",
++               col("includedResolvedSubsetWorks"),
++               col("excludedIntegrityRejectedPair")
++             )).as("textG4")
++        )
++        .select(
++          col("window"),
++          col("subjectKind"),
++          col("subjectId"),
++          concat(col("text0"), col("textG4")).as("text"),
++          col("evidenceWorkIds")
+         )
+       val summaries = checkpointed(
+         "semantic-summaries",
+@@ -1649,7 +1888,7 @@ object CollabGraph {
+             windowed = false,
+             Seq("comparison", "researcherA", "researcherB")
+           )
+-        )
++        ) ++ g4Tables
+ 
+       val provenanced = tables.map(t => t.copy(frame = withProvenance(t.name, t.frame)))
+ 
+@@ -1679,7 +1918,278 @@ object CollabGraph {
+           algorithms.toVector,
+           shuffles.toVector,
+           inputPartitions,
+-          held.toVector
++          held.toVector,
++          policy,
++          if (g4) Some(lineage) else None
++        )
++      )
++    }
++
++    /** G4-RESOLVED-PAIRS-v0 (SP-G4-1): the mention-pair candidates of every work, their statuses,
++      * the work contributions and the Spark-local edge evidence (`edge-evidence-v0`), with the
++      * policy's counts and invariants. Everything stays distributed: joins and aggregations are
++      * shuffles and the only driver-returning action is `count()`.
++      *
++      * Candidates are DERIVED from the valid mentions of each work (the self-join below), as the
++      * graph's own edges are (canonical-authorship self-join); each candidate is matched to its J08
++      * pair of the input's pairs table, and the invariants below require the two sets to agree on
++      * every INCLUDED work, so every kept contribution names its J08 pair.
++      */
++    private def g4Evidence(
++        workInclusion: DataFrame,
++        mentionEvidence: DataFrame,
++        validPairs: DataFrame,
++        canonicalAuthorships: DataFrame,
++        edges: DataFrame
++    ): Vector[OutputTable] = {
++      import IncompleteWorkPolicy._
++      val m =
++        mentionEvidence.select("workId", "mentionId", "resolution", "researcherId", "workStatus")
++      val endA = m.select(
++        col("workId"),
++        col("mentionId").as("mentionIdA"),
++        col("resolution").as("resolutionA"),
++        col("researcherId").as("researcherIdA"),
++        col("workStatus")
++      )
++      val endB = m.select(
++        col("workId"),
++        col("mentionId").as("mentionIdB"),
++        col("resolution").as("resolutionB"),
++        col("researcherId").as("researcherIdB")
++      )
++      val j08 = validPairs.select(
++        col("workId"),
++        col("mentionIdA"),
++        col("mentionIdB"),
++        lit(true).as("j08PairPresent")
++      )
++      val included = col("workStatus") === "INCLUDED"
++      val bothAccepted =
++        col("resolutionA") === lit(Accepted) && col("resolutionB") === lit(Accepted)
++      val status =
++        when(!included, lit(PairOnExcludedWork))
++          .when(!bothAccepted, lit(PairUnresolvedEndpoint))
++          .when(col("researcherIdA") === col("researcherIdB"), lit(PairCanonicalSelfPair))
++          .otherwise(lit(PairKept))
++      val candidates = checkpointed(
++        CandidateTable,
++        endA
++          .join(endB, Seq("workId"))
++          .filter(col("mentionIdA") < col("mentionIdB"))
++          .join(
++            workInclusion.select(col("workId"), col("year").as("workYear")),
++            Seq("workId")
++          )
++          .join(j08, Seq("workId", "mentionIdA", "mentionIdB"), "left")
++          .withColumn("pairStatus", status)
++          .select(
++            col("workId"),
++            col("workYear"),
++            col("workStatus"),
++            col("mentionIdA"),
++            col("mentionIdB"),
++            col("resolutionA"),
++            col("resolutionB"),
++            col("researcherIdA"),
++            col("researcherIdB"),
++            col("pairStatus"),
++            when(
++              col("pairStatus") === lit(PairKept),
++              least(col("researcherIdA"), col("researcherIdB"))
++            )
++              .as("canonicalResearcherA"),
++            when(
++              col("pairStatus") === lit(PairKept),
++              greatest(col("researcherIdA"), col("researcherIdB"))
++            ).as("canonicalResearcherB"),
++            coalesce(col("j08PairPresent"), lit(false)).as("j08PairPresent"),
++            lit(policy).as("incompleteWorkPolicy"),
++            runId.as("graphRunId")
++          )
++      )
++      val nCandidates = counted("g4.mentionPairs.candidates", candidates)
++      val byStatus = PairStatuses.map { st =>
++        st -> counted("g4.mentionPairs." + st, candidates.filter(col("pairStatus") === lit(st)))
++      }.toMap
++      equal(
++        "G4: mention-pair candidates = on excluded works + unresolved endpoint + canonical " +
++          "self-pair + kept",
++        nCandidates,
++        PairStatuses.map(byStatus).sum
++      )
++      // Per non-ACCEPTED status: excluded candidates with >= 1 endpoint of that status (a pair
++      // with two different non-ACCEPTED endpoints counts under both).
++      NonAcceptedStatuses.foreach { st =>
++        counted(
++          "g4.mentionPairs." + PairUnresolvedEndpoint + ".endpointStatus." + st,
++          candidates.filter(
++            col("pairStatus") === lit(PairUnresolvedEndpoint) &&
++              (col("resolutionA") === lit(st) || col("resolutionB") === lit(st))
++          )
++        )
++      }
++      counted("g4.mentionPairs.j08Matched", candidates.filter(col("j08PairPresent")))
++      counted("g4.j08Pairs.valid", validPairs)
++      val includedWorks = workInclusion.filter(col("status") === "INCLUDED").select("workId")
++      zero(
++        "G4: on INCLUDED works the mention-pair candidates are exactly the valid J08 pairs",
++        bothWays(
++          candidates.filter(included).select("workId", "mentionIdA", "mentionIdB"),
++          validPairs
++            .join(includedWorks, Seq("workId"), "left_semi")
++            .select("workId", "mentionIdA", "mentionIdB")
++        )
++      )
++      zero(
++        "G4: a kept candidate has two ACCEPTED endpoints, two different researchers and its J08 pair",
++        candidates.filter(
++          col("pairStatus") === lit(PairKept) && (!bothAccepted ||
++            col("researcherIdA").isNull || col("researcherIdA") === col("researcherIdB") ||
++            !col("j08PairPresent"))
++        )
++      )
++
++      // ---- contributions: kept pairs of one work naming one canonical pair count once ----------
++      val kept = candidates.filter(col("pairStatus") === lit(PairKept))
++      val contributions = persist(
++        kept
++          .groupBy("workId", "workYear", "canonicalResearcherA", "canonicalResearcherB")
++          .agg(count(lit(1)).as("workMentionPairCount"))
++      )
++      val nContributions = counted("g4.workContributions", contributions)
++      // Counted independently of the grouping above: every kept pair after the first (smallest
++      // mention IDs) of its (work, canonical pair) is a consolidated duplicate.
++      val rank = org.apache.spark.sql.expressions.Window
++        .partitionBy("workId", "canonicalResearcherA", "canonicalResearcherB")
++        .orderBy(col("mentionIdA"), col("mentionIdB"))
++      val nConsolidated = counted(
++        "g4.workContributions.consolidatedDuplicateMentionPairs",
++        kept.withColumn("__rank", row_number().over(rank)).filter(col("__rank") > lit(1))
++      )
++      counted(
++        "g4.workContributions.withConsolidation",
++        contributions.filter(col("workMentionPairCount") > lit(1L))
++      )
++      equal(
++        "G4: kept mention pairs = work contributions + consolidated duplicate mention pairs",
++        byStatus(PairKept),
++        nContributions + nConsolidated
++      )
++      val ca = canonicalAuthorships.select(col("canonicalWorkId").as("workId"), col("researcherId"))
++      zero(
++        "G4: work contributions = researcher pairs per work of the canonical authorships",
++        bothWays(
++          contributions.select(
++            col("workId"),
++            col("canonicalResearcherA").as("a"),
++            col("canonicalResearcherB").as("b")
++          ),
++          ca.select(col("workId"), col("researcherId").as("a"))
++            .join(ca.select(col("workId"), col("researcherId").as("b")), Seq("workId"))
++            .filter(col("a") < col("b"))
++            .distinct()
++        )
++      )
++
++      // ---- edge evidence: one row per (window, edge, work, kept mention pair) --------------------
++      def litOpt(v: Option[String]): Column = v.map(lit).getOrElse(lit(null).cast("string"))
++      val perWindow = inWindows(
++        kept
++          .join(
++            contributions.select(
++              "workId",
++              "canonicalResearcherA",
++              "canonicalResearcherB",
++              "workMentionPairCount"
++            ),
++            Seq("workId", "canonicalResearcherA", "canonicalResearcherB")
++          )
++          .withColumn("year", col("workYear"))
++      )
++      val evidence = checkpointed(
++        EvidenceTable,
++        perWindow
++          .join(
++            edges.select(
++              col("window"),
++              col("researcherA").as("canonicalResearcherA"),
++              col("researcherB").as("canonicalResearcherB"),
++              col("edgeId")
++            ),
++            Seq("window", "canonicalResearcherA", "canonicalResearcherB"),
++            "left"
++          )
++          .select(
++            col("window"),
++            col("windowStart"),
++            col("windowEnd"),
++            col("edgeId"),
++            col("canonicalResearcherA").as("researcherA"),
++            col("canonicalResearcherB").as("researcherB"),
++            col("workId"),
++            col("workYear"),
++            col("mentionIdA"),
++            col("mentionIdB"),
++            col("resolutionA"),
++            col("resolutionB"),
++            col("researcherIdA"),
++            col("researcherIdB"),
++            col("j08PairPresent"),
++            col("workMentionPairCount"),
++            lit(policy).as("incompleteWorkPolicy"),
++            lit(EvidenceVersion).as("edgeEvidenceVersion"),
++            litOpt(lineage.exportRunId).as("exportRunId"),
++            litOpt(lineage.exportManifestSha256).as("exportManifestSha256"),
++            lit(lineage.dblpExtractRunId).as("dblpExtractRunId"),
++            lit(lineage.dblpExtractSnapshot).as("dblpExtractSnapshot"),
++            lit(lineage.resolutionRunId).as("resolutionRunId"),
++            litOpt(lineage.resolutionSnapshot).as("resolutionSnapshot"),
++            litOpt(lineage.resolutionPolicySha256).as("resolutionPolicySha256"),
++            litOpt(lineage.projectionRule).as("projectionRule"),
++            runId.as("graphRunId")
++          )
++      )
++      counted("g4.edgeEvidence.rows", evidence)
++      zero(
++        "G4 edge evidence: every row names an exported edge",
++        evidence.filter(col("edgeId").isNull)
++      )
++      zero(
++        "G4 edge evidence: every exported edge has evidence",
++        edges.select("window", "edgeId").join(evidence, Seq("window", "edgeId"), "left_anti")
++      )
++      val perEdge = evidence
++        .groupBy("window", "edgeId")
++        .agg(
++          countDistinct(col("workId")).as("evidenceWorks"),
++          sort_array(collect_set(col("workId"))).as("evidenceWorkIds"),
++          min(col("workYear")).as("evidenceFirstYear"),
++          max(col("workYear")).as("evidenceLastYear")
++        )
++      zero(
++        "G4 edge evidence: weight, supportingWorkIds and first/last year equal the evidence",
++        edges
++          .join(perEdge, Seq("window", "edgeId"))
++          .filter(
++            col("weight") =!= col("evidenceWorks") ||
++              !(sort_array(col("supportingWorkIds")) <=> col("evidenceWorkIds")) ||
++              !(col("firstYear") <=> col("evidenceFirstYear")) ||
++              !(col("lastYear") <=> col("evidenceLastYear"))
++          )
++      )
++      Vector(
++        OutputTable(
++          CandidateTable,
++          candidates,
++          windowed = false,
++          Seq("workId", "mentionIdA", "mentionIdB")
++        ),
++        OutputTable(
++          EvidenceTable,
++          evidence,
++          windowed = true,
++          Seq("edgeId", "workId", "mentionIdA", "mentionIdB")
+         )
+       )
+     }
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/CollabGraphJob.scala b/modules/spark/src/main/scala/scholarchain/spark/collab/CollabGraphJob.scala
+index 8880622..ef14708 100644
+--- a/modules/spark/src/main/scala/scholarchain/spark/collab/CollabGraphJob.scala
++++ b/modules/spark/src/main/scala/scholarchain/spark/collab/CollabGraphJob.scala
+@@ -24,10 +24,16 @@ import scholarchain.domain.{RunId, RunIdAllocator}
+   *   [--graph-run-id run-<32 hex>] [--lpa-seed 0] [--lpa-max-iterations 50] \
+   *   [--checkpoint-interval 5] [--max-path-depth 50] [--output-partitions 2] \
+   *   [--max-component-iterations 100] [--max-coreness-rounds 1000] [--max-path-walk-steps n] \
+-  *   [--authorize-fixture-rule-on-real-input] \
++  *   [--authorize-fixture-rule-on-real-input | --incomplete-work-policy G4-RESOLVED-PAIRS-v0] \
+   *   --checkpoint-dir <dir> --out <dir>
+   * }}}
+   *
++  * `--incomplete-work-policy <name>` (SP-G4-1) selects the incomplete-work policy by name:
++  * `G4-RESOLVED-PAIRS-v0`, the owner's real-input rule (integration-02 record 00), or
++  * `FX-COMPLETE-WORK-1`, the historical fixture rule. Without it the fixture rule applies and a
++  * RESOLUTION mapping or real input keeps its unchanged refusal (no silent default). G4 together
++  * with `--authorize-fixture-rule-on-real-input` is a usage error.
++  *
+   * `--mapping-kind resolution` opens `ResolutionMappingSource` (gate G1) on the local J11 run
+   * directory `--resolution-run`, with the J11 run's OWN identity: `--resolution-run-id` and
+   * `--resolution-snapshot`, the J11 run's own (composite) snapshot, for example
+@@ -163,6 +169,7 @@ object CollabGraphJob {
+     "max-coreness-rounds",
+     "max-path-walk-steps",
+     "authorize-fixture-rule-on-real-input",
++    "incomplete-work-policy",
+     "checkpoint-dir",
+     "out",
+     "synthetic-known-graph"
+@@ -300,7 +307,8 @@ object CollabGraphJob {
+       maxPathDepth = depth,
+       outputPartitions = parts,
+       maxPathWalkSteps = walkSteps,
+-      authorizeFixtureRuleOnRealInput = args.contains("authorize-fixture-rule-on-real-input")
++      authorizeFixtureRuleOnRealInput = args.contains("authorize-fixture-rule-on-real-input"),
++      incompleteWorkPolicy = args.get("incomplete-work-policy")
+     )
+   }
+ 
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/CollabModel.scala b/modules/spark/src/main/scala/scholarchain/spark/collab/CollabModel.scala
+index 867162d..0be3412 100644
+--- a/modules/spark/src/main/scala/scholarchain/spark/collab/CollabModel.scala
++++ b/modules/spark/src/main/scala/scholarchain/spark/collab/CollabModel.scala
+@@ -250,7 +250,12 @@ final case class CollabConfig(
+     maxPathDepth: Int,
+     outputPartitions: Int,
+     maxPathWalkSteps: Option[Int] = None,
+-    authorizeFixtureRuleOnRealInput: Boolean = false
++    authorizeFixtureRuleOnRealInput: Boolean = false,
++    /** The selected incomplete-work policy (SP-G4-1): None keeps the historical fixture rule
++      * FX-COMPLETE-WORK-1 with its unchanged real-input refusal; `Some(name)` must name one of
++      * `IncompleteWorkPolicy.Known`. G4-RESOLVED-PAIRS-v0 is applied only when named here.
++      */
++    incompleteWorkPolicy: Option[String] = None
+ )
+ 
+ object CollabConfig {
+@@ -299,6 +304,14 @@ object CollabRefusal {
+   val OutputExists: String = "OUTPUT_EXISTS"
+   val OutputInvalid: String = "OUTPUT_INVALID"
+   val FixtureRuleOnRealInput: String = "FIXTURE_RULE_ON_REAL_INPUT_UNAUTHORIZED"
++
++  /** SP-G4-1: G4-RESOLVED-PAIRS-v0 needs the J08 pairs table of the input (its evidence names the
++    * contributing J08 pair of every kept contribution); an input without pairs is refused.
++    */
++  val PolicyPairsRequired: String = "POLICY_PAIRS_REQUIRED"
++
++  /** SP-G4-1: a G4 result whose policy record (tables, lineage) the v3 publishing rule refuses. */
++  val PolicyRecordInvalid: String = "POLICY_RECORD_INVALID"
+   val EvidenceUnclassified: String = "EVIDENCE_UNCLASSIFIED"
+   val VerifyPathInvalid: String = "VERIFY_PATH_INVALID"
+   val VerifyStatusNotComplete: String = "VERIFY_STATUS_NOT_COMPLETE"
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/CollabOutputs.scala b/modules/spark/src/main/scala/scholarchain/spark/collab/CollabOutputs.scala
+index 461ff1a..0103c66 100644
+--- a/modules/spark/src/main/scala/scholarchain/spark/collab/CollabOutputs.scala
++++ b/modules/spark/src/main/scala/scholarchain/spark/collab/CollabOutputs.scala
+@@ -58,9 +58,19 @@ object CollabOutputs {
+     */
+   val ManifestSchemaVersionV2: String = "collab-graph-run-manifest-v2"
+ 
++  /** SP-G4-1, a Spark-local DRAFT: v2's fields plus the top-level `incompleteWorkPolicy` block
++    * (`G4Manifest`). Published exactly when the run's policy is G4-RESOLVED-PAIRS-v0. Named
++    * `-v3-g4` because the bare `-v3` literal is pinned as an unknown revision by an existing test.
++    */
++  val ManifestSchemaVersionV3G4: String = "collab-graph-run-manifest-v3-g4"
++
+   /** The revision a result is published under: v2 with a projection, v1 otherwise. */
+   def revisionOf(mapping: MappingProvenance): String =
+     if (mapping.projection.isDefined) ManifestSchemaVersionV2 else ManifestSchemaVersion
++
++  /** The revision of a result: v3-g4 under G4-RESOLVED-PAIRS-v0, else `revisionOf(mapping)`. */
++  def revisionOfResult(r: CollabResult): String =
++    if (r.isG4) ManifestSchemaVersionV3G4 else revisionOf(r.mapping)
+   val DigestJobGroupId: String = "scholarchain.collab-graph.digests"
+ 
+   private val PathMetacharacters: String = ",{}[]*?\\"
+@@ -256,10 +266,13 @@ object CollabOutputs {
+       result.input,
+       result.counts.find(_._1 == "mapping.rows").map(_._2)
+     )
++    val policyProblem = G4Manifest.publishingProblem(result)
+     if (contentProblem.isDefined)
+       Left(CollabRefusal(CollabRefusal.MappingContentDigestInvalid, contentProblem.get))
+     else if (projectionProblem.isDefined)
+       Left(CollabRefusal(CollabRefusal.MappingProjectionInvalid, projectionProblem.get))
++    else if (policyProblem.isDefined)
++      Left(CollabRefusal(CollabRefusal.PolicyRecordInvalid, policyProblem.get))
+     else if (dirText.exists(c => PathMetacharacters.indexOf(c) >= 0))
+       Left(
+         CollabRefusal(
+@@ -726,7 +739,17 @@ object CollabOutputs {
+     */
+   private def revisionMappingProblem(m: Map[String, WireValue]): Option[String] = {
+     val version = m.get("schemaVersion")
+-    if (version != Some(WString(ManifestSchemaVersionV2)) && hasProjectionKey(m))
++    val isV3G4 = version == Some(WString(ManifestSchemaVersionV3G4))
++    if (!isV3G4 && m.contains(G4Manifest.BlockKey))
++      Some(
++        G4Manifest.BlockKey + " is recorded only under " + ManifestSchemaVersionV3G4 +
++          ", found under schemaVersion " + (version match {
++            case Some(WString(v)) => v
++            case Some(_)          => "(not a string)"
++            case None             => "(absent)"
++          })
++      )
++    else if (version != Some(WString(ManifestSchemaVersionV2)) && !isV3G4 && hasProjectionKey(m))
+       Some(
+         "inputs.mapping.projection is recorded only under " + ManifestSchemaVersionV2 +
+           ", found under schemaVersion " + (version match {
+@@ -751,6 +774,20 @@ object CollabOutputs {
+ 
+   private def revisionRuleProblem(m: Map[String, WireValue]): Option[String] =
+     m.get("schemaVersion") match {
++      case Some(WString(v)) if v == ManifestSchemaVersionV3G4 =>
++        // v3-g4 (SP-G4-1): the v1 mapping-content rule, the v2 projection rule when the block is
++        // present, and the G4 policy block.
++        val binding = MappingContent.bindingOf(m) match {
++          case Left(problem)                                           => Some(problem)
++          case Right(u: MappingContent.UnavailableForByteVerification) =>
++            Some("v3-g4 manifest: a TSV_FILE mapping without its content digest (" + u.reason + ")")
++          case Right(_) => None
++        }
++        binding
++          .orElse(
++            if (hasProjectionKey(m)) ResolutionMappingProjection.manifestProblem(m) else None
++          )
++          .orElse(G4Manifest.manifestProblem(m))
+       case Some(WString(v)) if v == ManifestSchemaVersion || v == ManifestSchemaVersionV2 =>
+         val binding = MappingContent.bindingOf(m) match {
+           case Left(problem)                                           => Some(problem)
+@@ -939,7 +976,53 @@ object CollabOutputs {
+   }
+ 
+   /** The integration level the run may claim and the gates still open (record 22). */
+-  def integrationBlock(r: CollabResult): WireValue = {
++  def integrationBlock(r: CollabResult): WireValue =
++    if (r.isG4) integrationBlockG4(r) else integrationBlockFixtureRule(r)
++
++  /** SP-G4-1: the integration block of a G4 run. A real-input G4 run is LOCAL_REAL_INPUT_G4_DRAFT:
++    * real inputs under an owner-authorized Spark-local draft policy, never integrated or canonical.
++    */
++  val G4RealInputLevel: String = "LOCAL_REAL_INPUT_G4_DRAFT"
++
++  val G4Limitations: Vector[String] = Vector(
++    IncompleteWorkPolicy.G3Limitation,
++    "incomplete works under " + IncompleteWorkPolicy.G4ResolvedPairs + ", an owner-authorized " +
++      "Spark-local draft policy (integration-02 record 00); not a policy published by " +
++      "entity-resolution-engineer; acceptance pending",
++    "team-size, coauthor-slot and average-coauthor metrics are RESOLVED-SUBSET measures, never " +
++      "complete canonical author-team sizes",
++    "Spark-local DRAFT output schemas collab-metrics-v0 and " + IncompleteWorkPolicy.EvidenceVersion +
++      "; manifest " + ManifestSchemaVersionV3G4 + " is a local draft (G5 open)",
++    "local execution only (G6 open)",
++    "never canonical, integrated or accepted analytics"
++  )
++
++  private def integrationBlockG4(r: CollabResult): WireValue = {
++    val level = r.evidenceClass match {
++      case "REAL_SAMPLE_DERIVED" => G4RealInputLevel
++      case other                 => CollabGraph.integrationLevelOf(other)
++    }
++    obj(
++      "integrationLevel" -> WString(level),
++      "openGates" -> WArray(CollabModel.OpenGates.map(WString)),
++      "workCanonicalization" -> WString(CollabModel.WorkCanonicalization),
++      "incompleteWorkRule" -> WString(r.policy),
++      "incompleteWorkRuleStatus" -> WString(IncompleteWorkPolicy.G4Status),
++      "fixtureRuleOnRealInputAuthorized" -> WBool(r.config.authorizeFixtureRuleOnRealInput),
++      "limitations" -> WArray(G4Limitations.map(WString)),
++      "claim" -> WString(level match {
++        case "FIXTURE"           => "fixture-verified local implementation on SYNTHETIC input"
++        case "SYNTHETIC_DERIVED" =>
++          "real-derived mention rows with a SYNTHETIC mapping; no real identity, not integration"
++        case G4RealInputLevel =>
++          "local real-input run under the owner-authorized draft policy " + r.policy +
++            "; not integrated, not canonical, no shared-contract conformance"
++        case other => other
++      })
++    )
++  }
++
++  private def integrationBlockFixtureRule(r: CollabResult): WireValue = {
+     val level = CollabGraph.integrationLevelOf(r.evidenceClass)
+     obj(
+       "integrationLevel" -> WString(level),
+@@ -995,10 +1078,15 @@ object CollabOutputs {
+     // One value per key: the session's runtime value replaces the context's start-up value.
+     val effectiveConf =
+       (sparkConf.filterNot { case (k, _) => sqlKeys.contains(k) } ++ sqlConf).sortBy(_._1)
+-    obj(
+-      "schemaVersion" -> WString(revisionOf(r.mapping)),
++    val manifest = obj(
++      "schemaVersion" -> WString(revisionOfResult(r)),
+       "contractStatus" -> WString(
+-        if (r.mapping.projection.isDefined)
++        if (r.isG4)
++          "DRAFT Spark-local manifest revision " + ManifestSchemaVersionV3G4 + " (v2's fields plus " +
++            "incompleteWorkPolicy: the " + r.policy + " policy, its counts and the " +
++            IncompleteWorkPolicy.EvidenceVersion + " edge evidence); output schemas " +
++            "collab-metrics-v0 are not published modules/core contracts"
++        else if (r.mapping.projection.isDefined)
+           "DRAFT Spark-local manifest revision v2 (v1 plus inputs.mapping.projection: the " +
+             ResolutionMappingProjection.RuleVersion + " rule and its counts); output schemas " +
+             "collab-metrics-v0 are not published modules/core contracts"
+@@ -1018,9 +1106,13 @@ object CollabOutputs {
+         "workCanonicalizerNote" -> WString(
+           "identity on the J09 workId; duplicate source works are NOT merged (no work-link-v1 contract)"
+         ),
+-        "incompleteWorkRule" -> WString(CollabModel.IncompleteWorkRule),
+-        "incompleteWorkRuleStatus" -> WString(CollabModel.IncompleteWorkRuleStatus),
+-        "incompleteWorkRuleDetail" -> WString(CollabModel.IncompleteWorkRuleDetail),
++        "incompleteWorkRule" -> WString(r.policy),
++        "incompleteWorkRuleStatus" -> WString(
++          if (r.isG4) IncompleteWorkPolicy.G4Status else CollabModel.IncompleteWorkRuleStatus
++        ),
++        "incompleteWorkRuleDetail" -> WString(
++          if (r.isG4) IncompleteWorkPolicy.G4RuleText else CollabModel.IncompleteWorkRuleDetail
++        ),
+         "nodeInclusionRule" -> WString(CollabModel.NodeInclusionRule),
+         "windowSemantics" -> WString(CollabModel.WindowSemantics)
+       ),
+@@ -1159,5 +1251,14 @@ object CollabOutputs {
+       "sparkConf" -> WObject(effectiveConf.map { case (k, v) => k -> WString(v) }),
+       "runDirectory" -> WString(dir.toString)
+     )
++    // v3-g4 only: the policy block, placed right after `scope`. Other revisions are unchanged.
++    manifest match {
++      case WObject(fields) if r.isG4 =>
++        WObject(fields.flatMap {
++          case ("scope", v) => Vector("scope" -> v, G4Manifest.BlockKey -> G4Manifest.block(r))
++          case other        => Vector(other)
++        })
++      case other => other
++    }
+   }
+ }
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/MappingContent.scala b/modules/spark/src/main/scala/scholarchain/spark/collab/MappingContent.scala
+index 1dd945b..dd666b9 100644
+--- a/modules/spark/src/main/scala/scholarchain/spark/collab/MappingContent.scala
++++ b/modules/spark/src/main/scala/scholarchain/spark/collab/MappingContent.scala
+@@ -125,8 +125,10 @@ object MappingContent {
+       case Some(WString(v)) if v == CollabOutputs.ManifestSchemaVersionV0 =>
+         Right(UnavailableForByteVerification(ReasonHistoricalV0))
+       case Some(WString(v))
+-          if v == CollabOutputs.ManifestSchemaVersion || v == CollabOutputs.ManifestSchemaVersionV2 =>
+-        // v2 (SP-PROJ-1) keeps v1's mapping-content block unchanged; the messages say v1.
++          if v == CollabOutputs.ManifestSchemaVersion || v == CollabOutputs.ManifestSchemaVersionV2 ||
++            v == CollabOutputs.ManifestSchemaVersionV3G4 =>
++        // v2 (SP-PROJ-1) and v3-g4 (SP-G4-1) keep v1's mapping-content block unchanged; the
++        // messages say v1.
+         val mapping = manifest.get("inputs") match {
+           case Some(WObject(in)) =>
+             in.toMap.get("mapping") match {
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/MentionMapping.scala b/modules/spark/src/main/scala/scholarchain/spark/collab/MentionMapping.scala
+index 24da39e..9fd4fc9 100644
+--- a/modules/spark/src/main/scala/scholarchain/spark/collab/MentionMapping.scala
++++ b/modules/spark/src/main/scala/scholarchain/spark/collab/MentionMapping.scala
+@@ -56,9 +56,11 @@ final case class MappingProvenance(
+   *     records of one `researcher-resolution-v1` run read through the Phase 5 `ResolutionReader`,
+   *     contentOrigin RESOLUTION_RUN, bound to the run's DBLP_EXTRACT upstream. Its production
+   *     wiring is `CollabGraphJob.ProductionResolver`, which projects it onto the J09 export's DBLP
+-  *     mentions (`ResolutionMappingProjection`, SP-PROJ-1). A RESOLUTION mapping is still refused
+-  *     by `CollabGraph.build` with FIXTURE_RULE_ON_REAL_INPUT_UNAUTHORIZED unless a
+-  *     human-authorized narrow real-input test passes the explicit authorization (gate G4 open).
++  *     mentions (`ResolutionMappingProjection`, SP-PROJ-1). A RESOLUTION mapping under the
++  *     historical fixture rule is still refused by `CollabGraph.build` with
++  *     FIXTURE_RULE_ON_REAL_INPUT_UNAUTHORIZED unless a human-authorized narrow real-input test
++  *     passes the explicit authorization; it builds under the explicitly selected owner policy
++  *     G4-RESOLVED-PAIRS-v0 (SP-G4-1, `IncompleteWorkPolicy`).
+   */
+ trait MentionMapping {
+   def provenance: MappingProvenance
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/CollabEdgeEvidenceVerifier.scala b/modules/spark/src/main/scala/scholarchain/spark/collab/CollabEdgeEvidenceVerifier.scala
+new file mode 100644
+index 0000000..4ed201e
+--- /dev/null
++++ b/modules/spark/src/main/scala/scholarchain/spark/collab/CollabEdgeEvidenceVerifier.scala
+@@ -0,0 +1,951 @@
++package scholarchain.spark.collab
++
++import java.io.ByteArrayOutputStream
++import java.nio.charset.StandardCharsets
++import java.nio.file.{InvalidPathException, Paths}
++import java.security.MessageDigest
++
++import org.apache.hadoop.fs.{FileSystem, Path}
++import org.apache.spark.sql.{Column, DataFrame, SparkSession}
++import org.apache.spark.sql.functions._
++
++import scholarchain.domain.{IdHash, RunId, WireJson, WireValue}
++import scholarchain.domain.WireValue._
++
++/** R4 (phase-05 record 881, integration-02 record 00 section 5): the exhaustive per-edge evidence
++  * verifier of a MATERIALIZED G4 graph run (SP-G4-1). Scala 2.12, `core212` only.
++  *
++  * WHAT IT READS.
++  *   - The graph run, only through `CollabOutputs.readVerified` (closed-world listing, digests,
++  *     schemas, row counts, provenance), with the manifest bytes read before and after and required
++  *     to be identical. The run must be `collab-graph-run-manifest-v3-g4` (policy
++  *     G4-RESOLVED-PAIRS-v0): only that revision has the `edge-evidence-v0` representation;
++  *     anything else is refused as R4_NOT_APPLICABLE (no evidence is invented for v0-v2 runs).
++  *   - The BOUND inputs, re-opened independently by the caller and passed in: the J09 export
++  *     (`ExportInput.open`, i.e. `GraphExportReader.open`, works, authorships and the J08 pairs
++  *     table) and the J11 mapping (`ResolutionMappingSource.openProjected`: `ResolutionReader` plus
++  *     the accepted DBLP projection), with the J11 run's own validated snapshot.
++  *
++  * "SAME BOUND RUN" means the correct linked run per artifact role, never equal run IDs across
++  * roles: the manifest's recorded J09 export run and manifest SHA-256, DBLP_EXTRACT run and
++  * snapshot, J11 run, J11 composite snapshot, mapping policy SHA-256 and projection rule must each
++  * equal the re-opened artifact of that role (`LineageCheck`), and every evidence row's lineage
++  * columns must equal the same bound identities and the run's graphRunId.
++  *
++  * WHAT IT VERIFIES, for EVERY exported edge and EVERY evidence row, with distributed joins and
++  * aggregations (no sampling, no aggregate-only check):
++  *   - row level (reason codes `EVIDENCE_*`): the row names an exported edge with the same
++  *     endpoints and window; its work is a J09 work whose year equals the recorded year and lies in
++  *     the edge's window; (workId, mentionIdA, mentionIdB) is a J08 pair of the export (mentionIdA
++  *     < mentionIdB); both mentions are J09 authorships of that work; both have exactly one J11
++  *     mapping row, on that work, ACCEPTED, whose researcher equals the recorded one; the two
++  *     researchers differ (no self-pair) and are exactly the edge's endpoints; both endpoints have
++  *     canonical authorship on the work (J09 authorship joined to an ACCEPTED J11 mapping); the
++  *     lineage columns equal the bound identities; no row is duplicated;
++  *   - edge level (`EDGE_*`): the edge has evidence; its row is unique; its ce1 ID recomputes from
++  *     its endpoints and window; researcherA < researcherB; the window id is its bounds; weight =
++  *     distinct evidence works; supportingWorkIds (no repeated work) = the evidence work set;
++  *     firstYear and lastYear = min and max J09 year of the evidence works;
++  *   - an evidence row whose (window, edgeId) is no exported edge is reported as an orphan key.
++  *
++  * OUTPUT: the per-edge table (window, edgeId, endpoints, status VERIFIED or FAILED, sorted reason
++  * codes, up to `MaxRefsPerEdge` failing evidence references `workId mentionIdA mentionIdB:
++  * REASONS`) and a summary (verified / total edges, violations per category with up to `maxListed`
++  * affected edge keys, lineage checks). The status is PASS only when every edge verified, no orphan
++  * evidence exists, every lineage check passed and there is at least one edge. With zero edges the
++  * status is NO_EDGES_NOT_VERIFIED: zero edges exercise no positive per-edge verification and never
++  * pass.
++  *
++  * DRIVER: the manifest text, counts, and the bounded diagnostic lists (`limit(maxListed)` per
++  * category) only. LIMITS: the inputs are trusted as their readers validated them; the manifest and
++  * graph files are unsigned; it verifies the exported edges, not that every derivable contribution
++  * was exported (completeness is a construction-time invariant of the run).
++  */
++object CollabEdgeEvidenceVerifier {
++
++  val VerifierVersion: String = "r4-edge-evidence-verifier-v0"
++  val JobGroupId: String = "scholarchain.collab-r4-verifier"
++  val SummaryFileName: String = "r4-verification-summary.json"
++  val PerEdgeTable: String = "edge-verification"
++  val MaxRefsPerEdge: Int = 10
++  val DefaultMaxListed: Int = 50
++
++  val StatusPass: String = "PASS"
++  val StatusFail: String = "FAIL"
++  val StatusNoEdges: String = "NO_EDGES_NOT_VERIFIED"
++  val EdgeVerified: String = "VERIFIED"
++  val EdgeFailed: String = "FAILED"
++
++  /** Refusals (the run or its inputs could not be verified at all). */
++  val RefusalNotApplicable: String = "R4_NOT_APPLICABLE"
++  val RefusalPairsUnavailable: String = "R4_J08_PAIRS_UNAVAILABLE"
++  val RefusalManifestChanged: String = "R4_MANIFEST_CHANGED_DURING_VERIFY"
++  val RefusalOutputExists: String = "R4_OUTPUT_EXISTS"
++
++  // ---- evidence-row reasons -------------------------------------------------------------------
++  val EvidenceWithoutEdge = "EVIDENCE_WITHOUT_EDGE"
++  val EvidenceEndpointMismatch = "EVIDENCE_ENDPOINT_MISMATCH"
++  val EvidenceWindowMismatch = "EVIDENCE_WINDOW_MISMATCH"
++  val EvidenceWorkNotInExport = "EVIDENCE_WORK_NOT_IN_EXPORT"
++  val EvidenceWorkYearAmbiguous = "EVIDENCE_WORK_YEAR_AMBIGUOUS"
++  val EvidenceWorkYearMismatch = "EVIDENCE_WORK_YEAR_MISMATCH"
++  val EvidenceWorkOutsideWindow = "EVIDENCE_WORK_OUTSIDE_WINDOW"
++  val EvidencePairOrderInvalid = "EVIDENCE_PAIR_ORDER_INVALID"
++  val EvidenceJ08PairMissing = "EVIDENCE_J08_PAIR_MISSING"
++  val EvidenceMentionNotOnWork = "EVIDENCE_MENTION_NOT_ON_WORK"
++  val EvidenceMappingMissing = "EVIDENCE_MAPPING_MISSING"
++  val EvidenceMappingAmbiguous = "EVIDENCE_MAPPING_AMBIGUOUS"
++  val EvidenceMappingNotAccepted = "EVIDENCE_MAPPING_NOT_ACCEPTED"
++  val EvidenceRecordedMappingMismatch = "EVIDENCE_RECORDED_MAPPING_MISMATCH"
++  val EvidenceSelfPair = "EVIDENCE_SELF_PAIR"
++  val EvidenceEndpointNotSupported = "EVIDENCE_ENDPOINT_NOT_SUPPORTED"
++  val EvidenceAuthorshipMissing = "EVIDENCE_ENDPOINT_AUTHORSHIP_MISSING"
++  val EvidenceLineageMismatch = "EVIDENCE_LINEAGE_MISMATCH"
++  val EvidenceDuplicateRow = "EVIDENCE_DUPLICATE_ROW"
++
++  // ---- edge reasons -----------------------------------------------------------------------------
++  val EdgeWithoutEvidence = "EDGE_WITHOUT_EVIDENCE"
++  val EdgeDuplicateRow = "EDGE_DUPLICATE_ROW"
++  val EdgeIdMismatch = "EDGE_ID_MISMATCH"
++  val EdgeSelfPairOrOrder = "EDGE_SELF_PAIR_OR_ORDER"
++  val EdgeWindowInvalid = "EDGE_WINDOW_INVALID"
++  val EdgeWeightMismatch = "EDGE_WEIGHT_MISMATCH"
++  val EdgeDuplicateContribution = "EDGE_DUPLICATE_CONTRIBUTION"
++  val EdgeSupportingWorksMismatch = "EDGE_SUPPORTING_WORKS_MISMATCH"
++  val EdgeFirstYearMismatch = "EDGE_FIRST_YEAR_MISMATCH"
++  val EdgeLastYearMismatch = "EDGE_LAST_YEAR_MISMATCH"
++
++  /** Every reason code, in report order. */
++  val ReasonCodes: Vector[String] = Vector(
++    EvidenceWithoutEdge,
++    EvidenceEndpointMismatch,
++    EvidenceWindowMismatch,
++    EvidenceWorkNotInExport,
++    EvidenceWorkYearAmbiguous,
++    EvidenceWorkYearMismatch,
++    EvidenceWorkOutsideWindow,
++    EvidencePairOrderInvalid,
++    EvidenceJ08PairMissing,
++    EvidenceMentionNotOnWork,
++    EvidenceMappingMissing,
++    EvidenceMappingAmbiguous,
++    EvidenceMappingNotAccepted,
++    EvidenceRecordedMappingMismatch,
++    EvidenceSelfPair,
++    EvidenceEndpointNotSupported,
++    EvidenceAuthorshipMissing,
++    EvidenceLineageMismatch,
++    EvidenceDuplicateRow,
++    EdgeWithoutEvidence,
++    EdgeDuplicateRow,
++    EdgeIdMismatch,
++    EdgeSelfPairOrOrder,
++    EdgeWindowInvalid,
++    EdgeWeightMismatch,
++    EdgeDuplicateContribution,
++    EdgeSupportingWorksMismatch,
++    EdgeFirstYearMismatch,
++    EdgeLastYearMismatch
++  )
++
++  /** The re-opened bound inputs. `resolutionSnapshot` is the J11 run's own validated snapshot. */
++  final case class Bound(
++      input: CollabInput,
++      mapping: MentionMapping,
++      resolutionSnapshot: Option[String]
++  )
++
++  object Bound {
++
++    /** The bound inputs with the J11 snapshot of a `ResolutionMappingSource` (None otherwise). */
++    def of(input: CollabInput, mapping: MentionMapping): Bound =
++      Bound(
++        input,
++        mapping,
++        EvidenceLineage.of("unused", input.provenance, mapping).resolutionSnapshot
++      )
++  }
++
++  /** One role's identity: what the manifest recorded against the re-opened artifact. */
++  final case class LineageCheck(field: String, recorded: Option[String], bound: Option[String]) {
++    def passed: Boolean = recorded == bound
++  }
++
++  final case class Violation(category: String, edges: Long, affectedEdgeKeys: Vector[String])
++
++  final case class Summary(
++      status: String,
++      graphRunId: String,
++      manifestSchemaVersion: String,
++      manifestSha256: String,
++      edgeTableRows: Long,
++      totalEdges: Long,
++      verifiedEdges: Long,
++      failedEdges: Long,
++      orphanEvidenceKeys: Long,
++      evidenceRows: Long,
++      failingEvidenceRows: Long,
++      lineage: Vector[LineageCheck],
++      violations: Vector[Violation],
++      notes: Vector[String]
++  ) {
++    def passed: Boolean = status == StatusPass
++
++    /** One line per fact, in a fixed order. */
++    def render: Vector[String] =
++      Vector(
++        "verifier=" + VerifierVersion,
++        "status=" + status,
++        "graphRunId=" + graphRunId,
++        "manifest=" + manifestSchemaVersion + " " + manifestSha256,
++        "edges verified " + verifiedEdges + " / " + totalEdges + " (failed " + failedEdges +
++          ", edge-table rows " + edgeTableRows + ", orphan evidence keys " + orphanEvidenceKeys +
++          ")",
++        "evidence rows " + evidenceRows + " (failing " + failingEvidenceRows + ")"
++      ) ++ lineage.map(l =>
++        "lineage " + (if (l.passed) "PASS " else "FAIL ") + l.field + " recorded=" +
++          l.recorded.getOrElse("null") + " bound=" + l.bound.getOrElse("null")
++      ) ++ violations.map(v =>
++        "violation " + v.category + " edges=" + v.edges + " " + v.affectedEdgeKeys.mkString(", ")
++      ) ++ notes.map("note " + _)
++  }
++
++  final case class Result(summary: Summary, perEdge: DataFrame)
++
++  private val SessionSettings: Vector[(String, String)] = Vector(
++    "spark.sql.autoBroadcastJoinThreshold" -> "-1",
++    "spark.sql.adaptive.autoBroadcastJoinThreshold" -> "-1",
++    "spark.sql.optimizer.runtime.bloomFilter.enabled" -> "false"
++  )
++
++  private def inVerifierSession[T](spark: SparkSession)(body: => T): T = {
++    val explicit = spark.conf.getAll
++    val previous = SessionSettings.map { case (k, _) => k -> explicit.get(k) }
++    SessionSettings.foreach { case (k, v) => spark.conf.set(k, v) }
++    try CollabGraph.inJobGroup(spark, JobGroupId, "CollabEdgeEvidenceVerifier")(body)
++    finally
++      previous.foreach {
++        case (k, Some(v)) => spark.conf.set(k, v)
++        case (k, None)    => spark.conf.unset(k)
++      }
++  }
++
++  private def readBytes(fs: FileSystem, path: Path): Option[Array[Byte]] =
++    if (!fs.exists(path)) None
++    else {
++      val in = fs.open(path)
++      try {
++        val out = new ByteArrayOutputStream()
++        val buffer = new Array[Byte](1 << 16)
++        var n = in.read(buffer)
++        while (n >= 0) {
++          out.write(buffer, 0, n)
++          n = in.read(buffer)
++        }
++        Some(out.toByteArray)
++      } finally in.close()
++    }
++
++  private def sha256(bytes: Array[Byte]): String =
++    "sha256:" + IdHash.hex(MessageDigest.getInstance("SHA-256").digest(bytes))
++
++  private def objOf(v: Option[WireValue]): Map[String, WireValue] =
++    v match {
++      case Some(WObject(f)) => f.toMap
++      case _                => Map.empty
++    }
++
++  private def strOf(m: Map[String, WireValue], k: String): Option[String] =
++    m.get(k) match {
++      case Some(WString(s)) => Some(s)
++      case _                => None
++    }
++
++  private def litOpt(v: Option[String]): Column = v.map(lit).getOrElse(lit(null).cast("string"))
++
++  /** Null-safe "differs". */
++  private def differs(a: Column, b: Column): Column = !(a <=> b)
++
++  /** The non-null codes of the given (condition, code) list, as one array column. */
++  private def reasonsOf(checks: Seq[(Column, String)]): Column =
++    filter(
++      array(checks.map { case (c, code) => when(coalesce(c, lit(false)), lit(code)) }: _*),
++      (x: Column) => x.isNotNull
++    )
++
++  /** Verifies the materialized run at `runDir` against the re-opened bound inputs. */
++  def verify(
++      spark: SparkSession,
++      runDir: Path,
++      bound: Bound,
++      maxListed: Int = DefaultMaxListed
++  ): Either[CollabRefusal, Result] = {
++    val fs = runDir.getFileSystem(spark.sparkContext.hadoopConfiguration)
++    val dir = fs.makeQualified(runDir)
++    val manifestPath = new Path(dir, CollabOutputs.ManifestFileName)
++    val before = readBytes(fs, manifestPath)
++    CollabOutputs.readVerified(spark, dir).flatMap { frames =>
++      val after = readBytes(fs, manifestPath)
++      if (before.isEmpty || after.isEmpty || !java.util.Arrays.equals(before.get, after.get))
++        Left(
++          CollabRefusal(
++            RefusalManifestChanged,
++            "the manifest bytes changed between the read and the verification of the run"
++          )
++        )
++      else
++        WireJson.parse(new String(after.get, StandardCharsets.UTF_8)) match {
++          case Right(WObject(fields)) =>
++            val m = fields.toMap
++            val version = strOf(m, "schemaVersion").getOrElse("(none)")
++            if (version != CollabOutputs.ManifestSchemaVersionV3G4)
++              Left(
++                CollabRefusal(
++                  RefusalNotApplicable,
++                  "R4 verifies " + CollabOutputs.ManifestSchemaVersionV3G4 + " runs, which record " +
++                    "the " + IncompleteWorkPolicy.EvidenceVersion + " evidence; this run is " +
++                    version + " and holds no per-edge evidence (none is invented)"
++                )
++              )
++            else if (bound.input.pairs.isEmpty)
++              Left(
++                CollabRefusal(
++                  RefusalPairsUnavailable,
++                  "the bound input has no J08 pairs table to resolve evidence against"
++                )
++              )
++            else
++              Right(
++                inVerifierSession(spark)(
++                  check(spark, m, sha256(after.get), frames, bound, math.max(0, maxListed))
++                )
++              )
++          case _ =>
++            Left(
++              CollabRefusal(CollabRefusal.VerifyManifestMalformed, "the manifest is not an object")
++            )
++        }
++    }
++  }
++
++  /** The lineage checks: recorded (manifest) against bound (re-opened) identity, per role. */
++  def lineageChecks(m: Map[String, WireValue], bound: Bound): Vector[LineageCheck] = {
++    val inputs = objOf(m.get("inputs"))
++    val mapping = objOf(inputs.get("mapping"))
++    val lin = objOf(objOf(objOf(m.get(G4Manifest.BlockKey)).get("evidence")).get("lineage"))
++    val ip = bound.input.provenance
++    val mp = bound.mapping.provenance
++    Vector(
++      LineageCheck("j09.exportRunId", strOf(inputs, "exportRunId"), ip.exportRunId),
++      LineageCheck("j09.manifestSha256", strOf(inputs, "manifestSha256"), ip.manifestSha256),
++      LineageCheck("dblpExtract.runId", strOf(inputs, "upstreamRunId"), Some(ip.upstreamRunId)),
++      LineageCheck("dblpExtract.snapshot", strOf(inputs, "snapshot"), Some(ip.snapshot)),
++      LineageCheck("mapping.kind", strOf(mapping, "kind"), Some(mp.kind)),
++      LineageCheck("j11.runId", strOf(mapping, "mappingRunId"), Some(mp.mappingRunId)),
++      LineageCheck("j11.snapshot", strOf(lin, "resolutionSnapshot"), bound.resolutionSnapshot),
++      LineageCheck("j11.policySha256", strOf(mapping, "policySha256"), mp.policySha256),
++      LineageCheck(
++        "j11.boundUpstreamRunId",
++        strOf(mapping, "boundUpstreamRunId"),
++        Some(mp.boundUpstreamRunId)
++      ),
++      LineageCheck("j11.boundSnapshot", strOf(mapping, "boundSnapshot"), Some(mp.boundSnapshot)),
++      LineageCheck(
++        "j11.projectionRule",
++        strOf(lin, "projectionRule"),
++        mp.projection.map(_.ruleVersion)
++      ),
++      LineageCheck(
++        "evidence.lineage.exportRunId",
++        strOf(lin, "exportRunId"),
++        ip.exportRunId
++      ),
++      LineageCheck(
++        "evidence.lineage.resolutionRunId",
++        strOf(lin, "resolutionRunId"),
++        Some(mp.mappingRunId)
++      )
++    )
++  }
++
++  private def check(
++      spark: SparkSession,
++      m: Map[String, WireValue],
++      manifestSha: String,
++      frames: Map[String, DataFrame],
++      bound: Bound,
++      maxListed: Int
++  ): Result = {
++    val graphRunId = strOf(m, "graphRunId").getOrElse("")
++    val lineage = lineageChecks(m, bound)
++    val ip = bound.input.provenance
++    val mp = bound.mapping.provenance
++    val accepted = lit(CollabModel.Accepted)
++
++    val edges = frames("coauthor-edges")
++    val evidence = frames(IncompleteWorkPolicy.EvidenceTable)
++
++    // ---- the re-opened bound inputs ---------------------------------------------------------------
++    val works = bound.input.works
++      .toDF()
++      .groupBy("workId")
++      .agg(
++        min(col("year")).as("j09YearMin"),
++        max(col("year")).as("j09YearMax"),
++        sum(when(col("year").isNull, lit(1L)).otherwise(lit(0L))).as("j09NullYears"),
++        count(lit(1)).as("j09WorkRows")
++      )
++      .select(
++        col("workId"),
++        lit(true).as("j09WorkPresent"),
++        when(
++          col("j09YearMin") === col("j09YearMax") && col("j09NullYears") === lit(0L),
++          col("j09YearMin")
++        )
++          .as("j09Year"),
++        (col("j09YearMin") =!= col("j09YearMax") ||
++          (col("j09NullYears") > lit(0L) && col("j09NullYears") < col("j09WorkRows")))
++          .as("j09YearAmbiguous")
++      )
++    val mentions = bound.input.mentions.toDF().select("workId", "mentionId").distinct()
++    val pairs = bound.input.pairs.get
++      .toDF()
++      .select(
++        col("workId"),
++        least(col("mentionIdA"), col("mentionIdB")).as("mentionIdA"),
++        greatest(col("mentionIdA"), col("mentionIdB")).as("mentionIdB")
++      )
++      .distinct()
++      .withColumn("j08PairFound", lit(true))
++    val mappingRows = bound.mapping.rows(spark).toDF()
++    val mapByMention = mappingRows
++      .groupBy("mentionId")
++      .agg(
++        size(collect_set(struct(col("workId"), col("resolution"), col("researcherId"))))
++          .as("mapVariants"),
++        min(col("workId")).as("mapWork"),
++        min(col("resolution")).as("mapRes"),
++        min(col("researcherId")).as("mapRid")
++      )
++    val canonical = mentions
++      .join(
++        mappingRows
++          .filter(col("resolution") === accepted)
++          .select(col("mentionId"), col("workId").as("mWork"), col("researcherId")),
++        Seq("mentionId")
++      )
++      .filter(col("mWork") === col("workId"))
++      .select("workId", "researcherId")
++      .distinct()
++
++    // ---- evidence rows ------------------------------------------------------------------------
++    val edgeKeys = edges
++      .groupBy("window", "edgeId")
++      .agg(
++        count(lit(1)).as("edgeRowCount"),
++        min(col("researcherA")).as("eA"),
++        min(col("researcherB")).as("eB"),
++        min(col("windowStart")).as("eStart"),
++        min(col("windowEnd")).as("eEnd")
++      )
++    val dupKey = Seq("window", "edgeId", "workId", "mentionIdA", "mentionIdB")
++    val dupCounts = evidence.groupBy(dupKey.map(col): _*).agg(count(lit(1)).as("dupCount"))
++    def endpoint(suffix: String): DataFrame =
++      mapByMention.select(
++        col("mentionId").as("mentionId" + suffix),
++        col("mapVariants").as("mapVariants" + suffix),
++        col("mapWork").as("mapWork" + suffix),
++        col("mapRes").as("mapRes" + suffix),
++        col("mapRid").as("mapRid" + suffix)
++      )
++    def onWork(suffix: String): DataFrame =
++      mentions.select(
++        col("workId"),
++        col("mentionId").as("mentionId" + suffix),
++        lit(true).as("onWork" + suffix)
++      )
++    val joined = evidence
++      .join(edgeKeys, Seq("window", "edgeId"), "left")
++      .join(dupCounts, dupKey, "left")
++      .join(works, Seq("workId"), "left")
++      .join(pairs, Seq("workId", "mentionIdA", "mentionIdB"), "left")
++      .join(onWork("A"), Seq("workId", "mentionIdA"), "left")
++      .join(onWork("B"), Seq("workId", "mentionIdB"), "left")
++      .join(endpoint("A"), Seq("mentionIdA"), "left")
++      .join(endpoint("B"), Seq("mentionIdB"), "left")
++      .withColumn("edgeA", coalesce(col("eA"), col("researcherA")))
++      .withColumn("edgeB", coalesce(col("eB"), col("researcherB")))
++      .withColumn("edgeStart", coalesce(col("eStart"), col("windowStart")))
++      .withColumn("edgeEnd", coalesce(col("eEnd"), col("windowEnd")))
++      .join(
++        canonical.select(col("workId"), col("researcherId").as("edgeA"), lit(true).as("caA")),
++        Seq("workId", "edgeA"),
++        "left"
++      )
++      .join(
++        canonical.select(col("workId"), col("researcherId").as("edgeB"), lit(true).as("caB")),
++        Seq("workId", "edgeB"),
++        "left"
++      )
++    val lineageMismatch =
++      differs(col("graphRunId"), lit(graphRunId)) ||
++        differs(col("incompleteWorkPolicy"), lit(IncompleteWorkPolicy.G4ResolvedPairs)) ||
++        differs(col("edgeEvidenceVersion"), lit(IncompleteWorkPolicy.EvidenceVersion)) ||
++        differs(col("exportRunId"), litOpt(ip.exportRunId)) ||
++        differs(col("exportManifestSha256"), litOpt(ip.manifestSha256)) ||
++        differs(col("dblpExtractRunId"), lit(ip.upstreamRunId)) ||
++        differs(col("dblpExtractSnapshot"), lit(ip.snapshot)) ||
++        differs(col("dblpExtractRunId"), lit(mp.boundUpstreamRunId)) ||
++        differs(col("dblpExtractSnapshot"), lit(mp.boundSnapshot)) ||
++        differs(col("resolutionRunId"), lit(mp.mappingRunId)) ||
++        differs(col("resolutionSnapshot"), litOpt(bound.resolutionSnapshot)) ||
++        differs(col("resolutionPolicySha256"), litOpt(mp.policySha256)) ||
++        differs(col("projectionRule"), litOpt(mp.projection.map(_.ruleVersion)))
++    val rowReasons = reasonsOf(
++      Seq(
++        col("edgeRowCount").isNull -> EvidenceWithoutEdge,
++        (col("edgeRowCount").isNotNull &&
++          (differs(col("researcherA"), col("eA")) || differs(col("researcherB"), col("eB")))) ->
++          EvidenceEndpointMismatch,
++        ((col("edgeRowCount").isNotNull &&
++          (differs(col("windowStart"), col("eStart")) || differs(col("windowEnd"), col("eEnd")))) ||
++          differs(
++            col("window"),
++            concat(col("windowStart").cast("string"), lit("-"), col("windowEnd").cast("string"))
++          )) -> EvidenceWindowMismatch,
++        col("j09WorkPresent").isNull -> EvidenceWorkNotInExport,
++        coalesce(col("j09YearAmbiguous"), lit(false)) -> EvidenceWorkYearAmbiguous,
++        (col("j09WorkPresent").isNotNull && differs(col("workYear"), col("j09Year"))) ->
++          EvidenceWorkYearMismatch,
++        (col("j09Year").isNull || col("j09Year") < col("edgeStart") ||
++          col("j09Year") > col("edgeEnd")) -> EvidenceWorkOutsideWindow,
++        !coalesce(col("mentionIdA") < col("mentionIdB"), lit(false)) -> EvidencePairOrderInvalid,
++        col("j08PairFound").isNull -> EvidenceJ08PairMissing,
++        (col("onWorkA").isNull || col("onWorkB").isNull) -> EvidenceMentionNotOnWork,
++        (col("mapVariantsA").isNull || col("mapVariantsB").isNull ||
++          differs(col("mapWorkA"), col("workId")) || differs(col("mapWorkB"), col("workId"))) ->
++          EvidenceMappingMissing,
++        (coalesce(col("mapVariantsA"), lit(0)) > lit(1) ||
++          coalesce(col("mapVariantsB"), lit(0)) > lit(1)) -> EvidenceMappingAmbiguous,
++        (differs(col("mapResA"), accepted) || differs(col("mapResB"), accepted)) ->
++          EvidenceMappingNotAccepted,
++        (differs(col("researcherIdA"), col("mapRidA")) ||
++          differs(col("researcherIdB"), col("mapRidB")) ||
++          differs(col("resolutionA"), col("mapResA")) ||
++          differs(col("resolutionB"), col("mapResB"))) -> EvidenceRecordedMappingMismatch,
++        ((col("mapRidA").isNotNull && col("mapRidA") <=> col("mapRidB")) ||
++          col("researcherA") <=> col("researcherB")) -> EvidenceSelfPair,
++        (differs(least(col("mapRidA"), col("mapRidB")), col("edgeA")) ||
++          differs(greatest(col("mapRidA"), col("mapRidB")), col("edgeB"))) ->
++          EvidenceEndpointNotSupported,
++        (col("caA").isNull || col("caB").isNull) -> EvidenceAuthorshipMissing,
++        lineageMismatch -> EvidenceLineageMismatch,
++        (coalesce(col("dupCount"), lit(1L)) > lit(1L)) -> EvidenceDuplicateRow
++      )
++    )
++    val checkedRows = joined
++      .withColumn("rowReasons", rowReasons)
++      .withColumn(
++        "evidenceRef",
++        concat_ws(" ", col("workId"), col("mentionIdA"), col("mentionIdB"))
++      )
++      .select(
++        "window",
++        "edgeId",
++        "researcherA",
++        "researcherB",
++        "workId",
++        "j09Year",
++        "rowReasons",
++        "evidenceRef"
++      )
++      .localCheckpoint(eager = true)
++    val failingRow = size(col("rowReasons")) > lit(0)
++    val evidenceAgg = checkedRows
++      .groupBy("window", "edgeId")
++      .agg(
++        count(lit(1)).as("evidenceRows"),
++        countDistinct(col("workId")).as("evidenceWorks"),
++        sort_array(collect_set(col("workId"))).as("evidenceWorkIds"),
++        min(col("j09Year")).as("evidenceFirstYear"),
++        max(col("j09Year")).as("evidenceLastYear"),
++        array_distinct(flatten(collect_list(col("rowReasons")))).as("rowReasonsAll"),
++        sort_array(
++          collect_set(
++            when(
++              failingRow,
++              concat(col("evidenceRef"), lit(": "), array_join(col("rowReasons"), ","))
++            )
++          )
++        ).as("failingRefs"),
++        sum(when(failingRow, lit(1L)).otherwise(lit(0L))).as("failingEvidenceRows"),
++        min(col("researcherA")).as("vA"),
++        min(col("researcherB")).as("vB")
++      )
++
++    // ---- edges --------------------------------------------------------------------------------
++    val edgeIdOf = udf((a: String, b: String, s: Int, e: Int) => CollabGraph.edgeIdOf(a, b, s, e))
++    val noEvidence = col("evidenceRows").isNull
++    val edgeReasons = reasonsOf(
++      Seq(
++        noEvidence -> EdgeWithoutEvidence,
++        differs(
++          edgeIdOf(col("researcherA"), col("researcherB"), col("windowStart"), col("windowEnd")),
++          col("edgeId")
++        ) -> EdgeIdMismatch,
++        !coalesce(col("researcherA") < col("researcherB"), lit(false)) -> EdgeSelfPairOrOrder,
++        differs(
++          col("window"),
++          concat(col("windowStart").cast("string"), lit("-"), col("windowEnd").cast("string"))
++        ) -> EdgeWindowInvalid,
++        (!noEvidence && differs(col("weight").cast("long"), col("evidenceWorks"))) ->
++          EdgeWeightMismatch,
++        (size(col("supportingWorkIds")) =!= size(array_distinct(col("supportingWorkIds")))) ->
++          EdgeDuplicateContribution,
++        (!noEvidence && differs(
++          sort_array(array_distinct(col("supportingWorkIds"))),
++          col("evidenceWorkIds")
++        )) -> EdgeSupportingWorksMismatch,
++        (!noEvidence && differs(col("firstYear"), col("evidenceFirstYear"))) ->
++          EdgeFirstYearMismatch,
++        (!noEvidence && differs(col("lastYear"), col("evidenceLastYear"))) -> EdgeLastYearMismatch
++      )
++    )
++    val presentEdges = edges
++      .join(evidenceAgg, Seq("window", "edgeId"), "left")
++      .withColumn("edgeReasons", edgeReasons)
++      .groupBy("window", "edgeId")
++      .agg(
++        count(lit(1)).as("edgeRows"),
++        min(col("researcherA")).as("researcherA"),
++        min(col("researcherB")).as("researcherB"),
++        array_distinct(flatten(collect_list(col("edgeReasons")))).as("edgeReasonsAll"),
++        max(coalesce(col("evidenceRows"), lit(0L))).as("evidenceRows"),
++        max(coalesce(col("evidenceWorks"), lit(0L))).as("evidenceWorks"),
++        max(coalesce(col("failingEvidenceRows"), lit(0L))).as("failingEvidenceRows"),
++        first(col("rowReasonsAll"), ignoreNulls = true).as("rowReasonsAll"),
++        first(col("failingRefs"), ignoreNulls = true).as("failingRefs")
++      )
++      .select(
++        col("window"),
++        col("edgeId"),
++        col("researcherA"),
++        col("researcherB"),
++        lit(true).as("edgePresent"),
++        col("edgeRows"),
++        col("evidenceRows"),
++        col("evidenceWorks"),
++        col("failingEvidenceRows"),
++        sort_array(
++          array_distinct(
++            concat(
++              col("edgeReasonsAll"),
++              coalesce(col("rowReasonsAll"), array().cast("array<string>")),
++              when(col("edgeRows") > lit(1L), array(lit(EdgeDuplicateRow)))
++                .otherwise(array().cast("array<string>"))
++            )
++          )
++        ).as("reasons"),
++        coalesce(col("failingRefs"), array().cast("array<string>")).as("failingRefsAll")
++      )
++    val orphans = evidenceAgg
++      .join(edges.select("window", "edgeId").distinct(), Seq("window", "edgeId"), "left_anti")
++      .select(
++        col("window"),
++        col("edgeId"),
++        col("vA").as("researcherA"),
++        col("vB").as("researcherB"),
++        lit(false).as("edgePresent"),
++        lit(0L).as("edgeRows"),
++        col("evidenceRows"),
++        col("evidenceWorks"),
++        col("failingEvidenceRows"),
++        sort_array(col("rowReasonsAll")).as("reasons"),
++        col("failingRefs").as("failingRefsAll")
++      )
++    val perEdge = presentEdges
++      .unionByName(orphans)
++      .select(
++        col("window"),
++        col("edgeId"),
++        col("researcherA"),
++        col("researcherB"),
++        col("edgePresent"),
++        col("edgeRows"),
++        col("evidenceRows"),
++        col("evidenceWorks"),
++        col("failingEvidenceRows"),
++        when(size(col("reasons")) === lit(0), lit(EdgeVerified))
++          .otherwise(lit(EdgeFailed))
++          .as("status"),
++        col("reasons"),
++        slice(col("failingRefsAll"), 1, MaxRefsPerEdge).as("failingEvidenceRefs"),
++        lit(graphRunId).as("graphRunId"),
++        lit(VerifierVersion).as("verifierVersion")
++      )
++      .localCheckpoint(eager = true)
++
++    // ---- summary (counts; bounded diagnostics only) --------------------------------------------
++    val present = col("edgePresent")
++    val totalEdges = perEdge.filter(present).count()
++    val verified = perEdge.filter(present && col("status") === lit(EdgeVerified)).count()
++    val failed = perEdge.filter(present && col("status") === lit(EdgeFailed)).count()
++    val orphanKeys = perEdge.filter(!present).count()
++    val evidenceRows = checkedRows.count()
++    val failingRows = checkedRows.filter(failingRow).count()
++    val edgeTableRows = edges.count()
++    val violations = ReasonCodes.flatMap { code =>
++      val affected = perEdge.filter(array_contains(col("reasons"), code))
++      val n = affected.count()
++      if (n == 0L) None
++      else {
++        val keys =
++          if (maxListed == 0) Vector.empty[String]
++          else
++            affected
++              .select(concat_ws(" ", col("window"), col("edgeId")).as("k"))
++              .orderBy("k")
++              .limit(maxListed)
++              .collect()
++              .toVector
++              .map(_.getString(0))
++        Some(Violation(code, n, keys))
++      }
++    }
++    val lineageOk = lineage.forall(_.passed)
++    val status =
++      if (!lineageOk || failed > 0L || orphanKeys > 0L) StatusFail
++      else if (totalEdges == 0L) StatusNoEdges
++      else StatusPass
++    val notes = Vector(
++      "the run was read through CollabOutputs.readVerified; manifest bytes identical before and after",
++      "every exported edge and every evidence row was checked; nothing was sampled"
++    ) ++ (if (totalEdges == 0L)
++            Vector(
++              "zero exported edges: no positive per-edge verification was exercised; never PASS"
++            )
++          else Vector.empty) ++
++      (if (!lineageOk)
++         Vector(
++           "lineage mismatch: the bound inputs are not the runs this graph run recorded; " +
++             "failing roles: " + lineage.filterNot(_.passed).map(_.field).mkString(", ")
++         )
++       else Vector.empty)
++    Result(
++      Summary(
++        status = status,
++        graphRunId = graphRunId,
++        manifestSchemaVersion = strOf(m, "schemaVersion").getOrElse(""),
++        manifestSha256 = manifestSha,
++        edgeTableRows = edgeTableRows,
++        totalEdges = totalEdges,
++        verifiedEdges = verified,
++        failedEdges = failed,
++        orphanEvidenceKeys = orphanKeys,
++        evidenceRows = evidenceRows,
++        failingEvidenceRows = failingRows,
++        lineage = lineage,
++        violations = violations,
++        notes = notes
++      ),
++      perEdge
++    )
++  }
++
++  // ---- output -------------------------------------------------------------------------------------
++
++  def summaryJson(s: Summary): WireValue = {
++    def num(n: Long): WireValue = WNumber(n.toString)
++    def opt(v: Option[String]): WireValue = v.map(WString).getOrElse(WNull)
++    WObject(
++      Vector(
++        "verifier" -> WString(VerifierVersion),
++        "requirement" -> WString(
++          "R4 (phase-05 record 881; integration-02 record 00 section 5): every exported edge's " +
++            "evidence resolves, through the recorded bound lineage, to the J09 export, its J08 " +
++            "pairs and the J11 ACCEPTED mappings naming the edge's endpoints and window"
++        ),
++        "status" -> WString(s.status),
++        "graphRunId" -> WString(s.graphRunId),
++        "manifestSchemaVersion" -> WString(s.manifestSchemaVersion),
++        "manifestSha256" -> WString(s.manifestSha256),
++        "edgeTableRows" -> num(s.edgeTableRows),
++        "totalEdges" -> num(s.totalEdges),
++        "verifiedEdges" -> num(s.verifiedEdges),
++        "failedEdges" -> num(s.failedEdges),
++        "orphanEvidenceKeys" -> num(s.orphanEvidenceKeys),
++        "evidenceRows" -> num(s.evidenceRows),
++        "failingEvidenceRows" -> num(s.failingEvidenceRows),
++        "lineage" -> WArray(s.lineage.map { l =>
++          WObject(
++            Vector(
++              "role" -> WString(l.field),
++              "recorded" -> opt(l.recorded),
++              "bound" -> opt(l.bound),
++              "passed" -> WBool(l.passed)
++            )
++          )
++        }),
++        "violations" -> WArray(s.violations.map { v =>
++          WObject(
++            Vector(
++              "category" -> WString(v.category),
++              "edges" -> num(v.edges),
++              "affectedEdgeKeysListed" -> WArray(v.affectedEdgeKeys.map(WString))
++            )
++          )
++        }),
++        "reasonCodes" -> WArray(ReasonCodes.map(WString)),
++        "notes" -> WArray(s.notes.map(WString))
++      )
++    )
++  }
++
++  /** Writes the per-edge table and the summary under `out` (which must not exist). */
++  def write(spark: SparkSession, r: Result, out: Path): Either[CollabRefusal, (Path, String)] = {
++    val fs = out.getFileSystem(spark.sparkContext.hadoopConfiguration)
++    val dir = fs.makeQualified(out)
++    if (fs.exists(dir)) Left(CollabRefusal(RefusalOutputExists, "output exists: " + dir))
++    else {
++      CollabGraph.inJobGroup(spark, JobGroupId, "CollabEdgeEvidenceVerifier.write") {
++        r.perEdge
++          .repartition(1)
++          .sortWithinPartitions("window", "edgeId")
++          .write
++          .mode("errorifexists")
++          .parquet(new Path(dir, PerEdgeTable).toString)
++      }
++      val bytes = WireJson.render(summaryJson(r.summary)).getBytes(StandardCharsets.UTF_8)
++      val path = new Path(dir, SummaryFileName)
++      val os = fs.create(path, false)
++      try os.write(bytes)
++      finally os.close()
++      Right((path, sha256(bytes)))
++    }
++  }
++
++  // ---- CLI ----------------------------------------------------------------------------------------
++
++  val Flags: Set[String] = Set(
++    "graph-run",
++    "export",
++    "resolution-run",
++    "resolution-run-id",
++    "resolution-snapshot",
++    "out",
++    "max-listed"
++  )
++
++  /** Re-opens the bound inputs from the arguments. Returns them and the release action. */
++  trait BoundOpener {
++    def open(
++        spark: SparkSession,
++        args: Map[String, String]
++    ): Either[CollabRefusal, (Bound, () => Unit)]
++  }
++
++  /** Production: the J09 export through `ExportInput.open` (`GraphExportReader`), the J11 run
++    * through `ResolutionMappingSource.openProjected` (`ResolutionReader` + the DBLP projection onto
++    * that same export). The J11 snapshot is the reader-validated completion's own.
++    */
++  object ProductionOpener extends BoundOpener {
++    def open(
++        spark: SparkSession,
++        args: Map[String, String]
++    ): Either[CollabRefusal, (Bound, () => Unit)] = {
++      val missing =
++        Vector("export", "resolution-run", "resolution-run-id", "resolution-snapshot")
++          .filterNot(args.contains)
++      if (missing.nonEmpty)
++        Left(
++          CollabRefusal(
++            CollabRefusal.InvalidConfig,
++            "missing " + missing.map("--" + _).mkString(", ")
++          )
++        )
++      else
++        for {
++          input <- ExportInput.open(spark, new Path(args("export")))
++          runId <- RunId
++            .parse(args("resolution-run-id"))
++            .left
++            .map(e =>
++              CollabRefusal(CollabRefusal.InvalidConfig, "--resolution-run-id: " + e.mkString("; "))
++            )
++          runDir <-
++            try Right(Paths.get(args("resolution-run")))
++            catch {
++              case e: InvalidPathException =>
++                Left(
++                  CollabRefusal(CollabRefusal.InvalidConfig, "--resolution-run: " + e.getMessage)
++                )
++            }
++          source <- ResolutionMappingSource
++            .openProjected(spark, runDir, runId, args("resolution-snapshot"), input)
++            .left
++            .map(_.toCollab)
++        } yield (Bound.of(input, source), () => source.release())
++    }
++  }
++
++  /** Runs the verifier CLI; returns the exit code: 0 PASS, 1 FAIL or NO_EDGES_NOT_VERIFIED, 2
++    * usage, 3 refusal. Every line printed goes to `log`.
++    */
++  def run(
++      spark: SparkSession,
++      argv: Array[String],
++      opener: BoundOpener,
++      log: String => Unit
++  ): Int = {
++    val parsed: Either[String, Map[String, String]] = {
++      val pairs = argv.grouped(2).toVector
++      pairs.collectFirst {
++        case Array(k, _) if !k.startsWith("--") || !Flags.contains(k.drop(2)) => "unknown flag " + k
++        case Array(k) => "flag " + k + " needs a value"
++      } match {
++        case Some(e) => Left(e)
++        case None    =>
++          val m = pairs.map(p => p(0).drop(2) -> p(1))
++          if (m.map(_._1).distinct.size != m.size) Left("repeated flag") else Right(m.toMap)
++      }
++    }
++    parsed match {
++      case Left(problem) =>
++        log("usage: " + problem); 2
++      case Right(args) if !args.contains("graph-run") || !args.contains("out") =>
++        log("usage: --graph-run and --out are required"); 2
++      case Right(args) =>
++        val maxListed =
++          scala.util.Try(args.getOrElse("max-listed", DefaultMaxListed.toString).toInt).toOption
++        if (maxListed.isEmpty) { log("usage: --max-listed must be an integer"); 2 }
++        else
++          opener.open(spark, args) match {
++            case Left(r) =>
++              log("refused " + r.code + ": " + r.detail)
++              if (r.code == CollabRefusal.InvalidConfig) 2 else 3
++            case Right((bound, release)) =>
++              try
++                verify(spark, new Path(args("graph-run")), bound, maxListed.get)
++                  .flatMap(res =>
++                    write(spark, res, new Path(args("out"))).map(w => (res, w))
++                  ) match {
++                  case Left(r) =>
++                    log("refused " + r.code + ": " + r.detail); 3
++                  case Right((res, (path, sha))) =>
++                    res.summary.render.foreach(log)
++                    log("summary " + path + " " + sha)
++                    if (res.summary.passed) 0 else 1
++                }
++              finally release()
++          }
++    }
++  }
++
++  def main(argv: Array[String]): Unit = {
++    val spark = SparkSession.builder().appName("scholarchain-collab-r4-verifier").getOrCreate()
++    val code =
++      try run(spark, argv, ProductionOpener, line => System.err.println(line))
++      finally spark.stop()
++    if (code != 0) sys.exit(code)
++  }
++}
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/G4Manifest.scala b/modules/spark/src/main/scala/scholarchain/spark/collab/G4Manifest.scala
+new file mode 100644
+index 0000000..e3e43a7
+--- /dev/null
++++ b/modules/spark/src/main/scala/scholarchain/spark/collab/G4Manifest.scala
+@@ -0,0 +1,316 @@
++package scholarchain.spark.collab
++
++import scala.util.Try
++
++import scholarchain.domain.WireValue
++import scholarchain.domain.WireValue._
++
++/** The `incompleteWorkPolicy` block of manifest revision `collab-graph-run-manifest-v3-g4`
++  * (SP-G4-1), a Spark-local DRAFT. No shared-contract acceptance is claimed (G5 open).
++  *
++  * REVISION NAME. The literal `collab-graph-run-manifest-v3` was already pinned as an UNKNOWN
++  * revision by an existing test (`ResolutionMappingProjectionSpec`, SP-PROJ-2 R2, CR-6 F3), so the
++  * new revision is named `collab-graph-run-manifest-v3-g4` and that test stays unchanged.
++  *
++  * WHEN. The writer publishes v3-g4 exactly when the run's effective policy is
++  * G4-RESOLVED-PAIRS-v0. Every FX-COMPLETE-WORK-1 run is published as before: v2 with a projected
++  * mapping, v1 otherwise, byte-for-byte unchanged.
++  *
++  * CONTENT. v3-g4 = v2's fields (the `inputs.mapping.projection` block when, and only when, the
++  * mapping is projected) plus the top-level `incompleteWorkPolicy` block: the policy name, status,
++  * authority, rule text, handling of every resolution status, the pair-candidate source, the G3
++  * limitation, the metric inclusion rules, the counts with their reconciliation, the historical
++  * policy statement and the Spark-local evidence representation (table, version, grain, columns,
++  * lineage of the bound inputs, verifier).
++  *
++  * COMPATIBILITY (`CollabOutputs.readVerified`): v0, v1 and v2 are read under their unchanged
++  * rules; an `incompleteWorkPolicy` key under any revision other than v3-g4 is malformed; v3-g4
++  * needs the block and passes `manifestProblem`, the v1 mapping-content rule, and, when present,
++  * the v2 projection rule. `inspectMappingContent` reads v3-g4 as v1.
++  */
++object G4Manifest {
++
++  val BlockKey: String = "incompleteWorkPolicy"
++
++  val CountKeys: Vector[String] = Vector(
++    "mentionPairCandidates",
++    "pairsOnExcludedWorks",
++    "pairsExcludedUnresolvedEndpoint",
++    "pairsExcludedCanonicalSelfPair",
++    "pairsKept",
++    "workContributions",
++    "consolidatedDuplicateMentionPairs",
++    "worksComplete",
++    "worksIncomplete",
++    "edgeEvidenceRows"
++  )
++
++  private def countsOf(r: CollabResult): Vector[(String, Long)] = {
++    import IncompleteWorkPolicy._
++    def c(name: String): Long = r.count(name)
++    Vector(
++      "mentionPairCandidates" -> c("g4.mentionPairs.candidates"),
++      "pairsOnExcludedWorks" -> c("g4.mentionPairs." + PairOnExcludedWork),
++      "pairsExcludedUnresolvedEndpoint" -> c("g4.mentionPairs." + PairUnresolvedEndpoint),
++      "pairsExcludedCanonicalSelfPair" -> c("g4.mentionPairs." + PairCanonicalSelfPair),
++      "pairsKept" -> c("g4.mentionPairs." + PairKept),
++      "workContributions" -> c("g4.workContributions"),
++      "consolidatedDuplicateMentionPairs" ->
++        c("g4.workContributions.consolidatedDuplicateMentionPairs"),
++      "worksComplete" -> c("g4.works.complete"),
++      "worksIncomplete" -> c("g4.works.incomplete"),
++      "edgeEvidenceRows" -> c("g4.edgeEvidence.rows")
++    ) ++ NonAcceptedStatuses.map(st =>
++      ("pairsExcludedUnresolvedEndpointWithEndpointStatus" + st) ->
++        c("g4.mentionPairs." + PairUnresolvedEndpoint + ".endpointStatus." + st)
++    )
++  }
++
++  /** The reconciliation of the counts; every check must hold. */
++  def reconciliation(c: Map[String, Long]): Vector[(String, Boolean)] = Vector(
++    "mentionPairCandidates = pairsOnExcludedWorks + pairsExcludedUnresolvedEndpoint + " +
++      "pairsExcludedCanonicalSelfPair + pairsKept" ->
++      (c("mentionPairCandidates") == c("pairsOnExcludedWorks") +
++        c("pairsExcludedUnresolvedEndpoint") + c("pairsExcludedCanonicalSelfPair") +
++        c("pairsKept")),
++    "pairsKept = workContributions + consolidatedDuplicateMentionPairs" ->
++      (c("pairsKept") == c("workContributions") + c("consolidatedDuplicateMentionPairs"))
++  )
++
++  private def opt(s: Option[String]): WireValue = s.map(WString).getOrElse(WNull)
++  private def num(n: Long): WireValue = WNumber(n.toString)
++
++  def lineageBlock(l: EvidenceLineage): WireValue =
++    WObject(
++      Vector(
++        "graphRunId" -> WString(l.graphRunId),
++        "exportRunId" -> opt(l.exportRunId),
++        "exportManifestSha256" -> opt(l.exportManifestSha256),
++        "dblpExtractRunId" -> WString(l.dblpExtractRunId),
++        "dblpExtractSnapshot" -> WString(l.dblpExtractSnapshot),
++        "resolutionRunId" -> WString(l.resolutionRunId),
++        "resolutionSnapshot" -> opt(l.resolutionSnapshot),
++        "resolutionPolicySha256" -> opt(l.resolutionPolicySha256),
++        "projectionRule" -> opt(l.projectionRule)
++      )
++    )
++
++  /** The block for a G4 result. */
++  def block(r: CollabResult): WireValue = {
++    import IncompleteWorkPolicy._
++    val counts = countsOf(r)
++    val recon = reconciliation(counts.toMap)
++    WObject(
++      Vector(
++        "policy" -> WString(r.policy),
++        "policyStatus" -> WString(G4Status),
++        "authority" -> WString(G4Authority),
++        "selection" -> WString(
++          "EXPLICIT: CollabConfig.incompleteWorkPolicy / --incomplete-work-policy; never the " +
++            "fixture-rule authorization flag"
++        ),
++        "ruleText" -> WString(G4RuleText),
++        "statusHandling" -> WArray(G4StatusHandling.map { case (st, h) =>
++          WObject(Vector("status" -> WString(st), "handling" -> WString(h)))
++        }),
++        "pairCandidateSource" -> WString(PairCandidateSource),
++        "workScope" -> WObject(
++          Vector(
++            "workIdentity" -> WString(CollabModel.WorkCanonicalizer),
++            "workLinkV1Applied" -> WBool(false),
++            "crossSourceWorkDeduplication" -> WBool(false),
++            "limitation" -> WString(G3Limitation)
++          )
++        ),
++        "metricInclusion" -> WArray(G4MetricInclusion.map(WString)),
++        "historicalPolicy" -> WString(
++          FixtureCompleteWork1 + " is unchanged and separate: the default for SYNTHETIC or " +
++            "fixture-authorized runs only, with its refusal of real input"
++        ),
++        "counts" -> WObject(counts.map { case (k, v) => k -> num(v) }),
++        "reconciliation" -> WArray(recon.map { case (n, ok) =>
++          WObject(Vector("check" -> WString(n), "passed" -> WBool(ok)))
++        }),
++        "evidence" -> WObject(
++          Vector(
++            "table" -> WString(EvidenceTable),
++            "candidateTable" -> WString(CandidateTable),
++            "version" -> WString(EvidenceVersion),
++            "status" -> WString(
++              "Spark-local DRAFT representation (SP-G4-1); not a shared contract"
++            ),
++            "grain" -> WString(EvidenceGrain),
++            "j08PairIdentity" -> WString(
++              "(lineage.exportRunId, workId, mentionIdA, mentionIdB) in the J09 export's pairs " +
++                "table; J08 pairs carry no ID of their own and none is invented"
++            ),
++            "columns" -> WArray(EvidenceColumns.map { case (n, d) =>
++              WObject(Vector("name" -> WString(n), "meaning" -> WString(d)))
++            }),
++            "lineage" -> r.lineage.map(lineageBlock).getOrElse(WNull),
++            "verifier" -> WString(
++              "scholarchain.spark.collab.CollabEdgeEvidenceVerifier (R4): re-opens the bound J09 " +
++                "export and J11 run and verifies every exported edge"
++            )
++          )
++        )
++      )
++    )
++  }
++
++  /** The writer's rule for a G4 result (checked before anything is written). */
++  def publishingProblem(r: CollabResult): Option[String] =
++    if (!r.isG4) None
++    else if (r.lineage.isEmpty) Some("a G4 result records no evidence lineage")
++    else if (r.lineage.get.graphRunId != r.config.graphRunId)
++      Some("the evidence lineage names another graph run " + r.lineage.get.graphRunId)
++    else {
++      val names = r.tables.map(_.name).toSet
++      val missing = Vector(IncompleteWorkPolicy.EvidenceTable, IncompleteWorkPolicy.CandidateTable)
++        .filterNot(names.contains)
++      if (missing.nonEmpty) Some("a G4 result lacks the tables " + missing.mkString(", "))
++      else {
++        val failed = Try(reconciliation(countsOf(r).toMap)).toOption
++        failed match {
++          case None                         => Some("a G4 result lacks its g4.* counts")
++          case Some(rc) if !rc.forall(_._2) =>
++            Some("the G4 counts do not reconcile: " + rc.filterNot(_._2).map(_._1).mkString("; "))
++          case _ => None
++        }
++      }
++    }
++
++  /** The v3-g4 rule `readVerified` applies to a manifest. Left is the problem. LIMITS: internal
++    * consistency only (the manifest is unsigned); nothing here reopens an input: that is the R4
++    * verifier's job.
++    */
++  def manifestProblem(manifest: Map[String, WireValue]): Option[String] = {
++    def obj(v: Option[WireValue], what: String): Either[String, Map[String, WireValue]] =
++      v match {
++        case Some(WObject(f)) => Right(f.toMap)
++        case _                => Left("v3-g4 manifest: " + what + " is not an object")
++      }
++    def str(m: Map[String, WireValue], k: String, what: String): Either[String, String] =
++      m.get(k) match {
++        case Some(WString(s)) => Right(s)
++        case _                => Left("v3-g4 manifest: " + what + "." + k + " is not a string")
++      }
++    def optStr(m: Map[String, WireValue], k: String, what: String): Either[String, Option[String]] =
++      m.get(k) match {
++        case Some(WString(s)) => Right(Some(s))
++        case Some(WNull)      => Right(None)
++        case _ => Left("v3-g4 manifest: " + what + "." + k + " is not a string or null")
++      }
++    def long(v: Option[WireValue], what: String): Either[String, Long] =
++      v match {
++        case Some(WNumber(t)) if t.nonEmpty && t.forall(_.isDigit) =>
++          Try(t.toLong).toOption.toRight("v3-g4 manifest: " + what + " is out of range")
++        case _ => Left("v3-g4 manifest: " + what + " is not a non-negative integer")
++      }
++    def check(ok: Boolean, problem: => String): Either[String, Unit] =
++      if (ok) Right(()) else Left("v3-g4 manifest: " + problem)
++    val result = for {
++      b <- obj(manifest.get(BlockKey), BlockKey)
++      policy <- str(b, "policy", BlockKey)
++      _ <- check(
++        policy == IncompleteWorkPolicy.G4ResolvedPairs,
++        "unknown incomplete-work policy " + policy
++      )
++      scope <- obj(manifest.get("scope"), "scope")
++      rule <- str(scope, "incompleteWorkRule", "scope")
++      _ <- check(rule == policy, "scope.incompleteWorkRule " + rule + " is not " + policy)
++      ws <- obj(b.get("workScope"), BlockKey + ".workScope")
++      _ <- check(
++        ws.get("workLinkV1Applied").contains(WBool(false)) &&
++          ws.get("crossSourceWorkDeduplication").contains(WBool(false)),
++        "workScope must record that work-link-v1 and cross-source deduplication are not applied"
++      )
++      cBlock <- obj(b.get("counts"), BlockKey + ".counts")
++      c <- cBlock.toVector.foldLeft[Either[String, Map[String, Long]]](Right(Map.empty)) {
++        case (acc, (k, v)) => acc.flatMap(r => long(Some(v), "counts." + k).map(n => r + (k -> n)))
++      }
++      _ <- check(CountKeys.forall(c.contains), "counts needs " + CountKeys.mkString(", "))
++      _ <- check(
++        reconciliation(c).forall(_._2),
++        "counts do not reconcile: " + reconciliation(c).filterNot(_._2).map(_._1).mkString("; ")
++      )
++      recon <- b.get("reconciliation") match {
++        case Some(WArray(items)) => Right(items)
++        case _                   => Left("v3-g4 manifest: reconciliation is not an array")
++      }
++      _ <- check(
++        recon.nonEmpty && recon.forall {
++          case WObject(f) => f.toMap.get("passed").contains(WBool(true))
++          case _          => false
++        },
++        "a reconciliation check did not pass"
++      )
++      ev <- obj(b.get("evidence"), BlockKey + ".evidence")
++      table <- str(ev, "table", "evidence")
++      version <- str(ev, "version", "evidence")
++      _ <- check(
++        table == IncompleteWorkPolicy.EvidenceTable &&
++          version == IncompleteWorkPolicy.EvidenceVersion,
++        "evidence must be " + IncompleteWorkPolicy.EvidenceTable + " " +
++          IncompleteWorkPolicy.EvidenceVersion
++      )
++      outputs <- manifest.get("outputs") match {
++        case Some(WArray(items)) =>
++          Right(items.collect { case WObject(f) => f.toMap })
++        case _ => Left("v3-g4 manifest: outputs is not an array")
++      }
++      _ <- check(
++        outputs.exists(o =>
++          o.get("table").contains(WString(IncompleteWorkPolicy.EvidenceTable)) &&
++            o.get("partitionColumn").contains(WString("window"))
++        ) && outputs.exists(o =>
++          o.get("table").contains(WString(IncompleteWorkPolicy.CandidateTable))
++        ),
++        "outputs must declare " + IncompleteWorkPolicy.EvidenceTable + " (by window) and " +
++          IncompleteWorkPolicy.CandidateTable
++      )
++      lin <- obj(ev.get("lineage"), "evidence.lineage")
++      inputs <- obj(manifest.get("inputs"), "inputs")
++      mapping <- obj(inputs.get("mapping"), "inputs.mapping")
++      graphRunId <- str(manifest, "graphRunId", "manifest")
++      lGraph <- str(lin, "graphRunId", "lineage")
++      lExport <- optStr(lin, "exportRunId", "lineage")
++      lSha <- optStr(lin, "exportManifestSha256", "lineage")
++      lDblp <- str(lin, "dblpExtractRunId", "lineage")
++      lDblpSnap <- str(lin, "dblpExtractSnapshot", "lineage")
++      lRes <- str(lin, "resolutionRunId", "lineage")
++      _ <- optStr(lin, "resolutionSnapshot", "lineage")
++      lPolicy <- optStr(lin, "resolutionPolicySha256", "lineage")
++      lRule <- optStr(lin, "projectionRule", "lineage")
++      inExport <- optStr(inputs, "exportRunId", "inputs")
++      inSha <- optStr(inputs, "manifestSha256", "inputs")
++      inUp <- str(inputs, "upstreamRunId", "inputs")
++      inSnap <- str(inputs, "snapshot", "inputs")
++      mRun <- str(mapping, "mappingRunId", "inputs.mapping")
++      mPolicy <- optStr(mapping, "policySha256", "inputs.mapping")
++      mRule = mapping.get("projection") match {
++        case Some(WObject(p)) =>
++          p.toMap.get("rule") match {
++            case Some(WString(r)) => Some(r)
++            case _                => None
++          }
++        case _ => None
++      }
++      _ <- check(lGraph == graphRunId, "lineage.graphRunId is not the manifest's graphRunId")
++      _ <- check(
++        lExport == inExport && lSha == inSha,
++        "lineage export identity is not inputs.exportRunId / inputs.manifestSha256"
++      )
++      _ <- check(
++        lDblp == inUp && lDblpSnap == inSnap,
++        "lineage DBLP_EXTRACT run is not inputs.upstreamRunId / inputs.snapshot"
++      )
++      _ <- check(
++        lRes == mRun && lPolicy == mPolicy,
++        "lineage resolution run or policy is not inputs.mapping's"
++      )
++      _ <- check(lRule == mRule, "lineage projectionRule is not inputs.mapping.projection.rule")
++    } yield ()
++    result.left.toOption
++  }
++}
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/IncompleteWorkPolicy.scala b/modules/spark/src/main/scala/scholarchain/spark/collab/IncompleteWorkPolicy.scala
+new file mode 100644
+index 0000000..43c2e19
+--- /dev/null
++++ b/modules/spark/src/main/scala/scholarchain/spark/collab/IncompleteWorkPolicy.scala
+@@ -0,0 +1,256 @@
++package scholarchain.spark.collab
++
++/** The incomplete-work policies a graph run can apply, and how one is selected (phase-06
++  * integration-02, SP-G4-1). Scala 2.12, `core212` only.
++  *
++  * TWO POLICIES, never mixed in one run:
++  *   - `FX-COMPLETE-WORK-1` (`CollabModel.IncompleteWorkRule`), the HISTORICAL fixture rule of
++  *     local-prep-01 record 21, unchanged: a work with any integrity-rejected mention row, any
++  *     non-ACCEPTED mention or no author mention is excluded entirely. It is the run's policy when
++  *     none is selected, and a RESOLUTION mapping or real input under it is still refused with
++  *     FIXTURE_RULE_ON_REAL_INPUT_UNAUTHORIZED unless the narrow-test authorization
++  *     `--authorize-fixture-rule-on-real-input` is given (record 22). Nothing about it changed.
++  *   - `G4-RESOLVED-PAIRS-v0` (`G4ResolvedPairs`), the owner's real-input rule (integration-02
++  *     record 00 section 2), implemented here as an explicitly selected, versioned, Spark-local
++  *     DRAFT policy. It is applied only when selected by name (`CollabConfig.incompleteWorkPolicy`,
++  *     CLI `--incomplete-work-policy G4-RESOLVED-PAIRS-v0`). It is never selected by the fixture
++  *     authorization flag, and the flag together with it is INVALID_CONFIG.
++  *
++  * NO SILENT DEFAULT FOR REAL INPUT: with no policy selected, a RESOLUTION mapping or real input
++  * gets the historical fixture rule and therefore its unchanged refusal. G4 never becomes a
++  * default.
++  *
++  * STATUS: owner-authorized for this local integration (record 00); not a policy published by
++  * entity-resolution-engineer under modules/entity-resolution/policy, not a shared contract, and
++  * its acceptance is the owner's decision after review.
++  */
++object IncompleteWorkPolicy {
++
++  val FixtureCompleteWork1: String = CollabModel.IncompleteWorkRule
++
++  val G4ResolvedPairs: String = "G4-RESOLVED-PAIRS-v0"
++
++  /** Every policy name a run accepts. */
++  val Known: Vector[String] = Vector(FixtureCompleteWork1, G4ResolvedPairs)
++
++  val G4Status: String =
++    "OWNER_AUTHORIZED_LOCAL_DRAFT (phase-06 integration-02 record 00 section 2, SP-G4-1); " +
++      "Spark-local; NOT a policy published by entity-resolution-engineer; NOT a shared contract; " +
++      "acceptance PENDING (owner)"
++
++  val G4Authority: String =
++    "docs/agent-runs/phase-06/integration-02/00-order.txt section 2 (owner order, 2026-11-14)"
++
++  // ---- per-work exclusion reasons under G4 (identity status never excludes a work) ---------------
++
++  /** G4 keeps FX R1 unchanged: a work with >= 1 integrity-rejected mention row is excluded. */
++  val ExclusionIntegrityMention: String = CollabModel.ExclusionIntegrity
++
++  /** G4 only: a work with >= 1 integrity-rejected J08 pair row (SELF_PAIR, DANGLING_MENTION,
++    * YEAR_MISMATCH) is excluded entirely: malformed source data is never repaired.
++    */
++  val ExclusionIntegrityPair: String = "INCOMPLETE_INTEGRITY_REJECTED_PAIR"
++
++  /** G4 keeps FX R3 unchanged. */
++  val ExclusionNoMentions: String = CollabModel.ExclusionNoMentions
++
++  val G4ExclusionReasons: Vector[String] =
++    Vector(ExclusionIntegrityMention, ExclusionIntegrityPair, ExclusionNoMentions)
++
++  // ---- per-work resolution coverage -------------------------------------------------------------
++
++  val CoverageComplete: String = "COMPLETE"
++  val CoverageResolvedSubset: String = "RESOLVED_SUBSET"
++  val CoverageNoMentions: String = "NO_MENTIONS"
++
++  // ---- per mention-pair candidate status (exactly one per candidate, in this precedence) ---------
++
++  /** The candidate's work is EXCLUDED (integrity or no mentions). */
++  val PairOnExcludedWork: String = "PAIR_ON_EXCLUDED_WORK"
++
++  /** At least one endpoint's mapping is not ACCEPTED (UNRESOLVED, CONFLICT, REJECTED, UNCOVERED).
++    */
++  val PairUnresolvedEndpoint: String = "PAIR_EXCLUDED_UNRESOLVED_ENDPOINT"
++
++  /** Both endpoints ACCEPTED to the same researcher: a canonical self-pair, dropped. */
++  val PairCanonicalSelfPair: String = "PAIR_EXCLUDED_CANONICAL_SELF_PAIR"
++
++  /** Both endpoints ACCEPTED to two different researchers: kept. */
++  val PairKept: String = "PAIR_KEPT"
++
++  val PairStatuses: Vector[String] =
++    Vector(PairOnExcludedWork, PairUnresolvedEndpoint, PairCanonicalSelfPair, PairKept)
++
++  /** The non-ACCEPTED mapping statuses an endpoint can have. */
++  val NonAcceptedStatuses: Vector[String] = CollabModel.Resolutions.filterNot(_ == "ACCEPTED")
++
++  val G4RuleText: String =
++    "G4-RESOLVED-PAIRS-v0, per DBLP work (J09 workId, identity-v0): mention-pair candidates are " +
++      "the unordered pairs of the work's valid mentions (mentionIdA < mentionIdB), each matched to " +
++      "its J08 pair of the J09 export. A candidate is KEPT only when both mentions are ACCEPTED " +
++      "mappings to two different researcher IDs, exactly as J11 wrote them (no identity component " +
++      "is recomputed). A candidate with a non-ACCEPTED endpoint (UNRESOLVED, CONFLICT, REJECTED or " +
++      "UNCOVERED) is excluded as PAIR_EXCLUDED_UNRESOLVED_ENDPOINT; only the pairs involving that " +
++      "mention are excluded, the work's other kept pairs stay, and the work is counted incomplete " +
++      "(resolutionCoverage RESOLVED_SUBSET). A candidate whose two ACCEPTED mentions name one " +
++      "researcher is a canonical self-pair, dropped and counted. Kept candidates of one work that " +
++      "name the same canonical pair are consolidated into ONE contribution of that work (counted) " +
++      "before aggregation across works; edge weight = number of distinct supporting works. " +
++      "Malformed data is not an identity status: a work with an integrity-rejected mention row " +
++      "(INCOMPLETE_INTEGRITY_REJECTED_MENTION) or an integrity-rejected J08 pair row " +
++      "(INCOMPLETE_INTEGRITY_REJECTED_PAIR) is excluded entirely, a work with no author mention is " +
++      "excluded (NO_AUTHOR_MENTIONS), and malformed or conflicting mapping rows still refuse the " +
++      "run (MAPPING_ROW_INVALID, MAPPING_CONFLICT, MAPPING_ROW_MISMATCH, " +
++      "MAPPING_COVERAGE_MISMATCH); nothing is repaired."
++
++  /** How every resolution status and every malformed-input class is handled under G4. */
++  val G4StatusHandling: Vector[(String, String)] = Vector(
++    (
++      "ACCEPTED",
++      "endpoint usable; the mention is a canonical authorship of its researcher on an INCLUDED work"
++    ),
++    (
++      "UNRESOLVED",
++      "pairs involving the mention are excluded (PAIR_EXCLUDED_UNRESOLVED_ENDPOINT); the mention " +
++        "is kept in mention-evidence and unresolved-mentions; the work stays INCLUDED as " +
++        "RESOLVED_SUBSET"
++    ),
++    ("CONFLICT", "as UNRESOLVED (non-ACCEPTED endpoint); counted under endpoint status CONFLICT"),
++    (
++      "REJECTED",
++      "as UNRESOLVED (non-ACCEPTED mapping decision; not an integrity rejection); counted under " +
++        "endpoint status REJECTED"
++    ),
++    (
++      "UNCOVERED",
++      "null J11 resolution (policy researcher-resolution-v1 section 6.3, not evaluated): as " +
++        "UNRESOLVED; counted under endpoint status UNCOVERED"
++    ),
++    (
++      "INTEGRITY_REJECTED_MENTION_ROW",
++      "malformed input, not an identity status: rejected-records, and the whole work EXCLUDED " +
++        "(INCOMPLETE_INTEGRITY_REJECTED_MENTION), as under FX R1"
++    ),
++    (
++      "INTEGRITY_REJECTED_J08_PAIR_ROW",
++      "malformed input: rejected-records, and the whole work EXCLUDED " +
++        "(INCOMPLETE_INTEGRITY_REJECTED_PAIR)"
++    ),
++    ("NO_AUTHOR_MENTIONS", "work EXCLUDED (NO_AUTHOR_MENTIONS), as under FX R3"),
++    (
++      "MALFORMED_OR_CONFLICTING_MAPPING_ROW",
++      "run refused (MAPPING_ROW_INVALID, MAPPING_CONFLICT, MAPPING_ROW_MISMATCH, " +
++        "MAPPING_COVERAGE_MISMATCH); a malformed ACCEPTED row is never repaired"
++    )
++  )
++
++  val PairCandidateSource: String =
++    "derived per work from the work's valid mention rows (self-join on workId, mentionIdA < " +
++      "mentionIdB, the J08 PairOrder); each candidate is joined to the J09 export's pairs table " +
++      "(the J08 CoauthorPairExpansionJob pairs, normalized to least/greatest mentionId) and carries " +
++      "j08PairPresent; the run's invariants require, on every INCLUDED work, every candidate to have " +
++      "its J08 pair and every valid J08 pair to be a candidate. J08 pair identity = (J09 exportRunId, " +
++      "workId, mentionIdA, mentionIdB); J08 pairs carry no ID of their own."
++
++  val G3Limitation: String =
++    "DBLP scope only. Work identity = the J09 export's DBLP workIds (identity-v0). work-link-v1 is " +
++      "NOT applied (no accepted version exists) and there is NO cross-source work deduplication; " +
++      "duplicate source works are separate works. Gate G3 stays open."
++
++  /** The metric inclusion rules under G4; every team-size measure is a resolved-subset measure. */
++  val G4MetricInclusion: Vector[String] = Vector(
++    "works P: distinct INCLUDED works (COMPLETE or RESOLVED_SUBSET) on which the researcher has an " +
++      "ACCEPTED mention, per window",
++    "edges and weight W: kept contributions only; weight = distinct supporting works of the pair",
++    "distinct coauthors C: distinct researchers sharing a kept contribution",
++    "coauthorSlots T, maxCoauthors M, maxTeamSize and avgCoauthorsPerWork A are RESOLVED-SUBSET " +
++      "measures: computed over the distinct ACCEPTED researchers of each work only; they are NEVER " +
++      "complete canonical author-team sizes (researcher-metrics.teamSizeBasis = RESOLVED_SUBSET)",
++    "researcher-metrics.resolvedSubsetWorks counts the researcher's works in the window with >= 1 " +
++      "non-ACCEPTED mention, so a reader can see where team sizes are lower bounds",
++    "unresolved mentions are never nodes; they stay in mention-evidence, unresolved-mentions and " +
++      "work-inclusion (per-class counts and mention IDs); window-summary.includedResolvedSubsetWorks " +
++      "and the run counts g4.* give coverage per window and per run",
++    "EXCLUDED works (integrity, no mentions) contribute no node, edge or metric"
++  )
++
++  val EvidenceTable: String = "edge-evidence"
++  val CandidateTable: String = "mention-pair-candidates"
++  val EvidenceVersion: String = "edge-evidence-v0"
++
++  val EvidenceGrain: String =
++    "one row per (window, edge, supporting work, contributing kept J08 mention pair); a work whose " +
++      "several kept mention pairs map to one canonical pair has one row per such pair and " +
++      "workMentionPairCount > 1, and counts once in the edge weight"
++
++  /** The edge-evidence columns and their meaning (also recorded in the v3 manifest). */
++  val EvidenceColumns: Vector[(String, String)] = Vector(
++    "window" -> "the edge's window id (partition column)",
++    "windowStart" -> "closed window start year",
++    "windowEnd" -> "closed window end year",
++    "edgeId" -> "the coauthor-edges ce1 edge ID this row supports",
++    "researcherA" -> "edge endpoint, canonical order (researcherA < researcherB)",
++    "researcherB" -> "edge endpoint",
++    "workId" -> "the supporting DBLP work (J09 workId, identity-v0)",
++    "workYear" -> "the J09 work year",
++    "mentionIdA" -> "J08 pair mention A (least mentionId)",
++    "mentionIdB" -> "J08 pair mention B (greatest mentionId)",
++    "resolutionA" -> "J11 mapping status of mentionIdA (ACCEPTED on every row)",
++    "resolutionB" -> "J11 mapping status of mentionIdB (ACCEPTED on every row)",
++    "researcherIdA" -> "J11 researcherId of mentionIdA, as J11 wrote it",
++    "researcherIdB" -> "J11 researcherId of mentionIdB, as J11 wrote it",
++    "j08PairPresent" -> "whether the J09 export's pairs table holds (workId, mentionIdA, mentionIdB)",
++    "workMentionPairCount" -> "kept mention pairs of this work consolidated into this contribution",
++    "incompleteWorkPolicy" -> "the effective policy (G4-RESOLVED-PAIRS-v0)",
++    "edgeEvidenceVersion" -> "edge-evidence-v0",
++    "exportRunId" -> "J09 export run (null for FLAT_SYNTHETIC input)",
++    "exportManifestSha256" -> "SHA-256 of the J09 graph-export-manifest.json bytes (or null)",
++    "dblpExtractRunId" -> "DBLP_EXTRACT run the J09 export and the J11 run are bound to",
++    "dblpExtractSnapshot" -> "DBLP_EXTRACT snapshot",
++    "resolutionRunId" -> "the mapping's run: the J11 runId for a RESOLUTION mapping",
++    "resolutionSnapshot" -> "the J11 run's own (composite) snapshot, null for a fixture mapping",
++    "resolutionPolicySha256" -> "the mapping policy SHA-256 (null for a fixture mapping)",
++    "projectionRule" -> "dblp-source-projection-v0 when the mapping was projected, else null",
++    "graphRunId" -> "the graph producer run"
++  )
++}
++
++/** The lineage of the bound inputs one graph run consumed; stamped on every edge-evidence row and
++  * recorded in the v3 manifest. Each role keeps its own run identity: graph producer run, J09
++  * export run, DBLP_EXTRACT run and snapshot, J11 resolution run and composite snapshot.
++  */
++final case class EvidenceLineage(
++    graphRunId: String,
++    exportRunId: Option[String],
++    exportManifestSha256: Option[String],
++    dblpExtractRunId: String,
++    dblpExtractSnapshot: String,
++    resolutionRunId: String,
++    resolutionSnapshot: Option[String],
++    resolutionPolicySha256: Option[String],
++    projectionRule: Option[String]
++)
++
++object EvidenceLineage {
++
++  /** The lineage of a build: input provenance, mapping provenance and, for a
++    * `ResolutionMappingSource`, the J11 run's own snapshot from its validated completion.
++    */
++  def of(graphRunId: String, input: InputProvenance, mapping: MentionMapping): EvidenceLineage = {
++    val mp = mapping.provenance
++    EvidenceLineage(
++      graphRunId = graphRunId,
++      exportRunId = input.exportRunId,
++      exportManifestSha256 = input.manifestSha256,
++      dblpExtractRunId = input.upstreamRunId,
++      dblpExtractSnapshot = input.snapshot,
++      resolutionRunId = mp.mappingRunId,
++      resolutionSnapshot = mapping match {
++        case r: ResolutionMappingSource => Some(r.validated.completion.snapshot)
++        case _                          => None
++      },
++      resolutionPolicySha256 = mp.policySha256,
++      projectionRule = mp.projection.map(_.ruleVersion)
++    )
++  }
++}
+diff --git a/modules/spark/src/test/scala/scholarchain/spark/collab/CollabEdgeEvidenceVerifierLocalRun.scala b/modules/spark/src/test/scala/scholarchain/spark/collab/CollabEdgeEvidenceVerifierLocalRun.scala
+new file mode 100644
+index 0000000..7a80b89
+--- /dev/null
++++ b/modules/spark/src/test/scala/scholarchain/spark/collab/CollabEdgeEvidenceVerifierLocalRun.scala
+@@ -0,0 +1,32 @@
++package scholarchain.spark.collab
++
++/** The src/test local runner of the R4 verifier (Provided Spark is not on the Compile classpath).
++  * It runs `CollabEdgeEvidenceVerifier.run` with the PRODUCTION opener (J09 export through
++  * `ExportInput.open`, J11 run through `ResolutionMappingSource.openProjected`) on a local[2]
++  * session:
++  *
++  * {{{
++  * sbt "sparkAnalytics/Test/runMain scholarchain.spark.collab.CollabEdgeEvidenceVerifierLocalRun \
++  *   --graph-run <out>/run=<graphRunId> --export <J09 export root> \
++  *   --resolution-run <J11 run dir> --resolution-run-id <run-...> \
++  *   --resolution-snapshot <J11 composite snapshot> --out <verifier output dir>"
++  * }}}
++  * Exit 0 PASS; 1 FAIL or NO_EDGES_NOT_VERIFIED; 2 usage; 3 refusal.
++  */
++object CollabEdgeEvidenceVerifierLocalRun {
++
++  def main(argv: Array[String]): Unit = {
++    val spark = LocalSpark.session("CollabEdgeEvidenceVerifierLocalRun")
++    val code =
++      try
++        CollabEdgeEvidenceVerifier.run(
++          spark,
++          argv,
++          CollabEdgeEvidenceVerifier.ProductionOpener,
++          line => System.out.println("CollabEdgeEvidenceVerifierLocalRun: " + line)
++        )
++      finally spark.stop()
++    System.out.println("CollabEdgeEvidenceVerifierLocalRun: exit " + code)
++    if (code != 0) sys.exit(code)
++  }
++}
+diff --git a/modules/spark/src/test/scala/scholarchain/spark/collab/EdgeEvidenceVerifierSpec.scala b/modules/spark/src/test/scala/scholarchain/spark/collab/EdgeEvidenceVerifierSpec.scala
+new file mode 100644
+index 0000000..2400c2a
+--- /dev/null
++++ b/modules/spark/src/test/scala/scholarchain/spark/collab/EdgeEvidenceVerifierSpec.scala
+@@ -0,0 +1,573 @@
++package scholarchain.spark.collab
++
++import scala.collection.mutable.ArrayBuffer
++
++import org.apache.spark.sql.{Column, DataFrame, SparkSession}
++import org.apache.spark.sql.functions._
++import org.scalatest.funsuite.AnyFunSuite
++
++import scholarchain.spark.GraphExportReaderSpec
++import scholarchain.spark.collab.CollabEdgeEvidenceVerifier._
++import scholarchain.spark.collab.CollabTestSupport._
++import scholarchain.spark.collab.IncompleteWorkPolicy._
++import scholarchain.spark.collab.KnownGraph.{mentionId, workId, ResearcherOf}
++
++/** SP-G4-1: the R4 verifier (`CollabEdgeEvidenceVerifier`) on materialized G4 runs. SYNTHETIC
++  * fixtures, plus the tracked S2 J09 export (REAL_RESERIALIZED mention rows) with the SYNTHETIC
++  * fixture mapping (SYNTHETIC_DERIVED; no real identity).
++  *
++  * Negative cases forge ONE table of an honest result and publish it through the unchanged writer,
++  * so `readVerified` accepts the bytes and only the R4 checks can catch the defect; each case
++  * asserts the exact failing edge set and that every other edge still verifies.
++  *
++  * Honest run (Core + W7 + W8, hand calculation in G4ResolvedPairsSpec): 16 edges (2020: 6, 2021:
++  * 3, 2020-2021: 7) and 22 evidence rows.
++  */
++class EdgeEvidenceVerifierSpec extends AnyFunSuite with LocalSparkSuite {
++
++  private lazy val dir = freshDir("r4")
++  private var counter = 0
++  private def fresh(name: String): java.nio.file.Path = {
++    counter += 1
++    dir.resolve(name + "-" + counter)
++  }
++
++  private val Works = KnownGraph.Core ++ Vector(KnownGraph.W7, G4ResolvedPairsSpec.W8)
++  private val GraphRunId = "run-0000000000000000000000000006a5a1"
++
++  private lazy val honest: CollabResult = {
++    val r = ok(
++      CollabGraph.build(
++        spark,
++        KnownGraph.inputOf(spark, Works),
++        KnownGraph.mappingOf(Works),
++        KnownGraph
++          .config(GraphRunId, dir.resolve("cp").toString)
++          .copy(incompleteWorkPolicy = Some(G4ResolvedPairs))
++      )
++    )
++    assert(r.invariantsPassed, r.invariants.filterNot(_.passed).mkString("\n"))
++    r
++  }
++
++  /** The honest edges: (window, letterA, letterB) -> edgeId. */
++  private lazy val edgeIds: Map[(String, String, String), String] =
++    rows(honest.table("coauthor-edges")).map { e =>
++      (
++        e.getAs[String]("window"),
++        KnownGraph.letter(e.getAs[String]("researcherA")),
++        KnownGraph.letter(e.getAs[String]("researcherB"))
++      ) -> e.getAs[String]("edgeId")
++    }.toMap
++
++  private def key(window: String, a: String, b: String): String =
++    window + " " + edgeIds((window, a, b))
++
++  /** Re-opened bound inputs, built fresh (not the build's own datasets). */
++  private def bound(
++      works: Vector[KnownGraph.Work] = Works,
++      mapping: Vector[MappingRow] = KnownGraph.mappingRows(Works),
++      mappingRunId: String = KnownGraph.MappingRunId
++  ): Bound =
++    Bound.of(
++      KnownGraph.inputOf(spark, works),
++      FixtureMappingSource(
++        mapping,
++        mappingRunId,
++        KnownGraph.UpstreamRunId,
++        KnownGraph.Snapshot
++      )
++    )
++
++  private def publish(r: CollabResult, name: String): org.apache.hadoop.fs.Path = {
++    val out = fresh(name)
++    val w = ok(CollabOutputs.write(spark, r, hadoopPath(out), Vector.empty))
++    assertResult("COMPLETE")(w.status)
++    hadoopPath(out.resolve("run=" + r.config.graphRunId))
++  }
++
++  private lazy val honestRun = publish(honest, "honest")
++
++  /** The honest result with one table replaced; published by the unchanged writer. */
++  private def forged(table: String)(f: DataFrame => DataFrame): CollabResult = {
++    val r = honest
++    new CollabResult(
++      r.config,
++      r.input,
++      r.mapping,
++      r.evidenceClass,
++      r.tables.map(t => if (t.name == table) t.copy(frame = f(t.frame)) else t),
++      r.counts,
++      r.invariants,
++      r.algorithms,
++      r.shuffleEvidence,
++      r.inputPartitions,
++      Vector.empty,
++      r.policy,
++      r.lineage
++    )
++  }
++
++  private def verifyRun(run: org.apache.hadoop.fs.Path, b: Bound = bound()): Result =
++    ok(CollabEdgeEvidenceVerifier.verify(spark, run, b))
++
++  /** (failing edge key -> reasons), every failing edge. */
++  private def failing(res: Result): Map[String, Vector[String]] =
++    rows(res.perEdge.filter(col("status") === lit(EdgeFailed))).map { e =>
++      (e.getAs[String]("window") + " " + e.getAs[String]("edgeId")) -> strings(e, "reasons")
++    }.toMap
++
++  private def onlyFailing(res: Result, keys: Set[String]): Map[String, Vector[String]] = {
++    val f = failing(res)
++    assertResult(keys, res.summary.render.mkString("\n"))(f.keySet)
++    assertResult(StatusFail)(res.summary.status)
++    assertResult(16L)(res.summary.totalEdges)
++    assertResult(16L - keys.size)(res.summary.verifiedEdges)
++    f
++  }
++
++  private val inW = (w: String) => col("window") === lit(w)
++  private def isEdge(w: String, a: String, b: String): Column =
++    inW(w) && col("edgeId") === lit(edgeIds((w, a, b)))
++
++  // ---- positive ---------------------------------------------------------------------------------
++
++  test("positive: every edge of the honest run verifies against re-opened inputs; PASS") {
++    val res = verifyRun(honestRun)
++    val s = res.summary
++    assertResult(StatusPass, s.render.mkString("\n"))(s.status)
++    assertResult((16L, 16L, 0L, 0L))(
++      (s.totalEdges, s.verifiedEdges, s.failedEdges, s.orphanEvidenceKeys)
++    )
++    assertResult((22L, 0L))((s.evidenceRows, s.failingEvidenceRows))
++    assert(s.violations.isEmpty)
++    assert(s.lineage.forall(_.passed))
++    assertResult(16L)(res.perEdge.count())
++    assertResult(edgeIds.values.toSet)(rows(res.perEdge).map(_.getAs[String]("edgeId")).toSet)
++  }
++
++  test("positive on the S2 J09 export re-opened through GraphExportReader (SYNTHETIC mapping)") {
++    // Hand calculation from the S2 fixture (S2EndToEndSpec): 10 works, 25 mentions, 38 J08 pairs,
++    // one synthetic researcher per mention, ChenHW17 (2017, 3 mentions) with one UNRESOLVED
++    // mention. Under G4 every work is INCLUDED; candidates 38; 2 pairs have the UNRESOLVED endpoint;
++    // kept 36 (no self-pair, no consolidation). Edges: 1973-1999 1; 2000-2022 34 + 1 (ChenHW17) =
++    // 35; 1973-2022 36: 72 edges, one evidence row each.
++    val root = hadoopPath(GraphExportReaderSpec.fixtureRoot(GraphExportReaderSpec.S2))
++    val mapping = FixtureMappingSource.fromTsv(resourcePath("collab/s2-fixture-mapping.tsv"))
++    val windows =
++      Vector(TimeWindowSpec(1973, 1999), TimeWindowSpec(2000, 2022), TimeWindowSpec(1973, 2022))
++    val config = KnownGraph
++      .config("run-0000000000000000000000000006a5b2", dir.resolve("s2-cp").toString)
++      .copy(
++        windows = windows,
++        pathQueries = Vector.empty,
++        suppliedPartition = None,
++        comparisons = Vector.empty
++      )
++      .copy(incompleteWorkPolicy = Some(G4ResolvedPairs))
++    val r = ok(CollabGraph.build(spark, ok(ExportInput.open(spark, root)), mapping, config))
++    assert(r.invariantsPassed, r.invariants.filterNot(_.passed).mkString("\n"))
++    assertResult("SYNTHETIC_DERIVED")(r.evidenceClass)
++    assertResult(38L)(r.count("g4.mentionPairs.candidates"))
++    assertResult(2L)(r.count("g4.mentionPairs." + PairUnresolvedEndpoint))
++    assertResult(36L)(r.count("g4.mentionPairs." + PairKept))
++    assertResult(1L)(r.count("g4.works.incomplete"))
++    assertResult((1L, 35L, 36L))(
++      (
++        r.count("window.1973-1999.edges"),
++        r.count("window.2000-2022.edges"),
++        r.count("window.1973-2022.edges")
++      )
++    )
++    val run = publish(r, "s2")
++    // Fresh re-open of the export: the verifier never sees the build's datasets.
++    val reopened = ok(ExportInput.open(spark, root))
++    val res = ok(CollabEdgeEvidenceVerifier.verify(spark, run, Bound.of(reopened, mapping)))
++    assertResult(StatusPass, res.summary.render.mkString("\n"))(res.summary.status)
++    assertResult((72L, 72L, 72L))(
++      (res.summary.totalEdges, res.summary.verifiedEdges, res.summary.evidenceRows)
++    )
++    assert(
++      res.summary.lineage.exists(l => l.field == "j09.exportRunId" && l.passed && l.bound.isDefined)
++    )
++    // Wrong binding: the same graph run verified against the S1 export fails every edge.
++    val s1 = ok(
++      ExportInput.open(
++        spark,
++        hadoopPath(GraphExportReaderSpec.fixtureRoot(GraphExportReaderSpec.S1))
++      )
++    )
++    val wrong = ok(CollabEdgeEvidenceVerifier.verify(spark, run, Bound.of(s1, mapping)))
++    assertResult(StatusFail)(wrong.summary.status)
++    assertResult(0L)(wrong.summary.verifiedEdges)
++    assert(wrong.summary.lineage.exists(l => l.field == "j09.exportRunId" && !l.passed))
++    assert(
++      wrong.summary.violations.exists(v => v.category == EvidenceLineageMismatch && v.edges == 72L)
++    )
++  }
++
++  // ---- negative: missing evidence, binding, endpoint, window/year ---------------------------------
++
++  test("negative: missing evidence for one edge is EDGE_WITHOUT_EVIDENCE for that edge only") {
++    val run = publish(forged(EvidenceTable)(_.filter(!isEdge("2021-2021", "C", "D"))), "missing")
++    val f = onlyFailing(verifyRun(run), Set(key("2021-2021", "C", "D")))
++    assertResult(Vector(EdgeWithoutEvidence))(f(key("2021-2021", "C", "D")))
++  }
++
++  test(
++    "negative: wrong run binding (J11 run, J11 snapshot, J09 export) fails lineage and every edge"
++  ) {
++    val other = verifyRun(honestRun, bound(mappingRunId = "run-0000000000000000000000000006abad"))
++    assertResult(StatusFail)(other.summary.status)
++    assertResult(0L)(other.summary.verifiedEdges)
++    assertResult(Vector("j11.runId", "evidence.lineage.resolutionRunId"))(
++      other.summary.lineage.filterNot(_.passed).map(_.field)
++    )
++    assert(failing(other).values.forall(_ == Vector(EvidenceLineageMismatch)))
++    val snap = verifyRun(honestRun, bound().copy(resolutionSnapshot = Some("2026-10-03__other")))
++    assertResult(Vector("j11.snapshot"))(snap.summary.lineage.filterNot(_.passed).map(_.field))
++    assertResult(0L)(snap.summary.verifiedEdges)
++    val b = bound()
++    val export = b.copy(input =
++      b.input.copy(provenance =
++        b.input.provenance.copy(exportRunId = Some("run-0000000000000000000000000006abee"))
++      )
++    )
++    val ex = verifyRun(honestRun, export)
++    assertResult(Vector("j09.exportRunId", "evidence.lineage.exportRunId"))(
++      ex.summary.lineage.filterNot(_.passed).map(_.field)
++    )
++    assertResult(0L)(ex.summary.verifiedEdges)
++    // One evidence row naming another J11 run: only its edge fails, the lineage block passes.
++    val row = publish(
++      forged(EvidenceTable)(df =>
++        df.withColumn(
++          "resolutionRunId",
++          when(isEdge("2021-2021", "C", "D"), lit("run-0000000000000000000000000006abad"))
++            .otherwise(col("resolutionRunId"))
++        )
++      ),
++      "row-lineage"
++    )
++    val rr = verifyRun(row)
++    assert(rr.summary.lineage.forall(_.passed))
++    assertResult(Vector(EvidenceLineageMismatch))(
++      onlyFailing(rr, Set(key("2021-2021", "C", "D")))(key("2021-2021", "C", "D"))
++    )
++  }
++
++  test("negative: wrong endpoint in the edge table and in a recorded evidence mapping") {
++    val run = publish(
++      forged("coauthor-edges")(df =>
++        df.withColumn(
++          "researcherB",
++          when(isEdge("2021-2021", "A", "B"), lit(ResearcherOf("C"))).otherwise(col("researcherB"))
++        )
++      ),
++      "endpoint"
++    )
++    val f = onlyFailing(verifyRun(run), Set(key("2021-2021", "A", "B")))
++    Vector(
++      EdgeIdMismatch,
++      EvidenceEndpointMismatch,
++      EvidenceEndpointNotSupported,
++      EvidenceAuthorshipMissing
++    )
++      .foreach(code => assert(f(key("2021-2021", "A", "B")).contains(code), f))
++    val rec = publish(
++      forged(EvidenceTable)(df =>
++        df.withColumn(
++          "researcherIdA",
++          when(isEdge("2021-2021", "D", "E"), lit(ResearcherOf("G")))
++            .otherwise(col("researcherIdA"))
++        )
++      ),
++      "recorded"
++    )
++    assertResult(Vector(EvidenceRecordedMappingMismatch))(
++      onlyFailing(verifyRun(rec), Set(key("2021-2021", "D", "E")))(key("2021-2021", "D", "E"))
++    )
++    // A bound J11 mapping that names another researcher for one mention: its edges fail.
++    val remapped = KnownGraph
++      .mappingRows(Works)
++      .map(m =>
++        if (m.mentionId == mentionId("w3", 0, "C")) m.copy(researcherId = Some(ResearcherOf("G")))
++        else m
++      )
++    val byMapping = verifyRun(honestRun, bound(mapping = remapped))
++    assertResult(Set(key("2021-2021", "C", "D"), key("2020-2021", "C", "D")))(
++      failing(byMapping).keySet
++    )
++    assert(failing(byMapping).values.forall(_.contains(EvidenceEndpointNotSupported)))
++  }
++
++  test("negative: wrong window or year (row year, row moved to another window, edge window)") {
++    val year = publish(
++      forged(EvidenceTable)(df =>
++        df.withColumn(
++          "workYear",
++          when(isEdge("2021-2021", "C", "D"), lit(2020)).otherwise(col("workYear"))
++        )
++      ),
++      "year"
++    )
++    assertResult(Vector(EvidenceWorkYearMismatch))(
++      onlyFailing(verifyRun(year), Set(key("2021-2021", "C", "D")))(key("2021-2021", "C", "D"))
++    )
++    // The w4 evidence of A-B 2021 relabelled as evidence of A-B 2020 (a work of 2021).
++    val w4 = col("workId") === lit(workId("w4"))
++    val moved = publish(
++      forged(EvidenceTable)(df =>
++        df.withColumn(
++          "edgeId",
++          when(isEdge("2021-2021", "A", "B") && w4, lit(edgeIds(("2020-2020", "A", "B"))))
++            .otherwise(col("edgeId"))
++        ).withColumn(
++          "windowStart",
++          when(col("edgeId") === lit(edgeIds(("2020-2020", "A", "B"))), lit(2020))
++            .otherwise(col("windowStart"))
++        ).withColumn(
++          "windowEnd",
++          when(col("edgeId") === lit(edgeIds(("2020-2020", "A", "B"))), lit(2020))
++            .otherwise(col("windowEnd"))
++        ).withColumn(
++          "window",
++          when(col("edgeId") === lit(edgeIds(("2020-2020", "A", "B"))), lit("2020-2020"))
++            .otherwise(col("window"))
++        )
++      ),
++      "moved"
++    )
++    val m =
++      onlyFailing(verifyRun(moved), Set(key("2020-2020", "A", "B"), key("2021-2021", "A", "B")))
++    Vector(
++      EvidenceWorkOutsideWindow,
++      EdgeWeightMismatch,
++      EdgeSupportingWorksMismatch,
++      EdgeLastYearMismatch
++    )
++      .foreach(c => assert(m(key("2020-2020", "A", "B")).contains(c), m))
++    Vector(EdgeWeightMismatch, EdgeSupportingWorksMismatch).foreach(c =>
++      assert(m(key("2021-2021", "A", "B")).contains(c), m)
++    )
++    val edgeWindow = publish(
++      forged("coauthor-edges")(df =>
++        df.withColumn(
++          "windowEnd",
++          when(isEdge("2020-2021", "E", "F"), lit(2022)).otherwise(col("windowEnd"))
++        )
++      ),
++      "edge-window"
++    )
++    val ew = onlyFailing(verifyRun(edgeWindow), Set(key("2020-2021", "E", "F")))(
++      key("2020-2021", "E", "F")
++    )
++    Vector(EdgeWindowInvalid, EdgeIdMismatch, EvidenceWindowMismatch).foreach(c =>
++      assert(ew.contains(c), ew)
++    )
++  }
++
++  // ---- negative: tampered weight, years, duplicates, self-pair, fabricated evidence ---------------
++
++  test("negative: tampered weight, firstYear and lastYear are each caught on their edge") {
++    val weight = publish(
++      forged("coauthor-edges")(
++        _.withColumn(
++          "weight",
++          when(isEdge("2020-2021", "A", "B"), lit(4L)).otherwise(col("weight"))
++        )
++      ),
++      "weight"
++    )
++    assertResult(Vector(EdgeWeightMismatch))(
++      onlyFailing(verifyRun(weight), Set(key("2020-2021", "A", "B")))(key("2020-2021", "A", "B"))
++    )
++    val first = publish(
++      forged("coauthor-edges")(
++        _.withColumn(
++          "firstYear",
++          when(isEdge("2020-2021", "D", "E"), lit(2019)).otherwise(col("firstYear"))
++        )
++      ),
++      "first"
++    )
++    assertResult(Vector(EdgeFirstYearMismatch))(
++      onlyFailing(verifyRun(first), Set(key("2020-2021", "D", "E")))(key("2020-2021", "D", "E"))
++    )
++    val last = publish(
++      forged("coauthor-edges")(
++        _.withColumn(
++          "lastYear",
++          when(isEdge("2020-2021", "D", "E"), lit(2020)).otherwise(col("lastYear"))
++        )
++      ),
++      "last"
++    )
++    assertResult(Vector(EdgeLastYearMismatch))(
++      onlyFailing(verifyRun(last), Set(key("2020-2021", "D", "E")))(key("2020-2021", "D", "E"))
++    )
++  }
++
++  test("negative: a duplicate contribution and a duplicate evidence row") {
++    val dupWork = publish(
++      forged("coauthor-edges")(df =>
++        df.withColumn(
++          "supportingWorkIds",
++          when(
++            isEdge("2021-2021", "A", "B"),
++            concat(col("supportingWorkIds"), array(lit(workId("w4"))))
++          ).otherwise(col("supportingWorkIds"))
++        ).withColumn(
++          "weight",
++          when(isEdge("2021-2021", "A", "B"), lit(3L)).otherwise(col("weight"))
++        )
++      ),
++      "dup-work"
++    )
++    val d =
++      onlyFailing(verifyRun(dupWork), Set(key("2021-2021", "A", "B")))(key("2021-2021", "A", "B"))
++    assertResult(Vector(EdgeDuplicateContribution, EdgeWeightMismatch).sorted)(d)
++    val dupRow = publish(
++      forged(EvidenceTable)(df => df.unionByName(df.filter(isEdge("2021-2021", "C", "D")))),
++      "dup-row"
++    )
++    assertResult(Vector(EvidenceDuplicateRow))(
++      onlyFailing(verifyRun(dupRow), Set(key("2021-2021", "C", "D")))(key("2021-2021", "C", "D"))
++    )
++  }
++
++  test("negative: a canonical self-pair contributed as evidence is EVIDENCE_SELF_PAIR") {
++    val e1 = mentionId("w5", 1, "E_alias_1")
++    val e2 = mentionId("w5", 2, "E_alias_2")
++    val (lo, hi) = if (e1 < e2) (e1, e2) else (e2, e1)
++    val run = publish(
++      forged(EvidenceTable)(df =>
++        df.withColumn(
++          "mentionIdA",
++          when(isEdge("2021-2021", "D", "E"), lit(lo)).otherwise(col("mentionIdA"))
++        ).withColumn(
++          "mentionIdB",
++          when(isEdge("2021-2021", "D", "E"), lit(hi)).otherwise(col("mentionIdB"))
++        ).dropDuplicates()
++      ),
++      "self"
++    )
++    val f = onlyFailing(verifyRun(run), Set(key("2021-2021", "D", "E")))(key("2021-2021", "D", "E"))
++    Vector(EvidenceSelfPair, EvidenceEndpointNotSupported).foreach(c => assert(f.contains(c), f))
++  }
++
++  test(
++    "negative: fabricated evidence (no J08 pair, no mention, no mapping) and a missing J08 pair"
++  ) {
++    val fake = mentionId("w99", 0, "Q")
++    val run = publish(
++      forged(EvidenceTable)(df =>
++        df.withColumn(
++          "mentionIdB",
++          when(isEdge("2021-2021", "C", "D"), greatest(col("mentionIdA"), lit(fake)))
++            .otherwise(col("mentionIdB"))
++        ).withColumn(
++          "mentionIdA",
++          when(isEdge("2021-2021", "C", "D"), least(col("mentionIdA"), lit(fake)))
++            .otherwise(col("mentionIdA"))
++        )
++      ),
++      "fabricated"
++    )
++    val f = onlyFailing(verifyRun(run), Set(key("2021-2021", "C", "D")))(key("2021-2021", "C", "D"))
++    Vector(EvidenceJ08PairMissing, EvidenceMentionNotOnWork, EvidenceMappingMissing).foreach(c =>
++      assert(f.contains(c), f)
++    )
++    // The bound J09 export without the w3 J08 pair: the honest run's C-D edges fail on that alone.
++    val b = bound()
++    val w3 = workId("w3")
++    val noPair =
++      b.copy(input = b.input.copy(pairs = b.input.pairs.map(_.filter(p => p.workId != w3))))
++    val np = verifyRun(honestRun, noPair)
++    assertResult(Set(key("2021-2021", "C", "D"), key("2020-2021", "C", "D")))(failing(np).keySet)
++    assert(failing(np).values.forall(_ == Vector(EvidenceJ08PairMissing)))
++  }
++
++  test("negative: evidence for an edge that was not exported is an orphan key; FAIL") {
++    val orphanId = CollabGraph.edgeIdOf(ResearcherOf("A"), ResearcherOf("G"), 2021, 2021)
++    val run = publish(
++      forged(EvidenceTable)(df =>
++        df.unionByName(df.filter(isEdge("2021-2021", "C", "D")).withColumn("edgeId", lit(orphanId)))
++      ),
++      "orphan"
++    )
++    val res = verifyRun(run)
++    assertResult(StatusFail)(res.summary.status)
++    assertResult((1L, 16L, 16L))(
++      (res.summary.orphanEvidenceKeys, res.summary.totalEdges, res.summary.verifiedEdges)
++    )
++    assertResult(Map("2021-2021 " + orphanId -> Vector(EvidenceWithoutEdge)))(failing(res))
++  }
++
++  // ---- zero edges, not applicable, CLI ------------------------------------------------------------
++
++  test("zero edges: NO_EDGES_NOT_VERIFIED, never PASS; a fixture-rule run is R4_NOT_APPLICABLE") {
++    // W7 alone (A, U): its one candidate has the UNRESOLVED endpoint, so no edge is exported.
++    val w7 = Vector(KnownGraph.W7)
++    val r = ok(
++      CollabGraph.build(
++        spark,
++        KnownGraph.inputOf(spark, w7),
++        KnownGraph.mappingOf(w7),
++        KnownGraph
++          .config("run-0000000000000000000000000006a5c1", dir.resolve("cp0").toString)
++          .copy(incompleteWorkPolicy = Some(G4ResolvedPairs))
++      )
++    )
++    val res = verifyRun(publish(r, "zero"), bound(w7, KnownGraph.mappingRows(w7)))
++    assertResult(StatusNoEdges)(res.summary.status)
++    assert(!res.summary.passed)
++    assertResult((0L, 0L))((res.summary.totalEdges, res.summary.evidenceRows))
++    assert(res.summary.notes.exists(_.contains("no positive per-edge verification")))
++    val fx = ok(
++      CollabGraph.build(
++        spark,
++        KnownGraph.inputOf(spark, w7),
++        KnownGraph.mappingOf(w7),
++        KnownGraph.config("run-0000000000000000000000000006a5c2", dir.resolve("cp1").toString)
++      )
++    )
++    assertResult(Left(RefusalNotApplicable))(
++      CollabEdgeEvidenceVerifier
++        .verify(spark, publish(fx, "fx"), bound(w7, KnownGraph.mappingRows(w7)))
++        .left
++        .map(_.code)
++    )
++  }
++
++  test(
++    "CLI: exit 0 on PASS with a written summary, 1 on FAIL, 3 when the output exists, 2 on usage"
++  ) {
++    def opener(b: Bound): BoundOpener = new BoundOpener {
++      def open(spark: SparkSession, args: Map[String, String]) = Right((b, () => ()))
++    }
++    val lines = ArrayBuffer.empty[String]
++    val out = fresh("cli-out")
++    val argv = Array("--graph-run", honestRun.toString, "--out", out.toString)
++    assertResult(0)(CollabEdgeEvidenceVerifier.run(spark, argv, opener(bound()), lines += _))
++    assert(java.nio.file.Files.isRegularFile(out.resolve(SummaryFileName)))
++    assert(lines.exists(_.startsWith("status=PASS")), lines.mkString("\n"))
++    assert(spark.read.parquet(out.resolve(PerEdgeTable).toString).count() == 16L)
++    assertResult(3)(CollabEdgeEvidenceVerifier.run(spark, argv, opener(bound()), lines += _))
++    val bad = bound(mappingRunId = "run-0000000000000000000000000006abad")
++    assertResult(1)(
++      CollabEdgeEvidenceVerifier.run(
++        spark,
++        Array("--graph-run", honestRun.toString, "--out", fresh("cli-fail").toString),
++        opener(bad),
++        lines += _
++      )
++    )
++    assertResult(2)(
++      CollabEdgeEvidenceVerifier.run(spark, Array("--graph-run"), opener(bound()), lines += _)
++    )
++    assertResult(2)(
++      CollabEdgeEvidenceVerifier.run(spark, Array("--nope", "x"), opener(bound()), lines += _)
++    )
++  }
++}
+diff --git a/modules/spark/src/test/scala/scholarchain/spark/collab/G4ResolvedPairsSpec.scala b/modules/spark/src/test/scala/scholarchain/spark/collab/G4ResolvedPairsSpec.scala
+new file mode 100644
+index 0000000..aa72b83
+--- /dev/null
++++ b/modules/spark/src/test/scala/scholarchain/spark/collab/G4ResolvedPairsSpec.scala
+@@ -0,0 +1,696 @@
++package scholarchain.spark.collab
++
++import org.apache.spark.sql.{Dataset, SparkSession}
++import org.scalatest.funsuite.AnyFunSuite
++
++import scholarchain.domain.{WireJson, WireValue}
++import scholarchain.domain.WireValue._
++import scholarchain.spark.{ResolutionReader, ResolutionRunFixture}
++import scholarchain.spark.ResolutionReader.ReaderBounds
++import scholarchain.spark.ResolutionRunFixture.{Rid, Snapshot}
++import scholarchain.spark.collab.CollabGraphJob.Usage
++import scholarchain.spark.collab.CollabTestSupport._
++import scholarchain.spark.collab.IncompleteWorkPolicy._
++import scholarchain.spark.collab.KnownGraph.{mentionId, workId, ResearcherOf}
++
++/** SP-G4-1: the owner's real-input policy G4-RESOLVED-PAIRS-v0 (integration-02 record 00 section 2)
++  * on SYNTHETIC fixtures. Expected values are hand calculations written next to each test, not
++  * outputs of the code. SYNTHETIC evidence only: no real researcher identity.
++  */
++class G4ResolvedPairsSpec extends AnyFunSuite with LocalSparkSuite {
++
++  import G4ResolvedPairsSpec._
++
++  private lazy val dir = freshDir("g4")
++  private var counter = 0
++
++  private def cfg(policy: Option[String] = Some(G4ResolvedPairs)): CollabConfig = {
++    counter += 1
++    KnownGraph
++      .config(
++        "run-0000000000000000000000000006a4" + f"$counter%02x",
++        dir.resolve("cp" + counter).toString
++      )
++      .copy(incompleteWorkPolicy = policy)
++  }
++
++  private def build(
++      works: Vector[KnownGraph.Work],
++      mapping: Vector[MappingRow],
++      policy: Option[String] = Some(G4ResolvedPairs)
++  ): CollabResult =
++    ok(
++      CollabGraph.build(
++        spark,
++        KnownGraph.inputOf(spark, works),
++        KnownGraph.mapping(mapping),
++        cfg(policy)
++      )
++    )
++
++  private def passed(r: CollabResult): Unit =
++    assert(r.invariantsPassed, r.invariants.filterNot(_.passed).mkString("\n"))
++
++  private def letters(ids: Seq[String]): Vector[String] = ids.map(KnownGraph.letter).toVector.sorted
++
++  private def edgeLetters(r: CollabResult, window: String): Vector[(String, String, Long)] =
++    rowsIn(r.table("coauthor-edges"), window)
++      .map(e =>
++        (
++          KnownGraph.letter(e.getAs[String]("researcherA")),
++          KnownGraph.letter(e.getAs[String]("researcherB")),
++          long(e, "weight")
++        )
++      )
++      .sorted
++
++  // ---- the owner's required fixture: one publication with A, B and U ----------------------------
++
++  test("A/B/U: A-B kept and supported by the work; A-U and B-U excluded; 1 incomplete work") {
++    // Hand calculation: w8 (2021) has mentions A, B, U; A and B ACCEPTED to two researchers, U
++    // UNRESOLVED. Candidates A-B, A-U, B-U (3). A-B kept; A-U and B-U have an unresolved endpoint
++    // (2). w8 is INCLUDED as RESOLVED_SUBSET (1 incomplete work, 0 complete). One contribution, no
++    // consolidation, no self-pair. Edge A-B weight 1 in 2021-2021 and 2020-2021, none in 2020.
++    val r = build(Vector(W8), KnownGraph.mappingRows(Vector(W8)))
++    passed(r)
++    assertResult(G4ResolvedPairs)(r.policy)
++    assertResult(3L)(r.count("g4.mentionPairs.candidates"))
++    assertResult(1L)(r.count("g4.mentionPairs." + PairKept))
++    assertResult(2L)(r.count("g4.mentionPairs." + PairUnresolvedEndpoint))
++    assertResult(2L)(
++      r.count("g4.mentionPairs." + PairUnresolvedEndpoint + ".endpointStatus.UNRESOLVED")
++    )
++    assertResult(0L)(r.count("g4.mentionPairs." + PairCanonicalSelfPair))
++    assertResult(0L)(r.count("g4.mentionPairs." + PairOnExcludedWork))
++    assertResult(1L)(r.count("g4.works.incomplete"))
++    assertResult(0L)(r.count("g4.works.complete"))
++    assertResult(1L)(r.count("g4.workContributions"))
++    assertResult(0L)(r.count("g4.workContributions.consolidatedDuplicateMentionPairs"))
++
++    val cand = rows(r.table(CandidateTable)).map { c =>
++      val pair = Set(c.getAs[String]("mentionIdA"), c.getAs[String]("mentionIdB"))
++      pair -> c.getAs[String]("pairStatus")
++    }.toMap
++    val a = mentionId("w8", 0, "A")
++    val b = mentionId("w8", 1, "B")
++    val u = mentionId("w8", 2, "U")
++    assertResult(
++      Map(
++        Set(a, b) -> PairKept,
++        Set(a, u) -> PairUnresolvedEndpoint,
++        Set(b, u) -> PairUnresolvedEndpoint
++      )
++    )(cand)
++    assert(rows(r.table(CandidateTable)).forall(_.getAs[Boolean]("j08PairPresent")))
++
++    assertResult(Vector.empty)(edgeLetters(r, "2020-2020"))
++    assertResult(Vector(("A", "B", 1L)))(edgeLetters(r, "2021-2021"))
++    assertResult(Vector(("A", "B", 1L)))(edgeLetters(r, "2020-2021"))
++    val edge = rowsIn(r.table("coauthor-edges"), "2021-2021").head
++    assertResult(Vector(workId("w8")))(strings(edge, "supportingWorkIds"))
++
++    val wi = rows(r.table("work-inclusion")).head
++    assertResult("INCLUDED")(wi.getAs[String]("status"))
++    assertResult(CoverageResolvedSubset)(wi.getAs[String]("resolutionCoverage"))
++    assertResult(1L)(long(wi, "unresolvedMentionCount"))
++    assertResult(Vector(u))(strings(wi, "unresolvedMentionIds"))
++    assertResult(G4ResolvedPairs)(wi.getAs[String]("incompleteWorkRule"))
++
++    // U is evidence, never a node; team sizes are resolved-subset sizes.
++    assertResult(Vector(u))(rows(r.table("unresolved-mentions")).map(_.getAs[String]("mentionId")))
++    val nodes = rowsIn(r.table("researcher-metrics"), "2021-2021")
++    assertResult(Vector("A", "B"))(letters(nodes.map(_.getAs[String]("researcherId"))))
++    nodes.foreach { n =>
++      assertResult(CoverageResolvedSubset)(n.getAs[String]("teamSizeBasis"))
++      assertResult(2L)(long(n, "maxTeamSize"))
++      assertResult(1L)(long(n, "resolvedSubsetWorks"))
++    }
++    val ws = rowsIn(r.table("window-summary"), "2021-2021").head
++    assertResult(1L)(long(ws, "includedResolvedSubsetWorks"))
++    assertResult(0L)(long(ws, "excludedWorks"))
++    assert(
++      rowsIn(r.table("semantic-summaries"), "2021-2021").exists(t =>
++        t.getAs[String]("text").contains("resolved-subset team of 2 ACCEPTED researchers")
++      )
++    )
++
++    // Edge evidence: one row per window holding the edge, naming w8 and the A-B J08 pair.
++    val ev = rowsIn(r.table(EvidenceTable), "2021-2021")
++    assertResult(1)(ev.size)
++    assertResult((workId("w8"), Set(a, b)))(
++      (
++        ev.head.getAs[String]("workId"),
++        Set(ev.head.getAs[String]("mentionIdA"), ev.head.getAs[String]("mentionIdB"))
++      )
++    )
++    assertResult(edge.getAs[String]("edgeId"))(ev.head.getAs[String]("edgeId"))
++  }
++
++  test("the same A/B/U work under the historical fixture rule is still excluded entirely") {
++    // FX-COMPLETE-WORK-1 (record 21, R2): w8 has a non-ACCEPTED mention, so it is EXCLUDED and
++    // contributes no edge. Default and explicit FX selection give the same run, with no G4 table.
++    Vector(None, Some(FixtureCompleteWork1)).foreach { policy =>
++      val r = build(Vector(W8), KnownGraph.mappingRows(Vector(W8)), policy)
++      passed(r)
++      assertResult(FixtureCompleteWork1)(r.policy)
++      assertResult(0L)(r.count("window.2021-2021.edges"))
++      assertResult(1L)(r.count("works.excluded." + CollabModel.ExclusionIncomplete))
++      assert(!r.tables.exists(t => t.name == EvidenceTable || t.name == CandidateTable))
++      assert(!r.counts.exists(_._1.startsWith("g4.")))
++      assertResult(19)(r.tables.size)
++    }
++  }
++
++  // ---- canonical self-pair removal and within-work duplicate consolidation ----------------------
++
++  test(
++    "w5 (D, E_alias_1, E_alias_2): one canonical self-pair dropped, two D-E pairs consolidated"
++  ) {
++    // Hand calculation: candidates D-E1, D-E2, E1-E2 (3). E1 and E2 both map to E: E1-E2 is a
++    // canonical self-pair (1). D-E1 and D-E2 are kept (2) and name one canonical pair (D, E): 1
++    // contribution, 1 consolidated duplicate mention pair. Edge D-E has weight 1 (one work), and two
++    // evidence rows (one per kept mention pair), each with workMentionPairCount 2.
++    val w5 = KnownGraph.Core.find(_.name == "w5").get
++    val r = build(Vector(w5), KnownGraph.mappingRows(Vector(w5)))
++    passed(r)
++    assertResult(3L)(r.count("g4.mentionPairs.candidates"))
++    assertResult(1L)(r.count("g4.mentionPairs." + PairCanonicalSelfPair))
++    assertResult(2L)(r.count("g4.mentionPairs." + PairKept))
++    assertResult(1L)(r.count("g4.workContributions"))
++    assertResult(1L)(r.count("g4.workContributions.consolidatedDuplicateMentionPairs"))
++    assertResult(1L)(r.count("g4.workContributions.withConsolidation"))
++    assertResult(1L)(r.count("g4.works.complete"))
++    assertResult(Vector(("D", "E", 1L)))(edgeLetters(r, "2021-2021"))
++    val ev = rowsIn(r.table(EvidenceTable), "2021-2021")
++    assertResult(2)(ev.size)
++    assert(ev.forall(e => long(e, "workMentionPairCount") == 2L))
++    assertResult(2)(
++      ev.map(e => (e.getAs[String]("mentionIdA"), e.getAs[String]("mentionIdB"))).distinct.size
++    )
++    val self =
++      rows(r.table(CandidateTable)).filter(_.getAs[String]("pairStatus") == PairCanonicalSelfPair)
++    assertResult(Vector(ResearcherOf("E")))(self.map(_.getAs[String]("researcherIdA")))
++    assert(self.forall(_.isNullAt(self.head.fieldIndex("canonicalResearcherA"))))
++  }
++
++  test("Core + W7 + W8 under G4: hand-calculated graph, counts and reconciliation") {
++    // Hand calculation. Kept: w1 A-B A-C B-C (3), w2 D-E D-F E-F (3), w3 C-D (1), w4 A-B (1), w5
++    // D-E twice (2), w8 A-B (1) = 11; excluded with U: w7 A-U, w8 A-U B-U = 3; self-pair w5 1;
++    // candidates 15. Contributions 10, consolidated 1. Incomplete works w7, w8 = 2; complete w1-w6
++    // = 6. 2021-2021 edges: C-D (w3), A-B (w4, w8; weight 2), D-E (w5) = 3; 2020-2020: A-B A-C B-C
++    // D-E D-F E-F = 6; 2020-2021: A-B (3), A-C, B-C, C-D, D-E (2), D-F, E-F = 7. W7 contributes no
++    // edge (its only pair has U) but keeps A as a node of 2021 via w4 anyway.
++    val works = KnownGraph.Core ++ Vector(KnownGraph.W7, W8)
++    val r = build(works, KnownGraph.mappingRows(works))
++    passed(r)
++    assertResult(15L)(r.count("g4.mentionPairs.candidates"))
++    assertResult(11L)(r.count("g4.mentionPairs." + PairKept))
++    assertResult(3L)(r.count("g4.mentionPairs." + PairUnresolvedEndpoint))
++    assertResult(1L)(r.count("g4.mentionPairs." + PairCanonicalSelfPair))
++    assertResult(10L)(r.count("g4.workContributions"))
++    assertResult(2L)(r.count("g4.works.incomplete"))
++    assertResult(6L)(r.count("g4.works.complete"))
++    assertResult(Vector(("A", "B", 2L), ("C", "D", 1L), ("D", "E", 1L)))(
++      edgeLetters(r, "2021-2021")
++    )
++    assertResult(6L)(r.count("window.2020-2020.edges"))
++    assertResult(
++      Vector(
++        ("A", "B", 3L),
++        ("A", "C", 1L),
++        ("B", "C", 1L),
++        ("C", "D", 1L),
++        ("D", "E", 2L),
++        ("D", "F", 1L),
++        ("E", "F", 1L)
++      )
++    )(
++      edgeLetters(r, "2020-2021")
++    )
++    // Edge evidence covers every edge in every window: rows = sum over windows of kept pairs.
++    // 2020: 6 (w1 3, w2 3); 2021: 5 (w3 1, w4 1, w5 2, w8 1); 2020-2021: 11.
++    assertResult(22L)(r.count("g4.edgeEvidence.rows"))
++    assert(provenanceProblems(r).isEmpty, provenanceProblems(r).mkString("\n"))
++  }
++
++  // ---- every resolution status, integrity and malformed mappings ----------------------------------
++
++  test("every resolution status: only pairs with a non-ACCEPTED endpoint go; per-status counts") {
++    // Hand calculation: w9 (2021) has A, B ACCEPTED, U UNRESOLVED, X CONFLICT, Y REJECTED, Z
++    // UNCOVERED. 15 candidates; kept A-B (1); 14 with a non-ACCEPTED endpoint. Pairs with an
++    // endpoint of each class: 5 each (that mention with the 5 others). w9 INCLUDED, RESOLVED_SUBSET,
++    // one mention of each non-ACCEPTED class recorded.
++    val w9 = KnownGraph.Work("w9", Some(2021), Vector("A", "B", "U", "X", "Y", "Z"))
++    val status = Map("U" -> "UNRESOLVED", "X" -> "CONFLICT", "Y" -> "REJECTED", "Z" -> "UNCOVERED")
++    val mapping = w9.mentions.zipWithIndex.map { case (raw, i) =>
++      status.get(raw) match {
++        case Some(s) => MappingRow(mentionId("w9", i, raw), workId("w9"), s, None)
++        case None    =>
++          MappingRow(mentionId("w9", i, raw), workId("w9"), "ACCEPTED", Some(ResearcherOf(raw)))
++      }
++    }
++    val r = build(Vector(w9), mapping)
++    passed(r)
++    assertResult(15L)(r.count("g4.mentionPairs.candidates"))
++    assertResult(1L)(r.count("g4.mentionPairs." + PairKept))
++    assertResult(14L)(r.count("g4.mentionPairs." + PairUnresolvedEndpoint))
++    Vector("UNRESOLVED", "CONFLICT", "REJECTED", "UNCOVERED").foreach { s =>
++      assertResult(5L, s)(
++        r.count("g4.mentionPairs." + PairUnresolvedEndpoint + ".endpointStatus." + s)
++      )
++      assertResult(1L, s)(r.count("g4.mentions.onIncludedWorks." + s))
++    }
++    assertResult(2L)(r.count("g4.mentions.acceptedOnIncludedWorks"))
++    val wi = rows(r.table("work-inclusion")).head
++    assertResult(("INCLUDED", CoverageResolvedSubset))(
++      (wi.getAs[String]("status"), wi.getAs[String]("resolutionCoverage"))
++    )
++    Vector(
++      "unresolvedMentionCount",
++      "conflictMentionCount",
++      "mappingRejectedMentionCount",
++      "uncoveredMentionCount"
++    )
++      .foreach(c => assertResult(1L, c)(long(wi, c)))
++    assert(strings(wi, "exclusionReasons").isEmpty)
++    assertResult(Vector(("A", "B", 1L)))(edgeLetters(r, "2021-2021"))
++    assertResult(4L)(rows(r.table("unresolved-mentions")).size.toLong)
++  }
++
++  test("malformed data is not an identity status: integrity-rejected rows exclude the whole work") {
++    // Hand calculation: y1 (2021: A, B, C) with C's mention row dated 2020 (YEAR_MISMATCH): y1 is
++    // EXCLUDED (INCOMPLETE_INTEGRITY_REJECTED_MENTION; the C pairs are DANGLING_MENTION too, so
++    // INCOMPLETE_INTEGRITY_REJECTED_PAIR also applies); its valid A-B candidate is
++    // PAIR_ON_EXCLUDED_WORK. y2 (2021: A, B) has an extra J08 row (A, H-of-another-work):
++    // DANGLING_MENTION, so y2 is EXCLUDED (INCOMPLETE_INTEGRITY_REJECTED_PAIR) and A-B on y2 is
++    // PAIR_ON_EXCLUDED_WORK. y3 (2021: B, C) is clean: B-C kept. No repair anywhere.
++    val up = KnownGraph.UpstreamRunId
++    def w(name: String) =
++      WorkIn(workId(name), Some(2021), "DBLP", "synthetic/" + name, up, KnownGraph.UpstreamPolicy)
++    def m(work: String, pos: Int, raw: String, year: Int) =
++      MentionIn(workId(work), mentionId(work, pos, raw), pos, Some(year), "synthetic/" + work, up)
++    val works = Vector(w("y1"), w("y2"), w("y3"))
++    val mentions = Vector(
++      m("y1", 0, "A", 2021),
++      m("y1", 1, "B", 2021),
++      m("y1", 2, "C", 2020),
++      m("y2", 0, "A", 2021),
++      m("y2", 1, "B", 2021),
++      m("y3", 0, "B", 2021),
++      m("y3", 1, "C", 2021)
++    )
++    val clique = KnownGraph.pairRows(
++      Vector(
++        KnownGraph.Work("y1", Some(2021), Vector("A", "B", "C")),
++        KnownGraph.Work("y2", Some(2021), Vector("A", "B")),
++        KnownGraph.Work("y3", Some(2021), Vector("B", "C"))
++      )
++    )
++    val dangling =
++      MentionPairIn(workId("y2"), mentionId("y2", 0, "A"), mentionId("yzz", 0, "H"), Some(2021))
++    val mapping = mentions.map(x =>
++      MappingRow(
++        x.mentionId,
++        x.workId,
++        "ACCEPTED",
++        Some(ResearcherOf(x.mentionId match {
++          case id if id == mentionId("y1", 0, "A") || id == mentionId("y2", 0, "A") => "A"
++          case id if id == mentionId("y3", 1, "C") || id == mentionId("y1", 2, "C") => "C"
++          case _                                                                    => "B"
++        }))
++      )
++    )
++    val input = KnownGraph.input(spark, works, mentions, Some(clique :+ dangling))
++    val r = ok(CollabGraph.build(spark, input, KnownGraph.mapping(mapping), cfg()))
++    passed(r)
++    val wi = rows(r.table("work-inclusion"))
++      .map(x => KnownGraph.workName(x.getAs[String]("workId")) -> x)
++      .toMap
++    assertResult(("EXCLUDED", Vector(CollabModel.ExclusionIntegrity, ExclusionIntegrityPair)))(
++      (wi("y1").getAs[String]("status"), strings(wi("y1"), "exclusionReasons"))
++    )
++    assertResult(("EXCLUDED", Vector(ExclusionIntegrityPair)))(
++      (wi("y2").getAs[String]("status"), strings(wi("y2"), "exclusionReasons"))
++    )
++    assertResult("INCLUDED")(wi("y3").getAs[String]("status"))
++    assertResult(2L)(r.count("g4.mentionPairs." + PairOnExcludedWork))
++    assertResult(1L)(r.count("g4.mentionPairs." + PairKept))
++    assertResult(1L)(r.count("works.excluded." + CollabModel.ExclusionIntegrity))
++    assertResult(1L)(r.count("works.excluded." + ExclusionIntegrityPair))
++    assertResult(2L)(r.count("works.withReason." + ExclusionIntegrityPair))
++    assertResult(Vector(("B", "C", 1L)))(edgeLetters(r, "2021-2021"))
++    assert(r.count("rejected.total") >= 3L)
++  }
++
++  test("a malformed ACCEPTED mapping and a conflicting mapping still refuse the G4 run") {
++    val bad = KnownGraph
++      .mappingRows(Vector(W8))
++      .map(x => if (x.mentionId == mentionId("w8", 0, "A")) x.copy(researcherId = None) else x)
++    assertResult(Left(CollabRefusal.MappingRowInvalid))(
++      CollabGraph
++        .build(spark, KnownGraph.inputOf(spark, Vector(W8)), KnownGraph.mapping(bad), cfg())
++        .left
++        .map(_.code)
++    )
++    val twice = KnownGraph.mappingRows(Vector(W8)) :+ MappingRow(
++      mentionId("w8", 2, "U"),
++      workId("w8"),
++      "CONFLICT",
++      None
++    )
++    assertResult(Left(CollabRefusal.MappingConflict))(
++      CollabGraph
++        .build(spark, KnownGraph.inputOf(spark, Vector(W8)), KnownGraph.mapping(twice), cfg())
++        .left
++        .map(_.code)
++    )
++  }
++
++  // ---- selection: explicit, never by the authorization flag, no silent default ------------------
++
++  private def realInput(works: Vector[KnownGraph.Work]) = {
++    val in = KnownGraph.inputOf(spark, works)
++    in.copy(provenance =
++      in.provenance.copy(kind = InputProvenance.KindJ09Export, evidenceClass = "REAL_RESERIALIZED")
++    )
++  }
++
++  test("no silent default: a RESOLUTION mapping with no policy keeps the fixture-rule refusal") {
++    val stub = ResolutionStub(KnownGraph.mappingRows(Vector(W8)))
++    val none = CollabGraph.build(spark, realInput(Vector(W8)), stub, cfg(None))
++    assertResult(Left(CollabRefusal.FixtureRuleOnRealInput))(none.left.map(_.code))
++    val fx = CollabGraph.build(spark, realInput(Vector(W8)), stub, cfg(Some(FixtureCompleteWork1)))
++    assertResult(Left(CollabRefusal.FixtureRuleOnRealInput))(fx.left.map(_.code))
++    // Explicit G4 builds the real-labelled input; its manifest level is the G4 draft level.
++    val g4 = ok(CollabGraph.build(spark, realInput(Vector(W8)), stub, cfg()))
++    passed(g4)
++    assertResult("REAL_SAMPLE_DERIVED")(g4.evidenceClass)
++    val WObject(block) = CollabOutputs.integrationBlock(g4)
++    val b = block.toMap
++    assertResult(WString(CollabOutputs.G4RealInputLevel))(b("integrationLevel"))
++    assertResult(WString(G4ResolvedPairs))(b("incompleteWorkRule"))
++    assertResult(WBool(false))(b("fixtureRuleOnRealInputAuthorized"))
++    assertResult(WArray(CollabOutputs.G4Limitations.map(WString)))(b("limitations"))
++  }
++
++  test(
++    "the fixture authorization never selects or accompanies G4; unknown names and no pairs refuse"
++  ) {
++    val stub = ResolutionStub(KnownGraph.mappingRows(Vector(W8)))
++    val both = CollabGraph.build(
++      spark,
++      realInput(Vector(W8)),
++      stub,
++      cfg().copy(authorizeFixtureRuleOnRealInput = true)
++    )
++    assertResult(Left(CollabRefusal.InvalidConfig))(both.left.map(_.code))
++    val unknown =
++      CollabGraph.build(spark, realInput(Vector(W8)), stub, cfg(Some("G4-RESOLVED-PAIRS-v9")))
++    assertResult(Left(CollabRefusal.InvalidConfig))(unknown.left.map(_.code))
++    val noPairs = KnownGraph.inputOf(spark, Vector(W8)).copy(pairs = None)
++    assertResult(Left(CollabRefusal.PolicyPairsRequired))(
++      CollabGraph.build(spark, noPairs, KnownGraph.mappingOf(Vector(W8)), cfg()).left.map(_.code)
++    )
++    // The authorization alone still selects the fixture rule, as before.
++    val fx = ok(
++      CollabGraph.build(
++        spark,
++        realInput(Vector(W8)),
++        stub,
++        cfg(None).copy(authorizeFixtureRuleOnRealInput = true)
++      )
++    )
++    assertResult(FixtureCompleteWork1)(fx.policy)
++  }
++
++  test(
++    "CLI: --incomplete-work-policy reaches the configuration; with the authorization it is usage"
++  ) {
++    val base = Array("--windows", "2020-2021", "--checkpoint-dir", "cp")
++    val g4 = ok(
++      CollabGraphJob
++        .parseArgs(base ++ Array("--incomplete-work-policy", G4ResolvedPairs))
++        .flatMap(a => CollabGraphJob.configOf(spark, a))
++    )
++    assertResult(Some(G4ResolvedPairs))(g4.incompleteWorkPolicy)
++    assert(!g4.authorizeFixtureRuleOnRealInput)
++    val none = ok(CollabGraphJob.parseArgs(base).flatMap(a => CollabGraphJob.configOf(spark, a)))
++    assertResult(None)(none.incompleteWorkPolicy)
++    val out = dir.resolve("cli-both").toString
++    val outcome = CollabGraphJob.run(
++      spark,
++      Array(
++        "--synthetic-known-graph",
++        "w7",
++        "--windows",
++        "2021-2021",
++        "--incomplete-work-policy",
++        G4ResolvedPairs,
++        "--authorize-fixture-rule-on-real-input",
++        "--checkpoint-dir",
++        dir.resolve("cli-cp").toString,
++        "--out",
++        out
++      ),
++      CollabGraphLocalRun.LocalInput,
++      CollabGraphLocalRun.LocalResolver,
++      Vector.empty
++    )
++    assert(outcome.isInstanceOf[Usage], outcome.message)
++    assertResult(2)(outcome.exitCode)
++  }
++
++  // ---- manifest v3-g4 and compatibility -----------------------------------------------------------
++
++  private def manifestOf(runDir: java.nio.file.Path): Map[String, WireValue] =
++    WireJson.parse(
++      new String(
++        java.nio.file.Files.readAllBytes(runDir.resolve(CollabOutputs.ManifestFileName)),
++        "UTF-8"
++      )
++    ) match {
++      case Right(WObject(f)) => f.toMap
++      case other             => fail("manifest: " + other)
++    }
++
++  private def rewrite(
++      runDir: java.nio.file.Path,
++      m: Map[String, WireValue],
++      order: Vector[String]
++  ): Unit = {
++    val path = runDir.resolve(CollabOutputs.ManifestFileName)
++    val crc = runDir.resolve("." + CollabOutputs.ManifestFileName + ".crc")
++    java.nio.file.Files.deleteIfExists(crc)
++    val fields =
++      order.flatMap(k => m.get(k).map(k -> _)) ++ m.toVector.filterNot(kv => order.contains(kv._1))
++    java.nio.file.Files.write(path, WireJson.render(WObject(fields)).getBytes("UTF-8"))
++  }
++
++  test(
++    "manifest v3-g4: written for G4, read back verified; FX runs keep v1; tampers are malformed"
++  ) {
++    val r = build(Vector(W8), KnownGraph.mappingRows(Vector(W8)))
++    val out = dir.resolve("manifest-v3")
++    val written = ok(CollabOutputs.write(spark, r, hadoopPath(out), Vector.empty))
++    assertResult("COMPLETE")(written.status)
++    val run = out.resolve("run=" + r.config.graphRunId)
++    val m = manifestOf(run)
++    assertResult(Some(WString(CollabOutputs.ManifestSchemaVersionV3G4)))(m.get("schemaVersion"))
++    val WObject(block) = m(G4Manifest.BlockKey)
++    val b = block.toMap
++    assertResult(WString(G4ResolvedPairs))(b("policy"))
++    val WObject(counts) = b("counts")
++    assertResult(WNumber("2"))(counts.toMap.apply("pairsExcludedUnresolvedEndpoint"))
++    assertResult(WNumber("1"))(counts.toMap.apply("worksIncomplete"))
++    val WObject(scope) = b("workScope")
++    assertResult(WBool(false))(scope.toMap.apply("workLinkV1Applied"))
++    assertResult(WBool(false))(scope.toMap.apply("crossSourceWorkDeduplication"))
++    val WObject(sc) = m("scope")
++    assertResult(WString(G4ResolvedPairs))(sc.toMap.apply("incompleteWorkRule"))
++    val frames = ok(CollabOutputs.readVerified(spark, hadoopPath(run)))
++    assert(frames.contains(EvidenceTable) && frames.contains(CandidateTable))
++    assertResult(Right("NOT_APPLICABLE(IN_MEMORY)"))(
++      CollabOutputs.inspectMappingContent(spark, hadoopPath(run)).map(_.render)
++    )
++
++    // The FX run of the same input stays v1, with no policy block.
++    val fx = build(Vector(W8), KnownGraph.mappingRows(Vector(W8)), None)
++    val fxOut = dir.resolve("manifest-fx")
++    ok(CollabOutputs.write(spark, fx, hadoopPath(fxOut), Vector.empty))
++    val fm = manifestOf(fxOut.resolve("run=" + fx.config.graphRunId))
++    assertResult(Some(WString(CollabOutputs.ManifestSchemaVersion)))(fm.get("schemaVersion"))
++    assert(!fm.contains(G4Manifest.BlockKey))
++
++    val order = m.keys.toVector
++    def tampered(name: String)(edit: Map[String, WireValue] => Map[String, WireValue]): String = {
++      val copy = dir.resolve("tamper-" + name)
++      copyTree(run, copy)
++      rewrite(copy, edit(m), order)
++      CollabOutputs.readVerified(spark, hadoopPath(copy)).fold(_.code, _ => "VERIFIED")
++    }
++    val malformed = CollabRefusal.VerifyManifestMalformed
++    assertResult("VERIFIED")(tampered("identity")(identity))
++    assertResult(malformed)(
++      tampered("relabel-v1")(_ + ("schemaVersion" -> WString(CollabOutputs.ManifestSchemaVersion)))
++    )
++    assertResult(malformed)(
++      tampered("relabel-v2")(
++        _ + ("schemaVersion" -> WString(CollabOutputs.ManifestSchemaVersionV2))
++      )
++    )
++    assertResult(malformed)(tampered("no-block")(_ - G4Manifest.BlockKey))
++    def blockEdit(f: Map[String, WireValue] => Map[String, WireValue])(mm: Map[String, WireValue]) =
++      mm + (G4Manifest.BlockKey -> WObject(f(b).toVector))
++    assertResult(malformed)(
++      tampered("counts")(
++        blockEdit(x =>
++          x + ("counts" -> WObject((counts.toMap + ("pairsKept" -> WNumber("5"))).toVector))
++        )
++      )
++    )
++    assertResult(malformed)(
++      tampered("policy")(blockEdit(_ + ("policy" -> WString(FixtureCompleteWork1))))
++    )
++    val WObject(evb) = b("evidence")
++    val WObject(lin) = evb.toMap.apply("lineage")
++    assertResult(malformed)(
++      tampered("lineage")(
++        blockEdit(x =>
++          x + ("evidence" -> WObject(
++            (evb.toMap + ("lineage" -> WObject(
++              (lin.toMap + ("resolutionRunId" -> WString(
++                "run-00000000000000000000000000000bad"
++              ))).toVector
++            ))).toVector
++          ))
++        )
++      )
++    )
++    assertResult(malformed)(
++      tampered("worklink")(
++        blockEdit(x =>
++          x + ("workScope" -> WObject(
++            (scope.toMap + ("workLinkV1Applied" -> WBool(true))).toVector
++          ))
++        )
++      )
++    )
++  }
++
++  // ---- the production adapter: a synthetic J11 run through ResolutionReader + projection ----------
++
++  test("G4 over a projected ResolutionMappingSource: every J11 status, lineage and R4 PASS") {
++    // The ResolutionMappingSourceSpec status table: w2 E REJECTED, w2 F CONFLICT, w3 D UNCOVERED
++    // (null), w7 U UNRESOLVED, every other mention ACCEPTED. Hand calculation: candidates w1 3, w2
++    // 3, w3 1, w4 1, w5 3, w7 1 = 12; unresolved endpoint w2 3 + w3 1 + w7 1 = 5 (REJECTED 2,
++    // CONFLICT 2, UNCOVERED 1, UNRESOLVED 1); self-pair w5 1; kept w1 3 + w4 1 + w5 2 = 6;
++    // contributions 5, consolidated 1; incomplete works w2, w3, w7. Edges: 2020 A-B A-C B-C;
++    // 2021 A-B D-E; 2020-2021 A-B (2) A-C B-C D-E: 9.
++    import ResolutionMappingSourceSpec._
++    val written = ResolutionRunFixture.write(
++      dir.resolve("j11-run"),
++      files = filesWith(defaultAuthorshipFiles),
++      policySha256 = MentionMapping.ProductionPolicySha256,
++      upstreams = upstreamsBoundTo(KgBinding),
++      evidenceClass = "REAL_SAMPLE_DERIVED"
++    )
++    val input = KnownGraph.inputOf(spark, Works)
++    val opened = ok(
++      ResolutionMappingSource.fromReader(
++        ResolutionReader
++          .openWith(spark, written.runDir, Rid, Snapshot, ProductionSet, ReaderBounds.Production),
++        Some(KgBinding)
++      )
++    )
++    val source = ok(ResolutionMappingSource.project(spark, opened, input))
++    try {
++      val r = ok(CollabGraph.build(spark, input, source, cfg()))
++      passed(r)
++      assertResult(12L)(r.count("g4.mentionPairs.candidates"))
++      assertResult(5L)(r.count("g4.mentionPairs." + PairUnresolvedEndpoint))
++      Vector("REJECTED" -> 2L, "CONFLICT" -> 2L, "UNCOVERED" -> 1L, "UNRESOLVED" -> 1L).foreach {
++        case (s, n) =>
++          assertResult(n, s)(
++            r.count("g4.mentionPairs." + PairUnresolvedEndpoint + ".endpointStatus." + s)
++          )
++      }
++      assertResult(1L)(r.count("g4.mentionPairs." + PairCanonicalSelfPair))
++      assertResult(6L)(r.count("g4.mentionPairs." + PairKept))
++      assertResult(5L)(r.count("g4.workContributions"))
++      assertResult(1L)(r.count("g4.workContributions.consolidatedDuplicateMentionPairs"))
++      assertResult(3L)(r.count("g4.works.incomplete"))
++      assertResult(9L)(
++        Vector("2020-2020", "2021-2021", "2020-2021")
++          .map(w => r.count("window." + w + ".edges"))
++          .sum
++      )
++      val l = r.lineage.get
++      assertResult(Some(Snapshot))(l.resolutionSnapshot)
++      assertResult(Rid.value)(l.resolutionRunId)
++      assertResult((KnownGraph.UpstreamRunId, KnownGraph.Snapshot))(
++        (l.dblpExtractRunId, l.dblpExtractSnapshot)
++      )
++      assertResult(Some(ResolutionMappingProjection.RuleVersion))(l.projectionRule)
++      val out = dir.resolve("adapter-run")
++      assertResult("COMPLETE")(
++        ok(CollabOutputs.write(spark, r, hadoopPath(out), Vector.empty)).status
++      )
++      val runDir = hadoopPath(out.resolve("run=" + r.config.graphRunId))
++      val res = ok(
++        CollabEdgeEvidenceVerifier.verify(
++          spark,
++          runDir,
++          CollabEdgeEvidenceVerifier.Bound.of(input, source)
++        )
++      )
++      assertResult(CollabEdgeEvidenceVerifier.StatusPass, res.summary.render.mkString("\n"))(
++        res.summary.status
++      )
++      assertResult((9L, 9L, 0L))(
++        (res.summary.totalEdges, res.summary.verifiedEdges, res.summary.failedEdges)
++      )
++      assert(
++        res.summary.lineage.exists(c => c.field == "j11.snapshot" && c.recorded.contains(Snapshot))
++      )
++    } finally source.release()
++  }
++}
++
++object G4ResolvedPairsSpec {
++
++  /** The owner's required fixture: one publication with A, B (ACCEPTED, different researchers) and
++    * U (UNRESOLVED). SYNTHETIC.
++    */
++  val W8: KnownGraph.Work = KnownGraph.Work("w8", Some(2021), Vector("A", "B", "U"))
++
++  /** Test-only RESOLUTION-labelled stub (as RealInputGateSpec's): fixture rows, production labels.
++    */
++  final case class ResolutionStub(rowsSeq: Vector[MappingRow]) extends MentionMapping {
++    val provenance: MappingProvenance = MappingProvenance(
++      kind = MentionMapping.KindResolution,
++      label = MentionMapping.ProductionPolicyLabel,
++      policyVersion = MentionMapping.ProductionPolicyLabel,
++      policySha256 = Some(MentionMapping.ProductionPolicySha256),
++      evidenceClass = "REAL_SAMPLE",
++      mappingRunId = KnownGraph.MappingRunId,
++      boundUpstreamRunId = KnownGraph.UpstreamRunId,
++      boundSnapshot = KnownGraph.Snapshot
++    )
++    def rows(spark: SparkSession): Dataset[MappingRow] = {
++      import spark.implicits._
++      spark.createDataset(rowsSeq)
++    }
++  }
++
++  /** Copies a run directory (test-only, small trees). */
++  def copyTree(from: java.nio.file.Path, to: java.nio.file.Path): Unit = {
++    val stream = java.nio.file.Files.walk(from)
++    try
++      stream.forEach { p =>
++        val target = to.resolve(from.relativize(p).toString)
++        if (java.nio.file.Files.isDirectory(p)) java.nio.file.Files.createDirectories(target)
++        else java.nio.file.Files.copy(p, target)
++      }
++    finally stream.close()
++  }
++}

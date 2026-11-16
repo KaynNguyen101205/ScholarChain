@@ -1,0 +1,160 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase06-integration-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase06-integration/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase06-integration/)
+[info] compiling 1 Scala source to /home/namkhanh/ScholarChain-phase06-integration/modules/spark/target/scala-2.12/test-classes ...
+[info] done compiling
+[info] TeG4R4VerifierSpec:
+26/11/14 20:38:49 WARN Utils: Your hostname, Kayane resolves to a loopback address: 127.0.1.1; using 10.255.255.254 instead (on interface lo)
+26/11/14 20:38:49 WARN Utils: Set SPARK_LOCAL_IP if you need to bind to another address
+26/11/14 20:38:49 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/11/14 20:39:02 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+[info] - R-00 positive: every exported edge verifies through the bound lineage (PASS, 11/11, 14 rows)
+[info] - R-00b written output: per-edge table and summary; an existing output is refused
+[info] - R-01 missing evidence: an edge with no evidence row; a supporting work without evidence *** FAILED ***
+[info]   Expected 12, but got 11 (TeG4R4VerifierSpec.scala:374)
+[info] - R-02 missing evidence (re-bound): the bound J08 pairs lack the pair an evidence row names
+[info] - R-03 wrong run binding: each role re-bound alone fails its lineage role and every edge
+[info] - R-04 wrong run binding per evidence row: one lineage column per edge, manifest consistent
+[info] - R-05 wrong endpoint: an edge and its evidence re-pointed to a researcher without authorship
+[info] - R-06 wrong endpoint (re-bound): the bound J11 maps an evidence mention to another researcher *** FAILED ***
+[info]   org.apache.spark.SparkException: Task not serializable
+[info]   at org.apache.spark.util.ClosureCleaner$.ensureSerializable(ClosureCleaner.scala:444)
+[info]   at org.apache.spark.util.ClosureCleaner$.clean(ClosureCleaner.scala:416)
+[info]   at org.apache.spark.util.ClosureCleaner$.clean(ClosureCleaner.scala:163)
+[info]   at org.apache.spark.SparkContext.clean(SparkContext.scala:2669)
+[info]   at org.apache.spark.rdd.RDD.$anonfun$zipPartitions$1(RDD.scala:990)
+[info]   at org.apache.spark.rdd.RDDOperationScope$.withScope(RDDOperationScope.scala:151)
+[info]   at org.apache.spark.rdd.RDDOperationScope$.withScope(RDDOperationScope.scala:112)
+[info]   at org.apache.spark.rdd.RDD.withScope(RDD.scala:410)
+[info]   at org.apache.spark.rdd.RDD.zipPartitions(RDD.scala:990)
+[info]   at org.apache.spark.rdd.RDD.$anonfun$zipPartitions$2(RDD.scala:996)
+[info]   ...
+[info]   Cause: java.io.NotSerializableException: org.scalatest.Engine
+[info] Serialization stack:
+[info] 	- object not serializable (class: org.scalatest.Engine, value: org.scalatest.Engine@581a923d)
+[info] 	- field (class: org.scalatest.funsuite.AnyFunSuite, name: org$scalatest$funsuite$AnyFunSuiteLike$$engine, type: class org.scalatest.Engine)
+[info] 	- object (class scholarchain.spark.adversarial.g4.TeG4R4VerifierSpec, TeG4R4VerifierSpec)
+[info] 	- element of array (index: 0)
+[info] 	- array (class [Ljava.lang.Object;, size 2)
+[info] 	- field (class: java.lang.invoke.SerializedLambda, name: capturedArgs, type: class [Ljava.lang.Object;)
+[info] 	- object (class java.lang.invoke.SerializedLambda, SerializedLambda[capturingClass=class scholarchain.spark.adversarial.g4.TeG4R4VerifierSpec, functionalInterfaceMethod=scala/Function1.apply:(Ljava/lang/Object;)Ljava/lang/Object;, implementation=invokeStatic scholarchain/spark/adversarial/g4/TeG4R4VerifierSpec.$anonfun$new$36:(Lscholarchain/spark/adversarial/g4/TeG4R4VerifierSpec;Ljava/lang/String;Lscholarchain/spark/collab/MappingRow;)Lscholarchain/spark/collab/MappingRow;, instantiatedMethodType=(Lscholarchain/spark/collab/MappingRow;)Lscholarchain/spark/collab/MappingRow;, numCaptured=2])
+[info] 	- writeReplace data (class: java.lang.invoke.SerializedLambda)
+[info] 	- object (class scholarchain.spark.adversarial.g4.TeG4R4VerifierSpec$$Lambda$6362/0x00007e7fc595fbe0, scholarchain.spark.adversarial.g4.TeG4R4VerifierSpec$$Lambda$6362/0x00007e7fc595fbe0@426ece9d)
+[info] 	- field (class: org.apache.spark.sql.execution.MapElementsExec, name: func, type: class java.lang.Object)
+[info] 	- object (class org.apache.spark.sql.execution.MapElementsExec, MapElements scholarchain.spark.adversarial.g4.TeG4R4VerifierSpec$$Lambda$6362/0x00007e7fc595fbe0@426ece9d, obj#122587: scholarchain.spark.collab.MappingRow
+[info] +- Scan[obj#122572]
+[info] )
+[info] 	- field (class: org.apache.spark.sql.execution.SerializeFromObjectExec, name: child, type: class org.apache.spark.sql.execution.SparkPlan)
+[info] 	- object (class org.apache.spark.sql.execution.SerializeFromObjectExec, SerializeFromObject [staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).mentionId, true, false, true) AS mentionId#122588, staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).workId, true, false, true) AS workId#122589, staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).resolution, true, false, true) AS resolution#122590, staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, unwrapoption(ObjectType(class java.lang.String), knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).researcherId), true, false, true) AS researcherId#122591]
+[info] +- MapElements scholarchain.spark.adversarial.g4.TeG4R4VerifierSpec$$Lambda$6362/0x00007e7fc595fbe0@426ece9d, obj#122587: scholarchain.spark.collab.MappingRow
+[info]    +- Scan[obj#122572]
+[info] )
+[info] 	- field (class: org.apache.spark.sql.execution.FilterExec, name: child, type: class org.apache.spark.sql.execution.SparkPlan)
+[info] 	- object (class org.apache.spark.sql.execution.FilterExec, Filter isnotnull(mentionId#122588)
+[info] +- SerializeFromObject [staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).mentionId, true, false, true) AS mentionId#122588, staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).workId, true, false, true) AS workId#122589, staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).resolution, true, false, true) AS resolution#122590, staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, unwrapoption(ObjectType(class java.lang.String), knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).researcherId), true, false, true) AS researcherId#122591]
+[info]    +- MapElements scholarchain.spark.adversarial.g4.TeG4R4VerifierSpec$$Lambda$6362/0x00007e7fc595fbe0@426ece9d, obj#122587: scholarchain.spark.collab.MappingRow
+[info]       +- Scan[obj#122572]
+[info] )
+[info] 	- field (class: org.apache.spark.sql.execution.aggregate.ObjectHashAggregateExec, name: child, type: class org.apache.spark.sql.execution.SparkPlan)
+[info] 	- object (class org.apache.spark.sql.execution.aggregate.ObjectHashAggregateExec, ObjectHashAggregate(keys=[mentionId#122588], functions=[partial_collect_set(struct(workId, workId#122589, resolution, resolution#122590, researcherId, researcherId#122591), 0, 0), partial_min(workId#122589), partial_min(resolution#122590), partial_min(researcherId#122591)], output=[mentionId#122588, buf#123650, min#123651, min#123652, min#123653])
+[info] +- Filter isnotnull(mentionId#122588)
+[info]    +- SerializeFromObject [staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).mentionId, true, false, true) AS mentionId#122588, staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).workId, true, false, true) AS workId#122589, staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).resolution, true, false, true) AS resolution#122590, staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, unwrapoption(ObjectType(class java.lang.String), knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).researcherId), true, false, true) AS researcherId#122591]
+[info]       +- MapElements scholarchain.spark.adversarial.g4.TeG4R4VerifierSpec$$Lambda$6362/0x00007e7fc595fbe0@426ece9d, obj#122587: scholarchain.spark.collab.MappingRow
+[info]          +- Scan[obj#122572]
+[info] )
+[info] 	- field (class: org.apache.spark.sql.execution.exchange.ShuffleExchangeExec, name: child, type: class org.apache.spark.sql.execution.SparkPlan)
+[info] 	- object (class org.apache.spark.sql.execution.exchange.ShuffleExchangeExec, Exchange hashpartitioning(mentionId#122588, 3), ENSURE_REQUIREMENTS, [plan_id=71055]
+[info] +- ObjectHashAggregate(keys=[mentionId#122588], functions=[partial_collect_set(struct(workId, workId#122589, resolution, resolution#122590, researcherId, researcherId#122591), 0, 0), partial_min(workId#122589), partial_min(resolution#122590), partial_min(researcherId#122591)], output=[mentionId#122588, buf#123650, min#123651, min#123652, min#123653])
+[info]    +- Filter isnotnull(mentionId#122588)
+[info]       +- SerializeFromObject [staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).mentionId, true, false, true) AS mentionId#122588, staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).workId, true, false, true) AS workId#122589, staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).resolution, true, false, true) AS resolution#122590, staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, unwrapoption(ObjectType(class java.lang.String), knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).researcherId), true, false, true) AS researcherId#122591]
+[info]          +- MapElements scholarchain.spark.adversarial.g4.TeG4R4VerifierSpec$$Lambda$6362/0x00007e7fc595fbe0@426ece9d, obj#122587: scholarchain.spark.collab.MappingRow
+[info]             +- Scan[obj#122572]
+[info] )
+[info] 	- field (class: org.apache.spark.sql.execution.aggregate.ObjectHashAggregateExec, name: child, type: class org.apache.spark.sql.execution.SparkPlan)
+[info] 	- object (class org.apache.spark.sql.execution.aggregate.ObjectHashAggregateExec, ObjectHashAggregate(keys=[mentionId#122588], functions=[collect_set(struct(workId, workId#122589, resolution, resolution#122590, researcherId, researcherId#122591), 0, 0), min(workId#122589), min(resolution#122590), min(researcherId#122591)], output=[mentionIdA#123004, mapVariantsA#123005, mapWorkA#123006, mapResA#123007, mapRidA#123008])
+[info] +- Exchange hashpartitioning(mentionId#122588, 3), ENSURE_REQUIREMENTS, [plan_id=71055]
+[info]    +- ObjectHashAggregate(keys=[mentionId#122588], functions=[partial_collect_set(struct(workId, workId#122589, resolution, resolution#122590, researcherId, researcherId#122591), 0, 0), partial_min(workId#122589), partial_min(resolution#122590), partial_min(researcherId#122591)], output=[mentionId#122588, buf#123650, min#123651, min#123652, min#123653])
+[info]       +- Filter isnotnull(mentionId#122588)
+[info]          +- SerializeFromObject [staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).mentionId, true, false, true) AS mentionId#122588, staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).workId, true, false, true) AS workId#122589, staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).resolution, true, false, true) AS resolution#122590, staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, unwrapoption(ObjectType(class java.lang.String), knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).researcherId), true, false, true) AS researcherId#122591]
+[info]             +- MapElements scholarchain.spark.adversarial.g4.TeG4R4VerifierSpec$$Lambda$6362/0x00007e7fc595fbe0@426ece9d, obj#122587: scholarchain.spark.collab.MappingRow
+[info]                +- Scan[obj#122572]
+[info] )
+[info] 	- field (class: org.apache.spark.sql.execution.SortExec, name: child, type: class org.apache.spark.sql.execution.SparkPlan)
+[info] 	- object (class org.apache.spark.sql.execution.SortExec, Sort [mentionIdA#123004 ASC NULLS FIRST], false, 0
+[info] +- ObjectHashAggregate(keys=[mentionId#122588], functions=[collect_set(struct(workId, workId#122589, resolution, resolution#122590, researcherId, researcherId#122591), 0, 0), min(workId#122589), min(resolution#122590), min(researcherId#122591)], output=[mentionIdA#123004, mapVariantsA#123005, mapWorkA#123006, mapResA#123007, mapRidA#123008])
+[info]    +- Exchange hashpartitioning(mentionId#122588, 3), ENSURE_REQUIREMENTS, [plan_id=71055]
+[info]       +- ObjectHashAggregate(keys=[mentionId#122588], functions=[partial_collect_set(struct(workId, workId#122589, resolution, resolution#122590, researcherId, researcherId#122591), 0, 0), partial_min(workId#122589), partial_min(resolution#122590), partial_min(researcherId#122591)], output=[mentionId#122588, buf#123650, min#123651, min#123652, min#123653])
+[info]          +- Filter isnotnull(mentionId#122588)
+[info]             +- SerializeFromObject [staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).mentionId, true, false, true) AS mentionId#122588, staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).workId, true, false, true) AS workId#122589, staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).resolution, true, false, true) AS resolution#122590, staticinvoke(class org.apache.spark.unsafe.types.UTF8String, StringType, fromString, unwrapoption(ObjectType(class java.lang.String), knownnotnull(assertnotnull(input[0, scholarchain.spark.collab.MappingRow, true])).researcherId), true, false, true) AS researcherId#122591]
+[info]                +- MapElements scholarchain.spark.adversarial.g4.TeG4R4VerifierSpec$$Lambda$6362/0x00007e7fc595fbe0@426ece9d, obj#122587: scholarchain.spark.collab.MappingRow
+[info]                   +- Scan[obj#122572]
+[info] )
+[info] 	- field (class: org.apache.spark.sql.execution.joins.SortMergeJoinEvaluatorFactory, name: org$apache$spark$sql$execution$joins$SortMergeJoinEvaluatorFactory$$right, type: class org.apache.spark.sql.execution.SparkPlan)
+[info] 	- object (class org.apache.spark.sql.execution.joins.SortMergeJoinEvaluatorFactory, org.apache.spark.sql.execution.joins.SortMergeJoinEvaluatorFactory@7d3a7581)
+[info] 	- element of array (index: 0)
+[info] 	- array (class [Ljava.lang.Object;, size 1)
+[info] 	- field (class: java.lang.invoke.SerializedLambda, name: capturedArgs, type: class [Ljava.lang.Object;)
+[info] 	- object (class java.lang.invoke.SerializedLambda, SerializedLambda[capturingClass=class org.apache.spark.sql.execution.joins.SortMergeJoinExec, functionalInterfaceMethod=scala/Function2.apply:(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;, implementation=invokeStatic org/apache/spark/sql/execution/joins/SortMergeJoinExec.$anonfun$doExecute$1:(Lorg/apache/spark/sql/execution/joins/SortMergeJoinEvaluatorFactory;Lscala/collection/Iterator;Lscala/collection/Iterator;)Lscala/collection/Iterator;, instantiatedMethodType=(Lscala/collection/Iterator;Lscala/collection/Iterator;)Lscala/collection/Iterator;, numCaptured=1])
+[info] 	- writeReplace data (class: java.lang.invoke.SerializedLambda)
+[info] 	- object (class org.apache.spark.sql.execution.joins.SortMergeJoinExec$$Lambda$3675/0x00007e7fc4f1f018, org.apache.spark.sql.execution.joins.SortMergeJoinExec$$Lambda$3675/0x00007e7fc4f1f018@505bbbc0)
+[info]   at org.apache.spark.serializer.SerializationDebugger$.improveException(SerializationDebugger.scala:41)
+[info]   at org.apache.spark.serializer.JavaSerializationStream.writeObject(JavaSerializer.scala:49)
+[info]   at org.apache.spark.serializer.JavaSerializerInstance.serialize(JavaSerializer.scala:115)
+[info]   at org.apache.spark.util.ClosureCleaner$.ensureSerializable(ClosureCleaner.scala:441)
+[info]   at org.apache.spark.util.ClosureCleaner$.clean(ClosureCleaner.scala:416)
+[info]   at org.apache.spark.util.ClosureCleaner$.clean(ClosureCleaner.scala:163)
+[info]   at org.apache.spark.SparkContext.clean(SparkContext.scala:2669)
+[info]   at org.apache.spark.rdd.RDD.$anonfun$zipPartitions$1(RDD.scala:990)
+[info]   at org.apache.spark.rdd.RDDOperationScope$.withScope(RDDOperationScope.scala:151)
+[info]   at org.apache.spark.rdd.RDDOperationScope$.withScope(RDDOperationScope.scala:112)
+[info]   ...
+[info] - R-07 wrong window/year (re-bound): the bound J09 gives a supporting work another year
+[info] - R-08 wrong window/year (re-sealed): recorded year, window bounds, contribution in the wrong window
+[info] - R-09 DEFECT-PROBE: an edge supported only by a work G4 excludes (integrity-rejected J08 pair) fails R4 *** FAILED ***
+[info]   Expected "[FAIL]ED", but got "[VERIFI]ED" an edge whose only supporting work is EXCLUDED by the policy (TeG4R4VerifierSpec.scala:664)
+[info] - R-10 adversarial rows: foreign J08 pair, self-pair, non-ACCEPTED mention, edge ID, endpoint order
+[info] - R-11 duplicates: inflated weight with a repeated work, a duplicated row, an orphan evidence key
+[info] - R-12 a zero-edge G4 run is never PASS; orphan evidence in it fails
+[info] - R-13 refusals: a pre-G4 revision has no evidence to verify; bound input without J08 pairs
+[info] - R-14 CLI exit codes: 0 PASS, 1 FAIL and zero edges, 2 usage, 3 refusal
+[info] TeG4PolicySpec:
+[info] - O-01 owner fixture: A-B kept, supported by the work; A-U and B-U excluded
+[info] - O-02 owner fixture: exactly one incomplete work and two unresolved-endpoint pair exclusions
+[info] - O-03 owner fixture under FX-COMPLETE-WORK-1 (historical, unchanged): the work is excluded, no edge
+[info] - M-00 the G4 build of the mixed fixture passes every invariant
+[info] - M-01 every mention-pair candidate has the owner-rule status; hand counts agree with the oracle
+[info] - M-02 each non-ACCEPTED status excludes only the pairs it touches; counted per endpoint status
+[info] - M-03 malformed data still excludes its whole work; integrity is distinct from identity status
+[info] - M-04 canonical self-pairs are dropped and within-work duplicates consolidate (weight = distinct works)
+[info] - M-05 edges per window equal the oracle (weight, supporting works, first/last year, ce1 ID)
+[info] - M-06 J11 researcher IDs pass through unchanged; no identity is recomputed
+[info] - M-07 malformed or conflicting mapping rows still refuse the G4 run
+[info] - M-08 policy selection: unknown names and G4 with the fixture authorization are INVALID_CONFIG
+[info] - M-09 no silent default: a RESOLUTION mapping without an explicit G4 selection is still refused
+[info] - M-10 CLI: no flag refuses (exit 3); G4 with the authorization flag or a bad name is a usage error
+[info] - M-11 CLI: --incomplete-work-policy G4 builds the owner fixture from the J11 run (v3-g4, COMPLETE)
+[info] - M-12 G4 never silently keeps an INCLUDED work's pair that the J08 table lacks (invariants fail)
+[info] - M-13 FX-COMPLETE-WORK-1: default and explicit selection give identical outputs and its original rule
+[info] - X-01 researcher team-size metrics are RESOLVED_SUBSET measures and equal the oracle
+[info] - X-02 summaries never call a resolved-subset team a complete author team
+[info] - X-03 coverage per window: resolved-subset works, exclusions by cause, unresolved evidence kept
+[info] - X-04 count families stay apart: mention-pair candidates, work contributions, edges, works
+[info] TeG4ManifestSpec:
+[info] - F-01 v3-g4 is written for G4 only, with the policy block, lineage and counts; it verifies *** FAILED ***
+[info]   Expected (3, 1, 2, 1, 1), but got (4, 2, 2, 1, 1) (TeG4ManifestSpec.scala:115)
+[info] - F-02 FX runs keep their revisions (v1, v2) with no policy block and still verify
+[info] - F-03 the policy block is refused under any revision other than v3-g4
+[info] - F-04 a tampered v3-g4 block is refused by readVerified
+[info] - F-05 the writer refuses a G4 result without its policy record (POLICY_RECORD_INVALID)
+[info] Run completed in 7 minutes, 22 seconds.
+[info] Total number of tests run: 42
+[info] Suites: completed 3, aborted 0
+[info] Tests: succeeded 38, failed 4, canceled 0, ignored 0, pending 0
+[info] *** 4 TESTS FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.spark.adversarial.g4.TeG4R4VerifierSpec
+[error] 	scholarchain.spark.adversarial.g4.TeG4ManifestSpec
+[error] (sparkAnalytics / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 451 s (0:07:31.0), completed Nov 14, 2026, 8:46:10 PM

@@ -1,0 +1,47 @@
+jar: /home/namkhanh/.cache/coursier/v1/https/repo1.maven.org/maven2/org/apache/parquet/parquet-hadoop/1.13.1/parquet-hadoop-1.13.1.jar
+5b86f191d0bbfe866d194bd1a336fa79d049d342fb7a05aefcf31ea266792a40  /home/namkhanh/.cache/coursier/v1/https/repo1.maven.org/maven2/org/apache/parquet/parquet-hadoop/1.13.1/parquet-hadoop-1.13.1.jar
+== javap -c -p org.apache.parquet.hadoop.ColumnChunkPageWriteStore$ColumnChunkPageWriter (excerpt)
+67:      16: new           #88                 // class java/util/HashSet
+69:      20: invokespecial #89                 // Method java/util/HashSet."<init>":()V
+72:      27: new           #88                 // class java/util/HashSet
+74:      31: invokespecial #89                 // Method java/util/HashSet."<init>":()V
+738:     245: new           #88                 // class java/util/HashSet
+742:     253: invokespecial #392                // Method java/util/HashSet."<init>":(Ljava/util/Collection;)V
+== javap -c -p org.apache.parquet.format.converter.ParquetMetadataConverter (excerpt)
+404:     152: invokevirtual #558                // Method org/apache/parquet/hadoop/metadata/ColumnChunkMetaData.getEncodings:()Ljava/util/Set;
+405:     155: invokespecial #562                // Method toFormatEncodings:(Ljava/util/Set;)Ljava/util/List;
+620:  private java.util.List<org.apache.parquet.format.Encoding> toFormatEncodings(java.util.Set<org.apache.parquet.column.Encoding>);
+650:       0: new           #810                // class java/util/HashSet
+652:       4: invokespecial #811                // Method java/util/HashSet."<init>":()V
+1574:       0: new           #810                // class java/util/HashSet
+1576:       4: invokespecial #811                // Method java/util/HashSet."<init>":()V
+3456:      88: new           #810                // class java/util/HashSet
+3473:     114: invokespecial #2434               // Method java/util/HashSet."<init>":(Ljava/util/Collection;)V
+== toFormatEncodings body
+  private java.util.List<org.apache.parquet.format.Encoding> toFormatEncodings(java.util.Set<org.apache.parquet.column.Encoding>);
+    Code:
+       0: new           #263                // class java/util/ArrayList
+       3: dup
+       4: aload_1
+       5: invokeinterface #792,  1          // InterfaceMethod java/util/Set.size:()I
+      10: invokespecial #794                // Method java/util/ArrayList."<init>":(I)V
+      13: astore_2
+      14: aload_1
+      15: invokeinterface #341,  1          // InterfaceMethod java/util/Set.iterator:()Ljava/util/Iterator;
+      20: astore_3
+      21: aload_3
+      22: invokeinterface #277,  1          // InterfaceMethod java/util/Iterator.hasNext:()Z
+      27: ifeq          57
+      30: aload_3
+      31: invokeinterface #281,  1          // InterfaceMethod java/util/Iterator.next:()Ljava/lang/Object;
+      36: checkcast     #796                // class org/apache/parquet/column/Encoding
+      39: astore        4
+      41: aload_2
+      42: aload_0
+      43: aload         4
+      45: invokevirtual #800                // Method getEncoding:(Lorg/apache/parquet/column/Encoding;)Lorg/apache/parquet/format/Encoding;
+      48: invokeinterface #410,  2          // InterfaceMethod java/util/List.add:(Ljava/lang/Object;)Z
+      53: pop
+      54: goto          21
+      57: aload_2
+      58: areturn

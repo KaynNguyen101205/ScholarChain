@@ -1,0 +1,26 @@
+Owner decision received 2026-11-16 after record 34 (verbatim).
+
+I extend the record-29 exception narrowly to its dependent metadata, for the existing nine fixture pairings only.
+
+Permitted cross-run differences:
+1. Output paths differing only by the documented write UUID, with unambiguous matching.
+2. Manifest per-file sha256 values for Parquet files satisfying the approved encodings-order exception.
+3. Corresponding Hadoop .crc sidecars.
+
+Mandatory integrity conditions:
+- Every manifest digest must match the exact retained file bytes of its own run.
+- Every .crc must be valid for its corresponding file under the applicable Hadoop checksum format.
+- Different CRC bytes or coincident file changes alone do not establish validity.
+- Unaffected files and their checksum metadata remain unchanged.
+- _SUCCESS remains identical.
+- Other manifest differences remain limited to the five explicitly documented run-specific fields. Input bindings, policies, windows, schemas, counts and invariants receive no additional waiver.
+
+Exact artifact and manifest pins remain in force. Do not rewrite or normalize artifacts.
+
+Use existing evidence first. If CRC validity is not established, perform only a read-only check using installed tooling, or report the precise remaining gap. No builds, tests, fixture/cohort reruns or R4.
+
+Record this decision additively without rewriting historical evidence. Resolve CR-BYTE-1's MEDIUM disposition against these conditions and return one completed checkpoint with current inventory hashes and the exact compliance status for record 15 item 4.
+
+This exception does not establish cohort-level repeatability or accept attempt 2 automatically. Preserve its chronology/process finding and all other limitations.
+
+No owner acceptance, staging, commit, push, merge, cleanup, installation, acquisition, cloud/provider execution or spending.
