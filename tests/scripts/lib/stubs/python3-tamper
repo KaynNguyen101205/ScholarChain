@@ -1,0 +1,18 @@
+#!/bin/bash
+# Test wrapper for python3 (WO-P13-T1B, test-engineer). Installed ONLY by BND-44 as
+# <case>/stub/python3. Every call runs the real /usr/bin/python3 with the same arguments. When a
+# call runs binding_package.py archive-extract, the --archive file is first rewritten with
+# tests/scripts/lib/bnd_fixture.py tamper-tar (a deterministic hook BETWEEN the package step and
+# the read-back step of scripts/package-binding.sh), and the event is logged to tamper.log.
+D=$(cd "$(dirname "$0")" && pwd)
+bp=false ex=false arch= prev=
+for a in "$@"; do
+  case "$a" in */binding_package.py) bp=true ;; archive-extract) ex=true ;; esac
+  [ "$prev" = --archive ] && arch=$a
+  prev=$a
+done
+if [ "$bp" = true ] && [ "$ex" = true ] && [ -n "$arch" ] && [ ! -e "$D/tamper.done" ]; then
+  /usr/bin/python3 -I -B "$(cat "$D/bnd_fixture.path")" tamper-tar "$arch" && printf 'TAMPERED %s\n' "$arch" >>"$D/tamper.log"
+  : >"$D/tamper.done"
+fi
+exec /usr/bin/python3 "$@"

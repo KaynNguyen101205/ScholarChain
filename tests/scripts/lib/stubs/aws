@@ -1,0 +1,16 @@
+#!/bin/bash
+# Test stub for the AWS CLI (WO-P13-T1, test-engineer). Never contacts AWS.
+# Records every invocation in calls.log beside it. Only the read-only caller-identity query is
+# accepted; anything else is logged as UNEXPECTED and exits 97. Behaviour from stub.env:
+#   AWS_STUB_MODE     none | identity
+#   AWS_STUB_ACCOUNT  the account the stub reports
+D=$(cd "$(dirname "$0")" && pwd)
+{ printf 'aws'; for a in "$@"; do printf ' %q' "$a"; done; printf '\n'; } >>"$D/calls.log"
+unexpected() { printf 'UNEXPECTED aws\n' >>"$D/calls.log"; echo "stub aws: unexpected arguments" >&2; exit 97; }
+AWS_STUB_MODE=none
+# shellcheck source=/dev/null
+[ -f "$D/stub.env" ] && . "$D/stub.env"
+[ "$AWS_STUB_MODE" = identity ] || unexpected
+[ "$*" = "sts get-caller-identity --query Account --output text" ] || unexpected
+printf '%s\n' "$AWS_STUB_ACCOUNT"
+exit 0

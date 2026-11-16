@@ -1,0 +1,24 @@
+#!/bin/bash
+# Test stub for git (WO-P13-T1R4, test-engineer, CR3 S-1). Installed ONLY by the FMT cases that
+# need it, never by h_case. It changes exactly one read: any call carrying
+# `--show-object-format` (sc_git_dirty's `rev-parse --show-object-format`). Every other call is
+# passed to /usr/bin/git unchanged. Behaviour from git.mode beside it:
+#   report-sha512   prints sha512, exit 0 (a format tree_state.py does not support)
+#   report-sha256   prints sha256, exit 0 (disagrees with a SHA-1 repository's 40-hex IDs)
+#   report-empty    prints nothing, exit 0
+#   fail            prints nothing, exit 128
+# Each intercepted call is logged to git-stub.log.
+D=$(cd "$(dirname "$0")" && pwd)
+mode=$(cat "$D/git.mode" 2>/dev/null || echo passthrough)
+for a in "$@"; do
+  if [ "$a" = --show-object-format ]; then
+    printf 'git stub: --show-object-format mode=%s\n' "$mode" >>"$D/git-stub.log"
+    case "$mode" in
+      report-sha512) echo sha512; exit 0 ;;
+      report-sha256) echo sha256; exit 0 ;;
+      report-empty) exit 0 ;;
+      fail) echo "git stub: fatal: simulated failure" >&2; exit 128 ;;
+    esac
+  fi
+done
+exec /usr/bin/git "$@"

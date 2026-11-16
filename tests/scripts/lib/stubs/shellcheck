@@ -1,0 +1,19 @@
+#!/bin/bash
+# Test stub for shellcheck (WO-P13-T1R4, test-engineer). Never a real lint. shellcheck is not
+# installed here (D-03), so check.sh's shellcheck gate is otherwise PENDING. Installed ONLY by
+# the N-6 case CHK-12, never by h_case.
+# Records argv in calls.log and `SHELLCHECK-CWD <physical working directory>` in cwd.log beside
+# it: real shellcheck resolves `# shellcheck source=scripts/lib/common.sh` against that directory.
+# Fails with exit 97 on any argument shape check.sh is not documented to use
+# (`shellcheck -x -S warning <absolute existing files...>`); otherwise prints one line, exit 0.
+D=$(cd "$(dirname "$0")" && pwd)
+{ printf 'shellcheck'; for a in "$@"; do printf ' %q' "$a"; done; printf '\n'; } >>"$D/calls.log"
+printf 'SHELLCHECK-CWD %s\n' "$(pwd -P)" >>"$D/cwd.log"
+unexpected() { printf 'UNEXPECTED shellcheck\n' >>"$D/calls.log"; echo "stub shellcheck: unexpected arguments" >&2; exit 97; }
+[ "$#" -ge 4 ] && [ "$1" = -x ] && [ "$2" = -S ] && [ "$3" = warning ] || unexpected
+shift 3
+for f in "$@"; do
+  case "$f" in /*) [ -f "$f" ] || unexpected ;; *) unexpected ;; esac
+done
+echo "stub shellcheck: $# files, no findings"
+exit 0

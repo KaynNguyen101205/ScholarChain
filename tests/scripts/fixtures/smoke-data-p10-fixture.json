@@ -1,0 +1,71 @@
+{
+  "schemaVersion": "scholarchain-smoke-data-v1",
+  "label": "LOCAL_FIXTURE",
+  "release": "LOCAL_FIXTURE:p10-l1:632801a496f85dbc75b46c9ab3a3a53ffc7627e4",
+  "query": {
+    "request": {
+      "question": "Which three researchers have the broadest collaboration networks from 2015 to 2024, and which researchers publish papers with the largest author teams?",
+      "execution": {
+        "mode": "ASYNCHRONOUS"
+      }
+    },
+    "idempotencyKeyPrefix": "p10l1"
+  },
+  "evidence": {
+    "claimIndex": 0,
+    "evidenceIndex": 0,
+    "explainList": "deterministicEvidence"
+  },
+  "readiness": {
+    "query": {
+      "fields": {
+        "schemaVersion": "p10-ready-v1",
+        "unit": "query-api",
+        "status": "READY",
+        "mode": "FIXTURE",
+        "realIntegrationReady": false,
+        "dataMode": "SYNTHETIC_FIXTURE",
+        "fixture": "p9-l1-runtime-fixture-v1"
+      },
+      "checks": [
+        {"name": "runtime", "status": "UP", "adapter": "P9_SYNTHETIC_FIXTURE"},
+        {"name": "recordStore", "status": "UP", "adapter": "LOCAL_DIRECTORY_PROVISIONAL"}
+      ]
+    },
+    "evidence": {
+      "fields": {
+        "schemaVersion": "p10-ready-v1",
+        "unit": "evidence-api",
+        "status": "READY",
+        "mode": "FIXTURE",
+        "realIntegrationReady": false,
+        "dataMode": "SYNTHETIC_FIXTURE",
+        "fixture": "p9-l1-runtime-fixture-v1"
+      },
+      "checks": [
+        {"name": "recordStore", "status": "UP", "adapter": "LOCAL_DIRECTORY_PROVISIONAL"}
+      ]
+    },
+    "graph": {
+      "fields": {
+        "schemaVersion": "p10-ready-v1",
+        "unit": "graph-api",
+        "status": "READY",
+        "mode": "FIXTURE",
+        "realIntegrationReady": false,
+        "dataMode": "SYNTHETIC_FIXTURE",
+        "fixture": "p9-l1-runtime-fixture-v1"
+      },
+      "checks": [
+        {"name": "graphSource", "status": "UP", "adapter": "FIXTURE_GRAPH_PROVISIONAL"}
+      ]
+    }
+  },
+  "graph": {
+    "nodeId": "scr1:00000000000000000000000000000001",
+    "edgeTypes": ["COAUTHORED_WITH"],
+    "pageLimit": 2,
+    "misuseLimit": 3,
+    "maxPages": 2
+  }
+}

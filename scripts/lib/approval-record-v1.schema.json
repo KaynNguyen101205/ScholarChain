@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scholarchain-approval-v1",
+  "title": "ScholarChain approval record, version 1 (PROPOSED, pending human ratification, HD-3)",
+  "description": "Binds one human approval to one exact operator action. The record is data that scripts/lib/approval.py checks; it is never executed. A self-asserted boolean (approved, yes, force) is not proof and is rejected. bindings.sourceCommit is the REVIEWED commit S that the plan and package were built from. The record points at external evidence (a committed human-owned file) that the validator re-hashes and that the operator script checks is committed at HEAD. recordDigest: the validator computes recordDigest = lowercase hex SHA-256 of json.dumps(R, sort_keys=True, separators=(\",\", \":\"), ensure_ascii=False).encode(\"utf-8\"), where R is the parsed record (duplicate keys and NaN refused) with the object provenance.evidence removed and every other key kept. That is: keys sorted by code point at every level, no whitespace, non-ASCII left as UTF-8, integers in decimal, non-integer numbers in Python float repr (1 and 1.0 differ), array order kept. provenance.evidence is excluded because it holds the evidence file's own SHA-256 and blob ID. `python3 -I -B scripts/lib/approval.py digest --record F` prints the value. The record does not carry recordDigest; it is always recomputed. Bound to the human evidence: the evidence text must quote approvalId, bindings.sourceCommit, every other required bindings hash, and recordDigest (refused with EVIDENCE_DOES_NOT_QUOTE_RECORD_DIGEST otherwise). Through recordDigest the evidence binds every field except provenance.evidence: schemaVersion, approvalId, action, context, bindings, scope.targets, costBounds, provenance.approver, provenance.approvedAt and provenance.expiresAt, so re-issuing a record with a new validity window or larger cost bounds is refused. provenance.evidence is checked against the file itself (path, SHA-256, Git blob ID, blob committed at HEAD). Because the evidence quotes S it is committed after S, so HEAD may be S itself or a descendant of S whose diff from S touches only provenance.evidence.path (an added or modified regular file, mode 100644; no other path, deletion, rename, mode or type change). Limits of local verification, which a reviewer checks against the run evidence: the validator runs no Git; the operator script gathers the ancestry facts read-only (git merge-base --is-ancestor S HEAD and git diff-tree -r -z --no-renames --no-abbrev S HEAD) and passes them in, and HEAD other than S without those facts is refused. Whether a human actually wrote the evidence, whether the approver identity is real, whether the evidence text approves exactly the records it quotes (quotation is substring presence), whether S was actually reviewed, and whether the ancestry facts are true are outside what the validator can verify. costBounds are compared with pipeline run-config and experiment-manifest limits only, never with a Terraform plan or a rollback; a reviewer compares the plan's highCostResources with them.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "approvalId", "action", "context", "bindings", "scope", "costBounds", "provenance"],
+  "properties": {
+    "schemaVersion": {"const": "scholarchain-approval-v1"},
+    "approvalId": {"type": "string", "pattern": "^apr-[a-z0-9][a-z0-9-]{7,63}$"},
+    "action": {"enum": ["deploy", "rollback", "cleanup", "pipeline", "experiment"]},
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["environment", "accountId", "region"],
+      "properties": {
+        "environment": {"type": "string", "pattern": "^[a-z][a-z0-9-]{1,30}$"},
+        "accountId": {"type": "string", "pattern": "^[0-9]{12}$"},
+        "region": {"type": "string", "pattern": "^[a-z]{2}(-gov)?-[a-z]+-[0-9]$"}
+      }
+    },
+    "bindings": {
+      "description": "sourceCommit is always required. The other keys are required per action: deploy needs planSha256, planMetaSha256 (SHA-256 of plan-meta.json, which itself records the plan summary SHA-256) and packageManifestSha256; rollback needs deploymentRecordSha256; cleanup needs inventorySha256; pipeline needs runConfigSha256 and packageManifestSha256; experiment needs experimentManifestSha256. A key that the action does not use is refused.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sourceCommit"],
+      "properties": {
+        "sourceCommit": {"type": "string", "pattern": "^[0-9a-f]{40}$", "description": "The reviewed commit S. The plan meta and package manifest sourceCommit must equal it. HEAD must be S or an evidence-only descendant of S (see the record description)."},
+        "planSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "planMetaSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "packageManifestSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "deploymentRecordSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "inventorySha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "runConfigSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "experimentManifestSha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "scope": {
+      "description": "targets is the exact, ordered-insensitive target set. deploy: [<environment>]; rollback: [<service>=<task definition ARN>]; cleanup: every DELETE target ID of the inventory and nothing else; pipeline: every job name of the run config; experiment: [<experimentId>].",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["targets"],
+      "properties": {
+        "targets": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "uniqueItems": true,
+          "items": {"type": "string", "pattern": "^[A-Za-z0-9._:/=@+-]{1,256}$"}
+        }
+      }
+    },
+    "costBounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["maxUsd", "maxDurationMinutes"],
+      "properties": {
+        "maxUsd": {"type": "number", "minimum": 0, "maximum": 25},
+        "maxDurationMinutes": {"type": "integer", "minimum": 1, "maximum": 1440},
+        "maxCapacity": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "emrCoreInstances": {"type": "integer", "minimum": 0, "maximum": 20},
+            "ecsTasks": {"type": "integer", "minimum": 0, "maximum": 20},
+            "neptuneInstances": {"type": "integer", "minimum": 0, "maximum": 4}
+          }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["approver", "approvedAt", "expiresAt", "evidence"],
+      "properties": {
+        "approver": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["identity", "role"],
+          "properties": {
+            "identity": {"type": "string", "pattern": "^[A-Za-z0-9._@+ -]{2,128}$"},
+            "role": {"enum": ["human-project-owner", "human-instructor"]}
+          }
+        },
+        "approvedAt": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"},
+        "expiresAt": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$", "description": "After approvedAt and at most 72 hours after it."},
+        "evidence": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["kind", "path", "sha256", "gitBlob"],
+          "properties": {
+            "kind": {"const": "committed-human-record"},
+            "path": {"type": "string", "pattern": "^docs/agent-runs/[A-Za-z0-9._/-]{1,200}$", "description": "A human-owned record committed at the operator's HEAD (never under docs/agent-runs/phase-05/). Its text must quote approvalId, bindings.sourceCommit, every other bindings hash and recordDigest (see the record description). When HEAD is not bindings.sourceCommit, this is the only path HEAD may add or modify relative to it."},
+            "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "gitBlob": {"type": "string", "pattern": "^[0-9a-f]{40}$"}
+          }
+        }
+      }
+    }
+  }
+}

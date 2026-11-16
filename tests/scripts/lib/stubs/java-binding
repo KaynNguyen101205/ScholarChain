@@ -1,0 +1,15 @@
+#!/bin/bash
+# Test stub for <JDK>/bin/java (WO-P13-T1B, test-engineer). Installed as <case>/jdk/bin/java by the
+# BND cases only, next to java_stub.py. Every invocation appends its argv to <case>/jdk/calls.log
+# BEFORE anything else, so "java was never invoked" is exactly "calls.log does not exist".
+# It also logs the names (never values) of SCHOLARCHAIN_* and *JAVA*OPTIONS variables it received
+# to env.log. The behaviour (java -version, IndexBindingTool render and verify) is in
+# tests/scripts/lib/java_stub.py.
+D=$(cd "$(dirname "$0")" && pwd -P)
+J=$(dirname "$D")
+{ printf 'java'; for a in "$@"; do printf ' %q' "$a"; done; printf '\n'; } >>"$J/calls.log"
+{
+  printf 'ENV-CALL\n'
+  grep -z -E '^(SCHOLARCHAIN_|JAVA_TOOL_OPTIONS=|_JAVA_OPTIONS=|JDK_JAVA_OPTIONS=)' "/proc/$$/environ" | tr '\0' '\n' | sed -n 's/=.*//p' | sed 's/^/ENV-NAME /'
+} >>"$J/env.log"
+exec /usr/bin/python3 -I -B "$D/java_stub.py" "$J" "$@"

@@ -1,0 +1,32 @@
+# tests/scripts/expected-cases.txt: pinned case counts for tests/scripts/run.sh (WO-P13-T1R2, S-4).
+# Owner: test-engineer. Data only; run.sh reads it after the run.
+#
+# <group> <result-ID prefix (extended regex)> <exact number of PASS/FAIL lines>
+#
+# A group that produces fewer or more lines, a repeated case ID, a result ID matching no prefix,
+# or validators_test.py ending before its own summary line adds a FAIL COUNT-* line and fails the
+# run. Change a number only together with the cases it counts, and say why in the work-order report.
+meta META- 5
+check CHK- 12
+package PKG- 11
+plan PLN- 28
+experiment EXP- 18
+archive (ARC|CPY)- 69
+smoke SMK- 53
+validators V- 380
+# WO-P13-T1R3: N-1/N-2/N-3 tree-state cases, blob-hash exception cases (addendum), N-4 new_file and
+# common.sh cases, N-5 sbt scrub cases.
+tree TRE- 29
+blob BLB- 12
+newfile NF- 25
+scrub ENV- 6
+# WO-P13-T1R4 (review P13-CR3): CHK-12 (N-6 full mode from a decoy cwd), TRE-26/27 (N-7),
+# TRE-28/29 (S-2 without a gitlink), N-6 working-directory cases, S-1 object-format and S-2
+# gitlink cases.
+cwd CWD- 7
+format FMT- 8
+# WO-P13-T1B: scripts/package-binding.sh and scripts/lib/binding_package.py (BND-00..BND-93,
+# 64 cases: setup, 4 controls, 14 classpath, 10 P7 exit and digest, 1 extra-LF, 4 read-back
+# tamper, 13 archive-extract, 13 P12, 4 P7 checkout gates).
+binding BND- 64
+# total 727
