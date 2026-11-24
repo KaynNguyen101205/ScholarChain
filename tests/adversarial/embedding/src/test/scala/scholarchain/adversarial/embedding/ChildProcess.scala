@@ -135,13 +135,12 @@ object ChildProcess {
     val p = pb.start()
     val buf = new ByteArrayOutputStream()
     val in = p.getInputStream
-    val drainer = new Thread(
-      () =>
-        try {
-          in.transferTo(buf)
-          ()
-        } catch { case _: IOException => () }, "p8t2-child-output-" + p.pid()
-    )
+    val drain: Runnable = () =>
+      try {
+        in.transferTo(buf)
+        ()
+      } catch { case _: IOException => () }
+    val drainer = new Thread(drain, "p8t2-child-output-" + p.pid())
     drainer.setDaemon(true)
     def output: String = buf.synchronized(new String(buf.toByteArray, StandardCharsets.UTF_8))
     try {
