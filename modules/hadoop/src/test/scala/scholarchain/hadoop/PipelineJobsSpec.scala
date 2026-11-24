@@ -9,6 +9,7 @@ import scholarchain.domain.{
   AuthorMention,
   AuthorshipRecord,
   CoauthorPairCandidate,
+  PairOrder,
   PublicationTeam,
   RunIdAllocator,
   Venue,
@@ -314,6 +315,40 @@ class PipelineJobsSpec extends AnyFunSuite {
       assertResult(5)(pair.teamSize)
       assertResult(Some(2001))(pair.year)
     }
+  }
+
+  test("teams of 1, 2, 3, 4 and 6 give each unordered pair once: no self, canonical") {
+    Vector(1 -> 0, 2 -> 1, 3 -> 3, 4 -> 6, 6 -> 15).foreach { case (authors, expected) =>
+      val result = runDocument(s"pairset-$authors", doc(team("t/1", authors)))
+      assertSucceeded(result)
+      val works = lines(result, JobNames.Extract, "works").map(WorkRecord.read(_).toOption.get)
+      val ids = works.head.authors.map(_.mentionId.value).toSet
+      val pairs =
+        lines(result, JobNames.Pairs, "pairs").map(CoauthorPairCandidate.read(_).toOption.get)
+      val endpoints = pairs.map(p => (p.mentionIdA.value, p.mentionIdB.value))
+      assertResult(expected, authors)(pairs.size)
+      assertResult(authors * (authors - 1) / 2, authors)(pairs.size)
+      assertResult(pairs.size, authors)(endpoints.distinct.size)
+      endpoints.foreach { case (a, b) =>
+        assert(a != b, s"self pair $a")
+        assert(PairOrder.isCanonical(a, b), s"not canonical: $a $b")
+        assert(ids(a) && ids(b), s"endpoint outside the team: $a $b")
+      }
+      assertResult(
+        ids.toVector.sorted.combinations(2).map(c => (c(0), c(1))).toSet.size,
+        authors
+      )(endpoints.toSet.size)
+    }
+  }
+
+  test("a work repeated three times with equal content gives its pairs once") {
+    val same = team("d/1", 3)
+    val result = runDocument("dup-pairs", doc(Vector(same, same, same).mkString("\n")))
+    assertSucceeded(result)
+    assertResult(2L)(counter(result, JobNames.Extract, DblpCounters.Duplicate))
+    assertResult(3)(lines(result, JobNames.Pairs, "pairs").size)
+    assertResult(3L)(counter(result, JobNames.Pairs, DblpCounters.EmittedPair))
+    assertResult(0L)(counter(result, JobNames.Pairs, DblpCounters.Duplicate))
   }
 
   test("a team above the report threshold is reported, and never truncated") {

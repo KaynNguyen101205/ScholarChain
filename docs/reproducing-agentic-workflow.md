@@ -10,18 +10,18 @@ Use Linux/WSL with Bash, Git, Python 3, realpath, mktemp, date, find, sort, xarg
 
 To replay agent collaboration, separately install and record the actual Claude Code version and use an authorized account and data scope. No Claude version is certified by the r2 smoke evidence. The grader's CLI version requirements are not a project replay requirement. Do not copy another person's credentials or expose private ER, P16, gold, or unrelated work to an agent. Human-only execution of the commands below can verify the test recipe but does not establish a multi-agent replay.
 
-P1's existing [18-role catalog](P1-r2-factory-catalog-remediation-v1.md) is pinned at SHA-256 `1d5aefb5735977dff40a8aefaf288dbf702f2fa8150b8807bea3bffec31d32c3` (48,832 bytes), based on r2 and role tree `605c717be7547a7861d6a58c95f305fab716d0a5`. Its independent review and proposed constitutional wording ratification remain pending. This companion reference is not integration of its 18-row catalog into the release root README; that insertion remains required before claiming the catalog deliverable complete. Consult the selected revision's `docs/agents.md`, `.claude/agents/`, `CLAUDE.md` and configured hooks; report missing or conflicting instructions rather than bypassing them.
+P1's existing [18-role catalog](P1-r2-factory-catalog-remediation-v1.md) is pinned at SHA-256 `3f48155340997ba876208b9d3e77801bf81c221abf89b117d33c4e233020861b` (53,347 bytes; corrected local copy, first candidate was `7df260f0b3f0cdf3...` at 53,164 bytes, superseded), based on r2 and role tree `605c717be7547a7861d6a58c95f305fab716d0a5`. The 18-row catalog is inlined in the release root [README.md](../README.md) (section "Agent catalog (18 submitted subagents)", README.md lines 62-92), with post-review corrections C1-C9 applied. Independent re-review of the corrected bytes and ratification of any constitutional wording remain pending. Consult the selected revision's `docs/agents.md`, `.claude/agents/`, `CLAUDE.md` and configured hooks; report missing or conflicting instructions rather than bypassing them.
 
 ### Eleven project-specific steps
 
 1. **Select and identify the source.** Clone the repository using authorized read access into a fresh, separate directory and check out the exact r2 commit below. Record HEAD, initial status and relevant history. Do not use an archive as proof of Git history or mix later branch changes into r2.
 2. **Check the read boundary.** Confirm the checkout contains only the authorized material; account for untracked/ignored paths, symlinks and the history the chosen tools can read. Keep P16, private ER/gold and unrelated work outside that boundary. An unresolved sensitive match remains UNKNOWN; do not open or reproduce its value.
 3. **Load project instructions and roles.** Read the revision-bound factory instructions, hook configuration and ownership map. Use the pinned P1 catalog as a source-review candidate, not as approved constitutional changes. Capture the installed agent/tool versions and effective permissions without recording secrets.
-4. **Write the bounded work order.** Ask for verification of the existing r2 Runtime runner argument contract, using `DblpLocalMainSpec` only. State no production edits, private inputs, cloud, grader invocation or publication; define expected test counts and evidence output. Give the order a new identity and preserve its actual text.
+4. **Write the bounded work order.** For the r2 replay, ask for verification of the existing r2 Runtime runner argument contract, using `DblpLocalMainSpec` only (that class exists at r2 `987949f` only). For the submission-tree replay (second replay, below), use `DblpRecordParserSpec` only. State no production edits, private inputs, cloud, grader invocation or publication; define expected test counts and evidence output. Give the order a new identity and preserve its actual text.
 5. **Separate responsibilities.** The orchestrator records scope and routes work. The hadoop-engineer explains the implementation and retains module-local test authorship. The test-engineer independently assesses assertions read-only through the orchestrator. The code-reviewer checks exact bytes and supplied receipts without executing commands or writing files. Apply the selected ownership rules, and do not present one actor's self-review as independent review.
 6. **Pin inputs before execution.** Record the source and spec SHA-256 values shown below, the Git commit, and any authorized delta. This exercise has no intended source delta. Stop on an unexplained pin mismatch instead of importing a later implementation.
 7. **Prepare the local environment.** Select JDK 17, inspect the declared build versions and record dependency-resolution behavior. The retained offline wrapper needed a populated cache and Linux namespace tools; do not advertise it as a fresh-install bootstrap. The direct sbt recipe below is still unverified from a fresh clone.
-8. **Execute the single bounded exercise.** After `checkJdk` and `checkVersionMirrors` preflight, have the human run only `DblpLocalMainSpec`, recording command, working directory, timestamps, stdout/stderr and exit. Do not automatically retry failures, run a full gate, or broaden into Hadoop/Spark/cloud execution.
+8. **Execute the single bounded exercise.** After `checkJdk` and `checkVersionMirrors` preflight, have the human run only the one named spec (`DblpLocalMainSpec` for the r2 replay, `DblpRecordParserSpec` for the submission-tree replay), recording command, working directory, timestamps, stdout/stderr and exit. Do not automatically retry failures, run a full gate, or broaden into Hadoop/Spark/cloud execution.
 9. **Compare observations with expectations.** The retained matching r2 composition passed 11 tests with zero failures and cancellations. Check the actual suite summary, source pins and tree status; report differences, skipped/canceled tests and dependency failures explicitly. A test replay is not the packaged positive smoke run or an EMR run.
 10. **Review, repair only if separately scoped, and obtain disposition.** Preserve failed evidence. Have the independent reviewer assess the actual receipt and any delta. If project hooks require a full-gate marker that the focused exercise cannot provide, record that unmet gate without fabricating a marker. Owner acceptance must identify its exact scope; review APPROVE alone is not acceptance.
 11. **Package the replay and hand off honestly.** Keep the order, role/tool configuration, source pins, commands, results, independent review and owner disposition together. Record any actual commit separately from acceptance and publication. Do not manufacture a historical commit or approval. A later release may link this package after review; this candidate neither commits nor publishes it.
@@ -43,7 +43,17 @@ P1's review observed repository metadata as private. Branch publication does not
 
 For an authorized agent-assisted replay, start a fresh main orchestrator session for the phase from the repository root with `claude`, without `--agent` or an active `agent` setting. Verify project MCP servers are disabled before starting; do not dump credential-bearing configuration. Fresh-session-per-phase is a proposed replay convention here; P1's constitutional sentence has not been ratified. Route every `BLOCKED-ON` response with evidence and named owner through the orchestrator; do not bypass a guard or silently reassign ownership.
 
-Use these exact bounded work orders (UNEXECUTED):
+Use these exact bounded work orders (UNEXECUTED). Set A is for the r2 replay (needs the private repository at `987949f`, where `DblpLocalMain` exists). Set B is for the submission-tree replay and names only files that exist there.
+
+Set B, submission tree:
+
+> Use the hadoop-engineer agent to inspect `modules/hadoop/src/main/scala/scholarchain/hadoop/DblpRecordParser.scala` and `modules/hadoop/src/test/scala/scholarchain/hadoop/DblpRecordParserSpec.scala` in the submission tree. Return the parser's field-assembly contract and the existing assertion coverage. Do not edit files, run commands, or read private inputs.
+
+> Use the test-engineer agent to independently assess those existing assertions read-only and report gaps to hadoop-engineer through the orchestrator. Module-local test authorship stays with hadoop-engineer; do not edit the spec or production code and do not run commands in this review stage.
+
+> After the separately authorized human test run, use the code-reviewer agent to review the exact source, returned reports and supplied receipt. Return verified findings and APPROVE or REQUEST_CHANGES; do not execute commands or write files.
+
+Set A, r2 `987949f` only:
 
 > Use the hadoop-engineer agent to inspect the pinned r2 DblpLocalMain.scala and DblpLocalMainSpec.scala. Return their argument/exit contract and existing assertion coverage. Do not edit files, run commands, or read private inputs.
 
@@ -157,9 +167,37 @@ fi
 exit 0
 ```
 
-Inspect `focused.log` for **11 succeeded, 0 failed, 0 canceled**, and compare the two source pins before/after. Exit 0 by itself is insufficient if no tests ran. Retain all receipts even on failure. The historical r2 test used `docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh` with the same test selector; the direct command above has not been independently exercised from a fresh clone.
+Inspect `focused.log` for **11 succeeded, 0 failed, 0 canceled** (the retained r2 count, not observed by this document), and compare the two source pins before/after. Exit 0 by itself is insufficient if no tests ran. Retain all receipts even on failure. The historical r2 test used `docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh` with the same test selector; the direct command above has not been independently exercised from a fresh clone.
 
 The packaged sample demonstration is a separate README recipe requiring assembly and six ordered Provided JARs. Its historical outcome was local J01/J07/J08 success, ending at J08. Neither this focused exercise nor that smoke establishes J09/J11, Graph/R4, real AWS, scale, or a complete agentic replay.
+
+### Second replay: submission tree, no private repository access
+
+This replay runs entirely inside the submission tree at `/home/namkhanh/ScholarChain-submission` (HEAD `87010daf4f4325385eded817f7624999021e218e` when read on 2026-11-24). It needs no clone of the private repository, no AWS, no model and no grader. It was NOT run while writing this section; every expected value below is "to be recorded when run". Do not run it while another session is using sbt in the same tree.
+
+Target spec: `modules/hadoop/src/test/scala/scholarchain/hadoop/DblpRecordParserSpec.scala`, exercising `modules/hadoop/src/main/scala/scholarchain/hadoop/DblpRecordParser.scala`. The SHA-256 values below were computed with `sha256sum` on 2026-11-24 and are file pins, not test results:
+
+```text
+e13dc4fe065f2c49ac7a6047a4d5653724e5cc95e5e47ec94c345acdfe620477  modules/hadoop/src/main/scala/scholarchain/hadoop/DblpRecordParser.scala
+1ed508d806f449bf3462a04fef2d3905e0e8dd173a922d23c42155e0a4263117  modules/hadoop/src/test/scala/scholarchain/hadoop/DblpRecordParserSpec.scala
+```
+
+Commands, from the submission-tree root, with `JAVA_HOME` set to an installed JDK 17:
+
+```bash
+cd /home/namkhanh/ScholarChain-submission
+bash .claude/hooks/validate-agent-files.sh
+sbt -batch -java-home "$JAVA_HOME" checkJdk checkVersionMirrors
+sbt -batch -java-home "$JAVA_HOME" 'hadoop/Test/testOnly scholarchain.hadoop.DblpRecordParserSpec'
+```
+
+| Step | Expected value | Status |
+|---|---|---|
+| `validate-agent-files.sh` | Exit 0. The submission README.md line 52 documents `validate-agent-files: 18 agents, 0 finding(s)` from its own replays on 2026-11-23 and 2026-11-24. | To be recorded when run here; documented value is not an observation of this replay. |
+| `checkJdk checkVersionMirrors` | Exit 0 and no `sbt.error`. `checkJdk` is defined at build.sbt line 326. | To be recorded when run. |
+| `DblpRecordParserSpec` | Exit 0 and a suite summary with the succeeded, failed and canceled counts. | Counts to be recorded when run. Zero tests with exit 0 is not a pass. |
+
+Retained historical counts are not part of this replay: the r2 `DblpLocalMainSpec` composition's 11 succeeded, 0 failed, 0 canceled is a retained r2 record (docs/runbook.md line 26), not an observation from this tree and not an expectation for `DblpRecordParserSpec`. The guard fixture counts (662 rows, 2433 passes) in the submission README line 60 are likewise retained, and `bash .claude/hooks/test-guard.sh` is deliberately not in this replay because it takes longer than two minutes.
 
 ### Evidence status and release checks
 
@@ -175,4 +213,4 @@ The V3 rubric reference supplied by HQ has SHA-256 `ecdc1c29e5bf3a5aee2dc8b6a514
 
 **Revision provenance:** v1 SHA `689c1de539b085b3bcaadc9faee13bd21e1f8e18acd4c8afe3b13b408069547c` and v2 SHA `daba1e1834185d12f50b44bb8796a57662255013a33ecdb202801a88e390c87c` are preserved. P1 review `P1-review-P17-readme-689c1de5.md`, SHA `6bba537d23ae1980d3b3decf18db188578822fd8e691b6cd3bda0f5bb266aeac`, requested changes before promotion. P1's subsequent exact-byte v2 review found R1-R3 addressed but retained R4 REQUEST_CHANGES: the Bash block ended inside its quoted grep expression, omitting the remaining preflight and test receipts. This v3 restores the complete command block and its closing fence, including explicit JDK selection, build preflight, focused invocation, working directory, logs and exit receipts. P1 review is a source-review handoff, not an invoked independent code-reviewer verdict. P1 subsequently APPROVED the exact v3 R4 repair and reported bash -n exit 0, without a build or clone. This relocated successor has not received a new exact-byte review. Catalog review/constitutional ratification remain separately scoped.
 
-FACTORY-07 should use the catalog's phase-0/1/2 records: missing phase-0 originals are not recreated; phase-1 repair/report limits remain; phase-2's base commit is not its accepted implementation commit. R03 FAIL, O01 WARN and r2's absent top-level deployment scripts retain their original scopes. P11/P13 fresh-clone execution remains pending; no command in this recipe ran while preparing v3.
+FACTORY-07 should use the catalog's phase-0/1/2 records: missing phase-0 originals are not recreated; phase-1 repair/report limits remain; phase-2's base commit is not its accepted implementation commit. R03 FAIL, O01 WARN and the top-level deployment scripts' absence at r2 `987949f` only retain their original scopes (the submission tree now holds those scripts, unexecuted). P11/P13 fresh-clone execution remains pending; no command in this recipe ran while preparing v3.

@@ -2,7 +2,7 @@
 
 CS 441 course project (AWS cloud computing, Hadoop/Spark, Graph-RAG, Terraform, agentic software engineering).
 
-**Status as of 2026-11-24: not a complete submission.** This README describes the **submission tree**: local branch `submission-prep` (worktree `/home/namkhanh/ScholarChain-submission`, HEAD `f695d0c` when read, clean tree). Composition and exclusions are in "Submission tree composition" below. AWS demonstration videos: **0 of 3 completed** (Ohio attempts O4 to O11 all stopped before compute; O9, O10 and O11 were genuine AWS runs that stopped before any EMR cluster existed; no EMR cluster was ever created). No integrated AWS data-to-answer run has succeeded. Separate local, non-AWS recordings and verified local graph runs exist (see "Final report, video, experiments"). No final tag exists and no submission composition is selected. See [docs/submission-checklist.md](docs/submission-checklist.md) for the requirement-by-requirement status and [reports/final-report.md](reports/final-report.md) for the report. Nothing here asserts instructor acceptance or a grade.
+**Status as of 2026-11-24: not a complete submission.** This README describes the **submission tree**: local branch `submission-prep` (worktree `/home/namkhanh/ScholarChain-submission`, HEAD `87010da` when read, clean tree; line numbers cited in this README and in the linked evidence files were measured at `87010da`, and the earlier ancestor `f695d0c` differs only by a scalafmt-only test fix in `ChildProcess.scala`). Composition and exclusions are in "Submission tree composition" below. AWS demonstration videos: **0 of 3 completed** (Ohio attempts O4 to O15 all stopped before compute and before any EMR cluster; O15 reached ack admission and egress, reported by the orchestrator and unverified in this repository; O9, O10 and O11 were genuine AWS runs that stopped before any EMR cluster existed; no EMR cluster was ever created). No integrated AWS data-to-answer run has succeeded. Separate local, non-AWS recordings and verified local graph runs exist (see "Final report, video, experiments"). No final tag exists and no submission composition is selected. See [docs/submission-checklist.md](docs/submission-checklist.md) for the requirement-by-requirement status and [reports/final-report.md](reports/final-report.md) for the report. Nothing here asserts instructor acceptance or a grade.
 
 ## Submission tree composition
 
@@ -33,7 +33,7 @@ ScholarChain links DBLP publication records to OpenAlex, Crossref and ORCID, res
 - Architecture: [docs/architecture.md](docs/architecture.md), [docs/data-lineage.md](docs/data-lineage.md) (draft release documents, see [docs/candidate-provenance.md](docs/candidate-provenance.md)).
 - Module boundaries and ownership: [CLAUDE.md](CLAUDE.md) and [docs/agents.md](docs/agents.md). The factory has 18 subagents in [.claude/agents/](.claude/agents/), commands in [.claude/commands/](.claude/commands/), hooks in [.claude/hooks/](.claude/hooks/), settings in [.claude/settings.json](.claude/settings.json), MCP configuration in [.mcp.json](.mcp.json).
 - Phase evidence (prompts, reports, gates) is under [docs/agent-runs/](docs/agent-runs/). In the submission tree the directories present are `phase-00` to `phase-14`, merged from the local phase branches. Later uncommitted worktree work is **not** included (see "Submission tree composition"). Nothing is pushed.
-- Agent catalog (18 roles, with tool fences and example orchestrator instructions): [docs/P1-r2-factory-catalog-remediation-v1.md](docs/P1-r2-factory-catalog-remediation-v1.md). It is a candidate, with its independent review and ratification still pending.
+- Agent catalog (18 roles, with tool fences and example orchestrator instructions): [docs/P1-r2-factory-catalog-remediation-v1.md](docs/P1-r2-factory-catalog-remediation-v1.md). It is a candidate and is not ratified. The 18-row catalog table is inlined below in "Agent catalog (18 submitted subagents)": independently reviewed once, corrections C1-C9 applied, independent re-review of the corrected bytes pending.
 
 ## Required local software
 
@@ -58,6 +58,119 @@ bash .claude/hooks/test-guard.sh
 ```
 
 Replayed on 2026-11-23 and again on 2026-11-24, exit 0 both times, last line: `SIMULATED guard cases: 662 fixture rows, runs pass=2433 fail=0`. It takes longer than two minutes. Fixtures: `.claude/hooks/fixtures/guard-cases.tsv`. The guard's identity handling has simulated fixture coverage only (see [docs/agents.md](docs/agents.md)).
+
+## Agent catalog (18 submitted subagents)
+
+Status of this catalog: **independently reviewed, corrections applied, re-review pending.** An independent code-reviewer returned REQUEST_CHANGES on its first bytes; the corrected version is [docs/P1-r2-factory-catalog-remediation-v1.md](docs/P1-r2-factory-catalog-remediation-v1.md) (SHA-256 prefix `3f48155340997ba8`, 53,347 bytes, checked with `sha256sum` on 2026-11-24). It has **not** received a second independent review and is **not ratified**; nothing here claims constitutional ratification. The full catalog, with exact example orchestrator instructions, prerequisites and source pins, is in that file. The rows below are copied from it. Roles are defined in [.claude/agents/](.claude/agents/); ownership is authoritative in [docs/agents.md](docs/agents.md).
+
+Report fields. **R** (every role except factory-engineer): `STATUS: COMPLETE | BLOCKED-ON | FAILED`, `OWNER`, `WORK ORDER`, `FILES CREATED`, `FILES MODIFIED`, `COMMANDS RUN`, `TEST RESULTS`, `VALIDATION RESULTS`, `ASSUMPTIONS`, `RISKS`, `MANUAL ACTION REQUIRED`, `BLOCKED-ON OWNER`, `BLOCKED-ON EVIDENCE`, `NEXT GATE`. **F** (factory-engineer only, from its role file): Summary, Authority, Files changed, Widenings, Floor invariants, Audits (collision/orphan/one-writer), Verification, Complete diff, Open issues, Ratification.
+
+Tool fences are copied from each role's frontmatter via the catalog. A granted tool is not an enabled MCP server or an IAM authorization: all four project MCP servers are disabled in `.claude/settings.json` until a human gate. Verification cells name the command the role's procedure uses; **the catalog ran none of them, and a listed command is not a recorded pass.**
+
+| Subagent | Owned artifacts / restrictions | Tool fence | Verification (command or honest gate boundary) | Report fields |
+|---|---|---|---|---|
+| factory-engineer | `CLAUDE.md`; `docs/agents.md`; `.claude/agents/*`; `.claude/hooks/*`; `.claude/commands/*`; `.claude/settings.json`; `.mcp.json`. Excludes the generated test marker. Never self-ratifies. | `Read, Grep, Glob, Write, Edit, Bash` | `bash .claude/hooks/validate-agent-files.sh`; `bash .claude/hooks/test-guard.sh` (relevant guard change only; simulated payloads; over two minutes). JSON, shell-syntax and executable-bit checks also required by the role. | F |
+| build-engineer | `build.sbt`; `project/*`; `.scalafmt.conf`; `.gitignore`; local compose files; `docker/**`. Ledger structure, new-key first values and mirrors; existing ledger values belong to dependency-updater. | `Read, Grep, Glob, Write, Edit, Bash` | `sbt Test/compile`, then `sbt check` (role procedure). | R + module graph; version ledger inputs; Scala 3 / 2.12, Hadoop and Spark compatibility risks |
+| domain-engineer | `modules/core/**`, shared source and tests for `core` and `core212`. ER policy semantics need an entity-resolution consult (docs/agents.md). | `Read, Grep, Glob, Write, Edit, Bash` | `sbt check`. No contract coverage is claimed by the catalog. | R + stable-ID formulas; schema versions; contract breaks and consumers |
+| dataset-engineer | `datasets/**` including `datasets/scripts/**`, samples, schemas, license records. No acquisition authorized beyond consumed orders. | `Read, Grep, Glob, Write, Edit, Bash` | `python3 -B datasets/scripts/validate_manifest.py`; `python3 -B -m unittest discover -s datasets/tests -v` (datasets/README.md). Validator exit 3 can mean structurally valid but BLOCKED sources; not an acquisition pass. | R + dataset snapshots and checksums; license questions; actual validator exit |
+| hadoop-engineer | `modules/hadoop/**`, local tests, job bounds, emitted run contracts. Key and scoring semantics stay domain-owned. | `Read, Grep, Glob, Write, Edit, Bash` | `sbt check`; focused: `sbt -batch -java-home "$JAVA_HOME" 'hadoop/Test/testOnly scholarchain.hadoop.DblpRecordParserSpec'` (see docs/reproducing-agentic-workflow.md). | R + mapper/reducer contracts; counters; rejected-record totals |
+| entity-resolution-engineer | `modules/entity-resolution/**`, especially policy semantics. Shared code is domain-owned; jobs and bounds are Hadoop-owned. | `Read, Grep, Glob, Write, Edit, Bash` | `sbt check`. Gold-set evaluation is also a role requirement; the catalog supplies no evaluation invocation. | R + precision, recall, F1, coverage, unresolved rate, or explicit NOT RUN |
+| spark-engineer | `modules/spark/**`. Scala 2.12 `sparkAnalytics` uses `core212`, never `core`. | `Read, Grep, Glob, Write, Edit, Bash` | `sbt check`. Known-graph tests and a sample are role requirements; no sample command is supplied by the catalog. | R + output schemas; window and metric definitions; invariant results |
+| storage-engineer | `modules/storage/**` (ports, adapters, loaders, idempotency). Not Terraform or HTTP routes. | `Read, Grep, Glob, Write, Edit, Bash, mcp__aws-docs__search_documentation, mcp__aws-docs__read_documentation` | `sbt check`. Contract tests and a bounded load test are additional role gates; a build pass does not establish a real load. | R + idempotency evidence; attempted and accepted load counts |
+| rag-engineer | `modules/rag/**`; `prompts/**`. | `Read, Grep, Glob, Write, Edit, Bash` | `sbt check`. Retrieval and groundedness evaluation is a role requirement; no model command is supplied. | R + prompt versions; retrieval metrics; claim-support rate or NOT RUN |
+| service-engineer | `modules/services/**`. No build files, Hadoop/Spark algorithms, Terraform or constitution. | `Read, Grep, Glob, Write, Edit, Bash` | `sbt check`. API tests are a role requirement; no running-service proof in the catalog. | R + route table; status-code mapping |
+| test-engineer | `tests/**` (including `tests/contracts/**`). No production edits and no module-local test ownership. | `Read, Grep, Glob, Write, Edit, Bash` | `sbt check`; selectors must be named by the work order. Record zero, canceled and skipped separately. | R + exact test counts; each failure and its owner |
+| code-reviewer | No authored artifacts. Returns review text; the orchestrator stores it under human-owned `docs/agent-runs/**`. | `Read, Grep, Glob` | None (Bash is forbidden). Orchestrator-supplied `sbt check` or `validate-agent-files.sh` receipts may support findings; the verdict comes from source and diff inspection. | R + VERDICT: APPROVE or REQUEST_CHANGES; each finding with severity, file/line, failure input, impact, owner |
+| infra-engineer | `infra/terraform/**`; `infra/emr-b2/**`; `scripts/**`; optional `.github/workflows/**`. Plans and inspects, never applies. | `Read, Grep, Glob, Write, Edit, Bash, mcp__aws-api__call_aws, mcp__terraform__search_provider_docs, mcp__terraform__get_provider_details, mcp__terraform__get_provider_capabilities, mcp__terraform__search_modules, mcp__terraform__get_module_details, mcp__terraform__search_policies, mcp__terraform__get_policy_details, mcp__aws-docs__search_documentation, mcp__aws-docs__read_documentation` | `terraform fmt -check`, `terraform validate`, `bash -n` are literal role gates; the role supplies no complete target operands or scanner. Not a runnable infrastructure recipe. No plan, apply or destroy is proposed. | R + plan checksum and summary when a plan exists; required human actions |
+| deploy-engineer | `reports/deployments/**` only. Runs human-approved scripts only. | `Read, Grep, Glob, Write, Bash` | `git status --porcelain` checks the clean-tree prerequisite only. The five role-listed scripts (`deploy.sh`, `smoke-test.sh`, `rollback.sh`, `run-bounded-pipeline.sh`, `archive-evidence.sh`) are present in the submission tree and unexecuted. No deployment is claimed. | R + commit, plan, account, Region, environment; smoke results; rollback; NOT RUN where applicable |
+| experiment-engineer | `experiments/**`; `load-tests/**`; `reports/experiments/**`. No production tuning. | `Read, Grep, Glob, Write, Edit, Bash` | `git status --porcelain` (clean-tree check only). The measurement command is a GAP: it must come from an approved manifest. | R + run IDs; immutable raw-result locations; costs; measurements kept apart from interpretation |
+| documentation-engineer | `README.md`; `docs/**` except `docs/agents.md`, `docs/agent-runs/**`, `docs/incidents/**`; `reports/final-report.md`; diagrams and demo documentation. | `Read, Grep, Glob, Write, Edit, Bash` | The role file states the gate as prose only: "Replay commands before documenting them" and "Replay commands and check links". No link-checker or script is defined. `validate-agent-files.sh` is a control-plane check, not this role's link check. | R + commands actually replayed; evidence links checked; unreplayed commands |
+| incident-responder | `docs/incidents/**` only. No schema changes, destructive repair or infrastructure authorship. | `Read, Grep, Glob, Write, Bash, mcp__aws-api__call_aws, mcp__github__list_issues, mcp__github__issue_read` | `git status --porcelain` is a read-only form, not recovery proof. `scripts/smoke-test.sh` and `scripts/rollback.sh` are role-listed and unexecuted. No recovery is claimed. | R + incident ID; timeline; root cause; recovery and data integrity; follow-up owner |
+| dependency-updater | `reports/dependencies/**`; existing values in `project/versions.properties` via Edit only. No new keys, layout or mirrors. | `Read, Grep, Glob, Write, Edit, Bash, mcp__github__list_dependabot_alerts, mcp__github__get_dependabot_alert, mcp__github__list_global_security_advisories, mcp__github__get_global_security_advisory, mcp__github__list_releases, mcp__github__get_latest_release` | `sbt check`; vulnerability review is also required, but no scanner or fresh advisory result is supplied. A mirror change blocks for build-engineer. | R + old and new versions; advisories reviewed; mirror handoff |
+
+Orchestration rule (docs/agents.md, topology): the main session is the orchestrator and is not a subagent; subagents do not invoke one another; all routing, including `BLOCKED-ON` reports with evidence and a named owner, passes through the orchestrator. "Start one fresh orchestrator session per phase" is **proposed** constitutional wording (catalog, FACTORY-01). It is not in `docs/agents.md` and is not ratified.
+
+## Tool and version record
+
+Declared in [project/versions.properties](project/versions.properties) (read 2026-11-24): `java=17`, `sbt=1.13.1`, `scala3=3.3.9` (a 3.3.x release), `scala212=2.12.18`, `scalafmt=3.11.5`, `hadoop=3.4.2`, `spark=3.5.8`, `scalatest=3.2.20`.
+
+Observed in the `sbt check` log below: sbt 1.13.1 started on `Ubuntu Java 17.0.21.1`, and tests logged `java.specification.version=17`. The default `java -version` in the author's shell reported OpenJDK 21.0.13.1 on 2026-11-24, so sbt must be started with `-java-home` set to a JDK 17, as in "Build commands". Terraform v1.11.1 was observed for the format checks in "Terraform". Claude Code, AWS CLI and Docker versions are **not recorded** here. A historical, unrelated probe recorded Claude Code 2.1.316 and claude-haiku-5-5 (see the catalog's evidence table); that is not a version lock for this project.
+
+## Reproducing: the eleven project-specific steps and the bounded exercise
+
+Full text, exact commands, source pins and work orders: [docs/reproducing-agentic-workflow.md](docs/reproducing-agentic-workflow.md). Fresh-clone execution of that recipe is **UNTESTED**. The eleven steps, summarized:
+
+1. Select and identify the source: clone with authorized read access into a fresh directory, check out the exact commit, record HEAD and status.
+2. Check the read boundary: only authorized material; keep private ER, gold and unrelated work out of agent reach.
+3. Load project instructions and roles: read CLAUDE.md, docs/agents.md and the hooks; treat the catalog as a candidate, not approved wording; record tool versions.
+4. Write the bounded work order: ask for verification of one existing spec (`DblpRecordParserSpec` in the submission tree; `DblpLocalMainSpec` exists only at r2 `987949f`), with no production edits, cloud or grader.
+5. Separate responsibilities: the orchestrator routes, hadoop-engineer explains the implementation, test-engineer assesses assertions read-only, code-reviewer checks bytes and receipts without executing.
+6. Pin inputs before execution: record source and spec SHA-256 values and the commit; stop on an unexplained mismatch.
+7. Prepare the local environment: JDK 17, declared build versions, dependency resolution recorded.
+8. Execute the single bounded exercise: run only the one named spec after `checkJdk` and `checkVersionMirrors`, recording command, directory, timestamps, output and exit; no automatic retry.
+9. Compare observations with expectations: check the actual suite summary and pins; report skipped, canceled and failed tests.
+10. Review and disposition: preserve failed evidence; independent review of the receipt; owner acceptance names its scope; review APPROVE alone is not acceptance.
+11. Package and hand off honestly: keep order, configuration, pins, commands, results, review and disposition together; invent no commit or approval.
+
+Bounded exercise (agent-system checks; no AWS, no model):
+
+```bash
+bash .claude/hooks/validate-agent-files.sh
+bash .claude/hooks/test-guard.sh
+```
+
+| Step | Observed by this README's author | Documented in the repository, not re-observed here |
+|---|---|---|
+| `validate-agent-files.sh` | Replayed 2026-11-24 from the repository root: `validate-agent-files: 18 agents, 0 finding(s)` | Same line from earlier replays (see "Reproducing the agentic workflow") |
+| `test-guard.sh` | **Not replayed in this revision** | **Documented only:** `SIMULATED guard cases: 662 fixture rows, runs pass=2433 fail=0`, exit 0; takes over two minutes. The working tree's `.claude/hooks/guard-dangerous.sh` and fixture file are modified relative to HEAD, so these counts may not match the current fixtures. |
+| `sbt check` | See "Observed `sbt check` result" below | n/a |
+
+No fresh-clone reproduction is claimed.
+
+## Observed `sbt check` result (main repository)
+
+Measured, from the log [/home/namkhanh/work/gates/sbt-check-final-20261124.log](/home/namkhanh/work/gates/sbt-check-final-20261124.log) (outside the repository; its last line is `EXIT=0`): `sbt check` exited 0 on the main repository (`/home/namkhanh/ScholarChain`, branch `phase-12-terraform-local`), completed 2026-11-24 5:19:46 PM CST (23:19:46Z), total time 687 s (11:27). The `markTestRun` lines, all `Passed`:
+
+| Project | Tests |
+|---|---|
+| contractTests | 2218 |
+| core | 2808 |
+| core212 | 2808 |
+| entityResolution | 160 |
+| hadoop | 2404 |
+| sparkAnalytics | 181 |
+| rag | 0 |
+| services | 0 |
+| storage | 0 |
+
+Interpretation, kept separate: `rag`, `services` and `storage` ran **0 tests** in the main repository tree, so this result gives no test evidence for those three modules. It is a result for the main repository, **not** for the `submission-prep` tree described above; the "SBT CHECK RESULT FOR FINAL TREE" placeholders in this README refer to that merged tree and remain unfilled. Hadoop shows 2404 here against 2402 in the earlier pre-merge run recorded above; the difference of +2 is an **inference**, not a measured attribution: the log [/home/namkhanh/work/gates/sbt-check-final-20261124.log](/home/namkhanh/work/gates/sbt-check-final-20261124.log) (outside this repository) lists two `PipelineJobsSpec` tests at lines 52578-52579 ("teams of 1, 2, 3, 4 and 6 give each unordered pair once: no self, canonical" and "a work repeated three times with equal content gives its pairs once"), and `git diff` of the main working tree shows both added in `modules/hadoop/src/test/scala/scholarchain/hadoop/PipelineJobsSpec.scala`, which would account for 2404 - 2402. The earlier run's log was not re-read for this.
+
+## Secret-looking test fixtures
+
+Static scanners flag a few strings in this repository. They are synthetic test fixtures, not credentials. Files found by searching the working tree on 2026-11-24 (excluding `docs/agent-runs/` and build output):
+
+- `AKIAIOSFODNN7EXAMPLE` is the well-known fake access key id from AWS documentation. A `grep -rl` over `modules/`, `datasets/` and `tests/` on 2026-11-24 found it in exactly these source files (a copy of the `.conf` also exists as build output under `modules/core/target/` and is not source): [ConfigLoaderSpec.scala](modules/core/src/test/scala/scholarchain/config/ConfigLoaderSpec.scala) (line 503), [ConfigComponentSpec.scala](modules/core/src/test/scala/scholarchain/config/ConfigComponentSpec.scala), [ConfigDottedKeySpec.scala](modules/core/src/test/scala/scholarchain/config/ConfigDottedKeySpec.scala) (line 103), [ConfigSecretsSpec.scala](modules/core/src/test/scala/scholarchain/config/ConfigSecretsSpec.scala) and [secret-looking-v1.example.conf](modules/core/src/test/resources/config/secret-looking-v1.example.conf). The `.conf` header says the AWS-shaped strings "are the well-known FAKE examples from the AWS documentation, not real credentials."
+- Other scanner-sensitive synthetic strings in the same fixtures: the PEM header `-----BEGIN PRIVATE KEY-----` (conf line 84; ConfigSecretsSpec line 15), the AWS-documentation fake secret key `wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY` (conf line 52; ConfigLoaderSpec line 504; ConfigSecretsSpec lines 14, 21 and 195), and the URL with embedded credentials `https://user:hunter2@api.example.invalid/v0` (conf line 45; ConfigSecretsSpec lines 16 and 24). The `.invalid` host cannot resolve, and `hunter2` is a placeholder password. Line numbers are from the 2026-11-24 grep of `modules/core/src/test`.
+- These are synthetic test inputs for the secret-detection and masking tests, not credentials. [ConfigSecretsSpec.scala](modules/core/src/test/scala/scholarchain/config/ConfigSecretsSpec.scala) is the spec that exercises them (for example line 195 asserts `SecretHeuristics.valueShape` recognises the fake secret key); the loader, component and dotted-key specs reuse the fake key id. Which individual assertions check masking or non-echo was **not** audited line by line here.
+- `MASKED-RUN-ID` is a masking token, not a secret: [GraphExportIndependentOracle.scala](tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/GraphExportIndependentOracle.scala) line 32 and [expected_graph_export.py](tests/adversarial/hadoop/tools/expected_graph_export.py) line 73, plus graph-export fixtures under `tests/contracts/` and `modules/spark/src/test/resources/`.
+- `os.urandom` at [datasets/scripts/acquire_dblp.py](datasets/scripts/acquire_dblp.py) line 479 is a default random-byte source parameter, not an embedded token.
+
+Scope limit: a grep-based search for these patterns (only the strings named in the bullets above: the fake key id, the PEM header, the fake secret key, the credentialed URL, `MASKED-RUN-ID` and `os.urandom`), not a full secret-scanner run. Per project rules, real secrets come only from AWS Secrets Manager or approved placeholders such as `.env.example`.
+
+## Commit history and evidence path legend
+
+How the merges were composed: history was not rewritten. Many commits do not name a phase in their message. The `submission-prep` branch was assembled by `--no-ff` merges of the per-phase local branches (see "Submission tree composition"), so the phase of a change is best found from the merged branch name and the matching directory under `docs/agent-runs/`, not from commit subjects alone. An autograder baseline counted 88 of 157 commits naming a phase, with phases 02, 08, 09 and 10 never named (not re-measured here).
+
+Path legend for phase reports 03 to 06. Some of their claimed paths use evidence-relative shorthand. Historical reports are not edited. The expansion below comes from the autograder gap analysis and was **not verified file by file** by this author:
+
+| Shorthand in report | Reading |
+|---|---|
+| `E/...` (for example `E/gates/...`) | relative to that phase's evidence directory under `docs/agent-runs/phase-NN/` |
+| `main/...` (for example `main/.../config/ConfigModel.scala`) | relative to a module's main Scala source root, `modules/<module>/src/main/scala/scholarchain/...` |
+
+## Demo status (honest summary)
+
+AWS demos completed: **0 of 3**. The O15 attempt reached ack admission and egress but not cluster creation (this line is reported by the orchestrator; no O15 record is in this repository, so it is **unverified here**). No EMR cluster was ever created. Per-attempt detail for O4 to O11 only (O12 to O15 have no record here) is in [docs/attempt-history.md](docs/attempt-history.md) and [docs/demo-status.md](docs/demo-status.md); the AWS rows are in "Demo status" below. A local pipeline demo video and an AWS Emulator video exist; their links and hashes are in "Final report, video, experiments" and are not AWS evidence.
 
 ## Build commands
 
@@ -134,7 +247,7 @@ Local scale graph runs (local only, evidence class `REAL_SAMPLE_DERIVED`, gates 
 
 | Demo | Status | Video link | Evidence still required |
 |---|---|---|---|
-| Small real Ohio | PENDING (O4 to O10 stopped before compute) | PENDING | Release identity, counts and hashes, Graph and R4 receipts, ingestion and same-request HTTP response, timing and utilization, gross cost, verified video, teardown inventories |
+| Small real Ohio | PENDING (O4 to O15 stopped before compute) | PENDING | Release identity, counts and hashes, Graph and R4 receipts, ingestion and same-request HTTP response, timing and utilization, gross cost, verified video, teardown inventories |
 | About 10K real works | PENDING (not started) | PENDING | Same, plus actual work and vector counts and bounded elasticity evidence |
 | About 50K real works | PENDING (source preparation only) | PENDING | Same, plus a supported comparison with 10K |
 
@@ -148,7 +261,7 @@ The video link column above reads PENDING for every AWS row. No AWS cluster demo
 
 ## Known limitations
 
-- 0 of 3 integrated AWS demonstrations completed (small Ohio, fresh 10K, 50K); Ohio attempts O4 to O11 all stopped before compute. No EMR cluster was created. The pipeline is demonstrated only by local and emulator evidence (local-fallback, local-scale and emulator videos), none of which is AWS evidence for the pipeline. See "What was and was not run on AWS" below.
+- 0 of 3 integrated AWS demonstrations completed (small Ohio, fresh 10K, 50K); Ohio attempts O4 to O15 all stopped before compute. No EMR cluster was created. The pipeline is demonstrated only by local and emulator evidence (local-fallback, local-scale and emulator videos), none of which is AWS evidence for the pipeline. See "What was and was not run on AWS" below.
 - Held-out entity-resolution scores for the release are pending; the historical Section 8 of the report is scoped to its own freeze.
 - No scale or elasticity measurement exists on AWS; no cost analysis from actual bills.
 - Fresh-clone reproduction, public-access behavior and dependency acquisition are unverified.
@@ -159,13 +272,13 @@ The video link column above reads PENDING for every AWS row. No AWS cluster demo
 
 ## Known limitations / what was and was not run on AWS
 
-Sources: HQ coordination log `phase-routing.md` (entries to 2026-11-24 15:50Z) and the O11 status note `O11-B9-STATUS.md`, both outside this repository. These are operator-recorded statements; raw AWS receipts are not in this repository. The AWS account identifier is intentionally omitted.
+Sources: HQ coordination log `phase-routing.md` (entries to 2026-11-24 15:50Z; path not recorded in this repository, external to it) and the O11 status note `O11-B9-STATUS.md`, both outside this repository. These are operator-recorded statements; raw AWS receipts are not in this repository. The AWS account identifier is intentionally omitted.
 
 - **Demonstrations completed on AWS: 0 of 3** (small Ohio, fresh 10K, 50K). **No EMR cluster was created** in any attempt.
 - **O9** (Ohio, genuine AWS): failed before the watchdog ARM stage. The immutable intent was published to S3, but intent admission failed on a hard-coded provider-request cap of 5 where the run's authority carried 24 (an admission defect, since fixed). The create cutoff could not be met, so no further AWS stage ran.
 - **O10** (Ohio, genuine AWS, 2026-11-24): ran preclock rebind, immutable intent publication and admission, the ARM plan (independent review APPROVE) and the first real ARM apply (3 resources: role policy, scheduler schedule, CloudWatch alarm). It stopped at the one-shot watchdog acknowledgement observation, which ran about 30 s before the first scheduled invocation's REPORT was queryable. No NAT gateway or cluster was created.
 - **O10 retirement:** the ARM schedule and alarm were later retired through an approved delivery plan and apply. The remaining IAM role policy could not be retired because the 60-minute RETIRE financial window closed. As of the last log entry read (15:50Z), that role policy was the only remaining resource.
-- **O11** (Ohio, genuine AWS, 2026-11-24): preclock plan and apply ADMITTED, including removal of the O10 residual IAM role policy; intent published and admitted; the watchdog-arm plan was refused by the parent-projection 'inline inventory/order' check. Nothing costly was created and no EMR cluster exists. O12 is in preparation, with no outcome.
+- **O11** (Ohio, genuine AWS, 2026-11-24): preclock plan and apply ADMITTED, including removal of the O10 residual IAM role policy; intent published and admitted; the watchdog-arm plan was refused by the parent-projection 'inline inventory/order' check. Nothing costly was created and no EMR cluster exists. O12 to O15 followed; their only record is the external HQ routing log, with none in this repository. O15 reached ack admission and egress but not cluster creation (unverified here). The total stays 0 of 3 AWS demos.
 - **Deadline:** The instructor granted a 3-day extension (owner report, 2026-11-24); the exact new deadline is not confirmed in this repository.
 - **Cost:** measured spend is approximately zero and no actual bill is attached. Cumulative booked ceilings are 38.10 USD against 60 USD gross and a 48 USD stop; these are caps, not costs.
 - **Pipeline evidence is local and emulator only:** the local-fallback video, the local-scale video (local 10K and 50K Spark graph runs) and the emulator video. They do not demonstrate AWS EMR, Neptune, DynamoDB, S3 Vectors or a deployed service.

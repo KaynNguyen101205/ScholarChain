@@ -1269,7 +1269,7 @@ datasets:
       artifact_id: dblp-gzip
       value_bytes: 1107081001
       scope: "dblp-2026-10-03.xml.gz only, the compressed dump. Not the 1107094224 aggregate body bytes received across all four objects, which also include both MD5 sidecars and the DTD."
-      note: "Size of the held gzip, equal to the downloader's recorded size_bytes and to the stat size observed by the orchestrator after the run. No decompressed size exists because nothing was decompressed."
+      note: "Size of the held gzip, equal to the downloader's recorded size_bytes and to the stat size observed by the orchestrator after the run. No decompressed file exists and no decompressed file size is recorded here, because no decompressed copy was stored. A separate streaming whole-stream pass (see decompressed_bytes_read) read 5349755924 decompressed bytes. That pass did not store the decompressed stream; only selected verbatim records were written to the sample bundle."
       evidence: {path: docs/agent-runs/phase-03/phase-3e-supplement/execution/acquisition-result-dblp-run-f3c69bf9d717179dd8ab1cbe0b1b634f.json, section: "objects.gzip.size_bytes", observed_at: "2026-11-02", verification: RECORDED_GATE_EVIDENCE, evidence_kind: LOCALLY_ACQUIRED_BYTES, sha256: a70aa9ff52d9f1667c05dc5af059210c819f06bf1b3033b12ff8a04137c2564f}
     integrity:
       published_source_metadata:
@@ -1662,13 +1662,24 @@ datasets:
       cadence: {status: OBSERVED_INHERITED, value: "Quarterly, second Wednesday of January, April, July, October. Next release 2027-01-13. Each release replaces the bucket contents in place. The AWS registry page still says approximately monthly, which conflicts with OpenAlex's pages.", evidence: {path: docs/agent-runs/phase-03/phase-3a/03-dataset-engineer-report.md, section: "OpenAlex, items 5 and 7", observed_at: "2026-11-01", verification: INHERITED_PHASE_3A_NOT_REVERIFIED_IN_3B}}
     observed_downloaded_size:
       status: PENDING_ACQUISITION
-      next_step: "Record bytes retained after an approved bulk route runs. NO bulk snapshot or release was acquired and none is marked acquired. Separately (Phase 3H), 5 live-API response bodies totalling 31747 application-level body bytes were stored in the ignored cache by batch api-pilot-2026-11-02-b1; these are API captures, not a bulk acquisition, and they set no bulk size."
+      bulk_acquired: false
+      committed_sample_bytes_total: 31741
+      scope: "Committed repository sample only: 31741 bytes, 5 work records, from the OpenAlex REST API (single-DOI lookups, capture batch api-pilot-2026-11-02-b1, 2026-11-02 UTC; 31747 raw body bytes before minimization). NOT ACQUIRED: the OpenAlex bulk snapshot (release 2026-10-14, about 755513952946 JSONL bytes) was not downloaded or scanned: the in-place scan needs a human budget (700+ GiB) that was never set. Two later venue-year capture batches (openalex-venue-year-2026-11-08-b1 and 2026-11-11-b2) are recorded under api_capture_batches; their outputs are private and not committed as samples."
+      next_step: "Bulk route NOT ACQUIRED and not planned (see scope). Nothing further is pending for the committed samples, whose sizes and checksums are recorded here and in real_samples."
+      retrieval_scripts: [datasets/scripts/capture_api_pilot.py, datasets/scripts/export_api_pilot_samples.py, datasets/scripts/capture_openalex_venue_year.py]
+      consumed_by: "Hadoop job J02 SourceNormalizeJob, OpenAlex slice, policy openalex-slice-v2 (modules/hadoop/src/main/scala/scholarchain/hadoop/OpenAlexWorkAssembly.scala, called from SourceNormalizeJob.scala), then the J03/J04 identifier jobs and the J05/J06 candidate jobs. Core id contract: modules/core/src/main/scala/scholarchain/domain/OpenAlexEntityId.scala. Documented in modules/hadoop/JOBS.md, section 'J02 SourceNormalizeJob'. Synthetic fixture datasets/samples/fixtures/openalex-works.synthetic.jsonl is used only by tests."
+      license_applied: "CC0-1.0 per OpenAlex statements recorded in license_or_reuse_terms (pricing.md, sync.md, s3://openalex/LICENSE.txt). Citation is requested, not required."
+      history_superseded_next_step: "Record bytes retained after an approved bulk route runs. NO bulk snapshot or release was acquired and none is marked acquired. Separately (Phase 3H), 5 live-API response bodies totalling 31747 application-level body bytes were stored in the ignored cache by batch api-pilot-2026-11-02-b1; these are API captures, not a bulk acquisition, and they set no bulk size."
     integrity:
       published_source_metadata:
         - {artifact: "combined manifest data/jsonl/manifest.json, 671,964 bytes", kind: ETAG, value: '"4ecfe2f04ba8ca8b9026f1b86b54fbcc"', is_cryptographic_content_checksum: false, status: OBSERVED_INHERITED, evidence: {path: docs/agent-runs/phase-03/phase-3a/03-dataset-engineer-report.md, section: "Observed snapshots", observed_at: "2026-11-01", verification: INHERITED_PHASE_3A_NOT_REVERIFIED_IN_3B}}
       local_sha256:
         status: PENDING_ACQUISITION
-        next_step: "Compute SHA-256 over any retained manifest copy and matched subset after an approved route runs."
+        bulk_acquired: false
+        committed_sample_sha256: e42f707710333f3a2ebdeca930b29b93f89952ac59dc153c4d7a21dec3b2df1f
+        next_step: "Bulk route NOT ACQUIRED and not planned, so no bulk SHA-256 exists. The committed-sample SHA-256 values are recorded here."
+        scope: "Committed OpenAlex sample datasets/samples/api-pilot/openalex/openalex-works.minimized.jsonl only (31741 bytes, 5 records, sha256 computed 2026-11-24 with sha256sum). Its sidecar openalex-works.minimized.meta.json (17680 bytes) is pinned in real_samples. NOT ACQUIRED: no OpenAlex snapshot manifest or data file was downloaded, so no SHA-256 exists for them."
+        history_superseded_next_step: "Compute SHA-256 over any retained manifest copy and matched subset after an approved route runs."
       etag_policy: "The manifest ETag identifies the object seen by 3A and detects change. It is never treated as a cryptographic content checksum, and it covers the manifest object, not the data files."
       api_capture_policy:
         status: PROPOSED
@@ -1676,8 +1687,10 @@ datasets:
         next_step: "A future work order accepts the capture fields."
     schema_version:
       status: RESOLVED_AT_ACQUISITION
+      observed_in_committed_samples: "OpenAlex Works entity as returned by the REST API on 2026-11-02 (provider publishes no schema version). Committed sample top-level keys, in order: id, doi, title, display_name, type, publication_year, publication_date, ids, authorships, primary_location, primary_topic, topics, biblio, created_date, updated_date. The bulk snapshot schema was NOT read."
       notes_path: datasets/schemas/openalex.md
-      next_step: "Record a schema version or equivalent after reading a real sample. 3A reports none."
+      next_step: "NOT ACQUIRED: no bulk schema was read, and none is planned for this project because the bulk file is not used. The committed-sample observation above is the only schema evidence."
+      history_superseded_next_step: "Record a schema version or equivalent after reading a real sample. 3A reports none."
     selected_subset_rule:
       status: PROPOSED
       rule: "Works matched to the DBLP DOI subset, not a path-prefix selection."
@@ -1845,14 +1858,25 @@ datasets:
       cadence: {status: OBSERVED_INHERITED, value: "Annual. About 7.5 months behind the other sources. Monthly snapshots need Metadata Plus and an API token. The page footer says Last updated 2024-March-07 and mislabels the 2025 link, so treat the page carefully.", evidence: {path: docs/agent-runs/phase-03/phase-3a/03-dataset-engineer-report.md, section: "Crossref, items 5 and 7", observed_at: "2026-11-01", verification: INHERITED_PHASE_3A_NOT_REVERIFIED_IN_3B}}
     observed_downloaded_size:
       status: PENDING_ACQUISITION
-      next_step: "Record bytes retained after an approved bulk route runs. NO bulk snapshot or release was acquired and none is marked acquired. Separately (Phase 3H), 1 live-API response body of 2246 application-level body bytes was stored in the ignored cache by batch api-pilot-2026-11-02-b1 (a second request received HTTP 429); this is an API capture, not a bulk acquisition, and it sets no bulk size."
+      bulk_acquired: false
+      committed_sample_bytes_total: 31370
+      scope: "Committed repository samples only: 29311 bytes (DOI cohort part 01, 28 records) plus 2059 bytes (api-pilot sample, 1 record) = 31370 bytes in 29 records, both retrieved from the Crossref public REST API (api.crossref.org) by DOI lookups, public pool, no contact address. NOT ACQUIRED: the 2026 annual Public Data File (208 GB, about 180 million records) was not downloaded because the project needs only DOI lookups for a small DBLP-derived cohort. The cohort batch requested 33 DOIs: 28 records kept, 5 no_match, 0 not_found (sample sidecar accounting)."
+      next_step: "Bulk route NOT ACQUIRED and not planned (see scope). Nothing further is pending for the committed samples, whose sizes and checksums are recorded here and in real_samples."
+      retrieval_scripts: [datasets/scripts/capture_api_pilot.py, datasets/scripts/capture_crossref_cohort.py, datasets/scripts/crossref_cohort_transport.py, datasets/scripts/export_api_pilot_samples.py]
+      consumed_by: "Hadoop job J02 SourceNormalizeJob, Crossref slice, policy crossref-slice-v1 (modules/hadoop/src/main/scala/scholarchain/hadoop/CrossrefWorkAssembly.scala, called from SourceNormalizeJob.scala and SourcePipeline.scala), then the J03/J04 identifier jobs and the Crossref enrichment inputs; core contract modules/core/src/main/scala/scholarchain/domain/CrossrefContract.scala; match policy modules/entity-resolution/policy/dblp-crossref-field-comparison-v1.md. Documented in modules/hadoop/JOBS.md, section 'CROSSREF (Phase 4G, crossref-slice-v1)'. Synthetic fixture datasets/samples/fixtures/crossref-works.synthetic.jsonl is used only by tests."
+      license_applied: "Crossref metadata is reusable without restriction except abstracts (https://www.crossref.org/documentation/retrieve-metadata/); bibliographic metadata is described there as facts. The manifest records the license as NOASSERTION (descriptive reuse basis, no SPDX CC0 claim is made because Crossref states no single license). Committed samples contain no abstracts."
+      history_superseded_next_step: "Record bytes retained after an approved bulk route runs. NO bulk snapshot or release was acquired and none is marked acquired. Separately (Phase 3H), 1 live-API response body of 2246 application-level body bytes was stored in the ignored cache by batch api-pilot-2026-11-02-b1 (a second request received HTTP 429); this is an API capture, not a bulk acquisition, and it sets no bulk size."
     integrity:
       published_source_metadata:
         status: NONE_OBSERVED
         next_step: "Check for a published integrity record if the file route is approved. 3A observed none."
       local_sha256:
         status: PENDING_ACQUISITION
-        next_step: "Compute SHA-256 locally after an approved retrieval."
+        bulk_acquired: false
+        committed_sample_sha256: 0835aa5058077e2ebfcfbf87b3a10bb7f21973e2f5c84935a4f98d8cfd4b28ea
+        next_step: "Bulk route NOT ACQUIRED and not planned, so no bulk SHA-256 exists. The committed-sample SHA-256 values are recorded here."
+        scope: "Committed Crossref sample datasets/samples/crossref-doi-cohort/crossref-doi-cohort-2026-11-04-b1.part-01.jsonl only (29311 bytes, 28 records, sha256 computed 2026-11-24 with sha256sum). Also committed: datasets/samples/api-pilot/crossref/crossref-works.minimized.jsonl (2059 bytes, 1 record) sha256 af7386386ede90b8dc4d1e552dde87197ce1b7d2b0e943a7468554b2d819ae1c, and the cohort provenance file crossref-doi-cohort-2026-11-04-b1.provenance.jsonl (10082 bytes, 33 lines) sha256 0d931f369655eeb403471f899442bd378cef6761e1928ad48691cf4ae0b4ef2f. NOT ACQUIRED: the 2026 annual Public Data File (publisher figure 208 GB compressed) was not downloaded, so it has no local checksum."
+        history_superseded_next_step: "Compute SHA-256 locally after an approved retrieval."
       etag_policy: "No ETag is recorded for Crossref. Any ETag seen later is an opaque change token and never a cryptographic content checksum."
       api_capture_policy:
         status: PROPOSED
@@ -1860,8 +1884,10 @@ datasets:
         next_step: "A future work order accepts the capture fields."
     schema_version:
       status: UNVERIFIED
+      observed_in_committed_samples: "Crossref REST API works message (unversioned by the provider). Observed in the committed samples: 17 requested select fields; keys present in the cohort sample records are indexed, publisher, published-print, DOI, type, created, is-referenced-by-count, title, prefix, member, deposited, issued, ISBN. The 2026 Public Data File schema was NOT read."
       notes_path: datasets/schemas/crossref.md
-      next_step: "Read the REST API schema or the 24 MB sample. Exact field names are unverified."
+      next_step: "NOT ACQUIRED: no bulk schema was read, and none is planned for this project because the bulk file is not used. The committed-sample observation above is the only schema evidence."
+      history_superseded_next_step: "Read the REST API schema or the 24 MB sample. Exact field names are unverified."
     selected_subset_rule:
       status: PROPOSED
       rule: "DOI lookups bounded by the DBLP DOI list."
@@ -2033,7 +2059,14 @@ datasets:
       cadence: {status: OBSERVED_INHERITED, value: "Annual, around October, at least annually. The ORCID integration guide still lists 2025 as newest, and figshare group 8907 is where the 2026 file appeared.", evidence: {path: docs/agent-runs/phase-03/phase-3a/03-dataset-engineer-report.md, section: "ORCID, item 5", observed_at: "2026-11-01", verification: INHERITED_PHASE_3A_NOT_REVERIFIED_IN_3B}}
     observed_downloaded_size:
       status: PENDING_ACQUISITION
-      next_step: "Record bytes transferred and retained after an approved route. No ORCID bulk artifact has been downloaded or stored: the Phase 3H batch made no ORCID request; the single Phase 3I public CSV lookup (orcid_csv_lookups) has run once and is EXECUTED and CONSUMED, and its 63 response bytes are a repository sample under real_samples, not a bulk artifact; and the Phase 4I works pilot, api_capture_batches entry orcid-works-pilot-2026-11-05-b1 (EXECUTED and CONSUMED), was retained privately in the git-ignored cache under the human's D-5c decision until I6: after the human accepted Phase 4I, its raw batch directory and private review directory were deleted on 2026-11-06 (UTC) (human order 9). It is not a bulk artifact, has no real sample registered, and stays EXECUTED and CONSUMED, which still refuses any second run."
+      bulk_acquired: false
+      committed_sample_bytes_total: 3274
+      scope: "Committed repository samples only: 3211 bytes (orcid-anchor projection, 1 ORCID record holding 1 kept work summary) plus 63 bytes (orcid-csv lookup, 1 data row) = 3274 bytes in 2 records. NOT ACQUIRED: the ORCID Public Data File (about 290958772512 bytes in 12 files) was not downloaded: no work order authorized it, and the project used two bounded public-API lookups under human work orders instead (the bulk file also carries personal data on a very large population). The private raw ORCID bodies of the anchor batch and the Phase 4I works pilot were not committed or retained as bulk."
+      next_step: "Bulk route NOT ACQUIRED and not planned (see scope). Nothing further is pending for the committed samples, whose sizes and checksums are recorded here and in real_samples."
+      retrieval_scripts: [datasets/scripts/capture_orcid_csv.py, datasets/scripts/capture_orcid_anchor_batch.py, datasets/scripts/project_orcid_anchor.py, datasets/scripts/capture_orcid_works_pilot.py]
+      consumed_by: "Hadoop job J02 SourceNormalizeJob, ORCID slice, policy orcid-works-slice-v1 (modules/hadoop/src/main/scala/scholarchain/hadoop/OrcidWorksAssembly.scala, called from SourceNormalizeJob.scala), then the J03/J04 identifier jobs, the Phase 4K ORCID claim path (OrcidListingRecords.scala, IdentifierJobs.scala) and entity-resolution policy modules/entity-resolution/policy/orcid-doi-listing-join-v1.md. Documented in modules/hadoop/JOBS.md, section 'ORCID (Phase 4K, orcid-works-slice-v1)'. Synthetic fixture datasets/samples/fixtures/orcid-records.synthetic.jsonl is used only by tests."
+      license_applied: "CC0-1.0 applies to the ORCID Public Data File only (https://info.orcid.org/public-data-file-use-policy/). The committed samples came from the Public API (https://pub.orcid.org), whose terms (https://info.orcid.org/public-client-terms-of-service/) do not inherit that CC0 grant and contain no caching clause that was found. They are retained in this private course repository under a human scoped decision (see real_samples). Open license questions are listed in license_or_reuse_terms.unresolved_questions."
+      history_superseded_next_step: "Record bytes transferred and retained after an approved route. No ORCID bulk artifact has been downloaded or stored: the Phase 3H batch made no ORCID request; the single Phase 3I public CSV lookup (orcid_csv_lookups) has run once and is EXECUTED and CONSUMED, and its 63 response bytes are a repository sample under real_samples, not a bulk artifact; and the Phase 4I works pilot, api_capture_batches entry orcid-works-pilot-2026-11-05-b1 (EXECUTED and CONSUMED), was retained privately in the git-ignored cache under the human's D-5c decision until I6: after the human accepted Phase 4I, its raw batch directory and private review directory were deleted on 2026-11-06 (UTC) (human order 9). It is not a bulk artifact, has no real sample registered, and stays EXECUTED and CONSUMED, which still refuses any second run."
     integrity:
       published_source_metadata:
         - {artifact: summaries, kind: MD5, value: a55a16fe0b292bda03cc6016546c8984, status: OBSERVED_INHERITED, evidence: {path: docs/agent-runs/phase-03/phase-3a/03-dataset-engineer-report.md, section: "ORCID 2026 MD5 values", observed_at: "2026-11-01", verification: INHERITED_PHASE_3A_NOT_REVERIFIED_IN_3B}}
@@ -2050,7 +2083,11 @@ datasets:
         - {artifact: activities_X, kind: MD5, value: ba665d7d3471ac873d1d7b4ed93d3a1f, status: OBSERVED_INHERITED, evidence: {path: docs/agent-runs/phase-03/phase-3a/03-dataset-engineer-report.md, section: "ORCID 2026 MD5 values", observed_at: "2026-11-01", verification: INHERITED_PHASE_3A_NOT_REVERIFIED_IN_3B}}
       local_sha256:
         status: PENDING_ACQUISITION
-        next_step: "Compute SHA-256 locally after an approved route. No source publishes one that 3A saw."
+        bulk_acquired: false
+        committed_sample_sha256: 5613beff2dc6c2b265f86b87ac9cf1795f73f7bdfd20e084de674ce77074219a
+        next_step: "Bulk route NOT ACQUIRED and not planned, so no bulk SHA-256 exists. The committed-sample SHA-256 values are recorded here."
+        scope: "Committed ORCID sample datasets/samples/orcid-anchor/orcid-works-anchor-2026-11-06-b1.record-01.projection.json only (3211 bytes, sha256 computed 2026-11-24 with sha256sum). Second committed ORCID sample: datasets/samples/orcid-csv/orcid-csv-lookup.csv (63 bytes) sha256 f760836f14346761e661b8549313be6567c955724a5eb08c84dd4574967034cc. Sidecar datasets/samples/orcid-anchor/orcid-works-anchor-2026-11-06-b1.projection.sidecar.json (1341 bytes) sha256 eea61650ef65df8d3c5d3e57a5dae8ea86578784735051ae9eaad561816fc1d6. NOT ACQUIRED: no ORCID Public Data File was downloaded, so no SHA-256 exists for any of the 12 bulk archives, and none is claimed. The published MD5 values above belong to the unacquired bulk files."
+        history_superseded_next_step: "Compute SHA-256 locally after an approved route. No source publishes one that 3A saw."
       etag_policy: "No ETag is recorded for ORCID. Any ETag seen later is an opaque change token and never a cryptographic content checksum."
       api_capture_policy:
         status: PROPOSED
@@ -2058,8 +2095,10 @@ datasets:
         next_step: "A future work order accepts the capture fields and a retention period."
     schema_version:
       status: UNVERIFIED
+      observed_in_committed_samples: "No bulk file schema read. The two committed samples were observed as (a) the public CSV-search response, header orcid,given-names,family-name, 1 data row, and (b) an orcid-anchor-projection-v1 JSON (keys last-modified-date, group, path) of one ORCID v3.0 /works response; the v3.0 path is the version used by the job code (OrcidWorksAssembly policy orcid-works-slice-v1). The ORCID XSD version of the Public Data File was NOT read and is not claimed."
       notes_path: datasets/schemas/orcid.md
-      next_step: "Confirm the XSD version from an approved read of the documentation or a real record."
+      next_step: "NOT ACQUIRED: no bulk schema was read, and none is planned for this project because the bulk file is not used. The committed-sample observation above is the only schema evidence."
+      history_superseded_next_step: "Confirm the XSD version from an approved read of the documentation or a real record."
     selected_subset_rule:
       status: PENDING_DECISION
       next_step: "Decided with DEC-3-ORCID-SAMPLE-ROUTE. The route-level rules below are proposals."

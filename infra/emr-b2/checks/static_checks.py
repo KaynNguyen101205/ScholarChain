@@ -28,6 +28,33 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
+# ---------------------------------------------------------------------------
+# Reviewed expected values.
+# These constants are the reviewed expected values that the static checker
+# asserts the Terraform JSON against. They are checker fixtures, not
+# configuration: changing one changes what the checker accepts, so each change
+# needs the same review as the Terraform it describes. The accounts and Region
+# below are fictional or example values and never name a real deployment.
+# ---------------------------------------------------------------------------
+EXPECTED_PREVIEW_ACCOUNT_ID = "000000000000"      # fictional LOCAL_PREVIEW account, never a real one
+FIXTURE_ACCOUNT_ID = "111111111111"               # fictional account for notification-confirmation fixtures
+FIXTURE_OTHER_ACCOUNT_ID = "222222222222"         # fictional second account for the wrong-account negative case
+FIXTURE_REGION = "us-east-1"                      # example Region for notification-confirmation fixtures
+EXPECTED_RELEASE_LABEL = "emr-7.14.0"             # reviewed EMR release pinned through local.release_label
+EXPECTED_IDLE_TIMEOUT_SECONDS = 300               # reviewed EMR auto-termination idle timeout
+EXPECTED_POLICY_DOC_VERSION = "2012-10-17"        # IAM policy language version
+EXPECTED_EMR_SERVICE_POLICY_ARN = "arn:aws:iam::aws:policy/service-role/AmazonEMRServicePolicy_v2"
+EXPECTED_SSE_ALGORITHM = "AES256"                 # SSE-S3, no KMS key
+EXPECTED_HTTPS_PORT = 443                         # only CIDR egress port allowed
+EXPECTED_SERVICE_ACCESS_PORTS = ((8443, 8443), (9443, 9443))   # EMR service-access ports
+EXPECTED_SERVICE_ACCESS_INGRESS_PORT = 9443
+EXPECTED_LAMBDA_FIXED_SETTINGS = {"memory_size": 256, "reserved_concurrent_executions": 1, "publish": True,
+                                  "package_type": "Zip", "architectures": ["x86_64"]}
+EXPECTED_MAX_EVENT_AGE_SECONDS = 300              # upper bound for Lambda maximum_event_age_in_seconds
+# Further expected values (EBS sizes, ARN templates, J11 digests and sizes) are
+# defined next to the check data that uses them: EXPECTED_EBS, the ARN pattern
+# table, and the J11_* constants.
+
 FOUNDATION = "foundation_count"
 EGRESS = "egress_count"
 WATCHDOG = "watchdog_count"
@@ -1055,7 +1082,7 @@ def check_network(v, model):
                     errs.append("%s: ports must be explicit integers" % where)
                 elif fp <= 22 <= tp:
                     errs.append("%s: SSH ingress is not allowed" % where)
-                elif (fp, tp) not in ((8443, 8443), (9443, 9443)) or proto != "tcp":
+                elif (fp, tp) not in EXPECTED_SERVICE_ACCESS_PORTS or proto != "tcp":
                     errs.append("%s: unexpected ingress %s %s-%s" % (where, proto, fp, tp))
         elif rtype == "aws_vpc_security_group_egress_rule":
             target = SG_REFS.get(body.get("security_group_id"))
@@ -1067,7 +1094,7 @@ def check_network(v, model):
             if "cidr_ipv4" in body:
                 if "referenced_security_group_id" in body:
                     errs.append("%s: mixes CIDR and group destinations" % where)
-                if not (proto == "tcp" and body.get("from_port") == 443 and body.get("to_port") == 443):
+                if not (proto == "tcp" and body.get("from_port") == EXPECTED_HTTPS_PORT and body.get("to_port") == EXPECTED_HTTPS_PORT):
                     errs.append("%s: CIDR egress is limited to tcp/443" % where)
                 if target == "service_access":
                     errs.append("%s: service access group gets no CIDR egress" % where)
@@ -1078,7 +1105,7 @@ def check_network(v, model):
                 if proto == "-1" and (target not in ("primary", "core") or dest not in ("primary", "core")):
                     errs.append("%s: all-protocol egress is allowed only between primary and core" % where)
                 elif proto != "-1" and (proto != "tcp" or (body.get("from_port"), body.get("to_port"))
-                                        not in ((8443, 8443), (9443, 9443))):
+                                        not in EXPECTED_SERVICE_ACCESS_PORTS):
                     errs.append("%s: unexpected group egress %s %s-%s"
                                 % (where, proto, body.get("from_port"), body.get("to_port")))
         elif rtype == "aws_subnet":
@@ -1097,12 +1124,12 @@ def check_network(v, model):
                                              and body.get("route_table_id") == "${aws_route_table.egress[0].id}"):
                 errs.append("%s: an internet gateway route is allowed only in the egress route table" % where)
     sa = v.res("aws_vpc_security_group_ingress_rule", "service_access_from_primary_9443")
-    if not (sa.get("from_port") == 9443 and sa.get("to_port") == 9443 and sa.get("ip_protocol") == "tcp"
+    if not (sa.get("from_port") == EXPECTED_SERVICE_ACCESS_INGRESS_PORT and sa.get("to_port") == EXPECTED_SERVICE_ACCESS_INGRESS_PORT and sa.get("ip_protocol") == "tcp"
             and SG_REFS.get(sa.get("security_group_id")) == "service_access"
             and SG_REFS.get(sa.get("referenced_security_group_id")) == "primary"):
         errs.append("the service access group needs tcp/9443 ingress from the primary group")
     pe = v.res("aws_vpc_security_group_egress_rule", "primary_to_service_access_9443")
-    if not (pe.get("from_port") == 9443 and pe.get("to_port") == 9443 and pe.get("ip_protocol") == "tcp"
+    if not (pe.get("from_port") == EXPECTED_SERVICE_ACCESS_INGRESS_PORT and pe.get("to_port") == EXPECTED_SERVICE_ACCESS_INGRESS_PORT and pe.get("ip_protocol") == "tcp"
             and SG_REFS.get(pe.get("security_group_id")) == "primary"
             and SG_REFS.get(pe.get("referenced_security_group_id")) == "service_access"
             and not any(k in pe for k in ("cidr_ipv4", "cidr_ipv6", "prefix_list_id"))):
@@ -1171,7 +1198,7 @@ def check_storage(v, model):
         errs.append("bucket versioning must be Enabled")
     rule = blk(v.res("aws_s3_bucket_server_side_encryption_configuration", "b2").get("rule")) or {}
     default = blk(rule.get("apply_server_side_encryption_by_default")) or {}
-    if default.get("sse_algorithm") != "AES256" or "kms_master_key_id" in default:
+    if default.get("sse_algorithm") != EXPECTED_SSE_ALGORITHM or "kms_master_key_id" in default:
         errs.append("bucket encryption must be SSE-S3 (AES256) with no KMS key")
     pab = v.res("aws_s3_bucket_public_access_block", "b2")
     for key in ("block_public_acls", "block_public_policy", "ignore_public_acls", "restrict_public_buckets"):
@@ -1313,7 +1340,7 @@ def check_iam(v, model):
         if not name.startswith(("policy_", "trust_")):
             continue
         doc = v.locals[name]
-        if not isinstance(doc, dict) or doc.get("Version") != "2012-10-17" or not statements(doc):
+        if not isinstance(doc, dict) or doc.get("Version") != EXPECTED_POLICY_DOC_VERSION or not statements(doc):
             errs.append("local.%s must be a 2012-10-17 policy document with statements" % name)
         for s in walk_strings(doc):
             if "${aws:" in s:
@@ -1451,7 +1478,7 @@ def check_iam(v, model):
     if attachments != [("aws_iam_role_policy_attachment", "emr_service_v2")]:
         errs.append("only the EMR service v2 managed policy attachment is allowed, found %s" % attachments)
     att = v.res("aws_iam_role_policy_attachment", "emr_service_v2")
-    if att.get("policy_arn") != "arn:aws:iam::aws:policy/service-role/AmazonEMRServicePolicy_v2" \
+    if att.get("policy_arn") != EXPECTED_EMR_SERVICE_POLICY_ARN \
             or att.get("role") != "${aws_iam_role.emr_service[0].name}":
         errs.append("emr_service_v2 must attach AmazonEMRServicePolicy_v2 to the B2 EMR service role")
     return errs
@@ -1537,7 +1564,7 @@ def check_cluster(v, model):
     if clusters != [("aws_emr_cluster", "b2")]:
         errs.append("aws_emr_cluster.b2 must be the only cluster resource, found %s" % clusters)
     c = v.res("aws_emr_cluster", "b2")
-    if c.get("release_label") != "${local.release_label}" or v.locals.get("release_label") != "emr-7.14.0":
+    if c.get("release_label") != "${local.release_label}" or v.locals.get("release_label") != EXPECTED_RELEASE_LABEL:
         errs.append("release label must be emr-7.14.0 via local.release_label")
     if "Spark" not in as_list(c.get("applications")):
         errs.append("applications must include Spark")
@@ -1550,7 +1577,7 @@ def check_cluster(v, model):
     for key, want in sorted(exact.items()):
         if not strict_equal(c.get(key), want):
             errs.append("%s must be %r" % (key, want))
-    if (blk(c.get("auto_termination_policy")) or {}).get("idle_timeout") != 300:
+    if (blk(c.get("auto_termination_policy")) or {}).get("idle_timeout") != EXPECTED_IDLE_TIMEOUT_SECONDS:
         errs.append("auto_termination_policy idle_timeout must be 300")
     # bootstrap_action is allowed only in the exact BOOTSTRAP-02 form, checked by check_j11.
     for key in ("step", "autoscaling_role", "scale_down_behavior", "master_instance_fleet",
@@ -1629,8 +1656,7 @@ def check_watchdog(v, model):
     fn = v.res("aws_lambda_function", "watchdog")
     if "vpc_config" in fn:
         errs.append("the watchdog Lambda must run outside any VPC")
-    exact = {"memory_size": 256, "reserved_concurrent_executions": 1, "publish": True, "package_type": "Zip",
-             "architectures": ["x86_64"]}
+    exact = dict(EXPECTED_LAMBDA_FIXED_SETTINGS)
     for key, want in sorted(exact.items()):
         if not strict_equal(fn.get(key), want) and not (isinstance(want, list) and fn.get(key) == want):
             errs.append("aws_lambda_function.watchdog %s must be %r" % (key, want))
@@ -1662,7 +1688,7 @@ def check_watchdog(v, model):
     inv = v.res("aws_lambda_function_event_invoke_config", "watchdog")
     if inv.get("qualifier") != "${aws_lambda_function.watchdog[0].version}" \
             or not isinstance(inv.get("maximum_retry_attempts"), int) or inv.get("maximum_retry_attempts") > 2 \
-            or not isinstance(inv.get("maximum_event_age_in_seconds"), int) or inv.get("maximum_event_age_in_seconds") > 300:
+            or not isinstance(inv.get("maximum_event_age_in_seconds"), int) or inv.get("maximum_event_age_in_seconds") > EXPECTED_MAX_EVENT_AGE_SECONDS:
         errs.append("the watchdog event invoke config must bound retries and event age for the published version")
     sched = v.res("aws_scheduler_schedule", "attempt")
     if sched.get("schedule_expression") != "rate(1 minute)":
@@ -1683,7 +1709,7 @@ def check_watchdog(v, model):
         errs.append("the arm schedule input must be local.watchdog_event")
     retry = blk(target.get("retry_policy")) or {}
     if not isinstance(retry.get("maximum_retry_attempts"), int) or retry.get("maximum_retry_attempts") > 5 \
-            or not isinstance(retry.get("maximum_event_age_in_seconds"), int) or retry.get("maximum_event_age_in_seconds") > 300:
+            or not isinstance(retry.get("maximum_event_age_in_seconds"), int) or retry.get("maximum_event_age_in_seconds") > EXPECTED_MAX_EVENT_AGE_SECONDS:
         errs.append("the arm schedule must declare bounded retries")
     pre = " ".join(preconditions(sched))
     for needle in ("var.enable_watchdog_infrastructure", "var.attempt_intent != null",
@@ -1893,7 +1919,7 @@ _OTHER_RECIPIENT = "someone-else" + "@" + "example.invalid"
 def notification_scenarios(v, preview):
     """Targeted negative cases for the notification binding. Messages name the scenario only."""
     errs = []
-    account, region = "111111111111", "us-east-1"
+    account, region = FIXTURE_ACCOUNT_ID, FIXTURE_REGION
     topic = "arn:aws:sns:%s:%s:%s" % (region, account, v.locals.get("sns_topic_name"))
     sub = topic + ":0a1b2c3d-0000-4000-8000-000000000001"
     good = {
@@ -1917,7 +1943,7 @@ def notification_scenarios(v, preview):
         ("malformed subscription", conf(subscription_arn=topic + ":not-a-subscription-id"), mismatch),
         ("wrong recipient", conf(recipient_sha256=hashlib.sha256(_OTHER_RECIPIENT.encode("utf-8")).hexdigest()),
          mismatch),
-        ("wrong account", conf(account_id="222222222222"), mismatch),
+        ("wrong account", conf(account_id=FIXTURE_OTHER_ACCOUNT_ID), mismatch),
         ("wrong region", conf(region="us-west-2"), mismatch),
         ("subscription not declared", {"enable_watchdog_infrastructure": False}, mismatch),
         ("non-RFC3339 confirmation time", conf(confirmed_at_utc="yesterday"), mismatch),
@@ -2283,7 +2309,7 @@ def check_preview(v, model):
     for name in NULLABLE_INPUTS:
         if pv.get(name, None) is not None:
             errs.append("preview %s must be null (no invented pins or receipts)" % name)
-    if pv.get("account_id") != "000000000000":
+    if pv.get("account_id") != EXPECTED_PREVIEW_ACCOUNT_ID:
         errs.append("preview account_id must be the fictional 000000000000")
     bucket = str(pv.get("bucket_name"))
     if "local-preview" not in bucket or "not-real" not in bucket:

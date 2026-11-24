@@ -7,7 +7,7 @@ Local documentation preparation only. P17 owns this existing candidate in the ph
 - Candidate: `hq-coordination/p17-agentic-workflow-readme-candidate-v3.md`, 17,818 bytes, SHA-256 `903fb4103ee4a4546f46d7540810ff347beb3162cd4974545db251a86ce892a5`.
 - P1 explicitly APPROVED the P1-R4 documentation repair, according to HQ's relay. P1 reports `bash -n` exit 0. This is syntax/source review, not a clone, build, test replay, whole-catalog approval or release acceptance.
 - P1 previously found R1-R3 addressed. Preserve v1/v2 and their findings; v3 itself remains unchanged by this handoff. Its historical statement that recheck was pending is superseded by this external review disposition, not silently rewritten.
-- Catalog companion: `hq-coordination/P1-r2-factory-catalog-remediation-v1.md`, SHA-256 `1d5aefb5735977dff40a8aefaf288dbf702f2fa8150b8807bea3bffec31d32c3`. Catalog integration/independent disposition is separate from R4 approval.
+- Catalog companion: `hq-coordination/P1-r2-factory-catalog-remediation-v1.md`, SHA-256 `3f48155340997ba876208b9d3e77801bf81c221abf89b117d33c4e233020861b` (corrected local copy, 53,347 bytes; first candidate bytes were `7df260f0b3f0cdf3...`, superseded). Catalog integration/independent disposition is separate from R4 approval.
 - P2 receiving task: use the existing explicit `-java-home`, same-JDK java/javap and `checkJdk`/`checkVersionMirrors` recipe as release input. No new build requested.
 - P11 receiving task: retain v3 as the proposed fresh-clone verification recipe. Actual selected revision, public access, run receipts and output comparison remain missing; existing execution hold is unchanged.
 
