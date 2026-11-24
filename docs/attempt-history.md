@@ -29,7 +29,12 @@ Failures stay in the record. Everything below is taken from the final report sta
 - O9 outcome: see the table above (failed at intent admission). Owner budget decision recorded 2026-11-24T01:37:10Z (`USER-BUDGET-DECISION-20261124-O9.json`, HQ directory): an additional reservation of $13.00 on top of the booked $20.65, within the owner ceilings of $60 gross and $48 stop; it states `executionAuthorized` remains false until HQ issues funding files. That text recorded the decision only; the run is in the table.
 - Local fallback video `local-demo-20261123-03.mp4` (11,575,584 bytes, SHA-256 `3f13e19bb530e493033e153db468d5492eabe26d539e04ca633b4acfe463b7bc` per its manifest in the HQ coordination directory, outside this repository) is a local replay, not an AWS attempt, and not a demonstration.
 
-## O11 status (not started)
+## O11 outcome (2026-11-24, source: HQ `phase-routing.md`)
+
+- O11 (ohio-k, 2026-11-24): preclock plan and apply ADMITTED, including removal of the O10 residual IAM role policy; intent published and admitted; the watchdog-arm plan was refused by the parent-projection 'inline inventory/order' check (cached inline policy list still named the deleted policy). Nothing costly was created; no EMR cluster. O12 is in preparation, with no outcome.
+- The instructor granted a 3-day extension (owner report, 2026-11-24); the exact new deadline is not confirmed in this repository.
+
+## O11 pre-run status note (not started)
 
 Source: `O11-B9-STATUS.md` (offline; no AWS call; nothing installed in HQ).
 

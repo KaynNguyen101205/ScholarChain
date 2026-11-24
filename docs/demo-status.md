@@ -19,6 +19,7 @@ O9 and O10 outcomes (2026-11-24, genuine AWS, Ohio; source: HQ `phase-routing.md
 - O9: failed before ARM. Intent was published to S3, then admission failed on a hard-coded cap of 5 versus 24 in the run authority (defect, fixed). No later stage ran.
 - O10: preclock rebind, intent publication and admission, ARM plan (independent review APPROVE) and the first real ARM apply (3 resources: role policy, scheduler schedule, CloudWatch alarm). It stopped at the one-shot ack observation, run about 30 s before the first scheduled invocation's REPORT was queryable. No NAT or cluster created.
 - O10 retirement: ARM schedule and alarm retired by an approved delivery plan and apply. The IAM role policy could not be retired because the 60-minute RETIRE financial window closed (remaining as of the 15:50Z log entry).
+- O11 (ohio-k, 2026-11-24): preclock plan and apply ADMITTED, including removal of the O10 residual IAM role policy; intent published and admitted; the watchdog-arm plan was refused by the parent-projection 'inline inventory/order' check (cached inline policy list still named the deleted policy). Nothing costly was created; no EMR cluster. O12 is in preparation, with no outcome.
 - Cost: spend approximately 0; cumulative booked ceilings 38.10 USD of 60 gross / 48 stop (caps, not bills).
 - The pipeline is shown only by local and emulator evidence (local-fallback, local-scale and emulator videos).
 

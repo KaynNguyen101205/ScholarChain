@@ -1,6 +1,6 @@
 # Remaining items that only others can supply (2026-11-23)
 
-Owners are from [agents.md](agents.md). `documentation-engineer` wrote none of these files and does not write them. Deadline in the rubric: Wednesday 2026-11-25, 23:00 CST.
+Owners are from [agents.md](agents.md). `documentation-engineer` wrote none of these files and does not write them. Deadline in the rubric: Wednesday 2026-11-25, 23:00 CST. The instructor granted a 3-day extension (owner report, 2026-11-24); the exact new deadline is not confirmed in this repository.
 
 | Item | Why it is outside documentation | Owner | Where it lands |
 |---|---|---|---|
