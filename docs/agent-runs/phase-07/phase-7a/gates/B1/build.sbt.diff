@@ -1,0 +1,22 @@
+diff --git a/build.sbt b/build.sbt
+index 1026c81..d80a07b 100644
+--- a/build.sbt
++++ b/build.sbt
+@@ -192,7 +192,16 @@ lazy val sparkAnalytics = project
+ lazy val storage = project
+   .in(file("modules/storage"))
+   .dependsOn(core)
+-  .settings(scala3Project, testedProject)
++  .settings(
++    scala3Project,
++    testedProject,
++    // Independent storage tests compile here against this project's Test classpath, so they need no
++    // sbt project of their own. sbt skips a root that does not exist.
++    Test / unmanagedSourceDirectories +=
++      (ThisBuild / baseDirectory).value / "tests/adversarial/storage/src/test/scala",
++    Test / unmanagedResourceDirectories +=
++      (ThisBuild / baseDirectory).value / "tests/adversarial/storage/src/test/resources"
++  )
+ 
+ lazy val rag = project
+   .in(file("modules/rag"))

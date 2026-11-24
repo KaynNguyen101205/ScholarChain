@@ -1,0 +1,151 @@
+2026-11-12T23:33:00-06:00
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase07-storage-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase07-storage/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase07-storage/)
+[info] compiling 2 Scala sources to /home/namkhanh/ScholarChain-phase07-storage/modules/storage/target/scala-3.3.9/test-classes ...
+[info] done compiling
+[info] RetrySpec:
+[info] - a first-attempt success makes one attempt and never sleeps
+[info] - transient, throttled and unknown-outcome failures are retried with exponential backoff
+[info] - a permanent validation failure is never retried
+[info] - retries stop at maxAttempts
+[info] - retries stop before a backoff would pass maxElapsedMillis
+[info] - time spent inside the operation counts toward maxElapsedMillis
+[info] - backoff is capped at maxBackoffMillis
+[info] - invalid policies are rejected
+[info] - an hour of requested backoff takes no real time with the injected sleeper
+[info] GraphCountCheckSpec:
+[info] - the supplied fixture counts agree with the fixture records
+[info] - every supplied count that disagrees is reported by name
+[info] - a supplied weight different from jointPublicationCount is reported, and nothing is recomputed
+[info] - an incomplete or unknown supporting-work set is reported
+[info] - a supporting work that does not list both endpoints as accepted authors is reported
+[info] - supplied counts round-trip through their codec, and malformed input is rejected
+[info] ItemsSpec:
+[info] - items round-trip through their typed-attribute JSON form
+[info] - malformed attribute JSON is rejected
+[info] - documented key limits: pk at most 2048 bytes, sk at most 1024 bytes, both required
+[info] - an item over 400 KB under the documented local size estimate is rejected
+[info] - number attributes must be decimal text
+[info] - conditions are evaluated against the one item the key names
+[info] SyntheticFixtureSpec:
+[info] - every fixture file equals the builder output byte for byte
+[info] - the stored fixture decodes through the core codecs into the builder's records
+[info] - every source key is clearly synthetic
+[info] - explicit window, schema revision, run ID and resolution-policy revision
+[info] - a repeated collaboration: at least two joint works inside the window
+[info] - the unresolved mention is kept as mention evidence with no resolved identity
+[info] - one isolated researcher has no coauthor edge
+[info] - the edge uses core identity and points to its complete supporting-work set
+[info] - supplied graph counts are validated, not computed
+[info] - the semantic document is content-addressed through core chunkId and textHash
+[info] - synthetic vectors are deterministic, finite, of fixed dimension and not zero
+[info] - the evidence bundle uses core identity
+[info] ArtifactKeysSpec:
+[info] - an artifact pointer names a stable identity and parses back
+[info] - malformed pointers and names are rejected
+[info] - a version key separates the stable name from the run-specific version
+[info] - manifest and completion pointer keys live in the reports zone, per run
+[info] TablesAndBatchSpec:
+[info] - conditional put is create-only, and a false condition writes nothing
+[info] - a put without a condition overwrites, as the documentation states
+[info] - conditional update is compare-and-set and cannot change the key
+[info] - query is bounded, ordered by sort key and filtered by prefix
+[info] - an unknown table is a permanent failure
+[info] - a batch of more than 25 requests is rejected whole before any call
+[info] - a batch with two requests for one item is rejected whole
+[info] - UnprocessedItems are resent with backoff until the batch completes
+[info] - items still unprocessed at the attempt bound are Failed, the rest are written
+[info] - items still unprocessed at the elapsed-time bound are Failed
+[info] - a lost acknowledgement on a batch resends it; the overwrite with identical items is harmless
+[info] StorageDocGoldenSpec:
+[info] - every golden example in STORAGE.md equals its golden file byte for byte
+[info] - every golden file is embedded in STORAGE.md exactly once
+[info] - the five DynamoDB tables each have a golden item example
+[info] - each S1 store section has an access-pattern table with the required columns
+[info] LogicalNamesSpec:
+[info] - the six logical zones have fixed wire names
+[info] - a zone map needs every zone
+[info] - two zones cannot share or nest a location in one bucket
+[info] - zone locations reject schemes, slashes, traversal and whitespace
+[info] - zones map onto the published core StorageConfig, with reports and logs supplied by the caller
+[info] - table names: all five logical tables, distinct physical names, storage-local name rule
+[info] CloudDisabledSpec:
+[info] - main sources exist
+[info] - no AWS SDK, endpoint, ARN, URL or credential variable appears in main sources
+[info] - no AWS Region name appears in main sources
+[info] - main sources use only the Phase 7A packages, never scholarchain.storage.embedding
+[info] OutcomesSpec:
+[info] - counts put each item in exactly one bucket and sum extra attempts as retried
+[info] - only TRANSIENT, THROTTLED and UNKNOWN_OUTCOME are retryable
+[info] - only Created and Unchanged succeed
+[info] CanonicalJsonSpec:
+[info] - object keys are sorted by unsigned UTF-8 byte order, recursively
+[info] - array order is kept, because arrays are ordered data
+[info] - a repeated key is rejected
+[info] - numbers keep their exact text, including counts above 2^53
+[info] - the pretty form is exact, ends with one newline, and parses back to the same compact form
+[info] - the content hash does not depend on field construction order
+[info] - the hash is sha256 of the UTF-8 bytes and agrees with core IdHash.textHash
+[info] - ByteContent has value equality, copies its input, and decodes UTF-8 strictly
+[info] DynamoFixtureLoadSpec:
+[info] - clean load, identical repeat, interruption, fresh-instance recovery, and a further replay
+[info] - a persisted write with a lost acknowledgement resolves as Unchanged with one retry
+[info] - throttling past the elapsed bound fails only the affected item
+[info] S3RunReaderSpec:
+[info] - golden: the run manifest, the completion pointer and the object key listing
+[info] - a reader opens a run only through its completion pointer and verifies the manifest checksum
+[info] - every artifact read is checked against the manifest checksum
+[info] - a tampered manifest makes the run unreadable
+[info] - the edge's evidence pointer resolves to its complete supporting-work set
+[info] - an edge whose count disagrees with its supporting set does not resolve
+[info] - manifest and pointer codecs reject unknown keys and wrong schema versions
+[info] S3RunPublisherSpec:
+[info] - a clean load creates every artifact, then the manifest, then the completion pointer last
+[info] - an identical repeat load with a fresh publisher is all Unchanged and writes nothing
+[info] - the same immutable key with different content is rejected and the stored object is kept
+[info] - an invalid plan writes nothing
+[info] - an interrupted load is not consumable, and a fresh publisher recovers it from backend state
+[info] - a crash after the manifest and before the completion pointer leaves the run unconsumable
+[info] - a persisted write with a lost acknowledgement is retried and resolved as Unchanged
+[info] - transient failures beyond the attempt bound fail the item and block publication
+[info] - a permanent store failure is rejected after one attempt
+[info] - a missing evidence object blocks publication; no manifest or pointer is written
+[info] - a checksum-mismatched evidence object blocks publication
+[info] - an artifact corrupted between its write and verification blocks publication
+[info] RuntimeTablesSpec:
+[info] - EntityLinkCache: golden items for an accepted and an unresolved mention
+[info] - EntityLinkCache: create, identical replay, conflict, and the policy revision in the key
+[info] - EntityLinkCache: an unresolved mention is cached without identity; ACCEPTED needs a researcher
+[info] - EntityLinkCache: a tampered item is not served
+[info] - QuerySession: golden item with a numeric epoch-seconds TTL
+[info] - QuerySession: create, identical replay, and conflicting versions
+[info] - QuerySession: an expired session is not served even though the item still exists
+[info] - QuerySession: OPEN -> ANSWERED is compare-and-set; the same bundle replays, another is rejected
+[info] - QuerySession: the TTL must be positive
+[info] - EvidenceBundle: golden item holding the exact core record
+[info] - EvidenceBundle: create, identical replay, conflict, decode, and bounded listing
+[info] - ArtifactRegistry: golden item for the coauthor-edges artifact of the fixture run
+[info] - ArtifactRegistry: registering a published run, replay, conflict, and versions per artifact
+[info] - only QuerySession items carry a TTL attribute
+[info] RunLedgerSpec:
+[info] - golden: the run item and a stage item exactly as created
+[info] - conditional creation, identical replay and conflicting payload
+[info] - the transition table is exactly the documented state machine
+[info] - valid transitions advance state and version; an invalid one is rejected with no store call
+[info] - a replayed transition is Unchanged; a stale one is Rejected
+[info] - a persisted transition whose acknowledgement is lost resolves as Unchanged, without a second update
+[info] - PUBLISHED needs every required stage VERIFIED
+[info] - failure and recovery: LOADING -> FAILED -> LOADING, with stage recovery
+[info] - a concurrent change between read and update is detected by the condition and re-read
+[info] - ledger items are retained: no TTL attribute
+[info] - a tampered ledger item fails to decode
+[info] Run completed in 2 seconds, 182 milliseconds.
+[info] Total number of tests run: 120
+[info] Suites: completed 16, aborted 0
+[info] Tests: succeeded 120, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 38 s, completed Nov 12, 2026, 11:34:06 PM
+2026-11-12T23:34:07-06:00

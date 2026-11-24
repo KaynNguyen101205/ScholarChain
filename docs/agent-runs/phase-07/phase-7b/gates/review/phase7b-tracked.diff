@@ -1,0 +1,1336 @@
+diff --git a/modules/storage/HANDOFFS.md b/modules/storage/HANDOFFS.md
+index d93768c..cd08116 100644
+--- a/modules/storage/HANDOFFS.md
++++ b/modules/storage/HANDOFFS.md
+@@ -73,6 +73,32 @@ Decision needed before the branches merge: which branch owns the canonical S3 Ve
+ contract and validation (index definitions, limits, metadata schema, filters, key format and
+ read-before-write), and whether the other branch adapts to it or is reduced to callers of it.
+ 
++## Phase 7B notes (order S1)
++
++LOCAL FIXTURE RESULTS; AWS RESULTS: NOT RUN. None of these notes chooses a pending decision.
++
++- Consumer-facing validation package for Phase 6 and Phase 8 producers: `UPSTREAM-VALIDATION.md`
++  (input types, fixtures, malformed-input tests, commands, readiness per check).
++- N2, `producerRunId` (P6-1 to P6-3, P6-10): the builder emits it on `Researcher`, `Work`,
++  `AuthorMention`, `AUTHORED`, `RESOLVES_TO` and `COAUTHORED_WITH` from core `provenance.runId`; the
++  validator does not require it today (`scholarchain.storage.neptune.LoadValidationSpec`, "N2
++  current behavior"). Whether it becomes required is pending decision D-2.
++- N3, Neptune job recovery: after a lost `startLoad` acknowledgement, a `None` status, or a terminal
++  retryable `Failed` job, the loader submits a new RESUME job; the port cannot look up an existing
++  job. Since order S2, a retryable failure reading the status of a job ID that `startLoad` returned
++  re-reads that job within the one retry budget instead of submitting another
++  (`scholarchain.storage.neptune.NeptuneLoaderSpec`, "N3" tests). AWS VERIFICATION REQUIREMENT
++  (NOT RUN): a separately approved AWS suite must show what Neptune does with a RESUME job submitted
++  for the same source while an earlier job still runs (refused, queued or concurrent; any file
++  loaded twice; final graph and loaded-file record equal to a single job). A fake's result is not
++  evidence of Neptune's behavior. A lookup after a lost `startLoad` acknowledgement is a
++  port-contract proposal, not implemented.
++- N4, QuerySession TTL (runtime wiring by `service-engineer` and `rag-engineer`, through this
++  adapter): `QuerySessionStore` refuses a `ttlSeconds` below
++  `ceil((maxElapsedMillis + 1000) / 1000)` when the retry policy allows a retry. The wiring must
++  also bound each DynamoDB call with a per-call timeout inside the remaining margin (`STORAGE.md`,
++  QuerySession).
++
+ ## Owner-specific requests prepared, not executed
+ 
+ - `domain-engineer` (both `core` and `core212`): add the five DynamoDB logical tables and the reports
+diff --git a/modules/storage/STORAGE.md b/modules/storage/STORAGE.md
+index dbe209c..dab60df 100644
+--- a/modules/storage/STORAGE.md
++++ b/modules/storage/STORAGE.md
+@@ -13,7 +13,10 @@ the four-store replay experiment. Upstream dependencies and the Phase 8 proposal
+ `HANDOFFS.md`. Repair SR1 (after review R1 and adversarial run T1) adds one policy per Neptune load,
+ the load run and producer run as two properties, one definition of an unresolved mention, the run
+ gate for Neptune and vector results, run-tied supporting-work resolution, parsed manifest row
+-counts, and the expired-session rule.
++counts, and the expired-session rule. Phase 7B (order S1) adds the QuerySession TTL-versus-retry
++construction check (N4), job-recovery tests and the current resubmission behavior of the Neptune
++loader (N3), the current optional status of `producerRunId` (N2), and the consumer-facing
++`UPSTREAM-VALIDATION.md`. Decisions D-1 to D-6 remain pending and are not implemented.
+ 
+ ## Packages
+ 
+@@ -632,6 +635,53 @@ ID is not reused and its evidence bundles stay under the same `QUERY#<queryId>`
+ TTL deletion the key is free and a create is `Created`; preventing query-ID reuse across that
+ deletion belongs to whoever mints query IDs.
+ 
++Construction constraint: TTL versus retry window (finding N4, Phase 7B). `create` checks expiry
++before it compares hashes, so a lost-acknowledgement retry that reads back its own session after
++the expiry instant would report `Rejected`. `QuerySessionStore` therefore refuses, at construction
++and with `IllegalArgumentException` like the `ttlSeconds > 0` check, any `ttlSeconds` below
++`QuerySessionStore.minimumTtlSeconds(retrier.policy)`. The TTL policy itself is unchanged: the
++caller sets `ttlSeconds`, readers treat `expiresAt <= now` as absent, and a create over an expired
++item is `Rejected`. The other four tables still have no TTL.
++
++| Quantity | Unit | Source |
++|---|---|---|
++| `t0` (`createdAtMillis`) | ms, store clock | read once by `create`, before the retry loop |
++| `expiresAt` | s | `floorDiv(t0, 1000) + ttlSeconds`, computed once |
++| expiry instant | ms | `1000 * expiresAt`, as early as `t0 - 999 + 1000 * ttlSeconds` (floor rounding loses up to 999 ms) |
++| latest attempt start | ms | `t0 + maxElapsedMillis`: the Retrier refuses a backoff when `elapsed + delay > maxElapsedMillis` |
++
++Implemented inequality, applied when `maxAttempts >= 2`:
++
++```text
++1000 * ttlSeconds >= maxElapsedMillis + 1000
++minimumTtlSeconds = ceil((maxElapsedMillis + 1000) / 1000)    (1 when maxAttempts == 1)
++```
++
++It is the condition `t0 + maxElapsedMillis < t0 - 999 + 1000 * ttlSeconds` in whole milliseconds.
++With `maxAttempts == 1` there is no retry, so no self-write re-read can occur and any positive TTL
++is accepted. The backoff sum `backoffBefore(2) + ... + backoffBefore(maxAttempts)` is not used as a
++tighter bound: it is a lower bound on the last attempt's start, not an upper bound, because
++operation durations add to elapsed time and the policy has no per-attempt timeout. Only the
++deadline bounds attempt starts.
++
++Worked example (`maxAttempts` 4, `maxElapsedMillis` 60000): the minimum is 61 s, and 60 s is
++refused. At 60 s and `t0 = …999 ms`, the expiry instant is `t0 + 59001 ms`, before the latest
++attempt start `t0 + 60000 ms`. At 61 s it is `t0 + 60001 ms`, so a lost acknowledgement retried at
++the latest start reads the session as live and resolves `Unchanged`
++(`QuerySessionRetryWindowSpec`). For `maxElapsedMillis` 60001 the minimum is 62 s.
++
++Residual the check cannot bound, an ADAPTER-WIRING REQUIREMENT, not solved here: the read-back
++happens after the final attempt's `putItem` (and the `getItem` itself), and nothing in
++`RetryPolicy` bounds how long those calls take. The margin `1000 * ttlSeconds - 1000 -
++maxElapsedMillis` ms (0 ms at the minimum TTL) must cover (a) the time between `create` reading
++`t0` and the Retrier's first attempt, (b) any oversleep of the production `Sleeper` past the
++requested delay, and (c) the duration of the final attempt's `putItem` and `getItem`. A production
++wiring must therefore give each DynamoDB call a per-call timeout and choose `ttlSeconds` so that the
++margin exceeds (a) + (b) + the sum of those timeouts, and must pass the store and its Retrier the
++same clock (the constructor cannot check this, because the Retrier does not expose its clock).
++`QuerySessionRetryWindowSpec` shows a final put of 1 ms past a 0 ms margin ending `Rejected`.
++`markAnswered` is not affected: its compare-and-set checks "already done" before expiry.
++
+ | Operation | Lookup key | Returned fields | Boundedness | Provenance path | Write and replay rule | Owning producer |
+ |---|---|---|---|---|---|---|
+ | Create a session | `QUERY#<queryId>` / `SESSION` | none | One item | `questionHash`, configuration, prompt, model and fusion versions | Create-only; replay `Unchanged`; other versions `Rejected`; over an expired item `Rejected` | runtime (`service-engineer` routes, `rag-engineer` plans), through this adapter |
+@@ -869,6 +919,14 @@ gates by it. `producerRunId` is the run that produced the element's core record
+ `AuthorMention`, `AUTHORED`, `RESOLVES_TO` and `COAUTHORED_WITH`. The other elements are not built
+ from one core record with provenance and carry only `runId` (`DatasetSnapshot` carries neither).
+ 
++`producerRunId` is OPTIONAL for the validator today (finding N2). The builder always emits it on
++the six classes above (`LoadProvenanceSpec`, "every element carries the load run as runId and its
++record's run as producerRunId"), but it is in none of `LoadValidation.RequiredNodeProperties`,
++`CoauthorProperties` or `RequiredRelationshipProperties`. A file without it passes; when present it
++must parse as a core run ID. `LoadValidationSpec`, "N2 current behavior", pins this. Whether it
++becomes required wherever a core record is the source is part of pending decision D-2 and is not
++decided.
++
+ One policy per load. Every element's `policyVersion` is the load's `policyRevision`, and the
+ relationship IDs are minted with it, so the builder REFUSES a load in which a researcher's or an
+ authorship's `provenance.policyVersion`, a coauthor edge's `policyVersion`, or a coauthor edge's
+@@ -907,7 +965,7 @@ differs from the complete supporting-work set, unknown supporting works or works
+ both endpoints, first or last years that differ from the supporting works, a
+ `supportingWorksPointer` that is not an artifact pointer, a mention `resolution` that is not a core
+ match outcome, a `RESOLVES_TO` from a mention that is not `ACCEPTED`, a `runId` or `producerRunId`
+-that is not a core run ID, a `runId` other than the load run or a `policyVersion` other than the
++that is not a core run ID (a missing `producerRunId` is accepted; see N2 above), a `runId` other than the load run or a `policyVersion` other than the
+ load's policy revision (the loader always passes the load identity), and supplied counts
+ (`storage-supplied-graph-counts-v1`) that differ from the rows. An invalid load stages nothing.
+ 
+@@ -1097,24 +1155,60 @@ loader parameters and the status of every edge class. The fixture's manifest:
+ | Interrupted load | Elements inserted before the interruption persist. A fresh loader restages nothing new, and its RESUME job skips the files already loaded and reloads the rest; rows already present with identical content are no-ops (assumption below). |
+ | Lost acknowledgement of a started job | The job ran; the retry submits RESUME, which skips every loaded file. `created` is a lower bound, as in S1. |
+ | Transient job failure | Retried under the policy; the resubmitted RESUME job loads only what is left. |
++| Retryable failure reading a returned job's status | The same job ID is re-read under the same retry budget; no second job is submitted. If the budget ends first, the files are `Failed` with a retryable failure naming the job ID (Phase 7B). |
+ | Conflicting content under an existing ID | An error, never an update: the job fails, files count `Rejected`, and the stored element keeps its values. Every element carries `runId`, so a later run over the same IDs is a conflict, not a silent update; reloading a changed graph needs a rebuild or an explicit update policy, which is a human decision (see `HANDOFFS.md`). |
+ | Different bytes under the same run's staging key | Staging is `Rejected` and no job starts. |
+ 
+ `counts` for Neptune counts load files: created = files a job of this call loaded, unchanged = files
+ skipped as already loaded, rejected = files blocked by a permanent error, failed = files left
+-unloaded at the retry bound, retried = job resubmissions. After a successful job the loader reads
++unloaded at the retry bound, retried = job resubmissions (`jobAttempts - 1`). The report also
++gives `jobAttempts` = `startLoad` calls and, since Phase 7B, `statusRereads` = attempts that
++re-read the status of a job ID already held instead of submitting a job. Both draw on one retry
++budget, so `jobAttempts + statusRereads` is the attempt count, at most `maxAttempts`. The meaning
++of `retried` and `jobAttempts` is unchanged: before Phase 7B every attempt called `startLoad`, so
++the two definitions coincided. After a successful job the loader reads
+ every node and relationship back by ID and compares it with its parsed row. The manifest's
+ `rowCount` per file is the number of PARSED data rows, so a quoted field holding CR or LF does not
+ inflate it; `nodeCount` and `relationshipCount` are their sums.
+ 
+ Port contract on job status (`NeptuneLoaderPort.jobStatus`): it returns a job only in a terminal
+ state (`Completed` or `Failed`), and `None` only when no such job exists; there is no in-progress
+-state. The loader reads the status once per submission and resubmits a RESUME job after a missing
+-job or a retryable failure, so an adapter for the real, asynchronous loader must itself poll the
+-job, under a bounded number of polls with the injected `Clock` and `Sleeper`, and report a job still
+-running at its bound as a non-retryable failure naming the job ID, never as `None` or a retryable
+-failure: a resubmission while the first job runs is not modelled. The in-memory fake runs each job
+-to completion inside `startLoad`.
++state. The loader resubmits a RESUME job after a missing job (`None`) or a terminal retryable
++`Failed`. After a retryable failure of `jobStatus` itself it re-reads the same job ID within its one
++retry budget; when the budget ends it reports the load `Failed` (retryable), and a later load call
++would submit a new RESUME job. An adapter for the real, asynchronous loader must therefore itself
++poll the job, under a bounded number of polls with the injected `Clock` and `Sleeper`, and report a
++job still running at its bound as a non-retryable failure naming the job ID, never as `None` or a
++retryable failure: a resubmission while the first job runs is not modelled. The in-memory fake runs
++each job to completion inside `startLoad`.
++
++Job recovery under this port (finding N3, Phase 7B). Covered by `NeptuneLoaderSpec` with the fake
++or a test-local port: a completed job ends the load (clean load, identical repeat); a lost
++acknowledgement of a completed job is followed by a RESUME that skips every file; a transient job
++failure is followed by a RESUME that loads only the rest, and no file is loaded by both jobs; a
++permanent job failure stops the load with one job; and a job reported unfinished at the adapter's
++poll bound (`PERMANENT_VALIDATION` naming the job ID) stops the load after exactly one `startLoad`.
++CURRENT BEHAVIOR (changed in Phase 7B, order S2): (1) after a lost `startLoad` acknowledgement the
++loader has no job ID and submits a new RESUME job (unchanged); (2) after a `None` status, or a
++terminal `Failed` with a retryable failure, it submits a new RESUME job (unchanged); (3) after a
++retryable failure of `jobStatus(jobId)` for a job ID that `startLoad` returned, it keeps that ID and
++re-reads its status in the next attempt instead of submitting another job, within the same single
++retry budget (no nested retry); a terminal retryable `Failed` or `None` then releases the ID. Before
++S2, case (3) submitted a new RESUME job. Tests: "N3: one transient status failure, then Completed",
++"N3: status failures until the budget ends", "N3: a job reported absent (None) is resubmitted; a
++retryable status failure is re-read", and "N3: a status failure, then a terminal retryable Failed
++job, releases the ID and resubmits". The port has no operation to find an existing job, and there
++is no in-progress `JobState`, by design. These fake results are not evidence of Neptune's behavior.
++
++AWS VERIFICATION REQUIREMENT (NOT RUN): a separately approved, bounded AWS suite must show what
++Neptune does when a RESUME job is submitted for the same source while an earlier job for that
++source is still running: whether it is refused, queued or run concurrently; whether any file is
++loaded twice or concurrently; and whether the final graph and the loader's record of loaded files
++equal those of a single job. It applies to cases (1) and (2) above and to a later load call after
++case (3) ends `Failed`. Until then, that resubmission is safe only under the unverified
++assumption that a concurrent or queued RESUME job cannot load a file twice. Looking up an existing
++job before resubmitting would change the port contract; it is a proposal awaiting an owner
++decision, not implemented.
+ 
+ The fake (`InMemoryNeptune`) models only: `opencypher`, RESUME skipping, `failOnError` TRUE,
+ no-update-by-default and explicit relationship IDs. ASSUMPTIONS it adds, to be checked by a future
+diff --git a/modules/storage/src/main/scala/scholarchain/storage/dynamodb/RuntimeTables.scala b/modules/storage/src/main/scala/scholarchain/storage/dynamodb/RuntimeTables.scala
+index 7ac17ca..76793a6 100644
+--- a/modules/storage/src/main/scala/scholarchain/storage/dynamodb/RuntimeTables.scala
++++ b/modules/storage/src/main/scala/scholarchain/storage/dynamodb/RuntimeTables.scala
+@@ -213,6 +213,12 @@ final case class QuerySessionView(
+   * reused; its evidence bundles stay under the same `QUERY#<queryId>` partition). Once TTL has
+   * deleted the item, the key is free and `create` is Created; preventing reuse of a query ID across
+   * that deletion is the job of whoever mints query IDs.
++  *
++  * Construction constraint (finding N4): because the expiry check runs before the hash comparison,
++  * a lost-acknowledgement retry that re-reads this create's own item after `expiresAt` would report
++  * Rejected. The constructor therefore refuses a `ttlSeconds` below
++  * [[QuerySessionStore.minimumTtlSeconds]] of the retrier's policy. See STORAGE.md, QuerySession,
++  * for the derivation and the residual the check cannot bound (the duration of the final attempt).
+   */
+ final class QuerySessionStore(
+     port: ConditionalTablePort,
+@@ -222,6 +228,10 @@ final class QuerySessionStore(
+     ttlSeconds: Long
+ ) {
+   require(ttlSeconds > 0, "ttlSeconds must be positive")
++  {
++    val problem = QuerySessionStore.ttlProblem(ttlSeconds, retrier.policy)
++    require(problem.isEmpty, problem.getOrElse(""))
++  }
+ 
+   val table: String = tables(LogicalTable.QuerySession)
+   private val writer = new ConditionalItemWriter(port, table, retrier)
+@@ -323,6 +333,46 @@ final class QuerySessionStore(
+     }
+ }
+ 
++object QuerySessionStore {
++
++  /** The smallest `ttlSeconds` under which a retry of `create` cannot START after the session's
++    * expiry instant, for the given retry policy.
++    *
++    * Timeline, all on the one injected clock: `t0` is the time `create` reads (`createdAtMillis`);
++    * `expiresAt = floorDiv(t0, 1000) + ttlSeconds`; an item is expired at `t` when `expiresAt <=
++    * floorDiv(t, 1000)`, that is from the instant `1000 * expiresAt`, which can be as early as `t0 -
++    * 999 + 1000 * ttlSeconds` (floor rounding loses up to 999 ms). A self-write re-read happens
++    * only in attempt 2 or later, and the Retrier starts no attempt more than `maxElapsedMillis`
++    * after the first attempt began. So the latest attempt start is before the expiry instant iff
++    * `t0 + maxElapsedMillis < t0 - 999 + 1000 * ttlSeconds`, i.e. `1000 * ttlSeconds >=
++    * maxElapsedMillis + 1000`.
++    *
++    * With `maxAttempts == 1` there is no retry, so no self-write re-read can occur and the minimum
++    * is 1. The backoff sum is NOT used as a tighter bound: operation durations add to elapsed time
++    * and the policy has no per-attempt timeout, so only `maxElapsedMillis` bounds attempt starts.
++    */
++  def minimumTtlSeconds(policy: RetryPolicy): Long =
++    if (policy.maxAttempts <= 1) 1L
++    else {
++      val m = policy.maxElapsedMillis
++      // ceil((m + 1000) / 1000), written without overflow for any m >= 0.
++      m / 1000L + 1L + (if (m % 1000L == 0L) 0L else 1L)
++    }
++
++  /** Why `ttlSeconds` is too short for `policy`, or None. */
++  def ttlProblem(ttlSeconds: Long, policy: RetryPolicy): Option[String] = {
++    val minimum = minimumTtlSeconds(policy)
++    Option.when(ttlSeconds < minimum)(
++      "ttlSeconds (" + ttlSeconds + " s) must be at least " + minimum + " s for this retry " +
++        "policy: with maxAttempts " + policy.maxAttempts + " a retry may start up to " +
++        "maxElapsedMillis (" + policy.maxElapsedMillis + " ms) after the first attempt, and " +
++        "expiresAt is rounded down to whole seconds (up to 999 ms), so ttlSeconds * 1000 must be " +
++        ">= maxElapsedMillis + 1000 ms, or a lost-acknowledgement retry could find its own " +
++        "session expired"
++    )
++  }
++}
++
+ // ---- EvidenceBundle ------------------------------------------------------------------------------
+ 
+ /** EvidenceBundle table: `pk = QUERY#<queryId>`, `sk = BUNDLE#<bundleId>`. The item holds the core
+diff --git a/modules/storage/src/main/scala/scholarchain/storage/neptune/BulkLoad.scala b/modules/storage/src/main/scala/scholarchain/storage/neptune/BulkLoad.scala
+index 30f39ad..eaa86a5 100644
+--- a/modules/storage/src/main/scala/scholarchain/storage/neptune/BulkLoad.scala
++++ b/modules/storage/src/main/scala/scholarchain/storage/neptune/BulkLoad.scala
+@@ -55,9 +55,12 @@ final case class LoadJobStatus(
+   * [[Clock]] and [[Sleeper]], until the job is terminal, and must report an unfinished job at its
+   * bound as a failure that is NOT retryable (`PERMANENT_VALIDATION` naming the job ID), never as
+   * `None` or a retryable failure. Reason: [[NeptuneGraphLoader]] resubmits a RESUME job after a
+-  * retryable failure or a missing job, and a resubmission while the first job still runs is not
+-  * modelled (record 003 documents queueing only with `queueRequest`). The in-memory fake runs each
+-  * job to completion inside `startLoad`, so it satisfies the contract trivially.
++  * missing job or a terminal retryable failure; after a retryable failure of `jobStatus` itself it
++  * re-reads the same job ID within its one retry budget, and when that budget ends it reports the
++  * load Failed (retryable), so a later load call would submit a new RESUME job. A resubmission
++  * while the first job still runs is not modelled (record 003 documents queueing only with
++  * `queueRequest`). The in-memory fake runs each job to completion inside `startLoad`, so it
++  * satisfies the contract trivially.
+   */
+ trait NeptuneLoaderPort {
+   def startLoad(source: ObjectRef, parameters: LoaderParameters): Either[StoreFailure, String]
+@@ -289,8 +292,14 @@ enum LoadState {
+   * unchanged = files every job of this call skipped because an earlier job had loaded them (after a
+   * lost acknowledgement this includes this call's own first job, so created is a lower bound),
+   * rejected = files blocked by a permanent error, failed = files left unloaded when the retry bound
+-  * stopped, retried = job resubmissions. `staged` holds the create-only writes of the files and the
+-  * manifest to ordinary S3.
++  * stopped, retried = job resubmissions (`jobAttempts - 1`, at least 0). `staged` holds the
++  * create-only writes of the files and the manifest to ordinary S3.
++  *
++  * `jobAttempts` = `startLoad` calls (job submissions) of this call. `statusRereads` = attempts of
++  * the job phase that re-read the status of a job ID already held, instead of calling `startLoad`
++  * (Phase 7B, N3). Both share one retry budget: `jobAttempts + statusRereads` is the number of
++  * attempts the Retrier made, at most `maxAttempts`. Before Phase 7B every attempt called
++  * `startLoad`, so `jobAttempts` equalled the attempt count and `statusRereads` did not exist.
+   */
+ final case class NeptuneLoadReport(
+     runId: RunId,
+@@ -298,6 +307,7 @@ final case class NeptuneLoadReport(
+     staged: Vector[ItemResult],
+     jobs: Vector[LoadJobStatus],
+     jobAttempts: Int,
++    statusRereads: Int,
+     files: Vector[(String, ItemOutcome)],
+     counts: WriteCounts,
+     state: LoadState
+@@ -313,9 +323,12 @@ final case class NeptuneLoadReport(
+   *   2. Stage every file and the load manifest create-only in the graph zone
+   *      (`neptune-load/csv/...` and `neptune-load/manifest/...`). Identical replay is Unchanged; a
+   *      different file under the same run key is Rejected and nothing is loaded.
+-  *   3. Start a RESUME job over the source prefix under the retry policy. A lost acknowledgement or
+-  *      a transient job failure is retried; the resubmitted RESUME job skips files already loaded.
+-  *      A permanent error (for example conflicting content under an existing ID) stops the load.
++  *   3. Start a RESUME job over the source prefix under the retry policy. A lost acknowledgement of
++  *      `startLoad`, a missing job or a transient job failure is retried by submitting RESUME
++  *      again; the resubmitted job skips files already loaded. A retryable failure to read the
++  *      status of a job ID already returned is retried by re-reading that job, not by submitting
++  *      another. A permanent error (for example conflicting content under an existing ID) stops the
++  *      load.
+   *   4. Read every node and relationship back by ID and compare it with the parsed file row.
+   *
+   * Idempotency comes from the backend: immutable staged files, the loader's record of loaded files,
+@@ -447,6 +460,7 @@ final class NeptuneGraphLoader(
+           Vector.empty,
+           Vector.empty,
+           0,
++          0,
+           files.map(f => f.fileName -> ItemOutcome.Rejected("invalid load")),
+           WriteCounts(0, 0, files.size, 0, 0),
+           LoadState.NotLoaded(problems)
+@@ -476,6 +490,7 @@ final class NeptuneGraphLoader(
+             staged,
+             Vector.empty,
+             0,
++            0,
+             files.map(_.fileName -> outcome),
+             if (permanent) WriteCounts(0, 0, files.size, 0, 0)
+             else WriteCounts(0, 0, 0, 0, files.size),
+@@ -484,11 +499,38 @@ final class NeptuneGraphLoader(
+         } else {
+           val source = ArtifactKeys.ref(zones, LogicalZone.Graph, sourcePrefix(input))
+           val seen = mutable.ArrayBuffer.empty[LoadJobStatus]
++          // One retry budget for the whole job phase (N3, Phase 7B). `held` is a job ID that
++          // `startLoad` returned but whose status read failed retryably: while it is held, an
++          // attempt re-reads that job's status instead of submitting another job. A terminal
++          // retryable Failed or a `None` (no such job) releases it, so the next attempt submits
++          // RESUME. A lost `startLoad` acknowledgement yields no job ID, so it still resubmits.
++          var held: Option[String] = None
++          var submissions = 0
++          var rereads = 0
+           val run = retrier.run { _ =>
+-            loader.startLoad(source, parameters).flatMap { jobId =>
+-              loader.jobStatus(jobId).flatMap {
+-                case None => Left(StoreFailure.unknownOutcome("job " + jobId + " not found"))
+-                case Some(status) =>
++            val jobId: Either[StoreFailure, String] = held match {
++              case Some(id) =>
++                rereads += 1
++                Right(id)
++              case None =>
++                submissions += 1
++                loader.startLoad(source, parameters)
++            }
++            jobId.flatMap { id =>
++              loader.jobStatus(id) match {
++                case Left(f) if f.failureClass.retryable =>
++                  held = Some(id)
++                  Left(
++                    StoreFailure(f.failureClass, "status of job " + id + " unknown: " + f.message)
++                  )
++                case Left(f) =>
++                  held = None
++                  Left(f)
++                case Right(None) =>
++                  held = None
++                  Left(StoreFailure.unknownOutcome("job " + id + " not found"))
++                case Right(Some(status)) =>
++                  held = None
+                   seen += status
+                   status.state match {
+                     case JobState.Completed => Right(status)
+@@ -524,7 +566,7 @@ final class NeptuneGraphLoader(
+             n -> outcome
+           }
+           val base = WriteCounts.of(outcomes.map { case (n, o) => ItemResult(n, o, 1) })
+-          val counts = base.copy(retried = math.max(0, run.attempts - 1))
++          val counts = base.copy(retried = math.max(0, submissions - 1))
+           val state = run.result match {
+             case Left(f)  => LoadState.NotLoaded(Vector("load job failed: " + f))
+             case Right(_) =>
+@@ -536,7 +578,8 @@ final class NeptuneGraphLoader(
+             Some(manifest),
+             staged,
+             seen.toVector,
+-            run.attempts,
++            submissions,
++            rereads,
+             outcomes,
+             counts,
+             state
+diff --git a/modules/storage/src/test/scala/scholarchain/storage/neptune/LoadValidationSpec.scala b/modules/storage/src/test/scala/scholarchain/storage/neptune/LoadValidationSpec.scala
+index 674a312..708ffea 100644
+--- a/modules/storage/src/test/scala/scholarchain/storage/neptune/LoadValidationSpec.scala
++++ b/modules/storage/src/test/scala/scholarchain/storage/neptune/LoadValidationSpec.scala
+@@ -254,4 +254,39 @@ class LoadValidationSpec extends AnyFunSuite {
+     )
+     assertRejected(G.loadFiles :+ venue, "pending upstream")
+   }
++
++  // ---- N2: producerRunId is carried by the builder but not required by the validator ----------
++
++  test(
++    "N2 current behavior: files without producerRunId pass validation (requirement pending D-2)"
++  ) {
++    val stripped = parsed.map {
++      case f: ParsedFile.NodeFile =>
++        LoadFileBuilder.nodeFile(
++          f.label,
++          f.rows.map(r => r.copy(properties = r.properties - "producerRunId"))
++        )
++      case f: ParsedFile.RelationshipFile =>
++        LoadFileBuilder.relationshipFile(
++          f.edgeClass,
++          f.rows.map(r => r.copy(properties = r.properties - "producerRunId"))
++        )
++    }
++    assert(G.loadFiles.exists(_.content.decodeUtf8.toOption.get.contains("producerRunId")))
++    assert(!stripped.exists(_.content.decodeUtf8.toOption.get.contains("producerRunId")))
++    assert(
++      LoadValidation.validate(
++        stripped,
++        F.window,
++        F.graphCounts,
++        G.supportingMap,
++        Some(LoadIdentity(F.runId, F.ResolutionPolicy))
++      ) == Vector.empty
++    )
++    Vector(
++      LoadValidation.CoauthorProperties,
++      LoadValidation.RequiredRelationshipProperties
++    ).foreach(ps => assert(!ps.contains("producerRunId")))
++    assert(LoadValidation.RequiredNodeProperties.values.forall(!_.contains("producerRunId")))
++  }
+ }
+diff --git a/modules/storage/src/test/scala/scholarchain/storage/neptune/NeptuneLoaderSpec.scala b/modules/storage/src/test/scala/scholarchain/storage/neptune/NeptuneLoaderSpec.scala
+index 71be709..86b82d9 100644
+--- a/modules/storage/src/test/scala/scholarchain/storage/neptune/NeptuneLoaderSpec.scala
++++ b/modules/storage/src/test/scala/scholarchain/storage/neptune/NeptuneLoaderSpec.scala
+@@ -86,7 +86,7 @@ class NeptuneLoaderSpec extends AnyFunSuite {
+     b.graph.faults.inject("neptune.start", Fault.LoseAcknowledgement)()
+     val r = loader(b).load(G.neptuneInput())
+     assert(r.loaded)
+-    assert(r.jobAttempts == 2)
++    assert(r.jobAttempts == 2 && r.statusRereads == 0, "no job ID, so RESUME is resubmitted")
+     assert(r.counts == WriteCounts(0, 10, 0, 1, 0))
+     assert(b.graph.jobHistory.size == 2)
+     assert(b.graph.jobHistory(1).files.forall(_._2 == FileLoadResult.SkippedAlreadyLoaded))
+@@ -192,6 +192,150 @@ class NeptuneLoaderSpec extends AnyFunSuite {
+     }
+   }
+ 
++  // ---- N3: job recovery within the existing port (startLoad, jobStatus; terminal states only) ---
++  // Fake-level results only. They are not evidence of Neptune's behavior while a job still runs.
++
++  private def loadedNames(s: LoadJobStatus): Set[String] =
++    s.files.collect { case (n, FileLoadResult.Loaded) => n }.toSet
++
++  test("N3 transient job failure: the RESUME resubmission applies no file twice") {
++    val b = backend()
++    b.graph.faults.inject("neptune.file", Fault.FailBefore(FailureClass.Transient))(
++      _.endsWith("relationships-COAUTHORED_WITH.csv")
++    )
++    val r = loader(b).load(G.neptuneInput())
++    assert(r.loaded, r.state)
++    val jobs = b.graph.jobHistory
++    assert(jobs.size == 2)
++    val (first, second) = (jobs(0), jobs(1))
++    assert(first.state.isInstanceOf[JobState.Failed] && second.state == JobState.Completed)
++    assert(loadedNames(first).size == 6)
++    assert(loadedNames(first).intersect(loadedNames(second)).isEmpty, "no file loaded twice")
++    assert((loadedNames(first) ++ loadedNames(second)) == G.loadFiles.map(_.fileName).toSet)
++    assert(
++      second.files.collect { case (n, FileLoadResult.SkippedAlreadyLoaded) => n }.toSet ==
++        loadedNames(first)
++    )
++    assert(first.inserted + second.inserted == G.NodeCount + G.RelationshipCount)
++    assert(first.identical == 0 && second.identical == 0, "no row was applied a second time")
++    assert(r.jobAttempts == 2 && r.statusRereads == 0 && r.counts.retried == 1)
++  }
++
++  test("N3 permanent job failure: the loader stops without resubmitting") {
++    val b = backend()
++    b.graph.faults.inject("neptune.file", Fault.FailBefore(FailureClass.PermanentValidation))(
++      _.endsWith("relationships-COAUTHORED_WITH.csv")
++    )
++    val r = loader(b).load(G.neptuneInput())
++    assert(!r.loaded)
++    assert(r.jobAttempts == 1 && b.graph.jobHistory.size == 1 && r.counts.retried == 0)
++    assert(r.counts == WriteCounts(6, 0, 4, 0, 0), r.counts)
++    assert(
++      r.files.toMap.apply("relationships-COAUTHORED_WITH.csv").isInstanceOf[ItemOutcome.Rejected]
++    )
++  }
++
++  /** A test-local port: `startLoad` counts calls and returns `stub-job-<n>`; `jobStatus` answers
++    * from `status`. Nothing is loaded.
++    */
++  private final class ScriptedLoader(status: String => Either[StoreFailure, Option[LoadJobStatus]])
++      extends NeptuneLoaderPort {
++    var starts = 0
++    var statusCalls = Vector.empty[String]
++    def startLoad(source: ObjectRef, parameters: LoaderParameters): Either[StoreFailure, String] = {
++      starts += 1
++      Right("stub-job-" + starts)
++    }
++    def jobStatus(jobId: String): Either[StoreFailure, Option[LoadJobStatus]] = {
++      statusCalls :+= jobId
++      status(jobId)
++    }
++  }
++
++  private def scriptedLoad(b: Backend, port: ScriptedLoader): NeptuneLoadReport =
++    new NeptuneGraphLoader(
++      b.objects,
++      TestSupport.zones,
++      port,
++      b.graph,
++      TestSupport.timing().retrier
++    ).load(G.neptuneInput())
++
++  test("N3 job unfinished at the adapter's poll bound: one startLoad, no resubmission") {
++    val b = backend()
++    val port = new ScriptedLoader(id =>
++      Left(StoreFailure.permanent("job " + id + " is not terminal at the adapter's poll bound"))
++    )
++    val r = scriptedLoad(b, port)
++    assert(port.starts == 1)
++    assert(port.statusCalls == Vector("stub-job-1"))
++    assert(r.jobAttempts == 1 && r.statusRereads == 0 && r.jobs.isEmpty)
++    assert(!r.loaded)
++    assert(r.state.asInstanceOf[LoadState.NotLoaded].reasons.exists(_.contains("stub-job-1")))
++    assert(r.counts == WriteCounts(0, 0, 10, 0, 0))
++    assert(WriteCounts.of(r.staged) == WriteCounts(11, 0, 0, 0, 0))
++    assert(b.graph.allNodes.isEmpty && b.graph.allRelationships.isEmpty)
++  }
++
++  test("N3: a job reported absent (None) is resubmitted; a retryable status failure is re-read") {
++    // None means no such job, so the loader submits RESUME again, up to the attempt bound. A
++    // retryable status failure keeps the job ID and re-reads it within the same budget.
++    val none = new ScriptedLoader(_ => Right(None))
++    val r1 = scriptedLoad(backend(), none)
++    assert(none.starts == 4 && r1.jobAttempts == 4 && r1.statusRereads == 0)
++    assert(none.statusCalls == Vector("stub-job-1", "stub-job-2", "stub-job-3", "stub-job-4"))
++    assert(!r1.loaded && r1.counts == WriteCounts(0, 0, 0, 3, 10), r1.counts)
++
++    val retryable =
++      new ScriptedLoader(id => Left(StoreFailure.transient("status of " + id + " unavailable")))
++    val r2 = scriptedLoad(backend(), retryable)
++    assert(retryable.starts == 1 && r2.jobAttempts == 1 && r2.statusRereads == 3)
++    assert(retryable.statusCalls == Vector.fill(4)("stub-job-1"))
++    assert(!r2.loaded && r2.counts == WriteCounts(0, 0, 0, 0, 10), r2.counts)
++  }
++
++  test("N3: one transient status failure, then Completed: exactly one startLoad, Loaded") {
++    val b = backend()
++    b.graph.faults.inject("neptune.status", Fault.FailBefore(FailureClass.Transient))()
++    val r = loader(b).load(G.neptuneInput())
++    assert(r.loaded, r.state)
++    assert(b.graph.jobHistory.size == 1, "no second job was submitted")
++    assert(r.jobAttempts == 1 && r.statusRereads == 1 && r.counts.retried == 0)
++    assert(r.counts == WriteCounts(10, 0, 0, 0, 0), r.counts)
++    assert(r.jobs.size == 1 && r.jobs.head.state == JobState.Completed)
++  }
++
++  test("N3: status failures until the budget ends: one startLoad, Failed (retryable), job named") {
++    val b = backend()
++    b.graph.faults.inject("neptune.status", Fault.FailBefore(FailureClass.Throttled), times = 10)()
++    val r = loader(b).load(G.neptuneInput())
++    assert(!r.loaded)
++    assert(b.graph.jobHistory.size == 1, "exactly one startLoad")
++    assert(r.jobAttempts == 1 && r.statusRereads == 3 && r.counts.retried == 0)
++    assert(r.counts == WriteCounts(0, 0, 0, 0, 10), r.counts)
++    val jobId = b.graph.jobHistory.head.jobId
++    r.files.foreach { case (n, o) =>
++      val f = o.asInstanceOf[ItemOutcome.Failed].failure
++      assert(f.failureClass.retryable && f.message.contains("status of job " + jobId), (n, f))
++    }
++    assert(r.state.asInstanceOf[LoadState.NotLoaded].reasons.exists(_.contains(jobId)))
++  }
++
++  test(
++    "N3: a status failure, then a terminal retryable Failed job, releases the ID and resubmits"
++  ) {
++    val b = backend()
++    b.graph.faults.inject("neptune.file", Fault.FailBefore(FailureClass.Transient))(
++      _.endsWith("relationships-COAUTHORED_WITH.csv")
++    )
++    b.graph.faults.inject("neptune.status", Fault.FailBefore(FailureClass.Transient))()
++    val r = loader(b).load(G.neptuneInput())
++    assert(r.loaded, r.state)
++    assert(b.graph.jobHistory.size == 2)
++    assert(r.jobAttempts == 2 && r.statusRereads == 1 && r.counts.retried == 1)
++    assert(r.counts == WriteCounts(10, 0, 0, 1, 0), r.counts)
++  }
++
+   test("the fake refuses loader options it does not model") {
+     val b = backend()
+     val src = ObjectRef("local-fixture-bucket", "zone-graph/x")
+diff --git a/tests/adversarial/storage/src/test/scala/scholarchain/adversarial/storage/ContentOracleAdversarialSpec.scala b/tests/adversarial/storage/src/test/scala/scholarchain/adversarial/storage/ContentOracleAdversarialSpec.scala
+index 667e6dd..7a5701d 100644
+--- a/tests/adversarial/storage/src/test/scala/scholarchain/adversarial/storage/ContentOracleAdversarialSpec.scala
++++ b/tests/adversarial/storage/src/test/scala/scholarchain/adversarial/storage/ContentOracleAdversarialSpec.scala
+@@ -786,4 +786,667 @@ class ContentOracleAdversarialSpec extends AnyFunSuite {
+       assert(num(f, "rowCount") == Oracle.expected(name).size.toString, name)
+     }
+   }
++
++  // ---- Neptune: header types and typed values of every staged file (T1, Phase 7B, R3-6) ---------
++  //
++  // R3-6 (phase-7a records 025 and 028): the row oracle above drops each header's `:Type`, so
++  // property types were not checked independently. This section checks them.
++  //
++  // Sources of every expectation, all hand-written below:
++  //  - Format rules: phase-7b record 003, quoting the AWS openCypher CSV page (system columns,
++  //    `name:Type` headers, the type list and the Int and Long ranges, no space, comma, CR or LF
++  //    in a header, each system column once and case-sensitive, RFC 4180).
++  //  - Types: core field types. TimeWindow(startYear: Int, endYear: Int) (Values.scala:45);
++  //    CoauthorEdge jointPublicationCount: Long, firstCollaborationYear and lastCollaborationYear:
++  //    Int (GraphRecords.scala:24-26, encoded Enc.long and Enc.int at :148-150); WorkRecord
++  //    year: Option[Int] (SourceRecords.scala:251, always Some here); AuthorMention position: Int,
++  //    not negative (SourceRecords.scala:135, :177); AuthorshipRecord position: Int
++  //    (SourceRecords.scala:601). Every ID, name, title, version, digest, outcome and pointer is
++  //    text in core, so String.
++  //  - Property lists, required values and the used type set: STORAGE.md "Load files" ("Types
++  //    used: String, Int, Long"; "No field is empty"; system column order; property columns in
++  //    unsigned UTF-8 order; nodeId and edgeId equal :ID) and "Represented model" (provenance per
++  //    class; the COAUTHORED_WITH property list; producerRunId on Researcher, Work, AuthorMention,
++  //    AUTHORED, RESOLVES_TO and COAUTHORED_WITH; DatasetSnapshot carries no run), "Edge-class
++  //    status" (endpoint labels), "Validation of the serialized files" (window, years) and
++  //    "Keys and identity" (the scholarchain-artifact:// pointer form).
++  //  - Names STORAGE.md's tables do not list (displayName, identityBasis, title, rawName,
++  //    mentionId and position on AUTHORED, workId on RESOLVES_TO) are the names the reviewed T2
++  //    row oracle above already pins; only their types are new here, from core.
++  // Nothing here calls LoadFileBuilder, OpenCypherCsv, LoadFileParser or any storage serializer
++  // or parser, and nothing reads the golden CSV files.
++  //
++  // Empty values: STORAGE.md says "No field is empty" (record 003 allows an empty typed value,
++  // but the project contract is stricter, and every listed property is required on its class),
++  // so an empty value is a problem in every column. Whole numbers must be canonical decimal (an
++  // optional minus, no leading zero), the project's stricter reading of "a whole number".
++  private object TypeOracle {
++
++    /** Record 003, "Data types": every type the openCypher CSV format defines. */
++    val FormatTypes: Set[String] = Set(
++      "Bool",
++      "Boolean",
++      "Byte",
++      "Short",
++      "Int",
++      "Long",
++      "Float",
++      "Double",
++      "String",
++      "DateTime",
++      "Char",
++      "Date",
++      "LocalDate",
++      "LocalDateTime",
++      "Duration",
++      "Point"
++    )
++
++    /** STORAGE.md "Load files": "Types used: String, Int, Long". */
++    val UsedTypes: Set[String] = Set("String", "Int", "Long")
++
++    // Record 003: Int is -2^31 through 2^31 - 1, Long is -2^63 through 2^63 - 1. BigInt, so an
++    // overflowing value is detected rather than wrapped.
++    val IntMin: BigInt = -BigInt(2).pow(31)
++    val IntMax: BigInt = BigInt(2).pow(31) - 1
++    val LongMin: BigInt = -BigInt(2).pow(63)
++    val LongMax: BigInt = BigInt(2).pow(63) - 1
++
++    private val Whole = "-?(0|[1-9][0-9]*)".r
++
++    def range(t: String): Option[(BigInt, BigInt)] = t match {
++      case "Int"  => Some(IntMin -> IntMax)
++      case "Long" => Some(LongMin -> LongMax)
++      case _      => None
++    }
++
++    /** Why `v` is not a value of type `t`, or None. Only Int and Long constrain a value; String
++      * accepts any text (record 003).
++      */
++    def valueProblem(v: String, t: String): Option[String] = range(t) match {
++      case None             => None
++      case Some((min, max)) =>
++        if (!Whole.matches(v)) Some("'" + v + "' is not a whole number, so not a valid " + t)
++        else {
++          val n = BigInt(v)
++          Option.when(n < min || n > max)(
++            "'" + v + "' is outside the " + t + " range [" + min + ", " + max + "]"
++          )
++        }
++    }
++
++    def wholeValue(v: String): Option[BigInt] = Option.when(Whole.matches(v))(BigInt(v))
++
++    enum Kind {
++      case Node(label: String)
++      case Rel(relType: String, startLabel: String, endLabel: String)
++    }
++
++    final case class FileSpec(kind: Kind, props: Vector[(String, String)]) {
++      def system: Vector[String] = kind match {
++        case Kind.Node(_)      => Vector(":ID", ":LABEL")
++        case Kind.Rel(_, _, _) => Vector(":ID", ":START_ID", ":END_ID", ":TYPE")
++      }
++    }
++
++    final case class Ctx(loadRun: String, policy: String, windowStart: Int, windowEnd: Int)
++
++    private val S = "String"
++    private val I = "Int"
++    private val L = "Long"
++
++    /** The hand-written expected (name, type) list of every file of the oracle load. */
++    val expected: Map[String, FileSpec] = Map(
++      "nodes-Researcher.csv" -> FileSpec(
++        Kind.Node("Researcher"),
++        Vector(
++          "displayName" -> S,
++          "identityBasis" -> S,
++          "nodeId" -> S,
++          "policyVersion" -> S,
++          "producerRunId" -> S,
++          "runId" -> S,
++          "snapshot" -> S,
++          "sourceEvidence" -> S
++        )
++      ),
++      "nodes-Work.csv" -> FileSpec(
++        Kind.Node("Work"),
++        Vector(
++          "nodeId" -> S,
++          "producerRunId" -> S,
++          "runId" -> S,
++          "snapshot" -> S,
++          "source" -> S,
++          "sourceRecordId" -> S,
++          "title" -> S,
++          "year" -> I
++        )
++      ),
++      "nodes-AuthorMention.csv" -> FileSpec(
++        Kind.Node("AuthorMention"),
++        Vector(
++          "nodeId" -> S,
++          "policyVersion" -> S,
++          "position" -> I,
++          "producerRunId" -> S,
++          "rawName" -> S,
++          "resolution" -> S,
++          "runId" -> S,
++          "sourceEvidence" -> S,
++          "workId" -> S
++        )
++      ),
++      "nodes-DatasetSnapshot.csv" -> FileSpec(
++        Kind.Node("DatasetSnapshot"),
++        Vector("nodeId" -> S, "snapshot" -> S, "source" -> S)
++      ),
++      "relationships-AUTHORED.csv" -> FileSpec(
++        Kind.Rel("AUTHORED", "Researcher", "Work"),
++        Vector(
++          "edgeId" -> S,
++          "mentionId" -> S,
++          "policyVersion" -> S,
++          "position" -> I,
++          "producerRunId" -> S,
++          "runId" -> S,
++          "sourceEvidence" -> S
++        )
++      ),
++      "relationships-RESOLVES_TO.csv" -> FileSpec(
++        Kind.Rel("RESOLVES_TO", "AuthorMention", "Researcher"),
++        Vector(
++          "edgeId" -> S,
++          "policyVersion" -> S,
++          "producerRunId" -> S,
++          "runId" -> S,
++          "sourceEvidence" -> S,
++          "workId" -> S
++        )
++      ),
++      "relationships-DERIVED_FROM.csv" -> FileSpec(
++        Kind.Rel("DERIVED_FROM", "Work", "DatasetSnapshot"),
++        Vector("edgeId" -> S, "policyVersion" -> S, "runId" -> S, "sourceEvidence" -> S)
++      ),
++      "relationships-COAUTHORED_WITH.csv" -> FileSpec(
++        Kind.Rel("COAUTHORED_WITH", "Researcher", "Researcher"),
++        Vector(
++          "edgeId" -> S,
++          "firstCollaborationYear" -> I,
++          "jointPublicationCount" -> L,
++          "lastCollaborationYear" -> I,
++          "policyVersion" -> S,
++          "producerRunId" -> S,
++          "runId" -> S,
++          "sourceEvidence" -> S,
++          "supportingWorksPointer" -> S,
++          "windowEndYear" -> I,
++          "windowStartYear" -> I
++        )
++      )
++    )
++
++    /** The file names of the oracle load, in a fixed order. */
++    val fileNames: Vector[String] = expected.toVector.map(_._1).sorted
++
++    /** Provenance and evidence properties (work order T1, B.6): String-typed and non-empty. */
++    val ProvenanceNames: Vector[String] =
++      Vector("policyVersion", "runId", "producerRunId", "sourceEvidence", "supportingWorksPointer")
++
++    /** How many data rows, and how many values of each declared type, were judged. */
++    final case class Tally(rows: Int, typed: Map[String, Int]) {
++      def +(o: Tally): Tally = {
++        val types = (typed.toVector ++ o.typed.toVector).map(_._1).distinct
++        Tally(
++          rows + o.rows,
++          types.map(t => t -> (typed.getOrElse(t, 0) + o.typed.getOrElse(t, 0))).toMap
++        )
++      }
++    }
++
++    /** Record terminators: every CR is followed by LF, every LF follows a CR, and the file ends
++      * with CRLF (RFC 4180 and the project's CRLF contract). Returns the problems and the records.
++      */
++    def records(text: String): (Vector[String], Vector[String]) = {
++      val problems = Vector.newBuilder[String]
++      if (!text.endsWith("\r\n")) problems += "the file does not end with CRLF"
++      text.indices.foreach { i =>
++        val ch = text.charAt(i)
++        if (ch == '\n' && (i == 0 || text.charAt(i - 1) != '\r'))
++          problems += "bare LF at character " + i
++        if (ch == '\r' && (i + 1 >= text.length || text.charAt(i + 1) != '\n'))
++          problems += "bare CR at character " + i
++      }
++      if (text.contains("\"")) problems += "a quoted field: this oracle's inputs need no quoting"
++      val body = if (text.endsWith("\r\n")) text.dropRight(2) else text
++      val recs = if (body.isEmpty) Vector.empty else body.split("\r\n", -1).toVector
++      (problems.result(), recs)
++    }
++
++    private def baseName(h: String): String =
++      if (h.startsWith(":")) h else h.takeWhile(_ != ':')
++
++    private def fieldsOf(record: String): Vector[String] = record.split(",", -1).toVector
++
++    /** Node ID to label from the :ID and :LABEL columns of node files, and duplicate node IDs. */
++    def nodeLabels(texts: Vector[(String, String)]): (Map[String, String], Vector[String]) = {
++      val pairs = texts.flatMap { case (name, text) =>
++        expected.get(name).map(_.kind) match {
++          case Some(Kind.Node(_)) =>
++            val recs = records(text)._2
++            if (recs.isEmpty) Vector.empty
++            else {
++              val header = fieldsOf(recs.head)
++              val (iId, iLabel) = (header.indexOf(":ID"), header.indexOf(":LABEL"))
++              if (iId < 0 || iLabel < 0) Vector.empty
++              else
++                recs.tail.map(fieldsOf).collect {
++                  case f if f.size == header.size => f(iId) -> f(iLabel)
++                }
++            }
++          case _ => Vector.empty
++        }
++      }
++      val duplicates = pairs.groupBy(_._1).toVector.collect {
++        case (id, ps) if ps.size > 1 => "node :ID " + id + " is staged " + ps.size + " times"
++      }
++      (pairs.toMap, duplicates.sorted)
++    }
++
++    /** Every problem of one file against its hand-written spec, and what was judged. */
++    def checkFile(
++        fileName: String,
++        text: String,
++        spec: FileSpec,
++        nodes: Map[String, String],
++        ctx: Ctx
++    ): (Vector[String], Tally) = {
++      val out = Vector.newBuilder[String]
++      def problem(m: String): Unit = out += fileName + ": " + m
++      val typedCount = scala.collection.mutable.Map.empty[String, Int]
++
++      val (terminators, recs) = records(text)
++      terminators.foreach(problem)
++      if (recs.isEmpty) problem("no header row")
++      val header = recs.headOption.map(fieldsOf).getOrElse(Vector.empty)
++
++      // 1. Header characters and system columns.
++      header.foreach { h =>
++        if (h.exists(c => c == ' ' || c == ',' || c == '\r' || c == '\n'))
++          problem("header '" + h + "' contains a space, comma, CR or LF")
++        if (h.isEmpty) problem("an empty header")
++      }
++      spec.system.foreach { sc =>
++        val n = header.count(_ == sc)
++        if (n != 1) problem("system column " + sc + " appears " + n + " times, expected once")
++      }
++      header.filter(h => h.startsWith(":") && !spec.system.contains(h)).foreach { h =>
++        problem("unexpected system column " + h + " (system headers are case-sensitive)")
++      }
++      if (header.take(spec.system.size) != spec.system)
++        problem("header starts " + header.take(spec.system.size) + ", expected " + spec.system)
++
++      // 2. Property headers: name:Type, a format type, a used type, the expected (name, type).
++      val declared: Vector[(String, String)] = header.filterNot(_.startsWith(":")).flatMap { h =>
++        h.split(":", -1).toVector match {
++          case Vector(n, t) if n.nonEmpty && t.nonEmpty =>
++            if (!FormatTypes.contains(t))
++              problem("header " + h + ": " + t + " is not an openCypher CSV type (record 003)")
++            else if (!UsedTypes.contains(t))
++              problem(
++                "header " + h + ": " + t + " is not a type STORAGE.md uses (String, Int, Long)"
++              )
++            Vector(n -> t)
++          case _ =>
++            problem("header '" + h + "' is not name:Type")
++            Vector.empty
++        }
++      }
++      declared.groupBy(_._1).toVector.foreach { case (n, ds) =>
++        if (ds.size > 1) problem("property " + n + " is declared " + ds.size + " times")
++      }
++      val declaredType = declared.toMap
++      val expectedType = spec.props.toMap
++      spec.props.foreach { case (n, t) =>
++        declaredType.get(n) match {
++          case None              => problem("missing property column " + n + ":" + t)
++          case Some(d) if d != t => problem("property " + n + " declared " + d + ", expected " + t)
++          case _                 => ()
++        }
++      }
++      declared.filterNot(d => expectedType.contains(d._1)).foreach { case (n, t) =>
++        problem("unexpected property column " + n + ":" + t)
++      }
++      val names = declared.map(_._1)
++      if (names.zip(names.drop(1)).exists { case (x, y) => UnsignedUtf8.compare(x, y) >= 0 })
++        problem("property columns are not in unsigned UTF-8 order: " + names)
++
++      // 3 to 6. Values.
++      val rows = recs.drop(1)
++      rows.zipWithIndex.foreach { case (rec, ix) =>
++        val r = "row " + (ix + 1)
++        val fields = fieldsOf(rec)
++        if (fields.size != header.size)
++          problem(r + " has " + fields.size + " fields, header has " + header.size)
++        else {
++          val row = header.map(baseName).zip(fields).toMap
++          header.zip(fields).foreach { case (h, v) =>
++            if (v.isEmpty)
++              problem(r + " " + baseName(h) + " is empty (STORAGE.md: no field is empty)")
++          }
++          // 3. Every value conforms to its declared type, and to its expected type.
++          declared.foreach { case (n, t) =>
++            row.get(n).filter(_.nonEmpty).foreach { v =>
++              typedCount(t) = typedCount.getOrElse(t, 0) + 1
++              valueProblem(v, t).foreach(m => problem(r + " " + n + ":" + t + ": " + m))
++              expectedType
++                .get(n)
++                .filter(_ != t)
++                .flatMap(valueProblem(v, _))
++                .foreach(m => problem(r + " " + n + " (expected type): " + m))
++            }
++          }
++          // 4. Identifiers, labels, types and endpoints.
++          val id = row.getOrElse(":ID", "")
++          spec.kind match {
++            case Kind.Node(label) =>
++              if (!row.get("nodeId").contains(id)) problem(r + " nodeId differs from :ID " + id)
++              if (!row.get(":LABEL").contains(label))
++                problem(r + " :LABEL is " + row.get(":LABEL") + ", expected " + label)
++            case Kind.Rel(relType, startLabel, endLabel) =>
++              if (!row.get("edgeId").contains(id)) problem(r + " edgeId differs from :ID " + id)
++              if (!row.get(":TYPE").contains(relType))
++                problem(r + " :TYPE is " + row.get(":TYPE") + ", expected " + relType)
++              Vector(":START_ID" -> startLabel, ":END_ID" -> endLabel).foreach { case (c, want) =>
++                val target = row.getOrElse(c, "")
++                nodes.get(target) match {
++                  case None => problem(r + " " + c + " " + target + " is not a staged node :ID")
++                  case Some(got) if got != want =>
++                    problem(r + " " + c + " " + target + " is a " + got + ", expected " + want)
++                  case _ => ()
++                }
++              }
++          }
++          // 5. Numeric and year properties.
++          def num(n: String): Option[BigInt] = row.get(n).flatMap(wholeValue)
++          num("position").foreach { p =>
++            if (p < 0) problem(r + " position " + p + " is negative (core: must not be negative)")
++          }
++          num("windowStartYear").foreach { y =>
++            if (y != ctx.windowStart)
++              problem(r + " windowStartYear " + y + " is not the load window start")
++          }
++          num("windowEndYear").foreach { y =>
++            if (y != ctx.windowEnd)
++              problem(r + " windowEndYear " + y + " is not the load window end")
++          }
++          val first = num("firstCollaborationYear")
++          val last = num("lastCollaborationYear")
++          (first.toVector ++ last.toVector).foreach { y =>
++            if (y < ctx.windowStart || y > ctx.windowEnd)
++              problem(r + " collaboration year " + y + " is outside the load window")
++          }
++          for (f <- first; l <- last if f > l)
++            problem(r + " first collaboration year " + f + " is after the last " + l)
++          num("jointPublicationCount").foreach { c =>
++            if (c < 1) problem(r + " jointPublicationCount " + c + " is not >= 1")
++          }
++          // 6. Provenance and evidence: String-typed, non-empty (above), well formed.
++          ProvenanceNames.filter(row.contains).foreach { n =>
++            if (!declaredType.get(n).contains("String"))
++              problem(r + " " + n + " is declared " + declaredType.get(n) + ", expected String")
++          }
++          row.get("runId").foreach { v =>
++            if (v != ctx.loadRun) problem(r + " runId " + v + " is not the load run")
++            if (RunId.parse(v).isLeft) problem(r + " runId " + v + " is not a core run ID")
++          }
++          row.get("producerRunId").filter(_.nonEmpty).foreach { v =>
++            if (RunId.parse(v).isLeft) problem(r + " producerRunId " + v + " is not a core run ID")
++          }
++          row.get("policyVersion").foreach { v =>
++            if (v != ctx.policy) problem(r + " policyVersion " + v + " is not the load policy")
++          }
++          row.get("supportingWorksPointer").filter(_.nonEmpty).foreach { v =>
++            if (!v.startsWith("scholarchain-artifact://"))
++              problem(
++                r + " supportingWorksPointer " + v + " is not a scholarchain-artifact:// pointer"
++              )
++          }
++        }
++      }
++      val iId = header.indexOf(":ID")
++      val ids = rows.map(fieldsOf).collect { case f if iId >= 0 && iId < f.size => f(iId) }
++      ids.groupBy(identity).toVector.foreach { case (i, xs) =>
++        if (xs.size > 1) problem(":ID " + i + " appears " + xs.size + " times")
++      }
++      (out.result(), Tally(rows.size, typedCount.toMap))
++    }
++
++    /** Every problem of a whole load: node IDs across files, relationship IDs, each file. */
++    def checkLoad(texts: Vector[(String, String)], ctx: Ctx): (Vector[String], Tally) = {
++      val (nodes, duplicateNodes) = nodeLabels(texts)
++      val relIds = texts.flatMap { case (name, text) =>
++        expected.get(name).map(_.kind) match {
++          case Some(Kind.Rel(_, _, _)) =>
++            records(text)._2.drop(1).map(r => fieldsOf(r).headOption.getOrElse(""))
++          case _ => Vector.empty
++        }
++      }
++      val duplicateRels = relIds.groupBy(identity).toVector.collect {
++        case (i, xs) if xs.size > 1 => "relationship :ID " + i + " is staged " + xs.size + " times"
++      }
++      val perFile = texts.flatMap { case (name, text) =>
++        expected.get(name) match {
++          case Some(spec) => Vector(checkFile(name, text, spec, nodes, ctx))
++          case None       => Vector(Vector("unexpected file " + name) -> Tally(0, Map.empty))
++        }
++      }
++      (
++        duplicateNodes ++ duplicateRels.sorted ++ perFile.flatMap(_._1),
++        perFile.map(_._2).foldLeft(Tally(0, Map.empty))(_ + _)
++      )
++    }
++  }
++
++  private val oracleCtx =
++    TypeOracle.Ctx(Oracle.load.value, PolicyRevision, Oracle.win.startYear, Oracle.win.endYear)
++
++  test("Neptune types: every staged file has the format's system columns and hand-derived types") {
++    // The staged file set itself is pinned by "every staged row equals the row derived ...";
++    // `stored` fails here if any expected file is missing.
++    val objects = loadedOracle()
++    val texts = TypeOracle.fileNames.map { n =>
++      n -> text(stored(objects, "adv-graph/" + csvPrefix + n))
++    }
++    val (problems, tally) = TypeOracle.checkLoad(texts, oracleCtx)
++    assert(problems.isEmpty, problems.mkString("\n"))
++    // Not vacuous on the real load: 9 node rows and 11 relationship rows were judged, with
++    // Int values (2 work years, 4 mention positions, 4 AUTHORED positions, 4 COAUTHORED_WITH
++    // years) and the one Long jointPublicationCount among them.
++    assert(tally.rows == 20, tally)
++    assert(tally.typed.get("Int").contains(2 + 4 + 4 + 4), tally)
++    assert(tally.typed.get("Long").contains(1), tally)
++    assert(tally.typed.toVector.map(_._1).toSet == Set("String", "Int", "Long"), tally)
++  }
++
++  // ---- the type oracle is not vacuous: hand-written bad files are each reported ----------------
++
++  private object Bad {
++    val prod: String = Oracle.producer.value
++    val load: String = Oracle.load.value
++    val WorkSpec: TypeOracle.FileSpec = TypeOracle.expected("nodes-Work.csv")
++    val CoSpec: TypeOracle.FileSpec = TypeOracle.expected("relationships-COAUTHORED_WITH.csv")
++    val GoodWork: String =
++      ":ID,:LABEL,nodeId:String,producerRunId:String,runId:String,snapshot:String,source:String," +
++        "sourceRecordId:String,title:String,year:Int\r\n" +
++        "dblp:adv/v-1,Work,dblp:adv/v-1," + prod + "," + load +
++        ",adv-snapshot-v1,DBLP,adv/v-1,Vacuity Work,2021\r\n"
++    val GoodCo: String =
++      ":ID,:START_ID,:END_ID,:TYPE,edgeId:String,firstCollaborationYear:Int," +
++        "jointPublicationCount:Long,lastCollaborationYear:Int,policyVersion:String," +
++        "producerRunId:String,runId:String,sourceEvidence:String,supportingWorksPointer:String," +
++        "windowEndYear:Int,windowStartYear:Int\r\n" +
++        "ce1:vac,scr1:va,scr1:vb,COAUTHORED_WITH,ce1:vac,2020,2,2022," + PolicyRevision + "," +
++        prod + "," + load + ",ce1:vac,scholarchain-artifact://graph/vacuity,2022,2020\r\n"
++    val CoNodes: Map[String, String] = Map("scr1:va" -> "Researcher", "scr1:vb" -> "Researcher")
++
++    def work(t: String): Vector[String] =
++      TypeOracle.checkFile("nodes-Work.csv", t, WorkSpec, Map.empty, oracleCtx)._1
++    def co(t: String, nodes: Map[String, String] = CoNodes): Vector[String] =
++      TypeOracle.checkFile("relationships-COAUTHORED_WITH.csv", t, CoSpec, nodes, oracleCtx)._1
++
++    /** `good` with the first `from` replaced by `to`; fails if `from` is absent. */
++    def mutate(good: String, from: String, to: String): String = {
++      val i = good.indexOf(from)
++      assert(i >= 0, "mutation target '" + from + "' is not in the good text")
++      good.substring(0, i) + to + good.substring(i + from.length)
++    }
++
++    def reports(problems: Vector[String], needle: String, what: String): Unit =
++      assert(
++        problems.exists(_.contains(needle)),
++        what + ": no problem contains '" + needle + "' in " + problems
++      )
++  }
++
++  test("Neptune types: the checker accepts the hand-written good files and the range boundaries") {
++    import Bad.*
++    assert(work(GoodWork).isEmpty, work(GoodWork))
++    assert(co(GoodCo).isEmpty, co(GoodCo))
++    // The range boundaries are accepted, so the ranges are not too tight. The extreme Int year
++    // is a type check only: STORAGE.md places no window rule on Work.year.
++    assert(work(mutate(GoodWork, ",2021\r\n", ",2147483647\r\n")).isEmpty)
++    assert(work(mutate(GoodWork, ",2021\r\n", ",-2147483648\r\n")).isEmpty)
++    assert(co(mutate(GoodCo, ",2020,2,2022,", ",2020,9223372036854775807,2022,")).isEmpty)
++  }
++
++  test("Neptune types: each hand-written bad file is reported (the checker is not vacuous)") {
++    import Bad.*
++    // Header types.
++    reports(
++      work(mutate(GoodWork, "year:Int", "year:String")),
++      "year declared String, expected Int",
++      "year:String"
++    )
++    reports(
++      work(mutate(GoodWork, "year:Int", "year:Integer")),
++      "not an openCypher CSV type",
++      "year:Integer"
++    )
++    reports(
++      work(mutate(GoodWork, "year:Int", "year:Double")),
++      "not a type STORAGE.md uses",
++      "year:Double"
++    )
++    reports(work(mutate(GoodWork, "year:Int", "year")), "is not name:Type", "untyped header")
++    reports(
++      co(mutate(GoodCo, "jointPublicationCount:Long", "jointPublicationCount:Int")),
++      "jointPublicationCount declared Int, expected Long",
++      "count declared Int"
++    )
++    reports(
++      work(mutate(GoodWork, ",title:String", "")),
++      "missing property column title:String",
++      "missing column"
++    )
++    // Header characters and system columns.
++    reports(
++      work(mutate(GoodWork, "sourceRecordId:String", "source RecordId:String")),
++      "contains a space",
++      "space in a header"
++    )
++    reports(
++      work(mutate(GoodWork, ":ID,:LABEL", ":id,:LABEL")),
++      "unexpected system column :id",
++      "lower-case :id"
++    )
++    reports(
++      work(mutate(GoodWork, ":ID,:LABEL", ":id,:LABEL")),
++      "system column :ID appears 0 times",
++      "no :ID"
++    )
++    reports(
++      work(mutate(GoodWork, ":ID,:LABEL,", ":ID,:LABEL,:LABEL,")),
++      "system column :LABEL appears 2 times",
++      ":LABEL twice"
++    )
++    reports(
++      co(mutate(GoodCo, ",:TYPE,", ",:LABEL,")),
++      "unexpected system column :LABEL",
++      ":LABEL in a relationship file"
++    )
++    // Values against their types.
++    reports(
++      work(mutate(GoodWork, ",2021\r\n", ",2147483648\r\n")),
++      "outside the Int range",
++      "Int 2^31"
++    )
++    reports(
++      work(mutate(GoodWork, ",2021\r\n", ",-2147483649\r\n")),
++      "outside the Int range",
++      "Int -2^31 - 1"
++    )
++    reports(work(mutate(GoodWork, ",2021\r\n", ",2021.0\r\n")), "not a whole number", "2021.0")
++    reports(
++      co(mutate(GoodCo, ",2020,2,2022,", ",2020,9223372036854775808,2022,")),
++      "outside the Long range",
++      "Long 2^63"
++    )
++    reports(work(mutate(GoodWork, ",Vacuity Work,", ",,")), "title is empty", "empty value")
++    // Identifiers and endpoints.
++    reports(
++      work(mutate(GoodWork, "Work,dblp:adv/v-1,", "Work,dblp:adv/v-2,")),
++      "nodeId differs from :ID",
++      "nodeId"
++    )
++    reports(
++      work(mutate(GoodWork, "dblp:adv/v-1,Work,", "dblp:adv/v-1,Venue,")),
++      ":LABEL is Some(Venue)",
++      "label"
++    )
++    reports(
++      co(mutate(GoodCo, "COAUTHORED_WITH,ce1:vac,", "COAUTHORED_WITH,ce1:other,")),
++      "edgeId differs from :ID",
++      "edgeId"
++    )
++    reports(co(GoodCo, CoNodes - "scr1:vb"), ":END_ID scr1:vb is not a staged node", "endpoint")
++    reports(
++      co(GoodCo, CoNodes + ("scr1:vb" -> "Work")),
++      "is a Work, expected Researcher",
++      "endpoint label"
++    )
++    // Numeric and year properties.
++    reports(
++      co(mutate(GoodCo, ",2020,2,2022,", ",2022,2,2020,")),
++      "is after the last",
++      "first > last"
++    )
++    reports(
++      co(mutate(GoodCo, ",2020,2,2022,", ",2019,2,2022,")),
++      "outside the load window",
++      "year 2019"
++    )
++    reports(co(mutate(GoodCo, ",2020,2,2022,", ",2020,0,2022,")), "is not >= 1", "count 0")
++    reports(
++      co(mutate(GoodCo, ",2022,2020\r\n", ",2023,2020\r\n")),
++      "is not the load window end",
++      "window end"
++    )
++    // Provenance and evidence.
++    reports(co(mutate(GoodCo, "," + load + ",", ",run-other,")), "is not the load run", "runId")
++    reports(
++      co(mutate(GoodCo, "scholarchain-artifact://graph/vacuity", "")),
++      "supportingWorksPointer is empty",
++      "empty pointer"
++    )
++    reports(
++      co(mutate(GoodCo, "scholarchain-artifact://graph/vacuity", "s3://x/y")),
++      "is not a scholarchain-artifact:// pointer",
++      "pointer form"
++    )
++    // CRLF.
++    reports(work(mutate(GoodWork, "year:Int\r\n", "year:Int\n")), "bare LF", "bare LF")
++    reports(work(mutate(GoodWork, "Vacuity Work", "Vacuity\rWork")), "bare CR", "bare CR")
++    reports(work(GoodWork.stripSuffix("\r\n")), "does not end with CRLF", "no final CRLF")
++  }
+ }
+diff --git a/tests/adversarial/storage/src/test/scala/scholarchain/adversarial/storage/DynamoDbAdversarialSpec.scala b/tests/adversarial/storage/src/test/scala/scholarchain/adversarial/storage/DynamoDbAdversarialSpec.scala
+index 20d59b1..9132e49 100644
+--- a/tests/adversarial/storage/src/test/scala/scholarchain/adversarial/storage/DynamoDbAdversarialSpec.scala
++++ b/tests/adversarial/storage/src/test/scala/scholarchain/adversarial/storage/DynamoDbAdversarialSpec.scala
+@@ -476,7 +476,11 @@ class DynamoDbAdversarialSpec extends AnyFunSuite {
+   }
+ 
+   test("a session is absent to readers from the second its expiresAt is reached") {
+-    val env = new Env()
++    // N4 (Phase 7B, record 008): QuerySessionStore refuses a ttlSeconds below its retry policy's
++    // minimum, ceil((maxElapsedMillis + 1000) / 1000) s. The default adversarial policy (60000 ms)
++    // needs 61 s, so this TTL-60 test now uses maxElapsed 59000 ms, whose minimum is exactly 60 s.
++    // No retry happens in this test, so every clock advance and assertion keeps its meaning.
++    val env = new Env(maxElapsed = 59000L)
+     val store = new QuerySessionStore(env.port, tableNames, env.time.retrier, env.time.clock, 60L)
+     val q = ok(QueryId.parse("qry-adv0ttl02"))
+     assert(store.create(session(q)).outcome == ItemOutcome.Created)
+@@ -491,7 +495,11 @@ class DynamoDbAdversarialSpec extends AnyFunSuite {
+   }
+ 
+   test("a session replay with other versions is a conflict") {
+-    val env = new Env()
++    // N4 (Phase 7B, record 008): QuerySessionStore refuses a ttlSeconds below its retry policy's
++    // minimum, ceil((maxElapsedMillis + 1000) / 1000) s. The default adversarial policy (60000 ms)
++    // needs 61 s, so this TTL-60 test now uses maxElapsed 59000 ms, whose minimum is exactly 60 s.
++    // No retry happens in this test, so every clock advance and assertion keeps its meaning.
++    val env = new Env(maxElapsed = 59000L)
+     val store = new QuerySessionStore(env.port, tableNames, env.time.retrier, env.time.clock, 60L)
+     val q = ok(QueryId.parse("qry-adv0ttl03"))
+     assert(store.create(session(q)).outcome == ItemOutcome.Created)
+@@ -504,7 +512,11 @@ class DynamoDbAdversarialSpec extends AnyFunSuite {
+     // STORAGE.md: readers treat expiresAt <= now as absent; Unchanged means the backend already
+     // holds the requested state. A create that returns Unchanged over an expired item leaves the
+     // caller with a session that get() reports absent and markAnswered() refuses.
+-    val env = new Env()
++    // N4 (Phase 7B, record 008): QuerySessionStore refuses a ttlSeconds below its retry policy's
++    // minimum, ceil((maxElapsedMillis + 1000) / 1000) s. The default adversarial policy (60000 ms)
++    // needs 61 s, so this TTL-60 test now uses maxElapsed 59000 ms, whose minimum is exactly 60 s.
++    // No retry happens in this test, so every clock advance and assertion keeps its meaning.
++    val env = new Env(maxElapsed = 59000L)
+     val store = new QuerySessionStore(env.port, tableNames, env.time.retrier, env.time.clock, 60L)
+     val q = ok(QueryId.parse("qry-adv0ttl04"))
+     assert(store.create(session(q)).outcome == ItemOutcome.Created)

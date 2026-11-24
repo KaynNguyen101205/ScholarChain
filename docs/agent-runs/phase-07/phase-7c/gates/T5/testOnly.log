@@ -1,0 +1,2110 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase07-storage-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase07-storage/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase07-storage/)
+[success] Total time: 4 s, completed Nov 14, 2026, 2:54:32 AM
+[success] Total time: 0 s, completed Nov 14, 2026, 2:54:32 AM
+[info] CrossStorePublisherSpec:
+[info] - loaders must cover the required stores exactly once; nothing is written otherwise
+[info] - a run with another identity under the same run ID is refused by the ledger
+[info] - an ABANDONED run is never loaded or published
+[info] - the publication pointer pins the run, plan hash, ledger identity and publication order
+[info] GuardedRunSpec:
+[info] - T1 a foreign vector in the second batch stops the run: zero data and pointer writes
+[info]   + T1 collision trace: MUTATION ddb.putItem local-run-ledger x5 -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ neptune.node x14 -> READ neptune.relationship x17 -> READ vectors.getIndex researcher-profile-v1 -> READ s3.get vector-index-bindings/index=researcher-profile-v1/binding.json -> READ vectors.getIndex paper-abstract-v1 -> READ s3.get vector-index-bindings/index=paper-abstract-v1/binding.json -> READ vectors.getIndex collaboration-path-v1 -> READ s3.get vector-index-bindings/index=collaboration-path-v1/binding.json -> READ vectors.getIndex topic-institution-summary-v1 -> READ s3.get vector-index-bindings/index=topic-institution-summary-v1/binding.json -> READ vectors.getVectors topic-institution-summary-v1 keys=100 -> READ vectors.getVectors topic-institution-summary-v1 keys=50 
+[info] - T1 a failed second vector batch stops the run; a retry with a fresh token publishes
+[info]   + T1 vector read-failure trace: MUTATION ddb.putItem local-run-ledger x5 -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ neptune.node x14 -> READ neptune.relationship x17 -> READ vectors.getIndex researcher-profile-v1 -> READ s3.get vector-index-bindings/index=researcher-profile-v1/binding.json -> READ vectors.getIndex paper-abstract-v1 -> READ s3.get vector-index-bindings/index=paper-abstract-v1/binding.json -> READ vectors.getIndex collaboration-path-v1 -> READ s3.get vector-index-bindings/index=collaboration-path-v1/binding.json -> READ vectors.getIndex topic-institution-summary-v1 -> READ s3.get vector-index-bindings/index=topic-institution-summary-v1/binding.json -> READ vectors.getVectors topic-institution-summary-v1 keys=100 -> READ vectors.getVectors topic-institution-summary-v1 keys=50 
+[info] - T1 a graph read failure after earlier graph lookups stops the run
+[info]   + T1 graph read-failure trace: MUTATION ddb.putItem local-run-ledger x5 -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ neptune.node x14 -> READ neptune.relationship x17 -> READ vectors.getIndex researcher-profile-v1 -> READ s3.get vector-index-bindings/index=researcher-profile-v1/binding.json -> READ vectors.getIndex paper-abstract-v1 -> READ s3.get vector-index-bindings/index=paper-abstract-v1/binding.json -> READ vectors.getIndex collaboration-path-v1 -> READ s3.get vector-index-bindings/index=collaboration-path-v1/binding.json 
+[info] - T2 a valid run confirms every lock, completes the guard, then writes, then releases
+[info]   + T2 trace: MUTATION ddb.putItem local-run-ledger x5 -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ neptune.node x14 -> READ neptune.relationship x17 -> READ vectors.getIndex researcher-profile-v1 -> READ s3.get vector-index-bindings/index=researcher-profile-v1/binding.json -> READ vectors.getIndex paper-abstract-v1 -> READ s3.get vector-index-bindings/index=paper-abstract-v1/binding.json -> READ vectors.getIndex collaboration-path-v1 -> READ s3.get vector-index-bindings/index=collaboration-path-v1/binding.json -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger x3 -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.query local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> MUTATION s3.putIfAbsent x6 -> READ s3.get zone-curated/works/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7/part-00000.jsonl -> READ s3.get zone-curated/researchers/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7/part-00000.jsonl -> READ s3.get zone-curated/authorships/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7/part-00000.jsonl -> READ s3.get zone-graph/coauthor-supporting-works/window=2020-2022/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7/part-00000.jsonl -> READ s3.get zone-semantic-context/semantic-documents/researcher-profile/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7/part-00000.jsonl -> READ s3.get zone-graph/coauthor-edges/window=2020-2022/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7/part-00000.jsonl -> READ s3.get zone-graph/coauthor-supporting-works/window=2020-2022/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7/part-00000.jsonl -> MUTATION s3.putIfAbsent x2 -> READ s3.get zone-reports/runs/run=run-31d1b67903273e03efc7ccaecf17c2f7/_COMPLETE.json -> READ s3.get zone-reports/runs/run=run-31d1b67903273e03efc7ccaecf17c2f7/manifest.json -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> MUTATION s3.putIfAbsent x11 -> MUTATION neptune.startLoad zone-graph/neptune-load/csv/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7 -> READ neptune.jobStatus fake-load-job-1 -> READ neptune.node x14 -> READ neptune.relationship x17 -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> MUTATION s3.putIfAbsent -> MUTATION vectors.createIndex researcher-profile-v1 -> MUTATION s3.putIfAbsent x2 -> READ vectors.getVectors researcher-profile-v1 keys=2 -> MUTATION vectors.putVectors researcher-profile-v1 keys=2 -> MUTATION s3.putIfAbsent -> MUTATION vectors.createIndex paper-abstract-v1 -> MUTATION s3.putIfAbsent x2 -> READ vectors.getVectors paper-abstract-v1 keys=2 -> MUTATION vectors.putVectors paper-abstract-v1 keys=2 -> MUTATION s3.putIfAbsent -> MUTATION vectors.createIndex collaboration-path-v1 -> MUTATION s3.putIfAbsent -> READ vectors.getVectors collaboration-path-v1 keys=1 -> MUTATION vectors.putVectors collaboration-path-v1 keys=1 -> READ vectors.getVectors researcher-profile-v1 keys=2 -> READ s3.get zone-semantic-context/semantic-text/researcher-profile/sha256=7a203f744fed737746a9f3ccf95912a7dbacc8843196ba21e034f66f4fda56f4.txt -> READ s3.get zone-semantic-context/semantic-text/researcher-profile/sha256=0983ee372a838a58eadb11d1c1e25479e2b0d43b921ae2e21fdd978c18660258.txt -> READ vectors.getVectors paper-abstract-v1 keys=2 -> READ s3.get zone-semantic-context/semantic-text/paper-abstract/sha256=e83cdefd5e0fc20343dc3348fa5c949c7bd5ffad739f130604ff9369f37acc30.txt -> READ s3.get zone-semantic-context/semantic-text/paper-abstract/sha256=63953da1fac348d26a447718a5c4af2fa96dd130c89ccf35366c7ae671ea3eaf.txt -> READ vectors.getVectors collaboration-path-v1 keys=1 -> READ s3.get zone-semantic-context/semantic-text/collaboration-path/sha256=169685076a1de8757b2fed38906f1712bcb4b04fb4ce9534ee914239d4984031.txt -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ s3.get zone-reports/runs/run=run-31d1b67903273e03efc7ccaecf17c2f7/_COMPLETE.json -> READ s3.get zone-reports/runs/run=run-31d1b67903273e03efc7ccaecf17c2f7/manifest.json -> MUTATION ddb.putItem local-artifact-registry x6 -> MUTATION ddb.putItem local-entity-link-cache x6 -> MUTATION ddb.putItem local-evidence-bundle -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> READ ddb.query local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> MUTATION s3.putIfAbsent -> READ ddb.getItem local-run-ledger x3 -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger 
+[info]   + T2 final guard read: Call(Read,s3.get,vector-index-bindings/index=collaboration-path-v1/binding.json); first data write: Call(Mutation,s3.putIfAbsent,zone-curated/works/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7/part-00000.jsonl) 
+[info] - T3 different graphs, one shared index: B is blocked while A is FAILED, then proceeds
+[info]   + T3b resume trace: MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger x5 -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger x2 -> MUTATION ddb.updateItem local-run-ledger -> READ neptune.node x14 -> READ neptune.relationship x17 -> READ vectors.getIndex researcher-profile-v1 -> READ s3.get vector-index-bindings/index=researcher-profile-v1/binding.json -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger x3 -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.query local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> MUTATION s3.putIfAbsent -> READ s3.get zone-graph/neptune-load/csv/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7/nodes-AuthorMention.csv -> MUTATION s3.putIfAbsent -> READ s3.get zone-graph/neptune-load/csv/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7/nodes-DatasetSnapshot.csv -> MUTATION s3.putIfAbsent -> READ s3.get zone-graph/neptune-load/csv/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7/nodes-Researcher.csv -> MUTATION s3.putIfAbsent -> READ s3.get zone-graph/neptune-load/csv/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7/nodes-TextChunk.csv -> MUTATION s3.putIfAbsent -> READ s3.get zone-graph/neptune-load/csv/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7/nodes-Work.csv -> MUTATION s3.putIfAbsent -> READ s3.get zone-graph/neptune-load/csv/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7/relationships-AUTHORED.csv -> MUTATION s3.putIfAbsent -> READ s3.get zone-graph/neptune-load/csv/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7/relationships-COAUTHORED_WITH.csv -> MUTATION s3.putIfAbsent -> READ s3.get zone-graph/neptune-load/csv/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7/relationships-DERIVED_FROM.csv -> MUTATION s3.putIfAbsent -> READ s3.get zone-graph/neptune-load/csv/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7/relationships-RESOLVES_TO.csv -> MUTATION s3.putIfAbsent -> READ s3.get zone-graph/neptune-load/csv/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7/relationships-SUPPORTED_BY.csv -> MUTATION s3.putIfAbsent -> READ s3.get zone-graph/neptune-load/manifest/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7/load-manifest.json -> MUTATION neptune.startLoad zone-graph/neptune-load/csv/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7 -> READ neptune.jobStatus fake-load-job-1 -> READ neptune.node x14 -> READ neptune.relationship x17 -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> MUTATION s3.putIfAbsent -> MUTATION vectors.createIndex researcher-profile-v1 -> MUTATION s3.putIfAbsent -> READ vectors.getVectors researcher-profile-v1 keys=1 -> MUTATION vectors.putVectors researcher-profile-v1 keys=1 -> READ vectors.getVectors researcher-profile-v1 keys=1 -> READ s3.get zone-semantic-context/semantic-text/researcher-profile/sha256=7a203f744fed737746a9f3ccf95912a7dbacc8843196ba21e034f66f4fda56f4.txt -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> READ ddb.query local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> MUTATION s3.putIfAbsent -> READ ddb.getItem local-run-ledger x3 -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger 
+[info] - T3 same graph, different indexes: B is blocked while A is FAILED; ABANDONED releases B
+[info] - a resume with another target set is refused before any lock or data write
+[info] - VALIDATING recovery confirms the recorded locks and publishes with no stage dispatch
+[info] - a crash after PUBLISHED is recovered with zero dispatches and one pointer write
+[info]   + pointer recovery trace: MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.putItem local-run-ledger -> READ ddb.getItem local-run-ledger x2 -> MUTATION s3.putIfAbsent -> READ ddb.getItem local-run-ledger x3 -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger -> READ ddb.getItem local-run-ledger -> MUTATION ddb.updateItem local-run-ledger 
+[info] - a conflicting or unresolved pointer after PUBLISHED is reported, with no dispatch
+[info] - missing, mismatched or ambiguous declarations are rejected with no store call
+[info] - S7 seeded PLANNED run without TARGETS initializes them create-only, then proceeds
+[info] - S7 seeded PLANNED run with a different recorded target set is refused before any lock
+[info] - S7 seeded LOADING and FAILED runs without TARGETS are refused; valid targets not adopted
+[info] - S7 an unreadable recorded TARGETS item refuses a LOADING run with no write
+[info] - S7 seeded LOADING run with matching recorded TARGETS resumes and publishes
+[info] - S7 seeded VALIDATING run without TARGETS is refused with no write beyond ledger create
+[info] - S7 seeded PUBLISHED run without TARGETS: pointer completion only, zero lock writes
+[info] - S7 seeded ABANDONED run without TARGETS writes no pointer and no lock
+[info] - the target-set item records the sorted resources and is read back exactly
+[info] StorageDocGoldenSpec:
+[info] - every golden example in STORAGE.md equals its golden file byte for byte
+[info] - every golden file is embedded in STORAGE.md exactly once
+[info] - the five DynamoDB tables each have a golden item example
+[info] - each store section has an access-pattern table with the required columns
+[info] - the edge-class status table in STORAGE.md matches the code
+[info] PreWriteGuardSpec:
+[info] - T1 a foreign topicId vector in a later getVectors batch refuses the plan with zero writes
+[info]   + T1 trace: READ neptune.node x14 -> READ neptune.relationship x17 -> READ vectors.getIndex researcher-profile-v1 -> READ s3.get vector-index-bindings/index=researcher-profile-v1/binding.json -> READ vectors.getVectors researcher-profile-v1 keys=2 -> READ vectors.getIndex topic-institution-summary-v1 -> READ s3.get vector-index-bindings/index=topic-institution-summary-v1/binding.json -> READ vectors.getVectors topic-institution-summary-v1 keys=100 -> READ vectors.getVectors topic-institution-summary-v1 keys=50 
+[info] - T2 a later getVectors failure, of every failure class, is a read failure with zero writes
+[info]   + T2 getVectors trace: READ neptune.node x14 -> READ neptune.relationship x17 -> READ vectors.getIndex researcher-profile-v1 -> READ s3.get vector-index-bindings/index=researcher-profile-v1/binding.json -> READ vectors.getVectors researcher-profile-v1 keys=2 -> READ vectors.getIndex topic-institution-summary-v1 -> READ s3.get vector-index-bindings/index=topic-institution-summary-v1/binding.json -> READ vectors.getVectors topic-institution-summary-v1 keys=100 -> READ vectors.getVectors topic-institution-summary-v1 keys=50 
+[info] - T2 a graph read failure after earlier graph lookups succeeded is a read failure
+[info]   + T2 graph trace: READ neptune.node x14 -> READ neptune.relationship x17 -> READ vectors.getIndex researcher-profile-v1 -> READ s3.get vector-index-bindings/index=researcher-profile-v1/binding.json -> READ vectors.getVectors researcher-profile-v1 keys=2 -> READ vectors.getIndex topic-institution-summary-v1 -> READ s3.get vector-index-bindings/index=topic-institution-summary-v1/binding.json -> READ vectors.getVectors topic-institution-summary-v1 keys=100 -> READ vectors.getVectors topic-institution-summary-v1 keys=50 
+[info] - T3 foreign node ownership is refused
+[info] - T3 foreign relationship ownership is refused
+[info] - T3 missing and malformed ownership on nodes and relationships are refused
+[info] - T3 same-run replay of the whole graph passes, through the real loader and a seeded graph
+[info] - T3 same-run content that differs from the planned row is refused
+[info] - T3 an identical DatasetSnapshot shared with another run passes; the real loader agrees
+[info] - T3 a DatasetSnapshot with changed, extra or relabelled content is refused
+[info] - T3 an unknown stored label or type is refused
+[info] - T3 unknown or misclassified PLANNED rows are refused by the plan rules
+[info] - T3 a collision after earlier absent IDs is still found; every planned ID is read
+[info] - the classification list covers exactly the loaded classes; DatasetSnapshot alone is run-less
+[info] - T4 an absent index skips its getVectors; a compatible index is read after getIndex
+[info] - T4 an incompatible existing definition is refused without createIndex or getVectors
+[info] - T4 a binding of another model is refused, with the record-level model mismatch
+[info] - T4 a stored record of another configuration revision is the model-change rejection
+[info] - T4 missing, malformed and foreign vector ownership and a same-run conflict are refused
+[info] - T4 every failure class on getIndex is a read failure, never absence
+[info] - T4 a failed binding read is a read failure
+[info] - T4 a record returned without being asked for is refused
+[info] - T4 an absent first index does not hide a collision in a later index
+[info] - an invalid or inconsistent plan is refused before any read
+[info] - R3-2 the guard returns InvalidPlan exactly when NeptuneGraphLoader.prepare is Left
+[info] - R3-2 the guard refuses a stored record exactly when VectorLoader.load would not accept it
+[info] - T5 a clean mixed plan reaches the write step exactly once, after the last read
+[info]   + T5 trace: READ neptune.node x14 -> READ neptune.relationship x17 -> READ vectors.getIndex researcher-profile-v1 -> READ s3.get vector-index-bindings/index=researcher-profile-v1/binding.json -> READ vectors.getVectors researcher-profile-v1 keys=2 -> READ vectors.getIndex paper-abstract-v1 -> READ s3.get vector-index-bindings/index=paper-abstract-v1/binding.json -> READ vectors.getIndex topic-institution-summary-v1 -> READ s3.get vector-index-bindings/index=topic-institution-summary-v1/binding.json -> READ vectors.getVectors topic-institution-summary-v1 keys=100 -> READ vectors.getVectors topic-institution-summary-v1 keys=50 -> MARKER write-step run-31d1b67903273e03efc7ccaecf17c2f7 -> MUTATION s3.putIfAbsent x11 -> MUTATION neptune.startLoad zone-graph/neptune-load/csv/schema=storage-fixture-v1/run=run-31d1b67903273e03efc7ccaecf17c2f7 -> READ neptune.jobStatus fake-load-job-1 -> READ neptune.node x14 -> READ neptune.relationship x17 -> MUTATION s3.putIfAbsent -> READ s3.get vector-index-bindings/index=researcher-profile-v1/binding.json -> MUTATION vectors.createIndex researcher-profile-v1 -> READ vectors.getIndex researcher-profile-v1 -> MUTATION s3.putIfAbsent -> READ s3.get zone-semantic-context/semantic-text/researcher-profile/sha256=7a203f744fed737746a9f3ccf95912a7dbacc8843196ba21e034f66f4fda56f4.txt -> MUTATION s3.putIfAbsent -> READ vectors.getVectors researcher-profile-v1 keys=2 -> MUTATION vectors.putVectors researcher-profile-v1 keys=1 -> MUTATION s3.putIfAbsent -> MUTATION vectors.createIndex paper-abstract-v1 -> MUTATION s3.putIfAbsent x2 -> READ vectors.getVectors paper-abstract-v1 keys=2 -> MUTATION vectors.putVectors paper-abstract-v1 keys=2 -> MUTATION s3.putIfAbsent -> READ s3.get vector-index-bindings/index=topic-institution-summary-v1/binding.json -> MUTATION vectors.createIndex topic-institution-summary-v1 -> READ vectors.getIndex topic-institution-summary-v1 -> MUTATION s3.putIfAbsent x8 -> READ s3.get zone-semantic-context/semantic-text/topic-institution-summary/sha256=aa5a30b449d199269fbd9f8154579587d888e8e729b42fb57e30d60b44d8ae9e.txt -> MUTATION s3.putIfAbsent x142 -> READ vectors.getVectors topic-institution-summary-v1 keys=100 -> READ vectors.getVectors topic-institution-summary-v1 keys=50 -> MUTATION vectors.putVectors topic-institution-summary-v1 keys=149 
+[info] GuardedRunAdversarialSpec:
+[info] - T1a: a collision in the SECOND vector batch stops the run with zero data and pointer writes
+[info]   + == T1 collision in batch 2: A execute, token a-1
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE x4
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [r] vectors.getVectors adv-guarded-topic-v1 x2
+[info]   counts: coordination=10, stageData=0, pointer=0
+[info]   stageDispatches=0 
+[info] - T1b: a read failure in the SECOND vector batch stops the run with zero data and pointer writes
+[info]   + == T1 read failure in batch 2: A execute, token a-1
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE x4
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [r] vectors.getVectors adv-guarded-topic-v1 x2
+[info]   counts: coordination=10, stageData=0, pointer=0
+[info]   stageDispatches=0 
+[info] - T1c: a graph read failure after an earlier graph lookup succeeded stops the run with zero writes
+[info]   + == T1 graph read failure after a successful lookup: A execute, token a-1
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE x4
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   counts: coordination=10, stageData=0, pointer=0
+[info]   stageDispatches=0 
+[info] - T2: every lock is confirmed before the first guard read, the guard ends before S3 staging
+[info]   + == T2: A execute, token a-1
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE x4
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [r] vectors.getIndex adv-guarded-profile-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-curated/...
+[info]   [B] s3.putIfAbsent adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [r] s3.get adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [B] s3.putIfAbsent adv-reports/.../manifest.json
+[info]   [B] s3.putIfAbsent adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-graph/... x3
+[info]   [B] s3.putIfAbsent adv-graph/.../load-manifest.json
+[info]   [B] neptune.startLoad
+[info]   [r] neptune.jobStatus
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-semantic-context/.../binding.json
+[info]   [B] vectors.createIndex adv-guarded-topic-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/... x5
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [B] vectors.putVectors adv-guarded-topic-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/.../binding.json
+[info]   [B] vectors.createIndex adv-guarded-profile-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/... x3
+[info]   [r] vectors.getVectors adv-guarded-profile-v1
+[info]   [B] vectors.putVectors adv-guarded-profile-v1
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/... x5
+[info]   [r] vectors.getVectors adv-guarded-profile-v1
+[info]   [r] s3.get adv-semantic-context/... x3
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [B] ddb.putItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] s3.get adv-reports/.../_PUBLISHED.json
+[info]   counts: coordination=35, stageData=25, pointer=1
+[info]   stageDispatches=4 
+[info] - T3(i): same graph, different indexes: B stays blocked while A is FAILED; resume, release
+[info]   + T3(i) same graph, different indexes
+[info] == A execute, token a-1 (vector put fails permanently)
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE x4
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-curated/...
+[info]   [B] s3.putIfAbsent adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [r] s3.get adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [B] s3.putIfAbsent adv-reports/.../manifest.json
+[info]   [B] s3.putIfAbsent adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-graph/... x3
+[info]   [B] s3.putIfAbsent adv-graph/.../load-manifest.json
+[info]   [B] neptune.startLoad
+[info]   [r] neptune.jobStatus
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-semantic-context/.../binding.json
+[info]   [B] vectors.createIndex adv-guarded-topic-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/... x5
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [B] vectors.putVectors adv-guarded-topic-v1
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   counts: coordination=25, stageData=17, pointer=0
+[info] == B execute, token b-1 (A holds the shared lock)
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE x4
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER x2
+[info]   counts: coordination=6, stageData=0, pointer=0
+[info] == A resume, fresh token a-2
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER x2
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER x2
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-semantic-context/.../binding.json
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [B] vectors.createIndex adv-guarded-topic-v1
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/...
+[info]   [r] s3.get adv-semantic-context/...
+[info]   [B] s3.putIfAbsent adv-semantic-context/...
+[info]   [r] s3.get adv-semantic-context/...
+[info]   [B] s3.putIfAbsent adv-semantic-context/...
+[info]   [r] s3.get adv-semantic-context/...
+[info]   [B] s3.putIfAbsent adv-semantic-context/...
+[info]   [r] s3.get adv-semantic-context/...
+[info]   [B] s3.putIfAbsent adv-semantic-context/...
+[info]   [r] s3.get adv-semantic-context/...
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [B] vectors.putVectors adv-guarded-topic-v1
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/... x5
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [B] ddb.putItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   counts: coordination=23, stageData=10, pointer=1
+[info] == B execute, token b-2 (after A released)
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem RUN|TARGETS x2
+[info]   [r] ddb.getItem LOCK|HOLDER x2
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-profile-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-curated/...
+[info]   [B] s3.putIfAbsent adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [r] s3.get adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [B] s3.putIfAbsent adv-reports/.../manifest.json
+[info]   [B] s3.putIfAbsent adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-graph/... x3
+[info]   [B] s3.putIfAbsent adv-graph/.../load-manifest.json
+[info]   [B] neptune.startLoad
+[info]   [r] neptune.jobStatus
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-semantic-context/.../binding.json
+[info]   [B] vectors.createIndex adv-guarded-profile-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/... x3
+[info]   [r] vectors.getVectors adv-guarded-profile-v1
+[info]   [B] vectors.putVectors adv-guarded-profile-v1
+[info]   [r] vectors.getVectors adv-guarded-profile-v1
+[info]   [r] s3.get adv-semantic-context/... x3
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [B] ddb.putItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   counts: coordination=31, stageData=17, pointer=1 
+[info] - T3(ii): different graphs, one shared index: B stays blocked while A is FAILED; resume
+[info]   + T3(ii) different graphs, shared index
+[info] == A execute, token a-1 (vector put fails permanently)
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE x4
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-curated/...
+[info]   [B] s3.putIfAbsent adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [r] s3.get adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [B] s3.putIfAbsent adv-reports/.../manifest.json
+[info]   [B] s3.putIfAbsent adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-graph/... x3
+[info]   [B] s3.putIfAbsent adv-graph/.../load-manifest.json
+[info]   [B] neptune.startLoad
+[info]   [r] neptune.jobStatus
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-semantic-context/.../binding.json
+[info]   [B] vectors.createIndex adv-guarded-topic-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/... x5
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [B] vectors.putVectors adv-guarded-topic-v1
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   counts: coordination=25, stageData=17, pointer=0
+[info] == B execute, token b-1 (A holds the shared lock)
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE x4
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER x3
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   counts: coordination=9, stageData=0, pointer=0
+[info] == A resume, fresh token a-2
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER x2
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER x2
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-semantic-context/.../binding.json
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [B] vectors.createIndex adv-guarded-topic-v1
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/...
+[info]   [r] s3.get adv-semantic-context/...
+[info]   [B] s3.putIfAbsent adv-semantic-context/...
+[info]   [r] s3.get adv-semantic-context/...
+[info]   [B] s3.putIfAbsent adv-semantic-context/...
+[info]   [r] s3.get adv-semantic-context/...
+[info]   [B] s3.putIfAbsent adv-semantic-context/...
+[info]   [r] s3.get adv-semantic-context/...
+[info]   [B] s3.putIfAbsent adv-semantic-context/...
+[info]   [r] s3.get adv-semantic-context/...
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [B] vectors.putVectors adv-guarded-topic-v1
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/... x5
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [B] ddb.putItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   counts: coordination=23, stageData=10, pointer=1
+[info] == B execute, token b-2 (after A released)
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem RUN|TARGETS x2
+[info]   [r] ddb.getItem LOCK|HOLDER x2
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER x2
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-curated/...
+[info]   [B] s3.putIfAbsent adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [r] s3.get adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [B] s3.putIfAbsent adv-reports/.../manifest.json
+[info]   [B] s3.putIfAbsent adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-graph/... x3
+[info]   [B] s3.putIfAbsent adv-graph/.../load-manifest.json
+[info]   [B] neptune.startLoad
+[info]   [r] neptune.jobStatus
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-semantic-context/.../binding.json
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [B] vectors.createIndex adv-guarded-topic-v1
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/... x5
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [B] vectors.putVectors adv-guarded-topic-v1
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/... x5
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [B] ddb.putItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   counts: coordination=30, stageData=19, pointer=1 
+[info] - T3: an ABANDONED run releases only its recorded locks, with no data write, then B proceeds
+[info]   + == A execute, token a-1 (vector put fails permanently)
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE x4
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-curated/...
+[info]   [B] s3.putIfAbsent adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [r] s3.get adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [B] s3.putIfAbsent adv-reports/.../manifest.json
+[info]   [B] s3.putIfAbsent adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-graph/... x3
+[info]   [B] s3.putIfAbsent adv-graph/.../load-manifest.json
+[info]   [B] neptune.startLoad
+[info]   [r] neptune.jobStatus
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-semantic-context/.../binding.json
+[info]   [B] vectors.createIndex adv-guarded-topic-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/... x5
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [B] vectors.putVectors adv-guarded-topic-v1
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   counts: coordination=25, stageData=17, pointer=0
+[info] == B execute, token b-1 (A holds the shared lock)
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE x4
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER x3
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   counts: coordination=9, stageData=0, pointer=0
+[info] == setup (raw ledger, unobserved): A FAILED -> ABANDONED
+[info]   counts: coordination=0, stageData=0, pointer=0
+[info] == A execute, fresh token a-2 (ABANDONED)
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|TARGETS
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   counts: coordination=7, stageData=0, pointer=0
+[info] == B execute, token b-2 (after A released)
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem RUN|TARGETS x2
+[info]   [r] ddb.getItem LOCK|HOLDER x2
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER x2
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-curated/...
+[info]   [B] s3.putIfAbsent adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [r] s3.get adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [B] s3.putIfAbsent adv-reports/.../manifest.json
+[info]   [B] s3.putIfAbsent adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-graph/... x3
+[info]   [B] s3.putIfAbsent adv-graph/.../load-manifest.json
+[info]   [B] neptune.startLoad
+[info]   [r] neptune.jobStatus
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-semantic-context/.../binding.json
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [B] vectors.createIndex adv-guarded-topic-v1
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/... x5
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [B] vectors.putVectors adv-guarded-topic-v1
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/... x5
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [B] ddb.putItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   counts: coordination=30, stageData=19, pointer=1 
+[info] - T3: terminal replay of a PUBLISHED run: no acquire, no guard, no dispatch; residual locks released
+[info]   + == A execute, token a-1 (crash at the first release write)
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE x4
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-curated/...
+[info]   [B] s3.putIfAbsent adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [r] s3.get adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [B] s3.putIfAbsent adv-reports/.../manifest.json
+[info]   [B] s3.putIfAbsent adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-graph/... x3
+[info]   [B] s3.putIfAbsent adv-graph/.../load-manifest.json
+[info]   [B] neptune.startLoad
+[info]   [r] neptune.jobStatus
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-semantic-context/.../binding.json
+[info]   [B] vectors.createIndex adv-guarded-topic-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/... x5
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [B] vectors.putVectors adv-guarded-topic-v1
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/... x5
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [B] ddb.putItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   counts: coordination=31, stageData=19, pointer=1
+[info] == A terminal replay, fresh token a-2
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] s3.get adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|TARGETS
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   counts: coordination=7, stageData=0, pointer=1
+[info] == A terminal replay again, fresh token a-3
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] s3.get adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|TARGETS
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.getItem LOCK|HOLDER x2
+[info]   counts: coordination=5, stageData=0, pointer=1 
+[info] - T3: a writing stage with a missing or mismatched guard input is rejected before any store call
+[info]   + == rejected: NEPTUNE stage declaring no graph input
+[info]   counts: coordination=0, stageData=0, pointer=0  reasons: Rejected(Vector(stage NEPTUNE: must be the production GraphStage))
+[info] == rejected: NEPTUNE stage declaring the graph input, not the production GraphStage
+[info]   counts: coordination=0, stageData=0, pointer=0  reasons: Rejected(Vector(stage NEPTUNE: must be the production GraphStage))
+[info] == rejected: S3_VECTORS stage declaring the vector input, not the production VectorStage
+[info]   counts: coordination=0, stageData=0, pointer=0  reasons: Rejected(Vector(stage S3_VECTORS: must be the production VectorStage))
+[info] == rejected: S3 stage declaring a vector input
+[info]   counts: coordination=0, stageData=0, pointer=0  reasons: Rejected(Vector(stage S3: declares a graph or vector input but is not a graph or vector stage))
+[info] == rejected: S3 stage declaring a graph input
+[info]   counts: coordination=0, stageData=0, pointer=0  reasons: Rejected(Vector(stage S3: declares a graph or vector input but is not a graph or vector stage))
+[info] == rejected: DYNAMODB stage with an empty NotGraphOrVector reason
+[info]   counts: coordination=0, stageData=0, pointer=0  reasons: Rejected(Vector(stage DYNAMODB: a NotGraphOrVector declaration needs a reason))
+[info] == rejected: VectorStage writing another bucket
+[info]   counts: coordination=0, stageData=0, pointer=0  reasons: Rejected(Vector(stage S3_VECTORS: bucket adv-other-vector-bucket is not the guard's bucket adv-guarded-vector-bucket))
+[info] == rejected: VectorStage over another vector port
+[info]   counts: coordination=0, stageData=0, pointer=0  reasons: Rejected(Vector(stage S3_VECTORS: uses another vector port than the guard's))
+[info] == rejected: GraphStage bound to other ports with the same target ID
+[info]   counts: coordination=0, stageData=0, pointer=0  reasons: Rejected(Vector(stage NEPTUNE: bound to another graph target or port than the guard's))
+[info] == rejected: GraphStage input of another run
+[info]   counts: coordination=0, stageData=0, pointer=0  reasons: Rejected(Vector(stage NEPTUNE: input run run-bcdacf19b21cec0e3c084ab350347c72 is not the ledger run))
+[info] == rejected: two vector parts binding one index
+[info]   counts: coordination=0, stageData=0, pointer=0  reasons: Rejected(Vector(stage S3_VECTORS: two parts bind index adv-guarded-topic-v1))
+[info] == rejected: a vector document naming another run
+[info]   counts: coordination=0, stageData=0, pointer=0  reasons: Rejected(Vector(stage S3_VECTORS: adv-guarded-topic-v1 document 0 names run run-bcdacf19b21cec0e3c084ab350347c72, not the ledger run))
+[info] == rejected: the required NEPTUNE stage is missing
+[info]   counts: coordination=0, stageData=0, pointer=0  reasons: Rejected(Vector(stages must cover the required stores exactly once: required S3, NEPTUNE, DYNAMODB, S3_VECTORS, got S3, S3_VECTORS, DYNAMODB))
+[info] == rejected: two stages for one store
+[info]   counts: coordination=0, stageData=0, pointer=0  reasons: Rejected(Vector(two stages declare one store: S3, NEPTUNE, S3_VECTORS, DYNAMODB, S3)) 
+[info] - T3: a resume with a different target set is refused with no lock and no data write
+[info]   + == A execute, token a-1 (vector put fails permanently)
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE x4
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-curated/...
+[info]   [B] s3.putIfAbsent adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [r] s3.get adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [B] s3.putIfAbsent adv-reports/.../manifest.json
+[info]   [B] s3.putIfAbsent adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-graph/... x3
+[info]   [B] s3.putIfAbsent adv-graph/.../load-manifest.json
+[info]   [B] neptune.startLoad
+[info]   [r] neptune.jobStatus
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-semantic-context/.../binding.json
+[info]   [B] vectors.createIndex adv-guarded-topic-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/... x5
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [B] vectors.putVectors adv-guarded-topic-v1
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   counts: coordination=25, stageData=17, pointer=0
+[info] == A resume, fresh token a-2, one more index
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|TARGETS
+[info]   counts: coordination=5, stageData=0, pointer=0
+[info] == A resume, fresh token a-3, another graph target
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|TARGETS
+[info]   counts: coordination=5, stageData=0, pointer=0 
+[info] - T5 seeded PLANNED without TARGETS: execute initializes TARGETS create-only, then proceeds
+[info]   + == seeded PLANNED, no TARGETS: A execute, token a-1
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-profile-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-curated/...
+[info]   [B] s3.putIfAbsent adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [r] s3.get adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [B] s3.putIfAbsent adv-reports/.../manifest.json
+[info]   [B] s3.putIfAbsent adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-graph/... x3
+[info]   [B] s3.putIfAbsent adv-graph/.../load-manifest.json
+[info]   [B] neptune.startLoad
+[info]   [r] neptune.jobStatus
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-semantic-context/.../binding.json
+[info]   [B] vectors.createIndex adv-guarded-profile-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/... x3
+[info]   [r] vectors.getVectors adv-guarded-profile-v1
+[info]   [B] vectors.putVectors adv-guarded-profile-v1
+[info]   [r] vectors.getVectors adv-guarded-profile-v1
+[info]   [r] s3.get adv-semantic-context/... x3
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [B] ddb.putItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   counts: coordination=32, stageData=17, pointer=1
+[info]   outcome: Published 
+[info] - T5 seeded LOADING without TARGETS: a valid alternative set is refused, nothing written
+[info]   + control (recorded matching TARGETS):
+[info] == seeded LOADING, recorded matching TARGETS: A execute, token c-1
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-profile-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-curated/...
+[info]   [B] s3.putIfAbsent adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [r] s3.get adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [B] s3.putIfAbsent adv-reports/.../manifest.json
+[info]   [B] s3.putIfAbsent adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-graph/... x3
+[info]   [B] s3.putIfAbsent adv-graph/.../load-manifest.json
+[info]   [B] neptune.startLoad
+[info]   [r] neptune.jobStatus
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-semantic-context/.../binding.json
+[info]   [B] vectors.createIndex adv-guarded-profile-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/... x3
+[info]   [r] vectors.getVectors adv-guarded-profile-v1
+[info]   [B] vectors.putVectors adv-guarded-profile-v1
+[info]   [r] vectors.getVectors adv-guarded-profile-v1
+[info]   [r] s3.get adv-semantic-context/... x3
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [B] ddb.putItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   counts: coordination=30, stageData=17, pointer=1
+[info] refusal:
+[info] == seeded LOADING, no TARGETS: A execute, token a-1
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|TARGETS
+[info]   counts: coordination=5, stageData=0, pointer=0
+[info]   outcome: TargetsRefused(existing LOADING run has no recorded target set; it predates guarded runs or was loaded outside execute, so its original targets cannot be verified) 
+[info] - T5 seeded FAILED without TARGETS: a valid alternative set is refused, nothing written
+[info]   + control (recorded matching TARGETS):
+[info] == seeded FAILED, recorded matching TARGETS: A execute, token c-1
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-profile-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-curated/...
+[info]   [B] s3.putIfAbsent adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [r] s3.get adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [B] s3.putIfAbsent adv-reports/.../manifest.json
+[info]   [B] s3.putIfAbsent adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-graph/... x3
+[info]   [B] s3.putIfAbsent adv-graph/.../load-manifest.json
+[info]   [B] neptune.startLoad
+[info]   [r] neptune.jobStatus
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-semantic-context/.../binding.json
+[info]   [B] vectors.createIndex adv-guarded-profile-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/... x3
+[info]   [r] vectors.getVectors adv-guarded-profile-v1
+[info]   [B] vectors.putVectors adv-guarded-profile-v1
+[info]   [r] vectors.getVectors adv-guarded-profile-v1
+[info]   [r] s3.get adv-semantic-context/... x3
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [B] ddb.putItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   counts: coordination=31, stageData=17, pointer=1
+[info] refusal:
+[info] == seeded FAILED, no TARGETS: A execute, token a-1
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|TARGETS
+[info]   counts: coordination=5, stageData=0, pointer=0
+[info]   outcome: TargetsRefused(existing FAILED run has no recorded target set; it predates guarded runs or was loaded outside execute, so its original targets cannot be verified) 
+[info] - T5 seeded VALIDATING without TARGETS: refused, nothing written
+[info]   + == seeded VALIDATING, no TARGETS: A execute, token a-1
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|TARGETS
+[info]   counts: coordination=5, stageData=0, pointer=0
+[info]   outcome: TargetsRefused(no recorded target set: lock ownership cannot be confirmed) 
+[info] - T5 seeded PUBLISHED without TARGETS: pointer completed, zero lock writes, no caller release
+[info]   + == seeded PUBLISHED, no TARGETS: A execute, token a-1
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|TARGETS
+[info]   counts: coordination=5, stageData=0, pointer=1
+[info]   pointer attempts=1, lock writes=0, notes: Vector(no recorded target set: no residual lock to release) 
+[info] - T5 seeded ABANDONED without TARGETS: no pointer write and no lock write
+[info]   + == seeded ABANDONED, no TARGETS: A execute, token a-1
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|TARGETS
+[info]   counts: coordination=5, stageData=0, pointer=0
+[info]   notes: Vector(no recorded target set: no residual lock to release) 
+[info] - pointer recovery: a crash after PUBLISHED is completed by execute with zero dispatches
+[info]   + == A execute, token a-1 (crash at the pointer write)
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE x4
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-curated/...
+[info]   [B] s3.putIfAbsent adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [r] s3.get adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [B] s3.putIfAbsent adv-reports/.../manifest.json
+[info]   [B] s3.putIfAbsent adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-graph/... x3
+[info]   [B] s3.putIfAbsent adv-graph/.../load-manifest.json
+[info]   [B] neptune.startLoad
+[info]   [r] neptune.jobStatus
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-semantic-context/.../binding.json
+[info]   [B] vectors.createIndex adv-guarded-topic-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/... x5
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [B] vectors.putVectors adv-guarded-topic-v1
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/... x5
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [B] ddb.putItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] s3.get adv-reports/.../_PUBLISHED.json
+[info]   counts: coordination=30, stageData=19, pointer=1
+[info] == A recovery, fresh token a-2
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|TARGETS
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] s3.get adv-reports/.../_PUBLISHED.json
+[info]   counts: coordination=7, stageData=0, pointer=1 
+[info] - pointer recovery: a matching existing pointer is success with no new data write
+[info]   + == A execute, token a-1
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE x4
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-curated/...
+[info]   [B] s3.putIfAbsent adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [r] s3.get adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [B] s3.putIfAbsent adv-reports/.../manifest.json
+[info]   [B] s3.putIfAbsent adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-graph/... x3
+[info]   [B] s3.putIfAbsent adv-graph/.../load-manifest.json
+[info]   [B] neptune.startLoad
+[info]   [r] neptune.jobStatus
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-semantic-context/.../binding.json
+[info]   [B] vectors.createIndex adv-guarded-topic-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/... x5
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [B] vectors.putVectors adv-guarded-topic-v1
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/... x5
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [B] ddb.putItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   counts: coordination=32, stageData=19, pointer=1
+[info] == A replay, fresh token a-2 (pointer exists and matches)
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] s3.get adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|TARGETS
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.getItem LOCK|HOLDER x2
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] s3.get adv-reports/.../_PUBLISHED.json
+[info]   counts: coordination=5, stageData=0, pointer=1 
+[info] - pointer recovery: a conflicting existing pointer is reported, never success, never replaced
+[info]   + == A execute, token a-1 (crash at the pointer write)
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE x4
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-curated/...
+[info]   [B] s3.putIfAbsent adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [r] s3.get adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [B] s3.putIfAbsent adv-reports/.../manifest.json
+[info]   [B] s3.putIfAbsent adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-graph/... x3
+[info]   [B] s3.putIfAbsent adv-graph/.../load-manifest.json
+[info]   [B] neptune.startLoad
+[info]   [r] neptune.jobStatus
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-semantic-context/.../binding.json
+[info]   [B] vectors.createIndex adv-guarded-topic-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/... x5
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [B] vectors.putVectors adv-guarded-topic-v1
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/... x5
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [B] ddb.putItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] s3.get adv-reports/.../_PUBLISHED.json
+[info]   counts: coordination=30, stageData=19, pointer=1
+[info] == A recovery, fresh token a-2 (conflicting pointer)
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] s3.get adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|TARGETS
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] s3.get adv-reports/.../_PUBLISHED.json
+[info]   counts: coordination=7, stageData=0, pointer=1
+[info]   release: Some(ReleaseResult(RunId(run-8241f66fb35999fb6cbd8e7db1877e50),None,Vector((GraphTarget(adv-graph-a),Released), (VectorIndex(adv-guarded-vector-bucket,adv-guarded-topic-v1),Released))))
+[info]   outcome: NotPublished(Vector(publication pointer conflicts: conflict: adv-local-bucket/adv-reports/runs/run=run-8241f66fb35999fb6cbd8e7db1877e50/_PUBLISHED.json already holds sha256:f63d5d090bbc6c98ee37c9e7a0a0c154672b739647d1690efac3750a155858b1, not sha256:5f9c04b3aa57be9c2a13329226797e24a9e276f1d59072f827ee163c88b67d06)) 
+[info] - pointer recovery: an unresolved pointer write outcome is reported, never success
+[info]   + == A execute, token a-1 (crash at the pointer write)
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE x4
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-curated/...
+[info]   [B] s3.putIfAbsent adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [r] s3.get adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [B] s3.putIfAbsent adv-reports/.../manifest.json
+[info]   [B] s3.putIfAbsent adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-graph/... x3
+[info]   [B] s3.putIfAbsent adv-graph/.../load-manifest.json
+[info]   [B] neptune.startLoad
+[info]   [r] neptune.jobStatus
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-semantic-context/.../binding.json
+[info]   [B] vectors.createIndex adv-guarded-topic-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/... x5
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [B] vectors.putVectors adv-guarded-topic-v1
+[info]   [r] vectors.getVectors adv-guarded-topic-v1
+[info]   [r] s3.get adv-semantic-context/... x5
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [B] ddb.putItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] s3.get adv-reports/.../_PUBLISHED.json
+[info]   counts: coordination=30, stageData=19, pointer=1
+[info] == A recovery, fresh token a-2 (pointer write keeps failing)
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json x4
+[info]   [r] ddb.getItem RUN|TARGETS
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] s3.get adv-reports/.../_PUBLISHED.json
+[info]   counts: coordination=7, stageData=0, pointer=4
+[info]   outcome: NotPublished(Vector(publication pointer outcome unresolved: TRANSIENT: injected failure before put adv-local-bucket/adv-reports/runs/run=run-8241f66fb35999fb6cbd8e7db1877e50/_PUBLISHED.json)) 
+[info] PublishedRunGateSpec:
+[info] - a crash inside the S3_VECTORS stage leaves vectors visible but not published
+[info] - a run PUBLISHED in the ledger but without its pointer stays gated; the pointer opens it
+[info] - an unknown run is not published, and a gate that cannot answer fails the query
+[info] FourStoreReplaySpec:
+[info] - S3: clean, repeat, interrupted, recovery, replay, lost acknowledgement
+[info] - Neptune: clean, repeat, interrupted, recovery, replay, lost acknowledgement
+[info] - DynamoDB: clean, repeat, interrupted, recovery, replay, lost acknowledgement
+[info] - S3 Vectors: clean, repeat, interrupted, recovery, replay, lost acknowledgement
+[info] - cross-store publication: pointer last, recovery after partial success, replay
+[info] - the report is written, deterministic, and every expected value matches
+[info] CrossStoreAdversarialSpec:
+[info] - a crash after any number of table persists leaves no consumable run before the pointer, and recovery completes it
+[info]   + table crash points: 29; pointer attempted after 27 
+[info] - a crash after any number of object persists leaves no consumable run, and recovery completes it
+[info]   + object crash points: 13 
+[info] - a crash after any number of vector row persists inside VectorStage is recovered
+[info] - a crash after any number of graph row persists inside GraphStage is recovered
+[info]   + graph row crash points: 5 
+[info] - stages run in publication order S3, NEPTUNE, S3_VECTORS, DYNAMODB whatever the stage order
+[info] - a failed stage leaves the run FAILED and unconsumable; recovery skips the VERIFIED stage
+[info] - a crash inside a stage's port is resumed by rerunning that stage only
+[info] - a run PUBLISHED in the ledger without its pointer is not consumable until the pointer is written
+[info] - an identical replay loads no stage and leaves the pointer Unchanged
+[info] - a pointer with unexpected bytes is not consumable and is never replaced
+[info] - an ABANDONED run loads nothing and never becomes consumable
+[info] - a different ledger identity under the same run ID publishes nothing
+[info] Run completed in 3 seconds, 80 milliseconds.
+[info] Total number of tests run: 97
+[info] Suites: completed 8, aborted 0
+[info] Tests: succeeded 97, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 4 s, completed Nov 14, 2026, 2:54:36 AM

@@ -1,0 +1,111 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase07-storage-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase07-storage/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase07-storage/)
+[info] compiling 1 Scala source to /home/namkhanh/ScholarChain-phase07-storage/modules/storage/target/scala-3.3.9/classes ...
+[info] done compiling
+[info] compiling 1 Scala source to /home/namkhanh/ScholarChain-phase07-storage/modules/storage/target/scala-3.3.9/test-classes ...
+[info] done compiling
+[info] StorageDocGoldenSpec:
+[info] - every golden example in STORAGE.md equals its golden file byte for byte
+[info] - every golden file is embedded in STORAGE.md exactly once
+[info] - the five DynamoDB tables each have a golden item example
+[info] - each store section has an access-pattern table with the required columns
+[info] - the edge-class status table in STORAGE.md matches the code
+[info] QuerySessionRetryWindowSpec:
+[info] - minimumTtlSeconds is ceil((maxElapsedMillis + 1000) / 1000) whenever a retry is possible
+[info] - maxElapsedMillis 60000: 61 s is the smallest accepted TTL and 60 s the largest refused
+[info] - maxElapsedMillis 60001: 62 s is the smallest accepted TTL and 61 s the largest refused
+[info] - maxAttempts 1 allows any positive TTL: with no retry there is no self-write re-read
+[info] - maxAttempts 1: a lost acknowledgement is Failed and the session is never re-read
+[info] - the bound is exact at every millisecond offset of the creation time
+[info] - accepted TTL: a lost acknowledgement retried at the latest permitted start is Unchanged
+[info] - an attempt that would start past maxElapsedMillis is never made
+[info] - residual: the check bounds attempt starts only; a final put outlasting the margin is Rejected
+[info] NeptuneLoaderSpec:
+[info] - a clean load stages ten files and a manifest, loads 14 nodes and 17 relationships, and verifies
+[info] - an identical repeat with a fresh loader skips every file and changes nothing
+[info] - an interrupted load keeps what it loaded; a fresh loader resumes it; a replay is unchanged
+[info] - a lost acknowledgement of a persisted load is retried and resolved from backend state
+[info] - a transient file failure fails the job; the RESUME resubmission loads only what is left
+[info] - transient failures past the attempt bound leave the load failed and unverified
+[info] - conflicting content under existing IDs is detected and never replaces stored values
+[info] - different bytes under the same run's staging key block the load before any job starts
+[info] - an invalid load stages nothing
+[info] - replays never duplicate a relationship or accumulate an edge weight
+[info] - the edge's evidence pointer resolves through the published S3 run to its supporting works
+[info] - N3 transient job failure: the RESUME resubmission applies no file twice
+[info] - N3 permanent job failure: the loader stops without resubmitting
+[info] - N3 job unfinished at the adapter's poll bound: one startLoad, no resubmission
+[info] - N3: a job reported absent (None) is resubmitted; a retryable status failure is re-read
+[info] - N3: one transient status failure, then Completed: exactly one startLoad, Loaded
+[info] - N3: status failures until the budget ends: one startLoad, Failed (retryable), job named
+[info] - N3: a status failure, then a terminal retryable Failed job, releases the ID and resubmits
+[info] - the fake refuses loader options it does not model
+[info] RuntimeTablesSpec:
+[info] - EntityLinkCache: golden items for an accepted and an unresolved mention
+[info] - EntityLinkCache: create, identical replay, conflict, and the policy revision in the key
+[info] - EntityLinkCache: an unresolved mention is cached without identity; ACCEPTED needs a researcher
+[info] - EntityLinkCache: a tampered item is not served
+[info] - QuerySession: golden item with a numeric epoch-seconds TTL
+[info] - QuerySession: create, identical replay, and conflicting versions
+[info] - QuerySession: an expired session is not served even though the item still exists
+[info] - QuerySession: re-creating an expired, undeleted session is Rejected and keeps the item
+[info] - QuerySession: OPEN -> ANSWERED is compare-and-set; the same bundle replays, another is rejected
+[info] - QuerySession: the TTL must be positive
+[info] - EvidenceBundle: golden item holding the exact core record
+[info] - EvidenceBundle: create, identical replay, conflict, decode, and bounded listing
+[info] - ArtifactRegistry: golden item for the coauthor-edges artifact of the fixture run
+[info] - ArtifactRegistry: registering a published run, replay, conflict, and versions per artifact
+[info] - only QuerySession items carry a TTL attribute
+[info] NeptuneAdversarialSpec:
+[info] - the hand-built baseline graph is valid, so every refusal below is the mutation's
+[info] - a self-pair is refused
+[info] - swapped (non-canonical) endpoint order is refused
+[info] - a COAUTHORED_WITH ID that is not the core coauthorEdgeId is refused
+[info] - a duplicate relationship ID is refused, within one class and across classes
+[info] - a window other than the load window is refused
+[info] - collaboration years outside the window are refused
+[info] - first collaboration year after the last is refused
+[info] - first and last years that differ from the supporting works are refused
+[info] - a weight that differs from the supporting-work count is refused even when counts agree
+[info] - an unknown supporting work, or one not AUTHORED by both endpoints, is refused
+[info] - a coauthor edge with no supplied supporting-work set, or with no pointer, is refused
+[info] - a relationship with a missing endpoint node is refused
+[info] - supplied counts that differ from the rows are refused
+[info] - duplicate node IDs and nodeId properties that differ from :ID are refused
+[info] - node IDs outside their label's core grammar are refused
+[info] - the unmodified researcher file parses, so each malformed variant below is refused for its defect
+[info] - malformed CSV quoting and record endings are refused
+[info] - invalid UTF-8 is refused
+[info] - malformed headers are refused
+[info] - a row label that differs from its file, and non-canonical integers, are refused
+[info] - relationship headers out of system order are refused
+[info] - file names outside the contract, pending classes and split classes are refused
+[info] - fields holding commas, quotes, CR and LF round-trip through the writer exactly
+[info] - the load manifest row count equals the parsed data rows when a field holds a line break
+[info] - a loaded title with a line break reads back equal to its row
+[info] - different bytes under the same run's staging keys are Rejected and no job starts
+[info] - an identical replay loads nothing new and keeps one element per ID
+[info] - conflicting content under an existing ID fails the job and never updates the element
+[info] - RESUME over an already loaded prefix skips every file
+[info] - unmodelled loader options are refused rather than imitated
+[info] - every template is read-only and well declared
+[info] - binding rejects unknown parameters and unknown bounds
+[info] - binding rejects limit and depth outside their bounds
+[info] - binding rejects missing, ill-typed and out-of-grammar parameters
+[info] - caller values travel only in the parameters field, never in the query text
+[info] FourStoreReplaySpec:
+[info] - S3: clean, repeat, interrupted, recovery, replay, lost acknowledgement
+[info] - Neptune: clean, repeat, interrupted, recovery, replay, lost acknowledgement
+[info] - DynamoDB: clean, repeat, interrupted, recovery, replay, lost acknowledgement
+[info] - S3 Vectors: clean, repeat, interrupted, recovery, replay, lost acknowledgement
+[info] - cross-store publication: pointer last, recovery after partial success, replay
+[info] - the report is written, deterministic, and every expected value matches
+[info] Run completed in 5 seconds, 47 milliseconds.
+[info] Total number of tests run: 90
+[info] Suites: completed 6, aborted 0
+[info] Tests: succeeded 90, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 48 s, completed Nov 13, 2026, 10:52:01 AM

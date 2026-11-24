@@ -1,0 +1,860 @@
+diff --git a/modules/storage/UPSTREAM-VALIDATION.md b/modules/storage/UPSTREAM-VALIDATION.md
+new file mode 100644
+index 0000000..abdc94f
+--- /dev/null
++++ b/modules/storage/UPSTREAM-VALIDATION.md
+@@ -0,0 +1,189 @@
++# Upstream validation handoff for Phase 6 and Phase 8 producers
++
++Owner: `storage-engineer`. Prepared in Phase 7B, work order S1, for consumers who produce graph
++data (Phase 6) or vector documents (Phase 8) that the storage module will load.
++
++Status: LOCAL PREPARATION. Every result cited here is a **LOCAL FIXTURE RESULT** over the synthetic
++fixture and in-memory fakes. **AWS RESULTS: NOT RUN.** Nothing in this document is a published
++cross-phase contract. Every storage-side shape marked PROPOSAL stays a proposal until its producer
++owner accepts it and the human records the acceptance (`HANDOFFS.md`). Decisions D-1 to D-6 are
++PENDING and are not implemented. Proposal history: Phase 7A records 022, 026 and 029, and Phase 7B
++record 007 (`docs/agent-runs/phase-07/phase-7b/007-decision-proposals-revision-4.md`; current
++text, unreviewed).
++
++This document reuses the existing validators, fixtures and tests. It adds no schema implementation,
++no CLI and no resource file.
++
++## 1. How to run the checks
++
++From the worktree root, with JDK 17, one sbt process at a time:
++
++```text
++sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 "storage/testOnly <suite>"
++sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 storage/test
++```
++
++`<suite>` is a fully qualified class name from the tables below. The independent adversarial suites
++under `tests/adversarial/storage` compile into the `storage` project's test classpath
++(`build.sbt`, project `storage`), so `storage/testOnly scholarchain.adversarial.storage.<Spec>`
++runs them, and `storage/test` runs module and adversarial suites together.
++
++What these commands check today: the validators over the synthetic fixture and over mutations of
++it. There is no intake path for a producer file. To check a real producer sample, a module test
++(owner `storage-engineer`) would decode it into the input types of section 2 or 3 and call the same
++entry points. That needs an accepted producer export contract, which does not exist yet (section 5).
++
++## 2. Graph input (Phase 6 producer)
++
++### 2.1 Input types and entry points
++
++Paths are relative to `modules/storage/src/main/scala/scholarchain/storage/` unless they start with
++`modules/core`. Line numbers are at the Phase 7B S1 working tree.
++
++| Item | Location | Role | Revision string | Status |
++|---|---|---|---|---|
++| `NeptuneLoadInput` | `neptune/LoadFiles.scala:342` | Everything one load is built from: LOAD `runId`, `source`, `snapshot`, `schemaRevision`, `policyRevision`, `window`, `graph`, `counts`, `chunks` | none (the input carries `schemaRevision`; the fixture uses `storage-fixture-v1`) | Storage-local |
++| `GraphLoadInput` | `common/GraphCounts.scala:170` | The core records of one load: researchers, works, authorships, coauthor edges, supporting-work sets | none | Storage-local |
++| `CanonicalResearcher` | `modules/core/src/main/scala/scholarchain/domain/SourceRecords.scala:429` | Researcher node | `researcher-v1` (`:445`) | Core, published at `234cc8cc` |
++| `WorkRecord` | `modules/core/.../SourceRecords.scala:245` | Work node (a year is required by the builder) | `work-v1` (`:266`) | Core, published |
++| `AuthorshipRecord`, `AuthorMention` | `modules/core/.../SourceRecords.scala:598`, `:132` | AuthorMention node, `AUTHORED`, `RESOLVES_TO` | `authorship-v1` (`:613`), `author-mention-v1` (`:148`) | Core, published; resolution policy not accepted (Phase 5 OPEN) |
++| `CoauthorEdge` | `modules/core/src/main/scala/scholarchain/domain/GraphRecords.scala:18` | `COAUTHORED_WITH`, keyed by core `coauthorEdgeId` (`ce1`) | `coauthor-edge-v1` (`:38`) | Core, published |
++| `Provenance` | `modules/core/.../SourceRecords.scala:22` | `provenance.runId` becomes `producerRunId`; `policyVersion` must equal the load's `policyRevision` | `provenance-v1` (`:37`) | Core, published |
++| `SupportingWorks` | `common/GraphCounts.scala:9` | The complete supporting-work set of one edge | `storage-supporting-works-v1` (`:13`) | PROPOSAL (P6-4) |
++| `SuppliedGraphCounts` | `common/GraphCounts.scala:65` | Producer-supplied counts that storage checks, never computes | `storage-supplied-graph-counts-v1` (`:77`) | PROPOSAL (P6-5) |
++| `TextChunkInput` | `neptune/LoadFiles.scala:323` | TextChunk node input | none | PROPOSAL (P6-8, P8-3) |
++| `GraphCountCheck.problems` | `common/GraphCounts.scala:184` | Counts and supporting-work sets against the records | | Entry point |
++| `LoadFileBuilder.build` | `neptune/LoadFiles.scala:649` | Records to openCypher CSV files; refuses records the load cannot represent (policy mismatch, missing resolution, work without a year) | | Entry point |
++| `LoadValidation.validate`, `validateParsed` | `neptune/LoadValidation.scala:73`, `:93` | Rules over the SERIALIZED files, parsed back; required properties at `:36-71` | | Entry point |
++| `NeptuneGraphLoader.prepare`, `load` | `neptune/BulkLoad.scala:370`, `:440` | Build, validate, stage, load, read back; an invalid load stages nothing | | Entry point |
++| `NeptuneLoadManifest` | `neptune/LoadManifest.scala:72` | Storage's own load manifest | `storage-neptune-load-manifest-v1` (`:114`) | Storage-local output |
++
++### 2.2 Valid synthetic example
++
++| Artifact | Path under `modules/storage/src/test/resources/` | Checked by |
++|---|---|---|
++| Fixture records (JSON Lines through core codecs) | `phase7a/fixture/researchers.jsonl`, `works.jsonl`, `authorships.jsonl`, `coauthor-edges.jsonl`, `supporting-works.jsonl`, `graph-counts.json`, `fixture.json` | `scholarchain.storage.fixture.SyntheticFixtureSpec` "every fixture file equals the builder output byte for byte" (`:17`) and "the stored fixture decodes through the core codecs into the builder's records" (`:22`) |
++| Load files (golden, CRLF) | `phase7a/golden/neptune/nodes-*.csv` (5), `relationships-*.csv` (5) | `scholarchain.storage.neptune.LoadFilesSpec` "every load file and the load manifest equal their golden bytes" (`:36`) |
++| Load manifest (golden) | `phase7a/golden/neptune/load-manifest.json` | same test |
++
++Expected acceptance: `GraphCountCheck.problems` is empty (`GraphCountCheckSpec:32`);
++`LoadValidation.validate` returns an empty vector (`LoadFilesSpec:180`, "the serialized fixture
++validates"); `NeptuneGraphLoader.load` ends `Loaded` with file counts created 10, unchanged 0,
++rejected 0, retried 0, failed 0, and 14 nodes and 17 relationships in the fake
++(`NeptuneLoaderSpec:35`). An independent hand-built baseline graph is also valid
++(`scholarchain.adversarial.storage.NeptuneAdversarialSpec:191`). The headers of every golden file
++are reproduced, byte-checked, in `STORAGE.md` ("Load files of the fixture").
++
++### 2.3 Malformed-input cases
++
++Expected outcome, unless stated: `LoadValidation.validate` returns at least one problem containing
++the quoted text; through the loader the report is `NotLoaded(problems)` and every file is
++`Rejected("invalid load")` (`neptune/BulkLoad.scala:442-453`), and nothing is staged and no job
++starts (`NeptuneLoaderSpec:150`, "an invalid load stages nothing"). Builder refusals (`B`) fail
++before any file is built: the loader report is `NotLoaded(problems)` with an empty file list, and
++nothing is staged (`LoadProvenanceSpec:38-45`).
++
++Readiness: **READY NOW** means the check is implemented over published core contracts and would
++apply unchanged to records decoded from a producer sample. **NEEDS ACCEPTED PHASE 6 CONTRACT** means
++it depends on a storage-local proposal or pending decision that may change it.
++
++| Case | Rejected by (module test; adversarial test) | Reason text | Readiness |
++|---|---|---|---|
++| Missing endpoint node | `LoadValidationSpec:49` "a missing endpoint is rejected"; `NeptuneAdversarialSpec:346` | `missing start node` | READY NOW |
++| Self-pair | `LoadValidationSpec:61`; `NeptuneAdversarialSpec:197` | `self-pair` | READY NOW |
++| Swapped `COAUTHORED_WITH` endpoints | `LoadValidationSpec:68`; `NeptuneAdversarialSpec:210` | `non-canonical endpoints` | READY NOW |
++| Duplicate relationship or node ID | `LoadValidationSpec:78`; `NeptuneAdversarialSpec:230`, `:376` | `duplicate relationship ID`, `duplicate node ID` | READY NOW |
++| Collaboration years outside the window | `LoadValidationSpec:88`; `NeptuneAdversarialSpec:254` | `outside the window` | READY NOW |
++| First year after last | `LoadValidationSpec:95`; `NeptuneAdversarialSpec:276` | `is after lastCollaborationYear` | READY NOW |
++| Window other than the load window | `LoadValidationSpec:105`; `NeptuneAdversarialSpec:240` | `differs from the load window`, `does not match core coauthorEdgeId` | READY NOW |
++| `COAUTHORED_WITH` ID not the core `coauthorEdgeId` | `NeptuneAdversarialSpec:217` | see test | READY NOW |
++| Other relationship ID not the core `graphEdgeId` | `LoadValidationSpec:188` | `does not match the core graphEdgeId formula` | READY NOW for the formula; endpoint semantics of `AUTHORED`, `RESOLVES_TO`, `DERIVED_FROM`, `SUPPORTED_BY` are fixture-only: NEEDS ACCEPTED PHASE 6 CONTRACT (P6-8) |
++| Wrong endpoint labels, node ID outside its label's grammar | `LoadValidationSpec:203`; `NeptuneAdversarialSpec:389` | see test | READY NOW |
++| `RESOLVES_TO` from an unresolved mention | `LoadValidationSpec:163` | `whose resolution is UNRESOLVED` | READY NOW (rule); accepted resolution policy pending Phase 5 |
++| Mention `resolution` not a core outcome | `LoadProvenanceSpec:266` | see test | READY NOW |
++| Byte-level CSV defects (unused type, empty field, non-canonical Int, LF instead of CRLF, header order, label mismatch, width) | `LoadValidationSpec:226`; `NeptuneAdversarialSpec:431`, `:454`, `:460`, `:488`, `:501` | `not used by this contract`, `empty field`, `not a canonical Int`, `CRLF`, `must start with`, `label Topic in a Work file`, `1 fields, header has` | READY NOW (storage's own serialization) |
++| File of a pending class (Venue, Institution, Topic) | `LoadValidationSpec:248`; `NeptuneAdversarialSpec:509` | `pending upstream` | READY NOW; adding these classes NEEDS ACCEPTED PHASE 6 CONTRACT (P6-7) |
++| `runId` or `producerRunId` that is not a core run ID; `runId` or `policyVersion` other than the load identity | `LoadProvenanceSpec:150` | `is not a core run ID`, `differs from the load run`, `differs from the load's policyRevision` | READY NOW |
++| Record produced under another policy, or under none (B) | `LoadProvenanceSpec:98`, `:105`, `:114`, `:129` | `differs from the load's policyRevision`, `provenance states no policyVersion` | READY NOW (rule); the accepted policy revision is pending Phase 5 |
++| Authorship with no resolution (B) | `LoadFilesSpec:184` | see test | READY NOW |
++| Weight different from the supporting-work set | `LoadValidationSpec:111`, `:118`; `NeptuneAdversarialSpec:290`; `GraphCountCheckSpec:45` | `differs from 2 supporting works`, `supplied weight 2 differs from the loaded 4`; `supplied weight 3` | NEEDS ACCEPTED PHASE 6 CONTRACT (P6-4; D-1 PENDING) |
++| Unknown supporting work, or one not `AUTHORED` by both endpoints | `LoadValidationSpec:123`, `:132`; `NeptuneAdversarialSpec:302`; `GraphCountCheckSpec:52`, `:65` | `is not a loaded Work node`, `is not AUTHORED by both endpoints`; `is not in the load`, `does not list both endpoints` | NEEDS ACCEPTED PHASE 6 CONTRACT (P6-4) |
++| First or last year different from the supporting works | `LoadValidationSpec:132`; `NeptuneAdversarialSpec:283` | `lastCollaborationYear differs from the latest supporting year 2022` | NEEDS ACCEPTED PHASE 6 CONTRACT (P6-4) |
++| Missing supporting-work set or pointer; pointer not an artifact pointer | `LoadValidationSpec:144`; `NeptuneAdversarialSpec:329`; `LoadProvenanceSpec:290`; `GraphCountCheckSpec:52` | `no supporting-work set`, `missing property supportingWorksPointer` | NEEDS ACCEPTED PHASE 6 CONTRACT (P6-4; D-1 PENDING) |
++| Supplied counts that differ from the records or files | `LoadValidationSpec:155`; `NeptuneAdversarialSpec:364`; `GraphCountCheckSpec:37`, `:72`; `LoadProvenanceSpec:256` | the count's name first, for example `unresolvedMentions: supplied 0`, `isolatedResearchers: supplied 2`, `researcherNodes` | NEEDS ACCEPTED PHASE 6 CONTRACT (P6-5) |
++| Element without `producerRunId` | ACCEPTED today: `LoadValidationSpec:260` "N2 current behavior"; baseline graph `NeptuneAdversarialSpec:35-115` has none | none (passes) | Whether it becomes required is PENDING D-2 |
++
++"see test" means the test asserts on the outcome or on text built from fixture values; read the
++cited test for the exact expected string.
++
++## 3. Vector input (Phase 8 producer)
++
++### 3.1 Input types and entry points
++
++| Item | Location | Role | Revision string | Status |
++|---|---|---|---|---|
++| `VectorDocument` | `vectors/VectorLoader.scala:13` | One document: index kind, subject IDs, window, ordinal, core `chunkId`, text, source dataset, references, run, embedding | none | PROPOSAL (P8-1 to P8-4) |
++| `VectorIndexKind` | `vectors/VectorIndex.scala:49` | The five core index names (core `VectorIndexes`) | `researcher-profile-v1` and four others | Core names published (P8-5) |
++| `VectorIndexSpec`, `IndexDefinition`, `EmbeddingPin` | `vectors/VectorIndex.scala:129`, `:60`, `:116` | Index binding: dimension, distance, model and configuration pin | `storage-vector-index-binding-v1` (`vectors/VectorLoader.scala:119`) | PROPOSAL (P8-6) |
++| `MetadataSchema` | `vectors/VectorMetadata.scala:55`; `problems` at `:153` | Metadata fields, filterability and record-003 limits | `storage-vector-metadata-v1` (`:57`) | PROPOSAL (P8-7) |
++| `VectorKeys.key` | `vectors/VectorLoader.scala:39`, `:41` | Stable logical document key | none | PROPOSAL (P8-4) |
++| `VectorChecks` | `vectors/VectorStore.scala:64` | Key length, data values, request size | | Entry point |
++| `VectorLoader.record`, `load` | `vectors/VectorLoader.scala:164`, `:314` | Document to record with all checks; text first, then vectors, read before write | | Entry point |
++| `VectorFilters` | `vectors/VectorFilter.scala:32` | Query filter parsing | | Entry point |
++
++### 3.2 Valid synthetic example
++
++| Artifact | Path under `modules/storage/src/test/resources/` | Checked by |
++|---|---|---|
++| Fixture document and vectors | `phase7a/fixture/semantic-documents.jsonl`, `vectors.json` | `SyntheticFixtureSpec:110`, `:125` |
++| Index binding and one stored record (golden) | `phase7a/golden/vectors/index-binding.researcher-profile-v1.json`, `vector-record.researcher-profile-v1.json` | `scholarchain.storage.vectors.VectorLoaderSpec` "golden examples" (`:33`) |
++
++Expected acceptance: the five sample documents build valid records (`VectorValidationSpec:80`); a
++clean load writes text, then vectors, and an identical repeat is `Unchanged` (`VectorLoaderSpec:54`).
++
++### 3.3 Malformed-input cases
++
++Expected outcome: the document's `ItemResult` is `Rejected` with a reason containing the quoted text
++(valid documents in the same load still land, `VectorLoaderSpec:180`); an index-level refusal
++rejects the whole load. Readiness: **READY NOW** when the check implements a record-003 limit that
++does not depend on a Phase 8 decision; **NEEDS ACCEPTED PHASE 8 CONTRACT** otherwise. Every row is
++also subject to PENDING D-6 (which branch owns the canonical vector adapter contract).
++
++| Case | Rejected by (module test; adversarial test) | Reason text | Readiness |
++|---|---|---|---|
++| NaN, Infinity, float32 overflow | `VectorValidationSpec:122`; `VectorStoreAdversarialSpec:237` | `NaN and Infinity`, `overflows float32` | READY NOW |
++| All-zero vector under cosine | `VectorValidationSpec:122`, `VectorLoaderSpec:180`; `VectorStoreAdversarialSpec:260` | `all-zero vector` | READY NOW |
++| Key empty or over 1,024 characters | `VectorValidationSpec:146`; `VectorStoreAdversarialSpec:454` | see test | READY NOW |
++| Oversized metadata (filterable over 2 KB, total over 40 KB, more than 50 keys) | `VectorValidationSpec:187`; `VectorStoreAdversarialSpec:338`, `:371` | `filterable metadata is`, `metadata has 60 keys`, `bytes; at most 40960` | READY NOW for the limits; byte accounting is a storage assumption (STORAGE.md) |
++| Malformed or unsupported filter; `$startsWith` on a CLASSIC index | `VectorFilterSpec:47`, `:37`; `VectorStoreAdversarialSpec:483`, `:504`, `:513`, `:541` | `must be an object`, `declared CLASSIC` | READY NOW for syntax; index mode PENDING D-5 (P8-8) |
++| Dimension different from the index | `VectorValidationSpec:122`; `VectorStoreAdversarialSpec:217` | `does not match the index dimension 8` | Check READY NOW; the expected dimension NEEDS ACCEPTED PHASE 8 CONTRACT (P8-6) |
++| Missing, unexpected, ill-typed or loader-owned metadata | `VectorValidationSpec:153`; `VectorStoreAdversarialSpec:280`, `:405` | `missing metadata researcherId`, `unexpected metadata workId`, `topicId must be string`, `reference runId is set by the loader` | NEEDS ACCEPTED PHASE 8 CONTRACT (P8-7; D-4 PENDING) |
++| Duplicate key in one load | `VectorLoaderSpec:159`; `VectorStoreAdversarialSpec:108` | `duplicate vector key` | NEEDS ACCEPTED PHASE 8 CONTRACT (P8-4) |
++| Another embedding model or configuration for an index | `VectorLoaderSpec:116`, `VectorValidationSpec:204`; `VectorStoreAdversarialSpec:170`, `:197` | `rebuild into a new index version`, `embeddingModel differs` | NEEDS ACCEPTED PHASE 8 CONTRACT (P8-6) |
++| Same key, different content in a later load | `VectorLoaderSpec:105`; `VectorStoreAdversarialSpec:140` | `conflict:` | NEEDS ACCEPTED PHASE 8 CONTRACT (P8-10) |
++| Same key, identical content, later run | `VectorLoaderSpec:91` (all `Rejected` today; the first run's vectors stay) | see test | PENDING D-3 (P8-12) |
++
++## 4. Upstream fields still missing or unsettled
++
++| Item | Where recorded | State |
++|---|---|---|
++| Phase 6 node, edge, supporting-work, count and manifest exports | `HANDOFFS.md` P6-1 to P6-9 | Not yet published |
++| Supporting-work evidence contract and pinned lineage (producer run differs from load run, finding N1) | P6-4; D-1 | PENDING |
++| Supplied graph counts and the unresolved definition | P6-5 | PROPOSAL |
++| Run fields (`loadRunId`, `producerRunId`; whether `producerRunId` is required, finding N2) | D-2 | PENDING |
++| Re-run policy for graph and vectors | P6-10, P8-12; D-3 | PENDING |
++| Venue, institution, topic classes and their edges | P6-7 | Not yet published |
++| `DERIVED_FROM`, `SUPPORTED_BY`, `DatasetSnapshot`, `TextChunk` semantics | P6-8 | PROPOSAL |
++| Text location, chunk identity, vector key | P8-1, P8-3, P8-4 | PROPOSAL |
++| Model, configuration revision, dimension, distance per index | P8-6 | Not yet published |
++| Metadata schema and a filterable run field | P8-7; D-4 | PENDING |
++| Vector bucket index mode | P8-8; D-5 | PENDING |
++| Canonical vector adapter contract | D13; D-6 | PENDING |
++
++## 5. Required producer owner and revision
++
++| Input | Producer owner (per `HANDOFFS.md`) | Required revision |
++|---|---|---|
++| Graph export (nodes, edges, supporting works, counts, manifest) | `spark-engineer`; decisions `entity-resolution-engineer`; shared contracts `domain-engineer` | An accepted, committed producer revision; none exists yet. Phase 6 local preparation by `spark-engineer` exists only as uncommitted local work at base `234cc8c` in another checkout and is not accepted for integration. |
++| Vector documents (rendering, chunking, model, configuration) | `rag-engineer`; shared configuration fields `domain-engineer`; work queue and batching `storage-engineer` | An accepted, committed producer revision; none exists yet. The Phase 8 P8-L1 local slice exists only as uncommitted local work at base `234cc8c` in another checkout and is not accepted for integration. |
++| Core record contracts | `domain-engineer` | Published at `234cc8ccafaa29a6a35791bcc91c0465b687d8df` (`HANDOFFS.md`) |
+diff --git a/modules/storage/src/test/scala/scholarchain/storage/dynamodb/QuerySessionRetryWindowSpec.scala b/modules/storage/src/test/scala/scholarchain/storage/dynamodb/QuerySessionRetryWindowSpec.scala
+new file mode 100644
+index 0000000..7ed292f
+--- /dev/null
++++ b/modules/storage/src/test/scala/scholarchain/storage/dynamodb/QuerySessionRetryWindowSpec.scala
+@@ -0,0 +1,202 @@
++package scholarchain.storage.dynamodb
++
++import scala.collection.mutable.ArrayBuffer
++
++import org.scalatest.funsuite.AnyFunSuite
++
++import scholarchain.storage.common.*
++import scholarchain.storage.fixture.SyntheticFixture as F
++import scholarchain.storage.fixture.TestSupport
++
++/** Finding N4: the QuerySession TTL must outlast the retry window, so a lost-acknowledgement retry
++  * of `create` never re-reads its own session after expiry. Time moves only through the injected
++  * ManualClock and RecordingSleeper; no test sleeps.
++  */
++class QuerySessionRetryWindowSpec extends AnyFunSuite {
++
++  private val names = TestSupport.tableNames
++  private val sessionTable = names(LogicalTable.QuerySession)
++
++  private val session = QuerySession(
++    F.queryId,
++    ContentHash.ofText("Synthetic question about Synthetic Author Alpha?"),
++    F.ConfigVersion,
++    F.PromptVersion,
++    F.ModelVersion,
++    F.FusionPolicy
++  )
++
++  private def policy(attempts: Int, maxElapsed: Long, initial: Long = 100L, max: Long = 1000L) =
++    RetryPolicy
++      .create(attempts, maxElapsed, initial, max)
++      .fold(e => fail(e.mkString("; ")), identity)
++
++  private def retrierOf(p: RetryPolicy, startMillis: Long = TestSupport.FixedStartMillis) = {
++    val clock = new ManualClock(startMillis)
++    val sleeper = new RecordingSleeper(clock)
++    (new Retrier(p, clock, sleeper), clock, sleeper)
++  }
++
++  private def construct(p: RetryPolicy, ttlSeconds: Long): Either[String, QuerySessionStore] = {
++    val (retrier, clock, _) = retrierOf(p)
++    try Right(new QuerySessionStore(TestSupport.freshTables(), names, retrier, clock, ttlSeconds))
++    catch { case e: IllegalArgumentException => Left(e.getMessage) }
++  }
++
++  /** The table port with a simulated call duration: put call `i` (0-based) advances the clock by
++    * `putMillis(i)` after the fake has acted, and every get records the clock time it ran at.
++    */
++  private final class TimedPort(
++      underlying: InMemoryTables,
++      clock: ManualClock,
++      putMillis: Vector[Long]
++  ) extends ConditionalTablePort {
++    private var puts = 0
++    val getTimes: ArrayBuffer[Long] = ArrayBuffer.empty
++    def getItem(table: String, key: ItemKey): Either[StoreFailure, Option[Item]] = {
++      getTimes += clock.nowMillis()
++      underlying.getItem(table, key)
++    }
++    def putItem(table: String, item: Item, condition: Condition): Either[StoreFailure, WriteAck] = {
++      val r = underlying.putItem(table, item, condition)
++      clock.advance(putMillis.lift(puts).getOrElse(0L))
++      puts += 1
++      r
++    }
++    def updateItem(
++        table: String,
++        key: ItemKey,
++        set: Map[String, AttrValue],
++        condition: Condition
++    ): Either[StoreFailure, WriteAck] = underlying.updateItem(table, key, set, condition)
++    def query(
++        table: String,
++        partitionKey: String,
++        sortKeyPrefix: Option[String],
++        limit: Int
++    ): Either[StoreFailure, Vector[Item]] =
++      underlying.query(table, partitionKey, sortKeyPrefix, limit)
++  }
++
++  // ---- the inequality and its exact boundaries --------------------------------------------------
++
++  test("minimumTtlSeconds is ceil((maxElapsedMillis + 1000) / 1000) whenever a retry is possible") {
++    assert(QuerySessionStore.minimumTtlSeconds(policy(4, 60000L)) == 61L)
++    assert(QuerySessionStore.minimumTtlSeconds(policy(4, 60001L)) == 62L)
++    assert(QuerySessionStore.minimumTtlSeconds(policy(4, 59999L)) == 61L)
++    assert(QuerySessionStore.minimumTtlSeconds(policy(4, 10000L)) == 11L)
++    assert(QuerySessionStore.minimumTtlSeconds(policy(2, 0L, 0L, 0L)) == 1L)
++    assert(
++      QuerySessionStore.minimumTtlSeconds(policy(2, Long.MaxValue)) == Long.MaxValue / 1000L + 2L,
++      "no overflow at the largest deadline"
++    )
++  }
++
++  test("maxElapsedMillis 60000: 61 s is the smallest accepted TTL and 60 s the largest refused") {
++    val p = policy(4, 60000L)
++    assert(construct(p, 61L).isRight)
++    val refused = construct(p, 60L).left.toOption.get
++    Vector("ttlSeconds (60 s)", "at least 61 s", "maxElapsedMillis (60000 ms)", "maxAttempts 4")
++      .foreach(n => assert(refused.contains(n), refused))
++  }
++
++  test("maxElapsedMillis 60001: 62 s is the smallest accepted TTL and 61 s the largest refused") {
++    val p = policy(4, 60001L)
++    assert(construct(p, 62L).isRight)
++    val refused = construct(p, 61L).left.toOption.get
++    assert(refused.contains("ttlSeconds (61 s)") && refused.contains("at least 62 s"), refused)
++    assert(refused.contains("maxElapsedMillis (60001 ms)"), refused)
++  }
++
++  test("maxAttempts 1 allows any positive TTL: with no retry there is no self-write re-read") {
++    assert(QuerySessionStore.minimumTtlSeconds(policy(1, 60000L)) == 1L)
++    assert(QuerySessionStore.minimumTtlSeconds(RetryPolicy.noRetry) == 1L)
++    assert(construct(policy(1, 60000L), 1L).isRight)
++    assert(construct(RetryPolicy.noRetry, 1L).isRight)
++    assert(construct(RetryPolicy.noRetry, 0L).left.toOption.exists(_.contains("must be positive")))
++  }
++
++  test("maxAttempts 1: a lost acknowledgement is Failed and the session is never re-read") {
++    val (retrier, clock, _) = retrierOf(policy(1, 60000L))
++    val tables = TestSupport.freshTables()
++    tables.faults.inject("ddb.put", Fault.LoseAcknowledgement)()
++    val port = new TimedPort(tables, clock, Vector.empty)
++    val r = new QuerySessionStore(port, names, retrier, clock, 1L).create(session)
++    assert(r.attempts == 1)
++    assert(
++      r.outcome.asInstanceOf[ItemOutcome.Failed].failure.failureClass == FailureClass.UnknownOutcome
++    )
++    assert(port.getTimes.isEmpty)
++    assert(tables.items(sessionTable).size == 1, "the write itself persisted")
++  }
++
++  test("the bound is exact at every millisecond offset of the creation time") {
++    // Expiry semantics do not depend on the retrier, so a no-retry store measures them for both
++    // the minimum TTL and one second less. The latest permitted attempt start is t0 + 60000.
++    val maxElapsed = 60000L
++    val minimum = QuerySessionStore.minimumTtlSeconds(policy(4, maxElapsed))
++    def visibleAtLatestStart(offset: Long, ttl: Long): Boolean = {
++      val (retrier, clock, _) =
++        retrierOf(RetryPolicy.noRetry, TestSupport.FixedStartMillis + offset)
++      val store = new QuerySessionStore(TestSupport.freshTables(), names, retrier, clock, ttl)
++      assert(store.create(session).outcome == ItemOutcome.Created)
++      clock.advance(maxElapsed)
++      store.get(F.queryId).toOption.get.isDefined
++    }
++    (0L to 999L).foreach(o => assert(visibleAtLatestStart(o, minimum), (o, minimum)))
++    assert(!visibleAtLatestStart(999L, minimum - 1), "one second less fails at offset 999 ms")
++  }
++
++  // ---- end to end: lost acknowledgement retried at the latest permitted attempt start ---------
++
++  /** A create whose first put persists, takes `firstPutMillis` and loses its acknowledgement; the
++    * retry's put takes `retryPutMillis` before the read-back. Creation time is 999 ms past a
++    * second, the worst case for floor rounding.
++    */
++  private def lostAckRun(ttl: Long, firstPutMillis: Long, retryPutMillis: Long) = {
++    val p = policy(4, 60000L)
++    val t0 = TestSupport.FixedStartMillis + 999L
++    val (retrier, clock, sleeper) = retrierOf(p, t0)
++    val tables = TestSupport.freshTables()
++    tables.faults.inject("ddb.put", Fault.LoseAcknowledgement)()
++    val port = new TimedPort(tables, clock, Vector(firstPutMillis, retryPutMillis))
++    val store = new QuerySessionStore(port, names, retrier, clock, ttl)
++    val result = store.create(session)
++    (t0, result, port, sleeper, tables, store, clock)
++  }
++
++  test("accepted TTL: a lost acknowledgement retried at the latest permitted start is Unchanged") {
++    val (t0, r, port, sleeper, tables, store, _) = lostAckRun(61L, 59900L, 0L)
++    // Attempt 1 ran 59900 ms; the backoff before attempt 2 is 100 ms; 59900 + 100 = maxElapsed,
++    // so attempt 2 starts at exactly t0 + 60000, the latest start the policy permits.
++    assert(sleeper.sleeps == Vector(100L))
++    assert(port.getTimes.toVector == Vector(t0 + 60000L))
++    assert(r.attempts == 2)
++    assert(r.outcome == ItemOutcome.Unchanged, r)
++    val stored = tables.items(sessionTable)
++    assert(stored.size == 1)
++    assert(stored.head.get("createdAtMillis").contains(AttrValue.n(t0)))
++    val expiresAt = Math.floorDiv(t0, 1000L) + 61L
++    assert(stored.head.get("expiresAt").contains(AttrValue.n(expiresAt)))
++    assert(expiresAt * 1000L == t0 + 60001L, "the expiry instant is 1 ms after the latest start")
++    assert(store.get(F.queryId).toOption.flatten.isDefined)
++  }
++
++  test("an attempt that would start past maxElapsedMillis is never made") {
++    val (_, r, port, sleeper, _, _, _) = lostAckRun(61L, 59901L, 0L)
++    assert(r.attempts == 1)
++    assert(r.outcome.isInstanceOf[ItemOutcome.Failed], r)
++    assert(sleeper.sleeps.isEmpty && port.getTimes.isEmpty)
++  }
++
++  test(
++    "residual: the check bounds attempt starts only; a final put outlasting the margin is Rejected"
++  ) {
++    // Margin at TTL 61 s and offset 999 ms: 61 * 1000 - 1000 - 60000 = 0 ms. A retry put that
++    // takes 1 ms moves the read-back to the expiry instant. Nothing in RetryPolicy bounds it; the
++    // adapter wiring must (STORAGE.md, QuerySession, per-call timeout).
++    val (t0, r, port, _, _, _, _) = lostAckRun(61L, 59900L, 1L)
++    assert(port.getTimes.toVector == Vector(t0 + 60001L))
++    assert(r.outcome.asInstanceOf[ItemOutcome.Rejected].reason.contains("has expired"), r)
++  }
++}
+diff --git a/tests/adversarial/storage/src/test/scala/scholarchain/adversarial/storage/NeptuneJobRecoveryAdversarialSpec.scala b/tests/adversarial/storage/src/test/scala/scholarchain/adversarial/storage/NeptuneJobRecoveryAdversarialSpec.scala
+new file mode 100644
+index 0000000..0cb80bf
+--- /dev/null
++++ b/tests/adversarial/storage/src/test/scala/scholarchain/adversarial/storage/NeptuneJobRecoveryAdversarialSpec.scala
+@@ -0,0 +1,257 @@
++package scholarchain.adversarial.storage
++
++import scala.collection.mutable.ArrayBuffer
++
++import org.scalatest.funsuite.AnyFunSuite
++import scholarchain.domain.*
++import scholarchain.storage.common.*
++import scholarchain.storage.neptune.*
++import scholarchain.storage.s3.*
++
++import AdversarialStorageSupport.*
++
++// Work order T1 (Phase 7B), Part C.2: an independent check of finding N3, item B2 (order S2).
++//
++// Expectations come from phase-7b record 001 work item 3 ("Avoid duplicate resubmission where the
++// current contract permits checking an existing job"; B1, a lookup after a lost startLoad
++// acknowledgement, is NOT adopted) and STORAGE.md "Loader parameters, replay and recovery": a
++// lost startLoad acknowledgement, a missing job and a terminal retryable job failure are retried
++// by submitting RESUME again; a retryable failure reading the status of a returned job ID is
++// retried by re-reading that ID, with no second job; one retry budget covers both.
++//
++// Submissions are counted twice, independently of the loader's report: by a test-local wrapper
++// around the port (every startLoad and jobStatus call, in order) and by the fake's jobHistory.
++// No helper of the module's own NeptuneLoaderSpec is used. Fake results are not evidence of
++// Neptune's behavior. Owner of any production defect these expose: storage-engineer.
++class NeptuneJobRecoveryAdversarialSpec extends AnyFunSuite {
++
++  /** Records every port call in order, then forwards it. */
++  private final class CountingLoaderPort(inner: NeptuneLoaderPort) extends NeptuneLoaderPort {
++    val calls: ArrayBuffer[String] = ArrayBuffer.empty
++    val startParameters: ArrayBuffer[LoaderParameters] = ArrayBuffer.empty
++    val startResults: ArrayBuffer[Either[StoreFailure, String]] = ArrayBuffer.empty
++
++    def startLoad(source: ObjectRef, parameters: LoaderParameters): Either[StoreFailure, String] = {
++      calls += "start"
++      startParameters += parameters
++      val r = inner.startLoad(source, parameters)
++      startResults += r
++      r
++    }
++
++    def jobStatus(jobId: String): Either[StoreFailure, Option[LoadJobStatus]] = {
++      calls += "status " + jobId
++      inner.jobStatus(jobId)
++    }
++
++    def starts: Int = calls.count(_ == "start")
++    def statusReads: Vector[String] =
++      calls.toVector.filter(_.startsWith("status ")).map(_.stripPrefix("status "))
++  }
++
++  private val run = runId("n3-recovery")
++  private val win = window(2020, 2022)
++
++  // Two works, so the load has three files: nodes-DatasetSnapshot.csv, nodes-Work.csv and
++  // relationships-DERIVED_FROM.csv (STORAGE.md "Represented model": a Work derives from its
++  // DatasetSnapshot). Files load in key order, node files first (STORAGE.md fake assumptions).
++  private def input: NeptuneLoadInput = {
++    def record(n: Int, year: Int): WorkRecord = {
++      val recordId = "adv/n3/work-" + n
++      ok(
++        WorkRecord.create(
++          ok(StableIds.workId(SourceType.Dblp, recordId)),
++          SourceType.Dblp,
++          recordId,
++          "N3 Work " + n,
++          "n3 work " + n,
++          Some(year),
++          None,
++          None,
++          None,
++          None,
++          Vector.empty,
++          Vector.empty,
++          None,
++          ok(
++            Provenance.create(
++              "adv-n3-producer",
++              Vector(ok(SourceRef.create(SourceType.Dblp, Snapshot, recordId))),
++              None,
++              run,
++              Some(PolicyRevision),
++              None,
++              None,
++              None
++            )
++          )
++        )
++      )
++    }
++    NeptuneLoadInput(
++      run,
++      SourceType.Dblp,
++      Snapshot,
++      SchemaRevision,
++      PolicyRevision,
++      win,
++      GraphLoadInput(
++        Vector.empty,
++        Vector(record(1, 2020), record(2, 2021)),
++        Vector.empty,
++        Vector.empty,
++        Vector.empty
++      ),
++      ok(SuppliedGraphCounts.create(0, 2, 0, 0, 0, 0, Vector.empty)),
++      Vector.empty
++    )
++  }
++
++  private val Files =
++    Set("nodes-DatasetSnapshot.csv", "nodes-Work.csv", "relationships-DERIVED_FROM.csv")
++
++  private final class Env(maxAttempts: Int = 4) {
++    val objects = new InMemoryObjectStore()
++    val faults = new FaultInjector
++    val neptune = new InMemoryNeptune(objects, faults)
++    val port = new CountingLoaderPort(neptune)
++    val time: Timing = timing(maxAttempts = maxAttempts)
++    def load(): NeptuneLoadReport =
++      new NeptuneGraphLoader(objects, zones, port, neptune, time.retrier).load(input)
++    // 2 Work nodes, 1 DatasetSnapshot node, 2 DERIVED_FROM relationships.
++    def graphComplete: Boolean =
++      neptune.allNodes.size == 3 && neptune.allRelationships.size == 2
++  }
++
++  private def fileNames(report: NeptuneLoadReport): Set[String] = report.files.map(_._1).toSet
++
++  test("baseline: a clean load submits one job and reads its status once") {
++    val env = new Env()
++    val report = env.load()
++    assert(report.loaded, report.state)
++    assert(fileNames(report) == Files)
++    assert(env.port.starts == 1 && env.neptune.jobHistory.size == 1)
++    assert(env.port.calls.size == 2, env.port.calls)
++    assert(report.counts == WriteCounts(3, 0, 0, 0, 0), report.counts)
++  }
++
++  test("N3 B2: a transient jobStatus failure on a known job ID causes no second startLoad") {
++    val env = new Env()
++    env.faults.inject("neptune.status", Fault.FailBefore(FailureClass.Transient))()
++    val report = env.load()
++    // Independent counts: one submission by the wrapper and by the fake's history.
++    assert(env.port.starts == 1, env.port.calls)
++    assert(env.neptune.jobHistory.size == 1, env.neptune.jobHistory.map(_.jobId))
++    val id = env.port.startResults.head.toOption.get
++    assert(env.port.calls.toVector == Vector("start", "status " + id, "status " + id))
++    assert(report.loaded, report.state)
++    assert(env.graphComplete)
++    // The report agrees: 1 submission, 1 re-read, no resubmission, every file created once.
++    assert(report.jobAttempts == 1 && report.statusRereads == 1, report)
++    assert(report.counts == WriteCounts(3, 0, 0, 0, 0), report.counts)
++    assert(env.time.sleeper.sleeps == Vector(100L))
++  }
++
++  test("N3 B2: lost and throttled status responses are re-read, still with a single job") {
++    val env = new Env()
++    env.faults.inject("neptune.status", Fault.LoseAcknowledgement)()
++    env.faults.inject("neptune.status", Fault.FailBefore(FailureClass.Throttled))()
++    val report = env.load()
++    assert(env.port.starts == 1 && env.neptune.jobHistory.size == 1, env.port.calls)
++    val id = env.port.startResults.head.toOption.get
++    assert(env.port.statusReads == Vector(id, id, id))
++    assert(report.loaded, report.state)
++    assert(report.jobAttempts == 1 && report.statusRereads == 2, report)
++    assert(report.counts.retried == 0, report.counts)
++  }
++
++  test("N3 B2: status failures for the whole budget never resubmit and end Failed (retryable)") {
++    val env = new Env(maxAttempts = 4)
++    env.faults.inject("neptune.status", Fault.FailBefore(FailureClass.Transient), times = 10)()
++    val report = env.load()
++    assert(env.port.starts == 1 && env.neptune.jobHistory.size == 1, env.port.calls)
++    val id = env.port.startResults.head.toOption.get
++    // One budget: 1 submission + 3 re-reads = 4 attempts = maxAttempts, 4 status reads.
++    assert(env.port.statusReads == Vector.fill(4)(id))
++    assert(report.jobAttempts + report.statusRereads == 4, report)
++    assert(!report.loaded)
++    assert(report.files.forall { case (_, o) => isFailed(o) }, report.files)
++    assert(report.files.forall { case (_, o) => failure(o).failureClass.retryable }, report.files)
++  }
++
++  test("N3: a permanent jobStatus failure on a known job ID stops the load with one job") {
++    val env = new Env()
++    env.faults.inject("neptune.status", Fault.FailBefore(FailureClass.PermanentValidation))()
++    val report = env.load()
++    assert(env.port.starts == 1 && env.neptune.jobHistory.size == 1, env.port.calls)
++    assert(env.port.statusReads.size == 1)
++    assert(!report.loaded)
++  }
++
++  test("N3: a terminal retryable job failure still resubmits RESUME, which loads only the rest") {
++    val env = new Env()
++    env.faults.inject("neptune.file", Fault.FailBefore(FailureClass.Transient))(
++      _.endsWith("/relationships-DERIVED_FROM.csv")
++    )
++    val report = env.load()
++    assert(env.port.starts == 2, env.port.calls)
++    assert(env.neptune.jobHistory.size == 2)
++    assert(env.port.startParameters.forall(_.mode == LoadMode.Resume), env.port.startParameters)
++    val history = env.neptune.jobHistory
++    assert(history.size == 2, history.map(_.jobId))
++    val (first, second) = (history(0), history(1))
++    assert(first.state.isInstanceOf[JobState.Failed])
++    assert(second.state == JobState.Completed)
++    def named(s: LoadJobStatus, r: FileLoadResult): Set[String] =
++      s.files.collect { case (n, x) if x == r => n }.toSet
++    // The second job skips what the first loaded and loads only the failed file: no file twice.
++    assert(
++      named(first, FileLoadResult.Loaded) == Set("nodes-DatasetSnapshot.csv", "nodes-Work.csv")
++    )
++    assert(
++      named(second, FileLoadResult.SkippedAlreadyLoaded) == named(first, FileLoadResult.Loaded)
++    )
++    assert(named(second, FileLoadResult.Loaded) == Set("relationships-DERIVED_FROM.csv"))
++    assert(report.loaded, report.state)
++    assert(env.graphComplete)
++    assert(report.jobAttempts == 2 && report.statusRereads == 0, report)
++    assert(report.counts.retried == 1, report.counts)
++  }
++
++  test("N3: a lost startLoad acknowledgement still resubmits RESUME (B1 is not adopted)") {
++    val env = new Env()
++    env.faults.inject("neptune.start", Fault.LoseAcknowledgement)()
++    val report = env.load()
++    assert(env.port.starts == 2, env.port.calls)
++    assert(env.neptune.jobHistory.size == 2)
++    assert(env.port.startResults.head.isLeft)
++    // No job ID came back from the first submission, so no status read precedes the second.
++    assert(env.port.calls.toVector.take(2) == Vector("start", "start"), env.port.calls)
++    val history = env.neptune.jobHistory
++    assert(history.size == 2, history.map(_.jobId))
++    val (first, second) = (history(0), history(1))
++    assert(first.files.forall(_._2 == FileLoadResult.Loaded), first.files)
++    assert(second.files.forall(_._2 == FileLoadResult.SkippedAlreadyLoaded), second.files)
++    assert(report.loaded, report.state)
++    assert(report.jobAttempts == 2 && report.statusRereads == 0, report)
++    assert(report.counts == WriteCounts(0, 3, 0, 1, 0), report.counts)
++  }
++
++  test("N3: a status failure, then a terminal retryable Failed, releases the ID and resubmits") {
++    val env = new Env()
++    env.faults.inject("neptune.file", Fault.FailBefore(FailureClass.Transient))(
++      _.endsWith("/relationships-DERIVED_FROM.csv")
++    )
++    env.faults.inject("neptune.status", Fault.FailBefore(FailureClass.Transient))()
++    val report = env.load()
++    val ids = env.port.startResults.toVector.map(_.toOption.get)
++    assert(ids.size == 2 && ids.distinct.size == 2, env.port.calls)
++    assert(
++      env.port.calls.toVector ==
++        Vector("start", "status " + ids(0), "status " + ids(0), "start", "status " + ids(1))
++    )
++    assert(env.neptune.jobHistory.size == 2)
++    assert(report.loaded, report.state)
++    assert(report.jobAttempts == 2 && report.statusRereads == 1, report)
++  }
++}
+diff --git a/tests/adversarial/storage/src/test/scala/scholarchain/adversarial/storage/QuerySessionTtlBoundAdversarialSpec.scala b/tests/adversarial/storage/src/test/scala/scholarchain/adversarial/storage/QuerySessionTtlBoundAdversarialSpec.scala
+new file mode 100644
+index 0000000..b2b8b35
+--- /dev/null
++++ b/tests/adversarial/storage/src/test/scala/scholarchain/adversarial/storage/QuerySessionTtlBoundAdversarialSpec.scala
+@@ -0,0 +1,188 @@
++package scholarchain.adversarial.storage
++
++import scala.collection.mutable.ArrayBuffer
++
++import org.scalatest.funsuite.AnyFunSuite
++import scholarchain.domain.*
++import scholarchain.storage.common.*
++import scholarchain.storage.dynamodb.*
++
++import AdversarialStorageSupport.*
++
++// Work order T1 (Phase 7B), Part C.1: an independent check of finding N4, the construction-time
++// refusal of a QuerySession TTL shorter than the retry window.
++//
++// Every minimum below is derived BY HAND in the comments, from STORAGE.md "QuerySession" (expiry
++// from `expiresAt = floorDiv(t0, 1000) + ttlSeconds`; readers treat `expiresAt <= now` in seconds
++// as absent; a create over an expired item is Rejected) and the RetryPolicy semantics in
++// Retry.scala's scaladoc (an attempt n >= 2 starts only if elapsed + backoffBefore(n) <=
++// maxElapsedMillis, so no attempt starts later than t0 + maxElapsedMillis). Nothing here calls
++// `QuerySessionStore.minimumTtlSeconds` or `ttlProblem`. Owner of any production defect these
++// expose: storage-engineer.
++//
++// Hand derivation. Write t0 = 1000k + r with r in [0, 999]. The session is visible at time t iff
++// floorDiv(t, 1000) < k + ttl, that is iff t < 1000(k + ttl) = t0 - r + 1000 ttl. A retry (the
++// only attempt that can re-read the session it wrote) starts at the latest at t0 + m, where m is
++// maxElapsedMillis. Visibility at that instant for every r needs t0 + m < t0 - 999 + 1000 ttl,
++// i.e. 1000 ttl >= m + 1000, so the smallest accepted ttl is ceil((m + 1000) / 1000). With
++// maxAttempts 1 there is no retry, so any positive ttl is safe.
++class QuerySessionTtlBoundAdversarialSpec extends AnyFunSuite {
++
++  private def store(
++      policy: RetryPolicy,
++      ttl: Long,
++      clock: ManualClock = new ManualClock(StartMillis)
++  ) =
++    new QuerySessionStore(
++      tables(),
++      tableNames,
++      new Retrier(policy, clock, new RecordingSleeper(clock)),
++      clock,
++      ttl
++    )
++
++  private def policy(attempts: Int, elapsed: Long, initial: Long, max: Long): RetryPolicy =
++    ok(RetryPolicy.create(attempts, elapsed, initial, max))
++
++  private def refused(p: RetryPolicy, ttl: Long): Unit = {
++    val e = intercept[IllegalArgumentException](store(p, ttl))
++    assert(e.getMessage.contains("ttlSeconds"), e.getMessage)
++  }
++
++  // Policy A: maxAttempts 3, maxElapsedMillis 5000. 1000 ttl >= 6000 gives ttl >= 6; ttl 5 gives
++  // 5000 < 6000. At ttl 5 with r = 999 the expiry instant is t0 - 999 + 5000 = t0 + 4001, before
++  // the latest start t0 + 5000.
++  private val policyA = policy(3, 5000L, 100L, 1000L)
++
++  // Policy B: maxAttempts 2, maxElapsedMillis 12345 (not a whole second). 1000 ttl >= 13345 gives
++  // ttl >= 13.345, so 14; ttl 13 gives 13000 < 13345.
++  private val policyB = policy(2, 12345L, 50L, 400L)
++
++  test("N4: construction succeeds at the hand-derived minimum and fails one second below") {
++    store(policyA, 6L)
++    refused(policyA, 5L)
++    store(policyB, 14L)
++    refused(policyB, 13L)
++    // Larger TTLs stay accepted.
++    store(policyA, 7L)
++    store(policyB, 3600L)
++  }
++
++  test("N4: with maxAttempts 1 a TTL of 1 second is accepted, whatever maxElapsedMillis is") {
++    store(policy(1, 60000L, 100L, 1000L), 1L)
++    store(policy(1, 0L, 0L, 0L), 1L)
++    store(RetryPolicy.noRetry, 1L)
++    // A non-positive TTL is still refused (STORAGE.md: the caller sets a positive ttlSeconds).
++    intercept[IllegalArgumentException](store(RetryPolicy.noRetry, 0L))
++  }
++
++  /** Forwards to a table port. The first put on the session table persists, takes `firstPutMillis`
++    * on the clock and then loses its acknowledgement. Records each put's time.
++    */
++  private final class LostAckPort(
++      inner: ConditionalTablePort,
++      clock: ManualClock,
++      table: String,
++      firstPutMillis: Long
++  ) extends ConditionalTablePort {
++    val putTimes: ArrayBuffer[Long] = ArrayBuffer.empty
++    val getTimes: ArrayBuffer[Long] = ArrayBuffer.empty
++
++    def putItem(t: String, item: Item, condition: Condition): Either[StoreFailure, WriteAck] = {
++      putTimes += clock.nowMillis()
++      val result = inner.putItem(t, item, condition)
++      if (t == table && putTimes.size == 1) {
++        assert(result == Right(WriteAck.Applied), result)
++        clock.advance(firstPutMillis)
++        Left(StoreFailure.unknownOutcome("adversarial: acknowledgement lost after persisting"))
++      } else result
++    }
++
++    def getItem(t: String, key: ItemKey): Either[StoreFailure, Option[Item]] = {
++      getTimes += clock.nowMillis()
++      inner.getItem(t, key)
++    }
++
++    def updateItem(
++        t: String,
++        key: ItemKey,
++        set: Map[String, AttrValue],
++        condition: Condition
++    ): Either[StoreFailure, WriteAck] = inner.updateItem(t, key, set, condition)
++
++    def query(
++        t: String,
++        partitionKey: String,
++        sortKeyPrefix: Option[String],
++        limit: Int
++    ): Either[StoreFailure, Vector[Item]] = inner.query(t, partitionKey, sortKeyPrefix, limit)
++  }
++
++  private val session = QuerySession(
++    ok(QueryId.parse("qry-adv0n4t01")),
++    ContentHash.ofText("n4 question"),
++    "adv-config-v1",
++    "adv-prompt-v1",
++    "adv-model-v1",
++    "adv-fusion-v1"
++  )
++
++  private final case class LostAckRun(
++      result: ItemResult,
++      t0: Long,
++      port: LostAckPort,
++      sleeper: RecordingSleeper,
++      clock: ManualClock,
++      store: QuerySessionStore,
++      backend: InMemoryTables
++  )
++
++  // Policy C for the end-to-end case: maxAttempts 2, maxElapsedMillis 5000, first backoff 100 ms.
++  // Hand minimum: ceil(6000 / 1000) = 6 s. t0 = StartMillis + 999 (StartMillis is a whole
++  // second), the worst rounding: expiresAt = StartMillis/1000 + 6, expiry instant
++  // StartMillis + 6000 = t0 + 5001. If the first put takes 4900 ms, then elapsed 4900 + backoff
++  // 100 = 5000 <= 5000, so the retry starts at exactly t0 + 5000, the latest start the policy
++  // permits, 1 ms before expiry.
++  private def lostAck(firstPutMillis: Long): LostAckRun = {
++    val clock = new ManualClock(StartMillis)
++    clock.advance(999L)
++    val t0 = clock.nowMillis()
++    val backend = tables()
++    val port =
++      new LostAckPort(backend, clock, tableNames(LogicalTable.QuerySession), firstPutMillis)
++    val sleeper = new RecordingSleeper(clock)
++    val s = new QuerySessionStore(
++      port,
++      tableNames,
++      new Retrier(policy(2, 5000L, 100L, 1000L), clock, sleeper),
++      clock,
++      6L
++    )
++    LostAckRun(s.create(session), t0, port, sleeper, clock, s, backend)
++  }
++
++  test("N4: a lost acknowledgement retried at the latest permitted start resolves Unchanged") {
++    val run = lostAck(4900L)
++    assert(run.result.outcome == ItemOutcome.Unchanged, run.result)
++    assert(run.result.attempts == 2, run.result)
++    assert(run.sleeper.sleeps == Vector(100L))
++    // The retry's put and its read-back happen at t0 + 5000 exactly.
++    assert(run.port.putTimes.toVector == Vector(run.t0, run.t0 + 5000L))
++    assert(run.port.getTimes.toVector == Vector(run.t0 + 5000L))
++    assert(run.backend.items(tableNames(LogicalTable.QuerySession)).size == 1)
++    // The session is visible to readers at that instant, and the margin is exactly zero: one
++    // millisecond later (t0 + 5001) it has expired. So 6 s is the tight minimum for this policy.
++    assert(ok(run.store.get(session.queryId)).isDefined)
++    run.clock.advance(1L)
++    assert(ok(run.store.get(session.queryId)).isEmpty)
++  }
++
++  test("N4: one millisecond more on the first put and no retry may start, so the create Fails") {
++    // elapsed 4901 + backoff 100 = 5001 > 5000: the Retrier stops after one attempt.
++    val run = lostAck(4901L)
++    assert(isFailed(run.result.outcome), run.result)
++    assert(run.result.attempts == 1, run.result)
++    assert(run.sleeper.sleeps.isEmpty)
++    assert(run.port.putTimes.toVector == Vector(run.t0))
++  }
++}

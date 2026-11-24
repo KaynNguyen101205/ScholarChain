@@ -1,0 +1,165 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase07-storage-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase07-storage/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase07-storage/)
+[success] Total time: 2 s, completed Nov 14, 2026, 10:55:07 AM
+[success] Total time: 0 s, completed Nov 14, 2026, 10:55:07 AM
+[info] IndexBindingToolSpec:
+[info] - item 6: embeddingModel (Text.isToken) admits a value that needs JSON escaping
+[info] - render then verify: free key order and whitespace in, canonical bytes out, escapes kept
+[info] - verify rejects one extra LF, reformatted bytes and a v1 binding, each nonzero
+[info] - render preserves an existing output with different bytes and reports the conflict
+[info] - render accepts an identical existing output and leaves it untouched
+[info] - invalid input, I/O errors and usage errors have distinct nonzero codes
+[info] IndexBindingToolAdversarialSpec:
+[info] - item 1: a rendered binding with JSON escaping verifies, and execute publishes with it
+[info]   + input:  /home/namkhanh/ScholarChain-phase07-storage/modules/storage/target/adv-index-binding-tool-11951093228741090268/render-input.json
+[info] valid:  /home/namkhanh/ScholarChain-phase07-storage/modules/storage/target/adv-index-binding-tool-11951093228741090268/binding.json
+[info] render: exit 0 | render: CREATED output=/home/namkhanh/ScholarChain-phase07-storage/modules/storage/target/adv-index-binding-tool-11951093228741090268/binding.json bytes=898 sha256:9e8b2779bfb16e7bee2bd2f1d09ab3da7867e2e6ac0f602fb013336953a10f99
+[info] verify: exit 0 | verify: OK path=/home/namkhanh/ScholarChain-phase07-storage/modules/storage/target/adv-index-binding-tool-11951093228741090268/binding.json bytes=898 sha256:9e8b2779bfb16e7bee2bd2f1d09ab3da7867e2e6ac0f602fb013336953a10f99
+[info] independent: bytes=898 sha256:9e8b2779bfb16e7bee2bd2f1d09ab3da7867e2e6ac0f602fb013336953a10f99
+[info] locator: bucket=adv-local-bucket key=adv-semantic-context/vector-index-bindings/v2/bucket=adv-guarded-vector-bucket/index=adv-tool-topic-v1/binding.json
+[info] binding reads captured: 5 (all equal to the file bytes)
+[info] stored run-targets-v2 bindings[].bindingSha256: sha256:9e8b2779bfb16e7bee2bd2f1d09ab3da7867e2e6ac0f602fb013336953a10f99
+[info] A split CoordSplit(10,15,1,6); coordination=32, stageData=17, pointer=1, provisioning=0; stageDispatches=4
+[info] == trace
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE x4
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [A] ddb.putItem RUN|TARGETS
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.putItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-tool-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [r] vectors.getVectors adv-tool-topic-v1
+[info]   [r] ddb.query RUN|
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.putItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-curated/...
+[info]   [B] s3.putIfAbsent adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [r] s3.get adv-graph/...
+[info]   [r] s3.get adv-curated/...
+[info]   [B] s3.putIfAbsent adv-reports/.../manifest.json
+[info]   [B] s3.putIfAbsent adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [B] s3.putIfAbsent adv-graph/... x3
+[info]   [B] s3.putIfAbsent adv-graph/.../load-manifest.json
+[info]   [B] neptune.startLoad
+[info]   [r] neptune.jobStatus
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [r] vectors.getIndex adv-tool-topic-v1
+[info]   [B] s3.putIfAbsent adv-semantic-context/... x5
+[info]   [r] vectors.getVectors adv-tool-topic-v1
+[info]   [B] vectors.putVectors adv-tool-topic-v1
+[info]   [r] vectors.getVectors adv-tool-topic-v1
+[info]   [r] s3.get adv-semantic-context/... x5
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [B] ddb.putItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] ddb.getItem RUN|STAGE
+[info]   [A] ddb.updateItem RUN|STAGE
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] s3.get adv-curated/...
+[info]   [r] s3.get adv-graph/...
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-tool-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [r] vectors.getVectors adv-tool-topic-v1
+[info]   [r] s3.get adv-semantic-context/... x5
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] ddb.getItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] s3.get adv-curated/...
+[info]   [r] s3.get adv-graph/...
+[info]   [r] graph.node x3
+[info]   [r] graph.relationship x2
+[info]   [r] vectors.getIndex adv-tool-topic-v1
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   [r] vectors.getVectors adv-tool-topic-v1
+[info]   [r] s3.get adv-semantic-context/... x5
+[info]   [r] s3.get adv-reports/.../_COMPLETE.json
+[info]   [r] s3.get adv-reports/.../manifest.json
+[info]   [r] ddb.getItem ARTIFACT|RUN x2
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] ddb.query RUN|
+[info]   [A] ddb.updateItem RUN|LEDGER
+[info]   [C] s3.putIfAbsent adv-reports/.../_PUBLISHED.json
+[info]   [r] ddb.getItem RUN|LEDGER x2
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   [r] ddb.getItem LOCK|HOLDER
+[info]   [A] ddb.updateItem LOCK|HOLDER
+[info]   counts: coordination=32, stageData=17, pointer=1, provisioning=0 
+[info] - item 2: one extra LF is rejected by verify and refused by execute before dispatch
+[info]   + valid:    /home/namkhanh/ScholarChain-phase07-storage/modules/storage/target/adv-index-binding-tool-2866624420815086970/binding.json bytes=898 sha256:9e8b2779bfb16e7bee2bd2f1d09ab3da7867e2e6ac0f602fb013336953a10f99
+[info] extra LF: /home/namkhanh/ScholarChain-phase07-storage/modules/storage/target/adv-index-binding-tool-2866624420815086970/binding-extra-lf.json bytes=899 sha256:af3ffdd1f682043be31c0e489f448d5d613176704439385a37d07034f4960aea
+[info] verify: exit 3 | verify: INVALID path=/home/namkhanh/ScholarChain-phase07-storage/modules/storage/target/adv-index-binding-tool-2866624420815086970/binding-extra-lf.json bytes=899 sha256:af3ffdd1f682043be31c0e489f448d5d613176704439385a37d07034f4960aea /   binding bytes are not the canonical rendering of their content
+[info] locator: bucket=adv-local-bucket key=adv-semantic-context/vector-index-bindings/v2/bucket=adv-guarded-vector-bucket/index=adv-tool-topic-v1/binding.json
+[info] outcome: TargetsRefused(binding of adv-guarded-vector-bucket/adv-tool-topic-v1 is invalid: binding bytes are not the canonical rendering of their content)
+[info] A split CoordSplit(5,0,0,0); coordination=5, stageData=0, pointer=0, provisioning=0; stageDispatches=0
+[info] == trace
+[info]   [A] ddb.putItem RUN|LEDGER
+[info]   [A] ddb.putItem RUN|STAGE x4
+[info]   [r] ddb.getItem RUN|LEDGER
+[info]   [r] s3.get adv-semantic-context/.../binding.json
+[info]   counts: coordination=5, stageData=0, pointer=0, provisioning=0 
+[info] Run completed in 1 second, 238 milliseconds.
+[info] Total number of tests run: 8
+[info] Suites: completed 2, aborted 0
+[info] Tests: succeeded 8, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 2 s, completed Nov 14, 2026, 10:55:09 AM

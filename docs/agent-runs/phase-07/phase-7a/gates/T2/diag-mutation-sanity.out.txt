@@ -1,0 +1,37 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase07-storage-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase07-storage/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase07-storage/)
+[info] compiling 1 Scala source to /home/namkhanh/ScholarChain-phase07-storage/modules/storage/target/scala-3.3.9/test-classes ...
+[info] done compiling
+[info] ContentOracleAdversarialSpec:
+[info] - S3: a published run holds exactly the documented keys, each with the plan's bytes
+[info] - S3: every manifest entry pins its artifact's key, checksum, length and count *** FAILED ***
+[info]   "[2]" did not equal "[3]" (ContentOracleAdversarialSpec.scala:125)
+[info]   Analysis:
+[info]   "[2]" -> "[3]"
+[info] - S3: the completion pointer pins the stored manifest bytes, its key and the artifact count
+[info] - DynamoDB: pk and sk of all five tables compose core IDs exactly as STORAGE.md states *** FAILED ***
+[info]   HashSet(("RUN#run-a9c4d440ae4ebb41bb5f0609b1ef65a7", "STAGE#S3"), ("RUN#run-a9c4d440ae4ebb41bb5f0609b1ef65a7", "STAGE#DYNAMODB"), ("RUN#run-a9c4d440ae4ebb41bb5f0609b1ef65a7", "LEDGER"), ("RUN#run-a9c4d440ae4ebb41bb5f0609b1ef65a7", "STAGE#NEPTUNE"), ("RUN#run-a9c4d440ae4ebb41bb5f0609b1ef65a7", "STAGE#S3_VECTORS")) did not equal HashSet(("RUN#run-a9c4d440ae4ebb41bb5f0609b1ef65a7", "STAGE#S3"), ("RUN#run-a9c4d440ae4ebb41bb5f0609b1ef65a7", "STAGE#DYNAMODB"), ("RUN#run-a9c4d440ae4ebb41bb5f0609b1ef65a7", "LEDGER"), ("RUN#run-a9c4d440ae4ebb41bb5f0609b1ef65a7", "STAGE#VECTORS"), ("RUN#run-a9c4d440ae4ebb41bb5f0609b1ef65a7", "STAGE#NEPTUNE")) (ContentOracleAdversarialSpec.scala:214)
+[info]   Analysis:
+[info]   HashSet(missingInLeft: [("RUN#run-a9c4d440ae4ebb41bb5f0609b1ef65a7", "STAGE#VECTORS")], missingInRight: [("RUN#run-a9c4d440ae4ebb41bb5f0609b1ef65a7", "STAGE#S3_VECTORS")])
+[info] - DynamoDB: guarded and pinned attributes hold the independently derived values
+[info] - S3 Vectors: a stored record's data and every metadata value follow from its document *** FAILED ***
+[info]   HashMap("chunkId" -> Str("chk1:67f9bd90a18658d6d520c55ec4f80fb4"), "metadataSchema" -> Str("storage-vector-metadata-v1"), "sourceDataset" -> Str("DBLP"), "researcherId" -> Str("scr1:60df97b421b304f98157e06575611d9d"), "windowStartYear" -> Num(2020), "textS3Uri" -> Str("s3://adv-local-bucket/adv-semantic-context/semantic-text/researcher-profile/sha256=4095707fce7843a051d45a9c1ea36a48a2f70c2ed77b7d79ce78b60fa6638c9b.txt"), "embeddingConfigRevision" -> Str("adv-embedding-config-v1"), "documentType" -> Str("researcher-profile"), "textHash" -> Str("sha256:4095707fce7843a051d45a9c1ea36a48a2f70c2ed77b7d79ce78b60fa6638c9b"), "embeddingModel" -> Str("adv-embedding-model-v1"), "runId" -> Str("run-767a9b112581ee0a0a5afb65c564832d"), "windowEndYear" -> Num(2022)) did not equal HashMap("chunkId" -> Str("chk1:67f9bd90a18658d6d520c55ec4f80fb4"), "metadataSchema" -> Str("storage-vector-metadata-v2"), "sourceDataset" -> Str("DBLP"), "researcherId" -> Str("scr1:60df97b421b304f98157e06575611d9d"), "windowStartYear" -> Num(2020), "textS3Uri" -> Str("s3://adv-local-bucket/adv-semantic-context/semantic-text/researcher-profile/sha256=4095707fce7843a051d45a9c1ea36a48a2f70c2ed77b7d79ce78b60fa6638c9b.txt"), "embeddingConfigRevision" -> Str("adv-embedding-config-v1"), "documentType" -> Str("researcher-profile"), "textHash" -> Str("sha256:4095707fce7843a051d45a9c1ea36a48a2f70c2ed77b7d79ce78b60fa6638c9b"), "embeddingModel" -> Str("adv-embedding-model-v1"), "runId" -> Str("run-767a9b112581ee0a0a5afb65c564832d"), "windowEndYear" -> Num(2022)) (ContentOracleAdversarialSpec.scala:444)
+[info]   Analysis:
+[info]   HashMap("metadataSchema": Str("storage-vector-metadata-v1") -> Str("storage-vector-metadata-v2"))
+[info] - Neptune: every staged row equals the row derived from the core records and STORAGE.md *** FAILED ***
+[info]   Set(HashMap("supportingWorksPointer" -> "scholarchain-artifact://graph/coauthor-supporting-works/window=2020-2022", "edgeId" -> "ce1:2ce34d20ebfc45c4f7d00b065f2b990a", ":ID" -> "ce1:2ce34d20ebfc45c4f7d00b065f2b990a", "windowStartYear" -> "2020", "sourceEvidence" -> "ce1:2ce34d20ebfc45c4f7d00b065f2b990a", ":END_ID" -> "scr1:5d53b690f19ff6df0d50ad93495a36e0", "lastCollaborationYear" -> "2022", "firstCollaborationYear" -> "2020", "jointPublicationCount" -> "3", ":START_ID" -> "scr1:07a47b816c12c200b7c8aabc6d8079b4", "producerRunId" -> "run-bd61f71b6099269168ec518017dea122", "runId" -> "run-362945af3a32c17715096e2ac002c18e", ":TYPE" -> "COAUTHORED_WITH", "windowEndYear" -> "2022", "policyVersion" -> "adv-policy-v1")) was not empty relationships-COAUTHORED_WITH.csv
+[info]   expected, not found: Set(HashMap(supportingWorksPointer -> scholarchain-artifact://graph/coauthor-supporting-works/window=2020-2022, edgeId -> ce1:2ce34d20ebfc45c4f7d00b065f2b990a, :ID -> ce1:2ce34d20ebfc45c4f7d00b065f2b990a, windowStartYear -> 2020, sourceEvidence -> ce1:2ce34d20ebfc45c4f7d00b065f2b990a, :END_ID -> scr1:5d53b690f19ff6df0d50ad93495a36e0, lastCollaborationYear -> 2022, firstCollaborationYear -> 2020, jointPublicationCount -> 3, :START_ID -> scr1:07a47b816c12c200b7c8aabc6d8079b4, producerRunId -> run-bd61f71b6099269168ec518017dea122, runId -> run-362945af3a32c17715096e2ac002c18e, :TYPE -> COAUTHORED_WITH, windowEndYear -> 2022, policyVersion -> adv-policy-v1))
+[info]   found, not expected: Set(HashMap(supportingWorksPointer -> scholarchain-artifact://graph/coauthor-supporting-works/window=2020-2022, edgeId -> ce1:2ce34d20ebfc45c4f7d00b065f2b990a, :ID -> ce1:2ce34d20ebfc45c4f7d00b065f2b990a, windowStartYear -> 2020, sourceEvidence -> ce1:2ce34d20ebfc45c4f7d00b065f2b990a, :END_ID -> scr1:5d53b690f19ff6df0d50ad93495a36e0, lastCollaborationYear -> 2022, firstCollaborationYear -> 2020, jointPublicationCount -> 2, :START_ID -> scr1:07a47b816c12c200b7c8aabc6d8079b4, producerRunId -> run-bd61f71b6099269168ec518017dea122, runId -> run-362945af3a32c17715096e2ac002c18e, :TYPE -> COAUTHORED_WITH, windowEndYear -> 2022, policyVersion -> adv-policy-v1)) (ContentOracleAdversarialSpec.scala:757)
+[info] - Neptune: the load manifest pins every staged file's bytes, length and row count
+[info] Run completed in 953 milliseconds.
+[info] Total number of tests run: 8
+[info] Suites: completed 1, aborted 0
+[info] Tests: succeeded 4, failed 4, canceled 0, ignored 0, pending 0
+[info] *** 4 TESTS FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.adversarial.storage.ContentOracleAdversarialSpec
+[error] (storage / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 10 s, completed Nov 13, 2026, 9:22:26 AM
