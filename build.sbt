@@ -213,7 +213,17 @@ lazy val storage = project
 lazy val rag = project
   .in(file("modules/rag"))
   .dependsOn(core, storage)
-  .settings(scala3Project, testedProject)
+  .settings(
+    scala3Project,
+    testedProject,
+    // Independent embedding tests compile here against this project's Test classpath, which
+    // includes storage, so they need no sbt project of their own. sbt skips a root that does not
+    // exist.
+    Test / unmanagedSourceDirectories +=
+      (ThisBuild / baseDirectory).value / "tests/adversarial/embedding/src/test/scala",
+    Test / unmanagedResourceDirectories +=
+      (ThisBuild / baseDirectory).value / "tests/adversarial/embedding/src/test/resources"
+  )
 
 lazy val services = project
   .in(file("modules/services"))

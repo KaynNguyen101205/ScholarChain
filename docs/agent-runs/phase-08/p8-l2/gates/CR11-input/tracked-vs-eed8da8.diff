@@ -1,0 +1,2065 @@
+diff --git a/modules/storage/EMBEDDING-LOCAL.md b/modules/storage/EMBEDDING-LOCAL.md
+index 2164251..db2e2e3 100644
+--- a/modules/storage/EMBEDDING-LOCAL.md
++++ b/modules/storage/EMBEDDING-LOCAL.md
+@@ -1,4 +1,4 @@
+-# Local embedding ingestion (P8-L1)
++# Local embedding ingestion (P8-L1, extended by P8-L2)
+ 
+ **LOCAL PREPARATION P8-L1: temporary seam, not an accepted integration contract; Phase 7
+ vector/object/RunLedger ports are NOT YET PUBLISHED.**
+@@ -88,11 +88,23 @@ final class LocalGenerationStore(stateDir: java.nio.file.Path) {   // inspection
+   def selected(index: LogicalIndex): Option[SelectionPointer]
+   def generations(index: LogicalIndex): Vector[GenerationInfo]  // GenerationInfo.manifest: Option[GenerationManifest]
+   def live(id: GenerationId): LiveSet
+-  def readVector(id: GenerationId, key: String): Option[StoredVector]
++  def readVector(id: GenerationId, key: String): Option[StoredVector]   // the write-once vector file as written
++  def readLive(id: GenerationId, e: LiveEntry): Option[StoredVector]    // as served: effective metadata (PB1)
++  def readMetadataRecord(id: GenerationId, ref: String): Either[String, MetadataRecord]
++  def metadataRecordPath(id: GenerationId, ref: String): Either[String, java.nio.file.Path]
+   def verify(id: GenerationId): GenerationVerification   // manifest + compatibility + pointer/hash integrity
+ }
++// LiveEntry(chunk, vectorKey, contentRevision, metadataRecord: Option[String] = None)   // P8-L2
+ // GenerationManifest(committedByRunId, fingerprintId, liveCount, membershipDigest)
+ // object GenerationManifest { def membershipDigest(index: LogicalIndex, entries: Vector[LiveEntry]): String }
++// MetadataRecord(vectorKey, chunk, contentRevision, fingerprintId, metadata, provenance)   // P8-L2, PB1
++// object MetadataComparison { def digest(metadata: VectorMetadata, provenance: Provenance): String
++//                             def sourceDocumentDigest(metadata: VectorMetadata, provenance: Provenance): String }  // P8-S11
++// object MetadataFieldClasses { IdentityKeys, SourceDocumentKeys, ModelSpecificKeys, RunAuditKeys,
++//                               and the matching *Provenance field-name sets }                       // P8-S11
++// CommitOutcome.BlockCode.CarriedMetadataUnreconcilable = "carried-metadata-unreconcilable"            // P8-S11
++// IngestionCounts: ... absentFromInput, metadataUpdated (last; P8-L2)
++// QueueItem: ... failures, sendAlone: Boolean = false (P8-L2, PB2)
+ 
+ object LocalEventLog { def read(stateDir: java.nio.file.Path, runId: String): (Vector[ujson.Obj], Int) }
+ ```
+@@ -111,7 +123,7 @@ Core types reused, not redefined: `RunId`, `Provenance`, `SourceRef`, `Researche
+ | Vector key | core `chk1` (`StableIds.chunkId`) with entityId = logical document ID, sourceVersion = logical index name, documentType, ordinal, textHash = content revision. 37 characters, inside 1..1024 | Run ID, model |
+ | Fingerprint | `EmbeddingFingerprint.id` | Run ID |
+ | Physical generation | logical index + fingerprint ID | Run ID |
+-| Run ID | Provenance only: metadata `runId`, queue, events | Any key or identity |
++| Run ID | Provenance only: metadata `runId`, provenance `runId`, queue, events | Any key or identity, and the PB1 metadata comparison |
+ 
+ Storage recomputes the content revision from `text` and rejects a mismatch. A logical document ID
+ that contains the run ID or the content revision is rejected.
+@@ -154,6 +166,8 @@ with a distinct query input type presents the same fingerprint for its queries.
+   target's live set is not replaced, its `lastValidation` records the failure, and the target is
+   not selected. A chunk in this run's input may carry a new revision, and the target's older
+   revision of it is retired as above. To switch models, pass every eligible unit of the index.
++  Since P8-L2 this coverage rule is first evaluated before any embedding (see "Switch pre-check
++  (P8-L2)"), so an uncovered switch makes no provider call and creates nothing.
+ - Within one run, inputs for the same logical chunk with different text or fields are all
+   rejected as `input-conflict`. Exact copies count as `duplicateInputs`.
+ 
+@@ -168,6 +182,7 @@ indexes/<logical index>/selected.json                     selection pointer (ato
+ indexes/<logical index>/generations/<efp1-...>/generation.json   fingerprint, selectable, lastValidation, manifest
+ indexes/<logical index>/generations/<efp1-...>/live.json         committed live set and retired list
+ indexes/<logical index>/generations/<efp1-...>/vectors/chk1_<hex>.json   vector, metadata, provenance
++indexes/<logical index>/generations/<efp1-...>/metadata/<64 hex>.json    PB1 metadata record (P8-L2)
+ runs/<runId>/manifest.json                                input digest, bounds, fingerprints
+ runs/<runId>/queue/<logical index>/chk1_<hex>.json        one queue item per unique unit
+ runs/<runId>/report.json                                  report of the latest invocation
+@@ -175,7 +190,7 @@ events/<runId>.jsonl                                      local event log
+ ```
+ 
+ Writes go to `<name>.tmp` and are moved over the target with `ATOMIC_MOVE`. Nothing is deleted.
+-No fsync is issued.
++No fsync is issued. A vector file and a metadata record are written once and never replaced.
+ 
+ Text pointers have the form `local://documents/sha256/<64 hex>`. They are LOCAL ONLY and never name
+ an S3 object. `resolve` recomputes SHA-256 of the stored bytes and requires it to equal the
+@@ -190,31 +205,59 @@ PENDING --attempt--> IN_PROGRESS --vector written or already present--> SUCCEEDE
+                          |--permanent failure--> FAILED_PERMANENT
+ planning: already current in the selected generation       -> SKIPPED_CURRENT
+ planning: identical vector already in the target generation -> SUCCEEDED (reused = true)
+-resume:   stale IN_PROGRESS -> PENDING, attempts kept
++resume:   stale IN_PROGRESS -> PENDING, attempts kept (sendAlone kept)
++PB2:      IN_PROGRESS --permanent failure of a call with > 1 unit, attempts < maxAttempts-->
++          PENDING with sendAlone = true
+ ```
+ 
++The queue field `sendAlone` is written to the item file only when true, so an item that was never
++isolated keeps its P8-L1 bytes (schema label `p8l1-local-queue-item-v1` unchanged).
++
+ - An attempt is counted when the item enters `IN_PROGRESS`, before the provider call, so an
+   interrupted attempt is still counted.
+ - `FAILED_RETRYABLE` runs again while `attempts < maxAttempts`. At the limit it is terminal and is
+   reported as a transient rejection. `FAILED_PERMANENT` is never retried in the run. A dimension
+   mismatch is permanent after 1 attempt.
+-- A provider failure is a batch-level result and applies to every unit of that batch (decision
+-  F3). A permanent batch failure is not isolated by re-sending its units one at a time, so a
+-  permanent failure stays exactly 1 attempt per unit, and one bad text in a batch of N fails all N
+-  units for the run. The rejection detail of a provider failure is the failure reason with up to
+-  two prefixes. The reason is the `EmbeddingFailure.reason` the provider returned, or, when
+-  `embed` throws an ordinary exception, the storage-built transient reason
+-  `provider exception <exception class>: <message>`. For a batch of N > 1 units, the batch scope
++- Provider failures (P8-L2, PB2; resolved locally, see "Resolved locally (PB2)" below):
++  - A transient failure keeps its P8-L1 behaviour: it applies to every unit of the call, and each
++    unit is retried, in the same grouping, while `attempts < maxAttempts`.
++  - A permanent failure of a call with more than one unit is not attributed to any unit. Each unit
++    of that call with `attempts < maxAttempts` returns to `PENDING` with the durable queue field
++    `sendAlone: true` and a non-permanent failure record of code `provider-permanent-batch`; from
++    then on in the run it is sent in a call of its own. Events: one `batch-failure-isolated` per
++    call and one `unit-requeued-alone` per returned unit.
++  - A permanent failure of a single-unit call is that unit's own failure: `FAILED_PERMANENT`,
++    never sent again in the run, including on resume or replay of the same run ID. The rejection
++    has code `provider-permanent`, classification `permanent`, the unit's `vectorKey`,
++    `logicalDocumentId` and `chunkOrdinal`, its attempts, and the provider's reason as the detail
++    with no prefix.
++  - Fallback (decision F3): a unit of a failed multi-unit call that is already at `maxAttempts`
++    cannot be isolated. It fails `FAILED_PERMANENT` with the batch-level detail
++    `batch-level failure applied to all <N> units of the batch: <reason>` (for example with
++    `maxAttempts = 1`, or after transient failures used the budget).
++  - Attempt accounting is unchanged: an attempt is counted on entry to `IN_PROGRESS`, at most
++    `maxAttempts` per unit and run, and `embeddingCalls` counts units sent, once per attempt. So
++    one bad text in a call of N (N > 1) costs 2N units sent (the shared call, then each unit
++    alone), and the bad unit ends with 2 attempts.
++  - A wrong vector count (`provider-contract-violation`) is not a classified provider failure and
++    still applies to every unit of the call (not isolated).
++- The rejection detail of a provider failure is the failure reason with up to two prefixes. The
++  reason is the `EmbeddingFailure.reason` the provider returned, or, when `embed` throws an
++  ordinary exception, the storage-built transient reason
++  `provider exception <exception class>: <message>`. For a call of N > 1 units whose failure
++  stays batch-level (a transient failure, or the F3 fallback), the batch scope
+   `batch-level failure applied to all <N> units of the batch: ` precedes the reason; a
+-  single-unit batch has no scope. For a transient failure at the retry limit (code
++  single-unit call has no scope. For a transient failure at the retry limit (code
+   `provider-transient`), `retry limit <n> reached: ` precedes the scope, where `<n>` is
+-  `IngestionBounds.maxAttempts`. So such a failure in a multi-unit batch starts with
+-  `retry limit <n> reached: batch-level failure applied to all <N> units of the batch: `, and a
+-  permanent one (code `provider-permanent`) starts with the batch scope. A detail longer than 512
+-  characters (`EmbeddingIngestion.MaxDetailChars`) is cut there and ends in `...`. Units that
+-  failed in a run, permanently or at the retry limit, are attempted again only under a new run
+-  ID, with a fresh attempt budget; a provider `maxBatchSize` of 1, or a lower
+-  `IngestionBounds.maxBatchSize`, limits the blast radius. See "Promotion blockers" below.
++  `IngestionBounds.maxAttempts`. A detail longer than 512 characters
++  (`EmbeddingIngestion.MaxDetailChars`) is cut there and ends in `...`. Units that failed in a
++  run, permanently or at the retry limit, are attempted again only under a new run ID, with a
++  fresh attempt budget. A permanently failing text costs at most `maxAttempts` attempts per new
++  run (3 with the default), because a unit is runnable only while `attempts < maxAttempts`. For
++  example, with the default: a transient failure of its shared call, then a permanent failure of
++  the shared call, then the permanent failure of the unit sent alone. Without transient failures
++  it costs at most two (the shared call, then alone), and one when it is the only unit of its
++  call, as when the other units are reused. There is no cross-run quarantine.
+ - Local retries are immediate, with no sleep. A real adapter adds backoff.
+ - Resume means invoking `run` again with the same run ID and the same input. The digest covers
+   every unit, the bounds, and the fingerprints, and it does not depend on input order. A
+@@ -268,25 +311,14 @@ JSON, a local approximation of the service's accounting.
+ - Already current means the index's selected generation has the same complete fingerprint ID and
+   its live set holds the same logical chunk at the same content revision, with the vector file
+   present. Equal dimension never qualifies. Duplicate inputs are counted apart.
+-- Known limitation (F2): the "already current" and reuse tests compare the vector key, the logical
+-  chunk, the content revision, and the fingerprint ID, not the other metadata-bearing fields. A
+-  unit with identical text but a changed `sourcePointer`, provenance, `researcherIds`,
+-  `communityIds`, `workIds`, `topicIds`, `institutionIds` or `timeWindow` is `SKIPPED_CURRENT` (or
+-  reused), exit 0, and the stored metadata and provenance keep their earlier values. The list
+-  names every unit field that is in neither the vector key nor the content revision, except
+-  `renderPolicyVersion` and `chunkPolicyVersion`, which must equal the fingerprint's (otherwise
+-  the unit is rejected `policy-version-mismatch`). `documentType` is not in the list because it
+-  is part of the vector key: identical text with a changed `documentType` has a new key, so it is
+-  embedded (or reused if that key's vector is already in the target generation), not
+-  `SKIPPED_CURRENT`. On commit the chunk's previous key in the target generation leaves the live
+-  set and is listed under `retired` with a `revision-retired` event, although its content
+-  revision is unchanged. This is deliberate in this seam: the vector key is core `chk1` over the
+-  logical document ID, logical index name, `documentType`, ordinal and text revision, and a vector
+-  file is written once and never replaced, so recording a metadata-only revision would need
+-  either an overwrite (forbidden by the key policy) or a key that covers a metadata digest (a
+-  change to the core `chk1` identity, owned by `domain-engineer`). A change to the listed fields
+-  therefore reaches storage only with a text change, a `documentType` change, or under a new
+-  fingerprint. Pinned by `ReviewRepairsSpec` "F2 pinned limitation".
++- Already current also requires the chunk's effective metadata to equal the unit's (P8-L2; see
++  "Resolved locally (PB1): metadata-only update" below). Identical text with a changed non-key
++  field is a
++  metadata-only update, not already current. `documentType` is part of the vector key: identical
++  text with a changed `documentType` has a new key, so it is embedded (or reused if that key's
++  vector is already in the target generation), and on commit the chunk's previous key in the
++  target generation leaves the live set and is listed under `retired` with a `revision-retired`
++  event, although its content revision is unchanged.
+ - Build: the generation directory is created when a unit first needs embedding under a fingerprint
+   that has none.
+ - Validation runs before any commit:
+@@ -310,8 +342,9 @@ JSON, a local approximation of the service's accounting.
+   `manifest-mismatch:`, a generation that breaks the generation-completeness invariant below.
+ - The typed reason of a blocked commit is `CommitOutcome.Blocked.code`, also `outcomeCode` in the
+   report JSON: `incomplete` (input rejections or units not embedded), `validation-failed`,
+-  `incomplete-relative-to-selected`, or `select-refused` (which covers a `manifest-mismatch:`
+-  refusal).
++  `incomplete-relative-to-selected`, `carried-metadata-unreconcilable` (P8-S11, see "Resolved
++  locally (P8-L2 continuation): carried-chunk metadata"), or `select-refused` (which covers a
++  `manifest-mismatch:` refusal).
+ - Old generations are kept for inspection. A later run under the same fingerprint can complete a
+   failed generation and reuses its written vectors.
+ - An index with no input in the run is not touched, even when its provider configuration changed.
+@@ -372,8 +405,11 @@ A generation may be selected only if its persisted contents match its intended m
+      vector key. Coverage passes, so after validation the resume commits and selects the target,
+      which moves the selection off that generation. Its files are kept but are no longer served.
+      Because coverage compares vector keys (PB5), each carried chunk keeps the vector identity
+-     that was being served. Its non-key metadata and provenance are the target's stored ones
+-     (PB1).
++     that was being served. Its source-document fields are reconciled to those the current
++     selection serves (P8-S11, "Resolved locally (P8-L2 continuation): carried-chunk metadata").
++     A resume that finds the reconciliation already committed by its interrupted invocation
++     writes nothing new for it (pinned by `CarriedMetadataReconciliationSpec`, "interrupted
++     reconciling switch").
+   4. The selection has moved to a generation the target does not cover: it holds a chunk absent
+      from this run's input that the target's committed live set lacks, holds at a different
+      revision, or holds under a different vector key. The commit is blocked with
+@@ -390,6 +426,15 @@ A generation may be selected only if its persisted contents match its intended m
+   later run under that fingerprint therefore validates and recommits the live set
+   (`LIVE_SET_UPDATED`), which records the manifest again.
+ - The query path does not read the manifest. It serves the selected generation's `live.json`.
++- Metadata records (P8-L2). An entry's `metadataRecord` reference is part of its membership: the
++  digest field of such an entry is its content revision followed by ` metadataRecord=` and the
++  reference. An entry without a reference keeps exactly the P8-L1 field, so the digest of a live
++  set without metadata updates is unchanged. Validation (and so `select` and `verify`) requires
++  each referenced record to exist, to hash to its reference, to name the entry's key, chunk and
++  revision and the generation's fingerprint, and to pass the write checks (metadata schema,
++  limits, consistency, text pointer) in place of the vector's own metadata. A record composed by
++  the carried-metadata reconciliation (P8-S11) is referenced the same way, so the manifest, the
++  validation and `select` cover it like any PB1 record.
+ 
+ Pinned by `GenerationCompletenessSpec`. The independent reproduction is test-engineer's
+ `tests/adversarial/embedding/.../Pb3CommitSelectCrashSpec`. Its interruption point is the
+@@ -406,11 +451,24 @@ production test hook.
+ - `embeddingCalls`: units sent to the provider, counted once per attempt
+ - `vectorsWritten`, `rejected`, `generationsCreated`, and `selectedGenerationChanged`
+ 
+-They also include three supplementary counts:
++They also include four supplementary counts:
+ 
+ - `reusedVectors`: vectors already stored in the target generation, not re-embedded
+ - `revisionsRetired`
+ - `absentFromInput`
++- `metadataUpdated` (P8-L2, last among the counts in `IngestionCounts.asPairs` and in every
++  report and event `counts` object built from them; the `run-finished` event appends `exitCode`
++  after them): units whose stored vector was reused without a provider call while the
++  committed live entry now references a new metadata record. It is counted only when the live set
++  was committed, like `revisionsRetired`. Such a unit is not counted in `alreadyCurrent`; in a
++  target that is not the selected generation it is also counted in `reusedVectors`. Since
++  P8-S11 it also counts each chunk carried into a switch whose target metadata was reconciled to
++  the selected generation's source-document fields (no new report field). Such a chunk is not an
++  input unit, so it is in no other count except `absentFromInput`.
++
++The report JSON keeps its schema label `p8l1-local-ingestion-report-v1`; the only change is the
++appended `metadataUpdated` count, so `runs/<runId>/report.json` and the entry point's `overall:`
++line differ from P8-L1 output by that count alone.
+ 
+ Each rejection records its code, detail, `permanent` or `transient` classification, and attempts.
+ The identity is `inputUnits = uniqueUnits + duplicateInputs + inputs rejected as invalid or
+@@ -433,6 +491,14 @@ from the injected `EventClock`. `recordedAt` is the only time field. Determinism
+ exclude it (`LocalEventLog.TimeFields`, `LocalEventLog.withoutTime`). No other persisted file
+ contains a time field, so equal input and run ID give byte-identical state.
+ 
++Event types added by P8-L2: `metadata-updated` (stage `validate`, one per chunk whose committed
++entry references a new metadata record, after `generation-validated`),
++`switch-blocked-before-embedding` (stage `plan`), `batch-failure-isolated` and
++`unit-requeued-alone` (stage `embed`). Added by P8-S11: `carried-metadata-reconciled` (stage
++`validate`, one per carried chunk whose committed entry references a reconciled record, after
++`generation-validated`); a pre-check block with `carried-metadata-unreconcilable` is logged as
++`switch-blocked-before-embedding`.
++
+ A crash can leave a torn last line. `read` skips each unparseable line and returns the number
+ skipped. Before an append, if the file is non-empty and does not end in `\n`, a `\n` is written
+ first in the same write, so the torn fragment stays its own line and never swallows the next
+@@ -444,32 +510,263 @@ the number of non-empty lines, so a skipped line consumes a number and no number
+ `LocalVectorQuery.query` refuses a query whose fingerprint ID differs from the selected
+ generation's (`QueryError.FingerprintMismatch`), even at equal dimension. It also refuses a
+ missing selection, a wrong dimension, non-finite values, an all-zero vector for cosine, and
+-`topK` outside 1..100. Otherwise it ranks the live set by brute force. For cosine, `score` is the
+-cosine similarity, ordered descending. For euclidean, it is the distance, ordered ascending. Ties
+-break by key. This is fake-contract evidence only and does not measure semantic quality.
++`topK` outside 1..100. Otherwise it ranks the live set by brute force, reading each live entry as
++served (`readLive`): `QueryHit.metadata` is the effective metadata, the referenced metadata
++record's after a metadata-only update (PB1). The query skips a live entry whose vector file is
++missing (as in P8-L1), and an entry whose metadata record reference is invalid, or whose record
++is missing, altered, unreadable, or disagrees with the entry on vector key, chunk, content
++revision or fingerprint ID (`readMetadataRecord`, `effective`). A vector file that exists but
++cannot be parsed or decoded is not skipped: `readVector` throws (for unparseable JSON,
++`LocalStateCorrupt` from `LocalFiles.readJson`), and the query does not catch it, as in P8-L1.
++For cosine, `score` is the cosine similarity, ordered descending. For euclidean, it is the
++distance, ordered ascending. Ties break by key. This is fake-contract evidence only and does not
++measure semantic quality.
+ 
+ ## Promotion blockers (must be resolved before real integration)
+ 
+-PB1 and PB2 are deliberate behaviors of the local seam. Both are kept exactly as implemented.
+-They are acceptable for P8-L1 and must be resolved before this path loads a real index. PB3 and
+-PB5 are resolved locally, as described after the list.
+-
+-1. Metadata-only changes are treated as already current. A unit with identical text and a changed
+-   `sourcePointer`, provenance, ID lists (`researcherIds`, `communityIds`, `workIds`, `topicIds`,
+-   `institutionIds`) or `timeWindow` is `SKIPPED_CURRENT` or reused, and the stored vector
+-   metadata and provenance stay stale. Real integration needs a defined metadata update or
+-   invalidation policy covering filterable metadata and provenance. Owner of the decision:
+-   `storage-engineer` with `domain-engineer`, because the `chk1` identity is a core contract.
+-   Limitation text: "Known limitation (F2)" in the section on generations, selection, and
+-   "already current".
+-   Pinned by `ReviewRepairsSpec` "F2 pinned limitation".
+-2. One permanent provider failure rejects every unit in its batch. The failure scope is the batch,
+-   at 1 attempt per unit, so one bad text in a batch of N rejects all N for the run. Real
+-   ingestion needs an accepted failure-isolation policy, for example per-unit isolation or batch
+-   splitting, that stays compatible with the attempt-accounting invariants (an attempt is counted
+-   on entry to `IN_PROGRESS`, at most `maxAttempts` per unit and run, a permanent failure is never
+-   retried in the run). Limitation text: decision F3 under "Manifest queue state machine". Pinned
+-   by `ReviewRepairsSpec` "F3 pinned decision".
++PB1 and PB2 were deliberate behaviours of the P8-L1 seam. Work order P8-S9 (local order P8-L2)
++resolved both locally, and added the switch pre-check; see the three sections below. PB3 and PB5
++were resolved locally earlier, as described after them. PB1 and PB2 are resolved locally,
++pending human acceptance. The owner decisions of record 001 section 6 have these proposed local
++dispositions (P8-L2 continuation, record 015; pending human acceptance):
++
++1. PB2 partial commit. Disposition 1: valid vectors of a partially failed run persist (and are
++   reused by a later run with no provider call), but an incomplete candidate is never committed,
++   selected or served. The index is `BLOCKED` with `incomplete` and the previous selection keeps
++   serving. This is the implemented behaviour, pinned by `CarriedMetadataReconciliationSpec` "D1"
++   and test-engineer's `CarriedMetadataSpec` "D1".
++2. PB2 cross-run quarantine. Disposition 2: kept as bounded per-run `maxAttempts` for this
++   fake-only slice. Cross-run quarantine is not implemented. A permanently failing text costs up
++   to `maxAttempts` attempts under each new run ID: one when it is alone in its call (for
++   example, when the other units are reused), two when it shares a call without transient
++   failures, and up to `maxAttempts` with transient failures or interruptions (see "Manifest queue
++   state machine"). This corrects the imprecise "one attempt per new run ID" wording of record
++   001 section 6 item 2; the frozen expectations of record 001 are not rewritten.
++3. PB1 carried-chunk metadata. Disposition 3: resolved locally by work order P8-S11; see
++   "Resolved locally (P8-L2 continuation): carried-chunk metadata".
++4. PB1 real-adapter form. Disposition 4: deferred to the D-1..D-6/D13 coordination decisions; no
++   cloud policy is implemented here. A metadata-only update or a carried-metadata reconciliation
++   on a real S3 Vectors index conflicts with Phase 7 P8-12/D-3, "vectors are never overwritten"
++   (record 004). Phase 7 revision 6, D-3 Option A (single-run ownership of every vector, a new
++   physical index version for a new model) conflicts further, because both local mechanisms write
++   new metadata attributed to a new run; see P8-L2 record 018.
++
++Each resolution below also names the promotion considerations that remain for a real index.
++
++### Resolved locally (PB1): metadata-only update
++
++Previously (P8-L1, "Known limitation (F2)"), a unit with identical text and a changed non-key
++field was `SKIPPED_CURRENT` or reused, and the stored metadata and provenance stayed stale.
++
++- Field set. The comparison covers every metadata key of `VectorMetadataSchema.forUnit` except
++  `runId`, and every core `Provenance` field except `runId`
++  (`MetadataComparison.digest`: `sha256:` over core `IdHash.preimage(
++  "scholarchain.p8l2.metadata-comparison", "v1", [canonical metadata JSON without runId,
++  provenance JSON without runId])`). With the vector key, content revision and fingerprint ID
++  equal, the differences it can see come only from the non-key unit fields `sourcePointer`,
++  `provenance` (also through the metadata key `sourceDatasets`), `researcherIds`, `communityIds`,
++  `workIds`, `topicIds`, `institutionIds` and `timeWindow` (`startYear`, `endYear`). The other
++  keys are fixed by the key (`logicalIndex`, `documentType`, `logicalDocumentId`,
++  `chunkOrdinal`), the revision (`contentRevision`, `textPointer`), the fingerprint (`modelId`,
++  `modelVersion`, `fingerprintId`) or the policy versions, which must equal the fingerprint's.
++  Both run IDs are excluded: the metadata `runId` names the writing run, and the fixture's
++  `Provenance.runId` is the ingestion run, so a change of run IDs alone is never an update (Runs
++  B and D stay already current).
++- Effective metadata of a chunk in a generation: the metadata and provenance of the referenced
++  metadata record when its committed live entry has `metadataRecord`, otherwise the vector file's
++  own.
++- Rule. Already current additionally requires the effective metadata digest to equal the unit's.
++  Same key, revision and fingerprint with a different digest is a metadata-only update: no
++  provider call, the stored vector values are reused, and the vector file is never rewritten. The
++  unit's metadata (with this run's `runId`) and provenance are written as a `MetadataRecord`,
++  create-only, under `metadata/<64 hex>.json` of the generation, where the hex is SHA-256 of the
++  record's exact bytes and the reference is `sha256:<hex>`. The live entry references it through
++  `metadataRecord`, and the commit goes through the existing validation and the PB3 manifest,
++  whose digest covers the reference. The same applies when the reuse path of a non-selected
++  target finds a stored vector whose effective metadata differs. Event `metadata-updated`, count
++  `metadataUpdated`. The queue item keeps its P8-L1 state (`SKIPPED_CURRENT` in the selected
++  generation, reused `SUCCEEDED` in another target); the decision is recomputed on every
++  invocation, so a replay of the same run after the update finds the record current.
++- Record file layout (compact JSON): `schemaVersion` `p8l2-local-metadata-record-v1`, `label`,
++  `vectorKey`, `logicalIndex`, `logicalDocumentId`, `chunkOrdinal`, `contentRevision`,
++  `fingerprintId`, `metadata` (canonical, including the writing `runId`), `provenance` (core JSON).
++- Reads. `LocalVectorQuery.query` and `LocalGenerationStore.readLive` return the effective
++  metadata and provenance. `readVector` still returns the vector file exactly as written.
++- Integrity. A record is never overwritten. An effective record that is missing, altered (its
++  bytes no longer hash to its reference) or unreadable is never served (`readLive` returns None,
++  the query skips the entry, `verify` and `select` report it). The next commit that reaches the
++  chunk writes a new record for the unit; if that record would have the same reference as the
++  altered file, the create-only write refuses, and the commit is blocked `validation-failed`.
++- Byte compatibility. State written without any metadata update is byte-identical to P8-L1: no
++  `metadataRecord` field in `live.json`, no `metadata/` directory, and the membership digest
++  unchanged. `runs/<runId>/report.json` differs by the appended `metadataUpdated` count only.
++- Residuals and owner decisions (record 001 section 6):
++  1. A chunk carried into a switch (absent from the input) has no unit to compare with. Until
++     P8-S11 it kept the target's effective metadata. Since P8-S11 its source-document fields are
++     reconciled to the selected generation's, or the switch is rejected (see "Resolved locally
++     (P8-L2 continuation): carried-chunk metadata"). This residual is resolved locally.
++  2. The real-adapter form of PB1 conflicts with Phase 7 P8-12/D-3, "vectors are never
++     overwritten" (record 004): a real S3 Vectors index stores metadata with the vector, so a
++     metadata-only update there needs either an overwrite of the vector's metadata or a separate
++     metadata store with a served-entry reference like this one. Not decided here (disposition
++     4).
++- Pinned by `P8l2PoliciesSpec` (PB1 rows 1-4 of record 001, each listed field, run-ID-only
++  control, non-selected target, revert, altered record, byte compatibility), `ReviewRepairsSpec`
++  "PB1 (replaces F2 pinned limitation)", and test-engineer's `Pb1MetadataUpdateSpec`.
++
++### Resolved locally (PB2): permanent failure isolation within a batch
++
++Previously (P8-L1, decision F3), one permanent provider failure rejected every unit of its call
++at 1 attempt each.
++
++- Rule. See "Manifest queue state machine": a permanent failure of a call with more than one unit
++  returns each unit below `maxAttempts` to `PENDING` with the durable queue field
++  `sendAlone: true` (omitted when false); each is then sent alone. A permanent failure of a
++  single-unit call is that unit's `FAILED_PERMANENT`, never sent again in the run, including on
++  resume and on replay of the same run ID. A unit already at `maxAttempts` fails with the
++  batch-level detail (F3, now the fallback). Transient failures keep their P8-L1 behaviour.
++- Valid units of the call are embedded, written and `SUCCEEDED`. The index commit stays blocked
++  (`incomplete`) while any unit of the index failed: the completeness invariant is not relaxed
++  and the previous selection stays. A later run without the failing unit (or with corrected
++  text) reuses the stored vectors with no provider call.
++- Residuals and owner decisions (record 001 section 6): a partial commit (serving the valid units
++  while one failed) is not allowed; a permanently failed text is not quarantined across runs, so
++  each new run ID spends up to `maxAttempts` attempts on it (3 with the default; see "Manifest
++  queue state machine").
++- Pinned by `P8l2PoliciesSpec` (PB2 rows 1, 2, 3, 3', 4, durable mark across an interruption,
++  transient control), `ReviewRepairsSpec` "PB2 (replaces F3 pinned decision)" and "F3 fallback",
++  and test-engineer's `Pb2FailureIsolationSpec` and `RetryBoundsSpec`.
++
++### Switch pre-check (P8-L2)
++
++- Rule. When an index has a selected generation and the run's target is a different generation,
++  `EmbeddingIngestion.coverageProblems` is evaluated before any queue item, document write,
++  generation creation or provider call for that index, over the candidate the commit would build:
++  this run's eligible entries plus the selected generation's chunks absent from the input, taken
++  from the target's committed live set (empty when the target does not exist). On failure the
++  index is `BLOCKED` with `incomplete-relative-to-selected` and event
++  `switch-blocked-before-embedding`; the problems name each uncovered chunk. Zero provider calls,
++  no queue item, no document, no generation; the selection and every committed live set stay
++  unchanged, and an existing target's `lastValidation` records the failure (as before). Other
++  indexes of the run are processed normally.
++- The post-embedding check stays as defence in depth. The pre-check can never block a switch the
++  post-check would accept: between the two, nothing changes the selection or the target's
++  committed live set (single writer, and the only write to `live.json` is the commit itself), and
++  coverage compares only chunks, keys and revisions, which are the same in both candidates. A
++  switch that fails coverage before embedding therefore fails it after embedding too, or is
++  blocked earlier there as `incomplete` (for example when an input of a selected chunk was
++  rejected, which now reports `incomplete-relative-to-selected` instead).
++- Carried metadata (P8-S11). When coverage passes, the pre-check also computes the carried-metadata
++  reconciliation over the same carried entries, without any write. If any carried chunk cannot be
++  reconciled safely, the index is `BLOCKED` with `carried-metadata-unreconcilable` and the same
++  zero-call, nothing-created guarantees and event. The commit computes the same reconciliation
++  over the same entries (the selected generation's and the target's committed state do not change
++  in between), so this check, too, blocks before embedding exactly when it would block after.
++- Pinned by `P8l2PoliciesSpec` (Switch rows 1-5, other index unaffected, existing target, covered
++  target), `ReviewRepairsSpec` F1(a)/F1(b), `CarriedIdentitySpec`,
++  `CarriedMetadataReconciliationSpec`, and test-engineer's `SwitchPrecheckSpec` and
++  `CarriedMetadataSpec`.
++
++### Resolved locally (P8-L2 continuation): carried-chunk metadata
++
++Work order P8-S11, from record 015 ("CARRIED METADATA") and record 016 (sections 2-4).
++
++- Finding (P8-T6, record 020). A switch to an older target generation with a carried chunk
++  silently served the target's obsolete source-document metadata. For example, with `sourcePointer`
++  updated to p1 while generation B was selected, a switch back to A with that chunk absent from
++  the input served A's p0. When the update happened while the target itself was selected (the
++  human's literal sequence, CM-1), there was no rollback, because the target already held the new
++  record. Model-specific fields were always the target's own.
++- Field classes. They partition the 21 keys of `VectorMetadataSchema.forUnit` and the 8 fields of
++  core `Provenance` (`MetadataFieldClasses`). Record 016 section 2 is confirmed, with the
++  clarification under the table.
++
++  | Class | Metadata keys | Provenance fields | Authoritative source |
++  |---|---|---|---|
++  | Identity | `logicalIndex`, `documentType`, `logicalDocumentId`, `chunkOrdinal`, `contentRevision`, `textPointer` | `textHash` | The `chk1` vector key and the content revision. They are equal in every generation that holds the key, and PB5 compares the key. |
++  | Source-document | `sourcePointer`, `sourceDatasets`, `researcherIds`, `communityIds`, `workIds`, `topicIds`, `institutionIds`, `startYear`, `endYear` | `producer`, `sources`, `sourcesPointer` | The index's served values (rule below) |
++  | Model-specific configuration | `modelId`, `modelVersion`, `fingerprintId`, `renderPolicyVersion`, `chunkPolicyVersion` | `policyVersion`, `modelVersion`, `promptVersion` | The generation's own record. These values are never taken from another generation. |
++  | Run/audit | `runId` | `runId` | None. These fields are never compared and have no contract here. |
++
++  Clarification: the metadata model keys are fixed by the fingerprint (the policy versions must
++  equal the fingerprint's). The provenance `policyVersion`, `modelVersion` and `promptVersion` are
++  the producer's transformation versions. Storage does not bind them to the fingerprint. They are
++  classed with the configuration because they describe how the generation's record was produced,
++  and they stay the target's own. `sourceDatasets` is derived from provenance `sources`, so both
++  move together.
++- Authority rule. The authoritative source-document values of a chunk are the ones the index
++  serves: the effective values of its selected generation. A run changes them only through its
++  input. A chunk in the input takes the unit's values (PB1), which become authoritative when the
++  run's commit is selected or updates the selected generation in place. A chunk carried into a
++  switch (live in the selected generation, absent from the input) keeps the effective values the
++  selected generation serves at the start of the run. A switch never changes which source-document
++  values are served for a carried chunk. It changes only the model-specific fields and the vector.
++- Reconciliation. For each carried entry of the target (already under the selected vector key,
++  PB5), the selected generation's and the target's effective metadata and provenance are read
++  and verified (`LocalGenerationStore.readLiveChecked`: the vector file exists, parses and matches
++  the entry, and a referenced record verifies). The selected metadata must also pass the schema
++  and agree with the target's on the identity keys. They are then compared by
++  `MetadataComparison.sourceDocumentDigest`: `sha256:` over core
++  `IdHash.preimage("scholarchain.p8l2.source-document-comparison", "v1", [canonical metadata JSON
++  restricted to the source-document keys, producer, sources JSON, "none" or "some:" +
++  sourcesPointer])`. No identity, model-specific or run/audit field enters it.
++  - Equal: nothing changes for the chunk (for example, CM-1, a switch back to a generation already
++    reconciled, or a replay).
++  - Different: the commit writes a new create-only `MetadataRecord` in the target, and the
++    carried entry references it. The record holds:
++    - metadata: the target's own identity and model-specific keys, the selected generation's
++      source-document keys, and `runId` = the reconciling run (as for a PB1 record);
++    - provenance: the selected generation's `producer`, `sources`, `sourcesPointer` and `runId`
++      (the producer run of those source-document fields; copied, never compared), with the
++      target's `policyVersion`, `modelVersion`, `promptVersion` and `textHash`.
++
++    The record must pass the checks of the create-only write (`metadataRecordProblem`: vector
++    present and matching, schema, limits, consistency). No vector file is written, nothing is
++    embedded, nothing is copied wholesale across models, and the target's fingerprint is
++    unchanged.
++  - Counting and events. Each reconciled chunk is counted in `metadataUpdated` and emits
++    `carried-metadata-reconciled` after `generation-validated`.
++  - Coverage. The reconciled entry is part of the candidate, so validation, the PB3 manifest (whose
++    digest covers the record reference) and `select` cover it. The PB5 key comparison runs first:
++    a carried chunk under another key is still `incomplete-relative-to-selected` and is never
++    reconciled. The in-place update of the selected generation is not affected: there the target
++    is the authority.
++- Rejection. If any carried chunk cannot be reconciled safely, the index is `BLOCKED` with
++  `carried-metadata-unreconcilable` (exit 2), by the pre-check, before any queue item, document,
++  generation or provider call. Unsafe cases:
++  - the selected generation's effective record or vector is missing, altered, unreadable or does
++    not match its entry;
++  - the selected metadata fails the schema;
++  - the target's own effective record or vector cannot be read;
++  - the two disagree on identity keys;
++  - the composed provenance is invalid;
++  - the composed record fails the schema or limits (for example, the target's longer model fields
++    with the selected source lists exceed the 2 KB filterable limit);
++  - another file already exists at the composed reference.
++
++  The selection is unchanged, nothing is created, and the target's files are unchanged except the
++  `lastValidation` in its `generation.json`. Other indexes of the run are processed normally.
++  Obsolete metadata is never served silently. The commit path repeats the computation as defence
++  in depth with the same code. Recovery: pass the chunk in the input. It is then not carried, and
++  PB1 applies.
++- Changed behaviour. Before P8-S11 a switch whose carried chunk's target record could not be
++  read passed the pre-check and was blocked `validation-failed` at the commit (with no provider
++  call when every input unit was reused). It is now blocked `carried-metadata-unreconcilable` by
++  the pre-check.
++- Residuals.
++  - A provenance version-only difference (`policyVersion`, `modelVersion`, `promptVersion`) with
++    identical text and identical source-document fields is not reconciled: those fields stay the
++    target's own.
++  - The reconciliation reads the selected generation's live entries, so a corrupted selected
++    generation can block a switch away from it. The recovery is to pass the affected chunks in the
++    input.
++  - Real-adapter form: deferred (disposition 4).
++- Pinned by `CarriedMetadataReconciliationSpec` (CM-1, CM-2 with replay and back to B, CM-3,
++  CM-4, CM-5, D1, field classes, digest, the unreconcilable kinds, PB5 precedence, PB3, an
++  interrupted reconciling switch), `CarriedIdentitySpec` "PB1 control", and test-engineer's
++  `CarriedMetadataSpec` and `Pb5CarriedIdentitySpec` "PB1 control".
++
++### Resolved locally earlier (PB3, PB5)
+ 
+ Resolved locally (PB3, work order P8-S5): commit and selection swap remain separate writes, but
+ leftover chunks in a non-selected target are no longer merged into a selectable candidate, and
+@@ -500,10 +797,12 @@ identity together with its metadata and provenance.
+ - Limits. The switch is blocked, never repaired: storage does not re-key a carried chunk, because
+   a chunk absent from the input has no unit to build the selected identity's metadata from. Only
+   the target's committed live set is consulted, so a vector at the selected key elsewhere in the
+-  target directory, such as a leftover, is not carried. The comparison covers the key-bearing
+-  fields only: a carried chunk with the selected key but different non-key metadata or
+-  provenance is accepted with the target's stored values (PB1). Validation reads each candidate
+-  vector at its entry's key but does not re-derive that key from the stored metadata. It relies
++  target directory, such as a retired entry or a vector from an uncommitted run, is not carried.
++  The comparison covers the key-bearing fields only. A carried chunk with the selected key but
++  different source-document metadata is accepted, and since P8-S11 it is reconciled to the
++  selected generation's values or rejected `carried-metadata-unreconcilable` (see "Resolved
++  locally (P8-L2 continuation): carried-chunk metadata"). Validation reads each candidate vector at its entry's key but does not re-derive
++  that key from the stored metadata. It relies
+   on the write path, which stores each vector under the key derived from the unit whose metadata
+   it holds. The in-place update of the selected generation carries its own served entries, so it
+   needs no key comparison. Promotion consideration that remains: the real S3 Vectors adapter
+@@ -518,6 +817,9 @@ identity together with its metadata and provenance.
+ - Single writer per state directory, enforced by an OS file lock. There is no fsync, so the store
+   is durable against process death only, not against power loss.
+ - Retries have no backoff.
++- PB2 isolation re-sends each unit of a permanently failed multi-unit call alone. A failed text
++  is not quarantined across runs (disposition 2). A partial commit is not allowed: valid vectors
++  persist, but an incomplete candidate is never served (disposition 1).
+ - Embedding and validation are sequential, and validation reads every live vector of the
+   committed generation.
+ - Commit and selection swap are separate writes: `live.json`, then `generation.json`, then
+diff --git a/modules/storage/src/main/scala/scholarchain/storage/embedding/EmbeddingIngestion.scala b/modules/storage/src/main/scala/scholarchain/storage/embedding/EmbeddingIngestion.scala
+index 608260a..5cd3b6f 100644
+--- a/modules/storage/src/main/scala/scholarchain/storage/embedding/EmbeddingIngestion.scala
++++ b/modules/storage/src/main/scala/scholarchain/storage/embedding/EmbeddingIngestion.scala
+@@ -9,7 +9,7 @@ import java.security.MessageDigest
+ 
+ import scala.util.control.NonFatal
+ 
+-import scholarchain.domain.{IdHash, RunId}
++import scholarchain.domain.{IdHash, Provenance, RunId}
+ 
+ /** The counts of one invocation, overall or for one logical index.
+   *
+@@ -33,6 +33,14 @@ import scholarchain.domain.{IdHash, RunId}
+   *   - `revisionsRetired`: live revisions replaced by a new revision of the same logical chunk.
+   *   - `absentFromInput`: logical chunks live in the selected generation but absent from the input.
+   *     They are never deleted.
++  *   - `metadataUpdated` (P8-L2, PB1): unique units whose stored vector was reused without a
++  *     provider call while the committed live entry now references a new metadata record, because
++  *     the unit's non-key metadata or provenance differ from the chunk's effective ones (run IDs
++  *     excluded). Counted only when the live set was committed, like `revisionsRetired`. Such a
++  *     unit is not counted in `alreadyCurrent`; in a target that is not the selected generation it
++  *     is also counted in `reusedVectors`. It also counts each chunk carried into a switch whose
++  *     target metadata was reconciled to the selected generation's source-document fields (order
++  *     P8-S11, event `carried-metadata-reconciled`); such a chunk is not an input unit.
+   *
+   * Identity: `inputUnits = uniqueUnits + duplicateInputs + (inputs rejected as invalid or
+   * conflicting)`.
+@@ -49,7 +57,8 @@ final case class IngestionCounts(
+     selectedGenerationChanged: Int = 0,
+     reusedVectors: Int = 0,
+     revisionsRetired: Int = 0,
+-    absentFromInput: Int = 0
++    absentFromInput: Int = 0,
++    metadataUpdated: Int = 0
+ ) {
+   def +(o: IngestionCounts): IngestionCounts = IngestionCounts(
+     inputUnits + o.inputUnits,
+@@ -63,7 +72,8 @@ final case class IngestionCounts(
+     selectedGenerationChanged + o.selectedGenerationChanged,
+     reusedVectors + o.reusedVectors,
+     revisionsRetired + o.revisionsRetired,
+-    absentFromInput + o.absentFromInput
++    absentFromInput + o.absentFromInput,
++    metadataUpdated + o.metadataUpdated
+   )
+ 
+   def asPairs: Vector[(String, Long)] = Vector(
+@@ -78,7 +88,8 @@ final case class IngestionCounts(
+     "selectedGenerationChanged" -> selectedGenerationChanged.toLong,
+     "reusedVectors" -> reusedVectors.toLong,
+     "revisionsRetired" -> revisionsRetired.toLong,
+-    "absentFromInput" -> absentFromInput.toLong
++    "absentFromInput" -> absentFromInput.toLong,
++    "metadataUpdated" -> metadataUpdated.toLong
+   )
+ 
+   def toJson: ujson.Obj = ujson.Obj.from(asPairs.map { case (k, v) => k -> ujson.Num(v.toDouble) })
+@@ -147,6 +158,14 @@ object CommitOutcome {
+       * `manifest-mismatch:`, PB3 generation-completeness invariant).
+       */
+     val SelectRefused = "select-refused"
++
++    /** A switch carries a chunk (absent from this run's input) whose source-document fields differ
++      * between the target and the selected generation, and the target's metadata cannot safely be
++      * reconciled to the selected generation's: the selected or the target's effective record
++      * cannot be read or verified, or the composed record fails validation (P8-L2 continuation,
++      * order P8-S11). Decided before any provider call; nothing is created for the index.
++      */
++    val CarriedMetadataUnreconcilable = "carried-metadata-unreconcilable"
+   }
+ }
+ 
+@@ -569,9 +588,7 @@ final class EmbeddingIngestion(
+       input: IndexInput,
+       queue: ManifestQueue
+   ): (IndexReport, Vector[Rejection]) = {
+-    val fp = provider.fingerprint
+-    val fpId = fp.id
+-    val gid = GenerationId(index, fpId)
++    val gid = GenerationId(index, provider.fingerprint.id)
+     val selectedBefore = store.selected(index)
+     val targetIsSelected = selectedBefore.exists(_.generationId == gid)
+     val selectedLive: Map[LogicalChunk, LiveEntry] =
+@@ -589,6 +606,283 @@ final class EmbeddingIngestion(
+           detail = Some("live chunks absent from this run's input are kept; nothing is deleted")
+         )
+       )
++    // Switch pre-check (P8-L2): when another generation is selected, the coverage rule is
++    // evaluated over the candidate the commit would build (this run's eligible entries plus the
++    // selected-but-absent chunks taken from the target's committed live set) before any queue
++    // item, document, generation or provider call for this index. Nothing between here and the
++    // commit changes the target's committed live set or the selection, so the post-embedding
++    // check sees the same keys and revisions: a switch blocked here would also be blocked there
++    // (or earlier, as `incomplete`), and a switch accepted here is checked again there.
++    //
++    // Carried-metadata pre-check (order P8-S11): when coverage passes, the reconciliation of the
++    // carried chunks' source-document fields (`reconcileCarried`) is computed over the same
++    // carried entries, without any write. It reads only the selected generation's and the
++    // target's committed state, which nothing changes before the commit, and the commit computes
++    // it again over the same entries, so it blocks here exactly when it would block there.
++    val pre: Option[(Vector[String], String)] =
++      if (targetIsSelected) None
++      else
++        selectedBefore.flatMap { s =>
++          val targetLive =
++            if (store.exists(gid)) store.live(gid).byChunk else Map.empty[LogicalChunk, LiveEntry]
++          val carried = absent.flatMap(targetLive.get)
++          val candidate = input.eligible
++            .map(p => LiveEntry(p.unit.logicalChunk, p.key, p.unit.contentRevision)) ++ carried
++          val coverage =
++            coverageProblems(s.generationId, selectedLive, candidate, input.uniqueChunks)
++          if (coverage.nonEmpty)
++            Some(coverage -> CommitOutcome.BlockCode.IncompleteRelativeToSelected)
++          else
++            reconcileCarried(
++              rid,
++              gid,
++              provider.fingerprint,
++              s.generationId,
++              selectedLive,
++              carried
++            ).left.toOption
++              .map(_ -> CommitOutcome.BlockCode.CarriedMetadataUnreconcilable)
++        }
++    pre match {
++      case Some((problems, code)) =>
++        blockBeforeEmbedding(rid, gid, selectedBefore, absent, input, problems, code)
++      case None =>
++        embedAndCommit(rid, gid, provider, input, queue, selectedBefore, selectedLive, absent)
++    }
++  }
++
++  /** Carried-metadata reconciliation (P8-L2 continuation, order P8-S11; record 016 s3).
++    *
++    * Authority: for a chunk carried into a switch (live in the selected generation, absent from
++    * this run's input), the authoritative source-document fields (`MetadataFieldClasses`) are the
++    * effective ones the selected generation serves at the start of the run. Identity and
++    * model-specific fields stay the target's own; run/audit fields are never compared.
++    *
++    * For each carried entry `c` of the target `gid` (under the selected vector key, PB5), the
++    * selected generation's and the target's effective metadata and provenance are read and verified
++    * (`readLiveChecked`); the selected one must also pass the metadata schema and agree with the
++    * target on the identity fields. When their `MetadataComparison.sourceDocumentDigest` values are
++    * equal, nothing changes. Otherwise a `MetadataRecord` is composed for the target:
++    *   - metadata: the target's identity and model-specific keys, the selected generation's
++    *     source-document keys, and `runId` = `rid` (the reconciling run, as for a PB1 record);
++    *   - provenance: the selected generation's `producer`, `sources`, `sourcesPointer` and `runId`
++    *     (the producer run of those source-document fields), with the target's `policyVersion`,
++    *     `modelVersion`, `promptVersion` and `textHash`;
++    * and it must pass `metadataRecordProblem` (the create-only write's own checks, without a
++    * write). No vector file is written and nothing is embedded.
++    *
++    * Left (problems prefixed `carried-metadata-unreconcilable`) when any carried entry cannot be
++    * reconciled safely; Right with the reconciled entries otherwise (empty when none differs).
++    */
++  private def reconcileCarried(
++      rid: String,
++      gid: GenerationId,
++      fp: EmbeddingFingerprint,
++      selected: GenerationId,
++      selectedLive: Map[LogicalChunk, LiveEntry],
++      carried: Vector[LiveEntry]
++  ): Either[Vector[String], Vector[Reconciled]] = {
++    val results = carried.sortBy(_.chunk).flatMap { c =>
++      selectedLive.get(c.chunk).map(s => reconcileOne(rid, gid, fp, selected, s, c))
++    }
++    val problems = results.collect { case Left(p) => p }
++    if (problems.nonEmpty) Left(problems) else Right(results.collect { case Right(Some(r)) => r })
++  }
++
++  private def reconcileOne(
++      rid: String,
++      gid: GenerationId,
++      fp: EmbeddingFingerprint,
++      selected: GenerationId,
++      s: LiveEntry,
++      c: LiveEntry
++  ): Either[String, Option[Reconciled]] = {
++    import MetadataFieldClasses._
++    def problem(why: String): String =
++      truncate(
++        CommitOutcome.BlockCode.CarriedMetadataUnreconcilable + ": " + c.chunk +
++          " is carried under " + c.vectorKey + " and " + why
++      )
++    def only(m: VectorMetadata, keys: Set[String]): Map[String, MetadataValue] =
++      m.values.filter { case (k, _) => keys(k) }
++    def compose(sel: StoredVector, tgt: StoredVector): Either[String, Option[Reconciled]] = {
++      val metadata = VectorMetadata(
++        only(tgt.metadata, IdentityKeys ++ ModelSpecificKeys) ++
++          only(sel.metadata, SourceDocumentKeys) +
++          (MetadataComparison.ExcludedRunIdKey -> MetadataValue.Str(rid))
++      )
++      Provenance
++        .create(
++          sel.provenance.producer,
++          sel.provenance.sources,
++          sel.provenance.sourcesPointer,
++          sel.provenance.runId,
++          tgt.provenance.policyVersion,
++          tgt.provenance.modelVersion,
++          tgt.provenance.promptVersion,
++          tgt.provenance.textHash
++        )
++        .left
++        .map(e => problem("the composed provenance is invalid: " + e.mkString("; ")))
++        .flatMap { provenance =>
++          val record = MetadataRecord(
++            c.vectorKey,
++            c.chunk,
++            c.contentRevision,
++            gid.fingerprintId,
++            metadata,
++            provenance
++          )
++          store.metadataRecordProblem(gid, fp, record) match {
++            case Some(p) => Left(problem("the composed record is refused: " + p))
++            case None    =>
++              val ref = MetadataRecord.refOf(record)
++              Right(Some(Reconciled(c, c.copy(metadataRecord = Some(ref)), record)))
++          }
++        }
++    }
++    for {
++      sel <- store
++        .readLiveChecked(selected, s)
++        .left
++        .map(e => problem("the selected generation " + selected + " cannot serve it: " + e))
++      tgt <- store
++        .readLiveChecked(gid, c)
++        .left
++        .map(e => problem("the target generation " + gid + " cannot serve it: " + e))
++      invalid = VectorMetadataSchema.validate(sel.metadata)
++      _ <-
++        if (invalid.nonEmpty)
++          Left(
++            problem(
++              "the selected generation's effective metadata is invalid: " +
++                invalid.map(_.detail).mkString("; ")
++            )
++          )
++        else if (only(sel.metadata, IdentityKeys) != only(tgt.metadata, IdentityKeys))
++          Left(problem("the selected and target effective metadata disagree on identity fields"))
++        else Right(())
++      out <-
++        if (
++          MetadataComparison.sourceDocumentDigest(sel.metadata, sel.provenance) ==
++            MetadataComparison.sourceDocumentDigest(tgt.metadata, tgt.provenance)
++        ) Right(None)
++        else compose(sel, tgt)
++    } yield out
++  }
++
++  /** The switch pre-check failed: block the index before any queue, document, generation or
++    * provider write. The target's `lastValidation` records the failure when the target exists.
++    */
++  private def blockBeforeEmbedding(
++      rid: String,
++      gid: GenerationId,
++      selectedBefore: Option[SelectionPointer],
++      absent: Vector[LogicalChunk],
++      input: IndexInput,
++      problems: Vector[String],
++      code: String
++  ): (IndexReport, Vector[Rejection]) = {
++    val index = gid.logicalIndex
++    val why =
++      if (code == CommitOutcome.BlockCode.IncompleteRelativeToSelected) " is not covered"
++      else " serves carried source-document metadata the target cannot be reconciled to"
++    events.append(
++      LocalEvent(
++        rid,
++        "plan",
++        "switch-blocked-before-embedding",
++        Some(index.name),
++        Some(gid.value),
++        counts = Vector("problems" -> problems.size.toLong, "providerCalls" -> 0L),
++        detail = Some(
++          truncate(
++            "selected generation " + selectedBefore.map(_.generationId.value).getOrElse("none") +
++              why + "; blocked before any queue item, document, generation or provider " +
++              "call: " + problems.mkString("; ")
++          )
++        )
++      )
++    )
++    val outcome = block(rid, gid, problems, code)
++    val counts = IngestionCounts(
++      inputUnits = input.inputUnits,
++      uniqueUnits = input.uniqueChunks.size,
++      duplicateInputs = input.duplicateInputs,
++      rejected = input.inputRejections.size,
++      absentFromInput = absent.size
++    )
++    events.append(
++      LocalEvent(
++        rid,
++        "run",
++        "index-finished",
++        Some(index.name),
++        Some(gid.value),
++        counts = counts.asPairs,
++        detail = Some(outcome.wire)
++      )
++    )
++    val report = IndexReport(
++      index,
++      Some(gid.fingerprintId),
++      Some(gid.value),
++      selectedBefore.map(_.generationId.value),
++      store.selected(index).map(_.generationId.value),
++      outcome,
++      counts,
++      absent
++    )
++    (report, Vector.empty)
++  }
++
++  /** PB1: whether `p`, whose vector is stored at its key in `gid`, keeps the chunk's effective
++    * metadata or needs a new metadata record. The effective metadata and provenance are those of
++    * the target's committed live entry for the chunk at the same key (its metadata record when it
++    * has one), and otherwise the vector file's own. They are compared with the unit's by
++    * `MetadataComparison.digest`, which excludes both run IDs. When the effective record or vector
++    * cannot be read (missing, altered, unparseable), the decision is `Update`: the commit then
++    * writes a new record for the unit, create-only, and the unreadable file is kept as it is. If
++    * the new record has the same reference as an existing file with other bytes, or the vector
++    * itself is missing, the create-only write refuses and the commit is blocked
++    * `validation-failed`.
++    */
++  private def metadataDecision(
++      gid: GenerationId,
++      targetLive: Map[LogicalChunk, LiveEntry],
++      p: Planned
++  ): MetadataDecision = {
++    val ref =
++      targetLive.get(p.unit.logicalChunk).filter(_.vectorKey == p.key).flatMap(_.metadataRecord)
++    val effective: Option[(VectorMetadata, Provenance)] = ref match {
++      case Some(r) => store.readMetadataRecord(gid, r).toOption.map(x => (x.metadata, x.provenance))
++      case None    =>
++        try store.readVector(gid, p.key).map(v => (v.metadata, v.provenance))
++        catch { case NonFatal(_) => None }
++    }
++    effective match {
++      case Some((m, prov))
++          if MetadataComparison.digest(m, prov) ==
++            MetadataComparison.digest(p.metadata, p.unit.provenance) =>
++        MetadataDecision.Keep(ref)
++      case _ => MetadataDecision.Update
++    }
++  }
++
++  private def embedAndCommit(
++      rid: String,
++      gid: GenerationId,
++      provider: EmbeddingProvider,
++      input: IndexInput,
++      queue: ManifestQueue,
++      selectedBefore: Option[SelectionPointer],
++      selectedLive: Map[LogicalChunk, LiveEntry],
++      absent: Vector[LogicalChunk]
++  ): (IndexReport, Vector[Rejection]) = {
++    val index = gid.logicalIndex
++    val fp = provider.fingerprint
++    val fpId = fp.id
++    val targetIsSelected = selectedBefore.exists(_.generationId == gid)
+     val byKey = input.eligible.map(p => p.key -> p).toMap
+ 
+     // Plan. An item already in this run's queue keeps its state and attempts (resume). A runnable
+@@ -655,7 +949,16 @@ final class EmbeddingIngestion(
+       if (!existing.contains(item)) queue.put(item)
+       item
+     }
+-    val alreadyCurrent = planned.count(_.state == QueueState.SkippedCurrent)
++    // PB1: a unit at the live key and revision whose effective metadata differs from its own is a
++    // metadata-only update, not already current. Its queue item stays SKIPPED_CURRENT (no provider
++    // call is needed), and the commit references a new metadata record.
++    val targetLiveAtPlan: Map[LogicalChunk, LiveEntry] =
++      if (store.exists(gid)) store.live(gid).byChunk else Map.empty
++    val metadataOnly = planned.count(i =>
++      i.state == QueueState.SkippedCurrent &&
++        metadataDecision(gid, targetLiveAtPlan, byKey(i.vectorKey)) == MetadataDecision.Update
++    )
++    val alreadyCurrent = planned.count(_.state == QueueState.SkippedCurrent) - metadataOnly
+     val reusedVectors = planned.count(_.state == QueueState.Succeeded)
+     if (alreadyCurrent > 0)
+       events.append(
+@@ -697,7 +1000,11 @@ final class EmbeddingIngestion(
+     val batchSize = math.min(bounds.maxBatchSize, provider.maxBatchSize)
+     while (current.values.exists(_.runnable)) {
+       val runnable = current.values.filter(_.runnable).toVector.sortBy(_.vectorKey)
+-      runnable.grouped(batchSize).foreach { batch =>
++      // PB2: a unit marked sendAlone is always sent in a call of its own; the others are grouped
++      // as in P8-L1. Calls are made in vector-key order of their first unit.
++      val batches = (runnable.filterNot(_.sendAlone).grouped(batchSize).toVector ++
++        runnable.filter(_.sendAlone).map(Vector(_))).sortBy(_.head.vectorKey)
++      batches.foreach { batch =>
+         val started =
+           batch.map(i => i.copy(state = QueueState.InProgress, attempts = i.attempts + 1))
+         started.foreach(queue.put)
+@@ -789,10 +1096,14 @@ final class EmbeddingIngestion(
+                 "returned " + n + " vectors for " + started.size + " texts"
+               )
+             )
++          case Left(f) if !f.retryable && started.size > 1 =>
++            // PB2: a permanent failure of a call with more than one unit is not attributed to any
++            // unit. Each unit below its attempt limit returns to PENDING, marked to be sent alone.
++            isolate(rid, gid, started, String.valueOf(f.reason))
+           case Left(f) =>
+-            // F3 (documented decision): a batch-level failure is applied to every unit of the
+-            // batch; a permanent one is not isolated by re-sending the units one at a time, so a
+-            // permanent failure stays exactly 1 attempt. The detail names the batch size.
++            // A transient failure is applied to every unit of the batch (P8-L1). A permanent
++            // failure here is a single-unit call's: that unit's own failure, never sent again in
++            // the run. The detail names the batch size of a multi-unit batch.
+             val scope =
+               if (started.size > 1)
+                 "batch-level failure applied to all " + started.size + " units of the batch: "
+@@ -840,14 +1151,39 @@ final class EmbeddingIngestion(
+          else Vector())
+     var revisionsRetired = 0
+     var selectedChanged = 0
++    var metadataUpdated = 0
+     val outcome: CommitOutcome =
+       if (blockers.nonEmpty) block(rid, gid, blockers, CommitOutcome.BlockCode.Incomplete)
+       else if (input.eligible.isEmpty) CommitOutcome.Unchanged
+       else {
+         val prev = if (store.exists(gid)) store.live(gid) else LiveSet.empty
+         val prevByChunk = prev.byChunk
+-        val expected =
+-          input.eligible.map(p => LiveEntry(p.unit.logicalChunk, p.key, p.unit.contentRevision))
++        // PB1: each eligible unit keeps the chunk's effective metadata or references a new
++        // metadata record holding its own metadata and provenance. The reference is the SHA-256
++        // of the record's bytes, so it is known before the record is written.
++        val decided = input.eligible.map(p => p -> metadataDecision(gid, prevByChunk, p))
++        val records: Map[String, MetadataRecord] = decided.collect {
++          case (p, MetadataDecision.Update) =>
++            p.key -> MetadataRecord(
++              p.key,
++              p.unit.logicalChunk,
++              p.unit.contentRevision,
++              fpId,
++              p.metadata,
++              p.unit.provenance
++            )
++        }.toMap
++        val expected = decided.map { case (p, d) =>
++          LiveEntry(
++            p.unit.logicalChunk,
++            p.key,
++            p.unit.contentRevision,
++            d match {
++              case MetadataDecision.Keep(ref) => ref
++              case MetadataDecision.Update    => Some(MetadataRecord.refOf(records(p.key)))
++            }
++          )
++        }
+         val retiredNow = expected
+           .flatMap { e =>
+             prevByChunk
+@@ -868,14 +1204,14 @@ final class EmbeddingIngestion(
+         // event. In the in-place update the carried entries are the selected generation's own
+         // served entries, so they already have the served vector identity.
+         val expectedChunks = expected.map(_.chunk).toSet
+-        val carried: Vector[LiveEntry] =
++        val carriedFromTarget: Vector[LiveEntry] =
+           if (targetIsSelected) prev.entries.filterNot(e => expectedChunks.contains(e.chunk))
+           else absent.flatMap(prevByChunk.get)
+-        val entries = (expected ++ carried).sortBy(_.chunk)
++        val coverageCandidate = (expected ++ carriedFromTarget).sortBy(_.chunk)
+         val leftovers: Vector[LiveEntry] =
+           if (targetIsSelected) Vector.empty
+           else {
+-            val kept = entries.map(_.chunk).toSet
++            val kept = coverageCandidate.map(_.chunk).toSet
+             prev.entries.filterNot(e => kept.contains(e.chunk)).sortBy(_.chunk)
+           }
+         leftovers.foreach { l =>
+@@ -895,28 +1231,66 @@ final class EmbeddingIngestion(
+             )
+           )
+         }
+-        val liveChanged = entries != prev.entries.sortBy(_.chunk)
+         val selectable = store.info(gid).exists(_.selectable)
+         // F1: a switch to a different generation starts from what is being served. The candidate
+         // must cover every chunk live in the selected generation, and a chunk absent from this
+         // run's input must be carried under the selected generation's vector key (PB5: identity,
+         // which implies the revision), so the switch never drops a chunk and never serves a
+-        // superseded revision or vector identity.
++        // superseded revision or vector identity. The pre-check in `processIndex` evaluated the
++        // same rule before embedding; this check stays as defence in depth.
+         val relativeProblems =
+           if (targetIsSelected) Vector.empty[String]
+           else
+             selectedBefore.toVector.flatMap { s =>
+-              coverageProblems(s.generationId, selectedLive, entries, input.uniqueChunks)
++              coverageProblems(s.generationId, selectedLive, coverageCandidate, input.uniqueChunks)
++            }
++        // Carried-metadata reconciliation (order P8-S11), the same computation as the pre-check
++        // in `processIndex`: a carried chunk whose source-document fields differ from the
++        // selected generation's references a new create-only metadata record of the target
++        // instead of its committed one. Only for a switch whose coverage holds; the in-place
++        // update of the selected generation carries its own served entries. The reconciled
++        // entries are part of the candidate, so validation, the PB3 manifest and `select` cover
++        // their record references like any PB1 record.
++        val reconciliation: Either[Vector[String], Vector[Reconciled]] =
++          if (targetIsSelected || relativeProblems.nonEmpty) Right(Vector.empty)
++          else
++            selectedBefore.fold[Either[Vector[String], Vector[Reconciled]]](Right(Vector.empty)) {
++              s => reconcileCarried(rid, gid, fp, s.generationId, selectedLive, carriedFromTarget)
+             }
++        val reconciled: Vector[Reconciled] = reconciliation.getOrElse(Vector.empty)
++        val reconciledByChunk = reconciled.map(r => r.entry.chunk -> r.entry).toMap
++        val carried = carriedFromTarget.map(c => reconciledByChunk.getOrElse(c.chunk, c))
++        val entries = (expected ++ carried).sortBy(_.chunk)
++        val liveChanged = entries != prev.entries.sortBy(_.chunk)
+         // Unchanged also requires the recorded manifest to match live.json; otherwise (a crash
+         // between the live.json and generation.json writes) the live set is validated and
+         // recommitted, which records its manifest again.
+-        if (!liveChanged && targetIsSelected && selectable && store.manifestHolds(gid))
++        if (
++          !liveChanged && records.isEmpty && targetIsSelected && selectable &&
++          store.manifestHolds(gid)
++        )
+           CommitOutcome.Unchanged
+         else if (relativeProblems.nonEmpty)
+           block(rid, gid, relativeProblems, CommitOutcome.BlockCode.IncompleteRelativeToSelected)
++        else if (reconciliation.isLeft)
++          block(
++            rid,
++            gid,
++            reconciliation.swap.getOrElse(Vector.empty),
++            CommitOutcome.BlockCode.CarriedMetadataUnreconcilable
++          )
+         else {
+-          val problems = store.validateLiveSet(gid, fp, entries, expected)
++          // PB1: metadata records are written create-only before validation, like vectors. A
++          // record left by a blocked commit stays on disk and is never served. The reconciled
++          // records of carried chunks (P8-S11) are written the same way.
++          val toWrite =
++            (records.toVector ++ reconciled.map(r => r.entry.vectorKey -> r.record)).sortBy(_._1)
++          val recordProblems = toWrite.flatMap { case (_, r) =>
++            store.writeMetadataRecord(gid, fp, r).left.toOption
++          }
++          val problems =
++            if (recordProblems.nonEmpty) recordProblems
++            else store.validateLiveSet(gid, fp, entries, expected ++ reconciled.map(_.entry))
+           if (problems.nonEmpty) block(rid, gid, problems, CommitOutcome.BlockCode.ValidationFailed)
+           else {
+             store.commit(gid, rid, LiveSet(entries, prev.retired ++ retiredNow))
+@@ -949,7 +1323,45 @@ final class EmbeddingIngestion(
+                 )
+               )
+             }
++            expected.filter(e => records.contains(e.vectorKey)).foreach { e =>
++              events.append(
++                LocalEvent(
++                  rid,
++                  "validate",
++                  "metadata-updated",
++                  Some(index.name),
++                  Some(gid.value),
++                  Some(e.vectorKey),
++                  detail = Some(
++                    e.chunk.toString + " " + e.contentRevision + " now serves metadata record " +
++                      e.metadataRecord.getOrElse("") + "; its vector file is unchanged and no " +
++                      "provider call was made"
++                  )
++                )
++              )
++            }
++            reconciled.sortBy(_.entry.chunk).foreach { r =>
++              events.append(
++                LocalEvent(
++                  rid,
++                  "validate",
++                  "carried-metadata-reconciled",
++                  Some(index.name),
++                  Some(gid.value),
++                  Some(r.entry.vectorKey),
++                  detail = Some(
++                    r.entry.chunk.toString + " " + r.entry.contentRevision + " is carried from " +
++                      "the target and now serves metadata record " +
++                      r.entry.metadataRecord.getOrElse("") + " with the source-document fields " +
++                      "of selected generation " +
++                      selectedBefore.map(_.generationId.value).getOrElse("none") +
++                      "; its vector file is unchanged and no provider call was made"
++                  )
++                )
++              )
++            }
+             revisionsRetired = retiredNow.size
++            metadataUpdated = records.size + reconciled.size
+             if (targetIsSelected) CommitOutcome.LiveSetUpdated
+             else
+               store.select(gid, rid, Some(intended)) match {
+@@ -987,7 +1399,8 @@ final class EmbeddingIngestion(
+       selectedGenerationChanged = selectedChanged,
+       reusedVectors = reusedVectors,
+       revisionsRetired = revisionsRetired,
+-      absentFromInput = absent.size
++      absentFromInput = absent.size,
++      metadataUpdated = metadataUpdated
+     )
+     events.append(
+       LocalEvent(
+@@ -1013,6 +1426,63 @@ final class EmbeddingIngestion(
+     (report, processingRejections)
+   }
+ 
++  /** PB2: the units of a multi-unit call that failed permanently. A unit below its attempt limit
++    * returns to `PENDING`, marked `sendAlone`, with a non-permanent failure record of code
++    * `IsolationFailureCode`; a unit at its limit fails permanently with the batch-level detail
++    * (decision F3, kept as the fallback).
++    */
++  private def isolate(
++      rid: String,
++      gid: GenerationId,
++      started: Vector[QueueItem],
++      reason: String
++  ): Vector[QueueItem] = {
++    val scope = "batch-level failure applied to all " + started.size + " units of the batch: "
++    val (alone, atLimit) = started.partition(i => i.attempts < i.maxAttempts)
++    events.append(
++      LocalEvent(
++        rid,
++        "embed",
++        "batch-failure-isolated",
++        Some(gid.logicalIndex.name),
++        Some(gid.value),
++        counts = Vector(
++          "units" -> started.size.toLong,
++          "sentAloneNext" -> alone.size.toLong,
++          "failedAtAttemptLimit" -> atLimit.size.toLong
++        ),
++        detail = Some(truncate("provider-permanent: " + reason))
++      )
++    )
++    started.map { item =>
++      if (item.attempts < item.maxAttempts) {
++        val d = truncate(scope + reason)
++        events.append(
++          LocalEvent(
++            rid,
++            "embed",
++            "unit-requeued-alone",
++            Some(item.logicalIndex.name),
++            Some(gid.value),
++            Some(item.vectorKey),
++            counts = Vector("attempts" -> item.attempts.toLong),
++            detail = Some(IsolationFailureCode + ": " + d)
++          )
++        )
++        item.copy(
++          state = QueueState.Pending,
++          sendAlone = true,
++          failures = item.failures :+ FailureRecord(
++            item.attempts,
++            permanent = false,
++            IsolationFailureCode,
++            d
++          )
++        )
++      } else fail(rid, gid, item, permanent = true, "provider-permanent", scope + reason)
++    }
++  }
++
+   private def block(
+       rid: String,
+       gid: GenerationId,
+@@ -1069,6 +1539,23 @@ object EmbeddingIngestion {
+   /** Longest detail text kept in a record. */
+   val MaxDetailChars: Int = 512
+ 
++  /** PB2: the code of the non-permanent failure record of a unit returned to `PENDING` after a
++    * permanent failure of a multi-unit call (it is never a rejection code).
++    */
++  val IsolationFailureCode: String = "provider-permanent-batch"
++
++  /** PB1: what the commit does with a unit's metadata. */
++  private[embedding] sealed abstract class MetadataDecision
++
++  private[embedding] object MetadataDecision {
++
++    /** The unit's metadata equals the effective one; the entry keeps `ref` (None: the vector's). */
++    final case class Keep(ref: Option[String]) extends MetadataDecision
++
++    /** The unit's metadata differs; the entry references a new metadata record. */
++    case object Update extends MetadataDecision
++  }
++
+   private[embedding] def truncate(s: String): String = {
+     val t = String.valueOf(s)
+     if (t.length <= MaxDetailChars) t else t.substring(0, MaxDetailChars) + "..."
+@@ -1134,6 +1621,15 @@ object EmbeddingIngestion {
+       metadata: VectorMetadata
+   )
+ 
++  /** A carried entry reconciled to the selected generation's source-document fields (P8-S11): the
++    * target's committed entry, the entry that references the composed record, and the record.
++    */
++  private[embedding] final case class Reconciled(
++      previous: LiveEntry,
++      entry: LiveEntry,
++      record: MetadataRecord
++  )
++
+   private[embedding] final case class IndexInput(
+       inputUnits: Int,
+       uniqueChunks: Set[LogicalChunk],
+diff --git a/modules/storage/src/main/scala/scholarchain/storage/embedding/EmbeddingProvider.scala b/modules/storage/src/main/scala/scholarchain/storage/embedding/EmbeddingProvider.scala
+index b783485..52038dc 100644
+--- a/modules/storage/src/main/scala/scholarchain/storage/embedding/EmbeddingProvider.scala
++++ b/modules/storage/src/main/scala/scholarchain/storage/embedding/EmbeddingProvider.scala
+@@ -12,7 +12,9 @@ package scholarchain.storage.embedding
+   *     `min(maxBatchSize, IngestionBounds.maxBatchSize)` in one call.
+   *   - `embed` returns exactly one vector per text, in the same order, or a classified failure. A
+   *     transient failure is retried by storage up to `IngestionBounds.maxAttempts` attempts per
+-  *     unit; a permanent failure is never retried in the same run.
++  *     unit. A permanent failure of a call with one text is that unit's and is never retried in the
++  *     same run; a permanent failure of a call with more texts is not attributed to any of them,
++  *     and each unit below its attempt limit is sent again alone (P8-L2, PB2).
+   *   - An ordinary exception (`scala.util.control.NonFatal`) is recorded as a transient failure. A
+   *     fatal throwable, including `InterruptedException`, is not caught: it ends the invocation and
+   *     leaves the in-progress queue items for the resume path.
+diff --git a/modules/storage/src/main/scala/scholarchain/storage/embedding/LocalGenerationStore.scala b/modules/storage/src/main/scala/scholarchain/storage/embedding/LocalGenerationStore.scala
+index 50cb28b..21cc49b 100644
+--- a/modules/storage/src/main/scala/scholarchain/storage/embedding/LocalGenerationStore.scala
++++ b/modules/storage/src/main/scala/scholarchain/storage/embedding/LocalGenerationStore.scala
+@@ -25,8 +25,19 @@ final case class StoredVector(
+     provenance: Provenance
+ )
+ 
+-/** The live entry of one logical chunk: the one revision a query may return. */
+-final case class LiveEntry(chunk: LogicalChunk, vectorKey: String, contentRevision: String)
++/** The live entry of one logical chunk: the one revision a query may return.
++  *
++  * `metadataRecord` (PB1, P8-L2) is the reference of a `MetadataRecord` whose metadata and
++  * provenance the entry serves in place of the vector file's own; `None` (the P8-L1 form, and every
++  * entry without a metadata-only update) serves the vector file's own. It is written to `live.json`
++  * only when present.
++  */
++final case class LiveEntry(
++    chunk: LogicalChunk,
++    vectorKey: String,
++    contentRevision: String,
++    metadataRecord: Option[String] = None
++)
+ 
+ /** A revision taken out of the live set. Its vector file stays on disk; nothing is deleted. */
+ final case class RetiredEntry(
+@@ -66,15 +77,29 @@ object GenerationManifest {
+   /** `IdHash.preimage` tag of the membership digest. */
+   val DigestTag: String = "scholarchain.p8l1.generation-membership"
+ 
++  /** Separates the content revision from a metadata record reference in the digest field. */
++  val MetadataRefSeparator: String = " metadataRecord="
++
+   /** `sha256:<64 hex>` over `IdHash.preimage(DigestTag, "v1", fields)`, where the fields are the
+     * logical index name, the entry count, then per entry in logical-chunk order its logical
+     * document ID, chunk ordinal (decimal), vector key and content revision. Input order never
+     * changes it.
++    *
++    * PB1 (P8-L2): for an entry with a `metadataRecord`, the fourth field is the content revision
++    * followed by `MetadataRefSeparator` and the reference, so the digest covers the reference. An
++    * entry without one keeps exactly the P8-L1 field, so the digest of a live set without metadata
++    * updates is unchanged. The content revision is always exactly `sha256:<64 hex>`, so the two
++    * forms of the field cannot be confused.
+     */
+   def membershipDigest(index: LogicalIndex, entries: Vector[LiveEntry]): String = {
+     val fields = Vector(index.name, entries.size.toString) ++
+       entries.sortBy(_.chunk).flatMap { e =>
+-        Vector(e.chunk.logicalDocumentId, e.chunk.ordinal.toString, e.vectorKey, e.contentRevision)
++        Vector(
++          e.chunk.logicalDocumentId,
++          e.chunk.ordinal.toString,
++          e.vectorKey,
++          e.contentRevision + e.metadataRecord.fold("")(MetadataRefSeparator + _)
++        )
+       }
+     "sha256:" + IdHash.hex(IdHash.sha256(IdHash.preimage(DigestTag, "v1", fields)))
+   }
+@@ -156,8 +181,10 @@ final case class GenerationVerification(
+   * indexes/<logical index>/generations/<fingerprint ID>/generation.json
+   * indexes/<logical index>/generations/<fingerprint ID>/live.json committed live set
+   * indexes/<logical index>/generations/<fingerprint ID>/vectors/chk1_<hex>.json
++  * indexes/<logical index>/generations/<fingerprint ID>/metadata/<64 hex>.json   PB1 records
+   * }}}
+-  * A vector file is written once and never replaced; a generation directory is never removed.
++  * A vector file and a metadata record are written once and never replaced; a generation directory
++  * is never removed.
+   */
+ final class LocalGenerationStore(stateDir: Path) {
+ 
+@@ -175,6 +202,10 @@ final class LocalGenerationStore(stateDir: Path) {
+   def vectorPath(id: GenerationId, key: String): Path =
+     generationDir(id).resolve("vectors").resolve(VectorKey.fileName(key))
+ 
++  /** The file of a metadata record reference, or why the reference is malformed. */
++  def metadataRecordPath(id: GenerationId, ref: String): Either[String, Path] =
++    MetadataRecord.hexOf(ref).map(h => generationDir(id).resolve("metadata").resolve(h + ".json"))
++
+   def exists(id: GenerationId): Boolean = Files.isRegularFile(infoPath(id))
+ 
+   // ---- generation info ---------------------------------------------------------------------
+@@ -341,7 +372,8 @@ final class LocalGenerationStore(stateDir: Path) {
+             LiveEntry(
+               chunk(e),
+               LocalFiles.str(e, "vectorKey"),
+-              LocalFiles.str(e, "contentRevision")
++              LocalFiles.str(e, "contentRevision"),
++              LocalFiles.optStr(e, "metadataRecord")
+             )
+           },
+           o("retired").arr.toVector.map { x =>
+@@ -422,12 +454,15 @@ final class LocalGenerationStore(stateDir: Path) {
+         "generationId" -> id.value,
+         "liveCount" -> set.entries.size,
+         "entries" -> ujson.Arr.from(set.entries.sortBy(_.chunk).map { e =>
+-          ujson.Obj(
++          val o = ujson.Obj(
+             "logicalDocumentId" -> e.chunk.logicalDocumentId,
+             "chunkOrdinal" -> e.chunk.ordinal,
+             "vectorKey" -> e.vectorKey,
+             "contentRevision" -> e.contentRevision
+           )
++          // PB1: written only when present, so a live set without updates keeps its P8-L1 bytes.
++          e.metadataRecord.foreach(r => o("metadataRecord") = r)
++          o
+         }),
+         "retired" -> ujson.Arr.from(set.retired.map { r =>
+           ujson.Obj(
+@@ -492,6 +527,163 @@ final class LocalGenerationStore(stateDir: Path) {
+       )
+     }
+ 
++  /** The live entry `e` of `id` as served: its vector with the effective metadata and provenance,
++    * which are the referenced metadata record's when `e.metadataRecord` is set (PB1) and the vector
++    * file's own otherwise. None when the vector or the referenced record cannot be read or does not
++    * match the entry.
++    */
++  def readLive(id: GenerationId, e: LiveEntry): Option[StoredVector] =
++    readVector(id, e.vectorKey).flatMap(v => effective(id, e, v).toOption)
++
++  /** Like `readLive`, with the reason when the entry cannot be served, and never throws (P8-S11):
++    * the vector file must exist, parse, and hold the entry's key, chunk and content revision under
++    * the generation's fingerprint ID, and its effective metadata record, when referenced, must
++    * verify (`effective`).
++    */
++  private[embedding] def readLiveChecked(
++      id: GenerationId,
++      e: LiveEntry
++  ): Either[String, StoredVector] =
++    (try Right(readVector(id, e.vectorKey))
++    catch {
++      case scala.util.control.NonFatal(err) =>
++        Left("vector " + e.vectorKey + " cannot be read: " + err.getMessage)
++    }).flatMap {
++      case None => Left("vector " + e.vectorKey + " is missing")
++      case Some(v)
++          if v.vectorKey != e.vectorKey || v.chunk != e.chunk ||
++            v.contentRevision != e.contentRevision || v.fingerprintId != id.fingerprintId =>
++        Left(
++          "vector " + e.vectorKey + " does not hold " + e.chunk + " at " + e.contentRevision +
++            " under " + id.fingerprintId
++        )
++      case Some(v) => effective(id, e, v)
++    }
++
++  /** `v` (the vector of entry `e`) with the effective metadata and provenance of `e`. */
++  private def effective(
++      id: GenerationId,
++      e: LiveEntry,
++      v: StoredVector
++  ): Either[String, StoredVector] =
++    e.metadataRecord match {
++      case None      => Right(v)
++      case Some(ref) =>
++        readMetadataRecord(id, ref).flatMap { r =>
++          val mismatch = Vector(
++            "vectorKey" -> (r.vectorKey != e.vectorKey),
++            "logical chunk" -> (r.chunk != e.chunk),
++            "contentRevision" -> (r.contentRevision != e.contentRevision),
++            "fingerprintId" -> (r.fingerprintId != id.fingerprintId)
++          ).collect { case (k, true) => k }
++          if (mismatch.nonEmpty)
++            Left(
++              "metadata record " + ref + " disagrees with the entry on " + mismatch.mkString(", ")
++            )
++          else Right(v.copy(metadata = r.metadata, provenance = r.provenance))
++        }
++    }
++
++  /** Reads the metadata record `ref` of `id`, requiring its bytes to hash to the reference. Never
++    * throws: a missing, altered or unreadable record is a Left with the reason.
++    */
++  def readMetadataRecord(id: GenerationId, ref: String): Either[String, MetadataRecord] =
++    metadataRecordPath(id, ref).flatMap { path =>
++      if (!Files.isRegularFile(path)) Left("metadata record " + ref + " is missing")
++      else
++        try {
++          val bytes = Files.readAllBytes(path)
++          if (MetadataRecord.refOfBytes(bytes) != ref)
++            Left("metadata record " + ref + " does not hash to its reference; it was altered")
++          else Right(MetadataRecord.fromJson(ujson.read(bytes)))
++        } catch {
++          case scala.util.control.NonFatal(err) =>
++            Left("metadata record " + ref + " cannot be read: " + err.getMessage)
++        }
++    }
++
++  /** Validates, then writes `record` once and returns its reference (PB1). The vector at the
++    * record's key must exist in `id`, hold the record's chunk and revision, and pass `check` with
++    * the record's metadata and provenance in place of its own. An existing file at the reference is
++    * never replaced: identical bytes are accepted, anything else is refused.
++    */
++  private[embedding] def writeMetadataRecord(
++      id: GenerationId,
++      fingerprint: EmbeddingFingerprint,
++      record: MetadataRecord
++  ): Either[String, String] = {
++    val bytes = MetadataRecord.bytes(record)
++    val ref = MetadataRecord.refOfBytes(bytes)
++    recordProblem(id, fingerprint, record) match {
++      case Some(p) => Left("metadata record for " + record.vectorKey + " refused: " + p)
++      case None    =>
++        metadataRecordPath(id, ref).flatMap { path =>
++          if (Files.isRegularFile(path)) {
++            if (java.util.Arrays.equals(Files.readAllBytes(path), bytes)) Right(ref)
++            else
++              Left("metadata record " + ref + " already exists with other bytes; never overwritten")
++          } else {
++            LocalFiles.writeAtomic(path, bytes)
++            Right(ref)
++          }
++        }
++    }
++  }
++
++  /** The reason `writeMetadataRecord` would refuse `record`, checked without any write (P8-S11);
++    * None when the write would succeed. Covers the validation and the create-only rule.
++    */
++  private[embedding] def metadataRecordProblem(
++      id: GenerationId,
++      fingerprint: EmbeddingFingerprint,
++      record: MetadataRecord
++  ): Option[String] =
++    recordProblem(id, fingerprint, record) match {
++      case Some(p) => Some("metadata record for " + record.vectorKey + " refused: " + p)
++      case None    =>
++        val bytes = MetadataRecord.bytes(record)
++        val ref = MetadataRecord.refOfBytes(bytes)
++        metadataRecordPath(id, ref) match {
++          case Left(err)                                => Some(err)
++          case Right(path) if Files.isRegularFile(path) =>
++            val same =
++              try java.util.Arrays.equals(Files.readAllBytes(path), bytes)
++              catch { case scala.util.control.NonFatal(_) => false }
++            if (same) None
++            else
++              Some("metadata record " + ref + " already exists with other bytes; never overwritten")
++          case Right(_) => None
++        }
++    }
++
++  /** The validation part of `writeMetadataRecord`. */
++  private def recordProblem(
++      id: GenerationId,
++      fingerprint: EmbeddingFingerprint,
++      record: MetadataRecord
++  ): Option[String] =
++    if (fingerprint.id != id.fingerprintId)
++      Some("generation " + id + " is not " + fingerprint.id)
++    else if (record.fingerprintId != id.fingerprintId)
++      Some("record fingerprint " + record.fingerprintId + " differs from generation " + id)
++    else
++      (try Right(readVector(id, record.vectorKey))
++      catch {
++        case scala.util.control.NonFatal(e) => Left(e.getMessage)
++      }) match {
++        case Left(err)   => Some("vector " + record.vectorKey + " cannot be read: " + err)
++        case Right(None) => Some("vector " + record.vectorKey + " is missing")
++        case Right(Some(v))
++            if v.chunk != record.chunk || v.contentRevision != record.contentRevision =>
++          Some(
++            "vector " + record.vectorKey + " does not hold " + record.chunk + " at " +
++              record.contentRevision
++          )
++        case Right(Some(v)) =>
++          check(fingerprint, v.copy(metadata = record.metadata, provenance = record.provenance))
++            .map(_.toString)
++      }
++
+   /** The first reason `record` may not be written under `fingerprint`, checked before any write:
+     * key length, fingerprint ID, dimension (declared and actual), finite values, non-zero for
+     * cosine, metadata schema and size, and metadata consistency with the record.
+@@ -614,10 +806,13 @@ final class LocalGenerationStore(stateDir: Path) {
+ 
+   /** Problems with `candidate` as the live set of `id`; empty means it may be committed.
+     *
+-    * Completeness: every `expected` entry is present exactly once, at its key and revision, and no
+-    * chunk or key appears twice. Compatibility: every live vector exists, matches its entry, and
+-    * passes `check` under the generation's fingerprint (so its fingerprint ID and dimension match).
+-    * Integrity: every live vector's `textPointer` resolves and its text hashes to the revision.
++    * Completeness: every `expected` entry is present exactly once, at its key and revision (and
++    * metadata record reference), and no chunk or key appears twice. Compatibility: every live
++    * vector exists, matches its entry, and passes `check` under the generation's fingerprint (so
++    * its fingerprint ID and dimension match). Integrity: every live vector's `textPointer` resolves
++    * and its text hashes to the revision. PB1: an entry's metadata record must exist, hash to its
++    * reference, name the entry's key, chunk, revision and the generation's fingerprint, and pass
++    * `check` (metadata schema, limits and consistency) in place of the vector's own metadata.
+     */
+   def validateLiveSet(
+       id: GenerationId,
+@@ -649,11 +844,21 @@ final class LocalGenerationStore(stateDir: Path) {
+           if (v.contentRevision != e.contentRevision)
+             out += "vector " + e.vectorKey + " is at another revision"
+           check(fingerprint, v).foreach(r => out += "vector " + e.vectorKey + " " + r)
+-          v.metadata.str("textPointer") match {
+-            case None    => out += "vector " + e.vectorKey + " has no textPointer"
+-            case Some(p) =>
+-              documents.resolve(p, v.contentRevision).left.foreach { err =>
+-                out += "vector " + e.vectorKey + " text " + err
++          // PB1: an entry with a metadata record serves the record's metadata and provenance, so
++          // they pass the same checks; the vector file's own are still checked above.
++          effective(id, e, v) match {
++            case Left(p)    => out += "vector " + e.vectorKey + " " + p
++            case Right(eff) =>
++              if (e.metadataRecord.isDefined)
++                check(fingerprint, eff).foreach { r =>
++                  out += "vector " + e.vectorKey + " metadata record " + r
++                }
++              eff.metadata.str("textPointer") match {
++                case None    => out += "vector " + e.vectorKey + " has no textPointer"
++                case Some(p) =>
++                  documents.resolve(p, eff.contentRevision).left.foreach { err =>
++                    out += "vector " + e.vectorKey + " text " + err
++                  }
+               }
+           }
+       }
+diff --git a/modules/storage/src/main/scala/scholarchain/storage/embedding/LocalVectorQuery.scala b/modules/storage/src/main/scala/scholarchain/storage/embedding/LocalVectorQuery.scala
+index 2348187..d34f0e3 100644
+--- a/modules/storage/src/main/scala/scholarchain/storage/embedding/LocalVectorQuery.scala
++++ b/modules/storage/src/main/scala/scholarchain/storage/embedding/LocalVectorQuery.scala
+@@ -6,7 +6,9 @@ package scholarchain.storage.embedding
+ import java.nio.file.Path
+ 
+ /** One query result. For cosine, `score` is the cosine similarity (higher is closer); for
+-  * euclidean, it is the distance (lower is closer). Ties break by vector key.
++  * euclidean, it is the distance (lower is closer). Ties break by vector key. `metadata` is the
++  * live entry's effective metadata: the referenced metadata record's after a metadata-only update
++  * (PB1), the vector file's own otherwise.
+   */
+ final case class QueryHit(
+     rank: Int,
+@@ -76,8 +78,9 @@ object LocalVectorQuery {
+             else if (fp.distanceMetric == DistanceMetric.Cosine && queryVector.forall(_ == 0.0f))
+               Left(QueryError.InvalidQuery("an all-zero query vector has no cosine direction"))
+             else {
++              // Each live entry is read as served: with its effective metadata (PB1).
+               val scored = store.live(gid).entries.flatMap { e =>
+-                store.readVector(gid, e.vectorKey).map { v =>
++                store.readLive(gid, e).map { v =>
+                   val s = fp.distanceMetric match {
+                     case DistanceMetric.Cosine    => cosine(queryVector, v.values)
+                     case DistanceMetric.Euclidean => euclidean(queryVector, v.values)
+diff --git a/modules/storage/src/main/scala/scholarchain/storage/embedding/ManifestQueue.scala b/modules/storage/src/main/scala/scholarchain/storage/embedding/ManifestQueue.scala
+index 3cc7429..778c65e 100644
+--- a/modules/storage/src/main/scala/scholarchain/storage/embedding/ManifestQueue.scala
++++ b/modules/storage/src/main/scala/scholarchain/storage/embedding/ManifestQueue.scala
+@@ -14,6 +14,8 @@ import java.nio.file.Path
+   * planning: already current in the selected generation -> SKIPPED_CURRENT
+   * planning: identical vector already stored in the target generation -> SUCCEEDED (reused)
+   * resume:   IN_PROGRESS (stale, its process is gone) -> PENDING, attempts kept
++  * PB2:      IN_PROGRESS --permanent failure of a call with > 1 unit, attempts < maxAttempts-->
++  *           PENDING with sendAlone = true (the unit is sent alone from then on in the run)
+   * }}}
+   * SUCCEEDED, SKIPPED_CURRENT and FAILED_PERMANENT are terminal for the run. FAILED_RETRYABLE with
+   * `attempts == maxAttempts` is terminal too (retry limit reached) and is reported as a transient
+@@ -40,7 +42,12 @@ object QueueState {
+ /** One recorded failed attempt. `attempt` is 0 for a rejection decided before any provider call. */
+ final case class FailureRecord(attempt: Int, permanent: Boolean, code: String, detail: String)
+ 
+-/** One durable queue item: one unique unit of one run, addressed by its vector key. */
++/** One durable queue item: one unique unit of one run, addressed by its vector key.
++  *
++  * `sendAlone` (PB2, P8-L2) marks a unit returned to `PENDING` by a permanent failure of a call
++  * with more than one unit: every later attempt of the unit in this run is a single-unit call. It
++  * is written to the item file only when true, so an item without it keeps its P8-L1 bytes.
++  */
+ final case class QueueItem(
+     runId: String,
+     logicalIndex: LogicalIndex,
+@@ -53,7 +60,8 @@ final case class QueueItem(
+     attempts: Int,
+     maxAttempts: Int,
+     reused: Boolean,
+-    failures: Vector[FailureRecord]
++    failures: Vector[FailureRecord],
++    sendAlone: Boolean = false
+ ) {
+ 
+   /** Whether another attempt may be made in this run. */
+@@ -147,7 +155,13 @@ final class ManifestQueue(stateDir: Path, runId: String) {
+       }
+     }
+ 
+-  private def toJson(i: QueueItem): ujson.Obj = ujson.Obj(
++  private def toJson(i: QueueItem): ujson.Obj = {
++    val o = itemJson(i)
++    if (i.sendAlone) o("sendAlone") = true
++    o
++  }
++
++  private def itemJson(i: QueueItem): ujson.Obj = ujson.Obj(
+     "schemaVersion" -> "p8l1-local-queue-item-v1",
+     "label" -> LocalPreparation.FileLabel,
+     "runId" -> i.runId,
+@@ -197,6 +211,11 @@ final class ManifestQueue(stateDir: Path, runId: String) {
+           LocalFiles.str(f, "code"),
+           LocalFiles.str(f, "detail")
+         )
++      },
++      o.obj.get("sendAlone") match {
++        case Some(ujson.Bool(b)) => b
++        case None                => false
++        case _                   => throw new LocalStateCorrupt("sendAlone must be a boolean")
+       }
+     )
+   }
+diff --git a/modules/storage/src/test/scala/scholarchain/storage/embedding/CarriedIdentitySpec.scala b/modules/storage/src/test/scala/scholarchain/storage/embedding/CarriedIdentitySpec.scala
+index 4817467..822a605 100644
+--- a/modules/storage/src/test/scala/scholarchain/storage/embedding/CarriedIdentitySpec.scala
++++ b/modules/storage/src/test/scala/scholarchain/storage/embedding/CarriedIdentitySpec.scala
+@@ -3,7 +3,8 @@ package scholarchain.storage.embedding
+ // Feature tests for work order P8-S8 (PB5): a chunk carried into a generation switch, absent from
+ // the run's input, must be held by the target under the selected generation's vector key (vector
+ // identity), not only at the selected content revision. The PB1 control at the end pins that a
+-// non-key metadata difference is still the documented PB1 limitation, not PB5.
++// non-key metadata difference is not PB5: the switch selects, and since work order P8-S11 the
++// carried chunk's served source-document metadata is reconciled to the selected generation's.
+ 
+ import java.nio.file.Files
+ 
+@@ -294,7 +295,10 @@ class CarriedIdentitySpec extends AnyFunSuite {
+ 
+   // ---- PB1 control (not PB5) ------------------------------------------------------------------
+ 
+-  test("PB1 control (not PB5): a non-key sourcePointer difference keeps the key; switch selects") {
++  test(
++    "PB1 control (not PB5): a non-key sourcePointer difference keeps the key; the switch selects " +
++      "and the carried chunk serves fb's sourcePointer with fa's key, vector file and model fields"
++  ) {
+     withState { dir =>
+       val store = new LocalGenerationStore(dir)
+       val r2moved = r2t0.copy(sourcePointer = "synthetic-fixture:moved")
+@@ -305,20 +309,38 @@ class CarriedIdentitySpec extends AnyFunSuite {
+         store.readVector(genB, k2t0).flatMap(_.metadata.str("sourcePointer")) ==
+           Some(r2moved.sourcePointer)
+       )
+-      val report = right(new EmbeddingIngestion(dir).run(runId(3), Vector(r1, p1), providers(fpA)))
+-      // Documented PB1 limitation: same identity, so the carried chunk is accepted with fa's
+-      // stored metadata, and the step-2 sourcePointer is not served.
++      val aFile = Files.readAllBytes(store.vectorPath(genA, k2t0)).toVector
++      val pa = new FakeProvider(fpA)
++      val report = right(
++        new EmbeddingIngestion(dir)
++          .run(runId(3), Vector(r1, p1), Map(X -> pa, U -> new FakeProvider(fpA)))
++      )
++      // P8-S11 (record 016 s3): same identity, so the carried chunk is accepted under fa's key,
++      // and its served source-document metadata is reconciled to fb's (the selected generation),
++      // through a new metadata record of fa; fa's vector file is never rewritten.
+       assert(report.success, report.render)
+       assert(report.index(X).outcome == CommitOutcome.Selected)
++      assert(pa.calls == 0 && report.index(X).counts.metadataUpdated == 1)
+       assert(store.selected(X).map(_.generationId) == Some(genA))
+       assert(
+         served(store) ==
+           Map(r1.logicalChunk -> (k1, Some(T0)), r2t0.logicalChunk -> (k2t0, Some(T0)))
+       )
++      // The vector file keeps its own run-1 metadata, byte for byte.
+       assert(
+         store.readVector(genA, k2t0).flatMap(_.metadata.str("sourcePointer")) ==
+           Some(r2t0.sourcePointer)
+       )
++      assert(Files.readAllBytes(store.vectorPath(genA, k2t0)).toVector == aFile)
++      // The served (effective) metadata.
++      val hit = right(
++        LocalVectorQuery.query(dir, X, FakeProvider.vector(fpA, r2t0.text, 8), fpA, 10)
++      ).find(_.vectorKey == k2t0)
++      assert(hit.flatMap(_.metadata.str("sourcePointer")) == Some(r2moved.sourcePointer))
++      assert(hit.flatMap(_.metadata.str("documentType")) == Some(T0))
++      assert(hit.flatMap(_.metadata.str("modelId")) == Some(fpA.modelId))
++      assert(hit.flatMap(_.metadata.str("fingerprintId")) == Some(fpA.id))
++      assert(hit.flatMap(_.metadata.str("runId")) == Some(runId(3).value))
+     }
+   }
+ }
+diff --git a/modules/storage/src/test/scala/scholarchain/storage/embedding/ReviewRepairsSpec.scala b/modules/storage/src/test/scala/scholarchain/storage/embedding/ReviewRepairsSpec.scala
+index 9268584..b60b2fe 100644
+--- a/modules/storage/src/test/scala/scholarchain/storage/embedding/ReviewRepairsSpec.scala
++++ b/modules/storage/src/test/scala/scholarchain/storage/embedding/ReviewRepairsSpec.scala
+@@ -1,6 +1,9 @@
+ package scholarchain.storage.embedding
+ 
+-// Feature tests for the P8-S2 repairs of code-review P8-CR1 findings F1, F2, F3, F4 and F7.
++// Feature tests for the P8-S2 repairs of code-review P8-CR1 findings F1, F2, F3, F4 and F7. Work
++// order P8-S9 (P8-L2) replaced the pinned F2 limitation and F3 decision with tests of the PB1
++// metadata-only update and the PB2 failure isolation (F3 stays as the tested fallback), and F1(b)
++// now observes the switch pre-check (no fpB generation, nothing embedded).
+ 
+ import java.nio.charset.StandardCharsets
+ import java.nio.file.{Files, StandardOpenOption}
+@@ -102,13 +105,19 @@ class ReviewRepairsSpec extends AnyFunSuite {
+       assert(ri.outcome.problems.exists(_.contains("missing from the candidate")))
+       assert(report.exitCode == ExitCodes.CompletedWithRejections)
+       assert(ri.counts.selectedGenerationChanged == 0)
+-      assert(ri.counts.generationsCreated == 1 && ri.counts.vectorsWritten == 1)
++      // P8-L2 switch pre-check: the switch is blocked before embedding, so no fpB generation is
++      // created and nothing is embedded or written (P8-L1: generationsCreated 1, vectorsWritten 1).
++      assert(ri.counts.generationsCreated == 0 && ri.counts.vectorsWritten == 0)
++      assert(ri.counts.embeddingCalls == 0)
+       assert(ri.counts.absentFromInput == 1 && ri.absentFromInput == Vector(r2v1.logicalChunk))
+ 
+       assert(store.selected(ResearcherProfile).map(_.generationId) == Some(genA))
+       assert(keys(store, genA) == Set(right(r1.vectorKey), right(r2v1.vectorKey)))
+-      val infoB = store.info(genB)
+-      assert(infoB.exists(i => !i.selectable && i.lastValidation.exists(!_.passed)))
++      // P8-L1: fpB existed, not selectable, with a failed validation. Now it is never created.
++      assert(store.info(genB).isEmpty)
++      assert(
++        !Files.exists(dir.resolve("indexes/" + ResearcherProfile.name + "/generations/" + fpB.id))
++      )
+       assert(store.live(genB) == LiveSet.empty)
+       val q = FakeProvider.vector(fpA, r2v1.text, 8)
+       val hits = right(LocalVectorQuery.query(dir, ResearcherProfile, q, fpA, 10))
+@@ -159,12 +168,14 @@ class ReviewRepairsSpec extends AnyFunSuite {
+     }
+   }
+ 
+-  // ---- F2: metadata-only change (documented limitation) -------------------------------------
++  // ---- PB1 (formerly the F2 pinned limitation): metadata-only update ------------------------
+ 
+-  test("F2 pinned limitation: a metadata-only change is already current and keeps old metadata") {
++  test("PB1 (replaces F2 pinned limitation): a metadata-only change is recorded with 0 calls") {
+     withState { dir =>
+       val store = new LocalGenerationStore(dir)
+       right(new EmbeddingIngestion(dir).run(runId(1), Vector(r1), allWith(fpA)))
++      val vectorFile = store.vectorPath(genA, right(r1.vectorKey))
++      val vectorBytes = Files.readAllBytes(vectorFile)
+       val changed = r1.copy(sourcePointer = "synthetic-fixture:moved")
+       assert(right(changed.vectorKey) == right(r1.vectorKey), "the key does not see metadata")
+       val provider = new FakeProvider(fpA)
+@@ -174,45 +185,85 @@ class ReviewRepairsSpec extends AnyFunSuite {
+       )
+       assert(report.success && report.exitCode == ExitCodes.Success)
+       val c = report.index(ResearcherProfile).counts
+-      assert(c.alreadyCurrent == 1 && c.embeddingCalls == 0 && c.vectorsWritten == 0)
+-      assert(report.index(ResearcherProfile).outcome == CommitOutcome.Unchanged)
++      // P8-L1 (F2): alreadyCurrent 1, outcome UNCHANGED, and run 1's metadata kept being served.
++      assert(c.alreadyCurrent == 0 && c.metadataUpdated == 1)
++      assert(c.embeddingCalls == 0 && c.vectorsWritten == 0 && c.reusedVectors == 0)
++      assert(report.index(ResearcherProfile).outcome == CommitOutcome.LiveSetUpdated)
+       assert(provider.calls == 0)
++      // The vector file is never rewritten: it keeps run 1's bytes and metadata.
++      assert(Files.readAllBytes(vectorFile).sameElements(vectorBytes))
+       val stored = store.readVector(genA, right(r1.vectorKey)).get
+       assert(stored.metadata.str("sourcePointer") == Some(r1.sourcePointer))
+       assert(stored.metadata.str("runId") == Some(runId(1).value))
++      // The live entry references a metadata record, and the served chunk carries its metadata.
++      val entry = store.live(genA).entries.head
++      assert(entry.metadataRecord.isDefined)
++      val served = store.readLive(genA, entry).get
++      assert(served.metadata.str("sourcePointer") == Some(changed.sourcePointer))
++      assert(served.metadata.str("runId") == Some(runId(2).value))
++      assert(served.values == stored.values)
++      assert(store.verify(genA).ok)
+     }
+   }
+ 
+-  // ---- F3: batch-level permanent failure (documented decision) ------------------------------
++  // ---- PB2 (formerly the F3 pinned decision): permanent failure isolation -------------------
++
++  private def threePapers = Vector(
++    unit(PaperAbstract, "work:W1", "Synthetic W1."),
++    unit(PaperAbstract, "work:W2", "Synthetic W2."),
++    unit(PaperAbstract, "work:W3", "Synthetic W3.")
++  )
+ 
+-  test("F3 pinned decision: a permanent batch failure fails every unit of the batch, 1 attempt") {
++  test("PB2 (replaces F3 pinned decision): one bad text in a batch of 3 is isolated per unit") {
+     withState { dir =>
+-      val units = Vector(
+-        unit(PaperAbstract, "work:W1", "Synthetic W1."),
+-        unit(PaperAbstract, "work:W2", "Synthetic W2."),
+-        unit(PaperAbstract, "work:W3", "Synthetic W3.")
+-      )
++      val units = threePapers
+       val provider = new FakeProvider(fpA, maxBatchSize = 4, permanentTexts = Set(units(1).text))
+       val report =
+         right(new EmbeddingIngestion(dir).run(runId(1), units, Map(PaperAbstract -> provider)))
+-      assert(provider.calls == 1 && provider.batchSizes == Vector(3))
+-      assert(report.rejections.size == 3)
+-      assert(
+-        report.rejections.forall(r =>
+-          r.code == "provider-permanent" && r.permanent && r.attempts == 1 &&
+-            r.detail.startsWith("batch-level failure applied to all 3 units of the batch: ")
+-        )
+-      )
++      // P8-L1 (F3): 1 call of 3, 3 rejections with the batch-level detail, attempts 1 each.
++      assert(provider.calls == 4 && provider.batchSizes == Vector(3, 1, 1, 1))
++      assert(report.rejections.size == 1)
++      val r = report.rejections.head
++      assert(r.vectorKey == Some(right(units(1).vectorKey)))
++      assert(r.logicalDocumentId == Some("work:W2") && r.chunkOrdinal == Some(0))
++      assert(r.code == "provider-permanent" && r.permanent && r.attempts == 2)
++      assert(r.detail == "simulated unsupported input")
+       val c = report.index(PaperAbstract).counts
+-      assert(c.embeddingCalls == 3 && c.vectorsWritten == 0 && c.rejected == 3)
++      assert(c.embeddingCalls == 6 && c.vectorsWritten == 2 && c.rejected == 1)
+       assert(blockedCode(report.index(PaperAbstract).outcome) == Some("incomplete"))
+       assert(new LocalGenerationStore(dir).selected(PaperAbstract).isEmpty)
+-      // A single-unit batch names no batch scope.
++      // A single-unit batch names no batch scope; under a new run ID only W2 is sent, once.
+       val single = new FakeProvider(fpA, maxBatchSize = 1, permanentTexts = Set(units(1).text))
+       val rep2 = right(
+         new EmbeddingIngestion(dir).run(runId(2), units, Map(PaperAbstract -> single))
+       )
+       assert(rep2.rejections.map(_.detail) == Vector("simulated unsupported input"))
++      assert(single.textsSent == Vector(units(1).text) && rep2.rejections.head.attempts == 1)
++    }
++  }
++
++  test("F3 fallback: a unit at maxAttempts is not isolated and keeps the batch-level detail") {
++    withState { dir =>
++      val units = threePapers
++      val provider = new FakeProvider(fpA, maxBatchSize = 4, permanentTexts = Set(units(1).text))
++      val report = right(
++        new EmbeddingIngestion(dir, IngestionBounds.Default.copy(maxAttempts = 1))
++          .run(runId(1), units, Map(PaperAbstract -> provider))
++      )
++      assert(provider.calls == 1 && provider.batchSizes == Vector(3))
++      assert(report.rejections.size == 3)
++      assert(
++        report.rejections.forall(r =>
++          r.code == "provider-permanent" && r.permanent && r.attempts == 1 &&
++            r.detail == "batch-level failure applied to all 3 units of the batch: " +
++            "simulated unsupported input"
++        ),
++        report.render
++      )
++      val items = new ManifestQueue(dir, runId(1).value).items(PaperAbstract)
++      assert(items.map(_.state).toSet == Set[QueueState](QueueState.FailedPermanent))
++      assert(items.forall(!_.sendAlone))
++      assert(blockedCode(report.index(PaperAbstract).outcome) == Some("incomplete"))
+     }
+   }
+ 
+diff --git a/tests/adversarial/embedding/src/test/scala/scholarchain/adversarial/embedding/Pb5CarriedIdentitySpec.scala b/tests/adversarial/embedding/src/test/scala/scholarchain/adversarial/embedding/Pb5CarriedIdentitySpec.scala
+index 29656d2..099c7b9 100644
+--- a/tests/adversarial/embedding/src/test/scala/scholarchain/adversarial/embedding/Pb5CarriedIdentitySpec.scala
++++ b/tests/adversarial/embedding/src/test/scala/scholarchain/adversarial/embedding/Pb5CarriedIdentitySpec.scala
+@@ -31,10 +31,12 @@ import Emb._
+ // as evidence; owner of the repair: storage-engineer (work order P8-S8).
+ //
+ // The PB1 control is separate and must not be conflated with PB5: R2 differs between runs 1 and 2
+-// only in sourcePointer (a non-key field), so documentType and the vector key are equal. It pins
+-// the documented PB1 limitation (EMBEDDING-LOCAL.md "Promotion blockers" item 1): the carried
+-// chunk is accepted with the target's stored metadata, which stays stale. When PB1 is resolved,
+-// that control is updated by its owner's decision, not by the PB5 repair.
++// only in sourcePointer (a non-key field), so documentType and the vector key are equal. Until
++// work order P8-T6 it pinned the PB1 limitation (the carried chunk accepted with the target's
++// stored, stale metadata). P8-T6 updates it to the local rule of P8-L2 record 016 section 3: the
++// switch back is accepted under the same key and fa's vector file is never rewritten, but the
++// carried chunk's served (effective) source-document metadata is reconciled to the selected
++// generation's (fb's sourcePointer), with fa's model-specific fields.
+ 
+ /** Shared synthetic fixture of the PB5 reproduction and its PB1 control. */
+ object Pb5 {
+@@ -273,7 +275,8 @@ class Pb5CarriedIdentitySpec extends AnyFunSuite with TempDirs {
+ 
+   test(
+     "PB1 control (not PB5): a non-key sourcePointer change keeps the key; the carried chunk is " +
+-      "accepted with fa's stored, stale metadata"
++      "reconciled to fb's selected sourcePointer with fa's key, vector file and model fields " +
++      "(P8-L2 record 016 s3)"
+   ) {
+     val sc = scenario("pb1-control", r2(run2, sourcePointer = PointerAlt))
+     // Between steps 1 and 2 only sourcePointer changed: same documentType, same key.
+@@ -289,10 +292,23 @@ class Pb5CarriedIdentitySpec extends AnyFunSuite with TempDirs {
+       assert(s.keyOf == Map(chunk1 -> k1, chunk2 -> k2t0))
+       assert(s.keys == Set(k1, k2t0))
+       assert(s.documentTypeOf == Map(k1 -> Some(T0), k2t0 -> Some(T0)))
+-      // The carried chunk keeps fa's stored metadata: the step-2 pointer is not applied (PB1).
++      // fa's vector file for R2 is never rewritten: its own (file) metadata keeps the run-1
++      // pointer. `served` reads the vector files, not the effective metadata.
+       assert(s.sourcePointerOf(k2t0) == Some(PointerRun1))
+       assert(s.vectors(k2t0).fingerprintId == fa.id)
+       assert(queriedKeys(sc.dir, genA) == Map(k1 -> Some(T0), k2t0 -> Some(T0)))
++      // Record 016 s3: the served (effective) metadata of the carried chunk is reconciled to the
++      // selected generation's source-document metadata (fb's step-2 pointer), with fa's
++      // model-specific fields.
++      val hit = LocalVectorQuery
++        .query(sc.dir, X, vec(fa.modelId, fa.dimension, textOf(2)), fa, 10)
++        .fold(e => throw new AssertionError("query refused: " + e), identity)
++        .find(_.vectorKey == k2t0)
++      assert(hit.map(_.chunk) == Some(chunk2))
++      assert(hit.flatMap(_.metadata.str("sourcePointer")) == Some(PointerAlt))
++      assert(hit.flatMap(_.metadata.str("documentType")) == Some(T0))
++      assert(hit.flatMap(_.metadata.str("modelId")) == Some(fa.modelId))
++      assert(hit.flatMap(_.metadata.str("fingerprintId")) == Some(fa.id))
+     }
+     val u = diff(sc.unrelatedAfterStep1, snapshot(sc.dir, under = underU))
+     assert(u.isEmpty, "unrelated index changed:\n" + u.mkString("\n"))
+diff --git a/tests/adversarial/embedding/src/test/scala/scholarchain/adversarial/embedding/RetryBoundsSpec.scala b/tests/adversarial/embedding/src/test/scala/scholarchain/adversarial/embedding/RetryBoundsSpec.scala
+index 70dc4f9..085ead2 100644
+--- a/tests/adversarial/embedding/src/test/scala/scholarchain/adversarial/embedding/RetryBoundsSpec.scala
++++ b/tests/adversarial/embedding/src/test/scala/scholarchain/adversarial/embedding/RetryBoundsSpec.scala
+@@ -11,8 +11,11 @@ import Emb._
+ // Work order P8-T1 item 8. Claims attacked (EMBEDDING-LOCAL.md, "Manifest queue state machine" and
+ // "Bounds"): a transient failure is retried up to maxAttempts attempts per unit and run, counting
+ // the first; exhaustion is a transient rejection that is never marked successful; a permanent
+-// failure has exactly 1 attempt; an ordinary exception is a transient failure; batch, text and
+-// unit bounds hold, and a refused run writes nothing.
++// failure is never marked successful and, under the P8-L2 PB2 isolation policy (record
++// docs/agent-runs/phase-08/p8-l2/001-orchestrator-plan-and-frozen-expectations.md section 3.2),
++// a multi-unit batch failure is retried with each unit alone while a single-unit permanent failure
++// has exactly 1 attempt; an ordinary exception is a transient failure; batch, text and unit bounds
++// hold, and a refused run writes nothing.
+ class RetryBoundsSpec extends AnyFunSuite with TempDirs {
+ 
+   private val f = fp()
+@@ -73,7 +76,16 @@ class RetryBoundsSpec extends AnyFunSuite with TempDirs {
+     assert(p3.calls == 1)
+   }
+ 
+-  test("claim: a permanent failure has exactly 1 attempt and is never marked successful") {
++  // Updated by work order P8-T5 (P8-L2). Before: "a permanent failure has exactly 1 attempt",
++  // with each rejection at attempts 1 and 2 texts sent (decision F3). Now pinned to record 001
++  // section 3.2 (PB2) and its section 4 expected-change note: a permanent failure of a call with
++  // more than one unit is not attributed to any unit; each unit returns to PENDING and is sent
++  // alone. With 2 units and every call permanent: 3 calls ([2], [1], [1]), 4 texts, each unit
++  // attempts 2, both FAILED_PERMANENT, code provider-permanent.
++  test(
++    "claim: a permanent failure of a 2-unit batch is isolated per unit (3 calls, 4 texts, " +
++      "2 attempts each) and is never marked successful"
++  ) {
+     val run = runId(0x8004)
+     val dir = tempDir("permanent")
+     val p = scripted(f) { (_, _, _) => Left(EmbeddingFailure.Permanent("p8t1 injected permanent")) }
+@@ -82,12 +94,34 @@ class RetryBoundsSpec extends AnyFunSuite with TempDirs {
+     assert(report.rejections.size == 2)
+     assert(
+       report.rejections.forall(r =>
+-        r.permanent && r.attempts == 1 && r.code == "provider-permanent"
+-      )
++        r.permanent && r.attempts == 2 && r.code == "provider-permanent"
++      ),
++      report.render
+     )
+     assert(queueItems(dir, run, X).forall(_.state == QueueState.FailedPermanent))
++    assert(queueItems(dir, run, X).forall(_.attempts == 2))
+     assert(report.overall.vectorsWritten == 0)
+-    assert(p.sent.size == 2, "each unit sent once")
++    assert(p.calls == 3, "one batch call, then each unit alone")
++    assert(p.batchSizes == Vector(2, 1, 1), p.batchSizes.toString)
++    assert(p.sent.size == 4, "each unit sent once in the batch and once alone")
++    assert(report.overall.embeddingCalls == 4)
++  }
++
++  // Added by work order P8-T5: the single-unit half of record 001 section 3.2 keeps the old
++  // "exactly 1 attempt" claim for a call with one unit.
++  test("claim: a permanent failure of a single-unit call has exactly 1 attempt") {
++    val run = runId(0x800c)
++    val dir = tempDir("permanent-single")
++    val p = scripted(f) { (_, _, _) => Left(EmbeddingFailure.Permanent("p8t1 injected permanent")) }
++    val report = ok(ingestion(dir).run(run, manyUnits(X, 1, run), all(p)))
++    assert(!report.success)
++    assert(
++      report.rejections.map(r => (r.permanent, r.attempts, r.code, r.detail)) ==
++        Vector((true, 1, "provider-permanent", "p8t1 injected permanent")),
++      report.render
++    )
++    assert(p.calls == 1)
++    assert(queueItems(dir, run, X).map(_.state) == Vector(QueueState.FailedPermanent))
+   }
+ 
+   test(

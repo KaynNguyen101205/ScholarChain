@@ -1,0 +1,128 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase08-embedding-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase08-embedding/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase08-embedding/)
+[info] compiling 1 Scala source to /home/namkhanh/ScholarChain-phase08-embedding/modules/storage/target/scala-3.3.9/test-classes ...
+[info] done compiling
+[info] FingerprintAndUnitSpec:
+[info] - the five logical index names are exact and map one-to-one onto core VectorIndexes fields
+[info] - the fingerprint ID is SHA-256 of the documented framed canonical encoding
+[info] - every fingerprint field changes the ID, and equal dimension never makes two models equal
+[info] - an invalid fingerprint is refused and has no ID
+[info] - the content revision hashes the exact UTF-8 bytes with no normalization
+[info] - storage recomputes the content revision and rejects a mismatch
+[info] - the vector key is core chk1 over document, index, type, ordinal and revision only
+[info] - a logical document ID may not carry the run ID or the content revision
+[info] - structural validation reports every bad field
+[info] QuerySpec:
+[info] - a query with a different fingerprint of equal dimension is refused with a typed error
+[info] - brute-force cosine top-k returns the exact unit first, scores descending, ties by key
+[info] - euclidean generations rank by ascending distance
+[info] - invalid queries are refused: no selection, dimension, non-finite, zero, topK bounds
+[info] RevisionAndConflictSpec:
+[info] - changed text under the same fingerprint gets a new key; the old revision is retired
+[info] - units absent from the input are kept live and reported, never deleted
+[info] - two inputs of one logical chunk with different text are a rejected input conflict
+[info] - an existing vector key holding different text is a collision; the file is not overwritten
+[info] - switching back to an earlier model reuses its generation without re-embedding
+[info] - a unit whose policy versions differ from the fingerprint's is rejected
+[info] CarriedIdentitySpec:
+[info] - PB5 key evidence: chk1 covers documentType, so the reproduced records have distinct keys
+[info] - PB5 coverage rule: a carried chunk must match the selected vector key, not only revision
+[info] - PB5: switching back with R2 carried under an obsolete key is blocked; fb stays served
+[info] - PB5 positive: a switch whose carried chunk matches the selected key selects
+[info] - PB5 positive: after a documentType change, a full switch then a carried switch select
+[info] - PB5 in-place update: the selected generation carries its own served entries
+[info] - PB1 control (not PB5): a non-key sourcePointer difference keeps the key; switch selects
+[info] QueueEventsAndBoundsSpec:
+[info] - queue items round-trip through atomic writes and leave no temporary files
+[info] - stale in-progress items return to pending with their attempt count kept
+[info] - runnable and terminal follow the state machine and the retry limit
+[info] - the state lock admits one invocation at a time
+[info] - every event is labeled LOCAL-ONLY and RunLedger-compatible, with run, stage and counts
+[info] - a torn last event line is skipped and counted, not fatal
+[info] - bounds have documented defaults and fixed ceilings
+[info] - invalid bounds, too many units and missing or invalid providers are refused before writes
+[info] - a text over maxTextBytes is rejected without a provider call, and batches stay bounded
+[info] - an index with no input in the run is not touched even when its provider changed
+[info] DeterminismSpec:
+[info] - input reordering and a different clock give byte-identical state, reports and events
+[info] - an interrupted and resumed run ends with the same vectors, live sets and documents
+[info] - a second process invocation of the same input under a new run ID changes nothing
+[info] RetryAndResumeSpec:
+[info] - a transient failure that later succeeds is retried within the bound
+[info] - a transient failure that never clears stops at the retry limit and is not successful
+[info] - a permanent failure takes one attempt, is never marked successful and is not retried
+[info] - provider exceptions are transient; a wrong vector count is a permanent contract violation
+[info] - non-finite and all-zero provider vectors are permanent rejections
+[info] - a failed rebuild keeps the previous selection and leaves the failed generation unselectable
+[info] - an interrupted run resumes: stale items return to pending with attempts kept; none re-embedded
+[info] - resuming a run ID with different input is refused before any write
+[info] P8l2PoliciesSpec:
+[info] - PB1 rows 1-4: metadata-only update, replay and a new run, with exact counts and bytes
+[info] - PB1: metadataUpdated is the last count, present in JSON when 0, and summed
+[info] - PB1: a change of both run IDs alone is never a metadata-only update
+[info] - PB1: each listed non-key field alone is a metadata-only update served by the query
+[info] - PB1: a non-selected target reuses its vector with new metadata and is selected
+[info] - PB1: reverting the change is another update; the record is create-only and immutable
+[info] - PB1: an altered metadata record is detected by verify, query and the next commit
+[info] - PB1 byte compatibility: no update writes no new field; the digest covers a reference
+[info] - PB2 rows 1-3: isolation, replay without calls, then a run without W2 reuses and selects
+[info] - PB2 row 3': a new run with W1, W2, W3 sends W2 alone once and reuses W1, W3
+[info] - PB2 row 4: with maxAttempts 1 the batch cannot be isolated (F3 fallback)
+[info] - PB2: the send-alone mark is durable across an interruption
+[info] - PB2: a transient batch failure is retried whole (P8-L1 behaviour)
+[info] - Switch rows 1-5: blocked before embedding, replayed, then a permitted switch
+[info] - Switch pre-check: only the uncovered index is blocked; an existing target is unchanged
+[info] - Switch pre-check: a target holding the absent chunk under the selected key is permitted
+[info] FixtureRunsSpec:
+[info] - Runs A, B, C and D produce exactly the counts fixed in record 002
+[info] DocumentStoreSpec:
+[info] - put stores the exact UTF-8 bytes under a pointer labeled local, and resolve returns them
+[info] - a tampered stored text is detected on resolve and never repaired by put
+[info] - missing, malformed, non-local and mismatched pointers are refused
+[info] VectorWriteValidationSpec:
+[info] - a valid vector is written once; an identical rewrite is AlreadyPresent and changes nothing
+[info] - an existing key with a different chunk or text is a recorded collision, never an overwrite
+[info] - a wrong dimension is rejected before any write
+[info] - NaN and both infinities are rejected
+[info] - an all-zero vector is rejected for cosine and accepted for euclidean
+[info] - malformed metadata is rejected: missing, unknown, wrongly typed, empty list, inconsistent
+[info] - oversize metadata is rejected: long text, filterable over 2 KB, more than 50 keys
+[info] - keys outside 1..1024 and a record of another fingerprint are rejected
+[info] - the metadata schema and reference limits are compact and labeled as reference data
+[info] ReviewRepairsSpec:
+[info] - F1(a): switching back with partial input does not serve a superseded revision
+[info] - F1(b): selecting a new model with partial input keeps every served chunk retrievable
+[info] - F1 positive: a full-input switch selects, embedding only the new revision
+[info] - F1 positive: a switch whose input adds chunks and revises one selects
+[info] - PB1 (replaces F2 pinned limitation): a metadata-only change is recorded with 0 calls
+[info] - PB2 (replaces F3 pinned decision): one bad text in a batch of 3 is isolated per unit
+[info] - F3 fallback: a unit at maxAttempts is not isolated and keeps the batch-level detail
+[info] - F4: select refuses a never-committed generation and one whose last validation failed
+[info] - F7: a torn last line never swallows the next event, and sequences never repeat
+[info] - F7: an older log with a swallowed line still gets unique sequence numbers
+[info] - F7: an ingestion resumed after a torn line logs every event with unique sequences
+[info] GenerationCompletenessSpec:
+[info] - PB3: after a commit/select crash, a later rebuild with {R1, R2} selects exactly {R1, R2}
+[info] - PB3: after the crash, a later rebuild with {R1} only selects {R1, R2}, R2 carried
+[info] - PB3: resuming the interrupted run completes the switch with exactly its membership
+[info] - PB3: a later rebuild with a new revision of R3 selects {R1, R2, R3'}; R3 is retired
+[info] - PB3: with no selection, the candidate is exactly this run's eligible input
+[info] - PB3: a failed rebuild after the crash keeps A selected byte-identical; R3 is not served
+[info] - PB3 invariant: live.json changed at the commit/select boundary blocks the switch
+[info] - PB3 invariant: a crash between live.json and generation.json of a target blocks select
+[info] - PB3 invariant: the selected generation's crash between its two writes is recommitted
+[info] - PB3 invariant: select refuses a committed generation with no recorded manifest
+[info] - PB3 manifest: the membership digest is order-independent and covers every field
+P8-S1 LOAD-TEST units=5000 run1.embeddingCalls=5000 run1.vectorsWritten=5000 run1.wallMs=11000 run2.alreadyCurrent=5000 run2.embeddingCalls=0 run2.vectorsWritten=0 run2.wallMs=4110 vectorFiles=5000 documentFiles=5000
+[info] LocalLoadSpec:
+[info] - 5,000 synthetic units load within bounds, and a second run embeds 0
+[info]   + P8-S1 LOAD-TEST units=5000 run1.embeddingCalls=5000 run1.vectorsWritten=5000 run1.wallMs=11000 run2.alreadyCurrent=5000 run2.embeddingCalls=0 run2.vectorsWritten=0 run2.wallMs=4110 vectorFiles=5000 documentFiles=5000 
+[info] Run completed in 17 seconds, 350 milliseconds.
+[info] Total number of tests run: 99
+[info] Suites: completed 14, aborted 0
+[info] Tests: succeeded 99, failed 0, canceled 0, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 30 s, completed Nov 13, 2026, 1:04:42 PM

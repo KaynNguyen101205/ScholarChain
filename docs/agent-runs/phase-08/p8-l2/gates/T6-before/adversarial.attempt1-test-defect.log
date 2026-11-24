@@ -1,0 +1,1339 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase08-embedding-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase08-embedding/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase08-embedding/)
+[info] compiling 2 Scala sources to /home/namkhanh/ScholarChain-phase08-embedding/modules/rag/target/scala-3.3.9/test-classes ...
+[info] done compiling
+[info] QueryCompatibilitySpec:
+[info] - claim: a compatible query returns the exact text's vector first with cosine ~ 1
+[info] - claim: equal scores break ties by vector key
+[info] - claim: a query fingerprint differing only in modelId is refused at equal dimension
+[info] - claim: a query fingerprint differing only in modelVersion is refused at equal dimension
+[info] - claim: a query fingerprint differing only in normalization is refused at equal dimension
+[info] - claim: a query fingerprint differing only in inputType is refused at equal dimension
+[info] - claim: a query fingerprint differing only in provider is refused at equal dimension
+[info] - claim: a query vector of the wrong dimension is refused (invalid-query)
+[info] - claim: a query fingerprint of another dimension is refused
+[info] - claim: NaN, infinite and all-zero cosine query vectors are refused
+[info] - claim: topK must be in 1..100
+[info] - claim: an index without a selection is refused (no-selected-generation)
+[info] - claim: an invalid query fingerprint is refused, never thrown
+[info] ProviderConfigAdversarialSpec:
+[info] - claim: the example defaults to fake, execution disabled, quota UNVERIFIED, USD 25 ceiling
+[info] - claim: every bedrock and voyage index value is a non-executable placeholder
+[info] - claim: selecting the default gives configuration A's fingerprints for all five indexes
+[info] - claim: bedrock and voyage are refused with disabled, UNVERIFIED and authorization reasons
+[info] - claim: bedrock and voyage stay refused even with execution enabled and quota VERIFIED
+[info] - claim: an AWS access key ID as a secret-name value is refused without echoing it
+[info] - claim: an AWS access key ID in an ordinary field is refused without echoing it
+[info] - claim: a 40-character secret run as a secret-name value is refused without echoing it
+[info] - claim: a 40-character secret run in an ordinary field is refused without echoing it
+[info] - claim: a PEM header as a secret-name value is refused without echoing it
+[info] - claim: a PEM header in an ordinary field is refused without echoing it
+[info] - claim: a URL with user information as a secret-name value is refused without echoing it
+[info] - claim: a URL with user information in an ordinary field is refused without echoing it
+[info] - claim: a JWT as a secret-name value is refused without echoing it
+[info] - claim: a JWT in an ordinary field is refused without echoing it
+[info] - claim: a non-placeholder secret name is refused
+[info] - claim: a secret-holder key with a value is refused
+[info] - claim: include directives and substitutions are refused
+[info] - claim: a default other than fake, a different ceiling, or a tampered fake fingerprint is refused
+[info] - claim: the bundled example text contains no secret-shaped value
+[info] - claim: the entry point refuses --provider bedrock with exit 3 and writes no state
+[info] - claim: the entry point refuses --provider voyage with exit 3 and writes no state
+[info] - claim: the entry point refuses --provider unknown with exit 3 and writes no state
+[info] FailedRebuildSpec:
+[info] - claim: a failed rebuild leaves the previous generation selected and byte-identical
+[info] - claim: a failed update inside the selected generation keeps the old live set
+[info] - claim: a rebuild that exhausts transient retries is blocked and leaves the selection
+[info] RetryBoundsSpec:
+[info] - claim: a transient failure that succeeds within the limit is written, attempts = 3
+[info] - claim: a transient failure that exhausts the limit is a transient rejection, not success
+[info] - claim: a permanent failure of a 2-unit batch is isolated per unit (3 calls, 4 texts, 2 attempts each) and is never marked successful
+[info] - claim: a permanent failure of a single-unit call has exactly 1 attempt
+[info] - claim: an ordinary exception from the provider is a transient failure, retried to the limit
+[info] - claim: maxAttempts = 1 allows exactly one attempt for a transient failure
+[info] - claim: no provider call carries more than min(bounds, provider) texts
+[info] - claim: text over maxTextBytes (UTF-8 bytes) is text-too-large with 0 attempts; equal is accepted
+[info] - claim: more units than maxUnitsPerRun is refused (exit 3) before any write
+[info] - claim: bounds outside their documented ceilings are refused (invalid-bounds) before any write
+[info] - claim: a missing provider for an index with input is refused before any write
+[info] KeysAndHashingSpec:
+[info] - claim: NFC and NFD forms are different strings here (precondition of the attack)
+[info] - claim: ContentRevision.of is sha256 of the exact UTF-8 bytes, no normalization
+[info] - claim: ContentRevision.of refuses an unpaired surrogate with IllegalArgumentException
+[info] - claim: vector keys are chk1 of 37 characters, distinct per revision, free of run and model
+[info] - claim: stored documents keep the exact bytes of every variant and resolve unchanged
+[info] - claim: a unit whose declared revision is the NFC hash but whose text is NFD is rejected
+[info] - claim: a unit with an unpaired surrogate is rejected without crashing the run
+[info] - claim: every fingerprint field changes the fingerprint ID; equal dimension never suffices
+[info] - claim: an invalid fingerprint has problems and its id throws IllegalArgumentException
+[info] ModelChangeSpec:
+[info] - claim: same-dimension model change re-embeds, builds a separate generation, keeps the old
+[info] - claim: a change of modelVersion alone (same dimension) is never already current
+[info] - claim: a change of normalization alone (same dimension) is never already current
+[info] - claim: a change of inputType alone (same dimension) is never already current
+[info] - claim: a change of provider alone (same dimension) is never already current
+[info] - claim: a change of distanceMetric alone (same dimension) is never already current
+[info] - claim: switching back to an earlier fingerprint reuses its stored vectors, no new call
+[info] InterruptResumeSpec:
+[info] - claim: a fatal interruption mid-batch leaves SUCCEEDED, IN_PROGRESS and PENDING items
+[info] - claim: resume with the same run ID (reordered input) never re-embeds a succeeded unit
+[info] - claim: a different input under the same run ID is refused before any write
+[info] - claim: different bounds or a different fingerprint under the same run ID are refused
+[info] - claim: a re-entrant run on a locked state directory is refused as state-locked
+[info] - claim: after a hard process kill the lock is released and resume keeps attempts
+[info] VectorValidationSpec:
+[info] - claim: provider output 'dimension-7' is rejected as dimension-mismatch, permanent, 1 attempt
+[info] - claim: provider output 'dimension-9' is rejected as dimension-mismatch, permanent, 1 attempt
+[info] - claim: provider output 'dimension-16' is rejected as dimension-mismatch, permanent, 1 attempt
+[info] - claim: provider output 'nan' is rejected as non-finite-value, permanent, 1 attempt
+[info] - claim: provider output 'plus-infinity' is rejected as non-finite-value, permanent, 1 attempt
+[info] - claim: provider output 'minus-infinity' is rejected as non-finite-value, permanent, 1 attempt
+[info] - claim: provider output 'all-zero' is rejected as zero-vector-cosine, permanent, 1 attempt
+[info] - claim: provider output 'negative-zero' is rejected as zero-vector-cosine, permanent, 1 attempt
+[info] - claim: provider output 'dimension-and-nan' is rejected as dimension-mismatch, permanent, 1 attempt
+[info] - claim: a provider that returns fewer vectors than texts never yields success or a write
+[info] - claim: an all-zero vector is accepted under euclidean (the zero check is cosine-only)
+[info] - claim: filterable metadata over the 2 KB reference limit is rejected as metadata-oversize
+[info] - claim: a malformed unit (non-token source pointer) is rejected, permanent, never written
+[info] - claim: control - a consistent record at a fresh key is written
+[info] - claim: key length outside 1..1024 is key-invalid
+[info] - claim: a record of another fingerprint is fingerprint-mismatch, before the dimension check
+[info] - claim: a writeVector call whose fingerprint is not the generation's is refused
+[info] - claim: declared record dimension disagreeing with the values is dimension-mismatch
+[info] - claim: check order - non-finite is reported before zero and metadata problems
+[info] - claim: an unknown metadata key is metadata-invalid
+[info] - claim: a missing non-filterable metadata key is metadata-invalid
+[info] - claim: metadata that disagrees with the record (contentRevision) is metadata-invalid
+[info] - claim: metadata that disagrees with the record (chunkOrdinal) is metadata-invalid
+[info] - claim: more than 50 metadata keys is metadata-oversize (size and count before schema)
+[info] - claim: filterable metadata over 2 KB is metadata-oversize
+[info] - claim: a metadata string longer than 512 characters is refused and never written
+[info] SemanticContextGoldenSpec:
+[info] - golden fixtures are intact: recorded SHA-256 and size of every hand-written file
+[info] - preconditions: hand-derived fingerprint IDs and content revisions of the inputs
+[info] - G0: the researcher-profile-v1 envelope (fake A, 32/4,096/1,024, no hit) is the golden 797 bytes of the documented envelope table
+[info] - G1: key order, ids order, optional years, JSON escaping of quotes, backslashes, control characters and an injection-shaped excerpt, empty lists, and literal non-ASCII UTF-8
+[info] - G2: a non-fake provider has no evidenceLabel; an excerpt with accented Latin, CJK and astral code points is cut at a code point boundary within maxExcerptBytes; maxItems lists the rest under omittedForBudget
+[info] - G3: a document of exactly maxTotalBytes 1,024 is returned with the golden bytes
+[info] - G4: a document of exactly maxTotalBytes 1,025 is returned with the golden bytes
+[info] - one byte above: the 1,025-byte document of G4 under maxTotalBytes 1,024 is refused with context-over-budget stating 1,025 needed and 1,024 allowed
+[info] RevisionCollisionSpec:
+[info] - claim: changed text gets a new key, retires the old revision, keeps its file, one live entry
+[info] - claim: reverting to an earlier revision reuses the identical stored vector, no collision
+[info] - claim: two inputs for one chunk with different text in one run are all input-conflict
+[info] - claim: same text but different fields for one chunk in one run are input-conflict
+[info] - claim: an exact duplicate counts as a duplicate input and is embedded once
+[info] - claim: a stored key holding a different chunk is a permanent key-collision; file unchanged
+[info] - claim: writeVector refuses a different chunk at an existing key and never overwrites
+[info] - claim: a logical document ID that contains the run ID is rejected and nothing is written
+[info] - claim: a logical document ID that contains the content revision is rejected
+[info] FixtureRunsSpec:
+[info] - claim: the fixture resource hashes to the documented SHA-256 (independent hash)
+[info] - claim: six units, unit 6 is an exact duplicate of unit 1, one per index otherwise
+[info] - claim: configurations A, C, D have the record 002 models at dimension 8
+[info] - claim: Run A counts equal record 002 exactly
+[info] - claim: Run B counts equal record 002 exactly
+[info] - claim: Run C counts equal record 002 exactly
+[info] - claim: Run D counts equal record 002 exactly
+[info] - claim: Run B keeps Run A's keys, text hashes, selected generations and per-index counts
+[info] - claim: text hashes are identical in every run A-D
+[info] - claim: after Run C there are 9 generations; the topic index keeps Run A's generation
+[info] - claim: after Run D there are 10 generations; the failed fake-hash-c generation is not selectable
+[info] - claim: Run D exits 2 with one permanent dimension-mismatch rejection after 1 attempt
+[info] - claim: after Run C a researcher query with A is refused; with C the top-1 is unit 1
+[info] - claim: fake providers fake-hash-a, -b and -c (fault Off) emit fake-sha256-v1 vectors equal to an independent implementation, unit norm, identical across instances
+[info] Pb2FailureIsolationSpec:
+[info] - PB2 step 1 (record 001 s4): one bad text in a batch of 3 is isolated: calls 4, batches [3,1,1,1], W1 and W3 written, W2 rejected alone, BLOCKED incomplete, exit 2
+[info] - PB2 step 2 (record 001 s4): run 1 again makes 0 calls, W2 stays rejected with attempts 2, exit 2, state unchanged
+[info] - PB2 step 3 (record 001 s4): a new run with W1, W3 reuses both vectors, 0 calls, SELECTED
+[info] - PB2 step 3' (record 001 s4): a new run with W1, W2, W3 sends W2 alone once, reuses W1, W3, exit 2
+[info] - PB2 step 4 (record 001 s3.2, s4): with maxAttempts 1 a batch failure cannot be isolated: calls 1, all 3 FAILED_PERMANENT, attempts 1, batch-level detail (F3 fallback)
+[info] - PB2 (record 001 s3.2): the send-alone mark is durable: after an interruption the resume sends every unit alone and W2 fails with the provider reason
+[info] - PB2 (record 001 s3.2): the attempt budget is never exceeded: a unit at maxAttempts is not isolated
+[info] - PB2 (record 001 s3.2): transient failures keep their L1 behaviour, batch retried whole
+[info] Pb1MetadataUpdateSpec:
+[info] - fixture: R1 old and new differ only in sourcePointer, so the vector key is equal
+[info] - PB1 step 1 (record 001 s4): run 1 embeds R1, R2 in one call and selects fpA, exit 0
+[info] - PB1 step 2 (record 001 s4): a sourcePointer-only change makes 0 calls, metadataUpdated 1, LIVE_SET_UPDATED, exit 0
+[info] - PB1 step 2 (record 001 s3.1): R1's vector file is never rewritten and its values are equal
+[info] - PB1 step 2 (record 001 s3.1): a query hit for R1 carries the new sourcePointer, R2 kept
+[info] - PB1 step 2 (work order P8-T5 item 2): run 2 logs a metadata-updated event
+[info] - PB1 step 3 (record 001 s4): run 2 again makes 0 calls, exit 0, state outside the per-run files byte-identical to after step 2
+[info] - PB1 step 4 (record 001 s4): run 3 with the same input is UNCHANGED, alreadyCurrent 2, metadataUpdated 0, byte-identical
+[info] - PB1 (record 001 s3.1): a change to non-key field researcherIds alone is a metadata-only update
+[info] - PB1 (record 001 s3.1): a change to non-key field communityIds alone is a metadata-only update
+[info] - PB1 (record 001 s3.1): a change to non-key field timeWindow alone is a metadata-only update
+[info] - PB1 (record 001 s3.1): a change to non-key field provenance alone is a metadata-only update
+[info] - PB1 (record 001 s3.1): reverting the sourcePointer is another update and is served
+[info] - PB1 (record 001 s3.1): a text change is still embedded, not a metadata-only update
+[info] Pb5CarriedIdentitySpec:
+[info] - PB5 precondition: the t1 key differs from the t0 key and fb serves R2 under t1
+[info] - PB5: switching back to fa with R2 carried must not restore R2's obsolete t0 key or documentType
+[info] - PB5 invariants: unrelated index byte-identical, fb untouched, nothing deleted
+[info] - PB1 control (not PB5): a non-key sourcePointer change keeps the key; the carried chunk is reconciled to fb's selected sourcePointer with fa's key, vector file and model fields (P8-L2 record 016 s3) *** FAILED ***
+[info]   observed after step 3: outcome=SELECTED
+[info]   selected=researcher-profile-v1/efp1-0e329d1c81f98acccb4511f3f70b963c9f4af5734564d706896c0ffaefa06fbf
+[info]     researcher-profile-v1|adv-pb5-r1#0 -> chk1:dc95b87fbd81d9a6682baf4068b29ab9 documentType=researcher-profile sourcePointer=local-adv:adv-pb5-r1
+[info]     researcher-profile-v1|adv-pb5-r2#0 -> chk1:f9f5e50118b02f59cd6cf72f6fb6d56d documentType=researcher-profile sourcePointer=local-adv:adv-pb5-r2
+[info]   Some("local-adv:adv-pb5-r2") did not equal Some("local-adv:adv-pb5-r2-pb1-alt") (Pb5CarriedIdentitySpec.scala:308)
+[info]   Analysis:
+[info]   Some(value: "local-adv:adv-pb5-r2[]" -> "local-adv:adv-pb5-r2[-pb1-alt]")
+[info] CarriedMetadataSpec:
+[info] - fixture: the field classes of record 016 s2 partition the metadata schema
+[info] - fixture: R2 at p0, p1 and the rich variant share one vector key and content revision
+[info] - CM-1 (record 016 s4, human's sequence): update in A, switch to B, back to A with R2 carried: SELECTED A, calls 0, R2 served sp=p1 exactly as A's own update, metadataUpdated 0
+[info]   + CM-1 step 4: outcome=SELECTED exit=0 calls=0 metadataUpdated=0 selected=researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2 | R2 served: key=chk1:e8551c9c09962fad91bc0132e9faf73c sourcePointer=local-adv:adv-p8t6-r2-pointer-p1 runId=run-0000000000000000000000000000f102 modelId=adv-p8t6-cm-model-a modelVersion=1 fingerprintId=efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2 researcherIds=<none> provenance.producer=p8t1-adversarial provenance.sourcesPointer=<none> 
+[info] - CM-2 steps 1-3 (record 016 s4): A at p0, B selected and updated to p1 with 0 calls
+[info] - CM-2 step 4 (record 016 s4): back to A with R2 carried is SELECTED, calls 0, metadataUpdated 1, carried-metadata-reconciled, exit 0 *** FAILED ***
+[info]   java.lang.AssertionError: selection after step 4: expected Some(researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2), got Some(researcher-profile-v1/efp1-035fe8f53847f9edea40fcf9c2454f1214f1be324135fea7747a69532a587888)
+[info] overall.metadataUpdated: expected Some(1), got Some(0)
+[info] researcher-profile-v1.counts.metadataUpdated: expected Some(1), got Some(0)
+[info] run 4 logged no carried-metadata-reconciled event
+[info] {
+[info]   "schemaVersion": "p8l1-local-ingestion-report-v1",
+[info]   "label": "LOCAL-ONLY P8-L1 local preparation; not an AWS or Phase 7 artifact",
+[info]   "runId": "run-0000000000000000000000000000f204",
+[info]   "success": true,
+[info]   "exitCode": 0,
+[info]   "overall": {
+[info]     "inputUnits": 1,
+[info]     "uniqueUnits": 1,
+[info]     "duplicateInputs": 0,
+[info]     "alreadyCurrent": 0,
+[info]     "embeddingCalls": 0,
+[info]     "vectorsWritten": 0,
+[info]     "rejected": 0,
+[info]     "generationsCreated": 0,
+[info]     "selectedGenerationChanged": 1,
+[info]     "reusedVectors": 1,
+[info]     "revisionsRetired": 0,
+[info]     "absentFromInput": 1,
+[info]     "metadataUpdated": 0
+[info]   },
+[info]   "indexes": [
+[info]     {
+[info]       "logicalIndex": "researcher-profile-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": "researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "selectedBefore": "researcher-profile-v1/efp1-035fe8f53847f9edea40fcf9c2454f1214f1be324135fea7747a69532a587888",
+[info]       "selectedAfter": "researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "outcome": "SELECTED",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 1,
+[info]         "uniqueUnits": 1,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 1,
+[info]         "reusedVectors": 1,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 1,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": [
+[info]         "researcher-profile-v1|adv-p8t6-r2#0"
+[info]       ]
+[info]     },
+[info]     {
+[info]       "logicalIndex": "collaboration-community-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     },
+[info]     {
+[info]       "logicalIndex": "paper-abstract-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     },
+[info]     {
+[info]       "logicalIndex": "collaboration-path-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     },
+[info]     {
+[info]       "logicalIndex": "topic-institution-summary-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     }
+[info]   ],
+[info]   "rejections": []
+[info] }
+[info]   at scholarchain.adversarial.embedding.P8l2$Checks.done(P8l2Support.scala:28)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.testFun$proxy5$1(CarriedMetadataSpec.scala:442)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.$init$$$anonfun$5(CarriedMetadataSpec.scala:428)
+[info]   at org.scalatest.Transformer.apply$$anonfun$1(Transformer.scala:22)
+[info]   at org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85)
+[info]   at org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:31)
+[info]   at org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104)
+[info]   at org.scalatest.Transformer.apply(Transformer.scala:22)
+[info]   at org.scalatest.Transformer.apply(Transformer.scala:21)
+[info]   at org.scalatest.funsuite.AnyFunSuiteLike$$anon$1.apply(AnyFunSuiteLike.scala:206)
+[info]   ...
+[info]   + CM-2 step 4 (pre-repair evidence when it fails): outcome=SELECTED exit=0 calls=0 metadataUpdated=0 selected=researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2 | R2 served: key=chk1:e8551c9c09962fad91bc0132e9faf73c sourcePointer=local-adv:adv-p8t6-r2-pointer-p0 runId=run-0000000000000000000000000000f201 modelId=adv-p8t6-cm-model-a modelVersion=1 fingerprintId=efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2 researcherIds=<none> provenance.producer=p8t1-adversarial provenance.sourcesPointer=<none> 
+[info] - CM-2 step 4 (record 016 s2, s3): R2's served metadata is exactly B's source-document fields, A's identity and fpA's model fields, metadata runId = run 4 *** FAILED ***
+[info]   java.lang.AssertionError: R2 served sourcePointer (p0 = rollback): expected Some(local-adv:adv-p8t6-r2-pointer-p1), got Some(local-adv:adv-p8t6-r2-pointer-p0)
+[info] source-document fields = B's effective: expected HashMap(sourcePointer -> Str(local-adv:adv-p8t6-r2-pointer-p1), sourceDatasets -> StrList(Vector(SCHOLARCHAIN_DERIVED))), got HashMap(sourcePointer -> Str(local-adv:adv-p8t6-r2-pointer-p0), sourceDatasets -> StrList(Vector(SCHOLARCHAIN_DERIVED)))
+[info] metadata runId: expected Some(run-0000000000000000000000000000f204), got Some(run-0000000000000000000000000000f201)
+[info] exact map: expected HashMap(chunkOrdinal -> Num(0), renderPolicyVersion -> Str(render-v1), textPointer -> Str(local://documents/sha256/1716d6e834e10517f9c08cfcb9528989e055d35eebdae49c6eb8a30e54284297), logicalDocumentId -> Str(adv-p8t6-r2), sourceDatasets -> StrList(Vector(SCHOLARCHAIN_DERIVED)), documentType -> Str(researcher-profile), contentRevision -> Str(sha256:1716d6e834e10517f9c08cfcb9528989e055d35eebdae49c6eb8a30e54284297), modelVersion -> Str(1), logicalIndex -> Str(researcher-profile-v1), fingerprintId -> Str(efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2), modelId -> Str(adv-p8t6-cm-model-a), sourcePointer -> Str(local-adv:adv-p8t6-r2-pointer-p1), runId -> Str(run-0000000000000000000000000000f204), chunkPolicyVersion -> Str(chunk-v1)), got HashMap(chunkOrdinal -> Num(0), renderPolicyVersion -> Str(render-v1), textPointer -> Str(local://documents/sha256/1716d6e834e10517f9c08cfcb9528989e055d35eebdae49c6eb8a30e54284297), logicalDocumentId -> Str(adv-p8t6-r2), sourceDatasets -> StrList(Vector(SCHOLARCHAIN_DERIVED)), documentType -> Str(researcher-profile), contentRevision -> Str(sha256:1716d6e834e10517f9c08cfcb9528989e055d35eebdae49c6eb8a30e54284297), modelVersion -> Str(1), logicalIndex -> Str(researcher-profile-v1), fingerprintId -> Str(efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2), modelId -> Str(adv-p8t6-cm-model-a), sourcePointer -> Str(local-adv:adv-p8t6-r2-pointer-p0), runId -> Str(run-0000000000000000000000000000f201), chunkPolicyVersion -> Str(chunk-v1))
+[info]   at scholarchain.adversarial.embedding.P8l2$Checks.done(P8l2Support.scala:28)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.testFun$proxy6$1(CarriedMetadataSpec.scala:471)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.$init$$$anonfun$6(CarriedMetadataSpec.scala:448)
+[info]   at org.scalatest.Transformer.apply$$anonfun$1(Transformer.scala:22)
+[info]   at org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85)
+[info]   at org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:31)
+[info]   at org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104)
+[info]   at org.scalatest.Transformer.apply(Transformer.scala:22)
+[info]   at org.scalatest.Transformer.apply(Transformer.scala:21)
+[info]   at org.scalatest.funsuite.AnyFunSuiteLike$$anon$1.apply(AnyFunSuiteLike.scala:206)
+[info]   ...
+[info]   + CM-2 step 4 observed served R2 metadata: {"logicalIndex":"researcher-profile-v1","documentType":"researcher-profile","modelId":"adv-p8t6-cm-model-a","modelVersion":"1","sourceDatasets":["SCHOLARCHAIN_DERIVED"],"logicalDocumentId":"adv-p8t6-r2","chunkOrdinal":0,"contentRevision":"sha256:1716d6e834e10517f9c08cfcb9528989e055d35eebdae49c6eb8a30e54284297","textPointer":"local://documents/sha256/1716d6e834e10517f9c08cfcb9528989e055d35eebdae49c6eb8a30e54284297","sourcePointer":"local-adv:adv-p8t6-r2-pointer-p0","fingerprintId":"efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2","runId":"run-0000000000000000000000000000f201","renderPolicyVersion":"render-v1","chunkPolicyVersion":"chunk-v1"} 
+[info] - CM-2 step 4 (record 016 s2, s3): R2's effective provenance takes B's source fields and keeps A's version and text-hash fields
+[info]   + CM-2 step 4 observed effective provenance: producer=p8t1-adversarial sources=Vector(SourceRef(ScholarchainDerived,p8t1-synthetic,adv-p8t6-r2-0)) sourcesPointer=None runId=run-0000000000000000000000000000f000 (run/audit, reported only) 
+[info] - CM-2 step 4 (record 016 s3): vector key and A's vector file bytes unchanged; B untouched; only A's live set, generation record, a new A metadata record and the pointer change *** FAILED ***
+[info]   java.lang.AssertionError: A's live R2 references no metadata record
+[info]   at scholarchain.adversarial.embedding.P8l2$Checks.done(P8l2Support.scala:28)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.testFun$proxy8$1(CarriedMetadataSpec.scala:556)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.$init$$$anonfun$8(CarriedMetadataSpec.scala:506)
+[info]   at org.scalatest.Transformer.apply$$anonfun$1(Transformer.scala:22)
+[info]   at org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85)
+[info]   at org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:31)
+[info]   at org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104)
+[info]   at org.scalatest.Transformer.apply(Transformer.scala:22)
+[info]   at org.scalatest.Transformer.apply(Transformer.scala:21)
+[info]   at org.scalatest.funsuite.AnyFunSuiteLike$$anon$1.apply(AnyFunSuiteLike.scala:206)
+[info]   ...
+[info] - CM-2 replay (record 016 s4): run 4 again makes 0 calls, state outside per-run unchanged
+[info]   + CM-2 replay observed outcome=UNCHANGED exit=0 
+[info] - CM-2 back to B (record 016 s4): run 5 under fpB is SELECTED, calls 0, R2 served sp=p1 with fpB's model fields, metadataUpdated 0
+[info]   + CM-2 step 5 (back to B): outcome=SELECTED exit=0 calls=0 metadataUpdated=0 selected=researcher-profile-v1/efp1-035fe8f53847f9edea40fcf9c2454f1214f1be324135fea7747a69532a587888 | R2 served: key=chk1:e8551c9c09962fad91bc0132e9faf73c sourcePointer=local-adv:adv-p8t6-r2-pointer-p1 runId=run-0000000000000000000000000000f203 modelId=adv-p8t6-cm-model-b modelVersion=2 fingerprintId=efp1-035fe8f53847f9edea40fcf9c2454f1214f1be324135fea7747a69532a587888 researcherIds=<none> provenance.producer=p8t1-adversarial provenance.sourcesPointer=<none> 
+[info] - CM-3 (record 016 s4): fresh B with R2 at p1, back to A with R2 carried serves p1 with fpA's model fields, calls 0 *** FAILED ***
+[info]   java.lang.AssertionError: R2 served sourcePointer (p0 = rollback): expected Some(local-adv:adv-p8t6-r2-pointer-p1), got Some(local-adv:adv-p8t6-r2-pointer-p0)
+[info] source-document fields = B's: expected HashMap(sourcePointer -> Str(local-adv:adv-p8t6-r2-pointer-p1), sourceDatasets -> StrList(Vector(SCHOLARCHAIN_DERIVED))), got HashMap(sourcePointer -> Str(local-adv:adv-p8t6-r2-pointer-p0), sourceDatasets -> StrList(Vector(SCHOLARCHAIN_DERIVED)))
+[info] map minus runId: expected HashMap(chunkOrdinal -> Num(0), renderPolicyVersion -> Str(render-v1), textPointer -> Str(local://documents/sha256/1716d6e834e10517f9c08cfcb9528989e055d35eebdae49c6eb8a30e54284297), logicalDocumentId -> Str(adv-p8t6-r2), sourceDatasets -> StrList(Vector(SCHOLARCHAIN_DERIVED)), documentType -> Str(researcher-profile), contentRevision -> Str(sha256:1716d6e834e10517f9c08cfcb9528989e055d35eebdae49c6eb8a30e54284297), modelVersion -> Str(1), chunkPolicyVersion -> Str(chunk-v1), logicalIndex -> Str(researcher-profile-v1), fingerprintId -> Str(efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2), modelId -> Str(adv-p8t6-cm-model-a), sourcePointer -> Str(local-adv:adv-p8t6-r2-pointer-p1)), got HashMap(chunkOrdinal -> Num(0), renderPolicyVersion -> Str(render-v1), textPointer -> Str(local://documents/sha256/1716d6e834e10517f9c08cfcb9528989e055d35eebdae49c6eb8a30e54284297), logicalDocumentId -> Str(adv-p8t6-r2), sourceDatasets -> StrList(Vector(SCHOLARCHAIN_DERIVED)), documentType -> Str(researcher-profile), contentRevision -> Str(sha256:1716d6e834e10517f9c08cfcb9528989e055d35eebdae49c6eb8a30e54284297), modelVersion -> Str(1), chunkPolicyVersion -> Str(chunk-v1), logicalIndex -> Str(researcher-profile-v1), fingerprintId -> Str(efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2), modelId -> Str(adv-p8t6-cm-model-a), sourcePointer -> Str(local-adv:adv-p8t6-r2-pointer-p0))
+[info] {
+[info]   "schemaVersion": "p8l1-local-ingestion-report-v1",
+[info]   "label": "LOCAL-ONLY P8-L1 local preparation; not an AWS or Phase 7 artifact",
+[info]   "runId": "run-0000000000000000000000000000f303",
+[info]   "success": true,
+[info]   "exitCode": 0,
+[info]   "overall": {
+[info]     "inputUnits": 1,
+[info]     "uniqueUnits": 1,
+[info]     "duplicateInputs": 0,
+[info]     "alreadyCurrent": 0,
+[info]     "embeddingCalls": 0,
+[info]     "vectorsWritten": 0,
+[info]     "rejected": 0,
+[info]     "generationsCreated": 0,
+[info]     "selectedGenerationChanged": 1,
+[info]     "reusedVectors": 1,
+[info]     "revisionsRetired": 0,
+[info]     "absentFromInput": 1,
+[info]     "metadataUpdated": 0
+[info]   },
+[info]   "indexes": [
+[info]     {
+[info]       "logicalIndex": "researcher-profile-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": "researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "selectedBefore": "researcher-profile-v1/efp1-035fe8f53847f9edea40fcf9c2454f1214f1be324135fea7747a69532a587888",
+[info]       "selectedAfter": "researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "outcome": "SELECTED",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 1,
+[info]         "uniqueUnits": 1,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 1,
+[info]         "reusedVectors": 1,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 1,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": [
+[info]         "researcher-profile-v1|adv-p8t6-r2#0"
+[info]       ]
+[info]     },
+[info]     {
+[info]       "logicalIndex": "collaboration-community-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     },
+[info]     {
+[info]       "logicalIndex": "paper-abstract-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     },
+[info]     {
+[info]       "logicalIndex": "collaboration-path-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     },
+[info]     {
+[info]       "logicalIndex": "topic-institution-summary-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     }
+[info]   ],
+[info]   "rejections": []
+[info] }
+[info]   at scholarchain.adversarial.embedding.P8l2$Checks.done(P8l2Support.scala:28)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.cm3(CarriedMetadataSpec.scala:654)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.testFun$proxy11$1(CarriedMetadataSpec.scala:661)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.$init$$$anonfun$11(CarriedMetadataSpec.scala:660)
+[info]   at org.scalatest.Transformer.apply$$anonfun$1(Transformer.scala:22)
+[info]   at org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85)
+[info]   at org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:31)
+[info]   at org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104)
+[info]   at org.scalatest.Transformer.apply(Transformer.scala:22)
+[info]   at org.scalatest.Transformer.apply(Transformer.scala:21)
+[info]   ...
+[info]   + cm3 step 3 (pre-repair evidence when it fails): outcome=SELECTED exit=0 calls=0 metadataUpdated=0 selected=researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2 | R2 served: key=chk1:e8551c9c09962fad91bc0132e9faf73c sourcePointer=local-adv:adv-p8t6-r2-pointer-p0 runId=run-0000000000000000000000000000f301 modelId=adv-p8t6-cm-model-a modelVersion=1 fingerprintId=efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2 researcherIds=<none> provenance.producer=p8t1-adversarial provenance.sourcesPointer=<none> 
+[info]   + cm3 step 3 observed served R2 metadata: {"logicalIndex":"researcher-profile-v1","documentType":"researcher-profile","modelId":"adv-p8t6-cm-model-a","modelVersion":"1","sourceDatasets":["SCHOLARCHAIN_DERIVED"],"logicalDocumentId":"adv-p8t6-r2","chunkOrdinal":0,"contentRevision":"sha256:1716d6e834e10517f9c08cfcb9528989e055d35eebdae49c6eb8a30e54284297","textPointer":"local://documents/sha256/1716d6e834e10517f9c08cfcb9528989e055d35eebdae49c6eb8a30e54284297","sourcePointer":"local-adv:adv-p8t6-r2-pointer-p0","fingerprintId":"efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2","runId":"run-0000000000000000000000000000f301","renderPolicyVersion":"render-v1","chunkPolicyVersion":"chunk-v1"} 
+[info] - CM-3 extension (record 016 s3 item 2): every source-document field changed in B (sourcePointer, researcherIds, communityIds, years, provenance sources) is served from B *** FAILED ***
+[info]   java.lang.AssertionError: R2 served sourcePointer (p0 = rollback): expected Some(local-adv:adv-p8t6-r2-pointer-p1), got Some(local-adv:adv-p8t6-r2-pointer-p0)
+[info] source-document fields = B's: expected HashMap(communityIds -> StrList(Vector(adv-p8t6-community-1)), sourcePointer -> Str(local-adv:adv-p8t6-r2-pointer-p1), startYear -> Num(2003), endYear -> Num(2007), sourceDatasets -> StrList(Vector(SCHOLARCHAIN_DERIVED)), researcherIds -> StrList(Vector(scr1:0000000000000000000000000000f00d))), got HashMap(sourcePointer -> Str(local-adv:adv-p8t6-r2-pointer-p0), sourceDatasets -> StrList(Vector(SCHOLARCHAIN_DERIVED)))
+[info] map minus runId: expected HashMap(renderPolicyVersion -> Str(render-v1), textPointer -> Str(local://documents/sha256/1716d6e834e10517f9c08cfcb9528989e055d35eebdae49c6eb8a30e54284297), startYear -> Num(2003), endYear -> Num(2007), logicalDocumentId -> Str(adv-p8t6-r2), sourceDatasets -> StrList(Vector(SCHOLARCHAIN_DERIVED)), documentType -> Str(researcher-profile), contentRevision -> Str(sha256:1716d6e834e10517f9c08cfcb9528989e055d35eebdae49c6eb8a30e54284297), researcherIds -> StrList(Vector(scr1:0000000000000000000000000000f00d)), modelVersion -> Str(1), chunkPolicyVersion -> Str(chunk-v1), chunkOrdinal -> Num(0), communityIds -> StrList(Vector(adv-p8t6-community-1)), logicalIndex -> Str(researcher-profile-v1), fingerprintId -> Str(efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2), modelId -> Str(adv-p8t6-cm-model-a), sourcePointer -> Str(local-adv:adv-p8t6-r2-pointer-p1)), got HashMap(chunkOrdinal -> Num(0), renderPolicyVersion -> Str(render-v1), textPointer -> Str(local://documents/sha256/1716d6e834e10517f9c08cfcb9528989e055d35eebdae49c6eb8a30e54284297), logicalDocumentId -> Str(adv-p8t6-r2), sourceDatasets -> StrList(Vector(SCHOLARCHAIN_DERIVED)), documentType -> Str(researcher-profile), contentRevision -> Str(sha256:1716d6e834e10517f9c08cfcb9528989e055d35eebdae49c6eb8a30e54284297), modelVersion -> Str(1), chunkPolicyVersion -> Str(chunk-v1), logicalIndex -> Str(researcher-profile-v1), fingerprintId -> Str(efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2), modelId -> Str(adv-p8t6-cm-model-a), sourcePointer -> Str(local-adv:adv-p8t6-r2-pointer-p0))
+[info] provenance source fields = B's: expected (p8t6-adversarial-alt,Vector(SourceRef(ScholarchainDerived,p8t6-synthetic-alt,adv-p8t6-r2-alt)),Some(p8t6-sources-alt)), got (p8t1-adversarial,Vector(SourceRef(ScholarchainDerived,p8t1-synthetic,adv-p8t6-r2-0)),None)
+[info] {
+[info]   "schemaVersion": "p8l1-local-ingestion-report-v1",
+[info]   "label": "LOCAL-ONLY P8-L1 local preparation; not an AWS or Phase 7 artifact",
+[info]   "runId": "run-0000000000000000000000000000f313",
+[info]   "success": true,
+[info]   "exitCode": 0,
+[info]   "overall": {
+[info]     "inputUnits": 1,
+[info]     "uniqueUnits": 1,
+[info]     "duplicateInputs": 0,
+[info]     "alreadyCurrent": 0,
+[info]     "embeddingCalls": 0,
+[info]     "vectorsWritten": 0,
+[info]     "rejected": 0,
+[info]     "generationsCreated": 0,
+[info]     "selectedGenerationChanged": 1,
+[info]     "reusedVectors": 1,
+[info]     "revisionsRetired": 0,
+[info]     "absentFromInput": 1,
+[info]     "metadataUpdated": 0
+[info]   },
+[info]   "indexes": [
+[info]     {
+[info]       "logicalIndex": "researcher-profile-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": "researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "selectedBefore": "researcher-profile-v1/efp1-035fe8f53847f9edea40fcf9c2454f1214f1be324135fea7747a69532a587888",
+[info]       "selectedAfter": "researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "outcome": "SELECTED",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 1,
+[info]         "uniqueUnits": 1,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 1,
+[info]         "reusedVectors": 1,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 1,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": [
+[info]         "researcher-profile-v1|adv-p8t6-r2#0"
+[info]       ]
+[info]     },
+[info]     {
+[info]       "logicalIndex": "collaboration-community-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     },
+[info]     {
+[info]       "logicalIndex": "paper-abstract-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     },
+[info]     {
+[info]       "logicalIndex": "collaboration-path-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     },
+[info]     {
+[info]       "logicalIndex": "topic-institution-summary-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     }
+[info]   ],
+[info]   "rejections": []
+[info] }
+[info]   at scholarchain.adversarial.embedding.P8l2$Checks.done(P8l2Support.scala:28)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.cm3(CarriedMetadataSpec.scala:654)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.testFun$proxy12$1(CarriedMetadataSpec.scala:668)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.$init$$$anonfun$12(CarriedMetadataSpec.scala:667)
+[info]   at org.scalatest.Transformer.apply$$anonfun$1(Transformer.scala:22)
+[info]   at org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85)
+[info]   at org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:31)
+[info]   at org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104)
+[info]   at org.scalatest.Transformer.apply(Transformer.scala:22)
+[info]   at org.scalatest.Transformer.apply(Transformer.scala:21)
+[info]   ...
+[info]   + cm3-rich step 3 (pre-repair evidence when it fails): outcome=SELECTED exit=0 calls=0 metadataUpdated=0 selected=researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2 | R2 served: key=chk1:e8551c9c09962fad91bc0132e9faf73c sourcePointer=local-adv:adv-p8t6-r2-pointer-p0 runId=run-0000000000000000000000000000f311 modelId=adv-p8t6-cm-model-a modelVersion=1 fingerprintId=efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2 researcherIds=<none> provenance.producer=p8t1-adversarial provenance.sourcesPointer=<none> 
+[info]   + cm3-rich step 3 observed served R2 metadata: {"logicalIndex":"researcher-profile-v1","documentType":"researcher-profile","modelId":"adv-p8t6-cm-model-a","modelVersion":"1","sourceDatasets":["SCHOLARCHAIN_DERIVED"],"logicalDocumentId":"adv-p8t6-r2","chunkOrdinal":0,"contentRevision":"sha256:1716d6e834e10517f9c08cfcb9528989e055d35eebdae49c6eb8a30e54284297","textPointer":"local://documents/sha256/1716d6e834e10517f9c08cfcb9528989e055d35eebdae49c6eb8a30e54284297","sourcePointer":"local-adv:adv-p8t6-r2-pointer-p0","fingerprintId":"efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2","runId":"run-0000000000000000000000000000f311","renderPolicyVersion":"render-v1","chunkPolicyVersion":"chunk-v1"} 
+[info] - CM-4 (record 016 s4): with B's R2 metadata record altered, run 4 is BLOCKED carried-metadata-unreconcilable, calls 0, B stays selected, A unchanged except lastValidation, exit 2 *** FAILED ***
+[info]   java.lang.AssertionError: outcome: expected BLOCKED, got SELECTED
+[info] outcome code: expected Some(carried-metadata-unreconcilable), got None
+[info] overall.selectedGenerationChanged: expected Some(0), got Some(1)
+[info] researcher-profile-v1.counts.selectedGenerationChanged: expected Some(0), got Some(1)
+[info] exit code: expected 2, got 0
+[info] selection: expected Some(researcher-profile-v1/efp1-035fe8f53847f9edea40fcf9c2454f1214f1be324135fea7747a69532a587888), got Some(researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2)
+[info] pointer: expected Vector(), got Vector(indexes/researcher-profile-v1/selected.json: Some(3d4733d56798) vs Some(0dcbe20bd7c3))
+[info] A's generation record apart from lastValidation: expected Some(GenerationInfo(researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2,EmbeddingFingerprint(adv,adv-p8t6-cm-model-a,1,8,cosine,l2-unit,document,float32,render-v1,chunk-v1),run-0000000000000000000000000000f201,true,None,Some(GenerationManifest(run-0000000000000000000000000000f201,efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2,2,sha256:c61a3c0e0dcde1770bafc8a245edbf301369db4dffbe1f6ae69f166e996c7b37)))), got Some(GenerationInfo(researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2,EmbeddingFingerprint(adv,adv-p8t6-cm-model-a,1,8,cosine,l2-unit,document,float32,render-v1,chunk-v1),run-0000000000000000000000000000f201,true,None,Some(GenerationManifest(run-0000000000000000000000000000f204,efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2,2,sha256:c61a3c0e0dcde1770bafc8a245edbf301369db4dffbe1f6ae69f166e996c7b37))))
+[info] files modified beyond A's generation record: expected Set(), got Set(indexes/researcher-profile-v1/selected.json)
+[info] {
+[info]   "schemaVersion": "p8l1-local-ingestion-report-v1",
+[info]   "label": "LOCAL-ONLY P8-L1 local preparation; not an AWS or Phase 7 artifact",
+[info]   "runId": "run-0000000000000000000000000000f204",
+[info]   "success": true,
+[info]   "exitCode": 0,
+[info]   "overall": {
+[info]     "inputUnits": 1,
+[info]     "uniqueUnits": 1,
+[info]     "duplicateInputs": 0,
+[info]     "alreadyCurrent": 0,
+[info]     "embeddingCalls": 0,
+[info]     "vectorsWritten": 0,
+[info]     "rejected": 0,
+[info]     "generationsCreated": 0,
+[info]     "selectedGenerationChanged": 1,
+[info]     "reusedVectors": 1,
+[info]     "revisionsRetired": 0,
+[info]     "absentFromInput": 1,
+[info]     "metadataUpdated": 0
+[info]   },
+[info]   "indexes": [
+[info]     {
+[info]       "logicalIndex": "researcher-profile-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": "researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "selectedBefore": "researcher-profile-v1/efp1-035fe8f53847f9edea40fcf9c2454f1214f1be324135fea7747a69532a587888",
+[info]       "selectedAfter": "researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "outcome": "SELECTED",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 1,
+[info]         "uniqueUnits": 1,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 1,
+[info]         "reusedVectors": 1,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 1,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": [
+[info]         "researcher-profile-v1|adv-p8t6-r2#0"
+[info]       ]
+[info]     },
+[info]     {
+[info]       "logicalIndex": "collaboration-community-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     },
+[info]     {
+[info]       "logicalIndex": "paper-abstract-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     },
+[info]     {
+[info]       "logicalIndex": "collaboration-path-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     },
+[info]     {
+[info]       "logicalIndex": "topic-institution-summary-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     }
+[info]   ],
+[info]   "rejections": []
+[info] }
+[info]   at scholarchain.adversarial.embedding.P8l2$Checks.done(P8l2Support.scala:28)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.testFun$proxy13$1(CarriedMetadataSpec.scala:744)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.$init$$$anonfun$13(CarriedMetadataSpec.scala:677)
+[info]   at org.scalatest.Transformer.apply$$anonfun$1(Transformer.scala:22)
+[info]   at org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85)
+[info]   at org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:31)
+[info]   at org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104)
+[info]   at org.scalatest.Transformer.apply(Transformer.scala:22)
+[info]   at org.scalatest.Transformer.apply(Transformer.scala:21)
+[info]   at org.scalatest.funsuite.AnyFunSuiteLike$$anon$1.apply(AnyFunSuiteLike.scala:206)
+[info]   ...
+[info]   + CM-4 step 4 (pre-repair evidence when it fails): outcome=SELECTED exit=0 calls=0 metadataUpdated=0 selected=researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2 | R2 served: key=chk1:e8551c9c09962fad91bc0132e9faf73c sourcePointer=local-adv:adv-p8t6-r2-pointer-p0 runId=run-0000000000000000000000000000f201 modelId=adv-p8t6-cm-model-a modelVersion=1 fingerprintId=efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2 researcherIds=<none> provenance.producer=p8t1-adversarial provenance.sourcesPointer=<none> 
+[info] - CM-5 (record 016 s4): CM-2 with a second index that has input in run 4: its outcome and files equal a control run without X *** FAILED ***
+[info]   java.lang.AssertionError: X's R2 sourcePointer: expected Some(local-adv:adv-p8t6-r2-pointer-p1), got Some(local-adv:adv-p8t6-r2-pointer-p0)
+[info] {
+[info]   "schemaVersion": "p8l1-local-ingestion-report-v1",
+[info]   "label": "LOCAL-ONLY P8-L1 local preparation; not an AWS or Phase 7 artifact",
+[info]   "runId": "run-0000000000000000000000000000f204",
+[info]   "success": true,
+[info]   "exitCode": 0,
+[info]   "overall": {
+[info]     "inputUnits": 3,
+[info]     "uniqueUnits": 3,
+[info]     "duplicateInputs": 0,
+[info]     "alreadyCurrent": 1,
+[info]     "embeddingCalls": 1,
+[info]     "vectorsWritten": 1,
+[info]     "rejected": 0,
+[info]     "generationsCreated": 0,
+[info]     "selectedGenerationChanged": 1,
+[info]     "reusedVectors": 1,
+[info]     "revisionsRetired": 0,
+[info]     "absentFromInput": 1,
+[info]     "metadataUpdated": 0
+[info]   },
+[info]   "indexes": [
+[info]     {
+[info]       "logicalIndex": "researcher-profile-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": "researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "selectedBefore": "researcher-profile-v1/efp1-035fe8f53847f9edea40fcf9c2454f1214f1be324135fea7747a69532a587888",
+[info]       "selectedAfter": "researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "outcome": "SELECTED",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 1,
+[info]         "uniqueUnits": 1,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 1,
+[info]         "reusedVectors": 1,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 1,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": [
+[info]         "researcher-profile-v1|adv-p8t6-r2#0"
+[info]       ]
+[info]     },
+[info]     {
+[info]       "logicalIndex": "collaboration-community-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     },
+[info]     {
+[info]       "logicalIndex": "paper-abstract-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": "paper-abstract-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "selectedBefore": "paper-abstract-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "selectedAfter": "paper-abstract-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "outcome": "LIVE_SET_UPDATED",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 2,
+[info]         "uniqueUnits": 2,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 1,
+[info]         "embeddingCalls": 1,
+[info]         "vectorsWritten": 1,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     },
+[info]     {
+[info]       "logicalIndex": "collaboration-path-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     },
+[info]     {
+[info]       "logicalIndex": "topic-institution-summary-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     }
+[info]   ],
+[info]   "rejections": []
+[info] }
+[info]   at scholarchain.adversarial.embedding.P8l2$Checks.done(P8l2Support.scala:28)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.cm5(CarriedMetadataSpec.scala:808)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.testFun$proxy14$1(CarriedMetadataSpec.scala:815)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.$init$$$anonfun$14(CarriedMetadataSpec.scala:814)
+[info]   at org.scalatest.Transformer.apply$$anonfun$1(Transformer.scala:22)
+[info]   at org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85)
+[info]   at org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:31)
+[info]   at org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104)
+[info]   at org.scalatest.Transformer.apply(Transformer.scala:22)
+[info]   at org.scalatest.Transformer.apply(Transformer.scala:21)
+[info]   ...
+[info]   + cm5 step 4, X: outcome=SELECTED exit=0 calls=0 metadataUpdated=0 selected=researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2 | R2 served: key=chk1:e8551c9c09962fad91bc0132e9faf73c sourcePointer=local-adv:adv-p8t6-r2-pointer-p0 runId=run-0000000000000000000000000000f201 modelId=adv-p8t6-cm-model-a modelVersion=1 fingerprintId=efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2 researcherIds=<none> provenance.producer=p8t1-adversarial provenance.sourcesPointer=<none> 
+[info] - CM-5 with CM-4 (record 016 s3 items 3, 4): when X is blocked unreconcilable the other index still commits, equal to the control *** FAILED ***
+[info]   java.lang.AssertionError: X's outcome code: expected Some(carried-metadata-unreconcilable), got None
+[info] exit code: expected 2, got 0
+[info] {
+[info]   "schemaVersion": "p8l1-local-ingestion-report-v1",
+[info]   "label": "LOCAL-ONLY P8-L1 local preparation; not an AWS or Phase 7 artifact",
+[info]   "runId": "run-0000000000000000000000000000f204",
+[info]   "success": true,
+[info]   "exitCode": 0,
+[info]   "overall": {
+[info]     "inputUnits": 3,
+[info]     "uniqueUnits": 3,
+[info]     "duplicateInputs": 0,
+[info]     "alreadyCurrent": 1,
+[info]     "embeddingCalls": 1,
+[info]     "vectorsWritten": 1,
+[info]     "rejected": 0,
+[info]     "generationsCreated": 0,
+[info]     "selectedGenerationChanged": 1,
+[info]     "reusedVectors": 1,
+[info]     "revisionsRetired": 0,
+[info]     "absentFromInput": 1,
+[info]     "metadataUpdated": 0
+[info]   },
+[info]   "indexes": [
+[info]     {
+[info]       "logicalIndex": "researcher-profile-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": "researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "selectedBefore": "researcher-profile-v1/efp1-035fe8f53847f9edea40fcf9c2454f1214f1be324135fea7747a69532a587888",
+[info]       "selectedAfter": "researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "outcome": "SELECTED",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 1,
+[info]         "uniqueUnits": 1,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 1,
+[info]         "reusedVectors": 1,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 1,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": [
+[info]         "researcher-profile-v1|adv-p8t6-r2#0"
+[info]       ]
+[info]     },
+[info]     {
+[info]       "logicalIndex": "collaboration-community-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     },
+[info]     {
+[info]       "logicalIndex": "paper-abstract-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": "paper-abstract-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "selectedBefore": "paper-abstract-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "selectedAfter": "paper-abstract-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "outcome": "LIVE_SET_UPDATED",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 2,
+[info]         "uniqueUnits": 2,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 1,
+[info]         "embeddingCalls": 1,
+[info]         "vectorsWritten": 1,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     },
+[info]     {
+[info]       "logicalIndex": "collaboration-path-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     },
+[info]     {
+[info]       "logicalIndex": "topic-institution-summary-v1",
+[info]       "fingerprintId": "efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2",
+[info]       "generationId": null,
+[info]       "selectedBefore": null,
+[info]       "selectedAfter": null,
+[info]       "outcome": "NO_INPUT",
+[info]       "outcomeCode": null,
+[info]       "outcomeProblems": [],
+[info]       "counts": {
+[info]         "inputUnits": 0,
+[info]         "uniqueUnits": 0,
+[info]         "duplicateInputs": 0,
+[info]         "alreadyCurrent": 0,
+[info]         "embeddingCalls": 0,
+[info]         "vectorsWritten": 0,
+[info]         "rejected": 0,
+[info]         "generationsCreated": 0,
+[info]         "selectedGenerationChanged": 0,
+[info]         "reusedVectors": 0,
+[info]         "revisionsRetired": 0,
+[info]         "absentFromInput": 0,
+[info]         "metadataUpdated": 0
+[info]       },
+[info]       "absentFromInput": []
+[info]     }
+[info]   ],
+[info]   "rejections": []
+[info] }
+[info]   at scholarchain.adversarial.embedding.P8l2$Checks.done(P8l2Support.scala:28)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.cm5(CarriedMetadataSpec.scala:808)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.testFun$proxy15$1(CarriedMetadataSpec.scala:822)
+[info]   at scholarchain.adversarial.embedding.CarriedMetadataSpec.$init$$$anonfun$15(CarriedMetadataSpec.scala:821)
+[info]   at org.scalatest.Transformer.apply$$anonfun$1(Transformer.scala:22)
+[info]   at org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85)
+[info]   at org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:31)
+[info]   at org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104)
+[info]   at org.scalatest.Transformer.apply(Transformer.scala:22)
+[info]   at org.scalatest.Transformer.apply(Transformer.scala:21)
+[info]   ...
+[info]   + cm5-blocked step 4, X: outcome=SELECTED exit=0 calls=0 metadataUpdated=0 selected=researcher-profile-v1/efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2 | R2 served: key=chk1:e8551c9c09962fad91bc0132e9faf73c sourcePointer=local-adv:adv-p8t6-r2-pointer-p0 runId=run-0000000000000000000000000000f201 modelId=adv-p8t6-cm-model-a modelVersion=1 fingerprintId=efp1-33ae14f7c0a821f2e7edf8090287fd9829b3c1c4deb6715ff8b1384c7be0d7b2 researcherIds=<none> provenance.producer=p8t1-adversarial provenance.sourcesPointer=<none> 
+[info] - D1 (record 016 s4): a partial batch failure persists R1 v2 but BLOCKS incomplete and keeps serving v1; a later run reuses v2 with 0 calls, LIVE_SET_UPDATED
+[info]   + D1 step 2 observed: calls=3 batches=Vector(2, 1, 1) 
+[info] SwitchPrecheckSpec:
+[info] - switch step 1 (record 001 s4): run 1 under fpA selects fpA
+[info] - switch step 2 (record 001 s4): a switch to fpB without R2 is BLOCKED before embedding: 0 calls, no fpB generation, selection fpA byte-identical, exit 2
+[info] - switch step 2 (record 001 s3.3): the blocked switch writes no queue item and no document for X
+[info] - switch step 2 (work order P8-T5 item 2): run 2 logs switch-blocked-before-embedding
+[info] - switch step 3 (record 001 s4): run 2 again makes 0 calls with the same outcome
+[info] - switch step 4 (record 001 s4): run 3 with R1, R2, R3 under fpB is permitted: 1 call of 3, 3 written, 1 generation created, SELECTED fpB, exit 0
+[info] - switch step 5 (record 001 s4): after step 4 an fpA query is refused, an fpB query answered
+[info] - switch (record 001 s3.3): the pre-check blocks only that index; another index in the run is embedded and selected
+[info] - switch (record 001 s3.3): an existing fpB generation that lacks a selected chunk is blocked before embedding and its live set and vectors are unchanged
+[info] - switch (record 001 s3.3): a switch whose target holds the absent chunk under the selected key is not blocked: R3 embedded alone, SELECTED fpB, R2 served
+[info] PointerIntegritySpec:
+[info] - claim: every live vector's text pointer resolves and its hash verifies
+[info] - claim: a tampered document is detected (resolve, verify, put) and never repaired
+[info] - claim: a new unit whose stored document address is already tampered is never selected unverified
+[info] - claim: a missing document resolves to document-missing; malformed pointers are invalid
+[info] - claim: every persisted JSON file carries label and schemaVersion; pointers are labeled local
+[info] - claim: vector metadata is compact - no string over 512 characters, no full long text
+[info] DeterminismSpec:
+[info] - claim: equal input and run ID give byte-identical state (fixed clock, two fresh dirs)
+[info] - claim: recordedAt is the only time field (system clock, compare without recordedAt)
+[info] - claim: input order never changes the result (reverse and permuted, byte-identical)
+[info] - claim: no .tmp file survives a completed run (atomic write then move)
+[info] - claim: a restarted invocation (new instance, new run ID) re-embeds nothing current
+[info] - claim: a separate JVM produces the same persisted state and then re-embeds nothing
+[info] SemanticContextAdversarialSpec:
+[info] - claim: documented keys in order, data and metric policies, fake evidence label, local pointers
+[info] - claim: every item is verified, has no graph metric field, and its excerpt hashes back
+[info] - claim: an injection-shaped excerpt stays one JSON string; the structure is unchanged
+[info] - claim: the same hits always render the same bytes
+[info] - claim: an excerpt is cut at a code point boundary within maxExcerptBytes (longest prefix)
+[info] - claim: maxItems keeps a rank-order prefix and lists the rest under omittedForBudget
+[info] - claim: the rendered document never exceeds maxTotalBytes (2,048-byte budget)
+[info] - claim: the rendered document never exceeds maxTotalBytes at the documented minimum 1,024
+[info] - claim: bounds outside the documented ranges are refused
+[info] - claim: tampered or inconsistent hits are dropped with the documented code, never repaired
+[info] - claim: a hit whose stored text was tampered is dropped as text-unverified
+[info] - claim: the fake evidence label appears for provider fake only
+[info] - claim: at maxTotalBytes 1,024 (maxItems 32, maxExcerptBytes 4096) the researcher-profile envelope is 797 bytes, omitted keys add 39 then 40 bytes, 5 omitted keys fit and from 6 on the context is refused, never over budget
+[info] - claim: at maxTotalBytes 1,024 (maxItems 8, maxExcerptBytes 1024) the researcher-profile envelope is 796 bytes, omitted keys add 39 then 40 bytes, 5 omitted keys fit and from 6 on the context is refused, never over budget
+[info] - claim: across budgets and maxItems, build keeps the longest fitting rank-order prefix or refuses with context-over-budget; dropped hits count toward the budget
+[info] Pb3CommitSelectCrashSpec:
+[info] - PB3 claim (expected to FAIL before the repair): after a crash between fb's commit and its selection, a later fb rebuild with input {R1, R2} selects fb with exactly {R1, R2}; the leftover R3 is never served
+[info]   + crash state: fb live.json holds {R1, R2, R3}, fb generation Some(selectable=true lastValidation=Some(ValidationRecord(run-0000000000000000000000000000b302,true,Vector()))) 
+[info] - PB3 claim (expected to FAIL before the repair): after the crash, a later fb run with input {R1} only either selects fb with exactly {R1, R2} (R2 carried from the selection) or is blocked with A's selection byte-identical; R3 is never served
+[info]   + crash state: fb live.json holds {R1, R2, R3}, fb generation Some(selectable=true lastValidation=Some(ValidationRecord(run-0000000000000000000000000000b302,true,Vector()))) 
+[info] - PB3 claim: resuming the interrupted run (same run ID, same input) completes the switch with exactly its own membership {R1, R2, R3} and embeds nothing again
+[info]   + crash state: fb live.json holds {R1, R2, R3}, fb generation Some(selectable=true lastValidation=Some(ValidationRecord(run-0000000000000000000000000000b302,true,Vector()))) 
+[info] - PB3 claim: after the crash, a later fb rebuild that carries a new revision R3' of R3 selects fb with exactly {R1, R2, R3'}; the leftover revision of R3 is never served
+[info]   + crash state: fb live.json holds {R1, R2, R3}, fb generation Some(selectable=true lastValidation=Some(ValidationRecord(run-0000000000000000000000000000b302,true,Vector()))) 
+[info] - PB3 claim: after the crash, a later fb rebuild that fails validation keeps A selected byte-identical, serving exactly {R1, R2}, and never serves R3
+[info]   + crash state: fb live.json holds {R1, R2, R3}, fb generation Some(selectable=true lastValidation=Some(ValidationRecord(run-0000000000000000000000000000b302,true,Vector()))) 
+[info] TestHygieneSpec:
+[info] - claim: a child JVM that never exits is destroyed at the timeout and reported, not awaited
+[info] - claim: a child writing 1 MiB, more than any pipe buffer, completes with all its output
+[info] - claim: temp state is under target, and each suite root is deleted after a passing suite
+[info] - claim: a suite root is deleted after a failing or throwing suite too
+[info] Run completed in 15 seconds, 623 milliseconds.
+[info] Total number of tests run: 217
+[info] Suites: completed 21, aborted 0
+[info] Tests: succeeded 208, failed 9, canceled 0, ignored 0, pending 0
+[info] *** 9 TESTS FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.adversarial.embedding.CarriedMetadataSpec
+[error] 	scholarchain.adversarial.embedding.Pb5CarriedIdentitySpec
+[error] (rag / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 29 s, completed Nov 13, 2026, 1:58:10 PM
