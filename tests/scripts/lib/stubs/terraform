@@ -1,0 +1,54 @@
+#!/bin/bash
+# Test stub for terraform (WO-P13-T1, test-engineer). Never contacts a provider or a backend.
+# Records every invocation in calls.log beside it. Only the read-only plan sequence documented by
+# the plan script is accepted; anything else (apply, destroy, import, state, ...) is logged as
+# UNEXPECTED and exits 97. Behaviour comes from stub.env beside it:
+#   TF_STUB_MODE   none | plan
+#   TF_LOCK        expected lock timeout in seconds (default 120)
+#   TF_PLAN_EXIT   exit status of `plan -detailed-exitcode` (0, 1 or 2)
+#   TF_PLAN_JSON   file printed by `show -json`
+#   TF_SHOW_FAILS  the first N `show -json` calls print a partial prefix of TF_PLAN_JSON and exit 1
+#                  (WO-P13-T1R2, F-5: a transient failure after partial output); default 0
+D=$(cd "$(dirname "$0")" && pwd)
+{ printf 'terraform'; for a in "$@"; do printf ' %q' "$a"; done; printf '\n'; } >>"$D/calls.log"
+unexpected() { printf 'UNEXPECTED terraform\n' >>"$D/calls.log"; echo "stub terraform: unexpected arguments" >&2; exit 97; }
+TF_STUB_MODE=none
+# shellcheck source=/dev/null
+[ -f "$D/stub.env" ] && . "$D/stub.env"
+[ "$TF_STUB_MODE" = plan ] || unexpected
+case "${1:-}" in -chdir=/*) ;; *) unexpected ;; esac
+shift
+LOCK=${TF_LOCK:-120}
+case "${1:-}" in
+  init)
+    [ "$*" = "init -input=false -no-color -lock-timeout=${LOCK}s" ] || unexpected
+    echo "Terraform has been successfully initialized! (stub)"
+    exit 0
+    ;;
+  plan)
+    [ "$#" -eq 6 ] && [ "$*" = "plan -detailed-exitcode -input=false -no-color -lock-timeout=${LOCK}s $6" ] || unexpected
+    case "$6" in -out=/*) out=${6#-out=} ;; *) unexpected ;; esac
+    if [ "${TF_PLAN_EXIT:-0}" -eq 1 ]; then
+      echo "Error: stub plan failure"
+      exit 1
+    fi
+    printf 'stub binary plan, detailed exit %s\n' "$TF_PLAN_EXIT" >"$out"
+    echo "Plan: stub (detailed exit ${TF_PLAN_EXIT})"
+    exit "${TF_PLAN_EXIT:-0}"
+    ;;
+  show)
+    [ "$#" -eq 3 ] && [ "$2" = -json ] || unexpected
+    case "$3" in /*) ;; *) unexpected ;; esac
+    [ -f "$3" ] || unexpected
+    n=$(($(cat "$D/show.count" 2>/dev/null || echo 0) + 1))
+    printf '%s\n' "$n" >"$D/show.count"
+    if [ "$n" -le "${TF_SHOW_FAILS:-0}" ]; then
+      head -c 40 -- "$TF_PLAN_JSON"
+      echo "Error: stub transient show failure (attempt $n)" >&2
+      exit 1
+    fi
+    cat "$TF_PLAN_JSON"
+    exit 0
+    ;;
+  *) unexpected ;;
+esac

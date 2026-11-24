@@ -1,0 +1,22 @@
+#!/bin/bash
+# Test stub for docker (WO-P13-T1, test-engineer). Never builds, pulls or pushes.
+# Records every invocation in calls.log beside it. Only `image inspect --format {{.Id}} REF` and
+# `tag REF NAME:git-<40 hex>` are accepted; anything else (push, login, run, ...) is logged as
+# UNEXPECTED and exits 97. Behaviour from stub.env:
+#   DOCKER_STUB_MODE  none | local
+D=$(cd "$(dirname "$0")" && pwd)
+{ printf 'docker'; for a in "$@"; do printf ' %q' "$a"; done; printf '\n'; } >>"$D/calls.log"
+unexpected() { printf 'UNEXPECTED docker\n' >>"$D/calls.log"; echo "stub docker: unexpected arguments" >&2; exit 97; }
+DOCKER_STUB_MODE=none
+# shellcheck source=/dev/null
+[ -f "$D/stub.env" ] && . "$D/stub.env"
+[ "$DOCKER_STUB_MODE" = local ] || unexpected
+if [ "$#" -eq 5 ] && [ "$1" = image ] && [ "$2" = inspect ] && [ "$3" = --format ] && [ "$4" = '{{.Id}}' ]; then
+  printf 'sha256:%s\n' "5f0e1d2c3b4a59687766554433221100ffeeddccbbaa99887766554433221100"
+  exit 0
+fi
+if [ "$#" -eq 3 ] && [ "$1" = tag ]; then
+  [[ $3 =~ :git-[0-9a-f]{40}$ ]] || unexpected
+  exit 0
+fi
+unexpected

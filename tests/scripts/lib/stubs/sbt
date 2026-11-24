@@ -1,0 +1,94 @@
+#!/bin/bash
+# Test stub for sbt (WO-P13-T1, test-engineer). Never a real build.
+# Records every invocation in calls.log beside it and fails (exit 97) on any argument shape that
+# the scripts under test are not documented to use. Behaviour comes from stub.env beside it:
+#   SBT_MODE   none | check-pass | check-fail | package
+#   SBT_JDK    the exact -java-home value the caller must pass
+#   PKG_*      package-mode knobs (see below)
+D=$(cd "$(dirname "$0")" && pwd)
+{ printf 'sbt'; for a in "$@"; do printf ' %q' "$a"; done; printf '\n'; } >>"$D/calls.log"
+# WO-P13-T1R4 (N-6): one `CWD <physical working directory>` line per invocation. A real sbt reads
+# build.sbt, project/, .jvmopts and .sbtopts from this directory, so it names the tree it builds.
+printf 'CWD %s\n' "$(pwd -P)" >>"$D/cwd.log"
+# WO-P13-T1R3 (N-5): one ENV-CALL line per invocation with the number of SCHOLARCHAIN_ entries
+# this process received, then their NAMES (never values). Read from /proc/$$/environ, the
+# environment as exec'd, so a name that is not a shell identifier (SCHOLARCHAIN_A-B) is counted.
+{
+  printf 'ENV-CALL scholarchain=%s\n' "$(grep -z -c '^SCHOLARCHAIN_' "/proc/$$/environ" || true)"
+  grep -z '^SCHOLARCHAIN_' "/proc/$$/environ" | tr '\0' '\n' | sed -n 's/=.*//p' | sed 's/^/ENV-NAME /'
+} >>"$D/env.log"
+unexpected() { printf 'UNEXPECTED sbt\n' >>"$D/calls.log"; echo "stub sbt: unexpected arguments" >&2; exit 97; }
+SBT_MODE=none
+# shellcheck source=/dev/null
+[ -f "$D/stub.env" ] && . "$D/stub.env"
+[ "$SBT_MODE" = none ] && unexpected
+[ "$#" -ge 5 ] && [ "$1" = -java-home ] && [ "$2" = "$SBT_JDK" ] && [ "$3" = -batch ] && [ "$4" = -no-colors ] || unexpected
+shift 4
+
+case "$SBT_MODE" in
+  check-pass)
+    [ "$#" -eq 1 ] && [ "$1" = check ] || unexpected
+    echo "[info] stub sbt: check"
+    echo "[success] Total time: 1 s"
+    exit 0
+    ;;
+  check-fail)
+    [ "$#" -eq 1 ] && [ "$1" = check ] || unexpected
+    echo "[error] stub sbt: a test failed"
+    # A success-looking last line: the verdict must come from the exit status, not from text.
+    echo "[success] Total time: 1 s"
+    exit 1
+    ;;
+  package) ;;
+  *) unexpected ;;
+esac
+
+# package mode knobs:
+#   PKG_CLONE          absolute clone root
+#   PKG_JOBS_EXIT      exit status of packageJobs (default 0)
+#   PKG_QUERY          normal | ambiguous | missing-spark | no-main-line | outside | not-a-file
+#   PKG_MAIN           NONE or a class name
+#   PKG_ALIAS          docker alias printed by show services/Docker/dockerAlias
+HJ=$PKG_CLONE/modules/hadoop/target/scala-3.3.9/scholarchain-hadoop-assembly-0.1.0.jar
+SJ=$PKG_CLONE/modules/spark/target/scala-2.12/scholarchain-spark-assembly-0.1.0.jar
+if [ "$#" -eq 1 ] && [ "$1" = packageJobs ]; then
+  echo "[info] welcome to sbt (stub)"
+  if [ "${PKG_JOBS_EXIT:-0}" -ne 0 ]; then
+    echo "[error] stub packageJobs failed"
+    echo "[success] Total time: 1 s"
+    exit "$PKG_JOBS_EXIT"
+  fi
+  mkdir -p "$(dirname "$HJ")" "$(dirname "$SJ")"
+  printf 'stub hadoop assembly bytes\n' >"$HJ"
+  printf 'stub spark assembly bytes, a different length\n' >"$SJ"
+  echo "[success] Total time: 1 s"
+  exit 0
+fi
+if [ "$#" -eq 3 ] && [ "$1" = "show hadoop/assembly/assemblyOutputPath" ] &&
+  [ "$2" = "show sparkAnalytics/assembly/assemblyOutputPath" ] && [ "$3" = "show services/Compile/mainClass" ]; then
+  echo "[info] welcome to sbt (stub)"
+  echo "[info] loading project definition"
+  case "${PKG_QUERY:-normal}" in
+    normal) printf '[info] %s\n[info] %s\n' "$HJ" "$SJ" ;;
+    ambiguous) printf '[info] %s\n[info] %s\n[info] %s\n' "$HJ" "${HJ%.jar}-second.jar" "$SJ" ;;
+    missing-spark) printf '[info] %s\n' "$HJ" ;;
+    no-main-line) printf '[info] %s\n[info] %s\n' "$HJ" "$SJ" ;;
+    outside) printf '[info] %s\n[info] %s\n' "/tmp/elsewhere/hadoop.jar" "$SJ" ;;
+    not-a-file) printf '[info] %s\n[info] %s\n' "${HJ%.jar}-absent.jar" "$SJ" ;;
+    *) unexpected ;;
+  esac
+  if [ "${PKG_QUERY:-normal}" != no-main-line ]; then
+    if [ "${PKG_MAIN:-NONE}" = NONE ]; then echo "[info] None"; else printf '[info] Some(%s)\n' "$PKG_MAIN"; fi
+  fi
+  echo "[success] Total time: 1 s"
+  exit 0
+fi
+if [ "$#" -eq 1 ] && [ "$1" = dockerLocal ]; then
+  echo "[info] stub dockerLocal"
+  exit 0
+fi
+if [ "$#" -eq 1 ] && [ "$1" = "show services/Docker/dockerAlias" ]; then
+  printf '[info] %s\n' "${PKG_ALIAS:-scholarchain-services:0.1.0}"
+  exit 0
+fi
+unexpected

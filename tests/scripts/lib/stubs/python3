@@ -1,0 +1,19 @@
+#!/bin/bash
+# Test wrapper for python3 (WO-P13-T1R4, test-engineer, CR3 S-1 and S-2). Installed ONLY by the
+# cases that need it, never by h_case. Every call runs the real /usr/bin/python3 with the same
+# arguments. A call whose arguments include a path ending in /tree_state.py is logged to
+# py-calls.log (argv, so the --object-format value sc_git_dirty passed is visible), and with
+# py.mode `drop-gitlinks` its GITLINKS= output line is removed (the exit status is kept), which
+# models a tree_state.py output without that fact. Other modes: passthrough.
+D=$(cd "$(dirname "$0")" && pwd)
+ts=false
+for a in "$@"; do case "$a" in */tree_state.py) ts=true ;; esac; done
+[ "$ts" = true ] || exec /usr/bin/python3 "$@"
+{ printf 'tree_state'; for a in "$@"; do printf ' %q' "$a"; done; printf '\n'; } >>"$D/py-calls.log"
+mode=$(cat "$D/py.mode" 2>/dev/null || echo passthrough)
+[ "$mode" = drop-gitlinks ] || exec /usr/bin/python3 "$@"
+out=$(/usr/bin/python3 "$@")
+rc=$?
+printf '%s\n' "$out" | sed '/^GITLINKS=/d'
+printf 'python3 wrapper: dropped the GITLINKS line (tree_state exit %s)\n' "$rc" >>"$D/py-stub.log"
+exit "$rc"

@@ -1,0 +1,52 @@
+#!/bin/bash
+# Test stub for sbt, classpath query of scripts/package-binding.sh (WO-P13-T1B, test-engineer).
+# Never a real build. Installed as <case>/stub/sbt by the BND cases only (binding_cases.sh).
+# Logs argv to calls.log and `CWD <pwd -P>` to cwd.log. Fails with exit 97 (UNEXPECTED) unless
+# argv is exactly
+#   -java-home <BSBT_JDK> -batch -no-colors --error "export storage/Runtime/fullClasspath"
+# and the physical working directory is <BSBT_P7>. Behaviour from stub.env beside it:
+#   BSBT_MODE  valid | empty | blank | two-lines | relative | missing | symlink | extra-dir |
+#              scala2-dir | variants | jar212 | stderr-only | noise | dirty-after
+#   BSBT_EXIT  the exit status (default 0); the stdout of the mode is printed first either way
+#   BSBT_JARS  directory holding the jar fixtures (outside the P7 checkout)
+D=$(cd "$(dirname "$0")" && pwd)
+{ printf 'sbt'; for a in "$@"; do printf ' %q' "$a"; done; printf '\n'; } >>"$D/calls.log"
+printf 'CWD %s\n' "$(pwd -P)" >>"$D/cwd.log"
+unexpected() { printf 'UNEXPECTED sbt %s\n' "$1" >>"$D/calls.log"; echo "stub sbt: unexpected $1" >&2; exit 97; }
+BSBT_MODE=none BSBT_EXIT=0
+# shellcheck source=/dev/null
+[ -f "$D/stub.env" ] && . "$D/stub.env"
+[ "$BSBT_MODE" != none ] || unexpected mode-none
+[ "$#" -eq 6 ] && [ "$1" = -java-home ] && [ "$2" = "$BSBT_JDK" ] && [ "$3" = -batch ] && [ "$4" = -no-colors ] &&
+  [ "$5" = --error ] && [ "$6" = "export storage/Runtime/fullClasspath" ] || unexpected argv
+[ "$(pwd -P)" = "$BSBT_P7" ] || unexpected cwd
+P=$BSBT_P7 J=$BSBT_JARS
+S3=$P/modules/storage/target/scala-3.3.4/classes
+C3=$P/modules/core/target/scala-3.3.4/classes
+LIB=$J/scala3-library_3-3.3.4.jar:$J/scala-library-2.13.12.jar
+VALID=$S3:$C3:$LIB
+case "$BSBT_MODE" in
+  valid) printf '%s\n' "$VALID" ;;
+  empty) ;;
+  blank) printf '  \n\t\n' ;;
+  two-lines) printf '%s\n%s\n' "$VALID" "$VALID" ;;
+  relative) printf '%s\n' "$S3:$C3:jars/scala3-library_3-3.3.4.jar" ;;
+  missing) printf '%s\n' "$VALID:$J/absent-library_3-1.0.0.jar" ;;
+  symlink) printf '%s\n' "$S3:$C3:$J/linked-library_3-1.0.0.jar" ;;
+  extra-dir) printf '%s\n' "$S3:$C3:$P/modules/rag/target/scala-3.3.4/classes:$LIB" ;;
+  scala2-dir) printf '%s\n' "$P/modules/storage/target/scala-2.12/classes:$C3:$LIB" ;;
+  variants) printf '%s\n' "$S3:$C3:$P/.variants/core212/target/scala-3.3.4/classes:$LIB" ;;
+  jar212) printf '%s\n' "$VALID:$J/scholarchain-core212_2.12-0.1.0.jar" ;;
+  stderr-only) printf '%s\n' "$VALID" >&2 ;;
+  noise)
+    printf '[warn] stub noise: %s\n' "$J/noise-from-stderr_3-9.9.9.jar" >&2
+    printf '%s\n' "$VALID"
+    printf '[error] stub noise after the classpath:%s\n' "$J/noise-two_3-9.9.9.jar" >&2
+    ;;
+  dirty-after)
+    printf 'written by the stub sbt\n' >"$P/sc-bnd-untracked-after-sbt.txt"
+    printf '%s\n' "$VALID"
+    ;;
+  *) unexpected "mode-$BSBT_MODE" ;;
+esac
+exit "$BSBT_EXIT"

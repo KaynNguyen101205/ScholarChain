@@ -1,0 +1,36 @@
+#!/bin/bash
+# Test stub for env (WO-P13-T1R3, test-engineer). Installed ONLY by the ENV fail-closed cases,
+# never by h_case. Behaviour from env.mode beside it:
+#   keep-scholarchain  drops every `-u SCHOLARCHAIN_*` option before the command (a broken
+#                      unset), so a scrubbed environment still holds SCHOLARCHAIN_ names
+#   empty-dump         `env -0` alone prints nothing (the environment cannot be read)
+# Everything else passes through to /usr/bin/env unchanged.
+D=$(cd "$(dirname "$0")" && pwd)
+mode=$(cat "$D/env.mode" 2>/dev/null || echo passthrough)
+case "$mode" in
+  keep-scholarchain)
+    args=()
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        -u)
+          if [[ ${2:-} == SCHOLARCHAIN_* ]]; then
+            printf 'env stub dropped -u %s\n' "$2" >>"$D/env-stub.log"
+          else
+            args+=("$1" "${2:-}")
+          fi
+          shift 2 || shift
+          ;;
+        -*) args+=("$1"); shift ;;
+        *) break ;;
+      esac
+    done
+    exec /usr/bin/env "${args[@]}" "$@"
+    ;;
+  empty-dump)
+    if [ "$#" -eq 1 ] && [ "$1" = -0 ]; then
+      printf 'env stub printed nothing for env -0\n' >>"$D/env-stub.log"
+      exit 0
+    fi
+    ;;
+esac
+exec /usr/bin/env "$@"
