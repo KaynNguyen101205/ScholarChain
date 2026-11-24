@@ -86,6 +86,12 @@ import scholarchain.domain._
   * SHA-256 differs) instead of yielding rows of a file that is not the one validated. Records are
   * Java-serializable in `core212` since record phase-5a/353, so they may be spilled and shuffled.
   *
+  * COMPLETION CONTENT PIN (phase-06 integration-02 SP-G4-1R, R3; additive): the SHA-256 of the
+  * exact completion bytes read (a) and decoded is kept as `ValidatedResolution.completionSha256`
+  * (`sha256:` and 64 lowercase hex), so a consumer can pin the J11 run by content. It is computed
+  * from the same single read, with no second read and no second parser. It is not compared with
+  * anything here (see NOT APPLIED below); no check or refusal of the reader changed.
+  *
   * NOT APPLIED (human order phase-5a/358): the outcome's `resolutionRunCompletionSha256` is not
   * compared with the completion bytes, nor is any other outcome member compared with the
   * completion's (BD-1 not adopted, D4); module Publication rule step (p) (`_SUCCESS`, files outside
@@ -213,6 +219,7 @@ object ResolutionReader {
   final class ValidatedResolution private[ResolutionReader] (
       val runDir: String,
       val completion: ResolutionRunCompletion,
+      val completionSha256: String,
       val outcome: ResolutionRunOutcome,
       val authorships: RDD[AuthorshipRecord],
       val counts: RDD[ResearcherCount],
@@ -324,7 +331,8 @@ object ResolutionReader {
       runDirText: String,
       runDir: Path,
       completion: ResolutionRunCompletion,
-      outcome: ResolutionRunOutcome
+      outcome: ResolutionRunOutcome,
+      completionSha256: String
   )
 
   /** The guard, then (a), (g) and (b), in that order, on the driver and with no Spark job. */
@@ -347,7 +355,8 @@ object ResolutionReader {
         case Right(handle) =>
           try
             for {
-              completion <- readCompletion(handle, runId, snapshot, bounds)
+              read <- readCompletion(handle, runId, snapshot, bounds)
+              (completion, completionSha256) = read
               outcome <- readOutcome(handle, runId, snapshot, bounds)
               _ <-
                 if (acceptance.accepts(completion.policySha256)) Right(())
@@ -356,7 +365,7 @@ object ResolutionReader {
                     RefusalCode.PolicyNotAccepted,
                     "policySha256 " + completion.policySha256 + " is not in the accepted set"
                   )
-            } yield CheckedRun(absolute.toString, absolute, completion, outcome)
+            } yield CheckedRun(absolute.toString, absolute, completion, outcome, completionSha256)
           finally ResolutionNio.closeQuietly(handle)
       }
     }
@@ -415,12 +424,13 @@ object ResolutionReader {
     }
   }
 
+  /** The completion read (a) and the SHA-256 of exactly the bytes it decoded. */
   private def readCompletion(
       handle: SecureDirectoryStream[Path],
       runId: RunId,
       snapshot: String,
       bounds: ReaderBounds
-  ): Either[Refusal, ResolutionRunCompletion] =
+  ): Either[Refusal, (ResolutionRunCompletion, String)] =
     ResolutionNio.readRegular(handle, CompletionName, bounds.completion) match {
       case Left(f)      => refuse(completionReadCode(f), failureText(f))
       case Right(bytes) =>
@@ -432,7 +442,7 @@ object ResolutionReader {
               refuse(RefusalCode.WrongRunId, "the completion names " + c.runId.value)
             else if (c.snapshot != snapshot)
               refuse(RefusalCode.WrongSnapshot, "the completion names snapshot " + c.snapshot)
-            else Right(c)
+            else Right((c, "sha256:" + IdHash.hex(IdHash.sha256(bytes))))
         }
     }
 
@@ -990,6 +1000,7 @@ object ResolutionReader {
     } yield new ValidatedResolution(
       run.runDirText,
       run.completion,
+      run.completionSha256,
       run.outcome,
       lines.flatMap {
         case AuthorshipLine(r) => Iterator.single(r)

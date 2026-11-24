@@ -1,0 +1,94 @@
+2026-11-15T07:14:36Z
+c71c0fbb93fdc56f67dd8b0c3d0b242c20fafb608060635afda2fe92c3881f1c  modules/spark/src/main/scala/scholarchain/spark/collab/GraphAlgorithms.scala
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase06-integration-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase06-integration/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase06-integration/)
+[info] compiling 1 Scala source to /home/namkhanh/ScholarChain-phase06-integration/modules/spark/target/scala-2.12/classes ...
+[info] done compiling
+[info] compiling 1 Scala source to /home/namkhanh/ScholarChain-phase06-integration/modules/spark/target/scala-2.12/classes ...
+[info] done compiling
+[info] compiling 2 Scala sources to /home/namkhanh/ScholarChain-phase06-integration/modules/spark/target/scala-2.12/test-classes ...
+[info] done compiling
+[info] DeepIterationSpec:
+26/11/15 01:14:59 WARN Utils: Your hostname, Kayane resolves to a loopback address: 127.0.1.1; using 10.255.255.254 instead (on interface lo)
+26/11/15 01:14:59 WARN Utils: Set SPARK_LOCAL_IP if you need to bind to another address
+26/11/15 01:14:59 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+[info] - IterationState returns the checkpointed rows with no inherited size estimate *** FAILED ***
+[info]   Expected 9223372036854775807, but got 2800 no estimate carried over (DeepIterationSpec.scala:161)
+[info] - 40 self-join iterations keep the estimate bounded and the values exact *** FAILED ***
+[info]   79 was not less than or equal to 63 iteration 3: estimate has 79 bits (DeepIterationSpec.scala:195)
+[info] - coreness: 40 peeling rounds (64-node path + 8-clique) finish with exact coreness *** FAILED ***
+[info]   java.lang.ArithmeticException: BigInteger would overflow supported range
+[info]   at java.base/java.math.BigInteger.reportOverflow(BigInteger.java:1177)
+[info]   at java.base/java.math.BigInteger.multiply(BigInteger.java:1684)
+[info]   at java.base/java.math.BigInteger.multiply(BigInteger.java:1592)
+[info]   at scala.math.BigInt.$times(BigInt.scala:197)
+[info]   at scala.math.Numeric$BigIntIsIntegral.times(Numeric.scala:37)
+[info]   at scala.math.Numeric$BigIntIsIntegral.times$(Numeric.scala:37)
+[info]   at scala.math.Numeric$BigIntIsIntegral$.times(Numeric.scala:47)
+[info]   at scala.math.Numeric$BigIntIsIntegral$.times(Numeric.scala:47)
+[info]   at scala.collection.TraversableOnce.$anonfun$product$1(TraversableOnce.scala:264)
+[info]   at scala.collection.TraversableOnce$folder$1.apply(TraversableOnce.scala:196)
+[info]   ...
+[info] - components: 40 min-label iterations (40-node path) converge to the smallest ID
+[info] scholarchain.spark.collab.DeepIterationSpec *** ABORTED ***
+[info]   java.lang.OutOfMemoryError: Java heap space
+[info]   at java.base/java.util.Arrays.copyOfRange(Arrays.java:3894)
+[info]   at java.base/java.math.BigInteger.multiplyByInt(BigInteger.java:1708)
+[info]   at java.base/java.math.BigInteger.multiply(BigInteger.java:1618)
+[info]   at java.base/java.math.BigInteger.multiply(BigInteger.java:1592)
+[info]   at scala.math.BigInt.$times(BigInt.scala:197)
+[info]   at org.apache.spark.sql.catalyst.plans.logical.statsEstimation.SizeInBytesOnlyStatsPlanVisitor$.visitUnaryNode(SizeInBytesOnlyStatsPlanVisitor.scala:40)
+[info]   at org.apache.spark.sql.catalyst.plans.logical.statsEstimation.SizeInBytesOnlyStatsPlanVisitor$.visitFilter(SizeInBytesOnlyStatsPlanVisitor.scala:80)
+[info]   at org.apache.spark.sql.catalyst.plans.logical.statsEstimation.SizeInBytesOnlyStatsPlanVisitor$.visitFilter(SizeInBytesOnlyStatsPlanVisitor.scala:28)
+[info]   at org.apache.spark.sql.catalyst.plans.logical.LogicalPlanVisitor.visit(LogicalPlanVisitor.scala:30)
+[info]   at org.apache.spark.sql.catalyst.plans.logical.LogicalPlanVisitor.visit$(LogicalPlanVisitor.scala:25)
+[info]   ...
+[error] Uncaught exception when running scholarchain.spark.collab.DeepIterationSpec: java.lang.OutOfMemoryError: Java heap space
+[error] sbt.ForkMain$ForkError: java.lang.OutOfMemoryError: Java heap space
+[error] 	at java.base/java.util.Arrays.copyOfRange(Arrays.java:3894)
+[error] 	at java.base/java.math.BigInteger.multiplyByInt(BigInteger.java:1708)
+[error] 	at java.base/java.math.BigInteger.multiply(BigInteger.java:1618)
+[error] 	at java.base/java.math.BigInteger.multiply(BigInteger.java:1592)
+[error] 	at scala.math.BigInt.$times(BigInt.scala:197)
+[error] 	at org.apache.spark.sql.catalyst.plans.logical.statsEstimation.SizeInBytesOnlyStatsPlanVisitor$.visitUnaryNode(SizeInBytesOnlyStatsPlanVisitor.scala:40)
+[error] 	at org.apache.spark.sql.catalyst.plans.logical.statsEstimation.SizeInBytesOnlyStatsPlanVisitor$.visitFilter(SizeInBytesOnlyStatsPlanVisitor.scala:80)
+[error] 	at org.apache.spark.sql.catalyst.plans.logical.statsEstimation.SizeInBytesOnlyStatsPlanVisitor$.visitFilter(SizeInBytesOnlyStatsPlanVisitor.scala:28)
+[error] 	at org.apache.spark.sql.catalyst.plans.logical.LogicalPlanVisitor.visit(LogicalPlanVisitor.scala:30)
+[error] 	at org.apache.spark.sql.catalyst.plans.logical.LogicalPlanVisitor.visit$(LogicalPlanVisitor.scala:25)
+[error] 	at org.apache.spark.sql.catalyst.plans.logical.statsEstimation.SizeInBytesOnlyStatsPlanVisitor$.visit(SizeInBytesOnlyStatsPlanVisitor.scala:28)
+[error] 	at org.apache.spark.sql.catalyst.plans.logical.statsEstimation.LogicalPlanStats.$anonfun$stats$1(LogicalPlanStats.scala:37)
+[error] 	at org.apache.spark.sql.catalyst.plans.logical.statsEstimation.LogicalPlanStats$$Lambda$2881/0x000074af10dcdb98.apply(Unknown Source)
+[error] 	at scala.Option.getOrElse(Option.scala:189)
+[error] 	at org.apache.spark.sql.catalyst.plans.logical.statsEstimation.LogicalPlanStats.stats(LogicalPlanStats.scala:33)
+[error] 	at org.apache.spark.sql.catalyst.plans.logical.statsEstimation.LogicalPlanStats.stats$(LogicalPlanStats.scala:33)
+[error] 	at org.apache.spark.sql.catalyst.plans.logical.LogicalPlan.stats(LogicalPlan.scala:32)
+[error] 	at org.apache.spark.sql.catalyst.plans.logical.statsEstimation.SizeInBytesOnlyStatsPlanVisitor$.$anonfun$visitJoin$3(SizeInBytesOnlyStatsPlanVisitor.scala:122)
+[error] 	at org.apache.spark.sql.catalyst.plans.logical.statsEstimation.SizeInBytesOnlyStatsPlanVisitor$$$Lambda$3518/0x000074af10ed5690.apply(Unknown Source)
+[error] 	at scala.collection.TraversableLike.$anonfun$map$1(TraversableLike.scala:286)
+[error] 	at scala.collection.TraversableLike$$Lambda$81/0x000074af101083e0.apply(Unknown Source)
+[error] 	at scala.collection.Iterator.foreach(Iterator.scala:943)
+[error] 	at scala.collection.Iterator.foreach$(Iterator.scala:943)
+[error] 	at scala.collection.AbstractIterator.foreach(Iterator.scala:1431)
+[error] 	at scala.collection.IterableLike.foreach(IterableLike.scala:74)
+[error] 	at scala.collection.IterableLike.foreach$(IterableLike.scala:73)
+[error] 	at scala.collection.AbstractIterable.foreach(Iterable.scala:56)
+[error] 	at scala.collection.TraversableLike.map(TraversableLike.scala:286)
+[error] 	at scala.collection.TraversableLike.map$(TraversableLike.scala:279)
+[error] 	at scala.collection.AbstractTraversable.map(Traversable.scala:108)
+[error] 	at org.apache.spark.sql.catalyst.plans.logical.statsEstimation.SizeInBytesOnlyStatsPlanVisitor$.visitJoin(SizeInBytesOnlyStatsPlanVisitor.scala:122)
+[error] 	at org.apache.spark.sql.catalyst.plans.logical.statsEstimation.SizeInBytesOnlyStatsPlanVisitor$.visitJoin(SizeInBytesOnlyStatsPlanVisitor.scala:28)
+[info] Run completed in 17 minutes, 43 seconds.
+[info] Total number of tests run: 4
+[info] Suites: completed 0, aborted 1
+[info] Tests: succeeded 1, failed 3, canceled 0, ignored 0, pending 0
+[info] *** 1 SUITE ABORTED ***
+[info] *** 3 TESTS FAILED ***
+[error] Error during tests:
+[error] 	scholarchain.spark.collab.DeepIterationSpec
+[error] (sparkAnalytics / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 1079 s (0:17:59.0), completed Nov 15, 2026, 1:32:42 AM
+EXIT=1
+2026-11-15T07:32:42Z

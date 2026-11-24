@@ -1,0 +1,2987 @@
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/CollabGraphJob.scala b/modules/spark/src/main/scala/scholarchain/spark/collab/CollabGraphJob.scala
+index e4147de..df69c16 100644
+--- a/modules/spark/src/main/scala/scholarchain/spark/collab/CollabGraphJob.scala
++++ b/modules/spark/src/main/scala/scholarchain/spark/collab/CollabGraphJob.scala
+@@ -2,13 +2,14 @@ package scholarchain.spark.collab
+ 
+ import java.io.{BufferedReader, InputStreamReader}
+ import java.nio.charset.StandardCharsets
++import java.nio.file.{InvalidPathException, Paths}
+ 
+ import scala.collection.mutable.ArrayBuffer
+ 
+ import org.apache.hadoop.fs.Path
+ import org.apache.spark.sql.SparkSession
+ 
+-import scholarchain.domain.RunIdAllocator
++import scholarchain.domain.{RunId, RunIdAllocator}
+ 
+ /** The spark-submit entry point of the temporal collaboration graph.
+   *
+@@ -16,7 +17,7 @@ import scholarchain.domain.RunIdAllocator
+   * spark-submit --class scholarchain.spark.collab.CollabGraphJob <jar> \
+   *   --export <J09 export root> \
+   *   --mapping-kind resolution --resolution-run <J11 run dir> \
+-  *   --resolution-run-id <run-...> --snapshot <snapshot> \
++  *   --resolution-run-id <run-...> --resolution-snapshot <J11 snapshot> \
+   *   --windows 2020-2020,2021-2021,2020-2021 \
+   *   [--compare 2020-2020>2021-2021] [--path-pairs-file <tsv>] \
+   *   [--supplied-partition-file <tsv> --supplied-partition-label <label>] \
+@@ -27,10 +28,17 @@ import scholarchain.domain.RunIdAllocator
+   *   --checkpoint-dir <dir> --out <dir>
+   * }}}
+   *
+-  * In this baseline the production mapping source is PENDING (record 07, decision 1):
+-  * `--mapping-kind resolution` returns MAPPING_SOURCE_UNAVAILABLE and names the missing inputs.
+-  * Fixture mappings are test only; the src/test runner `CollabGraphLocalRun` supplies them through
+-  * `MappingResolver`.
++  * `--mapping-kind resolution` opens `ResolutionMappingSource` (gate G1) on the local J11 run
++  * directory `--resolution-run`, with the J11 run's OWN identity: `--resolution-run-id` and
++  * `--resolution-snapshot`, the J11 run's own (composite) snapshot, for example
++  * `2026-10-03__openalex-venue-year-2026-11-11`. It is not the extraction snapshot: the export is
++  * bound through the run's DBLP_EXTRACT upstream, which must equal the export manifest's upstream
++  * run and snapshot (MAPPING_NOT_BOUND), and `CollabGraph.build` checks that binding again. A
++  * missing argument is MAPPING_SOURCE_UNAVAILABLE; a reader refusal is MAPPING_SOURCE_REFUSED with
++  * the reader's code first in the detail. The mapping is then still refused by `CollabGraph.build`
++  * as FIXTURE_RULE_ON_REAL_INPUT_UNAUTHORIZED unless `--authorize-fixture-rule-on-real-input` is
++  * given for a human-authorized narrow real-input test (gate G4 open). Fixture mappings are test
++  * only; the src/test runner `CollabGraphLocalRun` supplies them through `MappingResolver`.
+   *
+   * Exit codes: 0 COMPLETE; 1 written with a status other than COMPLETE (INVARIANT_FAILED,
+   * READBACK_FAILED or VERIFY_FAILED); 2 usage or configuration; 3 refusal (input, mapping,
+@@ -48,6 +56,11 @@ object CollabGraphJob {
+   }
+ 
+   object ProductionResolver extends MappingResolver {
++
++    /** The arguments `--mapping-kind resolution` needs. */
++    val ResolutionArguments: Vector[String] =
++      Vector("resolution-run", "resolution-run-id", "resolution-snapshot")
++
+     def resolve(
+         spark: SparkSession,
+         args: Map[String, String],
+@@ -55,20 +68,62 @@ object CollabGraphJob {
+     ): Either[CollabRefusal, MentionMapping] =
+       args.get("mapping-kind") match {
+         case Some("resolution") =>
+-          val missing =
+-            Vector("resolution-run", "resolution-run-id", "snapshot").filterNot(args.contains)
+-          Left(
+-            CollabRefusal(
+-              CollabRefusal.MappingSourceUnavailable,
+-              MentionMapping.ResolutionPending +
+-                (if (missing.nonEmpty)
+-                   " Missing arguments: " + missing.map("--" + _).mkString(", ") + "."
+-                 else "") +
+-                " Required input: an accepted researcher-resolution-v1 J11 run (policy " +
+-                MentionMapping.ProductionPolicySha256 + ") whose DBLP upstream equals the export's " +
+-                input.provenance.upstreamRunId + " / " + input.provenance.snapshot + "."
++          val missing = ResolutionArguments.filterNot(args.contains)
++          if (missing.nonEmpty)
++            Left(
++              CollabRefusal(
++                CollabRefusal.MappingSourceUnavailable,
++                MentionMapping.ResolutionPending +
++                  " Missing arguments: " + missing.map("--" + _).mkString(", ") + "." +
++                  " Required input: an accepted researcher-resolution-v1 J11 run (policy " +
++                  MentionMapping.ProductionAcceptedRendered + ") whose DBLP_EXTRACT upstream " +
++                  "equals " +
++                  "the export's " + input.provenance.upstreamRunId + " / " +
++                  input.provenance.snapshot + "."
++              )
+             )
+-          )
++          else {
++            val runIdText = args("resolution-run-id")
++            val runDirText = args("resolution-run")
++            RunId.parse(runIdText) match {
++              case Left(errors) =>
++                Left(
++                  CollabRefusal(
++                    CollabRefusal.InvalidConfig,
++                    "--resolution-run-id is not a RunId: " + errors.mkString("; ")
++                  )
++                )
++              case Right(runId) =>
++                val runDir: Either[CollabRefusal, java.nio.file.Path] =
++                  try Right(Paths.get(runDirText))
++                  catch {
++                    case e: InvalidPathException =>
++                      Left(
++                        CollabRefusal(
++                          CollabRefusal.InvalidConfig,
++                          "--resolution-run is not a local path: " + e.getMessage
++                        )
++                      )
++                  }
++                runDir.flatMap(dir =>
++                  ResolutionMappingSource
++                    .open(
++                      spark,
++                      dir,
++                      runId,
++                      args("resolution-snapshot"),
++                      Some(
++                        ResolutionMappingSource.ExtractionBinding(
++                          input.provenance.upstreamRunId,
++                          input.provenance.snapshot
++                        )
++                      )
++                    )
++                    .left
++                    .map(_.toCollab)
++                )
++            }
++          }
+         case Some(other) =>
+           Left(
+             CollabRefusal(
+@@ -99,7 +154,7 @@ object CollabGraphJob {
+     "mapping-kind",
+     "resolution-run",
+     "resolution-run-id",
+-    "snapshot",
++    "resolution-snapshot",
+     "fixture-mapping",
+     "windows",
+     "compare",
+@@ -284,7 +339,7 @@ object CollabGraphJob {
+             val result = for {
+               input <- inputSource.open(spark, args)
+               mapping <- resolver.resolve(spark, args, input)
+-              built <- CollabGraph.build(spark, input, mapping, config)
++              built <- releasingMapping(mapping)(CollabGraph.build(spark, input, mapping, config))
+               written <- CollabOutputs.write(spark, built, new Path(out), toolVersions)
+             } yield written
+             result match {
+@@ -295,6 +350,23 @@ object CollabGraphJob {
+         }
+     }
+ 
++  /** Runs `body` (the CLI path runs `CollabGraph.build`) and then releases the mapping's own cache,
++    * whether `body` returns a refusal, a result or throws (SP-G1-2, CR-G1-1 finding 1). The only
++    * mapping with a cache is `ResolutionMappingSource` (the reader's MEMORY_AND_DISK records), so a
++    * narrow match on that concrete type calls its `release()`; every other `MentionMapping` is left
++    * alone, and the trait is unchanged. Releasing after `build` costs no re-read: `build` reads the
++    * mapping rows once, into an eager reliable checkpoint (the frame counted as
++    * `mapping.rowsDistinct`), and the written outputs depend on that checkpoint, not on the
++    * reader's cache. Refusal codes and exit codes are those of `body`.
++    */
++  private[collab] def releasingMapping[A](mapping: MentionMapping)(body: => A): A =
++    try body
++    finally
++      mapping match {
++        case r: ResolutionMappingSource => r.release()
++        case _                          => ()
++      }
++
+   def main(argv: Array[String]): Unit = {
+     val spark = SparkSession.builder().appName("scholarchain-collab-graph").getOrCreate()
+     val outcome =
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/CollabModel.scala b/modules/spark/src/main/scala/scholarchain/spark/collab/CollabModel.scala
+index 4e87799..866d00d 100644
+--- a/modules/spark/src/main/scala/scholarchain/spark/collab/CollabModel.scala
++++ b/modules/spark/src/main/scala/scholarchain/spark/collab/CollabModel.scala
+@@ -268,6 +268,13 @@ final case class CollabRefusal(code: String, detail: String)
+ object CollabRefusal {
+   val InvalidConfig: String = "INVALID_CONFIG"
+   val MappingSourceUnavailable: String = "MAPPING_SOURCE_UNAVAILABLE"
++
++  /** G1: `ResolutionReader` refused the resolution run; the detail starts with the reader's code.
++    */
++  val MappingSourceRefused: String = "MAPPING_SOURCE_REFUSED"
++
++  /** G1: the resolution run completion does not name exactly one DBLP_EXTRACT upstream. */
++  val MappingUpstreamInvalid: String = "MAPPING_UPSTREAM_INVALID"
+   val MappingLabelInvalid: String = "MAPPING_LABEL_INVALID"
+   val MappingNotBound: String = "MAPPING_NOT_BOUND"
+   val MappingRowInvalid: String = "MAPPING_ROW_INVALID"
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/MappingContent.scala b/modules/spark/src/main/scala/scholarchain/spark/collab/MappingContent.scala
+index 5ade2b8..0bab527 100644
+--- a/modules/spark/src/main/scala/scholarchain/spark/collab/MappingContent.scala
++++ b/modules/spark/src/main/scala/scholarchain/spark/collab/MappingContent.scala
+@@ -15,7 +15,8 @@ import scholarchain.domain.WireValue._
+   * revision `collab-graph-run-manifest-v1` on:
+   *   - `contentOrigin`: where the mapping rows came from. `TSV_FILE` (a fixture TSV read from a
+   *     file), `IN_MEMORY` (rows built in memory, no backing bytes) or `RESOLUTION_RUN` (a
+-  *     researcher-resolution run; byte binding of that run is gate G1, outside SP-7).
++  *     researcher-resolution run, `ResolutionMappingSource`, gate G1: its listed files are pinned
++  *     by `ResolutionReader` against the run's completion, and no digest is recorded here).
+   *   - `contentSha256`: `sha256:<64 lowercase hex>` over the exact bytes that were parsed, for
+   *     `TSV_FILE`; null for the other origins.
+   *
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/MentionMapping.scala b/modules/spark/src/main/scala/scholarchain/spark/collab/MentionMapping.scala
+index 83d899d..c72da4d 100644
+--- a/modules/spark/src/main/scala/scholarchain/spark/collab/MentionMapping.scala
++++ b/modules/spark/src/main/scala/scholarchain/spark/collab/MentionMapping.scala
+@@ -2,6 +2,8 @@ package scholarchain.spark.collab
+ 
+ import org.apache.spark.sql.{Dataset, SparkSession}
+ 
++import scholarchain.spark.ResolutionAcceptance
++
+ /** One mention-to-researcher decision. `researcherId` is present exactly when `resolution` is
+   * ACCEPTED, as in `authorship-v1`.
+   */
+@@ -43,8 +45,12 @@ final case class MappingProvenance(
+   *
+   * Implementations:
+   *   - `FixtureMappingSource` (src/test only): label `spark-fixture-mapping-v0`, SYNTHETIC.
+-  *   - `ResolutionMappingSource`: PENDING. It wraps the Phase 5 `ResolutionReader`, which is not in
+-  *     baseline 234cc8c (human decision 1, record 07). See `MentionMapping.ResolutionPending`.
++  *   - `ResolutionMappingSource` (gate G1, phase-06 integration-01 SP-G1-1): the `authorship-v1`
++  *     records of one `researcher-resolution-v1` run read through the Phase 5 `ResolutionReader`,
++  *     contentOrigin RESOLUTION_RUN, bound to the run's DBLP_EXTRACT upstream. Its production
++  *     wiring is `CollabGraphJob.ProductionResolver`. A RESOLUTION mapping is still refused by
++  *     `CollabGraph.build` with FIXTURE_RULE_ON_REAL_INPUT_UNAUTHORIZED unless a human-authorized
++  *     narrow real-input test passes the explicit authorization (gate G4 open).
+   */
+ trait MentionMapping {
+   def provenance: MappingProvenance
+@@ -59,22 +65,77 @@ object MentionMapping {
+   /** The accepted Phase 5 policy label. Only a RESOLUTION mapping may carry it. */
+   val ProductionPolicyLabel: String = "researcher-resolution-v1"
+ 
+-  /** The accepted Phase 5 policy bytes' SHA-256 (record 04, D1). Recorded, not checked here. */
+-  val ProductionPolicySha256: String =
+-    "sha256:d537eacdb6ce12a20fde78641c1ed4e344361cffc95a3cbdfa6168d78debfe53"
++  /** What `ProductionPolicySha256` is when the accepted set is empty. It is not in the hash form of
++    * policy section 2.1, so `ResolutionAcceptance.Production` (hash-form values only) never accepts
++    * it and `labelProblem` refuses a mapping that carries it. Declared before the values below that
++    * use it, so it is set when they initialize.
++    */
++  val NoAcceptedPolicySha256: String = "(none accepted)"
++
++  /** The accepted Phase 5 policy bytes' SHA-256 (record 04, D1), read from the one pinned set
++    * `ResolutionAcceptance.Production` (today exactly one value, `sha256:d537eacd…fe53`) rather
++    * than a second copy of the literal: F-17 (`ResolutionAcceptanceSpec`) allows the accepted
++    * digest in `ResolutionAcceptance` alone among main sources and classes. It is the least value
++    * of the set in sorted order, or `NoAcceptedPolicySha256` when the set is empty, so this object
++    * initializes whatever the set holds (SP-G1-2, CR-G1-1 finding 2). `labelProblem` checks
++    * membership in the set, never equality with this value; `ResolutionMappingSource` copies the
++    * value the reader's acceptance check accepted, never this constant.
++    */
++  val ProductionPolicySha256: String = leastAccepted(ResolutionAcceptance.Production.Accepted)
++
++  /** The whole production accepted set, rendered deterministically (see `renderAccepted`), for
++    * refusal messages.
++    */
++  val ProductionAcceptedRendered: String = renderAccepted(ResolutionAcceptance.Production.Accepted)
++
++  /** The least value of an accepted set in sorted order; `NoAcceptedPolicySha256` when it is empty.
++    * Never throws.
++    */
++  def leastAccepted(accepted: Set[String]): String =
++    accepted.toVector.sorted.headOption.getOrElse(NoAcceptedPolicySha256)
++
++  /** An accepted set for people: every value, sorted and joined by ", "; `NoAcceptedPolicySha256`
++    * when it is empty. The same set always renders the same text, whatever its iteration order.
++    */
++  def renderAccepted(accepted: Set[String]): String =
++    if (accepted.isEmpty) NoAcceptedPolicySha256 else accepted.toVector.sorted.mkString(", ")
+ 
+   /** The fixture-only label of human decision 3. */
+   val FixtureLabel: String = "spark-fixture-mapping-v0"
+ 
+-  /** Why the real mapping source cannot be bound in this baseline. */
++  /** What the production resolver needs to open the real mapping source (used in the
++    * MAPPING_SOURCE_UNAVAILABLE refusal when an argument is missing). The name is historical: the
++    * source is no longer pending, only its arguments can be.
++    */
+   val ResolutionPending: String =
+-    "ResolutionMappingSource is PENDING: it needs the Phase 5 ResolutionReader and the " +
+-      "researcher-resolution-v1 contracts (commits f4771b2 and 6b9f5c9), which are not in " +
+-      "baseline 234cc8c (record 07, decision 1). Producer: hadoop-engineer (J11 run), semantics " +
+-      "entity-resolution-engineer."
++    "ResolutionMappingSource needs a published researcher-resolution-v1 run (J11; producer " +
++      "hadoop-engineer, semantics entity-resolution-engineer): --resolution-run <J11 run dir>, " +
++      "--resolution-run-id <the J11 run's own runId> and --resolution-snapshot <the J11 run's own " +
++      "(composite) snapshot>. The export is bound through the run's DBLP_EXTRACT upstream, never " +
++      "through the J11 snapshot."
+ 
+-  /** The label and class checks that need no data. */
++  /** The label and class checks that need no data. A RESOLUTION mapping's policy SHA-256 must be a
++    * member of `ResolutionAcceptance.Production` (`accepts`).
++    */
+   def labelProblem(p: MappingProvenance): Option[String] =
++    labelProblemUnder(
++      p,
++      ResolutionAcceptance.Production.setName,
++      ResolutionAcceptance.Production.accepts,
++      ProductionAcceptedRendered
++    )
++
++  /** `labelProblem` against a given acceptance: `accepts` decides membership, and `setName` and
++    * `acceptedRendered` only name the set in the message. Production passes
++    * `ResolutionAcceptance.Production` alone (`labelProblem`); tests pass other sets, for example
++    * an empty one.
++    */
++  private[collab] def labelProblemUnder(
++      p: MappingProvenance,
++      setName: String,
++      accepts: String => Boolean,
++      acceptedRendered: String
++  ): Option[String] =
+     if (p.kind == KindFixture) {
+       if (p.label != FixtureLabel)
+         Some("a FIXTURE mapping must carry the label " + FixtureLabel + ", got " + p.label)
+@@ -99,10 +160,10 @@ object MentionMapping {
+           "a RESOLUTION mapping must carry the policyVersion " + ProductionPolicyLabel +
+             ", got " + p.policyVersion
+         )
+-      else if (!p.policySha256.contains(ProductionPolicySha256))
++      else if (!p.policySha256.exists(accepts))
+         Some(
+-          "a RESOLUTION mapping must carry the accepted policy SHA-256 " +
+-            ProductionPolicySha256 + ", got " + p.policySha256.getOrElse("none")
++          "a RESOLUTION mapping must carry an accepted policy SHA-256 (" + setName + ": " +
++            acceptedRendered + "), got " + p.policySha256.getOrElse("none")
+         )
+       else if (!p.evidenceClass.startsWith("REAL"))
+         Some(
+diff --git a/modules/spark/src/test/scala/scholarchain/spark/ResolutionRunFixture.scala b/modules/spark/src/test/scala/scholarchain/spark/ResolutionRunFixture.scala
+index a2797e5..382534b 100644
+--- a/modules/spark/src/test/scala/scholarchain/spark/ResolutionRunFixture.scala
++++ b/modules/spark/src/test/scala/scholarchain/spark/ResolutionRunFixture.scala
+@@ -137,7 +137,9 @@ object ResolutionRunFixture {
+       policySha256: String,
+       runId: RunId,
+       snapshot: String,
+-      editArtifacts: Vector[RrcArtifact] => Vector[RrcArtifact]
++      editArtifacts: Vector[RrcArtifact] => Vector[RrcArtifact],
++      upstreams: Vector[RrcUpstream] = ResolutionRunSamples.upstreams,
++      evidenceClass: String = "SYNTHETIC"
+   ): ResolutionRunCompletion =
+     ResolutionFixtures.ok(
+       ResolutionRunCompletion.create(
+@@ -145,11 +147,11 @@ object ResolutionRunFixture {
+         snapshot,
+         ResolutionOutputs.PolicyLabel,
+         policySha256,
+-        "SYNTHETIC",
++        evidenceClass,
+         ResolutionOutputs.Producer,
+         Some(ResolutionRunSamples.Gb),
+         Vector(DcJob(Job, IdHash.textHash("synthetic job completion of " + Job))),
+-        ResolutionRunSamples.upstreams,
++        upstreams,
+         editArtifacts(artifactsOf(files))
+       )
+     )
+@@ -160,6 +162,9 @@ object ResolutionRunFixture {
+   /** Writes a SYNTHETIC committed run at `runDir`: the artifact files, the non-artifact files of
+     * the layout (`_SUCCESS`, `job-completion.json`, `run-manifest.json`, a checksum sidecar beside
+     * the first listed AUTHORSHIPS file when it exists), the completion and its succeeded outcome.
++    * `upstreams` and `evidenceClass` (defaults: the core samples and SYNTHETIC) let a test bind the
++    * run to a chosen DBLP_EXTRACT upstream (phase-06 G1); the files stay SYNTHETIC whatever class
++    * the completion states.
+     */
+   def write(
+       runDir: Path,
+@@ -168,7 +173,9 @@ object ResolutionRunFixture {
+       completionRunId: RunId = Rid,
+       completionSnapshot: String = Snapshot,
+       editArtifacts: Vector[RrcArtifact] => Vector[RrcArtifact] = identity,
+-      outcome: OutcomeArgs => OutcomeArgs = identity
++      outcome: OutcomeArgs => OutcomeArgs = identity,
++      upstreams: Vector[RrcUpstream] = ResolutionRunSamples.upstreams,
++      evidenceClass: String = "SYNTHETIC"
+   ): Written = {
+     Files.createDirectories(runDir)
+     files.foreach { case (relative, bytes) =>
+@@ -193,7 +200,15 @@ object ResolutionRunFixture {
+         Array[Byte](1, 2, 3)
+       )
+     val completion =
+-      completionOf(files, policySha256, completionRunId, completionSnapshot, editArtifacts)
++      completionOf(
++        files,
++        policySha256,
++        completionRunId,
++        completionSnapshot,
++        editArtifacts,
++        upstreams,
++        evidenceClass
++      )
+     val completionBytes = Utf8.encode(ResolutionRunCompletion.write(completion))
+     Files.write(runDir.resolve(ResolutionRunCompletion.FileName), completionBytes)
+     val args = outcome(
+diff --git a/modules/spark/src/test/scala/scholarchain/spark/collab/CollabGraphJobSpec.scala b/modules/spark/src/test/scala/scholarchain/spark/collab/CollabGraphJobSpec.scala
+index 1b46b20..28f7f9f 100644
+--- a/modules/spark/src/test/scala/scholarchain/spark/collab/CollabGraphJobSpec.scala
++++ b/modules/spark/src/test/scala/scholarchain/spark/collab/CollabGraphJobSpec.scala
+@@ -7,8 +7,9 @@ import scholarchain.spark.GraphExportReaderSpec
+ import scholarchain.spark.collab.CollabGraphJob.{Done, Refused, Usage}
+ import scholarchain.spark.collab.CollabTestSupport._
+ 
+-/** The CLI: argument parsing, the production resolver's fail-closed answer in this baseline, and an
+-  * end-to-end run of the test runner's sources through the same `run`.
++/** The CLI: argument parsing, the production resolver's fail-closed answers (missing arguments,
++  * reader refusals; its G1 wiring is in `ResolutionMappingSourceSpec`), and an end-to-end run of
++  * the test runner's sources through the same `run`.
+   */
+ class CollabGraphJobSpec extends AnyFunSuite with LocalSparkSuite {
+ 
+@@ -96,14 +97,15 @@ class CollabGraphJobSpec extends AnyFunSuite with LocalSparkSuite {
+     )
+ 
+   test(
+-    "production CLI: resolution mapping is PENDING in this baseline; refused with named inputs"
++    "production CLI: resolution mapping needs its three arguments; a reader refusal is typed"
+   ) {
+     production("--mapping-kind", "resolution") match {
+       case r @ Refused(refusal) =>
+         assertResult(3)(r.exitCode)
+         assertResult(CollabRefusal.MappingSourceUnavailable)(refusal.code)
+-        assert(refusal.detail.contains("ResolutionMappingSource is PENDING"))
+-        assert(refusal.detail.contains("--resolution-run, --resolution-run-id, --snapshot"))
++        assert(
++          refusal.detail.contains("--resolution-run, --resolution-run-id, --resolution-snapshot")
++        )
+         assert(refusal.detail.contains(GraphExportReaderSpec.S2.upstreamRunId))
+         info(refusal.detail)
+       case other => fail(other.toString)
+@@ -115,12 +117,14 @@ class CollabGraphJobSpec extends AnyFunSuite with LocalSparkSuite {
+       "/nonexistent/j11-run",
+       "--resolution-run-id",
+       "run-00000000000000000000000000000000",
+-      "--snapshot",
++      "--resolution-snapshot",
+       "2026-10-03"
+     ) match {
+-      case Refused(refusal) =>
+-        assertResult(CollabRefusal.MappingSourceUnavailable)(refusal.code)
+-        assert(!refusal.detail.contains("Missing arguments"))
++      case r @ Refused(refusal) =>
++        // G1: the production resolver now opens ResolutionMappingSource; the reader refuses.
++        assertResult(3)(r.exitCode)
++        assertResult(CollabRefusal.MappingSourceRefused)(refusal.code)
++        assert(refusal.detail.startsWith("RUN_DIRECTORY_NOT_OPENED: "), refusal.detail)
+       case other => fail(other.toString)
+     }
+     assert(!java.nio.file.Files.exists(dir.resolve("prod-out")))
+diff --git a/modules/spark/src/test/scala/scholarchain/spark/collab/MappingContentSpec.scala b/modules/spark/src/test/scala/scholarchain/spark/collab/MappingContentSpec.scala
+index 9b7f03a..03f9cf8 100644
+--- a/modules/spark/src/test/scala/scholarchain/spark/collab/MappingContentSpec.scala
++++ b/modules/spark/src/test/scala/scholarchain/spark/collab/MappingContentSpec.scala
+@@ -504,13 +504,39 @@ class MappingContentSpec extends AnyFunSuite with LocalSparkSuite {
+     )
+   }
+ 
+-  test("the production resolver still refuses: MAPPING_SOURCE_UNAVAILABLE") {
+-    val r = CollabGraphJob.ProductionResolver.resolve(
++  test(
++    "production resolver: without its J11 run arguments MAPPING_SOURCE_UNAVAILABLE, naming them; " +
++      "with them it opens the run (an absent run: MAPPING_SOURCE_REFUSED)"
++  ) {
++    // SP-G1-2 (CR-G1-1 finding 4): the source is no longer pending. Only missing arguments give
++    // MAPPING_SOURCE_UNAVAILABLE; given them, the resolver opens the run through the reader.
++    val missing = CollabGraphJob.ProductionResolver.resolve(
+       spark,
+       Map("mapping-kind" -> "resolution"),
+       kgInput
+     )
+-    assertResult(Left(CollabRefusal.MappingSourceUnavailable))(r.left.map(_.code))
++    assertResult(Left(CollabRefusal.MappingSourceUnavailable))(missing.left.map(_.code))
++    val detail = missing.left.get.detail
++    assert(
++      detail.contains(
++        "Missing arguments: " +
++          CollabGraphJob.ProductionResolver.ResolutionArguments.map("--" + _).mkString(", ") + "."
++      ),
++      detail
++    )
++    assert(detail.contains(MentionMapping.ProductionAcceptedRendered), detail)
++    val absent = CollabGraphJob.ProductionResolver.resolve(
++      spark,
++      Map(
++        "mapping-kind" -> "resolution",
++        "resolution-run" -> dir.resolve("no-such-j11-run").toString,
++        "resolution-run-id" -> "run-000000000000000000000000000607b4",
++        "resolution-snapshot" -> "synthetic-no-such-snapshot"
++      ),
++      kgInput
++    )
++    assertResult(Left(CollabRefusal.MappingSourceRefused))(absent.left.map(_.code))
++    assert(absent.left.get.detail.startsWith("RUN_DIRECTORY_NOT_OPENED: "), absent.left.get.detail)
+   }
+ 
+   // ---- v0 compatibility and v1 read rules ------------------------------------------------------
+diff --git a/modules/spark/src/test/scala/scholarchain/spark/collab/RealInputGateSpec.scala b/modules/spark/src/test/scala/scholarchain/spark/collab/RealInputGateSpec.scala
+index 5d1960e..f2d3a60 100644
+--- a/modules/spark/src/test/scala/scholarchain/spark/collab/RealInputGateSpec.scala
++++ b/modules/spark/src/test/scala/scholarchain/spark/collab/RealInputGateSpec.scala
+@@ -9,7 +9,7 @@ import scholarchain.spark.collab.CollabTestSupport._
+ /** Record 23 part C: a real-input run must not silently apply the fixture incomplete-work rule. The
+   * input here is the SYNTHETIC known graph RELABELLED as real (REAL_RESERIALIZED), with a test-only
+   * RESOLUTION mapping stub: it exercises the gate only and is no evidence of anything real. The
+-  * production CLI's real mode stays MAPPING_SOURCE_UNAVAILABLE (CollabGraphJobSpec).
++  * production `ResolutionMappingSource` meets the same gate (`ResolutionMappingSourceSpec`).
+   */
+ class RealInputGateSpec extends AnyFunSuite with LocalSparkSuite {
+ 
+diff --git a/tests/adversarial/spark/src/test/scala/scholarchain/adversarial/spark/collab/Te1MappingContentSpec.scala b/tests/adversarial/spark/src/test/scala/scholarchain/adversarial/spark/collab/Te1MappingContentSpec.scala
+index a729f07..3f1e6a8 100644
+--- a/tests/adversarial/spark/src/test/scala/scholarchain/adversarial/spark/collab/Te1MappingContentSpec.scala
++++ b/tests/adversarial/spark/src/test/scala/scholarchain/adversarial/spark/collab/Te1MappingContentSpec.scala
+@@ -809,21 +809,36 @@ class Te1MappingContentSpec extends AnyFunSuite with LocalSparkSuite {
+     assert((mb / "policySha256").str != (mb / "mappingRunId").str)
+     assertResult(Right(MappingContent.NotApplicable(ResolutionRun)))(binding(p.dir))
+     assert(verified(p.dir).isRight)
+-    // The production resolver still refuses (the real source is pending).
+-    assertResult("MAPPING_SOURCE_UNAVAILABLE")(
+-      code(
+-        CollabGraphJob.ProductionResolver.resolve(
+-          spark,
+-          Map(
+-            "mapping-kind" -> "resolution",
+-            "resolution-run" -> "x",
+-            "resolution-run-id" -> MappingRun,
+-            "snapshot" -> Snapshot
+-          ),
+-          inputOf(spark, Works)
+-        )
+-      )
++    // The production resolver now opens ResolutionMappingSource (gate G1, SP-G1-1; updated by
++    // TE-G1-1). The old `snapshot` key is not one of its arguments: given only that key, it refuses
++    // MAPPING_SOURCE_UNAVAILABLE naming the missing --resolution-snapshot and opens nothing. With
++    // the three G1 arguments over a run directory that does not exist, the reader's own refusal
++    // surfaces typed as MAPPING_SOURCE_REFUSED with the reader code first in the detail.
++    val noSuchRun = freshDir("res").resolve("no-such-run").toString
++    val oldKey = CollabGraphJob.ProductionResolver.resolve(
++      spark,
++      Map(
++        "mapping-kind" -> "resolution",
++        "resolution-run" -> noSuchRun,
++        "resolution-run-id" -> MappingRun,
++        "snapshot" -> Snapshot
++      ),
++      inputOf(spark, Works)
++    )
++    assertResult("MAPPING_SOURCE_UNAVAILABLE")(code(oldKey))
++    assert(oldKey.left.get.detail.contains("Missing arguments: --resolution-snapshot."), oldKey)
++    val absentRun = CollabGraphJob.ProductionResolver.resolve(
++      spark,
++      Map(
++        "mapping-kind" -> "resolution",
++        "resolution-run" -> noSuchRun,
++        "resolution-run-id" -> MappingRun,
++        "resolution-snapshot" -> Snapshot
++      ),
++      inputOf(spark, Works)
+     )
++    assertResult("MAPPING_SOURCE_REFUSED")(code(absentRun))
++    assert(absentRun.left.get.detail.startsWith("RUN_DIRECTORY_NOT_OPENED: "), absentRun)
+   }
+ 
+   // ---- (7) v0 versus v1 ---------------------------------------------------------------------------
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/ResolutionMappingSource.scala b/modules/spark/src/main/scala/scholarchain/spark/collab/ResolutionMappingSource.scala
+new file mode 100644
+index 0000000..7a715d7
+--- /dev/null
++++ b/modules/spark/src/main/scala/scholarchain/spark/collab/ResolutionMappingSource.scala
+@@ -0,0 +1,218 @@
++package scholarchain.spark.collab
++
++import java.nio.file.Path
++
++import org.apache.spark.rdd.RDD
++import org.apache.spark.sql.{Dataset, SparkSession}
++
++import scholarchain.domain.{
++  AuthorshipRecord,
++  ResolutionRunCompletion,
++  ResolutionUpstreamRole,
++  RrcUpstream,
++  RunId
++}
++import scholarchain.spark.ResolutionReader
++import scholarchain.spark.ResolutionReader.ValidatedResolution
++
++/** The production `MentionMapping` (gate G1): the `authorship-v1` records of one published
++  * `researcher-resolution-v1` run (J11), as validated by `ResolutionReader`.
++  *
++  * SOURCE. Built only from a `ResolutionReader.ValidatedResolution` obtained through
++  * `ResolutionReader.open` (production, `ResolutionAcceptance.Production`) or, in tests only, the
++  * reader's test seam, whose result the test passes to `fromReader`. There is no other parser: the
++  * rows are a narrow `map` over the reader's `authorships` RDD, so every record passed the reader's
++  * checks (a) to (g) and no record returns to the driver.
++  *
++  * TWO IDENTITIES, never compared with each other:
++  *   - opening identity: the J11 run's OWN `runId` and its snapshot (a composite such as
++  *     `2026-10-03__openalex-venue-year-2026-11-11`). Only the reader uses them (WRONG_RUN_ID,
++  *     WRONG_SNAPSHOT).
++  *   - binding identity: the completion's single `upstreams` entry of role DBLP_EXTRACT, whose
++  *     `runId` and `snapshot` (for example `2026-10-03`) become `boundUpstreamRunId` and
++  *     `boundSnapshot`. Not exactly one such entry: MAPPING_UPSTREAM_INVALID. When the caller
++  *     passes the export's expected binding (the J09 manifest's `run.upstream`), it is compared
++  *     with this one here (MAPPING_NOT_BOUND); `CollabGraph.build` repeats its own unchanged
++  *     binding check.
++  *
++  * PROVENANCE. kind RESOLUTION; label and policyVersion the completion's `policyVersion` (the codec
++  * admits only `researcher-resolution-v1`); `policySha256` the completion's value, which the
++  * reader's check (b) accepted against the set it was given; `evidenceClass` the completion's;
++  * `mappingRunId` the J11 runId; `contentOrigin` RESOLUTION_RUN, declared explicitly; no
++  * `contentSha256` (no digest of any kind is computed over the run). `CollabGraph.build` still
++  * applies `MentionMapping.labelProblem`, so a run accepted only by a test set is refused there.
++  *
++  * ROWS. One `MappingRow` per `authorship-v1` record: its mentionId, workId, the `resolution` wire
++  * value and the researcherId. A null `resolution` (policy section 6.3: UNCOVERED, "not evaluated")
++  * becomes `UNCOVERED`; ACCEPTED, REJECTED, UNRESOLVED and CONFLICT keep their wire value. The pair
++  * (resolution, researcherId) is copied as it is and never repaired: a record that broke the
++  * authorship-v1 rule (ACCEPTED without a researcher, or a researcher on another status) cannot be
++  * decoded by the codec, so the reader refuses the run with RECORD_DECODE_FAILED; and were such a
++  * pair ever to reach `rowOf`, it would stay ACCEPTED-without-researcher (or keep its researcher),
++  * never UNCOVERED, so `CollabGraph.build` refuses it as MAPPING_ROW_INVALID.
++  *
++  * SCOPE: NO ROW FILTER. Every authorship record of the run is a row, whatever its source. A J11
++  * run also holds the authorships of non-DBLP (for example OpenAlex) mentions; those name works
++  * that are not in a J09 export, so `CollabGraph.build` refuses such a mapping with
++  * MAPPING_ROW_MISMATCH. Restricting rows to the DBLP mentions of the bound extraction is a scope
++  * decision that this adapter does not take (and the manifest has no field to record it).
++  *
++  * PINNING AND ITS LIMITS. The resolution input is pinned by the reader: the completion's listed
++  * files, each read once with its byte count and SHA-256 checked against the completion, and the
++  * persisted result re-checked on any re-read. Outside the reader's guarantee: the completion's own
++  * bytes are not hashed or recorded in the graph manifest; the outcome's
++  * `resolutionRunCompletionSha256` is not compared; upstream runs (the DBLP_EXTRACT run included)
++  * are not reopened, so `completionSha256` of the upstream is not verified here; the policy bytes
++  * are not read (only their SHA-256 string is checked against the accepted set); local POSIX only.
++  */
++final class ResolutionMappingSource private (
++    val validated: ValidatedResolution,
++    val binding: ResolutionMappingSource.ExtractionBinding,
++    val provenance: MappingProvenance
++) extends MentionMapping {
++
++  def rows(spark: SparkSession): Dataset[MappingRow] = {
++    import spark.implicits._
++    spark.createDataset(ResolutionMappingSource.mappingRows(validated.authorships))
++  }
++
++  /** Releases the reader's cached records (the RDDs stay usable and re-check on recompute). */
++  def release(): Unit = validated.unpersist()
++}
++
++object ResolutionMappingSource {
++
++  /** The representation of a null `resolution` (policy `researcher-resolution-v1` section 6.3). */
++  val Uncovered: String = "UNCOVERED"
++
++  /** A DBLP extraction run and its own snapshot: what a J09 export's `run.upstream` names, and what
++    * a J11 completion's DBLP_EXTRACT upstream names.
++    */
++  final case class ExtractionBinding(runId: String, snapshot: String) {
++    def render: String = runId + " / " + snapshot
++  }
++
++  /** A typed refusal. `code` is a `CollabRefusal` code; `readerCode` is the reader's own code when
++    * the reader refused.
++    */
++  final case class Refusal(
++      code: String,
++      readerCode: Option[ResolutionReader.RefusalCode],
++      detail: String
++  ) {
++    def toCollab: CollabRefusal =
++      CollabRefusal(code, readerCode.fold("")(c => c.wire + ": ") + detail)
++  }
++
++  /** Opens the J11 run with the production reader and accepted set. */
++  def open(
++      spark: SparkSession,
++      runDir: Path,
++      runId: RunId,
++      snapshot: String,
++      expected: Option[ExtractionBinding]
++  ): Either[Refusal, ResolutionMappingSource] =
++    fromReader(ResolutionReader.open(spark, runDir, runId, snapshot), expected)
++
++  /** The adapter over a reader result. `open` passes the production reader's result; tests pass the
++    * result of the reader's test seam themselves, so no main class calls that seam (F-17). A
++    * `ValidatedResolution` exists only as the reader's own result (its constructor is private to
++    * `ResolutionReader`).
++    */
++  private[spark] def fromReader(
++      opened: Either[ResolutionReader.Refusal, ValidatedResolution],
++      expected: Option[ExtractionBinding]
++  ): Either[Refusal, ResolutionMappingSource] =
++    opened match {
++      case Left(r) =>
++        Left(
++          Refusal(
++            CollabRefusal.MappingSourceRefused,
++            Some(r.code),
++            r.detail + r.outcomeRule.fold("")(o => " (outcome rule " + o.wire + ")")
++          )
++        )
++      case Right(v) =>
++        val built = for {
++          b <- dblpExtractBinding(v.completion.upstreams)
++          _ <- expectedBindingCheck(b, expected)
++        } yield new ResolutionMappingSource(v, b, provenanceOf(v.completion, b))
++        if (built.isLeft) v.unpersist()
++        built
++    }
++
++  /** The single DBLP_EXTRACT upstream of a completion. The codec admits only completions with each
++    * of the five roles exactly once, so the Left is a defence for values built in memory.
++    */
++  def dblpExtractBinding(upstreams: Vector[RrcUpstream]): Either[Refusal, ExtractionBinding] =
++    upstreams.filter(_.role == ResolutionUpstreamRole.DblpExtract) match {
++      case Vector(u) => Right(ExtractionBinding(u.runId.value, u.snapshot))
++      case other     =>
++        Left(
++          Refusal(
++            CollabRefusal.MappingUpstreamInvalid,
++            None,
++            "the resolution run completion must name exactly one " +
++              ResolutionUpstreamRole.DblpExtract.wire + " upstream, found " + other.size
++          )
++        )
++    }
++
++  /** The adapter's binding check: the J11 run's DBLP_EXTRACT run and snapshot against the export's
++    * expected upstream run and snapshot, when given. Never against the J11 run's own snapshot.
++    */
++  def expectedBindingCheck(
++      bound: ExtractionBinding,
++      expected: Option[ExtractionBinding]
++  ): Either[Refusal, Unit] =
++    expected match {
++      case Some(e) if e != bound =>
++        Left(
++          Refusal(
++            CollabRefusal.MappingNotBound,
++            None,
++            "the resolution run's " + ResolutionUpstreamRole.DblpExtract.wire + " upstream is " +
++              bound.render + ", the export's upstream is " + e.render
++          )
++        )
++      case _ => Right(())
++    }
++
++  /** The mapping provenance of a validated completion and its DBLP_EXTRACT binding. */
++  def provenanceOf(c: ResolutionRunCompletion, b: ExtractionBinding): MappingProvenance =
++    MappingProvenance(
++      kind = MentionMapping.KindResolution,
++      label = c.policyVersion,
++      policyVersion = c.policyVersion,
++      policySha256 = Some(c.policySha256),
++      evidenceClass = c.evidenceClass,
++      mappingRunId = c.runId.value,
++      boundUpstreamRunId = b.runId,
++      boundSnapshot = b.snapshot,
++      contentOrigin = MappingContent.OriginResolutionRun,
++      contentSha256 = None
++    )
++
++  /** The row of the fields of one authorship: a null resolution is UNCOVERED; everything else, the
++    * researcherId included, is copied unchanged.
++    */
++  def rowOfFields(
++      mentionId: String,
++      workId: String,
++      resolution: Option[String],
++      researcherId: Option[String]
++  ): MappingRow =
++    MappingRow(mentionId, workId, resolution.getOrElse(Uncovered), researcherId)
++
++  def rowOf(a: AuthorshipRecord): MappingRow =
++    rowOfFields(
++      a.mentionId.value,
++      a.workId.value,
++      a.resolution.map(_.wire),
++      a.researcherId.map(_.value)
++    )
++
++  /** One row per record, in a narrow map on the executors. */
++  def mappingRows(authorships: RDD[AuthorshipRecord]): RDD[MappingRow] =
++    authorships.map(rowOf)
++}
+diff --git a/modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingCohortProbe.scala b/modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingCohortProbe.scala
+new file mode 100644
+index 0000000..92f1ece
+--- /dev/null
++++ b/modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingCohortProbe.scala
+@@ -0,0 +1,373 @@
++package scholarchain.spark.collab
++
++import java.nio.charset.StandardCharsets
++import java.nio.file.{Files, LinkOption, Path => JPath, Paths}
++
++import scala.collection.mutable.ArrayBuffer
++
++import org.apache.hadoop.fs.{Path => HPath}
++import org.apache.spark.sql.{DataFrame, Row, SparkSession}
++import org.apache.spark.sql.functions.{col, count, lit}
++
++import scholarchain.domain.{ResolutionUpstreamRole, RunId}
++import scholarchain.spark.collab.ResolutionMappingSource.ExtractionBinding
++
++/** READ-AND-VALIDATE-ONLY cohort probe of gate G1 (phase-06 integration-01, SP-G1-1). Test
++  * classpath only. For one cohort it:
++  *   1. opens the J09 export with `ExportInput.open`, which calls `GraphExportReader.open`
++  *      unchanged, and records the reader's result, the manifest SHA-256 as
++  *      `ExportInput.manifestSha256` computes it, and the works, authorships and pairs counts by
++  *      `count()`, compared with the expected values given on the command line;
++  *   2. opens the J11 run through `ResolutionMappingSource.open`: the production `ResolutionReader`
++  *      with `ResolutionAcceptance.Production`, the J11 run's own runId and (composite) snapshot,
++  *      and the J09 manifest's upstream run and snapshot as the expected DBLP_EXTRACT binding;
++  *   3. reports counts only: mapping rows by status, rows inside and outside the J09 mention set,
++  *      J09 mentions without a mapping row, the row split by the typed `provenance.sources` of each
++  *      authorship (no filter is applied; it shows the effect a scope rule would have), and the
++  *      data-free checks `MentionMapping.labelProblem` and `MappingContent.problem`.
++  *
++  * It never calls `CollabGraph.build`, never passes the fixture-rule authorization, builds no graph
++  * and writes only its report file under `modules/spark/target/phase06-int/g1/` of the repository
++  * it runs in (and Spark's local scratch below it); `outputTargetIn` refuses any other place.
++  * Collected to the driver: aggregated counts only (a handful of rows), never records.
++  *
++  * {{{
++  * sbt "sparkAnalytics/Test/runMain scholarchain.spark.collab.ResolutionMappingCohortProbe
++  *   --cohort b2 --export <J09 export root> --resolution-run <J11 run dir>
++  *   --resolution-run-id <J11 runId> --resolution-snapshot <J11 snapshot>
++  *   --expect-manifest-sha256 <hex> --expect-works n --expect-authorships n --expect-pairs n
++  *   --out <file under modules/spark/target/phase06-int/g1/>"
++  * }}}
++  */
++object ResolutionMappingCohortProbe {
++
++  private val Flags = Set(
++    "cohort",
++    "export",
++    "resolution-run",
++    "resolution-run-id",
++    "resolution-snapshot",
++    "expect-manifest-sha256",
++    "expect-works",
++    "expect-authorships",
++    "expect-pairs",
++    "out"
++  )
++
++  /** `modules/spark/target/phase06-int/g1`, relative to a repository root. */
++  val G1Tail: String = "modules/spark/target/phase06-int/g1"
++
++  /** This module's reader source, relative to `modules/spark`: what marks this module's tree. */
++  private val ReaderSource: String = "src/main/scala/scholarchain/spark/ResolutionReader.scala"
++
++  /** The probe's validated output: `root` is `<repo>/modules/spark/target/phase06-int/g1` of the
++    * repository the probe runs in, and `out` the report file, strictly under `root`, with every
++    * existing component's symbolic links resolved.
++    */
++  final case class OutputTarget(root: JPath, out: JPath)
++
++  /** The repository root of the module tree that `loadedFrom` (a class directory or jar) lies in:
++    * the first ancestor named `target` whose module directory `modules/spark` holds
++    * `ResolutionReader.scala`, then that module's second ancestor. Real path.
++    */
++  def repositoryRootOf(loadedFrom: JPath): JPath = {
++    val target = Iterator
++      .iterate(loadedFrom.toAbsolutePath.normalize)(_.getParent)
++      .takeWhile(_ != null)
++      .find { p =>
++        val module = p.getParent
++        p.getFileName != null && p.getFileName.toString == "target" && module != null &&
++        module.getFileName != null && module.getFileName.toString == "spark" &&
++        module.getParent != null && module.getParent.getFileName != null &&
++        module.getParent.getFileName.toString == "modules" &&
++        Files.isRegularFile(module.resolve(ReaderSource))
++      }
++      .getOrElse(
++        throw new IllegalStateException("no modules/spark/target directory above " + loadedFrom)
++      )
++    target.getParent.getParent.getParent.toRealPath()
++  }
++
++  /** The repository this probe runs in, found from where its own class was loaded
++    * (`<repo>/modules/spark/target/scala-2.12/test-classes`, or the module's tests jar beside it
++    * under `Test/runMain`), never from `--out`.
++    */
++  lazy val ownRepositoryRoot: JPath =
++    repositoryRootOf(Paths.get(getClass.getProtectionDomain.getCodeSource.getLocation.toURI))
++
++  /** The output target anchored on `repositoryRoot` (SP-G1-2, CR-G1-1 finding 3). `out` must lie
++    * strictly under `<repositoryRoot>/modules/spark/target/phase06-int/g1` after normalization and
++    * after resolving the symbolic links of its deepest existing ancestor (looked up without
++    * following a final link). So a look-alike tree in another checkout is refused even when it has
++    * this module's layout and source, `..` cannot leave the root, and a link inside the root that
++    * points elsewhere, or a dangling one, is refused.
++    */
++  def outputTargetIn(repositoryRoot: JPath, out: JPath): OutputTarget = {
++    val root = repositoryRoot.toRealPath().resolve(G1Tail)
++    val normal = out.toAbsolutePath.normalize
++    val existing = Iterator
++      .iterate(normal)(_.getParent)
++      .takeWhile(_ != null)
++      .find(p => Files.exists(p, LinkOption.NOFOLLOW_LINKS))
++    val resolved = existing match {
++      case None    => normal
++      case Some(e) =>
++        val real =
++          try e.toRealPath()
++          catch {
++            case x: java.io.IOException =>
++              throw new IllegalArgumentException(
++                "--out cannot be resolved: " + out + " (" + x + ")"
++              )
++          }
++        real.resolve(e.relativize(normal)).normalize
++    }
++    require(
++      resolved.startsWith(root) && resolved != root,
++      "--out must be under this checkout's " + root + ": " + out
++    )
++    OutputTarget(root, resolved)
++  }
++
++  /** The output target in the repository this probe runs in. */
++  def outputTargetOf(out: JPath): OutputTarget = outputTargetIn(ownRepositoryRoot, out)
++
++  /** The output root for `out`: this repository's g1 directory, if `out` is allowed there. */
++  def allowedRootOf(out: JPath): JPath = outputTargetOf(out).root
++
++  private def parse(argv: Array[String]): Map[String, String] = {
++    require(argv.length % 2 == 0, "flags come in pairs")
++    argv
++      .grouped(2)
++      .map { case Array(k, v) =>
++        require(k.startsWith("--") && Flags.contains(k.drop(2)), "unknown flag " + k)
++        k.drop(2) -> v
++      }
++      .toMap
++  }
++
++  private def session(local: JPath): SparkSession =
++    SparkSession
++      .builder()
++      .appName("scholarchain-ResolutionMappingCohortProbe")
++      .master("local[2]")
++      .config("spark.ui.enabled", "false")
++      .config("spark.sql.shuffle.partitions", "3")
++      .config("spark.default.parallelism", "3")
++      .config("spark.driver.host", "127.0.0.1")
++      .config("spark.driver.bindAddress", "127.0.0.1")
++      .config("spark.sql.autoBroadcastJoinThreshold", "-1")
++      .config("spark.sql.adaptive.enabled", "false")
++      .config("spark.sql.codegen.wholeStage", "false")
++      .config("spark.local.dir", local.toString)
++      .getOrCreate()
++
++  private def str(r: Row, i: Int): String = if (r.isNullAt(i)) "null" else r.get(i).toString
++
++  /** A small aggregate, rendered one line per group, sorted. */
++  private def groups(df: DataFrame): Vector[String] =
++    df.collect().toVector.map(r => (0 until r.length).map(i => str(r, i)).mkString(" ")).sorted
++
++  def main(argv: Array[String]): Unit = {
++    val a = parse(argv)
++    val target = outputTargetOf(Paths.get(a("out")))
++    val out = target.out
++    val allowedRoot = target.root
++    require(!Files.exists(out), "--out exists; the probe does not overwrite: " + out)
++    val local = allowedRoot.resolve("spark-local")
++    Files.createDirectories(local)
++    val lines = ArrayBuffer.empty[String]
++    def put(k: String, v: Any): Unit = { lines += (k + "=" + v); println("PROBE " + k + "=" + v) }
++    val cohort = a("cohort")
++    put("cohort", cohort)
++    put(
++      "mode",
++      "READ_AND_VALIDATE_ONLY; CollabGraph.build not called; no fixture-rule authorization"
++    )
++    val spark = session(local)
++    try {
++      import spark.implicits._
++      // ---- 1. J09 export read-back ----------------------------------------------------------------
++      val input: Option[CollabInput] = a.get("export") match {
++        case None =>
++          put("j09.export", "NOT_GIVEN (J11 run probed alone)")
++          None
++        case Some(root) =>
++          put("j09.export", root)
++          ExportInput.open(spark, new HPath(root)) match {
++            case Left(r) =>
++              put("j09.reader", "LEFT " + r.code + " " + r.detail)
++              None
++            case Right(in) =>
++              put("j09.reader", "RIGHT (GraphExportReader.open accepted the export)")
++              val p = in.provenance
++              val sha = ExportInput.manifestSha256(spark, new HPath(root))
++              put("j09.manifestSha256", sha)
++              put("j09.manifestSha256.inProvenance", p.manifestSha256.getOrElse("none"))
++              a.get("expect-manifest-sha256").foreach { e =>
++                put("j09.manifestSha256.expected", e)
++                put("j09.manifestSha256.check", if (sha == "sha256:" + e) "EQUAL" else "DIFFERENT")
++              }
++              put("j09.exportRunId", p.exportRunId.getOrElse("none"))
++              put("j09.upstreamRunId", p.upstreamRunId)
++              put("j09.upstreamSnapshot", p.snapshot)
++              put("j09.source", p.source)
++              put("j09.evidenceClass", p.evidenceClass)
++              put("j09.exportPolicyVersion", p.exportPolicyVersion.getOrElse("none"))
++              put("j09.upstreamPolicyVersion", p.upstreamPolicyVersion)
++              val counted = Vector(
++                ("works", in.works.count(), a.get("expect-works")),
++                ("authorships", in.mentions.count(), a.get("expect-authorships")),
++                ("pairs", in.pairs.map(_.count()).getOrElse(-1L), a.get("expect-pairs"))
++              )
++              counted.foreach { case (t, n, e) =>
++                put("j09.count." + t, n)
++                e.foreach(x =>
++                  put(
++                    "j09.count." + t + ".vsManifest",
++                    (if (x.toLong == n) "EQUAL " else "DIFFERENT ") + x
++                  )
++                )
++              }
++              Some(in)
++          }
++      }
++
++      // ---- 2. J11 run through the adapter ---------------------------------------------------------
++      val runDir = Paths.get(a("resolution-run"))
++      val runId = RunId.parse(a("resolution-run-id")) match {
++        case Right(r) => r
++        case Left(e)  => throw new IllegalArgumentException(e.mkString("; "))
++      }
++      val snapshot = a("resolution-snapshot")
++      put("j11.runDir", runDir)
++      put("j11.openWith.runId", runId.value)
++      put("j11.openWith.snapshot", snapshot + " (the J11 run's own snapshot)")
++      val expected =
++        input.map(in => ExtractionBinding(in.provenance.upstreamRunId, in.provenance.snapshot))
++      put("binding.expected", expected.map(_.render).getOrElse("none (no J09 export read)"))
++      val first = ResolutionMappingSource.open(spark, runDir, runId, snapshot, expected)
++      val source: Option[ResolutionMappingSource] = first match {
++        case Right(s) =>
++          put(
++            "j11.adapter",
++            "RIGHT (production ResolutionReader.open, ResolutionAcceptance.Production)"
++          )
++          put("binding.check", if (expected.isDefined) "MATCH" else "NOT_CHECKED")
++          Some(s)
++        case Left(r) if r.code == CollabRefusal.MappingNotBound =>
++          put("j11.adapter", "LEFT " + r.toCollab.code + " " + r.toCollab.detail)
++          put("binding.check", "MISMATCH")
++          ResolutionMappingSource.open(spark, runDir, runId, snapshot, None).toOption
++        case Left(r) =>
++          put("j11.adapter", "LEFT " + r.toCollab.code + " " + r.toCollab.detail)
++          put("binding.check", "NOT_REACHED (the run was refused)")
++          None
++      }
++      source.foreach { s =>
++        val c = s.validated.completion
++        put("j11.completion.runId", c.runId.value)
++        put("j11.completion.snapshot", c.snapshot)
++        put("j11.completion.policyVersion", c.policyVersion)
++        put("j11.completion.policySha256", c.policySha256)
++        put("j11.completion.evidenceClass", c.evidenceClass)
++        c.artifacts.foreach(x => put("j11.completion.records." + x.artifact.wire, x.records))
++        c.upstreams.filter(_.role == ResolutionUpstreamRole.DblpExtract).foreach { u =>
++          put("j11.dblpExtract.runId", u.runId.value)
++          put("j11.dblpExtract.snapshot", u.snapshot)
++          put("j11.dblpExtract.completionSha256", u.completionSha256)
++          put("j11.dblpExtract.labels", u.labels.mkString(","))
++        }
++        put("binding.bound", s.binding.render)
++        val p = s.provenance
++        put(
++          "mapping.provenance",
++          Vector(
++            "kind=" + p.kind,
++            "label=" + p.label,
++            "policyVersion=" + p.policyVersion,
++            "policySha256=" + p.policySha256.getOrElse("none"),
++            "evidenceClass=" + p.evidenceClass,
++            "mappingRunId=" + p.mappingRunId,
++            "boundUpstreamRunId=" + p.boundUpstreamRunId,
++            "boundSnapshot=" + p.boundSnapshot,
++            "contentOrigin=" + p.contentOrigin,
++            "contentSha256=" + p.contentSha256.getOrElse("null")
++          ).mkString(" ")
++        )
++        put("mapping.labelProblem", MentionMapping.labelProblem(p).getOrElse("none"))
++        put("mapping.contentProblem", MappingContent.problem(p).getOrElse("none"))
++
++        // ---- 3. counts ----------------------------------------------------------------------------
++        val rows = s.rows(spark).toDF().persist()
++        put("rows.total", rows.count())
++        put("rows.distinct", rows.dropDuplicates().count())
++        put("rows.distinctMentionIds", rows.select("mentionId").distinct().count())
++        groups(
++          rows
++            .groupBy("resolution")
++            .agg(count(lit(1)).as("rows"), count(col("researcherId")).as("withResearcherId"))
++        ).foreach(g => lines += ("rows.byStatus " + g))
++        val sourced = s.validated.authorships
++          .map(r =>
++            (
++              r.mentionId.value,
++              r.workId.value,
++              r.resolution.map(_.wire).getOrElse(ResolutionMappingSource.Uncovered),
++              r.provenance.sources.map(_.sourceType.wire).distinct.sorted.mkString("+"),
++              r.provenance.sources.map(_.snapshot).distinct.sorted.mkString("+")
++            )
++          )
++          .toDF("mentionId", "workId", "resolution", "sourceTypes", "sourceSnapshots")
++        input match {
++          case None =>
++            groups(
++              sourced.groupBy("sourceTypes", "sourceSnapshots", "resolution").agg(count(lit(1)))
++            ).foreach(g => lines += ("rows.bySource " + g))
++          case Some(in) =>
++            val mentions = in.mentions.select("mentionId", "workId").distinct().persist()
++            put("j09.mentions.distinct", mentions.count())
++            val inSet = rows.join(mentions, Seq("mentionId", "workId"), "left_semi").count()
++            put("rows.inJ09MentionSet", inSet)
++            put(
++              "rows.outsideJ09MentionSet",
++              rows.join(mentions, Seq("mentionId", "workId"), "left_anti").count()
++            )
++            put(
++              "rows.mentionIdInJ09ButOtherWorkId",
++              rows.join(mentions.select("mentionId"), Seq("mentionId"), "left_semi").count() - inSet
++            )
++            put(
++              "j09.mentionsWithoutMappingRow",
++              mentions.join(rows.select("mentionId"), Seq("mentionId"), "left_anti").count()
++            )
++            val marked = mentions.withColumn("inJ09", lit(true))
++            groups(
++              rows
++                .join(marked, Seq("mentionId", "workId"), "left")
++                .groupBy(col("resolution"), col("inJ09").isNotNull.as("inJ09"))
++                .agg(count(lit(1)))
++            ).foreach(g => lines += ("rows.byStatusAndInJ09 " + g))
++            groups(
++              sourced
++                .join(marked, Seq("mentionId", "workId"), "left")
++                .groupBy(
++                  col("sourceTypes"),
++                  col("sourceSnapshots"),
++                  col("inJ09").isNotNull.as("inJ09"),
++                  col("resolution")
++                )
++                .agg(count(lit(1)))
++            ).foreach(g => lines += ("rows.bySourceInJ09Status " + g))
++            mentions.unpersist()
++        }
++        rows.unpersist()
++        s.release()
++      }
++      put("graph.build", "NOT CALLED")
++    } finally spark.stop()
++    Files.createDirectories(out.getParent)
++    Files.write(out, (lines.mkString("\n") + "\n").getBytes(StandardCharsets.UTF_8))
++    println("PROBE report " + out)
++  }
++}
+diff --git a/modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingSourceSpec.scala b/modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingSourceSpec.scala
+new file mode 100644
+index 0000000..205238a
+--- /dev/null
++++ b/modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingSourceSpec.scala
+@@ -0,0 +1,876 @@
++package scholarchain.spark.collab
++
++import java.nio.file.{Files, Path => JPath}
++
++import org.apache.spark.storage.StorageLevel
++import org.scalatest.funsuite.AnyFunSuite
++
++import scholarchain.domain._
++import scholarchain.spark.{
++  GraphExportReaderSpec,
++  PolicyAcceptance,
++  ResolutionAcceptance,
++  ResolutionReader,
++  ResolutionRunFixture,
++  SyntheticResolutionAcceptance
++}
++import scholarchain.spark.ResolutionReader.{ReaderBounds, RefusalCode}
++import scholarchain.spark.ResolutionRunFixture.{Output, Rid, Snapshot, Written}
++import scholarchain.spark.collab.CollabGraphJob.{Refused, Usage}
++import scholarchain.spark.collab.CollabTestSupport._
++import scholarchain.spark.collab.ResolutionMappingSource.{ExtractionBinding, Refusal}
++
++/** Gate G1 (phase-06 integration-01, SP-G1-1): `ResolutionMappingSource` over the Phase 5
++  * `ResolutionReader`. SYNTHETIC evidence only: every resolution run here is written by
++  * `ResolutionRunFixture` with the `core212` encoders, its AUTHORSHIPS lines are synthetic records
++  * for the SYNTHETIC known graph (record 00 section 3), and the other five artifacts are the Phase
++  * 5 golden vectors. Runs that state the accepted policy SHA-256 and REAL_SAMPLE_DERIVED do so only
++  * so that `CollabGraph.build` reaches its binding and G4 checks; they are not real data and no
++  * graph is built from them (no test here passes the fixture-rule authorization).
++  */
++class ResolutionMappingSourceSpec extends AnyFunSuite with LocalSparkSuite {
++
++  import ResolutionMappingSourceSpec._
++
++  private lazy val base: JPath = freshDir("g1")
++  private var counter = 0
++
++  private def runDir(name: String): JPath = {
++    counter += 1
++    base.resolve(name + "-" + counter)
++  }
++
++  /** A run over the known graph's mentions, bound by default to the known graph's DBLP upstream. */
++  private def writeRun(
++      name: String,
++      authorshipBytes: Vector[Array[Byte]] = defaultAuthorshipFiles,
++      policySha256: String = SyntheticResolutionAcceptance.StandInSha256,
++      evidenceClass: String = "SYNTHETIC",
++      dblp: ExtractionBinding = KgBinding
++  ): Written =
++    ResolutionRunFixture.write(
++      runDir(name),
++      files = filesWith(authorshipBytes),
++      policySha256 = policySha256,
++      upstreams = upstreamsBoundTo(dblp),
++      evidenceClass = evidenceClass
++    )
++
++  private def openSynthetic(
++      w: Written,
++      runId: RunId = Rid,
++      snapshot: String = Snapshot,
++      expected: Option[ExtractionBinding] = Some(KgBinding),
++      acceptance: PolicyAcceptance = SyntheticResolutionAcceptance
++  ): Either[Refusal, ResolutionMappingSource] =
++    ResolutionMappingSource.fromReader(
++      ResolutionReader.openWith(
++        spark,
++        w.runDir,
++        runId,
++        snapshot,
++        acceptance,
++        ReaderBounds.Production
++      ),
++      expected
++    )
++
++  private def opened(r: Either[Refusal, ResolutionMappingSource]): ResolutionMappingSource =
++    r match {
++      case Right(s) => s
++      case Left(f)  => fail("refused: " + f)
++    }
++
++  private def refused(r: Either[Refusal, ResolutionMappingSource]): Refusal =
++    r match {
++      case Left(f)  => f
++      case Right(s) => s.release(); fail("expected a refusal, got " + s.provenance)
++    }
++
++  /** The adapter's rows (test-only bounded collect of a 16-row frame). */
++  private def rowsOf(s: ResolutionMappingSource): Vector[MappingRow] =
++    s.rows(spark).collect().toVector.sortBy(_.mentionId)
++
++  private lazy val validRun: Written = writeRun("valid")
++
++  /** A run that states the accepted policy SHA-256 and REAL_SAMPLE_DERIVED (SYNTHETIC bytes). */
++  private lazy val productionLabelledRun: Written =
++    writeRun(
++      "production-labelled",
++      policySha256 = MentionMapping.ProductionPolicySha256,
++      evidenceClass = "REAL_SAMPLE_DERIVED"
++    )
++
++  private def productionLabelled(expected: Option[ExtractionBinding]): ResolutionMappingSource =
++    opened(
++      openSynthetic(productionLabelledRun, expected = expected, acceptance = ProductionSet)
++    )
++
++  private def cfg(name: String): CollabConfig =
++    KnownGraph.config("run-000000000000000000000000000610a1", base.resolve(name).toString)
++
++  // ---- opening identity and binding identity ----------------------------------------------------
++
++  test("valid run with the matching DBLP_EXTRACT binding: provenance, binding and rows") {
++    val s = opened(openSynthetic(validRun))
++    // Opening identity (the J11 run) and binding identity (its DBLP_EXTRACT upstream) differ.
++    assertResult(ExtractionBinding(KnownGraph.UpstreamRunId, KnownGraph.Snapshot))(s.binding)
++    assert(Snapshot != s.binding.snapshot)
++    val p = s.provenance
++    assertResult(MentionMapping.KindResolution)(p.kind)
++    assertResult(MentionMapping.ProductionPolicyLabel)(p.label)
++    assertResult(MentionMapping.ProductionPolicyLabel)(p.policyVersion)
++    assertResult("SYNTHETIC")(p.evidenceClass)
++    assertResult(Rid.value)(p.mappingRunId)
++    assertResult(KnownGraph.UpstreamRunId)(p.boundUpstreamRunId)
++    assertResult(KnownGraph.Snapshot)(p.boundSnapshot)
++    assertResult(expectedRows)(rowsOf(s))
++    s.release()
++  }
++
++  test("provenance: RESOLUTION_RUN declared, no content digest, policy SHA-256 as validated") {
++    val s = opened(openSynthetic(validRun))
++    assertResult(MappingContent.OriginResolutionRun)(s.provenance.contentOrigin)
++    assertResult(None)(s.provenance.contentSha256)
++    assertResult(None)(MappingContent.problem(s.provenance))
++    // The SHA-256 the reader's (b) accepted, copied from the completion; not the constant.
++    assertResult(Some(SyntheticResolutionAcceptance.StandInSha256))(s.provenance.policySha256)
++    assertResult(Some(validRun.completion.policySha256))(s.provenance.policySha256)
++    assert(!s.provenance.policySha256.contains(MentionMapping.ProductionPolicySha256))
++    s.release()
++    val q = productionLabelled(Some(KgBinding))
++    assertResult(Some(MentionMapping.ProductionPolicySha256))(q.provenance.policySha256)
++    assertResult("REAL_SAMPLE_DERIVED")(q.provenance.evidenceClass)
++    assertResult(None)(MentionMapping.labelProblem(q.provenance))
++    q.release()
++  }
++
++  test("wrong J11 runId: the reader's WRONG_RUN_ID, typed, with its code kept in the detail") {
++    val f = refused(openSynthetic(validRun, runId = ResolutionRunFixture.OtherRid))
++    assertResult(CollabRefusal.MappingSourceRefused)(f.code)
++    assertResult(Some(RefusalCode.WrongRunId))(f.readerCode)
++    assert(f.toCollab.detail.startsWith("WRONG_RUN_ID: "), f.toCollab.detail)
++  }
++
++  test("wrong J11 snapshot: the reader's WRONG_SNAPSHOT") {
++    val f = refused(openSynthetic(validRun, snapshot = "synthetic-other-snapshot"))
++    assertResult(CollabRefusal.MappingSourceRefused)(f.code)
++    assertResult(Some(RefusalCode.WrongSnapshot))(f.readerCode)
++    assert(f.toCollab.detail.startsWith("WRONG_SNAPSHOT: "))
++    // The extraction snapshot is not the J11 snapshot: opening with it is refused as well.
++    assertResult(Some(RefusalCode.WrongSnapshot))(
++      refused(openSynthetic(validRun, snapshot = KnownGraph.Snapshot)).readerCode
++    )
++  }
++
++  test("adapter binding: wrong extraction runId or snapshot is MAPPING_NOT_BOUND") {
++    val wrongRun = refused(
++      openSynthetic(validRun, expected = Some(KgBinding.copy(runId = OtherUpstreamRunId)))
++    )
++    assertResult(CollabRefusal.MappingNotBound)(wrongRun.code)
++    assertResult(None)(wrongRun.readerCode)
++    assert(wrongRun.detail.contains(OtherUpstreamRunId), wrongRun.detail)
++    val wrongSnapshot = refused(
++      openSynthetic(validRun, expected = Some(KgBinding.copy(snapshot = "synthetic-other-v0")))
++    )
++    assertResult(CollabRefusal.MappingNotBound)(wrongSnapshot.code)
++    // The J11 composite snapshot is never the binding snapshot.
++    assertResult(CollabRefusal.MappingNotBound)(
++      refused(openSynthetic(validRun, expected = Some(KgBinding.copy(snapshot = Snapshot)))).code
++    )
++    // A run bound to another extraction is refused against the known graph's export binding.
++    val other = writeRun("other-extraction", dblp = ExtractionBinding(OtherUpstreamRunId, "x-v0"))
++    assertResult(CollabRefusal.MappingNotBound)(refused(openSynthetic(other)).code)
++    // Without an expected binding the adapter opens it and reports its own binding.
++    val s = opened(openSynthetic(other, expected = None))
++    assertResult(ExtractionBinding(OtherUpstreamRunId, "x-v0"))(s.binding)
++    s.release()
++  }
++
++  test("CollabGraph.build keeps its own binding check: MAPPING_NOT_BOUND on run or snapshot") {
++    val s = productionLabelled(expected = None)
++    val in = KnownGraph.inputOf(spark, KnownGraph.Core :+ KnownGraph.W7)
++    val wrongRun = in.copy(provenance = in.provenance.copy(upstreamRunId = OtherUpstreamRunId))
++    val wrongSnap = in.copy(provenance = in.provenance.copy(snapshot = "synthetic-other-v0"))
++    assertResult(Left(CollabRefusal.MappingNotBound))(
++      CollabGraph.build(spark, wrongRun, s, cfg("cp-nb1")).left.map(_.code)
++    )
++    assertResult(Left(CollabRefusal.MappingNotBound))(
++      CollabGraph.build(spark, wrongSnap, s, cfg("cp-nb2")).left.map(_.code)
++    )
++    s.release()
++  }
++
++  test("G4: a RESOLUTION mapping from the adapter is still refused without the authorization") {
++    val s = productionLabelled(Some(KgBinding))
++    val in = KnownGraph.inputOf(spark, KnownGraph.Core :+ KnownGraph.W7)
++    val config = cfg("cp-g4")
++    assert(!config.authorizeFixtureRuleOnRealInput)
++    val r = CollabGraph.build(spark, in, s, config)
++    assertResult(Left(CollabRefusal.FixtureRuleOnRealInput))(r.left.map(_.code))
++    assert(r.left.get.detail.contains("FX-COMPLETE-WORK-1"))
++    // Real-class input too (the known graph relabelled; no graph is built).
++    val real = in.copy(provenance =
++      in.provenance.copy(kind = InputProvenance.KindJ09Export, evidenceClass = "REAL_RESERIALIZED")
++    )
++    assertResult(Left(CollabRefusal.FixtureRuleOnRealInput))(
++      CollabGraph.build(spark, real, s, config).left.map(_.code)
++    )
++    s.release()
++  }
++
++  test("a run accepted only by the test set cannot pass CollabGraph.build's label check") {
++    val s = opened(openSynthetic(validRun))
++    val in = KnownGraph.inputOf(spark, KnownGraph.Core :+ KnownGraph.W7)
++    assertResult(Left(CollabRefusal.MappingLabelInvalid))(
++      CollabGraph.build(spark, in, s, cfg("cp-label")).left.map(_.code)
++    )
++    s.release()
++  }
++
++  // ---- rows ---------------------------------------------------------------------------------------
++
++  test("null resolution is UNCOVERED; ACCEPTED, REJECTED, UNRESOLVED and CONFLICT are kept") {
++    val s = opened(openSynthetic(validRun))
++    val rows = rowsOf(s)
++    val byStatus = rows.groupBy(_.resolution).map { case (k, v) => k -> v.size }
++    assertResult(
++      Map("ACCEPTED" -> 12, "REJECTED" -> 1, "CONFLICT" -> 1, "UNCOVERED" -> 1, "UNRESOLVED" -> 1)
++    )(byStatus)
++    val uncovered = rows.filter(_.resolution == "UNCOVERED")
++    assertResult(Vector(KnownGraph.mentionId("w3", 1, "D")))(uncovered.map(_.mentionId))
++    assert(rows.forall(r => (r.resolution == "ACCEPTED") == r.researcherId.isDefined))
++    assertResult(Some("UNRESOLVED"))(
++      rows.find(_.mentionId == KnownGraph.mentionId("w7", 1, "U")).map(_.resolution)
++    )
++    // The pure row function: only a null resolution changes, to UNCOVERED.
++    assertResult(MappingRow("m", "w", "UNCOVERED", None))(
++      ResolutionMappingSource.rowOfFields("m", "w", None, None)
++    )
++    MatchOutcome.values.foreach { o =>
++      val id = if (o == MatchOutcome.Accepted) Some("scr1:x") else None
++      assertResult(MappingRow("m", "w", o.wire, id))(
++        ResolutionMappingSource.rowOfFields("m", "w", Some(o.wire), id)
++      )
++    }
++    s.release()
++  }
++
++  test("malformed ACCEPTED (and a researcher on another status) is refused by the reader") {
++    val accepted = authorshipLine("w1", 0, "A")
++    val researcher = KnownGraph.ResearcherOf("A")
++    val noResearcher = ResolutionRunFixture.replaced(
++      accepted,
++      "\"researcherId\":\"" + researcher + "\"",
++      "\"researcherId\":null"
++    )
++    val unresolvedWithResearcher =
++      ResolutionRunFixture.replaced(accepted, "\"ACCEPTED\"", "\"UNRESOLVED\"")
++    Vector(noResearcher, unresolvedWithResearcher).foreach { bad =>
++      val files = defaultAuthorshipFiles
++      val w = writeRun("malformed", Vector(bad ++ files(0), files(1)))
++      val f = refused(openSynthetic(w))
++      assertResult(CollabRefusal.MappingSourceRefused)(f.code)
++      assertResult(Some(RefusalCode.RecordDecodeFailed))(f.readerCode)
++    }
++  }
++
++  test("a malformed pair is never repaired by the adapter: CollabGraph refuses it") {
++    // The adapter copies (resolution, researcherId) as it is; it never turns a broken pair into an
++    // accepted or uncovered row.
++    val brokenAccepted = ResolutionMappingSource.rowOfFields("m", "w", Some("ACCEPTED"), None)
++    assertResult(MappingRow("m", "w", "ACCEPTED", None))(brokenAccepted)
++    val brokenOther =
++      ResolutionMappingSource.rowOfFields("m", "w", Some("UNRESOLVED"), Some("scr1:x"))
++    assertResult(Some("scr1:x"))(brokenOther.researcherId)
++    // Such a row (here on the fixture path, SYNTHETIC input) is MAPPING_ROW_INVALID.
++    val works = KnownGraph.Core
++    val good = KnownGraph.mappingRows(works)
++    val bad = good.updated(
++      0,
++      ResolutionMappingSource.rowOfFields(good(0).mentionId, good(0).workId, Some("ACCEPTED"), None)
++    )
++    assertResult(Left(CollabRefusal.MappingRowInvalid))(
++      CollabGraph
++        .build(spark, KnownGraph.inputOf(spark, works), KnownGraph.mapping(bad), cfg("cp-ri"))
++        .left
++        .map(_.code)
++    )
++  }
++
++  // ---- DBLP_EXTRACT upstream ----------------------------------------------------------------------
++
++  test("exactly one DBLP_EXTRACT upstream: none or two is MAPPING_UPSTREAM_INVALID") {
++    val ups = upstreamsBoundTo(KgBinding)
++    val dblp = ups.filter(_.role == ResolutionUpstreamRole.DblpExtract)
++    assertResult(1)(dblp.size)
++    assertResult(Right(KgBinding))(ResolutionMappingSource.dblpExtractBinding(ups))
++    val none = ResolutionMappingSource.dblpExtractBinding(
++      ups.filterNot(_.role == ResolutionUpstreamRole.DblpExtract)
++    )
++    assertResult(Left(CollabRefusal.MappingUpstreamInvalid))(none.left.map(_.code))
++    val two = ResolutionMappingSource.dblpExtractBinding(ups ++ dblp)
++    assertResult(Left(CollabRefusal.MappingUpstreamInvalid))(two.left.map(_.code))
++    // Not constructible through the codec: a completion naming DBLP_EXTRACT twice is malformed.
++    val w = writeRun("duplicate-role")
++    Files.write(
++      w.completionPath,
++      ResolutionRunFixture.replaced(
++        w.completionBytes,
++        "\"role\":\"IDENTIFIER\"",
++        "\"role\":\"DBLP_EXTRACT\""
++      )
++    )
++    val f = refused(openSynthetic(w))
++    assertResult(Some(RefusalCode.MalformedRunCompletion))(f.readerCode)
++  }
++
++  // ---- production wiring --------------------------------------------------------------------------
++
++  private def resolve(args: Map[String, String], in: CollabInput) =
++    CollabGraphJob.ProductionResolver.resolve(spark, args, in)
++
++  private def args(run: JPath, runId: String = Rid.value, snapshot: String = Snapshot) =
++    Map(
++      "mapping-kind" -> "resolution",
++      "resolution-run" -> run.toString,
++      "resolution-run-id" -> runId,
++      "resolution-snapshot" -> snapshot
++    )
++
++  test("ProductionResolver: missing arguments remain MAPPING_SOURCE_UNAVAILABLE") {
++    val in = KnownGraph.inputOf(spark, KnownGraph.Core)
++    val all = resolve(Map("mapping-kind" -> "resolution"), in)
++    assertResult(Left(CollabRefusal.MappingSourceUnavailable))(all.left.map(_.code))
++    assert(
++      all.left.get.detail
++        .contains("Missing arguments: --resolution-run, --resolution-run-id, --resolution-snapshot")
++    )
++    val one = resolve(args(validRun.runDir) - "resolution-snapshot", in)
++    assertResult(Left(CollabRefusal.MappingSourceUnavailable))(one.left.map(_.code))
++    assert(one.left.get.detail.contains("Missing arguments: --resolution-snapshot."))
++    // The old ambiguous flag name is not accepted: the J11 snapshot is --resolution-snapshot.
++    assert(CollabGraphJob.parseArgs(Array("--snapshot", "2026-10-03")).isLeft)
++    assertResult(Left(CollabRefusal.InvalidConfig))(
++      resolve(args(validRun.runDir, runId = "not-a-run-id"), in).left.map(_.code)
++    )
++  }
++
++  test("ProductionResolver: reader refusals are MAPPING_SOURCE_REFUSED with the reader's code") {
++    val in = KnownGraph.inputOf(spark, KnownGraph.Core)
++    val missing = resolve(args(base.resolve("no-such-run")), in)
++    assertResult(Left(CollabRefusal.MappingSourceRefused))(missing.left.map(_.code))
++    assert(missing.left.get.detail.startsWith("RUN_DIRECTORY_NOT_OPENED: "))
++    // Production wiring uses the production accepted set: the test stand-in is not accepted.
++    val policy = resolve(args(validRun.runDir), in)
++    assertResult(Left(CollabRefusal.MappingSourceRefused))(policy.left.map(_.code))
++    assert(policy.left.get.detail.startsWith("POLICY_NOT_ACCEPTED: "), policy.left.get.detail)
++    assert(
++      resolve(
++        args(productionLabelledRun.runDir, runId = ResolutionRunFixture.OtherRid.value),
++        in
++      ).left.get.detail
++        .startsWith("WRONG_RUN_ID: ")
++    )
++  }
++
++  test("ProductionResolver: the adapter, bound to the export's upstream; else MAPPING_NOT_BOUND") {
++    val in = KnownGraph.inputOf(spark, KnownGraph.Core :+ KnownGraph.W7)
++    resolve(args(productionLabelledRun.runDir), in) match {
++      case Right(s: ResolutionMappingSource) =>
++        assertResult(KgBinding)(s.binding)
++        assertResult(MappingContent.OriginResolutionRun)(s.provenance.contentOrigin)
++        assertResult(None)(s.provenance.contentSha256)
++        // And the graph still refuses under gate G4.
++        assertResult(Left(CollabRefusal.FixtureRuleOnRealInput))(
++          CollabGraph.build(spark, in, s, cfg("cp-pr")).left.map(_.code)
++        )
++        s.release()
++      case other => fail(other.toString)
++    }
++    val elsewhere = in.copy(provenance = in.provenance.copy(upstreamRunId = OtherUpstreamRunId))
++    assertResult(Left(CollabRefusal.MappingNotBound))(
++      resolve(args(productionLabelledRun.runDir), elsewhere).left.map(_.code)
++    )
++  }
++
++  test("CLI over the S2 export: a bound RESOLUTION mapping is refused by G4, nothing is written") {
++    val s2 = GraphExportReaderSpec.S2
++    val run = writeRun(
++      "s2-bound",
++      policySha256 = MentionMapping.ProductionPolicySha256,
++      evidenceClass = "REAL_SAMPLE_DERIVED",
++      dblp = ExtractionBinding(s2.upstreamRunId, s2.snapshot)
++    )
++    val out = base.resolve("s2-out")
++    val outcome = CollabGraphJob.run(
++      spark,
++      Array(
++        "--export",
++        GraphExportReaderSpec.fixtureRoot(s2).toString,
++        "--mapping-kind",
++        "resolution",
++        "--resolution-run",
++        run.runDir.toString,
++        "--resolution-run-id",
++        Rid.value,
++        "--resolution-snapshot",
++        Snapshot,
++        "--windows",
++        "2020-2021",
++        "--checkpoint-dir",
++        base.resolve("cp-s2").toString,
++        "--out",
++        out.toString
++      ),
++      CollabGraphJob.ExportSource,
++      CollabGraphJob.ProductionResolver,
++      Vector.empty
++    )
++    outcome match {
++      case r @ Refused(refusal) =>
++        assertResult(3)(r.exitCode)
++        assertResult(CollabRefusal.FixtureRuleOnRealInput)(refusal.code)
++      case other => fail(other.toString)
++    }
++    assert(!Files.exists(out))
++    // The old flag is a usage error (exit 2), never silently ignored.
++    CollabGraphJob.run(
++      spark,
++      Array("--snapshot", "2026-10-03", "--windows", "2020-2021", "--out", out.toString),
++      CollabGraphJob.ExportSource,
++      CollabGraphJob.ProductionResolver,
++      Vector.empty
++    ) match {
++      case u @ Usage(p) =>
++        assertResult(2)(u.exitCode)
++        assert(p.contains("unknown flag --snapshot"))
++      case other => fail(other.toString)
++    }
++  }
++
++  // ---- SP-G1-2: the reader cache is released after CollabGraph.build (CR-G1-1 finding 1) ----------
++
++  /** Wraps a resolver and keeps the mapping it returned, so a test can look at it after the run. */
++  private final class Capturing(inner: CollabGraphJob.MappingResolver)
++      extends CollabGraphJob.MappingResolver {
++    var captured: Vector[MentionMapping] = Vector.empty
++    var levelsAtResolve: Vector[StorageLevel] = Vector.empty
++    def resolve(
++        spark: org.apache.spark.sql.SparkSession,
++        args: Map[String, String],
++        input: CollabInput
++    ): Either[CollabRefusal, MentionMapping] = {
++      val r = inner.resolve(spark, args, input)
++      r.foreach { m =>
++        captured :+= m
++        m match {
++          case s: ResolutionMappingSource => levelsAtResolve :+= s.validated.cacheLevel
++          case _                          => ()
++        }
++      }
++      r
++    }
++  }
++
++  private def s2Argv(run: Written, name: String): Array[String] = {
++    val s2 = GraphExportReaderSpec.S2
++    Array(
++      "--export",
++      GraphExportReaderSpec.fixtureRoot(s2).toString,
++      "--mapping-kind",
++      "resolution",
++      "--resolution-run",
++      run.runDir.toString,
++      "--resolution-run-id",
++      Rid.value,
++      "--resolution-snapshot",
++      Snapshot,
++      "--windows",
++      "2020-2021",
++      "--checkpoint-dir",
++      base.resolve("cp-" + name).toString,
++      "--out",
++      base.resolve("out-" + name).toString
++    )
++  }
++
++  private def s2BoundRun(name: String, policySha256: String, evidenceClass: String): Written = {
++    val s2 = GraphExportReaderSpec.S2
++    writeRun(
++      name,
++      policySha256 = policySha256,
++      evidenceClass = evidenceClass,
++      dblp = ExtractionBinding(s2.upstreamRunId, s2.snapshot)
++    )
++  }
++
++  test("CLI: the ResolutionMappingSource cache is released after a build refusal (G4, exit 3)") {
++    val run = s2BoundRun("release-g4", MentionMapping.ProductionPolicySha256, "REAL_SAMPLE_DERIVED")
++    val capturing = new Capturing(CollabGraphJob.ProductionResolver)
++    val outcome = CollabGraphJob.run(
++      spark,
++      s2Argv(run, "release-g4"),
++      CollabGraphJob.ExportSource,
++      capturing,
++      Vector.empty
++    )
++    outcome match {
++      case r @ Refused(refusal) =>
++        assertResult(3)(r.exitCode)
++        assertResult(CollabRefusal.FixtureRuleOnRealInput)(refusal.code)
++      case other => fail(other.toString)
++    }
++    assert(!Files.exists(base.resolve("out-release-g4")))
++    capturing.captured match {
++      case Vector(s: ResolutionMappingSource) =>
++        // Control: cached when the resolver returned it; released once the run returned.
++        assertResult(Vector(StorageLevel.MEMORY_AND_DISK))(capturing.levelsAtResolve)
++        assertResult(StorageLevel.NONE)(s.validated.cacheLevel)
++      case other => fail("expected one ResolutionMappingSource, got " + other)
++    }
++  }
++
++  test("CLI: the cache is released after a label refusal too; the refusal code is unchanged") {
++    // A run accepted only by the test set, opened through the seam by a test resolver: build
++    // refuses it with MAPPING_LABEL_INVALID, and the run still releases the cache.
++    val run = s2BoundRun("release-label", SyntheticResolutionAcceptance.StandInSha256, "SYNTHETIC")
++    val seam = new CollabGraphJob.MappingResolver {
++      def resolve(
++          spark: org.apache.spark.sql.SparkSession,
++          args: Map[String, String],
++          input: CollabInput
++      ): Either[CollabRefusal, MentionMapping] =
++        openSynthetic(run, expected = None).left.map(_.toCollab)
++    }
++    val capturing = new Capturing(seam)
++    CollabGraphJob.run(
++      spark,
++      s2Argv(run, "release-label"),
++      CollabGraphJob.ExportSource,
++      capturing,
++      Vector.empty
++    ) match {
++      case r @ Refused(refusal) =>
++        assertResult(3)(r.exitCode)
++        assertResult(CollabRefusal.MappingLabelInvalid)(refusal.code)
++      case other => fail(other.toString)
++    }
++    capturing.captured match {
++      case Vector(s: ResolutionMappingSource) =>
++        assertResult(Vector(StorageLevel.MEMORY_AND_DISK))(capturing.levelsAtResolve)
++        assertResult(StorageLevel.NONE)(s.validated.cacheLevel)
++      case other => fail("expected one ResolutionMappingSource, got " + other)
++    }
++  }
++
++  test(
++    "releasingMapping: releases after a result, a refusal or a throw; other mappings untouched"
++  ) {
++    def fresh(): ResolutionMappingSource = opened(openSynthetic(validRun))
++    val ok1 = fresh()
++    assertResult(StorageLevel.MEMORY_AND_DISK)(ok1.validated.cacheLevel)
++    // A success: the body's value is returned unchanged.
++    assertResult(Right(42))(CollabGraphJob.releasingMapping(ok1)(Right(42)))
++    assertResult(StorageLevel.NONE)(ok1.validated.cacheLevel)
++    // A refusal: returned unchanged.
++    val refused1 = fresh()
++    val refusal = CollabRefusal(CollabRefusal.MappingRowInvalid, "x")
++    assertResult(Left(refusal))(CollabGraphJob.releasingMapping(refused1)(Left(refusal)))
++    assertResult(StorageLevel.NONE)(refused1.validated.cacheLevel)
++    // A throw: propagated, and the cache is still released.
++    val thrown = fresh()
++    val e = intercept[IllegalStateException] {
++      CollabGraphJob.releasingMapping(thrown)(throw new IllegalStateException("boom"))
++    }
++    assertResult("boom")(e.getMessage)
++    assertResult(StorageLevel.NONE)(thrown.validated.cacheLevel)
++    // The released source stays usable: its rows recompute from the re-checked files.
++    assertResult(expectedRows)(rowsOf(thrown))
++    // Any other MentionMapping is left alone (the trait has no release hook).
++    val fixture = KnownGraph.mapping(KnownGraph.mappingRows(KnownGraph.Core))
++    assertResult("unchanged")(CollabGraphJob.releasingMapping(fixture)("unchanged"))
++    thrown.release()
++  }
++
++  // ---- SP-G1-2: the policy SHA-256 constant on any accepted set (CR-G1-1 finding 2) --------------
++
++  private val ShaA = "sha256:" + ("a" * 64)
++  private val ShaB = "sha256:" + ("b" * 64)
++
++  private def resolutionProvenance(sha: Option[String]): MappingProvenance =
++    MappingProvenance(
++      kind = MentionMapping.KindResolution,
++      label = MentionMapping.ProductionPolicyLabel,
++      policyVersion = MentionMapping.ProductionPolicyLabel,
++      policySha256 = sha,
++      evidenceClass = "REAL_SAMPLE_DERIVED",
++      mappingRunId = Rid.value,
++      boundUpstreamRunId = KnownGraph.UpstreamRunId,
++      boundSnapshot = KnownGraph.Snapshot
++    )
++
++  private val fixtureProvenance: MappingProvenance =
++    resolutionProvenance(None).copy(
++      kind = MentionMapping.KindFixture,
++      label = MentionMapping.FixtureLabel,
++      policyVersion = MentionMapping.FixtureLabel,
++      evidenceClass = "SYNTHETIC"
++    )
++
++  test("empty accepted set: no throw; the constant is a non-hash marker; RESOLUTION refused") {
++    val empty = Set.empty[String]
++    assertResult(MentionMapping.NoAcceptedPolicySha256)(MentionMapping.leastAccepted(empty))
++    assertResult(MentionMapping.NoAcceptedPolicySha256)(MentionMapping.renderAccepted(empty))
++    assert(!MentionMapping.NoAcceptedPolicySha256.startsWith("sha256:"))
++    assert(!ResolutionAcceptance.Production.accepts(MentionMapping.NoAcceptedPolicySha256))
++    def under(p: MappingProvenance) =
++      MentionMapping.labelProblemUnder(
++        p,
++        "EmptySet",
++        empty.contains,
++        MentionMapping.renderAccepted(empty)
++      )
++    // Fixture mappings are unaffected by the accepted set.
++    assertResult(None)(under(fixtureProvenance))
++    // Every RESOLUTION mapping is refused, and the message names the empty set deterministically.
++    Vector(Some(MentionMapping.NoAcceptedPolicySha256), Some(ShaA), None).foreach { sha =>
++      val problem = under(resolutionProvenance(sha))
++      assert(problem.exists(_.contains("(EmptySet: (none accepted))")), problem)
++    }
++  }
++
++  test("accepted set rendering is deterministic and names every value; membership decides") {
++    val ab = Set(ShaA, ShaB)
++    val ba = Set(ShaB, ShaA)
++    assertResult(ShaA + ", " + ShaB)(MentionMapping.renderAccepted(ab))
++    assertResult(MentionMapping.renderAccepted(ab))(MentionMapping.renderAccepted(ba))
++    assertResult(ShaA)(MentionMapping.leastAccepted(ba))
++    def under(p: MappingProvenance) =
++      MentionMapping.labelProblemUnder(p, "Two", ab.contains, MentionMapping.renderAccepted(ab))
++    // Both members are accepted, not only the least one.
++    assertResult(None)(under(resolutionProvenance(Some(ShaA))))
++    assertResult(None)(under(resolutionProvenance(Some(ShaB))))
++    val other = under(resolutionProvenance(Some("sha256:" + ("c" * 64))))
++    assert(other.exists(_.contains("(Two: " + ShaA + ", " + ShaB + ")")), other)
++  }
++
++  test("production: the constant is a member of ResolutionAcceptance.Production; same semantics") {
++    val accepted = ResolutionAcceptance.Production.Accepted
++    assert(accepted.nonEmpty)
++    assert(accepted.contains(MentionMapping.ProductionPolicySha256))
++    assertResult(MentionMapping.leastAccepted(accepted))(MentionMapping.ProductionPolicySha256)
++    assertResult(MentionMapping.renderAccepted(accepted))(MentionMapping.ProductionAcceptedRendered)
++    // labelProblem is labelProblemUnder the production set, and membership is Production.accepts.
++    val cases = Vector(
++      resolutionProvenance(Some(MentionMapping.ProductionPolicySha256)),
++      resolutionProvenance(Some(SyntheticResolutionAcceptance.StandInSha256)),
++      resolutionProvenance(Some(ShaA)),
++      resolutionProvenance(None),
++      fixtureProvenance
++    )
++    cases.foreach { p =>
++      assertResult(
++        MentionMapping.labelProblemUnder(
++          p,
++          ResolutionAcceptance.Production.setName,
++          ResolutionAcceptance.Production.accepts,
++          MentionMapping.ProductionAcceptedRendered
++        )
++      )(MentionMapping.labelProblem(p))
++      assertResult(
++        p.kind == MentionMapping.KindFixture ||
++          p.policySha256.exists(ResolutionAcceptance.Production.accepts)
++      )(MentionMapping.labelProblem(p).isEmpty)
++    }
++    val refusedStandIn =
++      MentionMapping.labelProblem(
++        resolutionProvenance(Some(SyntheticResolutionAcceptance.StandInSha256))
++      )
++    assert(
++      refusedStandIn.exists(
++        _.contains(
++          "(" + ResolutionAcceptance.Production.setName + ": " +
++            MentionMapping.ProductionAcceptedRendered + ")"
++        )
++      ),
++      refusedStandIn
++    )
++  }
++
++  // ---- SP-G1-2: the cohort probe writes only into this checkout (CR-G1-1 finding 3) --------------
++
++  private def lookAlikeCheckout(name: String): JPath = {
++    val other = base.resolve(name)
++    val module = other.resolve("modules/spark")
++    Files.createDirectories(module.resolve("src/main/scala/scholarchain/spark"))
++    Files.write(
++      module.resolve("src/main/scala/scholarchain/spark/ResolutionReader.scala"),
++      "// look-alike\n".getBytes("UTF-8")
++    )
++    Files.createDirectories(module.resolve("target/scala-2.12/test-classes"))
++    Files.createDirectories(other.resolve(ResolutionMappingCohortProbe.G1Tail))
++    other
++  }
++
++  test("probe output guard: anchored on the repository the probe runs in") {
++    val own = ResolutionMappingCohortProbe.ownRepositoryRoot
++    // Independent of the probe: the repository found from this module's test resources.
++    assertResult(ResolutionRunFixture.repositoryRoot.toRealPath())(own)
++    val ownRoot = own.resolve(ResolutionMappingCohortProbe.G1Tail)
++    val inside = ownRoot.resolve("sp-g1-2-never-written.txt")
++    assertResult(ownRoot)(ResolutionMappingCohortProbe.allowedRootOf(inside))
++    assertResult(inside)(ResolutionMappingCohortProbe.outputTargetOf(inside).out)
++    assert(!Files.exists(inside))
++  }
++
++  test("probe output guard: a look-alike checkout, traversal or the root itself is refused") {
++    val other = lookAlikeCheckout("look-alike")
++    val otherOut = other.resolve(ResolutionMappingCohortProbe.G1Tail).resolve("x.txt")
++    // The layout the old guard accepted is present: the look-alike is a module tree of its own.
++    assertResult(other.toRealPath())(
++      ResolutionMappingCohortProbe.repositoryRootOf(
++        other.resolve("modules/spark/target/scala-2.12/test-classes")
++      )
++    )
++    assertResult(otherOut.getParent.toRealPath())(
++      ResolutionMappingCohortProbe.outputTargetIn(other, otherOut).root
++    )
++    // But the probe runs in this checkout, so the look-alike is refused.
++    val e =
++      intercept[IllegalArgumentException](ResolutionMappingCohortProbe.allowedRootOf(otherOut))
++    assert(e.getMessage.contains("this checkout's"), e.getMessage)
++    val ownRoot =
++      ResolutionMappingCohortProbe.ownRepositoryRoot.resolve(ResolutionMappingCohortProbe.G1Tail)
++    Vector(
++      ownRoot,
++      ownRoot.resolve("../g1-sibling/x.txt"),
++      ownRoot.resolve("../../../../../x.txt"),
++      ownRoot.getParent.resolve("g1x/x.txt")
++    ).foreach { p =>
++      intercept[IllegalArgumentException](ResolutionMappingCohortProbe.allowedRootOf(p))
++    }
++  }
++
++  test("probe output guard: a link inside the root that leaves it, or dangles, is refused") {
++    val other = lookAlikeCheckout("links")
++    val root = other.resolve(ResolutionMappingCohortProbe.G1Tail)
++    val elsewhere = Files.createDirectories(base.resolve("links-elsewhere"))
++    val out = Files.createSymbolicLink(root.resolve("out"), elsewhere)
++    val e = intercept[IllegalArgumentException](
++      ResolutionMappingCohortProbe.outputTargetIn(other, out.resolve("x.txt"))
++    )
++    assert(e.getMessage.contains("this checkout's"), e.getMessage)
++    val dangling = Files.createSymbolicLink(root.resolve("dangling"), base.resolve("no-such"))
++    intercept[IllegalArgumentException](
++      ResolutionMappingCohortProbe.outputTargetIn(other, dangling)
++    )
++    // A link inside the root that stays inside it is followed and accepted.
++    val sub = Files.createDirectories(root.resolve("sub"))
++    val inner = Files.createSymbolicLink(root.resolve("inner"), sub)
++    assertResult(sub.toRealPath().resolve("x.txt"))(
++      ResolutionMappingCohortProbe.outputTargetIn(other, inner.resolve("x.txt")).out
++    )
++  }
++}
++
++object ResolutionMappingSourceSpec {
++
++  val KgBinding: ExtractionBinding =
++    ExtractionBinding(KnownGraph.UpstreamRunId, KnownGraph.Snapshot)
++  val OtherUpstreamRunId: String = "run-00000000000000000000000000061abc"
++
++  /** The production accepted set, passed through the test seam for production-labelled fixtures. */
++  val ProductionSet: PolicyAcceptance = ResolutionAcceptance.Production
++
++  /** The Phase 5 core upstreams with DBLP_EXTRACT set to `b`. */
++  def upstreamsBoundTo(b: ExtractionBinding): Vector[RrcUpstream] =
++    ResolutionRunSamples.upstreams.map(u =>
++      if (u.role == ResolutionUpstreamRole.DblpExtract)
++        u.copy(runId = ok(RunId.parse(b.runId)), snapshot = b.snapshot)
++      else u
++    )
++
++  /** The synthetic status of each known-graph mention: one of each non-ACCEPTED class. */
++  def statusOf(work: String, raw: String): (Option[MatchOutcome], Option[String]) =
++    (work, raw) match {
++      case ("w2", "E") => (Some(MatchOutcome.Rejected), None)
++      case ("w2", "F") => (Some(MatchOutcome.Conflict), None)
++      case ("w3", "D") => (None, None)
++      case _           =>
++        KnownGraph.mappedLetter(raw) match {
++          case Some(l) => (Some(MatchOutcome.Accepted), Some(KnownGraph.ResearcherOf(l)))
++          case None    => (Some(MatchOutcome.Unresolved), None)
++        }
++    }
++
++  val Works: Vector[KnownGraph.Work] = KnownGraph.Core :+ KnownGraph.W7
++
++  def record(w: KnownGraph.Work, position: Int, raw: String): AuthorshipRecord = {
++    val (resolution, researcher) = statusOf(w.name, raw)
++    val provenance = ok(
++      Provenance.create(
++        ResolutionOutputs.Producer,
++        Vector(
++          ok(SourceRef.create(SourceType.Dblp, KnownGraph.Snapshot, "synthetic/phase06/" + w.name))
++        ),
++        None,
++        Rid,
++        Some(ResolutionOutputs.PolicyLabel),
++        None,
++        None,
++        None
++      )
++    )
++    ok(
++      AuthorshipRecord.create(
++        ok(WorkId.parse(KnownGraph.workId(w.name))),
++        ok(MentionId.parse(KnownGraph.mentionId(w.name, position, raw))),
++        position,
++        w.year,
++        researcher.map(r => ok(ResearcherId.parse(r))),
++        resolution,
++        None,
++        provenance
++      )
++    )
++  }
++
++  def lineOf(r: AuthorshipRecord): Array[Byte] =
++    ResolutionWire.encodeLine(AuthorshipRecord, r) ++ ResolutionRunFixture.LF
++
++  def authorshipLine(work: String, position: Int, raw: String): Array[Byte] =
++    lineOf(record(Works.find(_.name == work).get, position, raw))
++
++  /** Two AUTHORSHIPS files: w1-w4, then w5-w7. */
++  def defaultAuthorshipFiles: Vector[Array[Byte]] = {
++    val lines = for {
++      w <- Works
++      (raw, i) <- w.mentions.zipWithIndex
++    } yield (w.name, lineOf(record(w, i, raw)))
++    val (a, b) = lines.partition(l => Set("w1", "w2", "w3", "w4").contains(l._1))
++    Vector(a.flatMap(_._2.toVector).toArray, b.flatMap(_._2.toVector).toArray)
++  }
++
++  /** `ResolutionRunFixture.defaultFiles` with its AUTHORSHIPS files replaced by `authorships`. */
++  def filesWith(authorships: Vector[Array[Byte]]): Vector[(String, Array[Byte])] =
++    ResolutionRunFixture.defaultFiles.filterNot(_._1.startsWith(Output + "/authorships/")) ++
++      authorships.zipWithIndex.map { case (bytes, i) =>
++        ResolutionRunFixture.part(ResolutionArtifact.Authorships, i) -> bytes
++      }
++
++  /** The rows the adapter must give, computed from the status table, not from the adapter. */
++  def expectedRows: Vector[MappingRow] =
++    (for {
++      w <- Works
++      (raw, i) <- w.mentions.zipWithIndex
++    } yield {
++      val (resolution, researcher) = statusOf(w.name, raw)
++      MappingRow(
++        KnownGraph.mentionId(w.name, i, raw),
++        KnownGraph.workId(w.name),
++        resolution.map(_.wire).getOrElse("UNCOVERED"),
++        researcher
++      )
++    }).sortBy(_.mentionId)
++}
+diff --git a/tests/adversarial/spark/src/test/scala/scholarchain/spark/adversarial/g1/TeG1ResolutionMappingSpec.scala b/tests/adversarial/spark/src/test/scala/scholarchain/spark/adversarial/g1/TeG1ResolutionMappingSpec.scala
+new file mode 100644
+index 0000000..3bdc28b
+--- /dev/null
++++ b/tests/adversarial/spark/src/test/scala/scholarchain/spark/adversarial/g1/TeG1ResolutionMappingSpec.scala
+@@ -0,0 +1,918 @@
++package scholarchain.spark.adversarial.g1
++
++import java.nio.charset.StandardCharsets
++import java.nio.file.{Files, Path => JPath, Paths}
++import java.security.MessageDigest
++
++import org.scalatest.funsuite.AnyFunSuite
++
++import scholarchain.adversarial.spark.collab.{Te1, Te1ClaimingMapping, Te1Json}
++import scholarchain.domain._
++import scholarchain.domain.ResolutionRunSamples.OutcomeArgs
++import scholarchain.domain.WireValue._
++import scholarchain.spark.{
++  GraphExportReaderSpec,
++  ResolutionAcceptance,
++  ResolutionReader,
++  ResolutionRunFixture,
++  SyntheticResolutionAcceptance
++}
++import scholarchain.spark.ResolutionReader.{ReaderBounds, RefusalCode}
++import scholarchain.spark.collab._
++import scholarchain.spark.collab.CollabGraphJob.{Refused, Usage}
++import scholarchain.spark.collab.CollabTestSupport.{hadoopPath, ok}
++import scholarchain.spark.collab.ResolutionMappingSource.{ExtractionBinding, Refusal}
++
++import Te1Json._
++
++/** TE-G1-1 (phase-06 integration-01, orchestrator record 06): independent adversarial tests of gate
++  * G1, `ResolutionMappingSource` and its `CollabGraphJob.ProductionResolver` wiring (SP-G1-1).
++  *
++  * Build variant: `sparkAnalytics`, Scala 2.12, `core212` only. The package sits below
++  * `scholarchain.spark` only so that one test can reach the reader's `private[spark]` F-17 seam
++  * (`ResolutionReader.openWith`) with the test-only accepted set; every other case goes through the
++  * public production path (`ResolutionMappingSource.open`, `ProductionResolver`, the CLI `run`).
++  *
++  * SYNTHETIC FIXTURE EVIDENCE ONLY. Every resolution run is written here with the `core212`
++  * encoders through `ResolutionRunFixture.write` (Phase 5 goldens for the five non-AUTHORSHIPS
++  * artifacts); the AUTHORSHIPS records are this file's own, for this file's own works. Runs that
++  * state the accepted policy SHA-256 and REAL_SAMPLE_DERIVED are synthetic bytes labelled so that
++  * the production reader and `CollabGraph.build` reach their later checks; no real cohort artifact
++  * is read. The one build that passes the G4 authorization does so on SYNTHETIC-class input only.
++  *
++  * Independence: expected rows come from TE-1's own fixture table (`Te1.mappingRows`), not from the
++  * adapter or spark-engineer's spec; every code and origin literal is written out here; the
++  * expected binding is the fixture's own DBLP_EXTRACT entry.
++  *
++  * Fixture (work: year: mentions). `X` is ACCEPTED to X; `^t` has a null resolution (UNCOVERED);
++  * `?t` UNRESOLVED; `!t` REJECTED; `%t` CONFLICT:
++  *   - g1/w1: 2020: A, B, ^u1
++  *   - g1/w2: 2021: B, C, ?r1
++  *   - g1/w3: 2021: A, !x1, %c1
++  *   - g1/w4: 2020: C, D
++  */
++class TeG1ResolutionMappingSpec extends AnyFunSuite with LocalSparkSuite {
++
++  // ---- literals (written out, never read from the implementation) -------------------------------
++
++  private val KindResolution = "RESOLUTION"
++  private val OriginResolutionRun = "RESOLUTION_RUN"
++  private val PolicyLabel = "researcher-resolution-v1"
++  private val Uncovered = "UNCOVERED"
++  private val SourceRefused = "MAPPING_SOURCE_REFUSED"
++  private val SourceUnavailable = "MAPPING_SOURCE_UNAVAILABLE"
++  private val NotBound = "MAPPING_NOT_BOUND"
++  private val UpstreamInvalid = "MAPPING_UPSTREAM_INVALID"
++  private val G4 = "FIXTURE_RULE_ON_REAL_INPUT_UNAUTHORIZED"
++  private val InvalidConfig = "INVALID_CONFIG"
++  private val LabelInvalid = "MAPPING_LABEL_INVALID"
++  private val RowInvalid = "MAPPING_ROW_INVALID"
++  private val RowMismatch = "MAPPING_ROW_MISMATCH"
++  private val DigestInvalid = "MAPPING_CONTENT_DIGEST_INVALID"
++  private val RealDerived = "REAL_SAMPLE_DERIVED"
++
++  /** The one accepted production policy SHA-256, read from the pinned set (never a literal here).
++    */
++  private lazy val AcceptedSha: String = {
++    assertResult(1)(ResolutionAcceptance.Production.Accepted.size)
++    ResolutionAcceptance.Production.Accepted.head
++  }
++
++  // ---- identities --------------------------------------------------------------------------------
++
++  /** The export's expected binding: TE-1's synthetic input upstream run and snapshot. */
++  private val Export = ExtractionBinding(Te1.Upstream, Te1.Snapshot)
++
++  /** The J11 run's OWN identity: its runId and a composite snapshot (never the export's). */
++  private val J11Run: String = Te1.runId(0x6e11L)
++  private val J11Snap: String = Te1.Snapshot + "__te-g1-openalex-v0"
++  private val OtherRun: String = Te1.runId(0x6e12L)
++  private val OtherSnap: String = "te-g1-other-extract-v0"
++
++  private def rid(s: String): RunId = ok(RunId.parse(s))
++
++  // ---- fixture -----------------------------------------------------------------------------------
++
++  private val Works: Vector[Te1.Work] = Vector(
++    Te1.work("g1/w1", 2020, "A", "B", "^u1"),
++    Te1.work("g1/w2", 2021, "B", "C", "?r1"),
++    Te1.work("g1/w3", 2021, "A", "!x1", "%c1"),
++    Te1.work("g1/w4", 2020, "C", "D")
++  )
++
++  /** TE-1's own expected rows (`^` is UNCOVERED there), sorted by mentionId. */
++  private val ExpectedRows: Vector[MappingRow] = Te1.mappingRows(Works).sortBy(_.mentionId)
++
++  private def outcomeOf(raw: String): Option[MatchOutcome] =
++    raw.headOption match {
++      case Some('^') => None
++      case Some('?') => Some(MatchOutcome.Unresolved)
++      case Some('!') => Some(MatchOutcome.Rejected)
++      case Some('%') => Some(MatchOutcome.Conflict)
++      case _         => Some(MatchOutcome.Accepted)
++    }
++
++  private def provenanceOf(source: SourceType, snapshot: String, record: String): Provenance =
++    ok(
++      Provenance.create(
++        ResolutionOutputs.Producer,
++        Vector(ok(SourceRef.create(source, snapshot, record))),
++        None,
++        rid(J11Run),
++        Some(ResolutionOutputs.PolicyLabel),
++        None,
++        None,
++        None
++      )
++    )
++
++  private def record(w: Te1.Work, i: Int, raw: String): AuthorshipRecord =
++    ok(
++      AuthorshipRecord.create(
++        ok(WorkId.parse(Te1.wid(w.name))),
++        ok(MentionId.parse(Te1.mid(w.name, i, raw))),
++        i,
++        w.year,
++        Te1.researcherOf(raw).map(r => ok(ResearcherId.parse(Te1.rid(r)))),
++        outcomeOf(raw),
++        None,
++        provenanceOf(SourceType.Dblp, Te1.Snapshot, "te-g1/" + w.name)
++      )
++    )
++
++  private def lineOf(r: AuthorshipRecord): Array[Byte] =
++    ResolutionWire.encodeLine(AuthorshipRecord, r) ++ Array[Byte](0x0a)
++
++  private def lineFor(work: String, i: Int): Array[Byte] = {
++    val w = Works.find(_.name == work).get
++    lineOf(record(w, i, w.mentions(i)))
++  }
++
++  /** Two AUTHORSHIPS files: w1, w2 then w3, w4. */
++  private def authorshipFiles: Vector[Array[Byte]] = {
++    def of(ws: Vector[Te1.Work]): Array[Byte] =
++      ws.flatMap(w =>
++        w.mentions.zipWithIndex.flatMap { case (raw, i) => lineOf(record(w, i, raw)) }
++      ).toArray
++    Vector(of(Works.take(2)), of(Works.drop(2)))
++  }
++
++  /** A non-DBLP (OpenAlex) authorship whose work is not in the export (decision D-1 territory). */
++  private def openAlexLine: Array[Byte] = {
++    val wid = ok(WorkId.parse("openalex:W7700001"))
++    lineOf(
++      ok(
++        AuthorshipRecord.create(
++          wid,
++          ok(StableIds.mentionId(wid, 0, "A")),
++          0,
++          Some(2020),
++          Some(ok(ResearcherId.parse(Te1.rid("A")))),
++          Some(MatchOutcome.Accepted),
++          None,
++          provenanceOf(SourceType.OpenAlex, "te-g1-openalex-v0", "W7700001")
++        )
++      )
++    )
++  }
++
++  private val AuthorshipDir: String = ResolutionRunFixture.Output + "/authorships/"
++
++  private def filesWith(authorships: Vector[Array[Byte]]): Vector[(String, Array[Byte])] =
++    ResolutionRunFixture.defaultFiles.filterNot(_._1.startsWith(AuthorshipDir)) ++
++      authorships.zipWithIndex.map { case (b, i) =>
++        ResolutionRunFixture.part(ResolutionArtifact.Authorships, i) -> b
++      }
++
++  /** The Phase 5 sample upstreams with DBLP_EXTRACT at `dblp` and any other role overridden. */
++  private def upstreams(
++      dblp: ExtractionBinding,
++      others: Map[ResolutionUpstreamRole, ExtractionBinding] = Map.empty
++  ): Vector[RrcUpstream] =
++    ResolutionRunSamples.upstreams.map { u =>
++      val to =
++        if (u.role == ResolutionUpstreamRole.DblpExtract) Some(dblp) else others.get(u.role)
++      to.fold(u)(b => u.copy(runId = rid(b.runId), snapshot = b.snapshot))
++    }
++
++  private lazy val base: JPath = freshDir("g1")
++  private var counter = 0
++
++  private def next(name: String): JPath = {
++    counter += 1
++    base.resolve(name + "-" + counter)
++  }
++
++  private def writeRun(
++      name: String,
++      authorships: Vector[Array[Byte]] = authorshipFiles,
++      policySha256: String = AcceptedSha,
++      evidenceClass: String = RealDerived,
++      j11Run: String = J11Run,
++      j11Snap: String = J11Snap,
++      ups: Vector[RrcUpstream] = upstreams(Export),
++      outcome: OutcomeArgs => OutcomeArgs = identity
++  ): ResolutionRunFixture.Written =
++    ResolutionRunFixture.write(
++      next(name),
++      files = filesWith(authorships),
++      policySha256 = policySha256,
++      completionRunId = rid(j11Run),
++      completionSnapshot = j11Snap,
++      outcome = (a: OutcomeArgs) => outcome(a.copy(runId = rid(j11Run), snapshot = j11Snap)),
++      upstreams = ups,
++      evidenceClass = evidenceClass
++    )
++
++  /** The public production path: production reader, production accepted set. */
++  private def openProd(
++      w: ResolutionRunFixture.Written,
++      runId: String = J11Run,
++      snapshot: String = J11Snap,
++      expected: Option[ExtractionBinding] = Some(Export)
++  ): Either[Refusal, ResolutionMappingSource] =
++    ResolutionMappingSource.open(spark, w.runDir, rid(runId), snapshot, expected)
++
++  private def opened(r: Either[Refusal, ResolutionMappingSource]): ResolutionMappingSource =
++    r match {
++      case Right(s) => s
++      case Left(f)  => fail("refused: " + f)
++    }
++
++  private def refused(r: Either[Refusal, ResolutionMappingSource]): Refusal =
++    r match {
++      case Left(f)  => f
++      case Right(s) => s.release(); fail("expected a refusal, got " + s.provenance)
++    }
++
++  private def rowsOf(s: ResolutionMappingSource): Vector[MappingRow] =
++    s.rows(spark).collect().toVector.sortBy(_.mentionId)
++
++  private def code(e: Either[CollabRefusal, _]): String = e.fold(_.code, _ => "RIGHT")
++
++  private lazy val validRun: ResolutionRunFixture.Written = writeRun("valid")
++
++  private def input: CollabInput = Te1.inputOf(spark, Works)
++
++  private def withProvenance(in: CollabInput)(f: InputProvenance => InputProvenance) =
++    in.copy(provenance = f(in.provenance))
++
++  private def cfg(name: String, authorize: Boolean = false): CollabConfig =
++    Te1
++      .config(
++        Te1.runId(0x6e1900L + counter.toLong),
++        next("cp-" + name).toString,
++        Vector(TimeWindowSpec(2020, 2020), TimeWindowSpec(2021, 2021), TimeWindowSpec(2020, 2021)),
++        Vector(Te1.q("A", "D"))
++      )
++      .copy(authorizeFixtureRuleOnRealInput = authorize)
++
++  private def resolve(args: Map[String, String], in: CollabInput) =
++    CollabGraphJob.ProductionResolver.resolve(spark, args, in)
++
++  private def resolverArgs(
++      w: ResolutionRunFixture.Written,
++      runId: String = J11Run,
++      snapshot: String = J11Snap
++  ): Map[String, String] =
++    Map(
++      "mapping-kind" -> "resolution",
++      "resolution-run" -> w.runDir.toString,
++      "resolution-run-id" -> runId,
++      "resolution-snapshot" -> snapshot
++    )
++
++  private def persisted: Set[Int] = spark.sparkContext.getPersistentRDDs.keySet.toSet
++
++  private def utf8(s: String): Array[Byte] = s.getBytes(StandardCharsets.UTF_8)
++
++  private def mySha(bytes: Array[Byte]): String =
++    "sha256:" + MessageDigest
++      .getInstance("SHA-256")
++      .digest(bytes)
++      .map(b => "%02x".format(b & 0xff))
++      .mkString
++
++  // ================================================================================================
++  // Requirement 1 and 6: valid run, matching binding; the adapter is fed by ResolutionReader.
++
++  test("G1-01 valid run, matching DBLP_EXTRACT binding, public production open: rows and binding") {
++    val s = opened(openProd(validRun))
++    assertResult(Export)(s.binding)
++    assert(s.binding.snapshot != J11Snap)
++    // The validated value is the reader's own result for this run's completion.
++    assertResult(validRun.completion)(s.validated.completion)
++    assertResult(J11Run)(s.validated.completion.runId.value)
++    val rows = rowsOf(s)
++    assertResult(ExpectedRows)(rows)
++    assertResult(s.validated.authorships.count())(rows.size.toLong)
++    s.release()
++  }
++
++  test(
++    "G1-02 rows: null is UNCOVERED, the four outcomes keep their value, researcher iff ACCEPTED"
++  ) {
++    val s = opened(openProd(validRun))
++    val rows = rowsOf(s)
++    assertResult(
++      Map("ACCEPTED" -> 7, Uncovered -> 1, "UNRESOLVED" -> 1, "REJECTED" -> 1, "CONFLICT" -> 1)
++    )(rows.groupBy(_.resolution).map { case (k, v) => k -> v.size })
++    assertResult(Vector(Te1.mid("g1/w1", 2, "^u1")))(
++      rows.filter(_.resolution == Uncovered).map(_.mentionId)
++    )
++    assert(rows.forall(r => (r.resolution == "ACCEPTED") == r.researcherId.isDefined), rows)
++    assertResult(rows.map(_.mentionId).distinct)(rows.map(_.mentionId))
++    // The pure row function over every (resolution, researcher) combination: only a null
++    // resolution changes (to UNCOVERED); the researcher is copied, never added or dropped.
++    val statuses: Vector[Option[String]] =
++      None +: MatchOutcome.values.toVector.map(o => Some(o.wire))
++    for {
++      st <- statuses
++      who <- Vector(None, Some(Te1.rid("A")))
++    } assertResult(MappingRow("m", "w", st.getOrElse(Uncovered), who), st -> who)(
++      ResolutionMappingSource.rowOfFields("m", "w", st, who)
++    )
++    s.release()
++  }
++
++  test("G1-03 provenance: RESOLUTION_RUN declared, no digest, the policy SHA the reader accepted") {
++    val s = opened(openProd(validRun))
++    val p = s.provenance
++    assertResult(KindResolution)(p.kind)
++    assertResult(PolicyLabel)(p.label)
++    assertResult(PolicyLabel)(p.policyVersion)
++    assertResult(Some(AcceptedSha))(p.policySha256)
++    assertResult(RealDerived)(p.evidenceClass)
++    assertResult(J11Run)(p.mappingRunId)
++    assertResult(Export.runId)(p.boundUpstreamRunId)
++    assertResult(Export.snapshot)(p.boundSnapshot)
++    assertResult(OriginResolutionRun)(p.contentOrigin)
++    assertResult(None)(p.contentSha256)
++    assertResult(None)(MappingContent.problem(p))
++    assertResult(None)(MentionMapping.labelProblem(p))
++    s.release()
++    // Through the F-17 seam with the test-only set: the completion's stand-in SHA-256 is what the
++    // adapter records (no constant substituted), and CollabGraph.build's label rule refuses it.
++    val standIn = writeRun(
++      "stand-in",
++      policySha256 = SyntheticResolutionAcceptance.StandInSha256,
++      evidenceClass = "SYNTHETIC"
++    )
++    val seam = opened(
++      ResolutionMappingSource.fromReader(
++        ResolutionReader.openWith(
++          spark,
++          standIn.runDir,
++          rid(J11Run),
++          J11Snap,
++          SyntheticResolutionAcceptance,
++          ReaderBounds.Production
++        ),
++        Some(Export)
++      )
++    )
++    assertResult(Some(SyntheticResolutionAcceptance.StandInSha256))(seam.provenance.policySha256)
++    assertResult("SYNTHETIC")(seam.provenance.evidenceClass)
++    assertResult(OriginResolutionRun)(seam.provenance.contentOrigin)
++    assertResult(LabelInvalid)(code(CollabGraph.build(spark, input, seam, cfg("label"))))
++    seam.release()
++    // The same run through the public production open is refused by the reader's check (b).
++    val f = refused(openProd(standIn))
++    assertResult(SourceRefused)(f.code)
++    assertResult(Some(RefusalCode.PolicyNotAccepted))(f.readerCode)
++  }
++
++  test(
++    "G1-04 the reader decides the bytes: unlisted, swapped and appended AUTHORSHIPS are refused"
++  ) {
++    // An extra file holding a valid authorship (an injected mention): a directory-scanning parser
++    // would read it; the reader's check (e) refuses it.
++    val unlisted = writeRun("unlisted")
++    val injected = unlisted.runDir.resolve(AuthorshipDir + "part-r-00009")
++    Files.write(injected, openAlexLine)
++    val u = refused(openProd(unlisted))
++    assertResult(SourceRefused)(u.code)
++    assertResult(Some(RefusalCode.UnlistedFile))(u.readerCode)
++    assert(u.toCollab.detail.startsWith("UNLISTED_FILE: "), u.toCollab.detail)
++    // The two listed AUTHORSHIPS files swapped: identical row multiset, other bytes per path.
++    val swapped = writeRun("swapped")
++    val a = swapped.runDir.resolve(ResolutionRunFixture.part(ResolutionArtifact.Authorships, 0))
++    val b = swapped.runDir.resolve(ResolutionRunFixture.part(ResolutionArtifact.Authorships, 1))
++    val (ab, bb) = (Files.readAllBytes(a), Files.readAllBytes(b))
++    Files.write(a, bb)
++    Files.write(b, ab)
++    val sw = refused(openProd(swapped))
++    assertResult(SourceRefused)(sw.code)
++    assert(
++      Set[Option[RefusalCode]](Some(RefusalCode.WrongSize), Some(RefusalCode.WrongHash))(
++        sw.readerCode
++      ),
++      sw
++    )
++    // A valid line appended to a listed file.
++    val appended = writeRun("appended")
++    val first =
++      appended.runDir.resolve(ResolutionRunFixture.part(ResolutionArtifact.Authorships, 0))
++    Files.write(first, Files.readAllBytes(first) ++ lineFor("g1/w4", 0))
++    assertResult(Some(RefusalCode.WrongSize))(refused(openProd(appended)).readerCode)
++  }
++
++  test("G1-05 rows come from the pinned read: a listed file changed after open never yields rows") {
++    val w = writeRun("changed-after-open")
++    val s = opened(openProd(w))
++    val n = rowsOf(s).size.toLong
++    assertResult(ExpectedRows.size.toLong)(n)
++    s.release()
++    // Same length, other bytes: one researcher hex digit changed in the first listed file.
++    val f = w.runDir.resolve(ResolutionRunFixture.part(ResolutionArtifact.Authorships, 0))
++    val before = Files.readAllBytes(f)
++    val ridA = Te1.rid("A")
++    val after = ResolutionRunFixture.replaced(before, ridA, ridA.replace("scr1:41", "scr1:5a"))
++    assertResult(before.length)(after.length)
++    Files.write(f, after)
++    // The cache release is asynchronous; until the blocks are gone a count may still see the
++    // validated rows, and once they are gone the re-read must fail the job.
++    var failure: Option[Throwable] = None
++    var tries = 0
++    while (failure.isEmpty && tries < 100) {
++      tries += 1
++      try {
++        assertResult(n)(s.rows(spark).count())
++        Thread.sleep(100L)
++      } catch {
++        case e: org.apache.spark.SparkException => failure = Some(e)
++      }
++    }
++    assert(failure.isDefined, "the changed file was re-read without failing after " + tries)
++    val messages = Iterator
++      .iterate(failure.get)(_.getCause)
++      .takeWhile(_ != null)
++      .map(t => String.valueOf(t.getMessage))
++      .mkString("\n")
++    assert(messages.contains("listed file changed after validation"), messages)
++  }
++
++  // ================================================================================================
++  // Requirement 4: malformed records.
++
++  test("G1-06 malformed authorship pairs are refused typed, never accepted or uncovered rows") {
++    val accepted = lineFor("g1/w1", 0) // A, ACCEPTED, researcher A
++    val uncovered = lineFor("g1/w1", 2) // ^u1, null resolution
++    val ridA = Te1.rid("A")
++    def sub(bytes: Array[Byte], from: String, to: String) =
++      ResolutionRunFixture.replaced(bytes, from, to)
++    val cases: Vector[(String, Array[Byte])] = Vector(
++      "ACCEPTED without researcher" ->
++        sub(accepted, "\"researcherId\":\"" + ridA + "\"", "\"researcherId\":null"),
++      "UNRESOLVED with researcher" -> sub(accepted, "\"ACCEPTED\"", "\"UNRESOLVED\""),
++      "REJECTED with researcher" -> sub(accepted, "\"ACCEPTED\"", "\"REJECTED\""),
++      "null resolution with researcher" ->
++        sub(accepted, "\"resolution\":\"ACCEPTED\"", "\"resolution\":null"),
++      "explicit UNCOVERED wire value" -> sub(accepted, "\"ACCEPTED\"", "\"UNCOVERED\""),
++      "lower-case accepted" -> sub(accepted, "\"ACCEPTED\"", "\"accepted\""),
++      "null resolution made ACCEPTED" ->
++        sub(uncovered, "\"resolution\":null", "\"resolution\":\"ACCEPTED\"")
++    )
++    val before = persisted
++    cases.foreach { case (k, bad) =>
++      val files = authorshipFiles
++      val w = writeRun("malformed", authorships = Vector(bad ++ files(0), files(1)))
++      val f = refused(openProd(w))
++      assertResult(SourceRefused, k)(f.code)
++      assertResult(Some(RefusalCode.RecordDecodeFailed), k)(f.readerCode)
++      assert(f.toCollab.detail.startsWith("RECORD_DECODE_FAILED: "), k)
++    }
++    // A reader refusal leaves no cached read behind.
++    assertResult(before)(persisted)
++    // Were a broken pair ever to reach the build, it is MAPPING_ROW_INVALID, never repaired.
++    val good = Te1.mappingRows(Works)
++    Vector(
++      ResolutionMappingSource.rowOfFields("m", "w", Some("ACCEPTED"), None),
++      ResolutionMappingSource.rowOfFields("m", "w", None, Some(ridA)),
++      ResolutionMappingSource.rowOfFields("m", "w", Some("REJECTED"), Some(ridA))
++    ).foreach { broken =>
++      val rows =
++        good.updated(0, broken.copy(mentionId = good(0).mentionId, workId = good(0).workId))
++      assertResult(RowInvalid, broken)(
++        code(CollabGraph.build(spark, input, Te1.mapping(rows), cfg("row-invalid")))
++      )
++    }
++  }
++
++  // ================================================================================================
++  // Requirement 5 and 6: opening identity versus binding identity.
++
++  test("G1-07 opening identity: wrong J11 runId or snapshot is the reader's typed refusal") {
++    val wrongRun = refused(openProd(validRun, runId = OtherRun))
++    assertResult(SourceRefused)(wrongRun.code)
++    assertResult(Some(RefusalCode.WrongRunId))(wrongRun.readerCode)
++    assert(wrongRun.toCollab.detail.startsWith("WRONG_RUN_ID: "))
++    // The export's upstream run ID is not the J11 run ID.
++    assertResult(Some(RefusalCode.WrongRunId))(
++      refused(openProd(validRun, runId = Export.runId)).readerCode
++    )
++    val wrongSnap = refused(openProd(validRun, snapshot = "te-g1-wrong-snapshot"))
++    assertResult(Some(RefusalCode.WrongSnapshot))(wrongSnap.readerCode)
++    assert(wrongSnap.toCollab.detail.startsWith("WRONG_SNAPSHOT: "))
++    // The extraction snapshot is never the J11 snapshot, and a prefix of the composite is not it.
++    assertResult(Some(RefusalCode.WrongSnapshot))(
++      refused(openProd(validRun, snapshot = Export.snapshot)).readerCode
++    )
++  }
++
++  test(
++    "G1-08 binding identity: wrong extraction runId or snapshot, or the composite, never binds"
++  ) {
++    Vector(
++      "wrong extraction runId" -> Export.copy(runId = OtherRun),
++      "wrong extraction snapshot" -> Export.copy(snapshot = OtherSnap),
++      "composite J11 snapshot as extraction snapshot" -> Export.copy(snapshot = J11Snap),
++      "J11 runId as extraction runId" -> Export.copy(runId = J11Run),
++      "J11 identity as extraction binding" -> ExtractionBinding(J11Run, J11Snap)
++    ).foreach { case (k, expected) =>
++      val f = refused(openProd(validRun, expected = Some(expected)))
++      assertResult(NotBound, k)(f.code)
++      assertResult(None, k)(f.readerCode)
++    }
++    // No expected binding: the run opens and reports its DBLP_EXTRACT entry, not its own identity.
++    val s = opened(openProd(validRun, expected = None))
++    assertResult(Export)(s.binding)
++    // CollabGraph.build repeats the check against the input on its own.
++    Vector(
++      withProvenance(input)(_.copy(upstreamRunId = OtherRun)),
++      withProvenance(input)(_.copy(snapshot = OtherSnap)),
++      withProvenance(input)(_.copy(snapshot = J11Snap))
++    ).foreach(in => assertResult(NotBound)(code(CollabGraph.build(spark, in, s, cfg("nb")))))
++    s.release()
++  }
++
++  test(
++    "G1-09 adversarial runs: a J11 snapshot equal to the export's does not bind; composite does"
++  ) {
++    // J11's own snapshot equals the export snapshot, but DBLP_EXTRACT names another snapshot.
++    val sameSnap = writeRun(
++      "j11-snapshot-equals-export",
++      j11Snap = Export.snapshot,
++      ups = upstreams(Export.copy(snapshot = OtherSnap))
++    )
++    val f1 = refused(openProd(sameSnap, snapshot = Export.snapshot))
++    assertResult(NotBound)(f1.code)
++    // J11's own runId equals the export's upstream run, but DBLP_EXTRACT names another run.
++    val sameRun = writeRun(
++      "j11-run-equals-export-upstream",
++      j11Run = Export.runId,
++      ups = upstreams(Export.copy(runId = OtherRun))
++    )
++    assertResult(NotBound)(refused(openProd(sameRun, runId = Export.runId)).code)
++    // DBLP_EXTRACT snapshot equals the export's, its run ID differs.
++    val sameExtractSnap =
++      writeRun("extract-snapshot-only", ups = upstreams(Export.copy(runId = OtherRun)))
++    assertResult(NotBound)(refused(openProd(sameExtractSnap)).code)
++    // DBLP_EXTRACT run ID equals the export's, its snapshot differs.
++    val sameExtractRun =
++      writeRun("extract-run-only", ups = upstreams(Export.copy(snapshot = OtherSnap)))
++    assertResult(NotBound)(refused(openProd(sameExtractRun)).code)
++    // The J11 snapshot is a composite that differs from the export snapshot and the J11 run ID is
++    // its own: the run binds through DBLP_EXTRACT alone.
++    val s = opened(openProd(validRun))
++    assert(J11Snap != Export.snapshot && J11Run != Export.runId)
++    assertResult(Export)(s.binding)
++    s.release()
++    // A J11 run whose own snapshot equals the extraction snapshot AND whose DBLP_EXTRACT matches
++    // still binds: equality of the two snapshots is not itself refused.
++    val equalBoth = writeRun("j11-snapshot-equals-bound", j11Snap = Export.snapshot)
++    val t = opened(openProd(equalBoth, snapshot = Export.snapshot))
++    assertResult(Export)(t.binding)
++    t.release()
++  }
++
++  test("G1-10 upstreams of other roles that name the export never bind the run") {
++    val others = ResolutionUpstreamRole.values.filterNot(_ == ResolutionUpstreamRole.DblpExtract)
++    assertResult(4)(others.size)
++    val dblpElsewhere = ExtractionBinding(OtherRun, OtherSnap)
++    (others.map(r => r.wire -> Map(r -> Export)) :+ ("all four" -> others.map(_ -> Export).toMap))
++      .foreach { case (k, over) =>
++        val w = writeRun("role-" + k.replace(' ', '-'), ups = upstreams(dblpElsewhere, over))
++        val f = refused(openProd(w))
++        assertResult(NotBound, k)(f.code)
++        assert(f.detail.contains(dblpElsewhere.runId), k + ": " + f.detail)
++        // Without an expected binding the adapter reports the DBLP_EXTRACT entry only.
++        val s = opened(openProd(w, expected = None))
++        assertResult(dblpElsewhere, k)(s.binding)
++        s.release()
++      }
++    // The in-memory guard: zero or two DBLP_EXTRACT entries is MAPPING_UPSTREAM_INVALID.
++    val ups = upstreams(Export)
++    val dblp = ups.filter(_.role == ResolutionUpstreamRole.DblpExtract)
++    assertResult(Left(UpstreamInvalid))(
++      ResolutionMappingSource.dblpExtractBinding(ups.diff(dblp)).left.map(_.code)
++    )
++    assertResult(Left(UpstreamInvalid))(
++      ResolutionMappingSource.dblpExtractBinding(ups ++ dblp).left.map(_.code)
++    )
++    assertResult(Right(Export))(ResolutionMappingSource.dblpExtractBinding(ups.reverse))
++  }
++
++  test("G1-11 a binding refusal after the reader accepted releases the reader's cached read") {
++    val before = persisted
++    assertResult(NotBound)(
++      refused(openProd(validRun, expected = Some(Export.copy(snapshot = OtherSnap)))).code
++    )
++    assertResult(before)(persisted)
++    val s = opened(openProd(validRun))
++    assert(persisted.size > before.size, "an accepted run keeps its cached read")
++    s.release()
++    assertResult(before)(persisted)
++  }
++
++  // ================================================================================================
++  // Production wiring.
++
++  test("G1-12 ProductionResolver: bound adapter from the export provenance, typed refusals") {
++    val in = input
++    resolve(resolverArgs(validRun), in) match {
++      case Right(s: ResolutionMappingSource) =>
++        assertResult(Export)(s.binding)
++        assertResult(OriginResolutionRun)(s.provenance.contentOrigin)
++        assertResult(None)(s.provenance.contentSha256)
++        assertResult(ExpectedRows)(rowsOf(s))
++        s.release()
++      case other => fail(other.toString)
++    }
++    // The expected binding is the input's upstream: another input snapshot or run is not bound.
++    assertResult(NotBound)(
++      code(resolve(resolverArgs(validRun), withProvenance(in)(_.copy(snapshot = OtherSnap))))
++    )
++    assertResult(NotBound)(
++      code(resolve(resolverArgs(validRun), withProvenance(in)(_.copy(upstreamRunId = OtherRun))))
++    )
++    // The extraction snapshot passed as --resolution-snapshot is the reader's WRONG_SNAPSHOT.
++    val asExtract = resolve(resolverArgs(validRun, snapshot = Export.snapshot), in)
++    assertResult(SourceRefused)(code(asExtract))
++    assert(asExtract.left.get.detail.startsWith("WRONG_SNAPSHOT: "))
++    // Reader refusals keep their code first in the detail.
++    val unpublished = writeRun("unpublished")
++    Files.delete(unpublished.completionPath)
++    val np = resolve(resolverArgs(unpublished), in)
++    assertResult(SourceRefused)(code(np))
++    assert(np.left.get.detail.startsWith("NOT_PUBLISHED: "), np)
++    val standIn =
++      writeRun("stand-in-prod", policySha256 = SyntheticResolutionAcceptance.StandInSha256)
++    assert(resolve(resolverArgs(standIn), in).left.get.detail.startsWith("POLICY_NOT_ACCEPTED: "))
++    val failed = writeRun(
++      "failed-outcome",
++      outcome = _ =>
++        ResolutionRunSamples.failedX10Args.copy(
++          runId = rid(J11Run),
++          snapshot = J11Snap,
++          policySha256 = AcceptedSha
++        )
++    )
++    val fo = resolve(resolverArgs(failed), in)
++    assertResult(SourceRefused)(code(fo))
++    assert(fo.left.get.detail.startsWith("OUTCOME_NOT_SUCCEEDED: "), fo)
++    val missingDir =
++      resolve(resolverArgs(validRun) + ("resolution-run" -> next("absent").toString), in)
++    assert(missingDir.left.get.detail.startsWith("RUN_DIRECTORY_NOT_OPENED: "), missingDir)
++    assertResult(InvalidConfig)(code(resolve(resolverArgs(validRun, runId = "run-xyz"), in)))
++  }
++
++  test("G1-13 ProductionResolver: missing arguments name them; the old snapshot key is not one") {
++    val in = input
++    val none = resolve(Map("mapping-kind" -> "resolution"), in)
++    assertResult(SourceUnavailable)(code(none))
++    assert(
++      none.left.get.detail.contains(
++        "Missing arguments: --resolution-run, --resolution-run-id, --resolution-snapshot."
++      ),
++      none
++    )
++    // The old `snapshot` key, even holding the right J11 snapshot, does not stand in for
++    // --resolution-snapshot; nothing is opened.
++    val old = resolve(resolverArgs(validRun) - "resolution-snapshot" + ("snapshot" -> J11Snap), in)
++    assertResult(SourceUnavailable)(code(old))
++    assert(old.left.get.detail.contains("Missing arguments: --resolution-snapshot."), old)
++    Vector("resolution-run", "resolution-run-id").foreach { k =>
++      val r = resolve(resolverArgs(validRun) - k, in)
++      assertResult(SourceUnavailable, k)(code(r))
++      assert(r.left.get.detail.contains("Missing arguments: --" + k + "."), r)
++    }
++    // The CLI parser: --snapshot is unknown, a repeated --resolution-snapshot is refused.
++    assertResult(Left("unknown flag --snapshot"))(
++      CollabGraphJob.parseArgs(Array("--snapshot", J11Snap))
++    )
++    assert(
++      CollabGraphJob
++        .parseArgs(Array("--resolution-snapshot", J11Snap, "--resolution-snapshot", Te1.Snapshot))
++        .isLeft
++    )
++  }
++
++  // ================================================================================================
++  // G4.
++
++  test("G1-14 G4: a resolver-built RESOLUTION mapping is refused without the authorization") {
++    val in = input
++    val inputs: Vector[(String, CollabInput)] = Vector(
++      "SYNTHETIC flat" -> in,
++      "J09 REAL_RESERIALIZED" -> withProvenance(in)(
++        _.copy(kind = InputProvenance.KindJ09Export, evidenceClass = "REAL_RESERIALIZED")
++      ),
++      "J09 REAL_RAW_EXTRACT" -> withProvenance(in)(
++        _.copy(kind = InputProvenance.KindJ09Export, evidenceClass = "REAL_RAW_EXTRACT")
++      )
++    )
++    val s = resolve(resolverArgs(validRun), in) match {
++      case Right(m: ResolutionMappingSource) => m
++      case other                             => fail(other.toString)
++    }
++    inputs.foreach { case (k, i) =>
++      val config = cfg("g4")
++      assert(!config.authorizeFixtureRuleOnRealInput)
++      val r = CollabGraph.build(spark, i, s, config)
++      assertResult(G4, k)(code(r))
++      assert(r.left.get.detail.contains("--authorize-fixture-rule-on-real-input"), k)
++    }
++    s.release()
++    // Only the boolean flag sets the authorization; spoofed forms are usage errors, absence is false.
++    assert(CollabGraphJob.parseArgs(Array("--authorize-fixture-rule-on-real-input=true")).isLeft)
++    assert(
++      CollabGraphJob.parseArgs(Array("--authorize-fixture-rule-on-real-input", "false")).isLeft
++    )
++    assert(CollabGraphJob.parseArgs(Array("--authorize-fixture-rule-on-real-inpu")).isLeft)
++    val noFlag = ok(
++      CollabGraphJob.configOf(
++        spark,
++        ok(CollabGraphJob.parseArgs(Array("--windows", "2020-2021", "--checkpoint-dir", "x")))
++      )
++    )
++    assert(!noFlag.authorizeFixtureRuleOnRealInput)
++  }
++
++  test("G1-15 G4 positive control on SYNTHETIC input: only the authorization passes; manifest") {
++    // SYNTHETIC-class input only (never real input). Shows that the refusal in G1-14 is G4 and that
++    // the explicit authorization is what passes it; the published mapping block is then checked.
++    val s = opened(openProd(validRun))
++    val in = input
++    assertResult("SYNTHETIC")(in.provenance.evidenceClass)
++    val r = ok(CollabGraph.build(spark, in, s, cfg("authorized", authorize = true)))
++    val out = next("published")
++    val w =
++      ok(CollabOutputs.write(spark, r, hadoopPath(out), Vector("te-g1" -> "positive-control")))
++    val dir = Paths.get(w.runDir.toUri)
++    val manifest =
++      parse(new String(Files.readAllBytes(dir.resolve(CollabOutputs.ManifestFileName)), "UTF-8"))
++    val mb = manifest / "inputs" / "mapping"
++    assertResult(KindResolution)((mb / "kind").str)
++    assertResult(PolicyLabel)((mb / "label").str)
++    assertResult(AcceptedSha)((mb / "policySha256").str)
++    assertResult(J11Run)((mb / "mappingRunId").str)
++    assertResult(Export.runId)((mb / "boundUpstreamRunId").str)
++    assertResult(Export.snapshot)((mb / "boundSnapshot").str)
++    assertResult(OriginResolutionRun)((mb / "contentOrigin").str)
++    assertResult(WNull)(mb / "contentSha256")
++    assert(CollabOutputs.readVerified(spark, hadoopPath(dir)).isRight)
++    assertResult(Right(MappingContent.NotApplicable(OriginResolutionRun)))(
++      CollabOutputs.inspectMappingContent(spark, hadoopPath(dir))
++    )
++    s.release()
++  }
++
++  test("G1-16 no silent scope filter: a non-DBLP authorship is a row and the build refuses it") {
++    val files = authorshipFiles
++    val w = writeRun("openalex-extra", authorships = Vector(files(0) ++ openAlexLine, files(1)))
++    val s = opened(openProd(w))
++    val rows = rowsOf(s)
++    assertResult(ExpectedRows.size + 1)(rows.size)
++    assert(rows.exists(_.workId == "openalex:W7700001"))
++    // Fail closed (SYNTHETIC input, authorization given only to reach the row checks): refused as
++    // a mismatch, never dropped.
++    assertResult(RowMismatch)(
++      code(CollabGraph.build(spark, input, s, cfg("mismatch", authorize = true)))
++    )
++    s.release()
++  }
++
++  // ================================================================================================
++  // CLI exit codes over the tracked S2 export fixture (no authorization flag anywhere).
++
++  test("G1-17 CLI: G4, reader, binding and usage refusals keep their exit codes; nothing written") {
++    val s2 = GraphExportReaderSpec.S2
++    val s2Binding = ExtractionBinding(s2.upstreamRunId, s2.snapshot)
++    val composite = s2.snapshot + "__te-g1-openalex-v0"
++    val bound = writeRun("s2-bound", j11Snap = composite, ups = upstreams(s2Binding))
++    def argv(
++        run: ResolutionRunFixture.Written,
++        runId: String = J11Run,
++        snap: Option[String] = Some(composite),
++        extra: Vector[String] = Vector.empty
++    ): (Array[String], JPath) = {
++      val out = next("cli-out")
++      val a = Vector(
++        "--export",
++        GraphExportReaderSpec.fixtureRoot(s2).toString,
++        "--mapping-kind",
++        "resolution",
++        "--resolution-run",
++        run.runDir.toString,
++        "--resolution-run-id",
++        runId
++      ) ++ snap.toVector.flatMap(v => Vector("--resolution-snapshot", v)) ++ extra ++ Vector(
++        "--windows",
++        "2020-2021",
++        "--checkpoint-dir",
++        next("cli-cp").toString,
++        "--out",
++        out.toString
++      )
++      (a.toArray, out)
++    }
++    def runCli(a: (Array[String], JPath)): CollabGraphJob.Outcome = {
++      val o = CollabGraphJob.run(
++        spark,
++        a._1,
++        CollabGraphJob.ExportSource,
++        CollabGraphJob.ProductionResolver,
++        Vector.empty
++      )
++      assert(!Files.exists(a._2), "an output directory was written: " + a._2)
++      o
++    }
++    def refusedWith(o: CollabGraphJob.Outcome, c: String, prefix: String = ""): Unit =
++      o match {
++        case r @ Refused(refusal) =>
++          assertResult(3)(r.exitCode)
++          assertResult(c)(refusal.code)
++          assert(refusal.detail.startsWith(prefix), refusal.detail)
++        case other => fail(other.toString)
++      }
++    def usage(o: CollabGraphJob.Outcome, text: String): Unit =
++      o match {
++        case u @ Usage(p) =>
++          assertResult(2)(u.exitCode)
++          assert(p.contains(text), p)
++        case other => fail(other.toString)
++      }
++    refusedWith(runCli(argv(bound)), G4)
++    refusedWith(runCli(argv(bound, runId = OtherRun)), SourceRefused, "WRONG_RUN_ID: ")
++    refusedWith(runCli(argv(bound, snap = Some(s2.snapshot))), SourceRefused, "WRONG_SNAPSHOT: ")
++    refusedWith(runCli(argv(validRun, snap = Some(J11Snap))), NotBound)
++    refusedWith(runCli(argv(bound, snap = None)), SourceUnavailable)
++    usage(runCli(argv(bound, runId = "not-a-run-id")), "--resolution-run-id is not a RunId")
++    usage(runCli(argv(bound, extra = Vector("--snapshot", s2.snapshot))), "unknown flag --snapshot")
++    usage(
++      runCli(argv(bound, snap = None, extra = Vector("--snapshot", composite))),
++      "unknown flag --snapshot"
++    )
++  }
++
++  // ================================================================================================
++  // SP-7 behaviour unchanged.
++
++  test("G1-18 SP-7 unchanged: TSV_FILE and IN_MEMORY as before; RESOLUTION_RUN rules hold") {
++    val rows = Te1.mappingRows(Works)
++    val text = Vector(
++      "# mapping-run-id: " + Te1.MappingRun,
++      "# bound-upstream-run-id: " + Te1.Upstream,
++      "# bound-snapshot: " + Te1.Snapshot
++    ) ++ rows.map(r =>
++      Vector(r.mentionId, r.workId, r.resolution, r.researcherId.getOrElse("")).mkString("\t")
++    )
++    val bytes = utf8(text.mkString("\n") + "\n")
++    val f = next("mapping").resolve("m.tsv")
++    Files.createDirectories(f.getParent)
++    Files.write(f, bytes)
++    val tsv = FixtureMappingSource.fromTsv(f)
++    assertResult("TSV_FILE")(tsv.provenance.contentOrigin)
++    assertResult(Some(mySha(bytes)))(tsv.provenance.contentSha256)
++    assertResult(rows)(tsv.mappingRows)
++    val mem = Te1.mapping(rows)
++    assertResult("IN_MEMORY")(mem.provenance.contentOrigin)
++    assertResult(None)(mem.provenance.contentSha256)
++    assertResult("RIGHT")(code(CollabGraph.build(spark, input, mem, cfg("in-memory"))))
++    // The adapter's provenance cannot claim a digest or another origin, and a FIXTURE mapping
++    // cannot claim RESOLUTION_RUN.
++    val s = opened(openProd(validRun))
++    val p = s.provenance
++    s.release()
++    Vector(
++      p.copy(contentSha256 = Some(mySha(bytes))),
++      p.copy(contentOrigin = "TSV_FILE", contentSha256 = Some(mySha(bytes))),
++      p.copy(contentOrigin = "TSV_FILE"),
++      mem.provenance.copy(contentOrigin = OriginResolutionRun)
++    ).foreach { claimed =>
++      assert(MappingContent.problem(claimed).isDefined, claimed)
++      assertResult(DigestInvalid, claimed)(
++        code(
++          CollabGraph.build(
++            spark,
++            input,
++            Te1ClaimingMapping(rows, claimed),
++            cfg("claim", authorize = true)
++          )
++        )
++      )
++    }
++  }
++
++}

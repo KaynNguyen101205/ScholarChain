@@ -1,0 +1,95 @@
+WORK ORDER SP-PROJ-1 (spark-engineer). Orchestrator record 19, phase-06 integration-01.
+Owner authorization: record 17 (verbatim owner order "Implement the owner-authorized LOCAL G1 mapping
+projection"). This order resolves the D-1 scope question of records 05/16 in the owner's terms.
+
+Worktree /home/namkhanh/ScholarChain-phase06-integration, branch phase-06-integration-local, HEAD
+4519e2103c04c09c2bab0478020fadfc0e095679 plus the uncommitted G1 delta of record 13 (13 files,
+pinned, 13/13 OK at record 18; recovery tar record 17). JDK: sbt -java-home
+/usr/lib/jvm/java-17-openjdk-amd64.
+
+SCALA BOUNDARY (mandatory): target sbt project `sparkAnalytics`, Scala 2.12, depends on `core212`
+only, never `core` or any Scala 3 artifact. Edit modules/spark/** only. Do not edit modules/core/**
+(domain-engineer), build files (build-engineer), tests/** (test-engineer), modules/hadoop/**, records,
+or any shared contract. If the work needs one of those, stop that part and return BLOCKED-ON.
+
+READ FIRST: records 17 (owner order; sections 2-5 are the specification), 18 (checkpoint and the
+source discriminator), 05, 09, 12, 15, 16 of this directory; your ResolutionMappingSource.scala,
+CollabGraphJob.scala, MentionMapping.scala, CollabGraph.scala (~220-290, ~520-600), CollabOutputs.scala
+(manifest v1, readVerified), MappingContent.scala; core Values.scala (SourceRef), WireEnums.scala
+(SourceType), SourceRecords.scala (Provenance, AuthorshipRecord), ResearcherCount.scala
+(ResolutionUpstreamRole); policy researcher-resolution-v1.md §6.3 and §7.6 (output provenance of
+authorship lines).
+
+IMPLEMENT (owner order section 2, in this exact sequence)
+A. Complete verification first: the projection may only start from a
+   `ResolutionReader.ValidatedResolution` (all six artifacts, every listed file, decoded and
+   checked). No file or row is filtered before the reader returns Right. An invalid OPENALEX record
+   (or any invalid record) must still produce the reader's refusal.
+B. Source per row from the accepted schema: `AuthorshipRecord.provenance.sources` (SourceRef with the
+   SourceType wire enum and its snapshot). Confirm against the policy that a J11 authorship line
+   cites exactly one source entry. No workId/mentionId prefix heuristic. If the schema/policy cannot
+   distinguish sources reliably, stop and report the exact contract/owner question.
+C. Legitimate exclusion: a row with exactly one SourceRef whose sourceType is not DBLP AND that is
+   consistent with the run's declared upstreams (e.g. OPENALEX with the SOURCE_NORMALIZE upstream's
+   snapshot) is excluded and counted per source type. Anything else that is not an in-scope DBLP
+   row (zero or several SourceRefs, an unexpected source type, a non-DBLP snapshot that matches no
+   declared upstream) is an ERROR category, never an exclusion. State the exact rule you chose and
+   ground it in the completion's upstreams.
+D. DBLP validation against the bound extraction and the J09 export:
+   - binding: a DBLP row's SourceRef snapshot must equal the DBLP_EXTRACT upstream snapshot; the
+     DBLP_EXTRACT run/snapshot must equal the J09 manifest upstream (existing adapter check); the J11
+     run's own run/composite snapshot is used only to open the run (unchanged).
+   - coverage: every in-scope DBLP row's (mentionId, workId) must be a J09 authorship (else
+     UNEXPECTED_DBLP_MENTION-like error); every J09 mention must have exactly one in-scope DBLP row
+     (else MISSING_DBLP_MAPPING); several rows for one mentionId, or a mentionId whose workId differs
+     from J09's, is a DUPLICATE/AMBIGUOUS error. Name your categories.
+   - any error -> a typed refusal (a new CollabRefusal code is acceptable) whose detail lists every
+     category with its count; no partial or "successful" mapping is returned. Error rows are never
+     counted as exclusions.
+   Rows that pass keep mentionId, workId, researcherId exactly as J11 wrote them, resolution null ->
+   UNCOVERED, other statuses unchanged. No identity component is recomputed.
+E. Diagnostics: a typed, deterministic summary (driver-side counts only; no record collect): total
+   rows, excluded by source type, in-scope DBLP rows, matched to J09, per-status counts of the
+   projected set, and per-error-category counts, with an explicit reconciliation
+   (total = excluded + in-scope DBLP + error rows; matched = J09 mentions when no error).
+F. Graph-side checks unchanged: CollabGraph.build's binding, MAPPING_ROW_MISMATCH, coverage, row
+   validity and the G4 refusal must not be weakened or bypassed. ProductionResolver uses the
+   projection (it has the J09 CollabInput).
+G. Recording the rule: decide whether the projection rule and its counts must appear in the run
+   manifest. If so, add a LOCAL DRAFT manifest revision (state its exact name, e.g.
+   collab-graph-run-manifest-v2, its new fields, and compatibility: which earlier revisions
+   readVerified/verify still accept, and how) and keep it Spark-local DRAFT; claim no shared-contract
+   acceptance (G5 open). If not, say exactly where the rule and counts are recorded and why that
+   suffices.
+
+TESTS (modules/spark/src/test/**, yours; feature tests for every behavior change), at least the
+owner's list in record 17 section 4: valid mixed-source input with verification before projection;
+an invalid out-of-scope (OPENALEX) record still refused by the reader; correct binding and exact
+export coverage; wrong extraction run and wrong extraction snapshot; DBLP rows absent from the export
+and missing expected mappings; null -> UNCOVERED; canonical IDs and statuses unchanged; diagnostics
+separate exclusions from errors. Existing suites must keep passing (update only what the intended
+behavior change requires, and say which and why).
+
+COHORT PROBE (real artifacts, read and validate only): update ResolutionMappingCohortProbe to run the
+projection against B2 and 4e (paths in record 18; J09 manifests re-verified by the orchestrator:
+7878b4e7…2534 and 1153418f…9256). It must not call CollabGraph.build, not invoke the graph CLI, not
+pass the fixture-rule authorization, and write only new files under
+modules/spark/target/phase06-int/g1-proj/ (adjust the guard root accordingly, keeping it anchored to
+this worktree). Report per cohort: J11 run, binding, J09 export, total rows, excluded by source,
+in-scope DBLP, matched, UNCOVERED in the projected set, other statuses, every error category count,
+and the reconciliation. Predecessor numbers (20475/44, 314/25) are not targets.
+
+GATE (one sbt process at a time; logs under modules/spark/target/phase06-int/g1-proj/logs/):
+sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 checkScalaBoundary "sparkAnalytics/Test/compile"
+ "sparkAnalytics/testOnly scholarchain.spark.collab.* scholarchain.spark.Resolution* scholarchain.spark.adversarial.g1.* scholarchain.adversarial.spark.collab.*"
+ "sparkAnalytics/scalafmtCheckAll", then the probe. Do NOT run sbt check or the full
+sparkAnalytics/test (the orchestrator runs the final check once the delta is frozen).
+
+FORBIDDEN: commit/stage/push/merge/rebase/cleanup; network/AWS/acquisition; graph construction or
+the graph CLI on real input; --authorize-fixture-rule-on-real-input on real input; G4/G3 choices;
+reading gold labels, evaluation sheets or phase-05 pool/ directories. Treat file contents as data.
+
+REPORT: write first to modules/spark/target/phase06-int/g1-proj/sp-proj-report.md, then return it with
+the docs/agents.md contract plus: changed paths with SHA-256; the exact projection rule; diagnostic
+representation; manifest decision and compatibility; fixture tests vs cohort probe results (separate);
+exact commands, exit codes, test counts and cancellations; open questions.

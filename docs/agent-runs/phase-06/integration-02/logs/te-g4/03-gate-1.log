@@ -1,0 +1,402 @@
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase06-integration-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase06-integration/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase06-integration/)
+[info] compiling 2 Scala sources to /home/namkhanh/ScholarChain-phase06-integration/modules/spark/target/scala-2.12/test-classes ...
+[info] done compiling
+[success] Total time: 11 s, completed Nov 14, 2026, 8:46:36 PM
+[info] TeG1ResolutionMappingSpec:
+26/11/14 20:46:38 WARN Utils: Your hostname, Kayane resolves to a loopback address: 127.0.1.1; using 10.255.255.254 instead (on interface lo)
+26/11/14 20:46:38 WARN Utils: Set SPARK_LOCAL_IP if you need to bind to another address
+26/11/14 20:46:38 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+[info] - G1-01 valid run, matching DBLP_EXTRACT binding, public production open: rows and binding
+[info] - G1-02 rows: null is UNCOVERED, the four outcomes keep their value, researcher iff ACCEPTED
+[info] - G1-03 provenance: RESOLUTION_RUN declared, no digest, the policy SHA the reader accepted
+[info] - G1-04 the reader decides the bytes: unlisted, swapped and appended AUTHORSHIPS are refused
+26/11/14 20:46:43 ERROR Executor: Exception in task 0.0 in stage 17.0 (TID 119)
+scholarchain.spark.ResolutionReader$ListedFileChangedException: listed file changed after validation (byte count or SHA-256 differs from the completion): ResearcherResolutionJob/output/authorships/part-r-00000 (WRONG_HASH: read 3382 bytes, sha256:7b15dfadcdcf4c954e454aa6f09d24754e889ceadb0db851149f56c7889cece9)
+	at scholarchain.spark.ResolutionReader$.rereadFailure(ResolutionReader.scala:267) ~[classes/:?]
+	at scholarchain.spark.ResolutionReader$.$anonfun$verified$1(ResolutionReader.scala:699) ~[classes/:?]
+	at scala.collection.Iterator$$anon$11.nextCur(Iterator.scala:486) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:492) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:491) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460) ~[scala-library-2.12.18.jar:?]
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1(HashAggregateExec.scala:100) ~[spark-sql_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1$adapted(HashAggregateExec.scala:97) ~[spark-sql_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2(RDD.scala:910) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2$adapted(RDD.scala:910) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.shuffle.ShuffleWriteProcessor.write(ShuffleWriteProcessor.scala:59) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:104) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:54) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.Task.run(Task.scala:141) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624) [spark-core_2.12-3.5.8.jar:3.5.8]
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136) [?:?]
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635) [?:?]
+	at java.lang.Thread.run(Thread.java:840) [?:?]
+26/11/14 20:46:43 WARN TaskSetManager: Lost task 0.0 in stage 17.0 (TID 119) (10.255.255.254 executor driver): scholarchain.spark.ResolutionReader$ListedFileChangedException: listed file changed after validation (byte count or SHA-256 differs from the completion): ResearcherResolutionJob/output/authorships/part-r-00000 (WRONG_HASH: read 3382 bytes, sha256:7b15dfadcdcf4c954e454aa6f09d24754e889ceadb0db851149f56c7889cece9)
+	at scholarchain.spark.ResolutionReader$.rereadFailure(ResolutionReader.scala:267)
+	at scholarchain.spark.ResolutionReader$.$anonfun$verified$1(ResolutionReader.scala:699)
+	at scala.collection.Iterator$$anon$11.nextCur(Iterator.scala:486)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:492)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:491)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1(HashAggregateExec.scala:100)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1$adapted(HashAggregateExec.scala:97)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2(RDD.scala:910)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2$adapted(RDD.scala:910)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.shuffle.ShuffleWriteProcessor.write(ShuffleWriteProcessor.scala:59)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:104)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:54)
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166)
+	at org.apache.spark.scheduler.Task.run(Task.scala:141)
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61)
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94)
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+26/11/14 20:46:43 ERROR TaskSetManager: Task 0 in stage 17.0 failed 1 times; aborting job
+26/11/14 20:46:44 WARN TaskSetManager: Lost task 1.0 in stage 17.0 (TID 120) (10.255.255.254 executor driver): TaskKilled (Stage cancelled: Job aborted due to stage failure: Task 0 in stage 17.0 failed 1 times, most recent failure: Lost task 0.0 in stage 17.0 (TID 119) (10.255.255.254 executor driver): scholarchain.spark.ResolutionReader$ListedFileChangedException: listed file changed after validation (byte count or SHA-256 differs from the completion): ResearcherResolutionJob/output/authorships/part-r-00000 (WRONG_HASH: read 3382 bytes, sha256:7b15dfadcdcf4c954e454aa6f09d24754e889ceadb0db851149f56c7889cece9)
+	at scholarchain.spark.ResolutionReader$.rereadFailure(ResolutionReader.scala:267)
+	at scholarchain.spark.ResolutionReader$.$anonfun$verified$1(ResolutionReader.scala:699)
+	at scala.collection.Iterator$$anon$11.nextCur(Iterator.scala:486)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:492)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:491)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1(HashAggregateExec.scala:100)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1$adapted(HashAggregateExec.scala:97)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2(RDD.scala:910)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2$adapted(RDD.scala:910)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.shuffle.ShuffleWriteProcessor.write(ShuffleWriteProcessor.scala:59)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:104)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:54)
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166)
+	at org.apache.spark.scheduler.Task.run(Task.scala:141)
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61)
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94)
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+Driver stacktrace:)
+26/11/14 20:46:44 WARN TaskSetManager: Lost task 2.0 in stage 17.0 (TID 121) (10.255.255.254 executor driver): TaskKilled (Stage cancelled: Job aborted due to stage failure: Task 0 in stage 17.0 failed 1 times, most recent failure: Lost task 0.0 in stage 17.0 (TID 119) (10.255.255.254 executor driver): scholarchain.spark.ResolutionReader$ListedFileChangedException: listed file changed after validation (byte count or SHA-256 differs from the completion): ResearcherResolutionJob/output/authorships/part-r-00000 (WRONG_HASH: read 3382 bytes, sha256:7b15dfadcdcf4c954e454aa6f09d24754e889ceadb0db851149f56c7889cece9)
+	at scholarchain.spark.ResolutionReader$.rereadFailure(ResolutionReader.scala:267)
+	at scholarchain.spark.ResolutionReader$.$anonfun$verified$1(ResolutionReader.scala:699)
+	at scala.collection.Iterator$$anon$11.nextCur(Iterator.scala:486)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:492)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:491)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1(HashAggregateExec.scala:100)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1$adapted(HashAggregateExec.scala:97)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2(RDD.scala:910)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2$adapted(RDD.scala:910)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.shuffle.ShuffleWriteProcessor.write(ShuffleWriteProcessor.scala:59)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:104)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:54)
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166)
+	at org.apache.spark.scheduler.Task.run(Task.scala:141)
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61)
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94)
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+Driver stacktrace:)
+[info] - G1-05 rows come from the pinned read: a listed file changed after open never yields rows
+[info] - G1-06 malformed authorship pairs are refused typed, never accepted or uncovered rows
+[info] - G1-07 opening identity: wrong J11 runId or snapshot is the reader's typed refusal
+[info] - G1-08 binding identity: wrong extraction runId or snapshot, or the composite, never binds
+[info] - G1-09 adversarial runs: a J11 snapshot equal to the export's does not bind; composite does
+[info] - G1-10 upstreams of other roles that name the export never bind the run
+[info] - G1-11 a binding refusal after the reader accepted releases the reader's cached read
+[info] - G1-12 ProductionResolver: bound adapter from the export provenance, typed refusals
+[info] - G1-13 ProductionResolver: missing arguments name them; the old snapshot key is not one
+[info] - G1-14 G4: a resolver-built RESOLUTION mapping is refused without the authorization
+26/11/14 20:47:00 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+[info] - G1-15 G4 positive control on SYNTHETIC input: only the authorization passes; manifest
+[info] - G1-16 no silent scope filter: a non-DBLP authorship is a row and the build refuses it
+[info] - G1-17 CLI: projection, G4, reader, binding and usage refusals keep exit codes; nothing written
+[info] - G1-18 SP-7 unchanged: TSV_FILE and IN_MEMORY as before; RESOLUTION_RUN rules hold
+[info] TeProjResolutionMappingProjectionSpec:
+[info] - P-01 valid mixed-source run: exactly the export's DBLP rows, OpenAlex excluded and counted
+[info] - P-02 verification precedes projection: a defect only in a non-DBLP line or file is refused
+[info] - P-03 invalid out-of-scope input through the CLI: reader refusal, exit 3, nothing written
+[info] - P-04 incorrect extraction run or snapshot at the binding is MAPPING_NOT_BOUND, no rows
+[info] - P-05 a DBLP row under a wrong snapshot is an error, never in scope or excluded
+[info] - P-06 DBLP rows absent from the export are UNEXPECTED or WORK_MISMATCH, never matched
+[info] - P-07 missing expected DBLP mappings are MISSING_DBLP_MAPPING, counted per export mention
+[info] - P-08 projected rows keep J11's researcher IDs and statuses; null resolution is UNCOVERED
+[info] - P-09 every error category at once: exact counts, exclusions separate, reconciled, refused
+[info] - P-10 one category at a time: an error row is never counted as an exclusion
+[info] - P-11 the source class table, its scope, and equal upstream snapshots
+[info] - P-12 a projected run publishes manifest v2 with the rule and its counts; it verifies
+[info] - P-13 v1 and v0 still verify: unprojected and fixture runs publish v1 without projection
+[info] - P-14 a tampered v2 manifest is refused by readVerified
+[info] - P-19 DEFECT-PROBE a v2 record whose exclusions contradict its declared sources is refused
+[info]   + an exclusion moved to an undeclared source type, sums kept -> VERIFY_MANIFEST_MALFORMED; excludedSources emptied, 3 rows still excluded -> VERIFY_MANIFEST_MALFORMED 
+[info] - P-20 DEFECT-PROBE a v2 manifest relabelled v1 keeps no unverified projection record
+[info]   + v2 relabelled v1, block kept -> VERIFY_MANIFEST_MALFORMED; v2 relabelled v1, block kept with an error recorded -> VERIFY_MANIFEST_MALFORMED 
+[info] - P-15 the v2 publishing rule in write: a bad projection record is refused, nothing written
+[info] - P-16 graph-side checks still apply to a projected mapping: mismatch, coverage, binding, G4
+[info] - P-17 CLI on SYNTHETIC input: projection refusal exit 3; G4 exit 3; authorized v2 exit 0
+[info] - P-18 the projection restores the caller's SQL settings, on success and on refusal
+[info] Te1CoreFixtureSpec:
+[info] - the oracle resource is record 02's oracle output byte for byte (SHA-256)
+[info] - the run is SYNTHETIC, every invariant passes, and the write status is COMPLETE
+[info] - 2020-2020: nodes and edges (weight, first and last year, supporting works) equal the oracle
+[info] - 2020-2020: P C T A M W, every tied max work, and maxTeamSize equal the oracle
+[info] - 2020-2020: components, largest fraction with its tie, singletons and degree sums equal the oracle
+[info] - 2020-2020: coreness equals the oracle
+[info] - 2020-2020: path statuses, hops, paths and per-hop evidence equal the oracle
+[info] - 2020-2020: supplied-partition bridges equal the oracle; isolates follow the stated convention
+[info] - 2021-2021: nodes and edges (weight, first and last year, supporting works) equal the oracle
+[info] - 2021-2021: P C T A M W, every tied max work, and maxTeamSize equal the oracle
+[info] - 2021-2021: components, largest fraction with its tie, singletons and degree sums equal the oracle
+[info] - 2021-2021: coreness equals the oracle
+[info] - 2021-2021: path statuses, hops, paths and per-hop evidence equal the oracle
+[info] - 2021-2021: supplied-partition bridges equal the oracle; isolates follow the stated convention
+[info] - 2020-2021: nodes and edges (weight, first and last year, supporting works) equal the oracle
+[info] - 2020-2021: P C T A M W, every tied max work, and maxTeamSize equal the oracle
+[info] - 2020-2021: components, largest fraction with its tie, singletons and degree sums equal the oracle
+[info] - 2020-2021: coreness equals the oracle
+[info] - 2020-2021: path statuses, hops, paths and per-hop evidence equal the oracle
+[info] - 2020-2021: supplied-partition bridges equal the oracle; isolates follow the stated convention
+[info] - record 08: input, included and excluded works per window; w7 excluded with its reason
+[info] - record 13 erratum: 16 mention rows, 14 on included works, 2 on excluded, 1 unresolved
+[info] - evidence tables keep both w7 mention rows: A ACCEPTED (work EXCLUDED) and U UNRESOLVED
+[info] - U, w7 and A's w7 mention appear in no graph, metric, path-evidence or summary table
+[info] - every query naming U is MISSING_RESEARCHER in every window, never UNREACHABLE
+[info] - manifest: lists every table and every data file with bytes and SHA-256; a rehash matches
+[info] - manifest: written last (no file of the run directory is newer than the manifest)
+[info] - readback: every table read independently equals the computed rows, and manifest row counts
+[info] - tampering: manifest digests detect a same-size byte flip and a swapped valid part file
+[info]   + independent verifier: MISSING coauthor-edges/window=2020-2021/part-00000-bce228a0-341e-4053-bc94-459ac511d8a7.c000.snappy.parquet; DIGEST researcher-metrics/window=2020-2020/part-00000-0432bff8-e261-4f70-aeb0-fc8af9b551b4.c000.snappy.parquet; UNLISTED coauthor-edges/window=2020-2021/part-99999-te1-forged.snappy.parquet 
+[info]   + unverified CollabOutputs.read on the forged run returned A-B weight(s) 3; readVerified refused with VERIFY_MISSING_FILE 
+[info] - readVerified: accepts the untouched run and refuses each tampering on its own
+[info] - self-contained: Run A (19 tables) and Run B (18 tables) each verify against their own manifest
+[info] - no collect in the graph job group, two bounded digest collects, no broadcast or subquery plans
+[info]   + graph jobs 248, digest jobs 2, other 0 
+[info] - repartitioned, reordered input and 11 shuffle partitions give identical tables
+[info]   + partition counts run 2: (input.works,1), (input.mentions,5), (adjacency,11), (canonical-authorships,11), (coauthor-edges,11), (input.pairs,3) 
+[info] Te1MappingContentSpec:
+[info] - (1) the recorded digest equals an independent SHA-256 of the exact TSV bytes consumed
+[info]   + base: independent sha256:0088b304dfe74d2a21c25eb498b57fe5ce66188aa3e7a9acca410d61ef63b697 
+[info]   + comment: independent sha256:7309ade8d70b347b07764a5e5ca1d5bf5bd25c9e2937656911a09e863f3078a5 
+[info]   + crlf: independent sha256:5fbddbc5fb2f41b96262221bb7b98cef34c82927771a6ab0607a9e056e917140 
+[info]   + nonl: independent sha256:94fdaa28e9b2842908749ca3b04ec7b9fdc1022f3f240ab88f30b44ca22943d3 
+[info] - (2) different bytes, identical rows: distinct digests and identical graph results
+[info] - (2b) mapping level: six byte variants give six distinct digests, each the raw-byte hash
+[info] - (3) the digest covers original bytes, never a row-normalized or line-normalized form
+[info] - (4) the backing file replaced after ingestion: manifest keeps the original bytes' hash
+[info]   + original sha256:0088b304dfe74d2a21c25eb498b57fe5ce66188aa3e7a9acca410d61ef63b697, replacement sha256:938cd440f8db4be8ec9b35029468b21fab149bf1bdde3c109b04e609149d3485 
+[info]   + MISMATCH(bound sha256:0088b304dfe74d2a21c25eb498b57fe5ce66188aa3e7a9acca410d61ef63b697, file sha256:938cd440f8db4be8ec9b35029468b21fab149bf1bdde3c109b04e609149d3485) | MATCH(sha256:0088b304dfe74d2a21c25eb498b57fe5ce66188aa3e7a9acca410d61ef63b697) | FILE_MISSING(/home/namkhanh/ScholarChain-phase06-integration/modules/spark/target/collab-spec/Te1MappingContentSpec/missing-12138175296483896010/no-such-mapping.tsv) 
+[info] - (4b) one read: a file swapped inside the read is never seen; rows and digest match the snapshot
+[info] - (5a) a TSV_FILE fixture without a well-formed digest is refused by the build
+[info] - (5b) the writer refuses a forged TSV_FILE result without a valid digest; nothing is written
+[info] - (6a) IN_MEMORY fixture: null digest, NOT_APPLICABLE, null policySha256, same graph
+[info] - (6b) FIXTURE policySha256 stays null in every published case and label rules are unchanged
+[info] - (6c) RESOLUTION: existing gate and authorization unchanged, never TSV_FILE, NOT_APPLICABLE
+[info] - (7a) on disk, read-only: historical v0 60690/60691 ACCEPTED and UNAVAILABLE; fresh v1 bound !!! CANCELED !!!
+[info]   dirs.forall(((d: (String, java.nio.file.Path)) => java.nio.file.Files.isRegularFile(d._2.resolve(scholarchain.spark.collab.CollabOutputs.ManifestFileName)))) was false local runs absent (Te1MappingContentSpec.scala:862)
+[info] - (7b) on disk, copied: a tampered copy of historical v0 60690 is still refused !!! CANCELED !!!
+[info]   java.nio.file.Files.isRegularFile(src.resolve(scholarchain.spark.collab.CollabOutputs.ManifestFileName)) was false run 60690 absent (Te1MappingContentSpec.scala:922)
+[info] - (7c) self-contained: a v0 relabelling of a fresh run reads under v0 rules; invalid v0 refused
+[info] - (7d) v1 manifests whose mapping binding is missing or malformed are refused by readVerified
+[info] Te1ReaderContractSpec:
+[info] - F1 reproduction: per variant, readVerified accepted AND returned data differs is a defect
+[info]   + Spark on the classpath: 3.5.8 (org.apache.spark.SPARK_VERSION 3.5.8) 
+[info]   + V01 | canonical-authorships/_x=1.snappy.parquet | verify VERIFY_UNLISTED_FILE [canonical-authorships/_x=1.snappy.parquet] | readVerified: not returned (refused) | read: FORGED 1, rows 6/5 | spark.read: FORGED 1, rows 6/5 
+[info]   + V02 | coauthor-edges/window=2020-2021/_x=1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/window=2020-2021/_x=1.snappy.parquet] | readVerified: not returned (refused) | read: FORGED 1, rows 4/3 | spark.read: FORGED 1, rows 4/3 
+[info]   + V03 | coauthor-edges/_x=1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/_x=1.snappy.parquet] | readVerified: not returned (refused) | read: no forged, rows 3/3 | spark.read: no forged, rows 3/3 
+[info]   + V04 | canonical-authorships/_forged.snappy.parquet | verify VERIFY_UNLISTED_FILE [canonical-authorships/_forged.snappy.parquet] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V05 | canonical-authorships/_SUCCESS | verify ACCEPTED | readVerified: no forged, rows 5/5 | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V06 | canonical-authorships/_SUCCESS=1.snappy.parquet | verify VERIFY_UNLISTED_FILE [canonical-authorships/_SUCCESS=1.snappy.parquet] | readVerified: not returned (refused) | read: FORGED 1, rows 6/5 | spark.read: FORGED 1, rows 6/5 
+[info]   + V07 | canonical-authorships/_metadata | verify VERIFY_UNLISTED_FILE [canonical-authorships/_metadata] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V08 | canonical-authorships/_common_metadata | verify VERIFY_UNLISTED_FILE [canonical-authorships/_common_metadata] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V09 | canonical-authorships/.hidden.snappy.parquet | verify VERIFY_UNLISTED_FILE [canonical-authorships/.hidden.snappy.parquet] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V10 | canonical-authorships/.forged.crc | verify VERIFY_UNLISTED_FILE [canonical-authorships/.forged.crc] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V11 | coauthor-edges/_window=2020-2021/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/_window=2020-2021/, coauthor-edges/_window=2020-2021/part-00000-te1.snappy.] | readVerified: not returned (refused) | read: ERROR AssertionError: assertion failed: Conflicting partition column names detected: | spark.read: ERROR AssertionError: assertion failed: Conflicting partition column names detected: 
+[info]   + V12 | coauthor-edges/.window=2020-2021/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/.window=2020-2021/, coauthor-edges/.window=2020-2021/part-00000-te1.snappy.] | readVerified: not returned (refused) | read: no forged, rows 3/3 | spark.read: no forged, rows 3/3 
+[info]   + V13 | coauthor-edges/window=2020-2021/nested/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/window=2020-2021/nested/, coauthor-edges/window=2020-2021/nested/part-00000] | readVerified: not returned (refused) | read: FORGED 1, rows 4/3 | spark.read: FORGED 1, rows 4/3 
+[info]   + V14 | coauthor-edges/window=2020-2021/_nested/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/window=2020-2021/_nested/, coauthor-edges/window=2020-2021/_nested/part-000] | readVerified: not returned (refused) | read: no forged, rows 3/3 | spark.read: no forged, rows 3/3 
+[info]   + V15 | coauthor-edges/window=2020-2021/_x=1/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/window=2020-2021/_x=1/, coauthor-edges/window=2020-2021/_x=1/part-00000-te1] | readVerified: not returned (refused) | read: ERROR AssertionError: assertion failed: Conflicting partition column names detected: | spark.read: ERROR AssertionError: assertion failed: Conflicting partition column names detected: 
+[info]   + V16 | canonical-authorships/part-99999-te1.snappy.parquet._COPYING_ | verify VERIFY_UNLISTED_FILE [canonical-authorships/part-99999-te1.snappy.parquet._COPYING_] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V17 | coauthor-edges/window=2099-2099/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/window=2099-2099/, coauthor-edges/window=2099-2099/part-00000-te1.snappy.pa] | readVerified: not returned (refused) | read: FORGED 1, rows 4/3 | spark.read: FORGED 1, rows 4/3 
+[info]   + V18 | canonical-authorships/_temporary/0/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [canonical-authorships/_temporary/, canonical-authorships/_temporary/0/, canonical-authorsh] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info] - TE-1 verifier rule covers every file Spark actually read in every variant
+[info]   + rule conservative (flags, Spark did not read): V03 _x=1.snappy.parquet 
+[info] - F1 time-of-check: a listed file rewritten after readVerified returns is read unverified
+[info]   + after verification, the returned frame read: no forged, rows 5/5 
+[info] - contract: missing, extra, renamed and modified data files are refused with specific codes
+[info]   + missing -> VERIFY_MISSING_FILE; extra -> VERIFY_UNLISTED_FILE; renamed -> VERIFY_MISSING_FILE; renamed to a skipped name -> VERIFY_MISSING_FILE; modified -> VERIFY_DIGEST_MISMATCH; missing table directory -> VERIFY_MISSING_FILE; every file of a table removed -> VERIFY_MISSING_FILE 
+[info] - contract: an untouched run verifies; rows, schema, provenance and inventory match the manifest
+[info] - contract: Run A (19 tables) and Run B (18 tables) each verify against their own manifest !!! CANCELED !!!
+[info]   Vector() was empty no local run pair A/B is present (Te1ReaderContractSpec.scala:410)
+[info] - publication: a forged file present before the write-time readback blocks COMPLETE
+[info]   + status READBACK_FAILED; readVerified: VERIFY_STATUS_NOT_COMPLETE 
+[info] - publication: data planted after the write-time readback must not be published COMPLETE
+[info]   + status VERIFY_FAILED; late file listed in manifest: false; readVerified VERIFY_STATUS_NOT_COMPLETE; forged rows returned -1 
+[info] - publication: readVerified refuses a run whose manifest status is not COMPLETE
+[info]   + readVerified on an INVARIANT_FAILED run: VERIFY_STATUS_NOT_COMPLETE 
+[info] - SP-3 declared values: manifest-only edits are refused (rows, schema, run ID, class, status)
+[info]   + manifest-only edits: rows -> VERIFY_ROW_COUNT_MISMATCH; schema -> VERIFY_SCHEMA_MISMATCH; graphRunId -> VERIFY_PROVENANCE_MISMATCH; evidenceClass -> VERIFY_PROVENANCE_MISMATCH; status -> VERIFY_STATUS_NOT_COMPLETE 
+[info] - SP-3 integration block: the base SYNTHETIC run is FIXTURE, gates G1-G6 open, no claim of integration
+[info] - a declared-empty table must keep its directory and _SUCCESS (deleting either is refused)
+[info] - N-g: a run written under a directory named 'a b' (space) is COMPLETE and verifies
+[info]   + parent 'a b': write status COMPLETE; readVerified ACCEPTED; rows returned/declared bridge-metrics 3/3, canonical-authorships 5/5, coauthor-edges 3/3, communities 3/3, community-summary 1/1, component-summary 1/1, components 3/3, mention-evidence 5/5, path-hops 1/1, paths 1/1, rejected-records 0/0, researcher-metrics 3/3, semantic-summaries 7/7, unresolved-mentions 0/0, window-summary 1/1, work-inclusion 2/2 
+[info]   + parent 'a b', manifest status patched to COMPLETE: readVerified ACCEPTED 
+[info] - N-g: a run written under a directory named 'p%20q' (percent) is COMPLETE and verifies
+[info]   + parent 'p%20q': write status COMPLETE; readVerified ACCEPTED; rows returned/declared bridge-metrics 3/3, canonical-authorships 5/5, coauthor-edges 3/3, communities 3/3, community-summary 1/1, component-summary 1/1, components 3/3, mention-evidence 5/5, path-hops 1/1, paths 1/1, rejected-records 0/0, researcher-metrics 3/3, semantic-summaries 7/7, unresolved-mentions 0/0, window-summary 1/1, work-inclusion 2/2 
+[info]   + parent 'p%20q', manifest status patched to COMPLETE: readVerified ACCEPTED 
+[info] Te1NewGraphsSpec:
+[info] - the run builds and every invariant passes (including the J08 pair cross-check)
+[info] - star 2001: hub S has C 4, W 4, M 1 on all four tied works; leaves C 1; coreness 1
+[info] - K4 plus pendant 2002: coreness 3 for K1..K4 and 1 for P; M 3 is a team of 4
+[info] - BFS tie 2003: the min-ID parent rule gives BS-BZ-BB-BT, not the lexicographic BS-BA-BY-BT
+[info] - LPA 2004: K2,3 and a heavy edge (synchronous-oscillation shapes) converge to one community each
+[info]   + communities.updates 6, converged true 
+[info] - aliases 2005: R1 twice on a1 counts once; a2's two R3 mentions make a node with C 0
+[info] - window boundaries: closed intervals, null and invalid years
+[info] - empty window 1990: a zero summary row, no node or edge rows, every query MISSING
+[info] - all-incomplete window 2006: 3 input works, 0 included, 3 excluded; no node; evidence kept
+[info] - large team 2007: K12 with an 8-author overlap; 66 edges, weight 94, coreness 11
+[info] - input counts: duplicated and reversed J08 pairs and duplicated mapping rows collapse
+[info] Te1AdversarialInputSpec:
+[info] - J08 cross-check: a dropped pair fails its invariant; a cross-work pair is rejected
+[info] - refusal: two ACCEPTED rows map one mention to two researchers (MAPPING_CONFLICT)
+[info] - refusal: a mapping row for a mention that is in no export (MAPPING_ROW_MISMATCH)
+[info] - refusal: a real mention mapped under the wrong work ID (MAPPING_ROW_MISMATCH)
+[info] - refusal: a resolution outside the vocabulary ('accepted' in lower case) (MAPPING_ROW_INVALID)
+[info] - refusal before any Spark job: production label, non-SYNTHETIC class, wrong snapshot
+[info] - refusal: a FIXTURE mapping that claims the production policy version and policy hash
+[info] - FX-COMPLETE-WORK-1: integrity exclusion, precedence, every reason with its mention IDs (R1-R6)
+[info] G4ResolvedPairsSpec:
+[info] - A/B/U: A-B kept and supported by the work; A-U and B-U excluded; 1 incomplete work
+[info] - the same A/B/U work under the historical fixture rule is still excluded entirely
+[info] - w5 (D, E_alias_1, E_alias_2): one canonical self-pair dropped, two D-E pairs consolidated
+[info] - Core + W7 + W8 under G4: hand-calculated graph, counts and reconciliation
+[info] - every resolution status: only pairs with a non-ACCEPTED endpoint go; per-status counts
+[info] - malformed data is not an identity status: integrity-rejected rows exclude the whole work
+[info] - a malformed ACCEPTED mapping and a conflicting mapping still refuse the G4 run
+[info] - no silent default: a RESOLUTION mapping with no policy keeps the fixture-rule refusal
+[info] - the fixture authorization never selects or accompanies G4; unknown names and no pairs refuse
+[info] - CLI: --incomplete-work-policy reaches the configuration; with the authorization it is usage
+[info] - manifest v3-g4: written for G4, read back verified; FX runs keep v1; tampers are malformed
+[info] - G4 over a projected ResolutionMappingSource: every J11 status, lineage and R4 PASS
+[info] EdgeEvidenceVerifierSpec:
+[info] - positive: every edge of the honest run verifies against re-opened inputs; PASS
+[info] - positive on the S2 J09 export re-opened through GraphExportReader (SYNTHETIC mapping)
+[info] - negative: missing evidence for one edge is EDGE_WITHOUT_EVIDENCE for that edge only
+[info] - negative: wrong run binding (J11 run, J11 snapshot, J09 export) fails lineage and every edge
+[info] - negative: wrong endpoint in the edge table and in a recorded evidence mapping
+[info] - negative: wrong window or year (row year, row moved to another window, edge window)
+[info] - negative: tampered weight, firstYear and lastYear are each caught on their edge
+[info] - negative: a duplicate contribution and a duplicate evidence row
+[info] - negative: a canonical self-pair contributed as evidence is EVIDENCE_SELF_PAIR
+[info] - negative: fabricated evidence (no J08 pair, no mention, no mapping) and a missing J08 pair
+[info] - negative: evidence for an edge that was not exported is an orphan key; FAIL
+[info] - zero edges: NO_EDGES_NOT_VERIFIED, never PASS; a fixture-rule run is R4_NOT_APPLICABLE
+[info] - CLI: exit 0 on PASS with a written summary, 1 on FAIL, 3 when the output exists, 2 on usage
+[info] TeG4R4VerifierSpec:
+[info] - R-00 positive: every exported edge verifies through the bound lineage (PASS, 11/11, 14 rows)
+[info] - R-00b written output: per-edge table and summary; an existing output is refused
+[info] - R-01 missing evidence: an edge with no evidence row; a supporting work without evidence
+[info] - R-02 missing evidence (re-bound): the bound J08 pairs lack the pair an evidence row names
+[info] - R-03 wrong run binding: each role re-bound alone fails its lineage role and every edge
+[info] - R-04 wrong run binding per evidence row: one lineage column per edge, manifest consistent
+[info] - R-05 wrong endpoint: an edge and its evidence re-pointed to a researcher without authorship
+[info] - R-06 wrong endpoint (re-bound): the bound J11 maps an evidence mention to another researcher
+[info] - R-07 wrong window/year (re-bound): the bound J09 gives a supporting work another year
+[info] - R-08 wrong window/year (re-sealed): recorded year, window bounds, contribution in the wrong window
+[info] - R-09 DEFECT-PROBE: an edge supported only by a work G4 excludes (integrity-rejected J08 pair) fails R4 *** FAILED ***
+[info]   Expected "[FAIL]ED", but got "[VERIFI]ED" an edge whose only supporting work is EXCLUDED by the policy (TeG4R4VerifierSpec.scala:670)
+[info] - R-10 adversarial rows: foreign J08 pair, self-pair, non-ACCEPTED mention, edge ID, endpoint order
+[info] - R-11 duplicates: inflated weight with a repeated work, a duplicated row, an orphan evidence key
+[info] - R-12 a zero-edge G4 run is never PASS; orphan evidence in it fails
+[info] - R-13 refusals: a pre-G4 revision has no evidence to verify; bound input without J08 pairs
+[info] - R-14 CLI exit codes: 0 PASS, 1 FAIL and zero edges, 2 usage, 3 refusal
+[info] TeG4PolicySpec:
+[info] - O-01 owner fixture: A-B kept, supported by the work; A-U and B-U excluded
+[info] - O-02 owner fixture: exactly one incomplete work and two unresolved-endpoint pair exclusions
+[info] - O-03 owner fixture under FX-COMPLETE-WORK-1 (historical, unchanged): the work is excluded, no edge
+[info] - M-00 the G4 build of the mixed fixture passes every invariant
+[info] - M-01 every mention-pair candidate has the owner-rule status; hand counts agree with the oracle
+[info] - M-02 each non-ACCEPTED status excludes only the pairs it touches; counted per endpoint status
+[info] - M-03 malformed data still excludes its whole work; integrity is distinct from identity status
+[info] - M-04 canonical self-pairs are dropped and within-work duplicates consolidate (weight = distinct works)
+[info] - M-05 edges per window equal the oracle (weight, supporting works, first/last year, ce1 ID)
+[info] - M-06 J11 researcher IDs pass through unchanged; no identity is recomputed
+[info] - M-07 malformed or conflicting mapping rows still refuse the G4 run
+[info] - M-08 policy selection: unknown names and G4 with the fixture authorization are INVALID_CONFIG
+[info] - M-09 no silent default: a RESOLUTION mapping without an explicit G4 selection is still refused
+[info] - M-10 CLI: no flag refuses (exit 3); G4 with the authorization flag or a bad name is a usage error
+[info] - M-11 CLI: --incomplete-work-policy G4 builds the owner fixture from the J11 run (v3-g4, COMPLETE)
+[info] - M-12 G4 never silently keeps an INCLUDED work's pair that the J08 table lacks (invariants fail)
+[info] - M-13 FX-COMPLETE-WORK-1: default and explicit selection give identical outputs and its original rule
+[info] - X-01 researcher team-size metrics are RESOLVED_SUBSET measures and equal the oracle
+[info] - X-02 summaries never call a resolved-subset team a complete author team
+[info] - X-03 coverage per window: resolved-subset works, exclusions by cause, unresolved evidence kept
+[info] - X-04 count families stay apart: mention-pair candidates, work contributions, edges, works
+[info] TeG4ManifestSpec:
+[info] - F-01 v3-g4 is written for G4 only, with the policy block, lineage and counts; it verifies
+[info] - F-02 FX runs keep their revisions (v1, v2) with no policy block and still verify
+[info] - F-03 the policy block is refused under any revision other than v3-g4
+[info] - F-04 a tampered v3-g4 block is refused by readVerified
+[info] - F-05 the writer refuses a G4 result without its policy record (POLICY_RECORD_INVALID)
+[info] Run completed in 59 minutes, 5 seconds.
+[info] Total number of tests run: 183
+[info] Suites: completed 12, aborted 0
+[info] Tests: succeeded 182, failed 1, canceled 3, ignored 0, pending 0
+[info] *** 1 TEST FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.spark.adversarial.g4.TeG4R4VerifierSpec
+[error] (sparkAnalytics / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 3546 s (0:59:06.0), completed Nov 14, 2026, 9:45:43 PM
+exit=1

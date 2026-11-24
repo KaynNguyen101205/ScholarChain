@@ -1,0 +1,32 @@
+WORK ORDER TE-G4-2 (test-engineer): independent result checks of the real cohort outputs.
+Orchestrator record 22. Owner authorization: record 00 ("test-engineer: independent tests and result
+checks"); owner resume order 2026-11-16.
+
+Worktree /home/namkhanh/ScholarChain-phase06-integration, HEAD b8d56b0 plus the frozen 21-file delta
+(16-g4-refrozen-files.sha256; verify 21/21 before and after). Do NOT edit any tracked or untracked
+source, test or docs file: the delta is frozen. Put any checker script ONLY under the git-ignored
+tests/target/phase06-int/te-g4-2/ and run it from there (python3 -I, or sbt Test/console /
+runMain with a script held in that directory; one sbt at a time). Do not touch
+docs/agent-runs/phase-06/integration-01/commit.txt.
+
+Subject (read-only): the materialized attempt-2 outputs under
+modules/spark/target/phase06-int/g4/attempt2/{b2,4e}/{graph,r4}/ and the bound inputs:
+- J09 exports and J11 run dirs as listed in docs/agent-runs/phase-06/integration-02/01-checkpoint.md;
+- implementer report: 21-sp-g4-cohort-attempt2-report.md (read only after forming your own figures).
+
+Independently recompute, from the bound INPUTS (J09 works/authorships/pairs and J11 authorship-v1
+records, applying the DBLP projection rule and the owner's G4 rule in record 00 §2 yourself), for each
+cohort: works, mentions, J08 pairs; mention statuses; incomplete works; candidates by status
+(kept / unresolved endpoint by status / self-pair / on excluded work); contributions and
+consolidations; the full set of canonical edges (researcherA, researcherB, window, weight,
+firstYear, lastYear, supportingWorkIds). Then compare with the materialized edges table and the
+edge-evidence table: equal edge SET (completeness, which R4 does not check: CR-G4-1 INFO 5), equal
+weights/years/works, evidence rows equal to your kept contributions. Also confirm the R4 summaries'
+verified/total and that failing-evidence tables are empty. Report every difference exactly.
+
+FORBIDDEN: source/test/docs edits, commit/stage/push, network/AWS, regeneration of inputs, gold
+labels/eval sheets/pool dirs.
+
+REPORT: write first to tests/target/phase06-int/te-g4-2/te-g4-2-report.md, then return it with the
+docs/agents.md contract: method, commands, exit codes, per-cohort recomputed counts, set comparison
+results and any difference.

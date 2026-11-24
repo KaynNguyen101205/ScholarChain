@@ -1,0 +1,32 @@
+Record 20, phase-06 integration-02: work order SP-G4-2, attempt 2 (spark-engineer).
+Owner authorization: record 00 sections 4-6; owner resume order of 2026-11-16 ("continue the
+already-authorized local B2/4e graph runs and per-edge R4, preserving each attempt").
+
+Gates satisfied before this order:
+- the frozen 21-file delta 16-g4-refrozen-files.sha256 (6218336e...d8b), 21/21 OK;
+- reviews CR-G4-2 (record 13) and CR-G4-3 (record 19) APPROVE;
+- final sbt check: logs/18-sbt-check.log (f10a3ee7...a704), EXIT 0, sparkAnalytics 567 passed, 3
+  canceled historical guards, 21/21 pins before and after.
+Attempt 1 (record 14) is preserved and superseded: it failed on the defect fixed by SP-G4-3.
+
+Follow record 12's SP-G4-2 order in full (input checks, graph runs, R4, counts, comparisons,
+FORBIDDEN, REPORT contents), with these changes:
+- Verify 16-g4-refrozen-files.sha256 = 21/21 before and after (not record 11's).
+- Fresh graph run IDs: B2 run-6a400000000000000000000000000b22, 4e run-6a4000000000000000000000000004e2
+  (fresh `run-` + 32 hex if rejected). Output, checkpoint and R4 dirs only under the NEW directory
+  modules/spark/target/phase06-int/g4/attempt2/<cohort>/ ; never write into attempt-1 paths
+  (g4/b2/checkpoint, g4/sp-g4-2/); never delete anything.
+- Run B2 first, then 4e. If a run fails, preserve everything, report the exact failure, and continue
+  with the other cohort only if the failure is clearly cohort-specific and not a code defect; never
+  change source in this order.
+- Record the Spark AQE setting actually in effect for each run (CR-G4-3 finding 2: first deep run with
+  AQE on).
+- Take evidence-row counts from the R4 summary, not the manifest block (P-G4-L1); attribute rows
+  failing on excluded works by EVIDENCE_WORK_EXCLUDED_BY_POLICY and workPolicyExclusionReasons.
+- Compare the materialized counts with the hand derivation in
+  docs/agent-runs/phase-06/integration-02/logs/sp-g4-2-attempt1/oracle-{b2,4e}.txt (a cross-check,
+  not an assertion) and explain any difference.
+- Logs under modules/spark/target/phase06-int/g4/attempt2/logs/.
+
+REPORT: write first to modules/spark/target/phase06-int/g4/attempt2/sp-g4-cohort-attempt2-report.md,
+then return it with the docs/agents.md contract.

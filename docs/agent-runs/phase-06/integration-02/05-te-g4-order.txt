@@ -1,0 +1,51 @@
+WORK ORDER TE-G4-1 (test-engineer). Orchestrator record 05, phase-06 integration-02.
+Owner authorization: record 00 sections 3 and 5 ("Independent tests must verify the new behavior";
+"Add independent negative tests for missing evidence, wrong run binding, wrong endpoint and wrong
+window/year"). Do not modify assertions merely to accommodate a defect.
+
+Worktree /home/namkhanh/ScholarChain-phase06-integration, HEAD b8d56b0 plus the uncommitted SP-G4-1
+delta (12 files pinned in 04-g4-impl-files.sha256). Do not touch
+docs/agent-runs/phase-06/integration-01/commit.txt. JDK: sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64.
+SCALA BOUNDARY: tests under tests/adversarial/spark/src/test/** compile into sbt project
+`sparkAnalytics` as Scala 2.12 Test sources; core212 and modules/spark classes only; no Scala 3.
+Write only under tests/**. No production edits: keep any failing test that exposes a defect and
+report it.
+
+SUBJECT (read the code; form your own expectations; do not read the implementer's report, record
+03, until your tests are written): modules/spark/src/main/scala/scholarchain/spark/collab/
+{IncompleteWorkPolicy, G4Manifest, CollabEdgeEvidenceVerifier, CollabGraph, CollabGraphJob,
+CollabModel, CollabOutputs}.scala; the owner rule in record 00 §2; policy researcher-resolution-v1
+§6.3 for status meanings. The new policy is selected explicitly
+(`--incomplete-work-policy G4-RESOLVED-PAIRS-v0`); FX-COMPLETE-WORK-1 must stay unchanged.
+
+WRITE INDEPENDENT TESTS (synthetic fixtures only; never read ~/ScholarChain/** or modules/hadoop/target):
+1. The owner's required fixture: one publication with A, B (ACCEPTED, different researchers) and U
+   (unresolved): A-B kept, supported by that work; A-U and B-U excluded; exactly 1 incomplete work and
+   2 unresolved-endpoint pair exclusions reported. Build it yourself.
+2. Canonical self-pair removal; within-work duplicate consolidation (weight = distinct works); each
+   non-ACCEPTED status (UNRESOLVED, CONFLICT, REJECTED, null/UNCOVERED) excludes only its pairs;
+   J11 researcher IDs unchanged; malformed ACCEPTED still refused, not repaired; no silent default
+   (real/RESOLUTION input without an explicit policy still refuses); the fixture authorization flag
+   cannot select or combine with G4; FX-COMPLETE-WORK-1 outputs unchanged on an existing fixture.
+3. Metrics: resolved-subset team-size/degree metrics are labelled as such; unresolved-mention
+   evidence and coverage counts are retained; count families (mention-pair candidates vs canonical
+   edges vs works) are not mixed.
+4. R4 verifier negatives, each on a run whose bytes readVerified still accepts (so only R4 can catch
+   it), asserting the exact failing edge IDs and reason codes: missing evidence; wrong run binding
+   (J11 run, J11 snapshot, J09 export run, DBLP_EXTRACT run/snapshot); wrong endpoint; wrong
+   window/year; plus any adversarial cases you judge worthwhile (e.g. evidence pointing at a J08 pair of
+   another work, a supporting work missing from evidence, inflated weight with a duplicated work,
+   zero-edge run never PASS). Also a positive full-coverage case.
+5. Manifest v3-g4: written only for G4; v0/v1/v2 still verify unchanged; tampered G4 blocks refused.
+
+GATE (one sbt at a time; logs under tests/target/phase06-int/te-g4/logs/):
+sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 "sparkAnalytics/Test/compile"
+ "sparkAnalytics/testOnly scholarchain.spark.adversarial.g1.* scholarchain.adversarial.spark.collab.* scholarchain.spark.collab.G4ResolvedPairsSpec scholarchain.spark.collab.EdgeEvidenceVerifierSpec <your new specs>"
+ "sparkAnalytics/scalafmtCheckAll"
+No sbt check, no full sparkAnalytics/test, no real cohort run.
+
+FORBIDDEN: production edits, docs/** edits, commit/stage/push, network/AWS, gold labels, evaluation sheets.
+
+REPORT: write first to tests/target/phase06-int/te-g4/te-g4-report.md, then return it with the
+docs/agents.md contract, per-spec pass/fail/cancel counts, test names, changed files with SHA-256,
+and any defect found (failing tests kept).

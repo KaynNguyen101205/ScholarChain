@@ -1,0 +1,3450 @@
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/CollabGraphJob.scala b/home/namkhanh/ScholarChain-phase06-integration/modules/spark/src/main/scala/scholarchain/spark/collab/CollabGraphJob.scala
+index df69c16..8880622 100644
+--- a/modules/spark/src/main/scala/scholarchain/spark/collab/CollabGraphJob.scala
++++ b/home/namkhanh/ScholarChain-phase06-integration/modules/spark/src/main/scala/scholarchain/spark/collab/CollabGraphJob.scala
+@@ -33,12 +33,15 @@ import scholarchain.domain.{RunId, RunIdAllocator}
+   * `--resolution-snapshot`, the J11 run's own (composite) snapshot, for example
+   * `2026-10-03__openalex-venue-year-2026-11-11`. It is not the extraction snapshot: the export is
+   * bound through the run's DBLP_EXTRACT upstream, which must equal the export manifest's upstream
+-  * run and snapshot (MAPPING_NOT_BOUND), and `CollabGraph.build` checks that binding again. A
+-  * missing argument is MAPPING_SOURCE_UNAVAILABLE; a reader refusal is MAPPING_SOURCE_REFUSED with
+-  * the reader's code first in the detail. The mapping is then still refused by `CollabGraph.build`
+-  * as FIXTURE_RULE_ON_REAL_INPUT_UNAUTHORIZED unless `--authorize-fixture-rule-on-real-input` is
+-  * given for a human-authorized narrow real-input test (gate G4 open). Fixture mappings are test
+-  * only; the src/test runner `CollabGraphLocalRun` supplies them through `MappingResolver`.
++  * run and snapshot (MAPPING_NOT_BOUND), and `CollabGraph.build` checks that binding again. The
++  * validated run is then projected onto the export's DBLP mentions (`ResolutionMappingProjection`,
++  * SP-PROJ-1): any projection error is MAPPING_PROJECTION_REFUSED with every error category's
++  * count. A missing argument is MAPPING_SOURCE_UNAVAILABLE; a reader refusal is
++  * MAPPING_SOURCE_REFUSED with the reader's code first in the detail. The projected mapping is then
++  * still refused by `CollabGraph.build` as FIXTURE_RULE_ON_REAL_INPUT_UNAUTHORIZED unless
++  * `--authorize-fixture-rule-on-real-input` is given for a human-authorized narrow real-input test
++  * (gate G4 open). Fixture mappings are test only; the src/test runner `CollabGraphLocalRun`
++  * supplies them through `MappingResolver`.
+   *
+   * Exit codes: 0 COMPLETE; 1 written with a status other than COMPLETE (INVARIANT_FAILED,
+   * READBACK_FAILED or VERIFY_FAILED); 2 usage or configuration; 3 refusal (input, mapping,
+@@ -107,18 +110,7 @@ object CollabGraphJob {
+                   }
+                 runDir.flatMap(dir =>
+                   ResolutionMappingSource
+-                    .open(
+-                      spark,
+-                      dir,
+-                      runId,
+-                      args("resolution-snapshot"),
+-                      Some(
+-                        ResolutionMappingSource.ExtractionBinding(
+-                          input.provenance.upstreamRunId,
+-                          input.provenance.snapshot
+-                        )
+-                      )
+-                    )
++                    .openProjected(spark, dir, runId, args("resolution-snapshot"), input)
+                     .left
+                     .map(_.toCollab)
+                 )
+@@ -354,10 +346,11 @@ object CollabGraphJob {
+     * whether `body` returns a refusal, a result or throws (SP-G1-2, CR-G1-1 finding 1). The only
+     * mapping with a cache is `ResolutionMappingSource` (the reader's MEMORY_AND_DISK records), so a
+     * narrow match on that concrete type calls its `release()`; every other `MentionMapping` is left
+-    * alone, and the trait is unchanged. Releasing after `build` costs no re-read: `build` reads the
+-    * mapping rows once, into an eager reliable checkpoint (the frame counted as
+-    * `mapping.rowsDistinct`), and the written outputs depend on that checkpoint, not on the
+-    * reader's cache. Refusal codes and exit codes are those of `body`.
++    * alone, and the trait is unchanged. Releasing after `build` costs no re-read: `build` evaluates
++    * the mapping rows (more than once: the `mapping.rows` count and the frame it checkpoints) only
++    * before its eager reliable checkpoint (the frame counted as `mapping.rowsDistinct`), and the
++    * written outputs depend on that checkpoint, not on the reader's cache (CR-G1-2 NIT 1). Refusal
++    * codes and exit codes are those of `body`.
+     */
+   private[collab] def releasingMapping[A](mapping: MentionMapping)(body: => A): A =
+     try body
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/CollabModel.scala b/home/namkhanh/ScholarChain-phase06-integration/modules/spark/src/main/scala/scholarchain/spark/collab/CollabModel.scala
+index 866d00d..867162d 100644
+--- a/modules/spark/src/main/scala/scholarchain/spark/collab/CollabModel.scala
++++ b/home/namkhanh/ScholarChain-phase06-integration/modules/spark/src/main/scala/scholarchain/spark/collab/CollabModel.scala
+@@ -275,6 +275,14 @@ object CollabRefusal {
+ 
+   /** G1: the resolution run completion does not name exactly one DBLP_EXTRACT upstream. */
+   val MappingUpstreamInvalid: String = "MAPPING_UPSTREAM_INVALID"
++
++  /** SP-PROJ-1: the DBLP projection of a validated resolution run onto a J09 export found errors
++    * (`ResolutionMappingProjection`); the detail lists every error category with its count.
++    */
++  val MappingProjectionRefused: String = "MAPPING_PROJECTION_REFUSED"
++
++  /** SP-PROJ-1: a projection record that the manifest revision v2 publishing rule refuses. */
++  val MappingProjectionInvalid: String = "MAPPING_PROJECTION_INVALID"
+   val MappingLabelInvalid: String = "MAPPING_LABEL_INVALID"
+   val MappingNotBound: String = "MAPPING_NOT_BOUND"
+   val MappingRowInvalid: String = "MAPPING_ROW_INVALID"
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/CollabOutputs.scala b/modules/spark/src/main/scala/scholarchain/spark/collab/CollabOutputs.scala
+new file mode 100644
+index 0000000..05583b3
+--- /dev/null
++++ b/modules/spark/src/main/scala/scholarchain/spark/collab/CollabOutputs.scala
+@@ -0,0 +1,1119 @@
++package scholarchain.spark.collab
++
++import java.nio.charset.StandardCharsets
++import java.security.MessageDigest
++
++import scala.collection.mutable.ArrayBuffer
++
++import org.apache.hadoop.conf.Configuration
++import org.apache.hadoop.fs.{ChecksumFileSystem, FileSystem, Path}
++import org.apache.spark.sql.{DataFrame, Row, SparkSession}
++import org.apache.spark.sql.functions.{col, lit, sum}
++import org.apache.spark.sql.types.StructType
++
++import scholarchain.domain.{IdHash, WireJson, WireValue}
++import scholarchain.domain.WireValue._
++
++/** Writes a built graph run: partitioned Parquet tables, readback checks, per-file digests, then
++  * the run manifest LAST. A run directory is never overwritten.
++  *
++  * Layout: `<out>/run=<graphRunId>/<table>/[window=<start>-<end>/]part-*.parquet` and
++  * `<out>/run=<graphRunId>/collab-graph-run-manifest.json`. Spark names part files with a write
++  * UUID, so file names differ between reruns; table content is compared semantically.
++  *
++  * Driver actions: `count()`, plus the `collect` of the small per-file digest list (path, bytes,
++  * SHA-256), computed on executors in the job group `DigestJobGroupId`: two passes in `write`
++  * (before and after the verified readback) and two in `readVerified` (before and after
++  * materialization). `readVerified` also merges the Parquet footers' schemas (metadata only).
++  */
++object CollabOutputs {
++
++  val ManifestFileName: String = "collab-graph-run-manifest.json"
++
++  /** The revision this writer publishes: `collab-graph-run-manifest-v1`, a Spark-local DRAFT
++    * (SP-7). It is v0 plus `inputs.mapping.contentOrigin` and `inputs.mapping.contentSha256` (see
++    * `MappingContent`), with the publishing rule that a TSV_FILE mapping carries a well-formed
++    * digest. Every other field keeps its v0 meaning.
++    */
++  val ManifestSchemaVersion: String = "collab-graph-run-manifest-v1"
++
++  /** The historical revision. `readVerified` reads it under its original rules, unchanged; it has
++    * no mapping content digest, and none is invented (`inspectMappingContent` reports
++    * UNAVAILABLE_FOR_BYTE_VERIFICATION).
++    */
++  val ManifestSchemaVersionV0: String = "collab-graph-run-manifest-v0"
++
++  /** SP-PROJ-1, a Spark-local DRAFT: v1 plus `inputs.mapping.projection`, the
++    * `ResolutionMappingProjection` rule (`dblp-source-projection-v0`) and its counts
++    * (`ResolutionMappingProjection.manifestBlock`). The writer publishes it exactly when the
++    * mapping carries a projection (a projected `ResolutionMappingSource`); every other run is
++    * published as v1, byte-for-byte as before. Compatibility: `readVerified` reads v0 under its
++    * original rules, v1 under the v1 rules, and v2 under the v1 rules plus the projection rule
++    * (`ResolutionMappingProjection.manifestProblem`); `inspectMappingContent` reads v2 as v1.
++    */
++  val ManifestSchemaVersionV2: String = "collab-graph-run-manifest-v2"
++
++  /** The revision a result is published under: v2 with a projection, v1 otherwise. */
++  def revisionOf(mapping: MappingProvenance): String =
++    if (mapping.projection.isDefined) ManifestSchemaVersionV2 else ManifestSchemaVersion
++  val DigestJobGroupId: String = "scholarchain.collab-graph.digests"
++
++  private val PathMetacharacters: String = ",{}[]*?\\"
++
++  final case class FileDigest(path: String, bytes: Long, sha256: String)
++
++  final case class Written(
++      runDir: Path,
++      manifestPath: Path,
++      manifestSha256: String,
++      status: String,
++      readbackPassed: Boolean
++  )
++
++  def runDir(outRoot: Path, graphRunId: String): Path = new Path(outRoot, "run=" + graphRunId)
++
++  def tablePath(runDir: Path, table: String): Path = new Path(runDir, table)
++
++  /** Legitimate metadata a table directory may hold besides its data files. */
++  val SuccessMarker: String = "_SUCCESS"
++
++  /** One closed-world listing of a run directory, classified.
++    *
++    *   - data: per table, every file under the table directory that is not legitimate metadata;
++    *   - metadata: `<table>/_SUCCESS`, the run manifest at the root, and a `.<name>.crc` sidecar
++    *     whose sibling `<name>` is a data file (manifest-listed, for the reader), `_SUCCESS` or the
++    *     manifest;
++    *   - unexpected: everything else (a file outside every table directory, a sidecar of nothing, a
++    *     name holding a Hadoop path-list or glob character), and every directory that is neither a
++    *     declared table's nor a `<column>=<value>` partition directory holding a data file.
++    *
++    * The rule never guesses which names Spark would read: every file is accounted for.
++    */
++  final case class Inventory(
++      data: Map[String, Vector[String]],
++      metadata: Vector[String],
++      unexpected: Vector[String]
++  ) {
++    def dataFiles: Vector[String] = data.values.flatten.toVector.sorted
++  }
++
++  private def rawLister(fs: FileSystem): FileSystem =
++    fs match {
++      case checksummed: ChecksumFileSystem => checksummed.getRawFileSystem
++      case other                           => other
++    }
++
++  /** One recursive listing of the raw file system (so checksum sidecars are seen too): every file
++    * and every directory under `dir`, relative.
++    */
++  final case class Listing(files: Vector[String], dirs: Vector[String])
++
++  private def listAll(fs: FileSystem, dir: Path): Listing = {
++    val files = ArrayBuffer.empty[String]
++    val dirs = ArrayBuffer.empty[String]
++    val raw = rawLister(fs)
++    def walk(p: Path): Unit =
++      raw.listStatus(p).foreach { st =>
++        if (st.isDirectory) {
++          dirs += relativeTo(dir, st.getPath)
++          walk(st.getPath)
++        } else files += relativeTo(dir, st.getPath)
++      }
++    if (raw.exists(dir)) walk(dir)
++    Listing(files.toVector.sorted, dirs.toVector.sorted)
++  }
++
++  private def classify(
++      listing: Listing,
++      partitionOf: Map[String, Option[String]],
++      listed: Option[Set[String]]
++  ): Inventory = {
++    val all = listing.files
++    val tables = partitionOf.keySet
++    val present = all.toSet
++    def isDataName(rel: String): Boolean = {
++      val name = rel.split("/").last
++      name != SuccessMarker && !(name.startsWith(".") && name.endsWith(".crc"))
++    }
++    val data = ArrayBuffer.empty[(String, String)]
++    val metadata = ArrayBuffer.empty[String]
++    val unexpected = ArrayBuffer.empty[String]
++    all.foreach { rel =>
++      val segs = rel.split("/").toVector
++      val name = segs.last
++      val isSidecar = name.startsWith(".") && name.endsWith(".crc") && name.length > 5
++      def sibling: String = (segs.init :+ name.substring(1, name.length - 4)).mkString("/")
++      if (rel.exists(c => PathMetacharacters.indexOf(c) >= 0)) unexpected += rel
++      else if (segs.size == 1) {
++        if (name == ManifestFileName) metadata += rel
++        else if (isSidecar && sibling == ManifestFileName && present(ManifestFileName))
++          metadata += rel
++        else unexpected += rel
++      } else if (!tables.contains(segs.head)) unexpected += rel
++      else if (segs.size == 2 && name == SuccessMarker) metadata += rel
++      else if (isSidecar) {
++        val sib = sibling
++        val ok =
++          (sib == segs.head + "/" + SuccessMarker && present(sib)) ||
++            (present(sib) && isDataName(sib) && listed.forall(_.contains(sib)))
++        if (ok) metadata += rel else unexpected += rel
++      } else data += (segs.head -> rel)
++    }
++    // Closed world on directories too: a declared table's directory, and, for a partitioned
++    // table, `<table>/<column>=<value>` directories that hold a data file (listed, for the
++    // reader). Any other directory, empty or not, is unexpected.
++    val dataFiles = data.map(_._2).filter(f => listed.forall(_.contains(f)))
++    listing.dirs.foreach { rel =>
++      val segs = rel.split("/").toVector
++      val ok =
++        if (segs.size == 1) tables.contains(segs.head)
++        else
++          segs.size == 2 && tables.contains(segs.head) &&
++          partitionOf(segs.head).exists(c => segs(1).startsWith(c + "=")) &&
++          dataFiles.exists(_.startsWith(rel + "/"))
++      if (!ok) unexpected += rel + "/"
++    }
++    Inventory(
++      data.groupBy(_._1).map { case (t, v) => t -> v.map(_._2).toVector.sorted },
++      metadata.toVector,
++      unexpected.toVector
++    )
++  }
++
++  /** Reads exactly the given files of one table, with the given schema and column order. The table
++    * directory is the base path, so a `window=` directory still yields the partition column. No
++    * file is discovered: an empty list gives an empty frame of the schema.
++    */
++  private def readFiles(
++      spark: SparkSession,
++      dir: Path,
++      table: String,
++      rels: Vector[String],
++      schema: StructType
++  ): DataFrame =
++    if (rels.isEmpty) spark.createDataFrame(spark.sparkContext.emptyRDD[Row], schema)
++    else
++      spark.read
++        .schema(schema)
++        .option("basePath", tablePath(dir, table).toString)
++        .parquet(rels.map(r => new Path(dir, r).toString): _*)
++        .select(schema.fieldNames.map(col): _*)
++
++  /** The files a frame will actually read, in the canonical identity of `relativeTo` (driver
++    * metadata, no job). `inputFiles` returns URI strings, already percent-encoded; they are parsed
++    * as URIs. `new Path(String)` would treat them as plain paths and encode `%` again, so a run
++    * under a directory such as `a b` or `p%20q` would never match (record 30, N-g).
++    */
++  private def filesRead(dir: Path, df: DataFrame): Set[String] =
++    df.inputFiles.map(f => relativeTo(dir, pathOfUri(f))).toSet
++
++  /** A Hadoop path from a URI string that is already encoded (as Spark's `inputFiles` returns). */
++  private[collab] def pathOfUri(uri: String): Path = new Path(new java.net.URI(uri))
++
++  /** Rows of `a` and `b` whose multiplicities differ (distinct row groups), in one job. */
++  private def differingRows(a: DataFrame, b: DataFrame): Long =
++    a.withColumn("__side", lit(1L))
++      .unionByName(b.select(a.columns.map(col): _*).withColumn("__side", lit(-1L)))
++      .groupBy(a.columns.map(col): _*)
++      .agg(sum("__side").as("__net"))
++      .filter(col("__net") =!= lit(0L))
++      .count()
++
++  /** Writes the run. Before anything is created, the mapping's content binding must satisfy the v1
++    * publishing rule (`MappingContent.problem`; refusal `MAPPING_CONTENT_DIGEST_INVALID`), as
++    * `CollabGraph.build` already checked, and a projection record the v2 publishing rule
++    * (`ResolutionMappingProjection.publishingProblem`; refusal `MAPPING_PROJECTION_INVALID`). The
++    * manifest revision is `revisionOf(result.mapping)`. Order (record 23, P1):
++    *   1. write every table;
++    *   2. one closed-world listing, and the digests of exactly its data files;
++    *   3. read back only those files and compare each table with its computed rows;
++    *   4. list and digest again: the file set and every digest must be unchanged, with nothing
++    *      unexpected;
++    *   5. write the manifest, LAST, listing the step-2 files and digests.
++    * The status is COMPLETE only if the invariants passed, the readback of the digested files
++    * equals the computed rows, and step 4 found no change: otherwise INVARIANT_FAILED,
++    * READBACK_FAILED or VERIFY_FAILED, in that order. A run directory is never overwritten.
++    */
++  def write(
++      spark: SparkSession,
++      result: CollabResult,
++      outRoot: Path,
++      toolVersions: Vector[(String, String)]
++  ): Either[CollabRefusal, Written] = {
++    val sc = spark.sparkContext
++    val fs = outRoot.getFileSystem(sc.hadoopConfiguration)
++    val dir = fs.makeQualified(runDir(outRoot, result.config.graphRunId))
++    val dirText = dir.toUri.getPath
++    val badName = result.tables.map(_.name).find(n => tableNameProblem(n).isDefined)
++    val contentProblem = MappingContent.problem(result.mapping)
++    val projectionProblem = ResolutionMappingProjection.publishingProblem(result.mapping)
++    if (contentProblem.isDefined)
++      Left(CollabRefusal(CollabRefusal.MappingContentDigestInvalid, contentProblem.get))
++    else if (projectionProblem.isDefined)
++      Left(CollabRefusal(CollabRefusal.MappingProjectionInvalid, projectionProblem.get))
++    else if (dirText.exists(c => PathMetacharacters.indexOf(c) >= 0))
++      Left(
++        CollabRefusal(
++          CollabRefusal.OutputInvalid,
++          "output path holds a Hadoop path-list or glob character: " + dirText
++        )
++      )
++    else if (badName.isDefined)
++      Left(CollabRefusal(CollabRefusal.OutputInvalid, "invalid table name: " + badName.get))
++    else if (fs.exists(dir))
++      Left(CollabRefusal(CollabRefusal.OutputExists, "run directory exists: " + dir))
++    else {
++      CollabGraph.prepareSession(spark, result.config)
++      CollabGraph.inJobGroup(spark, CollabGraph.JobGroupId, "CollabOutputs.write") {
++        val n = result.config.outputPartitions
++        result.tables.foreach { t =>
++          val path = tablePath(dir, t.name).toString
++          val sorted =
++            if (t.windowed)
++              t.frame
++                .repartition(n, col("window"))
++                .sortWithinPartitions(("window" +: t.sortKeys).map(col): _*)
++            else t.frame.repartition(n).sortWithinPartitions(t.sortKeys.map(col): _*)
++          val writer = sorted.write.mode("errorifexists")
++          if (t.windowed) writer.partitionBy("window").parquet(path) else writer.parquet(path)
++        }
++      }
++      val partitionOf: Map[String, Option[String]] =
++        result.tables.map(t => t.name -> (if (t.windowed) Some("window") else None)).toMap
++      val first = classify(listAll(fs, dir), partitionOf, None)
++      val digests = CollabGraph.inJobGroup(spark, DigestJobGroupId, "CollabOutputs.digests")(
++        fileDigests(spark, dir, first.dataFiles)
++      )
++      val readback =
++        CollabGraph.inJobGroup(spark, CollabGraph.JobGroupId, "CollabOutputs.readback") {
++          result.tables.map { t =>
++            val files = first.data.getOrElse(t.name, Vector.empty)
++            val back = readFiles(spark, dir, t.name, files, t.frame.schema)
++            val expected = t.frame.count()
++            // Every digested file must be one Spark reads; a file it would skip fails the readback.
++            val unread =
++              if (files.isEmpty) 0L else (files.toSet -- filesRead(dir, back)).size.toLong
++            val differing = differingRows(t.frame, back) + unread
++            val actual = if (differing == 0L) expected else back.count()
++            (t.name, expected, actual, differing)
++          }
++        }
++      val second = classify(listAll(fs, dir), partitionOf, None)
++      val again = CollabGraph.inJobGroup(spark, DigestJobGroupId, "CollabOutputs.redigest")(
++        fileDigests(spark, dir, second.dataFiles)
++      )
++      val changed =
++        (digests.toSet.diff(again.toSet) ++ again.toSet
++          .diff(digests.toSet)).map(_.path).toVector.sorted
++      val noMarker = result.tables
++        .map(t => t.name + "/" + SuccessMarker)
++        .filterNot(second.metadata.toSet.contains)
++      val unexpected = (first.unexpected ++ second.unexpected ++ noMarker).distinct.sorted
++      val readbackPassed = readback.forall { case (_, e, a, d) => e == a && d == 0L }
++      val verified = unexpected.isEmpty && changed.isEmpty
++      val status =
++        if (!result.invariantsPassed) "INVARIANT_FAILED"
++        else if (!readbackPassed) "READBACK_FAILED"
++        else if (!verified) "VERIFY_FAILED"
++        else "COMPLETE"
++      val publication = obj(
++        "order" -> WString(
++          "tables written; one closed-world listing and its digests; readback of exactly the " +
++            "digested files compared with the computed rows; second listing and digests compared " +
++            "with the first; manifest written last"
++        ),
++        "listings" -> num(2L),
++        "unexpectedFiles" -> WArray(unexpected.map(WString)),
++        "changedAfterReadback" -> WArray(changed.map(WString)),
++        "verified" -> WBool(verified)
++      )
++      val manifest =
++        manifestJson(spark, result, dir, readback, digests, toolVersions, status, publication)
++      val bytes = WireJson.render(manifest).getBytes(StandardCharsets.UTF_8)
++      val manifestPath = new Path(dir, ManifestFileName)
++      val out = fs.create(manifestPath, false)
++      try out.write(bytes)
++      finally out.close()
++      val sha = "sha256:" + IdHash.hex(MessageDigest.getInstance("SHA-256").digest(bytes))
++      Right(Written(dir, manifestPath, sha, status, readbackPassed))
++    }
++  }
++
++  /** Reads a written table back with its own schema (no inference) and its column order.
++    * UNVERIFIED: it reads whatever Spark finds under the table directory. Consumers use
++    * `readVerified`.
++    */
++  def read(spark: SparkSession, dir: Path, t: OutputTable): DataFrame = {
++    val schema = t.frame.schema
++    spark.read
++      .schema(schema)
++      .parquet(tablePath(dir, t.name).toString)
++      .select(schema.fieldNames.map(col): _*)
++  }
++
++  /** THE canonical file identity, shared by the listing, the digests, write's readback check and
++    * readVerified: the DECODED path of `p` (its URI path component, so `%20` in a URI is a space
++    * and a literal `%` stays `%`) relative to the decoded path of `dir`. Every comparison of file
++    * sets goes through this one function, so write and readVerified cannot diverge.
++    */
++  private def relativeTo(dir: Path, p: Path): String = {
++    val root = dir.toUri.getPath.stripSuffix("/") + "/"
++    val path = p.toUri.getPath
++    if (path.startsWith(root)) path.substring(root.length) else path
++  }
++
++  /** The digest value of a file whose Hadoop checksum sidecar disagrees with its bytes. */
++  val ChecksumSidecarMismatch: String = "checksum sidecar mismatch"
++
++  /** The Hadoop configuration, shipped to executors (Configuration itself is not Serializable). */
++  private final class ConfBox(@transient var conf: Configuration) extends Serializable {
++    private def writeObject(out: java.io.ObjectOutputStream): Unit = {
++      out.defaultWriteObject()
++      conf.write(out)
++    }
++    private def readObject(in: java.io.ObjectInputStream): Unit = {
++      in.defaultReadObject()
++      conf = new Configuration(false)
++      conf.readFields(in)
++    }
++  }
++
++  /** The digest value of a listed file that no longer exists when it is read. */
++  val FileVanished: String = "file vanished"
++
++  /** Byte count and SHA-256 of exactly the given files (relative to `dir`), on executors. Each task
++    * opens its file by explicit path through the file system, so no input-format path filter
++    * (Hadoop skips names starting with `_` or `.`) can drop or reject a file.
++    */
++  private def fileDigests(
++      spark: SparkSession,
++      dir: Path,
++      rels: Vector[String]
++  ): Vector[FileDigest] =
++    if (rels.isEmpty) Vector.empty
++    else {
++      val sc = spark.sparkContext
++      val box = new ConfBox(sc.hadoopConfiguration)
++      val targets = rels.map(r => (r, new Path(dir, r).toString))
++      sc.parallelize(targets, math.max(1, math.min(targets.size, sc.defaultParallelism)))
++        .map { case (rel, location) =>
++          val path = new Path(location)
++          try {
++            val in = path.getFileSystem(box.conf).open(path)
++            val digest = MessageDigest.getInstance("SHA-256")
++            var total = 0L
++            try {
++              val buffer = new Array[Byte](1 << 16)
++              var n = in.read(buffer)
++              while (n >= 0) {
++                digest.update(buffer, 0, n)
++                total += n.toLong
++                n = in.read(buffer)
++              }
++            } finally in.close()
++            FileDigest(rel, total, "sha256:" + IdHash.hex(digest.digest()))
++          } catch {
++            case _: org.apache.hadoop.fs.ChecksumException =>
++              FileDigest(rel, -1L, ChecksumSidecarMismatch)
++            case _: java.io.FileNotFoundException => FileDigest(rel, -1L, FileVanished)
++          }
++        }
++        .collect()
++        .toVector
++        .sortBy(_.path)
++    }
++
++  /** A table name must be one plain path segment. */
++  def tableNameProblem(name: String): Option[String] =
++    if (name == null || name.isEmpty) Some("empty table name")
++    else if (name == "." || name == "..") Some("table name is a relative path segment: " + name)
++    else if (name.exists(c => c == '/' || c == '\\' || c == ':'))
++      Some("table name holds a path separator: " + name)
++    else if (name.startsWith(".") || name.startsWith("_"))
++      Some("table name starts with a hidden or metadata prefix: " + name)
++    else if (name.exists(c => PathMetacharacters.indexOf(c) >= 0))
++      Some("table name holds a Hadoop path-list or glob character: " + name)
++    else None
++
++  /** One manifest output entry, as declared. */
++  private final case class Declared(
++      table: String,
++      partitionColumn: Option[String],
++      schema: StructType,
++      files: Vector[FileDigest],
++      rows: Long
++  )
++
++  private def readText(fs: FileSystem, path: Path): String = {
++    val in = fs.open(path)
++    try {
++      val out = new java.io.ByteArrayOutputStream()
++      val buffer = new Array[Byte](1 << 16)
++      var n = in.read(buffer)
++      while (n >= 0) {
++        out.write(buffer, 0, n)
++        n = in.read(buffer)
++      }
++      new String(out.toByteArray, StandardCharsets.UTF_8)
++    } finally in.close()
++  }
++
++  private def declaredOf(entry: WireValue): Either[String, Declared] =
++    entry match {
++      case WObject(o) =>
++        val m = o.toMap
++        (
++          m.get("table"),
++          m.get("partitionColumn"),
++          m.get("schema"),
++          m.get("files"),
++          m.get("rows")
++        ) match {
++          case (
++                Some(WString(t)),
++                Some(pc),
++                Some(WArray(cols)),
++                Some(WArray(fs)),
++                Some(WNumber(r))
++              ) =>
++            val part: Either[String, Option[String]] = pc match {
++              case WNull             => Right(None)
++              case WString("window") => Right(Some("window"))
++              case other => Left(t + ": unsupported partitionColumn " + WireJson.render(other))
++            }
++            val columns = cols.map {
++              case WObject(c) =>
++                (c.toMap.get("name"), c.toMap.get("type")) match {
++                  case (Some(WString(n)), Some(WString(ty))) if n.nonEmpty && ty.nonEmpty =>
++                    Right((n, ty))
++                  case _ => Left(t + ": a schema entry lacks name or type")
++                }
++              case _ => Left(t + ": a schema entry is not an object")
++            }
++            val files = fs.map {
++              case WObject(f) =>
++                (f.toMap.get("path"), f.toMap.get("bytes"), f.toMap.get("sha256")) match {
++                  case (Some(WString(p)), Some(WNumber(b)), Some(WString(h))) =>
++                    scala.util.Try(b.toLong).toOption match {
++                      case Some(bytes) => Right(FileDigest(p, bytes, h))
++                      case None        => Left(t + ": a file entry has a non-integer byte count")
++                    }
++                  case _ => Left(t + ": a file entry lacks path, bytes or sha256")
++                }
++              case _ => Left(t + ": a file entry is not an object")
++            }
++            for {
++              _ <- tableNameProblem(t).toLeft(())
++              p <- part
++              cs <- columns
++                .collectFirst { case Left(e) => e }
++                .toLeft(columns.collect { case Right(c) => c })
++              schema <- scala.util
++                .Try(
++                  StructType.fromDDL(cs.map { case (n, ty) => "`" + n + "` " + ty }.mkString(", "))
++                )
++                .toOption
++                .filter(_.fieldNames.toVector == cs.map(_._1))
++                .toRight(t + ": the schema does not parse")
++              _ <- p match {
++                case Some(c) if !schema.fieldNames.contains(c) =>
++                  Left(t + ": partition column " + c + " is not in the schema")
++                case _ => Right(())
++              }
++              fl <- files
++                .collectFirst { case Left(e) => e }
++                .toLeft(files.collect { case Right(f) => f })
++              _ <- fl
++                .map(_.path)
++                .find { path =>
++                  val segs = path.split("/", -1).toVector
++                  val placed = p match {
++                    case Some(c) => segs.size == 3 && segs(1).startsWith(c + "=")
++                    case None    => segs.size == 2
++                  }
++                  segs.head != t || !placed || segs.exists(s =>
++                    s.isEmpty || s == "." || s == ".."
++                  ) ||
++                  path.exists(ch => PathMetacharacters.indexOf(ch) >= 0)
++                }
++                .map(path => t + ": file path outside the declared layout: " + path)
++                .toLeft(())
++              rows <- scala.util
++                .Try(r.toLong)
++                .toOption
++                .filter(_ >= 0L)
++                .toRight(t + ": invalid rows")
++            } yield Declared(t, p, schema, fl, rows)
++          case _ => Left("an outputs entry lacks table, partitionColumn, schema, files or rows")
++        }
++      case _ => Left("an outputs entry is not an object")
++    }
++
++  /** Job group of readVerified's verification jobs (reads, materialization, counts). */
++  val VerifyJobGroupId: String = "scholarchain.collab-graph.verify"
++
++  /** Job group of readVerified's Parquet footer schema merge (metadata only). */
++  val FooterJobGroupId: String = "scholarchain.collab-graph.verify.footers"
++
++  /** TEST-ONLY seam: called between materialization and the second digest pass of readVerified,
++    * with the run directory. It does nothing unless a test sets it, and production code never does.
++    * It exists so the VERIFY_CHANGED_DURING_READ branch has a deterministic test. `private[collab]`
++    * restricts it in Scala source to this package only: in bytecode it is public, so Java code or
++    * reflection could still set it (record 28, N-d).
++    */
++  @volatile private[collab] var afterMaterializationHook: Path => Unit = (_: Path) => ()
++
++  /** The first symbolic link under a local run directory, if any. Object stores have no links; for
++    * any other scheme no check is made (documented limit).
++    */
++  private def symlinkUnder(dir: Path): Option[String] =
++    if (dir.toUri.getScheme != "file") None
++    else {
++      // The decoded path string, not the URI: java.nio rejects a raw non-ASCII URI ("Bad escape").
++      val root = java.nio.file.Paths.get(dir.toUri.getPath)
++      if (!java.nio.file.Files.isDirectory(root)) None
++      else {
++        val stream = java.nio.file.Files.walk(root)
++        try {
++          val it = stream.iterator()
++          var found: Option[String] = None
++          while (found.isEmpty && it.hasNext) {
++            val p = it.next()
++            if (java.nio.file.Files.isSymbolicLink(p)) found = Some(root.relativize(p).toString)
++          }
++          found
++        } finally stream.close()
++      }
++    }
++
++  /** A run directory returned only after it is verified against its own manifest. Steps, in order;
++    * the first failure is the only result and no table is returned, in exactly this order:
++    *   1. the run path holds no Hadoop path-list or glob character (`VERIFY_PATH_INVALID`);
++    *   2. the manifest exists (`VERIFY_NOT_PUBLISHED`);
++    *   3. on a local file system, no symbolic link lies under the run directory
++    *      (`VERIFY_PATH_INVALID`);
++    *   4. the manifest reads (a checksum-sidecar mismatch is a refusal) and parses
++    *      (`VERIFY_MANIFEST_MALFORMED`: table names are one plain segment, files lie in the
++    *      declared layout, schemas parse; for revisions v1 and v2, the mapping content binding is
++    *      BOUND or NOT_APPLICABLE, so a v1 TSV_FILE mapping without a well-formed digest is
++    *      malformed; for v2 only, `inputs.mapping.projection` meets
++    *      `ResolutionMappingProjection.manifestProblem`). A v0 manifest is read under exactly its
++    *      original rules: no digest is required and none is invented;
++    *   5. its status is COMPLETE (`VERIFY_STATUS_NOT_COMPLETE`);
++    *   6. ONE closed-world listing of files and directories: every file is a manifest-listed data
++    *      file or legitimate metadata (`_SUCCESS`, the sidecar of a listed file or of `_SUCCESS`,
++    *      the manifest); every directory is a declared table's, or a `<column>=<value>` directory
++    *      of a partitioned table that holds a listed file. A listed file absent, or a declared
++    *      table without its directory and `<table>/_SUCCESS` (a declared-empty table included), is
++    *      `VERIFY_MISSING_FILE`; any other file or directory present, empty or not, is
++    *      `VERIFY_UNLISTED_FILE`;
++    *   7. every listed file's bytes and SHA-256 equal the manifest (`VERIFY_DIGEST_MISMATCH`);
++    *   8. the files' own Parquet schemas equal the manifest schema (`VERIFY_SCHEMA_MISMATCH`);
++    *   9. each table is read from exactly its listed files; the frame's input files must equal them
++    *      in both directions (`VERIFY_UNREAD_FILE`); that same frame is MATERIALIZED (an eager
++    *      local checkpoint); then the same files are digested again (`VERIFY_CHANGED_DURING_READ`);
++    *   10. per-table row counts equal the manifest (`VERIFY_ROW_COUNT_MISMATCH`), and no row's
++    *       graphRunId or evidenceClass differs from the manifest (`VERIFY_PROVENANCE_MISMATCH`).
++    *
++    * Jobs: digest collects in `DigestJobGroupId`, the footer schema merge in `FooterJobGroupId`,
++    * everything else in `VerifyJobGroupId`. No graph data is collected to the driver.
++    *
++    * Guarantee: the returned frames hold exactly the rows of files whose bytes matched the manifest
++    * before and after they were read, and the run directory held no other file or directory than
++    * those listed above; the frames never read the files again, so later changes to the directory
++    * cannot alter them (a lost checkpoint block fails the job instead of re-reading). Limits: the
++    * manifest is unsigned, so a consistent rewrite of data files and manifest together is not
++    * detected; a file changed and restored between the two digest passes is not detected;
++    * materialization holds every table in executor storage; symbolic links are checked on the local
++    * file system only; it verifies the run's own outputs, not its external inputs: whether a
++    * mapping TSV still matches the recorded `inputs.mapping.contentSha256` is a separate consumer
++    * check (`inspectMappingContent` plus `MappingContent.verifyFile`).
++    */
++  def readVerified(
++      spark: SparkSession,
++      runDir: Path
++  ): Either[CollabRefusal, Map[String, DataFrame]] = {
++    val fs = runDir.getFileSystem(spark.sparkContext.hadoopConfiguration)
++    val dir = fs.makeQualified(runDir)
++    val manifestPath = new Path(dir, ManifestFileName)
++    def refuse(code: String, detail: String) = Left(CollabRefusal(code, detail))
++    val dirText = dir.toUri.getPath
++    if (dirText.exists(c => PathMetacharacters.indexOf(c) >= 0))
++      refuse(
++        CollabRefusal.VerifyPathInvalid,
++        "run path holds a Hadoop path-list or glob character: " + dirText
++      )
++    else if (!fs.exists(manifestPath))
++      refuse(CollabRefusal.VerifyNotPublished, "no " + ManifestFileName)
++    else
++      symlinkUnder(dir) match {
++        case Some(link) =>
++          refuse(CollabRefusal.VerifyPathInvalid, "symbolic link in the run directory: " + link)
++        case None =>
++          val text: Either[String, String] =
++            try Right(readText(fs, manifestPath))
++            catch {
++              case e: org.apache.hadoop.fs.ChecksumException =>
++                Left("the manifest does not match its checksum sidecar: " + e.getMessage)
++            }
++          val parsed: Either[String, (Map[String, WireValue], Vector[Declared])] =
++            text.flatMap { t =>
++              WireJson.parse(t) match {
++                case Left(errors)           => Left(errors.mkString("; "))
++                case Right(WObject(fields)) =>
++                  val m = fields.toMap
++                  m.get("outputs") match {
++                    case Some(WArray(outs)) =>
++                      val ds = outs.map(declaredOf)
++                      ds.collectFirst { case Left(e) => e } match {
++                        case Some(e) => Left(e)
++                        case None    =>
++                          val decl = ds.collect { case Right(d) => d }
++                          if (decl.map(_.table).distinct.size != decl.size)
++                            Left("a table is declared twice")
++                          else revisionMappingProblem(m).toLeft((m, decl))
++                      }
++                    case _ => Left("no outputs array")
++                  }
++                case Right(_) => Left("the manifest is not an object")
++              }
++            }
++          parsed match {
++            case Left(problem)    => refuse(CollabRefusal.VerifyManifestMalformed, problem)
++            case Right((m, decl)) =>
++              def field(k: String): Option[String] = m.get(k) match {
++                case Some(WString(v)) => Some(v)
++                case _                => None
++              }
++              (field("status"), field("graphRunId"), field("evidenceClass")) match {
++                case (None, _, _) | (_, None, _) | (_, _, None) =>
++                  refuse(
++                    CollabRefusal.VerifyManifestMalformed,
++                    "status, graphRunId and evidenceClass are required"
++                  )
++                case (Some(status), _, _) if status != "COMPLETE" =>
++                  refuse(CollabRefusal.VerifyStatusNotComplete, "manifest status " + status)
++                case (Some(_), Some(runIdValue), Some(evidence)) =>
++                  verifyComplete(spark, fs, dir, decl, runIdValue, evidence)
++              }
++          }
++      }
++  }
++
++  /** The revision rules of `readVerified`: for v1 and v2 the mapping content binding must be BOUND
++    * or NOT_APPLICABLE; for v2 the projection block must also meet
++    * `ResolutionMappingProjection.manifestProblem`. Any other revision (v0 included) gets no rule
++    * here.
++    */
++  private def revisionMappingProblem(m: Map[String, WireValue]): Option[String] =
++    m.get("schemaVersion") match {
++      case Some(WString(v)) if v == ManifestSchemaVersion || v == ManifestSchemaVersionV2 =>
++        val binding = MappingContent.bindingOf(m) match {
++          case Left(problem)                                           => Some(problem)
++          case Right(u: MappingContent.UnavailableForByteVerification) =>
++            Some("v1 manifest: a TSV_FILE mapping without its content digest (" + u.reason + ")")
++          case Right(_) => None
++        }
++        binding.orElse(
++          if (v == ManifestSchemaVersionV2) ResolutionMappingProjection.manifestProblem(m)
++          else None
++        )
++      case _ => None
++    }
++
++  /** The mapping-content binding a run's manifest records, from the manifest alone (no data file is
++    * read): `BOUND(sha)` for v1 TSV_FILE, `NOT_APPLICABLE(origin)` for v1 IN_MEMORY or
++    * RESOLUTION_RUN, `UNAVAILABLE_FOR_BYTE_VERIFICATION` for a historical v0 manifest. Refusals:
++    * `VERIFY_NOT_PUBLISHED` (no manifest) and `VERIFY_MANIFEST_MALFORMED` (unreadable, unknown
++    * revision, malformed mapping block).
++    *
++    * VERIFICATION BOUNDARY: this reports what the producer recorded, the SHA-256 of the mapping
++    * bytes it consumed. To check an available TSV against it, a consumer or replay re-hashes the
++    * file with `MappingContent.verifyFile`. Neither this API nor `readVerified` (which checks the
++    * run's own output files) proves that an external input still matches. No signature and no
++    * shared input location or completion contract are introduced. Call `readVerified` as well: this
++    * API does not verify the run.
++    */
++  def inspectMappingContent(
++      spark: SparkSession,
++      runDir: Path
++  ): Either[CollabRefusal, MappingContent.Binding] = {
++    val fs = runDir.getFileSystem(spark.sparkContext.hadoopConfiguration)
++    val manifestPath = new Path(fs.makeQualified(runDir), ManifestFileName)
++    if (!fs.exists(manifestPath))
++      Left(CollabRefusal(CollabRefusal.VerifyNotPublished, "no " + ManifestFileName))
++    else {
++      val fields: Either[String, Map[String, WireValue]] =
++        (try Right(readText(fs, manifestPath))
++        catch {
++          case e: org.apache.hadoop.fs.ChecksumException =>
++            Left("the manifest does not match its checksum sidecar: " + e.getMessage)
++        }).flatMap { t =>
++          WireJson.parse(t) match {
++            case Left(errors)           => Left(errors.mkString("; "))
++            case Right(WObject(fields)) => Right(fields.toMap)
++            case Right(_)               => Left("the manifest is not an object")
++          }
++        }
++      fields
++        .flatMap(MappingContent.bindingOf)
++        .left
++        .map(p => CollabRefusal(CollabRefusal.VerifyManifestMalformed, p))
++    }
++  }
++
++  private def verifyComplete(
++      spark: SparkSession,
++      fs: FileSystem,
++      dir: Path,
++      decl: Vector[Declared],
++      runIdValue: String,
++      evidence: String
++  ): Either[CollabRefusal, Map[String, DataFrame]] = {
++    def refuse(code: String, detail: String) = Left(CollabRefusal(code, detail))
++    val expected = decl.flatMap(_.files)
++    val listedPaths = expected.map(_.path).toSet
++    val inventory =
++      classify(
++        listAll(fs, dir),
++        decl.map(d => d.table -> d.partitionColumn).toMap,
++        Some(listedPaths)
++      )
++    val present = inventory.dataFiles.toSet
++    val markers = inventory.metadata.toSet
++    val missing =
++      (expected.map(_.path).filterNot(present.contains) ++
++        decl.map(_.table + "/" + SuccessMarker).filterNot(markers.contains)).sorted
++    val unlisted = (present.diff(listedPaths).toVector ++ inventory.unexpected).distinct.sorted
++    if (missing.nonEmpty) refuse(CollabRefusal.VerifyMissingFile, missing.mkString(", "))
++    else if (unlisted.nonEmpty) refuse(CollabRefusal.VerifyUnlistedFile, unlisted.mkString(", "))
++    else {
++      val paths = expected.map(_.path).sorted
++      val before = CollabGraph.inJobGroup(spark, DigestJobGroupId, "CollabOutputs.verify.digest")(
++        fileDigests(spark, dir, paths)
++      )
++      val bad = expected.toSet.diff(before.toSet).map(_.path).toVector.sorted
++      if (bad.nonEmpty) refuse(CollabRefusal.VerifyDigestMismatch, bad.mkString(", "))
++      else {
++        val schemaProblems =
++          CollabGraph.inJobGroup(spark, FooterJobGroupId, "CollabOutputs.verify.footers")(
++            decl.flatMap(d => schemaProblem(spark, dir, d).toVector)
++          )
++        if (schemaProblems.nonEmpty)
++          refuse(CollabRefusal.VerifySchemaMismatch, schemaProblems.mkString("; "))
++        else
++          CollabGraph.inJobGroup(spark, VerifyJobGroupId, "CollabOutputs.verify")(
++            readAndMaterialize(spark, dir, decl, expected, runIdValue, evidence)
++          )
++      }
++    }
++  }
++
++  /** The files' own (merged) Parquet schema against the declared schema, partition column aside. */
++  private def schemaProblem(spark: SparkSession, dir: Path, d: Declared): Option[String] = {
++    val declared = d.schema.fields.toVector
++      .filterNot(f => d.partitionColumn.contains(f.name))
++      .map(f => (f.name, f.dataType.simpleString))
++      .sorted
++    if (d.files.isEmpty) None
++    else
++      scala.util.Try(
++        spark.read
++          .option("mergeSchema", "true")
++          .option("basePath", tablePath(dir, d.table).toString)
++          .parquet(d.files.map(f => new Path(dir, f.path).toString): _*)
++          .schema
++      ) match {
++        case scala.util.Failure(e) =>
++          Some(d.table + ": " + String.valueOf(e.getMessage).split("\n").head)
++        case scala.util.Success(fileSchema) =>
++          val found = fileSchema.fields.toVector
++            .filterNot(f => d.partitionColumn.contains(f.name))
++            .map(f => (f.name, f.dataType.simpleString))
++            .sorted
++          if (found == declared) None
++          else
++            Some(
++              d.table + ": files " + found.mkString(",") + " vs manifest " + declared.mkString(",")
++            )
++      }
++  }
++
++  private def readAndMaterialize(
++      spark: SparkSession,
++      dir: Path,
++      decl: Vector[Declared],
++      expected: Vector[FileDigest],
++      runIdValue: String,
++      evidence: String
++  ): Either[CollabRefusal, Map[String, DataFrame]] = {
++    def refuse(code: String, detail: String) = Left(CollabRefusal(code, detail))
++    val read = decl.map { d =>
++      val wanted = d.files.map(_.path).toSet
++      val df = readFiles(spark, dir, d.table, wanted.toVector.sorted, d.schema)
++      val actual = if (wanted.isEmpty) Set.empty[String] else filesRead(dir, df)
++      (d, df, (wanted -- actual).toVector.sorted, (actual -- wanted).toVector.sorted)
++    }
++    val notRead = read.flatMap(_._3)
++    val readUnverified = read.flatMap(_._4)
++    if (notRead.nonEmpty || readUnverified.nonEmpty)
++      refuse(
++        CollabRefusal.VerifyUnreadFile,
++        "verified but not read by Spark: " + notRead.mkString(", ") +
++          "; read by Spark but not verified: " + readUnverified.mkString(", ")
++      )
++    else {
++      // The frames whose input files were just checked are the ones materialized.
++      val frames = read.map { case (d, df, _, _) => d -> df.localCheckpoint(eager = true) }
++      afterMaterializationHook(dir)
++      val after = CollabGraph.inJobGroup(spark, DigestJobGroupId, "CollabOutputs.verify.redigest")(
++        fileDigests(spark, dir, expected.map(_.path).sorted)
++      )
++      val changed = expected.toSet.diff(after.toSet).map(_.path).toVector.sorted
++      if (changed.nonEmpty) refuse(CollabRefusal.VerifyChangedDuringRead, changed.mkString(", "))
++      else {
++        val rowProblems = frames.collect {
++          case (d, df) if df.count() != d.rows => d.table + ": declared " + d.rows
++        }
++        if (rowProblems.nonEmpty)
++          refuse(CollabRefusal.VerifyRowCountMismatch, rowProblems.mkString("; "))
++        else {
++          val provenanceProblems = frames.flatMap { case (d, df) =>
++            Vector("graphRunId" -> runIdValue, "evidenceClass" -> evidence).collect {
++              case (c, v)
++                  if df.columns.contains(c) &&
++                    df.filter(col(c).isNull || col(c) =!= lit(v)).count() > 0L =>
++                d.table + "." + c
++            }
++          }
++          if (provenanceProblems.nonEmpty)
++            refuse(CollabRefusal.VerifyProvenanceMismatch, provenanceProblems.mkString(", "))
++          else Right(frames.map { case (d, df) => d.table -> df }.toMap)
++        }
++      }
++    }
++  }
++
++  /** The integration level the run may claim and the gates still open (record 22). */
++  def integrationBlock(r: CollabResult): WireValue = {
++    val level = CollabGraph.integrationLevelOf(r.evidenceClass)
++    obj(
++      "integrationLevel" -> WString(level),
++      "openGates" -> WArray(CollabModel.OpenGates.map(WString)),
++      "workCanonicalization" -> WString(CollabModel.WorkCanonicalization),
++      "incompleteWorkRule" -> WString(CollabModel.IncompleteWorkRule),
++      "incompleteWorkRuleStatus" -> WString(CollabModel.IncompleteWorkRuleStatus),
++      "fixtureRuleOnRealInputAuthorized" -> WBool(r.config.authorizeFixtureRuleOnRealInput),
++      "limitations" -> WArray(
++        (if (level == "NARROW_REAL_INPUT") CollabModel.NarrowRealInputLimitations
++         else Vector.empty[String]).map(WString)
++      ),
++      "claim" -> WString(level match {
++        case "FIXTURE"           => "fixture-verified local implementation on SYNTHETIC input"
++        case "SYNTHETIC_DERIVED" =>
++          "real-derived mention rows with a SYNTHETIC mapping; no real identity, not integration"
++        case "NARROW_REAL_INPUT" =>
++          "narrow real-input test under an explicit authorization; never canonical or integrated"
++        case other => other
++      })
++    )
++  }
++
++  private def str(s: String): WireValue = if (s == null) WNull else WString(s)
++  private def num(n: Long): WireValue = WNumber(n.toString)
++  private def obj(fields: (String, WireValue)*): WireValue = WObject(fields.toVector)
++  private def opt(s: Option[String]): WireValue = s.map(WString).getOrElse(WNull)
++
++  private val SensitiveKey = "(?i).*(secret|password|token|credential|access\\.key|session\\.key).*"
++
++  private def manifestJson(
++      spark: SparkSession,
++      r: CollabResult,
++      dir: Path,
++      readback: Vector[(String, Long, Long, Long)],
++      digests: Vector[FileDigest],
++      toolVersions: Vector[(String, String)],
++      status: String,
++      publication: WireValue
++  ): WireValue = {
++    val c = r.config
++    val sparkConf = spark.sparkContext.getConf.getAll.toVector
++      .filter { case (k, _) => k.startsWith("spark.") && !k.matches(SensitiveKey) }
++      .sortBy(_._1)
++    val sqlKeys = Vector(
++      "spark.sql.shuffle.partitions",
++      "spark.sql.autoBroadcastJoinThreshold",
++      "spark.sql.adaptive.autoBroadcastJoinThreshold",
++      "spark.sql.optimizer.runtime.bloomFilter.enabled",
++      "spark.sql.adaptive.enabled"
++    )
++    val sqlConf = sqlKeys.map(k => k -> spark.conf.getOption(k).getOrElse(""))
++    // One value per key: the session's runtime value replaces the context's start-up value.
++    val effectiveConf =
++      (sparkConf.filterNot { case (k, _) => sqlKeys.contains(k) } ++ sqlConf).sortBy(_._1)
++    obj(
++      "schemaVersion" -> WString(revisionOf(r.mapping)),
++      "contractStatus" -> WString(
++        if (r.mapping.projection.isDefined)
++          "DRAFT Spark-local manifest revision v2 (v1 plus inputs.mapping.projection: the " +
++            ResolutionMappingProjection.RuleVersion + " rule and its counts); output schemas " +
++            "collab-metrics-v0 are not published modules/core contracts"
++        else
++          "DRAFT Spark-local manifest revision v1 (v0 plus inputs.mapping.contentOrigin and " +
++            "contentSha256); output schemas collab-metrics-v0 are not published modules/core contracts"
++      ),
++      "graphRunId" -> WString(c.graphRunId),
++      "status" -> WString(status),
++      "evidenceClass" -> WString(r.evidenceClass),
++      "evidenceNote" -> WString(CollabGraph.evidenceNoteOf(r.input, r.mapping)),
++      "integration" -> integrationBlock(r),
++      "publication" -> publication,
++      "scope" -> obj(
++        "workUniverse" -> WString(r.input.workUniverse),
++        "workCanonicalizer" -> WString(CollabModel.WorkCanonicalizer),
++        "workCanonicalizerNote" -> WString(
++          "identity on the J09 workId; duplicate source works are NOT merged (no work-link-v1 contract)"
++        ),
++        "incompleteWorkRule" -> WString(CollabModel.IncompleteWorkRule),
++        "incompleteWorkRuleStatus" -> WString(CollabModel.IncompleteWorkRuleStatus),
++        "incompleteWorkRuleDetail" -> WString(CollabModel.IncompleteWorkRuleDetail),
++        "nodeInclusionRule" -> WString(CollabModel.NodeInclusionRule),
++        "windowSemantics" -> WString(CollabModel.WindowSemantics)
++      ),
++      "inputs" -> obj(
++        "kind" -> WString(r.input.kind),
++        "root" -> opt(r.input.root),
++        "manifestSha256" -> opt(r.input.manifestSha256),
++        "exportRunId" -> opt(r.input.exportRunId),
++        "upstreamRunId" -> WString(r.input.upstreamRunId),
++        "snapshot" -> WString(r.input.snapshot),
++        "source" -> WString(r.input.source),
++        "evidenceClass" -> WString(r.input.evidenceClass),
++        "exportPolicyVersion" -> opt(r.input.exportPolicyVersion),
++        "upstreamPolicyVersion" -> WString(r.input.upstreamPolicyVersion),
++        "mapping" -> WObject(
++          Vector(
++            "kind" -> WString(r.mapping.kind),
++            "label" -> WString(r.mapping.label),
++            "policyVersion" -> WString(r.mapping.policyVersion),
++            "policySha256" -> opt(r.mapping.policySha256),
++            "evidenceClass" -> WString(r.mapping.evidenceClass),
++            "mappingRunId" -> WString(r.mapping.mappingRunId),
++            "boundUpstreamRunId" -> WString(r.mapping.boundUpstreamRunId),
++            "boundSnapshot" -> WString(r.mapping.boundSnapshot),
++            "contentOrigin" -> WString(r.mapping.contentOrigin),
++            "contentSha256" -> opt(r.mapping.contentSha256)
++          ) ++ r.mapping.projection.toVector.map(d =>
++            "projection" -> ResolutionMappingProjection.manifestBlock(d)
++          )
++        )
++      ),
++      "windows" -> WArray(c.windows.map { w =>
++        obj(
++          "id" -> WString(w.id),
++          "startYear" -> num(w.startYear.toLong),
++          "endYear" -> num(w.endYear.toLong)
++        )
++      }),
++      "parameters" -> obj(
++        "metricVersion" -> WString(CollabModel.MetricVersion),
++        "edgePolicyVersion" -> WString(CollabModel.EdgePolicyVersion),
++        "lpaSeed" -> num(c.lpa.seed),
++        "lpaMaxIterations" -> num(c.lpa.maxIterations.toLong),
++        "maxComponentIterations" -> num(c.maxComponentIterations.toLong),
++        "maxCorenessRounds" -> num(c.maxCorenessRounds.toLong),
++        "maxPathDepth" -> num(c.maxPathDepth.toLong),
++        "maxPathWalkSteps" -> num(c.maxPathWalkSteps.getOrElse(c.maxPathDepth).toLong),
++        "checkpointInterval" -> num(c.checkpointInterval.toLong),
++        "checkpointDir" -> WString(c.checkpointDir),
++        "outputPartitions" -> num(c.outputPartitions.toLong),
++        "pathQueries" -> WArray(
++          c.pathQueries.map(q => obj("source" -> str(q.source), "target" -> str(q.target)))
++        ),
++        "suppliedPartition" -> c.suppliedPartition
++          .map { p =>
++            obj(
++              "label" -> WString(p.label),
++              "provenance" -> WString("SUPPLIED by the caller; not discovered"),
++              "memberships" -> WArray(p.memberships.map { case (rid, comm) =>
++                obj("researcherId" -> WString(rid), "community" -> WString(comm))
++              })
++            )
++          }
++          .getOrElse(WNull),
++        "comparisons" -> WArray(c.comparisons.map(x => WString(x.id))),
++        "bridgeIsolateConvention" -> WString(
++          "degree 0: status ISOLATE, crossCommunityDegree 0, externalCommunities 0, participation null"
++        ),
++        "bridgeUnassignedConvention" -> WString(
++          "node without a community: status UNASSIGNED, bridge values null; an unassigned neighbour " +
++            "counts as its own singleton community"
++        )
++      ),
++      "algorithms" -> WObject(r.algorithms.map { case (k, v) => k -> WString(v) }),
++      "counts" -> WObject(r.counts.map { case (k, v) => k -> num(v) }),
++      "rejectedRecords" -> obj(
++        "table" -> WString("rejected-records"),
++        "total" -> num(r.count("rejected.total")),
++        "byReason" -> WObject(
++          CollabModel.RejectReasons.map(x => x -> num(r.count("rejected." + x)))
++        )
++      ),
++      "invariants" -> WArray(r.invariants.map { i =>
++        obj(
++          "name" -> WString(i.name),
++          "expected" -> num(i.expected),
++          "actual" -> num(i.actual),
++          "passed" -> WBool(i.passed)
++        )
++      }),
++      "readback" -> WArray(readback.map { case (name, e, a, d) =>
++        obj(
++          "table" -> WString(name),
++          "writtenRows" -> num(e),
++          "readRows" -> num(a),
++          "differingDistinctRows" -> num(d),
++          "passed" -> WBool(e == a && d == 0L)
++        )
++      }),
++      "outputs" -> WArray(r.tables.map { t =>
++        val prefix = t.name + "/"
++        val files = digests.filter(_.path.startsWith(prefix))
++        obj(
++          "table" -> WString(t.name),
++          "path" -> WString(t.name),
++          "partitionColumn" -> (if (t.windowed) WString("window") else WNull),
++          "schema" -> WArray(t.frame.schema.fields.toVector.map { f =>
++            obj(
++              "name" -> WString(f.name),
++              "type" -> WString(f.dataType.simpleString),
++              "nullable" -> WBool(f.nullable)
++            )
++          }),
++          "rows" -> num(readback.find(_._1 == t.name).map(_._2).getOrElse(-1L)),
++          "fileCount" -> num(files.size.toLong),
++          "files" -> WArray(files.map { f =>
++            obj("path" -> WString(f.path), "bytes" -> num(f.bytes), "sha256" -> WString(f.sha256))
++          })
++        )
++      }),
++      "partitionCounts" -> WObject(r.inputPartitions.map { case (k, v) => k -> num(v.toLong) }),
++      "shuffleEvidence" -> obj(
++        "note" -> WString(
++          "Exchange operators in the physical plan of each stage frame before its checkpoint; " +
++            "upstream checkpoints cut earlier exchanges"
++        ),
++        "exchangesByFrame" -> WObject(r.shuffleEvidence.map { case (k, v) => k -> num(v.toLong) })
++      ),
++      "tools" -> WObject(
++        Vector(
++          "spark" -> WString(spark.version),
++          "scala" -> WString(scala.util.Properties.versionNumberString),
++          "java" -> WString(System.getProperty("java.specification.version"))
++        ) ++ toolVersions.map { case (k, v) => k -> WString(v) }
++      ),
++      "sparkConf" -> WObject(effectiveConf.map { case (k, v) => k -> WString(v) }),
++      "runDirectory" -> WString(dir.toString)
++    )
++  }
++}
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/MappingContent.scala b/home/namkhanh/ScholarChain-phase06-integration/modules/spark/src/main/scala/scholarchain/spark/collab/MappingContent.scala
+index 0bab527..1dd945b 100644
+--- a/modules/spark/src/main/scala/scholarchain/spark/collab/MappingContent.scala
++++ b/home/namkhanh/ScholarChain-phase06-integration/modules/spark/src/main/scala/scholarchain/spark/collab/MappingContent.scala
+@@ -115,15 +115,18 @@ object MappingContent {
+   val ReasonHistoricalV0: String = "HISTORICAL_V0_NO_CONTENT_DIGEST"
+   val ReasonV1DigestMissing: String = "V1_TSV_FILE_WITHOUT_CONTENT_DIGEST"
+ 
+-  /** The mapping-content binding of a parsed manifest (its top-level fields). Left is a manifest
+-    * this API cannot classify: an unknown or missing schemaVersion, or a malformed v1 mapping block
+-    * (unknown origin, a digest that is not well formed, a digest on a non-TSV origin).
++  /** The mapping-content binding of a parsed manifest (its top-level fields); a v2 manifest is read
++    * as v1. Left is a manifest this API cannot classify: an unknown or missing schemaVersion, or a
++    * malformed v1 mapping block (unknown origin, a digest that is not well formed, a digest on a
++    * non-TSV origin).
+     */
+   def bindingOf(manifest: Map[String, WireValue]): Either[String, Binding] =
+     manifest.get("schemaVersion") match {
+       case Some(WString(v)) if v == CollabOutputs.ManifestSchemaVersionV0 =>
+         Right(UnavailableForByteVerification(ReasonHistoricalV0))
+-      case Some(WString(v)) if v == CollabOutputs.ManifestSchemaVersion =>
++      case Some(WString(v))
++          if v == CollabOutputs.ManifestSchemaVersion || v == CollabOutputs.ManifestSchemaVersionV2 =>
++        // v2 (SP-PROJ-1) keeps v1's mapping-content block unchanged; the messages say v1.
+         val mapping = manifest.get("inputs") match {
+           case Some(WObject(in)) =>
+             in.toMap.get("mapping") match {
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/MentionMapping.scala b/home/namkhanh/ScholarChain-phase06-integration/modules/spark/src/main/scala/scholarchain/spark/collab/MentionMapping.scala
+index c72da4d..24da39e 100644
+--- a/modules/spark/src/main/scala/scholarchain/spark/collab/MentionMapping.scala
++++ b/home/namkhanh/ScholarChain-phase06-integration/modules/spark/src/main/scala/scholarchain/spark/collab/MentionMapping.scala
+@@ -26,6 +26,12 @@ final case class MappingRow(
+   * memory are `IN_MEMORY` and a resolution run is `RESOLUTION_RUN`, both with no digest. They are
+   * distinct from `mappingRunId` and `policySha256`. The defaults (`IN_MEMORY`, no digest) keep
+   * every existing eight-argument construction compiling with its original meaning.
++  *
++  * `projection` (SP-PROJ-1) is the diagnostics of the `ResolutionMappingProjection` rule that
++  * selected the rows, present only on a projected `ResolutionMappingSource`. A run whose mapping
++  * carries one publishes manifest revision `collab-graph-run-manifest-v2` with the rule and its
++  * counts under `inputs.mapping.projection`; every other run publishes v1 exactly as before. The
++  * default (none) keeps every existing construction compiling with its original meaning.
+   */
+ final case class MappingProvenance(
+     kind: String,
+@@ -37,7 +43,8 @@ final case class MappingProvenance(
+     boundUpstreamRunId: String,
+     boundSnapshot: String,
+     contentOrigin: String = MappingContent.OriginInMemory,
+-    contentSha256: Option[String] = None
++    contentSha256: Option[String] = None,
++    projection: Option[ResolutionMappingProjection.Diagnostics] = None
+ )
+ 
+ /** The seam between canonical mapping and the graph. The graph job joins these rows to the
+@@ -48,9 +55,10 @@ final case class MappingProvenance(
+   *   - `ResolutionMappingSource` (gate G1, phase-06 integration-01 SP-G1-1): the `authorship-v1`
+   *     records of one `researcher-resolution-v1` run read through the Phase 5 `ResolutionReader`,
+   *     contentOrigin RESOLUTION_RUN, bound to the run's DBLP_EXTRACT upstream. Its production
+-  *     wiring is `CollabGraphJob.ProductionResolver`. A RESOLUTION mapping is still refused by
+-  *     `CollabGraph.build` with FIXTURE_RULE_ON_REAL_INPUT_UNAUTHORIZED unless a human-authorized
+-  *     narrow real-input test passes the explicit authorization (gate G4 open).
++  *     wiring is `CollabGraphJob.ProductionResolver`, which projects it onto the J09 export's DBLP
++  *     mentions (`ResolutionMappingProjection`, SP-PROJ-1). A RESOLUTION mapping is still refused
++  *     by `CollabGraph.build` with FIXTURE_RULE_ON_REAL_INPUT_UNAUTHORIZED unless a
++  *     human-authorized narrow real-input test passes the explicit authorization (gate G4 open).
+   */
+ trait MentionMapping {
+   def provenance: MappingProvenance
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/ResolutionMappingProjection.scala b/modules/spark/src/main/scala/scholarchain/spark/collab/ResolutionMappingProjection.scala
+new file mode 100644
+index 0000000..9fc55ee
+--- /dev/null
++++ b/modules/spark/src/main/scala/scholarchain/spark/collab/ResolutionMappingProjection.scala
+@@ -0,0 +1,593 @@
++package scholarchain.spark.collab
++
++import scala.util.Try
++
++import org.apache.spark.rdd.RDD
++import org.apache.spark.sql.{Column, DataFrame, SparkSession}
++import org.apache.spark.sql.functions.{col, count, lit, when}
++import org.apache.spark.storage.StorageLevel
++
++import scholarchain.domain.{
++  AuthorshipRecord,
++  MatchOutcome,
++  ResolutionUpstreamRole,
++  RrcUpstream,
++  SourceType
++}
++import scholarchain.domain.WireValue
++import scholarchain.domain.WireValue._
++
++/** One authorship row of a validated J11 run with the source class of its one `provenance.sources`
++  * entry. Built on the executors; never returned to the driver.
++  */
++final case class SourcedMappingRow(
++    mentionId: String,
++    workId: String,
++    resolution: String,
++    researcherId: Option[String],
++    sourceType: String,
++    sourceClass: String
++)
++
++/** The LOCAL G1 mapping projection (SP-PROJ-1; owner order record 17 section 2, "A to D"): from a
++  * fully validated `researcher-resolution-v1` run (J11) to the mapping rows of the DBLP mentions of
++  * one J09 export.
++  *
++  * ORDER (owner order 2 A-D):
++  *   - A. It starts only from a `ResolutionMappingSource`, which exists only over a
++  *     `ResolutionReader.ValidatedResolution`: all six artifacts, every listed file, read, hashed,
++  *     decoded and checked (a) to (g). No file or row is filtered before the reader returned Right,
++  *     so an invalid record of any source, OpenAlex included, is still the reader's refusal.
++  *   - B. Source per row: the row's `authorship-v1` `provenance.sources`, the schema's typed
++  *     `SourceRef(sourceType: SourceType, snapshot, recordId)`. Policy `researcher-resolution-v1`
++  *     section 7.6 ("Output provenance") and Appendix A.10 fix that an `authorship-v1` line's
++  *     `sources` is "exactly the one `provenance.sources` entry of the mention's line", and X-7
++  *     fixes that this entry's `sourceType` is the line's run of origin: `DBLP` for J01 (the
++  *     `DBLP_EXTRACT` upstream), `OPENALEX` for J02 (the `SOURCE_NORMALIZE` upstream, "opened as an
++  *     OpenAlex J02 run"). No ID prefix is read.
++  *   - C. Exclusion: a row with exactly one entry of a DECLARED non-DBLP source, that is
++  *     (`OPENALEX`, the snapshot of the completion's one `SOURCE_NORMALIZE` upstream), whose
++  *     mentionId and workId are not in the J09 export, is excluded and counted by source type.
++  *   - D. Every other row is either an in-scope DBLP row or an error: in scope exactly when it has
++  *     one `DBLP` entry whose snapshot equals the `DBLP_EXTRACT` upstream's snapshot (which the
++  *     adapter already bound to the J09 manifest's `run.upstream`). In-scope rows are checked for
++  *     exact coverage of the export's mentions.
++  *
++  * ERROR CATEGORIES (each counted; any non-zero count refuses the projection, and an error row is
++  * never counted as an exclusion). Rows, in this precedence, so the categories are disjoint:
++  *   - SOURCE_REF_COUNT_INVALID: zero or several `sources` entries;
++  *   - SOURCE_TYPE_UNDECLARED: one entry of a type that is neither DBLP nor a declared non-DBLP
++  *     upstream's type;
++  *   - NON_DBLP_SNAPSHOT_UNDECLARED: one OPENALEX entry whose snapshot is not the SOURCE_NORMALIZE
++  *     upstream's;
++  *   - DBLP_SNAPSHOT_NOT_BOUND: one DBLP entry whose snapshot is not the DBLP_EXTRACT upstream's;
++  *   - NON_DBLP_ROW_IN_EXPORT: a declared non-DBLP row whose mentionId or workId is in the export;
++  *   - DUPLICATE_DBLP_MAPPING: an in-scope DBLP row whose mentionId has more than one in-scope row;
++  *   - UNEXPECTED_DBLP_MENTION: an in-scope DBLP row whose mentionId is not an export mention;
++  *   - DBLP_WORK_MISMATCH: an in-scope DBLP row whose mentionId is an export mention under another
++  *     workId (ambiguous). Export mentions:
++  *   - MISSING_DBLP_MAPPING: an export mention with no in-scope DBLP row.
++  *
++  * WHAT PASSES. Rows keep mentionId, workId, researcherId as J11 wrote them; a null resolution is
++  * UNCOVERED (policy section 6.3), every other status is unchanged; no identity component is
++  * recomputed. With no error the in-scope DBLP rows are exactly the matched rows, one per export
++  * mention.
++  *
++  * DISTRIBUTION. Classification is a narrow map over the reader's persisted records. Joins are
++  * shuffles: for the projection's own jobs the session's broadcast thresholds are -1 and runtime
++  * bloom filters are off, and the caller's values are restored afterwards. The only
++  * driver-returning action is `count()`, in the job group `JobGroupId`.
++  *
++  * LIMITS. The rule is a Spark-local DRAFT (G5 open), not a shared contract. The source snapshot
++  * comparison is the only binding the schema allows per row (`SourceRef` names a snapshot, not a
++  * run); the run binding is the adapter's DBLP_EXTRACT check. No upstream run is reopened.
++  */
++object ResolutionMappingProjection {
++
++  val RuleVersion: String = "dblp-source-projection-v0"
++
++  val RuleStatus: String =
++    "DRAFT Spark-local rule (SP-PROJ-1, owner order record 17 section 2); not a shared contract"
++
++  val RuleText: String =
++    "after ResolutionReader validated the whole J11 run: a row is in scope iff its one " +
++      "provenance.sources entry is DBLP with the DBLP_EXTRACT upstream's snapshot; a row whose one " +
++      "entry is OPENALEX with the SOURCE_NORMALIZE upstream's snapshot, outside the export, is " +
++      "excluded and counted; every other row is an error; in-scope rows must cover the export's " +
++      "mentions exactly, one row each; any error refuses"
++
++  val JobGroupId: String = "scholarchain.collab-mapping-projection"
++
++  val ClassInScopeDblp: String = "IN_SCOPE_DBLP"
++  val ClassExcluded: String = "EXCLUDED_DECLARED_NON_DBLP"
++  val ClassMatched: String = "MATCHED"
++
++  val SourceRefCountInvalid: String = "SOURCE_REF_COUNT_INVALID"
++  val SourceTypeUndeclared: String = "SOURCE_TYPE_UNDECLARED"
++  val NonDblpSnapshotUndeclared: String = "NON_DBLP_SNAPSHOT_UNDECLARED"
++  val DblpSnapshotNotBound: String = "DBLP_SNAPSHOT_NOT_BOUND"
++  val NonDblpRowInExport: String = "NON_DBLP_ROW_IN_EXPORT"
++  val DuplicateDblpMapping: String = "DUPLICATE_DBLP_MAPPING"
++  val UnexpectedDblpMention: String = "UNEXPECTED_DBLP_MENTION"
++  val DblpWorkMismatch: String = "DBLP_WORK_MISMATCH"
++  val MissingDblpMapping: String = "MISSING_DBLP_MAPPING"
++
++  /** Row errors decided by the source entry (and, for NON_DBLP_ROW_IN_EXPORT, by the export). */
++  val SourceErrorCategories: Vector[String] = Vector(
++    SourceRefCountInvalid,
++    SourceTypeUndeclared,
++    NonDblpSnapshotUndeclared,
++    DblpSnapshotNotBound,
++    NonDblpRowInExport
++  )
++
++  /** Row errors of in-scope DBLP rows against the export. */
++  val CoverageErrorCategories: Vector[String] =
++    Vector(DuplicateDblpMapping, UnexpectedDblpMention, DblpWorkMismatch)
++
++  /** Every error category, in report order. MISSING_DBLP_MAPPING counts export mentions. */
++  val ErrorCategories: Vector[String] =
++    SourceErrorCategories ++ CoverageErrorCategories :+ MissingDblpMapping
++
++  /** The projected statuses, sorted: the four wire outcomes and UNCOVERED (null). */
++  val Statuses: Vector[String] =
++    (MatchOutcome.values.map(_.wire) :+ ResolutionMappingSource.Uncovered).sorted
++
++  /** The policy's pairing of upstream role and source type (X-7, section 7.6). */
++  val DblpRole: ResolutionUpstreamRole = ResolutionUpstreamRole.DblpExtract
++  val NonDblpRoles: Vector[(ResolutionUpstreamRole, SourceType)] =
++    Vector(ResolutionUpstreamRole.SourceNormalize -> SourceType.OpenAlex)
++
++  /** A source the run declares through one upstream: its role, the source type the policy pairs
++    * with that role, and the upstream's run and snapshot.
++    */
++  final case class DeclaredSource(
++      role: String,
++      sourceType: String,
++      runId: String,
++      snapshot: String
++  ) {
++    def render: String = role + " " + sourceType + " " + runId + " / " + snapshot
++  }
++
++  /** What the rule reads from the completion: the DBLP source and the declared non-DBLP sources. */
++  final case class Scope(dblp: DeclaredSource, nonDblp: Vector[DeclaredSource]) {
++    def nonDblpSnapshot(sourceType: String): Option[String] =
++      nonDblp.find(_.sourceType == sourceType).map(_.snapshot)
++  }
++
++  /** The scope of a completion's upstreams: exactly one entry for each role the rule reads. */
++  def scopeOf(upstreams: Vector[RrcUpstream]): Either[String, Scope] = {
++    def one(role: ResolutionUpstreamRole, t: SourceType): Either[String, DeclaredSource] =
++      upstreams.filter(_.role == role) match {
++        case Vector(u) => Right(DeclaredSource(role.wire, t.wire, u.runId.value, u.snapshot))
++        case other     =>
++          Left(
++            "the resolution run completion must name exactly one " + role.wire +
++              " upstream, found " + other.size
++          )
++      }
++    for {
++      d <- one(DblpRole, SourceType.Dblp)
++      n <- NonDblpRoles.foldLeft[Either[String, Vector[DeclaredSource]]](Right(Vector.empty)) {
++        case (acc, (r, t)) => acc.flatMap(v => one(r, t).map(v :+ _))
++      }
++    } yield Scope(d, n)
++  }
++
++  /** The source class of one row, from its `(sourceType wire, snapshot)` entries. Pure. */
++  def sourceClassOf(refs: Seq[(String, String)], scope: Scope): String =
++    refs match {
++      case Seq((t, s)) =>
++        if (t == SourceType.Dblp.wire) {
++          if (s == scope.dblp.snapshot) ClassInScopeDblp else DblpSnapshotNotBound
++        } else
++          scope.nonDblpSnapshot(t) match {
++            case Some(declared) if declared == s => ClassExcluded
++            case Some(_)                         => NonDblpSnapshotUndeclared
++            case None                            => SourceTypeUndeclared
++          }
++      case _ => SourceRefCountInvalid
++    }
++
++  /** The label a row's source type is reported under: the one entry's type, else NONE or MULTIPLE.
++    */
++  def sourceTypeLabel(refs: Seq[(String, String)]): String =
++    refs match {
++      case Seq((t, _)) => t
++      case Seq()       => "NONE"
++      case _           => "MULTIPLE"
++    }
++
++  private def refsOf(a: AuthorshipRecord): Vector[(String, String)] =
++    a.provenance.sources.map(s => (s.sourceType.wire, s.snapshot))
++
++  /** Every record with its source class, in a narrow map. */
++  def sourcedRows(authorships: RDD[AuthorshipRecord], scope: Scope): RDD[SourcedMappingRow] =
++    authorships.map { a =>
++      val refs = refsOf(a)
++      val r = ResolutionMappingSource.rowOf(a)
++      SourcedMappingRow(
++        r.mentionId,
++        r.workId,
++        r.resolution,
++        r.researcherId,
++        sourceTypeLabel(refs),
++        sourceClassOf(refs, scope)
++      )
++    }
++
++  /** The projected rows: the in-scope DBLP records as `MappingRow`s, in a narrow filter and map.
++    * Only a projection with no error is ever used, so they are exactly the matched rows.
++    */
++  def projectedRows(authorships: RDD[AuthorshipRecord], scope: Scope): RDD[MappingRow] =
++    authorships
++      .filter(a => sourceClassOf(refsOf(a), scope) == ClassInScopeDblp)
++      .map(ResolutionMappingSource.rowOf)
++
++  // ---- diagnostics ------------------------------------------------------------------------------
++
++  /** The typed, deterministic summary of one projection (driver-side counts only).
++    *
++    * `excludedBySourceType` has one entry per declared non-DBLP source type; `projectedByStatus`
++    * one per status of `Statuses` (over the matched rows); `errors` one per `ErrorCategories`
++    * entry, in that order, all present. `exportMentions` counts the export's distinct mentionIds.
++    */
++  final case class Diagnostics(
++      ruleVersion: String,
++      scope: Scope,
++      exportRunId: Option[String],
++      exportManifestSha256: Option[String],
++      totalRows: Long,
++      excludedBySourceType: Vector[(String, Long)],
++      inScopeDblpRows: Long,
++      matchedRows: Long,
++      exportMentions: Long,
++      exportMentionsWithInScopeRows: Long,
++      projectedByStatus: Vector[(String, Long)],
++      errors: Vector[(String, Long)]
++  ) {
++    def error(category: String): Long = errors.find(_._1 == category).map(_._2).getOrElse(0L)
++    def excludedRows: Long = excludedBySourceType.map(_._2).sum
++    def sourceErrorRows: Long = SourceErrorCategories.map(error).sum
++    def coverageErrorRows: Long = CoverageErrorCategories.map(error).sum
++    def errorRows: Long = sourceErrorRows + coverageErrorRows
++    def hasErrors: Boolean = errors.exists(_._2 != 0L)
++
++    /** The explicit reconciliation; every check must hold. */
++    def reconciliation: Vector[(String, Boolean)] =
++      Vector(
++        "totalRows = excludedRows + inScopeDblpRows + sourceErrorRows" ->
++          (totalRows == excludedRows + inScopeDblpRows + sourceErrorRows),
++        "inScopeDblpRows = matchedRows + coverageErrorRows" ->
++          (inScopeDblpRows == matchedRows + coverageErrorRows),
++        "exportMentions = MISSING_DBLP_MAPPING + exportMentionsWithInScopeRows" ->
++          (exportMentions == error(MissingDblpMapping) + exportMentionsWithInScopeRows),
++        "matchedRows <= exportMentionsWithInScopeRows" ->
++          (matchedRows <= exportMentionsWithInScopeRows),
++        "sum(projectedByStatus) = matchedRows" -> (projectedByStatus.map(_._2).sum == matchedRows),
++        "no error: matchedRows = exportMentions = inScopeDblpRows" ->
++          (hasErrors || (matchedRows == exportMentions && matchedRows == inScopeDblpRows))
++      )
++
++    def reconciles: Boolean = reconciliation.forall(_._2)
++
++    /** One line per fact, in a fixed order. */
++    def render: Vector[String] = {
++      def kv(xs: Vector[(String, Long)]): String =
++        xs.map { case (k, v) => k + "=" + v }.mkString(" ")
++      Vector(
++        "rule=" + ruleVersion,
++        "dblpSource=" + scope.dblp.render,
++        "excludedSources=" + scope.nonDblp.map(_.render).mkString("; "),
++        "export=" + exportRunId.getOrElse("none") + " manifest " +
++          exportManifestSha256.getOrElse("none"),
++        "totalRows=" + totalRows,
++        "excludedRows=" + excludedRows + " (" + kv(excludedBySourceType) + ")",
++        "inScopeDblpRows=" + inScopeDblpRows,
++        "matchedRows=" + matchedRows,
++        "exportMentions=" + exportMentions,
++        "exportMentionsWithInScopeRows=" + exportMentionsWithInScopeRows,
++        "projectedByStatus " + kv(projectedByStatus),
++        "errorRows=" + errorRows + " (source " + sourceErrorRows + ", coverage " +
++          coverageErrorRows + "); missingExportMentions=" + error(MissingDblpMapping),
++        "errors " + kv(errors)
++      ) ++ reconciliation.map { case (n, ok) =>
++        "reconciliation " + (if (ok) "PASS " else "FAIL ") + n
++      }
++    }
++
++    /** The refusal detail: every error category with its count, then the counts. */
++    def refusalDetail: String =
++      ruleVersion + " refused: " + errors.map { case (k, v) => k + "=" + v }.mkString(", ") +
++        "; totalRows=" + totalRows + ", excludedRows=" + excludedRows + " (" +
++        excludedBySourceType.map { case (k, v) => k + "=" + v }.mkString(", ") +
++        "), inScopeDblpRows=" + inScopeDblpRows + ", matchedRows=" + matchedRows +
++        ", exportMentions=" + exportMentions + ", sourceErrorRows=" + sourceErrorRows +
++        ", coverageErrorRows=" + coverageErrorRows +
++        (if (reconciles) ""
++         else
++           "; reconciliation failed: " +
++             reconciliation.filterNot(_._2).map(_._1).mkString("; "))
++  }
++
++  /** The SQL settings the projection's own jobs run under; the caller's values are restored. */
++  private val SessionSettings: Vector[(String, String)] = Vector(
++    "spark.sql.autoBroadcastJoinThreshold" -> "-1",
++    "spark.sql.adaptive.autoBroadcastJoinThreshold" -> "-1",
++    "spark.sql.optimizer.runtime.bloomFilter.enabled" -> "false"
++  )
++
++  private def inProjectionSession[T](spark: SparkSession)(body: => T): T = {
++    val explicit = spark.conf.getAll
++    val previous = SessionSettings.map { case (k, _) => k -> explicit.get(k) }
++    SessionSettings.foreach { case (k, v) => spark.conf.set(k, v) }
++    try CollabGraph.inJobGroup(spark, JobGroupId, "ResolutionMappingProjection")(body)
++    finally
++      previous.foreach {
++        case (k, Some(v)) => spark.conf.set(k, v)
++        case (k, None)    => spark.conf.unset(k)
++      }
++  }
++
++  /** Classifies every record and counts every class against the export. Counts only. */
++  def diagnose(
++      spark: SparkSession,
++      authorships: RDD[AuthorshipRecord],
++      scope: Scope,
++      input: CollabInput
++  ): Diagnostics =
++    inProjectionSession(spark) {
++      import spark.implicits._
++      val sourced = spark.createDataset(sourcedRows(authorships, scope)).toDF()
++      val exportPairs = input.mentions
++        .toDF()
++        .select("mentionId", "workId")
++        .filter(col("mentionId").isNotNull && col("workId").isNotNull)
++        .distinct()
++      val exportMentionIds = exportPairs.select("mentionId").distinct()
++      val exportWorkIds = input.works
++        .toDF()
++        .select("workId")
++        .union(input.mentions.toDF().select("workId"))
++        .filter(col("workId").isNotNull)
++        .distinct()
++      val inScope = col("sourceClass") === lit(ClassInScopeDblp)
++      val excluded = col("sourceClass") === lit(ClassExcluded)
++      val perMention =
++        sourced.filter(inScope).groupBy("mentionId").agg(count(lit(1)).as("__rowsForMention"))
++      val classified: DataFrame = sourced
++        .join(exportMentionIds.withColumn("__inMention", lit(true)), Seq("mentionId"), "left")
++        .join(exportWorkIds.withColumn("__inWork", lit(true)), Seq("workId"), "left")
++        .join(exportPairs.withColumn("__inPair", lit(true)), Seq("mentionId", "workId"), "left")
++        .join(perMention, Seq("mentionId"), "left")
++        .withColumn(
++          "category",
++          when(
++            excluded && (col("__inMention").isNotNull || col("__inWork").isNotNull),
++            lit(NonDblpRowInExport)
++          )
++            .when(excluded, lit(ClassExcluded))
++            .when(inScope && col("__rowsForMention") > 1L, lit(DuplicateDblpMapping))
++            .when(inScope && col("__inMention").isNull, lit(UnexpectedDblpMention))
++            .when(inScope && col("__inPair").isNull, lit(DblpWorkMismatch))
++            .when(inScope, lit(ClassMatched))
++            .otherwise(col("sourceClass"))
++        )
++        .select("mentionId", "workId", "resolution", "sourceType", "sourceClass", "category")
++        .persist(StorageLevel.MEMORY_AND_DISK)
++      try {
++        def n(c: Column): Long = classified.filter(c).count()
++        val category = col("category")
++        val total = classified.count()
++        val excludedBy = scope.nonDblp.map(s =>
++          s.sourceType -> n(
++            category === lit(ClassExcluded) && col("sourceType") === lit(s.sourceType)
++          )
++        )
++        val inScopeRows = n(inScope)
++        val matched = category === lit(ClassMatched)
++        val matchedRows = n(matched)
++        val byStatus = Statuses.map(s => s -> n(matched && col("resolution") === lit(s)))
++        val inScopeIds = sourced.filter(inScope).select("mentionId").distinct()
++        val exportMentions = exportMentionIds.count()
++        val missing = exportMentionIds.join(inScopeIds, Seq("mentionId"), "left_anti").count()
++        val withInScope = exportMentionIds.join(inScopeIds, Seq("mentionId"), "left_semi").count()
++        val rowErrors =
++          (SourceErrorCategories ++ CoverageErrorCategories).map(c => c -> n(category === lit(c)))
++        Diagnostics(
++          ruleVersion = RuleVersion,
++          scope = scope,
++          exportRunId = input.provenance.exportRunId,
++          exportManifestSha256 = input.provenance.manifestSha256,
++          totalRows = total,
++          excludedBySourceType = excludedBy,
++          inScopeDblpRows = inScopeRows,
++          matchedRows = matchedRows,
++          exportMentions = exportMentions,
++          exportMentionsWithInScopeRows = withInScope,
++          projectedByStatus = byStatus,
++          errors = rowErrors :+ (MissingDblpMapping -> missing)
++        )
++      } finally {
++        classified.unpersist(blocking = false)
++        ()
++      }
++    }
++
++  // ---- recording: the manifest revision v2 block --------------------------------------------------
++
++  /** The `inputs.mapping.projection` block of a `collab-graph-run-manifest-v2` manifest. */
++  def manifestBlock(d: Diagnostics): WireValue = {
++    def num(n: Long): WireValue = WNumber(n.toString)
++    def counts(xs: Vector[(String, Long)]): WireValue =
++      WObject(xs.map { case (k, v) => k -> num(v) })
++    def source(s: DeclaredSource): WireValue =
++      WObject(
++        Vector(
++          "role" -> WString(s.role),
++          "sourceType" -> WString(s.sourceType),
++          "runId" -> WString(s.runId),
++          "snapshot" -> WString(s.snapshot)
++        )
++      )
++    WObject(
++      Vector(
++        "rule" -> WString(d.ruleVersion),
++        "ruleStatus" -> WString(RuleStatus),
++        "ruleText" -> WString(RuleText),
++        "dblpSource" -> source(d.scope.dblp),
++        "excludedSources" -> WArray(d.scope.nonDblp.map(source)),
++        "counts" -> counts(
++          Vector(
++            "totalRows" -> d.totalRows,
++            "excludedRows" -> d.excludedRows,
++            "inScopeDblpRows" -> d.inScopeDblpRows,
++            "matchedRows" -> d.matchedRows,
++            "exportMentions" -> d.exportMentions,
++            "exportMentionsWithInScopeRows" -> d.exportMentionsWithInScopeRows,
++            "errorRows" -> d.errorRows
++          )
++        ),
++        "excludedBySourceType" -> counts(d.excludedBySourceType),
++        "projectedByStatus" -> counts(d.projectedByStatus),
++        "errors" -> counts(d.errors),
++        "reconciliation" -> WArray(d.reconciliation.map { case (name, ok) =>
++          WObject(Vector("check" -> WString(name), "passed" -> WBool(ok)))
++        })
++      )
++    )
++  }
++
++  /** The publishing rule of a projection record (checked by `CollabOutputs.write` before anything
++    * is created): only on a RESOLUTION, RESOLUTION_RUN mapping, with no error, reconciled, and with
++    * its DBLP source equal to the mapping's binding.
++    */
++  def publishingProblem(p: MappingProvenance): Option[String] =
++    p.projection.flatMap { d =>
++      if (p.kind != MentionMapping.KindResolution)
++        Some("a projection is recorded only for a RESOLUTION mapping, got kind " + p.kind)
++      else if (p.contentOrigin != MappingContent.OriginResolutionRun)
++        Some("a projection is recorded only for a RESOLUTION_RUN mapping, got " + p.contentOrigin)
++      else if (d.ruleVersion != RuleVersion) Some("unknown projection rule " + d.ruleVersion)
++      else if (d.hasErrors) Some("a projection with errors is never published: " + d.refusalDetail)
++      else if (!d.reconciles) Some("the projection does not reconcile: " + d.refusalDetail)
++      else if (
++        d.scope.dblp.runId != p.boundUpstreamRunId || d.scope.dblp.snapshot != p.boundSnapshot
++      )
++        Some(
++          "the projection's DBLP source " + d.scope.dblp.render + " is not the mapping binding " +
++            p.boundUpstreamRunId + " / " + p.boundSnapshot
++        )
++      else None
++    }
++
++  /** The v2-only rule `CollabOutputs.readVerified` applies to a manifest: the projection block is
++    * present, names this rule, records no error, and its counts reconcile with one another, with
++    * the mapping binding and with the run's own `mapping.rows` count. Left is the problem.
++    */
++  def manifestProblem(manifest: Map[String, WireValue]): Option[String] = {
++    def obj(v: Option[WireValue], what: String): Either[String, Map[String, WireValue]] =
++      v match {
++        case Some(WObject(f)) => Right(f.toMap)
++        case _                => Left("v2 manifest: " + what + " is not an object")
++      }
++    def str(m: Map[String, WireValue], k: String, what: String): Either[String, String] =
++      m.get(k) match {
++        case Some(WString(s)) => Right(s)
++        case _                => Left("v2 manifest: " + what + "." + k + " is not a string")
++      }
++    def long(v: Option[WireValue], what: String): Either[String, Long] =
++      v match {
++        case Some(WNumber(t)) if t.nonEmpty && t.forall(_.isDigit) =>
++          Try(t.toLong).toOption.toRight("v2 manifest: " + what + " is out of range")
++        case _ => Left("v2 manifest: " + what + " is not a non-negative integer")
++      }
++    def longs(m: Map[String, WireValue], what: String): Either[String, Map[String, Long]] =
++      m.toVector.foldLeft[Either[String, Map[String, Long]]](Right(Map.empty)) {
++        case (acc, (k, v)) => acc.flatMap(r => long(Some(v), what + "." + k).map(n => r + (k -> n)))
++      }
++    def check(ok: Boolean, problem: => String): Either[String, Unit] =
++      if (ok) Right(()) else Left("v2 manifest: " + problem)
++    val result = for {
++      inputs <- obj(manifest.get("inputs"), "inputs")
++      mapping <- obj(inputs.get("mapping"), "inputs.mapping")
++      p <- obj(mapping.get("projection"), "inputs.mapping.projection")
++      kind <- str(mapping, "kind", "inputs.mapping")
++      origin <- str(mapping, "contentOrigin", "inputs.mapping")
++      boundRun <- str(mapping, "boundUpstreamRunId", "inputs.mapping")
++      boundSnap <- str(mapping, "boundSnapshot", "inputs.mapping")
++      _ <- check(kind == MentionMapping.KindResolution, "a projection needs a RESOLUTION mapping")
++      _ <- check(
++        origin == MappingContent.OriginResolutionRun,
++        "a projection needs a RESOLUTION_RUN mapping"
++      )
++      rule <- str(p, "rule", "projection")
++      _ <- check(rule == RuleVersion, "unknown projection rule " + rule)
++      dblp <- obj(p.get("dblpSource"), "projection.dblpSource")
++      dRun <- str(dblp, "runId", "projection.dblpSource")
++      dSnap <- str(dblp, "snapshot", "projection.dblpSource")
++      _ <- check(
++        dRun == boundRun && dSnap == boundSnap,
++        "the projection's DBLP source is not the mapping binding"
++      )
++      c <- obj(p.get("counts"), "projection.counts").flatMap(longs(_, "projection.counts"))
++      excludedBy <- obj(p.get("excludedBySourceType"), "projection.excludedBySourceType")
++        .flatMap(longs(_, "projection.excludedBySourceType"))
++      byStatus <- obj(p.get("projectedByStatus"), "projection.projectedByStatus")
++        .flatMap(longs(_, "projection.projectedByStatus"))
++      errors <- obj(p.get("errors"), "projection.errors").flatMap(longs(_, "projection.errors"))
++      keys = Vector(
++        "totalRows",
++        "excludedRows",
++        "inScopeDblpRows",
++        "matchedRows",
++        "exportMentions",
++        "exportMentionsWithInScopeRows",
++        "errorRows"
++      )
++      _ <- check(keys.forall(c.contains), "projection.counts needs " + keys.mkString(", "))
++      _ <- check(
++        errors.keySet == ErrorCategories.toSet,
++        "projection.errors must list exactly " + ErrorCategories.mkString(", ")
++      )
++      _ <- check(
++        errors.values.forall(_ == 0L) && c("errorRows") == 0L,
++        "a published projection records no error"
++      )
++      _ <- check(
++        byStatus.keySet == Statuses.toSet,
++        "projection.projectedByStatus must list exactly " + Statuses.mkString(", ")
++      )
++      _ <- check(
++        excludedBy.values.sum == c("excludedRows"),
++        "excludedBySourceType does not sum to excludedRows"
++      )
++      _ <- check(
++        c("totalRows") == c("excludedRows") + c("inScopeDblpRows"),
++        "totalRows != excludedRows + inScopeDblpRows"
++      )
++      _ <- check(
++        c("inScopeDblpRows") == c("matchedRows") && c("matchedRows") == c("exportMentions") &&
++          c("exportMentions") == c("exportMentionsWithInScopeRows"),
++        "inScopeDblpRows, matchedRows, exportMentions and exportMentionsWithInScopeRows differ"
++      )
++      _ <- check(byStatus.values.sum == c("matchedRows"), "projectedByStatus != matchedRows")
++      runCounts <- obj(manifest.get("counts"), "counts")
++      mappingRows <- long(runCounts.get("mapping.rows"), "counts.mapping.rows")
++      _ <- check(mappingRows == c("matchedRows"), "counts.mapping.rows != projection matchedRows")
++      recon <- p.get("reconciliation") match {
++        case Some(WArray(items)) => Right(items)
++        case _                   => Left("v2 manifest: projection.reconciliation is not an array")
++      }
++      _ <- check(
++        recon.nonEmpty && recon.forall {
++          case WObject(f) => f.toMap.get("passed").contains(WBool(true))
++          case _          => false
++        },
++        "a projection reconciliation check did not pass"
++      )
++    } yield ()
++    result.left.toOption
++  }
++}
+diff --git a/modules/spark/src/main/scala/scholarchain/spark/collab/ResolutionMappingSource.scala b/home/namkhanh/ScholarChain-phase06-integration/modules/spark/src/main/scala/scholarchain/spark/collab/ResolutionMappingSource.scala
+index 7a715d7..301063e 100644
+--- a/modules/spark/src/main/scala/scholarchain/spark/collab/ResolutionMappingSource.scala
++++ b/home/namkhanh/ScholarChain-phase06-integration/modules/spark/src/main/scala/scholarchain/spark/collab/ResolutionMappingSource.scala
+@@ -51,11 +51,17 @@ import scholarchain.spark.ResolutionReader.ValidatedResolution
+   * pair ever to reach `rowOf`, it would stay ACCEPTED-without-researcher (or keep its researcher),
+   * never UNCOVERED, so `CollabGraph.build` refuses it as MAPPING_ROW_INVALID.
+   *
+-  * SCOPE: NO ROW FILTER. Every authorship record of the run is a row, whatever its source. A J11
+-  * run also holds the authorships of non-DBLP (for example OpenAlex) mentions; those name works
+-  * that are not in a J09 export, so `CollabGraph.build` refuses such a mapping with
+-  * MAPPING_ROW_MISMATCH. Restricting rows to the DBLP mentions of the bound extraction is a scope
+-  * decision that this adapter does not take (and the manifest has no field to record it).
++  * SCOPE. `open` applies NO ROW FILTER: every authorship record of the run is a row, whatever its
++  * source. A J11 run also holds the authorships of non-DBLP (for example OpenAlex) mentions; those
++  * name works that are not in a J09 export, so `CollabGraph.build` refuses such an unprojected
++  * mapping with MAPPING_ROW_MISMATCH (fail closed). `project` (SP-PROJ-1, owner order record 17) is
++  * the explicit scope step: over this already validated source and one J09 export it applies
++  * `ResolutionMappingProjection` (schema-backed source discriminator, declared non-DBLP exclusion,
++  * DBLP binding and exact export coverage) and returns either a projected source, whose rows are
++  * the matched DBLP rows and whose provenance carries the rule's diagnostics (recorded in manifest
++  * revision v2), or the typed refusal MAPPING_PROJECTION_REFUSED listing every error category with
++  * its count. `openProjected` is `open` then `project`; `CollabGraphJob.ProductionResolver` uses
++  * it.
+   *
+   * PINNING AND ITS LIMITS. The resolution input is pinned by the reader: the completion's listed
+   * files, each read once with its byte count and SHA-256 checked against the completion, and the
+@@ -68,14 +74,25 @@ import scholarchain.spark.ResolutionReader.ValidatedResolution
+ final class ResolutionMappingSource private (
+     val validated: ValidatedResolution,
+     val binding: ResolutionMappingSource.ExtractionBinding,
+-    val provenance: MappingProvenance
++    val provenance: MappingProvenance,
++    val scope: Option[ResolutionMappingProjection.Scope]
+ ) extends MentionMapping {
+ 
++  /** Unprojected: one row per record. Projected: the in-scope DBLP rows only, which a projection
++    * with no error proved to be exactly the matched rows (one per export mention).
++    */
+   def rows(spark: SparkSession): Dataset[MappingRow] = {
+     import spark.implicits._
+-    spark.createDataset(ResolutionMappingSource.mappingRows(validated.authorships))
++    scope match {
++      case None => spark.createDataset(ResolutionMappingSource.mappingRows(validated.authorships))
++      case Some(s) =>
++        spark.createDataset(ResolutionMappingProjection.projectedRows(validated.authorships, s))
++    }
+   }
+ 
++  /** The projection's diagnostics when this source is projected (also in `provenance`). */
++  def projection: Option[ResolutionMappingProjection.Diagnostics] = provenance.projection
++
+   /** Releases the reader's cached records (the RDDs stay usable and re-check on recompute). */
+   def release(): Unit = validated.unpersist()
+ }
+@@ -93,12 +110,14 @@ object ResolutionMappingSource {
+   }
+ 
+   /** A typed refusal. `code` is a `CollabRefusal` code; `readerCode` is the reader's own code when
+-    * the reader refused.
++    * the reader refused; `projection` the typed diagnostics when the projection refused
++    * (MAPPING_PROJECTION_REFUSED), whose `detail` lists every error category with its count.
+     */
+   final case class Refusal(
+       code: String,
+       readerCode: Option[ResolutionReader.RefusalCode],
+-      detail: String
++      detail: String,
++      projection: Option[ResolutionMappingProjection.Diagnostics] = None
+   ) {
+     def toCollab: CollabRefusal =
+       CollabRefusal(code, readerCode.fold("")(c => c.wire + ": ") + detail)
+@@ -114,6 +133,74 @@ object ResolutionMappingSource {
+   ): Either[Refusal, ResolutionMappingSource] =
+     fromReader(ResolutionReader.open(spark, runDir, runId, snapshot), expected)
+ 
++  /** The export binding a J09 input names: its manifest's `run.upstream` run and snapshot. */
++  def exportBindingOf(input: CollabInput): ExtractionBinding =
++    ExtractionBinding(input.provenance.upstreamRunId, input.provenance.snapshot)
++
++  /** `open` bound to the export of `input`, then `project` onto it (the production path). A
++    * projection refusal releases the reader's cache, as a binding refusal does.
++    */
++  def openProjected(
++      spark: SparkSession,
++      runDir: Path,
++      runId: RunId,
++      snapshot: String,
++      input: CollabInput
++  ): Either[Refusal, ResolutionMappingSource] =
++    open(spark, runDir, runId, snapshot, Some(exportBindingOf(input))).flatMap { s =>
++      val projected = project(spark, s, input)
++      if (projected.isLeft) s.release()
++      projected
++    }
++
++  /** The projection (owner order record 17 section 2, steps B to D) of an already validated source
++    * (step A) onto one J09 export. In order: the source's DBLP_EXTRACT binding must be the export's
++    * (MAPPING_NOT_BOUND); the completion must name one upstream of each role the rule reads
++    * (MAPPING_UPSTREAM_INVALID); then every row is classified and counted
++    * (`ResolutionMappingProjection.diagnose`, counts only), and any error category with a non-zero
++    * count, or a failed reconciliation, is MAPPING_PROJECTION_REFUSED with the typed diagnostics
++    * and every category's count in the detail. No partial mapping is returned. On success the new
++    * source shares the validated run and cache, its rows are the matched DBLP rows unchanged
++    * (mentionId, workId, researcherId as J11 wrote them; null resolution UNCOVERED), and its
++    * provenance carries the diagnostics. The caller keeps ownership of `source` and its cache.
++    */
++  def project(
++      spark: SparkSession,
++      source: ResolutionMappingSource,
++      input: CollabInput
++  ): Either[Refusal, ResolutionMappingSource] =
++    for {
++      _ <- expectedBindingCheck(source.binding, Some(exportBindingOf(input)))
++      scope <- ResolutionMappingProjection
++        .scopeOf(source.validated.completion.upstreams)
++        .left
++        .map(p => Refusal(CollabRefusal.MappingUpstreamInvalid, None, p))
++      _ <-
++        if (ExtractionBinding(scope.dblp.runId, scope.dblp.snapshot) == source.binding) Right(())
++        else
++          Left(
++            Refusal(
++              CollabRefusal.MappingUpstreamInvalid,
++              None,
++              "the projection's DBLP source " + scope.dblp.render + " is not the binding " +
++                source.binding.render
++            )
++          )
++      d = ResolutionMappingProjection.diagnose(spark, source.validated.authorships, scope, input)
++      projected <-
++        if (d.hasErrors || !d.reconciles)
++          Left(Refusal(CollabRefusal.MappingProjectionRefused, None, d.refusalDetail, Some(d)))
++        else
++          Right(
++            new ResolutionMappingSource(
++              source.validated,
++              source.binding,
++              source.provenance.copy(projection = Some(d)),
++              Some(scope)
++            )
++          )
++    } yield projected
++
+   /** The adapter over a reader result. `open` passes the production reader's result; tests pass the
+     * result of the reader's test seam themselves, so no main class calls that seam (F-17). A
+     * `ValidatedResolution` exists only as the reader's own result (its constructor is private to
+@@ -136,7 +223,7 @@ object ResolutionMappingSource {
+         val built = for {
+           b <- dblpExtractBinding(v.completion.upstreams)
+           _ <- expectedBindingCheck(b, expected)
+-        } yield new ResolutionMappingSource(v, b, provenanceOf(v.completion, b))
++        } yield new ResolutionMappingSource(v, b, provenanceOf(v.completion, b), None)
+         if (built.isLeft) v.unpersist()
+         built
+     }
+diff --git a/modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingCohortProbe.scala b/home/namkhanh/ScholarChain-phase06-integration/modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingCohortProbe.scala
+index 92f1ece..72a4c97 100644
+--- a/modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingCohortProbe.scala
++++ b/home/namkhanh/ScholarChain-phase06-integration/modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingCohortProbe.scala
+@@ -12,8 +12,8 @@ import org.apache.spark.sql.functions.{col, count, lit}
+ import scholarchain.domain.{ResolutionUpstreamRole, RunId}
+ import scholarchain.spark.collab.ResolutionMappingSource.ExtractionBinding
+ 
+-/** READ-AND-VALIDATE-ONLY cohort probe of gate G1 (phase-06 integration-01, SP-G1-1). Test
+-  * classpath only. For one cohort it:
++/** READ-AND-VALIDATE-ONLY cohort probe of gate G1 (phase-06 integration-01, SP-G1-1; projection
++  * step SP-PROJ-1). Test classpath only. For one cohort it:
+   *   1. opens the J09 export with `ExportInput.open`, which calls `GraphExportReader.open`
+   *      unchanged, and records the reader's result, the manifest SHA-256 as
+   *      `ExportInput.manifestSha256` computes it, and the works, authorships and pairs counts by
+@@ -21,14 +21,19 @@ import scholarchain.spark.collab.ResolutionMappingSource.ExtractionBinding
+   *   2. opens the J11 run through `ResolutionMappingSource.open`: the production `ResolutionReader`
+   *      with `ResolutionAcceptance.Production`, the J11 run's own runId and (composite) snapshot,
+   *      and the J09 manifest's upstream run and snapshot as the expected DBLP_EXTRACT binding;
+-  *   3. reports counts only: mapping rows by status, rows inside and outside the J09 mention set,
+-  *      J09 mentions without a mapping row, the row split by the typed `provenance.sources` of each
+-  *      authorship (no filter is applied; it shows the effect a scope rule would have), and the
+-  *      data-free checks `MentionMapping.labelProblem` and `MappingContent.problem`.
++  *   3. reports counts only of the UNPROJECTED source: mapping rows by status, rows inside and
++  *      outside the J09 mention set, J09 mentions without a mapping row, the row split by the typed
++  *      `provenance.sources` of each authorship (an independent cross-check of the projection), and
++  *      the data-free checks `MentionMapping.labelProblem` and `MappingContent.problem`;
++  *   4. (SP-PROJ-1) applies `ResolutionMappingSource.project` onto the J09 export, exactly as the
++  *      production resolver does, and reports its result (projected or the typed refusal) and its
++  *      typed diagnostics with the reconciliation; when projected, the projected rows are counted
++  *      again by status, independently of the diagnostics.
+   *
+-  * It never calls `CollabGraph.build`, never passes the fixture-rule authorization, builds no graph
+-  * and writes only its report file under `modules/spark/target/phase06-int/g1/` of the repository
+-  * it runs in (and Spark's local scratch below it); `outputTargetIn` refuses any other place.
++  * It never calls `CollabGraph.build`, never invokes the graph CLI, never passes the fixture-rule
++  * authorization, builds no graph and writes only its report file under
++  * `modules/spark/target/phase06-int/g1-proj/` of the repository it runs in (and Spark's local
++  * scratch below it); `outputTargetIn` refuses any other place, the earlier `g1/` included.
+   * Collected to the driver: aggregated counts only (a handful of rows), never records.
+   *
+   * {{{
+@@ -36,7 +41,7 @@ import scholarchain.spark.collab.ResolutionMappingSource.ExtractionBinding
+   *   --cohort b2 --export <J09 export root> --resolution-run <J11 run dir>
+   *   --resolution-run-id <J11 runId> --resolution-snapshot <J11 snapshot>
+   *   --expect-manifest-sha256 <hex> --expect-works n --expect-authorships n --expect-pairs n
+-  *   --out <file under modules/spark/target/phase06-int/g1/>"
++  *   --out <file under modules/spark/target/phase06-int/g1-proj/>"
+   * }}}
+   */
+ object ResolutionMappingCohortProbe {
+@@ -54,56 +59,79 @@ object ResolutionMappingCohortProbe {
+     "out"
+   )
+ 
+-  /** `modules/spark/target/phase06-int/g1`, relative to a repository root. */
+-  val G1Tail: String = "modules/spark/target/phase06-int/g1"
++  /** `modules/spark/target/phase06-int/g1-proj`, relative to a repository root (SP-PROJ-1; the
++    * SP-G1 probe wrote under `g1`, which this probe no longer writes to).
++    */
++  val ProbeTail: String = "modules/spark/target/phase06-int/g1-proj"
+ 
+   /** This module's reader source, relative to `modules/spark`: what marks this module's tree. */
+   private val ReaderSource: String = "src/main/scala/scholarchain/spark/ResolutionReader.scala"
+ 
+-  /** The probe's validated output: `root` is `<repo>/modules/spark/target/phase06-int/g1` of the
+-    * repository the probe runs in, and `out` the report file, strictly under `root`, with every
++  /** The probe's validated output: `root` is `<repo>/modules/spark/target/phase06-int/g1-proj` of
++    * the repository the probe runs in, and `out` the report file, strictly under `root`, with every
+     * existing component's symbolic links resolved.
+     */
+   final case class OutputTarget(root: JPath, out: JPath)
+ 
+-  /** The repository root of the module tree that `loadedFrom` (a class directory or jar) lies in:
+-    * the first ancestor named `target` whose module directory `modules/spark` holds
+-    * `ResolutionReader.scala`, then that module's second ancestor. Real path.
++  /** The repository root of the module tree that `loadedFrom` (a class directory or jar) lies in,
++    * from the first ancestor that is either
++    *   - `<repo>/modules/spark/target` whose module directory holds `ResolutionReader.scala` (the
++    *     test-classes directory or the module's tests jar), or
++    *   - `<repo>/target/bg-jobs` whose `<repo>` holds `modules/spark/` + `ResolutionReader.scala`:
++    *     sbt's copy of the classpath for a forked `Test/runMain` (SP-PROJ-1: the SP-G1-2 anchor did
++    *     not recognize it, so the probe refused before reading anything).
++    * Real path. Anything else is refused.
+     */
+   def repositoryRootOf(loadedFrom: JPath): JPath = {
+-    val target = Iterator
++    def named(p: JPath, n: String): Boolean = p != null && p.getFileName != null &&
++      p.getFileName.toString == n
++    def moduleTarget(p: JPath): Option[JPath] = {
++      val module = p.getParent
++      if (
++        named(p, "target") && named(module, "spark") && named(module.getParent, "modules") &&
++        Files.isRegularFile(module.resolve(ReaderSource))
++      ) Some(module.getParent.getParent)
++      else None
++    }
++    def bgJobs(p: JPath): Option[JPath] = {
++      val target = p.getParent
++      val repo = if (target == null) null else target.getParent
++      if (
++        named(p, "bg-jobs") && named(target, "target") && repo != null &&
++        Files.isRegularFile(repo.resolve("modules/spark").resolve(ReaderSource))
++      ) Some(repo)
++      else None
++    }
++    Iterator
+       .iterate(loadedFrom.toAbsolutePath.normalize)(_.getParent)
+       .takeWhile(_ != null)
+-      .find { p =>
+-        val module = p.getParent
+-        p.getFileName != null && p.getFileName.toString == "target" && module != null &&
+-        module.getFileName != null && module.getFileName.toString == "spark" &&
+-        module.getParent != null && module.getParent.getFileName != null &&
+-        module.getParent.getFileName.toString == "modules" &&
+-        Files.isRegularFile(module.resolve(ReaderSource))
+-      }
++      .map(p => moduleTarget(p).orElse(bgJobs(p)))
++      .collectFirst { case Some(repo) => repo }
+       .getOrElse(
+-        throw new IllegalStateException("no modules/spark/target directory above " + loadedFrom)
++        throw new IllegalStateException(
++          "no modules/spark/target or target/bg-jobs directory above " + loadedFrom
++        )
+       )
+-    target.getParent.getParent.getParent.toRealPath()
++      .toRealPath()
+   }
+ 
+   /** The repository this probe runs in, found from where its own class was loaded
+-    * (`<repo>/modules/spark/target/scala-2.12/test-classes`, or the module's tests jar beside it
+-    * under `Test/runMain`), never from `--out`.
++    * (`<repo>/modules/spark/target/scala-2.12/test-classes`, the module's tests jar beside it, or
++    * sbt's copy of that jar under `<repo>/target/bg-jobs/` for a forked `Test/runMain`), never from
++    * `--out`.
+     */
+   lazy val ownRepositoryRoot: JPath =
+     repositoryRootOf(Paths.get(getClass.getProtectionDomain.getCodeSource.getLocation.toURI))
+ 
+   /** The output target anchored on `repositoryRoot` (SP-G1-2, CR-G1-1 finding 3). `out` must lie
+-    * strictly under `<repositoryRoot>/modules/spark/target/phase06-int/g1` after normalization and
+-    * after resolving the symbolic links of its deepest existing ancestor (looked up without
++    * strictly under `<repositoryRoot>/modules/spark/target/phase06-int/g1-proj` after normalization
++    * and after resolving the symbolic links of its deepest existing ancestor (looked up without
+     * following a final link). So a look-alike tree in another checkout is refused even when it has
+     * this module's layout and source, `..` cannot leave the root, and a link inside the root that
+     * points elsewhere, or a dangling one, is refused.
+     */
+   def outputTargetIn(repositoryRoot: JPath, out: JPath): OutputTarget = {
+-    val root = repositoryRoot.toRealPath().resolve(G1Tail)
++    val root = repositoryRoot.toRealPath().resolve(ProbeTail)
+     val normal = out.toAbsolutePath.normalize
+     val existing = Iterator
+       .iterate(normal)(_.getParent)
+@@ -132,7 +160,7 @@ object ResolutionMappingCohortProbe {
+   /** The output target in the repository this probe runs in. */
+   def outputTargetOf(out: JPath): OutputTarget = outputTargetIn(ownRepositoryRoot, out)
+ 
+-  /** The output root for `out`: this repository's g1 directory, if `out` is allowed there. */
++  /** The output root for `out`: this repository's g1-proj directory, if `out` is allowed there. */
+   def allowedRootOf(out: JPath): JPath = outputTargetOf(out).root
+ 
+   private def parse(argv: Array[String]): Map[String, String] = {
+@@ -182,7 +210,8 @@ object ResolutionMappingCohortProbe {
+     put("cohort", cohort)
+     put(
+       "mode",
+-      "READ_AND_VALIDATE_ONLY; CollabGraph.build not called; no fixture-rule authorization"
++      "READ_AND_VALIDATE_ONLY; CollabGraph.build not called; graph CLI not invoked; no " +
++        "fixture-rule authorization"
+     )
+     val spark = session(local)
+     try {
+@@ -362,6 +391,52 @@ object ResolutionMappingCohortProbe {
+             mentions.unpersist()
+         }
+         rows.unpersist()
++
++        // ---- 4. the projection (SP-PROJ-1), as the production resolver applies it ---------------
++        input match {
++          case None     => put("projection", "NOT_RUN (no J09 export read)")
++          case Some(in) =>
++            val diagnostics = ResolutionMappingSource.project(spark, s, in) match {
++              case Right(p) =>
++                put(
++                  "projection.result",
++                  "PROJECTED (" + ResolutionMappingProjection.RuleVersion + ")"
++                )
++                val projectedRows = p.rows(spark).toDF().persist()
++                put("projection.rows.count", projectedRows.count())
++                put(
++                  "projection.rows.distinctMentionIds",
++                  projectedRows.select("mentionId").distinct().count()
++                )
++                groups(
++                  projectedRows
++                    .groupBy("resolution")
++                    .agg(
++                      count(lit(1)).as("rows"),
++                      count(col("researcherId")).as("withResearcherId")
++                    )
++                ).foreach(g => lines += ("projection.rows.byStatus " + g))
++                projectedRows.unpersist()
++                put(
++                  "projection.manifestRevision",
++                  CollabOutputs.revisionOf(
++                    p.provenance
++                  ) + " (recorded under inputs.mapping.projection)"
++                )
++                p.projection
++              case Left(r) =>
++                put("projection.result", "REFUSED " + r.toCollab.code)
++                put("projection.refusal.detail", r.toCollab.detail)
++                r.projection
++            }
++            diagnostics match {
++              case Some(d) =>
++                d.render.foreach(l => lines += ("projection.diagnostics " + l))
++                put("projection.reconciles", d.reconciles)
++                put("projection.hasErrors", d.hasErrors)
++              case None => put("projection.diagnostics", "none (refused before classification)")
++            }
++        }
+         s.release()
+       }
+       put("graph.build", "NOT CALLED")
+diff --git a/modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingProjectionSpec.scala b/modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingProjectionSpec.scala
+new file mode 100644
+index 0000000..3006090
+--- /dev/null
++++ b/modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingProjectionSpec.scala
+@@ -0,0 +1,902 @@
++package scholarchain.spark.collab
++
++import java.nio.file.{Files, Path => JPath, Paths}
++
++import org.apache.spark.storage.StorageLevel
++import org.scalatest.funsuite.AnyFunSuite
++
++import scholarchain.domain._
++import scholarchain.domain.WireValue._
++import scholarchain.spark.{GraphExportReaderSpec, ResolutionReader, ResolutionRunFixture}
++import scholarchain.spark.ResolutionReader.{ReaderBounds, RefusalCode}
++import scholarchain.spark.ResolutionRunFixture.{Rid, Snapshot, Written}
++import scholarchain.spark.collab.CollabTestSupport._
++import scholarchain.spark.collab.ResolutionMappingProjection._
++import scholarchain.spark.collab.ResolutionMappingSource.{ExtractionBinding, Refusal}
++
++/** SP-PROJ-1 (owner order record 17, sections 2 and 4): the LOCAL G1 mapping projection
++  * `ResolutionMappingProjection`, applied by `ResolutionMappingSource.project` to a source that
++  * `ResolutionReader` fully validated. SYNTHETIC evidence only: every run is written by
++  * `ResolutionRunFixture` with the `core212` encoders over the SYNTHETIC known graph (record 00
++  * section 3) plus synthetic OpenAlex and malformed-source authorships. Runs that state the
++  * accepted policy SHA-256 and REAL_SAMPLE_DERIVED do so only to reach the production reader and
++  * the graph's checks. The fixture-rule authorization is passed only on SYNTHETIC input (manifest
++  * v2 test); no real artifact is read.
++  */
++class ResolutionMappingProjectionSpec extends AnyFunSuite with LocalSparkSuite {
++
++  import ResolutionMappingProjectionSpec._
++  import ResolutionMappingSourceSpec.{
++    KgBinding,
++    ProductionSet,
++    Works,
++    expectedRows,
++    filesWith,
++    lineOf,
++    record,
++    upstreamsBoundTo
++  }
++
++  private lazy val base: JPath = freshDir("proj")
++  private var counter = 0
++
++  private def next(name: String): JPath = {
++    counter += 1
++    base.resolve(name + "-" + counter)
++  }
++
++  /** A production-labelled SYNTHETIC run (accepted SHA, REAL_SAMPLE_DERIVED) bound to `dblp`. */
++  private def writeRun(
++      name: String,
++      authorships: Vector[Array[Byte]],
++      dblp: ExtractionBinding = KgBinding
++  ): Written =
++    ResolutionRunFixture.write(
++      next(name),
++      files = filesWith(authorships),
++      policySha256 = MentionMapping.ProductionPolicySha256,
++      upstreams = upstreamsBoundTo(dblp),
++      evidenceClass = "REAL_SAMPLE_DERIVED"
++    )
++
++  /** The validated, bound, unprojected source (production set, through the reader's test seam). */
++  private def opened(w: Written, expected: Option[ExtractionBinding] = Some(KgBinding)) =
++    ResolutionMappingSource.fromReader(
++      ResolutionReader
++        .openWith(spark, w.runDir, Rid, Snapshot, ProductionSet, ReaderBounds.Production),
++      expected
++    ) match {
++      case Right(s) => s
++      case Left(f)  => fail("refused: " + f)
++    }
++
++  private def projected(r: Either[Refusal, ResolutionMappingSource]): ResolutionMappingSource =
++    r match {
++      case Right(s) => s
++      case Left(f)  => fail("refused: " + f)
++    }
++
++  private def refused(r: Either[Refusal, ResolutionMappingSource]): Refusal =
++    r match {
++      case Left(f)  => f
++      case Right(s) => s.release(); fail("expected a refusal, got " + s.provenance)
++    }
++
++  private def rowsOf(s: ResolutionMappingSource): Vector[MappingRow] =
++    s.rows(spark).collect().toVector.sortBy(_.mentionId)
++
++  private def kgInput(works: Vector[KnownGraph.Work] = Works): CollabInput =
++    KnownGraph.inputOf(spark, works)
++
++  /** The known graph's 16 DBLP lines in one file and the two legitimate OpenAlex lines in another.
++    */
++  private def mixedFiles: Vector[Array[Byte]] =
++    Vector(
++      Works
++        .flatMap(w => w.mentions.zipWithIndex.flatMap { case (r, i) => lineOf(record(w, i, r)) })
++        .toArray,
++      (legitOpenAlexLine(0, accepted = true) ++ legitOpenAlexLine(1, accepted = false))
++    )
++
++  private lazy val mixedRun: Written = writeRun("mixed", mixedFiles)
++
++  private def statusCounts(pairs: (String, Long)*): Vector[(String, Long)] = {
++    val m = pairs.toMap
++    Statuses.map(s => s -> m.getOrElse(s, 0L))
++  }
++
++  private def zeroErrors: Vector[(String, Long)] = ErrorCategories.map(_ -> 0L)
++
++  // ---- A, B, C, D on a valid mixed-source run ------------------------------------------------
++
++  test("valid mixed-source run: the reader validates everything, then DBLP rows are projected") {
++    val s = opened(mixedRun)
++    // A: the source exists only over a ValidatedResolution, and it holds EVERY record: the two
++    // OpenAlex lines were read, hashed and decoded with the DBLP lines (nothing filtered first).
++    val authorshipRecords = s.validated.completion.artifacts
++      .find(_.artifact == ResolutionArtifact.Authorships)
++      .get
++      .records
++    assertResult(18L)(authorshipRecords)
++    assertResult(18L)(s.validated.authorships.count())
++    assertResult(18)(rowsOf(s).size)
++    val p = projected(ResolutionMappingSource.project(spark, s, kgInput()))
++    val d = p.projection.get
++    // The rows that pass: the 16 DBLP rows, exactly as J11 wrote them (canonical IDs, statuses).
++    assertResult(expectedRows)(rowsOf(p))
++    assertResult(rowsOf(s).filterNot(_.workId.startsWith("openalex:")))(rowsOf(p))
++    // Diagnostics: exclusions by source, matched, statuses, every error category at zero.
++    assertResult(RuleVersion)(d.ruleVersion)
++    assertResult(18L)(d.totalRows)
++    assertResult(Vector("OPENALEX" -> 2L))(d.excludedBySourceType)
++    assertResult(16L)(d.inScopeDblpRows)
++    assertResult(16L)(d.matchedRows)
++    assertResult(16L)(d.exportMentions)
++    assertResult(16L)(d.exportMentionsWithInScopeRows)
++    assertResult(
++      statusCounts(
++        "ACCEPTED" -> 12L,
++        "CONFLICT" -> 1L,
++        "REJECTED" -> 1L,
++        "UNCOVERED" -> 1L,
++        "UNRESOLVED" -> 1L
++      )
++    )(d.projectedByStatus)
++    assertResult(zeroErrors)(d.errors)
++    assert(!d.hasErrors && d.reconciles, d.render.mkString("\n"))
++    assertResult(Vector.fill(6)(true))(d.reconciliation.map(_._2))
++    // The scope the rule read from the completion: DBLP_EXTRACT and SOURCE_NORMALIZE.
++    assertResult(DeclaredSource("DBLP_EXTRACT", "DBLP", KgBinding.runId, KgBinding.snapshot))(
++      d.scope.dblp
++    )
++    assertResult(
++      Vector(DeclaredSource("SOURCE_NORMALIZE", "OPENALEX", SourceNormalizeRun, SnapOa))
++    )(
++      d.scope.nonDblp
++    )
++    // Provenance: unchanged apart from the recorded projection; the binding is the export's.
++    assertResult(s.provenance.copy(projection = Some(d)))(p.provenance)
++    assertResult(KgBinding)(p.binding)
++    // Deterministic: a second projection of the same run gives the same diagnostics.
++    assertResult(d)(projected(ResolutionMappingSource.project(spark, s, kgInput())).projection.get)
++    s.release()
++  }
++
++  test("null resolution stays UNCOVERED in the projected set; IDs and other statuses unchanged") {
++    val s = opened(mixedRun)
++    val p = projected(ResolutionMappingSource.project(spark, s, kgInput()))
++    val rows = rowsOf(p)
++    val w3d = KnownGraph.mentionId("w3", 1, "D")
++    assertResult(Vector(MappingRow(w3d, KnownGraph.workId("w3"), "UNCOVERED", None)))(
++      rows.filter(_.mentionId == w3d)
++    )
++    // The OpenAlex null-resolution row is excluded, never counted as a projected UNCOVERED row.
++    assertResult(1L)(p.projection.get.projectedByStatus.toMap.apply("UNCOVERED"))
++    // Every projected row equals the J11 record field by field (no identity recomputed).
++    val byMention = s.validated.authorships
++      .filter(_.provenance.sources.head.sourceType == SourceType.Dblp)
++      .map(a =>
++        (a.mentionId.value, a.workId.value, a.resolution.map(_.wire), a.researcherId.map(_.value))
++      )
++      .collect()
++      .toVector
++      .sortBy(_._1)
++    assertResult(byMention)(
++      rows.map(r =>
++        (
++          r.mentionId,
++          r.workId,
++          if (r.resolution == "UNCOVERED") None else Some(r.resolution),
++          r.researcherId
++        )
++      )
++    )
++    s.release()
++  }
++
++  test("an invalid out-of-scope (OpenAlex) record is still the reader's refusal") {
++    // The invalid line is an OpenAlex authorship whose sourceType token is not a SourceType: the
++    // reader refuses the whole run (RECORD_DECODE_FAILED) before any projection.
++    val bad = new String(legitOpenAlexLine(0, accepted = true), "UTF-8")
++      .replace("\"OPENALEX\"", "\"OPENALEX_\"")
++      .getBytes("UTF-8")
++    val run = writeRun("invalid-openalex", Vector(mixedFiles(0), bad))
++    val f = refused(
++      ResolutionMappingSource.openProjected(spark, run.runDir, Rid, Snapshot, kgInput())
++    )
++    assertResult(CollabRefusal.MappingSourceRefused)(f.code)
++    assertResult(Some(RefusalCode.RecordDecodeFailed))(f.readerCode)
++    assertResult(None)(f.projection)
++    // Through the production resolver too.
++    val viaResolver = CollabGraphJob.ProductionResolver.resolve(spark, resolverArgs(run), kgInput())
++    assertResult(Left(CollabRefusal.MappingSourceRefused))(viaResolver.left.map(_.code))
++    assert(viaResolver.left.get.detail.startsWith("RECORD_DECODE_FAILED: "), viaResolver)
++    // A changed OpenAlex-only file is refused by the reader's digest check, not skipped.
++    val run2 = writeRun("changed-openalex-file", mixedFiles)
++    val oaFile = run2.path(ResolutionRunFixture.part(ResolutionArtifact.Authorships, 1))
++    Files.write(oaFile, legitOpenAlexLine(0, accepted = true))
++    val g =
++      refused(ResolutionMappingSource.openProjected(spark, run2.runDir, Rid, Snapshot, kgInput()))
++    assertResult(CollabRefusal.MappingSourceRefused)(g.code)
++    assert(
++      g.readerCode.contains(RefusalCode.WrongSize) || g.readerCode.contains(RefusalCode.WrongHash),
++      g
++    )
++  }
++
++  test("correct binding and exact coverage through the production path; G4 still refuses") {
++    val in = kgInput()
++    val s =
++      projected(ResolutionMappingSource.openProjected(spark, mixedRun.runDir, Rid, Snapshot, in))
++    assertResult(16L)(s.projection.get.matchedRows)
++    s.release()
++    CollabGraphJob.ProductionResolver.resolve(spark, resolverArgs(mixedRun), in) match {
++      case Right(m: ResolutionMappingSource) =>
++        assert(m.projection.isDefined)
++        assertResult(expectedRows)(rowsOf(m))
++        assertResult(Left(CollabRefusal.FixtureRuleOnRealInput))(
++          CollabGraph.build(spark, in, m, cfg("g4")).left.map(_.code)
++        )
++        m.release()
++      case other => fail(other.toString)
++    }
++  }
++
++  test("wrong extraction run or snapshot: MAPPING_NOT_BOUND before and inside the projection") {
++    val in = kgInput()
++    Vector(
++      "wrong extraction run" -> KgBinding.copy(runId = "run-00000000000000000000000000061abc"),
++      "wrong extraction snapshot" -> KgBinding.copy(snapshot = "synthetic-other-extract-v0")
++    ).foreach { case (k, b) =>
++      val run = writeRun("unbound-" + k.replace(' ', '-'), mixedFiles, dblp = b)
++      // Production path: the adapter's binding check refuses before any projection.
++      val f = refused(ResolutionMappingSource.openProjected(spark, run.runDir, Rid, Snapshot, in))
++      assertResult(CollabRefusal.MappingNotBound, k)(f.code)
++      // A source opened without an expected binding is refused by `project` itself.
++      val s = opened(run, expected = None)
++      assertResult(CollabRefusal.MappingNotBound, k)(
++        refused(ResolutionMappingSource.project(spark, s, in)).code
++      )
++      s.release()
++    }
++    // Bound run, but the DBLP rows cite another DBLP snapshot: an error, never in scope.
++    val otherSnap = Works.flatMap(w =>
++      w.mentions.zipWithIndex.flatMap { case (r, i) =>
++        lineOf(
++          withSources(
++            record(w, i, r),
++            Vector(src(SourceType.Dblp, "synthetic-other-extract-v0", w.name))
++          )
++        )
++      }
++    )
++    val run = writeRun("dblp-rows-other-snapshot", Vector(otherSnap.toArray))
++    val f = refused(ResolutionMappingSource.openProjected(spark, run.runDir, Rid, Snapshot, in))
++    assertResult(CollabRefusal.MappingProjectionRefused)(f.code)
++    val d = f.projection.get
++    assertResult(16L)(d.error(DblpSnapshotNotBound))
++    assertResult(16L)(d.error(MissingDblpMapping))
++    assertResult(0L)(d.inScopeDblpRows)
++    assertResult(0L)(d.excludedRows)
++    assert(d.reconciles, d.render.mkString("\n"))
++  }
++
++  test("DBLP rows absent from the export, and missing expected mappings, are refused") {
++    // The run holds w1..w7; the export holds w1..w6: the two w7 rows are unexpected.
++    val f = refused(
++      ResolutionMappingSource.openProjected(
++        spark,
++        mixedRun.runDir,
++        Rid,
++        Snapshot,
++        kgInput(KnownGraph.Core)
++      )
++    )
++    assertResult(CollabRefusal.MappingProjectionRefused)(f.code)
++    val d = f.projection.get
++    assertResult(2L)(d.error(UnexpectedDblpMention))
++    assertResult(0L)(d.error(MissingDblpMapping))
++    assertResult(14L)(d.matchedRows)
++    assertResult(2L)(d.excludedRows)
++    // The run holds w1..w6 only; the export holds w1..w7: the two w7 mentions are missing.
++    val core = KnownGraph.Core.flatMap(w =>
++      w.mentions.zipWithIndex.flatMap { case (r, i) => lineOf(record(w, i, r)) }
++    )
++    val coreRun = writeRun("core-only", Vector(core.toArray, mixedFiles(1)))
++    val g = refused(
++      ResolutionMappingSource.openProjected(spark, coreRun.runDir, Rid, Snapshot, kgInput())
++    )
++    assertResult(CollabRefusal.MappingProjectionRefused)(g.code)
++    val e = g.projection.get
++    assertResult(2L)(e.error(MissingDblpMapping))
++    assertResult(0L)(e.error(UnexpectedDblpMention))
++    assertResult(14L)(e.matchedRows)
++    assertResult(16L)(e.exportMentions)
++    // The refusal detail names every category with its count.
++    ErrorCategories.foreach(c => assert(g.detail.contains(c + "="), c))
++    assert(g.detail.contains(MissingDblpMapping + "=2"), g.detail)
++    assert(g.toCollab.detail == g.detail)
++  }
++
++  test("every error category is counted, exclusions stay separate, and nothing is returned") {
++    val w = (n: String) => Works.find(_.name == n).get
++    def dblp(work: String, i: Int): AuthorshipRecord = record(w(work), i, w(work).mentions(i))
++    val lines = Vector.newBuilder[Array[Byte]]
++    // w1: 3 rows + a second row for w1/0/A (UNRESOLVED): DUPLICATE_DBLP_MAPPING x2.
++    (0 until 3).foreach(i => lines += lineOf(dblp("w1", i)))
++    // w2: 3 matched rows.
++    (0 until 3).foreach(i => lines += lineOf(dblp("w2", i)))
++    // w3: C matched; D's mention under w4's workId: DBLP_WORK_MISMATCH.
++    lines += lineOf(dblp("w3", 0))
++    lines += lineOf(withWork(dblp("w3", 1), KnownGraph.workId("w4")))
++    // w4: no rows: MISSING_DBLP_MAPPING x2.
++    // w5: D cites another DBLP snapshot (DBLP_SNAPSHOT_NOT_BOUND, and its mention is missing).
++    lines += lineOf(
++      withSources(dblp("w5", 0), Vector(src(SourceType.Dblp, "synthetic-other-extract-v0", "w5")))
++    )
++    (1 until 3).foreach(i => lines += lineOf(dblp("w5", i)))
++    // w6: matched.
++    lines += lineOf(dblp("w6", 0))
++    // w7 (not in the export): UNEXPECTED_DBLP_MENTION x2.
++    (0 until 2).foreach(i => lines += lineOf(dblp("w7", i)))
++    // Two legitimate OpenAlex rows: excluded.
++    lines += legitOpenAlexLine(0, accepted = true)
++    lines += legitOpenAlexLine(1, accepted = false)
++    // OpenAlex with an undeclared snapshot, a CROSSREF row, a row with no source entry and one with
++    // two, and an OpenAlex row on an export work.
++    lines += lineOf(openAlex(2, Vector(src(SourceType.OpenAlex, "openalex-undeclared-v0", "W2"))))
++    lines += lineOf(openAlex(3, Vector(src(SourceType.Crossref, "crossref-v0", "W3"))))
++    lines += lineOf(openAlex(4, Vector.empty))
++    lines += lineOf(
++      openAlex(
++        5,
++        Vector(
++          src(SourceType.OpenAlex, SnapOa, "W5"),
++          src(SourceType.Dblp, KgBinding.snapshot, "W5")
++        )
++      )
++    )
++    lines += lineOf(onExportWork())
++    val dup = lineOf(withStatus(dblp("w1", 0), Some(MatchOutcome.Unresolved), None))
++    val run = writeRun("every-error", Vector(lines.result().flatten.toArray, dup))
++    val in = kgInput(KnownGraph.Core)
++    val before = spark.sparkContext.getPersistentRDDs.keySet.toSet
++    val f = refused(ResolutionMappingSource.openProjected(spark, run.runDir, Rid, Snapshot, in))
++    assertResult(CollabRefusal.MappingProjectionRefused)(f.code)
++    assertResult(None)(f.readerCode)
++    val d = f.projection.get
++    assertResult(
++      Vector(
++        SourceRefCountInvalid -> 2L,
++        SourceTypeUndeclared -> 1L,
++        NonDblpSnapshotUndeclared -> 1L,
++        DblpSnapshotNotBound -> 1L,
++        NonDblpRowInExport -> 1L,
++        DuplicateDblpMapping -> 2L,
++        UnexpectedDblpMention -> 2L,
++        DblpWorkMismatch -> 1L,
++        MissingDblpMapping -> 3L
++      )
++    )(d.errors)
++    assertResult(22L)(d.totalRows)
++    // Only the two legitimate OpenAlex rows are exclusions; error rows never are.
++    assertResult(Vector("OPENALEX" -> 2L))(d.excludedBySourceType)
++    assertResult(6L)(d.sourceErrorRows)
++    assertResult(14L)(d.inScopeDblpRows)
++    assertResult(5L)(d.coverageErrorRows)
++    assertResult(9L)(d.matchedRows)
++    assertResult(14L)(d.exportMentions)
++    assertResult(11L)(d.exportMentionsWithInScopeRows)
++    assertResult(statusCounts("ACCEPTED" -> 7L, "CONFLICT" -> 1L, "REJECTED" -> 1L))(
++      d.projectedByStatus
++    )
++    assert(d.reconciles, d.render.mkString("\n"))
++    assert(d.hasErrors)
++    // The detail lists every category with its count.
++    d.errors.foreach { case (c, n) => assert(f.detail.contains(c + "=" + n), c) }
++    // The refusal released the reader's cache and the projection's own frame.
++    assert(spark.sparkContext.getPersistentRDDs.keySet.toSet.subsetOf(before))
++    // And the resolver returns the same typed refusal, no mapping.
++    val r = CollabGraphJob.ProductionResolver.resolve(spark, resolverArgs(run), in)
++    assertResult(Left(CollabRefusal.MappingProjectionRefused))(r.left.map(_.code))
++    assertResult(f.detail)(r.left.get.detail)
++  }
++
++  test("source classes: the pure rule") {
++    val scope = Scope(
++      DeclaredSource("DBLP_EXTRACT", "DBLP", "run-a", "dblp-snap"),
++      Vector(DeclaredSource("SOURCE_NORMALIZE", "OPENALEX", "run-b", "oa-snap"))
++    )
++    assertResult(ClassInScopeDblp)(sourceClassOf(Seq("DBLP" -> "dblp-snap"), scope))
++    assertResult(DblpSnapshotNotBound)(sourceClassOf(Seq("DBLP" -> "oa-snap"), scope))
++    assertResult(ClassExcluded)(sourceClassOf(Seq("OPENALEX" -> "oa-snap"), scope))
++    assertResult(NonDblpSnapshotUndeclared)(sourceClassOf(Seq("OPENALEX" -> "dblp-snap"), scope))
++    assertResult(SourceTypeUndeclared)(sourceClassOf(Seq("CROSSREF" -> "oa-snap"), scope))
++    assertResult(SourceRefCountInvalid)(sourceClassOf(Seq.empty, scope))
++    assertResult(SourceRefCountInvalid)(
++      sourceClassOf(Seq("DBLP" -> "dblp-snap", "DBLP" -> "dblp-snap"), scope)
++    )
++    // The scope needs exactly one DBLP_EXTRACT and one SOURCE_NORMALIZE upstream.
++    val ups = upstreamsBoundTo(KgBinding)
++    assert(scopeOf(ups).isRight)
++    assert(scopeOf(ups.filterNot(_.role == ResolutionUpstreamRole.SourceNormalize)).isLeft)
++    assert(scopeOf(ups ++ ups.filter(_.role == ResolutionUpstreamRole.DblpExtract)).isLeft)
++  }
++
++  test("CLI over S2: reader, binding and usage refusals come before the projection, unchanged") {
++    // The refusals TE-G1 G1-17 asserts after its first line, re-checked with the projection in the
++    // resolver: none of them reaches the projection, so codes and exit codes are unchanged.
++    val s2 = GraphExportReaderSpec.S2
++    val bound =
++      writeRun("s2-bound-cli", mixedFiles, dblp = ExtractionBinding(s2.upstreamRunId, s2.snapshot))
++    def cli(
++        run: Written,
++        runId: String,
++        snap: Option[String],
++        extra: Vector[String] = Vector.empty
++    ) = {
++      val out = next("s2-cli-out")
++      val argv = Vector(
++        "--export",
++        GraphExportReaderSpec.fixtureRoot(s2).toString,
++        "--mapping-kind",
++        "resolution",
++        "--resolution-run",
++        run.runDir.toString,
++        "--resolution-run-id",
++        runId
++      ) ++ snap.toVector.flatMap(v => Vector("--resolution-snapshot", v)) ++ extra ++ Vector(
++        "--windows",
++        "2020-2021",
++        "--checkpoint-dir",
++        next("s2-cli-cp").toString,
++        "--out",
++        out.toString
++      )
++      val o = CollabGraphJob.run(
++        spark,
++        argv.toArray,
++        CollabGraphJob.ExportSource,
++        CollabGraphJob.ProductionResolver,
++        Vector.empty
++      )
++      assert(!Files.exists(out), "an output directory was written: " + out)
++      o
++    }
++    def refusedWith(o: CollabGraphJob.Outcome, c: String, prefix: String = ""): Unit =
++      o match {
++        case r @ CollabGraphJob.Refused(refusal) =>
++          assertResult(3)(r.exitCode)
++          assertResult(c)(refusal.code)
++          assert(refusal.detail.startsWith(prefix), refusal.detail)
++        case other => fail(other.toString)
++      }
++    def usage(o: CollabGraphJob.Outcome, text: String): Unit =
++      o match {
++        case u @ CollabGraphJob.Usage(p) =>
++          assertResult(2)(u.exitCode)
++          assert(p.contains(text), p)
++        case other => fail(other.toString)
++      }
++    refusedWith(
++      cli(bound, ResolutionRunFixture.OtherRid.value, Some(Snapshot)),
++      CollabRefusal.MappingSourceRefused,
++      "WRONG_RUN_ID: "
++    )
++    refusedWith(
++      cli(bound, Rid.value, Some(s2.snapshot)),
++      CollabRefusal.MappingSourceRefused,
++      "WRONG_SNAPSHOT: "
++    )
++    refusedWith(cli(mixedRun, Rid.value, Some(Snapshot)), CollabRefusal.MappingNotBound)
++    refusedWith(cli(bound, Rid.value, None), CollabRefusal.MappingSourceUnavailable)
++    usage(cli(bound, "not-a-run-id", Some(Snapshot)), "--resolution-run-id is not a RunId")
++    usage(
++      cli(bound, Rid.value, Some(Snapshot), Vector("--snapshot", s2.snapshot)),
++      "unknown flag --snapshot"
++    )
++    // And the first line of G1-17, under SP-PROJ-1: the bound run's rows are not S2's, so the
++    // projection refuses (exit 3, nothing written) before G4.
++    refusedWith(cli(bound, Rid.value, Some(Snapshot)), CollabRefusal.MappingProjectionRefused)
++  }
++
++  // ---- graph-side checks are unchanged ---------------------------------------------------------
++
++  test("graph-side checks still apply to a projected mapping: row mismatch, coverage, G4") {
++    val s = projected(
++      ResolutionMappingSource.openProjected(spark, mixedRun.runDir, Rid, Snapshot, kgInput())
++    )
++    // G4 without the authorization, whatever the input class.
++    assertResult(Left(CollabRefusal.FixtureRuleOnRealInput))(
++      CollabGraph.build(spark, kgInput(), s, cfg("g4-proj")).left.map(_.code)
++    )
++    // SYNTHETIC input, authorized only to reach the row checks: a projected mapping built for
++    // w1..w7 against an input of w1..w6 is still MAPPING_ROW_MISMATCH.
++    assertResult(Left(CollabRefusal.MappingRowMismatch))(
++      CollabGraph.build(spark, kgInput(KnownGraph.Core), s, authorized("mismatch")).left.map(_.code)
++    )
++    s.release()
++    // A run of w1..w6, projected onto w1..w6, built against w1..w7: MAPPING_COVERAGE_MISMATCH.
++    val core = KnownGraph.Core.flatMap(w =>
++      w.mentions.zipWithIndex.flatMap { case (r, i) => lineOf(record(w, i, r)) }
++    )
++    val coreRun = writeRun("core-for-coverage", Vector(core.toArray, mixedFiles(1)))
++    val c = projected(
++      ResolutionMappingSource.openProjected(
++        spark,
++        coreRun.runDir,
++        Rid,
++        Snapshot,
++        kgInput(KnownGraph.Core)
++      )
++    )
++    assertResult(Left(CollabRefusal.MappingCoverageMismatch))(
++      CollabGraph.build(spark, kgInput(), c, authorized("coverage")).left.map(_.code)
++    )
++    c.release()
++  }
++
++  // ---- distribution ----------------------------------------------------------------------------
++
++  test("the projection runs count jobs only, no broadcast, and restores the session settings") {
++    val recorder = new NoCollectSpec.JobRecorder
++    val sc = spark.sparkContext
++    spark.conf.set("spark.sql.autoBroadcastJoinThreshold", "12345")
++    val keys = Vector(
++      "spark.sql.autoBroadcastJoinThreshold",
++      "spark.sql.adaptive.autoBroadcastJoinThreshold",
++      "spark.sql.optimizer.runtime.bloomFilter.enabled"
++    )
++    val before = keys.map(k => k -> spark.conf.getAll.get(k))
++    sc.addSparkListener(recorder)
++    try {
++      val s = opened(mixedRun)
++      projected(ResolutionMappingSource.project(spark, s, kgInput()))
++      s.release()
++      val deadline = System.nanoTime() + 30L * 1000L * 1000L * 1000L
++      while (recorder.inGroup(JobGroupId).isEmpty && System.nanoTime() < deadline) Thread.sleep(20L)
++      Thread.sleep(200L)
++      val jobs = recorder.inGroup(JobGroupId)
++      assert(jobs.nonEmpty)
++      val collecting = jobs.filter(n => Collecting.exists(n.startsWith))
++      assert(collecting.isEmpty, collecting.mkString("\n"))
++      val executions =
++        recorder.all.filter(_.group == JobGroupId).map(_.executionId).filter(_.nonEmpty).distinct
++      val broadcast = executions.filter(id =>
++        Option(recorder.plans.get(id)).exists(_.contains("BroadcastExchange"))
++      )
++      assert(broadcast.isEmpty, broadcast)
++    } finally {
++      sc.removeSparkListener(recorder)
++    }
++    assertResult(before)(keys.map(k => k -> spark.conf.getAll.get(k)))
++    assertResult(Some("12345"))(spark.conf.getAll.get("spark.sql.autoBroadcastJoinThreshold"))
++    spark.conf.set("spark.sql.autoBroadcastJoinThreshold", "-1")
++  }
++
++  // ---- recording: manifest revision v2 ---------------------------------------------------------
++
++  test("manifest v2: a projected run records the rule and its counts; readVerified accepts it") {
++    val in = kgInput()
++    val s =
++      projected(ResolutionMappingSource.openProjected(spark, mixedRun.runDir, Rid, Snapshot, in))
++    val built = ok(CollabGraph.build(spark, in, s, authorized("v2")))
++    val out = next("v2-out")
++    val w = ok(CollabOutputs.write(spark, built, hadoopPath(out), Vector("sp-proj" -> "v2")))
++    s.release()
++    assertResult("COMPLETE")(w.status)
++    val dir = Paths.get(w.runDir.toUri)
++    val m = manifestOf(dir)
++    assertResult(WString(CollabOutputs.ManifestSchemaVersionV2))(field(m, "schemaVersion"))
++    val p = at(m, "inputs", "mapping", "projection")
++    assertResult(WString(RuleVersion))(field(p, "rule"))
++    assertResult(WString(RuleStatus))(field(p, "ruleStatus"))
++    val counts = field(p, "counts")
++    assertResult(WNumber("18"))(field(counts, "totalRows"))
++    assertResult(WNumber("2"))(field(counts, "excludedRows"))
++    assertResult(WNumber("16"))(field(counts, "matchedRows"))
++    assertResult(WNumber("0"))(field(counts, "errorRows"))
++    assertResult(WNumber("2"))(field(field(p, "excludedBySourceType"), "OPENALEX"))
++    assertResult(WNumber("1"))(field(field(p, "projectedByStatus"), "UNCOVERED"))
++    ErrorCategories.foreach(c => assertResult(WNumber("0"), c)(field(field(p, "errors"), c)))
++    assertResult(WNumber("16"))(field(field(m, "counts"), "mapping.rows"))
++    assertResult(WString(KgBinding.runId))(field(field(p, "dblpSource"), "runId"))
++    assert(CollabOutputs.readVerified(spark, hadoopPath(dir)).isRight)
++    assertResult(Right(MappingContent.NotApplicable(MappingContent.OriginResolutionRun)))(
++      CollabOutputs.inspectMappingContent(spark, hadoopPath(dir))
++    )
++    // Tampered v2 manifests are malformed.
++    def code(p: JPath) = CollabOutputs.readVerified(spark, hadoopPath(p)).left.map(_.code)
++    val malformed = Left(CollabRefusal.VerifyManifestMalformed)
++    def editProjection(name: String)(
++        f: PartialFunction[(String, WireValue), Option[(String, WireValue)]]
++    ) =
++      derived(dir, name)(t => editPath(t, Vector("inputs", "mapping", "projection"))(f))
++    assertResult(malformed)(
++      code(
++        derived(dir, "no-projection")(t =>
++          editPath(t, Vector("inputs", "mapping")) { case ("projection", _) =>
++            None
++          }
++        )
++      )
++    )
++    assertResult(malformed)(code(editProjection("rule") { case ("rule", _) =>
++      Some("rule" -> WString("other-v0"))
++    }))
++    assertResult(malformed)(
++      code(
++        derived(dir, "error")(t =>
++          editPath(t, Vector("inputs", "mapping", "projection", "errors")) {
++            case (MissingDblpMapping, _) => Some(MissingDblpMapping -> WNumber("1"))
++          }
++        )
++      )
++    )
++    assertResult(malformed)(
++      code(
++        derived(dir, "matched")(t =>
++          editPath(t, Vector("inputs", "mapping", "projection", "counts")) {
++            case ("matchedRows", _) => Some("matchedRows" -> WNumber("15"))
++          }
++        )
++      )
++    )
++    assertResult(malformed)(
++      code(
++        derived(dir, "mapping-rows")(t =>
++          editPath(t, Vector("counts")) { case ("mapping.rows", _) =>
++            Some("mapping.rows" -> WNumber("18"))
++          }
++        )
++      )
++    )
++    assertResult(malformed)(code(editProjection("recon") { case ("reconciliation", _) =>
++      Some(
++        "reconciliation" -> WArray(
++          Vector(WObject(Vector("check" -> WString("x"), "passed" -> WBool(false))))
++        )
++      )
++    }))
++    assertResult(malformed)(code(editProjection("dblp-source") { case ("dblpSource", WObject(fs)) =>
++      Some("dblpSource" -> WObject(fs.map {
++        case ("snapshot", _) => "snapshot" -> WString("other")
++        case kv              => kv
++      }))
++    }))
++    // The untouched copy still verifies (the edits, not the copying, are what is refused).
++    assertResult(Right(()))(code(derived(dir, "control")(identity)).map(_ => ()))
++  }
++
++  test("manifest: an unprojected mapping still publishes v1; a misplaced projection is refused") {
++    val in = kgInput()
++    // A FIXTURE mapping carrying a projection record cannot be published (nothing is written).
++    val s =
++      projected(ResolutionMappingSource.openProjected(spark, mixedRun.runDir, Rid, Snapshot, in))
++    val d = s.projection.get
++    s.release()
++    val fixture = KnownGraph.mappingOf(Works)
++    val claiming = new MentionMapping {
++      def provenance: MappingProvenance = fixture.provenance.copy(projection = Some(d))
++      def rows(spark: org.apache.spark.sql.SparkSession) = fixture.rows(spark)
++    }
++    val built = ok(CollabGraph.build(spark, in, claiming, cfg("fixture-claim")))
++    val out = next("fixture-claim-out")
++    assertResult(Left(CollabRefusal.MappingProjectionInvalid))(
++      CollabOutputs.write(spark, built, hadoopPath(out), Vector.empty).left.map(_.code)
++    )
++    assert(!Files.exists(out))
++    // The publishing rule, pure.
++    val resolution = MappingProvenance(
++      MentionMapping.KindResolution,
++      MentionMapping.ProductionPolicyLabel,
++      MentionMapping.ProductionPolicyLabel,
++      Some(MentionMapping.ProductionPolicySha256),
++      "REAL_SAMPLE_DERIVED",
++      Rid.value,
++      KgBinding.runId,
++      KgBinding.snapshot,
++      MappingContent.OriginResolutionRun,
++      None,
++      Some(d)
++    )
++    assertResult(None)(publishingProblem(resolution))
++    assertResult(None)(publishingProblem(resolution.copy(projection = None)))
++    assert(publishingProblem(resolution.copy(boundSnapshot = "other")).isDefined)
++    assert(
++      publishingProblem(resolution.copy(contentOrigin = MappingContent.OriginInMemory)).isDefined
++    )
++    val withError = d.copy(errors = d.errors.map {
++      case (MissingDblpMapping, _) => MissingDblpMapping -> 1L
++      case kv                      => kv
++    })
++    assert(publishingProblem(resolution.copy(projection = Some(withError))).isDefined)
++    // A fixture mapping without a projection: v1, as before.
++    val v1 = ok(CollabGraph.build(spark, in, fixture, cfg("fixture-v1")))
++    val w = ok(CollabOutputs.write(spark, v1, hadoopPath(next("fixture-v1-out")), Vector.empty))
++    assertResult(WString(CollabOutputs.ManifestSchemaVersion))(
++      field(manifestOf(Paths.get(w.runDir.toUri)), "schemaVersion")
++    )
++    assert(at(manifestOf(Paths.get(w.runDir.toUri)), "inputs", "mapping") match {
++      case WObject(fs) => !fs.exists(_._1 == "projection")
++      case _           => false
++    })
++  }
++
++  // ---- helpers ---------------------------------------------------------------------------------
++
++  private def resolverArgs(w: Written): Map[String, String] =
++    Map(
++      "mapping-kind" -> "resolution",
++      "resolution-run" -> w.runDir.toString,
++      "resolution-run-id" -> Rid.value,
++      "resolution-snapshot" -> Snapshot
++    )
++
++  private def cfg(name: String): CollabConfig =
++    KnownGraph.config("run-0000000000000000000000000006a0a1", next("cp-" + name).toString)
++
++  private def authorized(name: String): CollabConfig =
++    cfg(name).copy(authorizeFixtureRuleOnRealInput = true)
++
++  private def manifestOf(dir: JPath): WireValue =
++    ok(
++      WireJson.parse(
++        new String(Files.readAllBytes(dir.resolve(CollabOutputs.ManifestFileName)), "UTF-8")
++      )
++    )
++
++  private def field(v: WireValue, k: String): WireValue =
++    v match {
++      case WObject(fs) => fs.find(_._1 == k).map(_._2).getOrElse(fail("no field " + k))
++      case other       => fail("not an object: " + other)
++    }
++
++  private def at(v: WireValue, path: String*): WireValue = path.foldLeft(v)(field)
++
++  private def editPath(v: WireValue, path: Vector[String])(
++      f: PartialFunction[(String, WireValue), Option[(String, WireValue)]]
++  ): WireValue =
++    v match {
++      case WObject(fs) if path.isEmpty =>
++        WObject(fs.flatMap(kv => if (f.isDefinedAt(kv)) f(kv).toVector else Vector(kv)))
++      case WObject(fs) =>
++        WObject(fs.map { case (k, x) =>
++          if (k == path.head) k -> editPath(x, path.tail)(f) else k -> x
++        })
++      case other => other
++    }
++
++  private def derived(dir: JPath, name: String)(f: WireValue => WireValue): JPath = {
++    val to = next("derived-" + name)
++    GraphExportReaderSpec.copyTree(dir, to)
++    val m = to.resolve(CollabOutputs.ManifestFileName)
++    val tree = ok(WireJson.parse(new String(Files.readAllBytes(m), "UTF-8")))
++    Files.write(m, WireJson.render(f(tree)).getBytes("UTF-8"))
++    Files.deleteIfExists(m.resolveSibling("." + CollabOutputs.ManifestFileName + ".crc"))
++    to
++  }
++}
++
++object ResolutionMappingProjectionSpec {
++
++  import ResolutionMappingSourceSpec.lineOf
++
++  /** Result-stage call sites that return data to the driver (as `NoCollectSpec`). */
++  val Collecting: Vector[String] = Vector(
++    "collect at ",
++    "collectAsList at ",
++    "take at ",
++    "head at ",
++    "first at ",
++    "toLocalIterator at ",
++    "reduce at ",
++    "fold at ",
++    "aggregate at ",
++    "treeAggregate at ",
++    "treeReduce at ",
++    "countByKey at ",
++    "countByValue at ",
++    "isEmpty at ",
++    "tail at "
++  )
++
++  private val sourceNormalize: RrcUpstream =
++    ResolutionRunSamples.upstreams.find(_.role == ResolutionUpstreamRole.SourceNormalize).get
++
++  /** The SOURCE_NORMALIZE upstream's snapshot and run in the fixture's completion. */
++  val SnapOa: String = sourceNormalize.snapshot
++  val SourceNormalizeRun: String = sourceNormalize.runId.value
++
++  def src(t: SourceType, snapshot: String, record: String): SourceRef =
++    ok(SourceRef.create(t, snapshot, "synthetic/proj/" + record))
++
++  private def provenance(sources: Vector[SourceRef]): Provenance =
++    ok(
++      Provenance.create(
++        ResolutionOutputs.Producer,
++        sources,
++        if (sources.isEmpty) Some(Rid.value) else None,
++        Rid,
++        Some(ResolutionOutputs.PolicyLabel),
++        None,
++        None,
++        None
++      )
++    )
++
++  private def rebuild(
++      a: AuthorshipRecord,
++      workId: WorkId = null,
++      researcherId: Option[ResearcherId] = null,
++      resolution: Option[MatchOutcome] = null,
++      prov: Provenance = null
++  ): AuthorshipRecord =
++    ok(
++      AuthorshipRecord.create(
++        Option(workId).getOrElse(a.workId),
++        a.mentionId,
++        a.position,
++        a.year,
++        Option(researcherId).getOrElse(a.researcherId),
++        Option(resolution).getOrElse(a.resolution),
++        None,
++        Option(prov).getOrElse(a.provenance)
++      )
++    )
++
++  def withSources(a: AuthorshipRecord, sources: Vector[SourceRef]): AuthorshipRecord =
++    rebuild(a, prov = provenance(sources))
++
++  def withWork(a: AuthorshipRecord, work: String): AuthorshipRecord =
++    rebuild(a, workId = ok(WorkId.parse(work)))
++
++  def withStatus(
++      a: AuthorshipRecord,
++      resolution: Option[MatchOutcome],
++      researcher: Option[ResearcherId]
++  ): AuthorshipRecord = rebuild(a, researcherId = researcher, resolution = resolution)
++
++  /** A synthetic OpenAlex authorship at `position` of `openalex:W7700001`, with these sources. */
++  def openAlex(
++      position: Int,
++      sources: Vector[SourceRef],
++      accepted: Boolean = false
++  ): AuthorshipRecord = {
++    val wid = ok(WorkId.parse("openalex:W7700001"))
++    ok(
++      AuthorshipRecord.create(
++        wid,
++        ok(StableIds.mentionId(wid, position, "OA" + position)),
++        position,
++        Some(2020),
++        if (accepted) Some(ok(ResearcherId.parse(KnownGraph.ResearcherOf("A")))) else None,
++        if (accepted) Some(MatchOutcome.Accepted) else None,
++        None,
++        provenance(sources)
++      )
++    )
++  }
++
++  /** A legitimate OpenAlex line: one OPENALEX entry with the SOURCE_NORMALIZE snapshot. */
++  def legitOpenAlexLine(position: Int, accepted: Boolean): Array[Byte] =
++    lineOf(openAlex(position, Vector(src(SourceType.OpenAlex, SnapOa, "W" + position)), accepted))
++
++  /** An OpenAlex-sourced row (legitimate snapshot) on the export's work w6: NON_DBLP_ROW_IN_EXPORT.
++    */
++  def onExportWork(): AuthorshipRecord = {
++    val wid = ok(WorkId.parse(KnownGraph.workId("w6")))
++    ok(
++      AuthorshipRecord.create(
++        wid,
++        ok(StableIds.mentionId(wid, 5, "Z")),
++        5,
++        Some(2021),
++        None,
++        None,
++        None,
++        provenance(Vector(src(SourceType.OpenAlex, SnapOa, "W6")))
++      )
++    )
++  }
++}
+diff --git a/modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingSourceSpec.scala b/home/namkhanh/ScholarChain-phase06-integration/modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingSourceSpec.scala
+index 205238a..c69e991 100644
+--- a/modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingSourceSpec.scala
++++ b/home/namkhanh/ScholarChain-phase06-integration/modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingSourceSpec.scala
+@@ -394,7 +394,14 @@ class ResolutionMappingSourceSpec extends AnyFunSuite with LocalSparkSuite {
+     )
+   }
+ 
+-  test("CLI over the S2 export: a bound RESOLUTION mapping is refused by G4, nothing is written") {
++  test(
++    "CLI over the S2 export: a run not covering it is MAPPING_PROJECTION_REFUSED; a covering " +
++      "run reaches G4; nothing is written"
++  ) {
++    // SP-PROJ-1 (intended behaviour change): the production resolver now projects the validated
++    // run onto the export. A run bound to the S2 upstream whose DBLP rows are the known graph's
++    // (they cite the known graph's snapshot, and none is an S2 mention) is refused by the
++    // projection, before G4.
+     val s2 = GraphExportReaderSpec.S2
+     val run = writeRun(
+       "s2-bound",
+@@ -402,38 +409,38 @@ class ResolutionMappingSourceSpec extends AnyFunSuite with LocalSparkSuite {
+       evidenceClass = "REAL_SAMPLE_DERIVED",
+       dblp = ExtractionBinding(s2.upstreamRunId, s2.snapshot)
+     )
+-    val out = base.resolve("s2-out")
+-    val outcome = CollabGraphJob.run(
+-      spark,
+-      Array(
+-        "--export",
+-        GraphExportReaderSpec.fixtureRoot(s2).toString,
+-        "--mapping-kind",
+-        "resolution",
+-        "--resolution-run",
+-        run.runDir.toString,
+-        "--resolution-run-id",
+-        Rid.value,
+-        "--resolution-snapshot",
+-        Snapshot,
+-        "--windows",
+-        "2020-2021",
+-        "--checkpoint-dir",
+-        base.resolve("cp-s2").toString,
+-        "--out",
+-        out.toString
+-      ),
+-      CollabGraphJob.ExportSource,
+-      CollabGraphJob.ProductionResolver,
+-      Vector.empty
+-    )
+-    outcome match {
++    def cli(run: Written, name: String): CollabGraphJob.Outcome =
++      CollabGraphJob.run(
++        spark,
++        s2Argv(run, name),
++        CollabGraphJob.ExportSource,
++        CollabGraphJob.ProductionResolver,
++        Vector.empty
++      )
++    cli(run, "s2") match {
++      case r @ Refused(refusal) =>
++        assertResult(3)(r.exitCode)
++        assertResult(CollabRefusal.MappingProjectionRefused)(refusal.code)
++        assert(
++          refusal.detail.contains(ResolutionMappingProjection.DblpSnapshotNotBound + "=16"),
++          refusal.detail
++        )
++        assert(
++          refusal.detail.contains(ResolutionMappingProjection.MissingDblpMapping + "=25"),
++          refusal.detail
++        )
++      case other => fail(other.toString)
++    }
++    assert(!Files.exists(base.resolve("out-s2")))
++    // A run whose DBLP rows cover S2's 25 mentions exactly: the projection passes and G4 refuses.
++    cli(s2CoveringRun("s2-covering"), "s2-covering") match {
+       case r @ Refused(refusal) =>
+         assertResult(3)(r.exitCode)
+         assertResult(CollabRefusal.FixtureRuleOnRealInput)(refusal.code)
+       case other => fail(other.toString)
+     }
+-    assert(!Files.exists(out))
++    assert(!Files.exists(base.resolve("out-s2-covering")))
++    val out = base.resolve("s2-out")
+     // The old flag is a usage error (exit 2), never silently ignored.
+     CollabGraphJob.run(
+       spark,
+@@ -495,6 +502,28 @@ class ResolutionMappingSourceSpec extends AnyFunSuite with LocalSparkSuite {
+     )
+   }
+ 
++  /** A production-labelled run bound to the S2 upstream whose DBLP rows cover the S2 export's 25
++    * mentions exactly (null resolution, one DBLP source entry of the S2 snapshot), so that the
++    * projection passes and the graph's own checks are reached. Test-only bounded collect of the
++    * export's 25 mention rows.
++    */
++  private def s2CoveringRun(name: String): Written = {
++    val s2 = GraphExportReaderSpec.S2
++    val in = ok(ExportInput.open(spark, hadoopPath(GraphExportReaderSpec.fixtureRoot(s2))))
++    val mentions = in.mentions.collect().toVector.sortBy(_.mentionId)
++    assertResult(25)(mentions.size)
++    val lines = mentions.zipWithIndex.flatMap { case (m, i) =>
++      lineOf(s2Record(m, i, s2.snapshot)).toVector
++    }
++    writeRun(
++      name,
++      authorshipBytes = Vector(lines.toArray),
++      policySha256 = MentionMapping.ProductionPolicySha256,
++      evidenceClass = "REAL_SAMPLE_DERIVED",
++      dblp = ExtractionBinding(s2.upstreamRunId, s2.snapshot)
++    )
++  }
++
+   private def s2BoundRun(name: String, policySha256: String, evidenceClass: String): Written = {
+     val s2 = GraphExportReaderSpec.S2
+     writeRun(
+@@ -506,7 +535,8 @@ class ResolutionMappingSourceSpec extends AnyFunSuite with LocalSparkSuite {
+   }
+ 
+   test("CLI: the ResolutionMappingSource cache is released after a build refusal (G4, exit 3)") {
+-    val run = s2BoundRun("release-g4", MentionMapping.ProductionPolicySha256, "REAL_SAMPLE_DERIVED")
++    // SP-PROJ-1: a run covering the S2 export, so the projected mapping reaches CollabGraph.build.
++    val run = s2CoveringRun("release-g4")
+     val capturing = new Capturing(CollabGraphJob.ProductionResolver)
+     val outcome = CollabGraphJob.run(
+       spark,
+@@ -531,6 +561,45 @@ class ResolutionMappingSourceSpec extends AnyFunSuite with LocalSparkSuite {
+     }
+   }
+ 
++  test("CLI: a projection refusal returns no mapping and leaves no cached reader records") {
++    val run =
++      s2BoundRun("release-proj", MentionMapping.ProductionPolicySha256, "REAL_SAMPLE_DERIVED")
++    val capturing = new Capturing(CollabGraphJob.ProductionResolver)
++    CollabGraphJob.run(
++      spark,
++      s2Argv(run, "release-proj"),
++      CollabGraphJob.ExportSource,
++      capturing,
++      Vector.empty
++    ) match {
++      case r @ Refused(refusal) =>
++        assertResult(3)(r.exitCode)
++        assertResult(CollabRefusal.MappingProjectionRefused)(refusal.code)
++      case other => fail(other.toString)
++    }
++    assertResult(Vector.empty)(capturing.captured)
++    assert(!Files.exists(base.resolve("out-release-proj")))
++    // The mapping side alone (the J09 export reader keeps its own cache on the CLI path, as
++    // before): with the export already open, the refused resolve leaves no new persisted RDD.
++    val in = ok(
++      ExportInput.open(
++        spark,
++        hadoopPath(GraphExportReaderSpec.fixtureRoot(GraphExportReaderSpec.S2))
++      )
++    )
++    val before = spark.sparkContext.getPersistentRDDs.keySet.toSet
++    val args = Map(
++      "mapping-kind" -> "resolution",
++      "resolution-run" -> run.runDir.toString,
++      "resolution-run-id" -> Rid.value,
++      "resolution-snapshot" -> Snapshot
++    )
++    assertResult(Left(CollabRefusal.MappingProjectionRefused))(
++      CollabGraphJob.ProductionResolver.resolve(spark, args, in).left.map(_.code)
++    )
++    assert(spark.sparkContext.getPersistentRDDs.keySet.toSet.subsetOf(before))
++  }
++
+   test("CLI: the cache is released after a label refusal too; the refusal code is unchanged") {
+     // A run accepted only by the test set, opened through the seam by a test resolver: build
+     // refuses it with MAPPING_LABEL_INVALID, and the run still releases the cache.
+@@ -709,7 +778,7 @@ class ResolutionMappingSourceSpec extends AnyFunSuite with LocalSparkSuite {
+       "// look-alike\n".getBytes("UTF-8")
+     )
+     Files.createDirectories(module.resolve("target/scala-2.12/test-classes"))
+-    Files.createDirectories(other.resolve(ResolutionMappingCohortProbe.G1Tail))
++    Files.createDirectories(other.resolve(ResolutionMappingCohortProbe.ProbeTail))
+     other
+   }
+ 
+@@ -717,16 +786,53 @@ class ResolutionMappingSourceSpec extends AnyFunSuite with LocalSparkSuite {
+     val own = ResolutionMappingCohortProbe.ownRepositoryRoot
+     // Independent of the probe: the repository found from this module's test resources.
+     assertResult(ResolutionRunFixture.repositoryRoot.toRealPath())(own)
+-    val ownRoot = own.resolve(ResolutionMappingCohortProbe.G1Tail)
++    val ownRoot = own.resolve(ResolutionMappingCohortProbe.ProbeTail)
+     val inside = ownRoot.resolve("sp-g1-2-never-written.txt")
+     assertResult(ownRoot)(ResolutionMappingCohortProbe.allowedRootOf(inside))
+     assertResult(inside)(ResolutionMappingCohortProbe.outputTargetOf(inside).out)
+     assert(!Files.exists(inside))
++    // SP-PROJ-1: the root is g1-proj; the earlier g1 directory is no longer writable by the probe.
++    assertResult("modules/spark/target/phase06-int/g1-proj")(ResolutionMappingCohortProbe.ProbeTail)
++    intercept[IllegalArgumentException](
++      ResolutionMappingCohortProbe.allowedRootOf(
++        own.resolve("modules/spark/target/phase06-int/g1/x.txt")
++      )
++    )
++  }
++
++  test("probe output guard: sbt's forked runMain copy under <repo>/target/bg-jobs anchors there") {
++    // SP-PROJ-1: a forked Test/runMain loads the tests jar from <repo>/target/bg-jobs/...; the
++    // anchor is that repository only when it holds this module's reader source.
++    val other = lookAlikeCheckout("bg-jobs")
++    val jar = other.resolve(
++      "target/bg-jobs/sbt_00000000/job-1/target/0a0b0c0d/01020304/sparkanalytics_2.12-tests.jar"
++    )
++    assertResult(other.toRealPath())(ResolutionMappingCohortProbe.repositoryRootOf(jar))
++    // Without the module's reader source the same layout is never the anchor (the walk goes on
++    // up; this fixture tree lies inside this checkout's modules/spark/target, so it ends there).
++    val bare = base.resolve("bg-jobs-bare")
++    Files.createDirectories(bare.resolve("target/bg-jobs"))
++    val own = ResolutionRunFixture.repositoryRoot.toRealPath()
++    assertResult(own)(
++      ResolutionMappingCohortProbe.repositoryRootOf(
++        bare.resolve("target/bg-jobs/sbt_1/job-1/target/a/b/x-tests.jar")
++      )
++    )
++    // A bg-jobs directory that is not directly under <repo>/target is not an anchor either.
++    assertResult(own)(
++      ResolutionMappingCohortProbe.repositoryRootOf(other.resolve("bg-jobs/sbt_1/x-tests.jar"))
++    )
++    // Outside any module tree, nothing is an anchor.
++    intercept[IllegalStateException](
++      ResolutionMappingCohortProbe.repositoryRootOf(
++        java.nio.file.Paths.get("/target/bg-jobs/x.jar")
++      )
++    )
+   }
+ 
+   test("probe output guard: a look-alike checkout, traversal or the root itself is refused") {
+     val other = lookAlikeCheckout("look-alike")
+-    val otherOut = other.resolve(ResolutionMappingCohortProbe.G1Tail).resolve("x.txt")
++    val otherOut = other.resolve(ResolutionMappingCohortProbe.ProbeTail).resolve("x.txt")
+     // The layout the old guard accepted is present: the look-alike is a module tree of its own.
+     assertResult(other.toRealPath())(
+       ResolutionMappingCohortProbe.repositoryRootOf(
+@@ -741,7 +847,7 @@ class ResolutionMappingSourceSpec extends AnyFunSuite with LocalSparkSuite {
+       intercept[IllegalArgumentException](ResolutionMappingCohortProbe.allowedRootOf(otherOut))
+     assert(e.getMessage.contains("this checkout's"), e.getMessage)
+     val ownRoot =
+-      ResolutionMappingCohortProbe.ownRepositoryRoot.resolve(ResolutionMappingCohortProbe.G1Tail)
++      ResolutionMappingCohortProbe.ownRepositoryRoot.resolve(ResolutionMappingCohortProbe.ProbeTail)
+     Vector(
+       ownRoot,
+       ownRoot.resolve("../g1-sibling/x.txt"),
+@@ -754,7 +860,7 @@ class ResolutionMappingSourceSpec extends AnyFunSuite with LocalSparkSuite {
+ 
+   test("probe output guard: a link inside the root that leaves it, or dangles, is refused") {
+     val other = lookAlikeCheckout("links")
+-    val root = other.resolve(ResolutionMappingCohortProbe.G1Tail)
++    val root = other.resolve(ResolutionMappingCohortProbe.ProbeTail)
+     val elsewhere = Files.createDirectories(base.resolve("links-elsewhere"))
+     val out = Files.createSymbolicLink(root.resolve("out"), elsewhere)
+     val e = intercept[IllegalArgumentException](
+@@ -839,6 +945,32 @@ object ResolutionMappingSourceSpec {
+   def lineOf(r: AuthorshipRecord): Array[Byte] =
+     ResolutionWire.encodeLine(AuthorshipRecord, r) ++ ResolutionRunFixture.LF
+ 
++  /** A null-resolution authorship of one export mention, citing one DBLP entry of `snapshot`. */
++  def s2Record(m: MentionIn, i: Int, snapshot: String): AuthorshipRecord =
++    ok(
++      AuthorshipRecord.create(
++        ok(WorkId.parse(m.workId)),
++        ok(MentionId.parse(m.mentionId)),
++        m.position,
++        m.year,
++        None,
++        None,
++        None,
++        ok(
++          Provenance.create(
++            ResolutionOutputs.Producer,
++            Vector(ok(SourceRef.create(SourceType.Dblp, snapshot, "synthetic/s2/" + i))),
++            None,
++            Rid,
++            Some(ResolutionOutputs.PolicyLabel),
++            None,
++            None,
++            None
++          )
++        )
++      )
++    )
++
+   def authorshipLine(work: String, position: Int, raw: String): Array[Byte] =
+     lineOf(record(Works.find(_.name == work).get, position, raw))
+ 

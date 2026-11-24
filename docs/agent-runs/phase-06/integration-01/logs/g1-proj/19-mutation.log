@@ -1,0 +1,205 @@
+MUTATIONS: R1 three checks -> true; R3 read identity check -> true; R3 write export+rows checks -> None; R2 hasProjectionKey -> false; R4 releasingOnThrow wrapper removed from openProjected and its release call replaced by ()
+COMMAND: sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 "sparkAnalytics/testOnly scholarchain.spark.collab.ResolutionMappingProjectionSpec scholarchain.spark.adversarial.g1.TeProjResolutionMappingProjectionSpec -- -z SP-PROJ-2 -z DEFECT-PROBE"
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase06-integration-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase06-integration/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase06-integration/)
+[info] compiling 3 Scala sources to /home/namkhanh/ScholarChain-phase06-integration/modules/spark/target/scala-2.12/classes ...
+[info] done compiling
+[info] ResolutionMappingProjectionSpec:
+26/11/14 10:46:14 WARN Utils: Your hostname, Kayane resolves to a loopback address: 127.0.1.1; using 10.255.255.254 instead (on interface lo)
+26/11/14 10:46:14 WARN Utils: Set SPARK_LOCAL_IP if you need to bind to another address
+26/11/14 10:46:14 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/11/14 10:46:39 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+[info] - SP-PROJ-2 R3: the v2 block records the export identity; readVerified checks it *** FAILED ***
+[info]   Expected "VERIF[Y_MANIFEST_MALFORM]ED", but got "VERIF[I]ED" export run changed (ResolutionMappingProjectionSpec.scala:809)
+[info] - SP-PROJ-2 R3: write refuses a projection of another export or of another row count *** FAILED ***
+[info]   Expected Left("MAPPING_PROJECTION_INVALID"), but got Right(Written(file:/home/namkhanh/ScholarChain-phase06-integration/modules/spark/target/collab-spec/ResolutionMappingProjectionSpec/proj-8715630740683952536/r3-write-refused-6/run=run-0000000000000000000000000006a0a1, file:/home/namkhanh/ScholarChain-phase06-integration/modules/spark/target/collab-spec/ResolutionMappingProjectionSpec/proj-8715630740683952536/r3-write-refused-6/run=run-0000000000000000000000000006a0a1/collab-graph-run-manifest.json, "sha256:fefe07b7cf9c7f0c407b80fff751c69f1b9b80e507281084cc2514e3fedd4e91", "COMPLETE", true)) another export run (ResolutionMappingProjectionSpec.scala:832)
+[info] - SP-PROJ-2 R1: v2 exclusions must agree with the declared sources (TE P-19) *** FAILED ***
+[info]   Expected "VERIF[Y_MANIFEST_MALFORM]ED", but got "VERIF[I]ED" an exclusion moved to an undeclared type, sum kept (ResolutionMappingProjectionSpec.scala:925)
+[info] - SP-PROJ-2 R2: a projection block under any revision but v2 is refused (TE P-20) *** FAILED ***
+[info]   Expected "VERIF[Y_MANIFEST_MALFORM]ED", but got "VERIF[I]ED" relabelled v1 (ResolutionMappingProjectionSpec.scala:967)
+26/11/14 10:49:07 ERROR Executor: Exception in task 0.0 in stage 3210.0 (TID 6834)
+java.lang.IllegalStateException: sp-proj-2 planted failure
+	at scholarchain.spark.collab.ResolutionMappingProjectionSpec.$anonfun$new$90(ResolutionMappingProjectionSpec.scala:993) ~[test-classes/:?]
+	at org.apache.spark.sql.execution.MapElementsExec.$anonfun$doExecute$11(objects.scala:309) ~[spark-sql_2.12-3.5.8.jar:3.5.8]
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$12.hasNext(Iterator.scala:514) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460) ~[scala-library-2.12.18.jar:?]
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1(HashAggregateExec.scala:100) ~[spark-sql_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1$adapted(HashAggregateExec.scala:97) ~[spark-sql_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2(RDD.scala:910) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2$adapted(RDD.scala:910) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.shuffle.ShuffleWriteProcessor.write(ShuffleWriteProcessor.scala:59) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:104) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:54) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.Task.run(Task.scala:141) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624) [spark-core_2.12-3.5.8.jar:3.5.8]
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136) [?:?]
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635) [?:?]
+	at java.lang.Thread.run(Thread.java:840) [?:?]
+26/11/14 10:49:07 ERROR Executor: Exception in task 1.0 in stage 3210.0 (TID 6835)
+java.lang.IllegalStateException: sp-proj-2 planted failure
+	at scholarchain.spark.collab.ResolutionMappingProjectionSpec.$anonfun$new$90(ResolutionMappingProjectionSpec.scala:993) ~[test-classes/:?]
+	at org.apache.spark.sql.execution.MapElementsExec.$anonfun$doExecute$11(objects.scala:309) ~[spark-sql_2.12-3.5.8.jar:3.5.8]
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$12.hasNext(Iterator.scala:514) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460) ~[scala-library-2.12.18.jar:?]
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1(HashAggregateExec.scala:100) ~[spark-sql_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1$adapted(HashAggregateExec.scala:97) ~[spark-sql_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2(RDD.scala:910) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2$adapted(RDD.scala:910) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.shuffle.ShuffleWriteProcessor.write(ShuffleWriteProcessor.scala:59) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:104) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:54) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.Task.run(Task.scala:141) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624) [spark-core_2.12-3.5.8.jar:3.5.8]
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136) [?:?]
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635) [?:?]
+	at java.lang.Thread.run(Thread.java:840) [?:?]
+26/11/14 10:49:07 WARN TaskSetManager: Lost task 0.0 in stage 3210.0 (TID 6834) (10.255.255.254 executor driver): java.lang.IllegalStateException: sp-proj-2 planted failure
+	at scholarchain.spark.collab.ResolutionMappingProjectionSpec.$anonfun$new$90(ResolutionMappingProjectionSpec.scala:993)
+	at org.apache.spark.sql.execution.MapElementsExec.$anonfun$doExecute$11(objects.scala:309)
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461)
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461)
+	at scala.collection.Iterator$$anon$12.hasNext(Iterator.scala:514)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1(HashAggregateExec.scala:100)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1$adapted(HashAggregateExec.scala:97)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2(RDD.scala:910)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2$adapted(RDD.scala:910)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.shuffle.ShuffleWriteProcessor.write(ShuffleWriteProcessor.scala:59)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:104)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:54)
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166)
+	at org.apache.spark.scheduler.Task.run(Task.scala:141)
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61)
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94)
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+26/11/14 10:49:07 ERROR TaskSetManager: Task 0 in stage 3210.0 failed 1 times; aborting job
+26/11/14 10:49:07 WARN TaskSetManager: Lost task 4.0 in stage 3211.0 (TID 6839) (10.255.255.254 executor driver): TaskKilled (Stage cancelled: Job aborted due to stage failure: Task 0 in stage 3210.0 failed 1 times, most recent failure: Lost task 0.0 in stage 3210.0 (TID 6834) (10.255.255.254 executor driver): java.lang.IllegalStateException: sp-proj-2 planted failure
+	at scholarchain.spark.collab.ResolutionMappingProjectionSpec.$anonfun$new$90(ResolutionMappingProjectionSpec.scala:993)
+	at org.apache.spark.sql.execution.MapElementsExec.$anonfun$doExecute$11(objects.scala:309)
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461)
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461)
+	at scala.collection.Iterator$$anon$12.hasNext(Iterator.scala:514)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1(HashAggregateExec.scala:100)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1$adapted(HashAggregateExec.scala:97)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2(RDD.scala:910)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2$adapted(RDD.scala:910)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.shuffle.ShuffleWriteProcessor.write(ShuffleWriteProcessor.scala:59)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:104)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:54)
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166)
+	at org.apache.spark.scheduler.Task.run(Task.scala:141)
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61)
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94)
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+Driver stacktrace:)
+26/11/14 10:49:07 WARN TaskSetManager: Lost task 0.0 in stage 3215.0 (TID 6840) (10.255.255.254 executor driver): TaskKilled (Stage cancelled: Job aborted due to stage failure: Task 0 in stage 3210.0 failed 1 times, most recent failure: Lost task 0.0 in stage 3210.0 (TID 6834) (10.255.255.254 executor driver): java.lang.IllegalStateException: sp-proj-2 planted failure
+	at scholarchain.spark.collab.ResolutionMappingProjectionSpec.$anonfun$new$90(ResolutionMappingProjectionSpec.scala:993)
+	at org.apache.spark.sql.execution.MapElementsExec.$anonfun$doExecute$11(objects.scala:309)
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461)
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461)
+	at scala.collection.Iterator$$anon$12.hasNext(Iterator.scala:514)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1(HashAggregateExec.scala:100)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1$adapted(HashAggregateExec.scala:97)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2(RDD.scala:910)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2$adapted(RDD.scala:910)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.shuffle.ShuffleWriteProcessor.write(ShuffleWriteProcessor.scala:59)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:104)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:54)
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166)
+	at org.apache.spark.scheduler.Task.run(Task.scala:141)
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61)
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94)
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+Driver stacktrace:)
+[info] - SP-PROJ-2 R4: a projection that throws releases the reader cache; the throwable is kept *** FAILED ***
+[info]   persistent.subsetOf(before) was false the reader cache was left persisted (ResolutionMappingProjectionSpec.scala:1010)
+[info] - SP-PROJ-2 R4: releasingOnThrow rethrows the original throwable, never masks it *** FAILED ***
+[info]   Expected 1, but got 0 (ResolutionMappingProjectionSpec.scala:1025)
+[info] TeProjResolutionMappingProjectionSpec:
+[info] - P-19 DEFECT-PROBE a v2 record whose exclusions contradict its declared sources is refused *** FAILED ***
+[info]   Expected "VERIF[Y_MANIFEST_MALFORM]ED", but got "VERIF[I]ED" an exclusion moved to an undeclared source type, sums kept (TeProjResolutionMappingProjectionSpec.scala:1205)
+[info]   + an exclusion moved to an undeclared source type, sums kept -> VERIFIED; excludedSources emptied, 3 rows still excluded -> VERIFIED 
+[info] - P-20 DEFECT-PROBE a v2 manifest relabelled v1 keeps no unverified projection record *** FAILED ***
+[info]   Expected "VERIF[Y_MANIFEST_MALFORM]ED", but got "VERIF[I]ED" v2 relabelled v1, block kept (TeProjResolutionMappingProjectionSpec.scala:1227)
+[info]   + v2 relabelled v1, block kept -> VERIFIED; v2 relabelled v1, block kept with an error recorded -> VERIFIED 
+[info] Run completed in 3 minutes, 37 seconds.
+[info] Total number of tests run: 8
+[info] Suites: completed 2, aborted 0
+[info] Tests: succeeded 0, failed 8, canceled 0, ignored 0, pending 0
+[info] *** 8 TESTS FAILED ***
+[error] Failed tests:
+[error] 	scholarchain.spark.adversarial.g1.TeProjResolutionMappingProjectionSpec
+[error] 	scholarchain.spark.collab.ResolutionMappingProjectionSpec
+[error] (sparkAnalytics / Test / testOnly) sbt.TestsFailedException: Tests unsuccessful
+[error] Total time: 241 s (0:04:01.0), completed Nov 14, 2026, 10:49:51 AM
+EXIT 1
+modules/spark/src/main/scala/scholarchain/spark/collab/ResolutionMappingProjection.scala: OK
+modules/spark/src/main/scala/scholarchain/spark/collab/ResolutionMappingSource.scala: OK
+modules/spark/src/main/scala/scholarchain/spark/collab/CollabOutputs.scala: OK

@@ -1,0 +1,127 @@
+Owner order received 2026-11-14 in the session launched in ~/ScholarChain-phase06-integration (verbatim).
+
+Execute the two owner-authorized local tasks below. Respond entirely in English.
+
+BASELINE
+Worktree: ~/ScholarChain-phase06-integration
+Branch: phase-06-integration-local
+Expected baseline: 4519e2103c04c09c2bab0478020fadfc0e095679
+
+Authorization covers:
+A. Locate/reuse or produce local J09 exports for B2 and 4e.
+B. Implement and locally test G1 ResolutionMappingSource.
+
+G4 selection, R4 execution, staging/commit/push, acquisition and cloud/provider execution remain unauthorized.
+
+1. CHECKPOINT AND OWNERSHIP
+
+Read applicable instructions, ownership rules and the latest orders. Confirm session launch root, Git root, branch, HEAD, index/worktree state and active tasks.
+
+If this work has already started, preserve it and resume rather than duplicating tasks.
+
+Use hadoop-engineer for J09 execution and spark-engineer for G1 implementation. Route independent tests to test-engineer and review to code-reviewer. Reviewers must not repair production code.
+
+Prefer sequential owner tasks in this worktree. If running concurrently, isolate code edits and use distinct output/checkpoint directories. Do not create competing builds or share mutable run outputs.
+
+Preserve main, source branches, historical runs and Phase 5 evaluation data. Do not open gold labels or individual evaluation sheets.
+
+Locate the existing co-compilation log, preserve it through the approved evidence workflow and record its SHA-256. Do not repeat that build solely to recreate evidence.
+
+2. HADOOP — J09, SEPARATE RESULTS FOR EACH COHORT
+
+Inspect the known local locations first, including the paths in the R4 preparation handoff.
+
+Expected DBLP_EXTRACT upstreams:
+- B2: run-5ab20000000000000000000000000d01
+- 4e: run-4e000000000000000000000000000d01
+- Extraction snapshot: 2026-10-03
+
+Read the actual J11 manifests/completion evidence to establish these bindings; do not trust filenames alone.
+
+Known roots include:
+- ~/ScholarChain/modules/hadoop/target/5a/b2-pipe/
+- ~/ScholarChain/modules/hadoop/target/5a/real-728/b2/j11/
+- ~/ScholarChain/modules/hadoop/target/5a/real-728/4e/j11/
+- ~/ScholarChain/docs/agent-runs/phase-04/phase-4e/raw/demo/
+
+Use bounded searches. A previous broad search timed out; do not repeat an unbounded filesystem search.
+
+Reuse an export only when its manifest, checksums and completion evidence establish the exact J11-bound extraction run/snapshot.
+
+If missing, use the existing local J09 pipeline/GraphCandidateExportJob with already available inputs, a fresh export run ID and a new output directory.
+
+Do not mutate accepted upstream runs, overwrite old exports, or silently rerun extraction under a different identity. If the existing pipeline cannot produce the requested export without a source/contract change, report that precise blocker and continue the independent G1 work.
+
+Read back the export using the existing reader. Record actual paths, IDs, snapshots, manifest/completion hashes, table counts and reader results.
+
+Do not treat this as researcher-level canonical integration or R4.
+
+3. SPARK — G1 ResolutionMappingSource
+
+Inspect the actual ResolutionReader contract and existing mapping construction paths.
+
+Implement the adapter and the necessary mapping-source wiring within spark-engineer ownership:
+- Use ResolutionReader rather than an independent parser.
+- Declare RESOLUTION_RUN explicitly.
+- Map an absent/null resolution to UNCOVERED.
+- Preserve the documented statuses of other resolution outcomes.
+- Do not turn malformed ACCEPTED records into silently accepted or uncovered mappings.
+- Bind the graph export against J11's DBLP_EXTRACT upstream run and extraction snapshot.
+
+Keep these identities distinct:
+- J11's own resolution run and composite snapshot, used to open that run.
+- Its bound DBLP extraction run and snapshot, used to validate compatibility with J09.
+
+Do not compare J09's extraction snapshot directly to the composite J11 snapshot.
+
+Reuse the reader's existing manifest/completion verification. Preserve policy-hash semantics and SP-7's distinction between TSV_FILE, IN_MEMORY and RESOLUTION_RUN. Do not invent a TSV digest for a resolution run.
+
+Report how the actual resolution input is pinned and what verification remains outside the reader's guarantee.
+
+Do not change shared contracts or choose a real incomplete-work policy. If either is necessary, identify the precise decision and continue unaffected tests.
+
+4. TESTS AND LOCAL VERIFICATION
+
+Run focused tests for:
+- Valid resolution input and matching extraction binding.
+- Wrong resolution run ID.
+- Wrong bound extraction run ID.
+- Wrong resolution snapshot and wrong extraction snapshot, as applicable.
+- Null resolution becoming UNCOVERED.
+- Preservation of existing fixture behavior.
+
+Use independent tests for the new behavior under the established ownership rules.
+
+Where actual cohort artifacts are available, exercise the reader/adapter against each cohort and the J09 export. Report this separately from fixture tests. Reading and validating these inputs is authorized; constructing the real collaboration graph is not.
+
+Do not invoke --authorize-fixture-rule-on-real-input or bypass the current G4 refusal. Do not run R4 or claim per-edge evidence verification has passed.
+
+Run the affected compile/boundary/module checks and any mandatory repository gates. Avoid duplicate full builds. Record exact commands, exit codes and failures.
+
+Obtain independent review of the implementation delta. Route repairs to owners.
+
+5. RETURN TWO DISTINCT HANDOFFS
+
+A. J09 handoff, one row per cohort:
+- Upstream extraction run/snapshot.
+- Bound J11 run.
+- Reused or newly produced export.
+- Exact export path/run ID.
+- Manifest/completion hashes.
+- Readback command, result and table counts.
+- Missing evidence or blockers.
+
+B. G1 handoff:
+- Changed paths and ownership.
+- Actual adapter symbol and wiring.
+- Run/snapshot binding rules.
+- Input integrity/provenance mechanism.
+- Fixture tests versus tests that actually read cohort artifacts.
+- Commands, results, review findings and remaining limitations.
+
+Finish with the exact remaining conditions for R4:
+G4 decision, applicable work-identity/deduplication limits, available bound inputs, and explicit per-edge verification implementation/execution.
+
+Use the exploratory 77/0 and 280/14 figures only as prior probes, never as required graph-output assertions.
+
+No human acceptance, commit, push, merge, rebase, cleanup, new acquisition, AWS/provider calls or spending.

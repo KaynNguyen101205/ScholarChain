@@ -1,0 +1,61 @@
+WORK ORDER SP-G4-1R (spark-engineer), repair before freezing. Orchestrator record 09.
+Owner authorization: record 00 ("Route repairs through owners"; "Any repair affecting graph/evidence
+results requires rerunning the affected cohort verification on the repaired bytes" - no cohort has
+run yet, so none needs rerunning).
+
+Worktree /home/namkhanh/ScholarChain-phase06-integration, HEAD b8d56b0 plus the SP-G4-1 delta (12 files,
+pins 04-g4-impl-files.sha256, 12/12 OK) and test-engineer's new tests under
+tests/adversarial/spark/src/test/scala/scholarchain/spark/adversarial/g4/ (record 08). Do not touch
+docs/agent-runs/phase-06/integration-01/commit.txt. JDK: sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64.
+SCALA BOUNDARY: sbt project sparkAnalytics, Scala 2.12, core212 only; edit modules/spark/** only.
+Do NOT edit tests/** (test-engineer's R-09 test is the acceptance criterion), docs/**, core, build files.
+
+Read records 07 (CR-G4-1 findings) and 08 (TE-G4-1, failing test R-09 at
+tests/adversarial/spark/src/test/scala/scholarchain/spark/adversarial/g4/TeG4R4VerifierSpec.scala:670;
+log logs/te-g4/03-gate-1.log).
+
+REPAIR EXACTLY:
+R1 (TE R-09 = CR LOW 4, a real defect): the R4 verifier must derive canonical authorship, J08 pairs and
+   work years only from works that the recorded policy INCLUDES, re-deriving the policy's work-level
+   exclusions independently from the re-opened bound inputs (integrity-rejected mention rows,
+   integrity-rejected J08 pair rows, no author mentions), not trusting the producer's tables. Evidence
+   citing an excluded work fails with a new explicit reason code (e.g. WORK_EXCLUDED_BY_POLICY); state
+   whether rejected mention rows and NO_AUTHOR_MENTIONS works are covered and add a feature test for
+   each class. R-09 must pass unchanged.
+R2 (CR LOW 2): preserve EVERY failing evidence reference with its exact reasons: write all failing
+   evidence rows (window, edgeId, evidence ref, row reasons) as a distributed table alongside the
+   per-edge table (the per-edge table may keep a bounded preview); the summary records the table and
+   its row count. No driver collection of the full set.
+R3 (CR LOW 3): content-pin the J11 role: record the J11 resolution-run-completion SHA-256 (of the
+   bytes the reader validated, or computed by the same means the reader uses, without a second
+   parser) in the G4 evidence lineage / manifest, and have the verifier compare it against the
+   re-opened run. Refuse/flag a mismatch as a lineage failure. Also record and compare the DBLP_EXTRACT
+   upstream completionSha256 as the completion states it, if available without new parsing.
+R4 (CR LOW 1): under v0/v1/v2, refuse a manifest whose scope.incompleteWorkRule (where present) is not
+   FX-COMPLETE-WORK-1, or that declares edge-evidence or mention-pair-candidates outputs; historical
+   manifests must keep verifying unchanged (show with existing tests). Unknown/absent revision strings
+   remain CR-6 F3 (no allow-list); state exactly what remains accepted.
+R5 (TE risk): readVerified for v3-g4 cross-checks incompleteWorkPolicy.counts.edgeEvidenceRows against
+   the edge-evidence row count (and any other declared count that a materialized table can confirm
+   cheaply); state which.
+R6 NITs: CollabOutputs.scala:241 stale doc; "distinct coauthors (C)" -> resolved qualifier in the G4
+   summary (CollabGraph.scala:1696); CollabEdgeEvidenceVerifier.scala:40 docstring ("exactly one J11
+   mapping row" vs distinct variants) - either make the check match the text or the text match the
+   check, and state which.
+Each with feature tests in modules/spark/src/test/**. No other behavior change: FX outputs, v0-v2
+behavior (except R4's tightening), refusal/exit codes and G4 rule unchanged.
+
+GATE (one sbt at a time; logs under modules/spark/target/phase06-int/g4/logs/ continuing the numbering):
+sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 checkScalaBoundary "sparkAnalytics/Test/compile"
+ "sparkAnalytics/testOnly scholarchain.spark.collab.* scholarchain.spark.Resolution* scholarchain.spark.adversarial.g1.* scholarchain.spark.adversarial.g4.* scholarchain.adversarial.spark.collab.*"
+ "sparkAnalytics/scalafmtCheckAll"
+All tests must pass, including test-engineer's g4 specs (R-09 included). If any test-engineer
+assertion conflicts with an intended repair, do not edit it: report BLOCKED-ON test-engineer with the
+exact assertion. Also run a mutation check for R1-R3. No sbt check, no full test, NO real cohort run.
+
+FORBIDDEN: commit/stage/push, network/AWS, edits outside modules/spark/**, touching
+integration-01/commit.txt, gold labels/eval sheets/pool dirs.
+
+REPORT: write first to modules/spark/target/phase06-int/g4/sp-g4-repair-report.md, then return it with
+the docs/agents.md contract, changed files with SHA-256, new reason codes and tables, exact commands,
+exit codes and counts, and updated SP-G4-2 cohort commands if any flag changed.

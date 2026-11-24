@@ -1,0 +1,52 @@
+WORK ORDER SP-G4-3 (spark-engineer), repair of a graph-production defect. Orchestrator record 15.
+Owner authorization: record 00 (local graph production for B2 and 4e; "Route repairs through owners";
+"Any repair affecting graph/evidence results requires rerunning the affected cohort verification").
+
+DEFECT (record 14, SP-G4-2 attempt 1; log logs/sp-g4-2-attempt1/30-b2-graph-1.log, sha256
+fe5a417921a63b2e1c728bb5bb8f0cbb8b0952f62e39233d736c1d2bf5ba78c0): the real B2 G4 graph build failed
+with java.lang.ArithmeticException "BigInteger would overflow supported range" in
+SizeInBytesOnlyStatsPlanVisitor.visitJoin <- LogicalRDD.rewriteStatsAndConstraints <-
+Dataset.localCheckpoint <- IterationState.apply (GraphAlgorithms.scala:18) <- GraphAlgorithms.coreness
+(:135) <- CollabGraph$Builder.run (CollabGraph.scala:1135). GraphAlgorithms.scala is pre-existing SP-7
+code (commit 49a5297), not in the frozen G4 delta. Inferred cause: checkpointed frames keep the
+pre-checkpoint size estimate, and each coreness round joins `current` with frames derived from it, so
+the join size estimate compounds every round until it overflows. B2 has a 19-researcher resolved team
+needing ~26 peeling rounds (peel-sim-b2.txt); fixtures, S2 and 4e need few rounds, so all gates passed.
+
+Worktree /home/namkhanh/ScholarChain-phase06-integration, HEAD b8d56b0 plus the frozen 19-file G4 delta
+(11-g4-frozen-files.sha256, 19/19 OK; reviewed APPROVE in records 07/13). Do not touch
+docs/agent-runs/phase-06/integration-01/commit.txt, docs/**, tests/**. JDK: sbt -java-home
+/usr/lib/jvm/java-17-openjdk-amd64. SCALA BOUNDARY: sbt project sparkAnalytics, Scala 2.12, core212
+only; edit modules/spark/** only.
+
+REPAIR
+1. First reproduce the defect in a deterministic SYNTHETIC regression test under modules/spark/src/test/**
+   (for example a graph whose k-core peeling needs >= 26 rounds, such as a large clique plus a long
+   chain/tail, or whatever minimal structure reproduces the overflow) and show it fails on the current
+   bytes (keep that failing log).
+2. Fix the root cause in GraphAlgorithms / IterationState (or the iterative callers) so that iterative
+   algorithms do not accumulate unbounded plan-size statistics across iterations, e.g. by resetting
+   statistics after each checkpoint (rebuilding the frame from its checkpointed RDD and schema) or an
+   equivalent sound approach. Do not catch-and-ignore the exception, do not cap iterations below what
+   correctness needs, and do not change any algorithm's result semantics, tie-breaking or determinism.
+3. Check the other iterative algorithms that use IterationState (components, label propagation, paths,
+   anything else) for the same pattern; cover each with a deep-iteration regression test where the
+   pattern applies.
+4. Results must be byte-for-byte the same as before on every existing fixture and on the S2 runs:
+   all existing graph tests (KnownGraphSpec, S2EndToEndSpec, CommunityReproducibilitySpec, Te1*, the
+   G4 and FX suites) must pass unchanged. State explicitly whether any output byte can change.
+5. Keep NoCollect / no-broadcast discipline; state any plan or performance consequence.
+
+GATE (one sbt at a time; logs under modules/spark/target/phase06-int/g4/logs/ continuing the numbering):
+sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 checkScalaBoundary "sparkAnalytics/Test/compile"
+ "sparkAnalytics/testOnly scholarchain.spark.collab.* scholarchain.spark.Resolution* scholarchain.spark.adversarial.g1.* scholarchain.spark.adversarial.g4.* scholarchain.adversarial.spark.collab.*"
+ "sparkAnalytics/scalafmtCheckAll"
+plus a check that the regression test fails with the fix reverted (mutation) and passes with it.
+No sbt check, no full test, NO real cohort run (SP-G4-2 reruns both cohorts after review).
+
+FORBIDDEN: commit/stage/push, network/AWS, edits outside modules/spark/**, touching
+integration-01/commit.txt, gold labels/eval sheets/pool dirs, real-cohort runs.
+
+REPORT: write first to modules/spark/target/phase06-int/g4/sp-g4-iteration-repair-report.md, then return
+it with the docs/agents.md contract, changed files with SHA-256, the root cause as confirmed, the fix,
+the regression evidence (fail before / pass after), byte-identity statement, commands, exit codes, counts.

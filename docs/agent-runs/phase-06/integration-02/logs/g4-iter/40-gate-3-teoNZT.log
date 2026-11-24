@@ -1,0 +1,1207 @@
+2026-11-15T22:25:07-06:00
+[info] welcome to sbt 1.13.1 (Ubuntu Java 17.0.21.0.3)
+[info] loading settings for project scholarchain-phase06-integration-build from plugins.sbt...
+[info] loading project definition from /home/namkhanh/ScholarChain-phase06-integration/project
+[info] loading settings for project root from build.sbt...
+[info] set current project to scholarchain (in build file:/home/namkhanh/ScholarChain-phase06-integration/)
+[info] checkScalaBoundary: 9 projects, 27 classpaths, clean
+[success] Total time: 4 s, completed Nov 15, 2026, 10:25:19 PM
+[success] Total time: 0 s, completed Nov 15, 2026, 10:25:19 PM
+[info] EdgeEvidenceVerifierSpec:
+26/11/15 22:25:21 WARN Utils: Your hostname, Kayane resolves to a loopback address: 127.0.1.1; using 10.255.255.254 instead (on interface lo)
+26/11/15 22:25:21 WARN Utils: Set SPARK_LOCAL_IP if you need to bind to another address
+26/11/15 22:25:22 WARN NativeCodeLoader: Unable to load native-hadoop library for your platform... using builtin-java classes where applicable
+26/11/15 22:25:38 WARN SparkStringUtils: Truncated the string representation of a plan since it was too large. This behavior can be adjusted by setting 'spark.sql.debug.maxToStringFields'.
+[info] - positive: every edge of the honest run verifies against re-opened inputs; PASS
+[info] - positive on the S2 J09 export re-opened through GraphExportReader (SYNTHETIC mapping)
+[info] - negative: missing evidence for one edge is EDGE_WITHOUT_EVIDENCE for that edge only
+[info] - negative: wrong run binding (J11 run, J11 snapshot, J09 export) fails lineage and every edge
+[info] - negative: wrong endpoint in the edge table and in a recorded evidence mapping
+[info] - negative: wrong window or year (row year, row moved to another window, edge window)
+[info] - negative: tampered weight, firstYear and lastYear are each caught on their edge
+[info] - negative: a duplicate contribution and a duplicate evidence row
+[info] - negative: a canonical self-pair contributed as evidence is EVIDENCE_SELF_PAIR
+[info] - negative: fabricated evidence (no J08 pair, no mention, no mapping) and a missing J08 pair
+[info] - negative: evidence for an edge that was not exported is an orphan key; FAIL
+[info] - zero edges: NO_EDGES_NOT_VERIFIED, never PASS; a fixture-rule run is R4_NOT_APPLICABLE
+[info] - CLI: exit 0 on PASS with a written summary, 1 on FAIL, 3 when the output exists, 2 on usage
+[info] G4ResolvedPairsSpec:
+[info] - A/B/U: A-B kept and supported by the work; A-U and B-U excluded; 1 incomplete work
+[info] - the same A/B/U work under the historical fixture rule is still excluded entirely
+[info] - w5 (D, E_alias_1, E_alias_2): one canonical self-pair dropped, two D-E pairs consolidated
+[info] - Core + W7 + W8 under G4: hand-calculated graph, counts and reconciliation
+[info] - every resolution status: only pairs with a non-ACCEPTED endpoint go; per-status counts
+[info] - malformed data is not an identity status: integrity-rejected rows exclude the whole work
+[info] - a malformed ACCEPTED mapping and a conflicting mapping still refuse the G4 run
+[info] - no silent default: a RESOLUTION mapping with no policy keeps the fixture-rule refusal
+[info] - the fixture authorization never selects or accompanies G4; unknown names and no pairs refuse
+[info] - CLI: --incomplete-work-policy reaches the configuration; with the authorization it is usage
+[info] - manifest v3-g4: written for G4, read back verified; FX runs keep v1; tampers are malformed
+[info] - G4 over a projected ResolutionMappingSource: every J11 status, lineage and R4 PASS
+[info] NoCollectSpec:
+[info] - a build and write run only count, checkpoint and write jobs; two digest collects
+[info]   + graph jobs: 246; digest jobs: 2 
+[info]   + graph call site checkpoint at CollabGraph.scala x33 
+[info]   + graph call site checkpoint at GraphAlgorithms.scala x8 
+[info]   + graph call site count at CollabGraph.scala x93 
+[info]   + graph call site count at CollabOutputs.scala x38 
+[info]   + graph call site count at GraphAlgorithms.scala x37 
+[info]   + graph call site localCheckpoint at GraphAlgorithms.scala x18 
+[info]   + graph call site parquet at CollabOutputs.scala x19 
+[info]   + other graph job: localCheckpoint at GraphAlgorithms.scala:39 / CollabGraph.build / org.apache.spark.sql.Dataset.localCheckpoint(Dataset.scala:714) | scholarchain.spark.collab.IterationState.apply(GraphAlgorithms.scala:39) | scholarchain.spark.collab.GraphAlgorithms$.components(GraphAlgorithms.scala:117) | scholarchain.spark.collab.CollabGraph$Builder.run(CollabGraph.scala:1109) | scholarchain.spark.collab.CollabGraph$.$anonfun$build$3(CollabGraph.scala:314) | scholarchain.spark.collab.CollabGraph$.inJobGroup(CollabGraph.scala:146) | scholarchain.spark.collab.CollabGraph$.build(CollabGraph.scala:314) | scholarchain.spark.collab.NoCollectSpec.$anonfun$new$1(NoCollectSpec.scala:98) | org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85) | org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83) | org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104) | org.scalatest.Transformer.apply(Transformer.scala:22) 
+[info]   + other graph job: localCheckpoint at GraphAlgorithms.scala:39 / CollabGraph.build / org.apache.spark.sql.Dataset.localCheckpoint(Dataset.scala:714) | scholarchain.spark.collab.IterationState.apply(GraphAlgorithms.scala:39) | scholarchain.spark.collab.GraphAlgorithms$.components(GraphAlgorithms.scala:117) | scholarchain.spark.collab.CollabGraph$Builder.run(CollabGraph.scala:1109) | scholarchain.spark.collab.CollabGraph$.$anonfun$build$3(CollabGraph.scala:314) | scholarchain.spark.collab.CollabGraph$.inJobGroup(CollabGraph.scala:146) | scholarchain.spark.collab.CollabGraph$.build(CollabGraph.scala:314) | scholarchain.spark.collab.NoCollectSpec.$anonfun$new$1(NoCollectSpec.scala:98) | org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85) | org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83) | org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104) | org.scalatest.Transformer.apply(Transformer.scala:22) 
+[info]   + other graph job: localCheckpoint at GraphAlgorithms.scala:39 / CollabGraph.build / org.apache.spark.sql.Dataset.localCheckpoint(Dataset.scala:714) | scholarchain.spark.collab.IterationState.apply(GraphAlgorithms.scala:39) | scholarchain.spark.collab.GraphAlgorithms$.components(GraphAlgorithms.scala:117) | scholarchain.spark.collab.CollabGraph$Builder.run(CollabGraph.scala:1109) | scholarchain.spark.collab.CollabGraph$.$anonfun$build$3(CollabGraph.scala:314) | scholarchain.spark.collab.CollabGraph$.inJobGroup(CollabGraph.scala:146) | scholarchain.spark.collab.CollabGraph$.build(CollabGraph.scala:314) | scholarchain.spark.collab.NoCollectSpec.$anonfun$new$1(NoCollectSpec.scala:98) | org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85) | org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83) | org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104) | org.scalatest.Transformer.apply(Transformer.scala:22) 
+[info]   + other graph job: localCheckpoint at GraphAlgorithms.scala:39 / CollabGraph.build / org.apache.spark.sql.Dataset.localCheckpoint(Dataset.scala:714) | scholarchain.spark.collab.IterationState.apply(GraphAlgorithms.scala:39) | scholarchain.spark.collab.GraphAlgorithms$.coreness(GraphAlgorithms.scala:183) | scholarchain.spark.collab.CollabGraph$Builder.run(CollabGraph.scala:1135) | scholarchain.spark.collab.CollabGraph$.$anonfun$build$3(CollabGraph.scala:314) | scholarchain.spark.collab.CollabGraph$.inJobGroup(CollabGraph.scala:146) | scholarchain.spark.collab.CollabGraph$.build(CollabGraph.scala:314) | scholarchain.spark.collab.NoCollectSpec.$anonfun$new$1(NoCollectSpec.scala:98) | org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85) | org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83) | org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104) | org.scalatest.Transformer.apply(Transformer.scala:22) 
+[info]   + other graph job: localCheckpoint at GraphAlgorithms.scala:39 / CollabGraph.build / org.apache.spark.sql.Dataset.localCheckpoint(Dataset.scala:714) | scholarchain.spark.collab.IterationState.apply(GraphAlgorithms.scala:39) | scholarchain.spark.collab.GraphAlgorithms$.coreness(GraphAlgorithms.scala:183) | scholarchain.spark.collab.CollabGraph$Builder.run(CollabGraph.scala:1135) | scholarchain.spark.collab.CollabGraph$.$anonfun$build$3(CollabGraph.scala:314) | scholarchain.spark.collab.CollabGraph$.inJobGroup(CollabGraph.scala:146) | scholarchain.spark.collab.CollabGraph$.build(CollabGraph.scala:314) | scholarchain.spark.collab.NoCollectSpec.$anonfun$new$1(NoCollectSpec.scala:98) | org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85) | org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83) | org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104) | org.scalatest.Transformer.apply(Transformer.scala:22) 
+[info]   + other graph job: localCheckpoint at GraphAlgorithms.scala:39 / CollabGraph.build / org.apache.spark.sql.Dataset.localCheckpoint(Dataset.scala:714) | scholarchain.spark.collab.IterationState.apply(GraphAlgorithms.scala:39) | scholarchain.spark.collab.GraphAlgorithms$.coreness(GraphAlgorithms.scala:183) | scholarchain.spark.collab.CollabGraph$Builder.run(CollabGraph.scala:1135) | scholarchain.spark.collab.CollabGraph$.$anonfun$build$3(CollabGraph.scala:314) | scholarchain.spark.collab.CollabGraph$.inJobGroup(CollabGraph.scala:146) | scholarchain.spark.collab.CollabGraph$.build(CollabGraph.scala:314) | scholarchain.spark.collab.NoCollectSpec.$anonfun$new$1(NoCollectSpec.scala:98) | org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85) | org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83) | org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104) | org.scalatest.Transformer.apply(Transformer.scala:22) 
+[info]   + other graph job: localCheckpoint at GraphAlgorithms.scala:39 / CollabGraph.build / org.apache.spark.sql.Dataset.localCheckpoint(Dataset.scala:714) | scholarchain.spark.collab.IterationState.apply(GraphAlgorithms.scala:39) | scholarchain.spark.collab.GraphAlgorithms$.coreness(GraphAlgorithms.scala:183) | scholarchain.spark.collab.CollabGraph$Builder.run(CollabGraph.scala:1135) | scholarchain.spark.collab.CollabGraph$.$anonfun$build$3(CollabGraph.scala:314) | scholarchain.spark.collab.CollabGraph$.inJobGroup(CollabGraph.scala:146) | scholarchain.spark.collab.CollabGraph$.build(CollabGraph.scala:314) | scholarchain.spark.collab.NoCollectSpec.$anonfun$new$1(NoCollectSpec.scala:98) | org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85) | org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83) | org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104) | org.scalatest.Transformer.apply(Transformer.scala:22) 
+[info]   + other graph job: localCheckpoint at GraphAlgorithms.scala:39 / CollabGraph.build / org.apache.spark.sql.Dataset.localCheckpoint(Dataset.scala:714) | scholarchain.spark.collab.IterationState.apply(GraphAlgorithms.scala:39) | scholarchain.spark.collab.GraphAlgorithms$.coreness(GraphAlgorithms.scala:183) | scholarchain.spark.collab.CollabGraph$Builder.run(CollabGraph.scala:1135) | scholarchain.spark.collab.CollabGraph$.$anonfun$build$3(CollabGraph.scala:314) | scholarchain.spark.collab.CollabGraph$.inJobGroup(CollabGraph.scala:146) | scholarchain.spark.collab.CollabGraph$.build(CollabGraph.scala:314) | scholarchain.spark.collab.NoCollectSpec.$anonfun$new$1(NoCollectSpec.scala:98) | org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85) | org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83) | org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104) | org.scalatest.Transformer.apply(Transformer.scala:22) 
+[info]   + other graph job: localCheckpoint at GraphAlgorithms.scala:39 / CollabGraph.build / org.apache.spark.sql.Dataset.localCheckpoint(Dataset.scala:714) | scholarchain.spark.collab.IterationState.apply(GraphAlgorithms.scala:39) | scholarchain.spark.collab.GraphAlgorithms$.labelPropagation(GraphAlgorithms.scala:281) | scholarchain.spark.collab.CollabGraph$Builder.run(CollabGraph.scala:1145) | scholarchain.spark.collab.CollabGraph$.$anonfun$build$3(CollabGraph.scala:314) | scholarchain.spark.collab.CollabGraph$.inJobGroup(CollabGraph.scala:146) | scholarchain.spark.collab.CollabGraph$.build(CollabGraph.scala:314) | scholarchain.spark.collab.NoCollectSpec.$anonfun$new$1(NoCollectSpec.scala:98) | org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85) | org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83) | org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104) | org.scalatest.Transformer.apply(Transformer.scala:22) 
+[info]   + other graph job: localCheckpoint at GraphAlgorithms.scala:39 / CollabGraph.build / org.apache.spark.sql.Dataset.localCheckpoint(Dataset.scala:714) | scholarchain.spark.collab.IterationState.apply(GraphAlgorithms.scala:39) | scholarchain.spark.collab.GraphAlgorithms$.labelPropagation(GraphAlgorithms.scala:281) | scholarchain.spark.collab.CollabGraph$Builder.run(CollabGraph.scala:1145) | scholarchain.spark.collab.CollabGraph$.$anonfun$build$3(CollabGraph.scala:314) | scholarchain.spark.collab.CollabGraph$.inJobGroup(CollabGraph.scala:146) | scholarchain.spark.collab.CollabGraph$.build(CollabGraph.scala:314) | scholarchain.spark.collab.NoCollectSpec.$anonfun$new$1(NoCollectSpec.scala:98) | org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85) | org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83) | org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104) | org.scalatest.Transformer.apply(Transformer.scala:22) 
+[info]   + other graph job: localCheckpoint at GraphAlgorithms.scala:39 / CollabGraph.build / org.apache.spark.sql.Dataset.localCheckpoint(Dataset.scala:714) | scholarchain.spark.collab.IterationState.apply(GraphAlgorithms.scala:39) | scholarchain.spark.collab.GraphAlgorithms$.labelPropagation(GraphAlgorithms.scala:281) | scholarchain.spark.collab.CollabGraph$Builder.run(CollabGraph.scala:1145) | scholarchain.spark.collab.CollabGraph$.$anonfun$build$3(CollabGraph.scala:314) | scholarchain.spark.collab.CollabGraph$.inJobGroup(CollabGraph.scala:146) | scholarchain.spark.collab.CollabGraph$.build(CollabGraph.scala:314) | scholarchain.spark.collab.NoCollectSpec.$anonfun$new$1(NoCollectSpec.scala:98) | org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85) | org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83) | org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104) | org.scalatest.Transformer.apply(Transformer.scala:22) 
+[info]   + other graph job: localCheckpoint at GraphAlgorithms.scala:39 / CollabGraph.build / org.apache.spark.sql.Dataset.localCheckpoint(Dataset.scala:714) | scholarchain.spark.collab.IterationState.apply(GraphAlgorithms.scala:39) | scholarchain.spark.collab.GraphAlgorithms$.labelPropagation(GraphAlgorithms.scala:281) | scholarchain.spark.collab.CollabGraph$Builder.run(CollabGraph.scala:1145) | scholarchain.spark.collab.CollabGraph$.$anonfun$build$3(CollabGraph.scala:314) | scholarchain.spark.collab.CollabGraph$.inJobGroup(CollabGraph.scala:146) | scholarchain.spark.collab.CollabGraph$.build(CollabGraph.scala:314) | scholarchain.spark.collab.NoCollectSpec.$anonfun$new$1(NoCollectSpec.scala:98) | org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85) | org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83) | org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104) | org.scalatest.Transformer.apply(Transformer.scala:22) 
+[info]   + other graph job: localCheckpoint at GraphAlgorithms.scala:39 / CollabGraph.build / org.apache.spark.sql.Dataset.localCheckpoint(Dataset.scala:714) | scholarchain.spark.collab.IterationState.apply(GraphAlgorithms.scala:39) | scholarchain.spark.collab.GraphAlgorithms$.shortestPaths(GraphAlgorithms.scala:416) | scholarchain.spark.collab.CollabGraph$Builder.run(CollabGraph.scala:1298) | scholarchain.spark.collab.CollabGraph$.$anonfun$build$3(CollabGraph.scala:314) | scholarchain.spark.collab.CollabGraph$.inJobGroup(CollabGraph.scala:146) | scholarchain.spark.collab.CollabGraph$.build(CollabGraph.scala:314) | scholarchain.spark.collab.NoCollectSpec.$anonfun$new$1(NoCollectSpec.scala:98) | org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85) | org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83) | org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104) | org.scalatest.Transformer.apply(Transformer.scala:22) 
+[info]   + other graph job: localCheckpoint at GraphAlgorithms.scala:39 / CollabGraph.build / org.apache.spark.sql.Dataset.localCheckpoint(Dataset.scala:714) | scholarchain.spark.collab.IterationState.apply(GraphAlgorithms.scala:39) | scholarchain.spark.collab.GraphAlgorithms$.shortestPaths(GraphAlgorithms.scala:422) | scholarchain.spark.collab.CollabGraph$Builder.run(CollabGraph.scala:1298) | scholarchain.spark.collab.CollabGraph$.$anonfun$build$3(CollabGraph.scala:314) | scholarchain.spark.collab.CollabGraph$.inJobGroup(CollabGraph.scala:146) | scholarchain.spark.collab.CollabGraph$.build(CollabGraph.scala:314) | scholarchain.spark.collab.NoCollectSpec.$anonfun$new$1(NoCollectSpec.scala:98) | org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85) | org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83) | org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104) | org.scalatest.Transformer.apply(Transformer.scala:22) 
+[info]   + other graph job: localCheckpoint at GraphAlgorithms.scala:39 / CollabGraph.build / org.apache.spark.sql.Dataset.localCheckpoint(Dataset.scala:714) | scholarchain.spark.collab.IterationState.apply(GraphAlgorithms.scala:39) | scholarchain.spark.collab.GraphAlgorithms$.shortestPaths(GraphAlgorithms.scala:416) | scholarchain.spark.collab.CollabGraph$Builder.run(CollabGraph.scala:1298) | scholarchain.spark.collab.CollabGraph$.$anonfun$build$3(CollabGraph.scala:314) | scholarchain.spark.collab.CollabGraph$.inJobGroup(CollabGraph.scala:146) | scholarchain.spark.collab.CollabGraph$.build(CollabGraph.scala:314) | scholarchain.spark.collab.NoCollectSpec.$anonfun$new$1(NoCollectSpec.scala:98) | org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85) | org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83) | org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104) | org.scalatest.Transformer.apply(Transformer.scala:22) 
+[info]   + other graph job: localCheckpoint at GraphAlgorithms.scala:39 / CollabGraph.build / org.apache.spark.sql.Dataset.localCheckpoint(Dataset.scala:714) | scholarchain.spark.collab.IterationState.apply(GraphAlgorithms.scala:39) | scholarchain.spark.collab.GraphAlgorithms$.shortestPaths(GraphAlgorithms.scala:422) | scholarchain.spark.collab.CollabGraph$Builder.run(CollabGraph.scala:1298) | scholarchain.spark.collab.CollabGraph$.$anonfun$build$3(CollabGraph.scala:314) | scholarchain.spark.collab.CollabGraph$.inJobGroup(CollabGraph.scala:146) | scholarchain.spark.collab.CollabGraph$.build(CollabGraph.scala:314) | scholarchain.spark.collab.NoCollectSpec.$anonfun$new$1(NoCollectSpec.scala:98) | org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85) | org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83) | org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104) | org.scalatest.Transformer.apply(Transformer.scala:22) 
+[info]   + other graph job: localCheckpoint at GraphAlgorithms.scala:39 / CollabGraph.build / org.apache.spark.sql.Dataset.localCheckpoint(Dataset.scala:714) | scholarchain.spark.collab.IterationState.apply(GraphAlgorithms.scala:39) | scholarchain.spark.collab.GraphAlgorithms$.shortestPaths(GraphAlgorithms.scala:466) | scholarchain.spark.collab.CollabGraph$Builder.run(CollabGraph.scala:1298) | scholarchain.spark.collab.CollabGraph$.$anonfun$build$3(CollabGraph.scala:314) | scholarchain.spark.collab.CollabGraph$.inJobGroup(CollabGraph.scala:146) | scholarchain.spark.collab.CollabGraph$.build(CollabGraph.scala:314) | scholarchain.spark.collab.NoCollectSpec.$anonfun$new$1(NoCollectSpec.scala:98) | org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85) | org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83) | org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104) | org.scalatest.Transformer.apply(Transformer.scala:22) 
+[info]   + other graph job: localCheckpoint at GraphAlgorithms.scala:39 / CollabGraph.build / org.apache.spark.sql.Dataset.localCheckpoint(Dataset.scala:714) | scholarchain.spark.collab.IterationState.apply(GraphAlgorithms.scala:39) | scholarchain.spark.collab.GraphAlgorithms$.shortestPaths(GraphAlgorithms.scala:466) | scholarchain.spark.collab.CollabGraph$Builder.run(CollabGraph.scala:1298) | scholarchain.spark.collab.CollabGraph$.$anonfun$build$3(CollabGraph.scala:314) | scholarchain.spark.collab.CollabGraph$.inJobGroup(CollabGraph.scala:146) | scholarchain.spark.collab.CollabGraph$.build(CollabGraph.scala:314) | scholarchain.spark.collab.NoCollectSpec.$anonfun$new$1(NoCollectSpec.scala:98) | org.scalatest.OutcomeOf.outcomeOf(OutcomeOf.scala:85) | org.scalatest.OutcomeOf.outcomeOf$(OutcomeOf.scala:83) | org.scalatest.OutcomeOf$.outcomeOf(OutcomeOf.scala:104) | org.scalatest.Transformer.apply(Transformer.scala:22) 
+[info] MappingContentSpec:
+[info] - byte snapshot: one read, hashed and parsed; a file replaced after the read changes nothing
+[info] - decoding: the snapshot parser equals the pre-SP-7 streaming parser, refusals included
+[info] - (a) parse-equivalent byte variants: distinct digests of the raw bytes, identical rows
+[info] - (a) graph results: every table identical across byte variants except the run ID
+[info] - v1 TSV_FILE manifests: digest of the actual file, BOUND, consumer MATCH and MISMATCH
+[info] - (c) v1 refusal: a TSV_FILE mapping without a well-formed digest cannot build
+[info] - (c) the publishing rule: origins, kinds and digests
+[info] - (c) the writer refuses a TSV_FILE result without a digest before creating anything
+[info] - IN_MEMORY: published with a null digest, NOT_APPLICABLE, policySha256 null, verifies
+[info] - RESOLUTION_RUN: published with a null digest (G1), NOT_APPLICABLE, production policy
+[info] - production resolver: without its J11 run arguments MAPPING_SOURCE_UNAVAILABLE, naming them; with them it opens the run (an absent run: MAPPING_SOURCE_REFUSED)
+[info] - v0: a valid historical manifest still verifies and is UNAVAILABLE_FOR_BYTE_VERIFICATION
+[info] - (d) v0: an invalid historical manifest is still refused, as before
+[info] - v1 read rule: a TSV_FILE manifest without its digest, or with a bad one, is malformed
+[info] ReaderHardeningSpec:
+[info] - B1a: a file appearing between readback and the second listing gives VERIFY_FAILED
+[info] - B1b: a listed, correctly digested file that Spark hides is refused as VERIFY_UNREAD_FILE
+[info] - B1c: a listed file changed after materialization is refused as VERIFY_CHANGED_DURING_READ
+[info] - N2: a run path with a glob or path-list character is refused as VERIFY_PATH_INVALID
+[info] - N3: a legitimately empty declared table verifies as empty
+[info] - N3: a declared-empty table whose directory or _SUCCESS is gone is refused
+[info] - N6: readVerified's jobs: digest collects only in the digest group, no graph collect
+[info]   + group scholarchain.collab-graph.digests: collect at CollabOutputs.scala 
+[info]   + group scholarchain.collab-graph.verify.footers: parquet at CollabOutputs.scala 
+[info]   + group scholarchain.collab-graph.verify: localCheckpoint at CollabOutputs.scala, count at CollabOutputs.scala 
+[info] - N6: a manifest that disagrees with its checksum sidecar is refused, not thrown
+[info] - N6: a symbolic link anywhere in the run directory is refused as VERIFY_PATH_INVALID
+[info] - N-a: a hidden data file present at the first listing makes write's readback fail
+[info] - N-b: an unexpected directory, empty or not, is refused; partition directories pass
+[info] - N-g: a run under a directory named 'a b' (space) is COMPLETE and verifies
+[info] - N-g: a run under a directory named 'p%20q' (literal %20) is COMPLETE and verifies
+[info] - N-g: a run under a directory named 'p%25q' (literal %25) is COMPLETE and verifies
+[info] - N-g: a run under a directory named 'h#q' (hash) is COMPLETE and verifies
+[info] - N-g: a run under a directory named 'café-ü中' (non-ASCII) is COMPLETE and verifies
+[info] - N-g: path-list and glob characters are refused by design, by write and by readVerified
+[info] ResolutionMappingSourceSpec:
+[info] - valid run with the matching DBLP_EXTRACT binding: provenance, binding and rows
+[info] - provenance: RESOLUTION_RUN declared, no content digest, policy SHA-256 as validated
+[info] - wrong J11 runId: the reader's WRONG_RUN_ID, typed, with its code kept in the detail
+[info] - wrong J11 snapshot: the reader's WRONG_SNAPSHOT
+[info] - adapter binding: wrong extraction runId or snapshot is MAPPING_NOT_BOUND
+[info] - CollabGraph.build keeps its own binding check: MAPPING_NOT_BOUND on run or snapshot
+[info] - G4: a RESOLUTION mapping from the adapter is still refused without the authorization
+[info] - a run accepted only by the test set cannot pass CollabGraph.build's label check
+[info] - null resolution is UNCOVERED; ACCEPTED, REJECTED, UNRESOLVED and CONFLICT are kept
+[info] - malformed ACCEPTED (and a researcher on another status) is refused by the reader
+[info] - a malformed pair is never repaired by the adapter: CollabGraph refuses it
+[info] - exactly one DBLP_EXTRACT upstream: none or two is MAPPING_UPSTREAM_INVALID
+[info] - ProductionResolver: missing arguments remain MAPPING_SOURCE_UNAVAILABLE
+[info] - ProductionResolver: reader refusals are MAPPING_SOURCE_REFUSED with the reader's code
+[info] - ProductionResolver: the adapter, bound to the export's upstream; else MAPPING_NOT_BOUND
+[info] - CLI over the S2 export: a run not covering it is MAPPING_PROJECTION_REFUSED; a covering run reaches G4; nothing is written
+[info] - CLI: the ResolutionMappingSource cache is released after a build refusal (G4, exit 3)
+[info] - CLI: a projection refusal returns no mapping and leaves no cached reader records
+[info] - CLI: the cache is released after a label refusal too; the refusal code is unchanged
+[info] - releasingMapping: releases after a result, a refusal or a throw; other mappings untouched
+[info] - empty accepted set: no throw; the constant is a non-hash marker; RESOLUTION refused
+[info] - accepted set rendering is deterministic and names every value; membership decides
+[info] - production: the constant is a member of ResolutionAcceptance.Production; same semantics
+[info] - probe output guard: anchored on the repository the probe runs in
+[info] - probe output guard: sbt's forked runMain copy under <repo>/target/bg-jobs anchors there
+[info] - probe output guard: a look-alike checkout, traversal or the root itself is refused
+[info] - probe output guard: a link inside the root that leaves it, or dangles, is refused
+[info] KnownGraphSpec:
+[info] - the run is SYNTHETIC, every invariant passes, and nothing was rejected
+[info]   + PASS works: distinct rows = valid + rejected = 6 
+[info]   + PASS mentions: distinct rows = valid + rejected = 14 
+[info]   + PASS no INCLUDED work has a rejected mention row, a non-ACCEPTED mention or zero mentions = 0 
+[info]   + PASS works: valid = included + excluded = 6 
+[info]   + PASS mentions: valid = on included works + on excluded works = 14 
+[info]   + PASS mentions on included works are all ACCEPTED = 0 
+[info]   + PASS accepted mentions on included works = supporting mentions of canonical authorships = 14 
+[info]   + PASS canonical authorships are distinct per (work, researcher) = 0 
+[info]   + PASS no windowed authorship on an excluded work = 0 
+[info]   + PASS edges: canonical order a < b, no self-pair = 0 
+[info]   + PASS edges: weight = number of supporting works = 0 
+[info]   + PASS edges: first/last year inside the window = 0 
+[info]   + PASS edges: ce1 edge ID present = 0 
+[info]   + PASS edges: one row per (window, a, b) = 0 
+[info]   + PASS nodes: P >= 1, M <= C <= W, M <= T, maxTeamSize = M + 1 = 0 
+[info]   + PASS nodes: W = T under FX-COMPLETE-WORK-1 (every coauthor slot is a resolved researcher) = 0 
+[info]   + PASS nodes: 0 <= coreness <= C = 0 
+[info]   + PASS nodes are ACCEPTED researchers = 0 
+[info]   + PASS components: every node exactly once = 0 
+[info]   + PASS components: no edge joins two components = 0 
+[info]   + PASS communities: every node exactly once = 0 
+[info]   + PASS paths: REACHABLE has hops = |path| - 1 = 0 
+[info]   + PASS paths: every hop names an edge with supporting works = 0 
+[info]   + PASS bridges: degree = C for every node and partition = 0 
+[info]   + PASS window: sum C = 2 |E| = 0 
+[info]   + PASS window: sum W = 2 sum weight = 0 
+[info]   + PASS window: component sizes sum to nodes = 0 
+[info]   + PASS window: input works = included + excluded = 0 
+[info]   + PASS communities: sizes sum to nodes = 0 
+[info]   + PASS communities: internal + cross/2 edges = edges = 0 
+[info]   + PASS J08 pairs mapped through ACCEPTED mentions (self-pairs dropped, deduplicated) = researcher pairs per work = 0 
+[info]   + PASS plans: no broadcast exchange in any recorded stage frame (no join side reaches the driver) = 0 
+[info] - w5: two distinct researchers, E counted once, no E-E self-pair, D-E once for w5
+[info] - w1-w6 2020-2020: node set (node inclusion rule) and P, C, T, A, M with every tied work, W
+[info] - w1-w6 2020-2020: edges, weights, first/last years, supporting works and ce1 IDs
+[info] - w1-w6 2020-2020: totals, components, largest fraction (tie-aware), singletons, work counts
+[info] - w1-w6 2020-2020: selected shortest paths keep reachable, unreachable and missing distinct
+[info] - w1-w6 2020-2020: SUPPLIED-partition bridge metrics {A,B,C},{D,E,F},{G} with the isolate convention
+[info] - w1-w6 2021-2021: node set (node inclusion rule) and P, C, T, A, M with every tied work, W
+[info] - w1-w6 2021-2021: edges, weights, first/last years, supporting works and ce1 IDs
+[info] - w1-w6 2021-2021: totals, components, largest fraction (tie-aware), singletons, work counts
+[info] - w1-w6 2021-2021: selected shortest paths keep reachable, unreachable and missing distinct
+[info] - w1-w6 2021-2021: SUPPLIED-partition bridge metrics {A,B,C},{D,E,F},{G} with the isolate convention
+[info] - w1-w6 2020-2021: node set (node inclusion rule) and P, C, T, A, M with every tied work, W
+[info] - w1-w6 2020-2021: edges, weights, first/last years, supporting works and ce1 IDs
+[info] - w1-w6 2020-2021: totals, components, largest fraction (tie-aware), singletons, work counts
+[info] - w1-w6 2020-2021: selected shortest paths keep reachable, unreachable and missing distinct
+[info] - w1-w6 2020-2021: SUPPLIED-partition bridge metrics {A,B,C},{D,E,F},{G} with the isolate convention
+[info] - temporal comparison 2020-2020 > 2021-2021: continuing, new and ended collaborations
+[info] - work identity: canonical work = J09 workId (identity-v0); duplicate source works are not merged
+[info] - detected communities: coverage, sizes, cross-community edges and independent bridge check
+[info]   + label propagation: (communities.method,weighted label propagation, partially asynchronous (spark-sql, no GraphX)); (communities.weighted,true (score = sum of edge weights = distinct shared works)); (communities.seed,0); (communities.maxIterations,50); (communities.tieRule,a node whose current label ties the maximum keeps it; otherwise the maximum-score label with the smallest sha2('<seed>:'+label), then the smallest label); (communities.activation,pmod(xxhash64(seed, iteration, window, researcherId), 2) = 0 updates in that iteration); (communities.updates,4); (communities.converged,true); (communities.labelIndependentId,communityId = smallest member researcherId) 
+[info]   + 2020-2020 detected communities: {A,B,C} {D,E,F} 
+[info]   + 2021-2021 detected communities: {A,B} {C,D,E} {G} 
+[info]   + 2020-2021 detected communities: {A,B,C} {D,E,F} {G} 
+[info] - supplied vs detected partitions are compared without label IDs
+[info]   + 2020-2020: detected vs supplied identical = true, cells 2, detected 2, supplied 2 
+[info]   + 2020-2021: detected vs supplied identical = true, cells 3, detected 3, supplied 3 
+[info]   + 2021-2021: detected vs supplied identical = false, cells 4, detected 3, supplied 3 
+[info] - semantic summaries are deterministic text from computed values, marked PROPOSAL
+[info]   + Researcher scr1:0000000000000000000000000000000d in window 2020-2021 (closed years 2020-2021): 3 works (P); 3 distinct coauthors (C); 4 coauthor slots (T); average coauthors per work 4/3 (A); at most 2 coauthors on one work (M), a team of 3 authors, on dblp:synthetic/phase06/w2; collaboration weight 4 distinct shared works (W); component scr1:0000000000000000000000000000000a of 6 researchers; coreness 2; detected community scr1:0000000000000000000000000000000d. Evidence class SYNTHETIC; mapping FIXTURE spark-fixture-mapping-v0 (policy spark-fixture-mapping-v0); a work is excluded entirely when a mention row is integrity-rejected, when a mention is mapped UNRESOLVED, CONFLICT, REJECTED or UNCOVERED, or when it has no author mentions, under fixture rule FX-COMPLETE-WORK-1 (not an accepted real-data policy); graph run run-00000000000000000000000000060610. 
+[info] - outputs: partitioned Parquet, readback equal, manifest written last with digests
+[info]   + manifest file:/home/namkhanh/ScholarChain-phase06-integration/modules/spark/target/collab-spec/KnownGraphSpec/core-10182474946250785364/out/run=run-00000000000000000000000000060610/collab-graph-run-manifest.json sha256:4de2c98dd806edc520f9d0fa6afea22fcb1a6dbea2be36d8fe44a428a922ffe1 
+[info] - verified read: refuses a tampered, missing or unlisted file; reads an intact run
+[info] - verified read: manifest-declared status, rows, schema, provenance and layout are enforced
+[info] - verified read: returned frames are materialized and never re-read the files
+[info] - R6: G (single-author w6) is a node in every window with w6: 2021-2021 and 2020-2021
+[info] AqeOnSpec:
+[info] - AQE on: every invariant passes and every table equals the AQE-off run
+[info] - AQE on: no broadcast in any initial or final adaptive plan
+[info]   + plans observed: 209 executions, 508 adaptive updates 
+[info] InputIntegritySpec:
+[info] - every invariant passes on the messy input
+[info] - duplicate input rows collapse; integrity violations are rejected records, not dropped silently
+[info] - B1: a work with a rejected mention row, or with no mention, is excluded entirely
+[info] - multiple mentions of one researcher on one work collapse to one canonical authorship
+[info] - repeated collaboration across distinct works, reversed order, and window boundaries
+[info] - every work tied for M is listed: A in 2019-2021 has M = 1 on x1 and x2 (x3 excluded)
+[info] - null-year works are in no window and are counted; D (only on x5) is not a node
+[info] - duplicate source works are NOT merged: identity-v0 keeps x3 and x4 (same team) apart
+[info]   + GAP: no published work-link contract supports merging duplicate source works; v0 is identity 
+[info] - exclusion reasons distinguish REJECTED, CONFLICT and UNCOVERED mapping classes
+[info] - R4/R5: a work with several reasons keeps all of them, primary by precedence, with IDs
+[info] - N1: two rejected rows of one mention give one mention ID and a count of 1
+[info] - B2: a rejected row with a null mentionId still excludes its work (R1 on rows)
+[info] - refusal: MAPPING_NOT_BOUND when the mapping is bound to another upstream run
+[info] - refusal: a FIXTURE mapping may not carry researcher-resolution-v1 or a non-SYNTHETIC class
+[info] - refusal: MAPPING_COVERAGE_MISMATCH when a valid mention (U) has no mapping row
+[info] - refusal: MAPPING_ROW_MISMATCH for a mapping row naming an unknown (mentionId, workId)
+[info] - refusal: MAPPING_CONFLICT for two different decisions on one mention
+[info] - refusal: MAPPING_ROW_INVALID for ACCEPTED without a researcher or a researcher on UNRESOLVED
+[info] - refusal: INVALID_CONFIG for a bad window, run ID or limit
+[info] CollabGraphJobSpec:
+[info] - argument parsing rejects unknown, repeated and valueless flags
+[info] - F4: the limit flags and the bare authorization flag reach the configuration
+[info] - production CLI: resolution mapping needs its three arguments; a reader refusal is typed
+[info]   + ResolutionMappingSource needs a published researcher-resolution-v1 run (J11; producer hadoop-engineer, semantics entity-resolution-engineer): --resolution-run <J11 run dir>, --resolution-run-id <the J11 run's own runId> and --resolution-snapshot <the J11 run's own (composite) snapshot>. The export is bound through the run's DBLP_EXTRACT upstream, never through the J11 snapshot. Missing arguments: --resolution-run, --resolution-run-id, --resolution-snapshot. Required input: an accepted researcher-resolution-v1 J11 run (policy sha256:d537eacdb6ce12a20fde78641c1ed4e344361cffc95a3cbdfa6168d78debfe53) whose DBLP_EXTRACT upstream equals the export's run-0000000000000000000000004a020d01 / 2026-10-03. 
+[info] - production CLI: fixture mappings are test-only; usage errors exit 2
+[info] - local runner sources through CollabGraphJob.run: known graph with path and partition files
+[info] ProvenanceRulesSpec:
+[info] - N2: a FIXTURE mapping needs the fixture label and policyVersion and no production sha256
+[info] - N2: a RESOLUTION mapping needs researcher-resolution-v1 and the accepted policy sha256
+[info] - N1: evidence class and note follow the input's own class; synthetic is never called real
+[info] - N6: duplicate path queries are refused by the configuration check
+[info] - F3: a RESOLUTION mapping must carry a real evidence class; SYNTHETIC is refused
+[info] - C: the integration level is never 'integrated' while gates are open
+[info] S2EndToEndSpec:
+[info] - the S2 export opens through the unchanged reader; provenance is the export's
+[info] - SYNTHETIC_DERIVED run: invariants pass, including the J08 pair cross-check
+[info] - B2: every output table carries graphRunId, mapping columns and evidenceClass, non-null
+[info] - counts: works, mentions, exclusion by FX-COMPLETE-WORK-1, canonical authorships
+[info] - per window: nodes, edges, weight, components, largest, singletons, coreness
+[info] - paths: reachable, unreachable and missing (an excluded work's researchers are not nodes)
+[info] - outputs and manifest: written, read back, labelled SYNTHETIC_DERIVED
+[info]   + S2 manifest file:/home/namkhanh/ScholarChain-phase06-integration/modules/spark/target/collab-spec/S2EndToEndSpec/s2-3554868488072613046/out/run=run-00000000000000000000000000060661/collab-graph-run-manifest.json sha256:c5e6c9af1dff4fafbf640ae98041ba983d74794270a88b7295642322af41a1eb 
+[info] - readVerified on the self-contained S2 run: its own 18 tables, each with its declared rows
+[info] G4RepairSpec:
+[info] - R1 positive: the re-derived exclusions equal the producer's work-inclusion; PASS
+[info] - R1 negative: evidence citing a work excluded for a rejected mention row, a rejected J08 pair row or no author mentions fails with EVIDENCE_WORK_EXCLUDED_BY_POLICY
+[info] - R2: all failing evidence rows, with exact reasons, in the failing-evidence table
+[info] - R3: the J11 completion SHA-256 is recorded, compared by the verifier, and a content mismatch with identical run identity fails as a lineage failure
+[info] - R3: a fixture-mapping G4 run records null pins and they pass against a fixture bound
+[info] - R4: a G4 run relabelled v0, v1 or v2 with its block removed is refused
+[info] - R4: historical FX manifests keep verifying (v1, v1 as v0, v0 FX-COMPLETE-WORK-0)
+[info] - R5: v3-g4 counts that a verified table recounts must equal it (VERIFY_ROW_COUNT_MISMATCH)
+[info] - R6: the G4 researcher summary says distinct resolved coauthors; FX text is unchanged
+[info] - R6: exactly one DISTINCT J11 mapping per mention: identical duplicates pass, two different rows are EVIDENCE_MAPPING_AMBIGUOUS
+[info] CommunityReproducibilitySpec:
+[info] - repartitioned input (5 input partitions, 7 shuffle partitions) gives identical outputs
+[info] - same seed: label propagation is reproducible (label-independent comparison)
+[info] - seed 1: outcome reported and structure validated; no hardcoded communities
+[info]   + seed 0: (communities.updates,4), (communities.converged,true) 
+[info]   + seed 1: updates 5, converged true 
+[info]   + 2020-2020: seed 0 and seed 1 partitions identical = true 
+[info]   + 2020-2021: seed 0 and seed 1 partitions identical = true 
+[info]   + 2021-2021: seed 0 and seed 1 partitions identical = true 
+[info]   + 2020-2020 seed 1 communities: {A,B,C} {D,E,F} 
+[info]   + 2021-2021 seed 1 communities: {A,B} {C,D,E} {G} 
+[info]   + 2020-2021 seed 1 communities: {A,B,C} {D,E,F} {G} 
+[info] - the communities output carries method, seed, updates and convergence on every row
+[info] ResolutionMappingProjectionSpec:
+[info] - valid mixed-source run: the reader validates everything, then DBLP rows are projected
+[info] - null resolution stays UNCOVERED in the projected set; IDs and other statuses unchanged
+[info] - an invalid out-of-scope (OpenAlex) record is still the reader's refusal
+[info] - correct binding and exact coverage through the production path; G4 still refuses
+[info] - wrong extraction run or snapshot: MAPPING_NOT_BOUND before and inside the projection
+[info] - DBLP rows absent from the export, and missing expected mappings, are refused
+[info] - every error category is counted, exclusions stay separate, and nothing is returned
+[info] - source classes: the pure rule
+[info] - CLI over S2: reader, binding and usage refusals come before the projection, unchanged
+[info] - graph-side checks still apply to a projected mapping: row mismatch, coverage, G4
+[info] - the projection runs count jobs only, no broadcast, and restores the session settings
+[info] - manifest v2: a projected run records the rule and its counts; readVerified accepts it
+[info] - manifest: an unprojected mapping still publishes v1; a misplaced projection is refused
+[info] - SP-PROJ-2 R3: the v2 block records the export identity; readVerified checks it
+[info] - SP-PROJ-2 R3: write refuses a projection of another export or of another row count
+[info] - SP-PROJ-2 R1: v2 exclusions must agree with the declared sources (TE P-19)
+[info] - SP-PROJ-2 R2: a projection block under any revision but v2 is refused (TE P-20)
+26/11/15 22:53:12 ERROR Executor: Exception in task 1.0 in stage 11805.0 (TID 21996)
+java.lang.IllegalStateException: sp-proj-2 planted failure
+	at scholarchain.spark.collab.ResolutionMappingProjectionSpec.$anonfun$new$90(ResolutionMappingProjectionSpec.scala:993) ~[test-classes/:?]
+	at org.apache.spark.sql.execution.MapElementsExec.$anonfun$doExecute$11(objects.scala:309) ~[spark-sql_2.12-3.5.8.jar:3.5.8]
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$12.hasNext(Iterator.scala:514) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460) ~[scala-library-2.12.18.jar:?]
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1(HashAggregateExec.scala:100) ~[spark-sql_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1$adapted(HashAggregateExec.scala:97) ~[spark-sql_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2(RDD.scala:910) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2$adapted(RDD.scala:910) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.shuffle.ShuffleWriteProcessor.write(ShuffleWriteProcessor.scala:59) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:104) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:54) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.Task.run(Task.scala:141) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624) [spark-core_2.12-3.5.8.jar:3.5.8]
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136) [?:?]
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635) [?:?]
+	at java.lang.Thread.run(Thread.java:840) [?:?]
+26/11/15 22:53:12 ERROR Executor: Exception in task 0.0 in stage 11805.0 (TID 21995)
+java.lang.IllegalStateException: sp-proj-2 planted failure
+	at scholarchain.spark.collab.ResolutionMappingProjectionSpec.$anonfun$new$90(ResolutionMappingProjectionSpec.scala:993) ~[test-classes/:?]
+	at org.apache.spark.sql.execution.MapElementsExec.$anonfun$doExecute$11(objects.scala:309) ~[spark-sql_2.12-3.5.8.jar:3.5.8]
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$12.hasNext(Iterator.scala:514) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460) ~[scala-library-2.12.18.jar:?]
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1(HashAggregateExec.scala:100) ~[spark-sql_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1$adapted(HashAggregateExec.scala:97) ~[spark-sql_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2(RDD.scala:910) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2$adapted(RDD.scala:910) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.shuffle.ShuffleWriteProcessor.write(ShuffleWriteProcessor.scala:59) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:104) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:54) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.Task.run(Task.scala:141) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624) [spark-core_2.12-3.5.8.jar:3.5.8]
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136) [?:?]
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635) [?:?]
+	at java.lang.Thread.run(Thread.java:840) [?:?]
+26/11/15 22:53:12 WARN TaskSetManager: Lost task 1.0 in stage 11805.0 (TID 21996) (10.255.255.254 executor driver): java.lang.IllegalStateException: sp-proj-2 planted failure
+	at scholarchain.spark.collab.ResolutionMappingProjectionSpec.$anonfun$new$90(ResolutionMappingProjectionSpec.scala:993)
+	at org.apache.spark.sql.execution.MapElementsExec.$anonfun$doExecute$11(objects.scala:309)
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461)
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461)
+	at scala.collection.Iterator$$anon$12.hasNext(Iterator.scala:514)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1(HashAggregateExec.scala:100)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1$adapted(HashAggregateExec.scala:97)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2(RDD.scala:910)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2$adapted(RDD.scala:910)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.shuffle.ShuffleWriteProcessor.write(ShuffleWriteProcessor.scala:59)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:104)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:54)
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166)
+	at org.apache.spark.scheduler.Task.run(Task.scala:141)
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61)
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94)
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+26/11/15 22:53:12 ERROR TaskSetManager: Task 1 in stage 11805.0 failed 1 times; aborting job
+26/11/15 22:53:12 WARN DiskBlockObjectWriter: Error deleting /tmp/blockmgr-4341cef3-8db9-4e54-bb6c-71f011288a22/31/temp_shuffle_907a1fa4-0d1e-4d28-ba93-24db001ede8e
+26/11/15 22:53:12 WARN TaskSetManager: Lost task 1.0 in stage 11807.0 (TID 22001) (10.255.255.254 executor driver): TaskKilled (Stage cancelled: Job aborted due to stage failure: Task 1 in stage 11805.0 failed 1 times, most recent failure: Lost task 1.0 in stage 11805.0 (TID 21996) (10.255.255.254 executor driver): java.lang.IllegalStateException: sp-proj-2 planted failure
+	at scholarchain.spark.collab.ResolutionMappingProjectionSpec.$anonfun$new$90(ResolutionMappingProjectionSpec.scala:993)
+	at org.apache.spark.sql.execution.MapElementsExec.$anonfun$doExecute$11(objects.scala:309)
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461)
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461)
+	at scala.collection.Iterator$$anon$12.hasNext(Iterator.scala:514)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1(HashAggregateExec.scala:100)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1$adapted(HashAggregateExec.scala:97)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2(RDD.scala:910)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2$adapted(RDD.scala:910)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.shuffle.ShuffleWriteProcessor.write(ShuffleWriteProcessor.scala:59)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:104)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:54)
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166)
+	at org.apache.spark.scheduler.Task.run(Task.scala:141)
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61)
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94)
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+Driver stacktrace:)
+26/11/15 22:53:12 WARN TaskSetManager: Lost task 0.0 in stage 11807.0 (TID 22000) (10.255.255.254 executor driver): TaskKilled (Stage cancelled: Job aborted due to stage failure: Task 1 in stage 11805.0 failed 1 times, most recent failure: Lost task 1.0 in stage 11805.0 (TID 21996) (10.255.255.254 executor driver): java.lang.IllegalStateException: sp-proj-2 planted failure
+	at scholarchain.spark.collab.ResolutionMappingProjectionSpec.$anonfun$new$90(ResolutionMappingProjectionSpec.scala:993)
+	at org.apache.spark.sql.execution.MapElementsExec.$anonfun$doExecute$11(objects.scala:309)
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461)
+	at scala.collection.Iterator$$anon$10.next(Iterator.scala:461)
+	at scala.collection.Iterator$$anon$12.hasNext(Iterator.scala:514)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1(HashAggregateExec.scala:100)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1$adapted(HashAggregateExec.scala:97)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2(RDD.scala:910)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2$adapted(RDD.scala:910)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.shuffle.ShuffleWriteProcessor.write(ShuffleWriteProcessor.scala:59)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:104)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:54)
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166)
+	at org.apache.spark.scheduler.Task.run(Task.scala:141)
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61)
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94)
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+Driver stacktrace:)
+[info] - SP-PROJ-2 R4: a projection that throws releases the reader cache; the throwable is kept
+[info] - SP-PROJ-2 R4: releasingOnThrow rethrows the original throwable, never masks it
+[info] FailClosedSpec:
+[info] - components: ITERATION_LIMIT when maxComponentIterations is below the diameter
+[info] - coreness: ITERATION_LIMIT when maxCorenessRounds stops the peeling early
+[info] - paths: ITERATION_LIMIT when the walk back is limited below the hop count
+[info] - config: duplicate path queries and a negative walk limit are refused (INVALID_CONFIG)
+[info] - paths: BEYOND_MAX_DEPTH for A -> F in 2020-2021 with maxPathDepth 1; A -> C still found
+[info] - communities: label propagation stopped at maxIterations reports converged = false
+[info] - manifest: INVARIANT_FAILED status and CLI exit code 1
+[info] - manifest: READBACK_FAILED status and CLI exit code 1 when a table does not read back
+[info] DeepIterationSpec:
+[info] - IterationState returns the checkpointed rows with no inherited size estimate
+[info] - 40 self-join iterations keep the estimate bounded and the values exact
+[info] - coreness: 40 peeling rounds (64-node path + 8-clique) finish with exact coreness
+[info] - components: 40 min-label iterations (40-node path) converge to the smallest ID
+[info] - label propagation: a deep weighted chain runs past the defect's depth, reproducibly
+[info]   + updates 50, converged false 
+[info] - paths: 32 BFS layers and 32 walk steps on a 33-node path reconstruct the exact path
+[info] RealInputGateSpec:
+[info] - without the explicit authorization, real input under the fixture rule is refused
+[info] - with the authorization the run is stamped NARROW_REAL_INPUT with its limitations
+[info] - N4: a RESOLUTION mapping without the authorization is refused whatever the input class
+[info] - N4: an input class that gives no claimable evidence class is refused as EVIDENCE_UNCLASSIFIED
+[info] UncertaintySpec:
+[info] - w7 run: every invariant passes, the run is SYNTHETIC
+[info] - record 08: input, included and excluded work counts per window, with the reason
+[info] - record 08: mention rows per work, rows on excluded works, unresolved mentions
+[info] - record 08 as corrected by record 13: totals 16 (all) and 14 (included works)
+[info] - B2: every output table carries graphRunId, mapping columns and evidenceClass, non-null
+[info] - R5: w7 keeps all its reasons with the affected mention IDs; the rule is FX-COMPLETE-WORK-1
+[info] - B2: summaries name the evidence class, the mapping and the fixture-only rule
+[info] - record 08: w7's two mention rows stay in the evidence tables with their status
+[info] - record 08: U is in no node, edge, metric, component, community or path output
+[info] - w1-w7 2020-2020: node set (node inclusion rule) and P, C, T, A, M with every tied work, W
+[info] - w1-w7 2020-2020: edges, weights, first/last years, supporting works and ce1 IDs
+[info] - w1-w7 2020-2020: totals, components, largest fraction (tie-aware), singletons, work counts
+[info] - w1-w7 2020-2020: selected shortest paths keep reachable, unreachable and missing distinct
+[info] - w1-w7 2020-2020: SUPPLIED-partition bridge metrics {A,B,C},{D,E,F},{G} with the isolate convention
+[info] - w1-w7 2021-2021: node set (node inclusion rule) and P, C, T, A, M with every tied work, W
+[info] - w1-w7 2021-2021: edges, weights, first/last years, supporting works and ce1 IDs
+[info] - w1-w7 2021-2021: totals, components, largest fraction (tie-aware), singletons, work counts
+[info] - w1-w7 2021-2021: selected shortest paths keep reachable, unreachable and missing distinct
+[info] - w1-w7 2021-2021: SUPPLIED-partition bridge metrics {A,B,C},{D,E,F},{G} with the isolate convention
+[info] - w1-w7 2020-2021: node set (node inclusion rule) and P, C, T, A, M with every tied work, W
+[info] - w1-w7 2020-2021: edges, weights, first/last years, supporting works and ce1 IDs
+[info] - w1-w7 2020-2021: totals, components, largest fraction (tie-aware), singletons, work counts
+[info] - w1-w7 2020-2021: selected shortest paths keep reachable, unreachable and missing distinct
+[info] - w1-w7 2020-2021: SUPPLIED-partition bridge metrics {A,B,C},{D,E,F},{G} with the isolate convention
+[info] - record 08: A's row is unchanged (combined P 2, C 2, T 3, M 2, W 3; 2021 M 1 on w4 only)
+[info] - record 08: temporal comparison is unchanged by w7
+[info] ResolutionReaderSpec:
+[info] - control: a SYNTHETIC run under the stand-in is read, every artifact typed by its codec
+[info] - every record keeps its own provenance: the resolution run, its producer and its label
+[info] - IDs are classified by declared type: scr1, md2 and rqi1 values are read in their fields
+[info] - the single read is cached MEMORY_AND_DISK (record 353); after unpersist it recomputes
+[info] - an artifact with no record is listed with files [] and read as empty
+[info] - a symbolic link at the run directory is followed by step (i), as RR section 2.1 PE-2
+[info] - D3: the run-directory pre-read follows links and reports only a non-directory
+[info] - D3 on the executor and (e) paths: readPartition and unlistedCheck called directly sort a non-directory by the pre-read (record 388 finding 1)
+[info] - the reader restores the caller's job group
+[info] - (a) RUN_DIRECTORY_NOT_OPENED: an absent run directory, and a regular file at its name
+[info] - (a) NOT_PUBLISHED: no final completion, with or without a staged or withdrawn one
+[info] - (a) COMPLETION_NOT_REGULAR: a symbolic link to a valid copy, and a directory
+[info] - (a) COMPLETION_TOO_LARGE: exactly the bound is read, one byte more is refused
+[info] - (a) COMPLETION_TOO_LARGE at the real bound of 67,108,864 bytes (one byte more)
+[info] - (a) MALFORMED_RUN_COMPLETION: not JSON, a missing or added member, malformed UTF-8
+[info] - (a) a completion with insignificant whitespace and another member order still reads
+[info] - (a) WRONG_RUN_ID and WRONG_SNAPSHOT: the completion must name the run and snapshot asked
+[info] - (g) OUTCOME_NOT_READABLE: absent (committed with no outcome), a directory, a link
+[info] - (g) OUTCOME_NOT_READABLE: not JSON, an added member, malformed UTF-8, over the bound
+[info] - (g) OUTCOME_NOT_SUCCEEDED: an outcome naming another run, or another snapshot
+[info] - (g) OUTCOME_NOT_SUCCEEDED: FAILED X-10, REVOKED, and REVOCATION_FAILED outcomes
+[info] - (g) OUTCOME_NOT_READABLE: a NOT_STAGED outcome that says published (R9, BD-W9; D7)
+[info] - (g) OUTCOME_NOT_READABLE: an outcome with a repeated jobs[].job (R10, BD-W11; D7)
+[info] - (g) a repeated jobs[].job is OUTCOME_NOT_READABLE, never OUTCOME_NOT_SUCCEEDED, on an outcome the rule would refuse (policy section 7.6 Q-3, human order 453 section 1; core R10)
+[info] - (g) the outcome's resolutionRunCompletionSha256 is recorded only, never compared (BD-1)
+[info] - (b) POLICY_NOT_ACCEPTED: open uses the production set, which holds only the accepted hash (work order 5A-SE-ACC), never the stand-in's
+[info] - (b) POLICY_NOT_ACCEPTED: the pinned DRAFT fixture's hash and any other hash under the test-only set
+[info] - (c) RESOLUTION_LIMIT_EXCEEDED: the listed-bytes bound, exact and one byte more
+[info] - (c) RESOLUTION_LIMIT_EXCEEDED at the real bound of 268,435,456 bytes, before any read
+[info] - (c) MISSING_FILE: a removed file, a link at the file, a link at or absence of a segment
+[info] - (c) FILE_NOT_REGULAR: a directory at a file, a regular file at a segment
+[info] - (c) WRONG_SIZE: one byte appended or removed; WRONG_HASH: one byte changed
+[info] - (c) the first failing listed file in UnsignedUtf8 path order decides
+[info] - (d) COMPLETION_MISMATCH: records one more or one fewer than the LF count
+[info] - (d) COMPLETION_MISMATCH: bytes after the last LF, even when the LF count matches
+[info] - (e) UNLISTED_FILE: a regular file, a directory or another file's sidecar beside a listed file
+[info] - (e) only directories that hold a listed file are inspected (BD-3 current state)
+[info] - (e) D8: a sidecar name holding a directory or a link is UNLISTED_ENTRY; a regular one reads
+[info] - (e) the least violation path decides, with the count; no unbounded name list is kept
+[info] - (e) READ_FAILED at the lesser of two failed sidecar reads, beside a lesser unlisted file
+[info] - (e) an enumeration that throws is READ_FAILED at its directory and does not stop (e)
+[info] - (f) RECORD_DECODE_FAILED: a non-canonical line, malformed UTF-8, an empty line
+[info] - (f) RECORD_DECODE_FAILED: an ID in a field of another declared type, or a wrong contract
+[info] - (f) the line bound: the longest line is read at exactly the bound, one byte less refuses
+[info] - (f) a derived decision of another subject kind decodes: the reader adds no kind rule
+[info] - order: (a) before (g), (g) before (b), (b) before (c)
+[info] - order: the listed-bytes bound before any file read; (c) before (d), (d) before (e), (e) before (f)
+26/11/15 22:56:18 ERROR Executor: Exception in task 2.0 in stage 116.0 (TID 804)
+scholarchain.spark.ResolutionReader$ListedFileChangedException: listed file changed after validation (byte count or SHA-256 differs from the completion): ResearcherResolutionJob/output/counts/part-r-00000 (WRONG_HASH: read 7445 bytes, sha256:193bfa2bf9a224c5893460a33ee5eddfd4d91eb4e6a599c25158a2e4423af228)
+	at scholarchain.spark.ResolutionReader$.rereadFailure(ResolutionReader.scala:274) ~[classes/:?]
+	at scholarchain.spark.ResolutionReader$.$anonfun$verified$1(ResolutionReader.scala:709) ~[classes/:?]
+	at scala.collection.Iterator$$anon$11.nextCur(Iterator.scala:486) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:492) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:491) ~[scala-library-2.12.18.jar:?]
+	at org.apache.spark.util.Iterators$.size(Iterators.scala:29) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.Utils$.getIteratorSize(Utils.scala:1787) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$count$1(RDD.scala:1296) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$count$1$adapted(RDD.scala:1296) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.SparkContext.$anonfun$runJob$5(SparkContext.scala:2433) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.ResultTask.runTask(ResultTask.scala:93) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.Task.run(Task.scala:141) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624) [spark-core_2.12-3.5.8.jar:3.5.8]
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136) [?:?]
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635) [?:?]
+	at java.lang.Thread.run(Thread.java:840) [?:?]
+26/11/15 22:56:18 WARN TaskSetManager: Lost task 2.0 in stage 116.0 (TID 804) (10.255.255.254 executor driver): scholarchain.spark.ResolutionReader$ListedFileChangedException: listed file changed after validation (byte count or SHA-256 differs from the completion): ResearcherResolutionJob/output/counts/part-r-00000 (WRONG_HASH: read 7445 bytes, sha256:193bfa2bf9a224c5893460a33ee5eddfd4d91eb4e6a599c25158a2e4423af228)
+	at scholarchain.spark.ResolutionReader$.rereadFailure(ResolutionReader.scala:274)
+	at scholarchain.spark.ResolutionReader$.$anonfun$verified$1(ResolutionReader.scala:709)
+	at scala.collection.Iterator$$anon$11.nextCur(Iterator.scala:486)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:492)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:491)
+	at org.apache.spark.util.Iterators$.size(Iterators.scala:29)
+	at org.apache.spark.util.Utils$.getIteratorSize(Utils.scala:1787)
+	at org.apache.spark.rdd.RDD.$anonfun$count$1(RDD.scala:1296)
+	at org.apache.spark.rdd.RDD.$anonfun$count$1$adapted(RDD.scala:1296)
+	at org.apache.spark.SparkContext.$anonfun$runJob$5(SparkContext.scala:2433)
+	at org.apache.spark.scheduler.ResultTask.runTask(ResultTask.scala:93)
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166)
+	at org.apache.spark.scheduler.Task.run(Task.scala:141)
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61)
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94)
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+26/11/15 22:56:18 ERROR TaskSetManager: Task 2 in stage 116.0 failed 1 times; aborting job
+26/11/15 22:56:18 WARN TaskSetManager: Lost task 5.0 in stage 116.0 (TID 807) (10.255.255.254 executor driver): TaskKilled (Stage cancelled: Job aborted due to stage failure: Task 2 in stage 116.0 failed 1 times, most recent failure: Lost task 2.0 in stage 116.0 (TID 804) (10.255.255.254 executor driver): scholarchain.spark.ResolutionReader$ListedFileChangedException: listed file changed after validation (byte count or SHA-256 differs from the completion): ResearcherResolutionJob/output/counts/part-r-00000 (WRONG_HASH: read 7445 bytes, sha256:193bfa2bf9a224c5893460a33ee5eddfd4d91eb4e6a599c25158a2e4423af228)
+	at scholarchain.spark.ResolutionReader$.rereadFailure(ResolutionReader.scala:274)
+	at scholarchain.spark.ResolutionReader$.$anonfun$verified$1(ResolutionReader.scala:709)
+	at scala.collection.Iterator$$anon$11.nextCur(Iterator.scala:486)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:492)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:491)
+	at org.apache.spark.util.Iterators$.size(Iterators.scala:29)
+	at org.apache.spark.util.Utils$.getIteratorSize(Utils.scala:1787)
+	at org.apache.spark.rdd.RDD.$anonfun$count$1(RDD.scala:1296)
+	at org.apache.spark.rdd.RDD.$anonfun$count$1$adapted(RDD.scala:1296)
+	at org.apache.spark.SparkContext.$anonfun$runJob$5(SparkContext.scala:2433)
+	at org.apache.spark.scheduler.ResultTask.runTask(ResultTask.scala:93)
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166)
+	at org.apache.spark.scheduler.Task.run(Task.scala:141)
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61)
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94)
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+Driver stacktrace:)
+[info] - a listed file changed after validation fails the recomputing job (ListedFileChangedException)
+26/11/15 22:56:18 ERROR Executor: Exception in task 0.0 in stage 119.0 (TID 822)
+scholarchain.spark.ResolutionReader$ListedFileRereadException: listed file not re-read as validated: ResearcherResolutionJob/output/authorships/part-r-00000 (RUN_DIRECTORY_NOT_OPENED: the run directory does not open: NoSuchFileException)
+	at scholarchain.spark.ResolutionReader$.rereadFailure(ResolutionReader.scala:275) ~[classes/:?]
+	at scholarchain.spark.ResolutionReader$.$anonfun$verified$1(ResolutionReader.scala:709) ~[classes/:?]
+	at scala.collection.Iterator$$anon$11.nextCur(Iterator.scala:486) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:492) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:491) ~[scala-library-2.12.18.jar:?]
+	at org.apache.spark.util.Iterators$.size(Iterators.scala:29) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.Utils$.getIteratorSize(Utils.scala:1787) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$count$1(RDD.scala:1296) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$count$1$adapted(RDD.scala:1296) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.SparkContext.$anonfun$runJob$5(SparkContext.scala:2433) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.ResultTask.runTask(ResultTask.scala:93) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.Task.run(Task.scala:141) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624) [spark-core_2.12-3.5.8.jar:3.5.8]
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136) [?:?]
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635) [?:?]
+	at java.lang.Thread.run(Thread.java:840) [?:?]
+26/11/15 22:56:18 ERROR Executor: Exception in task 1.0 in stage 119.0 (TID 823)
+scholarchain.spark.ResolutionReader$ListedFileRereadException: listed file not re-read as validated: ResearcherResolutionJob/output/authorships/part-r-00001 (RUN_DIRECTORY_NOT_OPENED: the run directory does not open: NoSuchFileException)
+	at scholarchain.spark.ResolutionReader$.rereadFailure(ResolutionReader.scala:275) ~[classes/:?]
+	at scholarchain.spark.ResolutionReader$.$anonfun$verified$1(ResolutionReader.scala:709) ~[classes/:?]
+	at scala.collection.Iterator$$anon$11.nextCur(Iterator.scala:486) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:492) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:491) ~[scala-library-2.12.18.jar:?]
+	at org.apache.spark.util.Iterators$.size(Iterators.scala:29) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.Utils$.getIteratorSize(Utils.scala:1787) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$count$1(RDD.scala:1296) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$count$1$adapted(RDD.scala:1296) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.SparkContext.$anonfun$runJob$5(SparkContext.scala:2433) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.ResultTask.runTask(ResultTask.scala:93) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.Task.run(Task.scala:141) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624) [spark-core_2.12-3.5.8.jar:3.5.8]
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136) [?:?]
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635) [?:?]
+	at java.lang.Thread.run(Thread.java:840) [?:?]
+26/11/15 22:56:18 WARN TaskSetManager: Lost task 0.0 in stage 119.0 (TID 822) (10.255.255.254 executor driver): scholarchain.spark.ResolutionReader$ListedFileRereadException: listed file not re-read as validated: ResearcherResolutionJob/output/authorships/part-r-00000 (RUN_DIRECTORY_NOT_OPENED: the run directory does not open: NoSuchFileException)
+	at scholarchain.spark.ResolutionReader$.rereadFailure(ResolutionReader.scala:275)
+	at scholarchain.spark.ResolutionReader$.$anonfun$verified$1(ResolutionReader.scala:709)
+	at scala.collection.Iterator$$anon$11.nextCur(Iterator.scala:486)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:492)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:491)
+	at org.apache.spark.util.Iterators$.size(Iterators.scala:29)
+	at org.apache.spark.util.Utils$.getIteratorSize(Utils.scala:1787)
+	at org.apache.spark.rdd.RDD.$anonfun$count$1(RDD.scala:1296)
+	at org.apache.spark.rdd.RDD.$anonfun$count$1$adapted(RDD.scala:1296)
+	at org.apache.spark.SparkContext.$anonfun$runJob$5(SparkContext.scala:2433)
+	at org.apache.spark.scheduler.ResultTask.runTask(ResultTask.scala:93)
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166)
+	at org.apache.spark.scheduler.Task.run(Task.scala:141)
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61)
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94)
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+26/11/15 22:56:18 ERROR TaskSetManager: Task 0 in stage 119.0 failed 1 times; aborting job
+26/11/15 22:56:18 WARN TaskSetManager: Lost task 1.0 in stage 119.0 (TID 823) (10.255.255.254 executor driver): scholarchain.spark.ResolutionReader$ListedFileRereadException: listed file not re-read as validated: ResearcherResolutionJob/output/authorships/part-r-00001 (RUN_DIRECTORY_NOT_OPENED: the run directory does not open: NoSuchFileException)
+	at scholarchain.spark.ResolutionReader$.rereadFailure(ResolutionReader.scala:275)
+	at scholarchain.spark.ResolutionReader$.$anonfun$verified$1(ResolutionReader.scala:709)
+	at scala.collection.Iterator$$anon$11.nextCur(Iterator.scala:486)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:492)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:491)
+	at org.apache.spark.util.Iterators$.size(Iterators.scala:29)
+	at org.apache.spark.util.Utils$.getIteratorSize(Utils.scala:1787)
+	at org.apache.spark.rdd.RDD.$anonfun$count$1(RDD.scala:1296)
+	at org.apache.spark.rdd.RDD.$anonfun$count$1$adapted(RDD.scala:1296)
+	at org.apache.spark.SparkContext.$anonfun$runJob$5(SparkContext.scala:2433)
+	at org.apache.spark.scheduler.ResultTask.runTask(ResultTask.scala:93)
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166)
+	at org.apache.spark.scheduler.Task.run(Task.scala:141)
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61)
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94)
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+26/11/15 22:56:18 ERROR Executor: Exception in task 3.0 in stage 119.0 (TID 825)
+scholarchain.spark.ResolutionReader$ListedFileRereadException: listed file not re-read as validated: ResearcherResolutionJob/output/derived-decisions/part-r-00000 (RUN_DIRECTORY_NOT_OPENED: the run directory does not open: NoSuchFileException)
+	at scholarchain.spark.ResolutionReader$.rereadFailure(ResolutionReader.scala:275) ~[classes/:?]
+	at scholarchain.spark.ResolutionReader$.$anonfun$verified$1(ResolutionReader.scala:709) ~[classes/:?]
+	at scala.collection.Iterator$$anon$11.nextCur(Iterator.scala:486) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:492) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:491) ~[scala-library-2.12.18.jar:?]
+	at org.apache.spark.util.Iterators$.size(Iterators.scala:29) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.Utils$.getIteratorSize(Utils.scala:1787) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$count$1(RDD.scala:1296) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$count$1$adapted(RDD.scala:1296) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.SparkContext.$anonfun$runJob$5(SparkContext.scala:2433) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.ResultTask.runTask(ResultTask.scala:93) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.Task.run(Task.scala:141) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624) [spark-core_2.12-3.5.8.jar:3.5.8]
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136) [?:?]
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635) [?:?]
+	at java.lang.Thread.run(Thread.java:840) [?:?]
+26/11/15 22:56:18 ERROR Executor: Exception in task 2.0 in stage 119.0 (TID 824)
+scholarchain.spark.ResolutionReader$ListedFileRereadException: listed file not re-read as validated: ResearcherResolutionJob/output/counts/part-r-00000 (RUN_DIRECTORY_NOT_OPENED: the run directory does not open: NoSuchFileException)
+	at scholarchain.spark.ResolutionReader$.rereadFailure(ResolutionReader.scala:275) ~[classes/:?]
+	at scholarchain.spark.ResolutionReader$.$anonfun$verified$1(ResolutionReader.scala:709) ~[classes/:?]
+	at scala.collection.Iterator$$anon$11.nextCur(Iterator.scala:486) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:492) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:491) ~[scala-library-2.12.18.jar:?]
+	at org.apache.spark.util.Iterators$.size(Iterators.scala:29) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.Utils$.getIteratorSize(Utils.scala:1787) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$count$1(RDD.scala:1296) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$count$1$adapted(RDD.scala:1296) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.SparkContext.$anonfun$runJob$5(SparkContext.scala:2433) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.ResultTask.runTask(ResultTask.scala:93) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.Task.run(Task.scala:141) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624) [spark-core_2.12-3.5.8.jar:3.5.8]
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136) [?:?]
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635) [?:?]
+	at java.lang.Thread.run(Thread.java:840) [?:?]
+26/11/15 22:56:18 WARN TaskSetManager: Lost task 3.0 in stage 119.0 (TID 825) (10.255.255.254 executor driver): scholarchain.spark.ResolutionReader$ListedFileRereadException: listed file not re-read as validated: ResearcherResolutionJob/output/derived-decisions/part-r-00000 (RUN_DIRECTORY_NOT_OPENED: the run directory does not open: NoSuchFileException)
+	at scholarchain.spark.ResolutionReader$.rereadFailure(ResolutionReader.scala:275)
+	at scholarchain.spark.ResolutionReader$.$anonfun$verified$1(ResolutionReader.scala:709)
+	at scala.collection.Iterator$$anon$11.nextCur(Iterator.scala:486)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:492)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:491)
+	at org.apache.spark.util.Iterators$.size(Iterators.scala:29)
+	at org.apache.spark.util.Utils$.getIteratorSize(Utils.scala:1787)
+	at org.apache.spark.rdd.RDD.$anonfun$count$1(RDD.scala:1296)
+	at org.apache.spark.rdd.RDD.$anonfun$count$1$adapted(RDD.scala:1296)
+	at org.apache.spark.SparkContext.$anonfun$runJob$5(SparkContext.scala:2433)
+	at org.apache.spark.scheduler.ResultTask.runTask(ResultTask.scala:93)
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166)
+	at org.apache.spark.scheduler.Task.run(Task.scala:141)
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61)
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94)
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+26/11/15 22:56:18 WARN TaskSetManager: Lost task 2.0 in stage 119.0 (TID 824) (10.255.255.254 executor driver): scholarchain.spark.ResolutionReader$ListedFileRereadException: listed file not re-read as validated: ResearcherResolutionJob/output/counts/part-r-00000 (RUN_DIRECTORY_NOT_OPENED: the run directory does not open: NoSuchFileException)
+	at scholarchain.spark.ResolutionReader$.rereadFailure(ResolutionReader.scala:275)
+	at scholarchain.spark.ResolutionReader$.$anonfun$verified$1(ResolutionReader.scala:709)
+	at scala.collection.Iterator$$anon$11.nextCur(Iterator.scala:486)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:492)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:491)
+	at org.apache.spark.util.Iterators$.size(Iterators.scala:29)
+	at org.apache.spark.util.Utils$.getIteratorSize(Utils.scala:1787)
+	at org.apache.spark.rdd.RDD.$anonfun$count$1(RDD.scala:1296)
+	at org.apache.spark.rdd.RDD.$anonfun$count$1$adapted(RDD.scala:1296)
+	at org.apache.spark.SparkContext.$anonfun$runJob$5(SparkContext.scala:2433)
+	at org.apache.spark.scheduler.ResultTask.runTask(ResultTask.scala:93)
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166)
+	at org.apache.spark.scheduler.Task.run(Task.scala:141)
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61)
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94)
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+[info] - a re-read that fails for another cause names that cause, not a change (349 finding 4)
+[info] - record 353: every record survives a shuffle and a disk-only persist (Java serialization)
+[info] - a refused run leaves no persisted RDD behind (record 349 NIT 6)
+[info] - read-failure codes (W-S1; record 349 finding 5): (a), (g) and a listed file's read
+[info] - every reader code is distinct and named as in JOBS.md openResolution where both apply
+[info] ResolutionAcceptanceSpec:
+[info] - 5A-SE-ACC: the DRAFT fixture is pinned: its bytes hash to cf75487f…, on disk and classpath
+[info] - 5A-SE-ACC (a): the production set accepts exactly d537eacd… and nothing else
+[info] - 5A-SE-ACC (b): the live policy file hashes to d537eacd… and the production set takes it
+[info] - 5A-SE-ACC (d): the test-only set holds exactly the stand-in's hash, which is no policy revision
+[info] - 5A-SE-ACC: a run under the accepted hash is read through the public open
+[info] - 5A-SE-ACC (c): a run under a DRAFT hash (the pinned fixture's first) is refused by (b), through open and through the seam
+[info] - F-17: a run under the stand-in is read only through the seam, never through open
+[info] - F-17: a system property naming the stand-in's hash changes nothing (nothing is read)
+[info] - F-17: the public open takes no acceptance and no bounds
+[info] - F-17: the only main class implementing PolicyAcceptance is ResolutionAcceptance.Production
+[info] - F-17: PolicyAcceptance is no single-abstract-method type, so no lambda becomes one
+[info] - F-17: no main class other than ResolutionReader names openWith (bytecode)
+[info] - F-17: no main class, source or resource names the test-only set, the stand-in or a DRAFT hash
+[info] - F-17: no configuration file of this module holds the stand-in's digest
+[info] - the frozen graph-export prefix list is unchanged and gains no md2: or rqi1:
+[info] - a graph-export work row with an md2: or rqi1: venueId stays valid and mention level
+[info] ResolutionReaderFifoSpec:
+[info] - child, driver: the regular control is checked
+[info] - child: a FIFO at the run directory is RUN_DIRECTORY_NOT_OPENED, never opened
+[info] - child: a link, or a chain of links, at the run directory to a FIFO is RUN_DIRECTORY_NOT_OPENED promptly (D3)
+[info] - child, partition and (e): the regular controls are read and checked
+[info] - child, partition and (e): a link, or a chain of links, at the run directory to a FIFO is RUN_DIRECTORY_NOT_OPENED by the pre-read, promptly (D3; record 388 finding 1)
+[info] - child: a run directory whose parent is a link to a directory in which the final name is a FIFO is RUN_DIRECTORY_NOT_OPENED by the pre-read, promptly (record 388 finding 2)
+[info] - child: a FIFO, a link or a directory at the completion is COMPLETION_NOT_REGULAR
+[info] - child: a FIFO, a link or a directory at the outcome is OUTCOME_NOT_READABLE
+[info] - child: under LC_ALL=C the reader stops FILE_NAME_ENCODING_UNSUPPORTED, nothing read
+[info] - child, full: the regular control is read with every record
+[info] - child, full: a FIFO at a listed file or at a directory segment is FILE_NOT_REGULAR
+[info] - child, full: a link at a listed file or at a directory segment is MISSING_FILE
+[info] - child, full: a FIFO beside a listed file is UNLISTED_FILE, by its name only
+[info] - child, full: a FIFO, or a link to one, at a listed file's sidecar name is UNLISTED_ENTRY, never opened (D8)
+[info] - child, full: a FIFO where no listed file is is never opened
+[info] TeG1ResolutionMappingSpec:
+[info] - G1-01 valid run, matching DBLP_EXTRACT binding, public production open: rows and binding
+[info] - G1-02 rows: null is UNCOVERED, the four outcomes keep their value, researcher iff ACCEPTED
+[info] - G1-03 provenance: RESOLUTION_RUN declared, no digest, the policy SHA the reader accepted
+[info] - G1-04 the reader decides the bytes: unlisted, swapped and appended AUTHORSHIPS are refused
+26/11/15 22:57:16 ERROR Executor: Exception in task 0.0 in stage 17.0 (TID 119)
+scholarchain.spark.ResolutionReader$ListedFileChangedException: listed file changed after validation (byte count or SHA-256 differs from the completion): ResearcherResolutionJob/output/authorships/part-r-00000 (WRONG_HASH: read 3382 bytes, sha256:7b15dfadcdcf4c954e454aa6f09d24754e889ceadb0db851149f56c7889cece9)
+	at scholarchain.spark.ResolutionReader$.rereadFailure(ResolutionReader.scala:274) ~[classes/:?]
+	at scholarchain.spark.ResolutionReader$.$anonfun$verified$1(ResolutionReader.scala:709) ~[classes/:?]
+	at scala.collection.Iterator$$anon$11.nextCur(Iterator.scala:486) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:492) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:491) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460) ~[scala-library-2.12.18.jar:?]
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460) ~[scala-library-2.12.18.jar:?]
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1(HashAggregateExec.scala:100) ~[spark-sql_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1$adapted(HashAggregateExec.scala:97) ~[spark-sql_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2(RDD.scala:910) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2$adapted(RDD.scala:910) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.shuffle.ShuffleWriteProcessor.write(ShuffleWriteProcessor.scala:59) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:104) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:54) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.scheduler.Task.run(Task.scala:141) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61) ~[spark-common-utils_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94) ~[spark-core_2.12-3.5.8.jar:3.5.8]
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624) [spark-core_2.12-3.5.8.jar:3.5.8]
+	at java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136) [?:?]
+	at java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635) [?:?]
+	at java.lang.Thread.run(Thread.java:840) [?:?]
+26/11/15 22:57:16 WARN TaskSetManager: Lost task 0.0 in stage 17.0 (TID 119) (10.255.255.254 executor driver): scholarchain.spark.ResolutionReader$ListedFileChangedException: listed file changed after validation (byte count or SHA-256 differs from the completion): ResearcherResolutionJob/output/authorships/part-r-00000 (WRONG_HASH: read 3382 bytes, sha256:7b15dfadcdcf4c954e454aa6f09d24754e889ceadb0db851149f56c7889cece9)
+	at scholarchain.spark.ResolutionReader$.rereadFailure(ResolutionReader.scala:274)
+	at scholarchain.spark.ResolutionReader$.$anonfun$verified$1(ResolutionReader.scala:709)
+	at scala.collection.Iterator$$anon$11.nextCur(Iterator.scala:486)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:492)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:491)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1(HashAggregateExec.scala:100)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1$adapted(HashAggregateExec.scala:97)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2(RDD.scala:910)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2$adapted(RDD.scala:910)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.shuffle.ShuffleWriteProcessor.write(ShuffleWriteProcessor.scala:59)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:104)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:54)
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166)
+	at org.apache.spark.scheduler.Task.run(Task.scala:141)
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61)
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94)
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+26/11/15 22:57:16 ERROR TaskSetManager: Task 0 in stage 17.0 failed 1 times; aborting job
+[info] - G1-05 rows come from the pinned read: a listed file changed after open never yields rows
+26/11/15 22:57:16 WARN TaskSetManager: Lost task 2.0 in stage 17.0 (TID 121) (10.255.255.254 executor driver): TaskKilled (Stage cancelled: Job aborted due to stage failure: Task 0 in stage 17.0 failed 1 times, most recent failure: Lost task 0.0 in stage 17.0 (TID 119) (10.255.255.254 executor driver): scholarchain.spark.ResolutionReader$ListedFileChangedException: listed file changed after validation (byte count or SHA-256 differs from the completion): ResearcherResolutionJob/output/authorships/part-r-00000 (WRONG_HASH: read 3382 bytes, sha256:7b15dfadcdcf4c954e454aa6f09d24754e889ceadb0db851149f56c7889cece9)
+	at scholarchain.spark.ResolutionReader$.rereadFailure(ResolutionReader.scala:274)
+	at scholarchain.spark.ResolutionReader$.$anonfun$verified$1(ResolutionReader.scala:709)
+	at scala.collection.Iterator$$anon$11.nextCur(Iterator.scala:486)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:492)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:491)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1(HashAggregateExec.scala:100)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1$adapted(HashAggregateExec.scala:97)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2(RDD.scala:910)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2$adapted(RDD.scala:910)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.shuffle.ShuffleWriteProcessor.write(ShuffleWriteProcessor.scala:59)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:104)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:54)
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166)
+	at org.apache.spark.scheduler.Task.run(Task.scala:141)
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61)
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94)
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+Driver stacktrace:)
+26/11/15 22:57:16 WARN TaskSetManager: Lost task 1.0 in stage 17.0 (TID 120) (10.255.255.254 executor driver): TaskKilled (Stage cancelled: Job aborted due to stage failure: Task 0 in stage 17.0 failed 1 times, most recent failure: Lost task 0.0 in stage 17.0 (TID 119) (10.255.255.254 executor driver): scholarchain.spark.ResolutionReader$ListedFileChangedException: listed file changed after validation (byte count or SHA-256 differs from the completion): ResearcherResolutionJob/output/authorships/part-r-00000 (WRONG_HASH: read 3382 bytes, sha256:7b15dfadcdcf4c954e454aa6f09d24754e889ceadb0db851149f56c7889cece9)
+	at scholarchain.spark.ResolutionReader$.rereadFailure(ResolutionReader.scala:274)
+	at scholarchain.spark.ResolutionReader$.$anonfun$verified$1(ResolutionReader.scala:709)
+	at scala.collection.Iterator$$anon$11.nextCur(Iterator.scala:486)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:492)
+	at scala.collection.Iterator$$anon$11.hasNext(Iterator.scala:491)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at scala.collection.Iterator$$anon$10.hasNext(Iterator.scala:460)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1(HashAggregateExec.scala:100)
+	at org.apache.spark.sql.execution.aggregate.HashAggregateExec.$anonfun$doExecute$1$adapted(HashAggregateExec.scala:97)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2(RDD.scala:910)
+	at org.apache.spark.rdd.RDD.$anonfun$mapPartitionsWithIndex$2$adapted(RDD.scala:910)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.rdd.MapPartitionsRDD.compute(MapPartitionsRDD.scala:52)
+	at org.apache.spark.rdd.RDD.computeOrReadCheckpoint(RDD.scala:367)
+	at org.apache.spark.rdd.RDD.iterator(RDD.scala:331)
+	at org.apache.spark.shuffle.ShuffleWriteProcessor.write(ShuffleWriteProcessor.scala:59)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:104)
+	at org.apache.spark.scheduler.ShuffleMapTask.runTask(ShuffleMapTask.scala:54)
+	at org.apache.spark.TaskContext.runTaskWithListeners(TaskContext.scala:166)
+	at org.apache.spark.scheduler.Task.run(Task.scala:141)
+	at org.apache.spark.executor.Executor$TaskRunner.$anonfun$run$4(Executor.scala:621)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally(SparkErrorUtils.scala:64)
+	at org.apache.spark.util.SparkErrorUtils.tryWithSafeFinally$(SparkErrorUtils.scala:61)
+	at org.apache.spark.util.Utils$.tryWithSafeFinally(Utils.scala:94)
+	at org.apache.spark.executor.Executor$TaskRunner.run(Executor.scala:624)
+	at java.base/java.util.concurrent.ThreadPoolExecutor.runWorker(ThreadPoolExecutor.java:1136)
+	at java.base/java.util.concurrent.ThreadPoolExecutor$Worker.run(ThreadPoolExecutor.java:635)
+	at java.base/java.lang.Thread.run(Thread.java:840)
+
+Driver stacktrace:)
+[info] - G1-06 malformed authorship pairs are refused typed, never accepted or uncovered rows
+[info] - G1-07 opening identity: wrong J11 runId or snapshot is the reader's typed refusal
+[info] - G1-08 binding identity: wrong extraction runId or snapshot, or the composite, never binds
+[info] - G1-09 adversarial runs: a J11 snapshot equal to the export's does not bind; composite does
+[info] - G1-10 upstreams of other roles that name the export never bind the run
+[info] - G1-11 a binding refusal after the reader accepted releases the reader's cached read
+[info] - G1-12 ProductionResolver: bound adapter from the export provenance, typed refusals
+[info] - G1-13 ProductionResolver: missing arguments name them; the old snapshot key is not one
+[info] - G1-14 G4: a resolver-built RESOLUTION mapping is refused without the authorization
+[info] - G1-15 G4 positive control on SYNTHETIC input: only the authorization passes; manifest
+[info] - G1-16 no silent scope filter: a non-DBLP authorship is a row and the build refuses it
+[info] - G1-17 CLI: projection, G4, reader, binding and usage refusals keep exit codes; nothing written
+[info] - G1-18 SP-7 unchanged: TSV_FILE and IN_MEMORY as before; RESOLUTION_RUN rules hold
+[info] TeProjResolutionMappingProjectionSpec:
+[info] - P-01 valid mixed-source run: exactly the export's DBLP rows, OpenAlex excluded and counted
+[info] - P-02 verification precedes projection: a defect only in a non-DBLP line or file is refused
+[info] - P-03 invalid out-of-scope input through the CLI: reader refusal, exit 3, nothing written
+[info] - P-04 incorrect extraction run or snapshot at the binding is MAPPING_NOT_BOUND, no rows
+[info] - P-05 a DBLP row under a wrong snapshot is an error, never in scope or excluded
+[info] - P-06 DBLP rows absent from the export are UNEXPECTED or WORK_MISMATCH, never matched
+[info] - P-07 missing expected DBLP mappings are MISSING_DBLP_MAPPING, counted per export mention
+[info] - P-08 projected rows keep J11's researcher IDs and statuses; null resolution is UNCOVERED
+[info] - P-09 every error category at once: exact counts, exclusions separate, reconciled, refused
+[info] - P-10 one category at a time: an error row is never counted as an exclusion
+[info] - P-11 the source class table, its scope, and equal upstream snapshots
+[info] - P-12 a projected run publishes manifest v2 with the rule and its counts; it verifies
+[info] - P-13 v1 and v0 still verify: unprojected and fixture runs publish v1 without projection
+[info] - P-14 a tampered v2 manifest is refused by readVerified
+[info] - P-19 DEFECT-PROBE a v2 record whose exclusions contradict its declared sources is refused
+[info]   + an exclusion moved to an undeclared source type, sums kept -> VERIFY_MANIFEST_MALFORMED; excludedSources emptied, 3 rows still excluded -> VERIFY_MANIFEST_MALFORMED 
+[info] - P-20 DEFECT-PROBE a v2 manifest relabelled v1 keeps no unverified projection record
+[info]   + v2 relabelled v1, block kept -> VERIFY_MANIFEST_MALFORMED; v2 relabelled v1, block kept with an error recorded -> VERIFY_MANIFEST_MALFORMED 
+[info] - P-15 the v2 publishing rule in write: a bad projection record is refused, nothing written
+[info] - P-16 graph-side checks still apply to a projected mapping: mismatch, coverage, binding, G4
+[info] - P-17 CLI on SYNTHETIC input: projection refusal exit 3; G4 exit 3; authorized v2 exit 0
+[info] - P-18 the projection restores the caller's SQL settings, on success and on refusal
+[info] TeG4R4VerifierSpec:
+[info] - R-00 positive: every exported edge verifies through the bound lineage (PASS, 11/11, 14 rows)
+[info] - R-00b written output: per-edge table and summary; an existing output is refused
+[info] - R-01 missing evidence: an edge with no evidence row; a supporting work without evidence
+[info] - R-02 missing evidence (re-bound): the bound J08 pairs lack the pair an evidence row names
+[info] - R-03 wrong run binding: each role re-bound alone fails its lineage role and every edge
+[info] - R-04 wrong run binding per evidence row: one lineage column per edge, manifest consistent
+[info] - R-05 wrong endpoint: an edge and its evidence re-pointed to a researcher without authorship
+[info] - R-06 wrong endpoint (re-bound): the bound J11 maps an evidence mention to another researcher
+[info] - R-07 wrong window/year (re-bound): the bound J09 gives a supporting work another year
+[info] - R-08 wrong window/year (re-sealed): recorded year, window bounds, contribution in the wrong window
+[info] - R-09 DEFECT-PROBE: an edge supported only by a work G4 excludes (integrity-rejected J08 pair) fails R4
+[info] - R-10 adversarial rows: foreign J08 pair, self-pair, non-ACCEPTED mention, edge ID, endpoint order
+[info] - R-11 duplicates: inflated weight with a repeated work, a duplicated row, an orphan evidence key
+[info] - R-12 a zero-edge G4 run is never PASS; orphan evidence in it fails
+[info] - R-13 refusals: a pre-G4 revision has no evidence to verify; bound input without J08 pairs
+[info] - R-14 CLI exit codes: 0 PASS, 1 FAIL and zero edges, 2 usage, 3 refusal
+[info] TeG4PolicySpec:
+[info] - O-01 owner fixture: A-B kept, supported by the work; A-U and B-U excluded
+[info] - O-02 owner fixture: exactly one incomplete work and two unresolved-endpoint pair exclusions
+[info] - O-03 owner fixture under FX-COMPLETE-WORK-1 (historical, unchanged): the work is excluded, no edge
+[info] - M-00 the G4 build of the mixed fixture passes every invariant
+[info] - M-01 every mention-pair candidate has the owner-rule status; hand counts agree with the oracle
+[info] - M-02 each non-ACCEPTED status excludes only the pairs it touches; counted per endpoint status
+[info] - M-03 malformed data still excludes its whole work; integrity is distinct from identity status
+[info] - M-04 canonical self-pairs are dropped and within-work duplicates consolidate (weight = distinct works)
+[info] - M-05 edges per window equal the oracle (weight, supporting works, first/last year, ce1 ID)
+[info] - M-06 J11 researcher IDs pass through unchanged; no identity is recomputed
+[info] - M-07 malformed or conflicting mapping rows still refuse the G4 run
+[info] - M-08 policy selection: unknown names and G4 with the fixture authorization are INVALID_CONFIG
+[info] - M-09 no silent default: a RESOLUTION mapping without an explicit G4 selection is still refused
+[info] - M-10 CLI: no flag refuses (exit 3); G4 with the authorization flag or a bad name is a usage error
+[info] - M-11 CLI: --incomplete-work-policy G4 builds the owner fixture from the J11 run (v3-g4, COMPLETE)
+[info] - M-12 G4 never silently keeps an INCLUDED work's pair that the J08 table lacks (invariants fail)
+[info] - M-13 FX-COMPLETE-WORK-1: default and explicit selection give identical outputs and its original rule
+[info] - X-01 researcher team-size metrics are RESOLVED_SUBSET measures and equal the oracle
+[info] - X-02 summaries never call a resolved-subset team a complete author team
+[info] - X-03 coverage per window: resolved-subset works, exclusions by cause, unresolved evidence kept
+[info] - X-04 count families stay apart: mention-pair candidates, work contributions, edges, works
+[info] TeG4ManifestSpec:
+[info] - F-01 v3-g4 is written for G4 only, with the policy block, lineage and counts; it verifies
+[info] - F-02 FX runs keep their revisions (v1, v2) with no policy block and still verify
+[info] - F-03 the policy block is refused under any revision other than v3-g4
+[info] - F-04 a tampered v3-g4 block is refused by readVerified
+[info] - F-05 the writer refuses a G4 result without its policy record (POLICY_RECORD_INVALID)
+[info] Te1CoreFixtureSpec:
+[info] - the oracle resource is record 02's oracle output byte for byte (SHA-256)
+[info] - the run is SYNTHETIC, every invariant passes, and the write status is COMPLETE
+[info] - 2020-2020: nodes and edges (weight, first and last year, supporting works) equal the oracle
+[info] - 2020-2020: P C T A M W, every tied max work, and maxTeamSize equal the oracle
+[info] - 2020-2020: components, largest fraction with its tie, singletons and degree sums equal the oracle
+[info] - 2020-2020: coreness equals the oracle
+[info] - 2020-2020: path statuses, hops, paths and per-hop evidence equal the oracle
+[info] - 2020-2020: supplied-partition bridges equal the oracle; isolates follow the stated convention
+[info] - 2021-2021: nodes and edges (weight, first and last year, supporting works) equal the oracle
+[info] - 2021-2021: P C T A M W, every tied max work, and maxTeamSize equal the oracle
+[info] - 2021-2021: components, largest fraction with its tie, singletons and degree sums equal the oracle
+[info] - 2021-2021: coreness equals the oracle
+[info] - 2021-2021: path statuses, hops, paths and per-hop evidence equal the oracle
+[info] - 2021-2021: supplied-partition bridges equal the oracle; isolates follow the stated convention
+[info] - 2020-2021: nodes and edges (weight, first and last year, supporting works) equal the oracle
+[info] - 2020-2021: P C T A M W, every tied max work, and maxTeamSize equal the oracle
+[info] - 2020-2021: components, largest fraction with its tie, singletons and degree sums equal the oracle
+[info] - 2020-2021: coreness equals the oracle
+[info] - 2020-2021: path statuses, hops, paths and per-hop evidence equal the oracle
+[info] - 2020-2021: supplied-partition bridges equal the oracle; isolates follow the stated convention
+[info] - record 08: input, included and excluded works per window; w7 excluded with its reason
+[info] - record 13 erratum: 16 mention rows, 14 on included works, 2 on excluded, 1 unresolved
+[info] - evidence tables keep both w7 mention rows: A ACCEPTED (work EXCLUDED) and U UNRESOLVED
+[info] - U, w7 and A's w7 mention appear in no graph, metric, path-evidence or summary table
+[info] - every query naming U is MISSING_RESEARCHER in every window, never UNREACHABLE
+[info] - manifest: lists every table and every data file with bytes and SHA-256; a rehash matches
+[info] - manifest: written last (no file of the run directory is newer than the manifest)
+[info] - readback: every table read independently equals the computed rows, and manifest row counts
+[info] - tampering: manifest digests detect a same-size byte flip and a swapped valid part file
+[info]   + independent verifier: MISSING coauthor-edges/window=2020-2021/part-00000-f6f0d3d7-2db8-4287-8499-4da54c8e003b.c000.snappy.parquet; DIGEST researcher-metrics/window=2020-2020/part-00000-c079edce-6089-4998-90be-555567d77396.c000.snappy.parquet; UNLISTED coauthor-edges/window=2020-2021/part-99999-te1-forged.snappy.parquet 
+[info]   + unverified CollabOutputs.read on the forged run returned A-B weight(s) 3; readVerified refused with VERIFY_MISSING_FILE 
+[info] - readVerified: accepts the untouched run and refuses each tampering on its own
+[info] - self-contained: Run A (19 tables) and Run B (18 tables) each verify against their own manifest
+[info] - no collect in the graph job group, two bounded digest collects, no broadcast or subquery plans
+[info]   + graph jobs 248, digest jobs 2, other 0 
+[info] - repartitioned, reordered input and 11 shuffle partitions give identical tables
+[info]   + partition counts run 2: (input.works,1), (input.mentions,5), (adjacency,11), (canonical-authorships,11), (coauthor-edges,11), (input.pairs,3) 
+[info] Te1MappingContentSpec:
+[info] - (1) the recorded digest equals an independent SHA-256 of the exact TSV bytes consumed
+[info]   + base: independent sha256:0088b304dfe74d2a21c25eb498b57fe5ce66188aa3e7a9acca410d61ef63b697 
+[info]   + comment: independent sha256:7309ade8d70b347b07764a5e5ca1d5bf5bd25c9e2937656911a09e863f3078a5 
+[info]   + crlf: independent sha256:5fbddbc5fb2f41b96262221bb7b98cef34c82927771a6ab0607a9e056e917140 
+[info]   + nonl: independent sha256:94fdaa28e9b2842908749ca3b04ec7b9fdc1022f3f240ab88f30b44ca22943d3 
+[info] - (2) different bytes, identical rows: distinct digests and identical graph results
+[info] - (2b) mapping level: six byte variants give six distinct digests, each the raw-byte hash
+[info] - (3) the digest covers original bytes, never a row-normalized or line-normalized form
+[info] - (4) the backing file replaced after ingestion: manifest keeps the original bytes' hash
+[info]   + original sha256:0088b304dfe74d2a21c25eb498b57fe5ce66188aa3e7a9acca410d61ef63b697, replacement sha256:938cd440f8db4be8ec9b35029468b21fab149bf1bdde3c109b04e609149d3485 
+[info]   + MISMATCH(bound sha256:0088b304dfe74d2a21c25eb498b57fe5ce66188aa3e7a9acca410d61ef63b697, file sha256:938cd440f8db4be8ec9b35029468b21fab149bf1bdde3c109b04e609149d3485) | MATCH(sha256:0088b304dfe74d2a21c25eb498b57fe5ce66188aa3e7a9acca410d61ef63b697) | FILE_MISSING(/home/namkhanh/ScholarChain-phase06-integration/modules/spark/target/collab-spec/Te1MappingContentSpec/missing-12070208935413935634/no-such-mapping.tsv) 
+[info] - (4b) one read: a file swapped inside the read is never seen; rows and digest match the snapshot
+[info] - (5a) a TSV_FILE fixture without a well-formed digest is refused by the build
+[info] - (5b) the writer refuses a forged TSV_FILE result without a valid digest; nothing is written
+[info] - (6a) IN_MEMORY fixture: null digest, NOT_APPLICABLE, null policySha256, same graph
+[info] - (6b) FIXTURE policySha256 stays null in every published case and label rules are unchanged
+[info] - (6c) RESOLUTION: existing gate and authorization unchanged, never TSV_FILE, NOT_APPLICABLE
+[info] - (7a) on disk, read-only: historical v0 60690/60691 ACCEPTED and UNAVAILABLE; fresh v1 bound !!! CANCELED !!!
+[info]   dirs.forall(((d: (String, java.nio.file.Path)) => java.nio.file.Files.isRegularFile(d._2.resolve(scholarchain.spark.collab.CollabOutputs.ManifestFileName)))) was false local runs absent (Te1MappingContentSpec.scala:862)
+[info] - (7b) on disk, copied: a tampered copy of historical v0 60690 is still refused !!! CANCELED !!!
+[info]   java.nio.file.Files.isRegularFile(src.resolve(scholarchain.spark.collab.CollabOutputs.ManifestFileName)) was false run 60690 absent (Te1MappingContentSpec.scala:922)
+[info] - (7c) self-contained: a v0 relabelling of a fresh run reads under v0 rules; invalid v0 refused
+[info] - (7d) v1 manifests whose mapping binding is missing or malformed are refused by readVerified
+[info] Te1ReaderContractSpec:
+[info] - F1 reproduction: per variant, readVerified accepted AND returned data differs is a defect
+[info]   + Spark on the classpath: 3.5.8 (org.apache.spark.SPARK_VERSION 3.5.8) 
+[info]   + V01 | canonical-authorships/_x=1.snappy.parquet | verify VERIFY_UNLISTED_FILE [canonical-authorships/_x=1.snappy.parquet] | readVerified: not returned (refused) | read: FORGED 1, rows 6/5 | spark.read: FORGED 1, rows 6/5 
+[info]   + V02 | coauthor-edges/window=2020-2021/_x=1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/window=2020-2021/_x=1.snappy.parquet] | readVerified: not returned (refused) | read: FORGED 1, rows 4/3 | spark.read: FORGED 1, rows 4/3 
+[info]   + V03 | coauthor-edges/_x=1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/_x=1.snappy.parquet] | readVerified: not returned (refused) | read: no forged, rows 3/3 | spark.read: no forged, rows 3/3 
+[info]   + V04 | canonical-authorships/_forged.snappy.parquet | verify VERIFY_UNLISTED_FILE [canonical-authorships/_forged.snappy.parquet] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V05 | canonical-authorships/_SUCCESS | verify ACCEPTED | readVerified: no forged, rows 5/5 | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V06 | canonical-authorships/_SUCCESS=1.snappy.parquet | verify VERIFY_UNLISTED_FILE [canonical-authorships/_SUCCESS=1.snappy.parquet] | readVerified: not returned (refused) | read: FORGED 1, rows 6/5 | spark.read: FORGED 1, rows 6/5 
+[info]   + V07 | canonical-authorships/_metadata | verify VERIFY_UNLISTED_FILE [canonical-authorships/_metadata] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V08 | canonical-authorships/_common_metadata | verify VERIFY_UNLISTED_FILE [canonical-authorships/_common_metadata] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V09 | canonical-authorships/.hidden.snappy.parquet | verify VERIFY_UNLISTED_FILE [canonical-authorships/.hidden.snappy.parquet] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V10 | canonical-authorships/.forged.crc | verify VERIFY_UNLISTED_FILE [canonical-authorships/.forged.crc] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V11 | coauthor-edges/_window=2020-2021/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/_window=2020-2021/, coauthor-edges/_window=2020-2021/part-00000-te1.snappy.] | readVerified: not returned (refused) | read: ERROR AssertionError: assertion failed: Conflicting partition column names detected: | spark.read: ERROR AssertionError: assertion failed: Conflicting partition column names detected: 
+[info]   + V12 | coauthor-edges/.window=2020-2021/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/.window=2020-2021/, coauthor-edges/.window=2020-2021/part-00000-te1.snappy.] | readVerified: not returned (refused) | read: no forged, rows 3/3 | spark.read: no forged, rows 3/3 
+[info]   + V13 | coauthor-edges/window=2020-2021/nested/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/window=2020-2021/nested/, coauthor-edges/window=2020-2021/nested/part-00000] | readVerified: not returned (refused) | read: FORGED 1, rows 4/3 | spark.read: FORGED 1, rows 4/3 
+[info]   + V14 | coauthor-edges/window=2020-2021/_nested/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/window=2020-2021/_nested/, coauthor-edges/window=2020-2021/_nested/part-000] | readVerified: not returned (refused) | read: no forged, rows 3/3 | spark.read: no forged, rows 3/3 
+[info]   + V15 | coauthor-edges/window=2020-2021/_x=1/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/window=2020-2021/_x=1/, coauthor-edges/window=2020-2021/_x=1/part-00000-te1] | readVerified: not returned (refused) | read: ERROR AssertionError: assertion failed: Conflicting partition column names detected: | spark.read: ERROR AssertionError: assertion failed: Conflicting partition column names detected: 
+[info]   + V16 | canonical-authorships/part-99999-te1.snappy.parquet._COPYING_ | verify VERIFY_UNLISTED_FILE [canonical-authorships/part-99999-te1.snappy.parquet._COPYING_] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info]   + V17 | coauthor-edges/window=2099-2099/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [coauthor-edges/window=2099-2099/, coauthor-edges/window=2099-2099/part-00000-te1.snappy.pa] | readVerified: not returned (refused) | read: FORGED 1, rows 4/3 | spark.read: FORGED 1, rows 4/3 
+[info]   + V18 | canonical-authorships/_temporary/0/part-00000-te1.snappy.parquet | verify VERIFY_UNLISTED_FILE [canonical-authorships/_temporary/, canonical-authorships/_temporary/0/, canonical-authorsh] | readVerified: not returned (refused) | read: no forged, rows 5/5 | spark.read: no forged, rows 5/5 
+[info] - TE-1 verifier rule covers every file Spark actually read in every variant
+[info]   + rule conservative (flags, Spark did not read): V03 _x=1.snappy.parquet 
+[info] - F1 time-of-check: a listed file rewritten after readVerified returns is read unverified
+[info]   + after verification, the returned frame read: no forged, rows 5/5 
+[info] - contract: missing, extra, renamed and modified data files are refused with specific codes
+[info]   + missing -> VERIFY_MISSING_FILE; extra -> VERIFY_UNLISTED_FILE; renamed -> VERIFY_MISSING_FILE; renamed to a skipped name -> VERIFY_MISSING_FILE; modified -> VERIFY_DIGEST_MISMATCH; missing table directory -> VERIFY_MISSING_FILE; every file of a table removed -> VERIFY_MISSING_FILE 
+[info] - contract: an untouched run verifies; rows, schema, provenance and inventory match the manifest
+[info] - contract: Run A (19 tables) and Run B (18 tables) each verify against their own manifest !!! CANCELED !!!
+[info]   Vector() was empty no local run pair A/B is present (Te1ReaderContractSpec.scala:410)
+[info] - publication: a forged file present before the write-time readback blocks COMPLETE
+[info]   + status READBACK_FAILED; readVerified: VERIFY_STATUS_NOT_COMPLETE 
+[info] - publication: data planted after the write-time readback must not be published COMPLETE
+[info]   + status VERIFY_FAILED; late file listed in manifest: false; readVerified VERIFY_STATUS_NOT_COMPLETE; forged rows returned -1 
+[info] - publication: readVerified refuses a run whose manifest status is not COMPLETE
+[info]   + readVerified on an INVARIANT_FAILED run: VERIFY_STATUS_NOT_COMPLETE 
+[info] - SP-3 declared values: manifest-only edits are refused (rows, schema, run ID, class, status)
+[info]   + manifest-only edits: rows -> VERIFY_ROW_COUNT_MISMATCH; schema -> VERIFY_SCHEMA_MISMATCH; graphRunId -> VERIFY_PROVENANCE_MISMATCH; evidenceClass -> VERIFY_PROVENANCE_MISMATCH; status -> VERIFY_STATUS_NOT_COMPLETE 
+[info] - SP-3 integration block: the base SYNTHETIC run is FIXTURE, gates G1-G6 open, no claim of integration
+[info] - a declared-empty table must keep its directory and _SUCCESS (deleting either is refused)
+[info] - N-g: a run written under a directory named 'a b' (space) is COMPLETE and verifies
+[info]   + parent 'a b': write status COMPLETE; readVerified ACCEPTED; rows returned/declared bridge-metrics 3/3, canonical-authorships 5/5, coauthor-edges 3/3, communities 3/3, community-summary 1/1, component-summary 1/1, components 3/3, mention-evidence 5/5, path-hops 1/1, paths 1/1, rejected-records 0/0, researcher-metrics 3/3, semantic-summaries 7/7, unresolved-mentions 0/0, window-summary 1/1, work-inclusion 2/2 
+[info]   + parent 'a b', manifest status patched to COMPLETE: readVerified ACCEPTED 
+[info] - N-g: a run written under a directory named 'p%20q' (percent) is COMPLETE and verifies
+[info]   + parent 'p%20q': write status COMPLETE; readVerified ACCEPTED; rows returned/declared bridge-metrics 3/3, canonical-authorships 5/5, coauthor-edges 3/3, communities 3/3, community-summary 1/1, component-summary 1/1, components 3/3, mention-evidence 5/5, path-hops 1/1, paths 1/1, rejected-records 0/0, researcher-metrics 3/3, semantic-summaries 7/7, unresolved-mentions 0/0, window-summary 1/1, work-inclusion 2/2 
+[info]   + parent 'p%20q', manifest status patched to COMPLETE: readVerified ACCEPTED 
+[info] Te1NewGraphsSpec:
+[info] - the run builds and every invariant passes (including the J08 pair cross-check)
+[info] - star 2001: hub S has C 4, W 4, M 1 on all four tied works; leaves C 1; coreness 1
+[info] - K4 plus pendant 2002: coreness 3 for K1..K4 and 1 for P; M 3 is a team of 4
+[info] - BFS tie 2003: the min-ID parent rule gives BS-BZ-BB-BT, not the lexicographic BS-BA-BY-BT
+[info] - LPA 2004: K2,3 and a heavy edge (synchronous-oscillation shapes) converge to one community each
+[info]   + communities.updates 6, converged true 
+[info] - aliases 2005: R1 twice on a1 counts once; a2's two R3 mentions make a node with C 0
+[info] - window boundaries: closed intervals, null and invalid years
+[info] - empty window 1990: a zero summary row, no node or edge rows, every query MISSING
+[info] - all-incomplete window 2006: 3 input works, 0 included, 3 excluded; no node; evidence kept
+[info] - large team 2007: K12 with an 8-author overlap; 66 edges, weight 94, coreness 11
+[info] - input counts: duplicated and reversed J08 pairs and duplicated mapping rows collapse
+[info] Te1AdversarialInputSpec:
+[info] - J08 cross-check: a dropped pair fails its invariant; a cross-work pair is rejected
+[info] - refusal: two ACCEPTED rows map one mention to two researchers (MAPPING_CONFLICT)
+[info] - refusal: a mapping row for a mention that is in no export (MAPPING_ROW_MISMATCH)
+[info] - refusal: a real mention mapped under the wrong work ID (MAPPING_ROW_MISMATCH)
+[info] - refusal: a resolution outside the vocabulary ('accepted' in lower case) (MAPPING_ROW_INVALID)
+[info] - refusal before any Spark job: production label, non-SYNTHETIC class, wrong snapshot
+[info] - refusal: a FIXTURE mapping that claims the production policy version and policy hash
+[info] - FX-COMPLETE-WORK-1: integrity exclusion, precedence, every reason with its mention IDs (R1-R6)
+[info] Run completed in 52 minutes, 29 seconds.
+[info] Total number of tests run: 470
+[info] Suites: completed 32, aborted 0
+[info] Tests: succeeded 470, failed 0, canceled 3, ignored 0, pending 0
+[info] All tests passed.
+[success] Total time: 3150 s (0:52:30.0), completed Nov 15, 2026, 11:17:50 PM
+[info] scalafmt: Checking 1 Scala sources (/home/namkhanh/ScholarChain-phase06-integration/modules/spark)...
+[success] Total time: 4 s, completed Nov 15, 2026, 11:17:54 PM
+EXIT=0
+2026-11-15T23:17:54-06:00

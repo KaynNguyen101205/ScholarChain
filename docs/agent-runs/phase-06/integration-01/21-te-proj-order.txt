@@ -1,0 +1,57 @@
+WORK ORDER TE-PROJ-1 (test-engineer). Orchestrator record 21, phase-06 integration-01.
+Owner authorization: record 17 section 4 ("Use independent tests and route implementation failures
+back to spark-engineer").
+
+Worktree /home/namkhanh/ScholarChain-phase06-integration, branch phase-06-integration-local, HEAD
+4519e21 plus the uncommitted G1 + projection delta (16 files pinned in 20-sp-proj-files.sha256).
+JDK: sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64.
+SCALA BOUNDARY: tests under tests/adversarial/spark/src/test/** compile into sbt project
+`sparkAnalytics` as Scala 2.12 Test sources; core212 and modules/spark classes only; no Scala 3.
+Write only under tests/**. No production edits: if a test exposes a defect, keep the failing test
+and report it.
+
+SUBJECT UNDER TEST (read the code and form your own expectations; do not rely on the implementer's
+report, record 20, until your tests are written):
+modules/spark/src/main/scala/scholarchain/spark/collab/ResolutionMappingProjection.scala (new) and
+ResolutionMappingSource.project / openProjected, CollabGraphJob.ProductionResolver, the manifest
+revision collab-graph-run-manifest-v2 in CollabOutputs.scala (writer and readVerified), plus the
+unchanged CollabGraph.build checks. Contracts: core Values.scala (SourceRef), WireEnums.scala
+(SourceType), SourceRecords.scala (AuthorshipRecord, Provenance), ResearcherCount.scala
+(ResolutionUpstreamRole); policy modules/entity-resolution/policy/researcher-resolution-v1.md §6.3,
+§7.6, A.10, X-7. Fixtures: modules/spark/src/test/scala/scholarchain/spark/ResolutionRunFixture.scala.
+
+1. Repair your own assertion: TeG1ResolutionMappingSpec G1-17 (line ~845) expects
+   FIXTURE_RULE_ON_REAL_INPUT_UNAUTHORIZED for a resolution run that does not cover the S2 export;
+   under the owner's projection order the intended outcome is MAPPING_PROJECTION_REFUSED (exit 3,
+   nothing written). Update it to assert today's intended behavior, and keep a G4 case on a run that
+   covers the S2 export if constructible. Also fix CR-G1-2 NIT 2 (the file header should name every
+   private[spark] member the package placement is used for: openWith, ReaderBounds, fromReader).
+2. New independent adversarial tests for the owner's record-17 section-4 list:
+   - valid mixed-source input: complete reader verification precedes projection (e.g. a defect only
+     in a non-DBLP/OpenAlex line or file is still refused by the reader, never silently excluded);
+   - invalid out-of-scope input: reader refusal preserved;
+   - correct DBLP binding and exact export coverage;
+   - incorrect extraction run and incorrect extraction snapshot;
+   - DBLP rows absent from the expected export; missing expected DBLP mappings;
+   - null resolution remains UNCOVERED; canonical researcher IDs and other statuses unchanged;
+   - diagnostic counts distinguish legitimate source exclusions from every error category, and
+     reconcile; an error is never counted as an exclusion; no mapping is returned on any error;
+   - the v2 manifest records the rule/counts; v0/v1 manifests still verify; tampered v2 refused;
+   - MAPPING_ROW_MISMATCH and the G4 refusal are not weakened.
+   Add adversarial cases you find worthwhile (e.g. a DBLP row whose SourceRef snapshot equals the
+   composite J11 snapshot, an OPENALEX row with the DBLP snapshot, a non-DBLP row naming a J09
+   mention, duplicate DBLP mentionIds, multiple SourceRefs).
+Synthetic fixtures only; do not read real cohort artifacts (~/ScholarChain/**, modules/hadoop/target)
+and never pass the fixture-rule authorization on non-SYNTHETIC input.
+
+GATE (one sbt at a time; logs under tests/target/phase06-int/te-proj/logs/):
+sbt -java-home /usr/lib/jvm/java-17-openjdk-amd64 "sparkAnalytics/Test/compile"
+ "sparkAnalytics/testOnly scholarchain.spark.adversarial.g1.* scholarchain.adversarial.spark.collab.* scholarchain.spark.collab.ResolutionMappingProjectionSpec scholarchain.spark.collab.ResolutionMappingSourceSpec"
+ "sparkAnalytics/scalafmtCheckAll"
+Do not run sbt check or the full sparkAnalytics/test.
+
+FORBIDDEN: production edits, commit/stage/push, network/AWS, gold labels, evaluation sheets.
+
+REPORT: write first to tests/target/phase06-int/te-proj/te-proj-report.md, then return it with the
+docs/agents.md contract, per-spec pass/fail/cancel counts, test names, changed files with SHA-256,
+and any defect found (with the failing test kept).

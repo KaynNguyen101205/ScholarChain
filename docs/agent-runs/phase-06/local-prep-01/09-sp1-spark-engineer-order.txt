@@ -1,0 +1,95 @@
+WORK ORDER: PHASE-06-LOCAL-PREP-01 / SP-1 (spark-engineer implementation)
+
+CHECKOUT
+Work only in /home/namkhanh/ScholarChain-phase06 (git worktree, branch phase-06-local-prep, HEAD 234cc8ccafaa29a6a35791bcc91c0465b687d8df). Every command has that directory as cwd: `cd /home/namkhanh/ScholarChain-phase06 && ...`. Never build, format, edit or read-modify /home/namkhanh/ScholarChain (the active Phase 5 checkout) or another worktree. Do not commit, merge, rebase or push.
+
+BUILD VARIANT AND COMPATIBILITY
+Target sbt project `sparkAnalytics`: Scala 2.12, depending on `core212` only, never `core` or a Scala 3 artifact. Shared modules/core source must keep compiling in both variants. You change no modules/core file. If you need a core change, return BLOCKED-ON domain-engineer with the exact need.
+
+OWNED PATHS
+modules/spark/** only. That includes modules/spark/src/test/** for your module tests. tests/** belongs to test-engineer. build.sbt and project/* belong to build-engineer.
+
+READ FIRST
+docs/agent-runs/phase-06/local-prep-01/:
+- 00-order.txt: the original order. Sections 3-8 are yours.
+- 02-expected-values.md and 08-expected-values-addendum-w7.md: independent acceptance values.
+- 03-sp0-spark-engineer-report.md: your own SP-0 design.
+- 04-integration-dependencies.md.
+- 07-human-continuation-order.txt: the four human decisions.
+Also read CLAUDE.md and docs/agents.md in this worktree.
+
+HUMAN DECISIONS (record 07) THAT BIND THIS ORDER
+1. Baseline stays 234cc8c. Do not import Phase 5 code (ResolutionReader and the rest) from local main. The real `ResolutionMappingSource` therefore cannot be built here. Define the `MentionMapping` seam, and record the Phase 5 binding as a pending integration dependency.
+2. Graph work universe = DBLP works of one J09 export. Canonical work = J09 workId, through the identity `WorkCanonicalizer` labelled v0. Record this scope in the run manifest. It waives no assignment requirement.
+3. Mapping and joins are done in Spark. GraphExportReader.open is reused unchanged. Mention-level evidence is kept separately. The fixture path goes through an explicitly labelled adapter: `spark-fixture-mapping-v0`, evidenceClass SYNTHETIC, test only, never named `researcher-resolution-v1`.
+4. w7 rule `FX-COMPLETE-WORK-0` (record 08). A work with any non-ACCEPTED mention is excluded entirely from canonical graph construction and metrics. It is preserved in evidence/input tables. No canonical researcher is created for U. Input, included and excluded work counts and the reason are reported. w1-w6 results stay unchanged. Show w7 in a separate uncertainty test.
+
+IMPLEMENT (per SP-0 design, amended by the decisions above)
+- Canonical authorship:
+  - Distinct per (canonical work, researcher).
+  - Coverage refusals.
+  - A conservation invariant.
+  - An unresolved/incomplete evidence table.
+- Pairs:
+  - Canonical order; self-pairs dropped.
+  - Weight = distinct works.
+  - First/last year.
+  - Supporting work IDs.
+  - ce1 edge ID.
+- Windows:
+  - Closed intervals; null-year works are in no window and are counted.
+  - Node inclusion rule: r is a node of w iff r has >= 1 canonical authorship on an included work in w.
+- Metrics:
+  - P, C, T, A, M, W, with every tied max work.
+  - Team size kept distinct from coauthor count.
+- Connectivity:
+  - Components, including the largest fraction (tie-aware) and singletons.
+  - BFS paths for a selected pair list, with per-hop supporting works. The statuses must separate reachable, unreachable and missing endpoint.
+  - Coreness.
+- Communities:
+  - Weighted label propagation in spark-sql, with seed, tie rule, max iterations and convergence recorded.
+  - Validate coverage, sizes and cross-community edges.
+  - Compare partitions label-independently.
+  - Show reproducibility, or documented nondeterminism.
+  - Never hardcode an outcome.
+- Bridge metrics:
+  - Against the SUPPLIED reference partition {A,B,C},{D,E,F},{G}, labelled supplied.
+  - Separately against detected communities.
+  - State the isolate convention.
+- Temporal comparison across the three windows: 2020-2020, 2021-2021, 2020-2021.
+- Outputs and CLI:
+  - Partitioned Parquet outputs plus a run manifest: inputs, scope, windows, parameters, counts, rejected records, invariant results, output paths, tool versions, Spark conf, partition counts.
+  - Readback of the outputs.
+  - Deterministic semantic summaries built only from computed values, marked a PROPOSAL for Phase 8. No embeddings, no external calls.
+  - `CollabGraphJob` CLI, plus the src/test local runner `CollabGraphLocalRun`.
+- Production code collects nothing to the driver except count() and the small per-file digest list. Test-only bounded collects are allowed.
+
+TESTS (modules/spark/src/test)
+- Known-graph specs asserting EVERY value in records 02 and 08 for all three windows, plus w7.
+- Order section 4 cases:
+  - Duplicate input rows and reversed pair order.
+  - Multi-mention collapse.
+  - Repeated collaborations.
+  - Window boundaries.
+  - Null and invalid years.
+  - Dangling references and rejected integrity violations.
+  - Repartition equivalence.
+- Duplicate source works mapping to one canonical work are NOT supported by any published contract. Assert that identity canonicalization is in force, and record the gap.
+- A JobRecorder no-collect spec on production paths.
+- An S2 (graph-export/) end-to-end run with a fixture mapping, labelled SYNTHETIC-derived and not real integration.
+
+If an expected value in 02/08 disagrees with your result, do NOT change either side to agree. Report the exact case with your own hand calculation.
+
+GATE (from /home/namkhanh/ScholarChain-phase06; JDK 17 via -java-home /usr/lib/jvm/java-17-openjdk-amd64)
+1. sbt fmt
+2. sbt "sparkAnalytics/test"
+3. A bounded local run through CollabGraphLocalRun on the synthetic fixture and on S2. Output goes under modules/spark/target/phase06-local-run/; record the manifest path and hash.
+Do NOT run the full `sbt check`: the orchestrator schedules it, and you may ask for it in your report. Report exact commands and exit codes.
+
+REPORT
+Use the docs/agents.md contract, plus:
+- Output schemas.
+- An expected-versus-actual table for every value in 02 and 08, per window.
+- The community parameters and results.
+- Partition and shuffle boundaries, and checkpoint points.
+- Remaining integration dependencies, with an exact rerun command using the implemented CLI and named missing inputs.
