@@ -1,0 +1,169 @@
+## Provisioned release targets
+
+WO-7C-4 (records 040 and 041). A release run consumes physical vector indexes and their bindings;
+it never creates them. P12 provisions the physical index, P13 packages the binding and P14
+publishes it, under their own authorization. Storage only reads them. There is no main-source
+provisioner; tests provision through `scholarchain.storage.fixture.Provisioning` (test source only).
+
+**Binding v2** (`storage-vector-index-binding-v2`, `IndexBinding` and `IndexBindingV2`):
+
+| Field | Meaning |
+|---|---|
+| `schemaVersion` | `storage-vector-index-binding-v2` |
+| `releaseId` | the caller-supplied release (E4); same grammar as a lock component |
+| `logicalIndex` | one of the five logical index names |
+| `bucket`, `indexName` | the physical index |
+| `dataType`, `dimension`, `distanceMetric`, `nonFilterableMetadataKeys` | the index definition |
+| `metadataSchema`, `embeddingModel`, `embeddingConfigRevision` | as in v1 |
+| `generation` | `{logicalIndex, fingerprintId}` |
+| `modelFingerprint` | the embedding-model fingerprint, kept separate from `generation` (E5) |
+| `declaredMode` | `CLASSIC` or `ENHANCED` |
+
+- Bytes are pretty canonical JSON (sorted keys, two-space indent, one final LF). The reader accepts
+  only that exact rendering, exactly these fields, valid values, and `generation.logicalIndex ==
+  logicalIndex`. It refuses v1 bytes and any unknown bytes on the release path.
+- Location: semantic-context `vector-index-bindings/v2/bucket=<bucket>/index=<indexName>/binding.json`.
+  It names the physical index, so two physical indexes (V0, V1) never share a binding object, even
+  with the same fingerprint. One physical index therefore serves one release; a new release on a
+  new generation uses a new physical index.
+- PROVISIONAL representation (E5): `generation` mirrors the Phase 8 local seam
+  `GenerationId(logicalIndex, fingerprintId)` as reference data only. Both fingerprints are treated
+  as opaque values checked for the syntax `efp1-` plus 64 lowercase hex characters; storage never
+  recomputes them and has no dependency on the Phase 8 branch. Pending the shared contract.
+
+Example (the fixture's profile binding; illustrative, not a golden file; the fingerprint is fixture
+data, not the Phase 8 algorithm):
+
+```json
+{
+  "bucket": "local-vector-bucket",
+  "dataType": "float32",
+  "declaredMode": "CLASSIC",
+  "dimension": 8,
+  "distanceMetric": "cosine",
+  "embeddingConfigRevision": "synthetic-embedding-config-v1",
+  "embeddingModel": "synthetic-embedding-model-v1",
+  "generation": {
+    "fingerprintId": "efp1-d30bc8ffe50f4a081074babb64e453dc01e6a451cffc6910f2bf967647cf99e1",
+    "logicalIndex": "researcher-profile-v1"
+  },
+  "indexName": "researcher-profile-v1",
+  "logicalIndex": "researcher-profile-v1",
+  "metadataSchema": "storage-vector-metadata-v1",
+  "modelFingerprint": "efp1-d30bc8ffe50f4a081074babb64e453dc01e6a451cffc6910f2bf967647cf99e1",
+  "nonFilterableMetadataKeys": [
+    "chunkId",
+    "embeddingConfigRevision",
+    "embeddingModel",
+    "metadataSchema",
+    "runId",
+    "textHash",
+    "textS3Uri"
+  ],
+  "releaseId": "fixture-release-1",
+  "schemaVersion": "storage-vector-index-binding-v2"
+}
+```
+
+**Release declaration.** `execute(entry, stages, attemptToken, releaseId)` takes an explicit
+release. It need not equal the ledger run ID. The `VectorStage` declares the same release and, per
+index, a `BindingDeclaration(generation, modelFingerprint)`. Its expected binding is
+`IndexBinding.expected(spec, bucket, releaseId, declaration)`. `execute` rejects, before any store
+call:
+- a different release on the stage;
+- a planned index without a declaration, or a declaration for an unplanned index;
+- an expected binding that breaks the schema.
+
+**Durable pins: `run-targets-v2`.** Only a PLANNED run writes it, create-only, before any lock,
+after reading every target binding. Before writing, each binding must be present, valid and equal
+to the expected one; a read `Left` is `TargetReadFailed`, and anything else is `TargetsRefused`.
+Fields:
+- `runId`;
+- `releaseId`;
+- `resources`: the lock partition keys, in order;
+- `bindings`: one map per vector target, `{bucket, indexName, bindingKey, bindingSha256, etag}`;
+- `contentHash` over run, release, resources and each pin's `bucket`, `indexName`, `bindingKey` and
+  `bindingSha256`.
+
+The SHA-256 of the binding's actual bytes is the authoritative pin (E1). The etag is diagnostic
+only: it is excluded from the hash and never compared, so a changed etag with an equal digest
+passes. Object versionIds are not supported: `ObjectStorePort` exposes none, so the pin is the
+byte digest alone.
+
+LOADING, FAILED and VALIDATING require a readable v2 item that equals the declaration exactly, etag
+aside: same resources, same release, and same binding digests. This means a resume cannot
+substitute the release or a binding. A nonterminal run that has only `run-targets-v1` refuses a
+guarded resume, because its binding pins are unavailable. PUBLISHED and ABANDONED cleanup releases
+the recorded v1 or v2 resources, never caller input. Missing-TARGETS handling is unchanged ("Guarded
+run").
+
+**Strict guard** (`PreWriteGuard.checkProvisioned`, used by `execute`), per planned index, under the
+locks:
+- `getIndex`:
+  - `Right(None)` is `TARGET_UNAVAILABLE`;
+  - `Left` is a read failure;
+  - a definition other than the plan's is refused.
+- The binding object, read with `get`:
+  - absent is `BINDING_MISSING`;
+  - `Left` is a read failure;
+  - not a strict v2 binding is `BINDING_MALFORMED`;
+  - a digest other than the pin, or any field other than the expected binding, is
+    `BINDING_CONFLICT`;
+  - an observed index definition other than the binding's is refused.
+- Then the existing ownership and collision checks on every planned key.
+
+An empty provisioned index passes. The standalone default `check` is unchanged.
+
+**Consume-only loader.** `VectorLoader.load(spec, docs, expected)` reads the binding and `getIndex`
+first, and writes vectors only when both are present and agree. It never writes a binding and never
+calls `createIndex`. A target that disappears fails the load; there is no fallback to creation.
+
+**Presence before publication.** Every `PlannedStageLoader` has a read-only `verifyPresent()` that
+uses the stage's original inputs and ports.
+
+| Stage | What `verifyPresent` reads and requires |
+|---|---|
+| `GraphStage` | builds and parses the load files from its input, then reads every planned node and relationship by ID through the graph-read port; each must equal its load row |
+| `VectorStage` | per part: `getIndex` (exists, planned definition); the binding v2 (present, strict, equal to the expected binding, hence the expected digest); every planned key through `getVectors` (at most 100 per call), its content hash and its text |
+| S3 stage (test fixture) | opens the run through its completion pointer and manifest, then reads every manifest artifact and checks its checksum |
+| DynamoDB stage (test fixture) | reads every expected EntityLinkCache, ArtifactRegistry and EvidenceBundle item back and checks it decodes to the expected record |
+
+The internal `publish` calls it for every stage, VERIFIED ones included:
+- before `LOADING` → `VALIDATING`;
+- before `VALIDATING` → `PUBLISHED`, which also covers VALIDATING recovery.
+
+On failure the run moves to `FAILED`. There is no `PUBLISHED` transition and no pointer, the locks
+stay held, and the report lists the affected stores (`CrossStoreReport.presence`,
+`GuardedRunReport.presence`). A resumed LOADING or FAILED run also checks the presence of its
+VERIFIED stages after the strict guard and before any new data write. Failure gives `NotPresent`,
+with the locks kept and the ledger state unchanged.
+
+**Content, not physical incarnation (E3).** These checks prove content. They do not prove which
+physical incarnation holds it. `getIndex` exposes only the definition (no ARN, creation identity or
+versionId), so an index deleted and recreated with identical contents, or a binding rewritten with
+identical bytes, is indistinguishable through these ports. A recreated *empty* index is detected
+only when the vector stage is already VERIFIED: `verifiedStagesPresent` on resume, and the presence
+checks inside `publish`, find that stage's keys missing. For a PENDING, LOADING or FAILED vector
+stage, a recreation under the same bucket and index name, with identical binding bytes, is
+indistinguishable from the original (E3) and is treated as restoration: the stage reloads its
+documents, and the run publishes after both presence checks pass.
+
+**Target stability and recovery.**
+- Stability between verification and publication depends on P12/P14 not changing the targets.
+  Storage cannot enforce it.
+- A run whose target is lost or changed cannot be resumed through `execute`. Either restore the
+  original target through P12/P14 under separate authorization (identical bytes, and the same data
+  for VERIFIED stages), or abandon the run and start a new run. A different physical index, meaning a
+  different bucket or index name, needs a new run. A same-name recreation is not a different
+  physical index here; see the restoration rule above.
+- This order authorizes no destructive cleanup and no operator state change.
+
+**API boundary.** The guarantees above (zero data writes, zero provisioning calls and zero pointer
+writes on refusal) hold only at `GuardedRunCoordinator.execute`. The direct APIs stay public:
+`VectorLoader.load` is consume-only but unguarded and unlocked, and the stage classes and
+`NeptuneGraphLoader.load` are also public.
+
+Remaining limits: LOCAL FIXTURE RESULTS over fakes, AWS RESULTS: NOT RUN. Real error mapping,
+identity, versioning and race behavior are unverified. There is no graph-target existence check in
+the port.
+
