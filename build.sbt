@@ -222,7 +222,13 @@ lazy val rag = project
     Test / unmanagedSourceDirectories +=
       (ThisBuild / baseDirectory).value / "tests/adversarial/embedding/src/test/scala",
     Test / unmanagedResourceDirectories +=
-      (ThisBuild / baseDirectory).value / "tests/adversarial/embedding/src/test/resources"
+      (ThisBuild / baseDirectory).value / "tests/adversarial/embedding/src/test/resources",
+    // Independent RAG runtime tests compile here against this project's Test classpath, so they
+    // need no sbt project of their own. sbt skips a root that does not exist.
+    Test / unmanagedSourceDirectories +=
+      (ThisBuild / baseDirectory).value / "tests/adversarial/rag-runtime/src/test/scala",
+    Test / unmanagedResourceDirectories +=
+      (ThisBuild / baseDirectory).value / "tests/adversarial/rag-runtime/src/test/resources"
   )
 
 lazy val services = project

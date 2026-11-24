@@ -1,0 +1,120 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "scholarchain:p9-synthesis-candidates-v2",
+  "title": "p9-synthesis-candidates-v2",
+  "description": "Structured output of the AnswerSynthesisAgent (prompt answer-synthesis-v2). Replaces v1 (P9-R2): every list field is capped at 64 items (configuration synthesis.max-list-items) and the raw output at 262144 characters (synthesis.max-output-chars, not expressible here). Structural rules only; type fit, evidence matching and numeric matching are the verifier's (claim-verification-v2). Enforced by scholarchain.rag.runtime.CandidateCodec.parse. P9-L1 local slice, SYNTHETIC_FIXTURE.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "modelVersion", "candidates"],
+  "properties": {
+    "schemaVersion": {"const": "p9-synthesis-candidates-v2"},
+    "label": {"type": "string", "minLength": 1, "maxLength": 512},
+    "modelVersion": {"type": "string", "minLength": 1, "maxLength": 128},
+    "candidates": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/candidate"}}
+  },
+  "$defs": {
+    "evidenceId": {"type": "string", "pattern": "^ev1:[0-9a-f]{32}$"},
+    "literal": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$", "maxLength": 32},
+    "count": {"type": "integer", "minimum": 0, "maximum": 99999},
+    "token": {"type": "string", "minLength": 1, "maxLength": 512},
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["startYear", "endYear"],
+      "properties": {"startYear": {"$ref": "#/$defs/count"}, "endYear": {"$ref": "#/$defs/count"}}
+    },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["candidateId", "text", "citedEvidenceIds", "atoms"],
+      "properties": {
+        "candidateId": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$"},
+        "text": {"type": "string", "minLength": 1, "maxLength": 2000},
+        "citedEvidenceIds": {"type": "array", "uniqueItems": true, "items": {"$ref": "#/$defs/evidenceId"}},
+        "atoms": {"type": "array", "minItems": 1, "maxItems": 32, "items": {"$ref": "#/$defs/atom"}}
+      }
+    },
+    "atom": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type"],
+      "properties": {
+        "type": {"enum": ["METRIC", "RANKING", "EDGE", "DISTANCE_PATH", "COMPONENT_COMMUNITY", "WORK", "IDENTITY_ATTRIBUTE", "DESCRIPTIVE"]},
+        "subjects": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/token"}},
+        "metric": {"enum": ["DISTINCT_COAUTHOR_COUNT", "PUBLICATION_COUNT", "TOTAL_COAUTHOR_OCCURRENCES", "AVERAGE_COAUTHORS_PER_PAPER", "MAXIMUM_COAUTHORS_ON_ONE_PAPER", "WEIGHTED_DEGREE", "BRIDGE_SCORE", "CORENESS", "DEGREE", "NORMALIZED_BETWEENNESS", "CROSS_COMMUNITY_DEGREE", "COMMUNITIES_TOUCHED", "PARTICIPATION_COEFFICIENT"]},
+        "comparator": {"enum": ["=", ">", ">=", "<", "<="]},
+        "value": {"$ref": "#/$defs/literal"},
+        "attributeKind": {"type": "string", "minLength": 1, "maxLength": 64},
+        "attributeValue": {"type": "string", "minLength": 1, "maxLength": 500},
+        "excerpt": {"type": "string", "minLength": 1, "maxLength": 500},
+        "weight": {"$ref": "#/$defs/literal"},
+        "workIds": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/token"}},
+        "firstYear": {"$ref": "#/$defs/count"},
+        "lastYear": {"$ref": "#/$defs/count"},
+        "hops": {"type": "array", "maxItems": 64, "items": {"$ref": "#/$defs/token"}},
+        "hopCount": {"$ref": "#/$defs/count"},
+        "pathOutcome": {"enum": ["FOUND", "NO_PATH_DIFFERENT_COMPONENTS", "NO_PATH_WITHIN_DEPTH"]},
+        "shortestPathCount": {"$ref": "#/$defs/count"},
+        "maxPathDepth": {"$ref": "#/$defs/count"},
+        "scopeId": {"$ref": "#/$defs/token"},
+        "members": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/token"}},
+        "size": {"$ref": "#/$defs/count"},
+        "pairCount": {"$ref": "#/$defs/count"},
+        "averageShortestPath": {"$ref": "#/$defs/literal"},
+        "diameter": {"$ref": "#/$defs/count"},
+        "componentCount": {"$ref": "#/$defs/count"},
+        "communityCount": {"$ref": "#/$defs/count"},
+        "rankingKind": {"enum": ["ORDER", "TIE_GROUP", "MAX", "POSITIVE_SET"]},
+        "limit": {"$ref": "#/$defs/count"},
+        "rows": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["researcherId", "value"],
+            "properties": {"researcherId": {"$ref": "#/$defs/token"}, "value": {"$ref": "#/$defs/literal"}}
+          }
+        },
+        "tieGroups": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["value", "members"],
+            "properties": {
+              "value": {"$ref": "#/$defs/literal"},
+              "members": {"type": "array", "maxItems": 64, "uniqueItems": true, "items": {"$ref": "#/$defs/token"}}
+            }
+          }
+        },
+        "cutGroup": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["value", "size"],
+          "properties": {"value": {"$ref": "#/$defs/literal"}, "size": {"$ref": "#/$defs/count"}}
+        },
+        "workId": {"$ref": "#/$defs/token"},
+        "year": {"$ref": "#/$defs/count"},
+        "teamSize": {"$ref": "#/$defs/count"},
+        "window": {"$ref": "#/$defs/window"},
+        "runId": {"type": "string", "pattern": "^run-[0-9a-f]{32}$"}
+      },
+      "allOf": [
+        {"if": {"properties": {"type": {"const": "METRIC"}}}, "then": {"required": ["subjects", "metric", "comparator", "value"]}},
+        {"if": {"properties": {"type": {"const": "RANKING"}}}, "then": {"required": ["metric", "rankingKind"]}},
+        {"if": {"properties": {"rankingKind": {"const": "ORDER"}}, "required": ["rankingKind"]}, "then": {"required": ["limit", "rows"]}},
+        {"if": {"properties": {"rankingKind": {"const": "TIE_GROUP"}}, "required": ["rankingKind"]}, "then": {"required": ["subjects", "value", "size"]}},
+        {"if": {"properties": {"rankingKind": {"const": "MAX"}}, "required": ["rankingKind"]}, "then": {"required": ["value", "members"]}},
+        {"if": {"properties": {"rankingKind": {"const": "POSITIVE_SET"}}, "required": ["rankingKind"]}, "then": {"required": ["members"]}},
+        {"if": {"properties": {"type": {"const": "EDGE"}}}, "then": {"required": ["subjects"]}},
+        {"if": {"properties": {"type": {"const": "DISTANCE_PATH"}}}, "then": {"required": ["subjects"], "anyOf": [{"required": ["hops"]}, {"required": ["hopCount"]}, {"required": ["pathOutcome"]}]}},
+        {"if": {"properties": {"type": {"const": "COMPONENT_COMMUNITY"}}}, "then": {"required": ["scopeId"]}},
+        {"if": {"properties": {"type": {"const": "WORK"}}}, "then": {"required": ["workId"]}},
+        {"if": {"properties": {"type": {"const": "IDENTITY_ATTRIBUTE"}}}, "then": {"required": ["subjects", "attributeKind", "attributeValue"]}},
+        {"if": {"properties": {"type": {"const": "DESCRIPTIVE"}}}, "then": {"required": ["subjects", "excerpt"]}}
+      ]
+    }
+  }
+}

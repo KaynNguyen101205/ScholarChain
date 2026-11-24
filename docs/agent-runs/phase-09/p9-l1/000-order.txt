@@ -1,0 +1,190 @@
+Record 000: human work order for Phase 9 local preparation (P9-L1), stored verbatim.
+Received 2026-11-13 in an orchestrator session rooted at /home/namkhanh/ScholarChain.
+The human first pasted an identical order whose reporting-language line read "Explain progress and
+decisions to me in Vietnamese", interrupted, and re-pasted it with "in English". The re-pasted text
+below is the operative order.
+
+----- BEGIN ORDER -----
+You are coordinating ScholarChain Phase 9: Runtime Graph-RAG.
+
+Implementation owner: rag-engineer.
+Scope: local preparation and verification only.
+
+Execute the work, rather than returning only a plan. Explain progress and decisions to me in English. Keep code, commands, identifiers, and technical records in English.
+
+1. Verify the actual starting point before editing
+
+Start with read-only inspection in WSL:
+
+```
+cd "$HOME/ScholarChain"
+pwd
+git rev-parse --show-toplevel
+git branch --show-current
+git rev-parse HEAD
+git status --porcelain=v1 --untracked-files=all
+git diff --stat
+git diff --cached --stat
+git worktree list --porcelain
+```
+
+Read the complete official assignment at:
+
+```
+~/cs441-reference/course-project/README.md
+```
+
+Record its Git revision and content checksum. Extract the exact Phase 9 requirements, the three research questions, relevant runtime contracts, and the required review/acceptance procedure. Cite local source paths and line numbers. Do not substitute remembered requirements for the source.
+
+Read applicable AGENTS.md, CLAUDE.md, ownership definitions, role instructions, phase records, and hook/session guidance before making changes. Inspect the existing RAG implementation, build configuration, published contracts, and handoffs from Phases 6–8.
+
+Reported historical anchors:
+
+- Phase 4 local acceptance: 6a4182d921fed1d625607a66621ff443b14a51db
+- Report addendum: 234cc8ccafaa29a6a35791bcc91c0465b687d8df
+
+Verify these anchors locally. They are historical references, not proof of the current HEAD.
+
+The current HQ tracker reports Phase 5 OPEN/BLOCK_PUSH. Verify current local records without changing or resolving Phase 5. Do not read its held-out labels or individual evaluation examples for RAG development.
+
+2. Establish an isolated, correctly routed editing session
+
+Preserve \~/ScholarChain, the active Phase 5 checkout, all existing edits, and other phase worktrees.
+
+Prefer an existing isolated Phase 9 checkout after verifying its branch, baseline, ownership, and uncommitted contents. Otherwise create a separate Phase 9 worktree from an already agreed committed baseline.
+
+Do not silently use the current Phase 5 HEAD or an unaccepted phase snapshot as a new baseline. Verify whether the reported addendum baseline is suitable; document any missing later contracts.
+
+Follow the repository's session-start procedure so hooks and owner routing target the Phase 9 checkout. Changing directories alone does not prove that session hooks have moved. If a fresh session is required, prepare the exact launch/resume instructions and checkpoint before editing.
+
+Do not stash, reset, clean, delete, rewrite history, stage, commit, push, or modify another phase's checkout.
+
+3. Confirm the ownership boundary with Phase 8
+
+Identify the exact RAG paths and interfaces shared with Phase 8 and their owners.
+
+Read Phase 8's latest published handoff. Record which artifacts are reviewed, accepted, committed, or still proposed. Do not treat “ready for acceptance” as accepted.
+
+Coordinate through the repository's existing handoff mechanism before modifying shared RAG paths. Do not edit Phase 8's worktree or copy its uncommitted implementation.
+
+If a shared change needs another owner's action, record the smallest interface request and continue independent work using an owned fake, adapter, or test harness. Avoid creating a competing public contract.
+
+Route implementation to rag-engineer and independent verification/review to the roles required by the repository. Reviewers must remain read-only.
+
+4. Implement and exercise the local Runtime Graph-RAG slice
+
+Reuse published domain, storage, metrics, retrieval, and evidence contracts wherever available.
+
+Exercise:
+
+- Typed query planning using allowlisted operations and validated bounds.
+- Researcher resolution with explicit ambiguity handling.
+- Deterministic metric lookup, ordering, tie handling, and scope.
+- Semantic retrieval through a fake implementing the published retrieval interface.
+- Evidence assembly with stable IDs and source/run revisions.
+- Synthesis through an offline fake.
+- A separate claim-checking step with explicit outcomes.
+- The trace/audit representation needed by downstream consumers.
+
+Use the three research questions exactly as stated in the assignment. Preserve their meaning when constructing synthetic fixture versions.
+
+Researcher ambiguity must not silently become a guessed identity. Semantic similarity alone must not establish a numerical metric, identity, or graph relationship. Numeric answers must come from evidence with the matching metric definition, population, window, and revision.
+
+Keep every fake result visibly labeled SYNTHETIC_FIXTURE or the repository's established equivalent. A fake provider response is not a real provider execution.
+
+5. Produce the first reviewable deliverable
+
+Build one small, hand-checkable synthetic graph and evidence corpus, with explicitly defined expected results.
+
+Deliver an executable local trace for one assignment research question:
+
+```
+question
+→ typed plan
+→ researcher resolution, where applicable
+→ graph/metric and semantic retrieval
+→ evidence bundle
+→ synthesis candidate
+→ claim verification
+→ final answer and audit record
+```
+
+Show the evidence IDs supporting each accepted factual claim. Record fixture revision/checksum and the exact replay command.
+
+Then inject an unsupported numerical claim into the synthesis candidate while keeping the supporting evidence unchanged. Verify that the final output follows the accepted contract by rejecting, correcting, or abstaining on that claim.
+
+The unsupported number must not survive as an accepted factual answer. Show the candidate claim, verifier outcome, supporting or missing evidence IDs, and final disposition.
+
+6. Complete independent local work and meaningful checks
+
+After the first trace works, exercise all three research questions through the same local harness.
+
+Include relevant checks for:
+
+- Ambiguous and missing researcher identities.
+- Metric scope/window mismatch and deterministic ties.
+- Missing, fabricated, or mismatched evidence IDs.
+- Unsupported numbers and unsupported path hops.
+- Empty semantic retrieval.
+- Dependency failure and bounded timeout behavior.
+- Reproducibility of deterministic stages across repeated fixture runs.
+
+Derive expected graph results independently by hand. Do not derive test expectations by calling the implementation under test.
+
+Use the repository's existing test/build conventions. Run focused checks after changes, then the required broader gates once the candidate snapshot is stable. Record actual commands, exit codes, results, and cancellations. Do not invent test counts or claim a gate covers Phase 9 unless it actually executes its tests.
+
+Route findings to the owning role, repair within ownership, and rerun affected checks. Required independent review must cover the final code snapshot.
+
+7. Keep integration dependencies precise
+
+For every remaining dependency, record:
+
+- Consumer capability.
+- Producer phase and owner.
+- Exact artifact path or contract identifier.
+- Required revision/schema/model/index compatibility.
+- Currently available revision and acceptance status.
+- Missing input.
+- Exact rerun command, or the specific unavailable input needed to finalize that command.
+
+Cover at least:
+
+- Phase 6 graph metrics, paths, and communities.
+- Phase 7 storage reads and evidence persistence.
+- Phase 8 semantic retrieval, embedding/index compatibility, and text provenance.
+- Authorized synthesis-provider configuration.
+- Phase 10 runtime/service handoff.
+
+Continue all independent local items while individual dependencies remain pending.
+
+8. Authorization and spending boundaries
+
+This work order authorizes local preparation only.
+
+Do not execute AWS operations, external provider calls, new data acquisition, credential discovery, or paid runtime requests. Do not enable a live adapter as an automatic fallback from a fake.
+
+USD 25 is the combined project runtime ceiling across AWS and external providers, not a fresh Phase 9 allowance. It does not authorize spending in this work order.
+
+Use only existing authorized local artifacts and synthetic fixtures. Report observed execution honestly; leave real integrated answers and provider validation pending.
+
+9. Return a reviewable handoff
+
+Use the repository's established Phase 9 records and numbering; do not overwrite earlier records.
+
+Return:
+
+- Verified checkout, branch, baseline, HEAD, and working-tree checkpoint.
+- Requirements-to-implementation/evidence map.
+- Changed-file inventory and ownership.
+- Exact fixture replay commands.
+- One complete evidence-ID trace.
+- The unsupported numerical claim demonstration.
+- Test results and independent review verdict for the final snapshot.
+- Contracts ready for Phase 10 and other consumers.
+- Dependencies with producer, artifact, revision, and rerun command.
+- A concise English HQ handoff separating completed local work from pending real integration.
+
+Follow the phase review and owner acceptance procedure. Do not record human acceptance, claim full Phase 9 completion, or commit/push under this work order.
+
+Proceed now with the read-only preflight, then execute every authorized independent local item.
+----- END ORDER -----
