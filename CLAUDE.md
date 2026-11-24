@@ -51,7 +51,7 @@ These sbt commands do not exist until the Phase 2 build is ratified.
 ## Security and cloud rules
 
 - Secrets come only from AWS Secrets Manager or approved local placeholders such as `.env.example`. Secret values never enter source, logs, prompts, plans, or reports.
-- All AWS infrastructure is defined in Terraform under `infra/terraform`.
+- All AWS infrastructure is defined in Terraform under `infra/terraform` or the independent EMR B2 root `infra/emr-b2`.
 - Direct cloud-console mutation is forbidden as an implementation path. The write path is reviewed Terraform plus approved source-controlled scripts.
 - `terraform apply`, deployment, cleanup, destructive data actions, and expensive scale changes need human approval.
 

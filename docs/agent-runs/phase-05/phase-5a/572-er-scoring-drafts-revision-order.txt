@@ -1,0 +1,40 @@
+WORK ORDER 5A-ER-SCORE-R1: revise the DRAFT scoring, LLM-adjudication and evaluation policies for review 571 (human order 556 §3)
+
+Owner: entity-resolution-engineer. Territory:
+- modules/entity-resolution/policy/match-scoring-v1.md
+- modules/entity-resolution/policy/llm-adjudication-v1.md
+- modules/entity-resolution/policy/er-evaluation-v1.md
+- modules/entity-resolution/policy/scoring-decision-sheet.md
+All four stay DRAFT. Text only: no code, no sbt, no network. Same exclusions as order 565 (no gold directory, pool/,
+ZIP, return CSV or phase5 fixture CSVs). Do not edit any ACCEPTED policy. If a tool call is denied, stop and report.
+
+Input: record 571 (code-reviewer REQUEST_CHANGES; findings 1–21 with file:line). Before you start, the files hash to
+the record 566 values.
+
+1. Fix findings 1–6 (MEDIUM) as the review suggests, or with an equivalent fix you justify:
+   1. Pin llm-adjudication-v1 by SHA-256 in match-scoring-v1's pinned inputs (or make joint acceptance a precondition
+      in EV §11 and in J10's accepted set; state which). A self-referential hash is impossible, so say how the pin is
+      filled at acceptance time (as RR's acceptance record did).
+   2. Name the exact subjectKind token bytes in every digest preimage.
+   3. Add the absent-status rule for ordered comparisons to §0.1.
+   4. Make the accept guard match its rationale (a stated per-group minimum with its reason), or correct the
+      rationale everywhere it is stated (MS §5.1/§6, DS SD-1/SD-2). Re-check the examples and the grid afterwards.
+   5. Specify disjointness as a check made by the orchestrator-run selection tool on the actual ID/K/P/record lists,
+      emitting zero-intersection counts bound into the freeze manifest, with refusal on any non-zero count.
+   6. Bind what the model is shown into the cache identity (the J01/J02 completion SHA-256 from Dc, or the canonical
+      request-bytes hash), or weaken the claim and add a J10 cache-input check.
+2. Fix findings 7–19 and 21 (LOW), or state per item why not. For 9, add a decision-sheet item with options and your
+   recommendation.
+3. Finding 20 (selection-tool ownership): name the arrangement the orchestrator proposes in record 571. The tool is
+   authored by the orchestrator under docs/agent-runs/phase-05/phase-5a/pool/ (excluded from commits), reviewed by
+   code-reviewer and run once, following the record 545 precedent. Mark it "pending human confirmation" in the decision
+   sheet.
+4. Add two items to the decision sheet:
+   - the development supply measured in record 570: WORK 13, MENTION 90 unlabeled pairs after rules (a)–(d), against
+     a target of 150 + 150. Adjust the §10 N rule to "all remaining, up to 150 per kind", or justify otherwise;
+   - record 568's finding: under Production, a SYNTHETIC-evidence resolution run is committed and accepted by the
+     public gate. Should J10/J11 Production refuse SYNTHETIC-derived input? Give options and a recommendation.
+     Implementation would be hadoop's, after your decision text.
+5. Keep a change log section in each file mapping findings to the edits.
+
+Report the new sha256 of each file, the per-finding disposition, and the standard report contract.

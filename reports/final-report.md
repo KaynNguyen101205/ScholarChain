@@ -1,10 +1,133 @@
 # ScholarChain final report
 
-This is the project's final report. Only section 8 is written. It was written under work order 5A-DOC-D07 (record 769), for requirement R-X6 of [record 558](../docs/agent-runs/phase-05/phase-5a/558-official-phase5-requirements.md), and updated under work order 5A-DOC-D07-2 (record 789), which adds the delivered state of the human order 768 workstreams (§8.9), and then under work order 5A-DOC-D07-3 (record 793), which adds the R-B11 follow-up fixes (record 792), the batch 3 review (record 790) and the L2 run against the r8 jar (record 791), and then under work order 5A-DOC-D07-4 (record 797, reported in record 798), which replaces the pending R-B11 re-check statements with the verdict of record 795, and then under work order 5A-DOC-805 ([record 818](../docs/agent-runs/phase-05/phase-5a/818-docs-threat-model-and-status-order.txt)), which updates the R-B1, R-B3 and R-X3 status in §8.5 and links the threat model, and then under work order 5A-DOC-805-B ([record 847](../docs/agent-runs/phase-05/phase-5a/847-docs-rb1-rb3-refresh-order.txt)), which refreshes the R-B1 and R-B3 status in §8.5, and then under work order 5A-DOC-805-C ([record 855](../docs/agent-runs/phase-05/phase-5a/855-docs-final-refresh-order.txt)), which records the consult, code-review and final-check results in §8.5 and restates residual R2, and then under work order 5A-DOC-805-D ([record 862](../docs/agent-runs/phase-05/phase-5a/862-docs-threat-model-fix-order.txt)), which corrects two wordings and one test-count attribution in §8.5.
+**Author:** Nam Khanh Nguyen (individual project, nnguy102@uic.edu). **Status as of 2026-11-24:** not a complete submission. The three requested integrated AWS demonstrations are 0 of 3 complete, no final tag exists, and the release identity is not selected. The report follows the 25-section structure required by the course README ("Final report structure", `~/cs441-reference/course-project/README.md` lines 2860 to 2890). Sections are based on retained phase evidence, the current HQ operational record and, for the local runs of 2026-11-23 and 2026-11-24, archived evidence outside the repository that is referenced by name and SHA-256. Historical Section 8 (8.1 to 8.9) is preserved from the original report; the original Section 6 (exposure correction) now appears as 8.10. Appendices A to C carry the contribution table, the status of deliverables D01 to D20 and the submission requirements. Anything not observed is marked as not verified. No test, score or successful AWS workload is claimed by this document that is not stated with its evidence.
+## Status as of 2026-11-24
 
-## Sections 1 to 7
+This block supersedes the O6 sentence in Section 1 of earlier drafts and adds the O7 and O8 outcomes and the local and emulator evidence that appeared afterwards. Measured facts are stated with their evidence; interpretation is labeled.
 
-Not yet written. This order sets no titles for them.
+- **O6 (small Ohio, execution `ohio-o6-20261123-01`) did not complete.** Preparation applied (51 managed resources). Intent publication succeeded once, with real t0 17:17:17Z. The independent local admission then refused it with `PARENT_CHILD_SHARED_PROVIDER_BINDING`: the receiving check required a cumulative provider-request cap of 5, while the genuine O6 receipt carries 24, which the V129 decision authorized. The defect was in the offline receiving check, not in publication. An isolated, reviewed offline successor now admits that receipt. Publication was not retried.
+- **No cluster, no HTTP request and no workload ran** under O6; no watchdog was armed. The screen recording of the stopped attempt (94 seconds, about 35.7 MB) exists outside the repository; its verifier found no query or demo evidence, so it is attempt evidence and not a demonstration.
+- **O6 restoration was applied, with no compute.** Per the operator closeout `P12-OHIO-O6-ACTUAL-LOGICAL-CLOSEOUT-01.json` (outside the repository; SHA-256 `104db159e607d82a493aa1f5012a02a75c05db67665037e39ce4649793d47d85`, observed 2026-11-23T18:50Z), the restoration apply reported 0 added, 2 changed, 0 destroyed at state serial 17; `computeCreated`, `httpQueryPerformed` and `watchdogApplied` are all false. An earlier retirement plan failed with HTTP 401 (expired login) and a second plan completed. The closeout's scope is controlled O6 operations only, and it does not assert that bucket readbacks equal the original baseline (the before and after bucket digests differ). The actual bill is unknown (`actualBillUSD` null). A before/after resource inventory is not in this repository; see [docs/attempt-history.md](../docs/attempt-history.md). This replaces the earlier statement here that the retirement plan had not been applied.
+- **O7 (`ohio-o7-20261123-01`) also failed before compute**: its intent-publication program stopped before any mutation (`FRESH_RECORDER_PROGRESS`), and the preparation policies were then restored through a reviewed successor chain (apply exit 0, serial 18 to 19). See [attempt history](../docs/attempt-history.md).
+- **O8 (`ohio-o8-20261123-01`, prefix `ohio-h-`) also failed before compute** (observed 2026-11-24 UTC). Preclock plan and apply were admitted (00:49:01Z, 00:51:49Z), the immutable intent was published and independently verified, and it was admitted with t0 00:53:17Z and create cutoff 01:08:17Z, the first lift of the intent-admission defect that stopped O6 and O7. The watchdog-arm plan was admitted at 00:55:33Z, but its apply failed at 00:57:16Z (provider host exit 3, `KeyError rev['parentProjectionSha256']` at `phase-stages-02/stage.py:501`) because the orchestrator-authored plan-review JSON lacked that field, before the operation root was created. No ARM schedule, egress, cluster or workload was created, and the cutoff could not be met, so the attempt failed at ACTIVE. Cleanup (withdrawal, retirement plan and apply on route 2) was in progress; no restoration result is claimed. See [attempt history](../docs/attempt-history.md).
+- **Demonstrations: 0 of 3.** O4, O5, O6, O7 and O8 all failed before compute (O8 outcome: failed at ACTIVE, create cutoff missed, no compute created). The 10K run has not started (its preparation window expired) and the 50K run is source preparation only. O9 and O10 were genuine AWS runs in Ohio that also stopped before compute: O9 failed at intent admission (admit cap defect, fixed) before ARM, and O10 completed preclock rebind, intent admission, ARM plan (review APPROVE) and the first real ARM apply (3 resources) on 2026-11-24, then stopped at the one-shot ack observation, about 30 s before the first scheduled invocation's REPORT was queryable. **No EMR cluster was created.** Later O10 retirement removed the ARM schedule and alarm; the IAM role policy remained because the 60-minute RETIRE financial window closed (state at the 15:50Z log entry). Spend is approximately zero; cumulative booked ceilings are 38.10 USD of 60 gross / 48 stop (caps, not bills). Sources: HQ `phase-routing.md` and `O11-B9-STATUS.md`, outside this repository; account identifier omitted. The pipeline is demonstrated only by local and emulator evidence.
+- **Local fallback evidence (not AWS artifacts).** All items below use no AWS service. Paths are in the HQ coordination directory (outside the repository), under `hq-coordination/`.
+  - `local-fallback-video-20261124-01/`: `local-demo-20261123-03.mp4` (11,575,584 bytes, SHA-256 `3f13e19bb530e493033e153db468d5492eabe26d539e04ca633b4acfe463b7bc` per its manifest) and its narrated version `local-demo-20261123-03-voiced.mp4` (13,863,315 bytes, SHA-256 `81b76abcb9aedd9e36d61dc415767c81cbdd16201c4de9679d69076236d68858`, computed 2026-11-24). It replays one captured local session on a 10-record real DBLP sample (Hadoop local runner chain, local Spark graph build with Graph COMPLETE and 14 edges, R4 PASS 14/14) and then a local REST query that runs on **synthetic fixture data**. The same directory holds `guard-probes-local-20261123-voiced.mp4` (2,043,288 bytes, SHA-256 `d1f8c0d2bc196c42b2c294d9b09b067587fde123192901030804dccfc3f9f671`), a replay of dangerous-command guard probes. Its manifest states that the probe payloads are simulated JSON built from fixture rows and that nothing was executed against AWS or Terraform; the real part is the guard's exit codes and stderr and the `test-guard.sh` totals.
+  - `local-scale-video-20261124-01/`: `scale-local-demo-20261124-voiced.mp4` (6,857,821 bytes, SHA-256 `6e4d7327f549faf0e4a7136a49147df2a4bc3ea2fd2814efd1c97157cb2614f7`, computed 2026-11-24; the manifest hashes the unvoiced `scale-local-demo-20261124.mp4` as `d440ae0e89937996e52519ef262ccec5ff875844372f620b78c49cbd734f2226`). It shows two local Spark graph runs on real-sample-derived input, with evidence class `REAL_SAMPLE_DERIVED`, integration level `LOCAL_REAL_INPUT_G4_DRAFT`, gates G1 to G6 open, local only. The saved-run facts are in the table below (source: `/home/namkhanh/work/local-scale/VERIFY-REPORT.md`, SHA-256 `2cbf0b436a832cf77dea76dc8d219b25530abbcb859ae866833f27290500776c`, and the video manifest, SHA-256 `39fc162a3d9a9eb617aae05edd252ae71cc7739114ef6bc6e77ac2d7a3b5fe01`).
+  - `emulator-demo-20261124-01/`: an optional-bonus run of AWS Emulator 1.0.596 against the storage adapters, `EMULATOR-REPORT.md` (SHA-256 `dacd5f3b3348e054dade3cc6032273150d692d3b2608a86a7ba1797618b2e5e2`) and `emulator-demo-voiced.mp4` (9,819,151 bytes, SHA-256 `8e0adc0a9220684af29aae5e6f00c22f127e372a8ab0d7790c68c39d44678c95`, computed 2026-11-24). Every call targeted 127.0.0.1. It is not AWS evidence (Section 10).
+
+| Local scale run (saved) | 10K | 50K |
+|---|---|---|
+| Run ID | `run-3f792ed9baddeb453a3155574d1a084f` | `run-6f7c3acb6bc38ae43394b76ff150c378` |
+| Graph job wall time and state | 82 s, COMPLETE | 127 s, COMPLETE |
+| Readback (`CollabGraphLocalRun --verify-run`) | ACCEPTED, 18 tables, 10,000 work-inclusion rows | ACCEPTED, 18 tables, 50,000 work-inclusion rows |
+| R4 edge-evidence verifier | PASS, 21/21 edges, 22 evidence rows, 0 failing, 0 orphan | PASS, 171/171 edges, 237 evidence rows, 0 failing, 0 orphan |
+| Mentions accepted by entity resolution | 55 of 16,801 | 435 of 121,948 |
+
+Interpretation: the graphs are very sparse because only pairs with two accepted endpoints become edges, so these are not rich collaboration graphs, and 21 and 171 edges are far below the course's recommended scale of 1,000,000 edges. A live rerun of the 10K job during the recording produced a different run ID (`run-2187318651ad3c339db6fd63bc046889`) and manifest hash than the saved run; run IDs and manifests are not byte-reproducible, and the cause was not investigated. The rerun was not verified by R4 or readback; the verifiers ran on the saved runs. These local runs do not change the count: **0 of 3 AWS demonstrations are complete.**
+
+- **Cost:** no actual bill exists; see [docs/cost-and-limits.md](../docs/cost-and-limits.md). **Demo status table:** [docs/demo-status.md](../docs/demo-status.md). **Deliverable status:** [docs/submission-checklist.md](../docs/submission-checklist.md) and Appendix B.
+
+Video links. Every entry below is a placeholder for the human to fill with a real URL. None of the AWS rows can be filled because no AWS demonstration was completed.
+
+| Video | Link | Nature |
+|---|---|---|
+| Small real Ohio AWS demo | [VIDEO URL TO BE ADDED] (not recorded; O9 and O10 stopped before compute) | AWS, PENDING |
+| About 10K works AWS demo | [VIDEO URL TO BE ADDED] (not recorded) | AWS, PENDING |
+| About 50K works AWS demo | [VIDEO URL TO BE ADDED] (not recorded) | AWS, PENDING |
+| Local real-sample demo, narrated (`local-demo-20261123-03-voiced.mp4`) | [VIDEO URL TO BE ADDED] | Local, not AWS; query uses synthetic fixture data |
+| Local guard probes, narrated (`guard-probes-local-20261123-voiced.mp4`) | [VIDEO URL TO BE ADDED] | Local, simulated payloads |
+| Local 10K and 50K scale demo, narrated (`scale-local-demo-20261124-voiced.mp4`) | [VIDEO URL TO BE ADDED] | Local, not AWS |
+| AWS Emulator optional-bonus demo (`emulator-demo-voiced.mp4`) | [VIDEO URL TO BE ADDED] | Local emulator, not AWS |
+## 1. Problem and motivation
+
+Scholarly collaboration data is spread over millions of publication records, name variants, institutions, venues and identifier systems. A literal author-string count cannot say who has the broadest collaboration network, how two researchers are linked through intermediate coauthors, or who bridges separate communities. Answering those questions needs identity resolution, coauthor-pair generation, a temporal graph and auditable path evidence. The course also asks for the software itself to be produced through a controlled agentic workflow with one writer per artifact class, independent review and human gates (course README, "Overview and motivation"). Hadoop MapReduce is used for record-parallel work (parsing, normalization, blocking and pair expansion, where a paper with n authors yields n(n-1)/2 pairs), Spark for iterative graph analytics, and Neptune, DynamoDB, S3 and S3 Vectors for the roles stated in Sections 10 and 11. This is an individual project by Nam Khanh Nguyen.
+
+### Objective and current outcome
+
+ScholarChain connects scholarly-data processing with graph analytics and evidence-bound retrieval. The intended workflow starts with real DBLP works and enriches them using OpenAlex, Crossref and ORCID. Hadoop processing produces scholarly entities and relationships, entity resolution supplies researcher identities, and Spark builds windowed collaboration graphs and analytical summaries. Storage, embedding and API components then support answers whose evidence belongs to the selected graph, window and publication binding.
+
+The implementation separates successful local processing, synthetic contract tests and actual AWS observations. These are useful but different kinds of evidence. In the retained local Ohio smoke, a ten-record sample reached Graph COMPLETE and R4 PASS, with all 14 edges verified and no orphan evidence keys. Synthetic service tests separately exercised receipt wiring. AWS foundation provisioning and input staging were also observed. None of these separate milestones establishes a complete AWS data-to-answer execution.
+
+**Current integrated demonstration result: 0 of 3 owner-requested AWS HTTP demos completed.** The small, approximately 10,000-work and approximately 50,000-work demonstrations remain pending. O4 ended without compute and was restored at state serial 13. The subsequent O5 attempt completed preparation policy changes but stopped before publishing intent because its credential-coverage window was insufficient. P12 restored the same 51 managed resources at serial 15; actual restoration admission is `4b94e7c45972ac35d104f30dca94587dadffe23a6ce077950f7297d02e6fad4e`, and closeout is `e291ac4f5add17fdce85fa0836ccc2fccd59566f2d28bdc7db0a592dcebeae00`. O5 produced no cluster, query or recording. The fresh 10K preparation has two genuinely published and verified program artifacts, but no data-processing or query result. O6 source integration separates preparation credential renewal from the eventual workload clock; it is not a successful run. These are preparation and restoration facts, not graph, serving or scale results. Successful future results must be inserted with their actual run and package identities; failed attempts remain part of the history.
+
+## 2. The three collaboration research questions and required metrics
+
+The course defines three questions: (1) which researchers have the broadest collaboration networks and the largest author teams; (2) how connected researchers are through coauthors (direct collaborators, shortest paths, components, hops); (3) which researchers connect otherwise separate communities (communities, a bridge measure such as betweenness or an approximation, cross-community degree or participation coefficient, k-core). Required per-researcher quantities are P_r (publications), C_r (distinct coauthors), T_r (coauthor occurrences), A_r (average coauthors per paper), M_r (maximum on one paper) and W_r (weighted degree). Each coauthorship edge records `jointPublicationCount`, `firstCollaborationYear`, `lastCollaborationYear` and `representativeWorkIds`. Connectivity needs `d(u,v)`, `componentId` and `componentSize`, and all metrics must be time-aware. Source: course README, "What must be measured".
+
+Status, measured: the Spark job `scholarchain.spark.collab.CollabGraphJob` produced graph runs whose readback verifier accepted 18 output tables on both the 10K and 50K local runs, and the R4 verifier confirmed that every emitted edge had supporting evidence rows (21/21 and 171/171; Section 9). **Not verified in this edit:** which of C_r, T_r, A_r, M_r, W_r, components, communities, a bridge measure, k-core and yearly windows each of those 18 tables carries, and whether `d(u,v)` path retrieval exists outside the Spark output. The per-table schema is in `modules/spark` and [docs/architecture.md](../docs/architecture.md). No metric query was answered end to end on AWS, and no answer to the course's representative question was produced by a deployed system. The local graphs are very sparse (Section 9), so metric values on them say little about real collaboration structure.
+
+## 3. Dataset selection and licenses
+
+The four named data sources are DBLP, OpenAlex, Crossref and ORCID. A DOI, ROR, arXiv identifier or an ORCID namespace asserted by OpenAlex does not count as another acquired source. The retained registry is `datasets/dataset-manifest.yaml` at producer revision `88b3aeb1392d543baf74d84791bb0a2ac81542dc`, SHA-256 `4d93daffeb72bf059c3a70c2dbcf9513a2f6d786d2e175e27255a441e5c45908`.
+
+| Source | Retained registration | Interpretation for this report |
+|---|---|---|
+| DBLP | Normalized ten-record subset at manifest line 185; later raw subset at 370; source declaration 1214 | Works, bylines, venues and years provide the seed. The public normalized sample has 3,513 bytes and SHA-256 `93917f5d48e8355e7e6448ccaf649a227d14e0a7630dffb0053d4466094bc2a4`. |
+| OpenAlex | Five-record API sample at 235; declaration 1621; later B2 registration/review in P5 records 530/534 | Author candidates, institutions, topics and affiliation strings supply enrichment. Registration does not prove use by a particular new run. |
+| Crossref | Pilot at 282 and 28-record DOI cohort at 473; declaration 1806 | Publisher metadata supports DOI/byline cross-checking. Accepted Phase 4 closure reports normalization/join use; the exact current integrated consumer receipt remains separate. |
+| ORCID | CSV lookup at 325 and works-anchor projection at 518; declaration 1973 | Public identity and self-asserted works/employment evidence support resolution. Historical integration is reported, but it is not a receipt for a new AWS execution. |
+
+The accepted Phase 4 closure is identified by `6a4182d921fed1d625607a66621ff443b14a51db`. Its historical Crossref/ORCID use should not be described as globally absent. Conversely, sample availability and historical use do not prove that all four sources were consumed in each final demonstration. The final run evidence must identify the actual consumed roles, inventories, counts and refusals.
+
+Lineage uses producer/job, source revision, schema, policy, run/window identity, part inventory, byte size and SHA-256. A required table with a verified count of zero is different from a missing table. Physical row counts are not automatically distinct-entity counts. The report includes aggregate evidence only; private ER pairs, membership files, raw HTTP bodies, credentials and private resource identifiers are excluded.
+
+Licenses and reuse terms per dataset are recorded in [datasets/LICENSES.md](../datasets/LICENSES.md) and in `datasets/dataset-manifest.yaml`; this report does not restate license terms from memory. Samples and schemas are under `datasets/samples/` and `datasets/schemas/`, with bounded retrieval scripts under `datasets/scripts/`. The course asks for DBLP plus at least three enrichment datasets in the actual bounded pipeline. Whether all four sources were consumed in one integrated run is not shown (see above). The course's recommended minimums (100,000 DBLP works, 10,000 embedded chunks, 1,000,000 edges) are not met by any retained run; the largest local run used 50,000 works (Section 9). No instructor approval of a smaller scale is retained in the repository except the 2026-11-19 accommodation quoted in Section 17.
+
+## 4. Agentic software factory architecture
+
+The build-time system follows the course's reference workflow (an orchestrator plus subagents). Present in the repository and inspected on 2026-11-24:
+
+- 18 subagent role files in `.claude/agents/` (factory, build, domain, dataset, hadoop, entity-resolution, spark, storage, rag, service, test, code-reviewer, infra, deploy, experiment, documentation, incident-responder and dependency-updater roles), 5 project commands in `.claude/commands/` (deploy, rollback, incident, run-pipeline, experiment), hooks in `.claude/hooks/` (`guard-dangerous.sh`, `format-scala.sh`, `verify-tests-ran.sh`, `validate-agent-files.sh`, plus the test helper `test-guard.sh` and its fixtures), `.claude/settings.json`, `.mcp.json`, [CLAUDE.md](../CLAUDE.md) and [docs/agents.md](../docs/agents.md).
+- Topology: the main session is the orchestrator and is not a subagent. Subagents do not invoke one another, and all routing passes through the orchestrator ([docs/agents.md](../docs/agents.md), "Topology").
+- Replayed 2026-11-24 from the repository root: `bash .claude/hooks/validate-agent-files.sh` printed `validate-agent-files: 18 agents, 0 finding(s)`, exit 0.
+- The agent catalog (purpose, owned paths, tool fence, example orchestrator instruction, verification command, report fields) is the candidate [docs/P1-r2-factory-catalog-remediation-v1.md](../docs/P1-r2-factory-catalog-remediation-v1.md). Its independent review and ratification are pending. Replay instructions are in [docs/reproducing-agentic-workflow.md](../docs/reproducing-agentic-workflow.md), which is proposed and has not been executed from a fresh clone.
+- Why this design: the control plane makes ownership, evidence and human approval explicit so that generated work cannot silently cross artifact classes. It is not claimed to improve code quality, and Section 19 reports that no factory evaluation exists.
+- Not verified here: whether the working-tree modifications to `CLAUDE.md`, `docs/agents.md`, the guard hook, its fixtures and the infra-engineer role were ratified. The tool-version record that the course requires (Claude Code client, JVM, sbt, Scala, Terraform, AWS CLI) was not located as a single file. The versions pinned in `project/versions.properties` and `infra/terraform/versions.tf` are the nearest record.
+
+## 5. Authority and ownership design
+
+[docs/agents.md](../docs/agents.md) is the authoritative one-writer ownership map. Each artifact class has one creating agent (for example `modules/core/**` to `domain-engineer`, `modules/hadoop/**` to `hadoop-engineer`, `infra/**` to `infra-engineer`, and `README.md` plus `docs/**` except `docs/agents.md`, `docs/agent-runs/**` and `docs/incidents/**` to `documentation-engineer`). `code-reviewer` has no write tools, `infra-engineer` may author plans but not apply them, `deploy-engineer` runs only approved scripts, and every agent declines out-of-scope work and names the owner. The module dependency graph is acyclic, and the code is Scala 3 except the Spark jobs, which are Scala 2.12 on `core212` ([CLAUDE.md](../CLAUDE.md)). Enforcement is by hooks and permission rules whose limits are documented in `docs/agents.md` ("Enforcement mechanisms and limits"): text-matching guards can be bypassed by indirection, caller identity is not authenticated, and the guard's identity handling has simulated fixture coverage only.
+
+Measured: `bash .claude/hooks/test-guard.sh` was replayed on 2026-11-24 from the repository root with exit 0 and last line `SIMULATED guard cases: 662 fixture rows, runs pass=2433 fail=0` (the same totals were recorded on 2026-11-23). Ownership gaps found while preparing the submission are listed in [docs/submission-checklist.md](../docs/submission-checklist.md).
+
+## 6. Human gates and repair loops
+
+Gates defined in `docs/agents.md` ("Escalation and human gates"): constitutional changes need human ratification and a session restart; data destruction needs explicit human approval with a named scope; security changes are proposed, reviewed and then human-approved; infrastructure apply needs a human-verified plan, account, Region, cost bound and destroy list; deployment needs a human-approved commit, plan and environment; expensive scale changes need a human-approved bound. Evidence is under `docs/agent-runs/`, where this branch holds `phase-00` to `phase-05` and `phase-12`. Phase 01 holds the fullest set: prompt, initial and repair reports, three repair rounds, a code-review REQUEST_CHANGES record, human gates and a commit record. Phase 05 holds numbered records (cited in Section 8). The course's per-phase file set (`prompt.md`, `agent-report.md`, `human-gate.md`, `commit.txt`) is complete by file name only for Phase 01, and other phases use different record names. Phases 6 to 11, 13 and 14 live on unmerged local branches and are not part of the branch this report describes.
+
+Repair loops visible in retained evidence: Phase 01 repairs 01 to 03 after a REQUEST_CHANGES review; Phase 05 finding B-1 and residuals R1 to R4 (Section 8); and the O4 to O10 attempt chain (Section 21), where each failure was routed to a reviewed successor rather than edited in place.
+
+### Human, agent and manual-edit attribution
+
+The course requires a distinction between agent-generated work accepted unchanged, agent-generated work repaired by another agent, agent-generated work edited manually, and human-authored prompts, labels and decisions. **A per-file classification was not produced.** What can be stated from evidence: the 200 entity-resolution evaluation pair labels and the decisions at human gates are human-authored (owner attestation, Section 8.1); repairs by another agent are recorded where a `repair-NN` file exists (Phase 01); manual edits are not itemized anywhere in the repository, so they are unknown, not zero.
+
+### Contribution table
+
+Individual project with one student. The agent column names the role that produced drafts under the owner's direction. It is not an independent contributor.
+
+| Area (course list) | Nam Khanh Nguyen (human) | Agent system | Evidence |
+|---|---|---|---|
+| Architecture | Selected and defended the architecture; module boundaries and the Scala 2.12 exception recorded in CLAUDE.md | Drafts under factory, domain and build roles | [CLAUDE.md](../CLAUDE.md), [docs/agents.md](../docs/agents.md) |
+| Prompting | Authored or adapted phase work orders and the numbered orders cited in Section 8 (for example order 876) | Executed work orders | `docs/agent-runs/**` (human-owned) |
+| Ratification | Human gate decisions and ratification of constitutional changes where recorded | None; agents cannot ratify | [docs/agent-runs/phase-01/human-gate.md](../docs/agent-runs/phase-01/human-gate.md) and later gates |
+| Implementation review | Reviewed reports and accepted or rejected phases | `code-reviewer` read-only verdicts; `test-engineer` adversarial tests | review and test reports under `docs/agent-runs/**` |
+| Datasets | Chose datasets and ruled on sampling and license questions | `dataset-engineer` manifest, scripts and samples | `datasets/**` |
+| Entity-resolution labels | Personally labeled all 200 evaluation pairs (owner attestation) | Policy, feature and evaluator code by role agents | Section 8, [D07](../docs/phase-05-entity-resolution-D07.md) |
+| Experiments | Authorized and ran operator steps for the Ohio attempts and the local runs | Provider and program tooling by role agents | Sections 17 and 21 |
+| Documentation | Reviews and accepts | `documentation-engineer` drafts | README, `docs/**`, this report |
+| Demonstration | Records and narrates the videos (the owner records the narration) | Replay scripts, frames and narration text prepared on the orchestrator side | Section 1 status block |
+
+The table describes roles from the repository and the HQ record. It is not a measured effort split; hours and line counts were not measured.
+
+## 7. Hadoop pipeline
+
+The offline chain and request-time chain are separate. The production Hadoop API `scholarchain.hadoop.DblpPipeline.run` performs the parsing chain. The packaged `scholarchain.hadoop.DblpLocalMain` provides the bounded J01/J07/J08 local entry point: extraction, publication teams and coauthor-pair expansion. That runner ends at J08. Spark requires a compatible J09 export and J11 resolution, not merely the input XML.
+
+The retained packaged Hadoop r2 smoke used Java 17 and an application JAR plus six ordered external Provided JARs. The application JAR SHA-256 is `b7d85a5bf74d18e476fe66e55639e995a26da6ee437a38e73db6e805f4ab7337`. The matching reviewed source/spec and README were subsequently committed at `987949fc7e7ef386b731359d0007ed3d64398bfe`. The successful execution belongs to the tested precommit composition; branch publication does not create a fresh-clone receipt.
+
+That local smoke completed with SUCCEEDED/COMMITTED, 10 teams, maximum team size 7, maximum pair expansion 21 and 38 emitted pairs. Its CLI suite passed 11 tests; six invalid-argument controls exited 2. The initial compile failure remains retained. Historical P4B2 records also report 10 works, 25 mentions and two venues, but those older counters must not be presented as newly measured r2 counters. The retained SLF4J no-operation logging limitation and external classpath requirement apply.
+
+Counters, reject outputs and job contracts are documented in `modules/hadoop/JOBS.md` and in [docs/phase-04-hadoop-report.md](../docs/phase-04-hadoop-report.md) with its [addendum](../docs/phase-04-hadoop-report-addendum.md). The retained Hadoop executions are local runs (the local runner and the J09 timings in Section 17). **No EMR MapReduce run was observed**, so the course's "EMR run" evidence for Hadoop is missing. The packaged runner `DblpLocalMain` is not on this branch; it is at commit `987949f` on `hadoop-runner-r2-local`.
 
 ## 8. Entity-resolution method and evaluation
 
@@ -196,6 +319,204 @@ This work is outside the frozen evaluation and changes none of the results above
 | `decidedAt` (R-B10) | DRAFT contract `match-decision-v3`, now spec D4 (SHA-256 `dba7c280…0cbf`; D2 was `8f32c6f8…31ae`): v2's 24 members plus a declared per-run `decidedAt`, outside every ID and digest. Its codec is implemented additively in `modules/core` for both build variants and passed the ER consult. Code review: APPROVE for the codec and spec D2, and for D3 and D4. Human order record 876 item 3 adopted O-1 to O-4: run-level time for Phase 5; a successor scoring label for any v3 adoption; the successor chronology check required; the published report scoped to v1. | **Not adopted**: no run writes it, and J10, J11 and the evaluator are unchanged. R-B10 is recorded as Partial, with the run-level time reading. | [record 776](../docs/agent-runs/phase-05/phase-5a/776-er-decidedat-ruling-report.md), record 782, record 787, record 790, [record 883](../docs/agent-runs/phase-05/phase-5a/883-er-specs-d6-and-decisions-report.md), [record 888](../docs/agent-runs/phase-05/phase-5a/888-er-cf3-d7-report.md), [record 890](../docs/agent-runs/phase-05/phase-5a/890-code-reviewer-cf3-d7-report.md), [spec](../modules/entity-resolution/policy/match-decision-v3-decided-at.md) §9 |
 | A-1 test gap | Closed by a new L1 test with three cases. A mutant that drops the reporting branch fails it. `tests/evaluation`: 132 tests OK. | None. | [record 774](../docs/agent-runs/phase-05/phase-5a/774-test-engineer-a1-report.md) |
 
-## Sections after 8
+### 8.10 Later prospective split and exposure correction
 
-Not yet written.
+This subsection was Section 6 of the earlier report.
+
+Nam Khanh Nguyen personally attests to reviewing all 200 pairs. The original immutable report evaluated all 200 and published 80 SAME, 78 DIFFERENT and 42 UNCERTAIN. Its WORK and MENTION results have distinct targets and denominators. The existing historical Section 8 must remain unchanged, including its evaluation scope and separately labeled post-hoc sensitivity. No historical result is converted into a score for the final release.
+
+A later prospective split and separate verifier each ran once and exited 0. They established 200 unique parent pairs, verified parent hashes, no intersection and full union:
+
+| Label | Parent | Calibration | Held-out membership |
+|---|---:|---:|---:|
+| SAME | 80 | 48 | 32 |
+| DIFFERENT | 78 | 47 | 31 |
+| UNCERTAIN | 42 | 25 | 17 |
+| Total | 200 | 120 | 80 |
+
+The aggregate receipt is `outputs/P5-ER-120-80-001-execution.json`, SHA-256 `70619e9d15e4080fae6fbfb18b992a21f9e5f522024d266ae8c4335d4605b4ea`. This closes split custody and pair-disjointness; it is not a new evaluation. All 200 had already been evaluated. The owner's attestation of independence is separate from technical proof of an unexposed holdout, and earlier uncertainty about all-agent access is not erased. The 80 SAME parent count is a label category, not the held-out membership.
+
+**New release-bound held-out precision, recall, F1 and confusion cells: PENDING; no scoring result is supplied here.** The 80 include 63 determinate and 17 UNCERTAIN labels. All 80 must be accounted for transparently; binary-score denominators, abstentions and uncertainty must follow the frozen EV-specific protocol, with WORK and MENTION reported separately. Do not discard uncertainty silently or describe the prospective membership as an unexposed holdout. Protocol pin: `0f56839fb0fd6485bac5793ca8524ceef9886e4ef64e509394e0a4fa0df79250`. P16's administrative handoff supplies reporting scope, not authorization or evidence of a new score.
+
+### 8.11 Job completion scope
+
+This paragraph was part of Section 3 of the earlier report.
+
+Entity resolution distinguishes candidate generation, match decisions and researcher resolution. J10 `MatchDecisionJob` and J11 `ResearcherResolutionJob` completions carry their own job, schema and policy scope. Byte correspondence and part-list checks establish integrity of the checked artifacts, not match accuracy. Historical b2/4e evidence must not be relabeled as results from a later selected execution.
+
+## 9. Spark coauthorship graph, collaboration metrics, paths, communities, bridge analysis and temporal analytics
+
+Spark's `scholarchain.spark.collab.CollabGraphJob` builds collaboration analytics, and `CollabEdgeEvidenceVerifier` checks graph evidence through R4. Run and window identities remain explicit. Community, path and paper summaries have distinct producer receipts; acceptance of one summary family or a single localized unit does not establish the others or their physical AWS delivery.
+
+For the later local Ohio smoke, P6 record 403 binds J09 and full J11 to the same J01 lineage. Records 400/401 supply 167/167 local file checks; one Graph completed and one R4 passed with 14/14 edges and zero orphan evidence keys. This is the ten-record Ohio local result, not the older 4e2 run and not an EMR result.
+
+**Local scale runs (2026-11-23 and 2026-11-24, not AWS).** The two saved runs in the Section 1 status table (10K: `run-3f792ed9baddeb453a3155574d1a084f`, 82 s; 50K: `run-6f7c3acb6bc38ae43394b76ff150c378`, 127 s) executed `CollabGraphJob` with Spark `local[4]`, pinned to four cores with `-Xmx8g`, on one machine. They are single-machine runs. They do not demonstrate distributed execution, and the course requirement for EMR Spark is unmet. Evidence class is `REAL_SAMPLE_DERIVED`, integration level `LOCAL_REAL_INPUT_G4_DRAFT`, gates G1 to G6 open. Verifier commands and results are in `/home/namkhanh/work/local-scale/VERIFY-REPORT.md` (SHA-256 `2cbf0b436a832cf77dea76dc8d219b25530abbcb859ae866833f27290500776c`, outside the repository). Only 55 of 16,801 (10K) and 435 of 121,948 (50K) mentions were accepted by entity resolution, so the graphs hold 21 and 171 edges. This is the main reason the output is not a representative collaboration network. Community detection, bridge scores and k-core are named in the course; their presence in the 18 verified tables was not checked here (Section 2). Temporal analytics at yearly or multi-year windows: not verified here. The Spark module on this branch is small (14 Scala files); the `phase-06-*` branches hold more work and are unmerged.
+
+## 10. Storage architecture
+
+Roles by design: Neptune holds graph topology and bounded path retrieval, DynamoDB holds operational state, locks and audit records, ordinary S3 holds raw, curated and generated-context objects, and S3 Vectors holds embeddings with compact metadata. These are design intentions from the course and the architecture document ([docs/architecture.md](../docs/architecture.md)); the choice of each store follows from its access pattern (graph traversal, conditional writes, durable objects, similarity search), not from a product catalog.
+
+Source state: `modules/storage` has **no Scala source on this branch**. The storage work lives on the unmerged local branch `phase-07-storage-local`. **Nothing was loaded into Neptune, DynamoDB or S3 Vectors on real AWS**; the only real AWS evidence is foundation provisioning and S3 staging (Section 14).
+
+**Optional AWS Emulator exploration (2026-11-23 and 2026-11-24, local, not AWS).** An AWS Emulator 1.0.596 instance bound to 127.0.0.1 with `--auth off` (so SigV4 signing was not tested) exercised the storage adapters of `phase-07-storage-local` (commit `5a410da`, worktree with uncommitted edits) in a copy of the modules. Reported results (`EMULATOR-REPORT.md`, SHA-256 `dacd5f3b3348e054dade3cc6032273150d692d3b2608a86a7ba1797618b2e5e2`): E1 a boto3 smoke over 33 calls across 13 services, 32 of 33 as expected, with `bedrock-runtime.InvokeModel` for a Titan embedding model returning ModelErrorException; E2 DynamoDB conditional-write locks 10/10, tested from Python and not through the Scala `LoadLocks` class because no Scala DynamoDB adapter existed on that branch; E3 to E6 S3 and S3 Vectors adapters, `sbt` output `Tests: succeeded 4, failed 0`, including publication of two real run files through `ImmutableObjectWriter` with matching SHA-256 read-back. Documented emulator limits: IAM and resource policies are not evaluated, state is in memory, fidelity varies per service. Neptune bulk load and queries, EMR jobs, embeddings, performance and cost were **not** tested. Interpretation: this shows the adapters run against an S3 and S3 Vectors API double; it is not evidence of behavior on real AWS and is an optional bonus, not baseline evidence.
+
+## 11. S3 Vectors and optional OpenSearch design
+
+Design intent: S3 Vectors is the durable semantic tier for researcher profiles, community summaries, abstracts and path summaries, with object keys pointing back to ordinary S3 source text; OpenSearch is an optional hot or hybrid tier and is not implemented as a baseline requirement. `infra/terraform/` defines S3 Vectors index targets and a semantic-context bucket (reviewed locally, provider-backed validate and plan not performed, Section 14). Measured: no real embedding was stored or queried in S3 Vectors on AWS, and the course target of at least 10,000 embedded chunks is unmet. The only S3 Vectors observation is the emulator run in Section 10 (put, get, cosine query order and delete of 3 vectors). Embedding generation was not tested: the emulator's Bedrock call failed, and no real Bedrock embedding call was exercised. **OpenSearch was not implemented or evaluated** in anything retained for this report.
+
+## 12. Runtime collaboration-analysis agents
+
+The serving design uses graph, state, object and vector storage for their respective roles: Neptune, DynamoDB, ordinary S3 and S3 Vectors. Retrieval must preserve the selected graph, index fingerprint, window and authority binding through answer construction and release. A hash of canonical answer bytes is distinct from a hash of the entire HTTP response. The intended API combines graph/vector evidence with synthesis and withholds unsupported answers. Real serving, ingestion/retrieval and component usage must be demonstrated by actual same-request receipts; local fixture success is not substituted for these observations.
+
+Status: the runtime agent and retrieval code (`modules/rag`, prompts) has no source on this branch; `prompts/runtime/` is empty here. Work exists on the unmerged local branch `phase-09-rag-local`. The only runtime evidence is synthetic: service tests with fixtures and the local replay query on synthetic data. No real graph-plus-vector workflow, no real LLM claim verification and no unsupported-claim probe were observed on AWS.
+
+## 13. Microservice architecture and API
+
+P10 receipt wiring on P9 m1 r1 separately passed 378/378 synthetic service tests across 45 suites, including C1 for 14 cases. Its current record includes Section 8 local owner acceptance. Degree C1d's earlier 17 focused and 315 service tests remain a separate composition. Test counts across phases and revisions overlap and are not summed as unique project-wide coverage.
+
+The intended contract is `POST /v1/query` with `GET /v1/evidence/{evidenceId}`, `GET /v1/explain/{queryId}`, `GET /v1/graph/nodes/{nodeId}/neighbors` and `GET /v1/jobs/{jobId}` (course README, "REST API contract"). `modules/services` has no source on this branch (work is on `phase-10-services-local`, unmerged). **No service ran on AWS**, no API reference document exists, and whether at least three independently deployable services exist was not verified here. No request or response example is shown because none was captured from a real run.
+
+## 14. Terraform architecture
+
+Two roots: [infra/terraform](../infra/terraform/README.md) (S3 Vectors indexes, a semantic-context bucket, role policies) and [infra/emr-b2](../infra/emr-b2/README.md) (the EMR B2 root, authored as JSON HCL). Replayed 2026-11-24 from the repository root with Terraform v1.11.1, offline: `terraform fmt -check -recursive infra/terraform` and `terraform fmt -check -recursive infra/emr-b2` both exited 0. Provider-backed `init`, `validate` and `plan` for `infra/terraform` were not performed, per its README, and no plan output or security-scan output is in the repository. Offline static checks are in `infra/terraform/checks/static_checks.py` with the review in `infra/terraform/STATIC-REVIEW.md`. No Neptune, DynamoDB or ECS definitions were seen in these roots, so the course's "complete IaC" is not met by what is retained here. Infrastructure changes are applied only by a human-verified operator step; agents are blocked from applying.
+
+The real AWS foundation milestone is separately retained: one apply took 39.147 seconds and the 38 managed resource addresses matched the saved plan. P12 completed targeted S3/IAM/network postchecks, including an empty versioned workload bucket at that postcheck. Later J09 staging verified 36 objects/74,462 bytes and J11 staging verified 12 files/116,879 bytes. Those transfers establish staging, not computation or successful retrieval. O4's later no-compute restoration disposition does not turn foundation or upload evidence into a workload result.
+
+## 15. Build, deployment, experiment and reproduction automation
+
+Build: sbt aliases `fmt`, `check`, `packageJobs` and `dockerLocal` are defined in [build.sbt](../build.sbt) with pins in `project/versions.properties`. **The last observed `sbt check` was on 2026-11-08; it was not rerun for this edit, and no result for the current tree is claimed.** `scripts/` holds untracked, not-yet-reviewed and not-replayed candidates (`plan.sh`, `deploy.sh`, `smoke-test.sh`, `run-bounded-pipeline.sh`, `archive-evidence.sh`, `cleanup.sh` and `lib/`). `load-tests/` is empty and `experiments/` holds only `ATTEMPT-DRAFT.md`. Experiment-collection scripts are missing here; candidates exist on `phase13/automation-local` and `phase14/deployment-local`, unmerged. A review of the scripts by an owner and a replay are still required before the course's "source-controlled automation" requirement can be called met.
+
+Reproduction instructions already exist in the candidate README, runbook and agentic-workflow documentation. They specify explicit JDK 17 selection, matching `java`/`javap`, version checks, repository-root commands and external evidence directories. The final release must carry its actual dependencies, configuration and permitted input acquisition; sibling-checkout paths and warm caches are not portable prerequisites. A separate fresh clone following the selected README through setup/build/run/tests/results is still pending in this report. No successful clean-clone execution is asserted.
+
+## 16. Security and threat model
+
+Integrity depends on trusted provenance as well as byte hashes. A digest proves equality to its reference, not that the reference is authorized or semantically correct. Consumers must refuse missing required roles, incompatible bindings, wrong run/window identity and unknown authority. Local tampering and retired-handle tests provide bounded evidence; fixed-clock, in-process tests do not establish real elapsed-time behavior, durable restart or distributed recovery.
+
+Threat documents: [docs/threat-model.md](../docs/threat-model.md), [docs/phase-05-threat-model.md](../docs/phase-05-threat-model.md) and Section 8.5 (poisoned records and fabricated identifiers, with residuals R1 to R4). Controls retained as source: dangerous-command guard, secret-read denial, apply and destroy denial, and a test-stop hook ([docs/agents.md](../docs/agents.md)). Secrets are meant to come only from AWS Secrets Manager or approved placeholders; `.gitignore` carries Terraform state entries, and a file-name check on 2026-11-24 (`git ls-files` matched against Terraform state and private-key file names) found no tracked file with those names (this is not a content scan, and no secret-content scan was run for this edit). Runtime retrieved text is treated as data, not instructions, per the project rule in [CLAUDE.md](../CLAUDE.md); whether prompt-injection tests exist and pass was not verified for this report. Least-privilege IAM and encryption for the deployed stack were not demonstrated, because the full stack was never deployed.
+
+## 17. Elasticity experiments
+
+Professor Grechanik's personal November 19 accommodation requires a small real integrated AWS pipeline first, followed by complete runs at approximately 10,000 and 50,000 real DBLP works with the required AWS components used at both scales. Actual vector count must be reported independently of work count: target up to 10,000 meaningful real vectors, with any shortfall explained by data characteristics or documented resource constraints. Representative ingestion and retrieval remain required. Bounded elasticity remains required; two fixed resource configurations alone do not demonstrate automatic elasticity. A configuration comparison must hold input and processing logic fixed.
+
+| Final demonstration | Actual integrated AWS result | Measurements and evidence to insert from that same run |
+|---|---|---|
+| Small real Ohio | PENDING; no completed AWS HTTP demo | Exact release/run/input identities; actual processed counts; Graph/R4 outcomes; actual ingestion and same-request response; start/end UTC and elapsed time; utilization and allocation; gross cost; video path/duration/hash; teardown observations |
+| Approximately 10K real works | PENDING; source readiness is not a result | Same fields, actual work/vector counts, resource configuration and limitations; no reuse of small-run footage or receipts |
+| Approximately 50K real works | PENDING; source readiness is not a result | Same fields and a supported comparison with 10K; no extrapolated timings, quality or cost |
+
+Existing local baselines remain useful when clearly labeled: P4's reported 10K J09 took 26.017 seconds with child maximum RSS 812,724 KiB; 50K J09 took 89.060 seconds with child maximum RSS 2,000,424 KiB. These are local J09 observations, not whole-pipeline AWS elapsed time or cloud memory utilization. The producer-reported b31 local[2] measurement has 343 jobs, 1,006 completed stages, 2,734 tasks, shuffle write 11,724,198 bytes and read 11,783,766 bytes. It is not evidence for b22/4e2 or EMR scalability.
+
+**No elasticity result exists.** No scale-out or scale-in event, CloudWatch dashboard or comparison of configurations has been measured, so the course's baseline requirement of at least one measured scale-out and scale-in event is unmet. The local 10K and 50K Spark graph runs (Section 9, 82 s and 127 s with different input sizes on one fixed configuration) are not an elasticity experiment and must not be read as scaling behavior.
+
+For actual runtime measurements, task CPU seconds, peak task execution memory in bytes and allocation core-seconds must be attributed to the same application/attempt. Task execution memory is not host RSS; before/final snapshots are not continuous utilization measurements. Missing measurements remain unavailable rather than zero. The $25 cap covers gross AWS usage before credits plus external API charges. Reservations and source-operation ceilings are not bills. Safe failure/recovery, scale-out/scale-in and final cleanup require their own observed receipts; no new result is asserted here.
+
+## 18. Retrieval and answer evaluation
+
+Retrieval quality, official benchmark outcomes, system performance and integrity checks are separate evaluation dimensions. Historical candidate-decision correspondence, synthetic fixtures, test counts and grading-agent CSVs do not establish precision/recall or real end-to-end quality. V1 assessed isolated no-history G; V2/V3 assessed r2, with Spark skipped at its detected Phase 5. Their authentic verdicts remain unchanged by this narrative.
+
+**No retrieval or answer evaluation was performed on a real system.** The course asks for at least 30 benchmark questions and groundedness measurements; none are retained with raw results. The entity-resolution evaluation in Section 8 is the only quantitative evaluation with a published report. The local replay query runs on synthetic fixture data and is a functional demonstration of the local service only.
+
+## 19. Agentic factory evaluation
+
+Observed facts only. The agent-system validator reports 18 agents with 0 findings (replayed 2026-11-24), and the guard fixture replay passed 2,433 runs of 662 rows with 0 failures (2026-11-24). The code-reviewer role recorded REQUEST_CHANGES and APPROVE verdicts in retained records (for example Phase 01 and Phase 05, Section 8). **No systematic evaluation of the factory exists:** no measured rate of rejected-then-repaired changes, no comparison against unassisted work, no count of manual edits, and no replay of a phase from a fresh clone against archived evidence. The proposed bounded reproduction exercise in [docs/reproducing-agentic-workflow.md](../docs/reproducing-agentic-workflow.md) has not been executed.
+
+## 20. Cost analysis
+
+**No actual bill exists.** The owner's cap is $25 gross AWS usage plus external API charges; reservations (including further owner reservations for the O9 and O10 attempts; cumulative booked ceilings 38.10 USD of 60 gross / 48 stop) and source-operation ceilings are caps, not costs. The operator closeout for O6 records `actualBillUSD: null`. Details and limits: [docs/cost-and-limits.md](../docs/cost-and-limits.md) and [docs/attempt-history.md](../docs/attempt-history.md). The local and emulator runs incurred no AWS charge by construction (no AWS service was called). No cost per query, per work or per run can be computed from retained evidence.
+
+## 21. Failures and incident analysis
+
+| Event | What happened (measured) | Evidence |
+|---|---|---|
+| O4 | Ended before compute; restored at state serial 13 | [docs/attempt-history.md](../docs/attempt-history.md) |
+| O5 | Credential-coverage window too short; stopped before intent publication; restored at serial 15 | attempt history, Section 1 |
+| O6 | Offline admission refused a genuine intent (`PARENT_CHILD_SHARED_PROVIDER_BINDING`); no compute; restoration 0 added, 2 changed, 0 destroyed; bill unknown | Section 1 status block, closeout SHA-256 `104db159...d47d85` |
+| O7 | Intent-publication program stopped on recorder-progress freshness before any mutation; restored through a reviewed successor chain | attempt history |
+| O9 | Genuine AWS. Intent published, then intent admission failed on a hard-coded provider-request cap of 5 against 24 in the authority; no ARM, no compute | HQ `phase-routing.md` (outside repo) |
+| O10 | Genuine AWS, 2026-11-24. Intent admitted, ARM plan APPROVE, first real ARM apply (3 resources); one-shot ack observation ran ~30 s before the first invocation REPORT was queryable, so it failed; no NAT or cluster. ARM schedule and alarm later retired; IAM role policy remained (RETIRE window closed); spend ~0 | HQ `phase-routing.md`, `O11-B9-STATUS.md` (outside repo) |
+| O8 | Watchdog-arm apply failed on a missing `parentProjectionSha256` field in an orchestrator-authored review JSON; create cutoff missed; no compute; cleanup in progress when written, no restoration result claimed | attempt history |
+| Local scale rerun | Live rerun of the 10K job produced a different run ID and manifest hash than the saved run; cause not investigated | Section 1 status block |
+| Emulator | Bedrock embedding call failed in the emulator; a DynamoDB Scala adapter was not written and the guard blocked the command text needed for one (the guard was not worked around) | Section 10 |
+| Phase 05 B-1 | Issued b2 manifest had three members outside the frozen reader's accepted set; remedied by a reviewed transcription | Section 8.6 |
+
+**Incident reports:** the course requires at least one safe incident exercise with an incident report (ID, times, detection, impact, trace IDs, timeline, root cause, recovery, integrity assessment, follow-up owner, preventive control). `docs/incidents/` does not exist in this repository and no such exercise was observed. This is missing evidence, and creating one is owned by `incident-responder`.
+
+## 22. Threats to validity
+
+- **Evidence class.** Local, synthetic-fixture, emulator and AWS observations are different kinds of evidence and are not summed. The single real AWS observations are foundation provisioning and S3 staging; no workload ran.
+- **Sparse graph.** Only 55 of 16,801 and 435 of 121,948 mentions were accepted, so graph structure, bridge and component statistics from the local scale runs are not representative.
+- **Synthetic serving data.** The local REST query uses synthetic fixtures; it supports no claim about real collaboration answers.
+- **Entity-resolution evaluation.** Independence of the 200 labels from tuning is an owner attestation and not proof; the held-out report covers one frozen configuration with an always-abstaining stub adjudicator, uncalibrated a-priori thresholds and a narrow population (Sections 8.4 and 8.10). Release-bound scores are pending.
+- **Digest semantics.** A matching hash shows equality to a reference, not that the reference is correct or authorized (Section 16).
+- **Reproducibility.** Saved-run IDs and manifests were not byte-reproducible on a live rerun; fresh-clone reproduction is unverified.
+- **Test counts.** Counts across phases and revisions overlap (Sections 8.5 and 13) and are not summed as unique coverage.
+- **Documentation provenance.** README and `docs/**` were drafted by an agent from retained evidence and checked by link, not accepted by an independent reviewer.
+
+## Known limitations / what was and was not run on AWS
+
+- AWS demonstrations completed: **0 of 3** (small Ohio, fresh 10K, 50K). No EMR cluster was created in any attempt.
+- Run on genuine AWS (Ohio): the O9 and O10 control-plane stages described in the Status block (S3 intent publication, admission, one ARM apply of a role policy, a scheduler schedule and a CloudWatch alarm). Not run on AWS: EMR, Hadoop, Spark, Neptune, DynamoDB, S3 Vectors, services, elasticity.
+- Remaining on AWS at the last log entry read (2026-11-24 15:50Z): the IAM role policy `watchdog_attempt`; the retirement window closed. Raw receipts are outside this repository.
+- Cost: approximately zero, with no actual bill attached; booked ceilings are caps.
+- Pipeline evidence is local and emulator only (local-fallback, local-scale, emulator videos). The emulator run is not AWS evidence.
+
+## 23. Limitations
+
+The Degree contract uses a 15,000 ms budget from admission through queueing, retrieval, finalization and release, with a final deadline check. That budget does not measure pre-admission TCP/dispatcher time or prove caller latency. ReferenceMismatch permits no retry. Metadata collection bounds, response/replay-storage capacity and deployed enforcement need release-specific evidence; partition count or TTL alone is not a memory bound. Secret-pattern findings without an authorized exact disposition remain unresolved; this report exposes none of their matched values.
+
+The principal remaining results are the three real AWS demonstrations, actual scale/elasticity and retrieval measurements, release-bound evaluation where permitted, one selected whole-release identity, and observed fresh-clone reproduction. Source readiness, locally accepted components and reviewed documentation are not substitutes. The final report should disclose unmet requirements and deviations rather than describe them as complete.
+
+Additional limitations: 0 of 3 AWS demonstrations; no EMR runs of Hadoop or Spark; no Neptune, DynamoDB or S3 Vectors data on real AWS; no OpenSearch; no measured elasticity; phases 6 to 11, 13 and 14 are unmerged; the last observed `sbt check` is 2026-11-08; no tag or selected submission commit exists.
+
+## 24. Lessons learned
+
+This section is the author's interpretation of the attempt evidence in Section 21. It is not a measured result.
+
+1. Offline admission checks must be exercised against genuine receipts before a real clock starts. The O6 refusal came from a receiving check whose provider-request cap disagreed with a decision-authorized receipt.
+2. Long preparation sequences outlast short-lived credentials. O5 and O6 lost time to credential coverage and expiry, so preparation windows need credential renewal planned in.
+3. Hand-authored review artifacts need schema validation. The O8 failure came from a review JSON lacking one field that a later stage required.
+4. Failures are cheaper when every successor is reviewed and the original attempt record is kept. The attempt history is complete for O4 to O10 because failures were retained.
+5. A local, evidence-checked replay (Sections 1 and 9) gives a verifiable fallback, but it cannot substitute for the AWS demonstration the course requires.
+
+## 25. Reproduction and cleanup instructions
+
+Reproduction commands are in [README.md](../README.md), "Reproducing the agentic workflow", "Build commands" and "Terraform", and in [docs/reproducing-agentic-workflow.md](../docs/reproducing-agentic-workflow.md) and [docs/runbook.md](../docs/runbook.md). Verified by replay on 2026-11-24 from the repository root: `bash .claude/hooks/validate-agent-files.sh` (exit 0), `bash .claude/hooks/test-guard.sh` (exit 0, 2433 passed, 0 failed) and the two `terraform fmt -check` commands in Section 14 (exit 0). Not replayed: `sbt check`, packaging, any `terraform init`, `validate` or `plan`, the scripts in `scripts/`, and any fresh-clone run.
+
+Cleanup: the Ohio attempts were restored by operator-run reviewed plans (Section 1 and [docs/attempt-history.md](../docs/attempt-history.md)); O6 restoration reported 0 added, 2 changed, 0 destroyed with baseline equality not asserted. A candidate `scripts/cleanup.sh` exists but was not reviewed or replayed. **The course requires a resource inventory before and after cleanup, an explanation of retained resources and a planned cleanup date; none is in the repository.** Local and emulator runs created no AWS resources.
+
+## Appendix A. Submission requirements and attribution
+
+**Submission requirements and attribution.** HQ directly read the original assignment at `~/cs441-reference/course-project/README.md:2894–2917,2953–2960,3004–3023`; the retained assignment reference is `a139f4a`. The original deadline is **November 25, 2026, 23:00 CST** unless superseded by a genuine later announcement. Keep the repository **private until the instructor authorizes publication**. The previous relay asserting public visibility is not an accessible verified superseding instruction and is not used here. Required package items include final tag/SHA; used agent definitions and secret-free configurations/hooks/commands; reproducible README; actual phase and repair reports; demo; final report; archived experiments; inventory/cleanup; and deviations. These are source requirements, not a claim that each item is already complete.
+
+The owner directly confirms **Teams** as the destination and will submit personally. The exact assignment item/link is not supplied, but is not needed to prepare this narrative. No login, upload, publication, submission receipt or final tag is created by this draft.
+
+## Appendix B. Deliverable status D01 to D20
+
+Marks: DONE, PARTIAL, MISSING. No item is marked DONE because none has an observed passing gate and a selected release. Full reasoning, with evidence paths, is in [docs/submission-checklist.md](../docs/submission-checklist.md).
+
+| ID | Deliverable | Status | Evidence path |
+|---|---|---|---|
+| D01 | Private Git repository | PARTIAL (history exists; no tag; access and privacy not verified) | repo root, [README.md](../README.md) |
+| D02 | Agentic constitution | PARTIAL (all files present, validator 0 findings; ratification of working-tree edits and tool-version record not verified) | [CLAUDE.md](../CLAUDE.md), [docs/agents.md](../docs/agents.md), `.claude/` |
+| D03 | Agent run evidence | PARTIAL (phases 0 to 5 and 12 only) | `docs/agent-runs/` |
+| D04 | Deterministic build | PARTIAL (defined; last `sbt check` 2026-11-08) | [build.sbt](../build.sbt), `project/versions.properties` |
+| D05 | Dataset package | PARTIAL | `datasets/` |
+| D06 | Hadoop package | PARTIAL (local runs; no EMR run) | `modules/hadoop/`, [phase-04 report](../docs/phase-04-hadoop-report.md) |
+| D07 | Entity-resolution package | PARTIAL (frozen held-out evaluation exists; release-bound scores pending) | [D07](../docs/phase-05-entity-resolution-D07.md), Section 8 |
+| D08 | Spark package | PARTIAL (local 10K and 50K runs verified; single machine; sparse graph) | `modules/spark/`, Section 9 |
+| D09 | Storage package | PARTIAL (not on this branch; emulator-only exercise) | `phase-07-storage-local`, Section 10 |
+| D10 | Runtime collaboration-analysis package | PARTIAL (not on this branch) | `phase-09-rag-local` |
+| D11 | Microservices package | PARTIAL (not on this branch) | `phase-10-services-local` |
+| D12 | Terraform package | PARTIAL (fmt passes; no plan or scan) | `infra/terraform/`, `infra/emr-b2/` |
+| D13 | Reproducibility automation package | PARTIAL (untracked, unreviewed, unreplayed script candidates) | `scripts/` |
+| D14 | Deployment package | MISSING | none |
+| D15 | Experiment package | MISSING in the repository (local scale evidence exists outside it) | `experiments/ATTEMPT-DRAFT.md` only |
+| D16 | Evaluation package | PARTIAL (entity evaluation only) | Section 8, [evaluation.md](../docs/evaluation.md) |
+| D17 | Documentation package | PARTIAL (drafts; no API reference) | [README.md](../README.md), `docs/` |
+| D18 | Final report | PARTIAL (25-section structure in place; many sections state missing evidence) | this file |
+| D19 | Demonstration video | PARTIAL (narrated local videos exist, URLs not added; AWS demonstration MISSING) | Section 1 status block |
+| D20 | Cleanup evidence | PARTIAL (operator-held restoration closeouts; no before and after inventory in the repository) | [docs/attempt-history.md](../docs/attempt-history.md) |
+
+## Appendix C. Agent-run evidence index and open items
+
+Agent run evidence: [docs/agent-runs/](../docs/agent-runs/). Open items for the human and orchestrator (tag, access, uploads, Teams post) are listed in [docs/submission-checklist.md](../docs/submission-checklist.md). This document creates no tag, push or submission.

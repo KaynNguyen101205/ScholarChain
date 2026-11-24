@@ -689,3 +689,14 @@ block	raw	-	{"tool_name":"Write","agent_id":"\ud800","agent_type":"factory-engin
 block	raw	-	{"tool_name":"Grep","agent_id":"\ud800","tool_input":{"pattern":"x","glob":"*\u0000y"}}	-	-	-	hook input is not valid JSON of the expected shape
 # Parser: a chosen chunk cannot land in the FLAT slot and hide the real MCP call from the command rules.
 block	raw	-	{"tool_name":"mcp__aws-api__call_aws","agent_id":"simulated-agent-id","agent_type":"infra-engineer","tool_input":{"command":"a\u0000b\u0000c\u0000aws s3 ls\u0000e\u0000f","path":"\ud800","cli_command":"aws s3 rb s3://b"}}	-	-	-	hook input is not valid JSON of the expected shape
+
+# Independent EMR B2 root: anchored ownership and existing-scope preservation.
+allow	Write	infra-engineer	@infra/emr-b2/main.tf
+allow	Edit	infra-engineer	@infra/emr-b2/variables.tf
+block	Write	infra-engineer	@infra/emr-b2-other/main.tf	-	-	-	this path is outside infra-engineer's owned artifacts
+block	Edit	infra-engineer	@infra/emr-b2-other/variables.tf	-	-	-	this path is outside infra-engineer's owned artifacts
+block	Write	storage-engineer	@infra/emr-b2/main.tf	-	-	-	this path is outside storage-engineer's owned artifacts
+block	Edit	spark-engineer	@infra/emr-b2/variables.tf	-	-	-	this path is outside spark-engineer's owned artifacts
+allow	Edit	infra-engineer	@infra/terraform/variables.tf
+allow	Write	infra-engineer	@scripts/p12-example.sh
+allow	Edit	infra-engineer	@.github/workflows/p12-example.yml

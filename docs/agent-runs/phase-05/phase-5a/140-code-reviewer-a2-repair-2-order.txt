@@ -1,0 +1,16 @@
+WORK ORDER 5A-CR-15: narrow read-only re-review of the U4 A2 second repair (record 139)
+
+Owner: code-reviewer. Write nothing. Baseline main 62fb992f99f510092292014d5237bf2a62145321. Build variants: none (Python
+and YAML/JSON under datasets/** only).
+Diff: docs/agent-runs/phase-05/phase-5a/139-dataset-a2-repair-2.diff (sha256 edb08cee…4d8e; 9 files), against your
+previous review, record 127. Report and verbatim corrected order text: record 139.
+
+Confirm, limited to the diff: record 127 finding 1 closed (every stop the capture can reach is named in the order yaml,
+the policy stops, the docstring and the record 139 order text — check independently, not only via StopNameTests);
+findings 2-4 and NITs 5-8 closed by code a test exercises; the Stage R/F re-run refusal (Capture.begin) cannot be
+bypassed short of deleting the stated files, and cannot refuse a legitimate first run. Judge the group-count check
+(finding 4 fix) for a false stop on correct OpenAlex output, given what the documentation read (record 108/123 and
+datasets/schemas/openalex-venue-year-documentation-read.md) actually states. Re-check that no change introduces a
+network path, a cap overrun, publication after a stop, or a personal-data write outside the cache. Then check the
+record 139 order text item by item against the code. Block only on wrong, unsafe, untested-and-load-bearing, or
+order/code mismatch. Return APPROVE or REQUEST_CHANGES with numbered verified findings citing file:line.

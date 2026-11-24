@@ -1,0 +1,105 @@
+{
+  "resource": {
+    "aws_iam_role": {
+      "emr_service": {
+        "//": "Phase 1. Dedicated EMR service role. Trust is limited by aws:SourceAccount and an aws:SourceArn pattern for EMR in this account and Region.",
+        "count": "${local.foundation_count}",
+        "name": "${local.role_names.emr_service}",
+        "description": "ScholarChain B2 EMR service role",
+        "assume_role_policy": "${jsonencode(local.trust_emr_service)}",
+        "max_session_duration": 3600,
+        "permissions_boundary": "${var.iam_permissions_boundary_arn}"
+      },
+      "emr_ec2": {
+        "//": "Phase 1. Dedicated EC2 instance role. EC2 trust carries no SourceAccount or SourceArn condition because the EC2 service principal is not documented to supply them for instance roles.",
+        "count": "${local.foundation_count}",
+        "name": "${local.role_names.emr_ec2}",
+        "description": "ScholarChain B2 EMR EC2 instance role",
+        "assume_role_policy": "${jsonencode(local.trust_emr_ec2)}",
+        "max_session_duration": 3600,
+        "permissions_boundary": "${var.iam_permissions_boundary_arn}"
+      },
+      "watchdog_lambda": {
+        "//": "Phase 3. Watchdog execution role. No RunJobFlow, no PassRole, no EC2 delete. Lambda trust conditions are not added because their support was not confirmed from the cached docs.",
+        "count": "${local.watchdog_count}",
+        "name": "${local.role_names.watchdog_lambda}",
+        "description": "ScholarChain B2 watchdog Lambda execution role",
+        "assume_role_policy": "${jsonencode(local.trust_watchdog_lambda)}",
+        "max_session_duration": 3600,
+        "permissions_boundary": "${var.iam_permissions_boundary_arn}"
+      },
+      "watchdog_scheduler": {
+        "//": "Phase 3. Scheduler invoke role, trusted only from the B2 schedule group in this account.",
+        "count": "${local.watchdog_count}",
+        "name": "${local.role_names.watchdog_scheduler}",
+        "description": "ScholarChain B2 watchdog EventBridge Scheduler invoke role",
+        "assume_role_policy": "${jsonencode(local.trust_watchdog_scheduler)}",
+        "max_session_duration": 3600,
+        "permissions_boundary": "${var.iam_permissions_boundary_arn}"
+      }
+    },
+    "aws_iam_role_policy_attachment": {
+      "emr_service_v2": {
+        "//": "AmazonEMRServicePolicy_v2 acts only on resources tagged for-use-with-amazon-emr-managed-policies=true; the VPC, subnets, and security groups carry that tag. Its built-in PassRole covers only default role names, hence emr_service_passrole.",
+        "count": "${local.foundation_count}",
+        "role": "${aws_iam_role.emr_service[0].name}",
+        "policy_arn": "arn:aws:iam::aws:policy/service-role/AmazonEMRServicePolicy_v2"
+      }
+    },
+    "aws_iam_role_policy": {
+      "emr_service_passrole": {
+        "count": "${local.foundation_count}",
+        "name": "pass-b2-instance-role",
+        "role": "${aws_iam_role.emr_service[0].id}",
+        "policy": "${jsonencode(local.policy_emr_service_passrole)}"
+      },
+      "emr_ec2_platform_read": {
+        "count": "${local.foundation_count}",
+        "name": "read-aws-owned-emr-platform-objects",
+        "role": "${aws_iam_role.emr_ec2[0].id}",
+        "policy": "${jsonencode(local.policy_emr_ec2_platform_read)}"
+      },
+      "emr_ec2_attempt_s3": {
+        "//": "Phase 5. Attempt- and digest-scoped bucket access for cluster nodes. Created only with the cluster.",
+        "count": "${local.cluster_count}",
+        "name": "b2-attempt-s3",
+        "role": "${aws_iam_role.emr_ec2[0].id}",
+        "policy": "${jsonencode(local.policy_emr_ec2_attempt_s3)}",
+        "lifecycle": {
+          "precondition": [
+            {
+              "condition": "${length(local.readiness_blockers) == 0}",
+              "error_message": "Cluster-phase IAM cannot be declared while any readiness blocker remains. See the b2_infra_contract output."
+            }
+          ]
+        }
+      },
+      "watchdog_lambda_base": {
+        "count": "${local.watchdog_count}",
+        "name": "b2-watchdog-base",
+        "role": "${aws_iam_role.watchdog_lambda[0].id}",
+        "policy": "${jsonencode(local.policy_watchdog_lambda_base)}"
+      },
+      "watchdog_attempt": {
+        "//": "Phase 4. Attempt-scoped watchdog permissions: read this intent, write this attempt's receipts, terminate only the cluster tagged with this attempt.",
+        "count": "${local.arm_count}",
+        "name": "b2-watchdog-attempt",
+        "role": "${aws_iam_role.watchdog_lambda[0].id}",
+        "policy": "${jsonencode(local.policy_watchdog_lambda_attempt)}"
+      },
+      "watchdog_scheduler_invoke": {
+        "count": "${local.watchdog_count}",
+        "name": "b2-invoke-watchdog",
+        "role": "${aws_iam_role.watchdog_scheduler[0].id}",
+        "policy": "${jsonencode(local.policy_watchdog_scheduler_invoke)}"
+      }
+    },
+    "aws_iam_instance_profile": {
+      "emr_ec2": {
+        "count": "${local.foundation_count}",
+        "name": "${local.role_names.emr_ec2}",
+        "role": "${aws_iam_role.emr_ec2[0].name}"
+      }
+    }
+  }
+}

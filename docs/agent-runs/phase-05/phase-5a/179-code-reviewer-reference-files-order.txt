@@ -1,0 +1,17 @@
+WORK ORDER 5A-CR-25: read-only review of the two independent researcher-resolution reference files (human order 168 §2)
+
+Owner: code-reviewer. Write nothing. Files (untracked, test-engineer's): tests/contracts/tools/researcher_resolution_expected.py
+(sha256 8cd1b3bc…1be3, 5,437 lines) and tests/contracts/src/test/resources/contracts/researcher-resolution-v1-vectors.synthetic.independent.json
+(sha256 affb9970…9a35). Policy they pin: bc2e9504…26ee (DRAFT; review-approved record 182). Reports: records 166, 189;
+latest tool diff docs/agent-runs/phase-05/phase-5a/189-reference-tool-a13.diff. Build variants: none (Python tool, JSON).
+
+Review the reference as a test oracle: (1) independence — it derives expectations from the policy text, not from an
+implementation or from the owner's listings; T-11 and T-12 recompute independently; (2) fidelity — sample at least 15
+vectors across S1-S4, every refusal ID X-1..X-14, the T-9/T-11/T-12 output-failure inputs, §10 X1-X10 and the combined
+table, and the RC-53 states, and re-derive each expected result from the policy; report any disagreement; (3) the gate
+— selftest and --check cannot pass vacuously (e.g. a check that compares the tool with itself), and each negative
+control in record 189 genuinely bites; (4) safety — the tool reads no held-out label, packet or gold path, makes no
+network call, writes only its vectors file, and runs under python3 -I; all vectors are SYNTHETIC; (5) the assumptions
+A-n list and the five findings F-1..F-5 in record 189 are accurate. Do not run the tool (read-only). Block only on a
+wrong expected result, a vacuous or non-independent check, or a safety problem. Return APPROVE or REQUEST_CHANGES with
+numbered verified findings citing file:line.

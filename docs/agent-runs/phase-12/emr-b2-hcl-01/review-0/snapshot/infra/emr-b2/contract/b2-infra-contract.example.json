@@ -1,0 +1,241 @@
+{
+  "contractVersion": "b2-infra-contract/v1-draft",
+  "contractKind": "DECLARATION_ONLY",
+  "producer": "infra/emr-b2",
+  "consumer": "P13 (proposed; reply pending)",
+  "distinctFrom": "p13_targets",
+  "config": {
+    "accountId": "000000000000",
+    "region": "us-east-1",
+    "attemptId": "local-preview-0000",
+    "inputMode": "LOCAL_PREVIEW",
+    "releaseLabel": "emr-7.14.0",
+    "sourceCommit": null,
+    "sourceDigest": null,
+    "jarPin": null,
+    "inputPin": null,
+    "bucketName": "scholarchain-b2-local-preview-not-real",
+    "artifactsPrefix": null,
+    "runsPrefix": "runs/local-preview-0000/",
+    "inputsPrefix": "runs/local-preview-0000/inputs/",
+    "outputsPrefix": "runs/local-preview-0000/outputs/",
+    "checkpointsPrefix": "runs/local-preview-0000/checkpoints/",
+    "sparkEventsPrefix": "runs/local-preview-0000/spark-events/",
+    "emrLogsPrefix": "runs/local-preview-0000/emr-logs/",
+    "logUri": "s3://scholarchain-b2-local-preview-not-real/runs/local-preview-0000/emr-logs/",
+    "controlPrefix": "runs/local-preview-0000/control/",
+    "receiptsPrefix": "runs/local-preview-0000/receipts/",
+    "encryption": "SSE-S3",
+    "kmsKeyRef": null,
+    "availabilityZone": "us-east-1a",
+    "subnetId": null,
+    "securityGroupIds": {
+      "primary": null,
+      "core": null,
+      "serviceAccess": null
+    },
+    "serviceRoleArn": null,
+    "instanceProfileArn": null,
+    "capacity": {
+      "primary": {
+        "instanceType": "c4.2xlarge",
+        "count": 1,
+        "market": "ON_DEMAND"
+      },
+      "core": {
+        "instanceType": "c4.2xlarge",
+        "count": 2,
+        "market": "ON_DEMAND"
+      },
+      "task": null,
+      "spot": false,
+      "scaling": "NONE",
+      "stepConcurrencyLevel": 1,
+      "terminationProtection": false,
+      "keepAliveWhenNoSteps": true,
+      "idleTimeoutSeconds": 300
+    },
+    "ebs": {
+      "root": {
+        "sizeGiB": 32,
+        "requestedType": "gp3",
+        "requestedIops": 3000,
+        "requestedThroughputMiBps": 125,
+        "declaredInTerraform": "SIZE_ONLY"
+      },
+      "data": {
+        "sizeGiB": 64,
+        "type": "gp3",
+        "iops": 3000,
+        "throughputMiBps": 125,
+        "volumesPerInstance": 1
+      },
+      "accountDefaultsChanged": false
+    },
+    "spark": {
+      "spark.master": "yarn",
+      "spark.submit.deployMode": "cluster",
+      "spark.executor.instances": "2",
+      "spark.executor.cores": "2",
+      "spark.executor.memory": "6g",
+      "spark.executor.memoryOverhead": "1024m",
+      "spark.driver.memory": "2g",
+      "spark.driver.memoryOverhead": "512m",
+      "spark.driver.cores": "1",
+      "spark.dynamicAllocation.enabled": "false",
+      "spark.sql.adaptive.enabled": "false",
+      "spark.memory.offHeap.enabled": "false",
+      "spark.sql.shuffle.partitions": "8",
+      "spark.default.parallelism": "8",
+      "spark.eventLog.enabled": "true",
+      "spark.eventLog.dir": "s3://scholarchain-b2-local-preview-not-real/runs/local-preview-0000/spark-events/"
+    },
+    "watchdog": {
+      "artifact": null,
+      "functionName": null,
+      "functionArn": null,
+      "functionVersion": null,
+      "functionQualifiedArn": null,
+      "scheduleGroupName": null,
+      "scheduleName": null,
+      "scheduleArn": null,
+      "scheduleExpression": "rate(1 minute)",
+      "flexibleTimeWindow": "OFF",
+      "notificationTopicArn": null,
+      "eventBinding": {
+        "eventSchema": "scholarchain.b2.watchdog-sweep/v1-proposed",
+        "accountId": "000000000000",
+        "region": "us-east-1",
+        "attemptId": "local-preview-0000",
+        "bucket": "scholarchain-b2-local-preview-not-real",
+        "intent": {
+          "key": null,
+          "versionId": null,
+          "sha256": null
+        },
+        "watchdogCodeSha256": null,
+        "clusterSelector": {
+          "tagKey": "scholarchain:b2-attempt-id",
+          "tagValue": "local-preview-0000"
+        },
+        "deadlines": {
+          "t0Utc": null,
+          "terminationStartUtc": null,
+          "objectiveUtc": null,
+          "objectiveIsBillingCap": false
+        },
+        "controlPrefix": "runs/local-preview-0000/control/",
+        "receiptsPrefix": "runs/local-preview-0000/receipts/"
+      },
+      "eventSchemaStatus": "PROPOSED_P13_REPLY_PENDING"
+    },
+    "notificationAcknowledgement": null,
+    "attemptIntent": null,
+    "attemptAcknowledgement": null,
+    "deadlines": {
+      "t0Utc": null,
+      "terminationStartUtc": null,
+      "objectiveUtc": null,
+      "objectiveIsBillingCap": false
+    },
+    "cleanupAllowlist": [
+      "aws_emr_cluster.b2",
+      "aws_iam_role_policy.emr_ec2_attempt_s3",
+      "aws_route.private_default_via_nat",
+      "aws_nat_gateway.egress",
+      "aws_eip.egress",
+      "aws_route_table_association.egress",
+      "aws_route.egress_default_via_igw",
+      "aws_route_table.egress",
+      "aws_subnet.egress",
+      "aws_internet_gateway.egress",
+      "aws_cloudwatch_metric_alarm.watchdog_missing_invocations",
+      "aws_iam_role_policy.watchdog_attempt",
+      "aws_scheduler_schedule.attempt"
+    ],
+    "cleanupOrderingRule": "Cluster and egress entries first. Disarm entries (aws_scheduler_schedule.attempt, aws_iam_role_policy.watchdog_attempt, aws_cloudwatch_metric_alarm.watchdog_missing_invocations) only after cluster, EC2, EBS, ENI, NAT, and EIP reclamation is verified and every receipt ID is preserved. Cleanup is a separate human-invoked action; nothing here authorizes it.",
+    "retainedResources": [
+      "aws_s3_bucket.b2 including every object version",
+      "aws_s3_bucket_versioning.b2",
+      "aws_s3_bucket_server_side_encryption_configuration.b2",
+      "aws_s3_bucket_public_access_block.b2",
+      "aws_s3_bucket_policy.b2",
+      "aws_cloudwatch_log_group.watchdog",
+      "aws_sns_topic.watchdog",
+      "aws_vpc.b2",
+      "aws_subnet.private_a",
+      "aws_subnet.private_b",
+      "aws_route_table.private_a",
+      "aws_route_table.private_b",
+      "aws_vpc_endpoint.s3",
+      "aws_security_group.primary",
+      "aws_security_group.core",
+      "aws_security_group.service_access",
+      "aws_iam_role.emr_service",
+      "aws_iam_role.emr_ec2",
+      "aws_iam_instance_profile.emr_ec2"
+    ],
+    "retentionNote": "The seven-day retention figure is a cost estimate only. No lifecycle rule is declared, and nothing in this root authorizes automatic or manual deletion of retained evidence.",
+    "toggles": {
+      "foundation": false,
+      "temporaryEgress": false,
+      "watchdogInfrastructure": false,
+      "attemptArm": false,
+      "cluster": false
+    }
+  },
+  "observed": {
+    "source": "P13_OBSERVATION_RECEIPT_REQUIRED",
+    "observationReceiptId": null,
+    "clusterId": null,
+    "clusterArn": null,
+    "stepIds": null,
+    "applicationIds": null,
+    "ec2InstanceIds": null,
+    "ebsVolumeIds": null,
+    "natGatewayId": null,
+    "eipAllocationId": null,
+    "watchdogDeployedCodeSha256": null,
+    "watchdogSweepReceiptIds": null,
+    "terminationReceiptIds": null,
+    "reclamationReceiptIds": null
+  },
+  "readiness": {
+    "declarationReadiness": "NOT_READY",
+    "blockers": [
+      "ATTEMPT_ACKNOWLEDGEMENT_MISSING",
+      "ATTEMPT_ARM_DISABLED",
+      "ATTEMPT_INTENT_MISSING",
+      "FOUNDATION_DISABLED",
+      "INPUT_MODE_NOT_APPROVED",
+      "INPUT_PIN_MISSING",
+      "JAR_PIN_MISSING",
+      "NOTIFICATION_CONFIRMATION_MISSING",
+      "SOURCE_PIN_MISSING",
+      "TEMPORARY_EGRESS_DISABLED",
+      "WATCHDOG_ARTIFACT_MISSING",
+      "WATCHDOG_INFRASTRUCTURE_DISABLED"
+    ],
+    "externalGatesPending": [
+      "HUMAN_BACKEND_BOOTSTRAP_AND_STATE_KEY_APPROVAL",
+      "HUMAN_ACCOUNT_AND_REGION_VERIFICATION",
+      "HUMAN_PLAN_REVIEW_CHECKSUM_COST_AND_DESTROY_LIST",
+      "IAM_TRUST_BOUNDARY_AND_MANAGED_POLICY_VERIFICATION",
+      "P13_WATCHDOG_PACKAGE_BYTES_AND_DEPLOYED_CODE_IDENTITY",
+      "P13_INTENT_FREEZE_AND_VERIFIED_SWEEP_ACKNOWLEDGEMENT",
+      "P13_LIVE_WATCHDOG_TERMINATION_GATE",
+      "P13_UNKNOWN_CREATE_AND_STEP_RECONCILIATION",
+      "NOTIFICATION_RECIPIENT_CONFIRMATION",
+      "EMR_MANAGED_SECURITY_GROUP_RULES_OBSERVED",
+      "EBS_ALLOCATION_AND_ENCRYPTION_OBSERVED",
+      "YARN_NODEMANAGER_CAPACITY_AND_TWO_HOST_PLACEMENT_OBSERVED",
+      "C4_2XLARGE_EMR_7_14_0_CAPACITY_IN_SELECTED_AZ",
+      "INDEPENDENT_HUMAN_TERMINATION_FALLBACK"
+    ],
+    "deploymentClaim": "NONE",
+    "liveProtectionClaim": "NONE",
+    "watchdogSweepClaim": "NONE",
+    "terminationObjective": "Termination starts at t0+55m toward a t0+60m objective. This is not a guaranteed billing cap.",
+    "humanFallbackRequired": true
+  }
+}

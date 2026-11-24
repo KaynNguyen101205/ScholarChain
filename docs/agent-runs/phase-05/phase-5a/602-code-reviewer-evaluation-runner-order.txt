@@ -1,0 +1,30 @@
+WORK ORDER 5A-CR-EVAL: read-only review of the evaluation runner (order 590, record 601)
+
+Owner: code-reviewer. Read-only.
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- any ZIP or return CSV;
+- the /home/namkhanh/phase5 fixture CSVs.
+Skip target/ except the one named synthetic output file. Read named files only.
+
+Files: modules/entity-resolution/src/main/scala/scholarchain/evaluation/*.scala and
+src/test/scala/scholarchain/evaluation/*.scala (hashes in 601-evaluation-runner-files.sha256). Spec: DRAFT
+er-evaluation-v1.md (40156f2b…). Records 590, 601, 577.
+
+Verify, with file:line evidence:
+1. Leakage and event order (R-G6, EV §13 L2):
+   - no code path reads labels before a validated freeze manifest and an authorization citing its sha256;
+   - the return-file bytes are hash-checked before parsing;
+   - the freeze manifest is refused after labels are read;
+   - synthetic mode refuses REAL runs, and evaluate mode refuses SYNTHETIC runs.
+2. The return-file validator: each refusal; ASCII-only folding; no value echoed in errors; path refusals (repository,
+   gold root, return-directory overlap, symlinks).
+3. Metric arithmetic: P/R/F1/coverage/unresolved/conflict, Wilson intervals, UNCERTAIN bounds, path reconciliation,
+   and the cluster-level ordered mapping, all against EV §3–§4.
+4. Tracked outputs (report, freeze manifest) can contain no candidate ID, card, source record or label. The private
+   files go only to an authorized directory.
+5. Sensitivity is POST-HOC and cannot feed configuration.
+6. The tests bite; there are no tautologies.
+7. Assess the owner's reading of "any non-ASCII byte refuses the file" (field-scoped vs file-wide).
+Return APPROVE or REQUEST_CHANGES with numbered, verified findings.

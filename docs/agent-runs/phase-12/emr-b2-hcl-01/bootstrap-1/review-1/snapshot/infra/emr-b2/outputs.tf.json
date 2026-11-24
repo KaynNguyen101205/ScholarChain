@@ -1,0 +1,342 @@
+{
+  "output": {
+    "b2_infra_contract": {
+      "description": "P13-facing versioned B2 infrastructure contract. Distinct from p13_targets. Describes declaration readiness only: it never claims deployment, live protection, or a successful watchdog sweep. CONFIG holds declared values and resource attributes (null when not declared). OBSERVED stays null until P13 observation receipts exist; Terraform state is not an observation receipt. config.collection.evidenceContract declares the REQUIRED future submit, config, clock, checkpoint, and log evidence; every receipt slot in it stays null. config.j11Localization declares the wired J11 bootstrap (accepted P13 freeze-5 artifact, P12 exact-version launcher, bound inputs, receipt binding, and two separate readiness gates); its host-receipt and observed-node slots stay null. Readiness stays NOT_READY while any J11 blocker (missing or inconsistent j11_localization, current-source pin mismatch) or any other blocker holds.",
+      "value": {
+        "contractVersion": "${local.contract_version}",
+        "contractKind": "DECLARATION_ONLY",
+        "producer": "infra/emr-b2",
+        "consumer": "P13 (proposed; reply pending)",
+        "distinctFrom": "p13_targets",
+        "config": {
+          "accountId": "${var.account_id}",
+          "region": "${var.region}",
+          "attemptId": "${var.attempt_id}",
+          "inputMode": "${var.input_mode}",
+          "releaseLabel": "${local.release_label}",
+          "sourceCommit": "${var.source_commit}",
+          "sourceDigest": "${var.source_digest}",
+          "jarPin": "${var.job_jar}",
+          "inputPin": "${var.job_input}",
+          "bucketName": "${var.bucket_name}",
+          "artifactsPrefix": "${local.artifacts_prefix}",
+          "runsPrefix": "${local.runs_prefix}",
+          "inputsPrefix": "${local.inputs_prefix}",
+          "outputsPrefix": "${local.outputs_prefix}",
+          "checkpointsPrefix": "${local.checkpoints_prefix}",
+          "sparkEventsPrefix": "${local.spark_events_prefix}",
+          "workingOutputsPrefix": "${local.working_outputs_prefix}",
+          "workingSparkEventsPrefix": "${local.working_spark_events_prefix}",
+          "emrLogsPrefix": "${local.emr_logs_prefix}",
+          "logUri": "${local.log_uri}",
+          "controlPrefix": "${local.control_prefix}",
+          "receiptsPrefix": "${local.receipts_prefix}",
+          "encryption": "SSE-S3",
+          "kmsKeyRef": null,
+          "availabilityZone": "${local.selected_az}",
+          "subnetId": "${local.selected_private_subnet_id}",
+          "securityGroupIds": {
+            "primary": "${one(aws_security_group.primary[*].id)}",
+            "core": "${one(aws_security_group.core[*].id)}",
+            "serviceAccess": "${one(aws_security_group.service_access[*].id)}"
+          },
+          "serviceRoleArn": "${one(aws_iam_role.emr_service[*].arn)}",
+          "instanceProfileArn": "${one(aws_iam_instance_profile.emr_ec2[*].arn)}",
+          "capacity": {
+            "primary": {
+              "instanceType": "c4.2xlarge",
+              "count": 1,
+              "market": "ON_DEMAND"
+            },
+            "core": {
+              "instanceType": "c4.2xlarge",
+              "count": 2,
+              "market": "ON_DEMAND"
+            },
+            "task": null,
+            "spot": false,
+            "scaling": "NONE",
+            "stepConcurrencyLevel": 1,
+            "terminationProtection": false,
+            "keepAliveWhenNoSteps": true,
+            "idleTimeoutSeconds": 300
+          },
+          "ebs": {
+            "root": {
+              "sizeGiB": 32,
+              "requestedType": "gp3",
+              "requestedIops": 3000,
+              "requestedThroughputMiBps": 125,
+              "declaredInTerraform": "SIZE_ONLY"
+            },
+            "data": {
+              "sizeGiB": 64,
+              "type": "gp3",
+              "iops": 3000,
+              "throughputMiBps": 125,
+              "volumesPerInstance": 1
+            },
+            "accountDefaultsChanged": false
+          },
+          "spark": "${local.spark_defaults}",
+          "watchdog": {
+            "artifact": "${var.watchdog_artifact}",
+            "functionName": "${one(aws_lambda_function.watchdog[*].function_name)}",
+            "functionArn": "${one(aws_lambda_function.watchdog[*].arn)}",
+            "functionVersion": "${one(aws_lambda_function.watchdog[*].version)}",
+            "functionQualifiedArn": "${one(aws_lambda_function.watchdog[*].qualified_arn)}",
+            "scheduleGroupName": "${one(aws_scheduler_schedule_group.watchdog[*].name)}",
+            "scheduleName": "${one(aws_scheduler_schedule.attempt[*].name)}",
+            "scheduleArn": "${one(aws_scheduler_schedule.attempt[*].arn)}",
+            "scheduleExpression": "${local.watchdog_timing.schedule_expression}",
+            "flexibleTimeWindow": "OFF",
+            "notificationTopicArn": "${one(aws_sns_topic.watchdog[*].arn)}",
+            "eventBinding": "${local.watchdog_event}",
+            "eventSchemaStatus": "PROPOSED_P13_REPLY_PENDING"
+          },
+          "notificationAcknowledgement": {
+            "subscriptionArn": "${try(var.notification_confirmation.subscription_arn, null)}",
+            "topicArn": "${try(var.notification_confirmation.topic_arn, null)}",
+            "confirmedAtUtc": "${try(var.notification_confirmation.confirmed_at_utc, null)}",
+            "confirmationReceiptId": "${try(var.notification_confirmation.confirmation_receipt_id, null)}",
+            "declaredSubscriptionArn": "${one(aws_sns_topic_subscription.watchdog_email[*].arn)}",
+            "recipientDeclared": "${local.notification_recipient_present}",
+            "bindingValid": "${var.notification_confirmation != null && !local.readiness_checks.NOTIFICATION_CONFIRMATION_BINDING_MISMATCH}",
+            "recipientExposed": false,
+            "liveConfirmation": "EXTERNAL_GATE_PENDING"
+          },
+          "io": {
+            "status": "EXPECTED_CONFIGURATION_NOT_EXECUTION_EVIDENCE",
+            "runtimeScheme": "s3a",
+            "workingOutputsUri": "${local.working_outputs_uri}",
+            "workingSparkEventsUri": "${local.working_spark_events_uri}",
+            "checkpointsUri": "${local.checkpoints_uri}",
+            "retainedOutputsPrefix": "${local.outputs_prefix}",
+            "retainedSparkEventsPrefix": "${local.spark_events_prefix}",
+            "runtimeAccess": {
+              "readOnly": ["artifactsPrefix", "inputsPrefix", "j11BootstrapArtifactKey"],
+              "createReadOverwriteDelete": ["workingOutputsPrefix", "workingSparkEventsPrefix", "checkpointsPrefix"],
+              "appendNoDelete": ["emrLogsPrefix"],
+              "createOnlyConditionalAndReadBack": ["j11LocalizationHostReceiptKeyPattern"],
+              "noRuntimeWrite": ["outputsPrefix", "sparkEventsPrefix", "controlPrefix", "receiptsPrefixOutsideJ11LocalizationHostReceipts"],
+              "runtimeReceiptWriteException": "The node role writes only runs/<attemptId>/receipts/j11-localization/i-*.json, by PutObject that must carry If-None-Match (identity condition and bucket-policy deny), plus GetObject and GetObjectVersion there for the 412 read-back. No other receipt is written at runtime.",
+              "deleteObjectVersion": "NONE",
+              "readOnlyDoesNotProveStagingImmutability": true
+            },
+            "sparkEventLog": {
+              "dir": "${local.working_spark_events_uri}",
+              "rollingEnabled": false,
+              "finalization": "Spark 3.5.8 renames <app>.inprogress to <app> on stop; S3A implements rename as copy plus delete, so finalization happens only in the mutable working prefix.",
+              "partialOrCrashLogs": "Collected as found. A crash may leave an .inprogress object, no object, or only an unfinished multipart upload; EMR logs under emrLogsPrefix are the other partial source."
+            },
+            "expectedCommitter": {
+              "status": "CONFIGURED_NOT_OBSERVED",
+              "sparkProtocol": "MagicCommitProtocol (EMR documented default for s3a since 6.15)",
+              "hadoopCommitter": "magicv2",
+              "coreSite": "${local.s3a_committer_core_site}",
+              "sparkFlag": "spark.sql.execution.datasources.SQLEmrOptimizedCommitProtocol.leverageMagicCommitProtocol=true",
+              "genericFileOutputCommitter": false,
+              "emrfsOptimizedCommitter": false,
+              "overwriteAndCommit": false,
+              "observedCommitterClass": null,
+              "observedTemporaryKeyPatterns": null,
+              "failureResidue": "Task-committed files and unfinished multipart uploads can remain under workingOutputsPrefix after a job failure."
+            },
+            "producerRequirements": {
+              "markSuccessfulJobs": true,
+              "tableSuccessMarkerRequired": true,
+              "successMarkerMustBeZeroLength": false,
+              "writeMode": "errorifexists: every attempt and run needs a fresh working output path",
+              "fabricateSuccessMarker": false,
+              "filterLeftoverFiles": false,
+              "manifestWrittenLast": true
+            },
+            "pendingGate": "P6_IO_RUNTIME_VERIFICATION_PENDING"
+          },
+          "collection": {
+            "status": "PROPOSED_P13_IMPLEMENTATION_PENDING",
+            "consumer": "P13 executable collector (proposed; not implemented here)",
+            "sources": {
+              "workingOutputsPrefix": "${local.working_outputs_prefix}",
+              "workingSparkEventsPrefix": "${local.working_spark_events_prefix}",
+              "emrLogsPrefix": "${local.emr_logs_prefix}"
+            },
+            "destinations": {
+              "outputsPrefix": "${local.outputs_prefix}",
+              "sparkEventsPrefix": "${local.spark_events_prefix}"
+            },
+            "collectionReceiptsPrefix": "${local.collection_receipts_prefix}",
+            "publicationReceiptsPrefix": "${local.publication_receipts_prefix}",
+            "receiptsInsideRunTrees": false,
+            "inventoryMustInclude": ["GRAPH_FILES", "GRAPH_MANIFEST", "R4_SUMMARY", "EVERY_R4_PARQUET_PART", "TABLE_SUCCESS_MARKERS", "SPARK_EVENT_LOG_FINAL_OR_PARTIAL", "EMR_LOGS_PARTIAL_OR_COMPLETE", "REQUIRED_DIAGNOSTICS"],
+            "inputInventoryMustInclude": ["SUBMITTED_JAR", "J11_FULL_CLOSURE", "J09"],
+            "inventoryPreserves": ["EXACT_BYTES", "RELATIVE_PATHS", "GRAPH_MANIFEST_AND_DIGESTS_UNCHANGED"],
+            "mappingFields": ["sourceBucket", "sourceKey", "sourceVersionId", "retainedBucket", "retainedKey", "retainedVersionId", "relativePath", "sizeBytes", "sha256", "readbackResult", "attemptId", "runId", "window", "packagePin", "inputPin"],
+            "separateStates": {
+              "producer": ["COMPLETE", "FAILED", "UNKNOWN"],
+              "r4": ["PASS", "FAIL", "NOT_RUN"],
+              "publication": ["COMPLETE", "INCOMPLETE", "NOT_STARTED"]
+            },
+            "publicationCompleteRequires": ["EXPECTED_FILE_SET_PRESENT", "DESTINATION_READBACK", "DESTINATION_SHA256_MATCH", "DESTINATION_CLOSED_WORLD_LISTING", "PER_STEP_SUBMIT_AND_CONFIG_RECEIPTS", "PER_NODE_CLOCK_RECEIPTS", "J11_LOCALIZATION_RECEIPTS", "GRAPH_CHECKPOINT_INVENTORY", "REQUIRED_LOG_ITEMS_RESOLVED", "LOG_FINALIZATION_AGGREGATION_AND_DELIVERY_PROVEN"],
+            "forbidden": ["REWRITE_MANIFEST_OR_DIGESTS", "FABRICATE_SUCCESS_MARKER", "FILTER_LEFTOVER_FILES", "SIDECAR_OR_RECEIPT_IN_RUN_TREE", "MIX_B22_REFERENCE_RECEIPTS"],
+            "referenceOnly": "b22/window 1973-2025 is reference only; a new attempt needs new producer, R4, and publication receipts. J11 belongs to the input inventory, not the outputs.",
+            "partialEvidence": "Failure and crash evidence is collected as found and preserved as PARTIAL with a reason and its known coverage. Collection never waits for log finalization, and unproven finalization, aggregation, or delivery keeps publication INCOMPLETE.",
+            "collectorPolicy": "b2_collector_policy_proposed_json (UNATTACHED)",
+            "collectorPrincipal": null,
+            "operatorPolicyCanPublish": false,
+            "pendingGate": "P13_COLLECTION_PUBLICATION_IMPLEMENTATION_PENDING",
+            "evidenceContract": "${local.evidence_contract}"
+          },
+          "costDelta": {
+            "status": "ESTIMATE_FORMULA_NOT_ACTUAL_COST",
+            "newPaidService": false,
+            "concurrentS3Usage": ["WORKING_COPY", "RETAINED_COPY", "NONCURRENT_VERSIONS", "UNFINISHED_MULTIPART_UPLOADS"],
+            "extraS3CostFormula": "extraUsd = storageUsdPerGbMonth * (workingGb + retainedGb + noncurrentGb + unfinishedMultipartGb) * storedDays / 30 + putClassUsdPer1000 * (put + copy + createMultipart + uploadPart + completeMultipart + list) / 1000 + getClassUsdPer1000 * get / 1000",
+            "noncurrentVersionNote": "The bucket is versioned with no lifecycle rule and B2 roles cannot purge versions, so working objects deleted or overwritten by the event-log rename or cleanup stay billable as noncurrent versions, and unfinished multipart uploads stay billable until aborted.",
+            "retentionEstimateGrantsDeletion": false,
+            "budgetOrCreditClaim": "NONE",
+            "j11BootstrapUsageInEstimate": ["ARTIFACT_VERSION_GET_PER_BOOTSTRAPPING_NODE_328883_BYTES", "INVENTORY_AND_ENTRY_VERSION_GETS_PER_BOOTSTRAPPING_NODE", "ONE_HOST_RECEIPT_PUT_PER_NODE_PLUS_412_READBACK_WHEN_NEEDED", "BOOTSTRAP_TIME_INSIDE_EXISTING_CLUSTER_HOURS"],
+            "j11UsageIsActualSpendOrAvailableCredit": false,
+            "newPaidServiceOrCapacityForJ11": false,
+            "accountAndBudget": "The personal account is chosen. Billing of 0 payable and 100 credit is OWNER-REPORTED only and not verified here. The combined cap of 25 is unchanged. The J11 bootstrap adds no paid service or capacity; its extra GETs, receipt PUTs, and bootstrap minutes fall inside the existing formula and cluster-hour estimate."
+          },
+          "j11Localization": {
+            "status": "LOCAL_WIRING_DECLARED_EMR_READINESS_NOT_OBSERVED",
+            "states": {
+              "localStructureWired": "${local.j11_localization_wired}",
+              "declaredInputConsistency": "${local.j11_declared_input_state}",
+              "acceptedP13LocalEvidence": "OWNER_ACCEPTED_FREEZE_5_LOCAL_ONLY_NOT_RERUN_BY_P12",
+              "emrReadiness": "NOT_OBSERVED"
+            },
+            "acceptance": "${local.j11_accepted}",
+            "input": "${var.j11_localization}",
+            "inputRules": {
+              "bucket": "Artifact, inventory, producer, and receipt objects all live in the dedicated B2 bucket (var.bucket_name). No external bucket, key, or KMS expansion.",
+              "artifact": "Key exactly artifacts/<accepted artifact SHA-256>/j11-localization-bootstrap.sh, SHA-256 and size equal to the accepted freeze-5 values, non-null object version. The artifact digest is not var.source_digest.",
+              "inventory": "inventory_class PRODUCER only (LOCAL_SOURCE and SYNTHETIC refused), non-null object version, 64-character lowercase SHA-256, key under runs/<attemptId>/inputs/j11/.",
+              "producerRunPrefix": "Under the same attempt's runs/<attemptId>/inputs/j11/ subtree, ending in /, not containing the inventory key.",
+              "lexical": "Keys and prefixes use only letters, digits, and . _ = - with / separators; no segment starts with a dot, so no traversal, query, fragment, or control character. Java and AWS CLI paths are absolute and normal.",
+              "attemptLabel": "A PRODUCER inventory cannot belong to an attempt whose ID starts local- or synthetic- (P13 label rule)."
+            },
+            "inputsPrefix": "${local.j11_inputs_prefix}",
+            "sourceTsvProvenance": "${local.j11_source_tsv_provenance}",
+            "destination": "${local.j11_destination}",
+            "destinationRule": "Deterministic same-host root /var/tmp/scholarchain-b2/<attemptId>/j11. P13 requires world-searchable ancestors (/var/tmp is root-owned 1777 sticky; created parents are chmod 0755 by the localizer), so /home is unsuitable. Disjoint from the launcher work dirs /var/tmp/scholarchain-b2-j11-launch.*, the header work dirs /var/tmp/j11-localization.*, and the receipts prefix.",
+            "bootstrapAction": {
+              "name": "scholarchain-b2-j11-localization",
+              "path": "/usr/bin/python3",
+              "interpreterArgs": ["-I", "-c", "CONTENTS_OF:bootstrap/launch_j11.py"],
+              "launcherArgs": "${local.j11_launcher_args}",
+              "argumentDelimiter": "--",
+              "artifactArgs": "${local.j11_artifact_args}",
+              "headerSuppliedNotPassed": ["remote", "--work-dir", "--stdout-path", "--stderr-path"],
+              "artifactExecution": "/bin/bash /proc/self/fd/<verified read-only descriptor> <artifactArgs unchanged>",
+              "launcherExitCodes": "Artifact status propagated; 64 usage, 65 fetch failure, 66 verification failure, 67 fetch timeout, 68 artifact timeout, 69 artifact not started. Any failure runs nothing.",
+              "launcherMarkers": "B2J11L_STEP= lines on stderr, including the artifact key, version, SHA-256, and size. Retained for a future EMR log archive and capture; their delivery is not claimed.",
+              "pathGate": "LOCAL_BOOTSTRAP_PATH_AND_INTERPRETER_UNVERIFIED",
+              "pathGateReason": "The provider v6.44.0 emr_cluster doc and the AWS CLI create-cluster doc describe a local bootstrap path; the current EMR API ScriptBootstrapActionConfig page describes Path as an Amazon S3 location. Offline checks do not prove that EMR accepts this local path. No unversioned S3 bootstrap path or mutable launcher object is used instead.",
+              "trustBasis": "The launcher text and its arguments come from the reviewed HCL and plan and the node image. The launcher pins version and SHA-256, so a newer current object version never runs, and a purged pinned version fails closed."
+            },
+            "receiptBinding": {
+              "bucket": "${var.bucket_name}",
+              "prefix": "${local.j11_receipts_prefix}",
+              "keyPattern": "${local.j11_receipts_prefix}i-*.json",
+              "creation": "ONE_PUT_OBJECT_WITH_IF_NONE_MATCH_STAR_BY_THE_ACCEPTED_ARTIFACT",
+              "readBackOn412": "GET_OBJECT_AND_GET_OBJECT_VERSION",
+              "receiptCarriesArtifactVersionOrSha256": false,
+              "receiptSchemaChanged": false,
+              "authorshipAuthenticated": false,
+              "hostReceipts": null,
+              "observedNodes": null
+            },
+            "readinessGates": {
+              "preCreatePinGate": {
+                "codes": ["J11_LOCALIZATION_NOT_WIRED", "J11_LOCALIZATION_INPUT_MISSING", "J11_LOCALIZATION_BINDING_MISMATCH", "J11_LOCALIZATION_SOURCE_PIN_MISMATCH"],
+                "declaredInputConsistency": "${local.j11_declared_input_state}",
+                "requiresHostReceipt": false,
+                "provesEmrReadiness": false,
+                "enforcedBy": "readiness_checks and the existing cluster and cluster-IAM zero-blocker preconditions"
+              },
+              "postNodePreWorkloadHostGate": {
+                "status": "NOT_OBSERVED",
+                "tool": "Accepted P13 gate: --eligible-hosts, --receipts-dir, --attempt-id, --destination, --inventory, --inventory-sha256",
+                "eligibleHosts": "Every observed driver and executor host of the attempt, replacements included; not derived here",
+                "requiredBeforeWorkload": true,
+                "checksConsistencyNotAuthorship": true,
+                "hostReceipts": null,
+                "observedNodes": null
+              }
+            },
+            "iamPrincipal": "The launcher and the localizer run under the same EC2 instance role. Separate IAM tables in the README are review organization, not separate principals. No per-host IAM isolation is claimed.",
+            "encryption": {
+              "bucketDefault": "SSE-S3",
+              "sseKmsSupported": false,
+              "sseKmsNote": "SSE-KMS is unsupported in this bounded candidate until exact kms:Decrypt grants for the artifact and inputs and kms:GenerateDataKey for receipts are separately reviewed. No KMS key or service is added.",
+              "bucketDefaultProvesExistingObjectEncryption": false,
+              "futurePreflight": "Inspect the exact object versions before create.",
+              "nb2": "NB2 stays conditional and open; it is not silently ignored."
+            },
+            "retainedLimits": [
+              "Accepted P13 limits N2-N6, NB1-NB4, and G1-G12 remain; P12 adds no P13 finding and no P13 hardening.",
+              "NB4 clarification: the _read_file no-follow covers the last component; every freeze-5 caller passes run-root names; placement and VALID rely on the no-follow scan, rootComponents, and canonicalRealPath. Not reopened.",
+              "The gate checks receipt consistency, not cryptographic authorship.",
+              "Bash, Python 3.9 or later, Java, the AWS CLI with --if-none-match, IMDSv2, and RENAME_NOREPLACE lie outside the artifact digest.",
+              "Java availability at bootstrap, executor locale, live host discovery and replacements, and staged readiness are UNVERIFIED.",
+              "No staged PRODUCER inventory exists. LOCAL_SOURCE verifies 30 local files but cannot feed the remote bootstrap. No remote 30-file success is claimed.",
+              "A same-UID or root writer could still change the held artifact inode in place before bash reads it; no hardware attestation."
+            ],
+            "openGates": ["P6_J11_STAGED_PRODUCER_INVENTORY_AND_OBJECT_VERSIONS_PENDING", "J11_EXTERNAL_PACKAGING_PROVENANCE_PENDING", "J11_ARTIFACT_UPLOAD_VERSION_AND_PRE_CREATE_VERIFICATION_PENDING", "J11_EXACT_OBJECT_VERSION_ENCRYPTION_PREFLIGHT_PENDING", "LOCAL_BOOTSTRAP_PATH_AND_INTERPRETER_UNVERIFIED", "EMR_BOOTSTRAP_ARGUMENT_LENGTH_LIMIT_UNVERIFIED", "J11_NODE_RUNTIME_TOOLS_JAVA_AND_LOCALE_UNVERIFIED", "J11_POST_NODE_PRE_WORKLOAD_ELIGIBLE_HOST_GATE_PENDING", "LOG_FINALIZATION_AGGREGATION_AND_DELIVERY_COMPLETION_UNPROVEN", "HUMAN_ACCOUNT_AND_REGION_VERIFICATION", "HUMAN_DATED_BUDGET_APPROVAL", "HUMAN_BACKEND_BOOTSTRAP_AND_STATE_KEY_APPROVAL"]
+          },
+          "attemptIntent": "${var.attempt_intent}",
+          "attemptAcknowledgement": "${var.attempt_acknowledgement}",
+          "deadlines": "${local.deadlines}",
+          "cleanupAllowlist": "${local.cleanup_allowlist}",
+          "cleanupOrderingRule": "${local.cleanup_ordering_rule}",
+          "retainedResources": "${local.retained_resources}",
+          "retentionNote": "${local.retention_note}",
+          "toggles": {
+            "foundation": "${var.enable_foundation}",
+            "temporaryEgress": "${var.enable_temporary_egress}",
+            "watchdogInfrastructure": "${var.enable_watchdog_infrastructure}",
+            "attemptArm": "${var.enable_attempt_arm}",
+            "cluster": "${var.enable_cluster}"
+          }
+        },
+        "observed": {
+          "source": "P13_OBSERVATION_RECEIPT_REQUIRED",
+          "observationReceiptId": null,
+          "clusterId": null,
+          "clusterArn": null,
+          "stepIds": null,
+          "applicationIds": null,
+          "ec2InstanceIds": null,
+          "ebsVolumeIds": null,
+          "natGatewayId": null,
+          "eipAllocationId": null,
+          "watchdogDeployedCodeSha256": null,
+          "watchdogSweepReceiptIds": null,
+          "terminationReceiptIds": null,
+          "reclamationReceiptIds": null
+        },
+        "readiness": {
+          "declarationReadiness": "${local.declaration_readiness}",
+          "blockers": "${local.readiness_blockers}",
+          "externalGatesPending": "${local.external_gates_pending}",
+          "deploymentClaim": "NONE",
+          "liveProtectionClaim": "NONE",
+          "watchdogSweepClaim": "NONE",
+          "terminationObjective": "Termination starts at t0+55m toward a t0+60m objective. This is not a guaranteed billing cap.",
+          "humanFallbackRequired": true
+        }
+      }
+    },
+    "b2_operator_policy_proposed_json": {
+      "description": "PROPOSED, UNATTACHED policy document for a future human-selected operator, staging, and termination principal. No principal is created or invented. It allows staging and tagged-cluster step and termination actions, and explicitly denies RunJobFlow, PassRole, and retained-evidence deletion.",
+      "value": "${jsonencode(local.policy_operator_proposed)}"
+    },
+    "b2_collector_policy_proposed_json": {
+      "description": "PROPOSED, UNATTACHED policy document for a future P13 collector principal. No principal or role is created or invented, and it does not widen any runtime role. It allows reads of this attempt's working sources, EMR logs, and retained destinations, prefix-limited listing, and create-only PutObject (s3:if-none-match must be present) to this attempt's retained outputs, spark-events, and receipts. It allows no delete, no DeleteObjectVersion, and no policy or retention mutation, and denies them explicitly. This conditional publish does not imply CopyObject compatibility: a direct CopyObject to a conditional-write-enforced prefix fails, so the intended future transport is a version-pinned GetObject followed by an exact-byte conditional PutObject, or a separately verified conditional multipart completion. Neither is implemented here. Pending verification: s3:if-none-match condition-key support for each write path the collector would use.",
+      "value": "${jsonencode(local.policy_collector_proposed)}"
+    }
+  }
+}

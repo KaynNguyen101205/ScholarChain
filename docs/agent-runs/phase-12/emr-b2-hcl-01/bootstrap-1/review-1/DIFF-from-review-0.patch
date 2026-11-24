@@ -1,0 +1,24 @@
+--- review-0/checks/static_checks.py
++++ review-1/checks/static_checks.py
+@@ -417,7 +417,7 @@
+ DOC_NEEDLES = ["LOCAL_BOOTSTRAP_PATH_AND_INTERPRETER_UNVERIFIED", "API_ScriptBootstrapActionConfig.html",
+                "v6.44.0/website/docs/r/emr_cluster.html.markdown", "reference/emr/create-cluster.html",
+                "conditional-writes-enforce.html", "SSE-KMS"]
+-J11_TRY_RE = re.compile(r"\$\{try\((tostring\()?var\.j11_localization\.[a-z_.]+\)?, null\)\}")
++J11_TRY_RE = re.compile(r"\$\{try\((tostring\()?var\.j11_localization\.[a-z0-9_.]+\)?, null\)\}")
+ 
+ # Readiness codes and the exact or required text of each declared check.
+ READINESS_EXACT = {
+@@ -2787,7 +2787,11 @@
+     preview = model.get("preview") or {}
+     if render_j11(jl, v, preview) != ex_jl:
+         errs.append("example config.j11Localization must equal the rendered output for the preview inputs")
+-    ra = (cfg.get("io") or {}).get("runtimeAccess") or {}
++    for tok in ("${try(var.j11_localization.artifact.sha256, null)}",
++                "${try(var.j11_localization.inventory.sha256, null)}"):
++        if render_j11(tok, v, {"j11_localization": None}) is not None:
++            errs.append("render_j11 must render %s to null for a null J11 preview" % tok)
++    ra =(cfg.get("io") or {}).get("runtimeAccess") or {}
+     if "receiptsPrefix" in as_list(ra.get("noRuntimeWrite")) \
+             or "j11LocalizationHostReceiptKeyPattern" not in as_list(ra.get("createOnlyConditionalAndReadBack")) \
+             or "j11BootstrapArtifactKey" not in as_list(ra.get("readOnly")):

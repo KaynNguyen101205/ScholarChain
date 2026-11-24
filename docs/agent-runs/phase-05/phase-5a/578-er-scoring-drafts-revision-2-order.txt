@@ -1,0 +1,30 @@
+WORK ORDER 5A-ER-SCORE-R2: second revision of the DRAFT scoring, LLM-adjudication and evaluation policies for re-review 577 (human order 556 §3)
+
+Owner: entity-resolution-engineer. Territory: the four DRAFT files
+- modules/entity-resolution/policy/match-scoring-v1.md
+- modules/entity-resolution/policy/llm-adjudication-v1.md
+- modules/entity-resolution/policy/er-evaluation-v1.md
+- modules/entity-resolution/policy/scoring-decision-sheet.md
+All stay DRAFT. Text only: no code, no sbt, no network. Same exclusions as orders 565 and 572. Do not edit any ACCEPTED
+policy. If a tool call is denied, stop and report.
+
+Input: record 577 (N1–N10). Before you start, the files hash to the record 575 values.
+
+1. N1 (MEDIUM). Make the rule match the stated intent. "Two independent agreements" means each supporting group
+   contains a genuine agreement, not a sum of weak hints. Define support per group by membership of named agreement
+   rows, e.g. AUTHORS supports only with FIRST_FAMILY_EQUAL or AUTHOR_J_GE_80, and give the analogous named rows for
+   TITLE, YEAR, NAME, WORK_CONTEXT and COAUTHOR. Keep G_S only if it still has a role. If you conclude the group-sum
+   semantics is better, you may instead keep it and state its consequences exactly (with the reviewer's example);
+   either way, justify the choice.
+   Then:
+   - re-enumerate the §6 accept set by script;
+   - re-check every example and the ablation;
+   - add the reviewer's N1 example as a new example with its outcome;
+   - update DS SD-1(b) to describe exactly what is enforced.
+2. N2–N10 (LOW): fix each as the review suggests, or state per item why not. For N6, name the owner of the development
+   diagnostics (proposal: the orchestrator computes them with a reviewed tool and gives ER counts and distributions
+   only), and state that the development membership, which holds no protected IDs, may be stored as a tracked record
+   only after the L3 scan passes.
+3. Update the "DRAFT bytes written against" hash of LA in MS if LA changes, and keep the change logs.
+
+Report the new sha256 of each file, the per-finding disposition, and the standard report contract.

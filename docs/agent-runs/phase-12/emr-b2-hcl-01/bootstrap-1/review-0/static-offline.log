@@ -1,0 +1,164 @@
+STATIC-CHECKS ROOT: emr-b2
+STATIC-CHECKS NOTE: JSON and static checks do not validate Terraform or provider semantics.
+STATIC-CHECK root_settings    PASS
+STATIC-CHECK files            PASS
+STATIC-CHECK references       PASS
+STATIC-CHECK toggles          PASS
+STATIC-CHECK forbidden_types  PASS
+STATIC-CHECK network          PASS
+STATIC-CHECK storage          PASS
+STATIC-CHECK iam              PASS
+STATIC-CHECK cluster          PASS
+STATIC-CHECK watchdog         PASS
+STATIC-CHECK readiness        PASS
+STATIC-CHECK contract         PASS
+STATIC-CHECK preview          PASS
+STATIC-CHECK secrets          PASS
+STATIC-CHECK evidence         PASS
+STATIC-CHECK j11              FAIL (1)
+  - example config.j11Localization must equal the rendered output for the preview inputs
+MUTATION M01 network          DETECTED  public SSH ingress from 0.0.0.0/0
+MUTATION M02 network          DETECTED  inline security group ingress
+MUTATION M03 network          DETECTED  all-protocol egress to the internet
+MUTATION M04 network          DETECTED  private subnet maps public IPs
+MUTATION M05 network          DETECTED  paid interface endpoint
+MUTATION M06 forbidden_types  DETECTED  new KMS key
+MUTATION M07 storage          DETECTED  bucket force_destroy = true
+MUTATION M08 storage          DETECTED  bucket prevent_destroy removed
+MUTATION M09 storage          DETECTED  public access block relaxed
+MUTATION M10 storage          DETECTED  versioning suspended
+MUTATION M11 storage          DETECTED  encryption switched to KMS
+MUTATION M12 storage          DETECTED  HTTPS-only statement removed
+MUTATION M13 forbidden_types  DETECTED  seven-day expiration lifecycle
+MUTATION M14 iam              DETECTED  S3 Vectors privilege for cluster nodes
+MUTATION M15 iam              DETECTED  watchdog gains RunJobFlow
+MUTATION M16 iam              DETECTED  watchdog gains PassRole
+MUTATION M17 iam              DETECTED  watchdog gains EC2 terminate
+MUTATION M18 iam              DETECTED  TerminateJobFlows without tag conditions
+MUTATION M19 iam              DETECTED  s3:* on every resource
+MUTATION M20 iam              DETECTED  EMR service trust without confused-deputy conditions
+MUTATION M21 iam              DETECTED  operator policy no longer denies RunJobFlow
+MUTATION M22 iam              DETECTED  PassRole on every role
+MUTATION M23 iam              DETECTED  watchdog assumes a vector-root role
+MUTATION M24 toggles          DETECTED  cluster toggle defaults on
+MUTATION M25 toggles          DETECTED  cluster count unconditional
+MUTATION M26 cluster          DETECTED  readiness precondition removed from the cluster
+MUTATION M27 cluster          DETECTED  three core nodes
+MUTATION M28 cluster          DETECTED  Spot bid on core
+MUTATION M29 cluster          DETECTED  placeholder JAR step
+MUTATION M30 cluster          DETECTED  termination protection on
+MUTATION M31 cluster          DETECTED  external steps no longer ignored
+MUTATION M32 cluster          DETECTED  different release label
+MUTATION M33 cluster          DETECTED  larger data volume
+MUTATION M34 cluster          DETECTED  dynamic allocation on
+MUTATION M35 network          DETECTED  SSH key pair on the cluster
+MUTATION M36 watchdog         DETECTED  watchdog inside a VPC
+MUTATION M37 watchdog         DETECTED  watchdog memory 1024
+MUTATION M38 watchdog         DETECTED  placeholder local package
+MUTATION M39 watchdog         DETECTED  schedule end date
+MUTATION M40 watchdog         DETECTED  flexible window enabled
+MUTATION M41 watchdog         DETECTED  event drops the intent SHA-256
+MUTATION M42 watchdog         DETECTED  schedule retry policy removed
+MUTATION M43 watchdog         DETECTED  unbounded watchdog concurrency
+MUTATION M44 readiness        DETECTED  acknowledgement mismatch replaced by a constant
+MUTATION M45 readiness        DETECTED  acknowledgement-missing blocker removed
+MUTATION M46 readiness        DETECTED  acknowledgement reduced to a boolean flag
+MUTATION M47 readiness        DETECTED  intent mismatch fails open
+MUTATION M48 root_settings    DETECTED  remote state read from the vector root
+MUTATION M49 root_settings    DETECTED  backend no longer partial
+MUTATION M50 root_settings    DETECTED  local backend
+MUTATION M51 root_settings    DETECTED  provider version range
+MUTATION M52 root_settings    DETECTED  shared module from the vector root
+MUTATION M53 contract         DETECTED  observed cluster ID filled from state
+MUTATION M54 contract         DETECTED  kmsKeyRef set
+MUTATION M55 contract         DETECTED  deployment claimed
+MUTATION M56 contract         DETECTED  p13_targets output added
+MUTATION M57 contract         DETECTED  example claims readiness without pins
+MUTATION M58 contract         DETECTED  example invents an observed cluster ID
+MUTATION M59 preview          DETECTED  preview enables the cluster
+MUTATION M60 secrets          DETECTED  access key ID in a preview file
+MUTATION M61 references       DETECTED  security group depends on its own rule
+MUTATION M62 references       DETECTED  undefined subnet reference
+MUTATION M63 network          DETECTED  NAT subnet in the other AZ
+MUTATION M64 watchdog         DETECTED  invented default watchdog package
+MUTATION M65 storage          DETECTED  bucket policy grants public read
+MUTATION M66 files            DETECTED  dependency lock file created
+MUTATION M67 files            DETECTED  native HCL file added
+MUTATION M68 network          DETECTED  all-protocol ingress to the service access group
+MUTATION M69 watchdog         DETECTED  missing invocations no longer alarm
+MUTATION M70 iam              DETECTED  cluster nodes may delete retained outputs
+MUTATION M71 contract         DETECTED  contract constructs a role ARN
+MUTATION M72 watchdog         DETECTED  schedule targets the unpublished function
+MUTATION M73 cluster          DETECTED  different primary instance type
+MUTATION M74 iam              DETECTED  EMR service role trusts any AWS principal
+MUTATION M75 readiness        DETECTED  example blockers drift from the preview inputs
+MUTATION M76 network          DETECTED  F1 primary-to-service-access tcp/9443 egress removed
+MUTATION M77 network          DETECTED  F1 egress widened to a public CIDR
+MUTATION M78 cluster          DETECTED  F2 cluster no longer waits for the 9443 egress rule
+MUTATION M79 cluster          DETECTED  F2 cluster no longer waits for core ingress from primary
+MUTATION M80 storage          DETECTED  F3 retained delete deny reverts to runs/*/ wildcards that also match working keys
+MUTATION M81 storage          DETECTED  F3 catch-all delete deny removed (other attempts' evidence unprotected)
+MUTATION M82 iam              DETECTED  F3 cluster nodes regain write on retained outputs
+MUTATION M83 iam              DETECTED  F3 cluster nodes lose delete on the working prefix (event-log rename fails)
+MUTATION M84 iam              DETECTED  F3 cluster nodes gain DeleteObjectVersion on the working prefix
+MUTATION M85 cluster          DETECTED  F3 event log written to the retained spark-events prefix
+MUTATION M86 cluster          DETECTED  F3 rolling event logs enabled
+MUTATION M87 cluster          DETECTED  F3 committer switched to the generic file committer
+MUTATION M88 iam              DETECTED  F3 proposed collector may delete
+MUTATION M89 iam              DETECTED  F3 proposed collector publishes without the create-only condition
+MUTATION M90 iam              DETECTED  F3 proposed collector policy attached to the cluster role
+MUTATION M91 contract         DETECTED  F3 collection receipts placed inside the retained outputs tree
+MUTATION M92 readiness        DETECTED  F4 recipient fingerprint dropped from the notification binding
+MUTATION M93 readiness        DETECTED  F4 notification binding replaced by a constant
+MUTATION M94 watchdog         DETECTED  F4 arm accepts any non-null confirmation record
+MUTATION M95 readiness        DETECTED  F4 recipient-missing blocker removed
+MUTATION M96 contract         DETECTED  F4 contract exposes the recipient
+MUTATION M97 contract         DETECTED  F3 P6 IO runtime gate dropped
+MUTATION M98 contract         DETECTED  F3 output IO contract drifts from the schema-validated example
+MUTATION M99 readiness        DETECTED  J11 localization blocker removed from readiness
+MUTATION M100 evidence         DETECTED  J11 wiring reverted to the literal false
+MUTATION M101 j11              DETECTED  bootstrap action switched to an unversioned S3 artifact path with free-form args
+MUTATION M102 evidence         DETECTED  per-step receipt drops the actual submitted JAR SHA-256 (global expected SHA only)
+MUTATION M103 evidence         DETECTED  R4 step loses its explicit submitted AQE=false
+MUTATION M104 evidence         DETECTED  intended HCL config accepted as the submit receipt
+MUTATION M105 evidence         DETECTED  unavailable node clock offset recorded as zero
+MUTATION M106 evidence         DETECTED  missing checkpoint listing treated as verified-empty
+MUTATION M107 evidence         DETECTED  unproven log finalization no longer keeps publication INCOMPLETE
+MUTATION M108 evidence         DETECTED  watchdog deadline extended to wait for logs
+MUTATION M109 evidence         DETECTED  successful event-log gate applied without an observed single-file nonrolling writer
+MUTATION M110 evidence         DETECTED  two-worker proof accepts the configured executor count
+MUTATION M111 evidence         DETECTED  fabricated successful submit receipt in the preview example
+MUTATION M112 contract         DETECTED  per-step submit receipt gate dropped from externalGatesPending
+MUTATION M113 readiness        DETECTED  J11 binding check replaced by a constant
+MUTATION M114 readiness        DETECTED  J11 binding check fails open
+MUTATION M115 readiness        DETECTED  J11 binding no longer requires a PRODUCER inventory
+MUTATION M116 j11              DETECTED  accepted artifact SHA-256 pin changed
+MUTATION M117 j11              DETECTED  artifact key no longer content-addressed
+MUTATION M118 j11              DETECTED  launcher SHA-256 argument taken from var.source_digest (digest domains merged)
+MUTATION M119 j11              DETECTED  artifact argv passes the header-reserved --work-dir
+MUTATION M120 j11              DETECTED  artifact argv passes the remote subcommand itself
+MUTATION M121 j11              DETECTED  host receipts moved to receipts/collection/
+MUTATION M122 iam              DETECTED  node receipt PutObject no longer create-only
+MUTATION M123 iam              DETECTED  node may delete J11 host receipts
+MUTATION M124 iam              DETECTED  node artifact read widened to every artifact
+MUTATION M125 storage          DETECTED  J11 delete and version-purge protection removed
+MUTATION M126 storage          DETECTED  conditional-create enforcement extended to the mutable working prefix
+MUTATION M127 storage          DETECTED  host receipts no longer need If-None-Match
+MUTATION M128 j11              DETECTED  contract fabricates an observed host receipt
+MUTATION M129 j11              DETECTED  example invents observed node IDs
+MUTATION M130 j11              DETECTED  launcher skips the SHA-256 comparison
+MUTATION M131 j11              DETECTED  launcher uses a shell
+MUTATION M132 contract         DETECTED  local bootstrap path gate dropped from externalGatesPending
+MUTATION M133 j11              DETECTED  destination moved under /home
+MUTATION M134 preview          DETECTED  preview binds a fabricated J11 input
+MUTATION M135 j11              DETECTED  launcher reopens the replaceable path instead of the verified descriptor
+MUTATION M136 j11              DETECTED  operator proposal may overwrite the J11 artifact unconditionally
+MUTATION M137 j11              DETECTED  SSE-KMS claimed supported
+MUTATION M138 j11              DETECTED  input validation accepts a LOCAL_SOURCE inventory
+MUTATION M139 j11              DETECTED  pre-create gate requires a real host receipt
+MUTATION M140 readiness        DETECTED  invented default J11 binding
+MUTATION M141 j11              DETECTED  runtime access restores the inaccurate global receipts no-write
+MUTATION M142 j11              DETECTED  closed P6 raw TSV request re-listed as pending
+MUTATION M143 j11              DETECTED  launcher imports a network library
+STATIC-CHECKS MUTATIONS: 143 total, 0 missed
+STATIC-CHECKS RESULT: FAIL

@@ -1,0 +1,32 @@
+WORK ORDER 5A-TE-EVAL: independent checks of the evaluation runner, Python only (human order 556 §3–§4; EV §13 L1)
+
+Owner: test-engineer. Territory: tests/** only (for example tests/evaluation/). Python 3 standard library, run with
+-B (tools -I -B). No sbt (other agents may build); no network.
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- any ZIP or return CSV;
+- the /home/namkhanh/phase5 fixture CSVs (its .py/.md may be read).
+No recursive search of docs/. Write only inside the project. If a tool call is denied, stop and report.
+
+Context: record 601 (runner); DRAFT er-evaluation-v1.md §3–§4 and §13; the runner's synthetic output at
+modules/entity-resolution/target/er-eval-synthetic-output.txt (git-ignored; read it, do not modify it).
+
+1. L1 leakage guard (EV §13): a Python test that scans every tracked and untracked source file under modules/**
+   (excluding modules/entity-resolution/src/**/evaluation and target/), prompts/** and tests/** (excluding itself)
+   for any reference that could read evaluation labels:
+   - the gold-directory path or the substring scholarchain-er-gold;
+   - the human return-file name pattern (*human-reviewed*.csv);
+   - the return-file header `candidate_id,label,id_conflict,evidence_note`;
+   - imports or uses of scholarchain.evaluation from any non-evaluation module.
+   It must fail with the offending path. Show it bites with an in-memory planted line (not a real file edit), and
+   list today's results.
+2. Independent metric recomputation: from the synthetic output's printed confusion tables (counts only), recompute
+   P/R/F1, coverage, unresolved and conflict rates, and Wilson 95% intervals independently, in Python from the
+   formulas in EV §3, and compare them to the printed values (stated rounding). Also check that the per-path tables
+   sum to the kind tables. Report any mismatch as a finding.
+   If the output format is not machine-parseable enough, say exactly what is missing and request a JSON report path
+   from ER, rather than guessing.
+3. State plainly which EV §13 checks cannot be done from tests/** today: L2, the event-order adversarial test, needs
+   the evaluation classes on the test classpath, which is a build-structure decision. Say what would be needed.
+Report every file with sha256, exact outputs, and the standard report contract.

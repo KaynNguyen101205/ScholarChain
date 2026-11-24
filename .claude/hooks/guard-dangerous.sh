@@ -95,7 +95,7 @@ owns() {
     rag-engineer) case "$2" in modules/rag/* | prompts/*) return 0 ;; esac ;;
     service-engineer) case "$2" in modules/services/*) return 0 ;; esac ;;
     test-engineer) case "$2" in tests/*) return 0 ;; esac ;;
-    infra-engineer) case "$2" in infra/terraform/* | scripts/* | .github/workflows/*) return 0 ;; esac ;;
+    infra-engineer) case "$2" in infra/terraform/* | infra/emr-b2/* | scripts/* | .github/workflows/*) return 0 ;; esac ;;
     deploy-engineer) case "$2" in reports/deployments/*) return 0 ;; esac ;;
     experiment-engineer) case "$2" in experiments/* | load-tests/* | reports/experiments/*) return 0 ;; esac ;;
     documentation-engineer) case "$2" in

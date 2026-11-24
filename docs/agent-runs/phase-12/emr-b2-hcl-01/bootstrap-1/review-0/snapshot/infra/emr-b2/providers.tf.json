@@ -1,0 +1,18 @@
+{
+  "//": "Single aws provider. allowed_account_ids makes any plan against an account other than var.account_id fail. No credentials, profiles, or assume_role settings are declared here; they come from the approved operator environment.",
+  "provider": {
+    "aws": {
+      "region": "${var.region}",
+      "allowed_account_ids": [
+        "${var.account_id}"
+      ],
+      "default_tags": {
+        "tags": {
+          "scholarchain:project": "scholarchain",
+          "scholarchain:b2-root": "infra/emr-b2",
+          "scholarchain:managed-by": "terraform"
+        }
+      }
+    }
+  }
+}

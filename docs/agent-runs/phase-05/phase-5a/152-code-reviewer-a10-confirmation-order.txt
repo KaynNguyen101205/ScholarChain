@@ -1,0 +1,17 @@
+WORK ORDER 5A-CR-18: read-only confirmation of the A10 pass on researcher-resolution-v1 (record 151)
+
+Owner: code-reviewer. Write nothing. Policy sha256 eace17d7ceb42ff292363d2def7f3c8ee4e867fc4585ec61b4b9ff5039493e00
+(DRAFT, 565 lines); diff from your last reviewed version (25c06249…, record 149):
+docs/agent-runs/phase-05/phase-5a/151-researcher-resolution-a10.diff (13 hunks, sha256 31ab0319…c12b). Records 149, 151.
+Build variants: policy text only.
+
+Confirm: (1) record 149 findings 1-2 and NITs 3-5 closed; O2 recorded as a codec requirement. (2) The §0 "Refusal
+citations outside §11" bullet changes no rule and makes every unchanged citation in the owner's occurrence table true
+(spot-check D-1, D-2, D-5, D-6, B-4 and at least five others); grep for any X-n outside §11 the table omits. (3) RC-44:
+is it a sound fail-closed rule, and is the combined "through the opened handle" requirement (regular-file status, file
+identity, no-follow open; :83-:86, :93) implementable on the project's platform (JDK 17 on Linux/WSL2 ext4) with public
+APIs, or does it make every decision run unbound? Cite what you rely on and say whether you verified it; if
+implementability is uncertain, propose the narrowest wording that stays fail-closed and implementable (e.g. no-follow
+open plus post-open attribute read compared with a pre-open read) and mark it for the human. Block only on wrong,
+non-reproducible, silent-merge, silent-loss, or a rule that cannot be implemented. Return APPROVE or REQUEST_CHANGES with
+numbered verified findings.

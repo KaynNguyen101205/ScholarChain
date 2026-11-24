@@ -1,0 +1,37 @@
+WORK ORDER 5A-CR-SCORE: read-only review of the DRAFT scoring, LLM-adjudication and evaluation policies and the decision sheet (human order 556 §3)
+
+Owner: code-reviewer. Read-only.
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- any ZIP or return CSV;
+- the /home/namkhanh/phase5 fixture CSVs.
+Skip target/ and .variants/.
+
+Files (record 566 hashes):
+- modules/entity-resolution/policy/match-scoring-v1.md 303a7bf1…
+- llm-adjudication-v1.md 6b408a46…
+- er-evaluation-v1.md 75db436d…
+- scoring-decision-sheet.md 65ff102e…
+
+Requirements and context:
+- records 556 (human order), 558 (official requirements R-*), 564 (inventory), 552 (evaluation reserve);
+- researcher-resolution-v1.md (ACCEPTED d537eacd…; §9.1);
+- candidate-features-v1.md;
+- the core sources for match-candidate-v1, match-decision-v2 and review-queue-item-v1.
+
+Verify, with file:line evidence:
+1. Every R-B4..R-B10, R-E2..R-E6, R-G1..R-G6 and R-X1/R-X3 item is specified, or explicitly deferred with a reason.
+2. Implementability in shared core for both Scala variants: determinism, integer and StrictMath arithmetic, no
+   floating-point ambiguity at threshold boundaries, total and unambiguous ordering of rules, every feature referenced
+   existing in candidate-features-v1 with the stated types and null/absent semantics.
+3. Consistency with frozen contracts (match-decision-v2 members and their types; match-candidate-v1; RR §9.1 items
+   1–4; X-14), and that the three proposed new contracts are additive.
+4. The LLM schema is strict, cannot introduce identifiers or alter sources, and treats invalid output as abstain. The
+   cache key identity is complete. The stub's results are unmistakably SYNTHETIC/OFFLINE.
+5. Evaluation leakage: no path lets the 200 evaluation labels influence scoring, thresholds, prompts or fixtures. The
+   freeze manifest is complete. The development-set rule is enforceable. The return-CSV validation is safe.
+6. Arithmetic: re-derive the threshold boundary values and examples E1–E10 independently.
+7. The decision sheet's options are concrete and honestly state the calibration limits.
+
+Return APPROVE or REQUEST_CHANGES with numbered findings (severity, file:line, why, smallest fix).

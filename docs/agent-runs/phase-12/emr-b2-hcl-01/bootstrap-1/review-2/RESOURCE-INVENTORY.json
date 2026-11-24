@@ -1,0 +1,317 @@
+[
+  {
+    "address": "aws_emr_cluster.b2",
+    "source": "cluster.tf.json",
+    "count": "${local.cluster_count}"
+  },
+  {
+    "address": "aws_iam_role.emr_service",
+    "source": "iam.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_iam_role.emr_ec2",
+    "source": "iam.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_iam_role.watchdog_lambda",
+    "source": "iam.tf.json",
+    "count": "${local.watchdog_count}"
+  },
+  {
+    "address": "aws_iam_role.watchdog_scheduler",
+    "source": "iam.tf.json",
+    "count": "${local.watchdog_count}"
+  },
+  {
+    "address": "aws_iam_role_policy_attachment.emr_service_v2",
+    "source": "iam.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_iam_role_policy.emr_service_passrole",
+    "source": "iam.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_iam_role_policy.emr_ec2_platform_read",
+    "source": "iam.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_iam_role_policy.emr_ec2_attempt_s3",
+    "source": "iam.tf.json",
+    "count": "${local.cluster_count}"
+  },
+  {
+    "address": "aws_iam_role_policy.watchdog_lambda_base",
+    "source": "iam.tf.json",
+    "count": "${local.watchdog_count}"
+  },
+  {
+    "address": "aws_iam_role_policy.watchdog_attempt",
+    "source": "iam.tf.json",
+    "count": "${local.arm_count}"
+  },
+  {
+    "address": "aws_iam_role_policy.watchdog_scheduler_invoke",
+    "source": "iam.tf.json",
+    "count": "${local.watchdog_count}"
+  },
+  {
+    "address": "aws_iam_instance_profile.emr_ec2",
+    "source": "iam.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_vpc.b2",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_subnet.private_a",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_subnet.private_b",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_subnet.egress",
+    "source": "network.tf.json",
+    "count": "${local.egress_count}"
+  },
+  {
+    "address": "aws_route_table.private_a",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_route_table.private_b",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_route_table.egress",
+    "source": "network.tf.json",
+    "count": "${local.egress_count}"
+  },
+  {
+    "address": "aws_route_table_association.private_a",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_route_table_association.private_b",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_route_table_association.egress",
+    "source": "network.tf.json",
+    "count": "${local.egress_count}"
+  },
+  {
+    "address": "aws_vpc_endpoint.s3",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_security_group.primary",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_security_group.core",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_security_group.service_access",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_vpc_security_group_ingress_rule.primary_from_primary",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_vpc_security_group_ingress_rule.primary_from_core",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_vpc_security_group_ingress_rule.primary_from_service_access_8443",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_vpc_security_group_ingress_rule.core_from_primary",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_vpc_security_group_ingress_rule.core_from_core",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_vpc_security_group_ingress_rule.core_from_service_access_8443",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_vpc_security_group_ingress_rule.service_access_from_primary_9443",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_vpc_security_group_egress_rule.primary_to_primary",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_vpc_security_group_egress_rule.primary_to_core",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_vpc_security_group_egress_rule.primary_https",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_vpc_security_group_egress_rule.core_to_primary",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_vpc_security_group_egress_rule.core_to_core",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_vpc_security_group_egress_rule.core_https",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_vpc_security_group_egress_rule.service_access_to_primary_8443",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_vpc_security_group_egress_rule.service_access_to_core_8443",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_vpc_security_group_egress_rule.primary_to_service_access_9443",
+    "source": "network.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_internet_gateway.egress",
+    "source": "network.tf.json",
+    "count": "${local.egress_count}"
+  },
+  {
+    "address": "aws_route.egress_default_via_igw",
+    "source": "network.tf.json",
+    "count": "${local.egress_count}"
+  },
+  {
+    "address": "aws_route.private_default_via_nat",
+    "source": "network.tf.json",
+    "count": "${local.egress_count}"
+  },
+  {
+    "address": "aws_eip.egress",
+    "source": "network.tf.json",
+    "count": "${local.egress_count}"
+  },
+  {
+    "address": "aws_nat_gateway.egress",
+    "source": "network.tf.json",
+    "count": "${local.egress_count}"
+  },
+  {
+    "address": "aws_s3_bucket.b2",
+    "source": "storage.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_s3_bucket_versioning.b2",
+    "source": "storage.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_s3_bucket_server_side_encryption_configuration.b2",
+    "source": "storage.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_s3_bucket_public_access_block.b2",
+    "source": "storage.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_s3_bucket_policy.b2",
+    "source": "storage.tf.json",
+    "count": "${local.foundation_count}"
+  },
+  {
+    "address": "aws_sns_topic.watchdog",
+    "source": "watchdog.tf.json",
+    "count": "${local.watchdog_count}"
+  },
+  {
+    "address": "aws_sns_topic_subscription.watchdog_email",
+    "source": "watchdog.tf.json",
+    "count": "${local.notification_subscription_count}"
+  },
+  {
+    "address": "aws_cloudwatch_log_group.watchdog",
+    "source": "watchdog.tf.json",
+    "count": "${local.watchdog_count}"
+  },
+  {
+    "address": "aws_lambda_function.watchdog",
+    "source": "watchdog.tf.json",
+    "count": "${local.watchdog_count}"
+  },
+  {
+    "address": "aws_lambda_function_event_invoke_config.watchdog",
+    "source": "watchdog.tf.json",
+    "count": "${local.watchdog_count}"
+  },
+  {
+    "address": "aws_scheduler_schedule_group.watchdog",
+    "source": "watchdog.tf.json",
+    "count": "${local.watchdog_count}"
+  },
+  {
+    "address": "aws_scheduler_schedule.attempt",
+    "source": "watchdog.tf.json",
+    "count": "${local.arm_count}"
+  },
+  {
+    "address": "aws_cloudwatch_metric_alarm.watchdog_errors",
+    "source": "watchdog.tf.json",
+    "count": "${local.watchdog_count}"
+  },
+  {
+    "address": "aws_cloudwatch_metric_alarm.watchdog_throttles",
+    "source": "watchdog.tf.json",
+    "count": "${local.watchdog_count}"
+  },
+  {
+    "address": "aws_cloudwatch_metric_alarm.watchdog_missing_invocations",
+    "source": "watchdog.tf.json",
+    "count": "${local.arm_count}"
+  }
+]

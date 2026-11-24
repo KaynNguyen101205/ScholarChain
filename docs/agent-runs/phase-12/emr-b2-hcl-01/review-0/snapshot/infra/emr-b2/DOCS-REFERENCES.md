@@ -1,0 +1,56 @@
+# Provider v6.44.0 references for infra/emr-b2
+
+Pinned provider: `hashicorp/aws` `= 6.44.0`. URL pattern: `https://github.com/hashicorp/terraform-provider-aws/blob/v6.44.0/website/docs/r/<name>.html.markdown`.
+
+The author read the cached copies in `docs/agent-runs/phase-12/emr-b2-hcl-01/provider-docs-v6.44.0/<name>.md` only, with no web access and no Terraform or MCP tools. The Cache column records how much of each copy was read:
+
+- **full**: the whole page, or its full argument reference.
+- **args**: the argument reference section.
+- **partial**: part of the argument reference; fields outside the read part rely on prior knowledge.
+- **header**: only the title, which confirms the page exists for v6.44.0; fields rely on prior knowledge.
+- **not cached**: no cached copy was found; fields rely on prior knowledge.
+
+A field listed here is not proof that `terraform validate` accepts it.
+
+| Resource | URL name | Fields used | Cache |
+|---|---|---|---|
+| `aws_emr_cluster` | `emr_cluster` | `name`, `release_label`, `applications`, `service_role`, `log_uri`, `termination_protection`, `keep_job_flow_alive_when_no_steps`, `step_concurrency_level`, `unhealthy_node_replacement`, `auto_termination_policy.idle_timeout`, `ebs_root_volume_size`, `ec2_attributes.{subnet_id, emr_managed_master_security_group, emr_managed_slave_security_group, service_access_security_group, instance_profile}`, `master_instance_group` and `core_instance_group` `.{name, instance_type, instance_count, ebs_config.{size, type, iops, throughput, volumes_per_instance}}`, `configurations_json`, `tags`, `lifecycle.ignore_changes = [step]` | full |
+| `aws_scheduler_schedule` | `scheduler_schedule` | `name`, `group_name`, `description`, `schedule_expression`, `schedule_expression_timezone`, `state`, `action_after_completion`, `flexible_time_window.mode`, `target.{arn, role_arn, input, retry_policy.{maximum_retry_attempts, maximum_event_age_in_seconds}}`; attributes `name`, `arn` | full |
+| `aws_scheduler_schedule_group` | `scheduler_schedule_group` | `name`; attribute `name` | full |
+| `aws_lambda_function` | `lambda_function` | `function_name`, `description`, `role`, `package_type`, `s3_bucket`, `s3_key`, `s3_object_version`, `code_sha256`, `runtime`, `handler`, `architectures`, `memory_size`, `timeout`, `reserved_concurrent_executions`, `publish`, `logging_config.{log_format, log_group}`, `environment.variables`; attributes `arn`, `version`, `qualified_arn`, `function_name` | full |
+| `aws_lambda_function_event_invoke_config` | `lambda_function_event_invoke_config` | `function_name`, `qualifier`, `maximum_retry_attempts`, `maximum_event_age_in_seconds` | partial (examples and the end of the argument reference) |
+| `aws_security_group` | `security_group` | `name`, `description`, `vpc_id`, `revoke_rules_on_delete`, `tags`; the note on removal of the default egress rule | args |
+| `aws_vpc_security_group_ingress_rule` | `vpc_security_group_ingress_rule` | `security_group_id`, `referenced_security_group_id`, `ip_protocol`, `from_port`, `to_port`, `description` | args |
+| `aws_vpc_security_group_egress_rule` | `vpc_security_group_egress_rule` | `security_group_id`, `referenced_security_group_id`, `cidr_ipv4`, `ip_protocol`, `from_port`, `to_port`, `description` | args |
+| `aws_subnet` | `subnet` | `vpc_id`, `cidr_block`, `availability_zone`, `map_public_ip_on_launch`, `tags` | args |
+| `aws_nat_gateway` | `nat_gateway` | `connectivity_type`, `availability_mode`, `allocation_id`, `subnet_id`, `tags` | full |
+| `aws_eip` | `eip` | `domain`, `tags` | args |
+| `aws_route` | `route` | `route_table_id`, `destination_cidr_block`, `gateway_id`, `nat_gateway_id` | args |
+| `aws_vpc_endpoint` | `vpc_endpoint` | `vpc_id`, `service_name`, `vpc_endpoint_type`, `route_table_ids`, `tags` | args |
+| `aws_route_table` | `route_table` | `vpc_id`, `tags` (no inline routes, per the `aws_route` note) | header and notes |
+| `aws_route_table_association` | `route_table_association` | `subnet_id`, `route_table_id` | header |
+| `aws_internet_gateway` | `internet_gateway` | `vpc_id`, `tags` | header |
+| `aws_vpc` | `vpc` | `cidr_block`, `enable_dns_support`, `enable_dns_hostnames`, `tags` | header |
+| `aws_s3_bucket` | `s3_bucket` | `bucket`, `force_destroy`, `tags`; the deprecated inline arguments are deliberately unused | args |
+| `aws_s3_bucket_versioning` | `s3_bucket_versioning` | `bucket`, `versioning_configuration.status` | args (the status value comes from examples) |
+| `aws_s3_bucket_server_side_encryption_configuration` | `s3_bucket_server_side_encryption_configuration` | `bucket`, `rule.apply_server_side_encryption_by_default.sse_algorithm`, `rule.blocked_encryption_types` | args |
+| `aws_s3_bucket_public_access_block` | `s3_bucket_public_access_block` | `bucket`, `block_public_acls`, `block_public_policy`, `ignore_public_acls`, `restrict_public_buckets` | args |
+| `aws_s3_bucket_policy` | `s3_bucket_policy` | `bucket`, `policy` | args |
+| `aws_iam_role` | `iam_role` | `name`, `description`, `assume_role_policy`, `max_session_duration`, `permissions_boundary`; attributes `arn`, `name`, `id` | args |
+| `aws_iam_role_policy` | `iam_role_policy` | `name`, `role`, `policy` | header |
+| `aws_iam_role_policy_attachment` | `iam_role_policy_attachment` | `role`, `policy_arn` | header |
+| `aws_iam_instance_profile` | `iam_instance_profile` | `name`, `role`; attribute `arn` | header |
+| `aws_cloudwatch_log_group` | `cloudwatch_log_group` | `name`, `retention_in_days` | header |
+| `aws_cloudwatch_metric_alarm` | `cloudwatch_metric_alarm` | `alarm_name`, `alarm_description`, `namespace`, `metric_name`, `dimensions`, `statistic`, `period`, `evaluation_periods`, `datapoints_to_alarm`, `threshold`, `comparison_operator`, `alarm_actions`, `ok_actions`, `treat_missing_data` | partial (`treat_missing_data` was outside the read range) |
+| `aws_sns_topic` | `sns_topic` | `name`; attribute `arn` | header |
+| `aws_sns_topic_subscription` | `sns_topic_subscription` | `topic_arn`, `protocol`, `endpoint`; the note on pending email confirmation | partial |
+| Provider configuration | `index` (`website/docs/index.html.markdown`) | `region`, `allowed_account_ids`, `default_tags.tags` | not cached |
+| `aws_s3_bucket_ownership_controls` | `s3_bucket_ownership_controls` | Not used. It was not cached, so the bucket relies on the AWS default for new buckets, which is ACLs disabled | not cached |
+
+Other references, not read in this session:
+
+- Terraform JSON syntax: <https://developer.hashicorp.com/terraform/language/syntax/json>
+- S3 backend (`use_lockfile`, partial configuration): <https://developer.hashicorp.com/terraform/language/backend/s3>
+- Checked by the parent: <https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-iam-role.html> and <https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-data-encryption-options.html>
+
+Terraform language features used, from prior knowledge of Terraform 1.11 and not verified here: `lifecycle.precondition`, `prevent_destroy`, `ignore_changes`, `one()`, `try()`, `can()`, `coalesce()`, `format()`, `startswith()`, `endswith()`, `strcontains()`, `timeadd()`, `timecmp()`, `plantimestamp()`, `nonsensitive()`, `jsonencode()`, `sort()` with a `for` expression, and variable `nullable` and `sensitive`.

@@ -1,0 +1,437 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ScholarChain B2 infrastructure contract, v1 draft",
+  "description": "Minimal schema for the b2_infra_contract output of infra/emr-b2. Declaration readiness only. Field names for P13 are PROPOSED; the P13 reply is pending. checks/static_checks.py validates the example against the subset used here: type, required, properties, const, enum, items, minItems.",
+  "type": "object",
+  "required": ["contractVersion", "contractKind", "producer", "consumer", "distinctFrom", "config", "observed", "readiness"],
+  "properties": {
+    "contractVersion": { "const": "b2-infra-contract/v1-draft" },
+    "contractKind": { "const": "DECLARATION_ONLY" },
+    "producer": { "const": "infra/emr-b2" },
+    "consumer": { "type": "string" },
+    "distinctFrom": { "const": "p13_targets" },
+    "config": {
+      "type": "object",
+      "required": [
+        "accountId", "region", "attemptId", "inputMode", "releaseLabel", "sourceCommit", "sourceDigest",
+        "jarPin", "inputPin", "bucketName", "artifactsPrefix", "runsPrefix", "inputsPrefix", "outputsPrefix",
+        "checkpointsPrefix", "sparkEventsPrefix", "workingOutputsPrefix", "workingSparkEventsPrefix",
+        "emrLogsPrefix", "logUri", "controlPrefix", "receiptsPrefix",
+        "encryption", "kmsKeyRef", "availabilityZone", "subnetId", "securityGroupIds", "serviceRoleArn",
+        "instanceProfileArn", "capacity", "ebs", "spark", "watchdog", "notificationAcknowledgement",
+        "io", "collection", "costDelta",
+        "attemptIntent", "attemptAcknowledgement", "deadlines", "cleanupAllowlist", "cleanupOrderingRule",
+        "retainedResources", "retentionNote", "toggles"
+      ],
+      "properties": {
+        "accountId": { "type": "string" },
+        "region": { "const": "us-east-1" },
+        "attemptId": { "type": "string" },
+        "inputMode": { "enum": ["LOCAL_PREVIEW", "APPROVED"] },
+        "releaseLabel": { "const": "emr-7.14.0" },
+        "sourceCommit": { "type": ["string", "null"] },
+        "sourceDigest": { "type": ["string", "null"] },
+        "jarPin": { "type": ["object", "null"] },
+        "inputPin": { "type": ["object", "null"] },
+        "bucketName": { "type": "string" },
+        "artifactsPrefix": { "type": ["string", "null"] },
+        "runsPrefix": { "type": "string" },
+        "inputsPrefix": { "type": "string" },
+        "outputsPrefix": { "type": "string" },
+        "checkpointsPrefix": { "type": "string" },
+        "sparkEventsPrefix": { "type": "string" },
+        "workingOutputsPrefix": { "type": "string" },
+        "workingSparkEventsPrefix": { "type": "string" },
+        "emrLogsPrefix": { "type": "string" },
+        "logUri": { "type": "string" },
+        "controlPrefix": { "type": "string" },
+        "receiptsPrefix": { "type": "string" },
+        "encryption": { "const": "SSE-S3" },
+        "kmsKeyRef": { "type": "null" },
+        "availabilityZone": { "type": "string" },
+        "subnetId": { "type": ["string", "null"] },
+        "securityGroupIds": {
+          "type": "object",
+          "required": ["primary", "core", "serviceAccess"]
+        },
+        "serviceRoleArn": { "type": ["string", "null"] },
+        "instanceProfileArn": { "type": ["string", "null"] },
+        "capacity": {
+          "type": "object",
+          "required": ["primary", "core", "task", "spot", "scaling", "stepConcurrencyLevel", "terminationProtection", "keepAliveWhenNoSteps", "idleTimeoutSeconds"],
+          "properties": {
+            "task": { "type": "null" },
+            "spot": { "const": false },
+            "scaling": { "const": "NONE" },
+            "stepConcurrencyLevel": { "const": 1 },
+            "terminationProtection": { "const": false },
+            "keepAliveWhenNoSteps": { "const": true },
+            "idleTimeoutSeconds": { "const": 300 }
+          }
+        },
+        "ebs": {
+          "type": "object",
+          "required": ["root", "data", "accountDefaultsChanged"],
+          "properties": {
+            "accountDefaultsChanged": { "const": false }
+          }
+        },
+        "spark": { "type": "object" },
+        "watchdog": {
+          "type": "object",
+          "required": [
+            "artifact", "functionName", "functionArn", "functionVersion", "functionQualifiedArn",
+            "scheduleGroupName", "scheduleName", "scheduleArn", "scheduleExpression", "flexibleTimeWindow",
+            "notificationTopicArn", "eventBinding", "eventSchemaStatus"
+          ],
+          "properties": {
+            "artifact": { "type": ["object", "null"] },
+            "scheduleExpression": { "const": "rate(1 minute)" },
+            "flexibleTimeWindow": { "const": "OFF" },
+            "eventSchemaStatus": { "const": "PROPOSED_P13_REPLY_PENDING" }
+          }
+        },
+        "notificationAcknowledgement": {
+          "type": "object",
+          "required": [
+            "subscriptionArn", "topicArn", "confirmedAtUtc", "confirmationReceiptId", "declaredSubscriptionArn",
+            "recipientDeclared", "bindingValid", "recipientExposed", "liveConfirmation"
+          ],
+          "properties": {
+            "subscriptionArn": { "type": ["string", "null"] },
+            "topicArn": { "type": ["string", "null"] },
+            "confirmedAtUtc": { "type": ["string", "null"] },
+            "confirmationReceiptId": { "type": ["string", "null"] },
+            "declaredSubscriptionArn": { "type": ["string", "null"] },
+            "recipientDeclared": { "type": "boolean" },
+            "bindingValid": { "type": "boolean" },
+            "recipientExposed": { "const": false },
+            "liveConfirmation": { "const": "EXTERNAL_GATE_PENDING" }
+          }
+        },
+        "io": {
+          "type": "object",
+          "required": [
+            "status", "runtimeScheme", "workingOutputsUri", "workingSparkEventsUri", "checkpointsUri",
+            "retainedOutputsPrefix", "retainedSparkEventsPrefix", "runtimeAccess", "sparkEventLog",
+            "expectedCommitter", "producerRequirements", "pendingGate"
+          ],
+          "properties": {
+            "status": { "const": "EXPECTED_CONFIGURATION_NOT_EXECUTION_EVIDENCE" },
+            "runtimeScheme": { "const": "s3a" },
+            "runtimeAccess": {
+              "type": "object",
+              "required": ["readOnly", "createReadOverwriteDelete", "appendNoDelete", "noRuntimeWrite", "deleteObjectVersion", "readOnlyDoesNotProveStagingImmutability"],
+              "properties": {
+                "deleteObjectVersion": { "const": "NONE" },
+                "readOnlyDoesNotProveStagingImmutability": { "const": true }
+              }
+            },
+            "sparkEventLog": {
+              "type": "object",
+              "required": ["dir", "rollingEnabled", "finalization", "partialOrCrashLogs"],
+              "properties": {
+                "rollingEnabled": { "const": false }
+              }
+            },
+            "expectedCommitter": {
+              "type": "object",
+              "required": [
+                "status", "sparkProtocol", "hadoopCommitter", "coreSite", "sparkFlag", "genericFileOutputCommitter",
+                "emrfsOptimizedCommitter", "overwriteAndCommit", "observedCommitterClass", "observedTemporaryKeyPatterns",
+                "failureResidue"
+              ],
+              "properties": {
+                "status": { "const": "CONFIGURED_NOT_OBSERVED" },
+                "hadoopCommitter": { "const": "magicv2" },
+                "coreSite": { "type": "object" },
+                "genericFileOutputCommitter": { "const": false },
+                "emrfsOptimizedCommitter": { "const": false },
+                "overwriteAndCommit": { "const": false },
+                "observedCommitterClass": { "type": "null" },
+                "observedTemporaryKeyPatterns": { "type": "null" }
+              }
+            },
+            "producerRequirements": {
+              "type": "object",
+              "required": ["markSuccessfulJobs", "tableSuccessMarkerRequired", "successMarkerMustBeZeroLength", "writeMode", "fabricateSuccessMarker", "filterLeftoverFiles", "manifestWrittenLast"],
+              "properties": {
+                "markSuccessfulJobs": { "const": true },
+                "tableSuccessMarkerRequired": { "const": true },
+                "successMarkerMustBeZeroLength": { "const": false },
+                "fabricateSuccessMarker": { "const": false },
+                "filterLeftoverFiles": { "const": false },
+                "manifestWrittenLast": { "const": true }
+              }
+            },
+            "pendingGate": { "const": "P6_IO_RUNTIME_VERIFICATION_PENDING" }
+          }
+        },
+        "collection": {
+          "type": "object",
+          "required": [
+            "status", "consumer", "sources", "destinations", "collectionReceiptsPrefix", "publicationReceiptsPrefix",
+            "receiptsInsideRunTrees", "inventoryMustInclude", "inputInventoryMustInclude", "inventoryPreserves",
+            "mappingFields", "separateStates", "publicationCompleteRequires", "forbidden", "referenceOnly",
+            "partialEvidence", "collectorPolicy", "collectorPrincipal", "operatorPolicyCanPublish", "pendingGate",
+            "evidenceContract"
+          ],
+          "properties": {
+            "status": { "const": "PROPOSED_P13_IMPLEMENTATION_PENDING" },
+            "sources": { "type": "object", "required": ["workingOutputsPrefix", "workingSparkEventsPrefix", "emrLogsPrefix"] },
+            "destinations": { "type": "object", "required": ["outputsPrefix", "sparkEventsPrefix"] },
+            "collectionReceiptsPrefix": { "type": "string" },
+            "publicationReceiptsPrefix": { "type": "string" },
+            "receiptsInsideRunTrees": { "const": false },
+            "inventoryMustInclude": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+            "inputInventoryMustInclude": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+            "inventoryPreserves": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+            "mappingFields": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+            "separateStates": { "type": "object", "required": ["producer", "r4", "publication"] },
+            "publicationCompleteRequires": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+            "forbidden": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+            "collectorPrincipal": { "type": "null" },
+            "operatorPolicyCanPublish": { "const": false },
+            "pendingGate": { "const": "P13_COLLECTION_PUBLICATION_IMPLEMENTATION_PENDING" },
+            "evidenceContract": {
+              "description": "P12/P13/P15 evidence design. Intended values and REQUIRED future evidence only; every receipt slot is null.",
+              "type": "object",
+              "required": [
+                "version", "designStatus", "attribution", "observedValuesInThisOutput", "owners", "configLayers",
+                "j11Bootstrap", "stepSubmission", "submittedConfig", "nodeClocks", "checkpointInventory", "layout",
+                "logDelivery", "successfulEventLogGate", "twoWorkerEvidence", "outcomes", "publicationTransport"
+              ],
+              "properties": {
+                "version": { "const": "b2-evidence-contract/v1-draft" },
+                "designStatus": { "const": "P15_ACCEPTED_DESIGN_P13_IMPLEMENTATION_PENDING" },
+                "observedValuesInThisOutput": { "const": "NONE" },
+                "owners": { "type": "object", "required": ["P12", "P13", "P6", "P15", "authorizedImplementation"] },
+                "configLayers": {
+                  "type": "object",
+                  "required": ["intended", "submitted", "runtimeEffective", "intendedIsSubmitReceipt", "submittedIsRuntimeEffective", "unobservedRuntimeEffectiveValue"],
+                  "properties": {
+                    "intendedIsSubmitReceipt": { "const": false },
+                    "submittedIsRuntimeEffective": { "const": false },
+                    "unobservedRuntimeEffectiveValue": { "const": "UNKNOWN" }
+                  }
+                },
+                "j11Bootstrap": {
+                  "type": "object",
+                  "required": ["j11LocalizationWired", "readinessBlocker", "clusterEnablingBlocked", "reason", "pendingInputs", "proposedCliFlagsWired", "bootstrapActionDeclared", "blockerIsDeploymentProofOrHostReceipt", "replacement", "hostReceipts"],
+                  "properties": {
+                    "j11LocalizationWired": { "const": false },
+                    "readinessBlocker": { "const": "J11_LOCALIZATION_NOT_WIRED" },
+                    "clusterEnablingBlocked": { "const": true },
+                    "pendingInputs": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+                    "proposedCliFlagsWired": { "const": false },
+                    "bootstrapActionDeclared": { "const": false },
+                    "blockerIsDeploymentProofOrHostReceipt": { "const": false },
+                    "hostReceipts": { "type": "null" }
+                  }
+                },
+                "stepSubmission": {
+                  "type": "object",
+                  "required": ["requiredPerStep", "receiptFields", "receiptFieldsWhenObserved", "selectedExpectedJarSha256", "bindingRequires", "bindingRule", "globalExpectedShaSufficient", "laterHashOfMutableKeySufficient", "submitterImplemented", "receipts"],
+                  "properties": {
+                    "requiredPerStep": { "type": "array", "items": { "enum": ["GRAPH", "R4"] }, "minItems": 2 },
+                    "receiptFields": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+                    "selectedExpectedJarSha256": { "const": "88bd0e4b6e9f80fd016222dc980af6a5f180004e9a78a6db3d6ee95defab1fa2" },
+                    "bindingRequires": { "const": "IMMUTABLE_HOLD_OR_VERSION_PINNED_MATERIALIZATION" },
+                    "globalExpectedShaSufficient": { "const": false },
+                    "laterHashOfMutableKeySufficient": { "const": false },
+                    "submitterImplemented": { "const": false },
+                    "receipts": { "type": "null" }
+                  }
+                },
+                "submittedConfig": {
+                  "type": "object",
+                  "required": ["requiredPerStep", "receiptFields", "requiredExplicitSubmittedSettings", "requiredResolvedKeys", "producerSourceNote", "secretsInSubmittedConfigNow", "redactionRule", "receipts"],
+                  "properties": {
+                    "requiredPerStep": { "type": "array", "items": { "enum": ["GRAPH", "R4"] }, "minItems": 2 },
+                    "requiredExplicitSubmittedSettings": {
+                      "type": "object",
+                      "required": ["GRAPH", "R4"],
+                      "properties": {
+                        "GRAPH": { "type": "object", "required": ["spark.sql.adaptive.enabled"], "properties": { "spark.sql.adaptive.enabled": { "const": "false" } } },
+                        "R4": { "type": "object", "required": ["spark.sql.adaptive.enabled"], "properties": { "spark.sql.adaptive.enabled": { "const": "false" } } }
+                      }
+                    },
+                    "requiredResolvedKeys": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+                    "secretsInSubmittedConfigNow": { "const": false },
+                    "receipts": { "type": "null" }
+                  }
+                },
+                "nodeClocks": {
+                  "type": "object",
+                  "required": ["requiredPerEligibleNode", "receiptFields", "unavailableValue", "sampleTimes", "replacementNodeRequiresOwnMeasurement", "numericTolerance", "continuousSynchronizationClaim", "identityCorrelation", "receipts"],
+                  "properties": {
+                    "requiredPerEligibleNode": { "const": true },
+                    "unavailableValue": { "const": "UNKNOWN_OR_NULL_NEVER_ZERO" },
+                    "replacementNodeRequiresOwnMeasurement": { "const": true },
+                    "numericTolerance": { "type": "null" },
+                    "continuousSynchronizationClaim": { "const": "NONE" },
+                    "identityCorrelation": { "const": "IDS_NOT_TIMESTAMPS_ALONE" },
+                    "receipts": { "type": "null" }
+                  }
+                },
+                "checkpointInventory": {
+                  "type": "object",
+                  "required": ["requiredBy", "requiredForSteps", "declaredRoot", "receiptFields", "listingEntryFields", "receiptPrefix", "receiptInsideProducerOrJ11Closure", "missingListingMeans", "executorLocalCheckpointOrCacheInSharedRoot", "preserveThroughRecomputationAndReadback", "cleanupAuthority", "receipts"],
+                  "properties": {
+                    "requiredBy": { "const": "PROJECT_DESIGN_CONTRACT_NOT_A_SEPARATE_COURSE_RULE" },
+                    "receiptInsideProducerOrJ11Closure": { "const": false },
+                    "missingListingMeans": { "const": "COLLECTION_GAP_NOT_VERIFIED_EMPTY" },
+                    "executorLocalCheckpointOrCacheInSharedRoot": { "const": "NOT_IMPLIED" },
+                    "cleanupAuthority": { "const": "NONE" },
+                    "receipts": { "type": "null" }
+                  }
+                },
+                "layout": {
+                  "type": "object",
+                  "required": ["runsPrefix", "workingSparkEventsPrefix", "workingGraphOutputsPrefix", "workingR4OutputsPrefix", "retainedSparkEventsPrefix", "retainedGraphOutputsPrefix", "retainedR4OutputsPrefix", "collectionReceiptsPrefix", "publicationReceiptsPrefix", "emrLogsPrefix", "emrLogChildPaths", "graphRunDirectory", "preserve", "originalRootMapping", "receiptsRelation"],
+                  "properties": {
+                    "originalRootMapping": { "const": "EXTERNAL_RECEIPT_NEVER_MANIFEST_REWRITE" }
+                  }
+                },
+                "logDelivery": {
+                  "type": "object",
+                  "required": ["status", "universalFilenameAssumption", "channels", "containerCoverageRequired", "p13ExplicitCapture", "independentDurableObservations", "expectedInventoryDerivedFrom", "itemStates", "notApplicableRequiresReason", "missingIsEmpty", "publicationIncompleteWhen", "partialEvidence", "deliveryCompletionNotEstablishedBy", "uploadCompleteSentinel", "watchdogPrecedence", "receipts"],
+                  "properties": {
+                    "status": { "const": "CONFIGURED_NOT_OBSERVED" },
+                    "universalFilenameAssumption": { "const": false },
+                    "channels": {
+                      "type": "array",
+                      "minItems": 1,
+                      "items": { "type": "object", "required": ["name", "configured", "expectedLocation", "expectedStreams", "note"] }
+                    },
+                    "itemStates": { "type": "array", "items": { "enum": ["COLLECTED", "VERIFIED_EMPTY", "NOT_APPLICABLE", "PENDING", "MISSING"] }, "minItems": 5 },
+                    "notApplicableRequiresReason": { "const": true },
+                    "missingIsEmpty": { "const": false },
+                    "uploadCompleteSentinel": { "const": "NONE_INVENTED" },
+                    "watchdogPrecedence": {
+                      "type": "object",
+                      "required": ["watchdogDeadlineOverridesCollection", "extendDeadlineForLogs", "onDeadline"],
+                      "properties": {
+                        "watchdogDeadlineOverridesCollection": { "const": true },
+                        "extendDeadlineForLogs": { "const": false }
+                      }
+                    },
+                    "receipts": { "type": "null" }
+                  }
+                },
+                "successfulEventLogGate": {
+                  "type": "object",
+                  "required": ["appliesOnlyAfter", "requires", "applicationEndAloneProvesProducerSuccess", "receipts"],
+                  "properties": {
+                    "appliesOnlyAfter": { "const": "WRITER_OBSERVED_SINGLE_FILE_NONROLLING" },
+                    "applicationEndAloneProvesProducerSuccess": { "const": false },
+                    "receipts": { "type": "null" }
+                  }
+                },
+                "twoWorkerEvidence": {
+                  "type": "object",
+                  "required": ["joinChain", "requiredDistinctWorkers", "sameExecutionRequired", "configuredExecutorCountSufficient", "preserveFailedAndRetriedDiagnostics", "receipts"],
+                  "properties": {
+                    "requiredDistinctWorkers": { "const": 2 },
+                    "sameExecutionRequired": { "const": true },
+                    "configuredExecutorCountSufficient": { "const": false },
+                    "preserveFailedAndRetriedDiagnostics": { "const": true },
+                    "receipts": { "type": "null" }
+                  }
+                },
+                "outcomes": {
+                  "type": "object",
+                  "required": ["independent", "anyOutcomeImpliesAnother", "freshReceiptsRequired", "byteCopySuccessIsCompleteEvidence"],
+                  "properties": {
+                    "anyOutcomeImpliesAnother": { "const": false },
+                    "freshReceiptsRequired": { "const": true },
+                    "byteCopySuccessIsCompleteEvidence": { "const": false }
+                  }
+                },
+                "publicationTransport": {
+                  "type": "object",
+                  "required": ["intended", "alternative", "directCopyObjectToConditionalWriteEnforcedPrefix", "conditionalPublishImpliesCopyCompatibility", "implemented"],
+                  "properties": {
+                    "directCopyObjectToConditionalWriteEnforcedPrefix": { "const": "FAILS_NOT_A_PUBLICATION_PATH" },
+                    "conditionalPublishImpliesCopyCompatibility": { "const": false },
+                    "implemented": { "const": false }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "costDelta": {
+          "type": "object",
+          "required": ["status", "newPaidService", "concurrentS3Usage", "extraS3CostFormula", "noncurrentVersionNote", "retentionEstimateGrantsDeletion", "budgetOrCreditClaim"],
+          "properties": {
+            "status": { "const": "ESTIMATE_FORMULA_NOT_ACTUAL_COST" },
+            "newPaidService": { "const": false },
+            "concurrentS3Usage": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+            "extraS3CostFormula": { "type": "string" },
+            "retentionEstimateGrantsDeletion": { "const": false },
+            "budgetOrCreditClaim": { "const": "NONE" }
+          }
+        },
+        "attemptIntent": { "type": ["object", "null"] },
+        "attemptAcknowledgement": { "type": ["object", "null"] },
+        "deadlines": {
+          "type": "object",
+          "required": ["t0Utc", "terminationStartUtc", "objectiveUtc", "objectiveIsBillingCap"],
+          "properties": {
+            "objectiveIsBillingCap": { "const": false }
+          }
+        },
+        "cleanupAllowlist": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "cleanupOrderingRule": { "type": "string" },
+        "retainedResources": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "retentionNote": { "type": "string" },
+        "toggles": {
+          "type": "object",
+          "required": ["foundation", "temporaryEgress", "watchdogInfrastructure", "attemptArm", "cluster"]
+        }
+      }
+    },
+    "observed": {
+      "type": "object",
+      "required": [
+        "source", "observationReceiptId", "clusterId", "clusterArn", "stepIds", "applicationIds",
+        "ec2InstanceIds", "ebsVolumeIds", "natGatewayId", "eipAllocationId", "watchdogDeployedCodeSha256",
+        "watchdogSweepReceiptIds", "terminationReceiptIds", "reclamationReceiptIds"
+      ],
+      "properties": {
+        "source": { "const": "P13_OBSERVATION_RECEIPT_REQUIRED" },
+        "observationReceiptId": { "type": "null" },
+        "clusterId": { "type": "null" },
+        "clusterArn": { "type": "null" },
+        "stepIds": { "type": "null" },
+        "applicationIds": { "type": "null" },
+        "ec2InstanceIds": { "type": "null" },
+        "ebsVolumeIds": { "type": "null" },
+        "natGatewayId": { "type": "null" },
+        "eipAllocationId": { "type": "null" },
+        "watchdogDeployedCodeSha256": { "type": "null" },
+        "watchdogSweepReceiptIds": { "type": "null" },
+        "terminationReceiptIds": { "type": "null" },
+        "reclamationReceiptIds": { "type": "null" }
+      }
+    },
+    "readiness": {
+      "type": "object",
+      "required": ["declarationReadiness", "blockers", "externalGatesPending", "deploymentClaim", "liveProtectionClaim", "watchdogSweepClaim", "terminationObjective", "humanFallbackRequired"],
+      "properties": {
+        "declarationReadiness": {
+          "description": "NOT_READY only in this draft: J11_LOCALIZATION_NOT_WIRED is a fail-closed blocker until a bounded bootstrap follow-up replaces it with real pin and binding checks.",
+          "const": "NOT_READY"
+        },
+        "blockers": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "externalGatesPending": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "deploymentClaim": { "const": "NONE" },
+        "liveProtectionClaim": { "const": "NONE" },
+        "watchdogSweepClaim": { "const": "NONE" },
+        "terminationObjective": { "type": "string" },
+        "humanFallbackRequired": { "const": true }
+      }
+    }
+  }
+}

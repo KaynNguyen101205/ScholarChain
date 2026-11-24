@@ -1,0 +1,87 @@
+WORK ORDER 5A-ER-SCORE: DRAFT the scoring, LLM-adjudication and evaluation policies, and the human scoring-policy decision sheet (human order 556 §3 and §4)
+
+Owner: entity-resolution-engineer. Territory: modules/entity-resolution/policy/** (new DRAFT files only). Policy text
+only: no code, no sbt, no network.
+
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- any ZIP or return CSV.
+
+Do not edit any ACCEPTED policy (blocking-key-v1/v2, candidate-features-v1/v2, researcher-resolution-v1, the ORCID
+listings). If a tool call is denied, stop and report.
+
+Inputs:
+- records 556 (human order), 558 (official requirements R-*), 564 (inventory and gaps);
+- 552 (all 200 selected pairs are an EVALUATION RESERVE);
+- 535 and 550 (the package rule and membership digests; IDs and counts only);
+- candidate-features-v1.md (the b2 evaluation base run is v1) and v2;
+- match-candidate-v1, match-decision-v1/v2 and review-queue-item-v1 as implemented in modules/core;
+- researcher-resolution-v1.md (ACCEPTED d537eacd…; its §9.1 lists what a scoring label must define);
+- JOBS.md J10 contract text (lines ~1660-1725);
+- /home/namkhanh/phase5 (offline reference evaluator: read its .py and .md only; do not open its fixture CSVs).
+
+Constraints from the human (record 556):
+- No human labels are available for development or calibration. The 200 selected pairs (24 + 176) are evaluation-only.
+  Their labels must never feed calibration, threshold tuning, prompts or fixtures.
+- Development uses synthetic fixtures and independently selected development pairs outside the 200 and their protected
+  exclusions. Those development pairs are unlabeled. Do not invent human gold labels.
+- Thresholds must therefore be set a priori, with written justification, and frozen before held-out evaluation.
+  Sensitivity analysis is reported, not used to tune before that evaluation.
+- External LLM calls and AWS stay separately authorized. Offline behavior uses a deterministic stub whose results are
+  identified as synthetic/offline.
+
+Deliver DRAFT policy files. Split them as you judge best; for example:
+(1) match-scoring-v1.md:
+    - versioned feature combination over candidate-features-v1 for WORK and MENTION, deterministic and
+      implementable in shared core for both Scala variants;
+    - the evidence hierarchy: exact ID → deterministic bibliographic → blocked probabilistic → bounded LLM → human
+      review;
+    - matchPath assignment;
+    - explicit ACCEPTED / REJECTED / UNRESOLVED thresholds and the LLM band;
+    - pair-level CONFLICT whenever authoritative identifiers disagree (never merged silently);
+    - rulesFired and reasonCodes; the input digest;
+    - the mapping onto match-decision-v2 members, including how the official "timestamp" and "confidence" are
+      satisfied (state whether a contract change is needed and what it is, for domain-engineer);
+    - which outcomes enter a pair-level human review queue, and what that queue item carries (state any new contract
+      needed);
+    - source traceability of every decision.
+(2) llm-adjudication-v1.md:
+    - bounded routing (unresolved band only; caps);
+    - a strict JSON schema with accept / reject / abstain only, whose output may reference only the two candidate
+      IDs (no new identifiers; no change to source records);
+    - validation (any invalid output is treated as abstain → UNRESOLVED);
+    - cache identity = H(input hash, prompt version, model version, policy version) and the adjudicationRef format;
+    - the deterministic offline stub's exact behavior and its SYNTHETIC/OFFLINE marking;
+    - what a live adjudication would additionally need (separately authorized).
+(3) er-evaluation-v1.md:
+    - inputs (the human return CSV columns candidate_id,label,id_conflict,evidence_note; validation and refusal rules);
+    - the join to decisions by candidate ID with source traceability;
+    - P/R/F1, confusion matrix, coverage and unresolved rate, separately for work resolution and researcher
+      resolution (MENTION pairs; state how researcher-level metrics are defined);
+    - per match path;
+    - error analysis (≥10 FP and ≥10 FN where available; IDs, path and features only);
+    - the threshold sensitivity grid;
+    - treatment of UNCERTAIN labels and id_conflict;
+    - the freeze manifest: exact scorer and policy SHA-256, feature labels, prompt and model configuration,
+      thresholds, code commit, all fixed before labels are read;
+    - separation of evaluation findings from any later tuning;
+    - the development-set rule: disjoint from both membership digests and from the record-level protected exclusions,
+      with how disjointness is shown.
+
+Also deliver docs-free text (inside one of those files or a separate DRAFT
+modules/entity-resolution/policy/scoring-decision-sheet.md): the concrete human scoring-policy decision needed before any
+real decision run. Give numbered options with your recommendation:
+- the combination method;
+- threshold values and their a priori rationale;
+- exact-ID auto-accept and conflict behavior;
+- whether LLM adjudication participates in the frozen evaluation (offline stub = always abstain, so the LLM path has
+  no real coverage);
+- any contract version changes;
+- how the official thresholds example (accept 0.93, reject 0.35, band 0.65–0.93) relates.
+
+State every limit on empirical calibration plainly. List, for each later implementation step, which owner it goes to
+(domain core function in both variants, hadoop J10 DecisionPipeline and runner, rag schema and validator,
+entity-resolution evaluation tooling, test-engineer).
+
+End with the standard report contract, plus the sha256 of each new file.

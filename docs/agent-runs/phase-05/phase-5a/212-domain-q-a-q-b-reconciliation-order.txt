@@ -1,0 +1,18 @@
+WORK ORDER 5A-DE-P2: reconcile Q-A and Q-B with the contract plan (human order 198 §1; records 175, 209) — PLANNING ONLY
+
+Owner: domain-engineer. Write no file; return the reconciled plan in your report (the orchestrator stores it). No sbt.
+Build variants: every proposal must hold for `core` (Scala 3) and `core212` (Scala 2.12) from shared source.
+
+Human decisions (order 198 §1): Q-A — do not add `md2` to the global ReservedPrefixes in a way that narrows existing
+frozen v1 parsers; use a dedicated MatchDecisionV2Id and new-contract validation; preserve frozen parser behaviour.
+Q-B — explicit producer/decoder split: a producer refuses non-canonical pair order; the decoder preserves a structurally
+valid reversed pair so the resolution gate reports X-11; self-pair handling defined through ER consult (record 209 RC-65:
+producer refuses, decoder rejects -> X-7).
+
+Against the policy at 6c2b4d99… (record 209: RC-59 completion read, RC-60, RC-63, RC-64, RC-65, T-13's dependence on a
+review-queue-item-v1 ID function of the key alone) revise your record 175 plan: D1-D8 order list, the md2 ID type and
+validation (no ReservedPrefixes change; what ExternalId/namespace codecs keep accepting), the decoder/producer API split
+and its tests, self-pair rejection, the matchPath enum decode rule, the completion read's split between codec (lexical)
+and hadoop gate (file system), the review-queue-item ID for both kinds, and the Spark NonMentionIdPrefixes note for
+spark-engineer. State every point where the policy text and the plan still disagree, as findings for ER. Return the
+report contract from docs/agents.md.

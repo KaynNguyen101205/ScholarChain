@@ -1,0 +1,70 @@
+{
+  "resource": {
+    "aws_s3_bucket": {
+      "b2": {
+        "//": "Phase 1 foundation. Dedicated B2 bucket. force_destroy stays false and prevent_destroy blocks any plan that would delete it, so its retention is independent of compute cleanup. Disabling foundation after creation therefore fails the plan by design; deleting the bucket needs a separate human decision and config change.",
+        "count": "${local.foundation_count}",
+        "bucket": "${var.bucket_name}",
+        "force_destroy": false,
+        "tags": {
+          "Name": "${var.bucket_name}",
+          "scholarchain:retention": "independent-of-compute-cleanup"
+        },
+        "lifecycle": {
+          "prevent_destroy": true,
+          "precondition": [
+            {
+              "condition": "${var.input_mode == \"APPROVED\"}",
+              "error_message": "LOCAL_PREVIEW inputs cannot create the B2 bucket."
+            }
+          ]
+        }
+      }
+    },
+    "aws_s3_bucket_versioning": {
+      "b2": {
+        "count": "${local.foundation_count}",
+        "bucket": "${aws_s3_bucket.b2[0].id}",
+        "versioning_configuration": {
+          "status": "Enabled"
+        }
+      }
+    },
+    "aws_s3_bucket_server_side_encryption_configuration": {
+      "b2": {
+        "//": "SSE-S3 (AES256). No new KMS key, so kmsKeyRef is null in the contract.",
+        "count": "${local.foundation_count}",
+        "bucket": "${aws_s3_bucket.b2[0].id}",
+        "rule": {
+          "apply_server_side_encryption_by_default": {
+            "sse_algorithm": "AES256"
+          },
+          "blocked_encryption_types": [
+            "SSE-C"
+          ]
+        }
+      }
+    },
+    "aws_s3_bucket_public_access_block": {
+      "b2": {
+        "count": "${local.foundation_count}",
+        "bucket": "${aws_s3_bucket.b2[0].id}",
+        "block_public_acls": true,
+        "block_public_policy": true,
+        "ignore_public_acls": true,
+        "restrict_public_buckets": true
+      }
+    },
+    "aws_s3_bucket_policy": {
+      "b2": {
+        "//": "The only policy on the dedicated B2 bucket. It touches no existing semantic-context or binding policy. HTTPS is required for everyone, and B2 roles are denied version purge, retained-prefix deletes, and retention changes.",
+        "count": "${local.foundation_count}",
+        "bucket": "${aws_s3_bucket.b2[0].id}",
+        "policy": "${jsonencode(local.policy_bucket_b2)}",
+        "depends_on": [
+          "aws_s3_bucket_public_access_block.b2"
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,52 @@
+WORK ORDER 5A-ER-EVAL-R1: evaluation runner revision for review 605 (human order 556 §4)
+
+Owner: entity-resolution-engineer. Territory: modules/entity-resolution/src/** only (no policy edits in this order).
+Build: JDK 17 through the offline wrapper:
+  SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh -batch <commands>
+You are the only sbt user. Run `check` in its own sbt invocation (record 601: chained runs ran out of heap). No
+network.
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- any ZIP or return CSV;
+- the phase5 fixture CSVs.
+Write only inside the project: do not redirect logs to the scratchpad; keep sbt logs under
+modules/entity-resolution/target/. No recursive search of docs/. If a tool call is denied, stop and report.
+
+Input: record 605 (findings 1–10).
+
+1. Finding 1 (MEDIUM): move every label-free check before the label read, so that a decision-side, J11 or tool
+   defect is found before labels are touched:
+   - entries against decisions for every manifest entry (kind, sources, K/P);
+   - the sensitivity self-check and rule coverage;
+   - J11 class coverage for every MENTION entry;
+   - report/private-output pre-checks (finding 7).
+   A sensitivity failure must degrade to "not computed" with its reason, and never refuse the headline. Add a test
+   proving that a decision-side defect is refused with no LABELS_READ event.
+2. Finding 2 (MEDIUM): add a test seam (for example `private[evaluation]` constants injection, or an
+   `evaluateWith(realConstants)` split) so a REAL-classed SYN fixture in temp directories runs the whole evaluate
+   sequence: open the Dc directory, bind the run outcome, J11, read labels via `readLabelsFromPath`, metrics, and
+   the private and report writes. Production `evaluate` must still use only the fixed real constants; show that no
+   flag or input can swap them. Add `readLabelsFromPath` refusal tests: a relative path, an in-repository path, and a
+   symlink into the repository.
+3. Findings 3–8 and 10: fix as the review suggests.
+   - 3: counts only in tracked text; card numbers go to the private refusal list (`PrivateOutputs.RefusalFile`, now
+     written per EV §5).
+   - 4: reconcile against an independent total, or state that it holds by construction.
+   - 5: remove or restrict `ReturnFile.read`.
+   - 6: refuse duplicate set names.
+   - 7: pre-check report absence before the label read.
+   - 8: widen the freeze ID scan to DBLP keys, OpenAlex W IDs and dblp:/openalex: work IDs in free-text members, or
+     constrain those members.
+   - 10: fix the CLI message.
+4. Finding 9: state the residual in the CLI help and README-level scaladoc: the tool does not verify `code.commit` =
+   HEAD, clean trees or a committed freeze, and the orchestrator verifies these at E2.
+5. Issued package manifest format (record 601 item 2). The issued blind-package `manifest.json` keys are:
+   - top level: `schema`, `package`, `salt`, `rule`, `displayProfile`, `keyLineFormat`, `baseRun`, `upstreams`,
+     `inputs`, `heldOut`, `exclusionsByReasonAndKind`, `eligible`, `issued`, `cards`;
+   - each card: `cardNo`, `candidateId`, `kind`, `K`, `leftId`, `rightId`, `left`, `right`, `cardSha256`.
+   Add a reader for this form, refusing unknown or missing keys, alongside your own entries form. Values come only
+   from the actual file at evaluation time; do not open any real manifest now. Test it with a SYN manifest of that
+   shape.
+Gate: `entityResolution/scalafmtCheckAll`, `entityResolution/test`, then `check` alone. Report exact counts, every
+changed or created file with sha256, and the standard report contract.

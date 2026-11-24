@@ -1,0 +1,21 @@
+WORK ORDER 5A-DE-P1: contract PLANNING for obligation 4 (human order 168 §2, "continue independent contract planning")
+
+Owner: domain-engineer. PLANNING ONLY: write no file. Return the plan in your report; the orchestrator stores it.
+Baseline main 62fb992f99f510092292014d5237bf2a62145321. Build variants: modules/core is shared source for `core`
+(Scala 3) and `core212` (Scala 2.12); every proposed contract must compile and pass tests in both variants, and the plan
+must say how (shared roots; version-specific roots only if genuinely needed).
+
+Inputs: the DRAFT policy modules/entity-resolution/policy/researcher-resolution-v1.md (sha256 54198809…7054; it is being
+clarified in parallel — plan against its RC-25 proposal, §3 "Decision lines", §6.3, §7, §9, OC-5); records 167 and 168;
+existing contracts in modules/core (Ids.scala, Wire.scala, SourceRecords.scala, GraphExport.scala, match-decision-v1,
+researcher-v1) and modules/hadoop/JOBS.md completion contracts.
+Ownership note: the human ratified (order 168 §3) entity-resolution-engineer semantic ownership of the match-decision,
+researcher, researcher-membership, researcher-count, resolution-run-completion and review-queue-item families in every
+version, with a consult gate; you own the codecs and records. Existing frozen contract behaviour is preserved.
+
+Plan, for each of: match-decision-v2 (md2 prefix in ReservedPrefixes, canonical encoding with byte-equal re-encode,
+decoding a record stored out of PairOrder and keeping its order, OC-5 inputDigest byte contract), the decision-run
+completion (RC-25 members, listed-path rules), researcher-count-v1, researcher-membership-v1, review-queue-item, and
+any researcher-v1 compatibility effect: the records and fields, the wire form, validation, the compatibility effect on
+existing codecs, the feature and contract tests needed, the ER consult points, and the open questions. Order the work
+into small orders. Flag anything in the policy that a codec cannot implement as stated.

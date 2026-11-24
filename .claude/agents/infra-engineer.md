@@ -1,6 +1,6 @@
 ---
 name: infra-engineer
-description: Authors infra/terraform/**, scripts/**, and optional .github/workflows/** for ScholarChain, and runs Terraform format, validate, and non-destructive plan with read-only cloud inspection. Use for AWS infrastructure code, deployment automation, and plan reports. Do not use for terraform apply, live deployment, or application source.
+description: Authors infra/terraform/**, infra/emr-b2/**, scripts/**, and optional .github/workflows/** for ScholarChain, and runs Terraform format, validate, and non-destructive plan with read-only cloud inspection. Use for AWS infrastructure code, deployment automation, and plan reports. Do not use for terraform apply, live deployment, or application source.
 tools: Read, Grep, Glob, Write, Edit, Bash, mcp__aws-api__call_aws, mcp__terraform__search_provider_docs, mcp__terraform__get_provider_details, mcp__terraform__get_provider_capabilities, mcp__terraform__search_modules, mcp__terraform__get_module_details, mcp__terraform__search_policies, mcp__terraform__get_policy_details, mcp__aws-docs__search_documentation, mcp__aws-docs__read_documentation
 ---
 

@@ -1,0 +1,76 @@
+WORK ORDER 5A-ER-EVAL: evaluation runner, return-file validation, metrics and report generation on SYNTHETIC labels only (human order 556 §4)
+
+Owner: entity-resolution-engineer. Territory: modules/entity-resolution/** (src/main, src/test, and the sbt project
+`entityResolution`, Scala 3 on `core`). No change to modules/core or any other module. No change to any policy file in
+this order.
+Build: JDK 17 through the offline wrapper:
+  SBT_TIMEOUT=3600 sh docs/agent-runs/phase-04/phase-4b1/tools/offline-sbt.sh -batch <commands>
+You are the only sbt user; no timeout below 3000 s. No network.
+Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- any ZIP or return CSV;
+- the /home/namkhanh/phase5 fixture CSVs.
+No recursive search of docs/. If a tool call is denied, stop and report without rewording or switching tools.
+
+Authority: human order 556 §4. "Finish the evaluation runner, input validation and report generation using synthetic
+labels. Record the exact scorer, policy, prompt/model configuration and thresholds to freeze before held-out
+evaluation. Prepare the sequence that will ingest my completed return file only when I explicitly authorize
+evaluation. Keep evaluation findings separate from tuning changes."
+
+Specification: DRAFT modules/entity-resolution/policy/er-evaluation-v1.md (sha256 40156f2b…; verify first), §1–§11
+and §13, with match-decision-v2 as implemented in modules/core.
+Open review items in record 577 that touch EV (N3, N5, N6, N9, N10) are not yet revised: implement the stable rest,
+and keep those points configurable or clearly marked.
+
+Build, in Scala 3, depending only on core:
+1. Return-file reader and validator (EV §1):
+   - exact header `candidate_id,label,id_conflict,evidence_note`;
+   - SAME/DIFFERENT/UNCERTAIN, compared case-insensitively over ASCII only; any non-ASCII byte refuses the file;
+   - trim only U+0020 and U+0009;
+   - duplicate or unknown IDs refuse; membership must equal the package membership given as an ID list plus its
+     digest.
+   - The reader takes a path argument and never searches for files. It refuses any path inside the repository and any
+     output directory equal to, inside, or containing a return file's directory or the gold root (EV §1, §12, N10).
+2. Decision input: md2 records via the core codec, keyed by candidateId, with the source-traceability fields carried
+   through (EV §2).
+3. Metrics (EV §3–§4):
+   - P/R/F1, confusion matrix, coverage, unresolved rate and conflict rate, with Wilson intervals, for WORK and for
+     MENTION (pair level);
+   - per matchPath, with tables that reconcile with the kind tables;
+   - UNCERTAIN excluded from P/R, with bounds reported;
+   - an id_conflict cross-tab.
+   Cluster-level (J11) metrics: implement the ordered mapping of EV with a clear input contract. J11 inputs on SYN
+   fixtures are acceptable.
+4. Error analysis (EV §5): salted, non-cherry-picked selection of ≥10 FP and ≥10 FN where available. The tracked
+   output holds ordinal, kind, path, outcome, rulesFired and diagnosis only; features go only to the private error
+   file.
+5. Threshold sensitivity (EV §6): a grid and a sweep over W, read from the decisions' `POINTS=<W>` reason code. The
+   output is labeled POST-HOC and never feeds back into any configuration.
+6. Freeze manifest (EV §8): a writer and validator listing the exact scorer/policy SHA-256 values (scoring, LLM
+   adjudication with the pin rule, RR d537eacd…, feature and blocking labels), prompt/model configuration (the
+   prompt pin prompts/adjudication/llm-adjudication-v1/prompt-pin.json ebca4065…; stub model version), thresholds,
+   code commit, input run completions, membership digests, and development digest and zero counts.
+   - The runner refuses evaluation mode unless a validated freeze manifest exists and was written before labels are
+     read (event-order guard, L2).
+   - In evaluation mode it refuses SYNTHETIC decision runs; in synthetic-label test mode it refuses REAL runs (EV
+     §1.3).
+7. Report generator: aggregate markdown and JSON (no record content, no candidate IDs in tracked outputs), naming the
+   freeze manifest it was produced under, and separating evaluation findings from any tuning proposal.
+8. A CLI entry point with two modes:
+   - `synthetic`, runnable now;
+   - `evaluate`, which refuses unless given an explicit authorization record path and a valid freeze manifest. It is
+     not to be run in this order.
+
+Tests (SYN- IDs only; synthetic labels derived from fixture construction, never human labels):
+- validator refusals: each rule, including U+017F;
+- metric arithmetic on hand-computed fixtures (reconcile with the offline reference evaluator in /home/namkhanh/phase5
+  by reading its .py/.md logic only);
+- path-table reconciliation, Wilson bounds and UNCERTAIN handling;
+- freeze-manifest event order;
+- mode refusals and output-path refusals;
+- no candidate ID in tracked report output.
+Gate: `entityResolution/scalafmtCheckAll`, `entityResolution/test`, then `sbt check`. Report exact counts.
+
+Report every file with sha256, the order diff saved inside your territory or listed as file hashes (subagents cannot
+write outside the project), the exact `synthetic`-mode command and its output, and the standard report contract.

@@ -1,0 +1,1060 @@
+{
+  "contractVersion": "b2-infra-contract/v1-draft",
+  "contractKind": "DECLARATION_ONLY",
+  "producer": "infra/emr-b2",
+  "consumer": "P13 (proposed; reply pending)",
+  "distinctFrom": "p13_targets",
+  "config": {
+    "accountId": "000000000000",
+    "region": "us-east-2",
+    "attemptId": "local-preview-0000",
+    "inputMode": "LOCAL_PREVIEW",
+    "releaseLabel": "emr-7.14.0",
+    "sourceCommit": null,
+    "sourceDigest": null,
+    "jarPin": null,
+    "inputPin": null,
+    "bucketName": "scholarchain-b2-local-preview-not-real",
+    "artifactsPrefix": null,
+    "runsPrefix": "runs/local-preview-0000/",
+    "inputsPrefix": "runs/local-preview-0000/inputs/",
+    "outputsPrefix": "runs/local-preview-0000/outputs/",
+    "checkpointsPrefix": "runs/local-preview-0000/checkpoints/",
+    "sparkEventsPrefix": "runs/local-preview-0000/spark-events/",
+    "workingOutputsPrefix": "runs/local-preview-0000/working/outputs/",
+    "workingSparkEventsPrefix": "runs/local-preview-0000/working/spark-events/",
+    "emrLogsPrefix": "runs/local-preview-0000/emr-logs/",
+    "logUri": "s3://scholarchain-b2-local-preview-not-real/runs/local-preview-0000/emr-logs/",
+    "controlPrefix": "runs/local-preview-0000/control/",
+    "receiptsPrefix": "runs/local-preview-0000/receipts/",
+    "encryption": "SSE-S3",
+    "kmsKeyRef": null,
+    "availabilityZone": "us-east-2a",
+    "subnetId": null,
+    "securityGroupIds": {
+      "primary": null,
+      "core": null,
+      "serviceAccess": null
+    },
+    "serviceRoleArn": null,
+    "instanceProfileArn": null,
+    "capacity": {
+      "primary": {
+        "instanceType": "m5.xlarge",
+        "count": 1,
+        "market": "ON_DEMAND"
+      },
+      "core": {
+        "instanceType": "m5.xlarge",
+        "count": 2,
+        "market": "ON_DEMAND"
+      },
+      "task": null,
+      "spot": false,
+      "scaling": "NONE",
+      "stepConcurrencyLevel": 1,
+      "terminationProtection": false,
+      "keepAliveWhenNoSteps": true,
+      "idleTimeoutSeconds": 300
+    },
+    "ebs": {
+      "root": {
+        "sizeGiB": 32,
+        "intendedButNotDeclared": {
+          "type": "gp3",
+          "iops": 3000,
+          "throughputMiBps": 125
+        },
+        "declaredInTerraform": "SIZE_ONLY",
+        "observedType": null,
+        "pricingBasis": "ROOT_TYPE_UNOBSERVED_PRICE_AT_THE_HIGHER_PLAUSIBLE_DEFAULT_UNTIL_OBSERVED"
+      },
+      "data": {
+        "sizeGiB": 64,
+        "type": "gp3",
+        "iops": 3000,
+        "throughputMiBps": 125,
+        "volumesPerInstance": 1
+      },
+      "accountDefaultsChanged": false
+    },
+    "spark": {
+      "spark.master": "yarn",
+      "spark.submit.deployMode": "cluster",
+      "spark.executor.instances": "2",
+      "spark.executor.cores": "2",
+      "spark.executor.memory": "6g",
+      "spark.executor.memoryOverhead": "1024m",
+      "spark.driver.memory": "2g",
+      "spark.driver.memoryOverhead": "512m",
+      "spark.driver.cores": "1",
+      "spark.dynamicAllocation.enabled": "false",
+      "spark.sql.adaptive.enabled": "false",
+      "spark.memory.offHeap.enabled": "false",
+      "spark.sql.shuffle.partitions": "8",
+      "spark.default.parallelism": "8",
+      "spark.eventLog.enabled": "true",
+      "spark.eventLog.dir": "s3a://scholarchain-b2-local-preview-not-real/runs/local-preview-0000/working/spark-events/",
+      "spark.eventLog.rolling.enabled": "false",
+      "spark.sql.execution.datasources.SQLEmrOptimizedCommitProtocol.leverageMagicCommitProtocol": "true",
+      "spark.hadoop.mapreduce.fileoutputcommitter.marksuccessfuljobs": "true"
+    },
+    "yarn": {
+      "yarn.nodemanager.resource.memory-mb": "12288",
+      "yarn.nodemanager.resource.cpu-vcores": "4",
+      "yarn.scheduler.minimum-allocation-mb": "256",
+      "yarn.scheduler.increment-allocation-mb": "256",
+      "yarn.scheduler.maximum-allocation-mb": "12288"
+    },
+    "watchdog": {
+      "artifact": null,
+      "functionName": null,
+      "functionArn": null,
+      "functionVersion": null,
+      "functionQualifiedArn": null,
+      "scheduleGroupName": null,
+      "scheduleName": null,
+      "scheduleArn": null,
+      "scheduleExpression": "rate(1 minute)",
+      "flexibleTimeWindow": "OFF",
+      "notificationTopicArn": null,
+      "eventBinding": {
+        "eventSchema": "scholarchain.b2.watchdog-sweep/v1-proposed",
+        "accountId": "000000000000",
+        "region": "us-east-2",
+        "attemptId": "local-preview-0000",
+        "bucket": "scholarchain-b2-local-preview-not-real",
+        "intent": {
+          "key": null,
+          "versionId": null,
+          "sha256": null
+        },
+        "watchdogCodeSha256": null,
+        "clusterSelector": {
+          "tagKey": "scholarchain:b2-attempt-id",
+          "tagValue": "local-preview-0000"
+        },
+        "deadlines": {
+          "t0Utc": null,
+          "terminationStartUtc": null,
+          "objectiveUtc": null,
+          "objectiveIsBillingCap": false
+        },
+        "controlPrefix": "runs/local-preview-0000/control/",
+        "receiptsPrefix": "runs/local-preview-0000/receipts/"
+      },
+      "eventSchemaStatus": "PROPOSED_P13_REPLY_PENDING"
+    },
+    "notificationAcknowledgement": {
+      "subscriptionArn": null,
+      "topicArn": null,
+      "confirmedAtUtc": null,
+      "confirmationReceiptId": null,
+      "declaredSubscriptionArn": null,
+      "recipientDeclared": false,
+      "bindingValid": false,
+      "recipientExposed": false,
+      "liveConfirmation": "EXTERNAL_GATE_PENDING"
+    },
+    "io": {
+      "status": "EXPECTED_CONFIGURATION_NOT_EXECUTION_EVIDENCE",
+      "runtimeScheme": "s3a",
+      "workingOutputsUri": "s3a://scholarchain-b2-local-preview-not-real/runs/local-preview-0000/working/outputs/",
+      "workingSparkEventsUri": "s3a://scholarchain-b2-local-preview-not-real/runs/local-preview-0000/working/spark-events/",
+      "checkpointsUri": "s3a://scholarchain-b2-local-preview-not-real/runs/local-preview-0000/checkpoints/",
+      "retainedOutputsPrefix": "runs/local-preview-0000/outputs/",
+      "retainedSparkEventsPrefix": "runs/local-preview-0000/spark-events/",
+      "runtimeAccess": {
+        "readOnly": [
+          "artifactsPrefix",
+          "inputsPrefix",
+          "j11BootstrapArtifactKey"
+        ],
+        "createReadOverwriteDelete": [
+          "workingOutputsPrefix",
+          "workingSparkEventsPrefix",
+          "checkpointsPrefix"
+        ],
+        "appendNoDelete": [
+          "emrLogsPrefix"
+        ],
+        "createOnlyConditionalAndReadBack": [
+          "j11LocalizationHostReceiptKeyPattern"
+        ],
+        "noRuntimeWrite": [
+          "outputsPrefix",
+          "sparkEventsPrefix",
+          "controlPrefix",
+          "receiptsPrefixOutsideJ11LocalizationHostReceipts"
+        ],
+        "runtimeReceiptWriteException": "The node role writes only runs/<attemptId>/receipts/j11-localization/i-*.json, by PutObject that must carry If-None-Match (identity condition and bucket-policy deny), plus GetObject and GetObjectVersion there for the 412 read-back. No other receipt is written at runtime.",
+        "deleteObjectVersion": "NONE",
+        "readOnlyDoesNotProveStagingImmutability": true
+      },
+      "sparkEventLog": {
+        "dir": "s3a://scholarchain-b2-local-preview-not-real/runs/local-preview-0000/working/spark-events/",
+        "rollingEnabled": false,
+        "finalization": "Spark 3.5.8 renames <app>.inprogress to <app> on stop; S3A implements rename as copy plus delete, so finalization happens only in the mutable working prefix.",
+        "partialOrCrashLogs": "Collected as found. A crash may leave an .inprogress object, no object, or only an unfinished multipart upload; EMR logs under emrLogsPrefix are the other partial source."
+      },
+      "expectedCommitter": {
+        "status": "CONFIGURED_NOT_OBSERVED",
+        "sparkProtocol": "MagicCommitProtocol (EMR documented default for s3a since 6.15)",
+        "hadoopCommitter": "magicv2",
+        "coreSite": {
+          "mapreduce.outputcommitter.factory.scheme.s3a": "org.apache.hadoop.fs.s3a.commit.S3ACommitterFactory",
+          "fs.s3a.committer.magic.enabled": "true",
+          "fs.s3a.committer.name": "magicv2",
+          "fs.s3a.committer.magic.track.commits.in.memory.enabled": "true"
+        },
+        "sparkFlag": "spark.sql.execution.datasources.SQLEmrOptimizedCommitProtocol.leverageMagicCommitProtocol=true",
+        "genericFileOutputCommitter": false,
+        "emrfsOptimizedCommitter": false,
+        "overwriteAndCommit": false,
+        "observedCommitterClass": null,
+        "observedTemporaryKeyPatterns": null,
+        "failureResidue": "Task-committed files and unfinished multipart uploads can remain under workingOutputsPrefix after a job failure."
+      },
+      "producerRequirements": {
+        "markSuccessfulJobs": true,
+        "tableSuccessMarkerRequired": true,
+        "successMarkerMustBeZeroLength": false,
+        "writeMode": "errorifexists: every attempt and run needs a fresh working output path",
+        "fabricateSuccessMarker": false,
+        "filterLeftoverFiles": false,
+        "manifestWrittenLast": true
+      },
+      "pendingGate": "P6_IO_RUNTIME_VERIFICATION_PENDING"
+    },
+    "collection": {
+      "status": "PROPOSED_P13_IMPLEMENTATION_PENDING",
+      "consumer": "P13 executable collector (proposed; not implemented here)",
+      "sources": {
+        "workingOutputsPrefix": "runs/local-preview-0000/working/outputs/",
+        "workingSparkEventsPrefix": "runs/local-preview-0000/working/spark-events/",
+        "emrLogsPrefix": "runs/local-preview-0000/emr-logs/"
+      },
+      "destinations": {
+        "outputsPrefix": "runs/local-preview-0000/outputs/",
+        "sparkEventsPrefix": "runs/local-preview-0000/spark-events/"
+      },
+      "collectionReceiptsPrefix": "runs/local-preview-0000/receipts/collection/",
+      "publicationReceiptsPrefix": "runs/local-preview-0000/receipts/publication/",
+      "receiptsInsideRunTrees": false,
+      "inventoryMustInclude": [
+        "GRAPH_FILES",
+        "GRAPH_MANIFEST",
+        "R4_SUMMARY",
+        "EVERY_R4_PARQUET_PART",
+        "TABLE_SUCCESS_MARKERS",
+        "SPARK_EVENT_LOG_FINAL_OR_PARTIAL",
+        "EMR_LOGS_PARTIAL_OR_COMPLETE",
+        "REQUIRED_DIAGNOSTICS"
+      ],
+      "inputInventoryMustInclude": [
+        "SUBMITTED_JAR",
+        "J11_FULL_CLOSURE",
+        "J09"
+      ],
+      "inventoryPreserves": [
+        "EXACT_BYTES",
+        "RELATIVE_PATHS",
+        "GRAPH_MANIFEST_AND_DIGESTS_UNCHANGED"
+      ],
+      "mappingFields": [
+        "sourceBucket",
+        "sourceKey",
+        "sourceVersionId",
+        "retainedBucket",
+        "retainedKey",
+        "retainedVersionId",
+        "relativePath",
+        "sizeBytes",
+        "sha256",
+        "readbackResult",
+        "attemptId",
+        "runId",
+        "window",
+        "packagePin",
+        "inputPin"
+      ],
+      "separateStates": {
+        "producer": [
+          "COMPLETE",
+          "FAILED",
+          "UNKNOWN"
+        ],
+        "r4": [
+          "PASS",
+          "FAIL",
+          "NOT_RUN"
+        ],
+        "publication": [
+          "COMPLETE",
+          "INCOMPLETE",
+          "NOT_STARTED"
+        ]
+      },
+      "publicationCompleteRequires": [
+        "EXPECTED_FILE_SET_PRESENT",
+        "DESTINATION_READBACK",
+        "DESTINATION_SHA256_MATCH",
+        "DESTINATION_CLOSED_WORLD_LISTING",
+        "PER_STEP_SUBMIT_AND_CONFIG_RECEIPTS",
+        "PER_NODE_CLOCK_RECEIPTS",
+        "J11_LOCALIZATION_RECEIPTS",
+        "GRAPH_CHECKPOINT_INVENTORY",
+        "REQUIRED_LOG_ITEMS_RESOLVED",
+        "LOG_FINALIZATION_AGGREGATION_AND_DELIVERY_PROVEN"
+      ],
+      "forbidden": [
+        "REWRITE_MANIFEST_OR_DIGESTS",
+        "FABRICATE_SUCCESS_MARKER",
+        "FILTER_LEFTOVER_FILES",
+        "SIDECAR_OR_RECEIPT_IN_RUN_TREE",
+        "MIX_B22_REFERENCE_RECEIPTS"
+      ],
+      "referenceOnly": "b22/window 1973-2025 is reference only; a new attempt needs new producer, R4, and publication receipts. J11 belongs to the input inventory, not the outputs.",
+      "partialEvidence": "Failure and crash evidence is collected as found and preserved as PARTIAL with a reason and its known coverage. Collection never waits for log finalization, and unproven finalization, aggregation, or delivery keeps publication INCOMPLETE.",
+      "collectorPolicy": "b2_collector_policy_proposed_json (UNATTACHED)",
+      "collectorPrincipal": null,
+      "operatorPolicyCanPublish": false,
+      "pendingGate": "P13_COLLECTION_PUBLICATION_IMPLEMENTATION_PENDING",
+      "evidenceContract": {
+        "version": "b2-evidence-contract/v1-draft",
+        "designStatus": "P15_ACCEPTED_DESIGN_P13_IMPLEMENTATION_PENDING",
+        "attribution": "P12, P13, and P15 design. P15 accepted the design and did not independently reverify this snapshot or any deployment. Source checks are attributed to P12 (P6 source 5146619fcde560ecb019e084b67965331248c9fe). This object declares intended values and the REQUIRED future evidence only; it never fabricates a submission, host, or runtime receipt.",
+        "observedValuesInThisOutput": "NONE",
+        "owners": {
+          "P12": "Infrastructure, routing, IAM, and intended configuration",
+          "P13": "Capture transport, step submission, J11 localization, receipts, and publication implementation",
+          "P6": "Producer, R4, and file-set rules, and the full J11 closure",
+          "P15": "Evidence assessment",
+          "authorizedImplementation": "Only J11 localizer code is separately authorized to P13. Collector and D6 code remain unauthorized."
+        },
+        "configLayers": {
+          "intended": "HCL declarations (config.spark, config.io). Intended values only.",
+          "submitted": "Per-step P13 submit receipts (stepSubmission and submittedConfig). Null here.",
+          "runtimeEffective": "Values observed from the running application and its attempts. UNKNOWN until observed.",
+          "intendedIsSubmitReceipt": false,
+          "submittedIsRuntimeEffective": false,
+          "unobservedRuntimeEffectiveValue": "UNKNOWN"
+        },
+        "j11Bootstrap": {
+          "j11LocalizationWired": true,
+          "wiringStatus": "LOCAL_STRUCTURE_WIRED_EMR_READINESS_NOT_OBSERVED",
+          "readinessBlockers": [
+            "J11_LOCALIZATION_NOT_WIRED",
+            "J11_LOCALIZATION_INPUT_MISSING",
+            "J11_LOCALIZATION_BINDING_MISMATCH",
+            "J11_LOCALIZATION_SOURCE_PIN_MISMATCH"
+          ],
+          "clusterEnablingBlockedWhileAnyBlockerHolds": true,
+          "reason": "At P6 source 5146619 the graph and R4 jobs read the resolution run from a local POSIX path that every eligible driver and executor host must see (S3 is outside that reader). The accepted P13 freeze-5 artifact is therefore run on every bootstrapping node through the P12 exact-version launcher, declared as the cluster's only bootstrap action. The declaration is wired and fail-closed; whether each host is ready is observed only after the nodes exist (config.j11Localization.readinessGates).",
+          "pendingInputs": [
+            "STAGED_PRODUCER_INVENTORY_AND_OBJECT_VERSIONS",
+            "UPLOADED_ARTIFACT_OBJECT_VERSION",
+            "EXPLICIT_ON_NODE_JAVA_AND_AWS_CLI_PATHS"
+          ],
+          "cliFlagsWired": true,
+          "cliFlagsSource": "ACCEPTED_FREEZE_5_HEADER_AND_CLI",
+          "bootstrapActionDeclared": true,
+          "wiringIsDeploymentProofOrHostReceipt": false,
+          "configSection": "config.j11Localization",
+          "hostReceipts": null
+        },
+        "stepSubmission": {
+          "requiredPerStep": [
+            "GRAPH",
+            "R4"
+          ],
+          "receiptFields": [
+            "attemptId",
+            "graphRunId",
+            "stepId",
+            "argv",
+            "sourceArtifactLocator",
+            "sourceArtifactVersionId",
+            "resolvedSubmittedJarLocator",
+            "sizeBytes",
+            "actualSubmittedJarSha256",
+            "verifiedAtUtc"
+          ],
+          "receiptFieldsWhenObserved": [
+            "applicationId",
+            "applicationAttemptId"
+          ],
+          "selectedExpectedJarSha256": "88bd0e4b6e9f80fd016222dc980af6a5f180004e9a78a6db3d6ee95defab1fa2",
+          "bindingRequires": "IMMUTABLE_HOLD_OR_VERSION_PINNED_MATERIALIZATION",
+          "bindingRule": "Each step's receipt binds the exact bytes resolved and handed to that submission, held immutable or materialized from a pinned object version, and its actualSubmittedJarSha256 must equal selectedExpectedJarSha256.",
+          "globalExpectedShaSufficient": false,
+          "laterHashOfMutableKeySufficient": false,
+          "submitterImplemented": false,
+          "receipts": null
+        },
+        "submittedConfig": {
+          "requiredPerStep": [
+            "GRAPH",
+            "R4"
+          ],
+          "receiptFields": [
+            "stepId",
+            "argv",
+            "submittedProperties",
+            "propertiesFilesWithSha256",
+            "resolvedSubmittedSparkSettings",
+            "redactions"
+          ],
+          "requiredExplicitSubmittedSettings": {
+            "GRAPH": {
+              "spark.sql.adaptive.enabled": "false"
+            },
+            "R4": {
+              "spark.sql.adaptive.enabled": "false"
+            }
+          },
+          "requiredResolvedKeys": [
+            "spark.sql.adaptive.enabled",
+            "spark.eventLog.enabled",
+            "spark.eventLog.dir",
+            "spark.eventLog.rolling.enabled",
+            "spark.eventLog.rolling.maxFileSize",
+            "spark.executor.instances",
+            "spark.executor.cores",
+            "spark.executor.memory",
+            "spark.executor.memoryOverhead",
+            "spark.driver.cores",
+            "spark.driver.memory",
+            "spark.driver.memoryOverhead",
+            "spark.dynamicAllocation.enabled",
+            "spark.default.parallelism",
+            "spark.sql.shuffle.partitions",
+            "spark.sql.execution.datasources.SQLEmrOptimizedCommitProtocol.leverageMagicCommitProtocol",
+            "spark.hadoop.mapreduce.fileoutputcommitter.marksuccessfuljobs",
+            "mapreduce.outputcommitter.factory.scheme.s3a",
+            "fs.s3a.committer.name",
+            "fs.s3a.committer.magic.enabled",
+            "fs.s3a.committer.magic.track.commits.in.memory.enabled"
+          ],
+          "producerSourceNote": "Per the work order, CollabGraph.scala lines 130-136 disable adaptive broadcast and runtime bloom filters, not full AQE. No producer-source AQE disable is assumed, so AQE=false is submitted explicitly for both the graph and R4 steps. The intended HCL value is not a submit receipt.",
+          "secretsInSubmittedConfigNow": false,
+          "redactionRule": "If a future submitted config holds a secret, the receipt records the key and a redaction marker, never the value.",
+          "receipts": null
+        },
+        "nodeClocks": {
+          "requiredPerEligibleNode": true,
+          "receiptFields": [
+            "instanceId",
+            "nodeRole",
+            "clockSourceOrReference",
+            "observedAtUtc",
+            "synchronizationState",
+            "observedOffset",
+            "offsetUnits",
+            "offsetSignAndReferenceConvention",
+            "uncertainty",
+            "rawMeasurementReceiptOrSha256"
+          ],
+          "unavailableValue": "UNKNOWN_OR_NULL_NEVER_ZERO",
+          "sampleTimes": [
+            "BEFORE_WORKLOAD",
+            "FINAL_COLLECTION_WHEN_AVAILABLE"
+          ],
+          "replacementNodeRequiresOwnMeasurement": true,
+          "numericTolerance": null,
+          "continuousSynchronizationClaim": "NONE",
+          "identityCorrelation": "IDS_NOT_TIMESTAMPS_ALONE",
+          "receipts": null
+        },
+        "checkpointInventory": {
+          "requiredBy": "PROJECT_DESIGN_CONTRACT_NOT_A_SEPARATE_COURSE_RULE",
+          "requiredForSteps": [
+            "GRAPH"
+          ],
+          "declaredRoot": "s3a://scholarchain-b2-local-preview-not-real/runs/local-preview-0000/checkpoints/",
+          "receiptFields": [
+            "declaredRoot",
+            "resolvedSparkCheckpointDir",
+            "generatedChildPath",
+            "filesystem",
+            "attemptId",
+            "applicationId",
+            "applicationAttemptId",
+            "capturedAtUtc",
+            "recursiveListing",
+            "retainedFileSha256"
+          ],
+          "listingEntryFields": [
+            "relativePath",
+            "type",
+            "sizeBytes",
+            "objectVersionIdWhereApplicable"
+          ],
+          "receiptPrefix": "runs/local-preview-0000/receipts/collection/",
+          "receiptInsideProducerOrJ11Closure": false,
+          "missingListingMeans": "COLLECTION_GAP_NOT_VERIFIED_EMPTY",
+          "executorLocalCheckpointOrCacheInSharedRoot": "NOT_IMPLIED",
+          "preserveThroughRecomputationAndReadback": [
+            "REQUIRED_INPUTS",
+            "CHECKPOINTS"
+          ],
+          "cleanupAuthority": "NONE",
+          "receipts": null
+        },
+        "layout": {
+          "runsPrefix": "runs/local-preview-0000/",
+          "workingSparkEventsPrefix": "runs/local-preview-0000/working/spark-events/",
+          "workingGraphOutputsPrefix": "runs/local-preview-0000/working/outputs/graph/",
+          "workingR4OutputsPrefix": "runs/local-preview-0000/working/outputs/r4/",
+          "retainedSparkEventsPrefix": "runs/local-preview-0000/spark-events/",
+          "retainedGraphOutputsPrefix": "runs/local-preview-0000/outputs/graph/",
+          "retainedR4OutputsPrefix": "runs/local-preview-0000/outputs/r4/",
+          "collectionReceiptsPrefix": "runs/local-preview-0000/receipts/collection/",
+          "publicationReceiptsPrefix": "runs/local-preview-0000/receipts/publication/",
+          "emrLogsPrefix": "runs/local-preview-0000/emr-logs/",
+          "emrLogChildPaths": "OBSERVED_CLUSTER_AND_STEP_CHILD_PATHS_RECORDED_NOT_ASSUMED",
+          "graphRunDirectory": "Producer-determined child of workingGraphOutputsPrefix, recorded as observed.",
+          "preserve": [
+            "PRODUCER_BYTES",
+            "RELATIVE_PATHS",
+            "GRAPH_MANIFEST"
+          ],
+          "originalRootMapping": "EXTERNAL_RECEIPT_NEVER_MANIFEST_REWRITE",
+          "receiptsRelation": "receipts/collection/ holds the per-step submit, config, clock, J11, checkpoint, log-inventory, and source-to-retained mapping receipts. receipts/publication/ stays a compatible external record of the publication outcome, written last, that references collection receipts by key, versionId, and SHA-256. Both sit outside the producer graph and R4 trees and the J11 closure."
+        },
+        "logDelivery": {
+          "status": "CONFIGURED_NOT_OBSERVED",
+          "universalFilenameAssumption": false,
+          "channels": [
+            {
+              "name": "EMR_LOGURI_STEP_LOGS",
+              "configured": "LOG_URI_DECLARED",
+              "expectedLocation": "<LogUri>/<clusterId>/steps/<stepId>/",
+              "expectedStreams": [
+                "controller",
+                "stdout",
+                "stderr",
+                "syslog where applicable"
+              ],
+              "note": "Standard EMR archive. Finalization and completeness need runtime evidence."
+            },
+            {
+              "name": "EMR_LOGURI_NODE_LOGS",
+              "configured": "LOG_URI_DECLARED",
+              "expectedLocation": "<LogUri>/<clusterId>/node/<instanceId>/",
+              "expectedStreams": [
+                "bootstrap actions",
+                "daemons",
+                "instance state"
+              ],
+              "note": "EMR 6.9 and later document automatic archival on scale-down. That is not a hard completeness deadline."
+            },
+            {
+              "name": "EMR_LOGURI_CONTAINER_LOGS",
+              "configured": "DOCUMENTED_PATH_ONLY_NO_EXPLICIT_YARN_SITE_AGGREGATION_CONFIG",
+              "expectedLocation": "<LogUri>/<clusterId>/containers/",
+              "expectedStreams": [
+                "container stdout",
+                "container stderr",
+                "launch diagnostics"
+              ],
+              "note": "Effective aggregation, retention, and coverage of the AM, driver, executors, and failed or pre-registration attempts need runtime evidence. yarn logs retrieval of the EMR S3 archive is not assumed."
+            },
+            {
+              "name": "SPARK_EVENT_LOG",
+              "configured": "SPARK_DIRECT_WRITE",
+              "expectedLocation": "runs/local-preview-0000/working/spark-events/",
+              "expectedStreams": [
+                "one event log per application attempt"
+              ],
+              "note": "Spark writes it directly, separate from the LogUri archive. The collector verifies and publishes the retained copy."
+            },
+            {
+              "name": "CLOUDWATCH_EMR_STREAMING",
+              "configured": "NOT_CONFIGURED",
+              "expectedLocation": "NONE",
+              "expectedStreams": [],
+              "note": "No service or configuration is added for this gap. The watchdog's CloudWatch logs are not Spark or R4 logs."
+            }
+          ],
+          "containerCoverageRequired": [
+            "APPLICATION_MASTER",
+            "DRIVER",
+            "EXECUTORS",
+            "FAILED_ATTEMPTS",
+            "PRE_REGISTRATION_ATTEMPTS"
+          ],
+          "p13ExplicitCapture": [
+            "SUBMITTED_JAR_CONFIG_AND_ARGV_RECEIPTS",
+            "PER_NODE_CLOCK_RECEIPTS",
+            "J11_LOCALIZATION_RECEIPTS_AND_DIAGNOSTICS",
+            "YARN_APP_ATTEMPT_CONTAINER_DIAGNOSTICS_AND_IDENTITY_MAPPINGS",
+            "CHECKPOINT_LOCATION_AND_LISTING",
+            "REQUIRED_LOGS_MISSING_OR_UNFINALIZED_IN_STANDARD_ARCHIVE",
+            "LOCAL_STREAMS_NOT_PROVEN_ARCHIVED_BEFORE_NODE_OR_CONTAINER_LOSS"
+          ],
+          "independentDurableObservations": [
+            "CLUSTER_API_STATE",
+            "STEP_API_STATE",
+            "RECLAMATION_RECORDS"
+          ],
+          "expectedInventoryDerivedFrom": [
+            "OBSERVED_TOPOLOGY",
+            "STEPS",
+            "APPLICATIONS",
+            "APPLICATION_ATTEMPTS",
+            "CONTAINERS",
+            "J11_LOCALIZATION_PARTICIPANTS",
+            "REPLACEMENT_NODES",
+            "FAILED_ATTEMPTS"
+          ],
+          "itemStates": [
+            "COLLECTED",
+            "VERIFIED_EMPTY",
+            "NOT_APPLICABLE",
+            "PENDING",
+            "MISSING"
+          ],
+          "notApplicableRequiresReason": true,
+          "missingIsEmpty": false,
+          "publicationIncompleteWhen": [
+            "REQUIRED_ITEM_PENDING",
+            "REQUIRED_ITEM_MISSING",
+            "FINALIZATION_UNPROVEN",
+            "AGGREGATION_UNPROVEN",
+            "DELIVERY_UNPROVEN"
+          ],
+          "partialEvidence": "PRESERVE_WITH_REASON_AND_KNOWN_COVERAGE",
+          "deliveryCompletionNotEstablishedBy": [
+            "TERMINAL_CLUSTER_STATE",
+            "TWO_UNCHANGED_LISTINGS"
+          ],
+          "uploadCompleteSentinel": "NONE_INVENTED",
+          "watchdogPrecedence": {
+            "watchdogDeadlineOverridesCollection": true,
+            "extendDeadlineForLogs": false,
+            "onDeadline": "Preserve PARTIAL and INCOMPLETE evidence with exact gaps."
+          },
+          "receipts": null
+        },
+        "successfulEventLogGate": {
+          "appliesOnlyAfter": "WRITER_OBSERVED_SINGLE_FILE_NONROLLING",
+          "requires": [
+            "FINAL_OBJECT_WITHOUT_INPROGRESS_SUFFIX",
+            "PARSEABLE_FULL_EVENT_STREAM",
+            "MATCHING_APPLICATION_AND_ATTEMPT_ID",
+            "APPLICATION_END_EVENT",
+            "EXACT_SOURCE_VERSION_AND_SHA256_TO_RETAINED_BINDING"
+          ],
+          "applicationEndAloneProvesProducerSuccess": false,
+          "receipts": null
+        },
+        "twoWorkerEvidence": {
+          "joinChain": [
+            "SUCCESSFUL_TASK_ATTEMPTS",
+            "EXECUTOR_IDS_AND_LIFETIMES",
+            "YARN_CONTAINERS",
+            "OBSERVED_EC2_WORKER_INSTANCE_IDS"
+          ],
+          "requiredDistinctWorkers": 2,
+          "sameExecutionRequired": true,
+          "configuredExecutorCountSufficient": false,
+          "preserveFailedAndRetriedDiagnostics": true,
+          "receipts": null
+        },
+        "outcomes": {
+          "independent": [
+            "PRODUCER_COMPLETE",
+            "R4_PASS",
+            "PUBLICATION_COMPLETE"
+          ],
+          "anyOutcomeImpliesAnother": false,
+          "freshReceiptsRequired": true,
+          "byteCopySuccessIsCompleteEvidence": false
+        },
+        "publicationTransport": {
+          "intended": "VERSION_PINNED_GET_THEN_EXACT_BYTE_CONDITIONAL_PUT",
+          "alternative": "SEPARATELY_VERIFIED_CONDITIONAL_MULTIPART_COMPLETION",
+          "directCopyObjectToConditionalWriteEnforcedPrefix": "FAILS_NOT_A_PUBLICATION_PATH",
+          "conditionalPublishImpliesCopyCompatibility": false,
+          "implemented": false
+        }
+      }
+    },
+    "costDelta": {
+      "status": "ESTIMATE_FORMULA_NOT_ACTUAL_COST",
+      "newPaidService": false,
+      "concurrentS3Usage": [
+        "WORKING_COPY",
+        "RETAINED_COPY",
+        "NONCURRENT_VERSIONS",
+        "UNFINISHED_MULTIPART_UPLOADS"
+      ],
+      "extraS3CostFormula": "extraUsd = storageUsdPerGbMonth * (workingGb + retainedGb + noncurrentGb + unfinishedMultipartGb) * storedDays / 30 + putClassUsdPer1000 * (put + copy + createMultipart + uploadPart + completeMultipart + list) / 1000 + getClassUsdPer1000 * get / 1000",
+      "noncurrentVersionNote": "The bucket is versioned with no lifecycle rule and B2 roles cannot purge versions, so working objects deleted or overwritten by the event-log rename or cleanup stay billable as noncurrent versions, and unfinished multipart uploads stay billable until aborted.",
+      "retentionEstimateGrantsDeletion": false,
+      "budgetOrCreditClaim": "NONE",
+      "j11BootstrapUsageInEstimate": [
+        "ARTIFACT_VERSION_GET_PER_BOOTSTRAPPING_NODE_328883_BYTES",
+        "INVENTORY_AND_ENTRY_VERSION_GETS_PER_BOOTSTRAPPING_NODE",
+        "ONE_HOST_RECEIPT_PUT_PER_NODE_PLUS_412_READBACK_WHEN_NEEDED",
+        "BOOTSTRAP_TIME_INSIDE_EXISTING_CLUSTER_HOURS"
+      ],
+      "j11UsageIsActualSpendOrAvailableCredit": false,
+      "newPaidServiceOrCapacityForJ11": false,
+      "accountAndBudget": "The personal account is chosen. Billing of 0 payable and 100 credit is OWNER-REPORTED only and not verified here. The combined cap of 25 is unchanged. The J11 bootstrap adds no paid service or capacity; its extra GETs, receipt PUTs, and bootstrap minutes fall inside the existing formula and cluster-hour estimate."
+    },
+    "j11Localization": {
+      "status": "LOCAL_WIRING_DECLARED_EMR_READINESS_NOT_OBSERVED",
+      "states": {
+        "localStructureWired": true,
+        "declaredInputConsistency": "NOT_DECLARED",
+        "acceptedP13LocalEvidence": "OWNER_ACCEPTED_FREEZE_5_LOCAL_ONLY_NOT_RERUN_BY_P12",
+        "emrReadiness": "NOT_OBSERVED"
+      },
+      "acceptance": {
+        "acceptance": "OWNER_ACCEPTED_FREEZE_5_LOCAL_ONLY",
+        "p13Baseline": "578b50651421f7f1f6d80a0aca6d7179a39f995c",
+        "candidateManifestSha256": "181b183a8cd1b0d390b7d46d12e9876eeedf0168781408f723eb891fdf658ce8",
+        "candidateManifestSourceFiles": 25,
+        "artifactFileName": "j11-localization-bootstrap.sh",
+        "artifactSha256": "3769e96abda87d5392767fa835128461520d558069b5d5c8b7a34af85cef92da",
+        "artifactSizeBytes": 328883,
+        "artifactDigestIsSourceDigest": false,
+        "ownerAcceptanceRecord005Sha256": "a3b61bb8f56cf4b950a5741fbfede8313808889c75d154ad55ba5c8b3711f60a",
+        "p6SourceCommit": "5146619fcde560ecb019e084b67965331248c9fe",
+        "p6JarSha256": "88bd0e4b6e9f80fd016222dc980af6a5f180004e9a78a6db3d6ee95defab1fa2",
+        "p13ReportedEvidence": "P13 reports 91/91 tests, a real J11 local verification, and CR-J11-5 APPROVE. P12 reran none of them and claims none of them."
+      },
+      "input": null,
+      "inputRules": {
+        "bucket": "Artifact, inventory, producer, and receipt objects all live in the dedicated B2 bucket (var.bucket_name). No external bucket, key, or KMS expansion.",
+        "artifact": "Key exactly artifacts/<accepted artifact SHA-256>/j11-localization-bootstrap.sh, SHA-256 and size equal to the accepted freeze-5 values, non-null object version. The artifact digest is not var.source_digest.",
+        "inventory": "inventory_class PRODUCER only (LOCAL_SOURCE and SYNTHETIC refused), non-null object version, 64-character lowercase SHA-256, key under runs/<attemptId>/inputs/j11/.",
+        "producerRunPrefix": "Under the same attempt's runs/<attemptId>/inputs/j11/ subtree, ending in /, not containing the inventory key.",
+        "lexical": "Keys and prefixes use only letters, digits, and . _ = - with / separators; no segment starts with a dot, so no traversal, query, fragment, or control character. Java and AWS CLI paths are absolute and normal.",
+        "attemptLabel": "A PRODUCER inventory cannot belong to an attempt whose ID starts local- or synthetic- (P13 label rule)."
+      },
+      "inputsPrefix": "runs/local-preview-0000/inputs/j11/",
+      "sourceTsvProvenance": {
+        "status": "P6_RAW_TSV_REQUEST_CLOSED",
+        "use": "EXTERNAL_PACKAGING_PROVENANCE_ONLY",
+        "sha256": "d8c57225219caf93d19365ffd681ef56fcba75313c4e5a9487ba6efe40286feb",
+        "sizeBytes": 4520,
+        "entries": 30,
+        "coveredFileBytes": 61960099,
+        "coverage": {
+          "COMPLETION_LISTED": 11,
+          "NOT_LISTED": 19
+        },
+        "authority": {
+          "COMPLETION_PINNED": 11,
+          "LINEAGE_BOUND_COMPLETION": 1,
+          "JOB_COMPLETION_BOUND_TRANSITIVELY": 1,
+          "SUPPLEMENTAL_MEASURED": 17
+        },
+        "notListedIsAuthorityClass": false,
+        "tsvDigestIsInventoryDigest": false,
+        "localSourceFeedsRemoteBootstrap": false,
+        "remoteThirtyFileSuccessClaim": false,
+        "note": "Coverage and authority are separate. The staged PRODUCER inventory is a different document (exact top level and entries, no localSource member, no SUPPLEMENTAL role) with its own bytes and digest. It must later be validated for the full required reader closure. No conversion and no S3 version is invented here."
+      },
+      "destination": "/var/tmp/scholarchain-b2/local-preview-0000/j11",
+      "destinationRule": "Deterministic same-host root /var/tmp/scholarchain-b2/<attemptId>/j11. P13 requires world-searchable ancestors (/var/tmp is root-owned 1777 sticky; created parents are chmod 0755 by the localizer), so /home is unsuitable. Disjoint from the launcher work dirs /var/tmp/scholarchain-b2-j11-launch.*, the header work dirs /var/tmp/j11-localization.*, and the receipts prefix.",
+      "bootstrapAction": {
+        "name": "scholarchain-b2-j11-localization",
+        "path": "/usr/bin/python3",
+        "interpreterArgs": [
+          "-I",
+          "-c",
+          "CONTENTS_OF:bootstrap/launch_j11.py"
+        ],
+        "launcherArgs": [
+          "--bucket",
+          null,
+          "--key",
+          null,
+          "--version-id",
+          null,
+          "--sha256",
+          null,
+          "--size",
+          null,
+          "--account-id",
+          "000000000000",
+          "--region",
+          "us-east-2",
+          "--aws",
+          null
+        ],
+        "argumentDelimiter": "--",
+        "artifactArgs": [
+          "--attempt-id",
+          "local-preview-0000",
+          "--account-id",
+          "000000000000",
+          "--region",
+          "us-east-2",
+          "--input-inventory-bucket",
+          null,
+          "--input-inventory-key",
+          null,
+          "--input-inventory-version-id",
+          null,
+          "--input-inventory-sha256",
+          null,
+          "--destination",
+          "/var/tmp/scholarchain-b2/local-preview-0000/j11",
+          "--receipts-bucket",
+          "scholarchain-b2-local-preview-not-real",
+          "--receipts-prefix",
+          "runs/local-preview-0000/receipts/j11-localization/",
+          "--java",
+          null,
+          "--aws",
+          null,
+          "--create-parents"
+        ],
+        "headerSuppliedNotPassed": [
+          "remote",
+          "--work-dir",
+          "--stdout-path",
+          "--stderr-path"
+        ],
+        "artifactExecution": "/bin/bash /proc/self/fd/<verified read-only descriptor> <artifactArgs unchanged>",
+        "launcherExitCodes": "Artifact status propagated; 64 usage, 65 fetch failure, 66 verification failure, 67 fetch timeout, 68 artifact timeout, 69 artifact not started. 64, 65, 66, and 67 are validation, fetch, or verification refusals before artifact start, and 69 means the artifact process did not start; these run nothing. 68 and a propagated nonzero artifact status occur after artifact start and can leave partial effects, including files, receipts, or residue; they do not prove that nothing ran and do not authorize automatic retry.",
+        "launcherMarkers": "B2J11L_STEP= lines on stderr, including the artifact key, version, SHA-256, and size. Retained for a future EMR log archive and capture; their delivery is not claimed.",
+        "pathGate": "LOCAL_BOOTSTRAP_PATH_AND_INTERPRETER_UNVERIFIED",
+        "pathGateReason": "The provider v6.44.0 emr_cluster doc and the AWS CLI create-cluster doc describe a local bootstrap path; the current EMR API ScriptBootstrapActionConfig page describes Path as an Amazon S3 location. Offline checks do not prove that EMR accepts this local path. No unversioned S3 bootstrap path or mutable launcher object is used instead.",
+        "trustBasis": "The launcher text and its arguments come from the reviewed HCL and plan and the node image. The launcher pins version and SHA-256, so a newer current object version never runs, and a purged pinned version fails closed."
+      },
+      "receiptBinding": {
+        "bucket": "scholarchain-b2-local-preview-not-real",
+        "prefix": "runs/local-preview-0000/receipts/j11-localization/",
+        "keyPattern": "runs/local-preview-0000/receipts/j11-localization/i-*.json",
+        "creation": "ONE_PUT_OBJECT_WITH_IF_NONE_MATCH_STAR_BY_THE_ACCEPTED_ARTIFACT",
+        "readBackOn412": "GET_OBJECT_AND_GET_OBJECT_VERSION",
+        "receiptCarriesArtifactVersionOrSha256": false,
+        "receiptSchemaChanged": false,
+        "authorshipAuthenticated": false,
+        "hostReceipts": null,
+        "observedNodes": null
+      },
+      "readinessGates": {
+        "preCreatePinGate": {
+          "codes": [
+            "J11_LOCALIZATION_NOT_WIRED",
+            "J11_LOCALIZATION_INPUT_MISSING",
+            "J11_LOCALIZATION_BINDING_MISMATCH",
+            "J11_LOCALIZATION_SOURCE_PIN_MISMATCH"
+          ],
+          "declaredInputConsistency": "NOT_DECLARED",
+          "requiresHostReceipt": false,
+          "provesEmrReadiness": false,
+          "enforcedBy": "readiness_checks and the existing cluster and cluster-IAM zero-blocker preconditions"
+        },
+        "postNodePreWorkloadHostGate": {
+          "status": "NOT_OBSERVED",
+          "tool": "Accepted P13 gate: --eligible-hosts, --receipts-dir, --attempt-id, --destination, --inventory, --inventory-sha256",
+          "eligibleHosts": "Every observed driver and executor host of the attempt, replacements included; not derived here",
+          "requiredBeforeWorkload": true,
+          "checksConsistencyNotAuthorship": true,
+          "hostReceipts": null,
+          "observedNodes": null
+        }
+      },
+      "iamPrincipal": "The launcher and the localizer run under the same EC2 instance role. Separate IAM tables in the README are review organization, not separate principals. No per-host IAM isolation is claimed.",
+      "encryption": {
+        "bucketDefault": "SSE-S3",
+        "sseKmsSupported": false,
+        "sseKmsNote": "SSE-KMS is unsupported in this bounded candidate until exact kms:Decrypt grants for the artifact and inputs and kms:GenerateDataKey for receipts are separately reviewed. No KMS key or service is added.",
+        "bucketDefaultProvesExistingObjectEncryption": false,
+        "futurePreflight": "Inspect the exact object versions before create.",
+        "nb2": "NB2 stays conditional and open; it is not silently ignored."
+      },
+      "retainedLimits": [
+        "Accepted P13 limits N2-N6, NB1-NB4, and G1-G12 remain; P12 adds no P13 finding and no P13 hardening.",
+        "NB4 clarification: the _read_file no-follow covers the last component; every freeze-5 caller passes run-root names; placement and VALID rely on the no-follow scan, rootComponents, and canonicalRealPath. Not reopened.",
+        "The gate checks receipt consistency, not cryptographic authorship.",
+        "Bash, Python 3.9 or later, Java, the AWS CLI with --if-none-match, IMDSv2, and RENAME_NOREPLACE lie outside the artifact digest.",
+        "Java availability at bootstrap, executor locale, live host discovery and replacements, and staged readiness are UNVERIFIED.",
+        "No staged PRODUCER inventory exists. LOCAL_SOURCE verifies 30 local files but cannot feed the remote bootstrap. No remote 30-file success is claimed.",
+        "A same-UID or root writer could still change the held artifact inode in place before bash reads it; no hardware attestation."
+      ],
+      "openGates": [
+        "P6_J11_STAGED_PRODUCER_INVENTORY_AND_OBJECT_VERSIONS_PENDING",
+        "J11_EXTERNAL_PACKAGING_PROVENANCE_PENDING",
+        "J11_ARTIFACT_UPLOAD_VERSION_AND_PRE_CREATE_VERIFICATION_PENDING",
+        "J11_EXACT_OBJECT_VERSION_ENCRYPTION_PREFLIGHT_PENDING",
+        "LOCAL_BOOTSTRAP_PATH_AND_INTERPRETER_UNVERIFIED",
+        "EMR_BOOTSTRAP_ARGUMENT_LENGTH_LIMIT_UNVERIFIED",
+        "J11_NODE_RUNTIME_TOOLS_JAVA_AND_LOCALE_UNVERIFIED",
+        "J11_POST_NODE_PRE_WORKLOAD_ELIGIBLE_HOST_GATE_PENDING",
+        "LOG_FINALIZATION_AGGREGATION_AND_DELIVERY_COMPLETION_UNPROVEN",
+        "HUMAN_ACCOUNT_AND_REGION_VERIFICATION",
+        "HUMAN_DATED_BUDGET_APPROVAL",
+        "HUMAN_BACKEND_BOOTSTRAP_AND_STATE_KEY_APPROVAL"
+      ]
+    },
+    "attemptIntent": null,
+    "attemptAcknowledgement": null,
+    "deadlines": {
+      "t0Utc": null,
+      "terminationStartUtc": null,
+      "objectiveUtc": null,
+      "objectiveIsBillingCap": false
+    },
+    "cleanupAllowlist": [
+      "aws_emr_cluster.b2",
+      "aws_iam_role_policy.emr_ec2_attempt_s3",
+      "aws_route.private_default_via_nat",
+      "aws_nat_gateway.egress",
+      "aws_eip.egress",
+      "aws_route_table_association.egress",
+      "aws_route.egress_default_via_igw",
+      "aws_route_table.egress",
+      "aws_subnet.egress",
+      "aws_internet_gateway.egress",
+      "aws_cloudwatch_metric_alarm.watchdog_missing_invocations",
+      "aws_iam_role_policy.watchdog_attempt",
+      "aws_scheduler_schedule.attempt"
+    ],
+    "cleanupOrderingRule": "Cluster and egress entries first. Disarm entries (aws_scheduler_schedule.attempt, aws_iam_role_policy.watchdog_attempt, aws_cloudwatch_metric_alarm.watchdog_missing_invocations) only after cluster, EC2, EBS, ENI, NAT, and EIP reclamation is verified and every receipt ID is preserved. Disarming is never reclamation: removing the schedule while any cluster, EC2, EBS, ENI, NAT or EIP remains leaves an unwatched liability. Resources outside this allowlist stay (retained_resources and retained_support_resources). Cleanup is a separate human-invoked action; nothing here authorizes it.",
+    "retainedResources": [
+      "aws_s3_bucket.b2 including every object version",
+      "aws_s3_bucket_versioning.b2",
+      "aws_s3_bucket_server_side_encryption_configuration.b2",
+      "aws_s3_bucket_public_access_block.b2",
+      "aws_s3_bucket_policy.b2",
+      "aws_cloudwatch_log_group.watchdog",
+      "aws_sns_topic.watchdog",
+      "aws_vpc.b2",
+      "aws_subnet.private_a",
+      "aws_subnet.private_b",
+      "aws_route_table.private_a",
+      "aws_route_table.private_b",
+      "aws_vpc_endpoint.s3",
+      "aws_security_group.primary",
+      "aws_security_group.core",
+      "aws_security_group.service_access",
+      "aws_iam_role.emr_service",
+      "aws_iam_role.emr_ec2",
+      "aws_iam_instance_profile.emr_ec2"
+    ],
+    "retentionNote": "The seven-day retention figure is a cost estimate only. No lifecycle rule is declared, and nothing in this root authorizes automatic or manual deletion of retained evidence. After a verified teardown (cleanup_allowlist, in the stated order) every declared resource that remains is in retained_resources (evidence and shared foundation) or retained_support_resources (idle support), and no declared resource is hourly billed: the NAT gateway and its EIP are on the cleanup list. The recurring costs are S3 storage including noncurrent versions, CloudWatch log storage within the 30-day retention, and any unreclaimed object. Idle Lambda, an unattached schedule group, IAM, security groups and subnets are believed to carry no charge, which is unverified. The two retained CloudWatch metric alarms (watchdog errors and throttles) are standard alarms that are probably billed per alarm-month; the amount is small and unverified.",
+    "toggles": {
+      "foundation": false,
+      "temporaryEgress": false,
+      "watchdogInfrastructure": false,
+      "attemptArm": false,
+      "cluster": false
+    },
+    "retainedSupportResources": [
+      "aws_iam_role.watchdog_lambda",
+      "aws_iam_role.watchdog_scheduler",
+      "aws_iam_role_policy_attachment.emr_service_v2",
+      "aws_iam_role_policy.emr_service_passrole",
+      "aws_iam_role_policy.emr_ec2_platform_read",
+      "aws_iam_role_policy.watchdog_lambda_base",
+      "aws_iam_role_policy.watchdog_scheduler_invoke",
+      "aws_route_table_association.private_a",
+      "aws_route_table_association.private_b",
+      "aws_vpc_security_group_ingress_rule.primary_from_primary",
+      "aws_vpc_security_group_ingress_rule.primary_from_core",
+      "aws_vpc_security_group_ingress_rule.primary_from_service_access_8443",
+      "aws_vpc_security_group_ingress_rule.core_from_primary",
+      "aws_vpc_security_group_ingress_rule.core_from_core",
+      "aws_vpc_security_group_ingress_rule.core_from_service_access_8443",
+      "aws_vpc_security_group_ingress_rule.service_access_from_primary_9443",
+      "aws_vpc_security_group_egress_rule.primary_to_primary",
+      "aws_vpc_security_group_egress_rule.primary_to_core",
+      "aws_vpc_security_group_egress_rule.primary_https",
+      "aws_vpc_security_group_egress_rule.core_to_primary",
+      "aws_vpc_security_group_egress_rule.core_to_core",
+      "aws_vpc_security_group_egress_rule.core_https",
+      "aws_vpc_security_group_egress_rule.service_access_to_primary_8443",
+      "aws_vpc_security_group_egress_rule.service_access_to_core_8443",
+      "aws_vpc_security_group_egress_rule.primary_to_service_access_9443",
+      "aws_sns_topic_subscription.watchdog_email",
+      "aws_lambda_function.watchdog",
+      "aws_lambda_function_event_invoke_config.watchdog",
+      "aws_scheduler_schedule_group.watchdog",
+      "aws_cloudwatch_metric_alarm.watchdog_errors",
+      "aws_cloudwatch_metric_alarm.watchdog_throttles"
+    ]
+  },
+  "observed": {
+    "source": "P13_OBSERVATION_RECEIPT_REQUIRED",
+    "observationReceiptId": null,
+    "clusterId": null,
+    "clusterArn": null,
+    "stepIds": null,
+    "applicationIds": null,
+    "ec2InstanceIds": null,
+    "ebsVolumeIds": null,
+    "natGatewayId": null,
+    "eipAllocationId": null,
+    "watchdogDeployedCodeSha256": null,
+    "watchdogSweepReceiptIds": null,
+    "terminationReceiptIds": null,
+    "reclamationReceiptIds": null
+  },
+  "readiness": {
+    "declarationReadiness": "NOT_READY",
+    "blockers": [
+      "ATTEMPT_ACKNOWLEDGEMENT_MISSING",
+      "ATTEMPT_ARM_DISABLED",
+      "ATTEMPT_INTENT_MISSING",
+      "FOUNDATION_DISABLED",
+      "INPUT_MODE_NOT_APPROVED",
+      "INPUT_PIN_MISSING",
+      "J11_LOCALIZATION_INPUT_MISSING",
+      "JAR_PIN_MISSING",
+      "NOTIFICATION_CONFIRMATION_MISSING",
+      "NOTIFICATION_RECIPIENT_MISSING",
+      "SOURCE_PIN_MISSING",
+      "TEMPORARY_EGRESS_DISABLED",
+      "WATCHDOG_ARTIFACT_MISSING",
+      "WATCHDOG_INFRASTRUCTURE_DISABLED"
+    ],
+    "externalGatesPending": [
+      "HUMAN_BACKEND_BOOTSTRAP_AND_STATE_KEY_APPROVAL",
+      "HUMAN_ACCOUNT_AND_REGION_VERIFICATION",
+      "HUMAN_PLAN_REVIEW_CHECKSUM_COST_AND_DESTROY_LIST",
+      "IAM_TRUST_BOUNDARY_AND_MANAGED_POLICY_VERIFICATION",
+      "P13_WATCHDOG_PACKAGE_BYTES_AND_DEPLOYED_CODE_IDENTITY",
+      "P13_INTENT_FREEZE_AND_VERIFIED_SWEEP_ACKNOWLEDGEMENT",
+      "P13_LIVE_WATCHDOG_TERMINATION_GATE",
+      "P13_UNKNOWN_CREATE_AND_STEP_RECONCILIATION",
+      "NOTIFICATION_RECIPIENT_CONFIRMATION",
+      "EMR_MANAGED_SECURITY_GROUP_RULES_OBSERVED",
+      "EBS_ALLOCATION_AND_ENCRYPTION_OBSERVED",
+      "YARN_NODEMANAGER_CAPACITY_AND_TWO_HOST_PLACEMENT_OBSERVED",
+      "M5_XLARGE_EMR_7_14_0_CAPACITY_IN_SELECTED_US_EAST_2_AZ",
+      "INDEPENDENT_HUMAN_TERMINATION_FALLBACK",
+      "P6_IO_RUNTIME_VERIFICATION_PENDING",
+      "P13_COLLECTION_PUBLICATION_IMPLEMENTATION_PENDING",
+      "P6_J11_STAGED_PRODUCER_INVENTORY_AND_OBJECT_VERSIONS_PENDING",
+      "J11_EXTERNAL_PACKAGING_PROVENANCE_PENDING",
+      "J11_ARTIFACT_UPLOAD_VERSION_AND_PRE_CREATE_VERIFICATION_PENDING",
+      "J11_EXACT_OBJECT_VERSION_ENCRYPTION_PREFLIGHT_PENDING",
+      "LOCAL_BOOTSTRAP_PATH_AND_INTERPRETER_UNVERIFIED",
+      "EMR_BOOTSTRAP_ARGUMENT_LENGTH_LIMIT_UNVERIFIED",
+      "J11_NODE_RUNTIME_TOOLS_JAVA_AND_LOCALE_UNVERIFIED",
+      "J11_POST_NODE_PRE_WORKLOAD_ELIGIBLE_HOST_GATE_PENDING",
+      "P13_CAPTURE_TRANSPORT_PENDING",
+      "P13_PER_STEP_SUBMIT_JAR_CONFIG_AND_ARGV_RECEIPTS_PENDING",
+      "P13_PER_NODE_CLOCK_RECEIPTS_PENDING",
+      "P13_GRAPH_CHECKPOINT_INVENTORY_PENDING",
+      "LOG_FINALIZATION_AGGREGATION_AND_DELIVERY_COMPLETION_UNPROVEN",
+      "TWO_DISTINCT_WORKER_SUCCESSFUL_TASK_JOIN_PENDING",
+      "P15_FRESH_EVIDENCE_ASSESSMENT_PENDING",
+      "HUMAN_DATED_BUDGET_APPROVAL"
+    ],
+    "deploymentClaim": "NONE",
+    "liveProtectionClaim": "NONE",
+    "watchdogSweepClaim": "NONE",
+    "terminationObjective": "Termination starts at t0+55m toward a t0+60m objective. This is not a guaranteed billing cap.",
+    "humanFallbackRequired": true
+  }
+}

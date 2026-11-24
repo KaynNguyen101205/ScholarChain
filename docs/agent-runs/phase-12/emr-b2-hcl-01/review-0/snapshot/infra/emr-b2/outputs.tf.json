@@ -1,0 +1,144 @@
+{
+  "output": {
+    "b2_infra_contract": {
+      "description": "P13-facing versioned B2 infrastructure contract. Distinct from p13_targets. Describes declaration readiness only: it never claims deployment, live protection, or a successful watchdog sweep. CONFIG holds declared values and resource attributes (null when not declared). OBSERVED stays null until P13 observation receipts exist; Terraform state is not an observation receipt.",
+      "value": {
+        "contractVersion": "${local.contract_version}",
+        "contractKind": "DECLARATION_ONLY",
+        "producer": "infra/emr-b2",
+        "consumer": "P13 (proposed; reply pending)",
+        "distinctFrom": "p13_targets",
+        "config": {
+          "accountId": "${var.account_id}",
+          "region": "${var.region}",
+          "attemptId": "${var.attempt_id}",
+          "inputMode": "${var.input_mode}",
+          "releaseLabel": "${local.release_label}",
+          "sourceCommit": "${var.source_commit}",
+          "sourceDigest": "${var.source_digest}",
+          "jarPin": "${var.job_jar}",
+          "inputPin": "${var.job_input}",
+          "bucketName": "${var.bucket_name}",
+          "artifactsPrefix": "${local.artifacts_prefix}",
+          "runsPrefix": "${local.runs_prefix}",
+          "inputsPrefix": "${local.inputs_prefix}",
+          "outputsPrefix": "${local.outputs_prefix}",
+          "checkpointsPrefix": "${local.checkpoints_prefix}",
+          "sparkEventsPrefix": "${local.spark_events_prefix}",
+          "emrLogsPrefix": "${local.emr_logs_prefix}",
+          "logUri": "${local.log_uri}",
+          "controlPrefix": "${local.control_prefix}",
+          "receiptsPrefix": "${local.receipts_prefix}",
+          "encryption": "SSE-S3",
+          "kmsKeyRef": null,
+          "availabilityZone": "${local.selected_az}",
+          "subnetId": "${local.selected_private_subnet_id}",
+          "securityGroupIds": {
+            "primary": "${one(aws_security_group.primary[*].id)}",
+            "core": "${one(aws_security_group.core[*].id)}",
+            "serviceAccess": "${one(aws_security_group.service_access[*].id)}"
+          },
+          "serviceRoleArn": "${one(aws_iam_role.emr_service[*].arn)}",
+          "instanceProfileArn": "${one(aws_iam_instance_profile.emr_ec2[*].arn)}",
+          "capacity": {
+            "primary": {
+              "instanceType": "c4.2xlarge",
+              "count": 1,
+              "market": "ON_DEMAND"
+            },
+            "core": {
+              "instanceType": "c4.2xlarge",
+              "count": 2,
+              "market": "ON_DEMAND"
+            },
+            "task": null,
+            "spot": false,
+            "scaling": "NONE",
+            "stepConcurrencyLevel": 1,
+            "terminationProtection": false,
+            "keepAliveWhenNoSteps": true,
+            "idleTimeoutSeconds": 300
+          },
+          "ebs": {
+            "root": {
+              "sizeGiB": 32,
+              "requestedType": "gp3",
+              "requestedIops": 3000,
+              "requestedThroughputMiBps": 125,
+              "declaredInTerraform": "SIZE_ONLY"
+            },
+            "data": {
+              "sizeGiB": 64,
+              "type": "gp3",
+              "iops": 3000,
+              "throughputMiBps": 125,
+              "volumesPerInstance": 1
+            },
+            "accountDefaultsChanged": false
+          },
+          "spark": "${local.spark_defaults}",
+          "watchdog": {
+            "artifact": "${var.watchdog_artifact}",
+            "functionName": "${one(aws_lambda_function.watchdog[*].function_name)}",
+            "functionArn": "${one(aws_lambda_function.watchdog[*].arn)}",
+            "functionVersion": "${one(aws_lambda_function.watchdog[*].version)}",
+            "functionQualifiedArn": "${one(aws_lambda_function.watchdog[*].qualified_arn)}",
+            "scheduleGroupName": "${one(aws_scheduler_schedule_group.watchdog[*].name)}",
+            "scheduleName": "${one(aws_scheduler_schedule.attempt[*].name)}",
+            "scheduleArn": "${one(aws_scheduler_schedule.attempt[*].arn)}",
+            "scheduleExpression": "${local.watchdog_timing.schedule_expression}",
+            "flexibleTimeWindow": "OFF",
+            "notificationTopicArn": "${one(aws_sns_topic.watchdog[*].arn)}",
+            "eventBinding": "${local.watchdog_event}",
+            "eventSchemaStatus": "PROPOSED_P13_REPLY_PENDING"
+          },
+          "notificationAcknowledgement": "${var.notification_confirmation}",
+          "attemptIntent": "${var.attempt_intent}",
+          "attemptAcknowledgement": "${var.attempt_acknowledgement}",
+          "deadlines": "${local.deadlines}",
+          "cleanupAllowlist": "${local.cleanup_allowlist}",
+          "cleanupOrderingRule": "${local.cleanup_ordering_rule}",
+          "retainedResources": "${local.retained_resources}",
+          "retentionNote": "${local.retention_note}",
+          "toggles": {
+            "foundation": "${var.enable_foundation}",
+            "temporaryEgress": "${var.enable_temporary_egress}",
+            "watchdogInfrastructure": "${var.enable_watchdog_infrastructure}",
+            "attemptArm": "${var.enable_attempt_arm}",
+            "cluster": "${var.enable_cluster}"
+          }
+        },
+        "observed": {
+          "source": "P13_OBSERVATION_RECEIPT_REQUIRED",
+          "observationReceiptId": null,
+          "clusterId": null,
+          "clusterArn": null,
+          "stepIds": null,
+          "applicationIds": null,
+          "ec2InstanceIds": null,
+          "ebsVolumeIds": null,
+          "natGatewayId": null,
+          "eipAllocationId": null,
+          "watchdogDeployedCodeSha256": null,
+          "watchdogSweepReceiptIds": null,
+          "terminationReceiptIds": null,
+          "reclamationReceiptIds": null
+        },
+        "readiness": {
+          "declarationReadiness": "${local.declaration_readiness}",
+          "blockers": "${local.readiness_blockers}",
+          "externalGatesPending": "${local.external_gates_pending}",
+          "deploymentClaim": "NONE",
+          "liveProtectionClaim": "NONE",
+          "watchdogSweepClaim": "NONE",
+          "terminationObjective": "Termination starts at t0+55m toward a t0+60m objective. This is not a guaranteed billing cap.",
+          "humanFallbackRequired": true
+        }
+      }
+    },
+    "b2_operator_policy_proposed_json": {
+      "description": "PROPOSED, UNATTACHED policy document for a future human-selected operator, staging, and termination principal. No principal is created or invented. It allows staging and tagged-cluster step and termination actions, and explicitly denies RunJobFlow, PassRole, and retained-evidence deletion.",
+      "value": "${jsonencode(local.policy_operator_proposed)}"
+    }
+  }
+}

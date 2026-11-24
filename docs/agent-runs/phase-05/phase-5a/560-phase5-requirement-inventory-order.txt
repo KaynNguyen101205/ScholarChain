@@ -1,0 +1,34 @@
+WORK ORDER 5A-INV: Phase 5 requirement inventory against the repository (human order 556 §3), read-only
+
+Read-only. Write nothing. No sbt, no network, no git writes. Never read or list:
+- anything under /home/namkhanh/scholarchain-er-gold/;
+- docs/agent-runs/phase-05/phase-5a/pool/;
+- any *.zip or return CSV.
+Do not grep from / or /home; skip **/target/** and .variants/** (huge).
+
+Requirements: docs/agent-runs/phase-05/phase-5a/558-official-phase5-requirements.md (R-B1..R-B11, R-E1..R-E6,
+R-G1..R-G6, R-X1..R-X7). For each requirement, report:
+- status: DONE / PARTIAL / MISSING / HUMAN-GATED;
+- concrete evidence: file:line, contract or policy names, tests;
+- the owning agent for any gap (per docs/agents.md);
+- the smallest concrete remaining work.
+
+Where to look:
+- modules/core/src/main/scala/scholarchain/domain (match-decision-v1/v2, decision-run, review-queue-item, researcher*);
+- modules/entity-resolution/** (policies: blocking-key-v1/v2, candidate-features-v1/v2, researcher-resolution-v1,
+  orcid*, any scoring or LLM policy);
+- modules/hadoop (J10 decision run, J11 resolution run, JOBS.md);
+- modules/spark ResolutionReader;
+- tests/contracts;
+- /home/namkhanh/phase5 (offline reference evaluator; read only).
+
+Specifically establish:
+(a) whether any scoring policy / feature-combination / thresholds exist and are versioned;
+(b) how decisions get the four outcomes today and from where;
+(c) whether any LLM adjudication schema, routing, validation or cache identity exists;
+(d) review-queue and source traceability;
+(e) evaluation tooling: metrics per entity type and per match path, sensitivity, error analysis;
+(f) run commands for decision and resolution runs and downstream contract checks.
+
+Note which items are only DRAFT or policy text, with no code. Return a compact table plus a short gap list ordered by
+dependency. IDs, paths and counts only; no record content.

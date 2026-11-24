@@ -1,0 +1,25 @@
+WORK ORDER 5A-FE-1: prepare (do not apply) the E1-a ownership refinement for human ratification (human order 90)
+
+Owner: factory-engineer. Baseline main 62fb992f99f510092292014d5237bf2a62145321.
+Build variants: no code. The refinement concerns shared modules/core source (core Scala 3, core212 Scala 2.12) and
+modules/hadoop (Scala 3).
+
+DECISION TO ENCODE (human order 90, E1-a; record 82 §3): scoring and clustering functions live in shared modules/core
+(domain-engineer, both variants); execution jobs (decision run, resolution run) live in modules/hadoop
+(hadoop-engineer); entity-resolution-engineer owns the policies and gives a consult review. Record 82 identified the
+gap: the matrix lists "match decision schemas" under entity-resolution-engineer while modules/core serialization
+contracts belong to domain-engineer, and the docs/agents.md consult-review refinement covers only blocking-key and
+candidate-feature code. Also record (as context, no ownership change needed now): E2-c (offline ABSTAIN stub; a future
+live LLM path E2-a, rag-engineer prompts and client, behind a separate human gate) and E4-a (the resolution-run
+executor emits researcher-count-v1 and researcher-membership-v1).
+
+DELIVER, WITHOUT EDITING ANY TRACKED FILE (the tracked tree must stay clean for a pending post-commit replay):
+a unified diff against docs/agents.md (and CLAUDE.md only if strictly needed) that (1) assigns semantic ownership of
+match-decision, researcher, membership, count, resolution-completion and review-queue contracts to
+entity-resolution-engineer and their code/serialization to domain-engineer in shared modules/core for both variants;
+(2) extends the existing consult-review refinement so scoring, clustering and resolution code and those contracts need
+an entity-resolution-engineer consult review before code-reviewer; (3) states that decision-run and resolution-run jobs
+are hadoop-engineer's. Keep the change minimal and consistent with the existing text, laws and enforcement table (say
+whether guard-dangerous.sh path rules need any change; prefer none). Write the diff to your session scratchpad and
+include it verbatim in your report. Run .claude/hooks/validate-agent-files.sh on a scratch copy if useful. Use your own
+report contract; mark the diff UNRATIFIED.

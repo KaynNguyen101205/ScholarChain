@@ -1,0 +1,359 @@
+{
+  "resource": {
+    "aws_vpc": {
+      "b2": {
+        "//": "Phase 1 foundation. Dedicated VPC; no default VPC use, no peering, no shared VPC.",
+        "count": "${local.foundation_count}",
+        "cidr_block": "${var.vpc_cidr}",
+        "enable_dns_support": true,
+        "enable_dns_hostnames": true,
+        "tags": {
+          "Name": "scholarchain-b2",
+          "for-use-with-amazon-emr-managed-policies": "true"
+        },
+        "lifecycle": {
+          "precondition": [
+            {
+              "condition": "${var.input_mode == \"APPROVED\"}",
+              "error_message": "LOCAL_PREVIEW inputs cannot create resources. Supply a human-approved var-file with input_mode = APPROVED."
+            },
+            {
+              "condition": "${var.availability_zone_a != var.availability_zone_b && startswith(var.availability_zone_a, var.region) && startswith(var.availability_zone_b, var.region)}",
+              "error_message": "availability_zone_a and availability_zone_b must be two distinct AZs in var.region."
+            }
+          ]
+        }
+      }
+    },
+    "aws_subnet": {
+      "private_a": {
+        "count": "${local.foundation_count}",
+        "vpc_id": "${aws_vpc.b2[0].id}",
+        "cidr_block": "${var.private_subnet_cidr_a}",
+        "availability_zone": "${var.availability_zone_a}",
+        "map_public_ip_on_launch": false,
+        "tags": {
+          "Name": "scholarchain-b2-private-a",
+          "for-use-with-amazon-emr-managed-policies": "true"
+        }
+      },
+      "private_b": {
+        "count": "${local.foundation_count}",
+        "vpc_id": "${aws_vpc.b2[0].id}",
+        "cidr_block": "${var.private_subnet_cidr_b}",
+        "availability_zone": "${var.availability_zone_b}",
+        "map_public_ip_on_launch": false,
+        "tags": {
+          "Name": "scholarchain-b2-private-b",
+          "for-use-with-amazon-emr-managed-policies": "true"
+        }
+      },
+      "egress": {
+        "//": "Phase 2 temporary egress. Hosts only the NAT gateway, in the attempt AZ. No instance in it receives a public IP.",
+        "count": "${local.egress_count}",
+        "vpc_id": "${aws_vpc.b2[0].id}",
+        "cidr_block": "${local.selected_egress_subnet_cidr}",
+        "availability_zone": "${local.selected_az}",
+        "map_public_ip_on_launch": false,
+        "tags": {
+          "Name": "scholarchain-b2-temporary-egress"
+        },
+        "lifecycle": {
+          "precondition": [
+            {
+              "condition": "${var.enable_foundation && var.input_mode == \"APPROVED\"}",
+              "error_message": "Temporary egress requires enable_foundation and APPROVED inputs."
+            }
+          ]
+        }
+      }
+    },
+    "aws_route_table": {
+      "private_a": {
+        "count": "${local.foundation_count}",
+        "vpc_id": "${aws_vpc.b2[0].id}",
+        "tags": {
+          "Name": "scholarchain-b2-private-a"
+        }
+      },
+      "private_b": {
+        "count": "${local.foundation_count}",
+        "vpc_id": "${aws_vpc.b2[0].id}",
+        "tags": {
+          "Name": "scholarchain-b2-private-b"
+        }
+      },
+      "egress": {
+        "count": "${local.egress_count}",
+        "vpc_id": "${aws_vpc.b2[0].id}",
+        "tags": {
+          "Name": "scholarchain-b2-temporary-egress"
+        }
+      }
+    },
+    "aws_route_table_association": {
+      "private_a": {
+        "count": "${local.foundation_count}",
+        "subnet_id": "${aws_subnet.private_a[0].id}",
+        "route_table_id": "${aws_route_table.private_a[0].id}"
+      },
+      "private_b": {
+        "count": "${local.foundation_count}",
+        "subnet_id": "${aws_subnet.private_b[0].id}",
+        "route_table_id": "${aws_route_table.private_b[0].id}"
+      },
+      "egress": {
+        "count": "${local.egress_count}",
+        "subnet_id": "${aws_subnet.egress[0].id}",
+        "route_table_id": "${aws_route_table.egress[0].id}"
+      }
+    },
+    "aws_vpc_endpoint": {
+      "s3": {
+        "//": "Gateway endpoint only (no hourly charge). No interface endpoints are declared. The endpoint policy is left at the AWS default full access so that AWS-owned EMR platform objects stay reachable; IAM and the bucket policy carry the restrictions.",
+        "count": "${local.foundation_count}",
+        "vpc_id": "${aws_vpc.b2[0].id}",
+        "service_name": "com.amazonaws.${var.region}.s3",
+        "vpc_endpoint_type": "Gateway",
+        "route_table_ids": [
+          "${aws_route_table.private_a[0].id}",
+          "${aws_route_table.private_b[0].id}"
+        ],
+        "tags": {
+          "Name": "scholarchain-b2-s3-gateway"
+        }
+      }
+    },
+    "aws_security_group": {
+      "primary": {
+        "//": "EMR-managed primary group. No inline rules. EMR adds and maintains any rules it considers missing; revoke_rules_on_delete breaks the EMR-added cross-group cycle on destroy.",
+        "count": "${local.foundation_count}",
+        "name": "scholarchain-b2-emr-primary",
+        "description": "ScholarChain B2 EMR-managed primary node group",
+        "vpc_id": "${aws_vpc.b2[0].id}",
+        "revoke_rules_on_delete": true,
+        "tags": {
+          "Name": "scholarchain-b2-emr-primary",
+          "for-use-with-amazon-emr-managed-policies": "true"
+        }
+      },
+      "core": {
+        "count": "${local.foundation_count}",
+        "name": "scholarchain-b2-emr-core",
+        "description": "ScholarChain B2 EMR-managed core node group",
+        "vpc_id": "${aws_vpc.b2[0].id}",
+        "revoke_rules_on_delete": true,
+        "tags": {
+          "Name": "scholarchain-b2-emr-core",
+          "for-use-with-amazon-emr-managed-policies": "true"
+        }
+      },
+      "service_access": {
+        "count": "${local.foundation_count}",
+        "name": "scholarchain-b2-emr-service-access",
+        "description": "ScholarChain B2 EMR service access group for a private subnet",
+        "vpc_id": "${aws_vpc.b2[0].id}",
+        "revoke_rules_on_delete": true,
+        "tags": {
+          "Name": "scholarchain-b2-emr-service-access",
+          "for-use-with-amazon-emr-managed-policies": "true"
+        }
+      }
+    },
+    "aws_vpc_security_group_ingress_rule": {
+      "primary_from_primary": {
+        "count": "${local.foundation_count}",
+        "security_group_id": "${aws_security_group.primary[0].id}",
+        "referenced_security_group_id": "${aws_security_group.primary[0].id}",
+        "ip_protocol": "-1",
+        "description": "Intra-cluster traffic from primary"
+      },
+      "primary_from_core": {
+        "count": "${local.foundation_count}",
+        "security_group_id": "${aws_security_group.primary[0].id}",
+        "referenced_security_group_id": "${aws_security_group.core[0].id}",
+        "ip_protocol": "-1",
+        "description": "Intra-cluster traffic from core"
+      },
+      "primary_from_service_access_8443": {
+        "count": "${local.foundation_count}",
+        "security_group_id": "${aws_security_group.primary[0].id}",
+        "referenced_security_group_id": "${aws_security_group.service_access[0].id}",
+        "ip_protocol": "tcp",
+        "from_port": 8443,
+        "to_port": 8443,
+        "description": "EMR service access to primary"
+      },
+      "core_from_primary": {
+        "count": "${local.foundation_count}",
+        "security_group_id": "${aws_security_group.core[0].id}",
+        "referenced_security_group_id": "${aws_security_group.primary[0].id}",
+        "ip_protocol": "-1",
+        "description": "Intra-cluster traffic from primary"
+      },
+      "core_from_core": {
+        "count": "${local.foundation_count}",
+        "security_group_id": "${aws_security_group.core[0].id}",
+        "referenced_security_group_id": "${aws_security_group.core[0].id}",
+        "ip_protocol": "-1",
+        "description": "Intra-cluster traffic from core"
+      },
+      "core_from_service_access_8443": {
+        "count": "${local.foundation_count}",
+        "security_group_id": "${aws_security_group.core[0].id}",
+        "referenced_security_group_id": "${aws_security_group.service_access[0].id}",
+        "ip_protocol": "tcp",
+        "from_port": 8443,
+        "to_port": 8443,
+        "description": "EMR service access to core"
+      },
+      "service_access_from_primary_9443": {
+        "count": "${local.foundation_count}",
+        "security_group_id": "${aws_security_group.service_access[0].id}",
+        "referenced_security_group_id": "${aws_security_group.primary[0].id}",
+        "ip_protocol": "tcp",
+        "from_port": 9443,
+        "to_port": 9443,
+        "description": "Primary to EMR service access, required for private subnets"
+      }
+    },
+    "aws_vpc_security_group_egress_rule": {
+      "primary_to_primary": {
+        "count": "${local.foundation_count}",
+        "security_group_id": "${aws_security_group.primary[0].id}",
+        "referenced_security_group_id": "${aws_security_group.primary[0].id}",
+        "ip_protocol": "-1",
+        "description": "Intra-cluster traffic to primary"
+      },
+      "primary_to_core": {
+        "count": "${local.foundation_count}",
+        "security_group_id": "${aws_security_group.primary[0].id}",
+        "referenced_security_group_id": "${aws_security_group.core[0].id}",
+        "ip_protocol": "-1",
+        "description": "Intra-cluster traffic to core"
+      },
+      "primary_https": {
+        "count": "${local.foundation_count}",
+        "security_group_id": "${aws_security_group.primary[0].id}",
+        "cidr_ipv4": "0.0.0.0/0",
+        "ip_protocol": "tcp",
+        "from_port": 443,
+        "to_port": 443,
+        "description": "HTTPS to AWS endpoints via the S3 gateway or the temporary NAT. NAT does not restrict destinations."
+      },
+      "core_to_primary": {
+        "count": "${local.foundation_count}",
+        "security_group_id": "${aws_security_group.core[0].id}",
+        "referenced_security_group_id": "${aws_security_group.primary[0].id}",
+        "ip_protocol": "-1",
+        "description": "Intra-cluster traffic to primary"
+      },
+      "core_to_core": {
+        "count": "${local.foundation_count}",
+        "security_group_id": "${aws_security_group.core[0].id}",
+        "referenced_security_group_id": "${aws_security_group.core[0].id}",
+        "ip_protocol": "-1",
+        "description": "Intra-cluster traffic to core"
+      },
+      "core_https": {
+        "count": "${local.foundation_count}",
+        "security_group_id": "${aws_security_group.core[0].id}",
+        "cidr_ipv4": "0.0.0.0/0",
+        "ip_protocol": "tcp",
+        "from_port": 443,
+        "to_port": 443,
+        "description": "HTTPS to AWS endpoints via the S3 gateway or the temporary NAT. NAT does not restrict destinations."
+      },
+      "service_access_to_primary_8443": {
+        "count": "${local.foundation_count}",
+        "security_group_id": "${aws_security_group.service_access[0].id}",
+        "referenced_security_group_id": "${aws_security_group.primary[0].id}",
+        "ip_protocol": "tcp",
+        "from_port": 8443,
+        "to_port": 8443,
+        "description": "EMR service access to primary"
+      },
+      "service_access_to_core_8443": {
+        "count": "${local.foundation_count}",
+        "security_group_id": "${aws_security_group.service_access[0].id}",
+        "referenced_security_group_id": "${aws_security_group.core[0].id}",
+        "ip_protocol": "tcp",
+        "from_port": 8443,
+        "to_port": 8443,
+        "description": "EMR service access to core"
+      },
+      "primary_to_service_access_9443": {
+        "//": "Sender side of the primary-to-service-access path. The receiver ingress (service_access_from_primary_9443) alone does not let the primary connect. AWS requires this egress for custom managed groups on EMR 5.30 through 7.x and does not add it automatically: https://docs.aws.amazon.com/emr/latest/ManagementGuide/emr-man-sec-groups.html",
+        "count": "${local.foundation_count}",
+        "security_group_id": "${aws_security_group.primary[0].id}",
+        "referenced_security_group_id": "${aws_security_group.service_access[0].id}",
+        "ip_protocol": "tcp",
+        "from_port": 9443,
+        "to_port": 9443,
+        "description": "Primary to EMR service access, required for private subnets"
+      }
+    },
+    "aws_internet_gateway": {
+      "egress": {
+        "//": "Phase 2 temporary egress. Exists only to serve the NAT gateway.",
+        "count": "${local.egress_count}",
+        "vpc_id": "${aws_vpc.b2[0].id}",
+        "tags": {
+          "Name": "scholarchain-b2-temporary-egress"
+        },
+        "lifecycle": {
+          "precondition": [
+            {
+              "condition": "${var.enable_foundation && var.input_mode == \"APPROVED\"}",
+              "error_message": "Temporary egress requires enable_foundation and APPROVED inputs."
+            }
+          ]
+        }
+      }
+    },
+    "aws_route": {
+      "egress_default_via_igw": {
+        "count": "${local.egress_count}",
+        "route_table_id": "${aws_route_table.egress[0].id}",
+        "destination_cidr_block": "0.0.0.0/0",
+        "gateway_id": "${aws_internet_gateway.egress[0].id}"
+      },
+      "private_default_via_nat": {
+        "//": "Only the attempt-AZ private route table gets the NAT default route, so EMR egress stays in one AZ.",
+        "count": "${local.egress_count}",
+        "route_table_id": "${local.selected_private_route_table_id}",
+        "destination_cidr_block": "0.0.0.0/0",
+        "nat_gateway_id": "${aws_nat_gateway.egress[0].id}"
+      }
+    },
+    "aws_eip": {
+      "egress": {
+        "count": "${local.egress_count}",
+        "domain": "vpc",
+        "tags": {
+          "Name": "scholarchain-b2-temporary-egress"
+        },
+        "depends_on": [
+          "aws_internet_gateway.egress"
+        ]
+      }
+    },
+    "aws_nat_gateway": {
+      "egress": {
+        "//": "Zonal public NAT in the attempt AZ. Hourly and per-GB cost. It restricts nothing about destinations.",
+        "count": "${local.egress_count}",
+        "connectivity_type": "public",
+        "availability_mode": "zonal",
+        "allocation_id": "${aws_eip.egress[0].id}",
+        "subnet_id": "${aws_subnet.egress[0].id}",
+        "tags": {
+          "Name": "scholarchain-b2-temporary-egress"
+        },
+        "depends_on": [
+          "aws_internet_gateway.egress",
+          "aws_route.egress_default_via_igw"
+        ]
+      }
+    }
+  }
+}

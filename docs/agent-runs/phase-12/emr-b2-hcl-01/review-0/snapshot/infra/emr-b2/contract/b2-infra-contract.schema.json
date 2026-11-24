@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ScholarChain B2 infrastructure contract, v1 draft",
+  "description": "Minimal schema for the b2_infra_contract output of infra/emr-b2. Declaration readiness only. Field names for P13 are PROPOSED; the P13 reply is pending. checks/static_checks.py validates the example against the subset used here: type, required, properties, const, enum, items, minItems.",
+  "type": "object",
+  "required": ["contractVersion", "contractKind", "producer", "consumer", "distinctFrom", "config", "observed", "readiness"],
+  "properties": {
+    "contractVersion": { "const": "b2-infra-contract/v1-draft" },
+    "contractKind": { "const": "DECLARATION_ONLY" },
+    "producer": { "const": "infra/emr-b2" },
+    "consumer": { "type": "string" },
+    "distinctFrom": { "const": "p13_targets" },
+    "config": {
+      "type": "object",
+      "required": [
+        "accountId", "region", "attemptId", "inputMode", "releaseLabel", "sourceCommit", "sourceDigest",
+        "jarPin", "inputPin", "bucketName", "artifactsPrefix", "runsPrefix", "inputsPrefix", "outputsPrefix",
+        "checkpointsPrefix", "sparkEventsPrefix", "emrLogsPrefix", "logUri", "controlPrefix", "receiptsPrefix",
+        "encryption", "kmsKeyRef", "availabilityZone", "subnetId", "securityGroupIds", "serviceRoleArn",
+        "instanceProfileArn", "capacity", "ebs", "spark", "watchdog", "notificationAcknowledgement",
+        "attemptIntent", "attemptAcknowledgement", "deadlines", "cleanupAllowlist", "cleanupOrderingRule",
+        "retainedResources", "retentionNote", "toggles"
+      ],
+      "properties": {
+        "accountId": { "type": "string" },
+        "region": { "const": "us-east-1" },
+        "attemptId": { "type": "string" },
+        "inputMode": { "enum": ["LOCAL_PREVIEW", "APPROVED"] },
+        "releaseLabel": { "const": "emr-7.14.0" },
+        "sourceCommit": { "type": ["string", "null"] },
+        "sourceDigest": { "type": ["string", "null"] },
+        "jarPin": { "type": ["object", "null"] },
+        "inputPin": { "type": ["object", "null"] },
+        "bucketName": { "type": "string" },
+        "artifactsPrefix": { "type": ["string", "null"] },
+        "runsPrefix": { "type": "string" },
+        "inputsPrefix": { "type": "string" },
+        "outputsPrefix": { "type": "string" },
+        "checkpointsPrefix": { "type": "string" },
+        "sparkEventsPrefix": { "type": "string" },
+        "emrLogsPrefix": { "type": "string" },
+        "logUri": { "type": "string" },
+        "controlPrefix": { "type": "string" },
+        "receiptsPrefix": { "type": "string" },
+        "encryption": { "const": "SSE-S3" },
+        "kmsKeyRef": { "type": "null" },
+        "availabilityZone": { "type": "string" },
+        "subnetId": { "type": ["string", "null"] },
+        "securityGroupIds": {
+          "type": "object",
+          "required": ["primary", "core", "serviceAccess"]
+        },
+        "serviceRoleArn": { "type": ["string", "null"] },
+        "instanceProfileArn": { "type": ["string", "null"] },
+        "capacity": {
+          "type": "object",
+          "required": ["primary", "core", "task", "spot", "scaling", "stepConcurrencyLevel", "terminationProtection", "keepAliveWhenNoSteps", "idleTimeoutSeconds"],
+          "properties": {
+            "task": { "type": "null" },
+            "spot": { "const": false },
+            "scaling": { "const": "NONE" },
+            "stepConcurrencyLevel": { "const": 1 },
+            "terminationProtection": { "const": false },
+            "keepAliveWhenNoSteps": { "const": true },
+            "idleTimeoutSeconds": { "const": 300 }
+          }
+        },
+        "ebs": {
+          "type": "object",
+          "required": ["root", "data", "accountDefaultsChanged"],
+          "properties": {
+            "accountDefaultsChanged": { "const": false }
+          }
+        },
+        "spark": { "type": "object" },
+        "watchdog": {
+          "type": "object",
+          "required": [
+            "artifact", "functionName", "functionArn", "functionVersion", "functionQualifiedArn",
+            "scheduleGroupName", "scheduleName", "scheduleArn", "scheduleExpression", "flexibleTimeWindow",
+            "notificationTopicArn", "eventBinding", "eventSchemaStatus"
+          ],
+          "properties": {
+            "artifact": { "type": ["object", "null"] },
+            "scheduleExpression": { "const": "rate(1 minute)" },
+            "flexibleTimeWindow": { "const": "OFF" },
+            "eventSchemaStatus": { "const": "PROPOSED_P13_REPLY_PENDING" }
+          }
+        },
+        "notificationAcknowledgement": { "type": ["object", "null"] },
+        "attemptIntent": { "type": ["object", "null"] },
+        "attemptAcknowledgement": { "type": ["object", "null"] },
+        "deadlines": {
+          "type": "object",
+          "required": ["t0Utc", "terminationStartUtc", "objectiveUtc", "objectiveIsBillingCap"],
+          "properties": {
+            "objectiveIsBillingCap": { "const": false }
+          }
+        },
+        "cleanupAllowlist": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "cleanupOrderingRule": { "type": "string" },
+        "retainedResources": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "retentionNote": { "type": "string" },
+        "toggles": {
+          "type": "object",
+          "required": ["foundation", "temporaryEgress", "watchdogInfrastructure", "attemptArm", "cluster"]
+        }
+      }
+    },
+    "observed": {
+      "type": "object",
+      "required": [
+        "source", "observationReceiptId", "clusterId", "clusterArn", "stepIds", "applicationIds",
+        "ec2InstanceIds", "ebsVolumeIds", "natGatewayId", "eipAllocationId", "watchdogDeployedCodeSha256",
+        "watchdogSweepReceiptIds", "terminationReceiptIds", "reclamationReceiptIds"
+      ],
+      "properties": {
+        "source": { "const": "P13_OBSERVATION_RECEIPT_REQUIRED" },
+        "observationReceiptId": { "type": "null" },
+        "clusterId": { "type": "null" },
+        "clusterArn": { "type": "null" },
+        "stepIds": { "type": "null" },
+        "applicationIds": { "type": "null" },
+        "ec2InstanceIds": { "type": "null" },
+        "ebsVolumeIds": { "type": "null" },
+        "natGatewayId": { "type": "null" },
+        "eipAllocationId": { "type": "null" },
+        "watchdogDeployedCodeSha256": { "type": "null" },
+        "watchdogSweepReceiptIds": { "type": "null" },
+        "terminationReceiptIds": { "type": "null" },
+        "reclamationReceiptIds": { "type": "null" }
+      }
+    },
+    "readiness": {
+      "type": "object",
+      "required": ["declarationReadiness", "blockers", "externalGatesPending", "deploymentClaim", "liveProtectionClaim", "watchdogSweepClaim", "terminationObjective", "humanFallbackRequired"],
+      "properties": {
+        "declarationReadiness": { "enum": ["NOT_READY", "DECLARATION_READY"] },
+        "blockers": { "type": "array", "items": { "type": "string" } },
+        "externalGatesPending": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+        "deploymentClaim": { "const": "NONE" },
+        "liveProtectionClaim": { "const": "NONE" },
+        "watchdogSweepClaim": { "const": "NONE" },
+        "terminationObjective": { "type": "string" },
+        "humanFallbackRequired": { "const": true }
+      }
+    }
+  }
+}

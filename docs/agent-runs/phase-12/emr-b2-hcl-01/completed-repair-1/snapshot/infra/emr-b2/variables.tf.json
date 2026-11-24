@@ -1,0 +1,252 @@
+{
+  "variable": {
+    "account_id": {
+      "description": "Expected 12-digit AWS account for this root. Used for provider allowed_account_ids, ARN construction, and trust conditions. Account verification is a pending human gate.",
+      "type": "string",
+      "nullable": false,
+      "validation": [
+        {
+          "condition": "${can(regex(\"^[0-9]{12}$\", var.account_id))}",
+          "error_message": "account_id must be exactly 12 digits."
+        }
+      ]
+    },
+    "region": {
+      "description": "Region for every B2 resource. B2 is fixed to us-east-1.",
+      "type": "string",
+      "default": "us-east-1",
+      "nullable": false,
+      "validation": [
+        {
+          "condition": "${var.region == \"us-east-1\"}",
+          "error_message": "B2 is fixed to us-east-1."
+        }
+      ]
+    },
+    "input_mode": {
+      "description": "LOCAL_PREVIEW marks fictional, non-deployable inputs. APPROVED is a human declaration that inputs come from an approved var-file; it is not proof of approval.",
+      "type": "string",
+      "default": "LOCAL_PREVIEW",
+      "nullable": false,
+      "validation": [
+        {
+          "condition": "${contains([\"LOCAL_PREVIEW\", \"APPROVED\"], var.input_mode)}",
+          "error_message": "input_mode must be LOCAL_PREVIEW or APPROVED."
+        }
+      ]
+    },
+    "attempt_id": {
+      "description": "Attempt identifier. Selects runs/<attemptId>/ and the cluster attempt tag.",
+      "type": "string",
+      "nullable": false,
+      "validation": [
+        {
+          "condition": "${can(regex(\"^[a-z0-9][a-z0-9-]{2,39}$\", var.attempt_id))}",
+          "error_message": "attempt_id must be 3-40 characters of lowercase letters, digits, and hyphens, starting with a letter or digit."
+        }
+      ]
+    },
+    "bucket_name": {
+      "description": "Name of the dedicated B2 bucket created by this root. It must not be a vector-root bucket.",
+      "type": "string",
+      "nullable": false,
+      "validation": [
+        {
+          "condition": "${can(regex(\"^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$\", var.bucket_name)) && !strcontains(var.bucket_name, \"vector\")}",
+          "error_message": "bucket_name must be a lowercase DNS-style bucket name without dots and must not name a vector bucket."
+        }
+      ]
+    },
+    "source_commit": {
+      "description": "Pinned 40-hex source commit of the Spark job source. Null until the frozen cloud executable closure exists.",
+      "type": "string",
+      "default": null,
+      "nullable": true,
+      "validation": [
+        {
+          "condition": "${var.source_commit == null ? true : can(regex(\"^[0-9a-f]{40}$\", var.source_commit))}",
+          "error_message": "source_commit must be null or a 40-character lowercase hex commit."
+        }
+      ]
+    },
+    "source_digest": {
+      "description": "Lowercase hex SHA-256 digest that names artifacts/<sourceDigest>/. Null until the frozen cloud executable closure exists.",
+      "type": "string",
+      "default": null,
+      "nullable": true,
+      "validation": [
+        {
+          "condition": "${var.source_digest == null ? true : can(regex(\"^[0-9a-f]{64}$\", var.source_digest))}",
+          "error_message": "source_digest must be null or 64 lowercase hex characters."
+        }
+      ]
+    },
+    "job_jar": {
+      "description": "Pinned Spark job JAR object under artifacts/<sourceDigest>/. Null means NOT_READY. No placeholder JAR is ever substituted.",
+      "type": "object({bucket = string, key = string, version_id = string, sha256 = string})",
+      "default": null,
+      "nullable": true,
+      "validation": [
+        {
+          "condition": "${var.job_jar == null ? true : try(can(regex(\"^[0-9a-f]{64}$\", var.job_jar.sha256)) && length(var.job_jar.version_id) > 0 && startswith(var.job_jar.key, \"artifacts/\") && endswith(var.job_jar.key, \".jar\"), false)}",
+          "error_message": "job_jar must be null or carry a non-empty version_id, a hex sha256, and a .jar key under artifacts/."
+        }
+      ]
+    },
+    "job_input": {
+      "description": "Pinned input manifest object under runs/<attemptId>/inputs/. Null means NOT_READY.",
+      "type": "object({bucket = string, key = string, version_id = string, sha256 = string})",
+      "default": null,
+      "nullable": true,
+      "validation": [
+        {
+          "condition": "${var.job_input == null ? true : try(can(regex(\"^[0-9a-f]{64}$\", var.job_input.sha256)) && length(var.job_input.version_id) > 0 && startswith(var.job_input.key, \"runs/\"), false)}",
+          "error_message": "job_input must be null or carry a non-empty version_id, a hex sha256, and a key under runs/."
+        }
+      ]
+    },
+    "availability_zone_a": {
+      "description": "First explicit Availability Zone for the dedicated VPC.",
+      "type": "string",
+      "nullable": false
+    },
+    "availability_zone_b": {
+      "description": "Second explicit Availability Zone for the dedicated VPC.",
+      "type": "string",
+      "nullable": false
+    },
+    "attempt_az": {
+      "description": "Which of the two AZs this attempt uses for the EMR subnet and the temporary same-AZ NAT: a or b.",
+      "type": "string",
+      "default": "a",
+      "nullable": false,
+      "validation": [
+        {
+          "condition": "${contains([\"a\", \"b\"], var.attempt_az)}",
+          "error_message": "attempt_az must be a or b."
+        }
+      ]
+    },
+    "vpc_cidr": {
+      "description": "Dedicated B2 VPC CIDR.",
+      "type": "string",
+      "default": "10.42.0.0/16",
+      "nullable": false,
+      "validation": [
+        {
+          "condition": "${can(cidrhost(var.vpc_cidr, 0))}",
+          "error_message": "vpc_cidr must be a valid IPv4 CIDR."
+        }
+      ]
+    },
+    "private_subnet_cidr_a": {
+      "description": "Private EMR subnet CIDR in availability_zone_a.",
+      "type": "string",
+      "default": "10.42.0.0/20",
+      "nullable": false
+    },
+    "private_subnet_cidr_b": {
+      "description": "Private EMR subnet CIDR in availability_zone_b.",
+      "type": "string",
+      "default": "10.42.16.0/20",
+      "nullable": false
+    },
+    "egress_subnet_cidr_a": {
+      "description": "Temporary NAT subnet CIDR used when attempt_az is a.",
+      "type": "string",
+      "default": "10.42.240.0/24",
+      "nullable": false
+    },
+    "egress_subnet_cidr_b": {
+      "description": "Temporary NAT subnet CIDR used when attempt_az is b.",
+      "type": "string",
+      "default": "10.42.241.0/24",
+      "nullable": false
+    },
+    "iam_permissions_boundary_arn": {
+      "description": "Optional permissions boundary for every B2 role. Whether the account requires one is a pending verification.",
+      "type": "string",
+      "default": null,
+      "nullable": true
+    },
+    "enable_foundation": {
+      "description": "Phase 1, foundation and support: VPC, private subnets and route tables, S3 gateway endpoint, security groups, bucket, EMR service and instance roles. Default off.",
+      "type": "bool",
+      "default": false,
+      "nullable": false
+    },
+    "enable_temporary_egress": {
+      "description": "Phase 2, temporary egress: IGW, same-AZ NAT subnet, EIP, NAT gateway, and the private default route. Hourly cost. Default off.",
+      "type": "bool",
+      "default": false,
+      "nullable": false
+    },
+    "enable_watchdog_infrastructure": {
+      "description": "Phase 3, watchdog infrastructure: SNS topic, log group, Lambda from a pinned package, schedule group, roles, error alarms. Default off.",
+      "type": "bool",
+      "default": false,
+      "nullable": false
+    },
+    "enable_attempt_arm": {
+      "description": "Phase 4, per-attempt arm: the rate(1 minute) schedule bound to the exact intent, attempt-scoped watchdog permissions, missing-invocation alarm. Default off.",
+      "type": "bool",
+      "default": false,
+      "nullable": false
+    },
+    "enable_cluster": {
+      "description": "Phase 5, cluster: the attempt-scoped instance S3 policy and the sole aws_emr_cluster. Default off. Plan fails unless every readiness blocker is clear.",
+      "type": "bool",
+      "default": false,
+      "nullable": false
+    },
+    "watchdog_artifact": {
+      "description": "Watchdog package produced by proposed P13 scope: S3 bucket, key under artifacts/, non-null immutable object version, base64 SHA-256 of the exact ZIP bytes, pinned runtime and handler. Null for local authoring; null keeps every watchdog and cluster phase NOT_READY.",
+      "type": "object({s3_bucket = string, s3_key = string, s3_object_version = string, code_sha256 = string, runtime = string, handler = string})",
+      "default": null,
+      "nullable": true,
+      "validation": [
+        {
+          "condition": "${var.watchdog_artifact == null ? true : try(can(regex(\"^[A-Za-z0-9+/]{43}=$\", var.watchdog_artifact.code_sha256)) && length(var.watchdog_artifact.s3_object_version) > 0 && var.watchdog_artifact.s3_object_version != \"null\" && startswith(var.watchdog_artifact.s3_key, \"artifacts/\") && endswith(var.watchdog_artifact.s3_key, \".zip\") && length(var.watchdog_artifact.runtime) > 0 && length(var.watchdog_artifact.handler) > 0, false)}",
+          "error_message": "watchdog_artifact must be null or carry a .zip key under artifacts/, a non-empty immutable object version, a base64 SHA-256 (44 characters), and non-empty runtime and handler."
+        }
+      ]
+    },
+    "attempt_intent": {
+      "description": "Immutable attempt intent frozen by P13 before arming: S3 locator, object version, hex SHA-256, attempt, account, Region, UTC t0, approval reference. Null means NOT_READY.",
+      "type": "object({attempt_id = string, account_id = string, region = string, bucket = string, key = string, version_id = string, sha256 = string, t0_utc = string, approval_ref = string})",
+      "default": null,
+      "nullable": true,
+      "validation": [
+        {
+          "condition": "${var.attempt_intent == null ? true : try(can(regex(\"^[0-9a-f]{64}$\", var.attempt_intent.sha256)) && length(var.attempt_intent.version_id) > 0 && length(var.attempt_intent.approval_ref) > 0 && can(timeadd(var.attempt_intent.t0_utc, \"0s\")), false)}",
+          "error_message": "attempt_intent must be null or carry a hex sha256, non-empty version_id and approval_ref, and an RFC 3339 t0_utc."
+        }
+      ]
+    },
+    "attempt_acknowledgement": {
+      "description": "Receipt of a verified watchdog sweep for this exact intent and package, produced by proposed P13 scope after arming. Every binding field must equal the intent, artifact, and schedule. It is not a boolean flag.",
+      "type": "object({receipt_id = string, receipt_key = string, receipt_version_id = string, attempt_id = string, account_id = string, region = string, intent_key = string, intent_version_id = string, intent_sha256 = string, watchdog_code_sha256 = string, watchdog_function_version = string, schedule_name = string, sweep_observed_at_utc = string})",
+      "default": null,
+      "nullable": true
+    },
+    "notification_email": {
+      "description": "Alarm recipient for the SNS email subscription. Supplied only in a human-approved var-file. Null or blank creates no subscription and keeps NOTIFICATION_RECIPIENT_MISSING. The value never appears in any output.",
+      "type": "string",
+      "default": null,
+      "nullable": true,
+      "sensitive": true
+    },
+    "notification_confirmation": {
+      "description": "Human declaration that the SNS recipient confirmed the subscription. It must bind to the declared topic and subscription ARN, account, Region, and recipient (recipient_sha256 = lowercase hex SHA-256 of the exact notification_email string), with an RFC 3339 confirmed_at_utc and a non-empty confirmation_receipt_id. A declaration cannot prove delivery; live confirmation stays an external gate. Null means NOT_READY.",
+      "type": "object({subscription_arn = string, topic_arn = string, account_id = string, region = string, recipient_sha256 = string, confirmed_at_utc = string, confirmation_receipt_id = string})",
+      "default": null,
+      "nullable": true,
+      "validation": [
+        {
+          "condition": "${var.notification_confirmation == null ? true : try(can(regex(\"^arn:aws:sns:[a-z0-9-]+:[0-9]{12}:[A-Za-z0-9_-]+:[0-9a-f-]{36}$\", var.notification_confirmation.subscription_arn)) && can(regex(\"^arn:aws:sns:[a-z0-9-]+:[0-9]{12}:[A-Za-z0-9_-]+$\", var.notification_confirmation.topic_arn)) && can(regex(\"^[0-9]{12}$\", var.notification_confirmation.account_id)) && can(regex(\"^[0-9a-f]{64}$\", var.notification_confirmation.recipient_sha256)) && can(timeadd(var.notification_confirmation.confirmed_at_utc, \"0s\")) && length(trimspace(var.notification_confirmation.confirmation_receipt_id)) > 0, false)}",
+          "error_message": "notification_confirmation must be null or carry an SNS subscription ARN and topic ARN, a 12-digit account_id, a 64-character lowercase hex recipient_sha256, an RFC 3339 confirmed_at_utc, and a non-empty confirmation_receipt_id."
+        }
+      ]
+    }
+  }
+}

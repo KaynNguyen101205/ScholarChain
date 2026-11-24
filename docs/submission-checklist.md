@@ -1,0 +1,123 @@
+# Submission checklist, as of 2026-11-24
+
+Source of requirements: `~/cs441-reference/course-project/README.md` ("Required deliverables" D01 to D20, "Demonstration requirements", "Baseline submission", "Git logistics", "README requirements", "Submission logistics", "Final report structure", "Cleanup requirements", "Incident and rollback requirements"). Deadline stated there: Wednesday 2026-11-25, 23:00 CST. Only the latest commit or tag created before the deadline is graded.
+
+Basis: directory listings and file reads on branch `phase-12-terraform-local` (HEAD `e5dfa84`, working tree dirty) on 2026-11-23 and 2026-11-24. Commands replayed on 2026-11-24: `bash .claude/hooks/validate-agent-files.sh` (`18 agents, 0 finding(s)`, exit 0), `bash .claude/hooks/test-guard.sh` (exit 0, last line `SIMULATED guard cases: 662 fixture rows, runs pass=2433 fail=0`), `terraform fmt -check -recursive infra/terraform` and `infra/emr-b2` (exit 0 each). **Not run:** sbt (the last recorded `sbt check` is 2026-11-08, per the project owner), any provider-backed Terraform command, any AWS call, the scripts in `scripts/`. Marks: DONE, PARTIAL, MISSING. No item is marked DONE, because none has an observed passing gate on the current tree plus a selected release.
+
+Who acts: **H** = human owner, **O** = orchestrator (main session), **DOC** = documentation-engineer (done in this change where possible), or the named agent.
+
+## Cross-cutting facts
+
+- No Git tag exists. No submission commit is selected. Instructor (`0x1DOCD00D`) and TA (`rvarde2`) repository access and the private setting were not verified.
+- Nothing from this documentation change is committed, tagged or pushed. The working tree holds many uncommitted and untracked paths, including modified control files (`CLAUDE.md`, `docs/agents.md`, the guard hook and fixtures, the infra-engineer role).
+- This branch holds source for `core`, `hadoop`, `entity-resolution` and `spark` (14 Scala files under `modules/spark`). `modules/storage`, `modules/rag` and `modules/services` have **no Scala source on this branch**; that work is on unmerged local branches (`phase-07-storage-local`, `phase-09-rag-local`, `phase-10-services-local`, and others), several as uncommitted worktrees.
+- AWS demonstrations: **0 of 3** completed. O4 to O8 failed before compute. O9 and O10 (Ohio) were genuine AWS runs that stopped before any EMR cluster existed (O9 at intent admission, O10 at the one-shot ack observation after the first real ARM apply). No EMR cluster was created. Spend is approximately zero; booked ceilings 38.10 USD of 60 gross / 48 stop. See "Known limitations / what was and was not run on AWS" in [README.md](../README.md). Source: HQ `phase-routing.md` and `O11-B9-STATUS.md` (outside the repo).
+- Local evidence that exists, none of it AWS: local real-sample demo and guard-probe videos, local 10K and 50K Spark graph runs (R4 PASS 21/21 and 171/171, very sparse), and an AWS Emulator optional-bonus run. Referenced by name and SHA-256 in [final-report.md](../reports/final-report.md), "Status as of 2026-11-24".
+
+## Deliverables D01 to D20
+
+| ID | Deliverable | Mark | Evidence path | Reason |
+|---|---|---|---|---|
+| D01 | Private Git repository | PARTIAL | repo root, remote `origin` (GitHub); [README.md](../README.md) | History exists (60 commits on this branch). No final tag. Phases 6 to 11, 13, 14 on unmerged branches. Instructor and TA access and privacy not verified. |
+| D02 | Agentic constitution | PARTIAL | [CLAUDE.md](../CLAUDE.md), [agents.md](agents.md), `.claude/agents/` (18 files), `.claude/settings.json`, `.claude/hooks/`, `.claude/commands/` (5), `.mcp.json` | All present; validator and guard fixtures replayed, 0 failures. Working-tree modifications to control files: ratification not verified. No single tool-version record located. The agent catalog is a candidate ([P1-r2-factory-catalog-remediation-v1.md](P1-r2-factory-catalog-remediation-v1.md)), review pending. |
+| D03 | Agent run evidence | PARTIAL | `docs/agent-runs/phase-00` to `phase-05`, `phase-12` | Only phases 0 to 5 and 12 on this branch. The rubric's file set (prompt.md, agent-report.md, human-gate.md, commit.txt) is complete by file name only for phase-01; other phases use different record names. Phases 6 to 11, 13, 14 evidence is on other branches. Many untracked `phase-04` outputs. |
+| D04 | Deterministic build | PARTIAL | [build.sbt](../build.sbt), `project/versions.properties`, `project/build.properties`, `.scalafmt.conf` | Build defined and pinned. `sbt clean check` last recorded 2026-11-08; not rerun on the current tree. |
+| D05 | Dataset package | PARTIAL | `datasets/dataset-manifest.yaml`, `datasets/schemas/`, `datasets/samples/`, `datasets/LICENSES.md`, `datasets/scripts/` | DBLP, OpenAlex, Crossref, ORCID registered with bounded scripts and samples. Use of all four in one actual bounded pipeline is not shown on this branch. |
+| D06 | Hadoop package | PARTIAL | `modules/hadoop/`, `modules/hadoop/JOBS.md`, [phase-04-hadoop-report.md](phase-04-hadoop-report.md) | Jobs, contracts and local-run reports present. No EMR MapReduce run observed. `DblpLocalMain` is not on this branch (`987949f` on `hadoop-runner-r2-local`). |
+| D07 | Entity-resolution package | PARTIAL | `modules/entity-resolution/`, [phase-05-entity-resolution-D07.md](phase-05-entity-resolution-D07.md), `phase-05-evaluation-2ccedbb5/`, report Section 8 | Policy, adjudication schema, 200-pair gold set and a one-attempt held-out evaluation exist. Release-bound scores pending; independence of labels is an owner attestation; live LLM adjudication not implemented. |
+| D08 | Spark package | PARTIAL | `modules/spark/`; local run evidence outside the repo (`/home/namkhanh/work/local-scale/VERIFY-REPORT.md`) | Local 10K and 50K runs COMPLETE with readback ACCEPTED and R4 PASS, single machine, very sparse graph. No EMR or distributed run. Metric coverage of the 18 output tables not itemized here. |
+| D09 | Storage package | PARTIAL | `modules/storage/` (no source here); branch `phase-07-storage-local`; `infra/terraform/` | Not on this branch. Emulator-only exercise of S3 and S3 Vectors adapters (HQ `emulator-demo-20261124-01`). No Neptune, DynamoDB or S3 Vectors observation on real AWS. |
+| D10 | Runtime collaboration-analysis package | PARTIAL | `prompts/`; `modules/rag/` (no source here); branch `phase-09-rag-local` | `prompts/runtime/` is empty on this branch. Synthetic and local tests only. |
+| D11 | Microservices package | PARTIAL | `modules/services/` (no source here); branch `phase-10-services-local` | Not on this branch. No deployed service; no API reference document. |
+| D12 | Terraform package | PARTIAL | `infra/terraform/`, `infra/emr-b2/`, `infra/terraform/STATIC-REVIEW.md` | Two roots authored; fmt check passes. Provider-backed validate and plan not performed; no security-scan output located. No Neptune, DynamoDB or ECS definitions seen. |
+| D13 | Reproducibility automation package | PARTIAL | `scripts/` (`plan.sh`, `deploy.sh`, `smoke-test.sh`, `run-bounded-pipeline.sh`, `archive-evidence.sh`, `cleanup.sh`, `lib/`) | Candidates are untracked, unreviewed and unreplayed. Experiment-collection scripts missing. Further candidates on `phase13/automation-local` and `phase14/deployment-local`, unmerged. Updated from MISSING on 2026-11-24 because the files now exist; their correctness is not established. |
+| D14 | Deployment package | MISSING | none | No release manifest, image digests, deployed revisions or rollback evidence. No successful application deployment. |
+| D15 | Experiment package | MISSING | `experiments/ATTEMPT-DRAFT.md` only; `reports/experiments/` empty | No manifests, raw metrics, plots, elasticity or failure-run evidence in the repository. Local scale evidence exists outside it (HQ `local-scale-video-20261124-01`). |
+| D16 | Evaluation package | PARTIAL | report Section 8, [evaluation.md](evaluation.md) (draft) | Entity evaluation with caveats. Graph, retrieval, answer, performance and factory evaluations have no raw evidence. |
+| D17 | Documentation package | PARTIAL | [README.md](../README.md), [architecture.md](architecture.md), [data-lineage.md](data-lineage.md), [threat-model.md](threat-model.md), [service-limits.md](service-limits.md), [runbook.md](runbook.md), [evaluation.md](evaluation.md), [demo-script.md](demo-script.md) | Drafts, not an accepted release. No API reference. README now carries identities and status; commands listed there that were not replayed are marked. |
+| D18 | Final report | PARTIAL | [final-report.md](../reports/final-report.md) | Restructured on 2026-11-24 into the required 25 sections plus appendices, with a contribution table and per-deliverable status. Many sections state missing evidence (no AWS run, elasticity, retrieval evaluation, actual-bill cost, incident report). |
+| D19 | Demonstration video | PARTIAL | HQ `local-fallback-video-20261124-01`, `local-scale-video-20261124-01`, `emulator-demo-20261124-01` (outside the repo) | Narrated local videos exist but are not uploaded or linked. The required demonstration items that need AWS (Neptune, DynamoDB, S3 Vectors, API, CloudWatch, scale-out and scale-in, cleanup) are missing. Not a substitute for the 0 of 3 AWS demonstrations. |
+| D20 | Cleanup evidence | PARTIAL | [attempt-history.md](attempt-history.md); operator closeouts outside the repo | Restoration after O4, O5, O6, O7 recorded; O8 cleanup was in progress when documented. O10 retirement: ARM schedule and alarm retired, IAM role policy `watchdog_attempt` still remaining at the last log entry (RETIRE window closed); no inventory in the repo. No before and after resource inventory in the repo, no planned cleanup date. |
+
+## Final report structure (25 sections)
+
+All 25 sections now exist in [final-report.md](../reports/final-report.md) with the course numbering (Sections 1 to 25), plus Appendix A (submission requirements), B (D01 to D20 status) and C (index). Sections whose required evidence does not exist state that explicitly: 11 (OpenSearch not implemented), 17 (no elasticity), 18 (no retrieval or answer evaluation), 19 (no factory evaluation), 20 (no actual bill), 21 (no incident report). The contribution table is in Section 6. The course also asks for a classification of agent-generated, repaired, manually edited and human-authored work; none exists per file (Section 6 says so).
+
+## Demonstration requirements (22 items), summary
+
+Showable from this repository without AWS: 1 repository structure, 2 ownership map, 3 role file, 4 dangerous-command probe (`.claude/hooks/test-guard.sh`, replayed; the guard probe video exists locally), 8 manifest and samples, partial 9 and 10 (local evidence). Items 5 (test-stop gate), 6 (phase report and repair record), 7 (clean `sbt check`), 16 (unsupported-claim test) and 17 (clean-checkout bounded run) are unverified here. Items 11 to 15 and 18 to 22 need a working AWS deployment and are MISSING.
+
+## Git logistics
+
+| Requirement | Mark | Where satisfied, or what remains |
+|---|---|---|
+| Repository private until authorized | UNVERIFIED | **H:** confirm the repository is private in GitHub settings. |
+| Instructor (`0x1DOCD00D`) and TA (`rvarde2`) access before the deadline | MISSING | **H:** add both as collaborators on the private repository and confirm the invitations. Cannot be done or checked from the repo. |
+| Commit early; first meaningful commit before the deadline | PARTIAL | 60 commits exist on this branch. Uncommitted work is large; **H/O:** commit the accepted state before the deadline. Not done by this change. |
+| One phase per commit, messages naming phase and owning agent | PARTIAL | Recent history follows `phase-NN ...` forms; not audited commit by commit. |
+| Tag the final submitted commit | MISSING | **H:** choose the submission commit, create and push the tag. Not done. |
+| Do not rewrite submitted history or force-push after the deadline | n/a | Procedure for H and O. |
+| No secrets, `.env`, Terraform state, full datasets, build outputs, large metrics in Git | PARTIAL | `.gitignore` has state entries. A file-name check for Terraform state and private-key names over tracked files found none (2026-11-24). **No secret-content scan was run.** `datasets/cache` and `datasets/target` exist; **O/H:** confirm they are untracked and ignored before committing. Large videos stay outside Git. |
+| Complete `.gitignore` | PARTIAL | Exists (owner `build-engineer`); completeness for the final tree not audited. |
+
+## README requirements
+
+| Requirement | Mark | Where |
+|---|---|---|
+| Title, student identities | DONE in text, name spelling unverified | [README.md](../README.md), "Identities". **H:** confirm the university-registered name. |
+| Problem statement, architecture summary, agentic workflow summary | PARTIAL | README sections of those names. |
+| Local software, AWS prerequisites, environment variable names | PARTIAL | README sections of those names. |
+| Exact commands: format, compile, test, package | PARTIAL | README "Build commands"; not replayed, last recorded `sbt check` 2026-11-08. |
+| Bounded local or cloud sample command | PARTIAL | README "Bounded local sample": runner is on another branch, so no runnable command is given on this branch. |
+| Terraform format, validate, plan commands | PARTIAL | Format replayed; validate and plan not replayed. |
+| Automation commands, deployment and smoke-test commands, experiment and cleanup commands | MISSING | Scripts are unreviewed candidates; no README command is documented as working. |
+| API query examples | MISSING | No service ran; none invented. |
+| Final report and video links | PARTIAL | Report linked. Video links are `[VIDEO URL TO BE ADDED]` placeholders. **H:** upload and fill. |
+| Known limitations, deliverable index | DONE | README, last two sections. |
+| Agent catalog with one row per subagent | PARTIAL | Linked candidate [P1-r2-factory-catalog-remediation-v1.md](P1-r2-factory-catalog-remediation-v1.md); not inlined and not ratified. **DOC/H:** decide whether to inline it. |
+| Subsection `Reproducing the agentic workflow` and a bounded exercise | PARTIAL | README plus [reproducing-agentic-workflow.md](reproducing-agentic-workflow.md); written against commit `987949f` on another branch, never executed from a fresh clone. |
+
+## Submission logistics
+
+| Item | Mark | Action |
+|---|---|---|
+| URL of the private repository | PARTIAL | `https://github.com/KaynNguyen101205/ScholarChain` (remote `origin`). **H:** confirm it is current and private. |
+| Final tag and commit SHA before the deadline | MISSING | **H:** create after committing. |
+| All agent definitions, `CLAUDE.md`, `docs/agents.md`, settings, hooks, commands, `.mcp.json` | PARTIAL | Present and validator-clean; some are modified and uncommitted. **H:** ratify and commit. |
+| Reproduction instructions in README | PARTIAL | See above. |
+| Phase prompts, reports, gates, repair records, hashes under `docs/agent-runs/` | PARTIAL | Only phases 0 to 5 and 12 on this branch. Other phases are on branches that must be merged or the gap disclosed. `docs/agent-runs/**` belongs to the human and orchestrator. |
+| Link to demonstration video | MISSING | **H:** upload local videos (not AWS) and fill the placeholders; AWS videos do not exist. |
+| Link to deployed application | MISSING | None deployed. State that explicitly in the Teams post. |
+| Link to final report | PARTIAL | [reports/final-report.md](../reports/final-report.md); the link works once pushed. |
+| Link to archived experiment results | MISSING | `reports/experiments/` is empty; local scale evidence is outside Git. **H/experiment-engineer:** decide whether to archive manifests and checksums under `reports/experiments/` (not done here). |
+| Resource inventory and planned cleanup date | MISSING | Not in the repo. **H/infra-engineer/deploy-engineer.** |
+| Instructor-approved deviations | PARTIAL | The 2026-11-19 accommodation is quoted in the report (Section 17); its original message was not located. **H:** attach it. |
+| Post in Teams | MISSING | **H:** the owner submits personally (stated in the report). The Teams assignment link was not supplied. |
+| Disclose manual interventions honestly | PARTIAL | Report Section 6 states that manual edits are not itemized. **H:** add a disclosure if known. |
+
+## Other requirements
+
+| Requirement | Mark | Note |
+|---|---|---|
+| At least 25 meaningful automated tests | PARTIAL | 289 `*Spec.scala` files and 9 Python `test_*.py` files by file count (2026-11-23); no pass or fail observed on the current tree. Report Section 8.5 cites 2026-11-08-era full-check records for particular counts. |
+| Incident report for at least one safe incident exercise | MISSING | `docs/incidents/` does not exist. Owner: `incident-responder`; not creatable by documentation-engineer. |
+| Tool-version record (Claude Code, JVM, sbt, Scala, Terraform, AWS CLI) | MISSING | No single file. Owner for the content: `factory-engineer` or a human; documentation can summarize once the versions are given. |
+| Cleanup path with before and after inventories | MISSING | Candidate `scripts/cleanup.sh` unreviewed. |
+| At least one measured elastic scale-out and scale-in | MISSING | No measurement. |
+| Baseline: Neptune, DynamoDB, S3 Vectors, runtime services, LLM claims, Terraform environment | MISSING | None observed on real AWS. |
+
+## Requirements that cannot be satisfied from the repository alone
+
+1. Tag, push, collaborator access (`0x1DOCD00D`, `rvarde2`), private setting: human actions on GitHub.
+2. Uploading videos and obtaining URLs; narration recordings.
+3. Posting in Teams.
+4. Any AWS-dependent demonstration item, elasticity measurement, cost figure from a real bill, or resource inventories.
+5. Merging or disclosing phases 6 to 11, 13, 14 held on separate local branches.
+6. Ratification of modified constitutional files and the agent catalog.
+7. An incident exercise report and a tool-version record (other owners).
+8. Verification that the university-registered name matches.
+9. A fresh-clone replay and a current `sbt check` result (not run here).
+
+## Ownership gap noted
+
+`docs/agents.md` assigns only `reports/final-report.md` to `documentation-engineer` under `reports/`, so a checklist at `reports/submission-checklist.md` has no owner. This file lives under `docs/`. `docs/incidents/` is owned by `incident-responder`, which has produced nothing there.

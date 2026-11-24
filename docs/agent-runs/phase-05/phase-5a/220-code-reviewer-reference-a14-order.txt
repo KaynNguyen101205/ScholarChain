@@ -1,0 +1,15 @@
+WORK ORDER 5A-CR-29: read-only review of the affected reference code after the A14 refresh (record 219; human order 198 §1)
+
+Owner: code-reviewer. Write nothing. Files (untracked, test-engineer's): tests/contracts/tools/researcher_resolution_expected.py
+(sha256 b5a7290c…18dc, 6,500 lines) and the vectors file (sha256 94edf7e9…ae5c). Policy pinned: 6c2b4d99…0530 (APPROVE, record
+215). Tool diff from your last review (record 190): docs/agent-runs/phase-05/phase-5a/219-reference-tool-a14.diff.
+
+Review the changed reference as a test oracle: (1) `t12_t13_recompute` is independent of `compute_core`/`emit` and of
+written outputs, and implements the extended T-12 and T-13 as the policy states them; (2) re-derive from the policy at
+least: four (o) and four (p) output-failure inputs, three (q) completion states, one each of (q′), (r), (r′), (s), (t),
+(u), and the X10 split item; (3) each record-219 negative control genuinely bites (read the code paths; note that five
+counts come from an intermediate tool version) and the gate cannot pass vacuously; (4) safety: reads no held-out
+label/packet/gold path, no network, writes only the vectors file, all SYNTHETIC, `9999-` ORCID range; (5) record 219's
+assumptions and findings (F-6, O) are accurate. Do not run the tool. Block only on a wrong expected result, a vacuous or
+non-independent check, or a safety problem. Return APPROVE or REQUEST_CHANGES with numbered verified findings citing
+file:line.

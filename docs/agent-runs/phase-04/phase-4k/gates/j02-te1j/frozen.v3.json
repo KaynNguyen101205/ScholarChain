@@ -1,0 +1,134 @@
+{
+  "kind": "orcid-work-claims-expected",
+  "producedBy": "test-engineer, work order 4K-J02-TE-1",
+  "tool": "tests/contracts/tools/expected_orcid_claims.py",
+  "independence": "derived from the contract and the registered projection only; no J02 code was read",
+  "contractSchemaVersion": "orcid-work-claim-v1",
+  "inputs": {
+    "projection": {
+      "path": "datasets/samples/orcid-anchor/orcid-works-anchor-2026-11-06-b1.record-01.projection.json",
+      "sha256": "5613beff2dc6c2b265f86b87ac9cf1795f73f7bdfd20e084de674ce77074219a"
+    },
+    "sidecar": {
+      "path": "datasets/samples/orcid-anchor/orcid-works-anchor-2026-11-06-b1.projection.sidecar.json",
+      "sha256": "eea61650ef65df8d3c5d3e57a5dae8ea86578784735051ae9eaad561816fc1d6"
+    },
+    "recordOrdinal": 1
+  },
+  "cardinality": {
+    "recordsRead": 1,
+    "recordsRefused": 0,
+    "groupsRead": 1,
+    "workSummariesRead": 1,
+    "claims": 1,
+    "claimsPerRecord": [
+      {
+        "recordOrdinal": 1,
+        "claims": 1
+      }
+    ]
+  },
+  "claimOrder": "OrcidWorkClaim.keyOrdering: orcid in unsigned UTF-8 order, then putCodeOrdinal",
+  "claimKeyOrder": [
+    "schemaVersion",
+    "orcid",
+    "putCodeOrdinal",
+    "doiStatus",
+    "doi",
+    "selfDoiDistinctCount",
+    "selfDoiMalformedCount",
+    "nonSelfDoiCount",
+    "externalIdTypes",
+    "sourceKind",
+    "assertionOriginKind",
+    "visibility",
+    "year",
+    "provenance"
+  ],
+  "fieldRules": {
+    "schemaVersion": "constant orcid-work-claim-v1, written first (WireCodec header).",
+    "orcid": "the request iD = sidecar records[recordOrdinal=1].holder; bare and checksum-valid (ISO 7064 MOD 11-2), never the sentinel; must equal every echo: record path /{iD}/works, work-summary path /{iD}/work/{put-code}, and a holder source-orcid uri/path/host (01 s3.3, s3.5; 07 D-3). A mismatch refuses the record.",
+    "putCodeOrdinal": "1-based ordinal of first appearance of the work summary's put-code in document order over group[*].work-summary[*] of the one input record (07 D-1). The put-code value itself is not kept.",
+    "doiStatus": "OrcidDoiStatus.of(V, M): V >= 2 CONFLICT; else M >= 1 MALFORMED; else V == 1 ONE; else NONE. V and M over work-summary-level entries with type exactly 'doi' and relationship exactly 'self' (D-9 rule 2). Group-level IDs are not read.",
+    "doi": "the one normalized self DOI (source-identifier-normalization-v1) when ONE, else null.",
+    "selfDoiDistinctCount": "V: distinct normalized values among self DOI entries.",
+    "selfDoiMalformedCount": "M: self DOI entries whose value is absent or does not normalize (entries, not distinct values).",
+    "nonSelfDoiCount": "DOI-typed entries whose relationship is not exactly 'self', absent included.",
+    "externalIdTypes": "distinct types of self entries other than 'doi', unsigned UTF-8 order; each must pass typeProblem. Entries neither DOI-typed nor self are not read.",
+    "sourceKind": "from source-client-id and source-orcid only (present and not null): both is a Left; ORCID path = holder HOLDER_OWN_ID, other valid iD OTHER_ORCID_ID; client only CLIENT; neither ABSENT. Names are never read (04 A-5).",
+    "assertionOriginKind": "from assertion-origin-client-id and assertion-origin-orcid only: both absent or null IMPLIED; otherwise the sourceKind rules on those branches. assertion-origin-name is never read (OC-4).",
+    "visibility": "exact text 'public' only; anything else refuses the record.",
+    "year": "publication-date.year.value as four ASCII digits >= 1000, or null when absent.",
+    "provenance": "see provenanceExpectation: fixed values plus run-specific structural rules."
+  },
+  "provenanceExpectation": {
+    "keyOrder": [
+      "schemaVersion",
+      "producer",
+      "sources",
+      "sourcesPointer",
+      "runId",
+      "policyVersion",
+      "modelVersion",
+      "promptVersion",
+      "textHash"
+    ],
+    "sourceRefKeyOrder": [
+      "sourceType",
+      "snapshot",
+      "recordId"
+    ],
+    "fixed": {
+      "schemaVersion": "provenance-v1",
+      "sourcesCount": 1,
+      "sources[0].sourceType": "ORCID",
+      "sources[0].recordId": "equals the claim's orcid (the holder iD)",
+      "sourcesPointer": null
+    },
+    "runSpecific": {
+      "producer": "Text.isToken; value chosen by the J02 implementation",
+      "sources[0].snapshot": "Text.isToken; value chosen by the run",
+      "runId": "run- followed by 32 lowercase hex characters; allocated per run",
+      "policyVersion": "null or a version label; set by the run",
+      "modelVersion": "null or a version label; set by the run",
+      "promptVersion": "null or a version label; set by the run",
+      "atLeastOneVersion": "at least one of policyVersion, modelVersion, promptVersion is non-null",
+      "textHash": "null or sha256: followed by 64 lowercase hex characters; not decided by the contract for this record"
+    },
+    "why": "These values are chosen by the run or the implementation, not by the contract or the input, so no independent derivation can give them. They are compared by structure only. Every other provenance field is compared by value."
+  },
+  "claims": [
+    {
+      "fields": {
+        "schemaVersion": "orcid-work-claim-v1",
+        "orcid": "0000-0001-9888-9570",
+        "putCodeOrdinal": 1,
+        "doiStatus": "ONE",
+        "doi": "10.3390/s18020464",
+        "selfDoiDistinctCount": 1,
+        "selfDoiMalformedCount": 0,
+        "nonSelfDoiCount": 0,
+        "externalIdTypes": [],
+        "sourceKind": "HOLDER_OWN_ID",
+        "assertionOriginKind": "IMPLIED",
+        "visibility": "public",
+        "year": 2018
+      },
+      "wirePrefix": "{\"schemaVersion\":\"orcid-work-claim-v1\",\"orcid\":\"0000-0001-9888-9570\",\"putCodeOrdinal\":1,\"doiStatus\":\"ONE\",\"doi\":\"10.3390/s18020464\",\"selfDoiDistinctCount\":1,\"selfDoiMalformedCount\":0,\"nonSelfDoiCount\":0,\"externalIdTypes\":[],\"sourceKind\":\"HOLDER_OWN_ID\",\"assertionOriginKind\":\"IMPLIED\",\"visibility\":\"public\",\"year\":2018,\"provenance\":",
+      "linePattern": "^\\{\"schemaVersion\":\"orcid-work-claim-v1\",\"orcid\":\"0000-0001-9888-9570\",\"putCodeOrdinal\":1,\"doiStatus\":\"ONE\",\"doi\":\"10\\.3390/s18020464\",\"selfDoiDistinctCount\":1,\"selfDoiMalformedCount\":0,\"nonSelfDoiCount\":0,\"externalIdTypes\":\\[\\],\"sourceKind\":\"HOLDER_OWN_ID\",\"assertionOriginKind\":\"IMPLIED\",\"visibility\":\"public\",\"year\":2018,\"provenance\":\\{\"schemaVersion\":\"provenance-v1\",\"producer\":\"[^\\x00-\\x20\"\\\\\\x7f]+\",\"sources\":\\[\\{\"sourceType\":\"ORCID\",\"snapshot\":\"[^\\x00-\\x20\"\\\\\\x7f]+\",\"recordId\":\"0000-0001-9888-9570\"\\}\\],\"sourcesPointer\":null,\"runId\":\"run-[0-9a-f]{32}\",(?!\"policyVersion\":null,\"modelVersion\":null,\"promptVersion\":null)\"policyVersion\":(?:null|\"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\"),\"modelVersion\":(?:null|\"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\"),\"promptVersion\":(?:null|\"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\"),\"textHash\":(?:null|\"sha256:[0-9a-f]{64}\")\\}\\}$"
+    }
+  ],
+  "derivationTrace": [
+    {
+      "putCodeOrdinal": 1,
+      "workSummaryExternalIds": {
+        "entries": 2,
+        "selfDoiEntries": 1,
+        "nonSelfDoiEntries": 0,
+        "otherSelfEntries": 0,
+        "unreadEntries": 1
+      }
+    }
+  ],
+  "linePatternNotes": "linePattern matches one complete compact claim line. It fixes every non-provenance byte and the fixed provenance values, and checks the run-specific provenance values by grammar. Java and Python regex syntax. Limit: a producer or snapshot token containing a quote or a backslash is legal in the contract but rejected by the pattern."
+}

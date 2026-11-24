@@ -1,0 +1,19 @@
+#!/usr/bin/python3 -I
+# Generated fake AWS CLI for P12 launcher checks. Copies one fixture file; never touches a network.
+import json, os, shutil, sys, time
+args = sys.argv[1:]
+with open(os.environ["B2J11_FAKE_LOG"], "a") as log:
+    log.write(json.dumps(args) + "\n")
+mode = os.environ.get("B2J11_FAKE_MODE", "ok")
+if mode == "transport":
+    sys.stderr.write("fake transport failure: could not connect to the endpoint URL\n")
+    sys.exit(255)
+if mode == "hang":
+    time.sleep(30)
+shutil.copyfile(os.environ["B2J11_FAKE_OBJECT"], args[-1])
+resp = {"ContentLength": os.path.getsize(os.environ["B2J11_FAKE_OBJECT"])}
+if mode == "wrong-version":
+    resp["VersionId"] = "FIXTURE-other-version"
+elif mode != "no-version":
+    resp["VersionId"] = args[args.index("--version-id") + 1]
+sys.stdout.write(json.dumps(resp))

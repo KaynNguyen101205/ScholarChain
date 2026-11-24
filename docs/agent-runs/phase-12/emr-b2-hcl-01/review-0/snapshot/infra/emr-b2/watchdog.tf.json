@@ -1,0 +1,216 @@
+{
+  "resource": {
+    "aws_sns_topic": {
+      "watchdog": {
+        "//": "Phase 3. Alarm and watchdog notification topic. Left without a KMS key: no new KMS key is allowed, and CloudWatch alarms cannot publish to a topic encrypted with the AWS-managed SNS key. Messages carry operational metadata only.",
+        "count": "${local.watchdog_count}",
+        "name": "${local.sns_topic_name}"
+      }
+    },
+    "aws_sns_topic_subscription": {
+      "watchdog_email": {
+        "//": "Created only when a human-approved var-file supplies notification_email. AWS requires the recipient to confirm; notification_confirmation records that, and arming is blocked until it does.",
+        "count": "${local.notification_subscription_count}",
+        "topic_arn": "${aws_sns_topic.watchdog[0].arn}",
+        "protocol": "email",
+        "endpoint": "${var.notification_email}"
+      }
+    },
+    "aws_cloudwatch_log_group": {
+      "watchdog": {
+        "count": "${local.watchdog_count}",
+        "name": "${local.watchdog_log_group_name}",
+        "retention_in_days": 30
+      }
+    },
+    "aws_lambda_function": {
+      "watchdog": {
+        "//": "Phase 3. Runs outside any VPC. Code comes only from the pinned P13 package (bucket, key, immutable object version, base64 SHA-256 of the exact ZIP); no archive provider, inline code, or placeholder. Declaring the digest is not a runtime integrity check; P13 verifies package bytes and deployed code identity.",
+        "count": "${local.watchdog_count}",
+        "function_name": "${local.watchdog_function_name}",
+        "description": "ScholarChain B2 watchdog (logic supplied by the proposed P13 package)",
+        "role": "${aws_iam_role.watchdog_lambda[0].arn}",
+        "package_type": "Zip",
+        "s3_bucket": "${var.watchdog_artifact.s3_bucket}",
+        "s3_key": "${var.watchdog_artifact.s3_key}",
+        "s3_object_version": "${var.watchdog_artifact.s3_object_version}",
+        "code_sha256": "${var.watchdog_artifact.code_sha256}",
+        "runtime": "${var.watchdog_artifact.runtime}",
+        "handler": "${var.watchdog_artifact.handler}",
+        "architectures": [
+          "x86_64"
+        ],
+        "memory_size": 256,
+        "timeout": 50,
+        "reserved_concurrent_executions": 1,
+        "publish": true,
+        "logging_config": {
+          "log_format": "JSON",
+          "log_group": "${aws_cloudwatch_log_group.watchdog[0].name}"
+        },
+        "environment": {
+          "variables": {
+            "B2_ACCOUNT_ID": "${var.account_id}",
+            "B2_REGION": "${var.region}",
+            "B2_BUCKET": "${var.bucket_name}",
+            "B2_NOTIFICATION_TOPIC_ARN": "${aws_sns_topic.watchdog[0].arn}",
+            "B2_EVENT_SCHEMA": "scholarchain.b2.watchdog-sweep/v1-proposed"
+          }
+        },
+        "depends_on": [
+          "aws_cloudwatch_log_group.watchdog",
+          "aws_iam_role_policy.watchdog_lambda_base"
+        ],
+        "lifecycle": {
+          "precondition": [
+            {
+              "condition": "${var.enable_foundation && var.input_mode == \"APPROVED\"}",
+              "error_message": "Watchdog infrastructure requires enable_foundation and APPROVED inputs."
+            },
+            {
+              "condition": "${var.watchdog_artifact != null}",
+              "error_message": "Watchdog infrastructure requires the pinned P13 watchdog package (watchdog_artifact). It stays NOT_READY until then."
+            },
+            {
+              "condition": "${!local.readiness_checks.WATCHDOG_ARTIFACT_BINDING_MISMATCH}",
+              "error_message": "watchdog_artifact.s3_bucket must be the dedicated B2 bucket."
+            }
+          ]
+        }
+      }
+    },
+    "aws_lambda_function_event_invoke_config": {
+      "watchdog": {
+        "//": "No async retries and a 60 s maximum event age: a stale sweep is dropped because the next one-minute sweep supersedes it.",
+        "count": "${local.watchdog_count}",
+        "function_name": "${aws_lambda_function.watchdog[0].function_name}",
+        "qualifier": "${aws_lambda_function.watchdog[0].version}",
+        "maximum_retry_attempts": 0,
+        "maximum_event_age_in_seconds": 60
+      }
+    },
+    "aws_scheduler_schedule_group": {
+      "watchdog": {
+        "count": "${local.watchdog_count}",
+        "name": "${local.schedule_group_name}"
+      }
+    },
+    "aws_scheduler_schedule": {
+      "attempt": {
+        "//": "Phase 4 per-attempt arm. rate(1 minute), flexible window OFF, bounded retries, no end_date, so the arm never expires before reclamation is verified. The event binds the exact intent locator, version, and SHA-256 plus attempt, account, and Region. It targets the published function version.",
+        "count": "${local.arm_count}",
+        "name": "${local.schedule_name}",
+        "group_name": "${aws_scheduler_schedule_group.watchdog[0].name}",
+        "description": "ScholarChain B2 watchdog sweep for one attempt",
+        "schedule_expression": "rate(1 minute)",
+        "schedule_expression_timezone": "UTC",
+        "state": "ENABLED",
+        "action_after_completion": "NONE",
+        "flexible_time_window": {
+          "mode": "OFF"
+        },
+        "target": {
+          "arn": "${aws_lambda_function.watchdog[0].qualified_arn}",
+          "role_arn": "${aws_iam_role.watchdog_scheduler[0].arn}",
+          "input": "${jsonencode(local.watchdog_event)}",
+          "retry_policy": {
+            "maximum_retry_attempts": 2,
+            "maximum_event_age_in_seconds": 60
+          }
+        },
+        "depends_on": [
+          "aws_iam_role_policy.watchdog_scheduler_invoke",
+          "aws_iam_role_policy.watchdog_attempt",
+          "aws_lambda_function_event_invoke_config.watchdog"
+        ],
+        "lifecycle": {
+          "precondition": [
+            {
+              "condition": "${var.enable_watchdog_infrastructure}",
+              "error_message": "Arming requires enable_watchdog_infrastructure."
+            },
+            {
+              "condition": "${var.attempt_intent != null && !local.readiness_checks.ATTEMPT_INTENT_BINDING_MISMATCH}",
+              "error_message": "Arming requires an immutable attempt_intent bound to this attempt, account, Region, bucket, and control prefix."
+            },
+            {
+              "condition": "${var.notification_confirmation != null}",
+              "error_message": "Arming requires a confirmed notification recipient (notification_confirmation)."
+            },
+            {
+              "condition": "${!local.readiness_checks.SOURCE_PIN_MISSING && !local.readiness_checks.JAR_PIN_MISSING && !local.readiness_checks.INPUT_PIN_MISSING && !local.readiness_checks.JAR_PIN_BINDING_MISMATCH && !local.readiness_checks.INPUT_PIN_BINDING_MISMATCH}",
+              "error_message": "Arming requires source, JAR, and input pins bound to this bucket, digest, and attempt."
+            }
+          ]
+        }
+      }
+    },
+    "aws_cloudwatch_metric_alarm": {
+      "watchdog_errors": {
+        "count": "${local.watchdog_count}",
+        "alarm_name": "scholarchain-b2-watchdog-errors",
+        "alarm_description": "B2 watchdog Lambda reported errors.",
+        "namespace": "AWS/Lambda",
+        "metric_name": "Errors",
+        "dimensions": {
+          "FunctionName": "${local.watchdog_function_name}"
+        },
+        "statistic": "Sum",
+        "period": 60,
+        "evaluation_periods": 1,
+        "threshold": 0,
+        "comparison_operator": "GreaterThanThreshold",
+        "treat_missing_data": "notBreaching",
+        "alarm_actions": [
+          "${aws_sns_topic.watchdog[0].arn}"
+        ],
+        "ok_actions": [
+          "${aws_sns_topic.watchdog[0].arn}"
+        ]
+      },
+      "watchdog_throttles": {
+        "count": "${local.watchdog_count}",
+        "alarm_name": "scholarchain-b2-watchdog-throttles",
+        "alarm_description": "B2 watchdog Lambda was throttled (reserved concurrency 1).",
+        "namespace": "AWS/Lambda",
+        "metric_name": "Throttles",
+        "dimensions": {
+          "FunctionName": "${local.watchdog_function_name}"
+        },
+        "statistic": "Sum",
+        "period": 60,
+        "evaluation_periods": 1,
+        "threshold": 0,
+        "comparison_operator": "GreaterThanThreshold",
+        "treat_missing_data": "notBreaching",
+        "alarm_actions": [
+          "${aws_sns_topic.watchdog[0].arn}"
+        ]
+      },
+      "watchdog_missing_invocations": {
+        "//": "Phase 4. While armed, three consecutive minutes without an invocation alarm. Missing data counts as breaching.",
+        "count": "${local.arm_count}",
+        "alarm_name": "scholarchain-b2-watchdog-missing-invocations-${var.attempt_id}",
+        "alarm_description": "B2 watchdog was not invoked for three consecutive minutes while armed.",
+        "namespace": "AWS/Lambda",
+        "metric_name": "Invocations",
+        "dimensions": {
+          "FunctionName": "${local.watchdog_function_name}"
+        },
+        "statistic": "Sum",
+        "period": 60,
+        "evaluation_periods": 3,
+        "datapoints_to_alarm": 3,
+        "threshold": 1,
+        "comparison_operator": "LessThanThreshold",
+        "treat_missing_data": "breaching",
+        "alarm_actions": [
+          "${aws_sns_topic.watchdog[0].arn}"
+        ],
+        "ok_actions": [
+          "${aws_sns_topic.watchdog[0].arn}"
+        ]
+      }
+    }
+  }
+}

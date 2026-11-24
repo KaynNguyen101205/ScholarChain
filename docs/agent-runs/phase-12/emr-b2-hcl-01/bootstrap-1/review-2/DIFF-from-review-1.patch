@@ -1,0 +1,50 @@
+--- review-1/README.md
++++ review-2/README.md
+@@ -98,7 +98,7 @@
+ 3. Runs `aws s3api get-object --bucket --key --version-id --expected-bucket-owner --region --cli-connect-timeout 20 --cli-read-timeout 60 --output json <file>` with a 300 s process timeout, `AWS_MAX_ATTEMPTS=2`, and no loop of its own. No other AWS action. No credential appears in code or logs; the CLI uses the instance role.
+ 4. Checks the returned `VersionId` (when one is returned) and `ContentLength` (when returned), then opens the regular file `O_RDONLY|O_NOFOLLOW`, checks the size, hashes the bytes through that descriptor, and rewinds it.
+ 5. Runs `/bin/bash /proc/self/fd/<fd> <argv>` with `pass_fds`, so bash and the header's `awk ... "$0"` self-read open the verified inode, not a replaceable path. The argv is passed as a list with no shell. The artifact's exit status is propagated (a signal maps to 128+n). A 2400 s process-group timeout bounds the artifact.
+-6. Any failure, mismatch, or timeout exits nonzero (65 fetch, 66 verification, 67 fetch timeout, 68 artifact timeout, 69 not started) and runs nothing. It cleans up nothing. `B2J11L_STEP=` markers on stderr carry the artifact key, version, SHA-256, and size for a future log archive; their delivery is not claimed, and the P13 receipt schema is unchanged (the host receipt carries no artifact version or hash).
++6. Any failure, mismatch, or timeout exits nonzero (65 fetch, 66 verification, 67 fetch timeout, 68 artifact timeout, 69 not started). Usage (64), fetch (65), verification (66), and fetch-timeout (67) refusals occur before artifact start, and 69 means the artifact process did not start; these run nothing. An artifact timeout (68) or a propagated nonzero artifact status occurs after artifact start and can leave partial effects, including files, receipts, or residue; it does not prove that nothing ran and does not authorize automatic retry. It cleans up nothing. `B2J11L_STEP=` markers on stderr carry the artifact key, version, SHA-256, and size for a future log archive; their delivery is not claimed, and the P13 receipt schema is unchanged (the host receipt carries no artifact version or hash).
+ 
+ Remaining assumptions, stated plainly: a same-UID or root writer could change the held inode in place before bash reads it; nothing attests hardware; the launcher text and its arguments are trusted from the reviewed HCL and plan and the node image. A newer current object version never runs, because version and SHA-256 are pinned, and a purged pinned version fails closed.
+ 
+--- review-1/bootstrap/launch_j11.py
++++ review-2/bootstrap/launch_j11.py
+@@ -2,9 +2,13 @@
+ # EMR bootstrap action: /usr/bin/python3 -I -c <this file> LAUNCHER-ARGS -- ARTIFACT-ARGS
+ # Fetches one pinned S3 object version with the AWS CLI into a new 0700 directory under /var/tmp,
+ # verifies size and SHA-256 through one open read-only descriptor, then runs exactly those bytes as
+-# /bin/bash /proc/self/fd/<fd> ARTIFACT-ARGS (argv unchanged, no shell). Failure runs nothing.
++# /bin/bash /proc/self/fd/<fd> ARTIFACT-ARGS (argv unchanged, no shell).
+ # Stderr markers: B2J11L_STEP=. Exit: the artifact's status, or 64 usage, 65 fetch failure,
+ # 66 verification failure, 67 fetch timeout, 68 artifact timeout, 69 artifact not started.
++# 64-67 are validation, fetch, or verification refusals before artifact start, and 69 means the
++# artifact process did not start; these run nothing. 68 and a propagated nonzero artifact status
++# occur after artifact start and can leave partial effects (files, receipts, residue); they do
++# not prove that nothing ran and do not authorize automatic retry.
+ # Limits: a same-UID or root writer can still change the held inode in place; no hardware
+ # attestation. This file and its arguments are trusted from the reviewed plan and the node image.
+ import hashlib
+--- review-1/contract/b2-infra-contract.example.json
++++ review-2/contract/b2-infra-contract.example.json
+@@ -546,7 +546,7 @@
+         ],
+         "headerSuppliedNotPassed": ["remote", "--work-dir", "--stdout-path", "--stderr-path"],
+         "artifactExecution": "/bin/bash /proc/self/fd/<verified read-only descriptor> <artifactArgs unchanged>",
+-        "launcherExitCodes": "Artifact status propagated; 64 usage, 65 fetch failure, 66 verification failure, 67 fetch timeout, 68 artifact timeout, 69 artifact not started. Any failure runs nothing.",
++        "launcherExitCodes": "Artifact status propagated; 64 usage, 65 fetch failure, 66 verification failure, 67 fetch timeout, 68 artifact timeout, 69 artifact not started. 64, 65, 66, and 67 are validation, fetch, or verification refusals before artifact start, and 69 means the artifact process did not start; these run nothing. 68 and a propagated nonzero artifact status occur after artifact start and can leave partial effects, including files, receipts, or residue; they do not prove that nothing ran and do not authorize automatic retry.",
+         "launcherMarkers": "B2J11L_STEP= lines on stderr, including the artifact key, version, SHA-256, and size. Retained for a future EMR log archive and capture; their delivery is not claimed.",
+         "pathGate": "LOCAL_BOOTSTRAP_PATH_AND_INTERPRETER_UNVERIFIED",
+         "pathGateReason": "The provider v6.44.0 emr_cluster doc and the AWS CLI create-cluster doc describe a local bootstrap path; the current EMR API ScriptBootstrapActionConfig page describes Path as an Amazon S3 location. Offline checks do not prove that EMR accepts this local path. No unversioned S3 bootstrap path or mutable launcher object is used instead.",
+--- review-1/outputs.tf.json
++++ review-2/outputs.tf.json
+@@ -231,7 +231,7 @@
+               "artifactArgs": "${local.j11_artifact_args}",
+               "headerSuppliedNotPassed": ["remote", "--work-dir", "--stdout-path", "--stderr-path"],
+               "artifactExecution": "/bin/bash /proc/self/fd/<verified read-only descriptor> <artifactArgs unchanged>",
+-              "launcherExitCodes": "Artifact status propagated; 64 usage, 65 fetch failure, 66 verification failure, 67 fetch timeout, 68 artifact timeout, 69 artifact not started. Any failure runs nothing.",
++              "launcherExitCodes": "Artifact status propagated; 64 usage, 65 fetch failure, 66 verification failure, 67 fetch timeout, 68 artifact timeout, 69 artifact not started. 64, 65, 66, and 67 are validation, fetch, or verification refusals before artifact start, and 69 means the artifact process did not start; these run nothing. 68 and a propagated nonzero artifact status occur after artifact start and can leave partial effects, including files, receipts, or residue; they do not prove that nothing ran and do not authorize automatic retry.",
+               "launcherMarkers": "B2J11L_STEP= lines on stderr, including the artifact key, version, SHA-256, and size. Retained for a future EMR log archive and capture; their delivery is not claimed.",
+               "pathGate": "LOCAL_BOOTSTRAP_PATH_AND_INTERPRETER_UNVERIFIED",
+               "pathGateReason": "The provider v6.44.0 emr_cluster doc and the AWS CLI create-cluster doc describe a local bootstrap path; the current EMR API ScriptBootstrapActionConfig page describes Path as an Amazon S3 location. Offline checks do not prove that EMR accepts this local path. No unversioned S3 bootstrap path or mutable launcher object is used instead.",

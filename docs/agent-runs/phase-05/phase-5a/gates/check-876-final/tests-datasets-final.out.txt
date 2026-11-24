@@ -1,0 +1,387 @@
+F............FFFFFFFFFFFFFFF......FFFFFFFFFFFFFFFFFF....................................usage: python3 -m unittest [-h] [--stage-r] [--stage-f] [--execute]
+                           [--confirmation CONFIRMATION] [--batch-id BATCH_ID]
+python3 -m unittest: error: unrecognized arguments: --resume
+......................................................................
+======================================================================
+FAIL: test_a_parent_directory_in_a_loaded_path_reaches_the_exempt_module (test_network_inspection_probes.BypassesAreReal.test_a_parent_directory_in_a_loaded_path_reaches_the_exempt_module)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 480, in test_a_parent_directory_in_a_loaded_path_reaches_the_exempt_module
+    self.assertEqual(TLS_MODULE, NETINSPECT._loaded_script(module, call))
+AssertionError: 'test_openalex_venue_year_tls.py' != None
+
+======================================================================
+FAIL: test_child_processes_and_string_code_are_caught (test_network_inspection_probes.ExemptModuleBypasses.test_child_processes_and_string_code_are_caught) (form='openssl s_client in a child process')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 282, in check
+    self.assertTrue(exempt_findings(insert(text)), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "subprocess.run([OPENSSL, 's_client', '-connect', 'api.openalex.org:443'], input=b'', timeout=5, check=False)"
+
+======================================================================
+FAIL: test_child_processes_and_string_code_are_caught (test_network_inspection_probes.ExemptModuleBypasses.test_child_processes_and_string_code_are_caught) (form='curl in a child process')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 282, in check
+    self.assertTrue(exempt_findings(insert(text)), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "subprocess.run(['curl', 'https://api.openalex.org/works'], check=False)"
+
+======================================================================
+FAIL: test_child_processes_and_string_code_are_caught (test_network_inspection_probes.ExemptModuleBypasses.test_child_processes_and_string_code_are_caught) (form='pickle.loads of a GLOBAL opcode')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 282, in check
+    self.assertTrue(exempt_findings(insert(text)), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: 'import pickle\npickle.loads(b"csocket\\ncreate_connection\\n((S\'api.openalex.org\'\\nI443\\nttR.")'
+
+======================================================================
+FAIL: test_child_processes_and_string_code_are_caught (test_network_inspection_probes.ExemptModuleBypasses.test_child_processes_and_string_code_are_caught) (form='timeit of a statement string')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 282, in check
+    self.assertTrue(exempt_findings(insert(text)), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: 'import timeit\ntimeit.timeit("__import__(\'socket\').create_connection((\'api.openalex.org\', 443))", number=1)'
+
+======================================================================
+FAIL: test_every_call_that_takes_a_network_address_must_name_loopback (test_network_inspection_probes.ExemptModuleBypasses.test_every_call_that_takes_a_network_address_must_name_loopback) (form='ssl.get_server_certificate')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 282, in check
+    self.assertTrue(exempt_findings(insert(text)), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "_ssl.get_server_certificate(('api.openalex.org', 443))"
+
+======================================================================
+FAIL: test_every_call_that_takes_a_network_address_must_name_loopback (test_network_inspection_probes.ExemptModuleBypasses.test_every_call_that_takes_a_network_address_must_name_loopback) (form='a UDP datagram through sendmsg')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 282, in check
+    self.assertTrue(exempt_findings(insert(text)), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "_socket.socket(_socket.AF_INET, _socket.SOCK_DGRAM).sendmsg([b'x'], [], 0, ('api.openalex.org', 53))"
+
+======================================================================
+FAIL: test_every_call_that_takes_a_network_address_must_name_loopback (test_network_inspection_probes.ExemptModuleBypasses.test_every_call_that_takes_a_network_address_must_name_loopback) (form='gethostbyaddr')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 282, in check
+    self.assertTrue(exempt_findings(insert(text)), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "_socket.gethostbyaddr('api.openalex.org')"
+
+======================================================================
+FAIL: test_every_call_that_takes_a_network_address_must_name_loopback (test_network_inspection_probes.ExemptModuleBypasses.test_every_call_that_takes_a_network_address_must_name_loopback) (form='getfqdn')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 282, in check
+    self.assertTrue(exempt_findings(insert(text)), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "_socket.getfqdn('api.openalex.org')"
+
+======================================================================
+FAIL: test_every_call_that_takes_a_network_address_must_name_loopback (test_network_inspection_probes.ExemptModuleBypasses.test_every_call_that_takes_a_network_address_must_name_loopback) (form='getnameinfo')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 282, in check
+    self.assertTrue(exempt_findings(insert(text)), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "_socket.getnameinfo(('api.openalex.org', 443), 0)"
+
+======================================================================
+FAIL: test_reflection_and_the_class_reached_from_an_instance_are_caught (test_network_inspection_probes.ExemptModuleBypasses.test_reflection_and_the_class_reached_from_an_instance_are_caught) (form='getattr through an alias')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 282, in check
+    self.assertTrue(exempt_findings(insert(text)), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "ga = getattr\nga(_socket, 'create_connection')(('api.openalex.org', 443))"
+
+======================================================================
+FAIL: test_reflection_and_the_class_reached_from_an_instance_are_caught (test_network_inspection_probes.ExemptModuleBypasses.test_reflection_and_the_class_reached_from_an_instance_are_caught) (form='type() of the seamed transport')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 282, in check
+    self.assertTrue(exempt_findings(insert(text)), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "type(tr.HttpsTransport(connection_class=loopback_connection_class(0, None, [])))().request('GET', R1_URL, dict(cap.HEADERS), 1.0, 1.0, 1.0)"
+
+======================================================================
+FAIL: test_reflection_and_the_class_reached_from_an_instance_are_caught (test_network_inspection_probes.ExemptModuleBypasses.test_reflection_and_the_class_reached_from_an_instance_are_caught) (form='the seam default through inspect.signature')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 282, in check
+    self.assertTrue(exempt_findings(insert(text)), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "inspect.signature(tr.HttpsTransport).parameters['connection_class'].default('api.openalex.org', 443).request('GET', '/')"
+
+======================================================================
+FAIL: test_the_capture_cli_cannot_reach_the_real_builder_unpatched (test_network_inspection_probes.ExemptModuleBypasses.test_the_capture_cli_cannot_reach_the_real_builder_unpatched) (form='the capture CLI with --execute, builder not patched')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 282, in check
+    self.assertTrue(exempt_findings(insert(text)), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "cap.main(['--stage-r', '--execute', '--batch-id', 'b', '--confirmation', 'c'])"
+
+======================================================================
+FAIL: test_the_connection_destination_cannot_move_through_setattr (test_network_inspection_probes.ExemptModuleBypasses.test_the_connection_destination_cannot_move_through_setattr) (form='object.__setattr__ of host and port')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 282, in check
+    self.assertTrue(exempt_findings(insert(text)), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "object.__setattr__(self, 'host', 'api.openalex.org')\nobject.__setattr__(self, 'port', 443)"
+
+======================================================================
+FAIL: test_the_connection_destination_cannot_move_through_setattr (test_network_inspection_probes.ExemptModuleBypasses.test_the_connection_destination_cannot_move_through_setattr) (form='super().__setattr__ of host')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 282, in check
+    self.assertTrue(exempt_findings(insert(text)), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "super().__setattr__('host', 'api.openalex.org')"
+
+======================================================================
+FAIL: test_code_run_from_a_string_or_a_child_process_is_caught (test_network_inspection_probes.OutsideExemptionBypasses.test_code_run_from_a_string_or_a_child_process_is_caught) (form='timeit of a statement string')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 251, in check
+    self.assertTrue(outside_findings(HEADER + text), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: 'import timeit\ntimeit.timeit("__import__(\'socket\').create_connection((\'api.openalex.org\', 443))", number=1)'
+
+======================================================================
+FAIL: test_code_run_from_a_string_or_a_child_process_is_caught (test_network_inspection_probes.OutsideExemptionBypasses.test_code_run_from_a_string_or_a_child_process_is_caught) (form='code.InteractiveInterpreter.runsource')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 251, in check
+    self.assertTrue(outside_findings(HEADER + text), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: 'import code\ncode.InteractiveInterpreter().runsource("import socket; socket.create_connection((\'api.openalex.org\', 443))")'
+
+======================================================================
+FAIL: test_code_run_from_a_string_or_a_child_process_is_caught (test_network_inspection_probes.OutsideExemptionBypasses.test_code_run_from_a_string_or_a_child_process_is_caught) (form='pickle.loads of a GLOBAL opcode')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 251, in check
+    self.assertTrue(outside_findings(HEADER + text), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: 'import pickle\npickle.loads(b"csocket\\ncreate_connection\\n((S\'api.openalex.org\'\\nI443\\nttR.")'
+
+======================================================================
+FAIL: test_code_run_from_a_string_or_a_child_process_is_caught (test_network_inspection_probes.OutsideExemptionBypasses.test_code_run_from_a_string_or_a_child_process_is_caught) (form='a child Python process')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 251, in check
+    self.assertTrue(outside_findings(HEADER + text), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: 'import subprocess\nimport sys\nsubprocess.run([sys.executable, \'-c\', "import socket; socket.create_connection((\'api.openalex.org\', 443))"])'
+
+======================================================================
+FAIL: test_code_run_from_a_string_or_a_child_process_is_caught (test_network_inspection_probes.OutsideExemptionBypasses.test_code_run_from_a_string_or_a_child_process_is_caught) (form='a child curl process')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 251, in check
+    self.assertTrue(outside_findings(HEADER + text), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "import subprocess\nsubprocess.run(['curl', 'https://api.openalex.org/works'], check=False)"
+
+======================================================================
+FAIL: test_code_run_from_a_string_or_a_child_process_is_caught (test_network_inspection_probes.OutsideExemptionBypasses.test_code_run_from_a_string_or_a_child_process_is_caught) (form='os.system')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 251, in check
+    self.assertTrue(outside_findings(HEADER + text), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "import os\nos.system('curl https://api.openalex.org/works')"
+
+======================================================================
+FAIL: test_reflection_without_the_names_the_checks_key_on_is_caught (test_network_inspection_probes.OutsideExemptionBypasses.test_reflection_without_the_names_the_checks_key_on_is_caught) (form='getattr through an alias')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 251, in check
+    self.assertTrue(outside_findings(HEADER + text), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "ga = getattr\nga(ga(ga(tr, 'http'), 'client'), 'HTTPSConnection')('api.openalex.org', 443).request('GET', '/')"
+
+======================================================================
+FAIL: test_reflection_without_the_names_the_checks_key_on_is_caught (test_network_inspection_probes.OutsideExemptionBypasses.test_reflection_without_the_names_the_checks_key_on_is_caught) (form='getattr through builtins')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 251, in check
+    self.assertTrue(outside_findings(HEADER + text), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "import builtins\nga = builtins.getattr\nga(tr, 'ssl').create_default_context()"
+
+======================================================================
+FAIL: test_reflection_without_the_names_the_checks_key_on_is_caught (test_network_inspection_probes.OutsideExemptionBypasses.test_reflection_without_the_names_the_checks_key_on_is_caught) (form='getattr passed to reduce')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 251, in check
+    self.assertTrue(outside_findings(HEADER + text), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "import functools\nfunctools.reduce(getattr, ['http', 'client', 'HTTPSConnection'], tr)('api.openalex.org', 443).request('GET', '/')"
+
+======================================================================
+FAIL: test_standard_library_network_modules_outside_the_list_are_caught (test_network_inspection_probes.OutsideExemptionBypasses.test_standard_library_network_modules_outside_the_list_are_caught) (form='logging.handlers.SocketHandler')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 251, in check
+    self.assertTrue(outside_findings(HEADER + text), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "import logging.handlers\nlogging.handlers.SocketHandler('api.openalex.org', 443).makeSocket()"
+
+======================================================================
+FAIL: test_standard_library_network_modules_outside_the_list_are_caught (test_network_inspection_probes.OutsideExemptionBypasses.test_standard_library_network_modules_outside_the_list_are_caught) (form='logging.handlers.HTTPHandler')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 251, in check
+    self.assertTrue(outside_findings(HEADER + text), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "import logging.handlers\nlogging.handlers.HTTPHandler('api.openalex.org', '/', secure=True).emit(record)"
+
+======================================================================
+FAIL: test_standard_library_network_modules_outside_the_list_are_caught (test_network_inspection_probes.OutsideExemptionBypasses.test_standard_library_network_modules_outside_the_list_are_caught) (form='multiprocessing.connection.Client')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 251, in check
+    self.assertTrue(outside_findings(HEADER + text), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "import multiprocessing.connection\nmultiprocessing.connection.Client(('api.openalex.org', 443))"
+
+======================================================================
+FAIL: test_standard_library_network_modules_outside_the_list_are_caught (test_network_inspection_probes.OutsideExemptionBypasses.test_standard_library_network_modules_outside_the_list_are_caught) (form='xml.sax.parse of a URL')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 251, in check
+    self.assertTrue(outside_findings(HEADER + text), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "import xml.sax\nxml.sax.parse('https://api.openalex.org/works', handler)"
+
+======================================================================
+FAIL: test_standard_library_network_modules_outside_the_list_are_caught (test_network_inspection_probes.OutsideExemptionBypasses.test_standard_library_network_modules_outside_the_list_are_caught) (form='wsgiref server on every interface')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 251, in check
+    self.assertTrue(outside_findings(HEADER + text), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "from wsgiref.simple_server import make_server\nmake_server('0.0.0.0', 8000, app)"
+
+======================================================================
+FAIL: test_the_capture_cli_cannot_reach_the_real_builder_unpatched (test_network_inspection_probes.OutsideExemptionBypasses.test_the_capture_cli_cannot_reach_the_real_builder_unpatched) (form='the capture CLI with --execute, builder not patched')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 251, in check
+    self.assertTrue(outside_findings(HEADER + text), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "cap.main(['--stage-r', '--execute', '--batch-id', B, '--confirmation', C], repo_root=root)"
+
+======================================================================
+FAIL: test_the_capture_cli_cannot_reach_the_real_builder_unpatched (test_network_inspection_probes.OutsideExemptionBypasses.test_the_capture_cli_cannot_reach_the_real_builder_unpatched) (form="the capture CLI through the finalizer's module")
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 251, in check
+    self.assertTrue(outside_findings(HEADER + text), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "import finalize_openalex_venue_year as fin\nfin.capture.main(['--stage-f', '--execute', '--batch-id', B, '--confirmation', C], repo_root=root)"
+
+======================================================================
+FAIL: test_the_transport_class_reached_without_its_name_is_caught (test_network_inspection_probes.OutsideExemptionBypasses.test_the_transport_class_reached_without_its_name_is_caught) (form='type() of a seamed instance')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 251, in check
+    self.assertTrue(outside_findings(HEADER + text), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "t = tr.HttpsTransport(connection_class=fake)\ntype(t)().request('GET', U, H, 1.0, 1.0, 1.0)"
+
+======================================================================
+FAIL: test_the_transport_class_reached_without_its_name_is_caught (test_network_inspection_probes.OutsideExemptionBypasses.test_the_transport_class_reached_without_its_name_is_caught) (form='__class__ of a seamed instance')
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/namkhanh/ScholarChain/tests/datasets/test_network_inspection_probes.py", line 251, in check
+    self.assertTrue(outside_findings(HEADER + text), f"not reported: {text!r}")
+AssertionError: [] is not true : not reported: "t = tr.HttpsTransport(connection_class=fake)\nt.__class__().request('GET', U, H, 1.0, 1.0, 1.0)"
+
+----------------------------------------------------------------------
+Ran 135 tests in 215.294s
+
+FAILED (failures=34)
+
+[te18] mutant MB1 the entry's order_id, order file and directory are not compared: KILLED by binding (accepted: entry order_id is b1's)
+
+[te18] mutant MB2 the order bytes are not compared with the entry's pin: KILLED by binding (accepted: a tampered order)
+
+[te18] mutant MB3 the order's batch_id is not compared: KILLED by binding (accepted: order batch_id is b1's)
+
+[te18] mutant MB4 the order's destination and state are not compared: KILLED by binding (accepted: order destination is b1's directory)
+
+[te18] mutant MB5 a batch id may name another batch's directory: KILLED by directory (b2's id accepted for b1's directory)
+
+[te18] mutant MB6 the marker records b1's id: KILLED by run (b2 did not run as itself (exit 1: ))
+
+[te18] mutant MB7 every batch writes into b1's directory: KILLED by binding (b2's own configuration is refused)
+
+[te18] mutant MB8 the gate takes any venue-year entry: KILLED by run (b2 did not run as itself (exit 4: REFUSED before any network use: the manifest has no single openale)
+
+[te18] mutant MB9 a batch id is matched as a prefix: KILLED by ids (accepted batch id 'openalex-venue-year-2099-03-04-b2/../openalex-venue-year-2026-11-08-b1')
+
+[te18] mutant MF1 the finalizer does not compare the markers' batch id: KILLED by finalize (b1's directory finalized as b2)
+
+[te18] mutant MV1 the validator does not bind the order path to the order_id: KILLED by validator (validator accepted: entry order file is b1's)
+
+[te18] mutant MV2 the validator does not bind cache_dir to the id: KILLED by validator (validator accepted: entry cache_dir is b1's)
+
+[te18] mutant MV3 the validator does not compare the order's destination: KILLED by validator (validator accepted: order destination is b1's directory)
+
+[te18] mutant MV4 the validator does not compare the order's batch_id: KILLED by validator (validator accepted: order batch_id is b1's)
+
+[te18] mutant MV6 the validator does not report another batch's issuance or ruling record (D12 BD-1): KILLED by authority (validator accepted: b2 citing b1's issuance record 206)
+
+[te18] mutant ME1 LOOPBACK may be assigned any value: KILLED by host name value (not caught: host name value)
+
+[te18] mutant ME2 localhost is not an address literal: KILLED by localhost literal (not caught: localhost literal)
+
+[te18] mutant ME3 an address call may name any variable: KILLED by named destination (not caught: named destination)
+
+[te18] mutant ME4 an empty module passes: KILLED by vacuous (not caught: vacuous)
+
+[te18] mutant ME5 reach-through address calls are not checked: KILLED by reach-through (not caught: reach-through)
+
+[te18] mutant ME6 aliases of a network module are not checked: KILLED by alias (not caught: alias)
+
+[te18] mutant ME7 serving calls are not checked: KILLED by serving (not caught: serving)
+
+[te18] equivalent-candidate mutant MV5 the validator allows two batches under one order: SURVIVED by duplicate
+
+[te18] equivalent-candidate mutant ME8 super().__init__ is not checked: SURVIVED by requested host
+
+[te18] b1 value in b2 configuration: issuance.human_order is b1's record 206 (entry and order): refused
+
+[te18] b1 value in b2 configuration: open_documentation_items.resolution is b1's record 206: refused
+
+[te18] b1 value in b2 configuration: retention.until is b1's 2026-11-26: ACCEPTED (reachable)
+
+[te14] reset_after_headers failure_class observed: IncompleteBody
+
+[te14] reset_before_status failure_class observed: RemoteDisconnected
+
+[te14] mutant A1 DeadlineSocket.close closes at once (the b1 behaviour): KILLED by close_split (Stop 'PROTOCOL_ERROR' != None)
+
+[te14] mutant A2 makefile does not count its reader: KILLED by close_split (Stop 'PROTOCOL_ERROR' != None)
+
+[te14] mutant A3 closing the reader does not release the socket: KILLED by lifetime (lifetime: body ok True, released False)
+
+[te14] mutant B1 a short Content-Length body is returned as complete: KILLED by cl_truncated_notify (Stop None != 'PROTOCOL_ERROR')
+
+[te14] mutant B2 the ragged-close variant of B1: KILLED by cl_truncated_ragged (Stop None != 'PROTOCOL_ERROR')
+
+[te14] mutant B3 the keep-alive variant of B1: KILLED by cl_truncated_keepalive (Stop None != 'PROTOCOL_ERROR')
+
+[te14] mutant D1 no 'headers' phase: KILLED by reset_before_status (failure_phase 'send' != 'headers')
+
+[te14] mutant D2 spent deadline raised as a plain TimeoutError: KILLED by deadline_in_body (failure_class 'TimeoutError' not in ['RequestDeadline'])
+
+[te14] mutant D3 IncompleteRead not named as original_class: KILLED by chunked_truncated (failure_class 'IncompleteBody' not in ['IncompleteRead'])
+
+[te14] mutant D4 RequestSentFailure without original_class: KILLED by tls_garbage_before_status (failure_class 'RequestSentFailure' not in ['SSLError'])
+
+[te14] mutant C1 failure_class ignores original_class: KILLED by chunked_truncated (failure_class 'IncompleteBody' not in ['IncompleteRead'])
+
+[te14] mutant C2 credits_header_observed not recorded at header time: KILLED by cl_truncated_notify (credits_header_observed None != 10)
+
+[te14] mutant C3 framing_headers not recorded: KILLED by cl_truncated_notify (framing_headers absent, expected {'content-length': '200', 'content-type': 'application/json; charset=utf-8'})
+
+[te14] mutant C4 body-phase PROTOCOL_ERROR without phase: KILLED by cl_truncated_notify (failure_phase None != 'body')
+
+[te14] mutant C5 body read timeout recorded as PROTOCOL_ERROR: KILLED by body_stall (Stop 'PROTOCOL_ERROR' != 'TIMEOUT')
+
+[te14] mutant C6 header credits not summed into credits_header_observed_total: KILLED by stage (credits_header_observed_total != 10)
+
+[te14] mutant C7 framing value length limit widened: KILLED by long_content_type (framing_headers {'content-length': '191', 'content-type': 'application/json; x=HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2'} != {'content-length': '191', 'content-type': 'unrecognized'})
+
+[te14] mutant C8 framing value checked with match, so a 128-character prefix passes: KILLED by long_content_type (framing_headers {'content-length': '191', 'content-type': 'application/json; x=HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2'} != {'content-length': '191', 'content-type': 'unrecognized'})
+
+[te14] mutant C9 raw credit header copied into the log unchecked: KILLED by credit_header_with_marker (credits_used_header '10; HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2' != 'unrecognized')
+
+[te14] mutant C10 credit header shape checked with match, which accepts every value: KILLED by credit_header_with_marker (credits_used_header '10; HDRMARK-v9Kp2HDRMARK-v9Kp2HDRMARK-v9Kp2' != 'unrecognized')
+
+[te14] mutant C11 the credit stop reads the logged value instead of the raw header: KILLED by credit_headers_with_tab (Stop 'CREDIT_HEADER_UNPARSABLE' != None)
+
+[te14] mutant C12 the remaining-credit stop reads the logged value instead of the raw header: KILLED by credit_headers_with_tab (Stop 'CREDIT_HEADER_UNPARSABLE' != None)
+
+[te14] equivalent-candidate mutant A4 a failure inside request() does not abort the socket: SURVIVED by header_stall
+
+[te14] equivalent-candidate mutant A5 HttpsResponse.close does not abort the socket: SURVIVED by keepalive_split
+exit=1

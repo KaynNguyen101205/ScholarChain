@@ -1,0 +1,116 @@
+STATIC-CHECKS ROOT: emr-b2
+STATIC-CHECKS NOTE: JSON and static checks do not validate Terraform or provider semantics.
+STATIC-CHECK root_settings    PASS
+STATIC-CHECK files            PASS
+STATIC-CHECK references       PASS
+STATIC-CHECK toggles          PASS
+STATIC-CHECK forbidden_types  PASS
+STATIC-CHECK network          PASS
+STATIC-CHECK storage          PASS
+STATIC-CHECK iam              PASS
+STATIC-CHECK cluster          PASS
+STATIC-CHECK watchdog         PASS
+STATIC-CHECK readiness        PASS
+STATIC-CHECK contract         PASS
+STATIC-CHECK preview          PASS
+STATIC-CHECK secrets          PASS
+MUTATION M01 network          DETECTED  public SSH ingress from 0.0.0.0/0
+MUTATION M02 network          DETECTED  inline security group ingress
+MUTATION M03 network          DETECTED  all-protocol egress to the internet
+MUTATION M04 network          DETECTED  private subnet maps public IPs
+MUTATION M05 network          DETECTED  paid interface endpoint
+MUTATION M06 forbidden_types  DETECTED  new KMS key
+MUTATION M07 storage          DETECTED  bucket force_destroy = true
+MUTATION M08 storage          DETECTED  bucket prevent_destroy removed
+MUTATION M09 storage          DETECTED  public access block relaxed
+MUTATION M10 storage          DETECTED  versioning suspended
+MUTATION M11 storage          DETECTED  encryption switched to KMS
+MUTATION M12 storage          DETECTED  HTTPS-only statement removed
+MUTATION M13 forbidden_types  DETECTED  seven-day expiration lifecycle
+MUTATION M14 iam              DETECTED  S3 Vectors privilege for cluster nodes
+MUTATION M15 iam              DETECTED  watchdog gains RunJobFlow
+MUTATION M16 iam              DETECTED  watchdog gains PassRole
+MUTATION M17 iam              DETECTED  watchdog gains EC2 terminate
+MUTATION M18 iam              DETECTED  TerminateJobFlows without tag conditions
+MUTATION M19 iam              DETECTED  s3:* on every resource
+MUTATION M20 iam              DETECTED  EMR service trust without confused-deputy conditions
+MUTATION M21 iam              DETECTED  operator policy no longer denies RunJobFlow
+MUTATION M22 iam              DETECTED  PassRole on every role
+MUTATION M23 iam              DETECTED  watchdog assumes a vector-root role
+MUTATION M24 toggles          DETECTED  cluster toggle defaults on
+MUTATION M25 toggles          DETECTED  cluster count unconditional
+MUTATION M26 cluster          DETECTED  readiness precondition removed from the cluster
+MUTATION M27 cluster          DETECTED  three core nodes
+MUTATION M28 cluster          DETECTED  Spot bid on core
+MUTATION M29 cluster          DETECTED  placeholder JAR step
+MUTATION M30 cluster          DETECTED  termination protection on
+MUTATION M31 cluster          DETECTED  external steps no longer ignored
+MUTATION M32 cluster          DETECTED  different release label
+MUTATION M33 cluster          DETECTED  larger data volume
+MUTATION M34 cluster          DETECTED  dynamic allocation on
+MUTATION M35 network          DETECTED  SSH key pair on the cluster
+MUTATION M36 watchdog         DETECTED  watchdog inside a VPC
+MUTATION M37 watchdog         DETECTED  watchdog memory 1024
+MUTATION M38 watchdog         DETECTED  placeholder local package
+MUTATION M39 watchdog         DETECTED  schedule end date
+MUTATION M40 watchdog         DETECTED  flexible window enabled
+MUTATION M41 watchdog         DETECTED  event drops the intent SHA-256
+MUTATION M42 watchdog         DETECTED  schedule retry policy removed
+MUTATION M43 watchdog         DETECTED  unbounded watchdog concurrency
+MUTATION M44 readiness        DETECTED  acknowledgement mismatch replaced by a constant
+MUTATION M45 readiness        DETECTED  acknowledgement-missing blocker removed
+MUTATION M46 readiness        DETECTED  acknowledgement reduced to a boolean flag
+MUTATION M47 readiness        DETECTED  intent mismatch fails open
+MUTATION M48 root_settings    DETECTED  remote state read from the vector root
+MUTATION M49 root_settings    DETECTED  backend no longer partial
+MUTATION M50 root_settings    DETECTED  local backend
+MUTATION M51 root_settings    DETECTED  provider version range
+MUTATION M52 root_settings    DETECTED  shared module from the vector root
+MUTATION M53 contract         DETECTED  observed cluster ID filled from state
+MUTATION M54 contract         DETECTED  kmsKeyRef set
+MUTATION M55 contract         DETECTED  deployment claimed
+MUTATION M56 contract         DETECTED  p13_targets output added
+MUTATION M57 contract         DETECTED  example claims readiness without pins
+MUTATION M58 contract         DETECTED  example invents an observed cluster ID
+MUTATION M59 preview          DETECTED  preview enables the cluster
+MUTATION M60 secrets          DETECTED  access key ID in a preview file
+MUTATION M61 references       DETECTED  security group depends on its own rule
+MUTATION M62 references       DETECTED  undefined subnet reference
+MUTATION M63 network          DETECTED  NAT subnet in the other AZ
+MUTATION M64 watchdog         DETECTED  invented default watchdog package
+MUTATION M65 storage          DETECTED  bucket policy grants public read
+MUTATION M66 files            DETECTED  dependency lock file created
+MUTATION M67 files            DETECTED  native HCL file added
+MUTATION M68 network          DETECTED  all-protocol ingress to the service access group
+MUTATION M69 watchdog         DETECTED  missing invocations no longer alarm
+MUTATION M70 iam              DETECTED  cluster nodes may delete retained outputs
+MUTATION M71 contract         DETECTED  contract constructs a role ARN
+MUTATION M72 watchdog         DETECTED  schedule targets the unpublished function
+MUTATION M73 cluster          DETECTED  different primary instance type
+MUTATION M74 iam              DETECTED  EMR service role trusts any AWS principal
+MUTATION M75 readiness        DETECTED  example blockers drift from the preview inputs
+MUTATION M76 network          DETECTED  F1 primary-to-service-access tcp/9443 egress removed
+MUTATION M77 network          DETECTED  F1 egress widened to a public CIDR
+MUTATION M78 cluster          DETECTED  F2 cluster no longer waits for the 9443 egress rule
+MUTATION M79 cluster          DETECTED  F2 cluster no longer waits for core ingress from primary
+MUTATION M80 storage          DETECTED  F3 retained delete deny reverts to runs/*/ wildcards that also match working keys
+MUTATION M81 storage          DETECTED  F3 catch-all delete deny removed (other attempts' evidence unprotected)
+MUTATION M82 iam              DETECTED  F3 cluster nodes regain write on retained outputs
+MUTATION M83 iam              DETECTED  F3 cluster nodes lose delete on the working prefix (event-log rename fails)
+MUTATION M84 iam              DETECTED  F3 cluster nodes gain DeleteObjectVersion on the working prefix
+MUTATION M85 cluster          DETECTED  F3 event log written to the retained spark-events prefix
+MUTATION M86 cluster          DETECTED  F3 rolling event logs enabled
+MUTATION M87 cluster          DETECTED  F3 committer switched to the generic file committer
+MUTATION M88 iam              DETECTED  F3 proposed collector may delete
+MUTATION M89 iam              DETECTED  F3 proposed collector publishes without the create-only condition
+MUTATION M90 iam              DETECTED  F3 proposed collector policy attached to the cluster role
+MUTATION M91 contract         DETECTED  F3 collection receipts placed inside the retained outputs tree
+MUTATION M92 readiness        DETECTED  F4 recipient fingerprint dropped from the notification binding
+MUTATION M93 readiness        DETECTED  F4 notification binding replaced by a constant
+MUTATION M94 watchdog         DETECTED  F4 arm accepts any non-null confirmation record
+MUTATION M95 readiness        DETECTED  F4 recipient-missing blocker removed
+MUTATION M96 contract         DETECTED  F4 contract exposes the recipient
+MUTATION M97 contract         DETECTED  F3 P6 IO runtime gate dropped
+MUTATION M98 contract         DETECTED  F3 output IO contract drifts from the schema-validated example
+STATIC-CHECKS MUTATIONS: 98 total, 0 missed
+STATIC-CHECKS RESULT: PASS

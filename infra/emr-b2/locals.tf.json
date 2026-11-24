@@ -1,0 +1,1163 @@
+{
+  "locals": {
+    "contract_version": "b2-infra-contract/v1-draft",
+    "release_label": "emr-7.14.0",
+
+    "foundation_count": "${var.enable_foundation ? 1 : 0}",
+    "egress_count": "${var.enable_temporary_egress ? 1 : 0}",
+    "watchdog_count": "${var.enable_watchdog_infrastructure ? 1 : 0}",
+    "arm_count": "${var.enable_attempt_arm ? 1 : 0}",
+    "cluster_count": "${var.enable_cluster ? 1 : 0}",
+    "notification_recipient_present": "${try(nonsensitive(length(trimspace(var.notification_email)) > 0), false)}",
+    "notification_subscription_count": "${var.enable_watchdog_infrastructure && local.notification_recipient_present ? 1 : 0}",
+
+    "role_names": {
+      "emr_service": "scholarchain-b2-emr-service",
+      "emr_ec2": "scholarchain-b2-emr-ec2",
+      "watchdog_lambda": "scholarchain-b2-watchdog-lambda",
+      "watchdog_scheduler": "scholarchain-b2-watchdog-scheduler"
+    },
+    "role_arns": {
+      "emr_service": "arn:aws:iam::${var.account_id}:role/${local.role_names.emr_service}",
+      "emr_ec2": "arn:aws:iam::${var.account_id}:role/${local.role_names.emr_ec2}",
+      "watchdog_lambda": "arn:aws:iam::${var.account_id}:role/${local.role_names.watchdog_lambda}",
+      "watchdog_scheduler": "arn:aws:iam::${var.account_id}:role/${local.role_names.watchdog_scheduler}"
+    },
+    "watchdog_function_name": "scholarchain-b2-watchdog",
+    "watchdog_function_arn": "arn:aws:lambda:${var.region}:${var.account_id}:function:${local.watchdog_function_name}",
+    "watchdog_log_group_name": "/aws/lambda/${local.watchdog_function_name}",
+    "watchdog_log_group_arn": "arn:aws:logs:${var.region}:${var.account_id}:log-group:${local.watchdog_log_group_name}",
+    "schedule_group_name": "scholarchain-b2-watchdog",
+    "schedule_group_arn": "arn:aws:scheduler:${var.region}:${var.account_id}:schedule-group/${local.schedule_group_name}",
+    "schedule_name": "b2-watchdog-${var.attempt_id}",
+    "sns_topic_name": "scholarchain-b2-watchdog-alerts",
+    "sns_topic_arn": "arn:aws:sns:${var.region}:${var.account_id}:${local.sns_topic_name}",
+    "emr_cluster_arn_pattern": "arn:aws:elasticmapreduce:${var.region}:${var.account_id}:cluster/*",
+    "attempt_tag_key": "scholarchain:b2-attempt-id",
+    "root_tag_value": "infra/emr-b2",
+
+    "bucket_arn": "arn:aws:s3:::${var.bucket_name}",
+    "source_digest_segment": "${coalesce(var.source_digest, \"UNSET\")}",
+    "artifacts_prefix": "${var.source_digest == null ? null : format(\"artifacts/%s/\", var.source_digest)}",
+    "runs_prefix": "runs/${var.attempt_id}/",
+    "inputs_prefix": "runs/${var.attempt_id}/inputs/",
+    "outputs_prefix": "runs/${var.attempt_id}/outputs/",
+    "checkpoints_prefix": "runs/${var.attempt_id}/checkpoints/",
+    "spark_events_prefix": "runs/${var.attempt_id}/spark-events/",
+    "emr_logs_prefix": "runs/${var.attempt_id}/emr-logs/",
+    "control_prefix": "runs/${var.attempt_id}/control/",
+    "receipts_prefix": "runs/${var.attempt_id}/receipts/",
+    "working_outputs_prefix": "runs/${var.attempt_id}/working/outputs/",
+    "working_spark_events_prefix": "runs/${var.attempt_id}/working/spark-events/",
+    "working_outputs_uri": "s3a://${var.bucket_name}/runs/${var.attempt_id}/working/outputs/",
+    "working_spark_events_uri": "s3a://${var.bucket_name}/runs/${var.attempt_id}/working/spark-events/",
+    "checkpoints_uri": "s3a://${var.bucket_name}/runs/${var.attempt_id}/checkpoints/",
+    "collection_receipts_prefix": "runs/${var.attempt_id}/receipts/collection/",
+    "publication_receipts_prefix": "runs/${var.attempt_id}/receipts/publication/",
+    "log_uri": "s3://${var.bucket_name}/runs/${var.attempt_id}/emr-logs/",
+
+    "selected_az": "${var.attempt_az == \"a\" ? var.availability_zone_a : var.availability_zone_b}",
+    "selected_egress_subnet_cidr": "${var.attempt_az == \"a\" ? var.egress_subnet_cidr_a : var.egress_subnet_cidr_b}",
+    "selected_private_subnet_id": "${var.attempt_az == \"a\" ? one(aws_subnet.private_a[*].id) : one(aws_subnet.private_b[*].id)}",
+    "selected_private_route_table_id": "${var.attempt_az == \"a\" ? one(aws_route_table.private_a[*].id) : one(aws_route_table.private_b[*].id)}",
+
+    "j11_localization_wired": true,
+    "j11_accepted": {
+      "acceptance": "OWNER_ACCEPTED_FREEZE_5_LOCAL_ONLY",
+      "p13Baseline": "578b50651421f7f1f6d80a0aca6d7179a39f995c",
+      "candidateManifestSha256": "181b183a8cd1b0d390b7d46d12e9876eeedf0168781408f723eb891fdf658ce8",
+      "candidateManifestSourceFiles": 25,
+      "artifactFileName": "j11-localization-bootstrap.sh",
+      "artifactSha256": "3769e96abda87d5392767fa835128461520d558069b5d5c8b7a34af85cef92da",
+      "artifactSizeBytes": 328883,
+      "artifactDigestIsSourceDigest": false,
+      "ownerAcceptanceRecord005Sha256": "a3b61bb8f56cf4b950a5741fbfede8313808889c75d154ad55ba5c8b3711f60a",
+      "p6SourceCommit": "5146619fcde560ecb019e084b67965331248c9fe",
+      "p6JarSha256": "88bd0e4b6e9f80fd016222dc980af6a5f180004e9a78a6db3d6ee95defab1fa2",
+      "p13ReportedEvidence": "P13 reports 91/91 tests, a real J11 local verification, and CR-J11-5 APPROVE. P12 reran none of them and claims none of them."
+    },
+    "j11_artifact_key": "artifacts/3769e96abda87d5392767fa835128461520d558069b5d5c8b7a34af85cef92da/j11-localization-bootstrap.sh",
+    "j11_inputs_prefix": "runs/${var.attempt_id}/inputs/j11/",
+    "j11_receipts_prefix": "runs/${var.attempt_id}/receipts/j11-localization/",
+    "j11_destination": "/var/tmp/scholarchain-b2/${var.attempt_id}/j11",
+    "j11_source_tsv_provenance": {
+      "status": "P6_RAW_TSV_REQUEST_CLOSED",
+      "use": "EXTERNAL_PACKAGING_PROVENANCE_ONLY",
+      "sha256": "d8c57225219caf93d19365ffd681ef56fcba75313c4e5a9487ba6efe40286feb",
+      "sizeBytes": 4520,
+      "entries": 30,
+      "coveredFileBytes": 61960099,
+      "coverage": {
+        "COMPLETION_LISTED": 11,
+        "NOT_LISTED": 19
+      },
+      "authority": {
+        "COMPLETION_PINNED": 11,
+        "LINEAGE_BOUND_COMPLETION": 1,
+        "JOB_COMPLETION_BOUND_TRANSITIVELY": 1,
+        "SUPPLEMENTAL_MEASURED": 17
+      },
+      "notListedIsAuthorityClass": false,
+      "tsvDigestIsInventoryDigest": false,
+      "localSourceFeedsRemoteBootstrap": false,
+      "remoteThirtyFileSuccessClaim": false,
+      "note": "Coverage and authority are separate. The staged PRODUCER inventory is a different document (exact top level and entries, no localSource member, no SUPPLEMENTAL role) with its own bytes and digest. It must later be validated for the full required reader closure. No conversion and no S3 version is invented here."
+    },
+    "j11_launcher_source_path": "${path.module}/bootstrap/launch_j11.py",
+    "j11_launcher_args": [
+      "--bucket", "${try(var.j11_localization.artifact.bucket, null)}",
+      "--key", "${try(var.j11_localization.artifact.key, null)}",
+      "--version-id", "${try(var.j11_localization.artifact.version_id, null)}",
+      "--sha256", "${try(var.j11_localization.artifact.sha256, null)}",
+      "--size", "${try(tostring(var.j11_localization.artifact.size_bytes), null)}",
+      "--account-id", "${var.account_id}",
+      "--region", "${var.region}",
+      "--aws", "${try(var.j11_localization.aws_cli_path, null)}"
+    ],
+    "j11_artifact_args": [
+      "--attempt-id", "${var.attempt_id}",
+      "--account-id", "${var.account_id}",
+      "--region", "${var.region}",
+      "--input-inventory-bucket", "${try(var.j11_localization.inventory.bucket, null)}",
+      "--input-inventory-key", "${try(var.j11_localization.inventory.key, null)}",
+      "--input-inventory-version-id", "${try(var.j11_localization.inventory.version_id, null)}",
+      "--input-inventory-sha256", "${try(var.j11_localization.inventory.sha256, null)}",
+      "--destination", "${local.j11_destination}",
+      "--receipts-bucket", "${var.bucket_name}",
+      "--receipts-prefix", "${local.j11_receipts_prefix}",
+      "--java", "${try(var.j11_localization.java_path, null)}",
+      "--aws", "${try(var.j11_localization.aws_cli_path, null)}",
+      "--create-parents"
+    ],
+    "j11_bootstrap_args": "${concat([\"-I\", \"-c\", file(local.j11_launcher_source_path)], local.j11_launcher_args, [\"--\"], local.j11_artifact_args)}",
+    "j11_declared_input_state": "${var.j11_localization == null ? \"NOT_DECLARED\" : (local.readiness_checks.J11_LOCALIZATION_BINDING_MISMATCH || local.readiness_checks.J11_LOCALIZATION_SOURCE_PIN_MISMATCH ? \"INCONSISTENT\" : \"CONSISTENT\")}",
+
+    "readiness_checks": {
+      "INPUT_MODE_NOT_APPROVED": "${var.input_mode != \"APPROVED\"}",
+      "FOUNDATION_DISABLED": "${!var.enable_foundation}",
+      "TEMPORARY_EGRESS_DISABLED": "${!var.enable_temporary_egress}",
+      "WATCHDOG_INFRASTRUCTURE_DISABLED": "${!var.enable_watchdog_infrastructure}",
+      "ATTEMPT_ARM_DISABLED": "${!var.enable_attempt_arm}",
+      "SOURCE_PIN_MISSING": "${var.source_commit == null || var.source_digest == null}",
+      "JAR_PIN_MISSING": "${var.job_jar == null}",
+      "JAR_PIN_BINDING_MISMATCH": "${var.job_jar != null && try(var.job_jar.bucket != var.bucket_name || !startswith(var.job_jar.key, format(\"artifacts/%s/\", var.source_digest)), true)}",
+      "INPUT_PIN_MISSING": "${var.job_input == null}",
+      "INPUT_PIN_BINDING_MISMATCH": "${var.job_input != null && try(var.job_input.bucket != var.bucket_name || !startswith(var.job_input.key, local.inputs_prefix), true)}",
+      "J11_LOCALIZATION_NOT_WIRED": "${!local.j11_localization_wired}",
+      "J11_LOCALIZATION_INPUT_MISSING": "${var.j11_localization == null}",
+      "J11_LOCALIZATION_BINDING_MISMATCH": "${var.j11_localization != null && try(var.j11_localization.artifact.bucket != var.bucket_name || var.j11_localization.artifact.key != local.j11_artifact_key || var.j11_localization.artifact.sha256 != local.j11_accepted.artifactSha256 || var.j11_localization.artifact.size_bytes != local.j11_accepted.artifactSizeBytes || var.j11_localization.artifact.sha256 == var.source_digest || !can(regex(\"^[!-~]{1,1024}$\", var.j11_localization.artifact.version_id)) || var.j11_localization.artifact.version_id == \"null\" || var.j11_localization.inventory.bucket != var.bucket_name || var.j11_localization.inventory.inventory_class != \"PRODUCER\" || !can(regex(\"^[0-9a-f]{64}$\", var.j11_localization.inventory.sha256)) || !can(regex(\"^[!-~]{1,1024}$\", var.j11_localization.inventory.version_id)) || var.j11_localization.inventory.version_id == \"null\" || !can(regex(\"^([A-Za-z0-9_=-][A-Za-z0-9._=-]*/)*[A-Za-z0-9_=-][A-Za-z0-9._=-]*$\", var.j11_localization.inventory.key)) || !startswith(var.j11_localization.inventory.key, local.j11_inputs_prefix) || !can(regex(\"^([A-Za-z0-9_=-][A-Za-z0-9._=-]*/)+$\", var.j11_localization.producer_run_prefix)) || !startswith(var.j11_localization.producer_run_prefix, local.j11_inputs_prefix) || startswith(var.j11_localization.inventory.key, var.j11_localization.producer_run_prefix) || startswith(var.attempt_id, \"local-\") || startswith(var.attempt_id, \"synthetic-\") || !can(regex(\"^(/[A-Za-z0-9_+-][A-Za-z0-9._+-]*)+$\", var.j11_localization.java_path)) || !can(regex(\"^(/[A-Za-z0-9_+-][A-Za-z0-9._+-]*)+$\", var.j11_localization.aws_cli_path)), true)}",
+      "J11_LOCALIZATION_SOURCE_PIN_MISMATCH": "${var.j11_localization != null && try(var.source_commit != local.j11_accepted.p6SourceCommit || var.job_jar.sha256 != local.j11_accepted.p6JarSha256, true)}",
+      "WATCHDOG_ARTIFACT_MISSING": "${var.watchdog_artifact == null}",
+      "WATCHDOG_ARTIFACT_BINDING_MISMATCH": "${var.watchdog_artifact != null && try(var.watchdog_artifact.s3_bucket != var.bucket_name, true)}",
+      "ATTEMPT_INTENT_MISSING": "${var.attempt_intent == null}",
+      "ATTEMPT_INTENT_BINDING_MISMATCH": "${var.attempt_intent != null && try(var.attempt_intent.attempt_id != var.attempt_id || var.attempt_intent.account_id != var.account_id || var.attempt_intent.region != var.region || var.attempt_intent.bucket != var.bucket_name || !startswith(var.attempt_intent.key, local.control_prefix), true)}",
+      "ATTEMPT_ACKNOWLEDGEMENT_MISSING": "${var.attempt_acknowledgement == null}",
+      "ATTEMPT_ACKNOWLEDGEMENT_BINDING_MISMATCH": "${var.attempt_acknowledgement != null && try(var.attempt_acknowledgement.attempt_id != var.attempt_id || var.attempt_acknowledgement.account_id != var.account_id || var.attempt_acknowledgement.region != var.region || var.attempt_acknowledgement.intent_key != var.attempt_intent.key || var.attempt_acknowledgement.intent_version_id != var.attempt_intent.version_id || var.attempt_acknowledgement.intent_sha256 != var.attempt_intent.sha256 || var.attempt_acknowledgement.watchdog_code_sha256 != var.watchdog_artifact.code_sha256 || var.attempt_acknowledgement.schedule_name != local.schedule_name || !startswith(var.attempt_acknowledgement.receipt_key, local.receipts_prefix) || length(var.attempt_acknowledgement.receipt_version_id) == 0, true)}",
+      "NOTIFICATION_RECIPIENT_MISSING": "${!local.notification_recipient_present}",
+      "NOTIFICATION_CONFIRMATION_MISSING": "${var.notification_confirmation == null}",
+      "NOTIFICATION_CONFIRMATION_BINDING_MISMATCH": "${var.notification_confirmation != null && try(var.notification_confirmation.topic_arn != local.sns_topic_arn || var.notification_confirmation.topic_arn != one(aws_sns_topic.watchdog[*].arn) || var.notification_confirmation.account_id != var.account_id || var.notification_confirmation.region != var.region || !startswith(var.notification_confirmation.subscription_arn, format(\"%s:\", local.sns_topic_arn)) || !can(regex(\"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$\", trimprefix(var.notification_confirmation.subscription_arn, format(\"%s:\", local.sns_topic_arn)))) || var.notification_confirmation.subscription_arn != one(aws_sns_topic_subscription.watchdog_email[*].arn) || !can(timeadd(var.notification_confirmation.confirmed_at_utc, \"0s\")) || length(trimspace(var.notification_confirmation.confirmation_receipt_id)) == 0 || try(nonsensitive(sha256(var.notification_email) != var.notification_confirmation.recipient_sha256), true), true)}"
+    },
+    "readiness_blockers": "${sort([for code, blocked in local.readiness_checks : code if blocked])}",
+    "declaration_readiness": "${length(local.readiness_blockers) == 0 ? \"DECLARATION_READY\" : \"NOT_READY\"}",
+    "external_gates_pending": [
+      "HUMAN_BACKEND_BOOTSTRAP_AND_STATE_KEY_APPROVAL",
+      "HUMAN_ACCOUNT_AND_REGION_VERIFICATION",
+      "HUMAN_PLAN_REVIEW_CHECKSUM_COST_AND_DESTROY_LIST",
+      "IAM_TRUST_BOUNDARY_AND_MANAGED_POLICY_VERIFICATION",
+      "P13_WATCHDOG_PACKAGE_BYTES_AND_DEPLOYED_CODE_IDENTITY",
+      "P13_INTENT_FREEZE_AND_VERIFIED_SWEEP_ACKNOWLEDGEMENT",
+      "P13_LIVE_WATCHDOG_TERMINATION_GATE",
+      "P13_UNKNOWN_CREATE_AND_STEP_RECONCILIATION",
+      "NOTIFICATION_RECIPIENT_CONFIRMATION",
+      "EMR_MANAGED_SECURITY_GROUP_RULES_OBSERVED",
+      "EBS_ALLOCATION_AND_ENCRYPTION_OBSERVED",
+      "YARN_NODEMANAGER_CAPACITY_AND_TWO_HOST_PLACEMENT_OBSERVED",
+      "C4_2XLARGE_EMR_7_14_0_CAPACITY_IN_SELECTED_AZ",
+      "INDEPENDENT_HUMAN_TERMINATION_FALLBACK",
+      "P6_IO_RUNTIME_VERIFICATION_PENDING",
+      "P13_COLLECTION_PUBLICATION_IMPLEMENTATION_PENDING",
+      "P6_J11_STAGED_PRODUCER_INVENTORY_AND_OBJECT_VERSIONS_PENDING",
+      "J11_EXTERNAL_PACKAGING_PROVENANCE_PENDING",
+      "J11_ARTIFACT_UPLOAD_VERSION_AND_PRE_CREATE_VERIFICATION_PENDING",
+      "J11_EXACT_OBJECT_VERSION_ENCRYPTION_PREFLIGHT_PENDING",
+      "LOCAL_BOOTSTRAP_PATH_AND_INTERPRETER_UNVERIFIED",
+      "EMR_BOOTSTRAP_ARGUMENT_LENGTH_LIMIT_UNVERIFIED",
+      "J11_NODE_RUNTIME_TOOLS_JAVA_AND_LOCALE_UNVERIFIED",
+      "J11_POST_NODE_PRE_WORKLOAD_ELIGIBLE_HOST_GATE_PENDING",
+      "P13_CAPTURE_TRANSPORT_PENDING",
+      "P13_PER_STEP_SUBMIT_JAR_CONFIG_AND_ARGV_RECEIPTS_PENDING",
+      "P13_PER_NODE_CLOCK_RECEIPTS_PENDING",
+      "P13_GRAPH_CHECKPOINT_INVENTORY_PENDING",
+      "LOG_FINALIZATION_AGGREGATION_AND_DELIVERY_COMPLETION_UNPROVEN",
+      "TWO_DISTINCT_WORKER_SUCCESSFUL_TASK_JOIN_PENDING",
+      "P15_FRESH_EVIDENCE_ASSESSMENT_PENDING",
+      "HUMAN_DATED_BUDGET_APPROVAL"
+    ],
+
+    "watchdog_timing": {
+      "schedule_expression": "rate(1 minute)",
+      "termination_start_offset": "55m",
+      "objective_offset": "60m",
+      "objective_is_billing_cap": false
+    },
+    "deadlines": {
+      "t0Utc": "${try(var.attempt_intent.t0_utc, null)}",
+      "terminationStartUtc": "${try(timeadd(var.attempt_intent.t0_utc, local.watchdog_timing.termination_start_offset), null)}",
+      "objectiveUtc": "${try(timeadd(var.attempt_intent.t0_utc, local.watchdog_timing.objective_offset), null)}",
+      "objectiveIsBillingCap": false
+    },
+    "watchdog_event": {
+      "eventSchema": "scholarchain.b2.watchdog-sweep/v1-proposed",
+      "accountId": "${var.account_id}",
+      "region": "${var.region}",
+      "attemptId": "${var.attempt_id}",
+      "bucket": "${var.bucket_name}",
+      "intent": {
+        "key": "${try(var.attempt_intent.key, null)}",
+        "versionId": "${try(var.attempt_intent.version_id, null)}",
+        "sha256": "${try(var.attempt_intent.sha256, null)}"
+      },
+      "watchdogCodeSha256": "${try(var.watchdog_artifact.code_sha256, null)}",
+      "clusterSelector": {
+        "tagKey": "${local.attempt_tag_key}",
+        "tagValue": "${var.attempt_id}"
+      },
+      "deadlines": "${local.deadlines}",
+      "controlPrefix": "${local.control_prefix}",
+      "receiptsPrefix": "${local.receipts_prefix}"
+    },
+
+    "evidence_contract": {
+      "version": "b2-evidence-contract/v1-draft",
+      "designStatus": "P15_ACCEPTED_DESIGN_P13_IMPLEMENTATION_PENDING",
+      "attribution": "P12, P13, and P15 design. P15 accepted the design and did not independently reverify this snapshot or any deployment. Source checks are attributed to P12 (P6 source 5146619fcde560ecb019e084b67965331248c9fe). This object declares intended values and the REQUIRED future evidence only; it never fabricates a submission, host, or runtime receipt.",
+      "observedValuesInThisOutput": "NONE",
+      "owners": {
+        "P12": "Infrastructure, routing, IAM, and intended configuration",
+        "P13": "Capture transport, step submission, J11 localization, receipts, and publication implementation",
+        "P6": "Producer, R4, and file-set rules, and the full J11 closure",
+        "P15": "Evidence assessment",
+        "authorizedImplementation": "Only J11 localizer code is separately authorized to P13. Collector and D6 code remain unauthorized."
+      },
+      "configLayers": {
+        "intended": "HCL declarations (config.spark, config.io). Intended values only.",
+        "submitted": "Per-step P13 submit receipts (stepSubmission and submittedConfig). Null here.",
+        "runtimeEffective": "Values observed from the running application and its attempts. UNKNOWN until observed.",
+        "intendedIsSubmitReceipt": false,
+        "submittedIsRuntimeEffective": false,
+        "unobservedRuntimeEffectiveValue": "UNKNOWN"
+      },
+      "j11Bootstrap": {
+        "j11LocalizationWired": "${local.j11_localization_wired}",
+        "wiringStatus": "LOCAL_STRUCTURE_WIRED_EMR_READINESS_NOT_OBSERVED",
+        "readinessBlockers": ["J11_LOCALIZATION_NOT_WIRED", "J11_LOCALIZATION_INPUT_MISSING", "J11_LOCALIZATION_BINDING_MISMATCH", "J11_LOCALIZATION_SOURCE_PIN_MISMATCH"],
+        "clusterEnablingBlockedWhileAnyBlockerHolds": true,
+        "reason": "At P6 source 5146619 the graph and R4 jobs read the resolution run from a local POSIX path that every eligible driver and executor host must see (S3 is outside that reader). The accepted P13 freeze-5 artifact is therefore run on every bootstrapping node through the P12 exact-version launcher, declared as the cluster's only bootstrap action. The declaration is wired and fail-closed; whether each host is ready is observed only after the nodes exist (config.j11Localization.readinessGates).",
+        "pendingInputs": ["STAGED_PRODUCER_INVENTORY_AND_OBJECT_VERSIONS", "UPLOADED_ARTIFACT_OBJECT_VERSION", "EXPLICIT_ON_NODE_JAVA_AND_AWS_CLI_PATHS"],
+        "cliFlagsWired": true,
+        "cliFlagsSource": "ACCEPTED_FREEZE_5_HEADER_AND_CLI",
+        "bootstrapActionDeclared": true,
+        "wiringIsDeploymentProofOrHostReceipt": false,
+        "configSection": "config.j11Localization",
+        "hostReceipts": null
+      },
+      "stepSubmission": {
+        "requiredPerStep": ["GRAPH", "R4"],
+        "receiptFields": ["attemptId", "graphRunId", "stepId", "argv", "sourceArtifactLocator", "sourceArtifactVersionId", "resolvedSubmittedJarLocator", "sizeBytes", "actualSubmittedJarSha256", "verifiedAtUtc"],
+        "receiptFieldsWhenObserved": ["applicationId", "applicationAttemptId"],
+        "selectedExpectedJarSha256": "88bd0e4b6e9f80fd016222dc980af6a5f180004e9a78a6db3d6ee95defab1fa2",
+        "bindingRequires": "IMMUTABLE_HOLD_OR_VERSION_PINNED_MATERIALIZATION",
+        "bindingRule": "Each step's receipt binds the exact bytes resolved and handed to that submission, held immutable or materialized from a pinned object version, and its actualSubmittedJarSha256 must equal selectedExpectedJarSha256.",
+        "globalExpectedShaSufficient": false,
+        "laterHashOfMutableKeySufficient": false,
+        "submitterImplemented": false,
+        "receipts": null
+      },
+      "submittedConfig": {
+        "requiredPerStep": ["GRAPH", "R4"],
+        "receiptFields": ["stepId", "argv", "submittedProperties", "propertiesFilesWithSha256", "resolvedSubmittedSparkSettings", "redactions"],
+        "requiredExplicitSubmittedSettings": {
+          "GRAPH": {
+            "spark.sql.adaptive.enabled": "false"
+          },
+          "R4": {
+            "spark.sql.adaptive.enabled": "false"
+          }
+        },
+        "requiredResolvedKeys": [
+          "spark.sql.adaptive.enabled",
+          "spark.eventLog.enabled",
+          "spark.eventLog.dir",
+          "spark.eventLog.rolling.enabled",
+          "spark.eventLog.rolling.maxFileSize",
+          "spark.executor.instances",
+          "spark.executor.cores",
+          "spark.executor.memory",
+          "spark.executor.memoryOverhead",
+          "spark.driver.cores",
+          "spark.driver.memory",
+          "spark.driver.memoryOverhead",
+          "spark.dynamicAllocation.enabled",
+          "spark.default.parallelism",
+          "spark.sql.shuffle.partitions",
+          "spark.sql.execution.datasources.SQLEmrOptimizedCommitProtocol.leverageMagicCommitProtocol",
+          "spark.hadoop.mapreduce.fileoutputcommitter.marksuccessfuljobs",
+          "mapreduce.outputcommitter.factory.scheme.s3a",
+          "fs.s3a.committer.name",
+          "fs.s3a.committer.magic.enabled",
+          "fs.s3a.committer.magic.track.commits.in.memory.enabled"
+        ],
+        "producerSourceNote": "Per the work order, CollabGraph.scala lines 130-136 disable adaptive broadcast and runtime bloom filters, not full AQE. No producer-source AQE disable is assumed, so AQE=false is submitted explicitly for both the graph and R4 steps. The intended HCL value is not a submit receipt.",
+        "secretsInSubmittedConfigNow": false,
+        "redactionRule": "If a future submitted config holds a secret, the receipt records the key and a redaction marker, never the value.",
+        "receipts": null
+      },
+      "nodeClocks": {
+        "requiredPerEligibleNode": true,
+        "receiptFields": ["instanceId", "nodeRole", "clockSourceOrReference", "observedAtUtc", "synchronizationState", "observedOffset", "offsetUnits", "offsetSignAndReferenceConvention", "uncertainty", "rawMeasurementReceiptOrSha256"],
+        "unavailableValue": "UNKNOWN_OR_NULL_NEVER_ZERO",
+        "sampleTimes": ["BEFORE_WORKLOAD", "FINAL_COLLECTION_WHEN_AVAILABLE"],
+        "replacementNodeRequiresOwnMeasurement": true,
+        "numericTolerance": null,
+        "continuousSynchronizationClaim": "NONE",
+        "identityCorrelation": "IDS_NOT_TIMESTAMPS_ALONE",
+        "receipts": null
+      },
+      "checkpointInventory": {
+        "requiredBy": "PROJECT_DESIGN_CONTRACT_NOT_A_SEPARATE_COURSE_RULE",
+        "requiredForSteps": ["GRAPH"],
+        "declaredRoot": "${local.checkpoints_uri}",
+        "receiptFields": ["declaredRoot", "resolvedSparkCheckpointDir", "generatedChildPath", "filesystem", "attemptId", "applicationId", "applicationAttemptId", "capturedAtUtc", "recursiveListing", "retainedFileSha256"],
+        "listingEntryFields": ["relativePath", "type", "sizeBytes", "objectVersionIdWhereApplicable"],
+        "receiptPrefix": "${local.collection_receipts_prefix}",
+        "receiptInsideProducerOrJ11Closure": false,
+        "missingListingMeans": "COLLECTION_GAP_NOT_VERIFIED_EMPTY",
+        "executorLocalCheckpointOrCacheInSharedRoot": "NOT_IMPLIED",
+        "preserveThroughRecomputationAndReadback": ["REQUIRED_INPUTS", "CHECKPOINTS"],
+        "cleanupAuthority": "NONE",
+        "receipts": null
+      },
+      "layout": {
+        "runsPrefix": "${local.runs_prefix}",
+        "workingSparkEventsPrefix": "${local.working_spark_events_prefix}",
+        "workingGraphOutputsPrefix": "${local.working_outputs_prefix}graph/",
+        "workingR4OutputsPrefix": "${local.working_outputs_prefix}r4/",
+        "retainedSparkEventsPrefix": "${local.spark_events_prefix}",
+        "retainedGraphOutputsPrefix": "${local.outputs_prefix}graph/",
+        "retainedR4OutputsPrefix": "${local.outputs_prefix}r4/",
+        "collectionReceiptsPrefix": "${local.collection_receipts_prefix}",
+        "publicationReceiptsPrefix": "${local.publication_receipts_prefix}",
+        "emrLogsPrefix": "${local.emr_logs_prefix}",
+        "emrLogChildPaths": "OBSERVED_CLUSTER_AND_STEP_CHILD_PATHS_RECORDED_NOT_ASSUMED",
+        "graphRunDirectory": "Producer-determined child of workingGraphOutputsPrefix, recorded as observed.",
+        "preserve": ["PRODUCER_BYTES", "RELATIVE_PATHS", "GRAPH_MANIFEST"],
+        "originalRootMapping": "EXTERNAL_RECEIPT_NEVER_MANIFEST_REWRITE",
+        "receiptsRelation": "receipts/collection/ holds the per-step submit, config, clock, J11, checkpoint, log-inventory, and source-to-retained mapping receipts. receipts/publication/ stays a compatible external record of the publication outcome, written last, that references collection receipts by key, versionId, and SHA-256. Both sit outside the producer graph and R4 trees and the J11 closure."
+      },
+      "logDelivery": {
+        "status": "CONFIGURED_NOT_OBSERVED",
+        "universalFilenameAssumption": false,
+        "channels": [
+          {
+            "name": "EMR_LOGURI_STEP_LOGS",
+            "configured": "LOG_URI_DECLARED",
+            "expectedLocation": "<LogUri>/<clusterId>/steps/<stepId>/",
+            "expectedStreams": ["controller", "stdout", "stderr", "syslog where applicable"],
+            "note": "Standard EMR archive. Finalization and completeness need runtime evidence."
+          },
+          {
+            "name": "EMR_LOGURI_NODE_LOGS",
+            "configured": "LOG_URI_DECLARED",
+            "expectedLocation": "<LogUri>/<clusterId>/node/<instanceId>/",
+            "expectedStreams": ["bootstrap actions", "daemons", "instance state"],
+            "note": "EMR 6.9 and later document automatic archival on scale-down. That is not a hard completeness deadline."
+          },
+          {
+            "name": "EMR_LOGURI_CONTAINER_LOGS",
+            "configured": "DOCUMENTED_PATH_ONLY_NO_EXPLICIT_YARN_SITE_AGGREGATION_CONFIG",
+            "expectedLocation": "<LogUri>/<clusterId>/containers/",
+            "expectedStreams": ["container stdout", "container stderr", "launch diagnostics"],
+            "note": "Effective aggregation, retention, and coverage of the AM, driver, executors, and failed or pre-registration attempts need runtime evidence. yarn logs retrieval of the EMR S3 archive is not assumed."
+          },
+          {
+            "name": "SPARK_EVENT_LOG",
+            "configured": "SPARK_DIRECT_WRITE",
+            "expectedLocation": "${local.working_spark_events_prefix}",
+            "expectedStreams": ["one event log per application attempt"],
+            "note": "Spark writes it directly, separate from the LogUri archive. The collector verifies and publishes the retained copy."
+          },
+          {
+            "name": "CLOUDWATCH_EMR_STREAMING",
+            "configured": "NOT_CONFIGURED",
+            "expectedLocation": "NONE",
+            "expectedStreams": [],
+            "note": "No service or configuration is added for this gap. The watchdog's CloudWatch logs are not Spark or R4 logs."
+          }
+        ],
+        "containerCoverageRequired": ["APPLICATION_MASTER", "DRIVER", "EXECUTORS", "FAILED_ATTEMPTS", "PRE_REGISTRATION_ATTEMPTS"],
+        "p13ExplicitCapture": ["SUBMITTED_JAR_CONFIG_AND_ARGV_RECEIPTS", "PER_NODE_CLOCK_RECEIPTS", "J11_LOCALIZATION_RECEIPTS_AND_DIAGNOSTICS", "YARN_APP_ATTEMPT_CONTAINER_DIAGNOSTICS_AND_IDENTITY_MAPPINGS", "CHECKPOINT_LOCATION_AND_LISTING", "REQUIRED_LOGS_MISSING_OR_UNFINALIZED_IN_STANDARD_ARCHIVE", "LOCAL_STREAMS_NOT_PROVEN_ARCHIVED_BEFORE_NODE_OR_CONTAINER_LOSS"],
+        "independentDurableObservations": ["CLUSTER_API_STATE", "STEP_API_STATE", "RECLAMATION_RECORDS"],
+        "expectedInventoryDerivedFrom": ["OBSERVED_TOPOLOGY", "STEPS", "APPLICATIONS", "APPLICATION_ATTEMPTS", "CONTAINERS", "J11_LOCALIZATION_PARTICIPANTS", "REPLACEMENT_NODES", "FAILED_ATTEMPTS"],
+        "itemStates": ["COLLECTED", "VERIFIED_EMPTY", "NOT_APPLICABLE", "PENDING", "MISSING"],
+        "notApplicableRequiresReason": true,
+        "missingIsEmpty": false,
+        "publicationIncompleteWhen": ["REQUIRED_ITEM_PENDING", "REQUIRED_ITEM_MISSING", "FINALIZATION_UNPROVEN", "AGGREGATION_UNPROVEN", "DELIVERY_UNPROVEN"],
+        "partialEvidence": "PRESERVE_WITH_REASON_AND_KNOWN_COVERAGE",
+        "deliveryCompletionNotEstablishedBy": ["TERMINAL_CLUSTER_STATE", "TWO_UNCHANGED_LISTINGS"],
+        "uploadCompleteSentinel": "NONE_INVENTED",
+        "watchdogPrecedence": {
+          "watchdogDeadlineOverridesCollection": true,
+          "extendDeadlineForLogs": false,
+          "onDeadline": "Preserve PARTIAL and INCOMPLETE evidence with exact gaps."
+        },
+        "receipts": null
+      },
+      "successfulEventLogGate": {
+        "appliesOnlyAfter": "WRITER_OBSERVED_SINGLE_FILE_NONROLLING",
+        "requires": ["FINAL_OBJECT_WITHOUT_INPROGRESS_SUFFIX", "PARSEABLE_FULL_EVENT_STREAM", "MATCHING_APPLICATION_AND_ATTEMPT_ID", "APPLICATION_END_EVENT", "EXACT_SOURCE_VERSION_AND_SHA256_TO_RETAINED_BINDING"],
+        "applicationEndAloneProvesProducerSuccess": false,
+        "receipts": null
+      },
+      "twoWorkerEvidence": {
+        "joinChain": ["SUCCESSFUL_TASK_ATTEMPTS", "EXECUTOR_IDS_AND_LIFETIMES", "YARN_CONTAINERS", "OBSERVED_EC2_WORKER_INSTANCE_IDS"],
+        "requiredDistinctWorkers": 2,
+        "sameExecutionRequired": true,
+        "configuredExecutorCountSufficient": false,
+        "preserveFailedAndRetriedDiagnostics": true,
+        "receipts": null
+      },
+      "outcomes": {
+        "independent": ["PRODUCER_COMPLETE", "R4_PASS", "PUBLICATION_COMPLETE"],
+        "anyOutcomeImpliesAnother": false,
+        "freshReceiptsRequired": true,
+        "byteCopySuccessIsCompleteEvidence": false
+      },
+      "publicationTransport": {
+        "intended": "VERSION_PINNED_GET_THEN_EXACT_BYTE_CONDITIONAL_PUT",
+        "alternative": "SEPARATELY_VERIFIED_CONDITIONAL_MULTIPART_COMPLETION",
+        "directCopyObjectToConditionalWriteEnforcedPrefix": "FAILS_NOT_A_PUBLICATION_PATH",
+        "conditionalPublishImpliesCopyCompatibility": false,
+        "implemented": false
+      }
+    },
+
+    "spark_defaults": {
+      "spark.master": "yarn",
+      "spark.submit.deployMode": "cluster",
+      "spark.executor.instances": "2",
+      "spark.executor.cores": "2",
+      "spark.executor.memory": "6g",
+      "spark.executor.memoryOverhead": "1024m",
+      "spark.driver.memory": "2g",
+      "spark.driver.memoryOverhead": "512m",
+      "spark.driver.cores": "1",
+      "spark.dynamicAllocation.enabled": "false",
+      "spark.sql.adaptive.enabled": "false",
+      "spark.memory.offHeap.enabled": "false",
+      "spark.sql.shuffle.partitions": "8",
+      "spark.default.parallelism": "8",
+      "spark.eventLog.enabled": "true",
+      "spark.eventLog.dir": "${local.working_spark_events_uri}",
+      "spark.eventLog.rolling.enabled": "false",
+      "spark.sql.execution.datasources.SQLEmrOptimizedCommitProtocol.leverageMagicCommitProtocol": "true",
+      "spark.hadoop.mapreduce.fileoutputcommitter.marksuccessfuljobs": "true"
+    },
+    "s3a_committer_core_site": {
+      "mapreduce.outputcommitter.factory.scheme.s3a": "org.apache.hadoop.fs.s3a.commit.S3ACommitterFactory",
+      "fs.s3a.committer.magic.enabled": "true",
+      "fs.s3a.committer.name": "magicv2",
+      "fs.s3a.committer.magic.track.commits.in.memory.enabled": "true"
+    },
+    "emr_configurations": [
+      {
+        "Classification": "spark",
+        "Properties": {
+          "maximizeResourceAllocation": "false"
+        }
+      },
+      {
+        "Classification": "spark-defaults",
+        "Properties": "${local.spark_defaults}"
+      },
+      {
+        "Classification": "core-site",
+        "Properties": "${local.s3a_committer_core_site}"
+      }
+    ],
+
+    "trust_emr_service": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "EmrServiceAssumeFromThisAccountAndRegion",
+          "Effect": "Allow",
+          "Principal": {
+            "Service": "elasticmapreduce.amazonaws.com"
+          },
+          "Action": "sts:AssumeRole",
+          "Condition": {
+            "StringEquals": {
+              "aws:SourceAccount": "${var.account_id}"
+            },
+            "ArnLike": {
+              "aws:SourceArn": "arn:aws:elasticmapreduce:${var.region}:${var.account_id}:*"
+            }
+          }
+        }
+      ]
+    },
+    "trust_emr_ec2": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "Ec2InstanceAssume",
+          "Effect": "Allow",
+          "Principal": {
+            "Service": "ec2.amazonaws.com"
+          },
+          "Action": "sts:AssumeRole"
+        }
+      ]
+    },
+    "trust_watchdog_lambda": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "LambdaAssume",
+          "Effect": "Allow",
+          "Principal": {
+            "Service": "lambda.amazonaws.com"
+          },
+          "Action": "sts:AssumeRole"
+        }
+      ]
+    },
+    "trust_watchdog_scheduler": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "SchedulerAssumeFromB2ScheduleGroupOnly",
+          "Effect": "Allow",
+          "Principal": {
+            "Service": "scheduler.amazonaws.com"
+          },
+          "Action": "sts:AssumeRole",
+          "Condition": {
+            "StringEquals": {
+              "aws:SourceAccount": "${var.account_id}",
+              "aws:SourceArn": "${local.schedule_group_arn}"
+            }
+          }
+        }
+      ]
+    },
+
+    "policy_emr_service_passrole": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "PassOnlyB2InstanceRoleToEc2",
+          "Effect": "Allow",
+          "Action": "iam:PassRole",
+          "Resource": "${local.role_arns.emr_ec2}",
+          "Condition": {
+            "StringEquals": {
+              "iam:PassedToService": "ec2.amazonaws.com"
+            }
+          }
+        }
+      ]
+    },
+    "policy_emr_ec2_platform_read": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "ReadAwsOwnedEmrPlatformObjectsPendingVerification",
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": [
+            "arn:aws:s3:::repo.${var.region}.emr.amazonaws.com/*",
+            "arn:aws:s3:::repo.${var.region}.amazonaws.com/*",
+            "arn:aws:s3:::${var.region}.elasticmapreduce/*",
+            "arn:aws:s3:::prod.${var.region}.appinfo.src/*"
+          ]
+        }
+      ]
+    },
+    "policy_emr_ec2_attempt_s3": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "ListPinnedArtifactAndAttemptPrefixes",
+          "Effect": "Allow",
+          "Action": "s3:ListBucket",
+          "Resource": "${local.bucket_arn}",
+          "Condition": {
+            "StringLike": {
+              "s3:prefix": [
+                "artifacts/${local.source_digest_segment}/*",
+                "runs/${var.attempt_id}",
+                "runs/${var.attempt_id}/*"
+              ]
+            }
+          }
+        },
+        {
+          "Sid": "ListAttemptMultipartUploads",
+          "Effect": "Allow",
+          "Action": "s3:ListBucketMultipartUploads",
+          "Resource": "${local.bucket_arn}"
+        },
+        {
+          "Sid": "ReadOnlyPinnedArtifactsAndAttemptInputs",
+          "Effect": "Allow",
+          "Action": [
+            "s3:GetObject",
+            "s3:GetObjectVersion"
+          ],
+          "Resource": [
+            "${local.bucket_arn}/artifacts/${local.source_digest_segment}/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/inputs/*"
+          ]
+        },
+        {
+          "Sid": "MutateThisAttemptWorkingAndCheckpointsOnly",
+          "Effect": "Allow",
+          "Action": [
+            "s3:GetObject",
+            "s3:PutObject",
+            "s3:DeleteObject",
+            "s3:AbortMultipartUpload",
+            "s3:ListMultipartUploadParts"
+          ],
+          "Resource": [
+            "${local.bucket_arn}/runs/${var.attempt_id}/working/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/checkpoints/*"
+          ]
+        },
+        {
+          "Sid": "AppendThisAttemptEmrLogsNoDelete",
+          "Effect": "Allow",
+          "Action": [
+            "s3:PutObject",
+            "s3:AbortMultipartUpload",
+            "s3:ListMultipartUploadParts"
+          ],
+          "Resource": "${local.bucket_arn}/runs/${var.attempt_id}/emr-logs/*"
+        },
+        {
+          "Sid": "ReadOnlyAcceptedJ11BootstrapArtifactExactKey",
+          "Effect": "Allow",
+          "Action": [
+            "s3:GetObject",
+            "s3:GetObjectVersion"
+          ],
+          "Resource": "${local.bucket_arn}/${local.j11_artifact_key}"
+        },
+        {
+          "Sid": "CreateOnlyJ11LocalizationHostReceipts",
+          "Effect": "Allow",
+          "Action": "s3:PutObject",
+          "Resource": "${local.bucket_arn}/runs/${var.attempt_id}/receipts/j11-localization/i-*.json",
+          "Condition": {
+            "Null": {
+              "s3:if-none-match": "false"
+            }
+          }
+        },
+        {
+          "Sid": "ReadBackJ11LocalizationHostReceipts",
+          "Effect": "Allow",
+          "Action": [
+            "s3:GetObject",
+            "s3:GetObjectVersion"
+          ],
+          "Resource": "${local.bucket_arn}/runs/${var.attempt_id}/receipts/j11-localization/i-*.json"
+        }
+      ]
+    },
+    "policy_watchdog_lambda_base": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "WriteOwnLogStreams",
+          "Effect": "Allow",
+          "Action": [
+            "logs:CreateLogStream",
+            "logs:PutLogEvents"
+          ],
+          "Resource": "${local.watchdog_log_group_arn}:*"
+        },
+        {
+          "Sid": "DiscoverClustersRequiresWildcard",
+          "Effect": "Allow",
+          "Action": "elasticmapreduce:ListClusters",
+          "Resource": "*"
+        },
+        {
+          "Sid": "ReadClustersInThisAccountAndRegion",
+          "Effect": "Allow",
+          "Action": [
+            "elasticmapreduce:DescribeCluster",
+            "elasticmapreduce:ListSteps",
+            "elasticmapreduce:DescribeStep",
+            "elasticmapreduce:ListInstances",
+            "elasticmapreduce:ListInstanceGroups"
+          ],
+          "Resource": "${local.emr_cluster_arn_pattern}"
+        },
+        {
+          "Sid": "DescribeComputeAndNetworkRequiresWildcard",
+          "Effect": "Allow",
+          "Action": [
+            "ec2:DescribeInstances",
+            "ec2:DescribeVolumes",
+            "ec2:DescribeNetworkInterfaces",
+            "ec2:DescribeNatGateways",
+            "ec2:DescribeAddresses"
+          ],
+          "Resource": "*"
+        },
+        {
+          "Sid": "PublishB2Alerts",
+          "Effect": "Allow",
+          "Action": "sns:Publish",
+          "Resource": "${local.sns_topic_arn}"
+        }
+      ]
+    },
+    "policy_watchdog_lambda_attempt": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "ReadThisAttemptIntent",
+          "Effect": "Allow",
+          "Action": [
+            "s3:GetObject",
+            "s3:GetObjectVersion"
+          ],
+          "Resource": "${local.bucket_arn}/runs/${var.attempt_id}/control/*"
+        },
+        {
+          "Sid": "WriteThisAttemptReceipts",
+          "Effect": "Allow",
+          "Action": "s3:PutObject",
+          "Resource": "${local.bucket_arn}/runs/${var.attempt_id}/receipts/*"
+        },
+        {
+          "Sid": "ListThisAttemptPrefix",
+          "Effect": "Allow",
+          "Action": "s3:ListBucket",
+          "Resource": "${local.bucket_arn}",
+          "Condition": {
+            "StringLike": {
+              "s3:prefix": [
+                "runs/${var.attempt_id}",
+                "runs/${var.attempt_id}/*"
+              ]
+            }
+          }
+        },
+        {
+          "Sid": "TerminateOnlyThisAttemptsTaggedCluster",
+          "Effect": "Allow",
+          "Action": "elasticmapreduce:TerminateJobFlows",
+          "Resource": "${local.emr_cluster_arn_pattern}",
+          "Condition": {
+            "StringEquals": {
+              "aws:ResourceTag/scholarchain:b2-attempt-id": "${var.attempt_id}",
+              "aws:ResourceTag/scholarchain:b2-root": "${local.root_tag_value}"
+            }
+          }
+        }
+      ]
+    },
+    "policy_watchdog_scheduler_invoke": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "InvokeOnlyB2Watchdog",
+          "Effect": "Allow",
+          "Action": "lambda:InvokeFunction",
+          "Resource": [
+            "${local.watchdog_function_arn}",
+            "${local.watchdog_function_arn}:*"
+          ]
+        }
+      ]
+    },
+    "policy_bucket_b2": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "DenyInsecureTransport",
+          "Effect": "Deny",
+          "Principal": "*",
+          "Action": "s3:*",
+          "Resource": [
+            "${local.bucket_arn}",
+            "${local.bucket_arn}/*"
+          ],
+          "Condition": {
+            "Bool": {
+              "aws:SecureTransport": "false"
+            }
+          }
+        },
+        {
+          "Sid": "DenyVersionPurgeByB2Roles",
+          "Effect": "Deny",
+          "Principal": "*",
+          "Action": "s3:DeleteObjectVersion",
+          "Resource": "${local.bucket_arn}/*",
+          "Condition": {
+            "ArnEquals": {
+              "aws:PrincipalArn": [
+                "${local.role_arns.emr_service}",
+                "${local.role_arns.emr_ec2}",
+                "${local.role_arns.watchdog_lambda}",
+                "${local.role_arns.watchdog_scheduler}"
+              ]
+            }
+          }
+        },
+        {
+          "Sid": "DenyRetainedEvidenceDeleteByB2Roles",
+          "Effect": "Deny",
+          "Principal": "*",
+          "Action": "s3:DeleteObject",
+          "Resource": [
+            "${local.bucket_arn}/artifacts/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/inputs/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/outputs/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/spark-events/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/emr-logs/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/control/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/receipts/*"
+          ],
+          "Condition": {
+            "ArnEquals": {
+              "aws:PrincipalArn": [
+                "${local.role_arns.emr_service}",
+                "${local.role_arns.emr_ec2}",
+                "${local.role_arns.watchdog_lambda}",
+                "${local.role_arns.watchdog_scheduler}"
+              ]
+            }
+          }
+        },
+        {
+          "Sid": "DenyEveryOtherDeleteByB2Roles",
+          "Effect": "Deny",
+          "Principal": "*",
+          "Action": "s3:DeleteObject",
+          "NotResource": [
+            "${local.bucket_arn}/runs/${var.attempt_id}/working/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/checkpoints/*"
+          ],
+          "Condition": {
+            "ArnEquals": {
+              "aws:PrincipalArn": [
+                "${local.role_arns.emr_service}",
+                "${local.role_arns.emr_ec2}",
+                "${local.role_arns.watchdog_lambda}",
+                "${local.role_arns.watchdog_scheduler}"
+              ]
+            }
+          }
+        },
+        {
+          "Sid": "DenyJ11ProtectedDeleteAndVersionPurgeForEveryone",
+          "Effect": "Deny",
+          "Principal": "*",
+          "Action": [
+            "s3:DeleteObject",
+            "s3:DeleteObjectVersion"
+          ],
+          "Resource": [
+            "${local.bucket_arn}/${local.j11_artifact_key}",
+            "${local.bucket_arn}/runs/${var.attempt_id}/inputs/j11/*"
+          ]
+        },
+        {
+          "Sid": "RequireIfNoneMatchForJ11ProtectedAndHostReceiptCreation",
+          "Effect": "Deny",
+          "Principal": "*",
+          "Action": "s3:PutObject",
+          "Resource": [
+            "${local.bucket_arn}/${local.j11_artifact_key}",
+            "${local.bucket_arn}/runs/${var.attempt_id}/inputs/j11/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/receipts/j11-localization/*"
+          ],
+          "Condition": {
+            "Null": {
+              "s3:if-none-match": "true"
+            },
+            "Bool": {
+              "s3:ObjectCreationOperation": "true"
+            }
+          }
+        },
+        {
+          "Sid": "DenyRetentionChangesByB2Roles",
+          "Effect": "Deny",
+          "Principal": "*",
+          "Action": [
+            "s3:DeleteBucket",
+            "s3:PutLifecycleConfiguration",
+            "s3:PutBucketVersioning",
+            "s3:PutBucketPolicy",
+            "s3:DeleteBucketPolicy",
+            "s3:PutBucketPublicAccessBlock",
+            "s3:PutEncryptionConfiguration"
+          ],
+          "Resource": "${local.bucket_arn}",
+          "Condition": {
+            "ArnEquals": {
+              "aws:PrincipalArn": [
+                "${local.role_arns.emr_service}",
+                "${local.role_arns.emr_ec2}",
+                "${local.role_arns.watchdog_lambda}",
+                "${local.role_arns.watchdog_scheduler}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "policy_operator_proposed": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "StagePinnedArtifactsInputsAndControl",
+          "Effect": "Allow",
+          "Action": "s3:PutObject",
+          "Resource": [
+            "${local.bucket_arn}/artifacts/${local.source_digest_segment}/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/inputs/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/control/*"
+          ]
+        },
+        {
+          "Sid": "ReadPinnedArtifactsAndAttemptEvidence",
+          "Effect": "Allow",
+          "Action": [
+            "s3:GetObject",
+            "s3:GetObjectVersion"
+          ],
+          "Resource": [
+            "${local.bucket_arn}/artifacts/${local.source_digest_segment}/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/*"
+          ]
+        },
+        {
+          "Sid": "StageAcceptedJ11BootstrapArtifactCreateOnly",
+          "Effect": "Allow",
+          "Action": "s3:PutObject",
+          "Resource": "${local.bucket_arn}/${local.j11_artifact_key}",
+          "Condition": {
+            "Null": {
+              "s3:if-none-match": "false"
+            }
+          }
+        },
+        {
+          "Sid": "ReadAcceptedJ11BootstrapArtifact",
+          "Effect": "Allow",
+          "Action": [
+            "s3:GetObject",
+            "s3:GetObjectVersion"
+          ],
+          "Resource": "${local.bucket_arn}/${local.j11_artifact_key}"
+        },
+        {
+          "Sid": "ListPinnedAndAttemptPrefixes",
+          "Effect": "Allow",
+          "Action": [
+            "s3:ListBucket",
+            "s3:ListBucketVersions"
+          ],
+          "Resource": "${local.bucket_arn}",
+          "Condition": {
+            "StringLike": {
+              "s3:prefix": [
+                "artifacts/${local.source_digest_segment}/*",
+                "runs/${var.attempt_id}",
+                "runs/${var.attempt_id}/*"
+              ]
+            }
+          }
+        },
+        {
+          "Sid": "DiscoverClustersRequiresWildcard",
+          "Effect": "Allow",
+          "Action": "elasticmapreduce:ListClusters",
+          "Resource": "*"
+        },
+        {
+          "Sid": "ReadClustersForReconciliation",
+          "Effect": "Allow",
+          "Action": [
+            "elasticmapreduce:DescribeCluster",
+            "elasticmapreduce:ListSteps",
+            "elasticmapreduce:DescribeStep"
+          ],
+          "Resource": "${local.emr_cluster_arn_pattern}"
+        },
+        {
+          "Sid": "OperateOnlyThisAttemptsTaggedCluster",
+          "Effect": "Allow",
+          "Action": [
+            "elasticmapreduce:AddJobFlowSteps",
+            "elasticmapreduce:CancelSteps",
+            "elasticmapreduce:TerminateJobFlows"
+          ],
+          "Resource": "${local.emr_cluster_arn_pattern}",
+          "Condition": {
+            "StringEquals": {
+              "aws:ResourceTag/scholarchain:b2-attempt-id": "${var.attempt_id}",
+              "aws:ResourceTag/scholarchain:b2-root": "${local.root_tag_value}"
+            }
+          }
+        },
+        {
+          "Sid": "DenyClusterCreationOutsideTerraform",
+          "Effect": "Deny",
+          "Action": "elasticmapreduce:RunJobFlow",
+          "Resource": "*"
+        },
+        {
+          "Sid": "DenyPassRole",
+          "Effect": "Deny",
+          "Action": "iam:PassRole",
+          "Resource": "*"
+        },
+        {
+          "Sid": "DenyRetainedEvidenceDeletionAndRetentionChanges",
+          "Effect": "Deny",
+          "Action": [
+            "s3:DeleteObject",
+            "s3:DeleteObjectVersion",
+            "s3:DeleteBucket",
+            "s3:PutLifecycleConfiguration",
+            "s3:PutBucketVersioning",
+            "s3:PutBucketPolicy",
+            "s3:DeleteBucketPolicy"
+          ],
+          "Resource": [
+            "${local.bucket_arn}",
+            "${local.bucket_arn}/*"
+          ]
+        }
+      ]
+    },
+    "policy_collector_proposed": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "ReadThisAttemptCollectionSourcesAndDestinations",
+          "Effect": "Allow",
+          "Action": [
+            "s3:GetObject",
+            "s3:GetObjectVersion"
+          ],
+          "Resource": [
+            "${local.bucket_arn}/runs/${var.attempt_id}/working/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/emr-logs/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/outputs/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/spark-events/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/receipts/*"
+          ]
+        },
+        {
+          "Sid": "ListThisAttemptPrefix",
+          "Effect": "Allow",
+          "Action": "s3:ListBucket",
+          "Resource": "${local.bucket_arn}",
+          "Condition": {
+            "StringLike": {
+              "s3:prefix": [
+                "runs/${var.attempt_id}",
+                "runs/${var.attempt_id}/*"
+              ]
+            }
+          }
+        },
+        {
+          "Sid": "PublishCreateOnlyToThisAttemptRetainedDestinations",
+          "Effect": "Allow",
+          "Action": "s3:PutObject",
+          "Resource": [
+            "${local.bucket_arn}/runs/${var.attempt_id}/outputs/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/spark-events/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/receipts/*"
+          ],
+          "Condition": {
+            "Null": {
+              "s3:if-none-match": "false"
+            }
+          }
+        },
+        {
+          "Sid": "DenyDeletionAndPolicyOrRetentionMutation",
+          "Effect": "Deny",
+          "Action": [
+            "s3:DeleteObject",
+            "s3:DeleteObjectVersion",
+            "s3:DeleteBucket",
+            "s3:PutLifecycleConfiguration",
+            "s3:PutBucketVersioning",
+            "s3:PutBucketPolicy",
+            "s3:DeleteBucketPolicy",
+            "s3:PutBucketObjectLockConfiguration",
+            "s3:PutObjectRetention",
+            "s3:PutObjectLegalHold"
+          ],
+          "Resource": [
+            "${local.bucket_arn}",
+            "${local.bucket_arn}/*"
+          ]
+        }
+      ]
+    },
+
+    "cleanup_allowlist": [
+      "aws_emr_cluster.b2",
+      "aws_iam_role_policy.emr_ec2_attempt_s3",
+      "aws_route.private_default_via_nat",
+      "aws_nat_gateway.egress",
+      "aws_eip.egress",
+      "aws_route_table_association.egress",
+      "aws_route.egress_default_via_igw",
+      "aws_route_table.egress",
+      "aws_subnet.egress",
+      "aws_internet_gateway.egress",
+      "aws_cloudwatch_metric_alarm.watchdog_missing_invocations",
+      "aws_iam_role_policy.watchdog_attempt",
+      "aws_scheduler_schedule.attempt"
+    ],
+    "cleanup_ordering_rule": "Cluster and egress entries first. Disarm entries (aws_scheduler_schedule.attempt, aws_iam_role_policy.watchdog_attempt, aws_cloudwatch_metric_alarm.watchdog_missing_invocations) only after cluster, EC2, EBS, ENI, NAT, and EIP reclamation is verified and every receipt ID is preserved. Cleanup is a separate human-invoked action; nothing here authorizes it.",
+    "retained_resources": [
+      "aws_s3_bucket.b2 including every object version",
+      "aws_s3_bucket_versioning.b2",
+      "aws_s3_bucket_server_side_encryption_configuration.b2",
+      "aws_s3_bucket_public_access_block.b2",
+      "aws_s3_bucket_policy.b2",
+      "aws_cloudwatch_log_group.watchdog",
+      "aws_sns_topic.watchdog",
+      "aws_vpc.b2",
+      "aws_subnet.private_a",
+      "aws_subnet.private_b",
+      "aws_route_table.private_a",
+      "aws_route_table.private_b",
+      "aws_vpc_endpoint.s3",
+      "aws_security_group.primary",
+      "aws_security_group.core",
+      "aws_security_group.service_access",
+      "aws_iam_role.emr_service",
+      "aws_iam_role.emr_ec2",
+      "aws_iam_instance_profile.emr_ec2"
+    ],
+    "retention_note": "The seven-day retention figure is a cost estimate only. No lifecycle rule is declared, and nothing in this root authorizes automatic or manual deletion of retained evidence."
+  }
+}

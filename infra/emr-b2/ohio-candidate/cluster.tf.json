@@ -1,0 +1,117 @@
+{
+  "resource": {
+    "aws_emr_cluster": {
+      "b2": {
+        "//": "Phase 5. The only cluster creation path for B2. Fixed shape: 1 primary + 2 core m5.xlarge On-Demand, no task nodes, no Spot, no scaling. No steps are declared; P13 adds steps externally, must terminate explicitly after completion, and must reconcile an UNKNOWN create or step outcome instead of calling create again. After natural or external termination a later plan may propose recreation, so set enable_cluster = false and require a plan with zero cluster creates before any later apply. depends_on lists every standalone ingress and egress rule of the primary, core, and service-access groups so the cluster never races its own security group rules; the rules depend only on the groups, so no cycle exists. log_uri stays s3:// because EMR, not the Spark runtime, pushes logs there; Spark runtime paths use s3a:// (see local.spark_defaults and the io contract). BOOTSTRAP-02: the only bootstrap action runs the local /usr/bin/python3 with -I -c and the owned P12 launcher text (file() under path.module), which fetches the accepted P13 freeze-5 artifact by exact object version, verifies its size and SHA-256 on a held descriptor, and runs those bytes with the accepted caller-facing argv. LOCAL_BOOTSTRAP_PATH_AND_INTERPRETER_UNVERIFIED: the v6.44.0 emr_cluster doc and the AWS CLI create-cluster doc describe a local bootstrap path, but the EMR API ScriptBootstrapActionConfig page describes Path as an Amazon S3 location; offline checks do not prove EMR accepts a local path. The cluster depends on the attached instance-role policy and the bucket policy, so both exist before any node bootstraps.",
+        "count": "${local.cluster_count}",
+        "name": "scholarchain-b2-${var.attempt_id}",
+        "release_label": "${local.release_label}",
+        "applications": [
+          "Hadoop",
+          "Spark"
+        ],
+        "service_role": "${aws_iam_role.emr_service[0].arn}",
+        "log_uri": "${local.log_uri}",
+        "termination_protection": false,
+        "keep_job_flow_alive_when_no_steps": true,
+        "step_concurrency_level": 1,
+        "unhealthy_node_replacement": false,
+        "auto_termination_policy": {
+          "idle_timeout": 300
+        },
+        "ebs_root_volume_size": 32,
+        "ec2_attributes": {
+          "subnet_id": "${local.selected_private_subnet_id}",
+          "emr_managed_master_security_group": "${aws_security_group.primary[0].id}",
+          "emr_managed_slave_security_group": "${aws_security_group.core[0].id}",
+          "service_access_security_group": "${aws_security_group.service_access[0].id}",
+          "instance_profile": "${aws_iam_instance_profile.emr_ec2[0].arn}"
+        },
+        "master_instance_group": {
+          "name": "b2-primary",
+          "instance_type": "m5.xlarge",
+          "instance_count": 1,
+          "ebs_config": {
+            "size": 64,
+            "type": "gp3",
+            "iops": 3000,
+            "throughput": 125,
+            "volumes_per_instance": 1
+          }
+        },
+        "core_instance_group": {
+          "name": "b2-core",
+          "instance_type": "m5.xlarge",
+          "instance_count": 2,
+          "ebs_config": {
+            "size": 64,
+            "type": "gp3",
+            "iops": 3000,
+            "throughput": 125,
+            "volumes_per_instance": 1
+          }
+        },
+        "configurations_json": "${jsonencode(local.emr_configurations)}",
+        "bootstrap_action": [
+          {
+            "name": "scholarchain-b2-j11-localization",
+            "path": "/usr/bin/python3",
+            "args": "${local.j11_bootstrap_args}"
+          }
+        ],
+        "tags": {
+          "Name": "scholarchain-b2-${var.attempt_id}",
+          "scholarchain:b2-attempt-id": "${var.attempt_id}",
+          "for-use-with-amazon-emr-managed-policies": "true"
+        },
+        "depends_on": [
+          "aws_iam_role_policy_attachment.emr_service_v2",
+          "aws_iam_role_policy.emr_service_passrole",
+          "aws_iam_role_policy.emr_ec2_platform_read",
+          "aws_iam_role_policy.emr_ec2_attempt_s3",
+          "aws_route_table_association.private_a",
+          "aws_route_table_association.private_b",
+          "aws_route.private_default_via_nat",
+          "aws_vpc_endpoint.s3",
+          "aws_s3_bucket_policy.b2",
+          "aws_vpc_security_group_ingress_rule.primary_from_primary",
+          "aws_vpc_security_group_ingress_rule.primary_from_core",
+          "aws_vpc_security_group_ingress_rule.primary_from_service_access_8443",
+          "aws_vpc_security_group_ingress_rule.core_from_primary",
+          "aws_vpc_security_group_ingress_rule.core_from_core",
+          "aws_vpc_security_group_ingress_rule.core_from_service_access_8443",
+          "aws_vpc_security_group_ingress_rule.service_access_from_primary_9443",
+          "aws_vpc_security_group_egress_rule.primary_to_primary",
+          "aws_vpc_security_group_egress_rule.primary_to_core",
+          "aws_vpc_security_group_egress_rule.primary_https",
+          "aws_vpc_security_group_egress_rule.primary_to_service_access_9443",
+          "aws_vpc_security_group_egress_rule.core_to_primary",
+          "aws_vpc_security_group_egress_rule.core_to_core",
+          "aws_vpc_security_group_egress_rule.core_https",
+          "aws_vpc_security_group_egress_rule.service_access_to_primary_8443",
+          "aws_vpc_security_group_egress_rule.service_access_to_core_8443",
+          "aws_scheduler_schedule.attempt"
+        ],
+        "lifecycle": {
+          "ignore_changes": [
+            "step"
+          ],
+          "precondition": [
+            {
+              "condition": "${length(local.readiness_blockers) == 0}",
+              "error_message": "The cluster cannot be declared enabled while any readiness blocker remains (pins, watchdog package, intent, arm, verified acknowledgement, notification confirmation, phases, APPROVED inputs). See the b2_infra_contract output."
+            },
+            {
+              "condition": "${try(var.attempt_acknowledgement.watchdog_function_version == aws_lambda_function.watchdog[0].version, false)}",
+              "error_message": "The acknowledgement must name the published watchdog function version that is actually declared."
+            },
+            {
+              "condition": "${try(timecmp(plantimestamp(), local.deadlines.terminationStartUtc) < 0, false)}",
+              "error_message": "The intent's termination-start deadline (t0 + 55m) has passed. Set enable_cluster = false; do not create a cluster against a stale intent."
+            }
+          ]
+        }
+      }
+    }
+  }
+}

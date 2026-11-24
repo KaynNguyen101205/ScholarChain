@@ -1,0 +1,60 @@
+--- a/CLAUDE.md
++++ b/CLAUDE.md
+@@ -51,7 +51,7 @@
+ ## Security and cloud rules
+ 
+ - Secrets come only from AWS Secrets Manager or approved local placeholders such as `.env.example`. Secret values never enter source, logs, prompts, plans, or reports.
+-- All AWS infrastructure is defined in Terraform under `infra/terraform`.
++- All AWS infrastructure is defined in Terraform under `infra/terraform` or the independent EMR B2 root `infra/emr-b2`.
+ - Direct cloud-console mutation is forbidden as an implementation path. The write path is reviewed Terraform plus approved source-controlled scripts.
+ - `terraform apply`, deployment, cleanup, destructive data actions, and expensive scale changes need human approval.
+ 
+--- a/docs/agents.md
++++ b/docs/agents.md
+@@ -22,7 +22,7 @@
+ | `service-engineer` | `modules/services/**`, REST models, routes, health checks, runtime composition | Hadoop and Spark algorithms, Terraform, agent constitution | API tests and `sbt check` |
+ | `test-engineer` | Adversarial and cross-module tests under `tests/**` and designated test source trees | Production implementation | Exact pass and fail report; no production edits |
+ | `code-reviewer` | No implementation artifacts; review reports only | Any write or edit | Read-only verified verdict |
+-| `infra-engineer` | `infra/terraform/**`, deployment, smoke-test, reproduction, cleanup scripts, and optional GitHub workflows | `terraform apply`, live deployment, application source | Format, validate, plan, script syntax checks, security scan, human approval |
++| `infra-engineer` | `infra/terraform/**`, `infra/emr-b2/**`, deployment, smoke-test, reproduction, cleanup scripts, and optional GitHub workflows | `terraform apply`, live deployment, application source | Format, validate, plan, script syntax checks, security scan, human approval |
+ | `deploy-engineer` | Deployment execution reports and release records | Authoring Terraform or deployment scripts | Approved plan, clean tree, smoke tests, rollback gate |
+ | `experiment-engineer` | `experiments/**`, `load-tests/**`, experiment manifests, raw result collectors | Altering production algorithms to improve reported results | Reproducible run and immutable raw results |
+ | `documentation-engineer` | `README.md`, `docs/**` except `docs/agents.md`, `docs/agent-runs/**`, and `docs/incidents/**`, plus the final report, diagrams, and demo script | Inventing results or changing implementation | Link check, command replay, evidence review |
+--- a/.claude/agents/infra-engineer.md
++++ b/.claude/agents/infra-engineer.md
+@@ -1,6 +1,6 @@
+ ---
+ name: infra-engineer
+-description: Authors infra/terraform/**, scripts/**, and optional .github/workflows/** for ScholarChain, and runs Terraform format, validate, and non-destructive plan with read-only cloud inspection. Use for AWS infrastructure code, deployment automation, and plan reports. Do not use for terraform apply, live deployment, or application source.
++description: Authors infra/terraform/**, infra/emr-b2/**, scripts/**, and optional .github/workflows/** for ScholarChain, and runs Terraform format, validate, and non-destructive plan with read-only cloud inspection. Use for AWS infrastructure code, deployment automation, and plan reports. Do not use for terraform apply, live deployment, or application source.
+ tools: Read, Grep, Glob, Write, Edit, Bash, mcp__aws-api__call_aws, mcp__terraform__search_provider_docs, mcp__terraform__get_provider_details, mcp__terraform__get_provider_capabilities, mcp__terraform__search_modules, mcp__terraform__get_module_details, mcp__terraform__search_policies, mcp__terraform__get_policy_details, mcp__aws-docs__search_documentation, mcp__aws-docs__read_documentation
+ ---
+ 
+--- a/.claude/hooks/guard-dangerous.sh
++++ b/.claude/hooks/guard-dangerous.sh
+@@ -95,7 +95,7 @@
+     rag-engineer) case "$2" in modules/rag/* | prompts/*) return 0 ;; esac ;;
+     service-engineer) case "$2" in modules/services/*) return 0 ;; esac ;;
+     test-engineer) case "$2" in tests/*) return 0 ;; esac ;;
+-    infra-engineer) case "$2" in infra/terraform/* | scripts/* | .github/workflows/*) return 0 ;; esac ;;
++    infra-engineer) case "$2" in infra/terraform/* | infra/emr-b2/* | scripts/* | .github/workflows/*) return 0 ;; esac ;;
+     deploy-engineer) case "$2" in reports/deployments/*) return 0 ;; esac ;;
+     experiment-engineer) case "$2" in experiments/* | load-tests/* | reports/experiments/*) return 0 ;; esac ;;
+     documentation-engineer) case "$2" in
+--- a/.claude/hooks/fixtures/guard-cases.tsv
++++ b/.claude/hooks/fixtures/guard-cases.tsv
+@@ -689,3 +689,14 @@
+ block	raw	-	{"tool_name":"Grep","agent_id":"\ud800","tool_input":{"pattern":"x","glob":"*\u0000y"}}	-	-	-	hook input is not valid JSON of the expected shape
+ # Parser: a chosen chunk cannot land in the FLAT slot and hide the real MCP call from the command rules.
+ block	raw	-	{"tool_name":"mcp__aws-api__call_aws","agent_id":"simulated-agent-id","agent_type":"infra-engineer","tool_input":{"command":"a\u0000b\u0000c\u0000aws s3 ls\u0000e\u0000f","path":"\ud800","cli_command":"aws s3 rb s3://b"}}	-	-	-	hook input is not valid JSON of the expected shape
++
++# Independent EMR B2 root: anchored ownership and existing-scope preservation.
++allow	Write	infra-engineer	@infra/emr-b2/main.tf
++allow	Edit	infra-engineer	@infra/emr-b2/variables.tf
++block	Write	infra-engineer	@infra/emr-b2-other/main.tf	-	-	-	this path is outside infra-engineer's owned artifacts
++block	Edit	infra-engineer	@infra/emr-b2-other/variables.tf	-	-	-	this path is outside infra-engineer's owned artifacts
++block	Write	storage-engineer	@infra/emr-b2/main.tf	-	-	-	this path is outside storage-engineer's owned artifacts
++block	Edit	spark-engineer	@infra/emr-b2/variables.tf	-	-	-	this path is outside spark-engineer's owned artifacts
++allow	Edit	infra-engineer	@infra/terraform/variables.tf
++allow	Write	infra-engineer	@scripts/p12-example.sh
++allow	Edit	infra-engineer	@.github/workflows/p12-example.yml

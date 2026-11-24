@@ -1,0 +1,662 @@
+{
+  "locals": {
+    "contract_version": "b2-infra-contract/v1-draft",
+    "release_label": "emr-7.14.0",
+
+    "foundation_count": "${var.enable_foundation ? 1 : 0}",
+    "egress_count": "${var.enable_temporary_egress ? 1 : 0}",
+    "watchdog_count": "${var.enable_watchdog_infrastructure ? 1 : 0}",
+    "arm_count": "${var.enable_attempt_arm ? 1 : 0}",
+    "cluster_count": "${var.enable_cluster ? 1 : 0}",
+    "notification_subscription_count": "${var.enable_watchdog_infrastructure && nonsensitive(var.notification_email != null) ? 1 : 0}",
+
+    "role_names": {
+      "emr_service": "scholarchain-b2-emr-service",
+      "emr_ec2": "scholarchain-b2-emr-ec2",
+      "watchdog_lambda": "scholarchain-b2-watchdog-lambda",
+      "watchdog_scheduler": "scholarchain-b2-watchdog-scheduler"
+    },
+    "role_arns": {
+      "emr_service": "arn:aws:iam::${var.account_id}:role/${local.role_names.emr_service}",
+      "emr_ec2": "arn:aws:iam::${var.account_id}:role/${local.role_names.emr_ec2}",
+      "watchdog_lambda": "arn:aws:iam::${var.account_id}:role/${local.role_names.watchdog_lambda}",
+      "watchdog_scheduler": "arn:aws:iam::${var.account_id}:role/${local.role_names.watchdog_scheduler}"
+    },
+    "watchdog_function_name": "scholarchain-b2-watchdog",
+    "watchdog_function_arn": "arn:aws:lambda:${var.region}:${var.account_id}:function:${local.watchdog_function_name}",
+    "watchdog_log_group_name": "/aws/lambda/${local.watchdog_function_name}",
+    "watchdog_log_group_arn": "arn:aws:logs:${var.region}:${var.account_id}:log-group:${local.watchdog_log_group_name}",
+    "schedule_group_name": "scholarchain-b2-watchdog",
+    "schedule_group_arn": "arn:aws:scheduler:${var.region}:${var.account_id}:schedule-group/${local.schedule_group_name}",
+    "schedule_name": "b2-watchdog-${var.attempt_id}",
+    "sns_topic_name": "scholarchain-b2-watchdog-alerts",
+    "sns_topic_arn": "arn:aws:sns:${var.region}:${var.account_id}:${local.sns_topic_name}",
+    "emr_cluster_arn_pattern": "arn:aws:elasticmapreduce:${var.region}:${var.account_id}:cluster/*",
+    "attempt_tag_key": "scholarchain:b2-attempt-id",
+    "root_tag_value": "infra/emr-b2",
+
+    "bucket_arn": "arn:aws:s3:::${var.bucket_name}",
+    "source_digest_segment": "${coalesce(var.source_digest, \"UNSET\")}",
+    "artifacts_prefix": "${var.source_digest == null ? null : format(\"artifacts/%s/\", var.source_digest)}",
+    "runs_prefix": "runs/${var.attempt_id}/",
+    "inputs_prefix": "runs/${var.attempt_id}/inputs/",
+    "outputs_prefix": "runs/${var.attempt_id}/outputs/",
+    "checkpoints_prefix": "runs/${var.attempt_id}/checkpoints/",
+    "spark_events_prefix": "runs/${var.attempt_id}/spark-events/",
+    "emr_logs_prefix": "runs/${var.attempt_id}/emr-logs/",
+    "control_prefix": "runs/${var.attempt_id}/control/",
+    "receipts_prefix": "runs/${var.attempt_id}/receipts/",
+    "log_uri": "s3://${var.bucket_name}/runs/${var.attempt_id}/emr-logs/",
+
+    "selected_az": "${var.attempt_az == \"a\" ? var.availability_zone_a : var.availability_zone_b}",
+    "selected_egress_subnet_cidr": "${var.attempt_az == \"a\" ? var.egress_subnet_cidr_a : var.egress_subnet_cidr_b}",
+    "selected_private_subnet_id": "${var.attempt_az == \"a\" ? one(aws_subnet.private_a[*].id) : one(aws_subnet.private_b[*].id)}",
+    "selected_private_route_table_id": "${var.attempt_az == \"a\" ? one(aws_route_table.private_a[*].id) : one(aws_route_table.private_b[*].id)}",
+
+    "readiness_checks": {
+      "INPUT_MODE_NOT_APPROVED": "${var.input_mode != \"APPROVED\"}",
+      "FOUNDATION_DISABLED": "${!var.enable_foundation}",
+      "TEMPORARY_EGRESS_DISABLED": "${!var.enable_temporary_egress}",
+      "WATCHDOG_INFRASTRUCTURE_DISABLED": "${!var.enable_watchdog_infrastructure}",
+      "ATTEMPT_ARM_DISABLED": "${!var.enable_attempt_arm}",
+      "SOURCE_PIN_MISSING": "${var.source_commit == null || var.source_digest == null}",
+      "JAR_PIN_MISSING": "${var.job_jar == null}",
+      "JAR_PIN_BINDING_MISMATCH": "${var.job_jar != null && try(var.job_jar.bucket != var.bucket_name || !startswith(var.job_jar.key, format(\"artifacts/%s/\", var.source_digest)), true)}",
+      "INPUT_PIN_MISSING": "${var.job_input == null}",
+      "INPUT_PIN_BINDING_MISMATCH": "${var.job_input != null && try(var.job_input.bucket != var.bucket_name || !startswith(var.job_input.key, local.inputs_prefix), true)}",
+      "WATCHDOG_ARTIFACT_MISSING": "${var.watchdog_artifact == null}",
+      "WATCHDOG_ARTIFACT_BINDING_MISMATCH": "${var.watchdog_artifact != null && try(var.watchdog_artifact.s3_bucket != var.bucket_name, true)}",
+      "ATTEMPT_INTENT_MISSING": "${var.attempt_intent == null}",
+      "ATTEMPT_INTENT_BINDING_MISMATCH": "${var.attempt_intent != null && try(var.attempt_intent.attempt_id != var.attempt_id || var.attempt_intent.account_id != var.account_id || var.attempt_intent.region != var.region || var.attempt_intent.bucket != var.bucket_name || !startswith(var.attempt_intent.key, local.control_prefix), true)}",
+      "ATTEMPT_ACKNOWLEDGEMENT_MISSING": "${var.attempt_acknowledgement == null}",
+      "ATTEMPT_ACKNOWLEDGEMENT_BINDING_MISMATCH": "${var.attempt_acknowledgement != null && try(var.attempt_acknowledgement.attempt_id != var.attempt_id || var.attempt_acknowledgement.account_id != var.account_id || var.attempt_acknowledgement.region != var.region || var.attempt_acknowledgement.intent_key != var.attempt_intent.key || var.attempt_acknowledgement.intent_version_id != var.attempt_intent.version_id || var.attempt_acknowledgement.intent_sha256 != var.attempt_intent.sha256 || var.attempt_acknowledgement.watchdog_code_sha256 != var.watchdog_artifact.code_sha256 || var.attempt_acknowledgement.schedule_name != local.schedule_name || !startswith(var.attempt_acknowledgement.receipt_key, local.receipts_prefix) || length(var.attempt_acknowledgement.receipt_version_id) == 0, true)}",
+      "NOTIFICATION_CONFIRMATION_MISSING": "${var.notification_confirmation == null}"
+    },
+    "readiness_blockers": "${sort([for code, blocked in local.readiness_checks : code if blocked])}",
+    "declaration_readiness": "${length(local.readiness_blockers) == 0 ? \"DECLARATION_READY\" : \"NOT_READY\"}",
+    "external_gates_pending": [
+      "HUMAN_BACKEND_BOOTSTRAP_AND_STATE_KEY_APPROVAL",
+      "HUMAN_ACCOUNT_AND_REGION_VERIFICATION",
+      "HUMAN_PLAN_REVIEW_CHECKSUM_COST_AND_DESTROY_LIST",
+      "IAM_TRUST_BOUNDARY_AND_MANAGED_POLICY_VERIFICATION",
+      "P13_WATCHDOG_PACKAGE_BYTES_AND_DEPLOYED_CODE_IDENTITY",
+      "P13_INTENT_FREEZE_AND_VERIFIED_SWEEP_ACKNOWLEDGEMENT",
+      "P13_LIVE_WATCHDOG_TERMINATION_GATE",
+      "P13_UNKNOWN_CREATE_AND_STEP_RECONCILIATION",
+      "NOTIFICATION_RECIPIENT_CONFIRMATION",
+      "EMR_MANAGED_SECURITY_GROUP_RULES_OBSERVED",
+      "EBS_ALLOCATION_AND_ENCRYPTION_OBSERVED",
+      "YARN_NODEMANAGER_CAPACITY_AND_TWO_HOST_PLACEMENT_OBSERVED",
+      "C4_2XLARGE_EMR_7_14_0_CAPACITY_IN_SELECTED_AZ",
+      "INDEPENDENT_HUMAN_TERMINATION_FALLBACK"
+    ],
+
+    "watchdog_timing": {
+      "schedule_expression": "rate(1 minute)",
+      "termination_start_offset": "55m",
+      "objective_offset": "60m",
+      "objective_is_billing_cap": false
+    },
+    "deadlines": {
+      "t0Utc": "${try(var.attempt_intent.t0_utc, null)}",
+      "terminationStartUtc": "${try(timeadd(var.attempt_intent.t0_utc, local.watchdog_timing.termination_start_offset), null)}",
+      "objectiveUtc": "${try(timeadd(var.attempt_intent.t0_utc, local.watchdog_timing.objective_offset), null)}",
+      "objectiveIsBillingCap": false
+    },
+    "watchdog_event": {
+      "eventSchema": "scholarchain.b2.watchdog-sweep/v1-proposed",
+      "accountId": "${var.account_id}",
+      "region": "${var.region}",
+      "attemptId": "${var.attempt_id}",
+      "bucket": "${var.bucket_name}",
+      "intent": {
+        "key": "${try(var.attempt_intent.key, null)}",
+        "versionId": "${try(var.attempt_intent.version_id, null)}",
+        "sha256": "${try(var.attempt_intent.sha256, null)}"
+      },
+      "watchdogCodeSha256": "${try(var.watchdog_artifact.code_sha256, null)}",
+      "clusterSelector": {
+        "tagKey": "${local.attempt_tag_key}",
+        "tagValue": "${var.attempt_id}"
+      },
+      "deadlines": "${local.deadlines}",
+      "controlPrefix": "${local.control_prefix}",
+      "receiptsPrefix": "${local.receipts_prefix}"
+    },
+
+    "spark_defaults": {
+      "spark.master": "yarn",
+      "spark.submit.deployMode": "cluster",
+      "spark.executor.instances": "2",
+      "spark.executor.cores": "2",
+      "spark.executor.memory": "6g",
+      "spark.executor.memoryOverhead": "1024m",
+      "spark.driver.memory": "2g",
+      "spark.driver.memoryOverhead": "512m",
+      "spark.driver.cores": "1",
+      "spark.dynamicAllocation.enabled": "false",
+      "spark.sql.adaptive.enabled": "false",
+      "spark.memory.offHeap.enabled": "false",
+      "spark.sql.shuffle.partitions": "8",
+      "spark.default.parallelism": "8",
+      "spark.eventLog.enabled": "true",
+      "spark.eventLog.dir": "s3://${var.bucket_name}/runs/${var.attempt_id}/spark-events/"
+    },
+    "emr_configurations": [
+      {
+        "Classification": "spark",
+        "Properties": {
+          "maximizeResourceAllocation": "false"
+        }
+      },
+      {
+        "Classification": "spark-defaults",
+        "Properties": "${local.spark_defaults}"
+      }
+    ],
+
+    "trust_emr_service": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "EmrServiceAssumeFromThisAccountAndRegion",
+          "Effect": "Allow",
+          "Principal": {
+            "Service": "elasticmapreduce.amazonaws.com"
+          },
+          "Action": "sts:AssumeRole",
+          "Condition": {
+            "StringEquals": {
+              "aws:SourceAccount": "${var.account_id}"
+            },
+            "ArnLike": {
+              "aws:SourceArn": "arn:aws:elasticmapreduce:${var.region}:${var.account_id}:*"
+            }
+          }
+        }
+      ]
+    },
+    "trust_emr_ec2": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "Ec2InstanceAssume",
+          "Effect": "Allow",
+          "Principal": {
+            "Service": "ec2.amazonaws.com"
+          },
+          "Action": "sts:AssumeRole"
+        }
+      ]
+    },
+    "trust_watchdog_lambda": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "LambdaAssume",
+          "Effect": "Allow",
+          "Principal": {
+            "Service": "lambda.amazonaws.com"
+          },
+          "Action": "sts:AssumeRole"
+        }
+      ]
+    },
+    "trust_watchdog_scheduler": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "SchedulerAssumeFromB2ScheduleGroupOnly",
+          "Effect": "Allow",
+          "Principal": {
+            "Service": "scheduler.amazonaws.com"
+          },
+          "Action": "sts:AssumeRole",
+          "Condition": {
+            "StringEquals": {
+              "aws:SourceAccount": "${var.account_id}",
+              "aws:SourceArn": "${local.schedule_group_arn}"
+            }
+          }
+        }
+      ]
+    },
+
+    "policy_emr_service_passrole": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "PassOnlyB2InstanceRoleToEc2",
+          "Effect": "Allow",
+          "Action": "iam:PassRole",
+          "Resource": "${local.role_arns.emr_ec2}",
+          "Condition": {
+            "StringEquals": {
+              "iam:PassedToService": "ec2.amazonaws.com"
+            }
+          }
+        }
+      ]
+    },
+    "policy_emr_ec2_platform_read": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "ReadAwsOwnedEmrPlatformObjectsPendingVerification",
+          "Effect": "Allow",
+          "Action": "s3:GetObject",
+          "Resource": [
+            "arn:aws:s3:::repo.${var.region}.emr.amazonaws.com/*",
+            "arn:aws:s3:::repo.${var.region}.amazonaws.com/*",
+            "arn:aws:s3:::${var.region}.elasticmapreduce/*",
+            "arn:aws:s3:::prod.${var.region}.appinfo.src/*"
+          ]
+        }
+      ]
+    },
+    "policy_emr_ec2_attempt_s3": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "ListPinnedArtifactAndAttemptPrefixes",
+          "Effect": "Allow",
+          "Action": "s3:ListBucket",
+          "Resource": "${local.bucket_arn}",
+          "Condition": {
+            "StringLike": {
+              "s3:prefix": [
+                "artifacts/${local.source_digest_segment}/*",
+                "runs/${var.attempt_id}",
+                "runs/${var.attempt_id}/*"
+              ]
+            }
+          }
+        },
+        {
+          "Sid": "ListAttemptMultipartUploads",
+          "Effect": "Allow",
+          "Action": "s3:ListBucketMultipartUploads",
+          "Resource": "${local.bucket_arn}"
+        },
+        {
+          "Sid": "ReadPinnedArtifactsAndAttemptData",
+          "Effect": "Allow",
+          "Action": [
+            "s3:GetObject",
+            "s3:GetObjectVersion"
+          ],
+          "Resource": [
+            "${local.bucket_arn}/artifacts/${local.source_digest_segment}/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/inputs/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/outputs/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/checkpoints/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/spark-events/*"
+          ]
+        },
+        {
+          "Sid": "WriteAttemptOutputsCheckpointsEventsAndLogs",
+          "Effect": "Allow",
+          "Action": [
+            "s3:PutObject",
+            "s3:AbortMultipartUpload",
+            "s3:ListMultipartUploadParts"
+          ],
+          "Resource": [
+            "${local.bucket_arn}/runs/${var.attempt_id}/outputs/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/checkpoints/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/spark-events/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/emr-logs/*"
+          ]
+        },
+        {
+          "Sid": "DeleteScratchCheckpointsOnly",
+          "Effect": "Allow",
+          "Action": "s3:DeleteObject",
+          "Resource": "${local.bucket_arn}/runs/${var.attempt_id}/checkpoints/*"
+        }
+      ]
+    },
+    "policy_watchdog_lambda_base": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "WriteOwnLogStreams",
+          "Effect": "Allow",
+          "Action": [
+            "logs:CreateLogStream",
+            "logs:PutLogEvents"
+          ],
+          "Resource": "${local.watchdog_log_group_arn}:*"
+        },
+        {
+          "Sid": "DiscoverClustersRequiresWildcard",
+          "Effect": "Allow",
+          "Action": "elasticmapreduce:ListClusters",
+          "Resource": "*"
+        },
+        {
+          "Sid": "ReadClustersInThisAccountAndRegion",
+          "Effect": "Allow",
+          "Action": [
+            "elasticmapreduce:DescribeCluster",
+            "elasticmapreduce:ListSteps",
+            "elasticmapreduce:DescribeStep",
+            "elasticmapreduce:ListInstances",
+            "elasticmapreduce:ListInstanceGroups"
+          ],
+          "Resource": "${local.emr_cluster_arn_pattern}"
+        },
+        {
+          "Sid": "DescribeComputeAndNetworkRequiresWildcard",
+          "Effect": "Allow",
+          "Action": [
+            "ec2:DescribeInstances",
+            "ec2:DescribeVolumes",
+            "ec2:DescribeNetworkInterfaces",
+            "ec2:DescribeNatGateways",
+            "ec2:DescribeAddresses"
+          ],
+          "Resource": "*"
+        },
+        {
+          "Sid": "PublishB2Alerts",
+          "Effect": "Allow",
+          "Action": "sns:Publish",
+          "Resource": "${local.sns_topic_arn}"
+        }
+      ]
+    },
+    "policy_watchdog_lambda_attempt": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "ReadThisAttemptIntent",
+          "Effect": "Allow",
+          "Action": [
+            "s3:GetObject",
+            "s3:GetObjectVersion"
+          ],
+          "Resource": "${local.bucket_arn}/runs/${var.attempt_id}/control/*"
+        },
+        {
+          "Sid": "WriteThisAttemptReceipts",
+          "Effect": "Allow",
+          "Action": "s3:PutObject",
+          "Resource": "${local.bucket_arn}/runs/${var.attempt_id}/receipts/*"
+        },
+        {
+          "Sid": "ListThisAttemptPrefix",
+          "Effect": "Allow",
+          "Action": "s3:ListBucket",
+          "Resource": "${local.bucket_arn}",
+          "Condition": {
+            "StringLike": {
+              "s3:prefix": [
+                "runs/${var.attempt_id}",
+                "runs/${var.attempt_id}/*"
+              ]
+            }
+          }
+        },
+        {
+          "Sid": "TerminateOnlyThisAttemptsTaggedCluster",
+          "Effect": "Allow",
+          "Action": "elasticmapreduce:TerminateJobFlows",
+          "Resource": "${local.emr_cluster_arn_pattern}",
+          "Condition": {
+            "StringEquals": {
+              "aws:ResourceTag/scholarchain:b2-attempt-id": "${var.attempt_id}",
+              "aws:ResourceTag/scholarchain:b2-root": "${local.root_tag_value}"
+            }
+          }
+        }
+      ]
+    },
+    "policy_watchdog_scheduler_invoke": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "InvokeOnlyB2Watchdog",
+          "Effect": "Allow",
+          "Action": "lambda:InvokeFunction",
+          "Resource": [
+            "${local.watchdog_function_arn}",
+            "${local.watchdog_function_arn}:*"
+          ]
+        }
+      ]
+    },
+    "policy_bucket_b2": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "DenyInsecureTransport",
+          "Effect": "Deny",
+          "Principal": "*",
+          "Action": "s3:*",
+          "Resource": [
+            "${local.bucket_arn}",
+            "${local.bucket_arn}/*"
+          ],
+          "Condition": {
+            "Bool": {
+              "aws:SecureTransport": "false"
+            }
+          }
+        },
+        {
+          "Sid": "DenyVersionPurgeByB2Roles",
+          "Effect": "Deny",
+          "Principal": "*",
+          "Action": "s3:DeleteObjectVersion",
+          "Resource": "${local.bucket_arn}/*",
+          "Condition": {
+            "ArnEquals": {
+              "aws:PrincipalArn": [
+                "${local.role_arns.emr_service}",
+                "${local.role_arns.emr_ec2}",
+                "${local.role_arns.watchdog_lambda}",
+                "${local.role_arns.watchdog_scheduler}"
+              ]
+            }
+          }
+        },
+        {
+          "Sid": "DenyRetainedEvidenceDeleteByB2Roles",
+          "Effect": "Deny",
+          "Principal": "*",
+          "Action": "s3:DeleteObject",
+          "Resource": [
+            "${local.bucket_arn}/artifacts/*",
+            "${local.bucket_arn}/runs/*/inputs/*",
+            "${local.bucket_arn}/runs/*/outputs/*",
+            "${local.bucket_arn}/runs/*/spark-events/*",
+            "${local.bucket_arn}/runs/*/emr-logs/*",
+            "${local.bucket_arn}/runs/*/control/*",
+            "${local.bucket_arn}/runs/*/receipts/*"
+          ],
+          "Condition": {
+            "ArnEquals": {
+              "aws:PrincipalArn": [
+                "${local.role_arns.emr_service}",
+                "${local.role_arns.emr_ec2}",
+                "${local.role_arns.watchdog_lambda}",
+                "${local.role_arns.watchdog_scheduler}"
+              ]
+            }
+          }
+        },
+        {
+          "Sid": "DenyRetentionChangesByB2Roles",
+          "Effect": "Deny",
+          "Principal": "*",
+          "Action": [
+            "s3:DeleteBucket",
+            "s3:PutLifecycleConfiguration",
+            "s3:PutBucketVersioning",
+            "s3:PutBucketPolicy",
+            "s3:DeleteBucketPolicy",
+            "s3:PutBucketPublicAccessBlock",
+            "s3:PutEncryptionConfiguration"
+          ],
+          "Resource": "${local.bucket_arn}",
+          "Condition": {
+            "ArnEquals": {
+              "aws:PrincipalArn": [
+                "${local.role_arns.emr_service}",
+                "${local.role_arns.emr_ec2}",
+                "${local.role_arns.watchdog_lambda}",
+                "${local.role_arns.watchdog_scheduler}"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "policy_operator_proposed": {
+      "Version": "2012-10-17",
+      "Statement": [
+        {
+          "Sid": "StagePinnedArtifactsInputsAndControl",
+          "Effect": "Allow",
+          "Action": "s3:PutObject",
+          "Resource": [
+            "${local.bucket_arn}/artifacts/${local.source_digest_segment}/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/inputs/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/control/*"
+          ]
+        },
+        {
+          "Sid": "ReadPinnedArtifactsAndAttemptEvidence",
+          "Effect": "Allow",
+          "Action": [
+            "s3:GetObject",
+            "s3:GetObjectVersion"
+          ],
+          "Resource": [
+            "${local.bucket_arn}/artifacts/${local.source_digest_segment}/*",
+            "${local.bucket_arn}/runs/${var.attempt_id}/*"
+          ]
+        },
+        {
+          "Sid": "ListPinnedAndAttemptPrefixes",
+          "Effect": "Allow",
+          "Action": [
+            "s3:ListBucket",
+            "s3:ListBucketVersions"
+          ],
+          "Resource": "${local.bucket_arn}",
+          "Condition": {
+            "StringLike": {
+              "s3:prefix": [
+                "artifacts/${local.source_digest_segment}/*",
+                "runs/${var.attempt_id}",
+                "runs/${var.attempt_id}/*"
+              ]
+            }
+          }
+        },
+        {
+          "Sid": "DiscoverClustersRequiresWildcard",
+          "Effect": "Allow",
+          "Action": "elasticmapreduce:ListClusters",
+          "Resource": "*"
+        },
+        {
+          "Sid": "ReadClustersForReconciliation",
+          "Effect": "Allow",
+          "Action": [
+            "elasticmapreduce:DescribeCluster",
+            "elasticmapreduce:ListSteps",
+            "elasticmapreduce:DescribeStep"
+          ],
+          "Resource": "${local.emr_cluster_arn_pattern}"
+        },
+        {
+          "Sid": "OperateOnlyThisAttemptsTaggedCluster",
+          "Effect": "Allow",
+          "Action": [
+            "elasticmapreduce:AddJobFlowSteps",
+            "elasticmapreduce:CancelSteps",
+            "elasticmapreduce:TerminateJobFlows"
+          ],
+          "Resource": "${local.emr_cluster_arn_pattern}",
+          "Condition": {
+            "StringEquals": {
+              "aws:ResourceTag/scholarchain:b2-attempt-id": "${var.attempt_id}",
+              "aws:ResourceTag/scholarchain:b2-root": "${local.root_tag_value}"
+            }
+          }
+        },
+        {
+          "Sid": "DenyClusterCreationOutsideTerraform",
+          "Effect": "Deny",
+          "Action": "elasticmapreduce:RunJobFlow",
+          "Resource": "*"
+        },
+        {
+          "Sid": "DenyPassRole",
+          "Effect": "Deny",
+          "Action": "iam:PassRole",
+          "Resource": "*"
+        },
+        {
+          "Sid": "DenyRetainedEvidenceDeletionAndRetentionChanges",
+          "Effect": "Deny",
+          "Action": [
+            "s3:DeleteObject",
+            "s3:DeleteObjectVersion",
+            "s3:DeleteBucket",
+            "s3:PutLifecycleConfiguration",
+            "s3:PutBucketVersioning",
+            "s3:PutBucketPolicy",
+            "s3:DeleteBucketPolicy"
+          ],
+          "Resource": [
+            "${local.bucket_arn}",
+            "${local.bucket_arn}/*"
+          ]
+        }
+      ]
+    },
+
+    "cleanup_allowlist": [
+      "aws_emr_cluster.b2",
+      "aws_iam_role_policy.emr_ec2_attempt_s3",
+      "aws_route.private_default_via_nat",
+      "aws_nat_gateway.egress",
+      "aws_eip.egress",
+      "aws_route_table_association.egress",
+      "aws_route.egress_default_via_igw",
+      "aws_route_table.egress",
+      "aws_subnet.egress",
+      "aws_internet_gateway.egress",
+      "aws_cloudwatch_metric_alarm.watchdog_missing_invocations",
+      "aws_iam_role_policy.watchdog_attempt",
+      "aws_scheduler_schedule.attempt"
+    ],
+    "cleanup_ordering_rule": "Cluster and egress entries first. Disarm entries (aws_scheduler_schedule.attempt, aws_iam_role_policy.watchdog_attempt, aws_cloudwatch_metric_alarm.watchdog_missing_invocations) only after cluster, EC2, EBS, ENI, NAT, and EIP reclamation is verified and every receipt ID is preserved. Cleanup is a separate human-invoked action; nothing here authorizes it.",
+    "retained_resources": [
+      "aws_s3_bucket.b2 including every object version",
+      "aws_s3_bucket_versioning.b2",
+      "aws_s3_bucket_server_side_encryption_configuration.b2",
+      "aws_s3_bucket_public_access_block.b2",
+      "aws_s3_bucket_policy.b2",
+      "aws_cloudwatch_log_group.watchdog",
+      "aws_sns_topic.watchdog",
+      "aws_vpc.b2",
+      "aws_subnet.private_a",
+      "aws_subnet.private_b",
+      "aws_route_table.private_a",
+      "aws_route_table.private_b",
+      "aws_vpc_endpoint.s3",
+      "aws_security_group.primary",
+      "aws_security_group.core",
+      "aws_security_group.service_access",
+      "aws_iam_role.emr_service",
+      "aws_iam_role.emr_ec2",
+      "aws_iam_instance_profile.emr_ec2"
+    ],
+    "retention_note": "The seven-day retention figure is a cost estimate only. No lifecycle rule is declared, and nothing in this root authorizes automatic or manual deletion of retained evidence."
+  }
+}

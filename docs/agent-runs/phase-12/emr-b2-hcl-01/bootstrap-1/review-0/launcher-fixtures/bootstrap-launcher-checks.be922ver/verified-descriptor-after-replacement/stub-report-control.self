@@ -1,0 +1,1 @@
+/home/namkhanh/ScholarChain/docs/agent-runs/phase-12/emr-b2-hcl-01/bootstrap-1/review-0/launcher-fixtures/bootstrap-launcher-checks.be922ver/verified-descriptor-after-replacement/launcher-work.bjtvsuvh/artifact.sh

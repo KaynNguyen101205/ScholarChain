@@ -1,0 +1,19 @@
+WORK ORDER 5A-CR-11: read-only re-review of the U4 A2 preparation repair (record 123)
+
+Owner: code-reviewer. Write nothing. Baseline main 62fb992f99f510092292014d5237bf2a62145321. Build variants: none (Python
+and YAML/JSON under datasets/** only; no Scala).
+Diff: docs/agent-runs/phase-05/phase-5a/123-dataset-a2-repair.diff (sha256 c050023d…e1c4cb; 13 files) against your
+previous review, record 110. Report: record 123. Current files: datasets/scripts/{capture_openalex_venue_year.py,
+openalex_venue_year_transport.py, finalize_openalex_venue_year.py, validate_manifest.py}, datasets/sampling-policy/
+openalex-venue-year-v1.json, datasets/acquisition-orders/openalex-venue-year-2026-11-08.yaml, datasets/tests/
+test_openalex_venue_year.py.
+
+Confirm each record-110 finding (M1-M5, L6-L10, N11) is closed by code that a test exercises, not only by text. Then
+independently: (1) can any path issue a network request while the order is DRAFT, the pin is CONFIRMED (Stage R), or
+the pin is unconfirmed (Stage F)? (2) can any path exceed a stated cap (GETs, bytes, records, credits, time) by more
+than the one stopping request, or retry/resume? (3) can the finalizer publish after any stop, or publish a record
+without its provenance line? (4) does any code path follow, store or echo text from a response as instructions, or
+write a contact address or API key? (5) is anything personal written outside the git-ignored cache? (6) does the
+revised executable order text in record 123 match what the code enforces, item by item? Judge the strata-order risk.
+Block only on wrong, unsafe, untested-and-load-bearing, or order/code mismatch. Return APPROVE or REQUEST_CHANGES with
+numbered verified findings citing file:line.

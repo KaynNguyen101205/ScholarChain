@@ -1,0 +1,31 @@
+WORK ORDER 5A-CR-SCORE-2: re-review of the revised DRAFT scoring, LLM-adjudication and evaluation policies (order 572 against review 571)
+
+Owner: code-reviewer. Read-only. Same exclusions as order 567:
+- nothing under /home/namkhanh/scholarchain-er-gold/;
+- nothing under docs/agent-runs/phase-05/phase-5a/pool/;
+- no ZIP, return CSV or /home/namkhanh/phase5 fixture CSV;
+- skip target/ and .variants/;
+- do not search docs/ recursively (read named files).
+
+Files, with orchestrator-verified sha256 (record 575):
+- modules/entity-resolution/policy/match-scoring-v1.md 80029ab8…
+- llm-adjudication-v1.md fc8ef6fe…
+- er-evaluation-v1.md 40156f2b…
+- scoring-decision-sheet.md 238f0fa6…
+
+Inputs: your review 571 (findings 1–21), the owner's dispositions in record 575, and the change log in each file.
+
+1. For each of findings 1–21: CLOSED, PARTIAL or OPEN, with file:line evidence. For 20, confirm it is correctly
+   recorded as pending human confirmation.
+2. Check the new material for defects:
+   - supporting-group guard G_S and TEAM_SIZE_UNKNOWN (re-derive the claimed accept set and examples E11/E12);
+   - P-SAME-WORK-POSITION-GUARD;
+   - the framed digest preimages (byte-exact and unambiguous for an independent implementer);
+   - LA inputHash field 5 and the J10 cache-input check;
+   - the null score on UNRESOLVED versus md2 member types;
+   - pair-review-queue-item-v1 (no suggested answer);
+   - EV §10 / §13 leakage guards and freeze-manifest items 1–10;
+   - SD-12, SD-13 and SD-14.
+3. Re-derive the threshold boundary values and any changed example W/score values.
+
+Return APPROVE or REQUEST_CHANGES with numbered, verified findings (severity, file:line, why, smallest fix).
