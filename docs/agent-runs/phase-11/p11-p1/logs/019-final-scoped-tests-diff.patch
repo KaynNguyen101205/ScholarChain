@@ -1,0 +1,1812 @@
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/HadoopTestWiringSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/HadoopTestWiringSpec.scala
+index b0dac80..e65aa75 100644
+--- a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/HadoopTestWiringSpec.scala
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/HadoopTestWiringSpec.scala
+@@ -143,7 +143,10 @@ class HadoopTestWiringSpec extends AnyFunSuite {
+       // 4C-TE-1: no global mutable state in hadoop and core main classes.
+       "SharedStateChecker" -> "SharedStateChecker.tasty",
+       "NoSharedStateFixtures" -> "NoSharedStateFixtures.tasty",
+-      "NoSharedMutableStateAdversarialSpec" -> "NoSharedMutableStateAdversarialSpec.tasty"
++      "NoSharedMutableStateAdversarialSpec" -> "NoSharedMutableStateAdversarialSpec.tasty",
++      // P11-P1-T1: Phase 11 local preparation slice.
++      "P11GraphFixtureAdversarialSpec" -> "P11GraphFixtureAdversarialSpec.tasty",
++      "P11IdentityAdversarialSpec" -> "P11IdentityAdversarialSpec.tasty"
+     )
+     assertResult(named.map(_._1).toSet)(sourceNames.toSet)
+     assertResult(Vector.empty)(named.filterNot { case (_, tasty) => tastyNames(tasty) })
+diff --git a/tests/adversarial/hadoop/src/test/resources/p11/g1.synthetic.xml b/tests/adversarial/hadoop/src/test/resources/p11/g1.synthetic.xml
+new file mode 100644
+index 0000000..abd98c1
+--- /dev/null
++++ b/tests/adversarial/hadoop/src/test/resources/p11/g1.synthetic.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<!-- SYNTHETIC P11 FIXTURE G1, test-engineer work order P11-P1-T1. Fictional people and works. classification=SYNTHETIC_FIXTURE counts_as_real_linkage=false. Shape from record 003 section 3: p1 = (A, B, C), p2 = (A, B), p3 = (C, D), p4 = (E), all year 2020. A = Ada Alpha, B = Ben Beta, C = Cy Gamma, D = Dee Delta, E = Eve Epsilon. Written by hand; no orcid attribute, no ee or url. -->
++<dblp>
++<inproceedings key="p11/g1/p1"><author>Ada Alpha</author><author>Ben Beta</author><author>Cy Gamma</author><title>P11 G1 Fixture Work One.</title><year>2020</year><booktitle>P11 G1 Workshop</booktitle></inproceedings>
++<inproceedings key="p11/g1/p2"><author>Ada Alpha</author><author>Ben Beta</author><title>P11 G1 Fixture Work Two.</title><year>2020</year><booktitle>P11 G1 Workshop</booktitle></inproceedings>
++<inproceedings key="p11/g1/p3"><author>Cy Gamma</author><author>Dee Delta</author><title>P11 G1 Fixture Work Three.</title><year>2020</year><booktitle>P11 G1 Workshop</booktitle></inproceedings>
++<inproceedings key="p11/g1/p4"><author>Eve Epsilon</author><title>P11 G1 Fixture Work Four.</title><year>2020</year><booktitle>P11 G1 Workshop</booktitle></inproceedings>
++</dblp>
+diff --git a/tests/adversarial/hadoop/src/test/resources/p11/g3.synthetic.xml b/tests/adversarial/hadoop/src/test/resources/p11/g3.synthetic.xml
+new file mode 100644
+index 0000000..d98be1f
+--- /dev/null
++++ b/tests/adversarial/hadoop/src/test/resources/p11/g3.synthetic.xml
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<!-- SYNTHETIC P11 FIXTURE G3, test-engineer work order P11-P1-T1. Fictional people and works. classification=SYNTHETIC_FIXTURE counts_as_real_linkage=false. Shape from record 003 section 5: t1 = (A, B) year 2014, t2 = (A, B) year 2015, t3 = (A, C) year 2020, t4 = (A, D) with no year element. A = Ana Arc, B = Bo Bay, C = Cal Cove, D = Dia Dune. Written by hand; no orcid attribute, no ee or url. -->
++<dblp>
++<inproceedings key="p11/g3/t1"><author>Ana Arc</author><author>Bo Bay</author><title>P11 G3 Fixture Work t1.</title><year>2014</year><booktitle>P11 G3 Workshop</booktitle></inproceedings>
++<inproceedings key="p11/g3/t2"><author>Ana Arc</author><author>Bo Bay</author><title>P11 G3 Fixture Work t2.</title><year>2015</year><booktitle>P11 G3 Workshop</booktitle></inproceedings>
++<inproceedings key="p11/g3/t3"><author>Ana Arc</author><author>Cal Cove</author><title>P11 G3 Fixture Work t3.</title><year>2020</year><booktitle>P11 G3 Workshop</booktitle></inproceedings>
++<inproceedings key="p11/g3/t4"><author>Ana Arc</author><author>Dia Dune</author><title>P11 G3 Fixture Work t4.</title><booktitle>P11 G3 Workshop</booktitle></inproceedings>
++</dblp>
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/P11GraphFixtureAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/P11GraphFixtureAdversarialSpec.scala
+new file mode 100644
+index 0000000..8034a95
+--- /dev/null
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/P11GraphFixtureAdversarialSpec.scala
+@@ -0,0 +1,817 @@
++package scholarchain.adversarial.hadoop
++
++import java.nio.charset.StandardCharsets
++import java.nio.file.{Files, Path, Paths, StandardCopyOption}
++
++import scala.jdk.CollectionConverters._
++
++import org.scalatest.funsuite.AnyFunSuite
++
++import scholarchain.hadoop._
++
++import AdversarialHadoopSupport._
++import DblpAdversarialSupport._
++
++// Phase 11 slice P1, work order P11-P1-T1: requirement IDs P11-B01, P11-B02, P11-B03, P11-B04,
++// P11-E06 and P11-F05 of record 002 (revision 1a), with expected values from record 003 sections 3.1
++// and 5, derived by hand. MENTION LEVEL ONLY. Nothing here is a researcher, a coauthor edge or a
++// graph metric: those have no producer at baseline 234cc8c (record 004), and no substitute is
++// written here.
++//
++// Inputs are the two hand-written synthetic documents under resources/p11 (G1 and G3), run through
++// the public drivers DblpPipeline.run (J01, J07, J08) and GraphExportPipeline.run (J09). Published
++// output is read only after the public gates accept it.
++//
++// Independence. No expected value is computed by the function under test:
++//   - pair orientation uses `utf8Less` below, written from the contract text: "unsigned
++//     lexicographic comparison of UTF-8 bytes" (modules/core/.../domain/Utf8Order.scala:31-32), "A
++//     canonical pair (a, b) satisfies a < b strictly under UnsignedUtf8" (Utf8Order.scala:108-109),
++//     J08 emits "in PairOrder.canonicalizeIds order with positions following their mentions"
++//     (modules/hadoop/JOBS.md:108), and the export `pairs` table holds `mentionIdA < mentionIdB`
++//     (JOBS.md:1448). It calls java.util.Arrays.compareUnsigned, never UnsignedUtf8 or PairOrder;
++//   - the per-work pair set is every position pair i < j, n(n-1)/2 of them (README:102, record 003
++//     section 1), built here from the J01 mention IDs and positions;
++//   - team sizes, row counts and partitions are the hand counts of record 003;
++//   - JSON lines are read with ujson, not with the core codecs.
++//
++// Every checker below returns a list of problems. Each is run on the real published output (expect
++// none) and on corrupted copies of it in a fresh temporary directory (expect a report). Copies are
++// made under modules/hadoop/target/adversarial-hadoop; nothing published is changed or deleted.
++class P11GraphFixtureAdversarialSpec extends AnyFunSuite {
++
++  private val O = GraphExportIndependentOracle
++  private val G = GraphExportAdversarialSupport
++
++  // ---- the ordering rule, written from the contract text ---------------------------------------
++
++  private def utf8(s: String): Array[Byte] = s.getBytes(StandardCharsets.UTF_8)
++
++  /** a < b strictly, by unsigned lexicographic comparison of UTF-8 bytes (Utf8Order.scala:31-32).
++    */
++  private def utf8Less(a: String, b: String): Boolean =
++    java.util.Arrays.compareUnsigned(utf8(a), utf8(b)) < 0
++
++  // ---- the hand-written fixtures (record 003) --------------------------------------------------
++
++  /** Hive's null partition token, as JOBS.md:1385 and :1432 write it (not read from core). */
++  private val NullLabel = "__HIVE_DEFAULT_PARTITION__"
++
++  private final case class FixtureWork(workId: String, authors: Vector[String], year: Option[Int])
++
++  private final case class Fixture(
++      name: String,
++      file: String,
++      snapshot: String,
++      works: Vector[FixtureWork],
++      pairs: Int,
++      rowsByPartition: Map[(String, String), Int]
++  ) {
++    def teamSizes: Map[String, Int] = works.map(w => w.workId -> w.authors.size).toMap
++    def bytes: Array[Byte] = Files.readAllBytes(repositoryRoot.resolve(file))
++  }
++
++  // Record 003 section 3: p1 = (A, B, C), p2 = (A, B), p3 = (C, D), p4 = (E), all 2020.
++  // Team sizes 3, 2, 2, 1; pairs 3 + 1 + 1 + 0 = 5; mentions 3 + 2 + 2 + 1 = 8.
++  private val G1 = Fixture(
++    "G1",
++    "tests/adversarial/hadoop/src/test/resources/p11/g1.synthetic.xml",
++    "p11-g1-synthetic",
++    Vector(
++      FixtureWork("dblp:p11/g1/p1", Vector("Ada Alpha", "Ben Beta", "Cy Gamma"), Some(2020)),
++      FixtureWork("dblp:p11/g1/p2", Vector("Ada Alpha", "Ben Beta"), Some(2020)),
++      FixtureWork("dblp:p11/g1/p3", Vector("Cy Gamma", "Dee Delta"), Some(2020)),
++      FixtureWork("dblp:p11/g1/p4", Vector("Eve Epsilon"), Some(2020))
++    ),
++    pairs = 5,
++    rowsByPartition = Map(
++      ("works", "2020") -> 4,
++      ("teams", "2020") -> 4,
++      ("authorships", "2020") -> 8,
++      ("pairs", "2020") -> 5
++    )
++  )
++
++  // Record 003 section 5: t1 = (A, B) 2014, t2 = (A, B) 2015, t3 = (A, C) 2020, t4 = (A, D) no
++  // year. Every work has 2 mentions and 1 pair, so each of the four labels holds 1 work, 1 team, 2
++  // authorships and 1 pair; the year-less work goes to the null partition.
++  private val G3 = Fixture(
++    "G3",
++    "tests/adversarial/hadoop/src/test/resources/p11/g3.synthetic.xml",
++    "p11-g3-synthetic",
++    Vector(
++      FixtureWork("dblp:p11/g3/t1", Vector("Ana Arc", "Bo Bay"), Some(2014)),
++      FixtureWork("dblp:p11/g3/t2", Vector("Ana Arc", "Bo Bay"), Some(2015)),
++      FixtureWork("dblp:p11/g3/t3", Vector("Ana Arc", "Cal Cove"), Some(2020)),
++      FixtureWork("dblp:p11/g3/t4", Vector("Ana Arc", "Dia Dune"), None)
++    ),
++    pairs = 4,
++    rowsByPartition = Vector("2014", "2015", "2020", NullLabel).flatMap { label =>
++      Vector(
++        ("works", label) -> 1,
++        ("teams", label) -> 1,
++        ("authorships", label) -> 2,
++        ("pairs", label) -> 1
++      )
++    }.toMap
++  )
++
++  // ---- runs, made once per spec instance ---------------------------------------------------------
++
++  private def runFixture(f: Fixture, label: String): Run =
++    runBytes(
++      label,
++      f.bytes,
++      fileName = f.file.substring(f.file.lastIndexOf('/') + 1),
++      snapshot = f.snapshot
++    )
++
++  private lazy val g1Run: Run = runFixture(G1, "p11-g1-dblp")
++  private lazy val g1Rerun: Run = runFixture(G1, "p11-g1-dblp-rerun")
++  private lazy val g3Run: Run = runFixture(G3, "p11-g3-dblp")
++
++  private lazy val g1Export: G.Export = G.requireSucceeded(G.runExportOf("p11-g1-export", g1Run))
++  private lazy val g1Reexport: G.Export =
++    G.requireSucceeded(G.runExportOf("p11-g1-export-rerun", g1Rerun))
++  private lazy val g3Export: G.Export = G.requireSucceeded(G.runExportOf("p11-g3-export", g3Run))
++
++  private def succeeded(r: Run): Run = {
++    assertResult(RunOutcome.Succeeded, r.describe)(r.outcome)
++    r
++  }
++
++  // ---- reading, with ujson only ------------------------------------------------------------------
++
++  private final case class Mention(workId: String, position: Int, mentionId: String, raw: String)
++
++  private def mentionsOf(r: Run): Vector[Mention] =
++    published(r, JobNames.Extract, ExtractOutputs.Mentions).map { l =>
++      val j = ujson.read(l)
++      Mention(j("workId").str, j("position").num.toInt, j("mentionId").str, j("rawName").str)
++    }
++
++  private final case class Pair(
++      workId: String,
++      a: String,
++      b: String,
++      positionA: Int,
++      positionB: Int,
++      teamSize: Int
++  )
++
++  private def localPath(p: org.apache.hadoop.fs.Path): Path = Paths.get(p.toUri)
++
++  private def teamFiles(r: Run): Vector[Path] =
++    publishedOutput(r, JobNames.Team)
++      .fold(e => fail("teams not published: " + e), identity)
++      .paths(TeamOutputs.Teams)
++      .map(localPath)
++
++  private def pairFiles(r: Run): Vector[Path] =
++    publishedPairs(r)
++      .fold(e => fail("pairs not published: " + e), identity)
++      .paths(PairOutputs.Pairs)
++      .map(localPath)
++
++  // ---- the checkers --------------------------------------------------------------------------------
++
++  /** The expected pairs of every work: each position pair i < j, oriented by `utf8Less` over the
++    * two mention IDs, positions following their mentions, with the work's team size.
++    */
++  private def expectedPairs(mentions: Vector[Mention]): Vector[Pair] =
++    mentions.groupBy(_.workId).toVector.flatMap { case (work, team) =>
++      val byPosition = team.sortBy(_.position)
++      val n = byPosition.size
++      for {
++        i <- 0 until n
++        j <- (i + 1) until n
++      } yield {
++        val x = byPosition(i)
++        val y = byPosition(j)
++        if (utf8Less(x.mentionId, y.mentionId))
++          Pair(work, x.mentionId, y.mentionId, x.position, y.position, n)
++        else Pair(work, y.mentionId, x.mentionId, y.position, x.position, n)
++      }
++    }
++
++  /** Problems of a set of `coauthor-pair-candidate-v1` lines against the J01 mentions. */
++  private def pairProblems(lines: Vector[String], mentions: Vector[Mention], count: Int) = {
++    val problems = Vector.newBuilder[String]
++    val observed = lines.flatMap { l =>
++      try {
++        val j = ujson.read(l)
++        Some(
++          Pair(
++            j("workId").str,
++            j("mentionIdA").str,
++            j("mentionIdB").str,
++            j("positionA").num.toInt,
++            j("positionB").num.toInt,
++            j("teamSize").num.toInt
++          )
++        )
++      } catch {
++        case e: Exception => problems += ("unreadable pair line: " + e.getMessage); None
++      }
++    }
++    observed.foreach { p =>
++      if (!utf8Less(p.a, p.b))
++        problems += s"pair not canonical under unsigned UTF-8: ${p.a} is not below ${p.b}"
++    }
++    if (lines.size != count) problems += s"pair line count ${lines.size}, expected $count"
++    val expected = expectedPairs(mentions)
++    if (expected.size != count) problems += s"derived pair count ${expected.size}, expected $count"
++    val seen = observed.groupBy(identity).map { case (p, ps) => p -> ps.size }
++    seen.foreach { case (p, n) => if (n > 1) problems += s"pair repeated $n times: $p" }
++    expected.filterNot(seen.contains).foreach(p => problems += "expected pair absent: " + p)
++    observed.distinct.filterNot(expected.contains).foreach(p => problems += "unexpected pair: " + p)
++    problems.result()
++  }
++
++  /** Problems of a set of `publication-team-v1` lines against the hand team sizes and J01 mentions.
++    */
++  private def teamProblems(lines: Vector[String], mentions: Vector[Mention], f: Fixture) = {
++    val problems = Vector.newBuilder[String]
++    val byWork = mentions.groupBy(_.workId).map { case (w, ms) =>
++      w -> ms.sortBy(_.position).map(_.mentionId)
++    }
++    val teams = lines.flatMap { l =>
++      try {
++        val j = ujson.read(l)
++        Some((j("workId").str, j("teamSize").num.toInt, j("mentionIds").arr.map(_.str).toVector))
++      } catch {
++        case e: Exception => problems += ("unreadable team line: " + e.getMessage); None
++      }
++    }
++    val sizes = f.teamSizes
++    if (teams.map(_._1).sorted != sizes.keys.toVector.sorted)
++      problems += s"team work IDs ${teams.map(_._1).sorted}, expected ${sizes.keys.toVector.sorted}"
++    teams.foreach { case (w, size, ids) =>
++      if (!sizes.get(w).contains(size)) problems += s"$w team size $size, expected ${sizes.get(w)}"
++      if (ids.size != size) problems += s"$w lists ${ids.size} mentions for team size $size"
++      if (!byWork.get(w).contains(ids)) problems += s"$w mention IDs are not J01's, in order"
++    }
++    val solo = teams.count(_._2 == 1)
++    val zero = teams.count(_._2 == 0)
++    val expectedSolo = sizes.values.count(_ == 1)
++    val expectedZero = sizes.values.count(_ == 0)
++    if (solo != expectedSolo) problems += s"solo teams $solo, expected $expectedSolo"
++    if (zero != expectedZero) problems += s"zero-author teams $zero, expected $expectedZero"
++    problems.result()
++  }
++
++  /** The JSON paths at which a RunId may occur in a published line, per output. Every record
++    * carries `provenance: Provenance` (SourceRecords.scala:10) and Provenance has `runId`
++    * (SourceRecords.scala:26); a WorkRecord also nests one AuthorMention, with its own provenance,
++    * per author (SourceRecords.scala:257-259). These are the mask sites of JOBS.md:1534 ("5
++    * `provenance.runId` paths") for the exported tables, plus `provenance.runId` for J01 mentions,
++    * which J09 does not export (JOBS.md:1400). Array elements are written `[*]`.
++    */
++  private val RunIdPaths: Map[String, Set[String]] = Map(
++    "works" -> Set("provenance.runId", "authors[*].provenance.runId"),
++    "mentions" -> Set("provenance.runId"),
++    "teams" -> Set("provenance.runId"),
++    "authorships" -> Set("provenance.runId"),
++    "pairs" -> Set("provenance.runId")
++  )
++
++  /** Every (path, string value) of a parsed line, keys included as values at `<path>{key}`. */
++  private def stringsByPath(v: ujson.Value, at: String = ""): Vector[(String, String)] = v match {
++    case o: ujson.Obj =>
++      o.value.toVector.flatMap { case (k, x) =>
++        val p = if (at.isEmpty) k else at + "." + k
++        (p + "{key}", k) +: stringsByPath(x, p)
++      }
++    case a: ujson.Arr => a.value.toVector.flatMap(x => stringsByPath(x, at + "[*]"))
++    case ujson.Str(s) => Vector(at -> s)
++    case _            => Vector.empty
++  }
++
++  /** Lines that differ after masking each run's own RunId. The mask is text replacement, so the
++    * compared bytes are the published bytes; it is scoped by a path check first: in every line the
++    * RunId must occur only as the whole value at an allowed path of `output` (RunIdPaths), every
++    * allowed path must hold exactly the RunId, and the number of text occurrences must equal the
++    * number of allowed-path values, so no RunId elsewhere (another field, a key, inside another
++    * value) is masked away.
++    */
++  private def maskedProblems(
++      output: String,
++      a: Vector[String],
++      aRun: String,
++      b: Vector[String],
++      bRun: String
++  ) = {
++    val problems = Vector.newBuilder[String]
++    val allowed = RunIdPaths(output)
++    def occurrences(l: String, runId: String): Int =
++      l.sliding(runId.length).count(_ == runId)
++    def mask(lines: Vector[String], runId: String, side: String): Vector[String] =
++      lines.map { l =>
++        val byPath = stringsByPath(ujson.read(l))
++        val holding = byPath.filter(_._2.contains(runId))
++        holding.filterNot(h => allowed.contains(h._1)).foreach { case (p, _) =>
++          problems += s"$side $output line holds its RunId outside the mask set, at $p"
++        }
++        val atAllowed = byPath.filter(h => allowed.contains(h._1))
++        if (atAllowed.isEmpty) problems += s"$side $output line has no RunId path: $l"
++        atAllowed.filter(_._2 != runId).foreach { case (p, v) =>
++          problems += s"$side $output line holds $v, not its RunId, at $p"
++        }
++        if (occurrences(l, runId) != atAllowed.count(_._2 == runId))
++          problems += s"$side $output line holds its RunId text outside the allowed values: $l"
++        l.replace(runId, "MASKED-RUN-ID")
++      }
++    val ma = mask(a, aRun, "first").groupBy(identity).map { case (l, ls) => l -> ls.size }
++    val mb = mask(b, bRun, "second").groupBy(identity).map { case (l, ls) => l -> ls.size }
++    (ma.keySet ++ mb.keySet).foreach { l =>
++      val (na, nb) = (ma.getOrElse(l, 0), mb.getOrElse(l, 0))
++      if (na != nb) problems += s"masked line count $na against $nb: $l"
++    }
++    problems.result()
++  }
++
++  private val SchemaOf: Map[String, String] = Map(
++    "works" -> "work-v1",
++    "teams" -> "publication-team-v1",
++    "authorships" -> "authorship-v1",
++    "pairs" -> "coauthor-pair-candidate-v1"
++  )
++
++  /** The lines of every `<table>/year=<label>/part-r-*` file under an export root, read from the
++    * directory itself (not the manifest), so a moved or edited copy is seen as it is.
++    */
++  private def exportDirLines(root: Path): Map[(String, String), Vector[String]] =
++    SchemaOf.keys.toVector.flatMap { table =>
++      val tableDir = root.resolve(table)
++      if (!Files.isDirectory(tableDir)) Vector.empty
++      else
++        Files.list(tableDir).iterator.asScala.toVector.filter(Files.isDirectory(_)).flatMap { d =>
++          val name = d.getFileName.toString
++          if (!name.startsWith("year=")) Vector.empty
++          else {
++            val parts = Files
++              .list(d)
++              .iterator
++              .asScala
++              .toVector
++              .filter(_.getFileName.toString.startsWith("part-r-"))
++              .sortBy(_.getFileName.toString)
++            Vector((table, name.stripPrefix("year=")) -> parts.flatMap(linesOf))
++          }
++        }
++    }.toMap
++
++  /** Problems of an export directory against the hand row counts per table and partition. */
++  private def exportProblems(root: Path, mentions: Vector[Mention], f: Fixture) = {
++    val problems = Vector.newBuilder[String]
++    val byPartition = exportDirLines(root)
++    val counts = byPartition.map { case (k, ls) => k -> ls.size }.filter(_._2 > 0)
++    if (counts != f.rowsByPartition)
++      problems += s"rows by (table, partition) $counts, expected ${f.rowsByPartition}"
++    byPartition.foreach { case ((table, label), lines) =>
++      lines.foreach { l =>
++        val j = ujson.read(l)
++        if (j("schemaVersion").str != SchemaOf(table))
++          problems += s"$table holds a ${j("schemaVersion").str} line"
++        val year = j("year")
++        val rowLabel = if (year.isNull) NullLabel else year.num.toInt.toString
++        if (rowLabel != label) problems += s"$table row of year $rowLabel under year=$label"
++        if (table == "authorships")
++          Vector("researcherId", "resolution", "confidence").foreach { k =>
++            if (!j(k).isNull) problems += s"authorship $k is not null: $l"
++          }
++      }
++    }
++    def all(table: String): Vector[String] =
++      byPartition.toVector.filter(_._1._1 == table).sortBy(_._1._2).flatMap(_._2)
++    problems ++= pairProblems(all("pairs"), mentions, f.pairs)
++    problems ++= teamProblems(all("teams"), mentions, f)
++    problems.result()
++  }
++
++  // ---- copies and corruptions (on copies only) ----------------------------------------------------
++
++  /** Copies files into a fresh directory under `sub`, byte for byte, and returns the copies. */
++  private def copyFiles(files: Vector[Path], dir: Path, sub: String): Vector[Path] = {
++    val target = Files.createDirectories(dir.resolve(sub))
++    files.zipWithIndex.map { case (f, i) =>
++      Files.copy(f, target.resolve(f"$i%02d-" + f.getFileName.toString))
++    }
++  }
++
++  private def rewrite(file: Path, lines: Vector[String]): Unit = {
++    Files.write(file, utf8(lines.map(_ + "\n").mkString))
++    ()
++  }
++
++  /** The first copied file that holds a line. */
++  private def firstNonEmpty(files: Vector[Path]): Path =
++    files.find(f => linesOf(f).nonEmpty).getOrElse(fail("no copied file holds a line"))
++
++  private def removeFirstLine(files: Vector[Path]): Unit = {
++    val f = firstNonEmpty(files)
++    rewrite(f, linesOf(f).drop(1))
++  }
++
++  private def reverseFirstPair(files: Vector[Path]): Unit = {
++    val f = firstNonEmpty(files)
++    val lines = linesOf(f)
++    val j = ujson.read(lines.head)
++    val (a, b) = (j("mentionIdA").str, j("mentionIdB").str)
++    val (pa, pb) = (j("positionA"), j("positionB"))
++    j("mentionIdA") = b
++    j("mentionIdB") = a
++    j("positionA") = pb
++    j("positionB") = pa
++    rewrite(f, ujson.write(j) +: lines.tail)
++  }
++
++  /** Raises the team size of the first team line of `workId` by one. */
++  private def bumpTeamSize(files: Vector[Path], workId: String): Unit = {
++    val f = files
++      .find(f => linesOf(f).exists(l => ujson.read(l)("workId").str == workId))
++      .getOrElse(fail("no copied team file holds " + workId))
++    rewrite(
++      f,
++      linesOf(f).map { l =>
++        val j = ujson.read(l)
++        if (j("workId").str != workId) l
++        else { j("teamSize") = j("teamSize").num + 1; ujson.write(j) }
++      }
++    )
++  }
++
++  /** Rewrites the first line of the first copied file that holds a line, through `edit`. */
++  private def editFirstLine(files: Vector[Path])(edit: ujson.Value => Unit): Unit = {
++    val f = firstNonEmpty(files)
++    val lines = linesOf(f)
++    val j = ujson.read(lines.head)
++    edit(j)
++    rewrite(f, ujson.write(j) +: lines.tail)
++  }
++
++  private def linesOfAll(files: Vector[Path]): Vector[String] = files.flatMap(linesOf)
++
++  // ---- P11-B01 -----------------------------------------------------------------------------------
++
++  test("P11-B01 G1 mention level: team sizes 3/2/2/1, 1 solo team, 5 pairs, no oversize report") {
++    val r = succeeded(g1Run)
++    val mentions = mentionsOf(r)
++    // The run read the document as written: authors per work, in position order.
++    assertResult(G1.works.map(w => w.workId -> w.authors).toMap)(
++      mentions.groupBy(_.workId).map { case (w, ms) => w -> ms.sortBy(_.position).map(_.raw) }
++    )
++    assertResult(4L)(r.extract(DblpCounters.PublishedWorks))
++    assertResult(8L)(r.extract(DblpCounters.Mentions))
++    assertResult(8L)(r.extract(DblpCounters.PublishedMentions))
++    assertResult(4L)(r.team(DblpCounters.Teams))
++    assertResult(1L)(r.team(DblpCounters.TeamsSolo))
++    assertResult(0L)(r.team(DblpCounters.TeamsZeroAuthor))
++    assertResult(0L)(r.team(DblpCounters.OversizeAuthorTeam))
++    assertResult(5L)(r.pairs(DblpCounters.EmittedPair))
++    assertResult(0L)(r.pairs(DblpCounters.Duplicate))
++    // The report threshold is the configured value, not a constant written here: the largest G1
++    // team (3) must not exceed it for the report to be empty (JOBS.md:97, "above" the threshold).
++    assert(3 <= PipelineBounds.design.teamReportThreshold)
++    // teams 4, largest team 3, its expansion 3 x 2 / 2 = 3, budget 3 + 1 + 1 + 0 = 5.
++    assertResult(Some(TeamFacts(4L, 3L, 3L, Some(5L))))(r.result.teamFacts)
++    assertResult(Vector.empty)(published(r, JobNames.Team, TeamOutputs.OversizeTeams))
++    assertResult(Vector.empty)(teamProblems(linesOfAll(teamFiles(r)), mentions, G1))
++    assertResult(8)(published(r, JobNames.Team, TeamOutputs.Authorships).size)
++    measure(s"p11-b01 runDir=${r.runDir} input-sha256=${sha256Hex(G1.bytes)}")
++  }
++
++  // ---- P11-B02 -----------------------------------------------------------------------------------
++
++  test("P11-B02 every G1 pair is canonical under unsigned UTF-8 order and carries its positions") {
++    val r = succeeded(g1Run)
++    val mentions = mentionsOf(r)
++    val lines = publishedPairLines(r)
++    assertResult(Vector.empty)(pairProblems(lines, mentions, G1.pairs))
++    assertResult(5)(lines.size)
++    // Discrimination: how many expected pairs run against position order. When it is 0, a
++    // position-order implementation would also pass, and the report says so.
++    val againstPosition = expectedPairs(mentions).count(p => p.positionA > p.positionB)
++    measure(
++      s"p11-b02 pairs=${lines.size} pairsWhoseCanonicalOrderReversesPositionOrder=" +
++        againstPosition
++    )
++  }
++
++  // ---- negative controls for B01, B02 and E06 ----------------------------------------------------
++
++  test("P11-B01/B02/E06 negative controls: each checker reports a corrupted copy of G1's output") {
++    val r = succeeded(g1Run)
++    val mentions = mentionsOf(r)
++    val run = r.runId.value
++    val realTeams = linesOfAll(teamFiles(r))
++    val realPairs = linesOfAll(pairFiles(r))
++
++    def copy(label: String): (Vector[Path], Vector[Path]) = {
++      val dir = freshWorkDir("p11-g1-negative-" + label)
++      (copyFiles(teamFiles(r), dir, "teams"), copyFiles(pairFiles(r), dir, "pairs"))
++    }
++
++    // Exact copies: every checker is quiet.
++    val (t0, p0) = copy("exact")
++    assertResult(Vector.empty)(teamProblems(linesOfAll(t0), mentions, G1))
++    assertResult(Vector.empty)(pairProblems(linesOfAll(p0), mentions, G1.pairs))
++    assertResult(Vector.empty)(maskedProblems("pairs", realPairs, run, linesOfAll(p0), run))
++    assertResult(Vector.empty)(maskedProblems("teams", realTeams, run, linesOfAll(t0), run))
++
++    // 1. One pair line removed.
++    val (_, p1) = copy("pair-removed")
++    removeFirstLine(p1)
++    val removed = pairProblems(linesOfAll(p1), mentions, G1.pairs)
++    assert(removed.exists(_.startsWith("pair line count 4")), removed)
++    assert(removed.exists(_.startsWith("expected pair absent")), removed)
++    assert(maskedProblems("pairs", realPairs, run, linesOfAll(p1), run).nonEmpty)
++
++    // 2. One pair reversed (endpoints and positions swapped together).
++    val (_, p2) = copy("pair-reversed")
++    reverseFirstPair(p2)
++    val reversed = pairProblems(linesOfAll(p2), mentions, G1.pairs)
++    assert(reversed.exists(_.startsWith("pair not canonical")), reversed)
++    assert(reversed.exists(_.startsWith("expected pair absent")), reversed)
++    assert(maskedProblems("pairs", realPairs, run, linesOfAll(p2), run).nonEmpty)
++
++    // 3. One team size changed (p1: 3 to 4).
++    val (t3, _) = copy("team-size")
++    bumpTeamSize(t3, "dblp:p11/g1/p1")
++    val bumped = teamProblems(linesOfAll(t3), mentions, G1)
++    assert(bumped.exists(_.startsWith("dblp:p11/g1/p1 team size 4")), bumped)
++    assert(bumped.exists(_.startsWith("dblp:p11/g1/p1 lists 3 mentions")), bumped)
++    assert(maskedProblems("teams", realTeams, run, linesOfAll(t3), run).nonEmpty)
++    measure(s"p11-negative dblp removed=$removed reversed=$reversed teamSize=$bumped")
++  }
++
++  // ---- P11-B03 and P11-F05 -----------------------------------------------------------------------
++
++  test(
++    "P11-B03/F05 G1 through J09: mention level, matchDecisions NONE, 4/8/5/4 rows in year 2020"
++  ) {
++    val r = succeeded(g1Run)
++    val e = g1Export
++    val mentions = mentionsOf(r)
++    val pub = e.published
++    val root = Paths.get(pub.exportRoot.toUri)
++    val manifest = ujson.read(G.text(root.resolve("graph-export-manifest.json")))
++    val content = manifest("content")
++    assertResult("MENTION")(content("level").str)
++    assertResult("NONE")(content("matchDecisions").str)
++    assertResult("DBLP")(content("source").str)
++    assertResult(G1.snapshot)(content("snapshot").str)
++    assertResult("SYNTHETIC")(content("evidenceClass").str)
++    // JOBS.md:1446-1450: work nodes 4; mention nodes = authored edges = 3 + 2 + 2 + 1 = 8; pair
++    // edges 5; isolated mentions = solo teams 1; zero-author works 0.
++    assertResult(4L)(content("workNodeCount").num.toLong)
++    assertResult(8L)(content("mentionNodeCount").num.toLong)
++    assertResult(8L)(content("authoredEdgeCount").num.toLong)
++    assertResult(5L)(content("mentionPairEdgeCount").num.toLong)
++    assertResult(1L)(content("isolatedMentionCount").num.toLong)
++    assertResult(0L)(content("zeroAuthorWorkCount").num.toLong)
++    val tables = content("tables").arr.map(t => t("name").str -> t).toMap
++    assertResult(Set("works", "teams", "authorships", "pairs"))(tables.keySet)
++    Map("works" -> 4L, "teams" -> 4L, "authorships" -> 8L, "pairs" -> 5L).foreach { case (t, n) =>
++      assertResult(n, t)(tables(t)("rowCount").num.toLong)
++      assertResult(Vector("2020"), t)(tables(t)("partitions").arr.map(_("value").str).toVector)
++    }
++    // F05: the export names the one DBLP run it read.
++    assertResult(r.runId.value)(manifest("run")("upstream")("runId").str)
++    assertResult(e.runId.value)(manifest("run")("exportRunId").str)
++    // The directory and the gate agree, and the directory meets the hand counts.
++    val dir = exportDirLines(root)
++    val gate = G.gateLines(pub)
++    assertResult(gate.view.mapValues(_.sorted).toMap)(dir.view.mapValues(_.sorted).toMap)
++    assertResult(Vector.empty)(exportProblems(root, mentions, G1))
++    // Exported rows are the upstream rows, byte for byte (JOBS.md:1436, "Rejects | none").
++    def rows(t: String) = G.tableLines(gate, t).sorted
++    assertResult(published(r, JobNames.Extract, ExtractOutputs.Works).sorted)(rows("works"))
++    assertResult(published(r, JobNames.Team, TeamOutputs.Teams).sorted)(rows("teams"))
++    assertResult(published(r, JobNames.Team, TeamOutputs.Authorships).sorted)(rows("authorships"))
++    assertResult(publishedPairLines(r).sorted)(rows("pairs"))
++    measure(
++      s"p11-b03 regenerated per-run mention-level J09 export (not committed): runDir=${e.runDir} " +
++        s"manifestSha256=${pub.manifestSha256}"
++    )
++  }
++
++  test("P11-B03 negative controls: the export checker reports corrupted copies of G1's export") {
++    val r = succeeded(g1Run)
++    val mentions = mentionsOf(r)
++    val root = Paths.get(g1Export.published.exportRoot.toUri)
++    def copy(label: String): Path =
++      G.copyTree(root, freshWorkDir("p11-g1-export-negative-" + label).resolve("export"))
++    def parts(c: Path, table: String): Vector[Path] =
++      Files
++        .list(c.resolve(table).resolve("year=2020"))
++        .iterator
++        .asScala
++        .toVector
++        .filter(_.getFileName.toString.startsWith("part-r-"))
++        .sortBy(_.getFileName.toString)
++
++    assertResult(Vector.empty)(exportProblems(copy("exact"), mentions, G1))
++
++    val c1 = copy("pair-removed")
++    removeFirstLine(parts(c1, "pairs"))
++    val removed = exportProblems(c1, mentions, G1)
++    assert(removed.exists(_.startsWith("rows by (table, partition)")), removed)
++    assert(removed.exists(_.startsWith("expected pair absent")), removed)
++
++    val c2 = copy("pair-reversed")
++    reverseFirstPair(parts(c2, "pairs"))
++    val reversed = exportProblems(c2, mentions, G1)
++    assert(reversed.exists(_.startsWith("pair not canonical")), reversed)
++
++    val c3 = copy("team-size")
++    bumpTeamSize(parts(c3, "teams"), "dblp:p11/g1/p1")
++    val bumped = exportProblems(c3, mentions, G1)
++    assert(bumped.exists(_.startsWith("dblp:p11/g1/p1 team size 4")), bumped)
++
++    // CR-1 F-4: the two checks that carry "mention level only".
++    // (a) An authorship line that asserts an identity: researcherId set to a well-formed scr1 ID.
++    val c4 = copy("authorship-researcher")
++    editFirstLine(parts(c4, "authorships")) { j =>
++      j("researcherId") = "scr1:0000000000000000000000000000a011"
++    }
++    val identified = exportProblems(c4, mentions, G1)
++    assert(identified.exists(_.startsWith("authorship researcherId is not null")), identified)
++    // (b) A pairs line that claims another table's schema.
++    val c5 = copy("pairs-schema")
++    editFirstLine(parts(c5, "pairs"))(j => j("schemaVersion") = "coauthor-edge-v1")
++    val schema = exportProblems(c5, mentions, G1)
++    assert(schema.contains("pairs holds a coauthor-edge-v1 line"), schema)
++    measure(
++      s"p11-negative export removed=$removed reversed=$reversed teamSize=$bumped " +
++        s"researcherId=$identified schemaVersion=$schema"
++    )
++  }
++
++  // ---- P11-B04 -----------------------------------------------------------------------------------
++
++  test(
++    "P11-B04 G3 partitions: 2014, 2015, 2020 and __HIVE_DEFAULT_PARTITION__ for the year-less work"
++  ) {
++    val r = succeeded(g3Run)
++    val mentions = mentionsOf(r)
++    assertResult(G3.works.map(w => w.workId -> w.authors).toMap)(
++      mentions.groupBy(_.workId).map { case (w, ms) => w -> ms.sortBy(_.position).map(_.raw) }
++    )
++    val pub = g3Export.published
++    val root = Paths.get(pub.exportRoot.toUri)
++    val content = ujson.read(G.text(root.resolve("graph-export-manifest.json")))("content")
++    // Labels sort by unsigned UTF-8: '2' (0x32) is below '_' (0x5F), so the null token is last.
++    val labels = Vector("2014", "2015", "2020", NullLabel)
++    content("tables").arr.foreach { t =>
++      assertResult(labels, t("name").str)(t("partitions").arr.map(_("value").str).toVector)
++    }
++    assertResult(Vector.empty)(exportProblems(root, mentions, G3))
++    // The year-less work, and only it, is in the null partition of every table.
++    val dir = exportDirLines(root)
++    Vector("works", "teams", "authorships", "pairs").foreach { t =>
++      val rows = dir((t, NullLabel)).map(ujson.read(_))
++      assert(rows.nonEmpty, t)
++      rows.foreach { j =>
++        assertResult("dblp:p11/g3/t4", t)(j("workId").str)
++        assert(j("year").isNull, t)
++      }
++    }
++    assert(Files.isDirectory(root.resolve("works").resolve("year=" + NullLabel)))
++    measure(s"p11-b04 runDir=${g3Export.runDir} partitions=${dir.keySet.toVector.sorted}")
++  }
++
++  test("P11-B04 negative control: a null-year file moved under year=2015 is reported") {
++    val r = succeeded(g3Run)
++    val mentions = mentionsOf(r)
++    val root = Paths.get(g3Export.published.exportRoot.toUri)
++    val c = G.copyTree(root, freshWorkDir("p11-g3-export-negative").resolve("export"))
++    val from = c.resolve("works").resolve("year=" + NullLabel)
++    val part = Files
++      .list(from)
++      .iterator
++      .asScala
++      .toVector
++      .find(_.getFileName.toString.startsWith("part-r-"))
++      .getOrElse(fail("no null-partition part file"))
++    Files.move(
++      part,
++      c.resolve("works").resolve("year=2015").resolve("part-r-99999"),
++      StandardCopyOption.ATOMIC_MOVE
++    )
++    val problems = exportProblems(c, mentions, G3)
++    assert(problems.exists(_.startsWith("rows by (table, partition)")), problems)
++    assert(
++      problems.exists(_.startsWith("works row of year " + NullLabel + " under year=2015")),
++      problems
++    )
++    measure(s"p11-negative g3 moved=$problems")
++  }
++
++  // ---- P11-E06 -----------------------------------------------------------------------------------
++
++  test("P11-E06 G1 rerun under new RunIds: equal after masking RunIds, different before") {
++    val a = succeeded(g1Run)
++    val b = succeeded(g1Rerun)
++    assert(a.runId != b.runId)
++    assertResult(a.snapshot)(b.snapshot)
++    assertResult(a.params.reducers)(b.params.reducers)
++    val outputs = Vector(
++      (JobNames.Extract, ExtractOutputs.Works),
++      (JobNames.Extract, ExtractOutputs.Mentions),
++      (JobNames.Team, TeamOutputs.Teams),
++      (JobNames.Team, TeamOutputs.Authorships)
++    )
++    def check(output: String, la: Vector[String], lb: Vector[String]): Unit = {
++      assert(la.nonEmpty, output)
++      assertResult(Vector.empty, output)(
++        maskedProblems(output, la, a.runId.value, lb, b.runId.value)
++      )
++      assert(la.sorted != lb.sorted, s"$output: unmasked equal, so the mask was not exercised")
++    }
++    outputs.foreach { case (job, out) =>
++      check(out.directory, published(a, job, out), published(b, job, out))
++    }
++    check("pairs", publishedPairLines(a), publishedPairLines(b))
++    // J09, both runs through the gate: masked content per table, the manifest content member byte
++    // for byte, and the masked digests. The masking is the test tree's own oracle.
++    val ea = g1Export
++    val eb = g1Reexport
++    assert(ea.runId != eb.runId)
++    val pa = ea.published
++    val pb = eb.published
++    val la = G.gateLines(pa)
++    val lb = G.gateLines(pb)
++    assertResult(la.keySet)(lb.keySet)
++    G.Tables.foreach { t =>
++      val ta = G.tableLines(la, t)
++      val tb = G.tableLines(lb, t)
++      assert(java.util.Arrays.equals(O.canonicalContent(t, ta), O.canonicalContent(t, tb)), t)
++      assertResult(O.digest(t, ta), t)(O.digest(t, tb))
++      assert(ta.sorted != tb.sorted, t + ": unmasked equal")
++    }
++    val ca = O.memberText(
++      G.text(Paths.get(pa.exportRoot.toUri).resolve("graph-export-manifest.json")),
++      "content"
++    )
++    val cb = O.memberText(
++      G.text(Paths.get(pb.exportRoot.toUri).resolve("graph-export-manifest.json")),
++      "content"
++    )
++    assert(java.util.Arrays.equals(utf8(ca), utf8(cb)), "manifest content differs")
++    measure(
++      s"p11-e06 upstream=${a.runId.value},${b.runId.value} export=${ea.runId.value}," +
++        eb.runId.value
++    )
++  }
++
++  test(
++    "P11-E06 negative control: a RunId copied into a non-provenance mentions field is reported"
++  ) {
++    // CR-1 F-2: a regression that wrote each run's RunId into another field of the same J01
++    // mention, in both runs, is hidden by text-only masking. The path-scoped checker reports it.
++    val a = succeeded(g1Run)
++    val b = succeeded(g1Rerun)
++    val (ra, rb) = (a.runId.value, b.runId.value)
++    def mentionFiles(r: Run): Vector[Path] =
++      publishedOutput(r, JobNames.Extract)
++        .fold(e => fail("mentions not published: " + e), identity)
++        .paths(ExtractOutputs.Mentions)
++        .map(localPath)
++    val dir = freshWorkDir("p11-g1-e06-negative")
++    val (xa, xb) =
++      (copyFiles(mentionFiles(a), dir, "a-exact"), copyFiles(mentionFiles(b), dir, "b-exact"))
++    assertResult(Vector.empty)(maskedProblems("mentions", linesOfAll(xa), ra, linesOfAll(xb), rb))
++
++    val (ca, cb) =
++      (copyFiles(mentionFiles(a), dir, "a-leak"), copyFiles(mentionFiles(b), dir, "b-leak"))
++    val target = ujson.read(linesOf(firstNonEmpty(ca)).head)("mentionId").str
++    def leak(files: Vector[Path], runId: String): Unit = {
++      val f = files
++        .find(f => linesOf(f).exists(l => ujson.read(l)("mentionId").str == target))
++        .getOrElse(fail("no copied mentions file holds " + target))
++      rewrite(
++        f,
++        linesOf(f).map { l =>
++          val j = ujson.read(l)
++          if (j("mentionId").str != target) l
++          else { j("rawName") = runId; ujson.write(j) }
++        }
++      )
++    }
++    leak(ca, ra)
++    leak(cb, rb)
++    val (la, lb) = (linesOfAll(ca), linesOfAll(cb))
++    // Text-only masking would see the two corrupted copies as equal.
++    assertResult(la.map(_.replace(ra, "M")).sorted)(lb.map(_.replace(rb, "M")).sorted)
++    val problems = maskedProblems("mentions", la, ra, lb, rb)
++    assert(
++      problems.contains("first mentions line holds its RunId outside the mask set, at rawName"),
++      problems
++    )
++    assert(
++      problems.contains("second mentions line holds its RunId outside the mask set, at rawName"),
++      problems
++    )
++    measure(s"p11-negative e06 runIdOutsideMaskSet=$problems")
++  }
++}
+diff --git a/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/P11IdentityAdversarialSpec.scala b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/P11IdentityAdversarialSpec.scala
+new file mode 100644
+index 0000000..a85c748
+--- /dev/null
++++ b/tests/adversarial/hadoop/src/test/scala/scholarchain/adversarial/hadoop/P11IdentityAdversarialSpec.scala
+@@ -0,0 +1,347 @@
++package scholarchain.adversarial.hadoop
++
++import java.nio.charset.StandardCharsets
++import java.text.Normalizer
++
++import org.scalatest.funsuite.AnyFunSuite
++
++import scholarchain.blocking.{BlockingFamily, BlockingPolicy, CandidateFeatures}
++import scholarchain.domain._
++import scholarchain.hadoop._
++
++import DblpAdversarialSupport._
++
++// Phase 11 slice P1, work order P11-P1-T1: requirement IDs P11-A04 and P11-A10 of record 002
++// (revision 1a). CANDIDATE GENERATION ONLY: a blocking key or a feature is not an identity, a match
++// or a decision (blocking-key-v1.md, candidate-features-v1.md headers), and nothing here asserts one.
++//
++// Mentions come from a real local run of DblpPipeline.run (J01) over an in-memory synthetic document.
++// Every non-ASCII character in a string literal of this file is written as a backslash-u escape of
++// four hex digits, so every code point is visible in review, and P11-A04 asserts the premise itself:
++// the exact Cyrillic code points of `Confusable`, their Unicode script, and the NFC and NFD code
++// point sequences of `Nfc` and `Nfd`, with the JDK only. Their J01 WorkRecords
++// feed CandidateSide.forMention / forWork, then BlockingPolicy.keys and CandidateFeatures.compute.
++//
++// Expected values are derived by hand from the policy text, never from the code under test:
++//   - blocking-key-v1.md section 2 (`bt`, tokens), section 3 (family, given, g1, i1), section 5
++//     (FF, coFamilies), section 8 (key layouts and key sets, lines 130-146);
++//   - candidate-features-v1.md sections 3 and 4 (catalog entries and their inputs).
++// "Positional" is derived from that text: a rule is positional when its definition reads an
++// author's position, not only the set of authors or the subject's own fields. In the MENTION
++// catalog that is `position.left` and `position.right` ("Inputs: the left mention's `position`",
++// candidate-features-v1.md:139-140). In the WORK catalog it is `authors.firstFamilyEqual` (reads
++// FF, "the author at `position` 0", candidate-features-v1.md:177 with blocking-key-v1.md:98) and
++// `authors.positionalFamilyEqualCount` ("the authors at position p of both works",
++// candidate-features-v1.md:180). For keys, every MENTION family (R1, RX, RW) reads the subject's own
++// name, its own identifiers, its work's identifiers and coFamilies, which is a set over "every
++// entry of authors whose position differs from the mention's" (blocking-key-v1.md:99): none is
++// positional. The WORK keys W1YA, W2A, W2AY, W3 and W3T read FF (blocking-key-v1.md:135-137), so
++// they are positional by declaration; W1, W1Y and W2 are not.
++// Any feature or key outside those sets that changes under a permutation is a finding.
++//
++// Canonical pair order for CandidateFeatures.compute uses `utf8Less` below (unsigned UTF-8 bytes,
++// Utf8Order.scala:31-32 and candidate-features-v1.md:36), not PairOrder.
++class P11IdentityAdversarialSpec extends AnyFunSuite {
++
++  private def utf8Less(a: String, b: String): Boolean =
++    java.util.Arrays.compareUnsigned(
++      a.getBytes(StandardCharsets.UTF_8),
++      b.getBytes(StandardCharsets.UTF_8)
++    ) < 0
++
++  // ---- names --------------------------------------------------------------------------------------
++
++  private val Latin = "Alexey Ivanov"
++  // U+0410 CYRILLIC CAPITAL LETTER A, U+0435 CYRILLIC SMALL LETTER IE (twice), U+0430 CYRILLIC
++  // SMALL LETTER A, U+043E CYRILLIC SMALL LETTER O; every other code point is the Latin one.
++  private val Confusable = "\u0410l\u0435x\u0435y Iv\u0430n\u043Ev"
++  // NFC: U+00E9 and U+00FC precomposed. NFD: e + U+0301 and u + U+0308.
++  private val Nfc = "Jos\u00E9 M\u00FCller"
++  private val Nfd = "Jose\u0301 Mu\u0308ller"
++  private val Co = "Maria Petrova"
++
++  private val Alice = "Alice Anders"
++  private val Bob = "Bob Brown"
++  private val Carol = "Carol Chen"
++  private val Dave = "Dave Dunn"
++  private val PermutedTitle = "P11 A10 Permutation Work."
++
++  private val records: Seq[String] = Seq(
++    inproceedings("p11/a04/latin", Seq(Latin, Co), "P11 A04 Latin Work.", Some("2021")),
++    inproceedings(
++      "p11/a04/confusable",
++      Seq(Confusable, Co),
++      "P11 A04 Confusable Work.",
++      Some("2021")
++    ),
++    inproceedings("p11/a04/latin-again", Seq(Latin, Co), "P11 A04 Repeat Work.", Some("2021")),
++    inproceedings("p11/a04/nfc", Seq(Nfc, Co), "P11 A04 NFC Work.", Some("2021")),
++    inproceedings("p11/a04/nfd", Seq(Nfd, Co), "P11 A04 NFD Work.", Some("2021")),
++    inproceedings("p11/a10/u", Seq(Alice, Bob, Carol), PermutedTitle, Some("2019")),
++    inproceedings("p11/a10/u-permuted", Seq(Carol, Alice, Bob), PermutedTitle, Some("2019")),
++    inproceedings("p11/a10/v", Seq(Alice, Bob, Dave), "P11 A10 Partner Work.", Some("2018"))
++  )
++
++  private lazy val run: Run = {
++    val r = runBytes("p11-identity", document(records*), snapshot = "p11-identity-synthetic")
++    assertResult(RunOutcome.Succeeded, r.describe)(r.outcome)
++    r
++  }
++
++  private lazy val works: Map[String, WorkRecord] =
++    published(run, JobNames.Extract, ExtractOutputs.Works).map { l =>
++      val w = WorkRecord.read(l).fold(e => fail(e.mkString("; ") + ": " + l), identity)
++      w.sourceRecordId -> w
++    }.toMap
++
++  private def work(key: String): WorkRecord = works.getOrElse(key, fail("no work " + key))
++
++  private val Producer = "p11-test-engineer"
++
++  private def right[A](e: Either[Vector[ValidationError], A]): A =
++    e.fold(errors => fail(errors.mkString("; ")), identity)
++
++  private def mentionSide(w: WorkRecord, position: Int): CandidateSide =
++    right(CandidateSide.forMention(w, position, Vector.empty, Vector.empty, Producer, run.runId))
++
++  private def workSide(w: WorkRecord): CandidateSide =
++    right(CandidateSide.forWork(w, Vector.empty, Vector.empty, Producer, run.runId))
++
++  private def position(w: WorkRecord, raw: String): Int =
++    w.authors.find(_.rawName == raw).map(_.position).getOrElse(fail(raw + " not in " + w.workId))
++
++  /** Every key of every level of every family of the side's kind, by (family, level). */
++  private def keySets(side: CandidateSide): Map[(String, Int), Vector[String]] =
++    BlockingFamily
++      .forKind(side.subjectKind)
++      .flatMap(f =>
++        BlockingPolicy.levels(f).map(l => (f.wire, l) -> right(BlockingPolicy.keys(side, f, l)))
++      )
++      .toMap
++
++  private def allKeys(side: CandidateSide): Set[String] = keySets(side).values.flatten.toSet
++
++  // ---- P11-A04 ------------------------------------------------------------------------------------
++
++  test("P11-A04 Latin and Cyrillic look-alike names: distinct normalizedName, mentionId and keys") {
++    // Fixture properties, checked with the JDK only, written as code point numbers.
++    def cps(s: String): Vector[Int] = s.codePoints.toArray.toVector
++    assert(Latin != Confusable)
++    assertResult(Latin.length)(Confusable.length)
++    // Confusable differs from Latin at exactly these indices, by exactly these Cyrillic letters,
++    // in place of exactly these Latin letters; every other code point is equal.
++    val cyrillic = Map(0 -> 0x0410, 2 -> 0x0435, 4 -> 0x0435, 9 -> 0x0430, 11 -> 0x043e)
++    val replaced =
++      Map(0 -> 'A'.toInt, 2 -> 'e'.toInt, 4 -> 'e'.toInt, 9 -> 'a'.toInt, 11 -> 'o'.toInt)
++    val (lc, cc) = (cps(Latin), cps(Confusable))
++    assertResult(lc.size)(cc.size)
++    assertResult(cyrillic)(lc.indices.filter(i => lc(i) != cc(i)).map(i => i -> cc(i)).toMap)
++    assertResult(replaced)(cyrillic.keys.map(i => i -> lc(i)).toMap)
++    cyrillic.values.foreach { cp =>
++      assertResult(Character.UnicodeScript.CYRILLIC, Integer.toHexString(cp))(
++        Character.UnicodeScript.of(cp)
++      )
++    }
++    cc.indices.filterNot(cyrillic.contains).filter(i => Character.isLetter(cc(i))).foreach { i =>
++      assertResult(Character.UnicodeScript.LATIN, i)(Character.UnicodeScript.of(cc(i)))
++    }
++    // Nfc holds the precomposed U+00E9 and U+00FC; Nfd holds e + U+0301 and u + U+0308.
++    assertResult(cps("Jos") ++ Vector(0x00e9) ++ cps(" M") ++ Vector(0x00fc) ++ cps("ller"))(
++      cps(Nfc)
++    )
++    assertResult(
++      cps("Jose") ++ Vector(0x0301) ++ cps(" Mu") ++ Vector(0x0308) ++ cps("ller")
++    )(cps(Nfd))
++    assert(
++      !java.util.Arrays.equals(
++        Nfc.getBytes(StandardCharsets.UTF_8),
++        Nfd.getBytes(StandardCharsets.UTF_8)
++      )
++    )
++    assert(Nfc != Nfd)
++    assertResult(Nfc)(Normalizer.normalize(Nfd, Normalizer.Form.NFC))
++
++    val latin = work("p11/a04/latin")
++    val confusable = work("p11/a04/confusable")
++    val again = work("p11/a04/latin-again")
++    val nfc = work("p11/a04/nfc")
++    val nfd = work("p11/a04/nfd")
++    // J01 keeps rawName exact (DblpFieldAssembly R2; JOBS J01).
++    assertResult(Latin)(latin.authors(0).rawName)
++    assertResult(Confusable)(confusable.authors(0).rawName)
++    assertResult(Nfd)(nfd.authors(0).rawName)
++
++    // normalizedName = folded(rawName): NFC, whitespace collapse, toLowerCase(Locale.ROOT), NFC
++    // (blocking-key-v1.md:33). By hand: U+0410 lowers to U+0430; I lowers to i.
++    val latinFolded = "alexey ivanov"
++    val confusableFolded = "\u0430l\u0435x\u0435y iv\u0430n\u043Ev"
++    val josefFolded = "jos\u00E9 m\u00FCller"
++    assertResult(latinFolded)(latin.authors(0).normalizedName)
++    assertResult(confusableFolded)(confusable.authors(0).normalizedName)
++    assertResult(latinFolded)(again.authors(0).normalizedName)
++    assertResult(josefFolded)(nfc.authors(0).normalizedName)
++    assertResult(josefFolded)(nfd.authors(0).normalizedName)
++
++    // Keys by hand (blocking-key-v1.md sections 2, 3, 5 and 8). bt deletes no Cyrillic letter: U+0430,
++    // U+0435 and U+043E have no canonical decomposition and are letters (Ll), so the family token
++    // keeps them. For the NFC/NFD name, bt applies NFD, deletes the Mn marks and recomposes, giving
++    // "jose muller". The only coauthor is Maria Petrova, so coFamilies = {petrova}. No J03 value
++    // is given, so RX and RW are empty.
++    val iv = "iv\u0430n\u043Ev"
++    val al = "\u0430l\u0435x\u0435y"
++    val expectedLatin =
++      Set("R1|ivanov|a", "R1F|ivanov|alexey", "R1C|ivanov|alexey|petrova")
++    val expectedConfusable =
++      Set("R1|" + iv + "|\u0430", "R1F|" + iv + "|" + al, "R1C|" + iv + "|" + al + "|petrova")
++    val expectedJosef = Set("R1|muller|j", "R1F|muller|jose", "R1C|muller|jose|petrova")
++
++    val kLatin = allKeys(mentionSide(latin, 0))
++    val kConfusable = allKeys(mentionSide(confusable, 0))
++    val kAgain = allKeys(mentionSide(again, 0))
++    val kNfc = allKeys(mentionSide(nfc, 0))
++    val kNfd = allKeys(mentionSide(nfd, 0))
++    assertResult(expectedLatin)(kLatin)
++    assertResult(expectedConfusable)(kConfusable)
++    // The confusable pair shares no key at any level.
++    assertResult(Set.empty)(kLatin.intersect(kConfusable))
++    // Positive control, same test: a byte-identical name and a canonically equivalent (NFD) name
++    // give equal keys, so a key derivation that returned unique values would fail here.
++    assertResult(kLatin)(kAgain)
++    assertResult(expectedJosef)(kNfc)
++    assertResult(kNfc)(kNfd)
++
++    // Mention IDs: mnt1:H(workId, position, rawName) (StableIds.scala:11). The J01 IDs differ; and
++    // with work and position held fixed, the confusable raw name alone still gives another ID.
++    assert(latin.authors(0).mentionId != confusable.authors(0).mentionId)
++    val swapped = right(StableIds.mentionId(latin.workId, 0, Confusable))
++    assert(swapped != latin.authors(0).mentionId)
++    measure(s"p11-a04 latin=$kLatin confusable=$kConfusable nfc=$kNfc nfd=$kNfd")
++  }
++
++  // ---- P11-A10 ------------------------------------------------------------------------------------
++
++  private val PositionalMention = Set("position.left", "position.right")
++  private val PositionalWork = Set("authors.firstFamilyEqual", "authors.positionalFamilyEqualCount")
++
++  /** Features seen from the subject `ownLeft` side: when the subject of interest is the right side,
++    * every Left/Right name and MISSING_LEFT/MISSING_RIGHT status is swapped back.
++    */
++  private def oriented(
++      fs: Vector[CandidateFeature],
++      subjectIsLeft: Boolean
++  ): Map[String, String] = {
++    def swapName(n: String): String =
++      if (n.endsWith("Left")) n.stripSuffix("Left") + "Right"
++      else if (n.endsWith("Right")) n.stripSuffix("Right") + "Left"
++      else if (n.endsWith(".left")) n.stripSuffix(".left") + ".right"
++      else if (n.endsWith(".right")) n.stripSuffix(".right") + ".left"
++      else n
++    def swapStatus(s: String): String = s match {
++      case "MISSING_LEFT"  => "MISSING_RIGHT"
++      case "MISSING_RIGHT" => "MISSING_LEFT"
++      case other           => other
++    }
++    fs.map { f =>
++      val name = if (subjectIsLeft) f.name else swapName(f.name)
++      val status = if (subjectIsLeft) f.status.wire else swapStatus(f.status.wire)
++      name -> (status + ":" + f.value.map(_.toString).getOrElse("-"))
++    }.toMap
++  }
++
++  /** Features of the pair (x, y), seen with x as the "left" subject. */
++  private def features(x: CandidateSide, y: CandidateSide): Map[String, String] =
++    if (utf8Less(x.subjectId, y.subjectId)) oriented(right(CandidateFeatures.compute(x, y)), true)
++    else oriented(right(CandidateFeatures.compute(y, x)), false)
++
++  test(
++    "P11-A10 reordered authors: fallback ID changes; mention keys and non-positional features do not"
++  ) {
++    val u = work("p11/a10/u")
++    val p = work("p11/a10/u-permuted")
++    val v = work("p11/a10/v")
++    // The permutation: same title, year and name multiset, another sequence.
++    assertResult(u.normalizedTitle)(p.normalizedTitle)
++    assertResult(u.year)(p.year)
++    assertResult(u.authors.map(_.normalizedName).sorted)(p.authors.map(_.normalizedName).sorted)
++    assert(u.authors.map(_.normalizedName) != p.authors.map(_.normalizedName))
++
++    // Premise: the fallback work ID hashes the author sequence in order (StableIds.scala:9-10,
++    // "author 0, ..."). Already covered at contract level by IndependentIdVectorSpec.scala:116; it
++    // is restated here only as the premise of this fixture.
++    def fallback(w: WorkRecord): WorkId =
++      right(
++        StableIds.workIdFallback(
++          SourceType.Dblp,
++          w.normalizedTitle,
++          w.year,
++          w.authors.map(_.normalizedName)
++        )
++      )
++    assert(fallback(u) != fallback(p))
++
++    // Per-mention keys: equal for each name, wherever it sits.
++    val alicePattern = Set(
++      "R1|anders|a",
++      "R1F|anders|alice",
++      "R1C|anders|alice|brown",
++      "R1C|anders|alice|chen"
++    )
++    assertResult(alicePattern)(allKeys(mentionSide(u, position(u, Alice))))
++    Vector(Alice, Bob, Carol).foreach { name =>
++      assertResult(keySets(mentionSide(u, position(u, name))), name)(
++        keySets(mentionSide(p, position(p, name)))
++      )
++    }
++    // Mention IDs do change, because position is an ID input (StableIds.scala:11).
++    assert(u.authors(0).mentionId != p.authors(position(p, Alice)).mentionId)
++
++    // Work keys, positive control: W1 does not read FF; W3 does (FF = anders in u, chen in p).
++    val ku = keySets(workSide(u))
++    val kp = keySets(workSide(p))
++    assertResult(Vector("W1|p11 a10 permutation work"))(ku(("W1", 0)))
++    assertResult(ku(("W1", 0)))(kp(("W1", 0)))
++    assertResult(ku(("W1", 1)))(kp(("W1", 1)))
++    assertResult(ku(("W2", 0)))(kp(("W2", 0)))
++    assertResult(Vector("W3|anders|2019"))(ku(("W3", 0)))
++    assertResult(Vector("W3|chen|2019"))(kp(("W3", 0)))
++
++    // MENTION pair features: each name of u (and of p) against each mention of v.
++    var positionalChanged = 0
++    for {
++      name <- Vector(Alice, Bob, Carol)
++      y <- v.authors.indices
++    } {
++      val fu = features(mentionSide(u, position(u, name)), mentionSide(v, y))
++      val fp = features(mentionSide(p, position(p, name)), mentionSide(v, y))
++      assertResult(CandidateFeatures.mentionCatalog.map(_.name).toSet, name)(fu.keySet)
++      val clue = s"$name against v position $y"
++      assertResult(fu -- PositionalMention, clue)(fp -- PositionalMention)
++      if (PositionalMention.exists(k => fu(k) != fp(k))) positionalChanged += 1
++    }
++    // Every name moved (positions 0, 1, 2 become 1, 2, 0), so all nine pairs see their own
++    // position change.
++    assertResult(9)(positionalChanged)
++    // Hand values for Alice(u) against Alice(v): CK(u) = {brown|b, chen|c}, CK(v) = {brown|b,
++    // dunn|d}: inter 1, union 3; team sizes 3 and 3; own position 0 in u, 1 in p.
++    val aliceU = features(mentionSide(u, 0), mentionSide(v, 0))
++    val aliceP = features(mentionSide(p, position(p, Alice)), mentionSide(v, 0))
++    assertResult("PRESENT:1")(aliceU("coauthor.keyInter"))
++    assertResult("PRESENT:3")(aliceU("coauthor.keyUnion"))
++    assertResult("PRESENT:1")(aliceU("name.foldedEqual"))
++    assertResult("PRESENT:0")(aliceU("position.left"))
++    assertResult("PRESENT:1")(aliceP("position.left"))
++
++    // WORK pair features: u and p against v.
++    val wu = features(workSide(u), workSide(v))
++    val wp = features(workSide(p), workSide(v))
++    assertResult(CandidateFeatures.workCatalog.map(_.name).toSet)(wu.keySet)
++    assertResult(wu -- PositionalWork)(wp -- PositionalWork)
++    // By hand: FF(u) = anders = FF(v); FF(p) = chen. Positions 0 and 1 agree between u and v
++    // (anders, brown), none between p and v.
++    assertResult("PRESENT:1")(wu("authors.firstFamilyEqual"))
++    assertResult("PRESENT:0")(wp("authors.firstFamilyEqual"))
++    assertResult("PRESENT:2")(wu("authors.positionalFamilyEqualCount"))
++    assertResult("PRESENT:0")(wp("authors.positionalFamilyEqualCount"))
++    measure(s"p11-a10 mentionPairs=9 workPair u=$wu p=$wp")
++  }
++}
+diff --git a/tests/contracts/src/test/resources/contracts/p11/g1-expected.independent.json b/tests/contracts/src/test/resources/contracts/p11/g1-expected.independent.json
+new file mode 100644
+index 0000000..01e0444
+--- /dev/null
++++ b/tests/contracts/src/test/resources/contracts/p11/g1-expected.independent.json
+@@ -0,0 +1,146 @@
++{
++  "status": "FIXTURE EXPECTATION, NOT OBSERVED",
++  "artifact": "p11-g1-g2-expected-values",
++  "artifactRevision": 1,
++  "workOrder": "P11-P1-T1 (test-engineer), requirement IDs P11-F05 (artifact) and P11-A07 (well-formedness check)",
++  "baselineCommit": "234cc8ccafaa29a6a35791bcc91c0465b687d8df",
++  "notEvidenceOf": "No graph production code exists at the baseline. Nothing in this file is an observed output, and nothing in it claims that any graph, metric, component, path, bridge, coreness or community implementation is correct. The record validators accept wrong values too (for example maximumCoauthorsOnOnePaper 3 for A), so a record built from these values validating is not evidence that the values are right.",
++  "derivedFrom": {
++    "record": "docs/agent-runs/phase-11/p11-p1/003-hand-checked-fixtures-and-expected-values.md",
++    "recordSha256": "2166c8fd39242137256df9762322ae84d45298086cb034e11f8401f0f9913c95",
++    "sections": ["3.2", "3.3", "4"],
++    "requirementSource": "course-project README.md at a139f4a5bbd1a4b434bc017454526fd2482836a4, lines 66-102 (definitions), 1273-1276 (Spark job 2), 1288-1313 (metrics)",
++    "method": "derived by hand from the definitions; never computed by or edited to match any implementation"
++  },
++  "consumer": "Phase 6 (spark-engineer) known-graph tests. If an accepted contract decides an assumption differently, the values are recomputed from the accepted definition and the change recorded; they are never edited to match an observed output.",
++  "assumptions": [
++    {"id": "AS-1", "status": "UNCONFIRMED", "owner": "spark-engineer (Phase 6 metric contract); semantics consult entity-resolution-engineer", "text": "A coauthor of r on work w is a distinct other researcher on w after resolution. A researcher appearing twice on one work (merge) counts once and is not its own coauthor."},
++    {"id": "AS-2", "status": "UNCONFIRMED", "owner": "spark-engineer", "text": "jointPublicationCount counts distinct works, not mention pairs. Two mention pairs of one work that map to one researcher pair add 1."},
++    {"id": "AS-3", "status": "UNCONFIRMED", "owner": "spark-engineer (window contract); domain-engineer if it becomes a core contract", "text": "A time window [s, e] includes both endpoint years. A work with no year is outside every bounded window."},
++    {"id": "AS-4", "status": "UNCONFIRMED", "owner": "spark-engineer", "text": "A researcher with no coauthor in the window is still a vertex with componentSize 1, coreness 0, C = W = T = 0, and A_r = 0.0 when P_r >= 1."},
++    {"id": "AS-5", "status": "UNCONFIRMED", "owner": "spark-engineer", "text": "Coreness is computed on the simple unweighted graph (edge weights ignored)."},
++    {"id": "AS-6", "status": "UNCONFIRMED", "owner": "spark-engineer", "text": "Betweenness is the exact unnormalized undirected value, each unordered pair counted once. Normalized or approximate variants must state their formula; the values then scale accordingly."},
++    {"id": "AS-7", "status": "UNCONFIRMED", "owner": "spark-engineer", "text": "The works responsible for M_r are every work attaining the maximum. For M_r = 0 (solo author) the set is the solo works."},
++    {"id": "AS-8", "status": "UNCONFIRMED", "owner": "spark-engineer (method and parameters)", "text": "Any community method assigns every vertex to exactly one community, and no community spans two connected components. No specific partition is asserted."}
++  ],
++  "placeholders": {
++    "researcherIds": "Synthetic scr1 IDs chosen so that unsigned UTF-8 order equals label order (A < B < C < D < E, R1 < R2). They are not produced by any anchor and name no person.",
++    "workIds": "dblp:<key> of the hand-written fixture documents; G1 matches tests/adversarial/hadoop/src/test/resources/p11/g1.synthetic.xml. G2 has no document at this revision.",
++    "runId": "run-0000000000000000000000000000b111, a placeholder for record construction only",
++    "labels": "policyVersion, metricVersion, componentId and bridgeMeasureName below are placeholders for record construction; the accepted Phase 6 contract chooses the real ones."
++  },
++  "recordConstruction": {
++    "producer": "p11.fixture-expectation",
++    "runId": "run-0000000000000000000000000000b111",
++    "policyVersion": "p11-fixture-expectation-unconfirmed",
++    "metricVersion": "p11-fixture-expectation-unconfirmed",
++    "bridgeMeasureName": "p11-as6-exact-unnormalized-betweenness",
++    "provenanceSources": "one DBLP SourceRef per work the row names, with the fixture snapshot and the work key as recordId"
++  },
++  "fixtures": {
++    "G1": {
++      "recordSection": "3",
++      "snapshot": "p11-g1-synthetic",
++      "window": {"startYear": 2020, "endYear": 2020},
++      "researchers": {
++        "A": "scr1:0000000000000000000000000000a011",
++        "B": "scr1:0000000000000000000000000000b011",
++        "C": "scr1:0000000000000000000000000000c011",
++        "D": "scr1:0000000000000000000000000000d011",
++        "E": "scr1:0000000000000000000000000000e011"
++      },
++      "works": {
++        "p1": {"workId": "dblp:p11/g1/p1", "recordId": "p11/g1/p1", "year": 2020, "authors": ["A", "B", "C"]},
++        "p2": {"workId": "dblp:p11/g1/p2", "recordId": "p11/g1/p2", "year": 2020, "authors": ["A", "B"]},
++        "p3": {"workId": "dblp:p11/g1/p3", "recordId": "p11/g1/p3", "year": 2020, "authors": ["C", "D"]},
++        "p4": {"workId": "dblp:p11/g1/p4", "recordId": "p11/g1/p4", "year": 2020, "authors": ["E"]}
++      },
++      "resolution": "every mention resolves to its own researcher (A, B, C, D, E as named in works)",
++      "mentionLevel": {"teamSizes": {"p1": 3, "p2": 2, "p3": 2, "p4": 1}, "teams": 4, "soloTeams": 1, "zeroAuthorTeams": 0, "mentionPairs": 5},
++      "edges": [
++        {"a": "A", "b": "B", "jointPublicationCount": 2, "works": ["p1", "p2"], "firstCollaborationYear": 2020, "lastCollaborationYear": 2020, "assumptions": ["AS-2"]},
++        {"a": "A", "b": "C", "jointPublicationCount": 1, "works": ["p1"], "firstCollaborationYear": 2020, "lastCollaborationYear": 2020, "assumptions": ["AS-2"]},
++        {"a": "B", "b": "C", "jointPublicationCount": 1, "works": ["p1"], "firstCollaborationYear": 2020, "lastCollaborationYear": 2020, "assumptions": ["AS-2"]},
++        {"a": "C", "b": "D", "jointPublicationCount": 1, "works": ["p3"], "firstCollaborationYear": 2020, "lastCollaborationYear": 2020, "assumptions": ["AS-2"]}
++      ],
++      "noEdgeFor": ["E"],
++      "edgeChecks": {"edgeCount": 4, "sumOfWeights": 5, "mentionPairs": 5, "sumOfWeightedDegree": 10},
++      "metrics": [
++        {"r": "A", "P": 2, "C": 2, "T": 3, "A_r": 1.5, "M": 2, "mWorks": ["p1"], "W": 3, "componentSize": 4, "componentId": "g1-component-abcd", "coreness": 2, "betweenness": 0, "assumptions": ["AS-1", "AS-5", "AS-6", "AS-7"]},
++        {"r": "B", "P": 2, "C": 2, "T": 3, "A_r": 1.5, "M": 2, "mWorks": ["p1"], "W": 3, "componentSize": 4, "componentId": "g1-component-abcd", "coreness": 2, "betweenness": 0, "assumptions": ["AS-1", "AS-5", "AS-6", "AS-7"]},
++        {"r": "C", "P": 2, "C": 3, "T": 3, "A_r": 1.5, "M": 2, "mWorks": ["p1"], "W": 3, "componentSize": 4, "componentId": "g1-component-abcd", "coreness": 2, "betweenness": 2, "assumptions": ["AS-1", "AS-5", "AS-6", "AS-7"]},
++        {"r": "D", "P": 1, "C": 1, "T": 1, "A_r": 1.0, "M": 1, "mWorks": ["p3"], "W": 1, "componentSize": 4, "componentId": "g1-component-abcd", "coreness": 1, "betweenness": 0, "assumptions": ["AS-1", "AS-5", "AS-6", "AS-7"]},
++        {"r": "E", "P": 1, "C": 0, "T": 0, "A_r": 0.0, "M": 0, "mWorks": ["p4"], "W": 0, "componentSize": 1, "componentId": "g1-component-e", "coreness": 0, "betweenness": 0, "assumptions": ["AS-4", "AS-5", "AS-6", "AS-7"]}
++      ],
++      "teamSizeVersusCoauthorMetric": "M_A = 2 while the largest team A belongs to (p1) has 3 authors. Reporting team size as M_r fails here.",
++      "connectivity": {
++        "components": [["A", "B", "C", "D"], ["E"]],
++        "componentCount": 2,
++        "singletonCount": 1,
++        "largestComponentFraction": 0.8,
++        "distances": [
++          {"from": "A", "to": "D", "d": 2, "uniquePath": ["A", "C", "D"]},
++          {"from": "B", "to": "D", "d": 2, "via": ["C"]},
++          {"from": "A", "to": "B", "d": 1},
++          {"from": "A", "to": "E", "d": null, "note": "undefined: no path; must not be reported as a number"},
++          {"from": "A", "to": "A", "d": 0}
++        ]
++      },
++      "bridges": {
++        "articulationPoints": ["C"],
++        "graphBridges": [["C", "D"]],
++        "betweenness": {"A": 0, "B": 0, "C": 2, "D": 0, "E": 0},
++        "betweennessPairsThroughC": [["A", "D"], ["B", "D"]],
++        "assumptions": ["AS-6"]
++      },
++      "coreness": {"A": 2, "B": 2, "C": 2, "D": 1, "E": 0, "assumptions": ["AS-5"]},
++      "communityInvariants": {
++        "statements": ["E is alone in its community", "A, B, C and D are not in E's community", "every vertex is in exactly one community"],
++        "partitionAsserted": false,
++        "assumptions": ["AS-8"]
++      },
++      "negativeControls": [
++        {"id": "NC-G1-1", "text": "Counting mention pairs per edge without consolidation reports A-B as two edges; a test must fail on edge count 4 and weight 2."},
++        {"id": "NC-G1-2", "text": "Returning team size as M_r gives M_A = 3; a test must fail."},
++        {"id": "NC-G1-3", "text": "Dropping isolated researchers gives 1 component; a test must fail on 2 components and 1 singleton."}
++      ]
++    },
++    "G2": {
++      "recordSection": "4",
++      "snapshot": "p11-g2-synthetic",
++      "window": {"startYear": 2021, "endYear": 2021},
++      "researchers": {
++        "R1": "scr1:00000000000000000000000000002101",
++        "R2": "scr1:00000000000000000000000000002102"
++      },
++      "works": {
++        "q1": {"workId": "dblp:p11/g2/q1", "recordId": "p11/g2/q1", "year": 2021, "mentions": ["m1", "m2", "m3"]},
++        "q2": {"workId": "dblp:p11/g2/q2", "recordId": "p11/g2/q2", "year": 2021, "mentions": ["m4", "m5"]}
++      },
++      "resolution": {"m1": "R1", "m2": "R1", "m4": "R1", "m3": "R2", "m5": "R2"},
++      "mentionPairs": 4,
++      "researcherPairsBeforeConsolidation": {"R1-R1": 1, "R1-R2 from q1": 2, "R1-R2 from q2": 1},
++      "selfPairsDropped": 1,
++      "edges": [
++        {"a": "R1", "b": "R2", "jointPublicationCount": 2, "works": ["q1", "q2"], "assumptions": ["AS-1", "AS-2"]}
++      ],
++      "noEdgeWithEqualEndpoints": true,
++      "metrics": [
++        {"r": "R1", "P": 2, "C": 1, "T": 2, "M": 1, "W": 2, "assumptions": ["AS-1", "AS-2"]},
++        {"r": "R2", "P": 2, "C": 1, "T": 2, "M": 1, "W": 2, "assumptions": ["AS-1", "AS-2"]}
++      ],
++      "withoutAS1AS2": {"jointPublicationCount": 3, "M_R1": 2, "note": "counting mention pairs; the test is written against the accepted definition only"},
++      "derivedForRecordShape": {
++        "note": "Record 003 section 4 does not state these values. They are derived here only so that a researcher-metrics-v1 and a coauthor-edge-v1 record can be built; they are not part of the record 003 comparison.",
++        "edgeFirstCollaborationYear": 2021,
++        "edgeLastCollaborationYear": 2021,
++        "averageCoauthorsPerPaper": {"R1": 1.0, "R2": 1.0, "rule": "A_r = T_r / P_r (README:74)"},
++        "componentSize": {"R1": 2, "R2": 2, "rule": "R1 and R2 share the one edge"},
++        "componentId": {"R1": "g2-component-r1r2", "R2": "g2-component-r1r2"},
++        "mWorks": {"R1": ["q1", "q2"], "R2": ["q1", "q2"], "rule": "AS-7: every work attaining M_r = 1"},
++        "coreness": null,
++        "betweenness": null
++      }
++    }
++  }
++}
+diff --git a/tests/contracts/src/test/scala/scholarchain/contracts/P11GraphFixtureRecordContractSpec.scala b/tests/contracts/src/test/scala/scholarchain/contracts/P11GraphFixtureRecordContractSpec.scala
+new file mode 100644
+index 0000000..7dcd0b6
+--- /dev/null
++++ b/tests/contracts/src/test/scala/scholarchain/contracts/P11GraphFixtureRecordContractSpec.scala
+@@ -0,0 +1,434 @@
++package scholarchain.contracts
++
++import java.nio.charset.StandardCharsets
++
++import org.scalatest.funsuite.AnyFunSuite
++
++import scholarchain.domain._
++
++import ContractSupport._
++
++// Phase 11 slice P1, work order P11-P1-T1: requirement ID P11-A07 of record 002 (revision 1a).
++//
++// AN ARTIFACT WELL-FORMEDNESS CHECK, NOT A VALUE-CORRECTNESS CHECK. It loads the P11-F05 artifact
++// contracts/p11/g1-expected.independent.json ("FIXTURE EXPECTATION, NOT OBSERVED"), builds every G1
++// and G2 edge row through CoauthorEdge.create and every metric row through ResearcherMetrics.create,
++// and asserts that each validates and round-trips byte-stably through the core codec. The
++// validators also accept wrong values (for example maximumCoauthorsOnOnePaper 3 for A, CR-0 F-4),
++// so a passing build says nothing about whether the values are right. The last test compares the
++// artifact, value for value, with a second hand transcription of record 003 sections 3.2 and 4
++// written below: that checks transcription, not graph semantics.
++//
++// Not re-asserted here, because existing tests cover them: self-pair and reversed pair on a coauthor
++// edge (tests/contracts/.../AdversarialContractSpec.scala:33-83, IndependentIdVectorSpec.scala:166,
++// modules/core/.../domain/PairOrderSpec.scala:77); edge window and representative works
++// (RuleContractSpec.scala:82-169); C > T, M > T, W < C and componentSize 0
++// (RuleContractSpec.scala:545-572); VERIFIED with empty evidence (ValidationSpec.scala:1365).
++//
++// No graph metric, component, path, community, bridge or coreness is computed here: there is no
++// producer at baseline 234cc8c (record 004), and none is substituted.
++class P11GraphFixtureRecordContractSpec extends AnyFunSuite {
++
++  private val ArtifactName = "contracts/p11/g1-expected.independent.json"
++  private lazy val doc: ujson.Value = ujson.read(resourceText(ArtifactName))
++  private def fixture(name: String): ujson.Value = doc("fixtures")(name)
++  private lazy val construction = doc("recordConstruction")
++
++  private def bytes(s: String): Array[Byte] = s.getBytes(StandardCharsets.UTF_8)
++
++  // ---- record construction -------------------------------------------------------------------------
++
++  private def researcher(f: ujson.Value, label: String): ResearcherId =
++    right(ResearcherId.parse(f("researchers")(label).str), label)
++
++  private def work(f: ujson.Value, label: String): WorkId =
++    right(WorkId.parse(f("works")(label)("workId").str), label)
++
++  private def provenance(f: ujson.Value, workLabels: Vector[String]): Provenance = {
++    val sources = workLabels.map { w =>
++      right(SourceRef.create(SourceType.Dblp, f("snapshot").str, f("works")(w)("recordId").str))
++    }
++    right(
++      Provenance.create(
++        construction("producer").str,
++        sources,
++        None,
++        right(RunId.parse(construction("runId").str)),
++        Some(construction("policyVersion").str),
++        None,
++        None,
++        None
++      )
++    )
++  }
++
++  private def window(f: ujson.Value): (Int, Int) =
++    (f("window")("startYear").num.toInt, f("window")("endYear").num.toInt)
++
++  /** The works a researcher label appears on: by authors (G1) or by resolved mentions (G2). */
++  private def worksOf(f: ujson.Value, r: String): Vector[String] =
++    f("works").obj.toVector.collect {
++      case (w, v) if v.obj.contains("authors") && v("authors").arr.exists(_.str == r) => w
++      case (w, v)
++          if v.obj.contains("mentions") &&
++            v("mentions").arr.exists(m => f("resolution")(m.str).str == r) =>
++        w
++    }.sorted
++
++  private def strings(v: ujson.Value): Vector[String] = v.arr.map(_.str).toVector
++
++  private def edgeOf(f: ujson.Value, e: ujson.Value, first: Int, last: Int): CoauthorEdge = {
++    val a = researcher(f, e("a").str)
++    val b = researcher(f, e("b").str)
++    val (ws, we) = window(f)
++    val policy = construction("policyVersion").str
++    // The edge ID is an input the validator recomputes; it is built through its own formula, which
++    // IndependentIdVectorSpec checks against independent vectors. It is not a value under test.
++    val id = right(StableIds.coauthorEdgeId(a, b, right(TimeWindow.create(ws, we)), policy))
++    val works = strings(e("works"))
++    right(
++      CoauthorEdge.create(
++        id,
++        a,
++        b,
++        ws,
++        we,
++        e("jointPublicationCount").num.toLong,
++        first,
++        last,
++        works.map(work(f, _)),
++        None,
++        None,
++        policy,
++        provenance(f, works)
++      ),
++      e.toString
++    )
++  }
++
++  private final case class MetricInput(
++      r: String,
++      p: Long,
++      c: Long,
++      t: Long,
++      average: Double,
++      m: Long,
++      mWorks: Vector[String],
++      w: Long,
++      componentId: String,
++      componentSize: Long,
++      coreness: Option[Int],
++      betweenness: Option[Double]
++  )
++
++  private def metricsOf(f: ujson.Value, in: MetricInput): ResearcherMetrics = {
++    val (ws, we) = window(f)
++    right(
++      ResearcherMetrics.create(
++        researcher(f, in.r),
++        in.p,
++        in.c,
++        in.t,
++        in.average,
++        in.m,
++        in.mWorks.map(work(f, _)),
++        in.w,
++        in.componentId,
++        in.componentSize,
++        None,
++        in.betweenness,
++        in.betweenness.map(_ => construction("bridgeMeasureName").str),
++        in.coreness,
++        ws,
++        we,
++        construction("metricVersion").str,
++        0L,
++        provenance(f, worksOf(f, in.r))
++      ),
++      in.toString
++    )
++  }
++
++  private def g1MetricInputs: Vector[MetricInput] =
++    fixture("G1")("metrics").arr.toVector.map { m =>
++      MetricInput(
++        m("r").str,
++        m("P").num.toLong,
++        m("C").num.toLong,
++        m("T").num.toLong,
++        m("A_r").num,
++        m("M").num.toLong,
++        strings(m("mWorks")),
++        m("W").num.toLong,
++        m("componentId").str,
++        m("componentSize").num.toLong,
++        Some(m("coreness").num.toInt),
++        Some(m("betweenness").num)
++      )
++    }
++
++  private def g2MetricInputs: Vector[MetricInput] = {
++    val f = fixture("G2")
++    val d = f("derivedForRecordShape")
++    f("metrics").arr.toVector.map { m =>
++      val r = m("r").str
++      MetricInput(
++        r,
++        m("P").num.toLong,
++        m("C").num.toLong,
++        m("T").num.toLong,
++        d("averageCoauthorsPerPaper")(r).num,
++        m("M").num.toLong,
++        strings(d("mWorks")(r)),
++        m("W").num.toLong,
++        d("componentId")(r).str,
++        d("componentSize")(r).num.toLong,
++        None,
++        None
++      )
++    }
++  }
++
++  private def g1Edges: Vector[CoauthorEdge] = {
++    val f = fixture("G1")
++    f("edges").arr.toVector.map { e =>
++      edgeOf(f, e, e("firstCollaborationYear").num.toInt, e("lastCollaborationYear").num.toInt)
++    }
++  }
++
++  private def g2Edges: Vector[CoauthorEdge] = {
++    val f = fixture("G2")
++    val d = f("derivedForRecordShape")
++    f("edges").arr.toVector.map { e =>
++      edgeOf(
++        f,
++        e,
++        d("edgeFirstCollaborationYear").num.toInt,
++        d("edgeLastCollaborationYear").num.toInt
++      )
++    }
++  }
++
++  /** Write, read back, write again: equal records and byte-equal text. */
++  private def assertRoundTrip[A](codec: WireCodec[A], value: A): Unit = {
++    val text = codec.write(value)
++    val back = right(codec.read(text), text)
++    assertResult(value, text)(back)
++    assert(java.util.Arrays.equals(bytes(text), bytes(codec.write(back))), text)
++  }
++
++  // ---- tests ---------------------------------------------------------------------------------------
++
++  test(
++    "P11-A07 artifact well-formedness: labelled FIXTURE EXPECTATION, NOT OBSERVED; AS-1..AS-8 UNCONFIRMED"
++  ) {
++    assertResult("FIXTURE EXPECTATION, NOT OBSERVED")(doc("status").str)
++    assertResult("234cc8ccafaa29a6a35791bcc91c0465b687d8df")(doc("baselineCommit").str)
++    assertResult("2166c8fd39242137256df9762322ae84d45298086cb034e11f8401f0f9913c95")(
++      doc("derivedFrom")("recordSha256").str
++    )
++    val assumptions = doc("assumptions").arr.toVector
++    assertResult((1 to 8).map("AS-" + _).toVector)(assumptions.map(_("id").str))
++    assumptions.foreach(a => assertResult("UNCONFIRMED", a("id").str)(a("status").str))
++    assert(doc("notEvidenceOf").str.contains("No graph production code exists"))
++    // Exactly one artifact of this name on the class path.
++    assertResult(1)(resourceLocations(ArtifactName).size)
++  }
++
++  test("P11-A07 artifact well-formedness: every edge row builds, validates and round-trips") {
++    val edges = g1Edges ++ g2Edges
++    assertResult(5)(edges.size)
++    edges.foreach(e => assertRoundTrip(CoauthorEdge, e))
++  }
++
++  test("P11-A07 artifact well-formedness: every metric row builds, validates and round-trips") {
++    val metrics = (g1MetricInputs.map(metricsOf(fixture("G1"), _)) ++
++      g2MetricInputs.map(metricsOf(fixture("G2"), _)))
++    assertResult(7)(metrics.size)
++    metrics.foreach(m => assertRoundTrip(ResearcherMetrics, m))
++    // Observation for the report, not an assertion (contract observation CR-0 F-4): the validator
++    // also accepts A with M = 3, the team size of p1, which record 003 NC-G1-2 calls wrong.
++    val wrong = g1MetricInputs.find(_.r == "A").get.copy(m = 3L)
++    val accepted = ResearcherMetrics
++      .create(
++        researcher(fixture("G1"), "A"),
++        wrong.p,
++        wrong.c,
++        wrong.t,
++        wrong.average,
++        wrong.m,
++        wrong.mWorks.map(work(fixture("G1"), _)),
++        wrong.w,
++        wrong.componentId,
++        wrong.componentSize,
++        None,
++        wrong.betweenness,
++        wrong.betweenness.map(_ => construction("bridgeMeasureName").str),
++        wrong.coreness,
++        2020,
++        2020,
++        construction("metricVersion").str,
++        0L,
++        provenance(fixture("G1"), worksOf(fixture("G1"), "A"))
++      )
++      .isRight
++    println(
++      "P11-OBSERVATION researcher-metrics-v1 accepts M_A=3 (wrong per record 003): " + accepted
++    )
++  }
++
++  // A second, independent hand transcription of record 003 sections 3.2 and 4.
++  private val R003G1Edges: Set[(String, String, Long, Vector[String], Int, Int)] = Set(
++    ("A", "B", 2L, Vector("p1", "p2"), 2020, 2020),
++    ("A", "C", 1L, Vector("p1"), 2020, 2020),
++    ("B", "C", 1L, Vector("p1"), 2020, 2020),
++    ("C", "D", 1L, Vector("p3"), 2020, 2020)
++  )
++
++  // r -> (P, C, T, A_r, M, M works, W, component size, coreness, betweenness)
++  private val R003G1Metrics
++      : Map[String, (Long, Long, Long, Double, Long, Vector[String], Long, Long, Int, Double)] =
++    Map(
++      "A" -> (2L, 2L, 3L, 1.5, 2L, Vector("p1"), 3L, 4L, 2, 0.0),
++      "B" -> (2L, 2L, 3L, 1.5, 2L, Vector("p1"), 3L, 4L, 2, 0.0),
++      "C" -> (2L, 3L, 3L, 1.5, 2L, Vector("p1"), 3L, 4L, 2, 2.0),
++      "D" -> (1L, 1L, 1L, 1.0, 1L, Vector("p3"), 1L, 4L, 1, 0.0),
++      "E" -> (1L, 0L, 0L, 0.0, 0L, Vector("p4"), 0L, 1L, 0, 0.0)
++    )
++
++  test(
++    "P11-A07 the artifact holds exactly the record 003 section 3.2 and 4 values (transcription)"
++  ) {
++    val g1 = fixture("G1")
++    assertResult((2020, 2020))(window(g1))
++    assertResult(Set("A", "B", "C", "D", "E"))(g1("researchers").obj.keySet.toSet)
++    assertResult(
++      Map(
++        "p1" -> Vector("A", "B", "C"),
++        "p2" -> Vector("A", "B"),
++        "p3" -> Vector("C", "D"),
++        "p4" -> Vector("E")
++      )
++    )(g1("works").obj.map { case (w, v) => w -> strings(v("authors")) }.toMap)
++    // Placeholder IDs sort as their labels (unsigned UTF-8, written here with the JDK only).
++    val ids = Vector("A", "B", "C", "D", "E").map(l => g1("researchers")(l).str)
++    ids.zip(ids.tail).foreach { case (x, y) => assert(utf8Compare(x, y) < 0, (x, y)) }
++
++    val ml = g1("mentionLevel")
++    assertResult(Map("p1" -> 3, "p2" -> 2, "p3" -> 2, "p4" -> 1))(
++      ml("teamSizes").obj.map { case (k, v) => k -> v.num.toInt }.toMap
++    )
++    assertResult((4, 1, 0, 5))(
++      (
++        ml("teams").num.toInt,
++        ml("soloTeams").num.toInt,
++        ml("zeroAuthorTeams").num.toInt,
++        ml("mentionPairs").num.toInt
++      )
++    )
++
++    assertResult(R003G1Edges)(g1("edges").arr.map { e =>
++      (
++        e("a").str,
++        e("b").str,
++        e("jointPublicationCount").num.toLong,
++        strings(e("works")),
++        e("firstCollaborationYear").num.toInt,
++        e("lastCollaborationYear").num.toInt
++      )
++    }.toSet)
++    assertResult(4)(g1("edges").arr.size)
++    assertResult(Vector("E"))(strings(g1("noEdgeFor")))
++    val checks = g1("edgeChecks")
++    assertResult((4, 5, 5, 10))(
++      (
++        checks("edgeCount").num.toInt,
++        checks("sumOfWeights").num.toInt,
++        checks("mentionPairs").num.toInt,
++        checks("sumOfWeightedDegree").num.toInt
++      )
++    )
++
++    assertResult(R003G1Metrics)(g1("metrics").arr.map { m =>
++      m("r").str -> (
++        m("P").num.toLong,
++        m("C").num.toLong,
++        m("T").num.toLong,
++        m("A_r").num,
++        m("M").num.toLong,
++        strings(m("mWorks")),
++        m("W").num.toLong,
++        m("componentSize").num.toLong,
++        m("coreness").num.toInt,
++        m("betweenness").num
++      )
++    }.toMap)
++    assertResult(5)(g1("metrics").arr.size)
++
++    val conn = g1("connectivity")
++    assertResult(Vector(Vector("A", "B", "C", "D"), Vector("E")))(
++      conn("components").arr.map(strings).toVector
++    )
++    assertResult((2, 1, 0.8))(
++      (
++        conn("componentCount").num.toInt,
++        conn("singletonCount").num.toInt,
++        conn("largestComponentFraction").num
++      )
++    )
++    val d = conn("distances").arr.map(x => (x("from").str, x("to").str) -> x).toMap
++    assertResult(2)(d(("A", "D"))("d").num.toInt)
++    assertResult(Vector("A", "C", "D"))(strings(d(("A", "D"))("uniquePath")))
++    assertResult(2)(d(("B", "D"))("d").num.toInt)
++    assertResult(Vector("C"))(strings(d(("B", "D"))("via")))
++    assertResult(1)(d(("A", "B"))("d").num.toInt)
++    assert(d(("A", "E"))("d").isNull, "d(A, E) is undefined, never a number")
++    assertResult(0)(d(("A", "A"))("d").num.toInt)
++    assertResult(5)(d.size)
++
++    val br = g1("bridges")
++    assertResult(Vector("C"))(strings(br("articulationPoints")))
++    assertResult(Vector(Vector("C", "D")))(br("graphBridges").arr.map(strings).toVector)
++    assertResult(Map("A" -> 0.0, "B" -> 0.0, "C" -> 2.0, "D" -> 0.0, "E" -> 0.0))(
++      br("betweenness").obj.map { case (k, v) => k -> v.num }.toMap
++    )
++    assertResult(Map("A" -> 2, "B" -> 2, "C" -> 2, "D" -> 1, "E" -> 0))(
++      g1("coreness").obj.collect { case (k, v) if k != "assumptions" => k -> v.num.toInt }.toMap
++    )
++    assert(!g1("communityInvariants")("partitionAsserted").bool)
++    assertResult(Vector("NC-G1-1", "NC-G1-2", "NC-G1-3"))(
++      g1("negativeControls").arr.map(_("id").str).toVector
++    )
++
++    val g2 = fixture("G2")
++    assertResult((2021, 2021))(window(g2))
++    assertResult(Map("q1" -> Vector("m1", "m2", "m3"), "q2" -> Vector("m4", "m5")))(
++      g2("works").obj.map { case (w, v) => w -> strings(v("mentions")) }.toMap
++    )
++    assertResult(Map("m1" -> "R1", "m2" -> "R1", "m4" -> "R1", "m3" -> "R2", "m5" -> "R2"))(
++      g2("resolution").obj.map { case (k, v) => k -> v.str }.toMap
++    )
++    assertResult((4, 1))((g2("mentionPairs").num.toInt, g2("selfPairsDropped").num.toInt))
++    assertResult(Vector(("R1", "R2", 2L, Vector("q1", "q2"))))(g2("edges").arr.toVector.map { e =>
++      (e("a").str, e("b").str, e("jointPublicationCount").num.toLong, strings(e("works")))
++    })
++    assert(g2("noEdgeWithEqualEndpoints").bool)
++    assertResult(Map("R1" -> (2L, 1L, 2L, 1L, 2L), "R2" -> (2L, 1L, 2L, 1L, 2L)))(
++      g2("metrics").arr.map { m =>
++        m("r").str -> (
++          m("P").num.toLong,
++          m("C").num.toLong,
++          m("T").num.toLong,
++          m("M").num.toLong,
++          m("W").num.toLong
++        )
++      }.toMap
++    )
++    assertResult((3L, 2L))(
++      (
++        g2("withoutAS1AS2")("jointPublicationCount").num.toLong,
++        g2("withoutAS1AS2")("M_R1").num.toLong
++      )
++    )
++  }
++}

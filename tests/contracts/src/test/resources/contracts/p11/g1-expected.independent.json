@@ -1,0 +1,146 @@
+{
+  "status": "FIXTURE EXPECTATION, NOT OBSERVED",
+  "artifact": "p11-g1-g2-expected-values",
+  "artifactRevision": 1,
+  "workOrder": "P11-P1-T1 (test-engineer), requirement IDs P11-F05 (artifact) and P11-A07 (well-formedness check)",
+  "baselineCommit": "234cc8ccafaa29a6a35791bcc91c0465b687d8df",
+  "notEvidenceOf": "No graph production code exists at the baseline. Nothing in this file is an observed output, and nothing in it claims that any graph, metric, component, path, bridge, coreness or community implementation is correct. The record validators accept wrong values too (for example maximumCoauthorsOnOnePaper 3 for A), so a record built from these values validating is not evidence that the values are right.",
+  "derivedFrom": {
+    "record": "docs/agent-runs/phase-11/p11-p1/003-hand-checked-fixtures-and-expected-values.md",
+    "recordSha256": "2166c8fd39242137256df9762322ae84d45298086cb034e11f8401f0f9913c95",
+    "sections": ["3.2", "3.3", "4"],
+    "requirementSource": "course-project README.md at a139f4a5bbd1a4b434bc017454526fd2482836a4, lines 66-102 (definitions), 1273-1276 (Spark job 2), 1288-1313 (metrics)",
+    "method": "derived by hand from the definitions; never computed by or edited to match any implementation"
+  },
+  "consumer": "Phase 6 (spark-engineer) known-graph tests. If an accepted contract decides an assumption differently, the values are recomputed from the accepted definition and the change recorded; they are never edited to match an observed output.",
+  "assumptions": [
+    {"id": "AS-1", "status": "UNCONFIRMED", "owner": "spark-engineer (Phase 6 metric contract); semantics consult entity-resolution-engineer", "text": "A coauthor of r on work w is a distinct other researcher on w after resolution. A researcher appearing twice on one work (merge) counts once and is not its own coauthor."},
+    {"id": "AS-2", "status": "UNCONFIRMED", "owner": "spark-engineer", "text": "jointPublicationCount counts distinct works, not mention pairs. Two mention pairs of one work that map to one researcher pair add 1."},
+    {"id": "AS-3", "status": "UNCONFIRMED", "owner": "spark-engineer (window contract); domain-engineer if it becomes a core contract", "text": "A time window [s, e] includes both endpoint years. A work with no year is outside every bounded window."},
+    {"id": "AS-4", "status": "UNCONFIRMED", "owner": "spark-engineer", "text": "A researcher with no coauthor in the window is still a vertex with componentSize 1, coreness 0, C = W = T = 0, and A_r = 0.0 when P_r >= 1."},
+    {"id": "AS-5", "status": "UNCONFIRMED", "owner": "spark-engineer", "text": "Coreness is computed on the simple unweighted graph (edge weights ignored)."},
+    {"id": "AS-6", "status": "UNCONFIRMED", "owner": "spark-engineer", "text": "Betweenness is the exact unnormalized undirected value, each unordered pair counted once. Normalized or approximate variants must state their formula; the values then scale accordingly."},
+    {"id": "AS-7", "status": "UNCONFIRMED", "owner": "spark-engineer", "text": "The works responsible for M_r are every work attaining the maximum. For M_r = 0 (solo author) the set is the solo works."},
+    {"id": "AS-8", "status": "UNCONFIRMED", "owner": "spark-engineer (method and parameters)", "text": "Any community method assigns every vertex to exactly one community, and no community spans two connected components. No specific partition is asserted."}
+  ],
+  "placeholders": {
+    "researcherIds": "Synthetic scr1 IDs chosen so that unsigned UTF-8 order equals label order (A < B < C < D < E, R1 < R2). They are not produced by any anchor and name no person.",
+    "workIds": "dblp:<key> of the hand-written fixture documents; G1 matches tests/adversarial/hadoop/src/test/resources/p11/g1.synthetic.xml. G2 has no document at this revision.",
+    "runId": "run-0000000000000000000000000000b111, a placeholder for record construction only",
+    "labels": "policyVersion, metricVersion, componentId and bridgeMeasureName below are placeholders for record construction; the accepted Phase 6 contract chooses the real ones."
+  },
+  "recordConstruction": {
+    "producer": "p11.fixture-expectation",
+    "runId": "run-0000000000000000000000000000b111",
+    "policyVersion": "p11-fixture-expectation-unconfirmed",
+    "metricVersion": "p11-fixture-expectation-unconfirmed",
+    "bridgeMeasureName": "p11-as6-exact-unnormalized-betweenness",
+    "provenanceSources": "one DBLP SourceRef per work the row names, with the fixture snapshot and the work key as recordId"
+  },
+  "fixtures": {
+    "G1": {
+      "recordSection": "3",
+      "snapshot": "p11-g1-synthetic",
+      "window": {"startYear": 2020, "endYear": 2020},
+      "researchers": {
+        "A": "scr1:0000000000000000000000000000a011",
+        "B": "scr1:0000000000000000000000000000b011",
+        "C": "scr1:0000000000000000000000000000c011",
+        "D": "scr1:0000000000000000000000000000d011",
+        "E": "scr1:0000000000000000000000000000e011"
+      },
+      "works": {
+        "p1": {"workId": "dblp:p11/g1/p1", "recordId": "p11/g1/p1", "year": 2020, "authors": ["A", "B", "C"]},
+        "p2": {"workId": "dblp:p11/g1/p2", "recordId": "p11/g1/p2", "year": 2020, "authors": ["A", "B"]},
+        "p3": {"workId": "dblp:p11/g1/p3", "recordId": "p11/g1/p3", "year": 2020, "authors": ["C", "D"]},
+        "p4": {"workId": "dblp:p11/g1/p4", "recordId": "p11/g1/p4", "year": 2020, "authors": ["E"]}
+      },
+      "resolution": "every mention resolves to its own researcher (A, B, C, D, E as named in works)",
+      "mentionLevel": {"teamSizes": {"p1": 3, "p2": 2, "p3": 2, "p4": 1}, "teams": 4, "soloTeams": 1, "zeroAuthorTeams": 0, "mentionPairs": 5},
+      "edges": [
+        {"a": "A", "b": "B", "jointPublicationCount": 2, "works": ["p1", "p2"], "firstCollaborationYear": 2020, "lastCollaborationYear": 2020, "assumptions": ["AS-2"]},
+        {"a": "A", "b": "C", "jointPublicationCount": 1, "works": ["p1"], "firstCollaborationYear": 2020, "lastCollaborationYear": 2020, "assumptions": ["AS-2"]},
+        {"a": "B", "b": "C", "jointPublicationCount": 1, "works": ["p1"], "firstCollaborationYear": 2020, "lastCollaborationYear": 2020, "assumptions": ["AS-2"]},
+        {"a": "C", "b": "D", "jointPublicationCount": 1, "works": ["p3"], "firstCollaborationYear": 2020, "lastCollaborationYear": 2020, "assumptions": ["AS-2"]}
+      ],
+      "noEdgeFor": ["E"],
+      "edgeChecks": {"edgeCount": 4, "sumOfWeights": 5, "mentionPairs": 5, "sumOfWeightedDegree": 10},
+      "metrics": [
+        {"r": "A", "P": 2, "C": 2, "T": 3, "A_r": 1.5, "M": 2, "mWorks": ["p1"], "W": 3, "componentSize": 4, "componentId": "g1-component-abcd", "coreness": 2, "betweenness": 0, "assumptions": ["AS-1", "AS-5", "AS-6", "AS-7"]},
+        {"r": "B", "P": 2, "C": 2, "T": 3, "A_r": 1.5, "M": 2, "mWorks": ["p1"], "W": 3, "componentSize": 4, "componentId": "g1-component-abcd", "coreness": 2, "betweenness": 0, "assumptions": ["AS-1", "AS-5", "AS-6", "AS-7"]},
+        {"r": "C", "P": 2, "C": 3, "T": 3, "A_r": 1.5, "M": 2, "mWorks": ["p1"], "W": 3, "componentSize": 4, "componentId": "g1-component-abcd", "coreness": 2, "betweenness": 2, "assumptions": ["AS-1", "AS-5", "AS-6", "AS-7"]},
+        {"r": "D", "P": 1, "C": 1, "T": 1, "A_r": 1.0, "M": 1, "mWorks": ["p3"], "W": 1, "componentSize": 4, "componentId": "g1-component-abcd", "coreness": 1, "betweenness": 0, "assumptions": ["AS-1", "AS-5", "AS-6", "AS-7"]},
+        {"r": "E", "P": 1, "C": 0, "T": 0, "A_r": 0.0, "M": 0, "mWorks": ["p4"], "W": 0, "componentSize": 1, "componentId": "g1-component-e", "coreness": 0, "betweenness": 0, "assumptions": ["AS-4", "AS-5", "AS-6", "AS-7"]}
+      ],
+      "teamSizeVersusCoauthorMetric": "M_A = 2 while the largest team A belongs to (p1) has 3 authors. Reporting team size as M_r fails here.",
+      "connectivity": {
+        "components": [["A", "B", "C", "D"], ["E"]],
+        "componentCount": 2,
+        "singletonCount": 1,
+        "largestComponentFraction": 0.8,
+        "distances": [
+          {"from": "A", "to": "D", "d": 2, "uniquePath": ["A", "C", "D"]},
+          {"from": "B", "to": "D", "d": 2, "via": ["C"]},
+          {"from": "A", "to": "B", "d": 1},
+          {"from": "A", "to": "E", "d": null, "note": "undefined: no path; must not be reported as a number"},
+          {"from": "A", "to": "A", "d": 0}
+        ]
+      },
+      "bridges": {
+        "articulationPoints": ["C"],
+        "graphBridges": [["C", "D"]],
+        "betweenness": {"A": 0, "B": 0, "C": 2, "D": 0, "E": 0},
+        "betweennessPairsThroughC": [["A", "D"], ["B", "D"]],
+        "assumptions": ["AS-6"]
+      },
+      "coreness": {"A": 2, "B": 2, "C": 2, "D": 1, "E": 0, "assumptions": ["AS-5"]},
+      "communityInvariants": {
+        "statements": ["E is alone in its community", "A, B, C and D are not in E's community", "every vertex is in exactly one community"],
+        "partitionAsserted": false,
+        "assumptions": ["AS-8"]
+      },
+      "negativeControls": [
+        {"id": "NC-G1-1", "text": "Counting mention pairs per edge without consolidation reports A-B as two edges; a test must fail on edge count 4 and weight 2."},
+        {"id": "NC-G1-2", "text": "Returning team size as M_r gives M_A = 3; a test must fail."},
+        {"id": "NC-G1-3", "text": "Dropping isolated researchers gives 1 component; a test must fail on 2 components and 1 singleton."}
+      ]
+    },
+    "G2": {
+      "recordSection": "4",
+      "snapshot": "p11-g2-synthetic",
+      "window": {"startYear": 2021, "endYear": 2021},
+      "researchers": {
+        "R1": "scr1:00000000000000000000000000002101",
+        "R2": "scr1:00000000000000000000000000002102"
+      },
+      "works": {
+        "q1": {"workId": "dblp:p11/g2/q1", "recordId": "p11/g2/q1", "year": 2021, "mentions": ["m1", "m2", "m3"]},
+        "q2": {"workId": "dblp:p11/g2/q2", "recordId": "p11/g2/q2", "year": 2021, "mentions": ["m4", "m5"]}
+      },
+      "resolution": {"m1": "R1", "m2": "R1", "m4": "R1", "m3": "R2", "m5": "R2"},
+      "mentionPairs": 4,
+      "researcherPairsBeforeConsolidation": {"R1-R1": 1, "R1-R2 from q1": 2, "R1-R2 from q2": 1},
+      "selfPairsDropped": 1,
+      "edges": [
+        {"a": "R1", "b": "R2", "jointPublicationCount": 2, "works": ["q1", "q2"], "assumptions": ["AS-1", "AS-2"]}
+      ],
+      "noEdgeWithEqualEndpoints": true,
+      "metrics": [
+        {"r": "R1", "P": 2, "C": 1, "T": 2, "M": 1, "W": 2, "assumptions": ["AS-1", "AS-2"]},
+        {"r": "R2", "P": 2, "C": 1, "T": 2, "M": 1, "W": 2, "assumptions": ["AS-1", "AS-2"]}
+      ],
+      "withoutAS1AS2": {"jointPublicationCount": 3, "M_R1": 2, "note": "counting mention pairs; the test is written against the accepted definition only"},
+      "derivedForRecordShape": {
+        "note": "Record 003 section 4 does not state these values. They are derived here only so that a researcher-metrics-v1 and a coauthor-edge-v1 record can be built; they are not part of the record 003 comparison.",
+        "edgeFirstCollaborationYear": 2021,
+        "edgeLastCollaborationYear": 2021,
+        "averageCoauthorsPerPaper": {"R1": 1.0, "R2": 1.0, "rule": "A_r = T_r / P_r (README:74)"},
+        "componentSize": {"R1": 2, "R2": 2, "rule": "R1 and R2 share the one edge"},
+        "componentId": {"R1": "g2-component-r1r2", "R2": "g2-component-r1r2"},
+        "mWorks": {"R1": ["q1", "q2"], "R2": ["q1", "q2"], "rule": "AS-7: every work attaining M_r = 1"},
+        "coreness": null,
+        "betweenness": null
+      }
+    }
+  }
+}
