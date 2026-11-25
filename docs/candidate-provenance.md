@@ -35,5 +35,5 @@ Changes are navigation, explicit unbundled provenance references, r2 commit attr
 - p17-w01-candidate\docs\threat-model.md: 8ebf25ea79c0ac28605cb2f8b893ce2a4ee71feba639482916d9c42eb103d991
 - p17-agentic-workflow-readme-candidate-v3.md: 903fb4103ee4a4546f46d7540810ff347beb3162cd4974545db251a86ce892a5
 - p17-hadoop-r2-proposed-root-README.md: aadd5da69eb1ff634cc52143b8691e7e9c699aea568e33d0d7e9af78355bdaa1
-- P1-r2-factory-catalog-remediation-v1.md: 3f48155340997ba876208b9d3e77801bf81c221abf89b117d33c4e233020861b (corrected local copy, 53,347 bytes; first candidate 7df260f0b3f0cdf3..., superseded)
+- P1-r2-factory-catalog-remediation-v1.md: 0831ece56108d222c157cc8ee0f956e2cacb0eda15ae583e6bc8b4f1e7d8c471 (53,516 bytes; updated for the 2026-11-25 history rewrite; superseded pins kept as history: 3f48155340997ba876208b9d3e77801bf81c221abf89b117d33c4e233020861b at 53,347 bytes; first candidate 7df260f0b3f0cdf3..., 53,164 bytes)
 - p17-v3-release-input-handoff.md: ee1ae02a808023ed9b599200a5ae4d038c61fb0a8123e8ef470a6ab1c59517d6
