@@ -9,7 +9,8 @@ This index is not itself an agent report. No cloud change is recorded in this ph
 ## Report-contract fields (taken from the existing records; none of these is a new result)
 
 STATUS: BLOCKED-ON (inferred from the local HCL handoff record: paid and EMR execution remain open and blocked; the phase holds a local candidate with an APPROVE review, local only)
-OWNER: infra-engineer (phase owner per the lifecycle routing in docs/agents.md; the only agent-shaped record in this phase is an independent review written by code-reviewer)
+OWNER: infra-engineer
+Note on OWNER: infra-engineer is the phase owner per the lifecycle routing in docs/agents.md; the only agent-shaped record in this phase is an independent review written by code-reviewer.
 WORK ORDER: WO-P12-FACTORY-EMR-SCOPE-01 (named in the scope review); also the work order of the emr-b2-hcl-01 folder
 FILES CREATED: NOT RECORDED in an agent report of this phase; see the evidence manifest and commit.txt of this phase
 FILES MODIFIED: NOT RECORDED in an agent report of this phase; see commit.txt of this phase

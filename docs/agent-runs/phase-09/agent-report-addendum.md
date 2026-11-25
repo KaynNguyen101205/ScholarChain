@@ -13,7 +13,8 @@ This index is not itself an agent report.
 ## Report-contract fields (taken from the existing records; none of these is a new result)
 
 STATUS: COMPLETE (local preparation only; basis: the human owner acceptance in record 027 of the p9-l1 folder, not an agent self-report; full Phase 9 and real integration remain OPEN)
-OWNER: rag-engineer (phase owner per the lifecycle routing in docs/agents.md; the records of this phase name the orchestrator as their author)
+OWNER: rag-engineer
+Note on OWNER: rag-engineer is the phase owner per the lifecycle routing in docs/agents.md; the records of this phase name the orchestrator as their author.
 WORK ORDER: NOT RECORDED in an agent report of this phase; see the p9-l1 folder, records 000-order and 024
 FILES CREATED: NOT RECORDED in an agent report of this phase; record 026 section 2 and section 9 list the snapshot paths
 FILES MODIFIED: NOT RECORDED in an agent report of this phase; record 026 section 9 lists the modified build file
