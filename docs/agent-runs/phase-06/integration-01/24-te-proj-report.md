@@ -8,7 +8,7 @@ SCALA BOUNDARY: sparkAnalytics, Scala 2.12, core212 and modules/spark classes on
 
 FILES CREATED:
 - tests/adversarial/spark/src/test/scala/scholarchain/spark/adversarial/g1/TeProjResolutionMappingProjectionSpec.scala, sha256 4204dd513629dcfd3fdb7ab3a84de63a7f984ebf6e15c1386e7c6e89abf59ef5
-- tests/target/phase06-int/te-proj/te-proj-report.md (this report) and logs/01-test-compile.log, 02-iter-g1.log, 10-gate.log, 11-scalafmtCheckAll.log
+- tests/target/phase06-int/te-proj/te-proj-report.md (this report) and docs/agent-runs/phase-06/integration-01/logs/te-proj/01-test-compile.log, 02-iter-g1.log, 10-gate.log, 11-scalafmtCheckAll.log
 
 FILES MODIFIED:
 - tests/adversarial/spark/src/test/scala/scholarchain/spark/adversarial/g1/TeG1ResolutionMappingSpec.scala: pinned c2cd478c...c09c in records 13 and 20, now 2361a7815b98789da277512af27736c011f2fa190f5a3bd1d605a769377725be. Because of this, `sha256sum -c 20-sp-proj-files.sha256` gives 15 of 16 OK, and the one FAILED line is this intended change.
@@ -94,3 +94,10 @@ MANUAL ACTION REQUIRED:
 BLOCKED-ON OWNER: spark-engineer (defects 1 and 2)
 BLOCKED-ON EVIDENCE: tests/target/phase06-int/te-proj/logs/10-gate.log lines 182-187 (P-19 and P-20 got VERIFIED where VERIFY_MANIFEST_MALFORMED was expected)
 NEXT GATE: spark-engineer repair or owner disposition of P-19 and P-20, then rerun of this focused gate, code-reviewer review, and the orchestrator's sbt check
+
+
+## Path corrections (added 2026-11-25)
+
+Only path strings were corrected so that each points to the real repository path; no other word of this report was changed. Old string to real path:
+
+- `logs/01-test-compile.log` -> `docs/agent-runs/phase-06/integration-01/logs/te-proj/01-test-compile.log`

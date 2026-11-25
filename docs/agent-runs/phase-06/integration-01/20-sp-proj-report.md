@@ -13,9 +13,9 @@ FILES CREATED:
   modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingProjectionSpec.scala
   modules/spark/target/phase06-int/g1-proj/{sp-proj-report.md, probe-b2.txt, probe-4e.txt, logs/*, spark-local/}
 FILES MODIFIED (all modules/spark/**):
-  src/main/.../collab/ResolutionMappingSource.scala, CollabGraphJob.scala, CollabModel.scala,
+  modules/spark/src/main/scala/scholarchain/spark/collab/ResolutionMappingSource.scala, CollabGraphJob.scala, CollabModel.scala,
   CollabOutputs.scala, MappingContent.scala, MentionMapping.scala;
-  src/test/.../collab/ResolutionMappingSourceSpec.scala, ResolutionMappingCohortProbe.scala
+  modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingSourceSpec.scala, ResolutionMappingCohortProbe.scala
 COMMANDS RUN: section 8
 TEST RESULTS: section 7
 VALIDATION RESULTS: sections 6 and 9 (cohort probe; inputs byte-identical before and after)
@@ -262,3 +262,11 @@ Not run, by order: sbt check, the full sparkAnalytics/test, any graph build or g
    - The completion bytes are still not recorded in the manifest (record 05, item (i)).
 5. **Projected rows** recompute only the source class, not the export joins. This is sound because a projection is returned only with zero errors over the reader-pinned records, and `CollabGraph.build` re-checks the row mismatch and coverage.
 6. **Still open, outside this order:** G4, G3, R4, graph production, per-edge evidence, CR-G1-2 NIT 2, CR-6 F1–F7, and the stale record-22 `--snapshot` flag.
+
+
+## Path corrections (added 2026-11-25)
+
+Only path strings were corrected so that each points to the real repository path; no other word of this report was changed. Old string to real path:
+
+- `src/main/.../collab/ResolutionMappingSource.scala` -> `modules/spark/src/main/scala/scholarchain/spark/collab/ResolutionMappingSource.scala`
+- `src/test/.../collab/ResolutionMappingSourceSpec.scala` -> `modules/spark/src/test/scala/scholarchain/spark/collab/ResolutionMappingSourceSpec.scala`

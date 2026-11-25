@@ -235,7 +235,7 @@ The B2 rounds (26) and nodes (113), and the 4e rounds (8) and nodes (12), equal 
 
 ## 9. Report-contract fields
 
-FILES CREATED: everything listed in section 8, plus this report (A/sp-g4-cohort-attempt2-report.md). All are git-ignored outputs and helper scripts. There is no source, test or docs file among them.
+FILES CREATED: everything listed in section 8, plus this report (docs/agent-runs/phase-06/integration-02/21-sp-g4-cohort-attempt2-report.md). All are git-ignored outputs and helper scripts. There is no source, test or docs file among them.
 
 FILES MODIFIED: none.
 
@@ -283,3 +283,10 @@ MANUAL ACTION REQUIRED:
 BLOCKED-ON OWNER: none
 BLOCKED-ON EVIDENCE: none
 NEXT GATE: TE-G4-2 (independent result checks on A/b2 and A/4e), then code-reviewer, then the owner's acceptance of G4 and the byte-identity decision (record 16).
+
+
+## Path corrections (added 2026-11-25)
+
+Only path strings were corrected so that each points to the real repository path; no other word of this report was changed. Old string to real path:
+
+- `A/sp-g4-cohort-attempt2-report.md` -> `docs/agent-runs/phase-06/integration-02/21-sp-g4-cohort-attempt2-report.md`

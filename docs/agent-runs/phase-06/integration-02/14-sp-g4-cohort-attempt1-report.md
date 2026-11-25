@@ -170,10 +170,10 @@ Not observed: no graph run was written, so there is no manifest. The expected re
 
 FILES CREATED (all under the git-ignored modules/spark/target/phase06-int/g4/):
 - sp-g4-cohort-report.md (this report)
-- sp-g4-2/fingerprint.sh, sp-g4-2/oracle.py, sp-g4-2/peel-sim.py (read-only diagnostics, not production code)
+- docs/agent-runs/phase-06/integration-02/logs/sp-g4-2-attempt1/fingerprint.sh, docs/agent-runs/phase-06/integration-02/logs/sp-g4-2-attempt1/oracle.py, docs/agent-runs/phase-06/integration-02/logs/sp-g4-2-attempt1/peel-sim.py (read-only diagnostics, not production code)
 - sp-g4-2/pre/{b2-j11,4e-j11,b2-j09,4e-j09}.sha256 and summary.txt, plus the same under sp-g4-2/post/
-- sp-g4-2/oracle-b2.txt, oracle-4e.txt, peel-sim-b2.txt, peel-sim-4e.txt
-- sp-g4-2/logs/30-b2-graph-1.log
+- docs/agent-runs/phase-06/integration-02/logs/sp-g4-2-attempt1/oracle-b2.txt, oracle-4e.txt, peel-sim-b2.txt, peel-sim-4e.txt
+- docs/agent-runs/phase-06/integration-02/logs/sp-g4-2-attempt1/30-b2-graph-1.log
 - b2/checkpoint/ (Spark checkpoint output, preserved)
 
 FILES MODIFIED: none. No source, docs/** or tests/** file changed; 19/19 pins OK after.
@@ -220,3 +220,14 @@ MANUAL ACTION REQUIRED:
 BLOCKED-ON OWNER: orchestrator, for a repair order. The fix is in spark-engineer territory (`modules/spark/**`), but this order forbids source edits.
 BLOCKED-ON EVIDENCE: logs/30-b2-graph-1.log (EXIT=1, stack trace at GraphAlgorithms.scala:18/135 via LogicalRDD.rewriteStatsAndConstraints); peel-sim-b2.txt (26 rounds, max coreness 18, resolved team of 19).
 NEXT GATE: repair order, then repaired-bytes gate, CR and TE re-freeze, then SP-G4-2 rerun (B2 and 4e graph and exhaustive R4), then TE-G4-2.
+
+
+## Path corrections (added 2026-11-25)
+
+Only path strings were corrected so that each points to the real repository path; no other word of this report was changed. Old string to real path:
+
+- `sp-g4-2/fingerprint.sh` -> `docs/agent-runs/phase-06/integration-02/logs/sp-g4-2-attempt1/fingerprint.sh`
+- `sp-g4-2/oracle.py` -> `docs/agent-runs/phase-06/integration-02/logs/sp-g4-2-attempt1/oracle.py`
+- `sp-g4-2/peel-sim.py` -> `docs/agent-runs/phase-06/integration-02/logs/sp-g4-2-attempt1/peel-sim.py`
+- `sp-g4-2/oracle-b2.txt` -> `docs/agent-runs/phase-06/integration-02/logs/sp-g4-2-attempt1/oracle-b2.txt`
+- `sp-g4-2/logs/30-b2-graph-1.log` -> `docs/agent-runs/phase-06/integration-02/logs/sp-g4-2-attempt1/30-b2-graph-1.log`

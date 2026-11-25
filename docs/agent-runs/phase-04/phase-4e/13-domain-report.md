@@ -47,12 +47,12 @@ FILES CREATED (line counts):
 - Generator: /home/namkhanh/ScholarChain/modules/core/tools/gen_candidate_goldens.py (1008)
 
 FILES MODIFIED (git numstat, +/-). Every one is on the closed list:
-- main/.../config/ConfigComponents.scala 27/8
-- main/.../config/ConfigFields.scala 11/1
-- main/.../config/ConfigModel.scala 12/1
-- main/.../config/ConfigProblem.scala 1/0
-- main/.../domain/Ids.scala 25/0 (additive only)
-- main/.../domain/StableIds.scala 101/0 (additive only)
+- modules/core/src/main/scala/scholarchain/config/ConfigComponents.scala 27/8
+- modules/core/src/main/scala/scholarchain/config/ConfigFields.scala 11/1
+- modules/core/src/main/scala/scholarchain/config/ConfigModel.scala 12/1
+- modules/core/src/main/scala/scholarchain/config/ConfigProblem.scala 1/0
+- modules/core/src/main/scala/scholarchain/domain/Ids.scala 25/0 (additive only)
+- modules/core/src/main/scala/scholarchain/domain/StableIds.scala 101/0 (additive only)
 - test/resources/config/README.md 9/1
 - The six example configs, each 1/0: complete-v1, bad-types-v1, blank-values-v1, secret-looking-v1, missing-version, wrong-version. Each gets `blockingMaxContextKeysPerMention = 5`, a valid value.
 - test/resources/domain/README.md 60/0 (additive)
@@ -239,3 +239,15 @@ NEXT GATE:
 - Then step 3 entity-resolution-engineer consult review of this code against blocking-key-v1.md and candidate-features-v1.md, including risks 1–4 above.
 - Then step 4 code-reviewer.
 ````
+
+
+## Path corrections (added 2026-11-25)
+
+Only path strings were corrected so that each points to the real repository path; no other word of this report was changed. Old string to real path:
+
+- `main/.../config/ConfigComponents.scala` -> `modules/core/src/main/scala/scholarchain/config/ConfigComponents.scala`
+- `main/.../config/ConfigFields.scala` -> `modules/core/src/main/scala/scholarchain/config/ConfigFields.scala`
+- `main/.../config/ConfigModel.scala` -> `modules/core/src/main/scala/scholarchain/config/ConfigModel.scala`
+- `main/.../config/ConfigProblem.scala` -> `modules/core/src/main/scala/scholarchain/config/ConfigProblem.scala`
+- `main/.../domain/Ids.scala` -> `modules/core/src/main/scala/scholarchain/domain/Ids.scala`
+- `main/.../domain/StableIds.scala` -> `modules/core/src/main/scala/scholarchain/domain/StableIds.scala`
