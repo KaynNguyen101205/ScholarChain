@@ -170,7 +170,8 @@ can outlive a run if a real adapter ignores interrupts; an InterruptedException 
 no audit.
 MANUAL ACTION REQUIRED: the orchestrator applies the Q1, Q2 and Q4 conditions and the Q5 objection in
 a record 002 revision and records the three proposed IRs.
-BLOCKED-ON OWNER: none. BLOCKED-ON EVIDENCE: none.
+BLOCKED-ON OWNER: none.
+BLOCKED-ON EVIDENCE: none.
 NEXT GATE: the orchestrator revises the contract, then a code-reviewer review; any rag change goes
 through a separate rag-engineer work order with groundedness evaluation and sbt check.
 ```

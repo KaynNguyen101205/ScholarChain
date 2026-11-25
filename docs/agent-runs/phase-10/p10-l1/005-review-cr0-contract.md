@@ -206,7 +206,8 @@ available).
 RISKS: if F1, F2 or F4 are not fixed, the first lifecycle cannot pass as specified, or passes with
 silent overwrite and missing assignment content. F3 propagates into the Phase 12-13 handoff.
 MANUAL ACTION REQUIRED: none from me; the orchestrator stores this report.
-BLOCKED-ON OWNER: none. BLOCKED-ON EVIDENCE: none.
+BLOCKED-ON OWNER: none.
+BLOCKED-ON EVIDENCE: none.
 Owning agent for every finding: the orchestrator (author of record 002 under docs/agent-runs). F1
 additionally needs an amendment or a rag-engineer consult, because it changes the P9
 consumer-contract explain allowlist (modules/rag/RUNTIME-RAG-LOCAL.md:361-376). No finding requires

@@ -88,7 +88,9 @@ ASSUMPTIONS: the gate I outputs come from the 46f0428 code (not byte-compared); 
 contract and code reading.
 RISKS: I-m and I-p could cause rare behaviour that differs from the text in a provisional local store.
 There is no data loss and no ownership or security boundary is affected.
-MANUAL ACTION REQUIRED: none. BLOCKED-ON OWNER: none. BLOCKED-ON EVIDENCE: none.
+MANUAL ACTION REQUIRED: none.
+BLOCKED-ON OWNER: none.
+BLOCKED-ON EVIDENCE: none.
 NEXT GATE: the human or orchestrator accepts record 002 revision 6 as the P10-L1 contract (the I-m..I-p
 sentences are optional), then P10-S1 to service-engineer.
 ```

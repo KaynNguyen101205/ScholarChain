@@ -109,7 +109,9 @@ ASSUMPTIONS: the gate I outputs come from the same 46f0428 code (not byte-compar
 statements come from code reading, not an observed run.
 RISKS: an implementer and test-engineer may resolve O1 and O2 differently, so the idempotency and
 deadline tests could disagree.
-MANUAL ACTION REQUIRED: none. BLOCKED-ON OWNER: none. BLOCKED-ON EVIDENCE: none.
+MANUAL ACTION REQUIRED: none.
+BLOCKED-ON OWNER: none.
+BLOCKED-ON EVIDENCE: none.
 Owner of O1, O2 and I-e..I-h: the orchestrator. No rag-engineer consult is needed.
 NEXT GATE: record 002 revision 5 as a delta for O1 and O2 (INFO optional), then a fresh code-reviewer
 verdict.

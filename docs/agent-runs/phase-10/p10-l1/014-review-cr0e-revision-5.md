@@ -117,7 +117,9 @@ ASSUMPTIONS: the gate I outputs come from the 46f0428 code (not byte-compared); 
 come from code and configuration ranges (002:62, 72), not an observed run.
 RISKS: with P1 open, a timer-based sync deadline and respond-after-persist diverge on status and
 flags. With I-i open, the R17 test fails or the implementer widens the dynamic list ad hoc.
-MANUAL ACTION REQUIRED: none. BLOCKED-ON OWNER: none. BLOCKED-ON EVIDENCE: none.
+MANUAL ACTION REQUIRED: none.
+BLOCKED-ON OWNER: none.
+BLOCKED-ON EVIDENCE: none.
 Owner of P1 and I-i..I-l: the orchestrator. No rag-engineer consult is needed.
 NEXT GATE: record 002 revision 6 as a delta for P1 (INFO optional), then a fresh code-reviewer verdict.
 ```

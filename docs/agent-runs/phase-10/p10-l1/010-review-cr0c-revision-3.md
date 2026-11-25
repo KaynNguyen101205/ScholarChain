@@ -127,7 +127,9 @@ outcomes come from code reading, not from an observed run; Crockford base32 bein
 general knowledge.
 RISKS: without N2 an implementer must break either S6 or §4; without N3 the async lifecycle tests
 may disagree with explain and evidence for late runs.
-MANUAL ACTION REQUIRED: none. BLOCKED-ON OWNER: none. BLOCKED-ON EVIDENCE: none.
+MANUAL ACTION REQUIRED: none.
+BLOCKED-ON OWNER: none.
+BLOCKED-ON EVIDENCE: none.
 Owner of N1-N5 and I-a..I-d: the orchestrator. No rag-engineer consult is needed (no change to the
 P9 explain allowlist).
 NEXT GATE: record 002 revision 4 (a delta for N1-N5), then a fresh code-reviewer verdict.

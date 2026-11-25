@@ -139,7 +139,9 @@ ASSUMPTIONS: the gate I outputs come from the same 46f0428 code (not byte-compar
 line-count estimates; R4 and the Scala 3 warning behaviour are general knowledge.
 RISKS: without the MAJ1 repair, F1 can reopen depending on the consult; without the M2 repair, an
 implementation can pass review while violating its own criterion.
-MANUAL ACTION REQUIRED: none. BLOCKED-ON OWNER: none. BLOCKED-ON EVIDENCE: none.
+MANUAL ACTION REQUIRED: none.
+BLOCKED-ON OWNER: none.
+BLOCKED-ON EVIDENCE: none.
 Owner of every finding: the orchestrator (author of 002 and 006); MAJ1 also needs the rag-engineer
 consult; M2 needs build-engineer only if the compiler-flag route is chosen. No edits to core, rag,
 storage or build are needed to fix the contract text.
