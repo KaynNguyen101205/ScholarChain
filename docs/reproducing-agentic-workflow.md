@@ -1,6 +1,6 @@
 ## Reproducing the agentic workflow
 
-**Portable successor of documentation candidate v3; linked from the candidate README, not integrated into a selected release.** This recipe distinguishes a new, bounded local replay from ScholarChain's retained development history. Fresh-clone execution of this recipe is **UNTESTED**. No full-project submission revision has been selected.
+**Portable successor of documentation candidate v3; linked from the candidate README, not integrated into a selected release.** This recipe distinguishes a new, bounded local replay from ScholarChain's retained development history. Fresh-clone execution of the full recipe has not been transcribed step by step; the bounded exercise (the agent-file validation and the guard fixture replay) was replayed on a fresh clone and observed on 2026-11-26 (see "Fresh-clone replay note (2026-11-26)" at the end of this file and the README section "Fresh-clone replay"). No full-project submission revision has been selected.
 
 The concrete source reference is `hadoop-runner-r2-local` at `987949fc7e7ef386b731359d0007ed3d64398bfe`, parent `230422145a660b03444128554724a0e8b9c8239e`. This is a genuine published branch, not Snapshot G. Later J01 and Full-U work is outside this reference.
 
@@ -219,3 +219,7 @@ FACTORY-07 should use the catalog's phase-0/1/2 records: missing phase-0 origina
 ### Fresh-clone replay note (2026-11-25)
 
 Reported by the orchestrator: the recipe was replayed from a fresh clone of GitHub `main` at `82cb150`. `sbt -J-Xmx6g -J-Xss4M check` passed there in 49m36s (rag 879, services 160, sparkAnalytics 567, storage 735 tests), and the autograder V1 to V4 judges were run on that clone. The sbt log for that run was not located by the documentation engineer, so these figures are not re-observed. The Claude Code agent-collaboration exercise was not replayed from that clone and remains untested.
+
+### Fresh-clone replay note (2026-11-26)
+
+Observed: on a fresh clone whose content is git tree `a77e385d1e760d671c5709f8f7ad215f24f41ae0` (see the README section "Fresh-clone replay"), `bash .claude/hooks/validate-agent-files.sh` printed `validate-agent-files: 18 agents, 0 finding(s)` (exit 0) and `bash .claude/hooks/test-guard.sh` printed `SIMULATED guard cases: 662 fixture rows, runs pass=2433 fail=0` (exit 0). The full eleven-step recipe, a Claude Code session with a live agent run, and any AWS step were not replayed in this note. Details and the other checks are in the README section "Fresh-clone replay".

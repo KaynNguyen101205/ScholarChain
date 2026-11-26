@@ -133,6 +133,20 @@ Tool versions observed on the author's machine on 2026-11-25 by running the comm
 
 Reported by the orchestrator, 2026-11-25: the recipe was replayed from a fresh clone of GitHub `main` at commit `82cb150`. On that clone `sbt -J-Xmx6g -J-Xss4M check` passed in 49m36s (rag 879, services 160, sparkAnalytics 567, storage 735 tests), and the autograder V1 to V4 judges were run on that clone (the V4 score sheet names commit `82cb150e1e97450593aaa360a6c337f6c0a22997`). I did not locate the sbt log for this run, so the pass, the time and the counts are the orchestrator's report and are not re-observed here. The earlier fresh-clone `sbt check` log that is on disk is for `388140b` (see the top of this README). What this does not establish: the Claude Code agent-collaboration exercise of the eleven steps below was not replayed from that clone, and the sections above and below that call it untested still apply to that exercise.
 
+### Observed replay of the bounded exercise from a fresh clone (2026-11-26)
+
+Observed, not reported: a fresh `git clone` of this repository whose content is git tree `a77e385d1e760d671c5709f8f7ad215f24f41ae0` (the tree of the commit just before this paragraph was added; `git rev-parse HEAD~1^{tree}` prints it once this paragraph's commit is checked out, and the commit hash itself can differ if the patch series was applied with `git am`) was made in an empty directory, and the two commands of the bounded exercise were run there. Output below is copied from the run (`2026-11-26T10:34Z`, same machine as the version table above).
+
+| Step | Command (from the clone root) | Observed |
+|---|---|---|
+| 1 | `bash .claude/hooks/validate-agent-files.sh` | `validate-agent-files: 18 agents, 0 finding(s)`, exit 0 |
+| 2 | `bash .claude/hooks/test-guard.sh` | `SIMULATED guard cases: 662 fixture rows, runs pass=2433 fail=0`, exit 0 |
+| 3 | `python3 -c "import json;print(json.load(open('.claude/settings.json'))['disabledMcpjsonServers'])"` | `['github', 'aws-api', 'aws-docs', 'terraform']`: all four project MCP servers are disabled until a human enables them |
+| 4 | `grep -c '^model:' .claude/agents/*.md` | `0` in every agent file: no agent pins a model, so each subagent runs on the session's model; the model is therefore a property of the Claude Code session, not of the repository |
+| 5 | `terraform version` | `Terraform v1.11.1` |
+
+Environment variable names an agent or MCP server needs (names only, no values): `GITHUB_PERSONAL_ACCESS_TOKEN` (the `github` MCP server, read-only, disabled), `SCHOLARCHAIN_AWS_READONLY_PROFILE` and `AWS_REGION` (the `aws-api` MCP server, read operations only, disabled); `.mcp.json` lists no other variable names that carry secrets. There is no `.env.example` in this repository. Not replayed in this paragraph: `sbt check` (reported in the section above) and any live AWS step (the AWS prerequisites need an operator login that a clone does not carry).
+
 ## Reproducing: the eleven project-specific steps and the bounded exercise
 
 Full text, exact commands, source pins and work orders: [docs/reproducing-agentic-workflow.md](docs/reproducing-agentic-workflow.md). Fresh-clone execution of that recipe is **UNTESTED** (the fresh-clone `sbt check` result is separate and is a PASS at `388140b`). The eleven steps, summarized:
