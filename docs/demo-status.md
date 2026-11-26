@@ -36,3 +36,7 @@ Items 11 to 15 (Neptune query, DynamoDB record, S3 Vectors query, API query, evi
 | Small real Ohio | PENDING | No |
 | About 10K real works | PENDING | No |
 | About 50K real works | PENDING | No |
+
+## Update 2026-11-26: later EMR attempts (sources outside this repository)
+
+The count stays **0 of 3**. After O11, real EMR clusters were created in O24, O27, O30 and O32; none produced a completed demonstration and no Hadoop or Spark job ran on EMR. O30 and O32 created the stack and cluster inside the stage window, but post-create admission did not complete (in O32 the create route never wrote the host receipt file the admission step requires). O33 was stopped at the watchdog ARM stage by an explicit deny in an AWS Organizations service control policy on creating the EventBridge Scheduler schedule (the same call had succeeded in O32); no cluster was created. After each attempt the account was returned to its 51-row baseline by owner-run reviewed infrastructure plans (latest state serial 151). Full per-attempt statement, closeout hashes and caveats: README section "EMR cluster attempts O28 to O33". A single-run EMR demonstration that does not use any scheduler is being prepared (planned; nothing applied; not counted).

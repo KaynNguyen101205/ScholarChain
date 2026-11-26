@@ -31,4 +31,4 @@ This file explains results that a static check reports for this repository, so a
 
 ## AWS demos
 
-- No AWS demo completed. The README and `reports/final-report.md` state 0 of 3 and list the attempts. Local runs are labelled local.
+- No AWS demo completed. The README and `reports/final-report.md` state 0 of 3 and list the attempts, including the later EMR cluster attempts O24, O27, O30 and O32 (cluster created, demonstration not completed) and O33 (blocked by an organization service control policy, no cluster). Local runs are labelled local.

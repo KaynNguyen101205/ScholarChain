@@ -52,3 +52,7 @@ Source: `O11-B9-STATUS.md` (offline; no AWS call; nothing installed in HQ).
 - Two copies of the admission code carried different provider-request caps (5 and 24); fixing one copy did not fix the other (O6, O7, O9).
 - The ack observation is one-shot and must wait until a completed invocation is queryable; O10 ran it about 30 s too early.
 - Retirement of the ARM role policy needs a RETIRE window that is still open; retirement ordered late can be refused after the window closes.
+
+## O12 to O33 (summary pointer, 2026-11-26)
+
+Attempts after O11 are summarized in the README sections "EMR cluster attempts O24 and O27" and "EMR cluster attempts O28 to O33" (evidence outside this repository, closeout SHA-256 values included there). In short: O24, O27, O30 and O32 created an EMR cluster without a completed demonstration; O28 and O31 were refused at the create step before any stack or cluster was created; O29 stopped at the preclock plan; O33 was blocked by a new organization service control policy (explicit deny on creating the watchdog schedule) and created no cluster. Each time the account was returned to its 51-row baseline. Lessons from O28 to O33: a stage allow-list must equal exactly the changed leaves (O29); AWS CLI v2 prints EMR timestamps in the local time zone, so the admission code must run with `TZ=UTC` (O30); a clock-freshness check needs a tolerance for the Windows-to-WSL clock offset (O31); the create route must write the host receipt that admission requires (O32); organization-level policies can change during the project (O33).
