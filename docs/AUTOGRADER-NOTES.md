@@ -31,7 +31,7 @@ This file explains results that a static check reports for this repository, so a
 
 ## AWS demos
 
-- No AWS demo completed. The README and `reports/final-report.md` state 0 of 3 and list the attempts, including the later EMR cluster attempts O24, O27, O30 and O32 (cluster created, demonstration not completed) and O33 (blocked by an organization service control policy, no cluster). Local runs are labelled local.
+- No AWS demo meets every evidence item (0 of 3). One is PARTIAL: a bounded single-run EMR demonstration (run 3, 2026-11-26) completed the Spark graph and R4 steps on EMR (`DEMO PROVEN`; no HTTP query, no actual bill, no video); evidence in `docs/evidence/ohio-emr-demo-run3/`. The README and `reports/final-report.md` state this and list the scheduler-based attempts, including the later EMR cluster attempts O24, O27, O30 and O32 (cluster created, demonstration not completed) and O33 (blocked by an organization service control policy, no cluster). Local runs are labelled local.
 
 ## G02 and E03: reported as candidate checker false positives
 

@@ -1,0 +1,87 @@
+{
+ "bucket": "scholarchain-b2-<ACCOUNT_ID>-us-east-2",
+ "checks": {
+  "clusterNameAndTag": true,
+  "clusterTerminated": true,
+  "exactlyTwoNamedSteps": true,
+  "graphManifestComplete": true,
+  "graphRunIdMatchesExpected": true,
+  "graphStepArgsPinned": true,
+  "graphStepCompleted": true,
+  "r4StepArgsPinned": true,
+  "r4StepCompleted": true,
+  "r4SummaryPass": true,
+  "stepsTerminateOnFailure": true
+ },
+ "clusterId": "j-0103404340RKEVY05O39",
+ "clusterState": "TERMINATED",
+ "clusterStateChangeReason": "ALL_STEPS_COMPLETED",
+ "dataNamespace": "ohio-o3-20261123-01",
+ "demoProven": true,
+ "demoRunId": "ohio-demo-20261127-03",
+ "expectedGraphRunId": "run-496649061ce9fa5ad3588939d244e2ab",
+ "graphManifestStatus": "COMPLETE",
+ "graphRunDirsFound": [
+  "run=run-496649061ce9fa5ad3588939d244e2ab"
+ ],
+ "nodes": [
+  "i-023bf254f192d4417",
+  "i-0aafaa0f0fa180131",
+  "i-0d4adf1575f151352"
+ ],
+ "nodesWithoutJ11Receipt": [],
+ "notes": [
+  "Success is claimed only from observed step states, pinned step commands and the downloaded manifest and summary statuses.",
+  "The graph manifest's run id field name is not known to this script; the id is matched as a substring of any string value in the manifest, and (mandatory) by the run=<id> output directory.",
+  "Missing J11 receipts are informational: the receipt prefix is shared with earlier runs.",
+  "The NAT gateway and EIP keep billing until the owner-typed destroy of infra/emr-b2/demo-single."
+ ],
+ "r4SummaryStatus": "PASS",
+ "schema": "scholarchain-emr-demo-evidence-v1",
+ "status": "PROVEN",
+ "steps": {
+  "demo-collab-graph": {
+   "actionOnFailure": "TERMINATE_CLUSTER",
+   "config": {
+    "Args": [
+     "bash",
+     "-c",
+     "timeout -k 30 900 env LC_ALL=C.UTF-8 LANG=C.UTF-8 spark-submit --deploy-mode cluster --master yarn --conf spark.yarn.appMasterEnv.LC_ALL=C.UTF-8 --conf spark.yarn.appMasterEnv.LANG=C.UTF-8 --conf spark.executorEnv.LC_ALL=C.UTF-8 --conf spark.executorEnv.LANG=C.UTF-8 --class scholarchain.spark.collab.CollabGraphJob s3://scholarchain-b2-<ACCOUNT_ID>-us-east-2/artifacts/04f1824430daba2a8ca71f7800f41a12c777e590a96054b96c706a54bbfa82f3/sparkAnalytics-assembly-0.1.0-SNAPSHOT.jar --export s3://scholarchain-b2-<ACCOUNT_ID>-us-east-2/runs/ohio-o1-20261121-01/inputs/j09/producer/run-3eb2dddd506debf1009dd2bdc2d3250b --resolution-run /mnt/var/tmp/scholarchain-b2/ohio-o3-20261123-01/j11 --resolution-run-id run-5c8846c077e72153036a3368fc34847d --resolution-snapshot ohio10-dec-v1 --mapping-kind resolution --windows 1973-2022 --incomplete-work-policy G4-RESOLVED-PAIRS-v0 --graph-run-id run-496649061ce9fa5ad3588939d244e2ab --lpa-seed 0 --checkpoint-dir s3://scholarchain-b2-<ACCOUNT_ID>-us-east-2/runs/ohio-o3-20261123-01/checkpoints/ohio-demo-20261127-03/graph --out s3://scholarchain-b2-<ACCOUNT_ID>-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-03/graph"
+    ],
+    "Jar": "command-runner.jar",
+    "MainClass": "",
+    "Properties": {}
+   },
+   "failure": null,
+   "id": "s-06295771YG3IQM5M1505",
+   "state": "COMPLETED",
+   "timeline": {
+    "CreationDateTime": "2026-11-26T16:58:09.375000-06:00",
+    "EndDateTime": "2026-11-26T17:05:47.261000-06:00",
+    "StartDateTime": "2026-11-26T17:02:59.008000-06:00"
+   }
+  },
+  "demo-r4-verifier": {
+   "actionOnFailure": "TERMINATE_CLUSTER",
+   "config": {
+    "Args": [
+     "bash",
+     "-c",
+     "timeout -k 30 600 env LC_ALL=C.UTF-8 LANG=C.UTF-8 spark-submit --deploy-mode cluster --master yarn --conf spark.yarn.appMasterEnv.LC_ALL=C.UTF-8 --conf spark.yarn.appMasterEnv.LANG=C.UTF-8 --conf spark.executorEnv.LC_ALL=C.UTF-8 --conf spark.executorEnv.LANG=C.UTF-8 --class scholarchain.spark.collab.CollabEdgeEvidenceVerifier s3://scholarchain-b2-<ACCOUNT_ID>-us-east-2/artifacts/04f1824430daba2a8ca71f7800f41a12c777e590a96054b96c706a54bbfa82f3/sparkAnalytics-assembly-0.1.0-SNAPSHOT.jar --graph-run s3://scholarchain-b2-<ACCOUNT_ID>-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-03/graph/run=run-496649061ce9fa5ad3588939d244e2ab --export s3://scholarchain-b2-<ACCOUNT_ID>-us-east-2/runs/ohio-o1-20261121-01/inputs/j09/producer/run-3eb2dddd506debf1009dd2bdc2d3250b --resolution-run /mnt/var/tmp/scholarchain-b2/ohio-o3-20261123-01/j11 --resolution-run-id run-5c8846c077e72153036a3368fc34847d --resolution-snapshot ohio10-dec-v1 --out s3://scholarchain-b2-<ACCOUNT_ID>-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-03/r4"
+    ],
+    "Jar": "command-runner.jar",
+    "MainClass": "",
+    "Properties": {}
+   },
+   "failure": null,
+   "id": "s-06295768UY3WPZ8RQ40",
+   "state": "COMPLETED",
+   "timeline": {
+    "CreationDateTime": "2026-11-26T16:58:09.375000-06:00",
+    "EndDateTime": "2026-11-26T17:07:09.892000-06:00",
+    "StartDateTime": "2026-11-26T17:05:47.774000-06:00"
+   }
+  }
+ },
+ "writtenAtUtc": "2026-11-26T23:10:38Z"
+}

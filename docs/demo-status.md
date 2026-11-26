@@ -1,10 +1,10 @@
 # Demo status, as of 2026-11-23
 
-The owner-requested demonstrations are a small real Ohio run, an approximately 10K-work run and an approximately 50K-work run, each on AWS with an HTTP query and a screen recording (source: [final report, Section 5](../reports/final-report.md)). **0 of 3 are complete.** A table row changes from PENDING only when every evidence item in its row exists and is linked here. Source readiness, local runs and attempt recordings do not change it.
+The owner-requested demonstrations are a small real Ohio run, an approximately 10K-work run and an approximately 50K-work run, each on AWS with an HTTP query and a screen recording (source: [final report, Section 5](../reports/final-report.md)). **0 of 3 meet every evidence item; the small Ohio demonstration is PARTIAL** (run 3, below). A table row changes from PENDING only when every evidence item in its row exists and is linked here. Source readiness, local runs and attempt recordings do not change it.
 
 | Demo | Status | Evidence required before it may be marked complete | Evidence present now |
 |---|---|---|---|
-| Small real Ohio | PENDING (attempts O4 to O10 stopped before compute; 0 of 3 demonstrations complete; see [attempt history](attempt-history.md)) | 1. Release identity (tag or SHA) and run ID. 2. Input and output inventories with counts and SHA-256. 3. Graph COMPLETE and R4 PASS receipts for this run. 4. Actual ingestion receipt and the same-request HTTP response (`POST /v1/query`, then evidence and explain endpoints). 5. Start and end UTC, elapsed time, utilization and allocation. 6. Gross cost from the actual bill. 7. Video file path, duration and SHA-256, verified to contain the query. 8. Teardown readbacks and before/after resource inventories. | None for items 1 to 8. Retained and not a demo: a 94-second recording of the stopped O6 attempt (no query evidence). |
+| Small real Ohio | PARTIAL (run 3, 2026-11-26: Spark graph and R4 completed on EMR, `DEMO PROVEN`; items 4, 6 and 7 below are missing; the scheduler-based attempts O4 to O33 stopped, see [attempt history](attempt-history.md)) | 1. Release identity (tag or SHA) and run ID. 2. Input and output inventories with counts and SHA-256. 3. Graph COMPLETE and R4 PASS receipts for this run. 4. Actual ingestion receipt and the same-request HTTP response (`POST /v1/query`, then evidence and explain endpoints). 5. Start and end UTC, elapsed time, utilization and allocation. 6. Gross cost from the actual bill. 7. Video file path, duration and SHA-256, verified to contain the query. 8. Teardown readbacks and before/after resource inventories. | Present for run 3: item 3 (graph COMPLETE and R4 PASS receipts), and items 1, 2, 5 and 8 in part (run id, manifest counts and output digests, step start and end times, teardown checked by read-only inventories that are not saved as readback files). Missing: item 4 (no HTTP query), item 6 (no actual bill; cost is an estimate) and item 7 (no video). See [evidence/ohio-emr-demo-run3/](evidence/ohio-emr-demo-run3/README.md). Retained and not a demo: a 94-second recording of the stopped O6 attempt (no query evidence). |
 | About 10K real works | PENDING (not started; preparation expired) | The same eight items; the actual work count and actual vector count reported separately (target up to 10,000 meaningful vectors, shortfall explained); representative ingestion and retrieval; bounded elasticity evidence (scale-out and scale-in observations, not two fixed configurations). No reuse of Ohio footage or receipts. | Two admitted program publications for execution `scale-c10k-20261123-03` only. No data processing, no query. Local J09 baseline of 26.017 s is not an AWS result. |
 | About 50K real works | PENDING (source preparation only; no allocation, no run) | The same eight items, plus a supported comparison against the 10K run with input and processing logic held fixed. No extrapolated timings, quality or cost. | None. Local J09 baseline of 89.060 s is not an AWS result. |
 
@@ -33,10 +33,25 @@ Items 11 to 15 (Neptune query, DynamoDB record, S3 Vectors query, API query, evi
 
 | Demo | Link | Verified |
 |---|---|---|
-| Small real Ohio | PENDING | No |
+| Small real Ohio | PARTIAL (run 3) | No |
 | About 10K real works | PENDING | No |
 | About 50K real works | PENDING | No |
 
 ## Update 2026-11-26: later EMR attempts (sources outside this repository)
 
-The count stays **0 of 3**. After O11, real EMR clusters were created in O24, O27, O30 and O32; none produced a completed demonstration and no Hadoop or Spark job ran on EMR. O30 and O32 created the stack and cluster inside the stage window, but post-create admission did not complete (in O32 the create route never wrote the host receipt file the admission step requires). O33 was stopped at the watchdog ARM stage by an explicit deny in an AWS Organizations service control policy on creating the EventBridge Scheduler schedule (the same call had succeeded in O32); no cluster was created. After each attempt the account was returned to its 51-row baseline by owner-run reviewed infrastructure plans (latest state serial 151). Full per-attempt statement, closeout hashes and caveats: README section "EMR cluster attempts O28 to O33". A single-run EMR demonstration that does not use any scheduler is being prepared (planned; nothing applied; not counted).
+The count of demonstrations meeting every evidence item stays **0 of 3** (small Ohio is PARTIAL, see the section below). After O11, real EMR clusters were created in O24, O27, O30 and O32; none of those scheduler-based attempts produced a completed demonstration and no Hadoop or Spark job ran on EMR in them. O30 and O32 created the stack and cluster inside the stage window, but post-create admission did not complete (in O32 the create route never wrote the host receipt file the admission step requires). O33 was stopped at the watchdog ARM stage by an explicit deny in an AWS Organizations service control policy on creating the EventBridge Scheduler schedule (the same call had succeeded in O32); no cluster was created. After each attempt the account was returned to its 51-row baseline by owner-run reviewed infrastructure plans (latest state serial 151). Full per-attempt statement, closeout hashes and caveats: README section "EMR cluster attempts O28 to O33". A separate single-run EMR demonstration that does not use any scheduler then ran three times (runs 1 and 2 failed, run 3 completed the Spark graph and R4 steps): see the section below.
+
+## Update 2026-11-26 (later): single-run EMR demonstration, Ohio run 3
+
+Evidence and full history: [evidence/ohio-emr-demo-run3/](evidence/ohio-emr-demo-run3/README.md). Root: `infra/emr-b2/demo-single`; checks: `scripts/emr-demo-preflight.sh`, `scripts/emr-demo-evidence.sh`. Every apply and teardown was typed by the owner.
+
+| Item | Observed |
+|---|---|
+| Cluster | EMR 7.14.0, 3 x m5.xlarge, `us-east-2`, ended by itself (`TERMINATED`, `ALL_STEPS_COMPLETED`); the owner then removed the temporary network resources and read-only checks showed no NAT gateway, Elastic IP or cluster left |
+| Spark graph step | `COMPLETED`, about 2 min 48 s; manifest `COMPLETE`, run `run-496649061ce9fa5ad3588939d244e2ab` |
+| R4 step | `COMPLETED`, about 1 min 22 s; summary `PASS`, 14 of 14 edges verified |
+| Counts | 10 works, 25 mentions (12 accepted), 12 nodes, 14 edges, 18 tables written and read back with no differences |
+| Evidence script | `DEMO PROVEN`, 11 of 11 checks OK |
+| Earlier runs on the same root | run 1 failed at 60 s (non-UTF-8 JVM locale), run 2 failed at 246 s (Spark join ambiguity on EMR Spark); both fixed, see the evidence README |
+
+Not shown: Hadoop MapReduce on EMR, an HTTP query on this graph, Neptune, DynamoDB, S3 Vectors, Bedrock, scale (10K and 50K have not run on AWS), an actual bill and a screen recording. The status of the small Ohio row stays PARTIAL until those items exist.
