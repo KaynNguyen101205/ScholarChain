@@ -473,7 +473,7 @@ object CollabEdgeEvidenceVerifier {
       .filter(col("n") > lit(1L))
       .select(col("workId"), lit(true).as("workConflict"))
     val validWorks = worksDistinct
-      .join(workConflicts, Seq("workId"), "left")
+      .join(GraphAlgorithms.fresh(workConflicts), Seq("workId"), "left")
       .filter(
         workIdOk(col("workId")) && col("workConflict").isNull &&
           (col("year").isNull ||
@@ -487,8 +487,8 @@ object CollabEdgeEvidenceVerifier {
       .filter(col("n") > lit(1L))
       .select(col("mentionId"), lit(true).as("mentionConflict"))
     val mentionsChecked = mentionsDistinct
-      .join(mentionConflicts, Seq("mentionId"), "left")
-      .join(validWorks, Seq("workId"), "left")
+      .join(GraphAlgorithms.fresh(mentionConflicts), Seq("mentionId"), "left")
+      .join(GraphAlgorithms.fresh(validWorks), Seq("workId"), "left")
       .withColumn(
         "mentionRejected",
         !mentionIdOk(col("mentionId")) || ok(col("mentionConflict")) ||
@@ -521,24 +521,32 @@ object CollabEdgeEvidenceVerifier {
             )
             .dropDuplicates()
             .join(
-              validMentions.select(
-                col("workId"),
-                col("mentionId").as("mentionIdA"),
-                lit(true).as("aOk")
+              GraphAlgorithms.fresh(
+                validMentions.select(
+                  col("workId"),
+                  col("mentionId").as("mentionIdA"),
+                  lit(true).as("aOk")
+                )
               ),
               Seq("workId", "mentionIdA"),
               "left"
             )
             .join(
-              validMentions.select(
-                col("workId"),
-                col("mentionId").as("mentionIdB"),
-                lit(true).as("bOk")
+              GraphAlgorithms.fresh(
+                validMentions.select(
+                  col("workId"),
+                  col("mentionId").as("mentionIdB"),
+                  lit(true).as("bOk")
+                )
               ),
               Seq("workId", "mentionIdB"),
               "left"
             )
-            .join(validWorks.select("workId", "validYear"), Seq("workId"), "left")
+            .join(
+              GraphAlgorithms.fresh(validWorks.select("workId", "validYear")),
+              Seq("workId"),
+              "left"
+            )
             .filter(
               col("workId").isNotNull && (ok(col("mentionIdA") === col("mentionIdB")) ||
                 col("aOk").isNull || col("bOk").isNull || !(col("year") <=> col("validYear")))
@@ -552,12 +560,12 @@ object CollabEdgeEvidenceVerifier {
       .filter(col("workId").isNotNull)
       .select("workId")
       .distinct()
-      .join(validWorks, Seq("workId"), "left")
-      .join(rejectedMentionWorks, Seq("workId"), "left")
-      .join(mentionWorks, Seq("workId"), "left")
+      .join(GraphAlgorithms.fresh(validWorks), Seq("workId"), "left")
+      .join(GraphAlgorithms.fresh(rejectedMentionWorks), Seq("workId"), "left")
+      .join(GraphAlgorithms.fresh(mentionWorks), Seq("workId"), "left")
     val withPairs = rejectedPairWorks.fold(
       joined.withColumn("rejectedPair", lit(null).cast("boolean"))
-    )(p => joined.join(p, Seq("workId"), "left"))
+    )(p => joined.join(GraphAlgorithms.fresh(p), Seq("workId"), "left"))
     val reasons = filter(
       array(
         when(col("workValid").isNull, lit(WorkRowRejected)),
@@ -617,11 +625,13 @@ object CollabEdgeEvidenceVerifier {
           .as("j09YearAmbiguous")
       )
       .join(
-        policy.select(
-          col("workId"),
-          col("policyIncluded"),
-          col("policyExclusionReasons").as("workPolicyExclusionReasons"),
-          col("policyYear").as("j09Year")
+        GraphAlgorithms.fresh(
+          policy.select(
+            col("workId"),
+            col("policyIncluded"),
+            col("policyExclusionReasons").as("workPolicyExclusionReasons"),
+            col("policyYear").as("j09Year")
+          )
         ),
         Seq("workId"),
         "left"
@@ -634,7 +644,7 @@ object CollabEdgeEvidenceVerifier {
         least(col("mentionIdA"), col("mentionIdB")).as("mentionIdA"),
         greatest(col("mentionIdA"), col("mentionIdB")).as("mentionIdB")
       )
-      .join(includedWorks, Seq("workId"), "left_semi")
+      .join(GraphAlgorithms.fresh(includedWorks), Seq("workId"), "left_semi")
       .distinct()
       .withColumn("j08PairFound", lit(true))
     val mappingRows = bound.mapping.rows(spark).toDF()
@@ -648,11 +658,13 @@ object CollabEdgeEvidenceVerifier {
         min(col("researcherId")).as("mapRid")
       )
     val canonical = mentions
-      .join(includedWorks, Seq("workId"), "left_semi")
+      .join(GraphAlgorithms.fresh(includedWorks), Seq("workId"), "left_semi")
       .join(
-        mappingRows
-          .filter(col("resolution") === accepted)
-          .select(col("mentionId"), col("workId").as("mWork"), col("researcherId")),
+        GraphAlgorithms.fresh(
+          mappingRows
+            .filter(col("resolution") === accepted)
+            .select(col("mentionId"), col("workId").as("mWork"), col("researcherId"))
+        ),
         Seq("mentionId")
       )
       .filter(col("mWork") === col("workId"))
@@ -686,25 +698,29 @@ object CollabEdgeEvidenceVerifier {
         lit(true).as("onWork" + suffix)
       )
     val joined = evidence
-      .join(edgeKeys, Seq("window", "edgeId"), "left")
+      .join(GraphAlgorithms.fresh(edgeKeys), Seq("window", "edgeId"), "left")
       .join(dupCounts, dupKey, "left")
-      .join(works, Seq("workId"), "left")
-      .join(pairs, Seq("workId", "mentionIdA", "mentionIdB"), "left")
-      .join(onWork("A"), Seq("workId", "mentionIdA"), "left")
-      .join(onWork("B"), Seq("workId", "mentionIdB"), "left")
-      .join(endpoint("A"), Seq("mentionIdA"), "left")
-      .join(endpoint("B"), Seq("mentionIdB"), "left")
+      .join(GraphAlgorithms.fresh(works), Seq("workId"), "left")
+      .join(GraphAlgorithms.fresh(pairs), Seq("workId", "mentionIdA", "mentionIdB"), "left")
+      .join(GraphAlgorithms.fresh(onWork("A")), Seq("workId", "mentionIdA"), "left")
+      .join(GraphAlgorithms.fresh(onWork("B")), Seq("workId", "mentionIdB"), "left")
+      .join(GraphAlgorithms.fresh(endpoint("A")), Seq("mentionIdA"), "left")
+      .join(GraphAlgorithms.fresh(endpoint("B")), Seq("mentionIdB"), "left")
       .withColumn("edgeA", coalesce(col("eA"), col("researcherA")))
       .withColumn("edgeB", coalesce(col("eB"), col("researcherB")))
       .withColumn("edgeStart", coalesce(col("eStart"), col("windowStart")))
       .withColumn("edgeEnd", coalesce(col("eEnd"), col("windowEnd")))
       .join(
-        canonical.select(col("workId"), col("researcherId").as("edgeA"), lit(true).as("caA")),
+        GraphAlgorithms.fresh(
+          canonical.select(col("workId"), col("researcherId").as("edgeA"), lit(true).as("caA"))
+        ),
         Seq("workId", "edgeA"),
         "left"
       )
       .join(
-        canonical.select(col("workId"), col("researcherId").as("edgeB"), lit(true).as("caB")),
+        GraphAlgorithms.fresh(
+          canonical.select(col("workId"), col("researcherId").as("edgeB"), lit(true).as("caB"))
+        ),
         Seq("workId", "edgeB"),
         "left"
       )
@@ -840,7 +856,7 @@ object CollabEdgeEvidenceVerifier {
       )
     )
     val presentEdges = edges
-      .join(evidenceAgg, Seq("window", "edgeId"), "left")
+      .join(GraphAlgorithms.fresh(evidenceAgg), Seq("window", "edgeId"), "left")
       .withColumn("edgeReasons", edgeReasons)
       .groupBy("window", "edgeId")
       .agg(
@@ -877,7 +893,11 @@ object CollabEdgeEvidenceVerifier {
         coalesce(col("failingRefs"), array().cast("array<string>")).as("failingRefsAll")
       )
     val orphans = evidenceAgg
-      .join(edges.select("window", "edgeId").distinct(), Seq("window", "edgeId"), "left_anti")
+      .join(
+        GraphAlgorithms.fresh(edges.select("window", "edgeId").distinct()),
+        Seq("window", "edgeId"),
+        "left_anti"
+      )
       .select(
         col("window"),
         col("edgeId"),

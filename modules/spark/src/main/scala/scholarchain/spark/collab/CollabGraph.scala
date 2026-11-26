@@ -1350,7 +1350,7 @@ object CollabGraph {
         "bridges: degree = C for every node and partition",
         bridges
           .join(
-            metrics.select("window", "researcherId", "distinctCoauthors"),
+            GraphAlgorithms.fresh(metrics.select("window", "researcherId", "distinctCoauthors")),
             Seq("window", "researcherId")
           )
           .filter(col("degree") =!= col("distinctCoauthors"))
@@ -1360,7 +1360,7 @@ object CollabGraph {
           detectedPartition,
           "DETECTED:weighted-lpa-v0",
           // The supplied partition lists researchers for every window; only window nodes compare.
-          s.join(nodes, Seq("window", "researcherId"), "left_semi"),
+          s.join(GraphAlgorithms.fresh(nodes), Seq("window", "researcherId"), "left_semi"),
           "SUPPLIED:" + config.suppliedPartition.get.label
         )
       )
@@ -1425,7 +1425,10 @@ object CollabGraph {
           sum("componentSize").as("componentNodes")
         )
       val tie = componentSizes
-        .join(compAgg.select("window", "largestComponentSize"), Seq("window"))
+        .join(
+          GraphAlgorithms.fresh(compAgg.select("window", "largestComponentSize")),
+          Seq("window")
+        )
         .filter(col("componentSize") === col("largestComponentSize"))
         .groupBy("window")
         .agg(count(lit(1)).as("largestComponentTieCount"))
@@ -1436,12 +1439,12 @@ object CollabGraph {
       val windowSummary = checkpointed(
         "window-summary",
         windowsFrame
-          .join(workCounts, Seq("window"), "left")
-          .join(nodeAgg, Seq("window"), "left")
-          .join(edgeAgg, Seq("window"), "left")
-          .join(compAgg, Seq("window"), "left")
-          .join(tie, Seq("window"), "left")
-          .join(commAgg, Seq("window"), "left")
+          .join(GraphAlgorithms.fresh(workCounts), Seq("window"), "left")
+          .join(GraphAlgorithms.fresh(nodeAgg), Seq("window"), "left")
+          .join(GraphAlgorithms.fresh(edgeAgg), Seq("window"), "left")
+          .join(GraphAlgorithms.fresh(compAgg), Seq("window"), "left")
+          .join(GraphAlgorithms.fresh(tie), Seq("window"), "left")
+          .join(GraphAlgorithms.fresh(commAgg), Seq("window"), "left")
           .select(
             (Seq(
               col("window"),
@@ -1505,8 +1508,11 @@ object CollabGraph {
       val componentSummary = checkpointed(
         "component-summary",
         componentSizes
-          .join(compAgg.select("window", "largestComponentSize"), Seq("window"))
-          .join(tie, Seq("window"))
+          .join(
+            GraphAlgorithms.fresh(compAgg.select("window", "largestComponentSize")),
+            Seq("window")
+          )
+          .join(GraphAlgorithms.fresh(tie), Seq("window"))
           .select(
             col("window"),
             col("componentId"),
@@ -1522,18 +1528,22 @@ object CollabGraph {
       val commEdges = edges
         .select("window", "researcherA", "researcherB", "weight")
         .join(
-          commOf.select(
-            col("window"),
-            col("researcherId").as("researcherA"),
-            col("communityId").as("ca")
+          GraphAlgorithms.fresh(
+            commOf.select(
+              col("window"),
+              col("researcherId").as("researcherA"),
+              col("communityId").as("ca")
+            )
           ),
           Seq("window", "researcherA")
         )
         .join(
-          commOf.select(
-            col("window"),
-            col("researcherId").as("researcherB"),
-            col("communityId").as("cb")
+          GraphAlgorithms.fresh(
+            commOf.select(
+              col("window"),
+              col("researcherId").as("researcherB"),
+              col("communityId").as("cb")
+            )
           ),
           Seq("window", "researcherB")
         )
@@ -1556,8 +1566,8 @@ object CollabGraph {
         commOf
           .groupBy("window", "communityId")
           .agg(count(lit(1)).as("communitySize"))
-          .join(internal, Seq("window", "communityId"), "left")
-          .join(cross, Seq("window", "communityId"), "left")
+          .join(GraphAlgorithms.fresh(internal), Seq("window", "communityId"), "left")
+          .join(GraphAlgorithms.fresh(cross), Seq("window", "communityId"), "left")
           .select(
             col("window"),
             col("communityId"),
@@ -1574,7 +1584,7 @@ object CollabGraph {
         communitySummary
           .groupBy("window")
           .agg(sum("communitySize").as("s"))
-          .join(windowSummary.select("window", "nodes"), Seq("window"))
+          .join(GraphAlgorithms.fresh(windowSummary.select("window", "nodes")), Seq("window"))
           .filter(col("s") =!= col("nodes"))
       )
       zero(
@@ -1582,7 +1592,7 @@ object CollabGraph {
         communitySummary
           .groupBy("window")
           .agg(sum("internalEdges").as("i"), sum("crossEdges").as("c"))
-          .join(windowSummary.select("window", "edges"), Seq("window"))
+          .join(GraphAlgorithms.fresh(windowSummary.select("window", "edges")), Seq("window"))
           .filter(col("i") * lit(2L) + col("c") =!= col("edges") * lit(2L))
       )
 
@@ -1609,7 +1619,11 @@ object CollabGraph {
       val researcherTemporal = config.comparisons
         .map { c =>
           side(c.earlier.id, "earlier")
-            .join(side(c.later.id, "later"), Seq("researcherId"), "full_outer")
+            .join(
+              GraphAlgorithms.fresh(side(c.later.id, "later")),
+              Seq("researcherId"),
+              "full_outer"
+            )
             .withColumn(
               "status",
               when(col("earlierWorks").isNotNull && col("laterWorks").isNotNull, lit("CONTINUING"))
@@ -1625,7 +1639,11 @@ object CollabGraph {
       val edgeTemporal = config.comparisons
         .map { c =>
           edgeSide(c.earlier.id, "earlier")
-            .join(edgeSide(c.later.id, "later"), Seq("researcherA", "researcherB"), "full_outer")
+            .join(
+              GraphAlgorithms.fresh(edgeSide(c.later.id, "later")),
+              Seq("researcherA", "researcherB"),
+              "full_outer"
+            )
             .withColumn(
               "status",
               when(
@@ -1649,16 +1667,22 @@ object CollabGraph {
         val acceptedMap = mapDistinct.filter(accepted).select("mentionId", "researcherId")
         val mapped = pairs
           .join(
-            workInclusion.filter(col("status") === "INCLUDED").select("workId"),
+            GraphAlgorithms.fresh(
+              workInclusion.filter(col("status") === "INCLUDED").select("workId")
+            ),
             Seq("workId"),
             "left_semi"
           )
           .join(
-            acceptedMap.select(col("mentionId").as("mentionIdA"), col("researcherId").as("ra")),
+            GraphAlgorithms.fresh(
+              acceptedMap.select(col("mentionId").as("mentionIdA"), col("researcherId").as("ra"))
+            ),
             Seq("mentionIdA")
           )
           .join(
-            acceptedMap.select(col("mentionId").as("mentionIdB"), col("researcherId").as("rb")),
+            GraphAlgorithms.fresh(
+              acceptedMap.select(col("mentionId").as("mentionIdB"), col("researcherId").as("rb"))
+            ),
             Seq("mentionIdB")
           )
           .filter(col("ra") =!= col("rb"))
@@ -1672,7 +1696,10 @@ object CollabGraph {
           canonicalAuthorships.select(col("canonicalWorkId").as("workId"), col("researcherId"))
         val derived = ca
           .select(col("workId"), col("researcherId").as("a"))
-          .join(ca.select(col("workId"), col("researcherId").as("b")), Seq("workId"))
+          .join(
+            GraphAlgorithms.fresh(ca.select(col("workId"), col("researcherId").as("b"))),
+            Seq("workId")
+          )
           .filter(col("a") < col("b"))
           .distinct()
         zero(
@@ -1743,7 +1770,7 @@ object CollabGraph {
       ).groupBy("window")
         .agg(sort_array(collect_list(col("workId"))).as("includedWorkIds"))
       val windowText = windowSummary
-        .join(includedByWindow, Seq("window"), "left")
+        .join(GraphAlgorithms.fresh(includedByWindow), Seq("window"), "left")
         .select(
           col("window"),
           lit("WINDOW").as("subjectKind"),
@@ -1976,13 +2003,13 @@ object CollabGraph {
       val candidates = checkpointed(
         CandidateTable,
         endA
-          .join(endB, Seq("workId"))
+          .join(GraphAlgorithms.fresh(endB), Seq("workId"))
           .filter(col("mentionIdA") < col("mentionIdB"))
           .join(
-            workInclusion.select(col("workId"), col("year").as("workYear")),
+            GraphAlgorithms.fresh(workInclusion.select(col("workId"), col("year").as("workYear"))),
             Seq("workId")
           )
-          .join(j08, Seq("workId", "mentionIdA", "mentionIdB"), "left")
+          .join(GraphAlgorithms.fresh(j08), Seq("workId", "mentionIdA", "mentionIdB"), "left")
           .withColumn("pairStatus", status)
           .select(
             col("workId"),
@@ -2038,7 +2065,7 @@ object CollabGraph {
         bothWays(
           candidates.filter(included).select("workId", "mentionIdA", "mentionIdB"),
           validPairs
-            .join(includedWorks, Seq("workId"), "left_semi")
+            .join(GraphAlgorithms.fresh(includedWorks), Seq("workId"), "left_semi")
             .select("workId", "mentionIdA", "mentionIdB")
         )
       )
@@ -2087,7 +2114,10 @@ object CollabGraph {
             col("canonicalResearcherB").as("b")
           ),
           ca.select(col("workId"), col("researcherId").as("a"))
-            .join(ca.select(col("workId"), col("researcherId").as("b")), Seq("workId"))
+            .join(
+              GraphAlgorithms.fresh(ca.select(col("workId"), col("researcherId").as("b"))),
+              Seq("workId")
+            )
             .filter(col("a") < col("b"))
             .distinct()
         )
@@ -2098,11 +2128,13 @@ object CollabGraph {
       val perWindow = inWindows(
         kept
           .join(
-            contributions.select(
-              "workId",
-              "canonicalResearcherA",
-              "canonicalResearcherB",
-              "workMentionPairCount"
+            GraphAlgorithms.fresh(
+              contributions.select(
+                "workId",
+                "canonicalResearcherA",
+                "canonicalResearcherB",
+                "workMentionPairCount"
+              )
             ),
             Seq("workId", "canonicalResearcherA", "canonicalResearcherB")
           )
@@ -2112,11 +2144,13 @@ object CollabGraph {
         EvidenceTable,
         perWindow
           .join(
-            edges.select(
-              col("window"),
-              col("researcherA").as("canonicalResearcherA"),
-              col("researcherB").as("canonicalResearcherB"),
-              col("edgeId")
+            GraphAlgorithms.fresh(
+              edges.select(
+                col("window"),
+                col("researcherA").as("canonicalResearcherA"),
+                col("researcherB").as("canonicalResearcherB"),
+                col("edgeId")
+              )
             ),
             Seq("window", "canonicalResearcherA", "canonicalResearcherB"),
             "left"
@@ -2158,7 +2192,9 @@ object CollabGraph {
       )
       zero(
         "G4 edge evidence: every exported edge has evidence",
-        edges.select("window", "edgeId").join(evidence, Seq("window", "edgeId"), "left_anti")
+        edges
+          .select("window", "edgeId")
+          .join(GraphAlgorithms.fresh(evidence), Seq("window", "edgeId"), "left_anti")
       )
       val perEdge = evidence
         .groupBy("window", "edgeId")
@@ -2171,7 +2207,7 @@ object CollabGraph {
       zero(
         "G4 edge evidence: weight, supportingWorkIds and first/last year equal the evidence",
         edges
-          .join(perEdge, Seq("window", "edgeId"))
+          .join(GraphAlgorithms.fresh(perEdge), Seq("window", "edgeId"))
           .filter(
             col("weight") =!= col("evidenceWorks") ||
               !(sort_array(col("supportingWorkIds")) <=> col("evidenceWorkIds")) ||

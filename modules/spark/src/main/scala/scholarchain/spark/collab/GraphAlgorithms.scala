@@ -541,6 +541,15 @@ object GraphAlgorithms {
     }
   }
 
+  /** Re-projects every column under a new alias, so the returned frame carries fresh attribute ids.
+    * Joining a frame with another frame derived from the same (checkpointed) parent on the shared
+    * ids is rejected by some Spark 3.5 builds (observed on EMR 7.14.0: INTERNAL_ERROR "conflicting
+    * references in Join"). The right side of a USING join is wrapped with this; values, column
+    * names and the join result are unchanged.
+    */
+  def fresh(df: DataFrame): DataFrame =
+    df.select(df.columns.toSeq.map(c => col("`" + c.replace("`", "``") + "`").as(c)): _*)
+
   // -----------------------------------------------------------------------------------------------
   // Bridge metrics against a partition (window, researcherId, communityId).
   //
@@ -567,21 +576,54 @@ object GraphAlgorithms {
       partitionKind: String,
       partitionLabel: String
   ): DataFrame = {
-    val part = partition.select("window", "researcherId", "communityId")
+    // Every side of every join below is re-projected under fresh column names (a new alias, hence a
+    // new attribute id), so no two join inputs share an attribute id even when `nodes`, `adjacency`
+    // and `partition` derive from one parent frame. Some Spark 3.5 builds (observed on EMR 7.14.0)
+    // reject the shared-id form with INTERNAL_ERROR "conflicting references in Join". The join
+    // conditions are explicit and the result is identical to the previous natural-key joins.
+    val part = partition.select(
+      col("window").as("pWindow"),
+      col("researcherId").as("pResearcherId"),
+      col("communityId").as("pCommunityId")
+    )
     val assigned = nodes
-      .select("window", "researcherId")
-      .join(part, Seq("window", "researcherId"), "left")
-    val withComms = adjacency
-      .select("window", "src", "dst", "weight")
+      .select(col("window").as("nWindow"), col("researcherId").as("nResearcherId"))
       .join(
-        assigned
-          .select(col("window"), col("researcherId").as("src"), col("communityId").as("srcComm")),
-        Seq("window", "src")
+        part,
+        col("nWindow") === col("pWindow") && col("nResearcherId") === col("pResearcherId"),
+        "left"
       )
-      .join(
-        assigned
-          .select(col("window"), col("researcherId").as("dst"), col("communityId").as("dstRaw")),
-        Seq("window", "dst")
+      .select(
+        col("nWindow").as("window"),
+        col("nResearcherId").as("researcherId"),
+        col("pCommunityId").as("communityId")
+      )
+    val srcSide = assigned.select(
+      col("window").as("sWindow"),
+      col("researcherId").as("sResearcherId"),
+      col("communityId").as("srcComm")
+    )
+    val dstSide = assigned.select(
+      col("window").as("dWindow"),
+      col("researcherId").as("dResearcherId"),
+      col("communityId").as("dstRaw")
+    )
+    val adj = adjacency.select(
+      col("window").as("aWindow"),
+      col("src").as("aSrc"),
+      col("dst").as("aDst"),
+      col("weight").as("aWeight")
+    )
+    val withComms = adj
+      .join(srcSide, col("aWindow") === col("sWindow") && col("aSrc") === col("sResearcherId"))
+      .join(dstSide, col("aWindow") === col("dWindow") && col("aDst") === col("dResearcherId"))
+      .select(
+        col("aWindow").as("window"),
+        col("aSrc").as("src"),
+        col("aDst").as("dst"),
+        col("aWeight").as("weight"),
+        col("srcComm"),
+        col("dstRaw")
       )
       .withColumn("unassigned", col("dstRaw").isNull)
       .withColumn("dstComm", coalesce(col("dstRaw"), concat(lit("unassigned:"), col("dst"))))
@@ -604,8 +646,22 @@ object GraphAlgorithms {
         sum("us").as("unassignedNeighbours")
       )
     val k = coalesce(col("degree"), lit(0L))
+    val perNodeR = perNode.select(
+      col("window").as("qWindow"),
+      col("researcherId").as("qResearcherId"),
+      col("degree"),
+      col("crossCommunityDegree"),
+      col("crossCommunityWeight"),
+      col("externalCommunities"),
+      col("sumSquares"),
+      col("unassignedNeighbours")
+    )
     assigned
-      .join(perNode, Seq("window", "researcherId"), "left")
+      .join(
+        perNodeR,
+        col("window") === col("qWindow") && col("researcherId") === col("qResearcherId"),
+        "left"
+      )
       .select(
         col("window"),
         lit(partitionKind).as("partitionKind"),
