@@ -1,0 +1,107 @@
+# One inline policy on the EXISTING EC2 instance role. Nothing else in IAM is created or changed:
+# the service role, the role trust, the instance profile and the platform-read policy are reused as they
+# are. The policy name differs from the O-line's "b2-attempt-s3" so the two never collide, and the
+# destroy removes exactly this policy.
+#
+# Scope: read the pinned jar, the pinned inputs and the bootstrap artifacts; mutate ONLY this apply's
+# three prefixes (working/outputs/<run>/, checkpoints/<run>/ with get/put/delete; working/emr-logs/<run>/
+# append-only, no delete, like the O-line). The one extra write is the create-only J11 localization
+# receipt (i-<instance>.json), which the pinned localizer always writes; see README.
+# An explicit Deny keeps the O-line watchdog evidence (runs/*/working/watchdog/*, which holds the
+# exclusive sweep-owner claims) out of reach even if another policy on the role ever allowed it.
+# No Bedrock, Neptune, DynamoDB, Lambda, Scheduler, KMS or wildcard-resource statement.
+data "aws_iam_policy_document" "ec2_demo" {
+  statement {
+    sid       = "ListPinnedArtifactInputAndNamespacePrefixes"
+    effect    = "Allow"
+    actions   = ["s3:ListBucket"]
+    resources = [local.bucket_arn]
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values = [
+        "artifacts/${local.jar_sha256}/*",
+        "${trimsuffix(local.inputs_prefix, "/")}",
+        "${local.inputs_prefix}*",
+        "runs/${local.data_namespace}",
+        "runs/${local.data_namespace}/*",
+      ]
+    }
+  }
+
+  statement {
+    sid       = "BucketLocationAndMultipartListing"
+    effect    = "Allow"
+    actions   = ["s3:GetBucketLocation", "s3:ListBucketMultipartUploads"]
+    resources = [local.bucket_arn]
+  }
+
+  statement {
+    sid     = "ReadOnlyPinnedJarInputsAndBootstrapArtifacts"
+    effect  = "Allow"
+    actions = ["s3:GetObject", "s3:GetObjectVersion"]
+    resources = [
+      "${local.bucket_arn}/${local.jar_key}",
+      "${local.bucket_arn}/${local.inputs_prefix}*",
+      "${local.bucket_arn}/${local.j11_artifact_key}",
+      "${local.bucket_arn}/${local.clock_bootstrap_key}",
+    ]
+  }
+
+  statement {
+    sid    = "MutateThisRunOutputsAndCheckpointsOnly"
+    effect = "Allow"
+    actions = [
+      "s3:GetObject",
+      "s3:PutObject",
+      "s3:DeleteObject",
+      "s3:AbortMultipartUpload",
+      "s3:ListMultipartUploadParts",
+    ]
+    resources = [
+      "${local.bucket_arn}/${local.outputs_run_prefix}*",
+      "${local.bucket_arn}/${local.ckpt_run_prefix}*",
+    ]
+  }
+
+  statement {
+    sid     = "AppendThisRunEmrLogsNoReadNoDelete"
+    effect  = "Allow"
+    actions = ["s3:PutObject", "s3:AbortMultipartUpload", "s3:ListMultipartUploadParts"]
+    resources = [
+      "${local.bucket_arn}/${local.logs_run_prefix}*",
+    ]
+  }
+
+  statement {
+    sid       = "DenyOLineWatchdogEvidenceAndSweepClaims"
+    effect    = "Deny"
+    actions   = ["s3:*"]
+    resources = ["${local.bucket_arn}/runs/*/working/watchdog/*"]
+  }
+
+  statement {
+    sid       = "CreateOnlyJ11LocalizationReceipts"
+    effect    = "Allow"
+    actions   = ["s3:PutObject"]
+    resources = ["${local.bucket_arn}/${local.j11_receipts_prefix}i-*.json"]
+    condition {
+      test     = "Null"
+      variable = "s3:if-none-match"
+      values   = ["false"]
+    }
+  }
+
+  statement {
+    sid       = "ReadBackJ11LocalizationReceipts"
+    effect    = "Allow"
+    actions   = ["s3:GetObject", "s3:GetObjectVersion"]
+    resources = ["${local.bucket_arn}/${local.j11_receipts_prefix}i-*.json"]
+  }
+}
+
+resource "aws_iam_role_policy" "ec2_demo" {
+  name   = "b2-demo-single-${var.demo_run_id}"
+  role   = data.aws_iam_role.emr_ec2.name
+  policy = data.aws_iam_policy_document.ec2_demo.json
+}
