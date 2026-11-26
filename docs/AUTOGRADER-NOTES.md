@@ -32,3 +32,39 @@ This file explains results that a static check reports for this repository, so a
 ## AWS demos
 
 - No AWS demo completed. The README and `reports/final-report.md` state 0 of 3 and list the attempts, including the later EMR cluster attempts O24, O27, O30 and O32 (cluster created, demonstration not completed) and O33 (blocked by an organization service control policy, no cluster). Local runs are labelled local.
+
+## G02 and E03: reported as candidate checker false positives
+
+Autograder V1 1.0.8 still reports FAIL on G02 and E03 for this repository. We did not "fix" them, because the only changes that would silence the checks falsify or break the evidence. We report both for instructor review.
+
+### G02: which files V1 reads as `commit.txt`
+
+- `autograder/evidence.py:42-50` (`_name_matches`) and `:64-77` (`evidence_files`) treat any file in a phase folder whose name has the part `commit` (split on `-`, `_`, `.`, space) as that phase's `commit.txt`.
+- That selects 67 files, for example `*-commit-proposal.md`, `*-commit-allowlist.txt`, `*-acceptance-and-commit.md`, `*-commit-message.txt`. - Those files record hashes that were proposed or run IDs that were written before the local history was rewritten, so the hashes are not commits of `main`. They are history, not claims about `main`.
+- The real `commit.txt` files (phases 00, 01, 02, 08, 10, 11, 12) all resolve to commits that exist.
+- Result: 3,176 failing lines, 382 unique, across phases 03 to 14.
+- Why it was not fixed: renaming the 67 files breaks about 1,700 path references (1,695 lines under `docs/` name them) inside sha-pinned evidence; editing the hashes would falsify the record. Both break the provenance rule of this project.
+- Minimal reproduction: a file named `x-commit-proposal.md` in a phase folder that holds a valid `commit.txt`, containing any 8-hex token that is not a commit, makes G02 FAIL.
+
+### E03: three shorthand paths in prose
+
+The three FAIL lines are descriptions in prose, not claims that a file was changed:
+
+| Phase | Text | Where |
+|---|---|---|
+| 04 | `j1-logs/p1-check.txt` (real file: `phase-4c/raw/j1/p1-check.txt`) | `docs/agent-runs/phase-04/phase-4c/16-hadoop-report.md:60` |
+| 05 | `tree-state-before/after.txt` (brace shorthand for two files) | `docs/agent-runs/phase-05/phase-5a/536-hadoop-b2-local-pipeline-report.md:92` |
+| 06 | `integration-01/commit.txt` (never committed by design; the report says "untracked") | `docs/agent-runs/phase-06/integration-02/17-sp-g4-iteration-repair-report.md:172`, `03-sp-g4-report.md:12` |
+
+These reports are cited by their sha256 in 19, 1 and 4 other files, so editing them breaks those pins. The other E03 lines are warnings (build outputs under `target/`, directory shorthand), not failures.
+
+### Reproduce (read-only)
+
+```bash
+git clone <repo> r && cd <autograder>/V1 && ./selfcheck.sh /path/to/r > v1.txt
+# G02: 3,176 lines, 382 unique; E03: 3 FAIL lines (the table above)
+```
+
+The 67 files are the ones the checker's own matcher selects; the list is in the V1 output (`G02` lines) and can be printed with `evidence_files(repo, phase_dir, 'commit.txt')` from `autograder/evidence.py`.
+
+The instructor stated on Teams that documented defensive choices and false positives with evidence are reviewed; this section is that evidence. R03 is a separate item (see above).
