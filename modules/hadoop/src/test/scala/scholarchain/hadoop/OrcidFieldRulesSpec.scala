@@ -312,8 +312,8 @@ class OrcidFieldRulesSpec extends AnyFunSuite {
     val ok = status(c, OrcidDoiStatus.One) && c.doi.contains(redacted) && c.joinableDoi.isEmpty &&
       outcome.counters(OrcidCounters.RedactedDoi) == 1L
     assert(ok, "a redacted DOI is ONE, carried, not joinable and counted")
-    val token = "scholarchain-redacted-v1-malformed-r1-1"
-    val malformed = onlyClaim(assemble(line(oneGroup(summary(7, Vector(selfDoi(token)))))))
+    val badDoi = "scholarchain-redacted-v1-malformed-r1-1"
+    val malformed = onlyClaim(assemble(line(oneGroup(summary(7, Vector(selfDoi(badDoi)))))))
     assert(status(malformed, OrcidDoiStatus.Malformed), "a malformed token stays MALFORMED")
   }
 

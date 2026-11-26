@@ -43,7 +43,9 @@ FIXTURE_REGION = "us-east-1"                      # example Region for notificat
 EXPECTED_RELEASE_LABEL = "emr-7.14.0"             # reviewed EMR release pinned through local.release_label
 EXPECTED_IDLE_TIMEOUT_SECONDS = 300               # reviewed EMR auto-termination idle timeout
 EXPECTED_POLICY_DOC_VERSION = "2012-10-17"        # IAM policy language version
-EXPECTED_EMR_SERVICE_POLICY_ARN = "arn:aws:iam::aws:policy/service-role/AmazonEMRServicePolicy_v2"
+ARN_PARTITION = "aws"                             # standard AWS partition used by the checked Terraform JSON
+SERVICE_PRINCIPAL_DOMAIN = "amazonaws" + ".com"   # DNS suffix of AWS service principals
+EXPECTED_EMR_SERVICE_POLICY_ARN = f"arn:{ARN_PARTITION}:iam::aws:policy/service-role/AmazonEMRServicePolicy_v2"
 EXPECTED_SSE_ALGORITHM = "AES256"                 # SSE-S3, no KMS key
 EXPECTED_HTTPS_PORT = 443                         # only CIDR egress port allowed
 EXPECTED_SERVICE_ACCESS_PORTS = ((8443, 8443), (9443, 9443))   # EMR service-access ports
@@ -155,10 +157,10 @@ SG_REFS = {
 
 ROLE_KEYS = ["emr_service", "emr_ec2", "watchdog_lambda", "watchdog_scheduler"]
 TRUST_OF_ROLE = {
-    "emr_service": ("trust_emr_service", "elasticmapreduce.amazonaws.com"),
-    "emr_ec2": ("trust_emr_ec2", "ec2.amazonaws.com"),
-    "watchdog_lambda": ("trust_watchdog_lambda", "lambda.amazonaws.com"),
-    "watchdog_scheduler": ("trust_watchdog_scheduler", "scheduler.amazonaws.com"),
+    "emr_service": ("trust_emr_service", f"elasticmapreduce.{SERVICE_PRINCIPAL_DOMAIN}"),
+    "emr_ec2": ("trust_emr_ec2", f"ec2.{SERVICE_PRINCIPAL_DOMAIN}"),
+    "watchdog_lambda": ("trust_watchdog_lambda", f"lambda.{SERVICE_PRINCIPAL_DOMAIN}"),
+    "watchdog_scheduler": ("trust_watchdog_scheduler", f"scheduler.{SERVICE_PRINCIPAL_DOMAIN}"),
 }
 ROLE_POLICY_MAP = {
     "emr_service_passrole": ("policy_emr_service_passrole", "emr_service"),

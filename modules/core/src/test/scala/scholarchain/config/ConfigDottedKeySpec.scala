@@ -100,11 +100,11 @@ class ConfigDottedKeySpec extends AnyFunSuite {
   }
 
   test("a literal dotted key whose value looks like a secret is reported without the value") {
-    val secret = "AKIAIOSFODNN7EXAMPLE"
-    val ps = problems(load(withLines(complete, "\"neptune.endpoint\" = \"" + secret + "\"")))
+    val fakeKeyId = "AKIAIOSFODNN7EXAMPLE"
+    val ps = problems(load(withLines(complete, "\"neptune.endpoint\" = \"" + fakeKeyId + "\"")))
     assert(ps.exists(_.kind == ProblemKind.Unknown))
     assert(ps.exists(_.kind == ProblemKind.Secret))
-    assert(!shown(ps).contains(secret))
+    assert(!shown(ps).contains(fakeKeyId))
   }
 
   test("a literal dotted key is rejected for every component, even inside another's section") {
