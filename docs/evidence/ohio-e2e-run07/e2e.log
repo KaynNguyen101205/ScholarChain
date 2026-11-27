@@ -1,0 +1,46 @@
+06:46:20Z === stage preflight ===
+06:46:22Z ABORT: credentials expire in 13 min; need at least 120 (run aws login)
+06:46:22Z CLEANUP (failure)
+06:46:22Z this process did not start a cluster: none is touched
+06:46:24Z remaining: none (the store and embed indexes are kept)
+06:46:26Z report written to /home/namkhanh/work/e2e07/run
+06:46:26Z PIPELINE FAILED; see e2e.log. Store teardown is owner-typed: terraform -chdir=/home/namkhanh/work/e2e07/store destroy
+06:47:42Z === stage preflight ===
+06:47:43Z account ok, credentials ok, plan shas equal the approved values
+06:47:47Z AWS clean: 0 NAT, 0 EIP, 0 active clusters of this run, no graph of this run
+06:47:47Z === stage emr ===
+06:54:13Z $ terraform -chdir=/home/namkhanh/ScholarChain/infra/emr-b2/demo-nonat apply -input=false -auto-approve /home/namkhanh/ScholarChain/infra/emr-b2/demo-nonat/demo07.tfplan -> rc=0
+07:03:10Z $ bash scripts/emr-demo-evidence.sh --root demo-nonat --cluster-id j-05080881CI55GXBLAYGV -> rc=1
+07:03:10Z ::step:: emr-demo-evidence init FAIL unexpected-error rc=127 line=124
+scripts/emr-demo-evidence.sh: line 124: sc_need: command not found
+07:03:10Z ABORT: emr-demo-evidence.sh did not print DEMO PROVEN
+07:03:10Z CLEANUP (failure)
+07:03:19Z $ terraform -chdir=/home/namkhanh/ScholarChain/infra/emr-b2/demo-nonat plan -destroy -input=false -lock-timeout=120s -> rc=0
+07:06:29Z $ terraform -chdir=/home/namkhanh/ScholarChain/infra/emr-b2/demo-nonat apply -input=false -auto-approve /home/namkhanh/work/e2e07/run/emr-destroy07.tfplan -> rc=0
+07:06:31Z remaining: none (the store and embed indexes are kept)
+07:06:33Z report written to /home/namkhanh/work/e2e07/run
+07:06:33Z PIPELINE FAILED; see e2e.log. Store teardown is owner-typed: terraform -chdir=/home/namkhanh/work/e2e07/store destroy
+07:07:23Z === stage preflight ===
+07:07:24Z account ok, credentials ok, plan shas equal the approved values
+07:07:28Z AWS clean: 0 NAT, 0 EIP, 0 active clusters of this run, no graph of this run
+07:07:28Z === stage emr ===
+07:07:32Z EMR run adopted from evidence (cluster j-05080881CI55GXBLAYGV, graph run run-2274c19203b6d563ad720abd702086bc)
+07:07:32Z === stage fetch_prepare ===
+07:07:33Z $ aws s3 cp --recursive s3://scholarchain-b2-************-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-07/graph/run=run-2274c19203b6d563ad720abd702086bc/ /home/namkhanh/work/e2e07/run/graph07 -> rc=0
+07:07:34Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-store-prepare.py --graph-dir /home/namkhanh/work/e2e07/run/graph07 --out-dir /home/namkhanh/work/e2e07/run/store07-data -> rc=0
+07:07:34Z === stage store ===
+07:07:56Z $ terraform -chdir=/home/namkhanh/work/e2e07/store apply -input=false -auto-approve /home/namkhanh/work/e2e07/store/store07.tfplan -> rc=0
+07:08:02Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-store-load.py --data-dir /home/namkhanh/work/e2e07/run/store07-data --table scholarchain-demo-store-ohio-demo-20261127-07 -> rc=0
+07:08:04Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-store-query.py --table scholarchain-demo-store-ohio-demo-20261127-07 --vector-bucket scholarchain-demo-store-ohio-demo-20261127-07 -> rc=0
+07:08:04Z === stage embed ===
+07:08:17Z $ terraform -chdir=/home/namkhanh/work/e2e07/run/embed init -input=false -> rc=0
+07:08:21Z $ terraform -chdir=/home/namkhanh/work/e2e07/run/embed plan -input=false -out=/home/namkhanh/work/e2e07/run/embed/embed07.tfplan -> rc=0
+07:08:28Z $ terraform -chdir=/home/namkhanh/work/e2e07/run/embed apply -input=false -auto-approve /home/namkhanh/work/e2e07/run/embed/embed07.tfplan -> rc=0
+07:08:31Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-embed-load.py --data-dir /home/namkhanh/work/e2e07/run/store07-data --vector-bucket scholarchain-demo-store-ohio-demo-20261127-07 -> rc=0
+07:08:32Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-embed-query.py --vector-bucket scholarchain-demo-store-ohio-demo-20261127-07 --run-id run-2274c19203b6d563ad720abd702086bc -> rc=0
+07:08:32Z === stage graph ===
+07:08:32Z --skip-graph: Neptune Analytics skipped
+07:08:32Z === stage rest ===
+07:08:35Z $ bash scripts/ohio-api-demo.sh -> rc=0
+07:08:37Z report written to /home/namkhanh/work/e2e07/run
+07:08:37Z PIPELINE OK. The store and embed indexes stay until you tear them down (owner-typed).
