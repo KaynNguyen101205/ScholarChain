@@ -12,7 +12,7 @@ invocation drove the whole pipeline, with no adoption and no manual repair.
 | EMR, 08:14Z to 08:25Z | One apply of the saved plan (10 resources). One primary node (`m5.2xlarge`). Four steps, in this order, all COMPLETED: `demo-hadoop-chain` (about 1 min), `demo-localize-resolution` (2 s), `demo-collab-graph` (about 3 min), `demo-r4-verifier` (about 1.3 min). Cluster ended `ALL_STEPS_COMPLETED`; the cluster lived about 13 minutes. |
 | Evidence | `scripts/emr-demo-evidence.sh --root demo-h2s --spark-from-hadoop`: `DEMO PROVEN`, 23 of 23 checks ([emr-evidence.json](emr-evidence.json)). They include: the Spark steps' arguments point at the Hadoop chain's own export and resolution run of this run, the localize step ran between Hadoop and Spark, the graph manifest is COMPLETE and the R4 summary is PASS. |
 | Teardown | The EMR root (10 resources) was removed by the driver; 0 clusters, 0 NAT, 0 EIP, 0 endpoints afterwards. |
-| Store | Store plan applied (4 resources), 73 DynamoDB items and vectors loaded, a read-back query, and the REST demo (11 calls, provenance in every answer). Pipeline status OK ([e2e-report.md](e2e-report.md), [e2e.log](e2e.log), [rest-demo.txt](rest-demo.txt)). |
+| Store | Store plan applied (4 resources), 73 DynamoDB items loaded, a read-back query, and the REST demo (11 calls, provenance in every answer). Pipeline status OK ([e2e-report.md](e2e-report.md), [e2e.log](e2e.log), [rest-demo.txt](rest-demo.txt)). |
 
 ## Limits (read these before claiming anything)
 - Hadoop runs as local runners on the single EMR primary node (not YARN); the chain is the same code as before.
