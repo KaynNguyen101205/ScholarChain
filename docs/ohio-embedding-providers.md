@@ -43,7 +43,7 @@ https://docs.aws.amazon.com/bedrock/latest/userguide/model-parameters-embed-v4.h
 Run from the repository root with `AWS_PROFILE=scholarchain-ohio AWS_REGION=us-east-2` exported. The data directory is
 the one prepared for the store step (it holds `texts.ndjson` and `load-report.json`).
 
-1. One time: `~/venv-ohio-store/bin/pip install fastembed` (only for `--provider local`; `boto3` and `awscrt` are
+1. One time: `/home/namkhanh/work/ohio-store/venv/bin/pip install fastembed` (only for `--provider local`; `boto3` and `awscrt` are
    already there).
 2. Create the new indexes, from `infra/emr-b2/demo-embed`:
    - `cp variables.tfvars.example demo.auto.tfvars`, then edit `demo_run_id` and keep only the tags you will load
@@ -54,14 +54,14 @@ the one prepared for the store step (it holds `texts.ndjson` and `load-report.js
    - run the saved plan: `terraform apply embed.tfplan`, then `cp terraform.tfstate ~/demo-embed.tfstate.bak`
    - return to the repository root.
 3. Dry run (no AWS, network or model call, no key needed):
-   `~/venv-ohio-store/bin/python scripts/ohio-embed-load.py --data-dir ~/work/ohio-store/store06-final --vector-bucket scholarchain-demo-store-ohio-demo-20261127-06 --provider voyage --expect-run ohio-demo-20261127-06 --expect-graph-run run-941471ea7036c3e89b70294d35e29fe3`
+   `/home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-embed-load.py --data-dir /home/namkhanh/work/ohio-store/store06-final --vector-bucket scholarchain-demo-store-ohio-demo-20261127-06 --provider voyage --expect-run ohio-demo-20261127-06 --expect-graph-run run-941471ea7036c3e89b70294d35e29fe3`
 4. Voyage key, without putting it in history or a file: `read -s VOYAGE_API_KEY; export VOYAGE_API_KEY` (type the key,
    press Enter). Never paste it into a command line or the repository.
 5. Load (writes; re-running skips equal vectors and aborts on a different one):
    same command as step 3 plus `--apply` (use `--provider local` for the local model). The usage record (provider,
    model, calls, tokens, estimated USD at list price) is written to `embed-report-<tag>.json` in the data directory.
 6. Query (plan only without `--run`; embeds the question with the same provider):
-   `~/venv-ohio-store/bin/python scripts/ohio-embed-query.py --vector-bucket scholarchain-demo-store-ohio-demo-20261127-06 --run-id run-941471ea7036c3e89b70294d35e29fe3 --provider voyage --question "researchers with many coauthors" --table scholarchain-demo-store-ohio-demo-20261127-06 --run`
+   `/home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-embed-query.py --vector-bucket scholarchain-demo-store-ohio-demo-20261127-06 --run-id run-941471ea7036c3e89b70294d35e29fe3 --provider voyage --question "researchers with many coauthors" --table scholarchain-demo-store-ohio-demo-20261127-06 --run`
 7. Teardown of the new indexes only, from `infra/emr-b2/demo-embed`:
    `terraform plan -destroy -input=false -out=teardown.tfplan`; check `terraform show teardown.tfplan | grep '^Plan:'`
    reads `0 to add, 0 to change, N to destroy` with N equal to two indexes per tag; then run the saved plan
