@@ -344,6 +344,20 @@ class Bounds(unittest.TestCase):
         self.assertEqual(call(app, "GET", "/v1/researchers/" + RA)[0], 200)
         self.assertEqual(ddb.ops.count("query"), A.MAX_QUERY_PAGES)
 
+    def test_truncation_is_flagged_and_reset(self):
+        class Endless(FakeDdb):
+            def scan(self, **kw):
+                self.ops.append("scan")
+                return {"Items": [metrics(RA, 1, 1, COM)], "LastEvaluatedKey": {"pk": {"S": "x"}}}
+        app, _, _ = make_app(ddb=Endless([]))
+        self.assertTrue(ask(app, "broadest networks")[1]["answer"]["truncated"])
+        app2, _, _ = make_app()
+        self.assertFalse(ask(app2, "broadest networks")[1]["answer"]["truncated"])
+
+    def test_trailing_newline_in_ids_is_refused(self):
+        app, _, _ = make_app()
+        self.assertEqual(call(app, "GET", "/v1/researchers/" + RA + "%0a")[1]["error"], "INVALID_ID")
+
     def test_item_count_is_bounded(self):
         class Wide(FakeDdb):
             def scan(self, **kw):

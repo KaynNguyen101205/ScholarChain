@@ -65,10 +65,10 @@ TOP_N = 5
 MAX_EXPLAIN = 200
 MIN_TOKEN = 16
 
-RESEARCHER_RE = re.compile(r"^scr1:[0-9a-f]{32}$")
-EDGE_RE = re.compile(r"^ce1:[0-9a-f]{32}$")
-QUERY_ID_RE = re.compile(r"^qry-[0-9A-Z]{26}$")
-TRACE_RE = re.compile(r"^[0-9a-f]{32}$")
+RESEARCHER_RE = re.compile(r"^scr1:[0-9a-f]{32}\Z")
+EDGE_RE = re.compile(r"^ce1:[0-9a-f]{32}\Z")
+QUERY_ID_RE = re.compile(r"^qry-[0-9A-Z]{26}\Z")
+TRACE_RE = re.compile(r"^[0-9a-f]{32}\Z")
 ID_IN_TEXT = re.compile(r"scr1:[0-9a-f]{32}")
 CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 
@@ -122,6 +122,7 @@ class Store:
     def __init__(self, ddb, s3v, table, bucket, run_id, default_window):
         self.ddb, self.s3v = ddb, s3v
         self.table, self.bucket, self.run_id, self.window = table, bucket, run_id, default_window
+        self.truncated = False  # set when a page or item cap cut a read short
 
     def query_pk(self, pk, sk_prefix=None):
         kw = {"TableName": self.table, "ConsistentRead": True,
@@ -147,9 +148,14 @@ class Store:
         for _ in range(MAX_SCAN_PAGES):
             r = self.ddb.scan(**kw)
             out += [plain(i) for i in r.get("Items", [])]
-            if "LastEvaluatedKey" not in r or len(out) >= MAX_ITEMS:
+            if "LastEvaluatedKey" not in r:
+                break
+            if len(out) >= MAX_ITEMS:
+                self.truncated = True
                 break
             kw["ExclusiveStartKey"] = r["LastEvaluatedKey"]
+        else:
+            self.truncated = True
         return out[:MAX_ITEMS]
 
     def researcher_items(self, rid):
@@ -416,6 +422,7 @@ class App:
                                                        "PAIR_EVIDENCE", "COMMUNITY_MEMBERS",
                                                        "SIMILAR_RESEARCHERS"]})
         kind, ids = plan
+        self.store.truncated = False
         answer, evidence, reads, items = getattr(self, "q_" + kind.lower())(ids, window)
         prov = provenance_of(items)
         self.remember(qid, {"kind": kind, "window": window, "operations": reads, "subjects": ids,
@@ -455,7 +462,7 @@ class App:
         res += [{"researcherId": r.get("researcherId"), "metric": "maxTeamSize",
                  "value": r.get("maxTeamSize"), "evidenceIds": [r.get("contentHash")]}
                 for r in by_team]
-        ans = {"abstained": False, "researchers": res,
+        ans = {"abstained": False, "researchers": res, "truncated": self.store.truncated,
                "summary": "top %d researchers by distinct coauthors and by largest author team in "
                           "window %s (tiny real sample, %d researchers)" % (TOP_N, window, len(rows))}
         ev = [{"evidenceId": r.get("contentHash"), "evidenceType": "researcher-metrics",
@@ -568,10 +575,14 @@ def make_handler(app):
     class Handler(BaseHTTPRequestHandler):
         server_version = "ohio-api"
         protocol_version = "HTTP/1.1"
+        timeout = 15  # seconds: a client that stalls cannot pin a thread forever
 
         def _serve(self):
+            self.close_connection = True  # one request per connection: no body can be mis-parsed
             length = 0
-            if self.command == "POST":
+            if self.headers.get("Transfer-Encoding"):
+                length = -1
+            elif self.command == "POST":
                 try:
                     length = int(self.headers.get("Content-Length", "0"))
                 except ValueError:
@@ -592,6 +603,7 @@ def make_handler(app):
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("Connection", "close")
             for k, v in extra.items():
                 self.send_header(k, v)
             self.end_headers()

@@ -13,7 +13,7 @@ set -euo pipefail
 
 if [ -z "${OHIO_DEMO_INNER:-}" ]; then
   rc=0
-  OHIO_DEMO_INNER=1 bash "$0" 2>&1 | perl -pe 's/(?<![0-9.])[0-9]{12}(?![0-9.])/************/g' \
+  OHIO_DEMO_INNER=1 bash "$0" 2>&1 | perl -pe 's/(?<!\d)(?<!\d\.)\d{12}(?!\d)(?!\.\d)/************/g' \
     || rc=${PIPESTATUS[0]}
   exit "$rc"
 fi
