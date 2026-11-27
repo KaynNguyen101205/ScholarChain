@@ -3,8 +3,8 @@
 
 Owner-launched. Chains: preflight -> EMR (Hadoop local-runner chain, Spark graph, R4) -> fetch+prepare ->
 DynamoDB/S3 Vectors store -> Voyage embeddings -> Neptune Analytics (create, load, query, ALWAYS destroy)
--> REST gateway demo -> report. Every Terraform change of the EMR, store and graph roots is a SAVED PLAN whose
-sha256 the owner pinned on the command line. The embed root is planned here and applied only when the plan is
+-> REST gateway demo -> report. The EMR, store and first graph applies are SAVED PLANS whose sha256 the owner pinned
+on the command line; teardown plans and the embed plan are generated and allow-listed by type and count. The embed root is planned here and applied only when the plan is
 exactly two aws_s3vectors_index creations.
 
 HONEST LIMITS (also written into E2E-REPORT.md):
@@ -93,43 +93,51 @@ class Result:
 
 class RealRunner:
     """Runs real commands. stdout and stderr stay separate so warnings never corrupt parsed output.
-    A running child is stopped with SIGINT (terraform then saves its state) and only killed after 120 s."""
+    Each child leads its own process group, so a signal reaches its descendants too. A running child is
+    stopped with SIGINT (terraform then saves its state) and only killed after 120 s."""
 
     def __init__(self):
         self.children = []
         self.lock = threading.Lock()
 
     @staticmethod
-    def _stop(p):
+    def _sig(p, sig):
         try:
-            p.send_signal(signal.SIGINT)
-            p.wait(timeout=120)
-        except BaseException:
+            os.killpg(p.pid, sig)
+        except (ProcessLookupError, PermissionError):
+            pass
+        except OSError:
             try:
-                p.kill()
-                p.wait(timeout=30)
-            except BaseException:
+                p.send_signal(sig)
+            except OSError:
                 pass
 
-    def interrupt_all(self):
+    @classmethod
+    def _stop(cls, p):
+        try:
+            cls._sig(p, signal.SIGINT)
+            p.wait(timeout=120)
+        except BaseException:
+            pass
+        try:
+            cls._sig(p, signal.SIGKILL)  # leftover descendants of a finished leader die too
+            p.wait(timeout=30)
+        except BaseException:
+            pass
+
+    def _kids(self):
         with self.lock:
-            kids = list(self.children)
-        for p in kids:
+            return list(self.children)
+
+    def interrupt_all(self):
+        for p in self._kids():
             if p.poll() is None:
-                try:
-                    p.send_signal(signal.SIGINT)
-                except OSError:
-                    pass
+                self._sig(p, signal.SIGINT)
 
     def kill_all(self):
-        with self.lock:
-            kids = list(self.children)
-        for p in kids:
+        for p in self._kids():
             if p.poll() is None:
-                try:
-                    p.kill()
-                except OSError:
-                    pass
+                self._sig(p, signal.SIGKILL)
 
     def run(self, argv, env=None, timeout=None, cwd=None):
         e = dict(os.environ)
@@ -312,14 +320,20 @@ class Pipeline:
         self.logf = open(os.path.join(self.wd, "e2e.log"), "a", encoding="utf-8")
         self.state_path = os.path.join(self.wd, "state.json")
         self.state = {"run": RUN, "stages": {}, "timings": {}, "facts": {}}
+        self.foreign = False
         if os.path.exists(self.state_path):
             with open(self.state_path, encoding="utf-8") as fh:
-                self.state = json.load(fh)
+                loaded = json.load(fh)
+            if loaded.get("run") == RUN:
+                self.state = loaded
+            else:
+                self.foreign = True
         self.env = {"AWS_PROFILE": PROFILE, "AWS_REGION": REGION, "AWS_DEFAULT_REGION": REGION}
         self.alive = {"emr_root": bool(self.state["facts"].get("emrRootAlive")), "graph": False}
         self._cleaned = False
         self.resumed = any(v == "OK" for k, v in self.state["stages"].items() if k != "preflight")
         self.in_cleanup = False
+        self.owns_emr = bool(self.state["facts"].get("emrRootAlive"))
         self.account_ok = False
         self.apply_thread = None
         self.wants = {"emr": (a.emr_plan, a.approve_emr_sha), "store": (a.store_plan, a.approve_store_sha),
@@ -331,9 +345,15 @@ class Pipeline:
     # ---- plumbing
     def log(self, msg):
         line = "%s %s" % (now().strftime("%H:%M:%SZ"), mask(msg))
-        print(line, flush=True)
-        self.logf.write(line + "\n")
-        self.logf.flush()
+        try:
+            self.logf.write(line + "\n")
+            self.logf.flush()
+        except (OSError, ValueError):
+            pass
+        try:
+            print(line, flush=True)
+        except (OSError, ValueError):
+            pass
 
     def save(self):
         tmp = self.state_path + ".tmp"
@@ -489,6 +509,7 @@ class Pipeline:
 
         f["emrApplied"] = True
         f["emrRootAlive"] = True
+        self.owns_emr = True
         self.save()
         self.alive["emr_root"] = True
         th = threading.Thread(target=apply_thread, daemon=True)
@@ -505,8 +526,7 @@ class Pipeline:
             if self.clock() - t0 > HARD_STOP_S and (cl or cl is None) and not killed:
                 self.log("60 minute hard stop: terminating the cluster")
                 try:
-                    self.terminate_cluster()
-                    killed = True
+                    killed = self.terminate_cluster()
                 except Abort as e:
                     self.log("terminate failed, will retry: %s" % e)
             if stop.is_set() and cl == []:
@@ -546,17 +566,25 @@ class Pipeline:
         self.destroy_emr_root()
 
     def terminate_cluster(self):
+        ok = True
         for c in self.active_clusters():
-            self.sh(["aws", "emr", "terminate-clusters", "--cluster-ids", c["Id"], "--region", REGION], check=False)
+            r = self.sh(["aws", "emr", "terminate-clusters", "--cluster-ids", c["Id"], "--region", REGION],
+                        check=False)
+            ok = ok and r.rc == 0
+        return ok
 
     def wait_cluster_gone(self, limit=900):
         t0 = self.clock()
+        n = 0
         while self.clock() - t0 < limit:
             try:
                 if not self.active_clusters():
                     return True
+                if n % 6 == 5:
+                    self.terminate_cluster()
             except Abort:
                 pass
+            n += 1
             self.sleep(20)
         return False
 
@@ -824,12 +852,15 @@ class Pipeline:
         try:
             if killed_apply:
                 self.sleep(60)
-            self.terminate_cluster()
-            cluster_gone = self.wait_cluster_gone()
+            if self.owns_emr:
+                self.terminate_cluster()
+                cluster_gone = self.wait_cluster_gone()
+            else:
+                self.log("this process did not start a cluster: none is touched")
         except Abort as e:
             self.log("cluster stop failed: %s" % e)
         try:
-            if self.alive["graph"] or self.graphs_for_run():
+            if self.alive["graph"]:
                 self.destroy_graph()
         except Abort as e:
             self.log("graph cleanup failed: %s" % e)
@@ -843,7 +874,52 @@ class Pipeline:
             self.log("EMR root cleanup failed: %s" % e)
         self.log("remaining: %s" % (self.remaining() or "none (the store and embed indexes are kept)"))
 
+    def acquire_lock(self):
+        path = os.path.join(self.wd, "run.lock")
+        for _ in range(2):
+            try:
+                fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
+                os.write(fd, str(os.getpid()).encode())
+                os.close(fd)
+                self.lock_path = path
+                return True
+            except FileExistsError:
+                try:
+                    with open(path, encoding="utf-8") as fh:
+                        pid = int(fh.read().strip() or "0")
+                    if pid and pid != os.getpid():
+                        os.kill(pid, 0)
+                        return False  # another live driver owns this workdir
+                except (ValueError, ProcessLookupError, OSError) as e:
+                    if isinstance(e, PermissionError):
+                        return False
+                try:
+                    os.unlink(path)  # stale lock of a dead driver
+                except OSError:
+                    return False
+        return False
+
+    def release_lock(self):
+        p = getattr(self, "lock_path", None)
+        if p:
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+
     def go(self):
+        if self.foreign:
+            self.log("state.json belongs to another run id: use a fresh --workdir. Nothing was touched.")
+            return 4
+        if not self.acquire_lock():
+            self.log("another driver is using this workdir (run.lock). Nothing was touched.")
+            return 4
+        try:
+            return self._go()
+        finally:
+            self.release_lock()
+
+    def _go(self):
         rc = 0
         try:
             self.stage("preflight", self.preflight)

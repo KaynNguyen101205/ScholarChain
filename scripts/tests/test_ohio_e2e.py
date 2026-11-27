@@ -408,6 +408,75 @@ class RoundThree(Base):
         self.assertNotEqual(box["r"].rc, 0)
 
 
+class RoundFour(Base):
+    def test_dead_terminal_does_not_skip_cleanup(self):
+        def dead(*a, **k):
+            raise OSError(5, "Input/output error")
+        E.print = dead
+        try:
+            rc = self.go(E.SimRunner(raise_on="emr-demo-evidence.sh"))
+        finally:
+            del E.print
+        self.assertEqual(rc, 2)
+        self.assertEqual(len(self.applies("emr-destroy07")), 1)
+
+    def test_group_kill_reaches_grandchildren(self):
+        import threading as T, time as _t
+        code = ("import subprocess,sys,time;"
+                "g=subprocess.Popen([sys.executable,'-c','import time;time.sleep(60)']);"
+                "print(g.pid,flush=True);time.sleep(60)")
+        rr, box = E.RealRunner(), {}
+        t = T.Thread(target=lambda: box.update(r=rr.run([sys.executable, "-c", code])))
+        t.start()
+        for _ in range(100):
+            if rr.children:
+                break
+            _t.sleep(0.05)
+        _t.sleep(1.0)
+        rr.kill_all()
+        t.join(timeout=10)
+        pid = int(box["r"].out.split()[0]) if box["r"].out.strip() else None
+        if pid:
+            _t.sleep(0.5)
+            with self.assertRaises(ProcessLookupError):
+                os.kill(pid, 0)
+
+    def test_preexisting_graph_is_never_deleted(self):
+        self.assertEqual(self.go(E.SimRunner(preexisting_graph=True)), 1)
+        self.assertEqual(self.sim.count("delete-graph"), 0)
+
+    def test_preexisting_cluster_is_never_terminated(self):
+        self.assertEqual(self.go(E.SimRunner(preexisting_cluster=True)), 1)
+        self.assertEqual(self.sim.count("terminate-clusters"), 0)
+
+    def test_second_driver_in_same_workdir_is_refused(self):
+        os.makedirs(os.path.join(self.tmp.name, "wd"), exist_ok=True)
+        with open(os.path.join(self.tmp.name, "wd", "run.lock"), "w") as fh:
+            fh.write(str(os.getppid()))
+        sim = E.SimRunner()
+        self.assertEqual(self.go(sim), 4)
+        self.assertEqual(sim.calls, [])
+
+    def test_stale_lock_is_replaced(self):
+        os.makedirs(os.path.join(self.tmp.name, "wd"), exist_ok=True)
+        with open(os.path.join(self.tmp.name, "wd", "run.lock"), "w") as fh:
+            fh.write("999999")
+        self.assertEqual(self.go(skip_graph=True), 0)
+        self.assertFalse(os.path.exists(os.path.join(self.tmp.name, "wd", "run.lock")))
+
+    def test_state_of_another_run_is_refused(self):
+        os.makedirs(os.path.join(self.tmp.name, "wd"), exist_ok=True)
+        with open(os.path.join(self.tmp.name, "wd", "state.json"), "w") as fh:
+            json.dump({"run": "other", "stages": {"emr": "OK"}, "timings": {}, "facts": {"emrRootAlive": True}}, fh)
+        sim = E.SimRunner()
+        self.assertEqual(self.go(sim, resume=True), 4)
+        self.assertEqual(sim.calls, [])
+
+    def test_failed_terminate_is_retried_during_the_wait(self):
+        self.go(E.SimRunner(hang=True, fail={"terminate-clusters": 1}), clock_step=50.0)
+        self.assertGreaterEqual(self.sim.count("terminate-clusters"), 3)
+
+
 class Units(unittest.TestCase):
     def test_mask_12_digits(self):
         self.assertEqual(E.mask("acct 123456789012 x"), "acct ************ x")
