@@ -357,6 +357,27 @@ java -cp <that class path> scholarchain.hadoop.LocalPipelineRunner \
 
 `--evidence-class`, `--snapshot`, `--base-commit` and `--tree-statement` have no default. `--run-id`, `--split-bytes`, `--reducers`, `--declarations`, `--process-limit-seconds` and `--kill-grace-seconds` are optional.
 
+## Observed on EMR: run ids, output paths, counters and the YARN application (run 11, 2026-11-27)
+
+Everything below was read from the committed record of the owner's run 11, [docs/evidence/ohio-e2e-run11](../../docs/evidence/ohio-e2e-run11/README.md)
+(`emr-evidence.json`, `yarn-application-list.txt`), not from a new run.
+
+- **Run ids and snapshots in the output paths.** Every stage writes under
+  `.../hadoop/stages/<stage>/runs/snapshot=<snapshot>/run=<run id>/...`. Example (account masked, DBLP stage):
+  `.../hadoop/stages/dblp/runs/snapshot=2026-10-03/run=run-d4000000000000000000000000000001/DblpExtractJob/output/works/part-r-00000`;
+  the candidate stage uses `snapshot=2026-10-03__api-pilot-2026-11-02` and `run=run-d4...0004`. A run id is `run-<2 hex of md5(demo run id)><30 digits>`,
+  numbered 1 to 7 along the chain (extract, source normalize, identifier, candidate, decision, resolution, export).
+- **Map-input counters of the seven stages** (`TaskCounter MAP_INPUT_RECORDS`, per job, from the stage stdout; all seven stages printed
+  `outcome=SUCCEEDED` and `<kind>.run.completion=COMMITTED`, and their completion files exist): DblpExtractJob 10, PublicationTeamJob 10,
+  CoauthorPairExpansionJob 10, SourceNormalizeJob 5, IdentifierAttachJob 84, ExactIdentifierIndexJob 142, ExactIdentifierJoinJob 74, SubjectSummaryJob 93,
+  BlockKeyL0Job 59, BlockKeyL1Job 59, BlockKeyL2Job 59, CandidateJoinJob 56, CandidateCapJob 83, GraphCandidateExportJob 83.
+- **Compression.** Map output is compressed with `DefaultCodec` (`mapreduce.map.output.compress=true`); the final job output is deliberately uncompressed
+  (`mapreduce.output.fileoutputformat.compress=false`) so the published parts stay byte-comparable and line-countable. See `LocalJobConfig.applyCommon`.
+- **J01 as a real YARN application.** `scholarchain.hadoop.YarnDblpExtractRunner` submitted the J01 extract to YARN on the same cluster:
+  `application_1795773032049_0001`, type MAPREDUCE, `FINISHED` / `SUCCEEDED`. Output line counts equal the local runner's (mentions 25, stats 12, venues 2,
+  works 10; line counts only, not a byte comparison). The other six stages ran in `LocalJobRunner` on the primary node. A flag-gated way to submit more stages to
+  YARN (`LocalJobConfig` reads `SCHOLARCHAIN_HADOOP_FRAMEWORK=yarn`) is written and unit tested (`LocalJobConfigFrameworkSpec`) but has not been run on a cluster.
+
 ## J02 SourceNormalizeJob (Phase 4C, OpenAlex; Phase 4G, Crossref; Phase 4K, ORCID)
 
 This section was added in Phase 4C. The sections above describe the DBLP chain and are unchanged apart from the 4F changes they record (the J01 types and counters, the evidence classes, F7 and F8). J02 is a separate run with its own driver, `SourcePipeline`. It normalizes provider JSONL to the core records, and it adds the two additive 4C contracts, `source-identifier-assertion-v1` and `source-association-v1`. It reads OpenAlex (ruling B3) and, from Phase 4G, Crossref, under its own rules described in [CROSSREF (Phase 4G, `crossref-slice-v1`)](#crossref-phase-4g-crossref-slice-v1); from Phase 4K it also reads ORCID works records, under the rules of [ORCID (Phase 4K, `orcid-works-slice-v1`)](#orcid-phase-4k-orcid-works-slice-v1). The rest of this section describes OpenAlex unless it says otherwise. Other sources are refused before any write as `UNSUPPORTED_SOURCE`.
