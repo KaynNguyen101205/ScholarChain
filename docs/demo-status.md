@@ -54,4 +54,6 @@ Evidence and full history: [evidence/ohio-emr-demo-run3/](evidence/ohio-emr-demo
 | Evidence script | `DEMO PROVEN`, 11 of 11 checks OK |
 | Earlier runs on the same root | run 1 failed at 60 s (non-UTF-8 JVM locale), run 2 failed at 246 s (Spark join ambiguity on EMR Spark); both fixed, see the evidence README |
 
+Run 4 (optional Hadoop step) was blocked at apply, twice, by an organization SCP deny on `ec2:CreateNatGateway` (new since run 3); no cluster ran and Hadoop did not run on EMR: [evidence/ohio-emr-demo-run4-blocked/](evidence/ohio-emr-demo-run4-blocked/README.md).
+
 Not shown: Hadoop MapReduce on EMR, an HTTP query on this graph, Neptune, DynamoDB, S3 Vectors, Bedrock, scale (10K and 50K have not run on AWS), an actual bill and a screen recording. The status of the small Ohio row stays PARTIAL until those items exist.

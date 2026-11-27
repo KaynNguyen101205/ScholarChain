@@ -60,3 +60,5 @@ Attempts after O11 are summarized in the README sections "EMR cluster attempts O
 ## Single-run EMR demonstration, runs 1 to 3 (2026-11-26)
 
 A separate bounded root without a scheduler (`infra/emr-b2/demo-single`) ran three times: run 1 failed at 60 s (non-UTF-8 JVM locale), run 2 failed at 246 s (Spark join ambiguity on EMR Spark), run 3 completed the Spark graph and R4 steps (`DEMO PROVEN`). Details, observed numbers and limits: [evidence/ohio-emr-demo-run3/](evidence/ohio-emr-demo-run3/README.md). Not complete by the evidence list in [demo-status.md](demo-status.md): no HTTP query, no actual bill, no video.
+
+Run 4 (adds the optional local-mode Hadoop step) was attempted twice and failed at `aws_nat_gateway.egress`: explicit deny in organization SCP `p-udj9vpmu` on `ec2:CreateNatGateway`, new since run 3. Partial resources were destroyed; no cluster ran; no retry planned. See [evidence/ohio-emr-demo-run4-blocked/](evidence/ohio-emr-demo-run4-blocked/README.md).

@@ -32,7 +32,7 @@ Video links. Local and emulator entries link the owner-provided unlisted YouTube
 
 | Video | Link | Nature |
 |---|---|---|
-| Small real Ohio AWS demo | No video of the run exists (not recorded). Run 3 completed the Spark graph and R4 steps on EMR; evidence in `docs/evidence/ohio-emr-demo-run3/` | AWS, PARTIAL (no video) |
+| Small real Ohio AWS demo | No video of the run exists (not recorded). Run 3 completed the Spark graph and R4 steps on EMR; evidence in `docs/evidence/ohio-emr-demo-run3/`; run 4 (optional Hadoop step) was blocked twice by an organization SCP deny on `ec2:CreateNatGateway` (`docs/evidence/ohio-emr-demo-run4-blocked/`), no cluster ran | AWS, PARTIAL (no video) |
 | About 10K works AWS demo | No AWS cluster demo video exists (see Known limitations) (not recorded) | AWS, PENDING |
 | About 50K works AWS demo | No AWS cluster demo video exists (see Known limitations) (not recorded) | AWS, PENDING |
 | Local real-sample demo, narrated (`local-demo-20261123-03-voiced.mp4`) | https://youtu.be/l-V4gBGfDDI | Local, not AWS; query uses synthetic fixture data |
@@ -467,7 +467,7 @@ The Degree contract uses a 15,000 ms budget from admission through queueing, ret
 
 The principal remaining results are the three real AWS demonstrations, actual scale/elasticity and retrieval measurements, release-bound evaluation where permitted, one selected whole-release identity, and observed fresh-clone reproduction. Source readiness, locally accepted components and reviewed documentation are not substitutes. The final report should disclose unmet requirements and deviations rather than describe them as complete.
 
-Additional limitations: 0 of 3 AWS demonstrations meet every evidence item (small Ohio is PARTIAL via run 3; the scheduler-based EMR clusters were created in O24, O27, O30 and O32 without a completed demonstration; O33 was blocked by an organization service control policy); no EMR run of Hadoop MapReduce (Spark ran on EMR only in run 3); no Neptune, DynamoDB or S3 Vectors data on real AWS; no OpenSearch; no measured elasticity; phases 6 to 11, 13 and 14 are merged only into the unpushed local `submission-prep` branch, with the uncommitted later work listed in the status block excluded; `sbt check` for the merged tree: [SBT CHECK RESULT FOR FINAL TREE TO BE FILLED]; no tag exists.
+Additional limitations: 0 of 3 AWS demonstrations meet every evidence item (small Ohio is PARTIAL via run 3; the scheduler-based EMR clusters were created in O24, O27, O30 and O32 without a completed demonstration; O33 was blocked by an organization service control policy; run 4 of the single-run root, which adds an optional local-mode Hadoop step, was blocked twice at the NAT gateway by an organization service control policy and never ran); no EMR run of Hadoop MapReduce (Spark ran on EMR only in run 3); no Neptune, DynamoDB or S3 Vectors data on real AWS; no OpenSearch; no measured elasticity; phases 6 to 11, 13 and 14 are merged only into the unpushed local `submission-prep` branch, with the uncommitted later work listed in the status block excluded; `sbt check` for the merged tree: [SBT CHECK RESULT FOR FINAL TREE TO BE FILLED]; no tag exists.
 
 ## 24. Lessons learned
 
