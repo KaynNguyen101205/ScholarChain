@@ -58,6 +58,7 @@ BILL_NOTE="The NAT gateway and EIP keep billing until the owner-typed destroy of
 export BILL_NOTE
 RUN= LAST_STEP=none REASON= CSTATE=UNKNOWN
 EXPECT_HADOOP=false HADOOP_CMD_FILE=
+SPARK_FROM_HADOOP=false LOCALIZE_CMD_FILE=
 
 step() { LAST_STEP="$1 $2"; sc_step "$@"; }
 
@@ -100,6 +101,8 @@ while [ $# -gt 0 ]; do
     --max-download-mib) MAX_MIB=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --expect-hadoop) EXPECT_HADOOP=true; shift ;;
     --hadoop-command-file) HADOOP_CMD_FILE=$(sc_arg "$1" "${2:-}"); shift 2 ;;
+    --spark-from-hadoop) SPARK_FROM_HADOOP=true; shift ;;
+    --localize-command-file) LOCALIZE_CMD_FILE=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --help|-h) sed -n '2,49p' "$0"; exit 0 ;;
     *) sc_die $SC_EX_USAGE "unknown argument $1" ;;
   esac
@@ -112,8 +115,15 @@ done
 case "$ROOT_NAME" in
   demo-single) ;;
   demo-nonat) BILL_NOTE="The interface VPC endpoints keep billing until the owner-typed destroy of infra/emr-b2/demo-nonat." ;;
-  *) sc_die $SC_EX_USAGE "--root must be demo-single or demo-nonat" ;;
+  demo-h2s) BILL_NOTE="The interface VPC endpoints keep billing until the owner-typed destroy of infra/emr-b2/demo-h2s." ;;
+  *) sc_die $SC_EX_USAGE "--root must be demo-single, demo-nonat or demo-h2s" ;;
 esac
+if $SPARK_FROM_HADOOP; then
+  $EXPECT_HADOOP || sc_die $SC_EX_USAGE "--spark-from-hadoop needs --expect-hadoop"
+  [ -s "$LOCALIZE_CMD_FILE" ] || sc_die $SC_EX_USAGE "--spark-from-hadoop needs --localize-command-file FILE (terraform output -raw localize_step_command)"
+elif [ -n "$LOCALIZE_CMD_FILE" ]; then
+  sc_die $SC_EX_USAGE "--localize-command-file only with --spark-from-hadoop"
+fi
 [ -n "$EVID_ROOT" ] || EVID_ROOT=$SC_ROOT/infra/emr-b2/$ROOT_NAME/evidence
 if $EXPECT_HADOOP; then
   [ -f "$HADOOP_CMD_FILE" ] || sc_die $SC_EX_USAGE "--expect-hadoop needs --hadoop-command-file FILE (terraform output -raw hadoop_step_command)"
@@ -252,12 +262,14 @@ step outputs OK "bytes=$TOTAL files=$(wc -l < "$RUN/outputs.sha256")"
 # ---- 5. verdict (observed values only) --------------------------------------------------------------------
 step verdict START
 set +e
-python3 -I - "$RUN" "$CLUSTER" "$RUNID" "$CSTATE" "$CREASON" "$IDENT_OK" "$NS" "$BUCKET" "$EXPECT_HADOOP" "$HADOOP_CMD_FILE" <<'PY'
+python3 -I - "$RUN" "$CLUSTER" "$RUNID" "$CSTATE" "$CREASON" "$IDENT_OK" "$NS" "$BUCKET" "$EXPECT_HADOOP" "$HADOOP_CMD_FILE" "$SPARK_FROM_HADOOP" "$LOCALIZE_CMD_FILE" <<'PY'
 import datetime as dt, glob, hashlib, json, os, re, shlex, sys
 run, cluster, run_id, cstate, creason, ident_ok, ns, bucket = sys.argv[1:9]
 ident_ok = ident_ok == "true"
 expect_hadoop = sys.argv[9] == "true"
 hadoop_cmd_file = sys.argv[10]
+spark_from_hadoop = sys.argv[11] == "true"
+localize_cmd_file = sys.argv[12]
 
 # ---- pins: mirror infra/emr-b2/demo-single/locals.tf ----
 JAR_SHA = "04f1824430daba2a8ca71f7800f41a12c777e590a96054b96c706a54bbfa82f3"
@@ -265,6 +277,16 @@ JAR_URI = "s3://%s/artifacts/%s/sparkAnalytics-assembly-0.1.0-SNAPSHOT.jar" % (b
 EXPORT = "s3://%s/runs/ohio-o1-20261121-01/inputs/j09/producer/run-3eb2dddd506debf1009dd2bdc2d3250b" % bucket
 J11_RUN, J11_SNAP = "run-5c8846c077e72153036a3368fc34847d", "ohio10-dec-v1"
 J11_LOCAL = "/mnt/var/tmp/scholarchain-b2/%s/j11" % ns
+if spark_from_hadoop:
+    # demo-h2s: Spark reads the Hadoop chain's own outputs of THIS run (constants of scripts/emr-hadoop-chain.sh).
+    hs = "s3://%s/runs/%s/working/outputs/%s/hadoop/stages" % (bucket, ns, run_id)
+    EXPORT = hs + "/export/runs/snapshot=2026-10-03/run=run-36000000000000000000000000000007/GraphCandidateExportJob/output"
+    J11_RUN, J11_SNAP = "run-36000000000000000000000000000006", "2026-10-03__api-pilot-2026-11-02"
+    J11_LOCAL = "/mnt/var/tmp/scholarchain-b2/%s/h2s-resolution" % ns
+    RES_S3 = hs + "/resolution/runs/snapshot=2026-10-03__api-pilot-2026-11-02/run=run-36000000000000000000000000000006"
+    LOCALIZE_SCRIPT = ("set -euo pipefail; export AWS_DEFAULT_REGION=us-east-2; mkdir -p %s; "
+                       "aws s3 cp --recursive --only-show-errors %s %s; test -f %s/resolution-run-completion.json"
+                       % (J11_LOCAL, RES_S3, J11_LOCAL, J11_LOCAL))
 exp_run = "run-" + hashlib.md5(("scholarchain-demo-graph:" + run_id).encode()).hexdigest()
 graph_out = "s3://%s/runs/%s/working/outputs/%s/graph" % (bucket, ns, run_id)
 r4_out = "s3://%s/runs/%s/working/outputs/%s/r4" % (bucket, ns, run_id)
@@ -354,7 +376,20 @@ if expect_hadoop:
     del checks["exactlyTwoNamedSteps"]
     h = steps.get("demo-hadoop-chain", {})
     names = sorted(s["Name"] for s in listed)
-    checks["exactlyThreeNamedSteps"] = names == ["demo-collab-graph", "demo-hadoop-chain", "demo-r4-verifier"]
+    if spark_from_hadoop:
+        loc = steps.get("demo-localize-resolution", {})
+        checks["exactlyFourNamedSteps"] = names == ["demo-collab-graph", "demo-hadoop-chain",
+                                                    "demo-localize-resolution", "demo-r4-verifier"]
+        checks["localizeStepCompleted"] = loc.get("state") == "COMPLETED"
+        checks["localizeStepTerminateOnFailure"] = loc.get("actionOnFailure") == "TERMINATE_CLUSTER"
+        checks["localizeStepArgsPinned"] = pinned(loc, ["bash", "-c", LOCALIZE_SCRIPT], 600) and \
+            (loc.get("config") or {}).get("Args", ["", "", ""])[2] == open(localize_cmd_file, encoding="utf-8").read().rstrip("\n")
+        _t = lambda st, k: ((st.get("timeline") or {}).get(k)) or ""
+        checks["localizeRanBetweenHadoopAndSpark"] = bool(_t(loc, "EndDateTime")) and \
+            _t(steps.get("demo-hadoop-chain", {}), "EndDateTime") <= _t(loc, "StartDateTime") and \
+            _t(loc, "EndDateTime") <= _t(g, "StartDateTime")
+    else:
+        checks["exactlyThreeNamedSteps"] = names == ["demo-collab-graph", "demo-hadoop-chain", "demo-r4-verifier"]
     def tl(st, k):
         return ((st.get("timeline") or {}).get(k)) or ""
     # ISO-8601 strings from the same API sort chronologically; the Hadoop step must end before Spark starts.
