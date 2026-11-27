@@ -543,6 +543,12 @@ class H2s(Base):
         self.assertNotIn("--spark-from-hadoop", ev[0])
         self.assertIn("SPARK-ONLY SCALE RUN (c50k)", self.read("E2E-REPORT.md"))
 
+    def test_emr_only_runs_only_preflight_and_emr(self):
+        sim = E.SimRunner(step_states=("COMPLETED",) * 3)
+        self.assertEqual(self.go(sim, emr_root_name="demo-h2s", scale_label="c10k", emr_only=True, skip_graph=True), 0)
+        self.assertEqual(list(self.p.state["stages"]), ["preflight", "emr"])
+        self.assertEqual(sim.count("ohio-store-prepare.py"), 0)
+
     def test_scale_label_with_four_steps_fails(self):
         self.assertEqual(self.go(E.SimRunner(step_states=("COMPLETED",) * 4), emr_root_name="demo-h2s",
                                  scale_label="c10k", skip_graph=True), 1)

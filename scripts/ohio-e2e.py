@@ -471,8 +471,9 @@ class Pipeline:
         if ident.get("Account") != ACCOUNT:
             raise Abort("wrong AWS account")
         self.account_ok = True
-        for d in ((() if a.adopt_emr_evidence else (a.emr_dir,)) + (a.store_dir,)
-                  + (() if a.skip_graph else (a.graph_dir,))):
+        emr_only = getattr(a, "emr_only", False)
+        for d in ((() if a.adopt_emr_evidence else (a.emr_dir,)) + (() if emr_only else (a.store_dir,))
+                  + (() if (a.skip_graph or emr_only) else (a.graph_dir,))):
             tv = os.path.join(d, "demo.auto.tfvars")
             try:
                 with open(tv, encoding="utf-8") as fh:
@@ -508,6 +509,8 @@ class Pipeline:
                         "this command within a minute)" % (tok_left, MIN_TOKEN_MIN))
         for label in ("emr", "store", "graph"):
             if label == "graph" and a.skip_graph:
+                continue
+            if emr_only and label != "emr":
                 continue
             if label == "emr" and a.adopt_emr_evidence:
                 continue
@@ -1070,8 +1073,9 @@ class Pipeline:
         rc = 0
         try:
             self.stage("preflight", self.preflight)
-            for name, fn in (("emr", self.emr), ("fetch_prepare", self.fetch_prepare), ("store", self.store),
-                             ("embed", self.embed), ("graph", self.graph), ("rest", self.rest)):
+            later = (("fetch_prepare", self.fetch_prepare), ("store", self.store), ("embed", self.embed),
+                     ("graph", self.graph), ("rest", self.rest))
+            for name, fn in (("emr", self.emr),) + (() if getattr(self.a, "emr_only", False) else later):
                 self.stage(name, fn)
         except Abort as e:
             self.log("ABORT: %s" % e)
@@ -1120,6 +1124,9 @@ def parse(argv):
     ap.add_argument("--scale-label", default="", choices=["", "c10k", "c50k"],
                     help="Spark-only 10K or 50K run of demo-h2s (no Hadoop step): the cluster reads the inputs that scripts/scale-upload.sh "
                          "put under scale-inputs/<label>/ in S3. The demo-h2s Terraform plan must have been made with scale_label set.")
+    ap.add_argument("--emr-only", action="store_true",
+                    help="run only preflight and the EMR stage (no store, embed, graph or REST); the store plan is neither checked nor needed. "
+                         "Meant for the Spark-only --scale-label runs.")
     ap.add_argument("--adopt-emr-evidence", default=None,
                     help="EVIDENCE.json of an EMR run that already finished and was proven: skip the EMR stage")
     ap.add_argument("--login-expires-utc", required=True,
