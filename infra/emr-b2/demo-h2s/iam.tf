@@ -115,7 +115,7 @@ data "aws_iam_policy_document" "ec2_demo" {
 }
 
 resource "aws_iam_role_policy" "ec2_demo" {
-  name   = "b2-demo-nonat-${var.demo_run_id}"
+  name   = "b2-demo-h2s-${var.demo_run_id}"
   role   = data.aws_iam_role.emr_ec2.name
   policy = data.aws_iam_policy_document.ec2_demo.json
 }

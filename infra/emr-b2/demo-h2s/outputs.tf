@@ -53,7 +53,7 @@ output "s3_gateway_endpoint_policy" {
 
 output "owner_destroy_command" {
   description = "The owner types this after the evidence is collected. It ends the endpoints and their billing. Nothing here runs it."
-  value       = "terraform -chdir=infra/emr-b2/demo-nonat destroy"
+  value       = "terraform -chdir=infra/emr-b2/demo-h2s destroy"
 }
 
 output "owner_hard_stop_command" {

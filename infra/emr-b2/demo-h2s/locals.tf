@@ -56,19 +56,22 @@ locals {
   graph_run_id = "run-${md5("scholarchain-demo-graph:${var.demo_run_id}")}"
 
   # ---- Hadoop -> Spark (this root only) ---------------------------------------------------------------
-  # The ids are constants of scripts/emr-hadoop-chain.sh (fixed run ids and snapshot labels), observed
-  # identical in the run 06 and run 07 outputs. If the chain script changes them, the Spark step fails
-  # closed (the export manifest or the resolution run is not found), it does not read anything else.
-  h2s_export_run_id       = "run-36000000000000000000000000000007"
+  # The chain (scripts/emr-hadoop-chain.sh, step "ids") derives its run ids from the demo run id:
+  #   TAG = first two hex digits of md5(demo run id);  run id of stage N = "run-" + TAG + 30-digit zero-padded N
+  # with stage 7 = export and stage 6 = resolution. Snapshot labels are fixed strings of the script. If the chain
+  # script changes any of this, the Spark step fails closed (manifest or resolution run not found).
+  h2s_tag                 = substr(md5(var.demo_run_id), 0, 2)
+  h2s_export_run_id       = format("run-%s%030d", local.h2s_tag, 7)
   h2s_export_snapshot     = "2026-10-03"
-  h2s_resolution_run_id   = "run-36000000000000000000000000000006"
+  h2s_resolution_run_id   = format("run-%s%030d", local.h2s_tag, 6)
   h2s_resolution_snapshot = "2026-10-03__api-pilot-2026-11-02"
   hadoop_stages_uri       = "s3://${var.bucket_name}/${local.outputs_run_prefix}hadoop/stages"
   h2s_export_root         = "${local.hadoop_stages_uri}/export/runs/snapshot=${local.h2s_export_snapshot}/run=${local.h2s_export_run_id}/GraphCandidateExportJob/output"
   h2s_resolution_s3       = "${local.hadoop_stages_uri}/resolution/runs/snapshot=${local.h2s_resolution_snapshot}/run=${local.h2s_resolution_run_id}"
   # Spark reads the resolution run from a LOCAL path on whichever node runs the driver and the executors,
   # so the cluster has ONE node (the primary) and this step copies the run there before Spark starts.
-  h2s_resolution_local  = "/mnt/var/tmp/scholarchain-b2/${local.data_namespace}/h2s-resolution"
+  # Under /mnt/var/tmp directly (the hadoop user can create it; the J11 bootstrap parents are root-owned 0755).
+  h2s_resolution_local  = "/mnt/var/tmp/h2s-resolution-${var.demo_run_id}"
   localize_script       = "set -euo pipefail; export AWS_DEFAULT_REGION=${var.region}; mkdir -p ${local.h2s_resolution_local}; aws s3 cp --recursive --only-show-errors ${local.h2s_resolution_s3} ${local.h2s_resolution_local}; test -f ${local.h2s_resolution_local}/resolution-run-completion.json"
   localize_step_command = "timeout -k 30 300 bash -c '${local.localize_script}'"
 

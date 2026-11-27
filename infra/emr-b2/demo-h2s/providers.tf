@@ -8,7 +8,7 @@ provider "aws" {
     tags = {
       "scholarchain:project"     = "scholarchain"
       "scholarchain:managed-by"  = "terraform"
-      "scholarchain:b2-root"     = "infra/emr-b2/demo-nonat"
+      "scholarchain:b2-root"     = "infra/emr-b2/demo-h2s"
       "scholarchain:demo-run-id" = var.demo_run_id
     }
   }

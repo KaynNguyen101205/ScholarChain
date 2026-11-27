@@ -18,8 +18,8 @@ run 07 built from the pinned inputs: the same 73 store items and 12 + 5 vectors,
 the provenance fields differ (graph run id, mapping run id `run-3600...06` instead of the pinned J11 run, and the
 content hashes that depend on them).
 
-Honest limits: Hadoop still runs as local runners on the primary node (not YARN). The chain's run ids and
-snapshot labels are constants of `scripts/emr-hadoop-chain.sh` and are pinned here as locals. The ordering of
+Honest limits: Hadoop still runs as local runners on the primary node (not YARN). The chain's run ids derive from the demo run id (first two hex digits of its md5, stage 7 export, stage 6
+resolution); `locals.tf` and the evidence script compute them the same way. The ordering of
 steps is the order of the `step` blocks. Evidence: `scripts/emr-demo-evidence.sh --root demo-h2s --expect-hadoop
 --spark-from-hadoop --hadoop-command-file F --localize-command-file G`. Owner commands are the same as in
 `../demo-nonat/README.md` with this directory; the owner types the apply and the destroy.

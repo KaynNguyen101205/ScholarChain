@@ -83,9 +83,9 @@ resource "aws_emr_cluster" "demo" {
     ]
   }
 
-  # Optional (var.enable_hadoop_step, default false): ONE step, FIRST in the list, so it runs before the Spark
-  # steps; with the flag off this block yields nothing and the step list is exactly the two below. The
-  # Spark steps do not read its outputs. Local-mode MapReduce on the primary node, not YARN (README).
+  # ONE Hadoop step, FIRST in the list (the variable defaults to true in this root). Then the localize step, then
+  # the two Spark steps, which READ the Hadoop chain's own outputs of this run. Local-mode MapReduce on the
+  # primary node, not YARN (README).
   dynamic "step" {
     for_each = var.enable_hadoop_step ? [1] : []
     content {

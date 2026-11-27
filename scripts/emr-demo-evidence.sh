@@ -103,7 +103,7 @@ while [ $# -gt 0 ]; do
     --hadoop-command-file) HADOOP_CMD_FILE=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --spark-from-hadoop) SPARK_FROM_HADOOP=true; shift ;;
     --localize-command-file) LOCALIZE_CMD_FILE=$(sc_arg "$1" "${2:-}"); shift 2 ;;
-    --help|-h) sed -n '2,49p' "$0"; exit 0 ;;
+    --help|-h) sed -n '2,49p' "$0"; printf '%s\n' 'Extra: --root demo-h2s with --spark-from-hadoop --localize-command-file FILE checks the four-step demo-h2s run where Spark reads the Hadoop output.'; exit 0 ;;
     *) sc_die $SC_EX_USAGE "unknown argument $1" ;;
   esac
 done
@@ -280,10 +280,14 @@ J11_LOCAL = "/mnt/var/tmp/scholarchain-b2/%s/j11" % ns
 if spark_from_hadoop:
     # demo-h2s: Spark reads the Hadoop chain's own outputs of THIS run (constants of scripts/emr-hadoop-chain.sh).
     hs = "s3://%s/runs/%s/working/outputs/%s/hadoop/stages" % (bucket, ns, run_id)
-    EXPORT = hs + "/export/runs/snapshot=2026-10-03/run=run-36000000000000000000000000000007/GraphCandidateExportJob/output"
-    J11_RUN, J11_SNAP = "run-36000000000000000000000000000006", "2026-10-03__api-pilot-2026-11-02"
-    J11_LOCAL = "/mnt/var/tmp/scholarchain-b2/%s/h2s-resolution" % ns
-    RES_S3 = hs + "/resolution/runs/snapshot=2026-10-03__api-pilot-2026-11-02/run=run-36000000000000000000000000000006"
+    # The chain derives run ids from the demo run id: tag = md5(run id)[:2], stage N -> run-<tag><30-digit N>
+    # (stage 7 export, stage 6 resolution), exactly as scripts/emr-hadoop-chain.sh does.
+    _tag = hashlib.md5(run_id.encode()).hexdigest()[:2]
+    _exp_id, _res_id = "run-%s%030d" % (_tag, 7), "run-%s%030d" % (_tag, 6)
+    EXPORT = hs + "/export/runs/snapshot=2026-10-03/run=%s/GraphCandidateExportJob/output" % _exp_id
+    J11_RUN, J11_SNAP = _res_id, "2026-10-03__api-pilot-2026-11-02"
+    J11_LOCAL = "/mnt/var/tmp/h2s-resolution-%s" % run_id
+    RES_S3 = hs + "/resolution/runs/snapshot=2026-10-03__api-pilot-2026-11-02/run=%s" % _res_id
     LOCALIZE_SCRIPT = ("set -euo pipefail; export AWS_DEFAULT_REGION=us-east-2; mkdir -p %s; "
                        "aws s3 cp --recursive --only-show-errors %s %s; test -f %s/resolution-run-completion.json"
                        % (J11_LOCAL, RES_S3, J11_LOCAL, J11_LOCAL))
