@@ -1,0 +1,113 @@
+PROPOSAL ONLY. Text, not .tf: no root is changed. For infra-engineer to review and place in demo-nonat
+(hadoop.tf / cluster.tf / iam.tf style) later. Owner of this text: hadoop-engineer.
+Nothing here has been run on AWS. Nothing has been planned.
+
+WHAT IT SHOWS
+One real MapReduce job (J01 DblpExtractJob) submitted to YARN on the EMR cluster, reading the DBLP sample
+from s3:// and writing s3://. It is separate from the local-runner Hadoop chain step and writes no
+completion or gate file, so J02 and later cannot consume it. Output prefix is <run>/yarn-j01 only.
+
+CLASSPATH (why two jars)
+- hadoop-tests-*.jar (new sha, built by `sbt hadoop/Test/packageBin`) holds only test classes, including
+  scholarchain.hadoop.YarnDblpExtractRunner. It has no Scala library, no domain classes, no mapper.
+- hadoop-assembly-0.1.0-SNAPSHOT.jar (sha 0105ca12fbc5e308826b13ffce88958e13895d5d598534e58160bb028ca01853,
+  unchanged) holds the job classes and the Scala runtime. The runner calls setJarByClass(DblpExtractMapper),
+  so this jar is the one shipped to the YARN tasks. On the client it is added through HADOOP_CLASSPATH.
+- hadoop-client is Provided: EMR's own Hadoop 3.4.x is used. UNVERIFIED against EMR 7.14.0.
+
+LOCALS (hadoop.tf style, would be added behind var.enable_yarn_step, default false)
+locals {
+  yarn_objects = {
+    "assembly-jar" = { sha = var.hadoop_jar_sha256,        file = "hadoop-assembly-0.1.0-SNAPSHOT.jar" }
+    "tests-jar"    = { sha = var.yarn_tests_jar_sha256,    file = "hadoop-tests-0.1.0-SNAPSHOT.jar" }
+    "dblp-xml"     = { sha = lookup(var.hadoop_inputs_sha256, "dblp_xml", ""), file = "dblp-real-sample.xml" }
+  }
+  yarn_object_keys = var.enable_yarn_step ? [for k in sort(keys(local.yarn_objects)) : "artifacts/${local.yarn_objects[k].sha}/${local.yarn_objects[k].file}"] : []
+
+  yarn_output_uri   = "s3://${var.bucket_name}/${local.outputs_run_prefix}yarn-j01"   # must not exist
+  yarn_assembly_loc = "/tmp/yarn-assembly-${var.demo_run_id}.jar"
+  yarn_tests_loc    = "/tmp/yarn-tests-${var.demo_run_id}.jar"
+
+  yarn_inner_command = join("; ", [
+    "set -euo pipefail",
+    "export AWS_DEFAULT_REGION=${var.region}",
+    "aws --region ${var.region} s3 cp --only-show-errors s3://${var.bucket_name}/artifacts/${var.hadoop_jar_sha256}/hadoop-assembly-0.1.0-SNAPSHOT.jar ${local.yarn_assembly_loc}",
+    "aws --region ${var.region} s3 cp --only-show-errors s3://${var.bucket_name}/artifacts/${var.yarn_tests_jar_sha256}/hadoop-tests-0.1.0-SNAPSHOT.jar ${local.yarn_tests_loc}",
+    "sha256sum ${local.yarn_assembly_loc} | grep -q ^${var.hadoop_jar_sha256}",
+    "sha256sum ${local.yarn_tests_loc} | grep -q ^${var.yarn_tests_jar_sha256}",
+    "export HADOOP_CLASSPATH=${local.yarn_assembly_loc}",
+    join(" ", [
+      "exec hadoop jar ${local.yarn_tests_loc} scholarchain.hadoop.YarnDblpExtractRunner",
+      "--framework yarn",
+      "--input s3://${var.bucket_name}/artifacts/${lookup(var.hadoop_inputs_sha256, "dblp_xml", "")}/dblp-real-sample.xml",
+      "--output ${local.yarn_output_uri}",
+      "--demo-run-id ${var.demo_run_id}",
+    ]),
+  ])
+
+  yarn_step_command = "timeout -s TERM -k 30 ${var.yarn_step_timeout_seconds} env ${local.locale_env} bash -c '${local.yarn_inner_command}'"
+}
+(The inner command holds no single quote and no `$`, like the hadoop.tf one. Same demo_run_id regex limit.)
+
+STEP (inside the existing aws_emr_cluster, same shape as the other steps)
+  step {
+    name              = "scholarchain-yarn-j01"
+    action_on_failure = "TERMINATE_CLUSTER"
+    hadoop_jar_step {
+      jar  = "command-runner.jar"
+      args = ["bash", "-c", local.yarn_step_command]
+    }
+  }
+  # A second step records the YARN side (runs after, ActionOnFailure=CONTINUE so evidence is taken even
+  # when the job failed):
+  step {
+    name              = "scholarchain-yarn-evidence"
+    action_on_failure = "CONTINUE"
+    hadoop_jar_step {
+      jar  = "command-runner.jar"
+      args = ["bash", "-c", "set -eu; yarn application -list -appStates ALL > /tmp/yarn-apps.txt 2>&1; aws --region ${var.region} s3 cp --only-show-errors /tmp/yarn-apps.txt ${local.yarn_output_uri}-evidence/yarn-application-list.txt"]
+    }
+  }
+Why bash + aws s3 cp rather than `hadoop jar s3://...`: RunJar needs a local file; copying and checking the
+sha256 matches the existing hadoop.tf pattern. UNVERIFIED: that this exact step shape runs on EMR 7.14.0.
+
+IAM ADDITIONS (instance role, iam.tf; exact keys only, no wildcard)
+1. s3:GetObject on exactly:
+   arn:aws:s3:::<bucket>/artifacts/<hadoop_jar_sha256>/hadoop-assembly-0.1.0-SNAPSHOT.jar
+   arn:aws:s3:::<bucket>/artifacts/<yarn_tests_jar_sha256>/hadoop-tests-0.1.0-SNAPSHOT.jar
+   arn:aws:s3:::<bucket>/artifacts/<dblp_xml_sha256>/dblp-real-sample.xml    (0105ca12... assembly is already
+   listed when enable_hadoop_step is on; the other two keys are new if it is off)
+2. s3:ListBucket condition values (s3:prefix) for the same three artifacts/<sha>/* prefixes.
+3. Writes: none new. The output prefix runs/ohio-o3-20261123-01/working/outputs/<run>/yarn-j01 and
+   yarn-j01-signals and yarn-j01-evidence lie inside MutateThisRunOutputsAndCheckpointsOnly (get/put/delete
+   under working/outputs/<run>/), which already covers the _temporary files the committer creates and
+   removes. List of runs/<ns>/working/outputs/<run>/ is covered by the existing runs/<ns>/* prefix value.
+No Bedrock, Neptune, Lambda, KMS or wildcard-resource statement. VPC: S3 is reached through the existing
+gateway endpoint; no new endpoint is needed (YARN traffic stays inside the cluster).
+
+EVIDENCE COMMANDS (owner or deploy-engineer, read-only, profile scholarchain-ohio, region us-east-2)
+1. Step state:  aws emr describe-step --cluster-id <j-...> --step-id <s-...> --query 'Step.Status.State'
+   aws emr list-steps --cluster-id <j-...>
+2. YARN application id, two routes:
+   a. The runner prints `applicationId=application_<ts>_<n>` in the step stdout:
+      aws s3 cp s3://<bucket>/runs/ohio-o3-20261123-01/working/emr-logs/<run>/<j-...>/steps/<s-...>/stdout.gz - | gunzip | grep -E '^(applicationId|success|MAP_INPUT_RECORDS|REDUCE_OUTPUT_RECORDS|INPUT|ACCEPTED|REJECTED|output\.)'
+      (log location is the cluster's existing LogUri; the exact path is UNVERIFIED until seen once)
+   b. The evidence step's file lists every YARN application with state and final status:
+      aws s3 cp s3://<bucket>/runs/ohio-o3-20261123-01/working/outputs/<run>/yarn-j01-evidence/yarn-application-list.txt -
+      Expect one application, Application-Type MAPREDUCE, State FINISHED, Final-State SUCCEEDED, whose id
+      equals the printed applicationId. A job_ id on the local runner is job_local..., so an
+      application_<ts>_<n> id is itself the sign the job went through YARN.
+3. Output: aws s3 ls --recursive s3://<bucket>/runs/ohio-o3-20261123-01/working/outputs/<run>/yarn-j01/
+   Expect works/, mentions/, venues/, conflicts/, rejects/, stats/ part files; for the real sample the
+   runner prints output.works.lines=10 and MAP_INPUT_RECORDS=10.
+   No file named *completion* may exist under yarn-j01.
+
+OWNER UPLOAD COMMANDS (create-only; type each yourself; <sha> and <size> from sha256sum / stat of the rebuilt tests jar)
+The assembly (0105ca12...) and the DBLP sample (93917f5d48e8355e7e6448ccaf649a227d14e0a7630dffb0053d4466094bc2a4)
+are already in S3 from the hadoop-chain uploads; verify with head-object, do not re-upload.
+  aws s3api head-object --profile scholarchain-ohio --region us-east-2 --bucket scholarchain-b2-123456789012-us-east-2 --key artifacts/0105ca12fbc5e308826b13ffce88958e13895d5d598534e58160bb028ca01853/hadoop-assembly-0.1.0-SNAPSHOT.jar
+  aws s3api head-object --profile scholarchain-ohio --region us-east-2 --bucket scholarchain-b2-123456789012-us-east-2 --key artifacts/93917f5d48e8355e7e6448ccaf649a227d14e0a7630dffb0053d4466094bc2a4/dblp-real-sample.xml
+New object (the tests jar changes, because it now holds YarnDblpExtractRunner):
+  aws s3api put-object --profile scholarchain-ohio --region us-east-2 --bucket scholarchain-b2-123456789012-us-east-2 --key artifacts/<NEW_TESTS_JAR_SHA256>/hadoop-tests-0.1.0-SNAPSHOT.jar --body '<path to hadoop_3-0.1.0-SNAPSHOT-tests.jar>' --if-none-match '*' --checksum-algorithm SHA256
+Cleanup after the video: the output prefixes yarn-j01, yarn-j01-signals, yarn-j01-evidence are inside the
+run's outputs; remove them only with an owner-approved command.
