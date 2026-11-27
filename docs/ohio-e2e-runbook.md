@@ -79,6 +79,24 @@ indexes stay until you remove them. Teardown is owner-typed:
 `terraform -chdir=~/work/e2e07/store destroy` and `terraform -chdir=<workdir>/embed destroy`, after you have
 recorded the demo.
 
+## Optional: more Hadoop stages as YARN applications (written offline, NOT yet run on a cluster)
+
+Run 11 proved the J01 job as one MapReduce application on YARN (a separate `demo-yarn-j01` step). The chain step can also submit the jobs of
+chosen stages to YARN: Terraform variable `hadoop_yarn_stages`, a comma list of `j01,j02,idn,cand,dec,res,exp` (empty by default, so the step
+command and every earlier plan stay unchanged). It adds `--yarn-stages <list> --stage-timeout-seconds 600` to `scripts/emr-hadoop-chain.sh`, which
+starts each listed runner with `SCHOLARCHAIN_HADOOP_FRAMEWORK=yarn` (the child JVM inherits it), opens the file mode mask (`umask 000`, because the
+containers write into run directories that live on the node's local disk) and writes `yarn-applications.txt` next to the stage outputs. The code switch
+is `LocalJobConfig.forRun` (reads the cluster's `yarn-site.xml` and `mapred-site.xml`, keeps the local default file system and staging under the run
+directory) plus `setJarByClass` in `applyCommon`; unit tests: `LocalJobConfigFrameworkSpec`.
+
+`scripts/emr-demo-evidence.sh` records a separate `yarnChain` verdict (does not change the demo verdict): the application list exists, at least one
+succeeded MapReduce application per listed stage, no failed or killed application, and every listed stage completed.
+
+Unknowns that only a cluster run can settle: whether the YARN user can read and write the local run directories, whether `file://` staging works with
+the cluster's configuration, and whether the five or more candidate jobs fit the 600 s stage timeout. Try a few single-job stages first
+(`j02,dec,res,exp`), keep run 11's configuration for the demo video, and treat a failure as information: the chain step would fail and the Spark steps would not
+run in that run. Until a run shows `yarnChain: PROVEN`, the claim stays "only J01 ran on YARN".
+
 ## Offline tests
 
 ```
