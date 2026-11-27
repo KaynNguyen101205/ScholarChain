@@ -491,9 +491,9 @@ class Pipeline:
             left = (end - now()).total_seconds() / 60
         except ValueError:
             raise Abort("--login-expires-utc must be an ISO time with a zone, for example 2026-11-27T12:00:00Z")
-        if left < MIN_CRED_MIN:
+        if left < a.min_session_minutes:
             raise Abort("the login session ends in %d min; need at least %d (run aws login again)"
-                        % (left, MIN_CRED_MIN))
+                        % (left, a.min_session_minutes))
         # Run 08 lost its access token 40 s after preflight and Terraform stopped mid-apply. Asking the CLI for
         # the credentials makes it refresh a stale token; then require a token with at least MIN_TOKEN_MIN left.
         r = self.sh(["aws", "configure", "export-credentials", "--profile", PROFILE, "--format", "process"],
@@ -1075,6 +1075,8 @@ def parse(argv):
                     help="EVIDENCE.json of an EMR run that already finished and was proven: skip the EMR stage")
     ap.add_argument("--login-expires-utc", required=True,
                     help="end of your aws login session, ISO UTC, at least 120 minutes away")
+    ap.add_argument("--min-session-minutes", type=int, default=MIN_CRED_MIN,
+                    help="refuse when the login session has less than this left (default 120; never below 60)")
     ap.add_argument("--approve-emr-sha", required=True)
     ap.add_argument("--approve-store-sha", required=True)
     ap.add_argument("--approve-graph-sha", required=True)
@@ -1088,6 +1090,8 @@ def parse(argv):
         setattr(a, k, os.path.abspath(getattr(a, k)))
     if a.adopt_emr_evidence:
         a.adopt_emr_evidence = os.path.abspath(a.adopt_emr_evidence)
+    if a.min_session_minutes < 60:
+        ap.error("--min-session-minutes must be at least 60")
     if a.confirm != "RUN-" + a.run_suffix:
         ap.error("--confirm must be exactly RUN-%s" % a.run_suffix)
     return a

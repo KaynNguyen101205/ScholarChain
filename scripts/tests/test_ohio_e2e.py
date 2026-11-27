@@ -48,7 +48,7 @@ class Base(unittest.TestCase):
     def args(self, **over):
         d = dict(confirm="RUN-07", approve_emr_sha=self.shas["emr"][1], approve_store_sha=self.shas["store"][1],
                  approve_graph_sha=self.shas["graph"][1], login_expires_utc=self.login(300), skip_graph=False, skip_voyage=False, resume=False,
-                 teardown_store=False, simulate=True, verbose=False, adopt_emr_evidence=None, emr_root_name="demo-nonat", run_suffix="07", emr_dir=self.tmp.name,
+                 teardown_store=False, simulate=True, verbose=False, min_session_minutes=120, adopt_emr_evidence=None, emr_root_name="demo-nonat", run_suffix="07", emr_dir=self.tmp.name,
                  emr_plan=self.shas["emr"][0], store_dir=self.tmp.name, store_plan=self.shas["store"][0],
                  graph_dir=self.tmp.name, graph_plan=self.shas["graph"][0], py="python3",
                  workdir=os.path.join(self.tmp.name, "wd"), repo=REPO)
