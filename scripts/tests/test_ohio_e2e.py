@@ -40,9 +40,14 @@ class Base(unittest.TestCase):
         with open(os.path.join(self.tmp.name, "demo.auto.tfvars"), "w") as fh:
             fh.write('demo_run_id = "%s"\n' % E.RUN)
 
+    @staticmethod
+    def login(minutes):
+        import datetime as _d
+        return (_d.datetime.now(_d.timezone.utc) + _d.timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
     def args(self, **over):
         d = dict(confirm="RUN-07", approve_emr_sha=self.shas["emr"][1], approve_store_sha=self.shas["store"][1],
-                 approve_graph_sha=self.shas["graph"][1], skip_graph=False, skip_voyage=False, resume=False,
+                 approve_graph_sha=self.shas["graph"][1], login_expires_utc=self.login(300), skip_graph=False, skip_voyage=False, resume=False,
                  teardown_store=False, simulate=True, verbose=False, emr_dir=self.tmp.name,
                  emr_plan=self.shas["emr"][0], store_dir=self.tmp.name, store_plan=self.shas["store"][0],
                  graph_dir=self.tmp.name, graph_plan=self.shas["graph"][0], py="python3",
@@ -146,7 +151,11 @@ class Preflight(Base):
         self.assertEqual(self.go(E.SimRunner(preexisting_graph=True)), 1)
 
     def test_credentials_expiring_soon(self):
-        self.assertEqual(self.go(E.SimRunner(cred_min=30)), 1)
+        self.assertEqual(self.go(login_expires_utc=self.login(30)), 1)
+        self.assertEqual(self.applies(), [])
+
+    def test_login_expiry_must_have_a_zone(self):
+        self.assertEqual(self.go(login_expires_utc="2030-01-01T00:00:00"), 1)
         self.assertEqual(self.applies(), [])
 
     def test_missing_voyage_key_when_not_simulating(self):
@@ -312,7 +321,7 @@ class ReviewFixes(Base):
 
     def test_relative_paths_become_absolute(self):
         a = E.parse(["--confirm", "RUN-07", "--approve-emr-sha", "a", "--approve-store-sha", "b",
-                     "--approve-graph-sha", "c", "--emr-plan", "rel.tfplan"])
+                     "--approve-graph-sha", "c", "--emr-plan", "rel.tfplan", "--login-expires-utc", "2030-01-01T00:00:00Z"])
         self.assertTrue(os.path.isabs(a.emr_plan))
 
     def test_state_file_masks_account_digits(self):
@@ -325,7 +334,7 @@ class ReviewFixes(Base):
     def test_teardown_store_flag_is_gone(self):
         with self.assertRaises(SystemExit):
             E.parse(["--confirm", "RUN-07", "--approve-emr-sha", "a", "--approve-store-sha", "b",
-                     "--approve-graph-sha", "c", "--teardown-store"])
+                     "--approve-graph-sha", "c", "--login-expires-utc", "2030-01-01T00:00:00Z", "--teardown-store"])
 
     def test_real_runner_keeps_stderr_out_of_stdout(self):
         r = E.RealRunner().run([sys.executable, "-c", "import sys;print('ok');print('warn',file=sys.stderr)"])
@@ -488,7 +497,7 @@ class Units(unittest.TestCase):
     def test_confirm_must_be_exact(self):
         with self.assertRaises(SystemExit):
             E.parse(["--confirm", "run-07", "--approve-emr-sha", "a", "--approve-store-sha", "b",
-                     "--approve-graph-sha", "c"])
+                     "--approve-graph-sha", "c", "--login-expires-utc", "2030-01-01T00:00:00Z"])
 
     def test_source_never_uses_rm_rf_or_prints_secrets(self):
         with open(os.path.join(REPO, "scripts", "ohio-e2e.py"), encoding="utf-8") as fh:

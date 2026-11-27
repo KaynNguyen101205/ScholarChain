@@ -41,7 +41,7 @@ Run it from the repository root. The three shas are the plan checksums you appro
 
 ```
 export AWS_PROFILE=scholarchain-ohio AWS_REGION=us-east-2
-python3 scripts/ohio-e2e.py --confirm RUN-07 \
+python3 scripts/ohio-e2e.py --confirm RUN-07 --login-expires-utc <ISO UTC end of your aws login> \
   --approve-emr-sha   9ff255c6a700476ed9e921c48fa5db579e53d58dac0ca8a78d4af4f517674037 \
   --approve-store-sha ddaea519bc5dbb54a6eda80a83bf9ac517a9f771c65f1f862addd237b13763d9 \
   --approve-graph-sha 7d1db69b4b7cf7d8aba25fb8d981615896e6cf1362f636b475a866998f6bd502

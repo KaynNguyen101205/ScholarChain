@@ -447,15 +447,19 @@ class Pipeline:
                 ok = None
             if not ok:
                 raise Abort("%s must set demo_run_id = \"%s\"" % (tv, RUN))
-        res = self.sh(["aws", "configure", "export-credentials", "--profile", PROFILE, "--format", "process"],
-                      quiet=True)
+        # `aws login` credentials are short-lived access tokens that the CLI refreshes until the LOGIN SESSION
+        # ends, so the token expiry says nothing about the session. The owner states the session end instead,
+        # and the identity call above proves the credentials work right now.
         try:
-            exp = json.loads(res.out)["Expiration"]
-            left = (datetime.datetime.fromisoformat(exp.replace("Z", "+00:00")) - now()).total_seconds() / 60
-        except (ValueError, KeyError):
-            raise Abort("cannot read credential expiry")
+            end = datetime.datetime.fromisoformat(a.login_expires_utc.replace("Z", "+00:00"))
+            if end.tzinfo is None:
+                raise ValueError("no time zone")
+            left = (end - now()).total_seconds() / 60
+        except ValueError:
+            raise Abort("--login-expires-utc must be an ISO time with a zone, for example 2026-11-27T12:00:00Z")
         if left < MIN_CRED_MIN:
-            raise Abort("credentials expire in %d min; need at least %d (run aws login)" % (left, MIN_CRED_MIN))
+            raise Abort("the login session ends in %d min; need at least %d (run aws login again)"
+                        % (left, MIN_CRED_MIN))
         for label in ("emr", "store", "graph"):
             if label == "graph" and a.skip_graph:
                 continue
@@ -968,6 +972,8 @@ class Pipeline:
 def parse(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--confirm", required=True, help="type RUN-07")
+    ap.add_argument("--login-expires-utc", required=True,
+                    help="end of your aws login session, ISO UTC, at least 120 minutes away")
     ap.add_argument("--approve-emr-sha", required=True)
     ap.add_argument("--approve-store-sha", required=True)
     ap.add_argument("--approve-graph-sha", required=True)
