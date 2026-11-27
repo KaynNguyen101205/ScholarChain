@@ -42,6 +42,9 @@ STORE = "scholarchain-demo-store-%s" % RUN
 GRAPH_NAME = "scholarchain-demo-graph-%s" % RUN
 CLUSTER_NAME = "scholarchain-demo-%s" % RUN
 HARD_STOP_S = 60 * 60
+DEFAULT_TIMEOUT = 1800
+EMR_TYPES = {"aws_vpc_endpoint", "aws_security_group", "aws_vpc_security_group_ingress_rule",
+             "aws_iam_role_policy", "aws_emr_cluster"}
 MIN_CRED_MIN = 120
 EMR_USD_H, ENDPOINT_USD_H, NEPTUNE_USD_H = 0.72, 0.05, 0.48
 QUESTION = "researchers with many coauthors"
@@ -81,22 +84,62 @@ def sha256(path):
 
 
 class Result:
-    def __init__(self, rc, out):
-        self.rc, self.out = rc, out
+    def __init__(self, rc, out, err=""):
+        self.rc, self.out, self.err = rc, out, err
 
 
 class RealRunner:
+    """Runs real commands. stdout and stderr stay separate so warnings never corrupt parsed output.
+    A running child is stopped with SIGINT (terraform then saves its state) and only killed after 120 s."""
+
+    def __init__(self):
+        self.children = []
+        self.lock = threading.Lock()
+
+    @staticmethod
+    def _stop(p):
+        try:
+            p.send_signal(signal.SIGINT)
+            p.wait(timeout=120)
+        except Exception:
+            try:
+                p.kill()
+                p.wait(timeout=30)
+            except Exception:
+                pass
+
+    def interrupt_all(self):
+        with self.lock:
+            kids = list(self.children)
+        for p in kids:
+            if p.poll() is None:
+                try:
+                    p.send_signal(signal.SIGINT)
+                except OSError:
+                    pass
+
     def run(self, argv, env=None, timeout=None, cwd=None):
         e = dict(os.environ)
         e.update(env or {})
         try:
-            p = subprocess.run(argv, env=e, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                               text=True, timeout=timeout)
-            return Result(p.returncode, p.stdout)
-        except subprocess.TimeoutExpired:
-            return Result(124, "timeout")
+            p = subprocess.Popen(argv, env=e, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         except OSError as ex:
-            return Result(127, str(ex))
+            return Result(127, "", str(ex))
+        with self.lock:
+            self.children.append(p)
+        try:
+            out, err = p.communicate(timeout=timeout)
+            return Result(p.returncode, out, err)
+        except subprocess.TimeoutExpired:
+            self._stop(p)
+            return Result(124, "", "timeout")
+        except BaseException:
+            self._stop(p)
+            raise
+        finally:
+            with self.lock:
+                if p in self.children:
+                    self.children.remove(p)
 
 
 class SimRunner:
@@ -113,6 +156,10 @@ class SimRunner:
         self.cluster_polls = 10 ** 9 if preexisting_cluster else 0
         self.graph_alive = preexisting_graph
         self.lock = threading.Lock()
+        self.interrupts = 0
+
+    def interrupt_all(self):
+        self.interrupts += 1
 
     def count(self, *needles):
         return sum(1 for c in self.calls if all(n in " ".join(c) for n in needles))
@@ -145,7 +192,8 @@ class SimRunner:
             if "show" in argv:
                 if base.startswith("emr-destroy07"):
                     n, act = self.destroy_n, ["delete"]
-                    ch = [{"type": "aws_x%d" % i, "change": {"actions": act}} for i in range(n)]
+                    kinds = sorted(EMR_TYPES)
+                    ch = [{"type": kinds[i % len(kinds)], "change": {"actions": act}} for i in range(n)]
                 elif base.startswith("graph-destroy07"):
                     ch = [{"type": "aws_neptunegraph_graph", "change": {"actions": ["delete"]}}
                           for _ in range(self.graph_destroy_n)]
@@ -188,7 +236,10 @@ class SimRunner:
                 return self._ok({"Clusters": [{"Id": "j-SIMCLUSTER1", "Name": CLUSTER_NAME}]})
             return self._ok({"Clusters": []})
         if "terminate-clusters" in s:
-            self.cluster_polls = 0
+            self.cluster_polls = 2
+            return Result(0, "")
+        if "delete-graph" in s:
+            self.graph_alive = False
             return Result(0, "")
         if "describe-cluster" in s:
             return self._ok({"Cluster": {"Status": {"State": "TERMINATED"}}})
@@ -196,7 +247,7 @@ class SimRunner:
             return self._ok({"Steps": [{"Name": "s%d" % i, "Status": {"State": st}}
                                        for i, st in enumerate(self.step_states)]})
         if "list-graphs" in s:
-            return self._ok({"graphs": [{"name": GRAPH_NAME}] if self.graph_alive else []})
+            return self._ok({"graphs": [{"name": GRAPH_NAME, "id": "g-sim123"}] if self.graph_alive else []})
         if "list-objects-v2" in s:
             return self._ok({"CommonPrefixes": [{"Prefix": NS_PREFIX + r + "/"} for r in self.runs]})
         if "dynamodb scan" in s:
@@ -223,7 +274,7 @@ class SimRunner:
             return Result(0, "COUNTS OK {}" if self.counts_ok else "MISMATCH x")
         if "ohio-graph-query.py" in s:
             if "--sample" in argv:
-                return Result(0, "scr1:aaaa1111\n")
+                return Result(0, "scr1:aaaa1111 ce1:cccc3333\n")
             if "--neighbors" in argv:
                 return Result(0, "ce1:bbbb2222\n")
             return Result(0, "ok")
@@ -244,7 +295,11 @@ class Pipeline:
         self.env = {"AWS_PROFILE": PROFILE, "AWS_REGION": REGION, "AWS_DEFAULT_REGION": REGION}
         self.alive = {"emr_root": False, "graph": False}
         self._cleaned = False
-        self.resumed = bool(self.state["stages"])
+        self.resumed = any(v == "OK" for k, v in self.state["stages"].items() if k != "preflight")
+        self.in_cleanup = False
+        self.apply_thread = None
+        self.wants = {"emr": (a.emr_plan, a.approve_emr_sha), "store": (a.store_plan, a.approve_store_sha),
+                      "graph": (a.graph_plan, a.approve_graph_sha)}
 
     def close(self):
         self.logf.close()
@@ -259,31 +314,38 @@ class Pipeline:
     def save(self):
         tmp = self.state_path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(self.state, fh, indent=2, sort_keys=True)
+            fh.write(mask(json.dumps(self.state, indent=2, sort_keys=True)))
         os.replace(tmp, self.state_path)
 
-    def sh(self, argv, timeout=None, extra_env=None, check=True, quiet=False):
+    def sh(self, argv, timeout=DEFAULT_TIMEOUT, extra_env=None, check=True, quiet=False):
         env = dict(self.env)
         env.update(extra_env or {})
         res = self.r.run(argv, env=env, timeout=timeout, cwd=self.a.repo)
         if not quiet:
             self.log("$ %s -> rc=%d" % (" ".join(argv[:6]), res.rc))
-            tail = "\n".join(res.out.strip().splitlines()[-12:])
+            tail = "\n".join((res.out.strip() + "\n" + res.err.strip()).strip().splitlines()[-40:])
             if tail and (res.rc != 0 or self.a.verbose):
                 self.log(tail)
         if check and res.rc != 0:
             raise Abort("command failed (rc=%d): %s" % (res.rc, " ".join(argv[:5])))
         return res
 
-    def aws_json(self, args):
-        res = self.sh(["aws"] + args + ["--region", REGION, "--output", "json"], quiet=True)
+    def aws_json(self, args, retries=3):
+        res = None
+        for i in range(retries):
+            res = self.sh(["aws"] + args + ["--region", REGION, "--output", "json"], quiet=True, check=False)
+            if res.rc == 0:
+                break
+            self.sleep(3)
+        if res.rc != 0:
+            raise Abort("aws failed after %d tries: %s" % (retries, " ".join(args[:3])))
         try:
             return json.loads(res.out or "null")
         except ValueError:
             raise Abort("aws output was not JSON: " + " ".join(args[:3]))
 
     def stage(self, name, fn):
-        if self.state["stages"].get(name) == "OK" and self.a.resume:
+        if name != "preflight" and self.state["stages"].get(name) == "OK" and self.a.resume:
             self.log("stage %s already OK (resume), skipped" % name)
             return
         self.log("=== stage %s ===" % name)
@@ -334,19 +396,21 @@ class Pipeline:
             raise Abort("cannot read credential expiry")
         if left < MIN_CRED_MIN:
             raise Abort("credentials expire in %d min; need at least %d (run aws login)" % (left, MIN_CRED_MIN))
-        for label, path, want in (("emr", a.emr_plan, a.approve_emr_sha), ("store", a.store_plan, a.approve_store_sha),
-                                  ("graph", a.graph_plan, a.approve_graph_sha)):
+        for label in ("emr", "store", "graph"):
             if label == "graph" and a.skip_graph:
                 continue
-            if not os.path.isfile(path):
-                raise Abort("missing plan file " + path)
-            if sha256(path) != want:
-                raise Abort("%s plan sha256 differs from the approved value" % label)
+            self.verify_plan(label)
         self.log("account ok, credentials ok, plan shas equal the approved values")
         if not a.skip_voyage and not a.simulate and not os.environ.get("VOYAGE_API_KEY"):
             raise Abort("VOYAGE_API_KEY is not set (read -s + export in your own terminal, or --skip-voyage)")
-        if not self.resumed:
-            self.check_clean()
+        self.check_clean()
+
+    def verify_plan(self, label):
+        path, want = self.wants[label]
+        if not os.path.isfile(path):
+            raise Abort("missing plan file " + path)
+        if sha256(path) != want:
+            raise Abort("%s plan sha256 differs from the approved value" % label)
 
     def check_clean(self):
         if self.aws_json(["ec2", "describe-nat-gateways", "--filter", "Name=state,Values=pending,available"]
@@ -371,6 +435,11 @@ class Pipeline:
     # ---- stage 1
     def emr(self):
         a, d = self.a, self.a.emr_dir
+        f = self.state["facts"]
+        if f.get("emrApplied"):
+            raise Abort("the saved EMR plan was already consumed by an earlier attempt; make a new plan "
+                        "(new run id) and new approved sha before another EMR run")
+        self.verify_plan("emr")
         box = {"rc": None}
         stop = threading.Event()
         t0 = self.clock()
@@ -378,22 +447,31 @@ class Pipeline:
         def apply_thread():
             try:
                 box["rc"] = self.sh(["terraform", "-chdir=" + d, "apply", "-input=false", "-auto-approve",
-                                     a.emr_plan], check=False).rc
+                                     a.emr_plan], timeout=HARD_STOP_S + 1800, check=False).rc
+            except BaseException as ex:
+                self.log("EMR apply thread error: %r" % (ex,))
             finally:
                 stop.set()
 
+        f["emrApplied"] = True
+        self.save()
         self.alive["emr_root"] = True
         th = threading.Thread(target=apply_thread, daemon=True)
+        self.apply_thread = th
         th.start()
         killed = False
         while True:
             stop.wait(self.poll)
-            cl = self.active_clusters()
+            try:
+                cl = self.active_clusters()
+            except Abort as e:
+                self.log("cluster poll failed: %s" % e)
+                cl = None
             if self.clock() - t0 > HARD_STOP_S and cl and not killed:
                 self.log("60 minute hard stop: terminating the cluster")
                 self.terminate_cluster()
                 killed = True
-            if stop.is_set() and not cl:
+            if stop.is_set() and cl == []:
                 break
             if self.clock() - t0 > HARD_STOP_S + 600:
                 break
@@ -407,7 +485,6 @@ class Pipeline:
         cid = self.tf(d, "output", "-raw", "cluster_id", quiet=True).out.strip()
         if not re.fullmatch(r"j-[A-Z0-9]+", cid):
             raise Abort("cluster_id output is not a cluster id")
-        f = self.state["facts"]
         f["clusterId"] = cid
         f["emrSeconds"] = round(self.clock() - t0, 1)
         cmdfile = os.path.join(self.wd, "hadoop-step-command.txt")
@@ -435,14 +512,27 @@ class Pipeline:
         for c in self.active_clusters():
             self.sh(["aws", "emr", "terminate-clusters", "--cluster-ids", c["Id"], "--region", REGION], check=False)
 
-    def destroy_emr_root(self):
+    def wait_cluster_gone(self, limit=900):
+        t0 = self.clock()
+        while self.clock() - t0 < limit:
+            try:
+                if not self.active_clusters():
+                    return True
+            except Abort:
+                pass
+            self.sleep(20)
+        return False
+
+    def destroy_emr_root(self, strict=True):
         d = self.a.emr_dir
         plan = os.path.join(self.wd, "emr-destroy07.tfplan")
         self.tf(d, "plan", "-destroy", "-input=false", "-out=" + plan)
-        ch = self.plan_changes(d, plan)
-        if len(ch) != 10 or any(act != ("delete",) for _, act in ch):
-            raise Abort("EMR destroy plan is not exactly 10 deletions (found %d)" % len(ch))
-        self.tf(d, "apply", "-input=false", "-auto-approve", plan)
+        ch = [c for c in self.plan_changes(d, plan) if c[1] not in (("no-op",), ("read",))]
+        bad = [c for c in ch if c[1] != ("delete",) or c[0] not in EMR_TYPES]
+        if bad or len(ch) > 10 or (strict and len(ch) != 10):
+            raise Abort("EMR destroy plan is not the expected deletions (found %d, unexpected %s)" % (len(ch), bad))
+        if ch:
+            self.tf(d, "apply", "-input=false", "-auto-approve", plan)
         self.alive["emr_root"] = False
         self.state["facts"]["emrRootDestroyed"] = True
 
@@ -480,10 +570,15 @@ class Pipeline:
     # ---- stage 3
     def store(self):
         a, f = self.a, self.state["facts"]
-        self.tf(a.store_dir, "apply", "-input=false", "-auto-approve", a.store_plan)
+        if not f.get("storeApplied"):
+            self.verify_plan("store")
+            self.tf(a.store_dir, "apply", "-input=false", "-auto-approve", a.store_plan)
+            f["storeApplied"] = True
+            self.save()
         self.sh([a.py, "scripts/ohio-store-load.py", "--data-dir", f["prepareOut"], "--table", STORE,
                  "--vector-bucket", STORE, "--expect-run", RUN, "--expect-graph-run", f["graphRunId"], "--apply"])
-        cnt = self.aws_json(["dynamodb", "scan", "--table-name", STORE, "--select", "COUNT"])
+        cnt = self.aws_json(["dynamodb", "scan", "--table-name", STORE, "--select", "COUNT",
+                              "--consistent-read"])
         if cnt.get("Count") != f["items"]:
             raise Abort("DynamoDB count %s != prepared items %s" % (cnt.get("Count"), f["items"]))
         f["dynamoCount"] = cnt["Count"]
@@ -503,15 +598,21 @@ class Pipeline:
         src = os.path.join(a.repo, "infra/emr-b2/demo-embed")
         for n in ("main.tf", "outputs.tf", "providers.tf", "variables.tf", "versions.tf"):
             shutil.copy(os.path.join(src, n), os.path.join(ed, n))
+        lock = os.path.join(a.store_dir, ".terraform.lock.hcl")
+        if os.path.isfile(lock):
+            shutil.copy(lock, os.path.join(ed, ".terraform.lock.hcl"))
         with open(os.path.join(ed, "demo.auto.tfvars"), "w", encoding="utf-8") as fh:
             fh.write('demo_run_id = "%s"\nembedding_dimensions = { voyage4lite = 512 }\n' % RUN)
-        self.tf(ed, "init", "-input=false")
-        plan = os.path.join(ed, "embed07.tfplan")
-        self.tf(ed, "plan", "-input=false", "-out=" + plan)
-        ch = self.plan_changes(ed, plan)
-        if sorted(ch) != [("aws_s3vectors_index", ("create",))] * 2:
-            raise Abort("embed plan is not exactly two aws_s3vectors_index creations: %s" % ch)
-        self.tf(ed, "apply", "-input=false", "-auto-approve", plan)
+        if not f.get("embedApplied"):
+            self.tf(ed, "init", "-input=false")
+            plan = os.path.join(ed, "embed07.tfplan")
+            self.tf(ed, "plan", "-input=false", "-out=" + plan)
+            ch = self.plan_changes(ed, plan)
+            if sorted(ch) != [("aws_s3vectors_index", ("create",))] * 2:
+                raise Abort("embed plan is not exactly two aws_s3vectors_index creations: %s" % ch)
+            self.tf(ed, "apply", "-input=false", "-auto-approve", plan)
+            f["embedApplied"] = True
+            self.save()
         rep = os.path.join(self.wd, "embed-report-voyage4lite.json")
         self.sh([a.py, "scripts/ohio-embed-load.py", "--data-dir", f["prepareOut"], "--vector-bucket", STORE,
                  "--provider", "voyage", "--expect-run", RUN, "--expect-graph-run", f["graphRunId"],
@@ -535,19 +636,31 @@ class Pipeline:
         t0 = self.clock()
         try:
             self.alive["graph"] = True
-            self.tf(a.graph_dir, "apply", "-input=false", "-auto-approve", a.graph_plan)
+            if f.get("graphPlanUsed"):
+                fresh = os.path.join(self.wd, "graph-fresh07.tfplan")
+                self.tf(a.graph_dir, "plan", "-input=false", "-out=" + fresh)
+                if self.plan_changes(a.graph_dir, fresh) != [("aws_neptunegraph_graph", ("create",))]:
+                    raise Abort("fresh graph plan is not exactly one aws_neptunegraph_graph creation")
+                plan = fresh
+            else:
+                self.verify_plan("graph")
+                plan = a.graph_plan
+            f["graphPlanUsed"] = True
+            self.save()
+            self.tf(a.graph_dir, "apply", "-input=false", "-auto-approve", plan)
             ld = self.sh([a.py, "scripts/ohio-graph-load.py", "--data-dir", f["prepareOut"], "--graph-name",
                           GRAPH_NAME, "--expect-run", RUN, "--expect-graph-run", f["graphRunId"], "--apply"])
             if "COUNTS OK" not in ld.out:
                 raise Abort("graph load did not print COUNTS OK")
             f["graphCounts"] = "COUNTS OK"
             base = [a.py, "scripts/ohio-graph-query.py", "--run-id", RUN, "--graph-run", f["graphRunId"]]
-            ids = re.findall(r"scr1:[0-9a-f]+", self.sh(base + ["--sample", "--run"]).out)
+            sample = self.sh(base + ["--sample", "--run"]).out
+            ids = re.findall(r"scr1:[0-9a-f]+", sample)
             if not ids:
                 raise Abort("graph sample returned no researcher id")
             self.sh(base + ["--coauthors", ids[0], "--run"])
             nb = self.sh(base + ["--neighbors", ids[0], "--run"])
-            edges = re.findall(r"ce1:[0-9a-f]+", nb.out)
+            edges = re.findall(r"ce1:[0-9a-f]+", sample + nb.out)
             if edges:
                 self.sh(base + ["--evidence", edges[0], "--run"])
             f["graphQueries"] = "sample, coauthors, neighbors" + (", evidence" if edges else "")
@@ -558,14 +671,25 @@ class Pipeline:
     def destroy_graph(self):
         d = self.a.graph_dir
         plan = os.path.join(self.wd, "graph-destroy07.tfplan")
-        self.tf(d, "plan", "-destroy", "-input=false", "-out=" + plan)
-        ch = self.plan_changes(d, plan)
-        if len(ch) == 1 and ch[0][1] == ("delete",):
-            self.tf(d, "apply", "-input=false", "-auto-approve", plan)
-        elif len(ch) != 0:
-            raise Abort("graph destroy plan is not exactly 1 deletion (found %d)" % len(ch))
+        try:
+            self.tf(d, "plan", "-destroy", "-input=false", "-out=" + plan)
+            ch = self.plan_changes(d, plan)
+            if len(ch) == 1 and ch[0][1] == ("delete",):
+                self.tf(d, "apply", "-input=false", "-auto-approve", plan)
+            elif ch:
+                self.log("graph destroy plan is not exactly 1 deletion (found %d); using the CLI" % len(ch))
+        except Abort as e:
+            self.log("terraform graph teardown failed (%s); falling back to the CLI" % e)
+        left = self.graphs_for_run()
+        if left:
+            for g in left:
+                self.sh(["aws", "neptune-graph", "delete-graph", "--graph-identifier", g["id"],
+                         "--skip-snapshot", "--region", REGION], check=False)
+            t0 = self.clock()
+            while self.graphs_for_run() and self.clock() - t0 < 900:
+                self.sleep(20)
         if self.graphs_for_run():
-            raise Abort("graph still listed after destroy")
+            raise Abort("graph still listed after destroy and the CLI fallback")
         self.alive["graph"] = False
         self.state["facts"]["graphDestroyed"] = True
 
@@ -634,9 +758,18 @@ class Pipeline:
         if self._cleaned:
             return
         self._cleaned = True
+        self.in_cleanup = True
         self.log("CLEANUP (%s)" % why)
         try:
+            self.r.interrupt_all()
+            if self.apply_thread is not None:
+                self.apply_thread.join(timeout=300)
+        except Exception as e:
+            self.log("apply stop failed: %r" % (e,))
+        cluster_gone = False
+        try:
             self.terminate_cluster()
+            cluster_gone = self.wait_cluster_gone()
         except Abort as e:
             self.log("cluster stop failed: %s" % e)
         try:
@@ -645,8 +778,11 @@ class Pipeline:
         except Abort as e:
             self.log("graph cleanup failed: %s" % e)
         try:
-            if self.alive["emr_root"] and not self.active_clusters():
-                self.destroy_emr_root()
+            if self.alive["emr_root"]:
+                if cluster_gone:
+                    self.destroy_emr_root(strict=False)
+                else:
+                    self.log("EMR root kept: the cluster is not confirmed gone")
         except Abort as e:
             self.log("EMR root cleanup failed: %s" % e)
         self.log("remaining: %s" % (self.remaining() or "none (the store and embed indexes are kept)"))
@@ -675,9 +811,7 @@ class Pipeline:
             self.log("PIPELINE FAILED; see e2e.log. Store teardown is owner-typed: terraform -chdir=%s destroy"
                      % self.a.store_dir)
         else:
-            self.log("PIPELINE OK. The store and embed indexes stay until you tear them down%s."
-                     % (" (--teardown-store is owner-typed: terraform -chdir=%s destroy)" % self.a.store_dir
-                        if self.a.teardown_store else ""))
+            self.log("PIPELINE OK. The store and embed indexes stay until you tear them down (owner-typed).")
         return rc
 
 
@@ -687,12 +821,14 @@ def parse(argv):
     ap.add_argument("--approve-emr-sha", required=True)
     ap.add_argument("--approve-store-sha", required=True)
     ap.add_argument("--approve-graph-sha", required=True)
-    for flag in ("skip-graph", "skip-voyage", "resume", "teardown-store", "simulate", "verbose"):
+    for flag in ("skip-graph", "skip-voyage", "resume", "simulate", "verbose"):
         ap.add_argument("--" + flag, action="store_true")
     for k, v in DEFAULTS.items():
         ap.add_argument("--" + k.replace("_", "-"), default=v)
     ap.add_argument("--repo", default=os.getcwd())
     a = ap.parse_args(argv)
+    for k in ("emr_dir", "emr_plan", "store_dir", "store_plan", "graph_dir", "graph_plan", "workdir", "repo"):
+        setattr(a, k, os.path.abspath(getattr(a, k)))
     if a.confirm != "RUN-07":
         ap.error("--confirm must be exactly RUN-07")
     return a
@@ -708,10 +844,13 @@ def main(argv=None):
         p = Pipeline(a, RealRunner())
 
         def on_sig(signum, _frame):
+            if p.in_cleanup:
+                p.log("signal %d ignored while cleaning up" % signum)
+                return
             raise SystemExit("signal %d" % signum)
 
-        signal.signal(signal.SIGINT, on_sig)
-        signal.signal(signal.SIGTERM, on_sig)
+        for sg in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            signal.signal(sg, on_sig)
     try:
         return p.go()
     finally:

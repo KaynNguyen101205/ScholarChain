@@ -47,17 +47,30 @@ python3 scripts/ohio-e2e.py --confirm RUN-07 \
   --approve-graph-sha 7d1db69b4b7cf7d8aba25fb8d981615896e6cf1362f636b475a866998f6bd502
 ```
 
-Options: `--skip-graph` (no Neptune), `--skip-voyage`, `--resume` (continue a failed run from state.json),
+Options: `--skip-graph` (no Neptune), `--skip-voyage`, `--resume` (continue a failed run from state.json, see above),
 `--workdir DIR`, `--simulate` (fake runner, no AWS; point the plan flags at any files and pass their sha256).
 
 ## Safety behaviour
 
 - The 60 minute watcher is a thread inside the driver. If the cluster is still alive at 60 minutes it is terminated
-  and the run aborts.
-- On any failure, Ctrl-C or SIGTERM the driver terminates the run's cluster, destroys the graph and the EMR root if
-  they exist, prints what remains, and exits non-zero. It never deletes the store or embed indexes.
-- Every Terraform change in stages 1, 3 and 5 uses a saved plan whose sha256 equals the value you typed.
-- It never uses `rm -rf`. It masks 12-digit numbers in `e2e.log`. It never prints the Voyage key.
+  and the run aborts. Every other command has a 30 minute timeout.
+- The EMR, store and first graph applies use SAVED plans whose sha256 equals the value you typed; the sha is
+  checked in preflight and again right before each apply. The teardown plans and the embed plan are generated
+  during the run and guarded by allow-lists instead: EMR teardown = only deletions of the five EMR-root resource
+  types (exactly 10 on success, at most 10 in cleanup), embed = exactly two `aws_s3vectors_index` creations,
+  graph teardown = exactly one deletion, and a resumed graph stage re-plans and accepts exactly one
+  `aws_neptunegraph_graph` creation.
+- On failure, Ctrl-C, SIGTERM or SIGHUP the driver sends SIGINT to the running terraform (so it saves its state),
+  waits for it, terminates the run's cluster, waits up to 15 minutes until it is gone, then removes the graph
+  (with an `aws neptune-graph delete-graph` fallback if Terraform cannot) and the EMR root. Signals during
+  cleanup are ignored. It prints what remains and exits non-zero. It never removes the store or embed indexes.
+- `--resume` always re-runs preflight (account, credentials, plan shas, clean AWS state) and skips only stages
+  that finished. Store and embed applies are not repeated. An EMR plan that was already consumed cannot be
+  reused: make a new plan with a new run id and approve its sha. If the driver is killed with SIGKILL, nothing
+  cleans up: run `aws emr list-clusters --active` and `aws neptune-graph list-graphs` and remove leftovers by hand.
+- It never uses `rm -rf`. It masks 12-digit numbers in `e2e.log`, `state.json` and the report. It never prints
+  the Voyage key. `hadoop-step-command.txt` in the workdir is not masked (the evidence script compares it
+  byte for byte): do not share it.
 
 ## After the run
 

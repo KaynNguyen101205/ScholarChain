@@ -229,9 +229,10 @@ class Failures(Base):
         self.assertFalse(self.sim.graph_alive)
 
     def test_graph_destroy_plan_wrong_count_refused(self):
-        self.assertEqual(self.go(E.SimRunner(graph_destroy_n=2)), 1)
+        self.go(E.SimRunner(graph_destroy_n=2))
         self.assertEqual(self.applies("graph-destroy07"), [])
-        self.assertTrue(any("graph" in r for r in self.p.remaining()))
+        self.assertGreaterEqual(self.sim.count("delete-graph"), 1)
+        self.assertFalse(self.sim.graph_alive)
 
     def test_rest_missing_status_lines(self):
         self.assertEqual(self.go(E.SimRunner(rest_ok=False)), 1)
@@ -247,6 +248,103 @@ class Failures(Base):
         self.go(E.SimRunner(counts_ok=False))
         self.assertIn("HONEST LIMITS", self.read("E2E-REPORT.md"))
         self.assertIn("FAILED", self.read("E2E-REPORT.md"))
+
+
+class ReviewFixes(Base):
+    def test_cleanup_waits_for_termination_then_destroys_root(self):
+        self.assertEqual(self.go(E.SimRunner(hang=True), clock_step=50.0), 1)
+        calls = [" ".join(c) for c in self.sim.calls]
+        t = max(i for i, c in enumerate(calls) if "terminate-clusters" in c)
+        d = [i for i, c in enumerate(calls) if "apply" in c and "emr-destroy07" in c]
+        self.assertEqual(len(d), 1)
+        self.assertLess(t, d[0])
+
+    def test_interrupt_all_called_on_failure(self):
+        self.go(E.SimRunner(evidence_ok=False))
+        self.assertGreaterEqual(self.sim.interrupts, 1)
+
+    def test_partial_root_is_destroyed_in_cleanup(self):
+        self.assertEqual(self.go(E.SimRunner(evidence_ok=False, destroy_n=8)), 1)
+        self.assertEqual(len(self.applies("emr-destroy07")), 1)
+
+    def test_oversized_root_destroy_plan_refused_even_in_cleanup(self):
+        self.go(E.SimRunner(evidence_ok=False, destroy_n=11))
+        self.assertEqual(self.applies("emr-destroy07"), [])
+        self.assertTrue(any("EMR root" in r for r in self.p.remaining()))
+
+    def test_resume_still_checks_clean_state(self):
+        self.go(E.SimRunner(fail={"ohio-store-load.py": 1}), skip_graph=True)
+        self.assertEqual(self.go(E.SimRunner(preexisting_graph=True), resume=True, skip_graph=True), 1)
+
+    def test_resume_still_checks_plan_sha(self):
+        self.go(E.SimRunner(fail={"ohio-store-load.py": 1}), skip_graph=True)
+        self.assertEqual(self.go(E.SimRunner(), resume=True, skip_graph=True, approve_store_sha="2" * 64), 1)
+
+    def test_consumed_emr_plan_is_not_reapplied(self):
+        self.go(E.SimRunner(evidence_ok=False))
+        sim2 = E.SimRunner()
+        self.assertEqual(self.go(sim2, resume=True), 1)
+        self.assertEqual(sim2.count("demo07"), 0)
+
+    def test_failed_preflight_leaves_no_resume_block(self):
+        self.go(E.SimRunner(nat=True))
+        self.assertEqual(self.go(E.SimRunner()), 0)
+
+    def test_evidence_query_uses_edge_from_sample(self):
+        self.go()
+        self.assertTrue(any("--evidence" in c and "ce1:cccc3333" in c for c in self.sim.calls))
+
+    def test_store_apply_not_repeated_on_resume(self):
+        self.go(E.SimRunner(fail={"ohio-embed-load.py": 1}))
+        sim2 = E.SimRunner()
+        self.go(sim2, resume=True)
+        self.assertEqual(len(self.applies("store07")), 0)
+
+    def test_plan_is_reverified_before_apply(self):
+        p = E.Pipeline(self.args(), E.SimRunner(), sleep=lambda s: None, poll=0)
+        self.addCleanup(p.close)
+        with open(self.shas["store"][0], "w") as fh:
+            fh.write("tampered")
+        with self.assertRaises(E.Abort):
+            p.verify_plan("store")
+
+    def test_relative_paths_become_absolute(self):
+        a = E.parse(["--confirm", "RUN-07", "--approve-emr-sha", "a", "--approve-store-sha", "b",
+                     "--approve-graph-sha", "c", "--emr-plan", "rel.tfplan"])
+        self.assertTrue(os.path.isabs(a.emr_plan))
+
+    def test_state_file_masks_account_digits(self):
+        p = E.Pipeline(self.args(), E.SimRunner(), sleep=lambda s: None, poll=0)
+        self.addCleanup(p.close)
+        p.state["facts"]["x"] = "arn:aws::" + E.ACCOUNT
+        p.save()
+        self.assertNotIn(E.ACCOUNT, self.read("state.json"))
+
+    def test_teardown_store_flag_is_gone(self):
+        with self.assertRaises(SystemExit):
+            E.parse(["--confirm", "RUN-07", "--approve-emr-sha", "a", "--approve-store-sha", "b",
+                     "--approve-graph-sha", "c", "--teardown-store"])
+
+    def test_real_runner_keeps_stderr_out_of_stdout(self):
+        r = E.RealRunner().run([sys.executable, "-c", "import sys;print('ok');print('warn',file=sys.stderr)"])
+        self.assertEqual((r.rc, r.out), (0, "ok\n"))
+        self.assertIn("warn", r.err)
+
+    def test_real_runner_timeout_stops_child(self):
+        r = E.RealRunner().run([sys.executable, "-c", "import time;time.sleep(30)"], timeout=1)
+        self.assertEqual(r.rc, 124)
+
+    def test_commands_get_a_default_timeout(self):
+        seen = []
+        sim = E.SimRunner()
+        orig = sim.run
+
+        def run(argv, env=None, timeout=None, cwd=None):
+            seen.append(timeout)
+            return orig(argv, env=env, timeout=timeout, cwd=cwd)
+        sim.run = run
+        self.go(sim)
+        self.assertNotIn(None, seen)
 
 
 class Units(unittest.TestCase):
