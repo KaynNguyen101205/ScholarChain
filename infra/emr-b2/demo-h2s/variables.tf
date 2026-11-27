@@ -236,7 +236,7 @@ variable "yarn_step_timeout_seconds" {
   type        = number
   default     = 900
   validation {
-    condition     = var.yarn_step_timeout_seconds >= 120 && var.yarn_step_timeout_seconds <= 1800
-    error_message = "yarn_step_timeout_seconds must be 120..1800."
+    condition     = var.yarn_step_timeout_seconds >= 360 && var.yarn_step_timeout_seconds <= 1800
+    error_message = "yarn_step_timeout_seconds must be 360..1800 (the job gets this minus 240 s)."
   }
 }

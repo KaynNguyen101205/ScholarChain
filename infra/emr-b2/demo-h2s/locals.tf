@@ -126,7 +126,18 @@ locals {
   # ---- Cluster software configuration (same as the O-line template, event log removed) ---------------
   # spark.eventLog.* is dropped: Spark refuses to start when spark.eventLog.dir does not exist, and an
   # empty S3 prefix does not exist. Nothing in the evidence contract needs the event log.
-  emr_configurations = [
+  # Task environment of the optional YARN step: UTF-8 locale and the AWS Region for the SDK inside YARN containers.
+  yarn_task_env = "LC_ALL=C.UTF-8,LANG=C.UTF-8,AWS_REGION=${var.region},AWS_DEFAULT_REGION=${var.region}"
+  yarn_mapred_configuration = var.enable_yarn_step ? [{
+    Classification = "mapred-site"
+    Properties = {
+      "mapreduce.map.env"         = local.yarn_task_env
+      "mapreduce.reduce.env"      = local.yarn_task_env
+      "yarn.app.mapreduce.am.env" = local.yarn_task_env
+    }
+  }] : []
+
+  emr_configurations = concat(local.yarn_mapred_configuration, [
     {
       Classification = "spark"
       Properties     = { "maximizeResourceAllocation" = "false" }
@@ -170,15 +181,6 @@ locals {
       }
     },
     {
-      # YARN task JVMs get the same UTF-8 locale as the Spark steps (needed only by the optional YARN step).
-      Classification = "mapred-site"
-      Properties = {
-        "mapreduce.map.env"         = "LC_ALL=C.UTF-8,LANG=C.UTF-8"
-        "mapreduce.reduce.env"      = "LC_ALL=C.UTF-8,LANG=C.UTF-8"
-        "yarn.app.mapreduce.am.env" = "LC_ALL=C.UTF-8,LANG=C.UTF-8"
-      }
-    },
-    {
       Classification = "core-site"
       Properties = {
         "mapreduce.outputcommitter.factory.scheme.s3a" = "org.apache.hadoop.fs.s3a.commit.S3ACommitterFactory"
@@ -191,5 +193,5 @@ locals {
         "fs.s3a.committer.magic.track.commits.in.memory.enabled" = "true"
       }
     },
-  ]
+  ])
 }

@@ -22,17 +22,19 @@ locals {
   yarn_tests_loc    = "/tmp/yarn-tests-${var.demo_run_id}.jar"
   yarn_apps_loc     = "/tmp/yarn-apps-${var.demo_run_id}.txt"
   yarn_failed_flag  = "/tmp/yarn-failed-${var.demo_run_id}"
+  # The job gets less time than the step wrapper, so the cleanup and the evidence upload always run.
+  yarn_job_timeout_seconds = var.yarn_step_timeout_seconds - 240
 
   yarn_inner_command = join("; ", [
     "set -euo pipefail",
-    "export AWS_DEFAULT_REGION=${var.region}",
+    "export AWS_DEFAULT_REGION=${var.region} AWS_REGION=${var.region}",
     "aws --region ${var.region} s3 cp --only-show-errors s3://${var.bucket_name}/artifacts/${var.hadoop_jar_sha256}/hadoop-assembly-0.1.0-SNAPSHOT.jar ${local.yarn_assembly_loc}",
     "aws --region ${var.region} s3 cp --only-show-errors s3://${var.bucket_name}/artifacts/${var.yarn_tests_jar_sha256}/hadoop-tests-0.1.0-SNAPSHOT.jar ${local.yarn_tests_loc}",
     "sha256sum ${local.yarn_assembly_loc} | grep -q ^${var.hadoop_jar_sha256}",
     "sha256sum ${local.yarn_tests_loc} | grep -q ^${var.yarn_tests_jar_sha256}",
     "export HADOOP_CLASSPATH=${local.yarn_assembly_loc}",
     join(" ", [
-      "hadoop jar ${local.yarn_tests_loc} scholarchain.hadoop.YarnDblpExtractRunner",
+      "timeout -s TERM -k 30 ${local.yarn_job_timeout_seconds} hadoop jar ${local.yarn_tests_loc} scholarchain.hadoop.YarnDblpExtractRunner",
       "--framework yarn",
       "--input s3://${var.bucket_name}/artifacts/${local.yarn_dblp_sha}/dblp-real-sample.xml",
       "--output ${local.yarn_output_uri}",
@@ -40,6 +42,8 @@ locals {
       "--reducers 2",
       "|| touch ${local.yarn_failed_flag}",
     ]),
+    # A client timeout does not stop the YARN application: kill anything still running before Spark starts.
+    "yarn application -list -appStates RUNNING,ACCEPTED,SUBMITTED 2>/dev/null | grep -o application_[0-9_]* | xargs -r -n1 yarn application -kill || true",
     "yarn application -list -appStates ALL > ${local.yarn_apps_loc} 2>&1 || true",
     "aws --region ${var.region} s3 cp --only-show-errors ${local.yarn_apps_loc} ${local.yarn_evidence_uri}/yarn-application-list.txt",
     "test ! -e ${local.yarn_failed_flag}",

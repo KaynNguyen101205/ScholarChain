@@ -477,21 +477,27 @@ if yarn_j01:
     yargs = ycfg.get("Args") or []
     want_y = open(yarn_cmd_file, encoding="utf-8").read().rstrip("\n")
     _ty = lambda st, k: ((st.get("timeline") or {}).get(k)) or ""
+    NAMES = "works|mentions|venues|conflicts|rejects|stats"
+    # The runner labels its snapshot yarn-demo and the chain 2026-10-03, so file BYTES differ by design. The
+    # number of LINES per named output does not, so that is what is compared (downloaded files, both sides).
+    def line_counts(root, pattern):
+        tot = {}
+        for dirpath, _, fnames in os.walk(root):
+            for fn in fnames:
+                full = os.path.join(dirpath, fn)
+                m = re.search(pattern, full.replace(os.sep, "/"))
+                if m and fn.startswith("part-"):
+                    with open(full, "rb") as fh:
+                        tot[m.group(1)] = tot.get(m.group(1), 0) + sum(1 for _ in fh)
+        return tot
+    yarn_sizes = line_counts(os.path.join(run, "out", "yarn-j01"), r"/yarn-j01/(" + NAMES + r")/part-")
+    local_sizes = line_counts(os.path.join(run, "out", "hadoop"),
+                              r"/DblpExtractJob/output/(" + NAMES + r")/part-")
     sizes = {}
     for line in open(os.path.join(run, "outputs-listing.tsv"), encoding="utf-8"):
         k, _, n = line.rstrip("\n").partition("\t")
         if n.isdigit():
             sizes[k] = int(n)
-    base = "runs/%s/working/outputs/%s/" % (ns, run_id)
-    def parts(prefix_re):
-        tot = {}
-        for k, n in sizes.items():
-            m = re.match(prefix_re, k)
-            if m and os.path.basename(k).startswith("part-"):
-                tot[m.group(1)] = tot.get(m.group(1), 0) + n
-        return tot
-    yarn_sizes = parts("^" + re.escape(base) + r"yarn-j01/([a-z0-9_-]+)/")
-    local_sizes = parts("^" + re.escape(base) + r"hadoop/stages/dblp/runs/[^/]+/[^/]+/DblpExtractJob/output/([a-z0-9_-]+)/")
     apps_path = os.path.join(run, "out", "yarn-j01-evidence", "yarn-application-list.txt")
     apps = open(apps_path, encoding="utf-8", errors="replace").read() if os.path.exists(apps_path) else ""
     mr = [m for m in re.finditer(r"^(application_\d+_\d+)\s.*\sMAPREDUCE\s+\S+\s+\S+\s+(\w+)\s+(\w+)", apps, re.M)]
@@ -505,13 +511,13 @@ if yarn_j01:
             _ty(y, "EndDateTime") <= _ty(g, "StartDateTime"),
         "yarnOneSucceededMapReduceApplication": len(mr) == 1 and mr[0].group(2) == "FINISHED" and mr[0].group(3) == "SUCCEEDED",
         "yarnNoCompletionOrGateFile": not any("completion" in k.lower() for k in sizes if "/yarn-j01/" in k),
-        "yarnOutputsEqualLocalChainBytes": bool(yarn_sizes) and {k: v for k, v in yarn_sizes.items() if v > 0} == {k: v for k, v in local_sizes.items() if v > 0}
+        "yarnOutputsEqualLocalChainLines": bool(yarn_sizes) and {k: v for k, v in yarn_sizes.items() if v > 0} == {k: v for k, v in local_sizes.items() if v > 0}
             and all(yarn_sizes.get(k, 0) > 0 for k in ("works", "mentions")),
     }
     yok = all(ycheck.values())
     yarn_ev = {"status": "PROVEN" if yok else "NOT_PROVEN", "checks": ycheck,
                "applicationId": mr[0].group(1) if len(mr) == 1 else None,
-               "yarnOutputBytes": yarn_sizes, "localChainOutputBytes": local_sizes}
+               "yarnOutputLines": yarn_sizes, "localChainOutputLines": local_sizes}
 ev = {
     "schema": "scholarchain-emr-demo-evidence-v1", "status": "PROVEN" if proven else "NOT_PROVEN",
     "writtenAtUtc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
