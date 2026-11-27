@@ -9,8 +9,15 @@
 # parse error never aborts silently: it writes EVIDENCE.json with status FAILED, then exits nonzero.
 #
 # Usage: scripts/emr-demo-evidence.sh --cluster-id j-XXXX --demo-run-id ID
-#          [--bucket NAME] [--evidence-root DIR] [--max-download-mib 256]
+#          [--bucket NAME] [--evidence-root DIR] [--max-download-mib 256] [--root demo-single|demo-nonat]
 #          [--expect-hadoop --hadoop-command-file FILE]
+#   --root (default demo-single, behavior unchanged) selects the default evidence directory and the billing
+#   reminder text; the pinned step expectations are identical for both roots. With --root demo-nonat it also runs two
+#   more read-only calls, ec2 describe-route-tables (private subnet) and ec2 describe-vpc-endpoints (VPC), saves them
+#   as private-route-table.json and vpc-endpoints.json in the evidence directory, and fails if the route table has a
+#   default-style route. [--vpc-id ID] [--subnet-id ID] (defaults vpc-0ce56f5bff529ff7e and subnet-07e8b3d0d1a879087)
+#   apply only there. Cluster configuration (core-site, spark-defaults) is NOT pinned by this script, only the step
+#   command lines are.
 #   --expect-hadoop (default OFF; without it nothing below changes) is for a cluster applied with
 #   enable_hadoop_step = true. FILE holds `terraform output -raw hadoop_step_command`. It then requires
 #   exactly three steps (demo-hadoop-chain, demo-collab-graph, demo-r4-verifier, the first one run first),
@@ -46,7 +53,9 @@ sc_init emr-demo-evidence
 
 readonly ACCOUNT=123456789012 REGION=us-east-2 NS=ohio-o3-20261123-01
 CLUSTER= RUNID= BUCKET=scholarchain-b2-123456789012-us-east-2
-EVID_ROOT=${SCHOLARCHAIN_EVIDENCE_ROOT:-$SC_ROOT/infra/emr-b2/demo-single/evidence} MAX_MIB=256
+EVID_ROOT=${SCHOLARCHAIN_EVIDENCE_ROOT:-} MAX_MIB=256 ROOT_NAME=demo-single VPC=vpc-0ce56f5bff529ff7e SUBNET=subnet-07e8b3d0d1a879087
+BILL_NOTE="The NAT gateway and EIP keep billing until the owner-typed destroy of infra/emr-b2/demo-single."
+export BILL_NOTE
 RUN= LAST_STEP=none REASON= CSTATE=UNKNOWN
 EXPECT_HADOOP=false HADOOP_CMD_FILE=
 
@@ -56,14 +65,14 @@ step() { LAST_STEP="$1 $2"; sc_step "$@"; }
 write_failed() { # write_failed <reason>
   { [ -n "$RUN" ] && [ -d "$RUN" ] && [ ! -e "$RUN/EVIDENCE.json" ]; } || return 0
   python3 -I - "$RUN/EVIDENCE.json" "$1" "$LAST_STEP" "$CLUSTER" "$RUNID" "$NS" "$BUCKET" "$CSTATE" <<'PY' || true
-import datetime as dt, json, sys
+import datetime as dt, json, os, sys
 path, reason, last, cluster, run_id, ns, bucket, cstate = sys.argv[1:9]
 ev = {"schema": "scholarchain-emr-demo-evidence-v1", "status": "FAILED", "demoProven": False,
       "writtenAtUtc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
       "reason": reason, "lastStep": last, "clusterId": cluster, "demoRunId": run_id,
       "dataNamespace": ns, "bucket": bucket, "clusterStateObserved": cstate,
       "notes": ["Collection did not finish. Nothing here proves the demo. Fix the cause and re-run; the script is read-only.",
-                "The NAT gateway and EIP keep billing until the owner-typed destroy of infra/emr-b2/demo-single."]}
+                os.environ["BILL_NOTE"]]}
 json.dump(ev, open(path, "w"), indent=1, sort_keys=True)
 PY
 }
@@ -85,10 +94,13 @@ while [ $# -gt 0 ]; do
     --demo-run-id) RUNID=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --bucket) BUCKET=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --evidence-root) EVID_ROOT=$(sc_arg "$1" "${2:-}"); shift 2 ;;
+    --root) ROOT_NAME=$(sc_arg "$1" "${2:-}"); shift 2 ;;
+    --vpc-id) VPC=$(sc_arg "$1" "${2:-}"); shift 2 ;;
+    --subnet-id) SUBNET=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --max-download-mib) MAX_MIB=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --expect-hadoop) EXPECT_HADOOP=true; shift ;;
     --hadoop-command-file) HADOOP_CMD_FILE=$(sc_arg "$1" "${2:-}"); shift 2 ;;
-    --help|-h) sed -n '2,42p' "$0"; exit 0 ;;
+    --help|-h) sed -n '2,49p' "$0"; exit 0 ;;
     *) sc_die $SC_EX_USAGE "unknown argument $1" ;;
   esac
 done
@@ -96,6 +108,13 @@ done
 [[ "$CLUSTER" =~ ^j-[A-Z0-9]{8,20}$ ]] || sc_die $SC_EX_USAGE "cluster id must look like j-XXXXXXXXXXXXX"
 [[ "$RUNID" =~ ^[a-z0-9][a-z0-9-]{6,38}[a-z0-9]$ ]] || sc_die $SC_EX_USAGE "demo run id must match ^[a-z0-9-]{8,40}$ (no leading or trailing hyphen)"
 [[ "$MAX_MIB" =~ ^[0-9]{1,5}$ ]] || sc_die $SC_EX_USAGE "--max-download-mib must be a number"
+[[ "$VPC" =~ ^vpc-[0-9a-f]{8,17}$ ]] && [[ "$SUBNET" =~ ^subnet-[0-9a-f]{8,17}$ ]] || sc_die $SC_EX_USAGE "--vpc-id and --subnet-id must look like vpc-... and subnet-..."
+case "$ROOT_NAME" in
+  demo-single) ;;
+  demo-nonat) BILL_NOTE="The interface VPC endpoints keep billing until the owner-typed destroy of infra/emr-b2/demo-nonat." ;;
+  *) sc_die $SC_EX_USAGE "--root must be demo-single or demo-nonat" ;;
+esac
+[ -n "$EVID_ROOT" ] || EVID_ROOT=$SC_ROOT/infra/emr-b2/$ROOT_NAME/evidence
 if $EXPECT_HADOOP; then
   [ -f "$HADOOP_CMD_FILE" ] || sc_die $SC_EX_USAGE "--expect-hadoop needs --hadoop-command-file FILE (terraform output -raw hadoop_step_command)"
   [ -s "$HADOOP_CMD_FILE" ] || sc_die $SC_EX_USAGE "--hadoop-command-file is empty (the Hadoop step was not enabled?)"
@@ -114,6 +133,33 @@ RUN=$(sc_new_run_dir "$EVID_ROOT"); step evidence OK "dir=$RUN"
 step identity START
 sc_verify_identity "$ACCOUNT" "$REGION"
 step identity OK "account=$ACCOUNT region=$REGION"
+
+# ---- 0. demo-nonat only: evidence for the "no internet path" property (read-only describe calls) --------
+# Records the private subnet's route table(s) and every endpoint in the VPC into the evidence directory, and
+# FAILS (a FAILED EVIDENCE.json is written) if a call fails or the table holds a default-style route.
+if [ "$ROOT_NAME" = demo-nonat ]; then
+  step no-egress START
+  "${AWS[@]}" ec2 describe-route-tables --filters "Name=association.subnet-id,Values=${SUBNET}" --output json > "$RUN/private-route-table.json" \
+    || fail "ec2 describe-route-tables failed"
+  "${AWS[@]}" ec2 describe-vpc-endpoints --filters "Name=vpc-id,Values=${VPC}" --output json > "$RUN/vpc-endpoints.json" \
+    || fail "ec2 describe-vpc-endpoints failed"
+  NOEGRESS=$(python3 -I - "$RUN/private-route-table.json" "$RUN/vpc-endpoints.json" <<'PY' 2>&1
+import json, sys
+t = json.load(open(sys.argv[1]))["RouteTables"]
+eps = json.load(open(sys.argv[2]))["VpcEndpoints"]
+if len(t) != 1:
+    raise SystemExit("expected exactly one route table for the subnet, got %d" % len(t))
+v4, v6 = {"0.0.0.0/0", "0.0.0.0/1", "128.0.0.0/1"}, {"::/0", "::/1", "8000::/1"}
+bad = [r for r in t[0]["Routes"] if r.get("DestinationCidrBlock") in v4 or r.get("DestinationIpv6CidrBlock") in v6]
+if bad:
+    raise SystemExit("default-style route in %s: %s" % (t[0]["RouteTableId"], json.dumps(bad, sort_keys=True)))
+print("route table %s: %d routes, none default-style; %d endpoint(s) in the VPC: %s" % (
+    t[0]["RouteTableId"], len(t[0]["Routes"]), len(eps),
+    ", ".join(sorted("%s(%s,%s)" % (e["ServiceName"].split(".", 3)[-1], e.get("VpcEndpointType"), e.get("State")) for e in eps))))
+PY
+  ) || fail "no-egress evidence: $NOEGRESS"
+  step no-egress OK "$NOEGRESS"
+fi
 
 GRAPH_PFX="runs/${NS}/working/outputs/${RUNID}/graph/"
 R4_PFX="runs/${NS}/working/outputs/${RUNID}/r4/"
@@ -374,7 +420,7 @@ ev = {
     "notes": ["Success is claimed only from observed step states, pinned step commands and the downloaded manifest and summary statuses.",
               "The graph manifest's run id field name is not known to this script; the id is matched as a substring of any string value in the manifest, and (mandatory) by the run=<id> output directory.",
               "Missing J11 receipts are informational: the receipt prefix is shared with earlier runs.",
-              "The NAT gateway and EIP keep billing until the owner-typed destroy of infra/emr-b2/demo-single."],
+              os.environ["BILL_NOTE"]],
 }
 if expect_hadoop:
     ev["hadoopMode"] = "local-runner-on-emr-master"
@@ -395,5 +441,5 @@ PY
 RC=$?
 set -e
 if [ "$RC" = 0 ]; then step verdict OK "DEMO PROVEN"; else step verdict FAIL "DEMO NOT PROVEN"; fi
-printf 'evidence: %s/EVIDENCE.json\nREMINDER: the NAT gateway and EIP bill until the root is destroyed (README, Teardown).\n' "$RUN"
+printf 'evidence: %s/EVIDENCE.json\nREMINDER: %s\n' "$RUN" "$BILL_NOTE"
 exit "$RC"

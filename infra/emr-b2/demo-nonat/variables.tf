@@ -1,0 +1,214 @@
+variable "demo_run_id" {
+  description = "Fresh identifier of this ONE apply. Never reuse a value: it names the output, checkpoint and log prefixes (so outputs of two applies never collide), the cluster name, the scholarchain:demo-run-id tag and the seed of the deterministic graph run id. Lower case letters, digits and hyphens only, 8 to 40 characters."
+  type        = string
+  nullable    = false
+  validation {
+    condition     = can(regex("^[a-z0-9][a-z0-9-]{6,38}[a-z0-9]$", var.demo_run_id))
+    error_message = "demo_run_id must match ^[a-z0-9-]{8,40}$ and must not start or end with a hyphen."
+  }
+}
+
+variable "account_id" {
+  description = "Expected AWS account. The provider refuses any other account."
+  type        = string
+  default     = "123456789012"
+  validation {
+    condition     = can(regex("^[0-9]{12}$", var.account_id))
+    error_message = "account_id must be exactly 12 digits."
+  }
+}
+
+variable "region" {
+  description = "Ohio only. The pinned bucket and subnets live here."
+  type        = string
+  default     = "us-east-2"
+  validation {
+    condition     = var.region == "us-east-2"
+    error_message = "This root is fixed to us-east-2."
+  }
+}
+
+variable "bucket_name" {
+  description = "Existing B2 bucket (not created or modified by this root)."
+  type        = string
+  default     = "scholarchain-b2-123456789012-us-east-2"
+}
+
+variable "vpc_id" {
+  description = "Existing B2 VPC (scholarchain-b2). Referenced read-only; this root adds only an endpoint security group and interface endpoints to it."
+  type        = string
+  validation {
+    condition     = can(regex("^vpc-[0-9a-f]{8,17}$", var.vpc_id))
+    error_message = "vpc_id must look like vpc-0123456789abcdef0."
+  }
+}
+
+variable "private_subnet_id" {
+  description = "Existing private EMR subnet (private-a, us-east-2a). Referenced read-only."
+  type        = string
+  validation {
+    condition     = can(regex("^subnet-[0-9a-f]{8,17}$", var.private_subnet_id))
+    error_message = "private_subnet_id must look like subnet-0123456789abcdef0."
+  }
+}
+
+variable "primary_security_group_id" {
+  description = "Existing EMR-managed primary security group."
+  type        = string
+  validation {
+    condition     = can(regex("^sg-[0-9a-f]{8,17}$", var.primary_security_group_id))
+    error_message = "Must look like sg-0123456789abcdef0."
+  }
+}
+
+variable "core_security_group_id" {
+  description = "Existing EMR-managed core security group."
+  type        = string
+  validation {
+    condition     = can(regex("^sg-[0-9a-f]{8,17}$", var.core_security_group_id))
+    error_message = "Must look like sg-0123456789abcdef0."
+  }
+}
+
+variable "service_access_security_group_id" {
+  description = "Existing EMR service-access security group (private subnet)."
+  type        = string
+  validation {
+    condition     = can(regex("^sg-[0-9a-f]{8,17}$", var.service_access_security_group_id))
+    error_message = "Must look like sg-0123456789abcdef0."
+  }
+}
+
+variable "interface_endpoint_services" {
+  description = "Interface VPC endpoints (private DNS on) created in the private subnet's AZ. Keys are the short service names (com.amazonaws.<region>.<key>). Confidence per key is in PLAN-REVIEW-BRIEF.md: elasticmapreduce, sts and ec2 are the likely ones, monitoring and logs are precautionary. Removing a key only saves about 0.01 USD/h but may make a node call hang, so trim only after a run proved it unnecessary."
+  type        = set(string)
+  default     = ["elasticmapreduce", "sts", "ec2", "monitoring", "logs"]
+  nullable    = false
+  validation {
+    condition     = alltrue([for s in var.interface_endpoint_services : contains(["elasticmapreduce", "sts", "ec2", "monitoring", "logs"], s)])
+    error_message = "interface_endpoint_services may only contain elasticmapreduce, sts, ec2, monitoring, logs. Any other service needs a reviewed change."
+  }
+}
+
+variable "emr_service_role_name" {
+  description = "Existing EMR service role (reused, not modified)."
+  type        = string
+  default     = "scholarchain-b2-emr-service"
+}
+
+variable "emr_ec2_role_name" {
+  description = "Existing EC2 instance role and instance profile of the same name. This root only adds, and later removes, ONE inline policy on it."
+  type        = string
+  default     = "scholarchain-b2-emr-ec2"
+}
+
+variable "idle_timeout_seconds" {
+  description = "EMR auto-termination idle timeout, bounded to 60..3600 so it cannot be set to a long-lived value."
+  type        = number
+  default     = 300
+  validation {
+    condition     = var.idle_timeout_seconds >= 60 && var.idle_timeout_seconds <= 3600
+    error_message = "idle_timeout_seconds must be 60..3600."
+  }
+}
+
+variable "graph_timeout_seconds" {
+  description = "Wall-clock cap for the graph step (the timeout wrapper)."
+  type        = number
+  default     = 900
+  validation {
+    condition     = var.graph_timeout_seconds >= 60 && var.graph_timeout_seconds <= 1800
+    error_message = "graph_timeout_seconds must be 60..1800."
+  }
+}
+
+variable "r4_timeout_seconds" {
+  description = "Wall-clock cap for the R4 verifier step (the timeout wrapper)."
+  type        = number
+  default     = 600
+  validation {
+    condition     = var.r4_timeout_seconds >= 60 && var.r4_timeout_seconds <= 1200
+    error_message = "r4_timeout_seconds must be 60..1200."
+  }
+}
+
+# ---- Optional Hadoop MapReduce step (OFF by default) ---------------------------------------------------
+# Local-mode MapReduce on the EMR PRIMARY node (the seven Local*Runner mains as plain JVMs), not
+# YARN-distributed. With enable_hadoop_step = false (default) none of the variables below is read, the
+# plan is the one without them, and the two Spark steps and the IAM policy are unchanged. See README,
+# "Optional Hadoop MapReduce step".
+variable "enable_hadoop_step" {
+  description = "Adds ONE step demo-hadoop-chain BEFORE the Spark steps, plus read-only IAM for its nine pinned objects. Needs the object hashes below."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "hadoop_base_commit" {
+  description = "40-hex git commit the Hadoop jars and the six input objects were built from. The Hadoop drivers refuse anything but 40 lower-case hex. Required when enable_hadoop_step."
+  type        = string
+  default     = ""
+  nullable    = false
+  validation {
+    condition     = !var.enable_hadoop_step || can(regex("^[0-9a-f]{40}$", var.hadoop_base_commit))
+    error_message = "hadoop_base_commit must be 40 lower-case hex when enable_hadoop_step is true."
+  }
+}
+
+variable "hadoop_jar_sha256" {
+  description = "sha256 of hadoop-assembly-0.1.0-SNAPSHOT.jar (sbt hadoop/assembly), uploaded to artifacts/<sha256>/. No default: required when enable_hadoop_step."
+  type        = string
+  default     = ""
+  nullable    = false
+  validation {
+    condition     = !var.enable_hadoop_step || can(regex("^[0-9a-f]{64}$", var.hadoop_jar_sha256))
+    error_message = "hadoop_jar_sha256 must be 64 lower-case hex when enable_hadoop_step is true."
+  }
+}
+
+variable "hadoop_tests_jar_sha256" {
+  description = "sha256 of hadoop-tests-0.1.0-SNAPSHOT.jar (sbt hadoop/Test/packageBin). The Local*Runner mains are test sources, so they are not in the assembly. Required when enable_hadoop_step."
+  type        = string
+  default     = ""
+  nullable    = false
+  validation {
+    condition     = !var.enable_hadoop_step || can(regex("^[0-9a-f]{64}$", var.hadoop_tests_jar_sha256))
+    error_message = "hadoop_tests_jar_sha256 must be 64 lower-case hex when enable_hadoop_step is true."
+  }
+}
+
+variable "hadoop_script_sha256" {
+  description = "sha256 of scripts/emr-hadoop-chain.sh as uploaded. The step verifies it before running. Required when enable_hadoop_step."
+  type        = string
+  default     = ""
+  nullable    = false
+  validation {
+    condition     = !var.enable_hadoop_step || can(regex("^[0-9a-f]{64}$", var.hadoop_script_sha256))
+    error_message = "hadoop_script_sha256 must be 64 lower-case hex when enable_hadoop_step is true."
+  }
+}
+
+variable "hadoop_inputs_sha256" {
+  description = "sha256 of the six input objects, keys exactly: dblp_xml, openalex_jsonl, candidate_conf, decision_conf, scoring_policy, resolution_policy (scripts/emr-hadoop-upload.sh prints them). Required when enable_hadoop_step."
+  type        = map(string)
+  default     = {}
+  nullable    = false
+  validation {
+    condition = !var.enable_hadoop_step || (
+      length(var.hadoop_inputs_sha256) == 6 &&
+      alltrue([for k in ["dblp_xml", "openalex_jsonl", "candidate_conf", "decision_conf", "scoring_policy", "resolution_policy"] : contains(keys(var.hadoop_inputs_sha256), k)]) &&
+      alltrue([for v in values(var.hadoop_inputs_sha256) : can(regex("^[0-9a-f]{64}$", v))])
+    )
+    error_message = "hadoop_inputs_sha256 must hold exactly dblp_xml, openalex_jsonl, candidate_conf, decision_conf, scoring_policy, resolution_policy, each 64 lower-case hex, when enable_hadoop_step is true."
+  }
+}
+
+variable "hadoop_step_timeout_seconds" {
+  description = "Wall-clock cap for the Hadoop step (the timeout wrapper). Seven stages may each run up to the script's 300 s stage cap, so the default is the 1800 s maximum. The step is a running step, so the idle timeout does not apply, and TERMINATE_CLUSTER still ends the cluster on failure or timeout."
+  type        = number
+  default     = 1800
+  validation {
+    condition     = var.hadoop_step_timeout_seconds >= 120 && var.hadoop_step_timeout_seconds <= 1800
+    error_message = "hadoop_step_timeout_seconds must be 120..1800."
+  }
+}

@@ -1,0 +1,27 @@
+# Copy to a file OUTSIDE the repository (or to demo.auto.tfvars, which .gitignore excludes) and edit.
+# No secret values belong here: every value is a public resource identifier.
+# The ids below are the ones recorded for the O32 retirement mirror. Confirm them against the account
+# (the plan fails if a lookup finds nothing).
+
+# Fresh value for EVERY apply (a reused value collides with the previous apply's prefixes and cluster name).
+# 8 to 40 characters: lower case letters, digits, hyphens.
+demo_run_id = "ohio-demo-YYYYMMDD-NN" # placeholder on purpose: a blind copy fails the variable validation and the preflight
+
+# Fixed by default (account, region, bucket). The data namespace ohio-o3-20261123-01 is a constant in locals.tf.
+# account_id     = "123456789012"
+# region         = "us-east-2"
+# bucket_name    = "scholarchain-b2-123456789012-us-east-2"
+
+vpc_id                           = "vpc-0ce56f5bff529ff7e"
+private_subnet_id                = "subnet-07e8b3d0d1a879087" # private-a, us-east-2a
+primary_security_group_id        = "sg-01464083465ac89d1"
+core_security_group_id           = "sg-03d110dfaa6f19b0f"
+service_access_security_group_id = "sg-0827b77b8b75922da"
+
+# Bounds (defaults shown)
+# idle_timeout_seconds  = 300
+# graph_timeout_seconds = 900
+# r4_timeout_seconds    = 600
+# Hadoop step (off by default). To enable, set enable_hadoop_step = true and add the six hadoop_* values
+# (see demo-single/variables.tfvars.example for the shape, or the local demo.auto.tfvars).
+# enable_hadoop_step = false
