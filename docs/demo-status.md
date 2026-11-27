@@ -98,3 +98,7 @@ Run 09 (2026-11-27, ohio-demo-20261127-09) ran from one command: the EMR steps H
 ## Update 2026-11-27 (run 10): every stage in one command
 
 Run 10 (2026-11-27, ohio-demo-20261127-10) carried every stage in one command: the EMR steps (Hadoop local runners, Spark graph reading the Hadoop output of the same run, R4; 23 of 23 checks, DEMO PROVEN), the store load, Voyage embeddings (3 results), a Neptune Analytics graph (loaded, queried, removed) and the REST demo. A J01-on-YARN step failed in 8 seconds on a missing AWS SDK class (no YARN application ran); that failure and its limits (Hadoop as local runners, loads driven from the owner's machine, no bill, no video) are in [the run 10 record](evidence/ohio-e2e-run10/README.md). The count stays 0 of 3.
+
+## Update 2026-11-27 (run 11): J01 on YARN
+
+Run 11 (2026-11-27, ohio-demo-20261127-11) repeated the EMR part after the class path fix: the J01 job ran as a real MapReduce application on YARN (`application_1795773032049_0001`, FINISHED/SUCCEEDED, output line counts equal to the local runner's), and the demo stayed PROVEN 23 of 23. Only J01 ran on YARN; the other Hadoop stages remain local runners. See [the run 11 record](evidence/ohio-e2e-run11/README.md).
