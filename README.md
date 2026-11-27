@@ -149,6 +149,8 @@ Tool versions observed on the author's machine on 2026-11-25 by running the comm
 |---|---|---|
 | Claude Code | `claude --version` | `2.1.332 (Claude Code)` |
 | AWS CLI | `aws --version` | `aws-cli/2.39.2 Python/3.14.8 Linux/6.18.33.2-microsoft-standard-WSL2 exe/x86_64.ubuntu.24` |
+| Terraform | `terraform version` | `Terraform v1.11.1 on linux_amd64` (read 2026-11-27 on the author's machine; the AWS provider version is pinned by each root's `.terraform.lock.hcl`). |
+| Model | the session header of the Claude Code run | The orchestrator session ran `claude-sonnet-5-5` (Sonnet 5.5, as the session reported it, 2026-11-27); no agent file pins a model (see the `grep -c '^model:'` check below), so every subagent used the session's model. A different model may follow the recipe differently. |
 | Default JDK | `java -version` | `openjdk version "21.0.13.1" 2026-11-17` (OpenJDK 64-Bit Server VM, build 21.0.13.1+2-1-24.04.1-Ubuntu). The build requires JDK 17; sbt is started with a JDK 17 home. |
 | sbt | `sbt --version` | prints only the launcher notice (`sbt runner (sbt-the-shell-script) ... declared using project/build.properties`); the declared version is `sbt.version=1.13.1` in `project/build.properties`. |
 
