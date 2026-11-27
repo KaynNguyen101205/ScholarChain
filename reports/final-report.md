@@ -32,7 +32,7 @@ Video links. Local and emulator entries link the owner-provided unlisted YouTube
 
 | Video | Link | Nature |
 |---|---|---|
-| Small real Ohio AWS demo | No video of the run exists (not recorded). Run 3 completed the Spark graph and R4 steps on EMR; evidence in `docs/evidence/ohio-emr-demo-run3/`; run 4 (optional Hadoop step) was blocked twice by an organization SCP deny on `ec2:CreateNatGateway` (`docs/evidence/ohio-emr-demo-run4-blocked/`), no cluster ran | AWS, PARTIAL (no video) |
+| Small real Ohio AWS demo | No video of the run exists (not recorded). Run 3 completed the Spark graph and R4 steps on EMR; evidence in `docs/evidence/ohio-emr-demo-run3/`; run 4 (optional Hadoop step) was blocked twice by an organization SCP deny on `ec2:CreateNatGateway` (`docs/evidence/ohio-emr-demo-run4-blocked/`), no cluster ran; resolved by a NAT-less root: runs 5 and 6 (`docs/evidence/ohio-emr-demo-run5-nonat/`, `docs/evidence/ohio-emr-demo-run6-hadoop/`) completed Spark graph and R4 and, in run 6, the Hadoop local-runner chain on the EMR primary node (not YARN-distributed) | AWS, PARTIAL (no video) |
 | About 10K works AWS demo | No AWS cluster demo video exists (see Known limitations) (not recorded) | AWS, PENDING |
 | About 50K works AWS demo | No AWS cluster demo video exists (see Known limitations) (not recorded) | AWS, PENDING |
 | Local real-sample demo, narrated (`local-demo-20261123-03-voiced.mp4`) | https://youtu.be/l-V4gBGfDDI | Local, not AWS; query uses synthetic fixture data |
@@ -467,7 +467,7 @@ The Degree contract uses a 15,000 ms budget from admission through queueing, ret
 
 The principal remaining results are the three real AWS demonstrations, actual scale/elasticity and retrieval measurements, release-bound evaluation where permitted, one selected whole-release identity, and observed fresh-clone reproduction. Source readiness, locally accepted components and reviewed documentation are not substitutes. The final report should disclose unmet requirements and deviations rather than describe them as complete.
 
-Additional limitations: 0 of 3 AWS demonstrations meet every evidence item (small Ohio is PARTIAL via run 3; the scheduler-based EMR clusters were created in O24, O27, O30 and O32 without a completed demonstration; O33 was blocked by an organization service control policy; run 4 of the single-run root, which adds an optional local-mode Hadoop step, was blocked twice at the NAT gateway by an organization service control policy and never ran); no EMR run of Hadoop MapReduce (Spark ran on EMR only in run 3); no Neptune, DynamoDB or S3 Vectors data on real AWS; no OpenSearch; no measured elasticity; phases 6 to 11, 13 and 14 are merged only into the unpushed local `submission-prep` branch, with the uncommitted later work listed in the status block excluded; `sbt check` for the merged tree: [SBT CHECK RESULT FOR FINAL TREE TO BE FILLED]; no tag exists.
+Additional limitations: 0 of 3 AWS demonstrations meet every evidence item (small Ohio is PARTIAL via run 3; the scheduler-based EMR clusters were created in O24, O27, O30 and O32 without a completed demonstration; O33 was blocked by an organization service control policy; run 4 of the single-run root, which adds an optional local-mode Hadoop step, was blocked twice at the NAT gateway by an organization service control policy and was resolved by the NAT-less root of runs 5 and 6); Hadoop MapReduce ran on EMR only as the local runner on the primary node in run 6 (not YARN-distributed; Spark ran on EMR in runs 3, 5 and 6); no Neptune, DynamoDB or S3 Vectors data on real AWS; no OpenSearch; no measured elasticity; phases 6 to 11, 13 and 14 are merged only into the unpushed local `submission-prep` branch, with the uncommitted later work listed in the status block excluded; `sbt check` for the merged tree: [SBT CHECK RESULT FOR FINAL TREE TO BE FILLED]; no tag exists.
 
 ## 24. Lessons learned
 
@@ -502,7 +502,7 @@ Marks: DONE, PARTIAL, MISSING. No item is marked DONE because none has an observ
 | D03 | Agent run evidence | PARTIAL (`phase-00` to `phase-14` present) | `docs/agent-runs/` |
 | D04 | Deterministic build | PARTIAL (defined; `sbt check` for the merged tree: [SBT CHECK RESULT FOR FINAL TREE TO BE FILLED]) | [build.sbt](../build.sbt), `project/versions.properties` |
 | D05 | Dataset package | PARTIAL | `datasets/` |
-| D06 | Hadoop package | PARTIAL (local runs; no EMR run) | `modules/hadoop/`, [phase-04 report](../docs/phase-04-hadoop-report.md) |
+| D06 | Hadoop package | PARTIAL (local runs; the local-runner chain also ran once on the EMR primary node, run 6, not YARN-distributed) | `modules/hadoop/`, [phase-04 report](../docs/phase-04-hadoop-report.md) |
 | D07 | Entity-resolution package | PARTIAL (frozen held-out evaluation exists; release-bound scores pending) | [D07](../docs/phase-05-entity-resolution-D07.md), Section 8 |
 | D08 | Spark package | PARTIAL (local 10K and 50K runs verified; single machine; sparse graph) | `modules/spark/`, Section 9 |
 | D09 | Storage package | PARTIAL (source merged; emulator and local tests only; storageAws excluded) | `modules/storage/`, Section 10 |
@@ -521,3 +521,7 @@ Marks: DONE, PARTIAL, MISSING. No item is marked DONE because none has an observ
 ## Appendix C. Agent-run evidence index and open items
 
 Agent run evidence: [docs/agent-runs/](../docs/agent-runs/). Open items for the human and orchestrator (tag, access, uploads, Teams post) are listed in [docs/submission-checklist.md](../docs/submission-checklist.md). This document creates no tag, push or submission.
+
+## Addendum 2026-11-27: NAT-less EMR runs 5 and 6
+
+An organization SCP now denies `ec2:CreateNatGateway`, so the root `infra/emr-b2/demo-nonat` ran the same cluster in a private subnet without NAT, Elastic IP, internet gateway or default route (five interface VPC endpoints plus the existing S3 gateway endpoint); the policy was not worked around, and every apply and destroy was typed by the owner. **Observed:** run 5 completed Spark graph and R4 (`DEMO PROVEN`, 11 of 11 checks, R4 `PASS` 14 of 14 edges); run 6 also ran the Hadoop chain first (seven MapReduce runners in `LocalJobRunner` mode on the EMR primary node, local MapReduce on the EMR master and not YARN-distributed; each runner `outcome=SUCCEEDED`), then Spark graph and R4 (`DEMO PROVEN`, 19 of 19 checks). Evidence: `docs/evidence/ohio-emr-demo-run5-nonat/` and `docs/evidence/ohio-emr-demo-run6-hadoop/`. **Status:** Spark graph and R4 on EMR PROVEN (runs 3, 5, 6); Hadoop local-runner chain on the EMR primary node PROVEN in run 6; REST services, Neptune, DynamoDB/S3 Vectors, Bedrock and 10K/50K were not run on AWS. The small Ohio row stays PARTIAL (no HTTP query on this graph, no actual bill, no screen recording). `sbt check` was not re-run after these infra and docs commits.

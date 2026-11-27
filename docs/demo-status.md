@@ -54,6 +54,17 @@ Evidence and full history: [evidence/ohio-emr-demo-run3/](evidence/ohio-emr-demo
 | Evidence script | `DEMO PROVEN`, 11 of 11 checks OK |
 | Earlier runs on the same root | run 1 failed at 60 s (non-UTF-8 JVM locale), run 2 failed at 246 s (Spark join ambiguity on EMR Spark); both fixed, see the evidence README |
 
-Run 4 (optional Hadoop step) was blocked at apply, twice, by an organization SCP deny on `ec2:CreateNatGateway` (new since run 3); no cluster ran and Hadoop did not run on EMR: [evidence/ohio-emr-demo-run4-blocked/](evidence/ohio-emr-demo-run4-blocked/README.md).
+Run 4 (optional Hadoop step) was blocked at apply, twice, by an organization SCP deny on `ec2:CreateNatGateway` (new since run 3); no cluster ran: [evidence/ohio-emr-demo-run4-blocked/](evidence/ohio-emr-demo-run4-blocked/README.md). It was resolved by moving to a NAT-less root (below).
 
-Not shown: Hadoop MapReduce on EMR, an HTTP query on this graph, Neptune, DynamoDB, S3 Vectors, Bedrock, scale (10K and 50K have not run on AWS), an actual bill and a screen recording. The status of the small Ohio row stays PARTIAL until those items exist.
+Not shown: distributed (YARN) Hadoop MapReduce, an HTTP query on this graph, Neptune, DynamoDB, S3 Vectors, Bedrock, scale (10K and 50K have not run on AWS), an actual bill and a screen recording. The status of the small Ohio row stays PARTIAL until those items exist.
+
+## Update 2026-11-27: NAT-less EMR root, runs 5 and 6
+
+Because the organization SCP now denies `ec2:CreateNatGateway`, a new root `infra/emr-b2/demo-nonat` runs the same cluster in a private subnet **without** NAT, Elastic IP, internet gateway or default route, using five interface VPC endpoints (`elasticmapreduce`, `sts`, `ec2`, `monitoring`, `logs`) and the existing S3 gateway endpoint. The policy was not worked around. Every apply and destroy was typed by the owner. Checks: `scripts/emr-demo-preflight.sh --root demo-nonat`, `scripts/emr-demo-evidence.sh --root demo-nonat`.
+
+| Run | Evidence | Observed |
+|---|---|---|
+| 5 | [evidence/ohio-emr-demo-run5-nonat/](evidence/ohio-emr-demo-run5-nonat/README.md) | Spark graph (about 2 min 53 s) and R4 (about 1 min 18 s) `COMPLETED`, `ALL_STEPS_COMPLETED`, R4 `PASS` 14 of 14, `DEMO PROVEN` 11 of 11 checks |
+| 6 | [evidence/ohio-emr-demo-run6-hadoop/](evidence/ohio-emr-demo-run6-hadoop/README.md) | Hadoop chain (7 runners, 1 min 16 s, first), Spark graph and R4 `COMPLETED`, `DEMO PROVEN` 19 of 19 checks |
+
+Spark graph and R4 on EMR PROVEN (runs 3, 5, 6); Hadoop local-runner chain on the EMR primary node PROVEN in run 6 (local MapReduce on the EMR master, not YARN-distributed); REST services, Neptune, DynamoDB/S3 Vectors, Bedrock and 10K/50K not run on AWS. The Hadoop step runs the MapReduce runners in `LocalJobRunner` mode on the primary node (`modules/hadoop` is written for the local runner); its output is not the input of the Spark steps in the same run. The status of the small Ohio row stays PARTIAL: there is still no HTTP query on this graph, no actual bill and no screen recording of the run.

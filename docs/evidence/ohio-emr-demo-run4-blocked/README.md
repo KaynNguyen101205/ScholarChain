@@ -23,3 +23,7 @@ After each attempt the owner removed the 7 partially created resources. Read-onl
 The deny was not bypassed or worked around: it is an organization access control. No third attempt is planned. No staff answer was received (holiday week). A NAT-less design using VPC endpoints is possible in principle, but it is unverified and may be blocked as well.
 
 The redacted error summary is in [error-summary.txt](error-summary.txt).
+
+## Resolution
+
+Resolved by moving to a NAT-less root, `infra/emr-b2/demo-nonat` (no NAT gateway, Elastic IP, internet gateway or default route; five interface VPC endpoints plus the existing S3 gateway endpoint). The policy was not worked around. Run 5 (Spark graph and R4) and run 6 (the optional Hadoop local-runner step, then Spark graph and R4) both completed: [../ohio-emr-demo-run5-nonat/](../ohio-emr-demo-run5-nonat/README.md), [../ohio-emr-demo-run6-hadoop/](../ohio-emr-demo-run6-hadoop/README.md).
