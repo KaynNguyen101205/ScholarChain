@@ -244,6 +244,8 @@ def build_plan(items, run):
             seen.add(key)
             unique.append(r)
     plan["has_evidence"] = unique
+    if not (plan["researchers"] and plan["coauthors"] and plan["evidence"]):
+        raise SystemExit("refusing an input with no researchers, coauthor edges or evidence rows")
     expected = {"Researcher": len(plan["researchers"]), "Community": len(plan["communities"]),
                 "COAUTHOR": len(plan["coauthors"]), "Evidence": len(plan["evidence"]),
                 "MEMBER_OF": len(plan["member_of"]), "HAS_EVIDENCE": len(pairs)}
@@ -252,7 +254,8 @@ def build_plan(items, run):
 
 # ----- statements ----------------------------------------------------------------------------------
 def _set(var, names):
-    return ", ".join("%s.%s = row.p.%s" % (var, n, n) for n in names)
+    """One map merge: properties absent from row.p are left out instead of being set to null."""
+    return "%s += row.p" % var
 
 
 def statements():

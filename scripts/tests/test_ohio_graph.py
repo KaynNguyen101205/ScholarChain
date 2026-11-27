@@ -258,6 +258,16 @@ class Loader(unittest.TestCase):
             run_main(L, load_argv(self.tmp))
         self.assertIn("duplicate researcher", str(cm.exception))
 
+    def test_empty_input_refused_not_counted_ok(self):
+        write_data(self.tmp, [])
+        with self.assertRaises(SystemExit) as cm:
+            run_main(L, load_argv(self.tmp))
+        self.assertIn("no researchers", str(cm.exception))
+
+    def test_statements_merge_the_property_map(self):
+        for _, _, q in G.statements():
+            self.assertIn("+= row.p", q)
+
     def test_unknown_record_type_refused(self):
         items = make_items()
         items.append(dict(base(), recordType=S("something-else-v9")))

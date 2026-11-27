@@ -14,7 +14,7 @@ authentication. This root therefore creates the graph with `public_connectivity 
 
 **Security note.** Public connectivity means the endpoint name resolves on the internet. There is no
 anonymous access: every request must carry valid IAM credentials (SigV4) of an identity allowed
-`neptune-graph:*` actions. This root creates no IAM policy and changes nothing in the VPC.
+`neptune-graph:*` actions. This root creates no IAM policy and changes nothing in the VPC. There is no network layer: any principal in the account allowed `neptune-graph:*`, or anyone holding a leaked key of such a principal, can reach the graph from anywhere on the internet. The loaded data is public DBLP-derived data, and the graph exists for hours only.
 
 ## Cost (fixed, per hour while the graph exists)
 - 16 m-NCU (the smallest size, and the only value this root accepts) costs **0.48 USD per hour** in us-east-2
@@ -91,7 +91,7 @@ needed. The data directory is the one prepared for the store step.
    terraform plan -destroy -input=false -out=teardown.tfplan
    terraform show teardown.tfplan | grep '^Plan:'     # must read: 0 to add, 0 to change, 1 to destroy
    terraform apply teardown.tfplan
-   aws neptune-graph list-graphs --query 'length(graphs)' --output text
+   aws neptune-graph list-graphs --query "graphs[?name=='scholarchain-demo-graph-ohio-demo-20261127-06'] | length(@)" --output text    # must print 0
    ```
    Teardown is irreversible: the graph and everything loaded into it are deleted. Keep the local state file
    until `list-graphs` shows the graph is gone.
