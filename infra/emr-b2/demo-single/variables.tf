@@ -130,3 +130,84 @@ variable "r4_timeout_seconds" {
     error_message = "r4_timeout_seconds must be 60..1200."
   }
 }
+
+# ---- Optional Hadoop MapReduce step (OFF by default) ---------------------------------------------------
+# Local-mode MapReduce on the EMR PRIMARY node (the seven Local*Runner mains as plain JVMs), not
+# YARN-distributed. With enable_hadoop_step = false (default) none of the variables below is read, the
+# plan is the one without them, and the two Spark steps and the IAM policy are unchanged. See README,
+# "Optional Hadoop MapReduce step".
+variable "enable_hadoop_step" {
+  description = "Adds ONE step demo-hadoop-chain BEFORE the Spark steps, plus read-only IAM for its nine pinned objects. Needs the object hashes below."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "hadoop_base_commit" {
+  description = "40-hex git commit the Hadoop jars and the six input objects were built from. The Hadoop drivers refuse anything but 40 lower-case hex. Required when enable_hadoop_step."
+  type        = string
+  default     = ""
+  nullable    = false
+  validation {
+    condition     = !var.enable_hadoop_step || can(regex("^[0-9a-f]{40}$", var.hadoop_base_commit))
+    error_message = "hadoop_base_commit must be 40 lower-case hex when enable_hadoop_step is true."
+  }
+}
+
+variable "hadoop_jar_sha256" {
+  description = "sha256 of hadoop-assembly-0.1.0-SNAPSHOT.jar (sbt hadoop/assembly), uploaded to artifacts/<sha256>/. No default: required when enable_hadoop_step."
+  type        = string
+  default     = ""
+  nullable    = false
+  validation {
+    condition     = !var.enable_hadoop_step || can(regex("^[0-9a-f]{64}$", var.hadoop_jar_sha256))
+    error_message = "hadoop_jar_sha256 must be 64 lower-case hex when enable_hadoop_step is true."
+  }
+}
+
+variable "hadoop_tests_jar_sha256" {
+  description = "sha256 of hadoop-tests-0.1.0-SNAPSHOT.jar (sbt hadoop/Test/packageBin). The Local*Runner mains are test sources, so they are not in the assembly. Required when enable_hadoop_step."
+  type        = string
+  default     = ""
+  nullable    = false
+  validation {
+    condition     = !var.enable_hadoop_step || can(regex("^[0-9a-f]{64}$", var.hadoop_tests_jar_sha256))
+    error_message = "hadoop_tests_jar_sha256 must be 64 lower-case hex when enable_hadoop_step is true."
+  }
+}
+
+variable "hadoop_script_sha256" {
+  description = "sha256 of scripts/emr-hadoop-chain.sh as uploaded. The step verifies it before running. Required when enable_hadoop_step."
+  type        = string
+  default     = ""
+  nullable    = false
+  validation {
+    condition     = !var.enable_hadoop_step || can(regex("^[0-9a-f]{64}$", var.hadoop_script_sha256))
+    error_message = "hadoop_script_sha256 must be 64 lower-case hex when enable_hadoop_step is true."
+  }
+}
+
+variable "hadoop_inputs_sha256" {
+  description = "sha256 of the six input objects, keys exactly: dblp_xml, openalex_jsonl, candidate_conf, decision_conf, scoring_policy, resolution_policy (scripts/emr-hadoop-upload.sh prints them). Required when enable_hadoop_step."
+  type        = map(string)
+  default     = {}
+  nullable    = false
+  validation {
+    condition = !var.enable_hadoop_step || (
+      length(var.hadoop_inputs_sha256) == 6 &&
+      alltrue([for k in ["dblp_xml", "openalex_jsonl", "candidate_conf", "decision_conf", "scoring_policy", "resolution_policy"] : contains(keys(var.hadoop_inputs_sha256), k)]) &&
+      alltrue([for v in values(var.hadoop_inputs_sha256) : can(regex("^[0-9a-f]{64}$", v))])
+    )
+    error_message = "hadoop_inputs_sha256 must hold exactly dblp_xml, openalex_jsonl, candidate_conf, decision_conf, scoring_policy, resolution_policy, each 64 lower-case hex, when enable_hadoop_step is true."
+  }
+}
+
+variable "hadoop_step_timeout_seconds" {
+  description = "Wall-clock cap for the Hadoop step (the timeout wrapper). Seven stages may each run up to the script's 300 s stage cap, so the default is the 1800 s maximum. The step is a running step, so the idle timeout does not apply, and TERMINATE_CLUSTER still ends the cluster on failure or timeout."
+  type        = number
+  default     = 1800
+  validation {
+    condition     = var.hadoop_step_timeout_seconds >= 120 && var.hadoop_step_timeout_seconds <= 1800
+    error_message = "hadoop_step_timeout_seconds must be 120..1800."
+  }
+}

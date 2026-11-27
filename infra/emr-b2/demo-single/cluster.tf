@@ -93,6 +93,22 @@ resource "aws_emr_cluster" "demo" {
     ]
   }
 
+  # Optional (var.enable_hadoop_step, default false): ONE step, FIRST in the list, so it runs before the Spark
+  # steps; with the flag off this block yields nothing and the step list is exactly the two below. The
+  # Spark steps do not read its outputs. Local-mode MapReduce on the primary node, not YARN (README).
+  dynamic "step" {
+    for_each = var.enable_hadoop_step ? [1] : []
+    content {
+      name              = "demo-hadoop-chain"
+      action_on_failure = "TERMINATE_CLUSTER"
+
+      hadoop_jar_step {
+        jar  = "command-runner.jar"
+        args = ["bash", "-c", local.hadoop_step_command]
+      }
+    }
+  }
+
   step {
     name              = "demo-collab-graph"
     action_on_failure = "TERMINATE_CLUSTER"

@@ -10,6 +10,17 @@
 #
 # Usage: scripts/emr-demo-evidence.sh --cluster-id j-XXXX --demo-run-id ID
 #          [--bucket NAME] [--evidence-root DIR] [--max-download-mib 256]
+#          [--expect-hadoop --hadoop-command-file FILE]
+#   --expect-hadoop (default OFF; without it nothing below changes) is for a cluster applied with
+#   enable_hadoop_step = true. FILE holds `terraform output -raw hadoop_step_command`. It then requires
+#   exactly three steps (demo-hadoop-chain, demo-collab-graph, demo-r4-verifier, the first one run first),
+#   the Hadoop step COMPLETED with TERMINATE_CLUSTER and an Args[2] equal to FILE, chain-summary.json status
+#   OK under s3://BUCKET/runs/NS/working/outputs/ID/hadoop/, a completion file for each of the seven runners
+#   (run-completion.json, source-, identifier-, candidate-, decision-, resolution-run-completion.json,
+#   run-outcome.json), every runner's stdout with outcome=SUCCEEDED and its COMMITTED line, the J01 run
+#   directory equal to the deterministic run id, and MAP_INPUT_RECORDS > 0 in the downloaded J01 and
+#   GraphCandidateExport stdout. EVIDENCE.json then carries hadoopMode = local-runner-on-emr-master: the
+#   MapReduce ran in LocalJobRunner on the primary node, NOT on YARN.
 #   Needs AWS_PROFILE (a profile NAME) and AWS_REGION=us-east-2 in the environment, as for every script here.
 #   Evidence root default: $SCHOLARCHAIN_EVIDENCE_ROOT, else <repo>/infra/emr-b2/demo-single/evidence
 #   (git-ignored by that directory's .gitignore; never /tmp).
@@ -37,6 +48,7 @@ readonly ACCOUNT=123456789012 REGION=us-east-2 NS=ohio-o3-20261123-01
 CLUSTER= RUNID= BUCKET=scholarchain-b2-123456789012-us-east-2
 EVID_ROOT=${SCHOLARCHAIN_EVIDENCE_ROOT:-$SC_ROOT/infra/emr-b2/demo-single/evidence} MAX_MIB=256
 RUN= LAST_STEP=none REASON= CSTATE=UNKNOWN
+EXPECT_HADOOP=false HADOOP_CMD_FILE=
 
 step() { LAST_STEP="$1 $2"; sc_step "$@"; }
 
@@ -74,7 +86,9 @@ while [ $# -gt 0 ]; do
     --bucket) BUCKET=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --evidence-root) EVID_ROOT=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --max-download-mib) MAX_MIB=$(sc_arg "$1" "${2:-}"); shift 2 ;;
-    --help|-h) sed -n '2,36p' "$0"; exit 0 ;;
+    --expect-hadoop) EXPECT_HADOOP=true; shift ;;
+    --hadoop-command-file) HADOOP_CMD_FILE=$(sc_arg "$1" "${2:-}"); shift 2 ;;
+    --help|-h) sed -n '2,42p' "$0"; exit 0 ;;
     *) sc_die $SC_EX_USAGE "unknown argument $1" ;;
   esac
 done
@@ -82,6 +96,12 @@ done
 [[ "$CLUSTER" =~ ^j-[A-Z0-9]{8,20}$ ]] || sc_die $SC_EX_USAGE "cluster id must look like j-XXXXXXXXXXXXX"
 [[ "$RUNID" =~ ^[a-z0-9][a-z0-9-]{6,38}[a-z0-9]$ ]] || sc_die $SC_EX_USAGE "demo run id must match ^[a-z0-9-]{8,40}$ (no leading or trailing hyphen)"
 [[ "$MAX_MIB" =~ ^[0-9]{1,5}$ ]] || sc_die $SC_EX_USAGE "--max-download-mib must be a number"
+if $EXPECT_HADOOP; then
+  [ -f "$HADOOP_CMD_FILE" ] || sc_die $SC_EX_USAGE "--expect-hadoop needs --hadoop-command-file FILE (terraform output -raw hadoop_step_command)"
+  [ -s "$HADOOP_CMD_FILE" ] || sc_die $SC_EX_USAGE "--hadoop-command-file is empty (the Hadoop step was not enabled?)"
+elif [ -n "$HADOOP_CMD_FILE" ]; then
+  sc_die $SC_EX_USAGE "--hadoop-command-file only with --expect-hadoop"
+fi
 sc_need aws; sc_need python3; sc_need sha256sum
 
 export AWS_PAGER="" AWS_DEFAULT_OUTPUT=json
@@ -98,6 +118,7 @@ step identity OK "account=$ACCOUNT region=$REGION"
 GRAPH_PFX="runs/${NS}/working/outputs/${RUNID}/graph/"
 R4_PFX="runs/${NS}/working/outputs/${RUNID}/r4/"
 CKPT_PFX="runs/${NS}/checkpoints/${RUNID}/"
+HADOOP_PFX="runs/${NS}/working/outputs/${RUNID}/hadoop/"
 RECEIPTS_PFX="runs/${NS}/receipts/j11-localization/"
 
 # ---- 1. cluster -------------------------------------------------------------------------------------
@@ -150,7 +171,9 @@ step nodes OK
 # ---- 4. outputs: list with sizes, refuse oversize, download, hash ---------------------------------------
 step outputs START
 : > "$RUN/outputs-listing.tsv"
-for pfx in "$GRAPH_PFX" "$R4_PFX" "$CKPT_PFX"; do
+PFXS=("$GRAPH_PFX" "$R4_PFX" "$CKPT_PFX")
+if $EXPECT_HADOOP; then PFXS+=("$HADOOP_PFX"); fi
+for pfx in "${PFXS[@]}"; do
   "${AWS[@]}" s3api list-objects-v2 --bucket "$BUCKET" --prefix "$pfx" > "$RUN/listing.tmp.json" \
     || fail "cannot list $pfx (a list error is not an empty prefix)"
   python3 -I - "$RUN/listing.tmp.json" >> "$RUN/outputs-listing.tsv" <<'PY' || fail "cannot parse the listing of $pfx"
@@ -171,6 +194,11 @@ mkdir -p "$RUN/out/graph" "$RUN/out/r4"
   || fail "download of the graph output failed (see $RUN/download-graph.stderr)"
 "${AWS[@]}" s3 cp --recursive --only-show-errors "s3://${BUCKET}/${R4_PFX}" "$RUN/out/r4/" 2> "$RUN/download-r4.stderr" \
   || fail "download of the R4 output failed (see $RUN/download-r4.stderr)"
+if $EXPECT_HADOOP; then
+  mkdir -p "$RUN/out/hadoop"
+  "${AWS[@]}" s3 cp --recursive --only-show-errors "s3://${BUCKET}/${HADOOP_PFX}" "$RUN/out/hadoop/" 2> "$RUN/download-hadoop.stderr" \
+    || fail "download of the Hadoop output failed (see $RUN/download-hadoop.stderr)"
+fi
 ( cd "$RUN" && find out -type f -print0 | sort -z | xargs -0 -r sha256sum ) > "$RUN/outputs.sha256" \
   || fail "cannot hash the downloaded outputs"
 step outputs OK "bytes=$TOTAL files=$(wc -l < "$RUN/outputs.sha256")"
@@ -178,10 +206,12 @@ step outputs OK "bytes=$TOTAL files=$(wc -l < "$RUN/outputs.sha256")"
 # ---- 5. verdict (observed values only) --------------------------------------------------------------------
 step verdict START
 set +e
-python3 -I - "$RUN" "$CLUSTER" "$RUNID" "$CSTATE" "$CREASON" "$IDENT_OK" "$NS" "$BUCKET" <<'PY'
-import datetime as dt, glob, hashlib, json, os, shlex, sys
+python3 -I - "$RUN" "$CLUSTER" "$RUNID" "$CSTATE" "$CREASON" "$IDENT_OK" "$NS" "$BUCKET" "$EXPECT_HADOOP" "$HADOOP_CMD_FILE" <<'PY'
+import datetime as dt, glob, hashlib, json, os, re, shlex, sys
 run, cluster, run_id, cstate, creason, ident_ok, ns, bucket = sys.argv[1:9]
 ident_ok = ident_ok == "true"
+expect_hadoop = sys.argv[9] == "true"
+hadoop_cmd_file = sys.argv[10]
 
 # ---- pins: mirror infra/emr-b2/demo-single/locals.tf ----
 JAR_SHA = "04f1824430daba2a8ca71f7800f41a12c777e590a96054b96c706a54bbfa82f3"
@@ -272,6 +302,65 @@ checks = {
     "graphRunIdMatchesExpected": run_dirs == {"run=" + exp_run} and isinstance(gm, dict) and any(exp_run in v for v in strings(gm)),
     "r4SummaryPass": r4_status == "PASS",
 }
+hadoop_ev = None
+if expect_hadoop:
+    # The two-step check is replaced by a three-step one; every other Spark check above is unchanged.
+    del checks["exactlyTwoNamedSteps"]
+    h = steps.get("demo-hadoop-chain", {})
+    names = sorted(s["Name"] for s in listed)
+    checks["exactlyThreeNamedSteps"] = names == ["demo-collab-graph", "demo-hadoop-chain", "demo-r4-verifier"]
+    def tl(st, k):
+        return ((st.get("timeline") or {}).get(k)) or ""
+    # ISO-8601 strings from the same API sort chronologically; the Hadoop step must end before Spark starts.
+    checks["hadoopStepRanFirst"] = bool(tl(h, "EndDateTime")) and bool(tl(g, "StartDateTime")) and \
+        tl(h, "EndDateTime") <= tl(g, "StartDateTime") and tl(h, "StartDateTime") <= tl(g, "StartDateTime")
+    checks["hadoopStepCompleted"] = h.get("state") == "COMPLETED"
+    checks["hadoopStepTerminateOnFailure"] = h.get("actionOnFailure") == "TERMINATE_CLUSTER"
+    want = open(hadoop_cmd_file, encoding="utf-8").read().rstrip("\n")
+    hargs = (h.get("config") or {}).get("Args") or []
+    htok = shlex.split(hargs[2]) if len(hargs) == 3 else []
+    out_uri = "s3://%s/runs/%s/working/outputs/%s/hadoop" % (bucket, ns, run_id)
+    checks["hadoopStepArgsPinned"] = (
+        (h.get("config") or {}).get("Jar") == "command-runner.jar" and len(hargs) == 3 and hargs[:2] == ["bash", "-c"]
+        and hargs[2] == want and want.startswith("timeout -s TERM -k 30 ")
+        and htok[:5] == ["timeout", "-s", "TERM", "-k", "30"] and len(htok) > 10 and htok[5].isdigit() and 120 <= int(htok[5]) <= 1800
+        and htok[6:9] == ["env", "LC_ALL=C.UTF-8", "LANG=C.UTF-8"] and htok[9:11] == ["bash", "-c"]
+        and ("--demo-run-id " + run_id) in want and ("--output-uri " + out_uri) in want)
+    hroot = os.path.join(run, "out", "hadoop")
+    summ = load(find(hroot, "chain-summary.json"))
+    checks["hadoopSummaryOk"] = isinstance(summ, dict) and summ.get("status") == "OK" \
+        and summ.get("hadoopMode") == "local-runner-on-emr-master" and summ.get("demoRunId") == run_id
+    tag = hashlib.md5(run_id.encode()).hexdigest()[:2]
+    rid = lambda n: "run-%s%030d" % (tag, n)
+    # name -> (completion file, completion stdout key, expected run-id number)
+    stages = {"j01": ("run-completion.json", "run.completion", 1), "j02": ("source-run-completion.json", "source.run.completion", 2),
+              "idn": ("identifier-run-completion.json", "identifier.run.completion", 3),
+              "cand": ("candidate-run-completion.json", "candidate.run.completion", 4),
+              "dec": ("decision-run-completion.json", "decision.run.completion", 5),
+              "res": ("resolution-run-completion.json", "resolution.run.completion", 6),
+              "exp": ("run-outcome.json", "export.run.completion", 7)}
+    stage_ev, files_ok, stdout_ok = {}, True, True
+    mir = {}
+    for name, (cfile, key, num) in stages.items():
+        found = [os.path.join(d, cfile) for d, _, fs in os.walk(os.path.join(hroot, "stages")) if cfile in fs
+                 and os.path.basename(d) == "run=" + rid(num)]
+        so = os.path.join(hroot, "stdout", name + ".out")
+        lines = open(so, encoding="utf-8", errors="replace").read().splitlines() if os.path.isfile(so) else []
+        succeeded = any(re.match(r"^(RESULT )?outcome=SUCCEEDED( |$)", l) for l in lines)
+        committed = (key + "=COMMITTED") in lines
+        for l in lines:
+            m = re.match(r"^counter (\S+) org\.apache\.hadoop\.mapreduce\.TaskCounter MAP_INPUT_RECORDS=(\d+)$", l)
+            if m:
+                mir[m.group(1)] = int(m.group(2))
+        stage_ev[name] = {"completionFileFound": bool(found), "stdoutOutcomeSucceeded": succeeded, "stdoutCommitted": committed,
+                          "expectedRunId": rid(num)}
+        files_ok = files_ok and bool(found)
+        stdout_ok = stdout_ok and succeeded and committed
+    checks["hadoopSevenCompletionFiles"] = files_ok
+    checks["hadoopSevenStdoutSucceededCommitted"] = stdout_ok
+    checks["hadoopMapInputRecordsPositive"] = mir.get("DblpExtractJob", 0) > 0 and mir.get("GraphCandidateExportJob", 0) > 0
+    hadoop_ev = {"mode": "local-runner-on-emr-master", "stages": stage_ev, "mapInputRecords": mir,
+                 "summaryStatus": summ.get("status") if isinstance(summ, dict) else summ}
 proven = all(checks.values())
 ev = {
     "schema": "scholarchain-emr-demo-evidence-v1", "status": "PROVEN" if proven else "NOT_PROVEN",
@@ -287,6 +376,10 @@ ev = {
               "Missing J11 receipts are informational: the receipt prefix is shared with earlier runs.",
               "The NAT gateway and EIP keep billing until the owner-typed destroy of infra/emr-b2/demo-single."],
 }
+if expect_hadoop:
+    ev["hadoopMode"] = "local-runner-on-emr-master"
+    ev["hadoop"] = hadoop_ev
+    ev["notes"].append("hadoopMode local-runner-on-emr-master: the seven Hadoop runners ran as plain JVMs in LocalJobRunner on the EMR primary node. This is not YARN-distributed MapReduce and says nothing about cluster-scale throughput.")
 json.dump(ev, open(os.path.join(run, "EVIDENCE.json"), "w"), indent=1, sort_keys=True)
 print("cluster : %s state=%s reason=%s" % (cluster, cstate, creason))
 print("graph   : step=%s manifest=%s expected-run-id=%s" % (g.get("state", "MISSING"), graph_status, exp_run))

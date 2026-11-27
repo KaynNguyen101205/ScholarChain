@@ -19,13 +19,27 @@ data "aws_iam_policy_document" "ec2_demo" {
     condition {
       test     = "StringLike"
       variable = "s3:prefix"
-      values = [
+      # Hadoop step off: exactly the five values above. On: plus one artifacts/<sha256>/* per pinned object.
+      values = concat([
         "artifacts/${local.jar_sha256}/*",
         "${trimsuffix(local.inputs_prefix, "/")}",
         "${local.inputs_prefix}*",
         "runs/${local.data_namespace}",
         "runs/${local.data_namespace}/*",
-      ]
+      ], local.hadoop_list_prefixes)
+    }
+  }
+
+  # Optional (var.enable_hadoop_step): read-only on the nine exact keys the Hadoop step fetches (script, two
+  # jars, six inputs). No prefix wildcard, no version action. The step's WRITES (outputs/<run>/hadoop/...)
+  # are already inside MutateThisRunOutputsAndCheckpointsOnly below; nothing new is granted there.
+  dynamic "statement" {
+    for_each = var.enable_hadoop_step ? [1] : []
+    content {
+      sid       = "ReadOnlyPinnedHadoopChainObjects"
+      effect    = "Allow"
+      actions   = ["s3:GetObject"]
+      resources = [for k in local.hadoop_object_keys : "${local.bucket_arn}/${k}"]
     }
   }
 

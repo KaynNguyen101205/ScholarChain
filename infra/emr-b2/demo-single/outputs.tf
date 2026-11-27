@@ -50,3 +50,8 @@ output "fallback_owner_stop_command" {
   description = "Same stop by cluster NAME, for the case where apply never returned a cluster id. Run the first command, then terminate the id it prints."
   value       = "aws emr list-clusters --active --region ${var.region} --profile scholarchain-ohio --query \"Clusters[?Name=='${local.cluster_name}'].[Id,Status.State]\" --output text"
 }
+
+output "hadoop_step_command" {
+  description = "Null unless enable_hadoop_step. The exact command string of step demo-hadoop-chain; `terraform output -raw hadoop_step_command > FILE` feeds scripts/emr-demo-evidence.sh --expect-hadoop --hadoop-command-file FILE."
+  value       = var.enable_hadoop_step ? local.hadoop_step_command : null
+}
