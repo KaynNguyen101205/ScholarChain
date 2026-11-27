@@ -240,6 +240,8 @@ Scope limit: a grep-based search for these patterns (only the strings named in t
 
 ## Commit history and evidence path legend
 
+Hashes quoted in older phase records may belong to the unpublished private history: see [`docs/agent-runs/HISTORY-PROVENANCE.md`](docs/agent-runs/HISTORY-PROVENANCE.md) (one verified mapping, everything else left unmapped).
+
 How the merges were composed: history was rewritten once, message-only, on 2026-11-25 (00:xxZ): the owner force-pushed GitHub `main` and two side branches after removing `Claude-Session: <url>` trailers from 39 commit messages and the same URL lines from 6 `docs/agent-runs` files (9 lines removed, 1 line edited in `phase-08/p8-l1/057-commit-handoff.md`). Trees are otherwise identical, and every commit hash changed (for example `6197906` -> `a01152a`, `87010da` -> `97fa36d`, `f695d0c` -> `b463ab3`, `918a4ef` -> `e52de44`, `b3e9293` -> `05644d0`). Three documentation commits were added afterwards: `5d5d39e`, `8d81f3a` and `d363618` (GitHub `main` tip). Commit hashes cited in older `docs/agent-runs` records are pre-rewrite hashes and are historical. Many commits do not name a phase in their message. The `submission-prep` branch was assembled by `--no-ff` merges of the per-phase local branches (see "Submission tree composition"), so the phase of a change is best found from the merged branch name and the matching directory under `docs/agent-runs/`, not from commit subjects alone. An autograder baseline counted 88 of 157 commits naming a phase, with phases 02, 08, 09 and 10 never named (not re-measured here).
 
 Path legend for phase reports 03 to 06. Some of their claimed paths use evidence-relative shorthand. Historical reports are not edited. The expansion below comes from the autograder gap analysis and was **not verified file by file** by this author:
@@ -248,6 +250,16 @@ Path legend for phase reports 03 to 06. Some of their claimed paths use evidence
 |---|---|
 | `E/...` (for example `E/gates/...`) | relative to that phase's evidence directory under `docs/agent-runs/phase-NN/` |
 | `main/...` (for example `main/.../config/ConfigModel.scala`) | relative to a module's main Scala source root, `modules/<module>/src/main/scala/scholarchain/...` |
+
+## Skew handling and compression (Hadoop)
+
+- **Oversized blocking groups.** A blocking group larger than `blockingMaxBlockSize` is never truncated and never compared pairwise: the reducer streams a
+  digest past the limit in constant memory and re-keys the group at the next blocking level (`modules/hadoop/src/main/scala/scholarchain/hadoop/CandidateBlockJobs.scala`,
+  lines 348-354, 481-486, 546-547, 622-627; described in `modules/hadoop/JOBS.md`, re-keying ladder). **Known limit:** a hot key at level 0 still reaches a single
+  reducer. There is no salting or splitting; this is recorded as an accepted trade-off (`modules/hadoop/JOBS.md`, R-1) because changing it would change the frozen
+  `candidate-block-v1` determinism guarantees.
+- **Compression.** Map output is compressed (`DefaultCodec`); the final job output is deliberately **not** compressed so that part files stay byte-comparable and
+  line-countable (`modules/hadoop/src/main/scala/scholarchain/hadoop/JobSupport.scala`, lines 163-169; reasons in `modules/hadoop/JOBS.md`).
 
 ## Demo status (honest summary)
 
