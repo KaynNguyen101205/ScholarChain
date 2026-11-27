@@ -1,0 +1,280 @@
+"""Offline tests for scripts/ohio-e2e.py. No AWS, no network, no terraform: SimRunner fakes every command.
+
+Run from the repository root:  python3 scripts/tests/test_ohio_e2e.py
+"""
+import argparse
+import importlib.util
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(os.path.dirname(HERE))
+_spec = importlib.util.spec_from_file_location("ohio_e2e", os.path.join(REPO, "scripts", "ohio-e2e.py"))
+E = importlib.util.module_from_spec(_spec)
+sys.modules["ohio_e2e"] = E
+_spec.loader.exec_module(E)
+
+
+class Clock:
+    def __init__(self, step=1.0):
+        self.t, self.step = 1000.0, step
+
+    def __call__(self):
+        self.t += self.step
+        return self.t
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.shas = {}
+        for k, nm in (("emr", "demo07.tfplan"), ("store", "store07.tfplan"), ("graph", "graph07.tfplan")):
+            p = os.path.join(self.tmp.name, nm)
+            with open(p, "w") as fh:
+                fh.write("plan-" + k)
+            self.shas[k] = (p, E.sha256(p))
+
+    def args(self, **over):
+        d = dict(confirm="RUN-07", approve_emr_sha=self.shas["emr"][1], approve_store_sha=self.shas["store"][1],
+                 approve_graph_sha=self.shas["graph"][1], skip_graph=False, skip_voyage=False, resume=False,
+                 teardown_store=False, simulate=True, verbose=False, emr_dir=self.tmp.name,
+                 emr_plan=self.shas["emr"][0], store_dir=self.tmp.name, store_plan=self.shas["store"][0],
+                 graph_dir=self.tmp.name, graph_plan=self.shas["graph"][0], py="python3",
+                 workdir=os.path.join(self.tmp.name, "wd"), repo=REPO)
+        d.update(over)
+        return argparse.Namespace(**d)
+
+    def go(self, sim=None, clock_step=1.0, **over):
+        sim = sim or E.SimRunner()
+        a = self.args(**over)
+        p = E.Pipeline(a, sim, sleep=lambda s: None, clock=Clock(clock_step), poll=0)
+        self.addCleanup(p.close)
+        rc = p.go()
+        self.p, self.sim = p, sim
+        return rc
+
+    def applies(self, needle=""):
+        return [c for c in self.sim.calls if c[0] == "terraform" and "apply" in c and needle in " ".join(c)]
+
+    def read(self, name):
+        with open(os.path.join(self.tmp.name, "wd", name), encoding="utf-8") as fh:
+            return fh.read()
+
+
+class HappyPath(Base):
+    def test_full_run_ok(self):
+        self.assertEqual(self.go(), 0)
+        self.assertTrue(all(v == "OK" for v in self.p.state["stages"].values()))
+        self.assertEqual(list(self.p.state["stages"]), ["preflight", "emr", "fetch_prepare", "store", "embed",
+                                                        "graph", "rest"])
+
+    def test_report_has_limits_and_facts(self):
+        self.go()
+        md = self.read("E2E-REPORT.md")
+        self.assertIn("HONEST LIMITS", md)
+        self.assertIn("NOT the input of the Spark step", md)
+        doc = json.loads(self.read("E2E-REPORT.json"))
+        self.assertEqual(doc["facts"]["graphRunId"], "abc123")
+        self.assertEqual(doc["facts"]["dynamoCount"], 73)
+        self.assertEqual(doc["facts"]["evidenceStatus"], "PROVEN")
+        self.assertEqual(doc["facts"]["voyageUsage"]["totalTokens"], 1234)
+        self.assertNotIn("secretish", doc["facts"]["voyageUsage"])
+
+    def test_nothing_alive_afterwards(self):
+        self.go()
+        self.assertEqual(self.p.remaining(), [])
+        self.assertTrue(self.p.state["facts"]["graphDestroyed"])
+        self.assertTrue(self.p.state["facts"]["emrRootDestroyed"])
+
+    def test_graph_destroyed_even_on_success_and_listed_empty(self):
+        self.go()
+        self.assertEqual(len(self.applies("graph-destroy07")), 1)
+        self.assertFalse(self.sim.graph_alive)
+
+    def test_skip_graph_never_creates_graph(self):
+        self.assertEqual(self.go(skip_graph=True), 0)
+        self.assertEqual(self.applies("graph07"), [])
+        self.assertEqual(self.p.state["facts"]["graph"], "SKIPPED")
+
+    def test_skip_voyage_skips_embed(self):
+        self.assertEqual(self.go(skip_voyage=True), 0)
+        self.assertEqual(self.sim.count("ohio-embed-load.py"), 0)
+
+    def test_log_masks_account_digits(self):
+        self.go()
+        self.assertNotIn(E.ACCOUNT, self.read("e2e.log"))
+        self.assertNotIn(E.ACCOUNT, self.read("E2E-REPORT.md"))
+
+    def test_estimated_cost_is_a_stated_estimate(self):
+        self.go(clock_step=100.0)
+        doc = json.loads(self.read("E2E-REPORT.json"))
+        self.assertIn("not a bill", doc["costFormula"])
+        self.assertGreater(doc["estimatedAwsUsd"], 0)
+
+
+class Preflight(Base):
+    def test_wrong_emr_sha_aborts_before_any_apply(self):
+        self.assertEqual(self.go(approve_emr_sha="0" * 64), 1)
+        self.assertEqual(self.applies(), [])
+
+    def test_wrong_store_sha(self):
+        self.assertEqual(self.go(approve_store_sha="1" * 64), 1)
+        self.assertEqual(self.applies(), [])
+
+    def test_wrong_account(self):
+        self.assertEqual(self.go(E.SimRunner(account="111111111111")), 1)
+        self.assertEqual(self.applies(), [])
+
+    def test_nat_gateway_present(self):
+        self.assertEqual(self.go(E.SimRunner(nat=True)), 1)
+        self.assertEqual(self.applies(), [])
+
+    def test_eip_present(self):
+        self.assertEqual(self.go(E.SimRunner(eip=True)), 1)
+
+    def test_active_cluster_present(self):
+        self.assertEqual(self.go(E.SimRunner(preexisting_cluster=True)), 1)
+        self.assertEqual(self.applies("demo07"), [])
+
+    def test_graph_of_this_run_present(self):
+        self.assertEqual(self.go(E.SimRunner(preexisting_graph=True)), 1)
+
+    def test_credentials_expiring_soon(self):
+        self.assertEqual(self.go(E.SimRunner(cred_min=30)), 1)
+        self.assertEqual(self.applies(), [])
+
+    def test_missing_voyage_key_when_not_simulating(self):
+        old = os.environ.pop("VOYAGE_API_KEY", None)
+        try:
+            self.assertEqual(self.go(simulate=False), 1)
+        finally:
+            if old is not None:
+                os.environ["VOYAGE_API_KEY"] = old
+
+    def test_previous_state_refused_without_resume(self):
+        self.go(skip_graph=True)
+        self.assertEqual(self.go(skip_graph=True), 1)
+
+    def test_resume_skips_completed_stages(self):
+        self.go(E.SimRunner(fail={"ohio-store-load.py": 1}), skip_graph=True)
+        self.assertEqual(self.p.state["stages"]["store"], "FAILED")
+        sim = E.SimRunner()
+        self.assertEqual(self.go(sim, resume=True, skip_graph=True), 0)
+        self.assertEqual(sim.count("demo07"), 0)
+
+
+class Failures(Base):
+    def test_evidence_not_proven_aborts_and_destroys_root(self):
+        self.assertEqual(self.go(E.SimRunner(evidence_ok=False)), 1)
+        self.assertEqual(self.p.state["facts"]["evidenceStatus"], "NOT_PROVEN")
+        self.assertEqual(self.sim.count("ohio-store-load.py"), 0)
+        self.assertEqual(len(self.applies("emr-destroy07")), 1)
+
+    def test_hard_stop_terminates_cluster(self):
+        self.assertEqual(self.go(E.SimRunner(hang=True), clock_step=700.0), 1)
+        self.assertGreaterEqual(self.sim.count("terminate-clusters"), 1)
+        self.assertEqual(self.sim.count("ohio-store-load.py"), 0)
+
+    def test_step_not_completed(self):
+        self.assertEqual(self.go(E.SimRunner(step_states=("COMPLETED", "COMPLETED", "FAILED"))), 1)
+        self.assertEqual(self.sim.count("emr-demo-evidence.sh"), 0)
+
+    def test_emr_destroy_plan_with_wrong_count_is_refused(self):
+        self.assertEqual(self.go(E.SimRunner(destroy_n=11)), 1)
+        self.assertEqual(self.applies("emr-destroy07"), [])
+
+    def test_apply_error_still_terminates_by_name(self):
+        self.assertEqual(self.go(E.SimRunner(fail={"demo07.tfplan": 1})), 1)
+
+    def test_multiple_graph_run_dirs(self):
+        self.assertEqual(self.go(E.SimRunner(runs=("run=a", "run=b"))), 1)
+        self.assertEqual(self.sim.count("s3 cp"), 0)
+
+    def test_prepare_rejected_rows(self):
+        self.assertEqual(self.go(E.SimRunner(rejected=["bad row"])), 1)
+        self.assertEqual(self.applies("store07"), [])
+
+    def test_dynamo_count_mismatch(self):
+        sim = E.SimRunner()
+        orig = sim._aws
+
+        def aws(argv):
+            if "dynamodb scan" in " ".join(argv):
+                return sim._ok({"Count": 5})
+            return orig(argv)
+        sim._aws = aws
+        self.assertEqual(self.go(sim), 1)
+        self.assertEqual(sim.count("ohio-embed-load.py"), 0)
+
+    def test_unexpected_embed_plan_is_not_applied(self):
+        bad = [{"type": "aws_s3vectors_index", "change": {"actions": ["create"]}},
+               {"type": "aws_s3_bucket", "change": {"actions": ["delete"]}}]
+        self.assertEqual(self.go(E.SimRunner(embed_changes=bad)), 1)
+        self.assertEqual(self.applies("embed07"), [])
+
+    def test_voyage_query_without_results(self):
+        self.assertEqual(self.go(E.SimRunner(embed_results=0)), 1)
+
+    def test_graph_load_without_counts_ok_still_destroys(self):
+        self.assertEqual(self.go(E.SimRunner(counts_ok=False)), 1)
+        self.assertFalse(self.sim.graph_alive)
+        self.assertEqual(len(self.applies("graph-destroy07")), 1)
+
+    def test_graph_query_failure_still_destroys(self):
+        self.assertEqual(self.go(E.SimRunner(fail={"--coauthors": 1})), 1)
+        self.assertFalse(self.sim.graph_alive)
+
+    def test_graph_destroy_plan_wrong_count_refused(self):
+        self.assertEqual(self.go(E.SimRunner(graph_destroy_n=2)), 1)
+        self.assertEqual(self.applies("graph-destroy07"), [])
+        self.assertTrue(any("graph" in r for r in self.p.remaining()))
+
+    def test_rest_missing_status_lines(self):
+        self.assertEqual(self.go(E.SimRunner(rest_ok=False)), 1)
+        self.assertEqual(self.p.state["stages"]["rest"], "FAILED")
+
+    def test_interrupt_triggers_cleanup(self):
+        rc = self.go(E.SimRunner(raise_on="ohio-embed-load.py"))
+        self.assertEqual(rc, 2)
+        self.assertFalse(self.sim.graph_alive)
+        self.assertEqual(self.sim.cluster_polls, 0)
+
+    def test_failure_report_still_written(self):
+        self.go(E.SimRunner(counts_ok=False))
+        self.assertIn("HONEST LIMITS", self.read("E2E-REPORT.md"))
+        self.assertIn("FAILED", self.read("E2E-REPORT.md"))
+
+
+class Units(unittest.TestCase):
+    def test_mask_12_digits(self):
+        self.assertEqual(E.mask("acct 123456789012 x"), "acct ************ x")
+
+    def test_mask_keeps_decimals_and_long_numbers(self):
+        self.assertEqual(E.mask("0.123456789012"), "0.123456789012")
+        self.assertEqual(E.mask("1234567890123"), "1234567890123")
+
+    def test_confirm_must_be_exact(self):
+        with self.assertRaises(SystemExit):
+            E.parse(["--confirm", "run-07", "--approve-emr-sha", "a", "--approve-store-sha", "b",
+                     "--approve-graph-sha", "c"])
+
+    def test_source_never_uses_rm_rf_or_prints_secrets(self):
+        with open(os.path.join(REPO, "scripts", "ohio-e2e.py"), encoding="utf-8") as fh:
+            src = fh.read()
+        self.assertNotIn("rm -rf", src.replace("never uses rm -rf", ""))
+        self.assertNotIn("shutil.rmtree", src)
+        self.assertNotIn("print(os.environ", src)
+
+    def test_sha256(self):
+        with tempfile.NamedTemporaryFile(delete=False) as fh:
+            fh.write(b"abc")
+        self.addCleanup(os.unlink, fh.name)
+        self.assertEqual(E.sha256(fh.name), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
