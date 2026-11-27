@@ -94,3 +94,7 @@ Run 07 (2026-11-27, ohio-demo-20261127-07) ran the EMR steps (Hadoop local runne
 ## Update 2026-11-27 (run 09): Hadoop output feeds Spark
 
 Run 09 (2026-11-27, ohio-demo-20261127-09) ran from one command: the EMR steps Hadoop, a localize step, the Spark graph and R4 (23 of 23 checks, DEMO PROVEN), where the Spark steps read the Hadoop output of the same run, then the store load (73 items) and the REST demo. Voyage and Neptune were skipped in that run. Limits (Hadoop as local runners on one node, loads driven from the owner's machine, no bill, no video) are in [the run 09 record](evidence/ohio-e2e-run09/README.md). The count stays 0 of 3.
+
+## Update 2026-11-27 (run 10): every stage in one command
+
+Run 10 (2026-11-27, ohio-demo-20261127-10) carried every stage in one command: the EMR steps (Hadoop local runners, Spark graph reading the Hadoop output of the same run, R4; 23 of 23 checks, DEMO PROVEN), the store load, Voyage embeddings (3 results), a Neptune Analytics graph (loaded, queried, removed) and the REST demo. A J01-on-YARN step failed in 8 seconds on a missing AWS SDK class (no YARN application ran); that failure and its limits (Hadoop as local runners, loads driven from the owner's machine, no bill, no video) are in [the run 10 record](evidence/ohio-e2e-run10/README.md). The count stays 0 of 3.
