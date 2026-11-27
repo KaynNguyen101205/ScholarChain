@@ -131,6 +131,8 @@ After the scheduler-based attempts above, a separate bounded single-run root (`i
 
 **Update 2026-11-27 (run 07).** Run 07 (2026-11-27, ohio-demo-20261127-07) ran the EMR steps (Hadoop local runners, Spark graph, R4: DEMO PROVEN, 18 of 18 checks) and then, through the one-command driver `scripts/ohio-e2e.py`, the store load (73 DynamoDB items, 17 vectors), Voyage embeddings (12 + 5 vectors) and the REST demo, all verified read-only afterwards. The EMR result was adopted by the driver after a fixed script defect, Neptune Analytics was skipped, and the limits (no YARN, Hadoop output not Spark input, loads driven from the owner's machine, no bill, no video) are in [the run 07 record](docs/evidence/ohio-e2e-run07/README.md). The count stays 0 of 3.
 
+**Update 2026-11-27 (run 09).** Run 09 (2026-11-27, ohio-demo-20261127-09) ran from one command: the EMR steps Hadoop, a localize step, the Spark graph and R4 (23 of 23 checks, DEMO PROVEN), where the Spark steps read the Hadoop output of the same run, then the store load (73 items) and the REST demo. Voyage and Neptune were skipped in that run. Limits (Hadoop as local runners on one node, loads driven from the owner's machine, no bill, no video) are in [the run 09 record](docs/evidence/ohio-e2e-run09/README.md). The count stays 0 of 3.
+
 ## Tool and version record
 
 Declared in [project/versions.properties](project/versions.properties) (read 2026-11-24): `java=17`, `sbt=1.13.1`, `scala3=3.3.9` (a 3.3.x release), `scala212=2.12.18`, `scalafmt=3.11.5`, `hadoop=3.4.2`, `spark=3.5.8`, `scalatest=3.2.20`.

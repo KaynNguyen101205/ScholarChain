@@ -1,0 +1,23 @@
+08:14:43Z === stage preflight ===
+08:14:46Z account ok, credentials ok, plan shas equal the approved values
+08:14:54Z AWS clean: 0 NAT, 0 EIP, 0 active clusters of this run, no graph of this run
+08:14:54Z === stage emr ===
+08:20:25Z $ terraform -chdir=/home/namkhanh/work/sub-fix-20261126T1019/repo/infra/emr-b2/demo-h2s apply -input=false -auto-approve /home/namkhanh/work/sub-fix-20261126T1019/repo/infra/emr-b2/demo-h2s/demo09.tfplan -> rc=0
+08:29:05Z $ bash scripts/emr-demo-evidence.sh --root demo-h2s --cluster-id j-00998932TBBSLMSSF47H -> rc=0
+08:29:15Z $ terraform -chdir=/home/namkhanh/work/sub-fix-20261126T1019/repo/infra/emr-b2/demo-h2s plan -destroy -input=false -lock-timeout=120s -> rc=0
+08:32:47Z $ terraform -chdir=/home/namkhanh/work/sub-fix-20261126T1019/repo/infra/emr-b2/demo-h2s apply -input=false -auto-approve /home/namkhanh/work/e2e09/run/emr-destroy07.tfplan -> rc=0
+08:32:47Z === stage fetch_prepare ===
+08:33:12Z $ aws s3 cp --recursive s3://scholarchain-b2-************-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-09/graph/run=run-e989c7125e268b1ea4546905e54a9f40/ /home/namkhanh/work/e2e09/run/graph07 -> rc=0
+08:33:12Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-store-prepare.py --graph-dir /home/namkhanh/work/e2e09/run/graph07 --out-dir /home/namkhanh/work/e2e09/run/store07-data -> rc=0
+08:33:12Z === stage store ===
+08:33:31Z $ terraform -chdir=/home/namkhanh/work/e2e09/store apply -input=false -auto-approve /home/namkhanh/work/e2e09/store/store09.tfplan -> rc=0
+08:34:57Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-store-load.py --data-dir /home/namkhanh/work/e2e09/run/store07-data --table scholarchain-demo-store-ohio-demo-20261127-09 -> rc=0
+08:35:02Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-store-query.py --table scholarchain-demo-store-ohio-demo-20261127-09 --vector-bucket scholarchain-demo-store-ohio-demo-20261127-09 -> rc=0
+08:35:02Z === stage embed ===
+08:35:02Z --skip-voyage: embed stage skipped
+08:35:02Z === stage graph ===
+08:35:02Z --skip-graph: Neptune Analytics skipped
+08:35:02Z === stage rest ===
+08:35:21Z $ bash scripts/ohio-api-demo.sh -> rc=0
+08:35:25Z report written to /home/namkhanh/work/e2e09/run
+08:35:25Z PIPELINE OK. The store and embed indexes stay until you tear them down (owner-typed).

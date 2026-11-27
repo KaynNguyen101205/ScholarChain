@@ -90,3 +90,7 @@ Further observed on 2026-11-27, with details, transcripts and limits in [the add
 ## Update 2026-11-27 (run 07): one-command pipeline
 
 Run 07 (2026-11-27, ohio-demo-20261127-07) ran the EMR steps (Hadoop local runners, Spark graph, R4: DEMO PROVEN, 18 of 18 checks) and then, through the one-command driver `scripts/ohio-e2e.py`, the store load (73 DynamoDB items, 17 vectors), Voyage embeddings (12 + 5 vectors) and the REST demo, all verified read-only afterwards. The EMR result was adopted by the driver after a fixed script defect, Neptune Analytics was skipped, and the limits (no YARN, Hadoop output not Spark input, loads driven from the owner's machine, no bill, no video) are in [the run 07 record](evidence/ohio-e2e-run07/README.md). The count stays 0 of 3.
+
+## Update 2026-11-27 (run 09): Hadoop output feeds Spark
+
+Run 09 (2026-11-27, ohio-demo-20261127-09) ran from one command: the EMR steps Hadoop, a localize step, the Spark graph and R4 (23 of 23 checks, DEMO PROVEN), where the Spark steps read the Hadoop output of the same run, then the store load (73 items) and the REST demo. Voyage and Neptune were skipped in that run. Limits (Hadoop as local runners on one node, loads driven from the owner's machine, no bill, no video) are in [the run 09 record](evidence/ohio-e2e-run09/README.md). The count stays 0 of 3.
