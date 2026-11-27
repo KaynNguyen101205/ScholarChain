@@ -54,6 +54,36 @@ QUESTION = "researchers with many coauthors"
 MASK = re.compile(r"(?<![0-9A-Za-z.])\d{12}(?![0-9A-Za-z])(?!\.\d)")
 
 HOME = os.path.expanduser("~")
+
+
+def configure_run(suffix):
+    """Point every run-scoped constant at ohio-demo-20261127-<suffix> (default 07)."""
+    global RUN, NS_PREFIX, STORE, GRAPH_NAME, CLUSTER_NAME
+    RUN = "ohio-demo-20261127-%s" % suffix
+    NS_PREFIX = "runs/ohio-o3-20261123-01/working/outputs/%s/graph/" % RUN
+    STORE = "scholarchain-demo-store-%s" % RUN
+    GRAPH_NAME = "scholarchain-demo-graph-%s" % RUN
+    CLUSTER_NAME = "scholarchain-demo-%s" % RUN
+
+
+def make_defaults(suffix, root_name, repo):
+    w = os.path.join(HOME, "work/e2e%s" % suffix)
+    if root_name == "demo-nonat":
+        emr_dir = os.path.join(HOME, "ScholarChain/infra/emr-b2/demo-nonat")
+    else:
+        emr_dir = os.path.join(repo, "infra/emr-b2", root_name)
+    return {
+        "emr_dir": emr_dir,
+        "emr_plan": os.path.join(emr_dir, "demo%s.tfplan" % suffix),
+        "store_dir": os.path.join(w, "store"),
+        "store_plan": os.path.join(w, "store", "store%s.tfplan" % suffix),
+        "graph_dir": os.path.join(w, "graph"),
+        "graph_plan": os.path.join(w, "graph", "graph%s.tfplan" % suffix),
+        "py": os.path.join(HOME, "work/ohio-store/venv/bin/python"),
+        "workdir": os.path.join(w, "run"),
+    }
+
+
 DEFAULTS = {
     "emr_dir": os.path.join(HOME, "ScholarChain/infra/emr-b2/demo-nonat"),
     "emr_plan": os.path.join(HOME, "ScholarChain/infra/emr-b2/demo-nonat/demo07.tfplan"),
@@ -586,18 +616,25 @@ class Pipeline:
             raise Abort("cluster_id output is not a cluster id")
         f["clusterId"] = cid
         f["emrSeconds"] = round(self.clock() - t0, 1)
+        h2s = a.emr_root_name == "demo-h2s"
         cmdfile = os.path.join(self.wd, "hadoop-step-command.txt")
         with open(cmdfile, "w", encoding="utf-8") as fh:
             fh.write(self.tf(d, "output", "-raw", "hadoop_step_command", quiet=True).out)
+        locfile = os.path.join(self.wd, "localize-step-command.txt")
+        if h2s:
+            with open(locfile, "w", encoding="utf-8") as fh:
+                fh.write(self.tf(d, "output", "-raw", "localize_step_command", quiet=True).out)
         st = self.aws_json(["emr", "describe-cluster", "--cluster-id", cid])["Cluster"]["Status"]["State"]
         if st != "TERMINATED":
             raise Abort("cluster final state is %s, not TERMINATED" % st)
         steps = self.aws_json(["emr", "list-steps", "--cluster-id", cid]).get("Steps", [])
         bad = [s["Name"] for s in steps if s["Status"]["State"] != "COMPLETED"]
-        if len(steps) != 3 or bad:
-            raise Abort("EMR steps are not 3 COMPLETED (bad: %s, count: %d)" % (bad, len(steps)))
-        ev = self.sh(["bash", "scripts/emr-demo-evidence.sh", "--root", "demo-nonat", "--cluster-id", cid,
-                      "--demo-run-id", RUN, "--expect-hadoop", "--hadoop-command-file", cmdfile], check=False)
+        want_steps = 4 if h2s else 3
+        if len(steps) != want_steps or bad:
+            raise Abort("EMR steps are not %d COMPLETED (bad: %s, count: %d)" % (want_steps, bad, len(steps)))
+        ev = self.sh(["bash", "scripts/emr-demo-evidence.sh", "--root", a.emr_root_name, "--cluster-id", cid,
+                      "--demo-run-id", RUN, "--expect-hadoop", "--hadoop-command-file", cmdfile]
+                     + (["--spark-from-hadoop", "--localize-command-file", locfile] if h2s else []), check=False)
         proven = ev.rc == 0 and "DEMO PROVEN" in ev.out
         f["evidenceStatus"] = "PROVEN" if proven else "NOT_PROVEN"
         m = re.findall(r"evidence: (\S+)/EVIDENCE\.json", ev.out)
@@ -859,8 +896,11 @@ class Pipeline:
                   "Estimated AWS cost: about %.2f USD (%s)" % (est, formula),
                   "Still alive: %s" % (", ".join(remaining) or "nothing except the store and embed indexes"),
                   "", "## HONEST LIMITS",
-                  "- Hadoop ran as local runners on the EMR primary node (LocalJobRunner, not YARN). Its output "
-                  "is NOT the input of the Spark step; Spark read the pinned J11 export.",
+                  (("- Hadoop ran as local runners on the EMR primary node (LocalJobRunner, not YARN). The Spark steps read "
+                   "the Hadoop chain's OWN output of this run (export on S3, resolution run copied to the single "
+                   "node), not the pinned J09/J11.") if self.a.emr_root_name == "demo-h2s" else
+                  ("- Hadoop ran as local runners on the EMR primary node (LocalJobRunner, not YARN). Its output "
+                   "is NOT the input of the Spark step; Spark read the pinned J11 export.")),
                   "- Voyage embeddings are external and billed separately; no bill was read.",
                   "- The REST gateway, graph and store scripts are Python demo tools, not the Scala services.",
                   "- 10K and 50K were not run on EMR. Cost figures are estimates from stated rates."]
@@ -1002,8 +1042,22 @@ class Pipeline:
 
 
 def parse(argv):
+    pre = argparse.ArgumentParser(add_help=False)
+    pre.add_argument("--run-suffix", default="07")
+    pre.add_argument("--emr-root-name", default="demo-nonat")
+    pre.add_argument("--repo", default=os.getcwd())
+    known, _ = pre.parse_known_args(argv)
+    if not re.fullmatch(r"[0-9]{2}", known.run_suffix):
+        raise SystemExit("--run-suffix must be two digits")
+    if known.emr_root_name not in ("demo-nonat", "demo-h2s"):
+        raise SystemExit("--emr-root-name must be demo-nonat or demo-h2s")
+    configure_run(known.run_suffix)
+    defaults = make_defaults(known.run_suffix, known.emr_root_name, os.path.abspath(known.repo))
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--confirm", required=True, help="type RUN-07")
+    ap.add_argument("--confirm", required=True, help="type RUN-<run suffix>, for example RUN-07")
+    ap.add_argument("--run-suffix", default="07", help="two digits, the run is ohio-demo-20261127-<suffix>")
+    ap.add_argument("--emr-root-name", default="demo-nonat",
+                    help="demo-nonat (Spark reads pinned inputs) or demo-h2s (Spark reads the Hadoop output)")
     ap.add_argument("--adopt-emr-evidence", default=None,
                     help="EVIDENCE.json of an EMR run that already finished and was proven: skip the EMR stage")
     ap.add_argument("--login-expires-utc", required=True,
@@ -1013,7 +1067,7 @@ def parse(argv):
     ap.add_argument("--approve-graph-sha", required=True)
     for flag in ("skip-graph", "skip-voyage", "resume", "simulate", "verbose"):
         ap.add_argument("--" + flag, action="store_true")
-    for k, v in DEFAULTS.items():
+    for k, v in defaults.items():
         ap.add_argument("--" + k.replace("_", "-"), default=v)
     ap.add_argument("--repo", default=os.getcwd())
     a = ap.parse_args(argv)
@@ -1021,8 +1075,8 @@ def parse(argv):
         setattr(a, k, os.path.abspath(getattr(a, k)))
     if a.adopt_emr_evidence:
         a.adopt_emr_evidence = os.path.abspath(a.adopt_emr_evidence)
-    if a.confirm != "RUN-07":
-        ap.error("--confirm must be exactly RUN-07")
+    if a.confirm != "RUN-" + a.run_suffix:
+        ap.error("--confirm must be exactly RUN-%s" % a.run_suffix)
     return a
 
 

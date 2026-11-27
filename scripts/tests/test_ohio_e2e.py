@@ -48,7 +48,7 @@ class Base(unittest.TestCase):
     def args(self, **over):
         d = dict(confirm="RUN-07", approve_emr_sha=self.shas["emr"][1], approve_store_sha=self.shas["store"][1],
                  approve_graph_sha=self.shas["graph"][1], login_expires_utc=self.login(300), skip_graph=False, skip_voyage=False, resume=False,
-                 teardown_store=False, simulate=True, verbose=False, adopt_emr_evidence=None, emr_dir=self.tmp.name,
+                 teardown_store=False, simulate=True, verbose=False, adopt_emr_evidence=None, emr_root_name="demo-nonat", run_suffix="07", emr_dir=self.tmp.name,
                  emr_plan=self.shas["emr"][0], store_dir=self.tmp.name, store_plan=self.shas["store"][0],
                  graph_dir=self.tmp.name, graph_plan=self.shas["graph"][0], py="python3",
                  workdir=os.path.join(self.tmp.name, "wd"), repo=REPO)
@@ -517,6 +517,48 @@ class Adopt(Base):
 
     def test_adopt_refuses_active_cluster(self):
         self.assertEqual(self.go(E.SimRunner(preexisting_cluster=True), adopt_emr_evidence=self.evidence()), 1)
+
+
+class H2s(Base):
+    def test_h2s_run_checks_four_steps_and_passes_the_flags(self):
+        sim = E.SimRunner(step_states=("COMPLETED",) * 4)
+        self.assertEqual(self.go(sim, emr_root_name="demo-h2s", skip_graph=True), 0)
+        ev = [" ".join(c) for c in sim.calls if "emr-demo-evidence.sh" in " ".join(c)]
+        self.assertEqual(len(ev), 1)
+        self.assertIn("--root demo-h2s", ev[0])
+        self.assertIn("--spark-from-hadoop --localize-command-file", ev[0])
+        self.assertIn("OWN output", self.read("E2E-REPORT.md"))
+
+    def test_h2s_run_with_three_steps_fails(self):
+        self.assertEqual(self.go(E.SimRunner(), emr_root_name="demo-h2s", skip_graph=True), 1)
+        self.assertEqual(self.sim.count("ohio-store-prepare.py"), 0)
+
+    def test_nonat_run_still_uses_three_steps_and_no_extra_flags(self):
+        self.assertEqual(self.go(skip_graph=True), 0)
+        ev = [" ".join(c) for c in self.sim.calls if "emr-demo-evidence.sh" in " ".join(c)][0]
+        self.assertNotIn("--spark-from-hadoop", ev)
+
+    def test_run_suffix_rewrites_the_run_constants_and_confirm(self):
+        try:
+            a = E.parse(["--confirm", "RUN-08", "--run-suffix", "08", "--approve-emr-sha", "a",
+                         "--approve-store-sha", "b", "--approve-graph-sha", "c",
+                         "--login-expires-utc", "2030-01-01T00:00:00Z", "--emr-root-name", "demo-h2s"])
+            self.assertEqual(E.RUN, "ohio-demo-20261127-08")
+            self.assertTrue(a.store_plan.endswith("e2e08/store/store08.tfplan"))
+            self.assertTrue(a.emr_dir.endswith("infra/emr-b2/demo-h2s"))
+            with self.assertRaises(SystemExit):
+                E.parse(["--confirm", "RUN-07", "--run-suffix", "08", "--approve-emr-sha", "a",
+                         "--approve-store-sha", "b", "--approve-graph-sha", "c",
+                         "--login-expires-utc", "2030-01-01T00:00:00Z"])
+        finally:
+            E.configure_run("07")
+
+    def test_bad_suffix_or_root_is_refused(self):
+        for extra in (["--run-suffix", "8"], ["--emr-root-name", "other"]):
+            with self.assertRaises(SystemExit):
+                E.parse(["--confirm", "RUN-07", "--approve-emr-sha", "a", "--approve-store-sha", "b",
+                         "--approve-graph-sha", "c", "--login-expires-utc", "2030-01-01T00:00:00Z"] + extra)
+        E.configure_run("07")
 
 
 class Units(unittest.TestCase):
