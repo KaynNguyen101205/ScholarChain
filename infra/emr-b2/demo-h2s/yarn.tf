@@ -22,6 +22,10 @@ locals {
   yarn_tests_loc    = "/tmp/yarn-tests-${var.demo_run_id}.jar"
   yarn_apps_loc     = "/tmp/yarn-apps-${var.demo_run_id}.txt"
   yarn_failed_flag  = "/tmp/yarn-failed-${var.demo_run_id}"
+  yarn_diag_loc     = "/tmp/yarn-diag-${var.demo_run_id}.txt"
+  # AWS SDK v2 and EMRFS directories of the EMR image (wildcards are not expanded in an assignment; a missing
+  # directory is harmless). Run 10 showed the client class path lacked the SDK classes the s3 filesystem needs.
+  yarn_aws_classpath = "/usr/share/aws/aws-java-sdk-v2/*:/usr/share/aws/aws-java-sdk/*:/usr/share/aws/emr/emrfs/conf:/usr/share/aws/emr/emrfs/lib/*:/usr/share/aws/emr/emrfs/auxlib/*:/usr/lib/hadoop/hadoop-aws.jar"
   # The job gets less time than the step wrapper, so the cleanup and the evidence upload always run.
   yarn_job_timeout_seconds = var.yarn_step_timeout_seconds - 240
 
@@ -32,7 +36,7 @@ locals {
     "aws --region ${var.region} s3 cp --only-show-errors s3://${var.bucket_name}/artifacts/${var.yarn_tests_jar_sha256}/hadoop-tests-0.1.0-SNAPSHOT.jar ${local.yarn_tests_loc}",
     "sha256sum ${local.yarn_assembly_loc} | grep -q ^${var.hadoop_jar_sha256}",
     "sha256sum ${local.yarn_tests_loc} | grep -q ^${var.yarn_tests_jar_sha256}",
-    "export HADOOP_CLASSPATH=${local.yarn_assembly_loc}",
+    "export HADOOP_CLASSPATH=${local.yarn_assembly_loc}:${local.yarn_aws_classpath}",
     join(" ", [
       "timeout -s TERM -k 30 ${local.yarn_job_timeout_seconds} hadoop jar ${local.yarn_tests_loc} scholarchain.hadoop.YarnDblpExtractRunner",
       "--framework yarn",
@@ -45,6 +49,9 @@ locals {
     # A client timeout does not stop the YARN application: kill anything still running before Spark starts.
     "yarn application -list -appStates RUNNING,ACCEPTED,SUBMITTED 2>/dev/null | grep -o application_[0-9_]* | xargs -r -n1 yarn application -kill || true",
     "yarn application -list -appStates ALL > ${local.yarn_apps_loc} 2>&1 || true",
+    # Diagnostics for the evidence directory: what the client class path and the AWS directories hold.
+    "(echo HADOOP_CLASSPATH=$HADOOP_CLASSPATH; hadoop classpath | tr : ,; ls /usr/share/aws /usr/share/aws/aws-java-sdk-v2 /usr/share/aws/emr/emrfs/lib) > ${local.yarn_diag_loc} 2>&1 || true",
+    "aws --region ${var.region} s3 cp --only-show-errors ${local.yarn_diag_loc} ${local.yarn_evidence_uri}/classpath-diag.txt || true",
     "aws --region ${var.region} s3 cp --only-show-errors ${local.yarn_apps_loc} ${local.yarn_evidence_uri}/yarn-application-list.txt",
     "test ! -e ${local.yarn_failed_flag}",
   ])
