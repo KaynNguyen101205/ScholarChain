@@ -54,6 +54,18 @@ data "aws_iam_policy_document" "ec2_demo" {
     }
   }
 
+  # Optional (var.scale_label): read-only on the uploaded 10K or 50K Spark inputs of that one label. Listing is already
+  # inside runs/<namespace>/* above.
+  dynamic "statement" {
+    for_each = local.scale_on ? [1] : []
+    content {
+      sid       = "ReadOnlyScaleInputsOfOneLabel"
+      effect    = "Allow"
+      actions   = ["s3:GetObject"]
+      resources = ["${local.bucket_arn}/${local.scale_prefix}*"]
+    }
+  }
+
   statement {
     sid       = "BucketLocationAndMultipartListing"
     effect    = "Allow"

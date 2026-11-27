@@ -23,7 +23,7 @@ locals {
   j11_run_id     = "run-5c8846c077e72153036a3368fc34847d"
   j11_snapshot   = "ohio10-dec-v1"
   j11_local_path = "/mnt/var/tmp/scholarchain-b2/${local.data_namespace}/j11"
-  windows        = "1973-2022"
+  windows        = var.scale_label == "" ? "1973-2022" : "1000-9999" # the local 10K/50K runs used the full year range
   policy         = "G4-RESOLVED-PAIRS-v0"
 
   # ---- Bootstrap pins (same objects the O32 cluster used) ---------------------------------------------
@@ -61,17 +61,38 @@ locals {
   # with stage 7 = export and stage 6 = resolution. Snapshot labels are fixed strings of the script. If the chain
   # script changes any of this, the Spark step fails closed (manifest or resolution run not found).
   h2s_tag                 = substr(md5(var.demo_run_id), 0, 2)
-  h2s_export_run_id       = format("run-%s%030d", local.h2s_tag, 7)
-  h2s_export_snapshot     = "2026-10-03"
-  h2s_resolution_run_id   = format("run-%s%030d", local.h2s_tag, 6)
-  h2s_resolution_snapshot = "2026-10-03__api-pilot-2026-11-02"
+  h2s_export_run_id       = local.scale_on ? local.scale_cfg.export_run_id : format("run-%s%030d", local.h2s_tag, 7)
+  h2s_export_snapshot     = local.scale_on ? local.scale_cfg.export_snapshot : "2026-10-03"
+  h2s_resolution_run_id   = local.scale_on ? local.scale_cfg.resolution_run_id : format("run-%s%030d", local.h2s_tag, 6)
+  h2s_resolution_snapshot = local.scale_on ? local.scale_cfg.resolution_snap : "2026-10-03__api-pilot-2026-11-02"
   hadoop_stages_uri       = "s3://${var.bucket_name}/${local.outputs_run_prefix}hadoop/stages"
-  h2s_export_root         = "${local.hadoop_stages_uri}/export/runs/snapshot=${local.h2s_export_snapshot}/run=${local.h2s_export_run_id}/GraphCandidateExportJob/output"
-  h2s_resolution_s3       = "${local.hadoop_stages_uri}/resolution/runs/snapshot=${local.h2s_resolution_snapshot}/run=${local.h2s_resolution_run_id}"
+  h2s_export_root         = local.scale_on ? "s3://${var.bucket_name}/${local.scale_prefix}export/snapshot=${local.h2s_export_snapshot}/run=${local.h2s_export_run_id}/GraphCandidateExportJob/output" : "${local.hadoop_stages_uri}/export/runs/snapshot=${local.h2s_export_snapshot}/run=${local.h2s_export_run_id}/GraphCandidateExportJob/output"
+  h2s_resolution_s3       = local.scale_on ? "s3://${var.bucket_name}/${local.scale_prefix}resolution/snapshot=${local.h2s_resolution_snapshot}/run=${local.h2s_resolution_run_id}" : "${local.hadoop_stages_uri}/resolution/runs/snapshot=${local.h2s_resolution_snapshot}/run=${local.h2s_resolution_run_id}"
   # Spark reads the resolution run from a LOCAL path on whichever node runs the driver and the executors,
   # so the cluster has ONE node (the primary) and this step copies the run there before Spark starts.
   # Under /mnt/var/tmp directly (the hadoop user can create it; the J11 bootstrap parents are root-owned 0755).
-  h2s_resolution_local  = "/mnt/var/tmp/h2s-resolution-${var.demo_run_id}"
+  h2s_resolution_local = "/mnt/var/tmp/h2s-resolution-${var.demo_run_id}"
+
+  # SPARK-ONLY scale mode (var.scale_label = c10k or c50k): the inputs are the local 10K/50K J09 export and J11 resolution run,
+  # uploaded by scripts/scale-upload.sh with their original snapshot=.../run=... layout. Everything below the two overrides
+  # (localize step, Spark steps, evidence) works unchanged.
+  scale_inputs = {
+    c10k = {
+      export_run_id     = "run-480189ae851e0dcc1552f551dfb7eca8"
+      export_snapshot   = "dblp-20261003-authored-c10k"
+      resolution_run_id = "run-2b88cebfc12455849c504f4a259c4def"
+      resolution_snap   = "scale-c10k-b2-20261122"
+    }
+    c50k = {
+      export_run_id     = "run-96ba0d0a885df5671da7740f4e6714ea"
+      export_snapshot   = "dblp-20261003-authored-c50k"
+      resolution_run_id = "run-0b4f601a51b842ea9096390f5ee7c0e2"
+      resolution_snap   = "scale-c50k-b2-20261122"
+    }
+  }
+  scale_on              = var.scale_label != ""
+  scale_cfg             = local.scale_on ? local.scale_inputs[var.scale_label] : null
+  scale_prefix          = "runs/${local.data_namespace}/working/scale-inputs/${var.scale_label}/"
   localize_script       = "set -euo pipefail; export AWS_DEFAULT_REGION=${var.region}; mkdir -p ${local.h2s_resolution_local}; aws s3 cp --recursive --only-show-errors ${local.h2s_resolution_s3} ${local.h2s_resolution_local}; test -f ${local.h2s_resolution_local}/resolution-run-completion.json"
   localize_step_command = "timeout -k 30 300 bash -c '${local.localize_script}'"
 

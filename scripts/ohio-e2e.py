@@ -630,9 +630,13 @@ class Pipeline:
         f["clusterId"] = cid
         f["emrSeconds"] = round(self.clock() - t0, 1)
         h2s = a.emr_root_name == "demo-h2s"
+        scale = getattr(a, "scale_label", "") or ""
+        if scale and not h2s:
+            raise Abort("--scale-label needs --emr-root-name demo-h2s")
         cmdfile = os.path.join(self.wd, "hadoop-step-command.txt")
-        with open(cmdfile, "w", encoding="utf-8") as fh:
-            fh.write(self.tf(d, "output", "-raw", "hadoop_step_command", quiet=True).out)
+        if not scale:  # a Spark-only scale run has no Hadoop step (its output is null)
+            with open(cmdfile, "w", encoding="utf-8") as fh:
+                fh.write(self.tf(d, "output", "-raw", "hadoop_step_command", quiet=True).out)
         locfile = os.path.join(self.wd, "localize-step-command.txt")
         if h2s:
             with open(locfile, "w", encoding="utf-8") as fh:
@@ -651,12 +655,14 @@ class Pipeline:
                 fh.write(self.tf(d, "output", "-raw", "yarn_step_command", quiet=True).out)
             # the YARN step is optional evidence (ActionOnFailure CONTINUE): its state is judged by the evidence script
             bad = [n for n in bad if n != "demo-yarn-j01"]
-        want_steps = (4 if h2s else 3) + (1 if yarn else 0)
+        want_steps = (3 if scale else (4 if h2s else 3)) + (1 if yarn else 0)
         if len(steps) != want_steps or bad:
             raise Abort("EMR steps are not %d COMPLETED (bad: %s, count: %d)" % (want_steps, bad, len(steps)))
         ev = self.sh(["bash", "scripts/emr-demo-evidence.sh", "--root", a.emr_root_name, "--cluster-id", cid,
-                      "--demo-run-id", RUN, "--expect-hadoop", "--hadoop-command-file", cmdfile]
-                     + (["--spark-from-hadoop", "--localize-command-file", locfile] if h2s else [])
+                      "--demo-run-id", RUN]
+                     + (["--scale-label", scale, "--localize-command-file", locfile] if scale else
+                        ["--expect-hadoop", "--hadoop-command-file", cmdfile])
+                     + (["--spark-from-hadoop", "--localize-command-file", locfile] if h2s and not scale else [])
                      + (["--yarn-j01", "--yarn-command-file", yfile] if yarn else []), check=False)
         proven = ev.rc == 0 and "DEMO PROVEN" in ev.out
         f["evidenceStatus"] = "PROVEN" if proven else "NOT_PROVEN"
@@ -931,7 +937,10 @@ class Pipeline:
                   "Estimated AWS cost: about %.2f USD (%s)" % (est, formula),
                   "Still alive: %s" % (", ".join(remaining) or "nothing except the store and embed indexes"),
                   "", "## HONEST LIMITS",
-                  (("- Hadoop ran as local runners on the EMR primary node (LocalJobRunner, not YARN). The Spark steps read "
+                  (("- SPARK-ONLY SCALE RUN (%s): no Hadoop job ran in this run. The Spark steps read the local 10K/50K J09 export and J11 "
+                    "resolution run uploaded to S3 beforehand; this shows the Spark graph and R4 on that input size on one node, not "
+                    "Hadoop scale, not elasticity, and the graph is sparse." % self.a.scale_label) if getattr(self.a, "scale_label", "") else
+                   ("- Hadoop ran as local runners on the EMR primary node (LocalJobRunner, not YARN). The Spark steps read "
                    "the Hadoop chain's OWN output of this run (export on S3, resolution run copied to the single "
                    "node), not the pinned J09/J11.") if self.a.emr_root_name == "demo-h2s" else
                   ("- Hadoop ran as local runners on the EMR primary node (LocalJobRunner, not YARN). Its output "
@@ -1108,6 +1117,9 @@ def parse(argv):
     ap.add_argument("--run-suffix", default="07", help="two digits, the run is ohio-demo-20261127-<suffix>")
     ap.add_argument("--emr-root-name", default="demo-nonat",
                     help="demo-nonat (Spark reads pinned inputs) or demo-h2s (Spark reads the Hadoop output)")
+    ap.add_argument("--scale-label", default="", choices=["", "c10k", "c50k"],
+                    help="Spark-only 10K or 50K run of demo-h2s (no Hadoop step): the cluster reads the inputs that scripts/scale-upload.sh "
+                         "put under scale-inputs/<label>/ in S3. The demo-h2s Terraform plan must have been made with scale_label set.")
     ap.add_argument("--adopt-emr-evidence", default=None,
                     help="EVIDENCE.json of an EMR run that already finished and was proven: skip the EMR stage")
     ap.add_argument("--login-expires-utc", required=True,

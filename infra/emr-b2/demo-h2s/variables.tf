@@ -203,6 +203,22 @@ variable "hadoop_inputs_sha256" {
   }
 }
 
+variable "scale_label" {
+  description = "Empty (default): the normal demo. c10k or c50k: SPARK-ONLY scale run. No Hadoop chain; the localize step and the two Spark steps read the 10K or 50K J09 export and J11 resolution run that scripts/scale-upload.sh put under s3://<bucket>/runs/<namespace>/working/scale-inputs/<label>/. Needs enable_hadoop_step = false and enable_yarn_step = false."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = contains(["", "c10k", "c50k"], var.scale_label)
+    error_message = "scale_label must be empty, c10k or c50k."
+  }
+
+  validation {
+    condition     = var.scale_label == "" || (!var.enable_hadoop_step && !var.enable_yarn_step)
+    error_message = "scale_label needs enable_hadoop_step = false and enable_yarn_step = false (the scale run is Spark only)."
+  }
+}
+
 variable "hadoop_yarn_stages" {
   description = "Comma list of Hadoop chain stages (j01,j02,idn,cand,dec,res,exp) whose MapReduce jobs run as YARN applications inside the chain step. Empty (default) keeps every stage a local runner and leaves the step command unchanged."
   type        = string

@@ -58,7 +58,7 @@ BILL_NOTE="The NAT gateway and EIP keep billing until the owner-typed destroy of
 export BILL_NOTE
 RUN= LAST_STEP=none REASON= CSTATE=UNKNOWN
 EXPECT_HADOOP=false HADOOP_CMD_FILE=
-SPARK_FROM_HADOOP=false LOCALIZE_CMD_FILE= YARN_J01=false YARN_CMD_FILE=
+SPARK_FROM_HADOOP=false LOCALIZE_CMD_FILE= YARN_J01=false YARN_CMD_FILE= SCALE_LABEL=
 
 step() { LAST_STEP="$1 $2"; sc_step "$@"; }
 
@@ -102,6 +102,7 @@ while [ $# -gt 0 ]; do
     --expect-hadoop) EXPECT_HADOOP=true; shift ;;
     --hadoop-command-file) HADOOP_CMD_FILE=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --spark-from-hadoop) SPARK_FROM_HADOOP=true; shift ;;
+    --scale-label) SCALE_LABEL=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --yarn-j01) YARN_J01=true; shift ;;
     --yarn-command-file) YARN_CMD_FILE=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --localize-command-file) LOCALIZE_CMD_FILE=$(sc_arg "$1" "${2:-}"); shift 2 ;;
@@ -120,11 +121,20 @@ case "$ROOT_NAME" in
   demo-h2s) BILL_NOTE="The interface VPC endpoints keep billing until the owner-typed destroy of infra/emr-b2/demo-h2s." ;;
   *) sc_die $SC_EX_USAGE "--root must be demo-single, demo-nonat or demo-h2s" ;;
 esac
+if [ -n "$SCALE_LABEL" ]; then
+  # Spark-only 10K/50K run of the demo-h2s root: no Hadoop step, three steps (localize, graph, R4) reading the uploaded scale inputs.
+  case "$SCALE_LABEL" in c10k|c50k) ;; *) sc_die $SC_EX_USAGE "--scale-label must be c10k or c50k" ;; esac
+  [ "$ROOT_NAME" = demo-h2s ] || sc_die $SC_EX_USAGE "--scale-label needs --root demo-h2s"
+  $EXPECT_HADOOP && sc_die $SC_EX_USAGE "--scale-label is Spark only: not with --expect-hadoop"
+  $SPARK_FROM_HADOOP && sc_die $SC_EX_USAGE "--scale-label and --spark-from-hadoop exclude each other"
+  $YARN_J01 && sc_die $SC_EX_USAGE "--scale-label is not combined with --yarn-j01"
+  [ -s "$LOCALIZE_CMD_FILE" ] || sc_die $SC_EX_USAGE "--scale-label needs --localize-command-file FILE (terraform output -raw localize_step_command)"
+fi
 if $SPARK_FROM_HADOOP; then
   $EXPECT_HADOOP || sc_die $SC_EX_USAGE "--spark-from-hadoop needs --expect-hadoop"
   [ -s "$LOCALIZE_CMD_FILE" ] || sc_die $SC_EX_USAGE "--spark-from-hadoop needs --localize-command-file FILE (terraform output -raw localize_step_command)"
-elif [ -n "$LOCALIZE_CMD_FILE" ]; then
-  sc_die $SC_EX_USAGE "--localize-command-file only with --spark-from-hadoop"
+elif [ -n "$LOCALIZE_CMD_FILE" ] && [ -z "$SCALE_LABEL" ]; then
+  sc_die $SC_EX_USAGE "--localize-command-file only with --spark-from-hadoop or --scale-label"
 fi
 if $YARN_J01; then
   $SPARK_FROM_HADOOP || sc_die $SC_EX_USAGE "--yarn-j01 needs --spark-from-hadoop (the demo-h2s root)"
@@ -280,7 +290,7 @@ step outputs OK "bytes=$TOTAL files=$(wc -l < "$RUN/outputs.sha256")"
 # ---- 5. verdict (observed values only) --------------------------------------------------------------------
 step verdict START
 set +e
-python3 -I - "$RUN" "$CLUSTER" "$RUNID" "$CSTATE" "$CREASON" "$IDENT_OK" "$NS" "$BUCKET" "$EXPECT_HADOOP" "$HADOOP_CMD_FILE" "$SPARK_FROM_HADOOP" "$LOCALIZE_CMD_FILE" "$YARN_J01" "$YARN_CMD_FILE" <<'PY'
+SCALE_LABEL="$SCALE_LABEL" python3 -I - "$RUN" "$CLUSTER" "$RUNID" "$CSTATE" "$CREASON" "$IDENT_OK" "$NS" "$BUCKET" "$EXPECT_HADOOP" "$HADOOP_CMD_FILE" "$SPARK_FROM_HADOOP" "$LOCALIZE_CMD_FILE" "$YARN_J01" "$YARN_CMD_FILE" <<'PY'
 import datetime as dt, glob, hashlib, json, os, re, shlex, sys
 run, cluster, run_id, cstate, creason, ident_ok, ns, bucket = sys.argv[1:9]
 ident_ok = ident_ok == "true"
@@ -291,6 +301,10 @@ localize_cmd_file = sys.argv[12]
 yarn_j01 = sys.argv[13] == "true"
 yarn_cmd_file = sys.argv[14]
 
+scale_label = os.environ.get("SCALE_LABEL", "")
+SCALE = {"c10k": ("run-480189ae851e0dcc1552f551dfb7eca8", "dblp-20261003-authored-c10k", "run-2b88cebfc12455849c504f4a259c4def", "scale-c10k-b2-20261122"),
+         "c50k": ("run-96ba0d0a885df5671da7740f4e6714ea", "dblp-20261003-authored-c50k", "run-0b4f601a51b842ea9096390f5ee7c0e2", "scale-c50k-b2-20261122")}
+WINDOWS = "1973-2022"
 # ---- pins: mirror infra/emr-b2/demo-single/locals.tf ----
 JAR_SHA = "04f1824430daba2a8ca71f7800f41a12c777e590a96054b96c706a54bbfa82f3"
 JAR_URI = "s3://%s/artifacts/%s/sparkAnalytics-assembly-0.1.0-SNAPSHOT.jar" % (bucket, JAR_SHA)
@@ -311,6 +325,18 @@ if spark_from_hadoop:
     LOCALIZE_SCRIPT = ("set -euo pipefail; export AWS_DEFAULT_REGION=us-east-2; mkdir -p %s; "
                        "aws s3 cp --recursive --only-show-errors %s %s; test -f %s/resolution-run-completion.json"
                        % (J11_LOCAL, RES_S3, J11_LOCAL, J11_LOCAL))
+if scale_label:
+    # demo-h2s with scale_label: Spark reads the uploaded 10K/50K J09 export and J11 resolution run (scripts/scale-upload.sh layout).
+    _e_run, _e_snap, _r_run, _r_snap = SCALE[scale_label]
+    _sp = "s3://%s/runs/%s/working/scale-inputs/%s" % (bucket, ns, scale_label)
+    EXPORT = "%s/export/snapshot=%s/run=%s/GraphCandidateExportJob/output" % (_sp, _e_snap, _e_run)
+    J11_RUN, J11_SNAP = _r_run, _r_snap
+    J11_LOCAL = "/mnt/var/tmp/h2s-resolution-%s" % run_id
+    RES_S3 = "%s/resolution/snapshot=%s/run=%s" % (_sp, _r_snap, _r_run)
+    LOCALIZE_SCRIPT = ("set -euo pipefail; export AWS_DEFAULT_REGION=us-east-2; mkdir -p %s; "
+                       "aws s3 cp --recursive --only-show-errors %s %s; test -f %s/resolution-run-completion.json"
+                       % (J11_LOCAL, RES_S3, J11_LOCAL, J11_LOCAL))
+    WINDOWS = "1000-9999"
 exp_run = "run-" + hashlib.md5(("scholarchain-demo-graph:" + run_id).encode()).hexdigest()
 graph_out = "s3://%s/runs/%s/working/outputs/%s/graph" % (bucket, ns, run_id)
 r4_out = "s3://%s/runs/%s/working/outputs/%s/r4" % (bucket, ns, run_id)
@@ -322,7 +348,7 @@ SUBMIT_HEAD = ["env", "LC_ALL=C.UTF-8", "LANG=C.UTF-8", "spark-submit", "--deplo
                "--conf", "spark.executorEnv.LC_ALL=C.UTF-8", "--conf", "spark.executorEnv.LANG=C.UTF-8"]
 exp_graph = SUBMIT_HEAD + [
              "--class", "scholarchain.spark.collab.CollabGraphJob", JAR_URI] + common + [
-            "--mapping-kind", "resolution", "--windows", "1973-2022",
+            "--mapping-kind", "resolution", "--windows", WINDOWS,
             "--incomplete-work-policy", "G4-RESOLVED-PAIRS-v0", "--graph-run-id", exp_run,
             "--lpa-seed", "0", "--checkpoint-dir", ckpt, "--out", graph_out]
 exp_r4 = SUBMIT_HEAD + [
@@ -396,6 +422,17 @@ checks = {
 }
 hadoop_ev = None
 yarn_chain = None
+if scale_label:
+    # Three-step check: localize, graph, R4 (no Hadoop step). Every other Spark check above is unchanged.
+    del checks["exactlyTwoNamedSteps"]
+    loc = steps.get("demo-localize-resolution", {})
+    checks["exactlyThreeNamedStepsScale"] = sorted(s["Name"] for s in listed) == ["demo-collab-graph", "demo-localize-resolution", "demo-r4-verifier"]
+    checks["localizeStepCompleted"] = loc.get("state") == "COMPLETED"
+    checks["localizeStepTerminateOnFailure"] = loc.get("actionOnFailure") == "TERMINATE_CLUSTER"
+    checks["localizeStepArgsPinned"] = pinned(loc, ["bash", "-c", LOCALIZE_SCRIPT], 600) and \
+        (loc.get("config") or {}).get("Args", ["", "", ""])[2] == open(localize_cmd_file, encoding="utf-8").read().rstrip("\n")
+    _ts = lambda st, k: ((st.get("timeline") or {}).get(k)) or ""
+    checks["localizeRanBeforeSpark"] = bool(_ts(loc, "EndDateTime")) and _ts(loc, "EndDateTime") <= _ts(g, "StartDateTime")
 if expect_hadoop:
     # The two-step check is replaced by a three-step one; every other Spark check above is unchanged.
     del checks["exactlyTwoNamedSteps"]

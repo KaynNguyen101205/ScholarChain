@@ -533,6 +533,23 @@ class H2s(Base):
         self.assertEqual(self.go(E.SimRunner(), emr_root_name="demo-h2s", skip_graph=True), 1)
         self.assertEqual(self.sim.count("ohio-store-prepare.py"), 0)
 
+    def test_scale_label_run_is_spark_only_with_three_steps(self):
+        sim = E.SimRunner(step_states=("COMPLETED",) * 3)
+        self.assertEqual(self.go(sim, emr_root_name="demo-h2s", scale_label="c50k", skip_graph=True), 0)
+        ev = [" ".join(c) for c in sim.calls if "emr-demo-evidence.sh" in " ".join(c)]
+        self.assertEqual(len(ev), 1)
+        self.assertIn("--scale-label c50k --localize-command-file", ev[0])
+        self.assertNotIn("--expect-hadoop", ev[0])
+        self.assertNotIn("--spark-from-hadoop", ev[0])
+        self.assertIn("SPARK-ONLY SCALE RUN (c50k)", self.read("E2E-REPORT.md"))
+
+    def test_scale_label_with_four_steps_fails(self):
+        self.assertEqual(self.go(E.SimRunner(step_states=("COMPLETED",) * 4), emr_root_name="demo-h2s",
+                                 scale_label="c10k", skip_graph=True), 1)
+
+    def test_scale_label_without_h2s_is_refused(self):
+        self.assertEqual(self.go(emr_root_name="demo-nonat", scale_label="c10k", skip_graph=True), 1)
+
     def test_nonat_run_still_uses_three_steps_and_no_extra_flags(self):
         self.assertEqual(self.go(skip_graph=True), 0)
         ev = [" ".join(c) for c in self.sim.calls if "emr-demo-evidence.sh" in " ".join(c)][0]

@@ -97,6 +97,17 @@ the cluster's configuration, and whether the five or more candidate jobs fit the
 (`j02,dec,res,exp`), keep run 11's configuration for the demo video, and treat a failure as information: the chain step would fail and the Spark steps would not
 run in that run. Until a run shows `yarnChain: PROVEN`, the claim stays "only J01 ran on YARN".
 
+## Optional: Spark-only 10K / 50K run (written offline, NOT yet run on AWS)
+
+`scripts/scale-upload.sh` (preview by default, `--go` uploads) puts the local 10K and 50K J09 graph export and J11 resolution run under
+`s3://<bucket>/runs/<namespace>/working/scale-inputs/<c10k|c50k>/` with their original `snapshot=.../run=...` layout, about 1.6 GB, and checks object
+count and bytes after the upload. Terraform variable `scale_label` of `infra/emr-b2/demo-h2s` (`c10k` or `c50k`, needs `enable_hadoop_step=false` and
+`enable_yarn_step=false`) makes the cluster run three steps (localize, graph, R4) on those inputs, adds a read-only grant for that one prefix and uses
+the windows `1000-9999` of the local runs. `scripts/emr-demo-evidence.sh --scale-label L --localize-command-file FILE` and
+`scripts/ohio-e2e.py --scale-label L --emr-root-name demo-h2s` judge and report it. Checked offline: both plans validate, and the step commands of the
+scale plan satisfy the evidence script's pinned-argument checks. Limits: one fixed configuration on one node, no Hadoop, no elasticity, and the local
+10K and 50K graphs are sparse (21 and 171 edges).
+
 ## Offline tests
 
 ```
