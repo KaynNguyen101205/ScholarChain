@@ -395,6 +395,7 @@ checks = {
     "r4SummaryPass": r4_status == "PASS",
 }
 hadoop_ev = None
+yarn_chain = None
 if expect_hadoop:
     # The two-step check is replaced by a three-step one; every other Spark check above is unchanged.
     del checks["exactlyTwoNamedSteps"]
@@ -467,6 +468,22 @@ if expect_hadoop:
     checks["hadoopMapInputRecordsPositive"] = mir.get("DblpExtractJob", 0) > 0 and mir.get("GraphCandidateExportJob", 0) > 0
     hadoop_ev = {"mode": "local-runner-on-emr-master", "stages": stage_ev, "mapInputRecords": mir,
                  "summaryStatus": summ.get("status") if isinstance(summ, dict) else summ}
+    # Separate verdict (does not change demoProven): the stages the chain step ran as YARN applications.
+    ystages = summ.get("yarnStages") if isinstance(summ, dict) else None
+    if ystages:
+        apps = find(hroot, "yarn-applications.txt")
+        rows = []
+        if apps:
+            rows = [l.split() for l in open(apps, encoding="utf-8", errors="replace").read().splitlines() if l.startswith("application_")]
+        succ = [r for r in rows if "MAPREDUCE" in r and "FINISHED" in r and "SUCCEEDED" in r]
+        bad = [r for r in rows if "FAILED" in r or "KILLED" in r]
+        yc_checks = {"yarnChainApplicationListFound": bool(apps),
+                     "yarnChainAtLeastOneSucceededApplicationPerStage": len(succ) >= len(ystages),
+                     "yarnChainNoFailedOrKilledApplication": not bad,
+                     "yarnChainStagesAllCompleted": all(stage_ev.get(n, {}).get("stdoutCommitted") for n in ystages)}
+        yarn_chain = {"status": "PROVEN" if all(yc_checks.values()) else "NOT_PROVEN", "checks": yc_checks, "stages": ystages,
+                      "succeededMapReduceApplications": len(succ), "failedOrKilledApplications": len(bad),
+                      "applicationIds": [r[0] for r in succ][:40]}
 proven = all(checks.values())
 
 # ---- optional, separate verdict: the J01 job on YARN (does not change demoProven) ------------------------------
@@ -534,10 +551,12 @@ ev = {
 }
 if yarn_ev is not None:
     ev["yarnJ01"] = yarn_ev
+if yarn_chain is not None:
+    ev["yarnChain"] = yarn_chain
 if expect_hadoop:
     ev["hadoopMode"] = "local-runner-on-emr-master"
     ev["hadoop"] = hadoop_ev
-    ev["notes"].append("hadoopMode local-runner-on-emr-master: the seven Hadoop runners ran as plain JVMs in LocalJobRunner on the EMR primary node. This is not YARN-distributed MapReduce and says nothing about cluster-scale throughput.")
+    ev["notes"].append("hadoopMode local-runner-on-emr-master: the seven Hadoop runners ran as plain JVMs on the EMR primary node, in LocalJobRunner except the stages named in yarnChain.stages (and the separate yarnJ01 step), whose jobs were submitted to YARN from that JVM. It says nothing about cluster-scale throughput.")
 json.dump(ev, open(os.path.join(run, "EVIDENCE.json"), "w"), indent=1, sort_keys=True)
 print("cluster : %s state=%s reason=%s" % (cluster, cstate, creason))
 print("graph   : step=%s manifest=%s expected-run-id=%s" % (g.get("state", "MISSING"), graph_status, exp_run))

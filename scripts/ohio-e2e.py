@@ -663,6 +663,14 @@ class Pipeline:
         m = re.findall(r"evidence: (\S+)/EVIDENCE\.json", ev.out)
         if m:
             f["evidenceDir"] = m[-1]
+        try:  # the chain step may have run stages as YARN applications (a separate verdict in EVIDENCE.json)
+            with open(os.path.join(f["evidenceDir"], "EVIDENCE.json"), encoding="utf-8") as fh:
+                yc = (json.load(fh) or {}).get("yarnChain")
+            if isinstance(yc, dict) and yc.get("stages"):
+                f["yarnChain"] = {"status": yc.get("status"), "stages": yc.get("stages"),
+                                  "applications": yc.get("succeededMapReduceApplications")}
+        except (OSError, ValueError, KeyError):
+            pass
         if yarn:
             m2 = re.findall(r"YARN J01: (\w+) application=(\S+)", ev.out)
             f["yarnJ01"] = m2[-1][0] if m2 else "UNKNOWN"
@@ -932,6 +940,11 @@ class Pipeline:
                    "separately from the demo verdict; the other six stages stay local runners."
                    % (f.get("yarnApplicationId"), f.get("yarnJ01"))) if f.get("yarnJ01") else
                   "- No job ran on YARN in this run.",
+                  (("- Chain stages %s were submitted to YARN as MapReduce applications (%s succeeded): YARN-chain verdict %s, "
+                    "judged separately from the demo verdict; this replaces the 'not YARN' wording above for those stages, the "
+                    "others stay local runners.") % (",".join(f["yarnChain"]["stages"]), f["yarnChain"]["applications"],
+                                                      f["yarnChain"]["status"])) if f.get("yarnChain") else
+                  "- No chain stage other than J01 was submitted to YARN.",
                   "- Voyage embeddings are external and billed separately; no bill was read.",
                   "- The REST gateway, graph and store scripts are Python demo tools, not the Scala services.",
                   "- 10K and 50K were not run on EMR. Cost figures are estimates from stated rates."]

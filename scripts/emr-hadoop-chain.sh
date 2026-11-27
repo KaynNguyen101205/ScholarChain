@@ -56,6 +56,7 @@ SELF=emr-hadoop-chain
 step() { printf '::step:: %s %s %s%s\n' "$SELF" "$1" "$2" "${3:+ $3}"; }
 fail() { printf '::step:: %s fatal FAIL %s\n' "$SELF" "$*" >&2; exit 1; }
 WORKD= UPLOAD=1 OUTURI=
+export YARN_STAGES=
 on_exit() {
   local rc=$?
   trap - EXIT
@@ -89,7 +90,7 @@ declare -A FILE=(
   [resolution-policy]=researcher-resolution-v1.md
 )
 declare -A SHA=()
-RUNID= BASE= FETCH= INDIR= JARDIR= JAVA=/usr/lib/jvm/jre-17/bin/java STAGE_TO=300
+RUNID= BASE= FETCH= INDIR= JARDIR= JAVA=/usr/lib/jvm/jre-17/bin/java STAGE_TO=300 YARN_STAGES=
 NS=ohio-o3-20261123-01
 
 need_arg() { [ -n "${2:-}" ] || fail "$1 needs a value"; }
@@ -106,6 +107,7 @@ while [ $# -gt 0 ]; do
     --work-dir) need_arg "$@"; WORKD=$2; shift 2 ;;
     --java) need_arg "$@"; JAVA=$2; shift 2 ;;
     --stage-timeout-seconds) need_arg "$@"; STAGE_TO=$2; shift 2 ;;
+    --yarn-stages) need_arg "$@"; YARN_STAGES=$2; shift 2 ;;
     --no-upload) UPLOAD=0; shift ;;
     --help|-h) sed -n '2,50p' "$0"; exit 0 ;;
     *) fail "unknown argument $1" ;;
@@ -115,6 +117,14 @@ done
 [[ "$RUNID" =~ ^[a-z0-9][a-z0-9-]{6,38}[a-z0-9]$ ]] || fail "--demo-run-id must match ^[a-z0-9-]{8,40}$"
 [[ "$BASE" =~ ^[0-9a-f]{40}$ ]] || fail "--base-commit must be 40 lower-case hex (the Hadoop drivers refuse anything else)"
 [[ "$STAGE_TO" =~ ^[0-9]{2,4}$ ]] || fail "--stage-timeout-seconds must be a number"
+# Stages named here run their MapReduce jobs as YARN applications (SCHOLARCHAIN_HADOOP_FRAMEWORK=yarn reaches the runner
+# and the child JVM it starts); the others stay local runners. The run directories stay on this node's local disk, and the YARN
+# containers write into them as another user, so the file mode mask is opened (a throw-away demo node holds no secret here).
+if [ -n "$YARN_STAGES" ]; then
+  [[ "$YARN_STAGES" =~ ^(j01|j02|idn|cand|dec|res|exp)(,(j01|j02|idn|cand|dec|res|exp))*$ ]] \
+    || fail "--yarn-stages must be a comma list of j01,j02,idn,cand,dec,res,exp"
+  umask 000
+fi
 if [ -n "$FETCH" ]; then
   [[ "$FETCH" =~ ^s3://[a-z0-9.-]+/[A-Za-z0-9._/-]+$ ]] || fail "--fetch-from must be s3://bucket/prefix"
   for k in "${!FILE[@]}"; do [ -n "${SHA[$k]:-}" ] || fail "--fetch-from needs --sha $k=<hex>"; done
@@ -202,7 +212,8 @@ run_stage() { # run_stage <name> <main class> <args...>
   step "$n" START
   local s rc=0; s=$(date +%s)
   # Same command as the proven local chain (demo-run.sh function H); the timeout is an outer cap only.
-  timeout -k 20 "$STAGE_TO" "$JAVA" -XX:-UsePerfData -cp "$CP" "scholarchain.hadoop.$cls" "$@" \
+  local fw=local; case ",$YARN_STAGES," in *",$n,"*) fw=yarn ;; esac
+  timeout -k 20 "$STAGE_TO" env SCHOLARCHAIN_HADOOP_FRAMEWORK="$fw" "$JAVA" -XX:-UsePerfData -cp "$CP" "scholarchain.hadoop.$cls" "$@" \
     > "$LOGS/$n.out" 2> "$LOGS/$n.err" &
   CHILD=$!
   wait "$CHILD" || rc=$?
@@ -275,6 +286,9 @@ run_stage exp LocalGraphExportRunner \
   --reducers 2 --run-id "$(rid 7)"
 EXPR=$(rundir exp)
 
+# YARN applications of the stages that ran on YARN (evidence only; a missing yarn command must not fail the chain).
+if [ -n "$YARN_STAGES" ]; then yarn application -list -appStates ALL > "$CH/yarn-applications.txt" 2>&1 || true; fi
+
 # ---- 6. verify: outcome, COMMITTED, completion file, counters ---------------------------------------------------
 step verify START
 python3 -I - "$LOGS" "$WORKD/chain-summary.json" "$RUNID" "$BASE" "$(printf '%s ' "${STAGES[@]}")" \
@@ -314,7 +328,7 @@ for stage_name in ("j01", "exp"):
     mir.update(stages[stage_name]["mapInputRecords"])
 ok = ok and mir.get("DblpExtractJob", 0) > 0 and mir.get("GraphCandidateExportJob", 0) > 0
 summary = {"schema": "scholarchain-emr-hadoop-chain-summary-v1", "status": "OK" if ok else "FAILED",
-           "hadoopMode": "local-runner-on-emr-master", "demoRunId": runid, "baseCommit": base,
+           "hadoopMode": "local-runner-on-emr-master", "yarnStages": [x for x in os.environ.get("YARN_STAGES", "").split(",") if x], "demoRunId": runid, "baseCommit": base,
            "mapInputRecords": mir, "stages": stages}
 json.dump(summary, open(out, "w"), indent=1, sort_keys=True)
 for n, s in stages.items():

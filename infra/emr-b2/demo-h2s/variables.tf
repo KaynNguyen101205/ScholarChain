@@ -203,6 +203,17 @@ variable "hadoop_inputs_sha256" {
   }
 }
 
+variable "hadoop_yarn_stages" {
+  description = "Comma list of Hadoop chain stages (j01,j02,idn,cand,dec,res,exp) whose MapReduce jobs run as YARN applications inside the chain step. Empty (default) keeps every stage a local runner and leaves the step command unchanged."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = can(regex("^((j01|j02|idn|cand|dec|res|exp)(,(j01|j02|idn|cand|dec|res|exp))*)?$", var.hadoop_yarn_stages))
+    error_message = "hadoop_yarn_stages must be empty or a comma list of j01,j02,idn,cand,dec,res,exp."
+  }
+}
+
 variable "hadoop_step_timeout_seconds" {
   description = "Wall-clock cap for the Hadoop step (the timeout wrapper). Seven stages may each run up to the script's 300 s stage cap, so the default is the 1800 s maximum. The step is a running step, so the idle timeout does not apply, and TERMINATE_CLUSTER still ends the cluster on failure or timeout."
   type        = number

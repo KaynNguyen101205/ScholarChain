@@ -43,6 +43,7 @@ locals {
       "--fetch-from s3://${var.bucket_name}/artifacts",
       local.hadoop_sha_args,
       "--output-uri ${local.hadoop_output_uri}",
+      var.hadoop_yarn_stages == "" ? "" : "--yarn-stages ${var.hadoop_yarn_stages} --stage-timeout-seconds 600",
     ]),
   ])
 
