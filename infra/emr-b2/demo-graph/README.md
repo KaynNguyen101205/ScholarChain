@@ -79,10 +79,10 @@ needed. The data directory is the one prepared for the store step.
    ```
    Q="/home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-graph-query.py --run-id ohio-demo-20261127-06 --graph-run run-941471ea7036c3e89b70294d35e29fe3"
    $Q --sample --run
-   $Q --coauthors scr1:40f478086b96a77e0478c12736e19cea --run
-   $Q --path scr1:40f478086b96a77e0478c12736e19cea scr1:98e09ca3f7d3491e1f50f727f598a468 --run
-   $Q --neighbors scr1:40f478086b96a77e0478c12736e19cea --run
-   $Q --evidence ce1:d13c69472978095c302fbede3ff22a58 --run
+   $Q --coauthors scr1:a41311110b9a3032c34acfae69f66a27 --run
+   $Q --path scr1:a41311110b9a3032c34acfae69f66a27 scr1:b3b7e7f6a5634b2e8696d6d888918d7f --run
+   $Q --neighbors scr1:a41311110b9a3032c34acfae69f66a27 --run
+   $Q --evidence ce1:017df8eadd0a5d98c034dc9d59c9c104 --run
    ```
 5. Teardown with a reviewed plan, not an auto-approved one, from `infra/emr-b2/demo-graph`:
    ```
@@ -96,11 +96,15 @@ needed. The data directory is the one prepared for the store step.
    Teardown is irreversible: the graph and everything loaded into it are deleted. Keep the local state file
    until `list-graphs` shows the graph is gone.
 
-## Not verified (nothing in this directory has run against AWS)
-- Creating the graph under the organization policy.
-- That the `neptune-graph` client accepts `execute_query` with `language="OPEN_CYPHER"` and a `parameters`
-  map, and the response shape (a `payload` stream holding `{"results": [...]}`).
-- That Neptune Analytics accepts `UNWIND $rows ... MERGE` with composite property patterns on nodes and
-  relationships, `shortestPath`, and list comprehensions.
-- The graph creation time and the real hourly bill.
-- Public connectivity needs the owner identity to be allowed the neptune-graph data-plane actions.
+## Observed on 2026-11-27 (owner-typed apply, run 06)
+- Creation under the organization policy: succeeded (3 m 25 s, graph `g-bm4wr5xae9`).
+- The load ran with `UNWIND ... MERGE` batches and ended `COUNTS OK` (12 Researcher, 5 Community, 14 COAUTHOR,
+  14 Evidence, 12 MEMBER_OF, 28 HAS_EVIDENCE).
+- Sample, coauthors, neighbours (two hops), edge evidence and shortest-path queries returned rows with run id,
+  policy version and evidence class.
+- Neptune Analytics rejected `p = shortestPath(...)` ("NamedPatternPart in MATCH clause is not supported in this
+  release"). The path query is therefore the fewest-hops match of an unnamed variable-length pattern.
+- The hourly price (0.48 USD) is from the AWS Price List API, not from a bill.
+
+## Not verified
+- The real bill, and behaviour of the same statements at a larger scale (the sample has 12 researchers).

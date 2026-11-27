@@ -57,10 +57,12 @@ def build(a, run):
     if a.path:
         x = checked(a.path[0], "researcher id")
         y = checked(a.path[1], "researcher id")
-        return ("MATCH p = shortestPath((a:Researcher {id: $a, graphRunId: $run})"
-                "-[:COAUTHOR*..6]-(b:Researcher {id: $b, graphRunId: $run})) "
-                "RETURN [n IN nodes(p) | n.id] AS path, length(p) AS hops, " + _PROV_A,
-                {"a": x, "b": y, "run": run})
+        # Neptune Analytics (observed) rejects "p = shortestPath(...)" (NamedPatternPart), so the
+        # shortest path is the fewest-hops match of an unnamed variable-length pattern.
+        return ("MATCH (a:Researcher {id: $a, graphRunId: $run})"
+                "-[r:COAUTHOR*1..6]-(b:Researcher {id: $b, graphRunId: $run}) "
+                "RETURN size(r) AS hops, [x IN r | x.edgeId] AS edgeIds, " + _PROV_A +
+                " ORDER BY hops LIMIT 1", {"a": x, "b": y, "run": run})
     if a.neighbors:
         rid = checked(a.neighbors, "researcher id")
         return ("MATCH (a:Researcher {id: $id, graphRunId: $run})-[:COAUTHOR*1..2]-"
