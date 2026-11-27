@@ -216,8 +216,10 @@ run_stage() { # run_stage <name> <main class> <args...>
   step "$n" START
   local s rc=0; s=$(date +%s)
   # Same command as the proven local chain (demo-run.sh function H); the timeout is an outer cap only.
-  local fw=local; case ",$YARN_STAGES," in *",$n,"*) fw=yarn ;; esac
-  timeout -k 20 "$STAGE_TO" env SCHOLARCHAIN_HADOOP_FRAMEWORK="$fw" "$JAVA" -XX:-UsePerfData -cp "$CP" "scholarchain.hadoop.$cls" "$@" \
+  # The variable is set ONLY for a YARN stage. A stage on the local runner must not see it: the runners that load a
+  # configuration file (cand and later) refuse any SCHOLARCHAIN_ variable that is not documented (run 20: CONFIG_REFUSED).
+  local fwenv=(); case ",$YARN_STAGES," in *",$n,"*) fwenv=(SCHOLARCHAIN_HADOOP_FRAMEWORK=yarn) ;; esac
+  timeout -k 20 "$STAGE_TO" env ${fwenv[@]+"${fwenv[@]}"} "$JAVA" -XX:-UsePerfData -cp "$CP" "scholarchain.hadoop.$cls" "$@" \
     > "$LOGS/$n.out" 2> "$LOGS/$n.err" &
   CHILD=$!
   wait "$CHILD" || rc=$?
