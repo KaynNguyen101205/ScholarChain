@@ -48,7 +48,7 @@ class Base(unittest.TestCase):
     def args(self, **over):
         d = dict(confirm="RUN-07", approve_emr_sha=self.shas["emr"][1], approve_store_sha=self.shas["store"][1],
                  approve_graph_sha=self.shas["graph"][1], login_expires_utc=self.login(300), skip_graph=False, skip_voyage=False, resume=False,
-                 teardown_store=False, simulate=True, verbose=False, emr_dir=self.tmp.name,
+                 teardown_store=False, simulate=True, verbose=False, adopt_emr_evidence=None, emr_dir=self.tmp.name,
                  emr_plan=self.shas["emr"][0], store_dir=self.tmp.name, store_plan=self.shas["store"][0],
                  graph_dir=self.tmp.name, graph_plan=self.shas["graph"][0], py="python3",
                  workdir=os.path.join(self.tmp.name, "wd"), repo=REPO)
@@ -484,6 +484,39 @@ class RoundFour(Base):
     def test_failed_terminate_is_retried_during_the_wait(self):
         self.go(E.SimRunner(hang=True, fail={"terminate-clusters": 1}), clock_step=50.0)
         self.assertGreaterEqual(self.sim.count("terminate-clusters"), 3)
+
+
+class Adopt(Base):
+    def evidence(self, **over):
+        d = {"demoProven": True, "demoRunId": E.RUN, "clusterState": "TERMINATED",
+             "expectedGraphRunId": "run-" + "a" * 32, "clusterId": "j-ABC123"}
+        d.update(over)
+        p = os.path.join(self.tmp.name, "EVIDENCE.json")
+        with open(p, "w") as fh:
+            json.dump(d, fh)
+        return p
+
+    def test_adopt_skips_emr_and_continues(self):
+        sim = E.SimRunner(runs=("run=run-" + "a" * 32,))
+        self.assertEqual(self.go(sim, adopt_emr_evidence=self.evidence(), skip_graph=True), 0)
+        self.assertEqual(self.applies("demo07"), [])
+        self.assertEqual(self.p.state["facts"]["graphRunId"], "run-" + "a" * 32)
+        self.assertIn("emrAdopted", self.p.state["facts"])
+
+    def test_adopt_refuses_unproven_evidence(self):
+        self.assertEqual(self.go(adopt_emr_evidence=self.evidence(demoProven=False)), 1)
+        self.assertEqual(self.sim.count("ohio-store-prepare.py"), 0)
+
+    def test_adopt_refuses_other_run(self):
+        self.assertEqual(self.go(adopt_emr_evidence=self.evidence(demoRunId="other")), 1)
+
+    def test_adopt_refuses_while_endpoints_remain(self):
+        sim = E.SimRunner()
+        sim.endpoints_left = True
+        self.assertEqual(self.go(sim, adopt_emr_evidence=self.evidence()), 1)
+
+    def test_adopt_refuses_active_cluster(self):
+        self.assertEqual(self.go(E.SimRunner(preexisting_cluster=True), adopt_emr_evidence=self.evidence()), 1)
 
 
 class Units(unittest.TestCase):

@@ -37,7 +37,7 @@
 #      or any error = fail
 #   7. if --tfvars PATH is given: the file is read as text only and its demo_run_id must equal ID
 set -Eeuo pipefail
-. "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/lib/emr-common.sh"
 sc_init emr-demo-preflight
 
 readonly ACCOUNT=123456789012 REGION=us-east-2 NS=ohio-o3-20261123-01

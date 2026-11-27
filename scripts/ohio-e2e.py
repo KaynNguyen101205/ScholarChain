@@ -261,6 +261,8 @@ class SimRunner:
             return self._ok({"Expiration": exp})
         if "describe-nat-gateways" in s:
             return self._ok({"NatGateways": [{"NatGatewayId": "nat-1"}] if self.nat else []})
+        if "describe-vpc-endpoints" in s:
+            return self._ok({"VpcEndpoints": [{"VpcEndpointId": "vpce-1"}] if getattr(self, "endpoints_left", False) else []})
         if "describe-addresses" in s:
             return self._ok({"Addresses": [{"PublicIp": "x"}] if self.eip else []})
         if "emr list-clusters" in s:
@@ -438,7 +440,8 @@ class Pipeline:
         if ident.get("Account") != ACCOUNT:
             raise Abort("wrong AWS account")
         self.account_ok = True
-        for d in (a.emr_dir, a.store_dir) + (() if a.skip_graph else (a.graph_dir,)):
+        for d in ((() if a.adopt_emr_evidence else (a.emr_dir,)) + (a.store_dir,)
+                  + (() if a.skip_graph else (a.graph_dir,))):
             tv = os.path.join(d, "demo.auto.tfvars")
             try:
                 with open(tv, encoding="utf-8") as fh:
@@ -462,6 +465,8 @@ class Pipeline:
                         % (left, MIN_CRED_MIN))
         for label in ("emr", "store", "graph"):
             if label == "graph" and a.skip_graph:
+                continue
+            if label == "emr" and a.adopt_emr_evidence:
                 continue
             self.verify_plan(label)
         self.log("account ok, credentials ok, plan shas equal the approved values")
@@ -497,9 +502,36 @@ class Pipeline:
         return [g for g in d.get("graphs", []) if g.get("name") == GRAPH_NAME]
 
     # ---- stage 1
+    def adopt_emr(self, path):
+        """Take over an EMR run that already ended and was proven, without applying anything. Used when the
+        evidence step failed for a reason outside the cluster. Everything is re-checked against AWS."""
+        f = self.state["facts"]
+        ev = self.load_json(path)
+        gid = ev.get("expectedGraphRunId", "")
+        cid = ev.get("clusterId", "")
+        if (ev.get("demoProven") is not True or ev.get("demoRunId") != RUN or ev.get("clusterState") != "TERMINATED"
+                or not re.fullmatch(r"run-[0-9a-f]{32}", gid) or not re.fullmatch(r"j-[A-Z0-9]+", cid)):
+            raise Abort("the evidence file does not prove run %s" % RUN)
+        st = self.aws_json(["emr", "describe-cluster", "--cluster-id", cid])["Cluster"]["Status"]["State"]
+        if st != "TERMINATED":
+            raise Abort("cluster %s is %s now, not TERMINATED" % (cid, st))
+        if self.active_clusters():
+            raise Abort("an active cluster of this run exists")
+        left = (self.aws_json(["ec2", "describe-vpc-endpoints", "--filters", "Name=tag:Name,Values=*%s*" % RUN])
+                or {}).get("VpcEndpoints", [])
+        if left:
+            raise Abort("the EMR root endpoints still exist (%d): remove the EMR root first" % len(left))
+        f.update(clusterId=cid, evidenceStatus="PROVEN", evidenceDir=os.path.dirname(path), graphRunId=gid,
+                 emrAdopted=path, emrRootAlive=False, emrRootDestroyed=True, emrApplied=True)
+        self.alive["emr_root"] = False
+        self.owns_emr = False
+        self.log("EMR run adopted from evidence (cluster %s, graph run %s)" % (cid, gid))
+
     def emr(self):
         a, d = self.a, self.a.emr_dir
         f = self.state["facts"]
+        if a.adopt_emr_evidence:
+            return self.adopt_emr(a.adopt_emr_evidence)
         if f.get("emrApplied"):
             raise Abort("the saved EMR plan was already consumed by an earlier attempt; make a new plan "
                         "(new run id) and new approved sha before another EMR run")
@@ -972,6 +1004,8 @@ class Pipeline:
 def parse(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--confirm", required=True, help="type RUN-07")
+    ap.add_argument("--adopt-emr-evidence", default=None,
+                    help="EVIDENCE.json of an EMR run that already finished and was proven: skip the EMR stage")
     ap.add_argument("--login-expires-utc", required=True,
                     help="end of your aws login session, ISO UTC, at least 120 minutes away")
     ap.add_argument("--approve-emr-sha", required=True)
@@ -985,6 +1019,8 @@ def parse(argv):
     a = ap.parse_args(argv)
     for k in ("emr_dir", "emr_plan", "store_dir", "store_plan", "graph_dir", "graph_plan", "workdir", "repo"):
         setattr(a, k, os.path.abspath(getattr(a, k)))
+    if a.adopt_emr_evidence:
+        a.adopt_emr_evidence = os.path.abspath(a.adopt_emr_evidence)
     if a.confirm != "RUN-07":
         ap.error("--confirm must be exactly RUN-07")
     return a

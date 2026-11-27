@@ -48,7 +48,7 @@
 #   instances.json, receipts-listing.json, outputs-listing.tsv (key, bytes), outputs.sha256 (sha256 of every
 #   downloaded file), out/, EVIDENCE.json (status PROVEN | NOT_PROVEN | FAILED).
 set -Eeuo pipefail
-. "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/lib/emr-common.sh"
 sc_init emr-demo-evidence
 
 readonly ACCOUNT=123456789012 REGION=us-east-2 NS=ohio-o3-20261123-01
