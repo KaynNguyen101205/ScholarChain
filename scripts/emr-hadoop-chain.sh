@@ -154,7 +154,11 @@ step env OK "java=$JAVA hadoop='${HV}' (code is built against hadoop-client 3.4.
 # ---- 1. layout ------------------------------------------------------------------------------------------
 step layout START
 if [ -z "$WORKD" ]; then
-  for c in "${PWD}/hadoop-chain-${RUNID}" "/mnt/var/tmp/hadoop-chain-${RUNID}" "/tmp/hadoop-chain-${RUNID}"; do
+  # With --yarn-stages the NodeManager (another user) must reach the run directories. The EMR step directory under $PWD is not
+  # traversable by it (run 12: "job.splitmetainfo does not exist" during container localization), so use /mnt/var/tmp first.
+  CANDS=("${PWD}/hadoop-chain-${RUNID}" "/mnt/var/tmp/hadoop-chain-${RUNID}" "/tmp/hadoop-chain-${RUNID}")
+  [ -z "$YARN_STAGES" ] || CANDS=("/mnt/var/tmp/hadoop-chain-${RUNID}" "${PWD}/hadoop-chain-${RUNID}" "/tmp/hadoop-chain-${RUNID}")
+  for c in "${CANDS[@]}"; do
     if mkdir -p "$c" 2>/dev/null && [ -w "$c" ]; then WORKD=$c; break; fi
   done
   [ -n "$WORKD" ] || fail "no writable work directory"
