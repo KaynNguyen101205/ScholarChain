@@ -28,3 +28,10 @@ Observed output (exit code 0):
   `gzip -t`, `md5sum -c` and `sha256sum -c` commands were not run for this submission and stay `NOT_YET_RUN` in the manifest.
 - The retrieval scripts refuse to run again for a consumed acquisition order (no overwrite). That is a refusal, not a verify-and-skip mode,
   and there is no full-corpus mode; every script keeps hard request and byte ceilings.
+
+## Dataset unit tests (observed 2026-11-27)
+`python3 -B -m unittest discover -s datasets/tests` ran 1781 tests in 909 s: 1776 passed, 5 failed. One failure was the script inventory,
+fixed by listing `verify_retained_samples.py` (that test now passes). The other four fail identically on the earlier submission tree, so they
+are not caused by this change and are **not fixed**: `test_the_report_is_byte_equal_to_the_4g_start_baseline`,
+`test_record_358_a_guarded_child_trusts_the_git_variables_it_inherited`, `test_without_the_new_entry_the_report_equals_the_reviewed_r2_baseline`
+and `test_manifest_stale_wording_is_narrowed_without_marking_a_bulk_snapshot_acquired` (baseline comparisons of the manifest report and one wording check).

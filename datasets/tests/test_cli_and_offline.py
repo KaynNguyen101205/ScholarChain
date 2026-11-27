@@ -806,6 +806,7 @@ class NetworkInspection(unittest.TestCase):
                 + ORCID_ANCHOR_OFFLINE
                 + FIELD_PRESENCE_TOOLS
                 + REDACTION_TOOLS
+                + ("verify_retained_samples.py",)  # read-only check of the retained samples (2026-11-27)
             ),
             sorted(path.name for path in support.SCRIPTS_DIR.glob("*.py")),
         )
