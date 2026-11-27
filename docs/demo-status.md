@@ -56,7 +56,7 @@ Evidence and full history: [evidence/ohio-emr-demo-run3/](evidence/ohio-emr-demo
 
 Run 4 (optional Hadoop step) was blocked at apply, twice, by an organization SCP deny on `ec2:CreateNatGateway` (new since run 3); no cluster ran: [evidence/ohio-emr-demo-run4-blocked/](evidence/ohio-emr-demo-run4-blocked/README.md). It was resolved by moving to a NAT-less root (below).
 
-Not shown: distributed (YARN) Hadoop MapReduce, an HTTP query on this graph, Neptune, DynamoDB, S3 Vectors, Bedrock, scale (10K and 50K have not run on AWS), an actual bill and a screen recording. The status of the small Ohio row stays PARTIAL until those items exist.
+Not shown by run 3 (some of it shown later, see the updates below): distributed (YARN) Hadoop MapReduce, an HTTP query on this graph, Neptune, DynamoDB, S3 Vectors, Bedrock, scale (10K and 50K have not run on AWS), an actual bill and a screen recording. The status of the small Ohio row stays PARTIAL until those items exist.
 
 ## Update 2026-11-27: NAT-less EMR root, runs 5 and 6
 
@@ -67,4 +67,18 @@ Because the organization SCP now denies `ec2:CreateNatGateway`, a new root `infr
 | 5 | [evidence/ohio-emr-demo-run5-nonat/](evidence/ohio-emr-demo-run5-nonat/README.md) | Spark graph (about 2 min 53 s) and R4 (about 1 min 18 s) `COMPLETED`, `ALL_STEPS_COMPLETED`, R4 `PASS` 14 of 14, `DEMO PROVEN` 11 of 11 checks |
 | 6 | [evidence/ohio-emr-demo-run6-hadoop/](evidence/ohio-emr-demo-run6-hadoop/README.md) | Hadoop chain (7 runners, 1 min 16 s, first), Spark graph and R4 `COMPLETED`, `DEMO PROVEN` 19 of 19 checks |
 
-Spark graph and R4 on EMR PROVEN (runs 3, 5, 6); Hadoop local-runner chain on the EMR primary node PROVEN in run 6 (local MapReduce on the EMR master, not YARN-distributed); REST services, Neptune, DynamoDB/S3 Vectors, Bedrock and 10K/50K not run on AWS. The Hadoop step runs the MapReduce runners in `LocalJobRunner` mode on the primary node (`modules/hadoop` is written for the local runner); its output is not the input of the Spark steps in the same run. The status of the small Ohio row stays PARTIAL: there is still no HTTP query on this graph, no actual bill and no screen recording of the run.
+Spark graph and R4 on EMR PROVEN (runs 3, 5, 6); Hadoop local-runner chain on the EMR primary node PROVEN in run 6 (local MapReduce on the EMR master, not YARN-distributed); REST services, Neptune, Bedrock and 10K/50K not run on AWS (the DynamoDB and S3 Vectors store-and-query step is recorded in the next section). The Hadoop step runs the MapReduce runners in `LocalJobRunner` mode on the primary node (`modules/hadoop` is written for the local runner); its output is not the input of the Spark steps in the same run. The status of the small Ohio row stays PARTIAL: there is still no HTTP query on this graph, no actual bill and no screen recording of the run.
+
+## Update 2026-11-27 (later): store-and-query step on AWS (DynamoDB and S3 Vectors)
+
+Evidence: [evidence/ohio-store-and-query/](evidence/ohio-store-and-query/README.md). Root: `infra/emr-b2/demo-store`; scripts: `scripts/ohio-store-prepare.py`, `scripts/ohio-store-load.py`, `scripts/ohio-store-query.py`. The owner typed the apply and the load; read-only queries were run afterwards.
+
+| Item | Observed |
+|---|---|
+| Terraform | 4 added (DynamoDB table, S3 Vectors bucket, two indexes of 512 dimensions, cosine), plan checksum `e41d1a7ce8d2b7dee288bb3bceefada500876c498d38c033e36c3f7bd585cf76` |
+| Load | 73 DynamoDB items and 17 vectors (12 researcher, 5 community) from graph run `run-941471ea7036c3e89b70294d35e29fe3`; a first attempt failed before any write (missing `botocore[crt]`) |
+| Read back | DynamoDB count 73; vector counts 12 and 5; items carry run id, mapping policy version, evidence class and content hash; a vector query with the full text of one researcher returned that researcher first at distance 4.41e-06 |
+
+What this does and does not show. Together with runs 3, 5 and 6 the following chain was observed on AWS, step by step: Hadoop local-runner chain on the EMR primary node (run 6, not YARN-distributed, its output is not the input of the next steps) and Spark graph and R4 on EMR (run 6), outputs in S3, then a DynamoDB and S3 Vectors load and query of those Spark outputs. The vectors are deterministic and not semantic (`deterministic-fixture-v1`, no Bedrock), so the vector query shows storage and retrieval mechanics, not semantic search. The load and the queries were run by scripts, not by a deployed service: **no REST service ran on AWS, Neptune was not used, Bedrock was not used, and 10K and 50K did not run on AWS.**
+
+Against the eight evidence items of the small Ohio row: item 3 (graph COMPLETE and R4 PASS receipts) is present for runs 3, 5 and 6; items 1, 2, 5 and 8 are present in part as before, and the store step adds counts for the storage tier (73 items, 17 vectors); **item 4 is still missing** (there was no `POST /v1/query` through a service, only direct script reads), as are item 6 (no actual bill) and item 7 (no video). The small Ohio row therefore stays **PARTIAL**, and the count stays **0 of 3**. Of the rubric demonstration items 11 to 15, a DynamoDB record and an S3 Vectors query now exist as script-based evidence (items 12 and 13 in part); the Neptune query, the API query and the evidence and explain endpoints do not. The table and the vector bucket were still present when this was written; the owner removes them with a reviewed destroy plan after the screen recording.
