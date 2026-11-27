@@ -34,7 +34,7 @@ Plan file (local, git-ignored): `infra/emr-b2/demo-nonat/demo.tfplan`, **SHA-256
 
 ## Preflight for demo-nonat (F2, F8): scripts/emr-demo-preflight.sh --root demo-nonat
 
-All read-only describe calls; any AWS or parse error is a FAIL: 8a route guard (above); 8b the subnet is in the VPC and its AZ is printed; 8c no existing interface endpoint with private DNS for any of the five services in the VPC; 8d `describe-vpc-endpoint-services` shows all five offered in the subnet's AZ; 8e the VPC DHCP options have no custom `domain-name-servers` (AmazonProvidedDNS or unset); 8f information only, network interface counts by type and description so the operator sees the other tenants of the VPC. Tested ONLY against the synthetic stub `scripts/tests/emr-demo-aws-stub/aws` (scenarios: all good, IPv6 default route, clashing endpoint, service not offered in the AZ, custom DHCP DNS: each failed or passed as expected). The new calls were never run against real AWS. `--root demo-single` runs checks 1 to 7 exactly as before.
+All read-only describe calls; any AWS or parse error is a FAIL: 8a route guard (above); 8b the subnet is in the VPC and its AZ is printed; 8c no existing interface endpoint with private DNS for any of the five services in the VPC; 8d `describe-vpc-endpoint-services` shows all five offered in the subnet's AZ; 8e the VPC DHCP options have no custom `domain-name-servers` (AmazonProvidedDNS or unset); 8f information only, network interface counts by type and description so the operator sees the other tenants of the VPC. Before the real runs these checks were tested against a local offline stub (scenarios: all good, IPv6 default route, clashing endpoint, service not offered in the AZ, custom DHCP DNS: each failed or passed as expected); the stub is not part of this repository. The checks then ran for real against AWS before runs 05 and 06 and passed (`PREFLIGHT OK`). `--root demo-single` runs checks 1 to 7 exactly as before.
 
 ## VPC-wide private DNS blast radius (F2)
 
@@ -76,7 +76,7 @@ T0 is the moment the owner confirms `terraform apply`. If the cluster is not RUN
 7. No security scanner (tfsec, trivy, checkov) is installed; none ran. Manual scan: no secret value, no public ACL, no `Principal` in any `.tf` file now (the endpoint policy document was removed); the only `0.0.0.0/0` strings are in comments, error messages and the route guard.
 8. Hadoop step: planned (10 add, rev 2), never applied.
 9. Pins (jar, bootstrap, J11 versions) copied from demo-single, not re-read from the bucket.
-10. Scripts: `bash -n` clean on both; preflight nonat branch and the evidence nonat part exercised only against the synthetic stub (never AWS). Running the evidence stub created two synthetic FAILED evidence directories under `infra/emr-b2/demo-nonat/evidence/` (`emr-demo-evidence-20261127T002522Z-3557670` and `-3557692`, git-ignored, fake cluster `j-ABCDEFGH12`); they are not real evidence, and I did not delete them (no cleanup by agents): the owner should remove them before a real run.
+10. Scripts: `bash -n` clean on both. The preflight nonat branch and the evidence nonat part were first exercised against a synthetic offline stub and then for real against AWS: both ran in runs 05 and 06 (see `docs/evidence/ohio-emr-demo-run5-nonat` and `docs/evidence/ohio-emr-demo-run6-hadoop`; run 05 PROVEN 11 of 11 checks, run 06 PROVEN 19 of 19 checks). The stub is a local test helper and is not part of this repository.
 11. Both scripts now take `--root demo-single|demo-nonat` (and `--vpc-id`; the evidence script also `--subnet-id`); with the default they behave as before. Only the nonat branch runs the new calls.
 
 ## Cost estimate
@@ -108,5 +108,5 @@ The repository `.gitignore` already covers `*.tfstate`, `*.tfstate.*`, `*.tfplan
 2. `endpoints.tf`: SG has only the two 443 ingress rules from the cluster groups and no egress; default endpoint policies.
 3. `cluster.tf` preconditions (default-style routes IPv4 and IPv6, S3 gateway endpoint on the private table); `data.tf` data sources are read only; the egress `check` warns only.
 4. `locals.tf` against demo-single: only the new region properties; `iam.tf`: only the policy name.
-5. Scripts: `--root` defaults preserve demo-single behavior; the nonat calls are read-only describe calls; the stub under `scripts/tests/emr-demo-aws-stub/`.
+5. Scripts: `--root` defaults preserve demo-single behavior; the nonat calls are read-only describe calls.
 6. README references from `.tf` files and scripts now resolve (Stop design, IAM, State, Optional Hadoop MapReduce step).
