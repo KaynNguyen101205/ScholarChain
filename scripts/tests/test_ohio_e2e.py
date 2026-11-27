@@ -561,6 +561,15 @@ class H2s(Base):
         E.configure_run("07")
 
 
+class TokenCheck(Base):
+    def test_short_lived_access_token_is_refused_before_any_apply(self):
+        self.assertEqual(self.go(E.SimRunner(cred_min=3)), 1)
+        self.assertEqual(self.applies("demo07"), [])
+
+    def test_token_with_enough_time_passes(self):
+        self.assertEqual(self.go(E.SimRunner(cred_min=30), skip_graph=True), 0)
+
+
 class Units(unittest.TestCase):
     def test_mask_12_digits(self):
         self.assertEqual(E.mask("acct 123456789012 x"), "acct ************ x")

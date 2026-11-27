@@ -49,6 +49,7 @@ EMR_COMPOSITION = {"aws_vpc_endpoint": (5, 5), "aws_security_group": (1, 1),
 EMR_TYPES = {"aws_vpc_endpoint", "aws_security_group", "aws_vpc_security_group_ingress_rule",
              "aws_iam_role_policy", "aws_emr_cluster"}
 MIN_CRED_MIN = 120
+MIN_TOKEN_MIN = 10
 EMR_USD_H, ENDPOINT_USD_H, NEPTUNE_USD_H = 0.72, 0.05, 0.48
 QUESTION = "researchers with many coauthors"
 MASK = re.compile(r"(?<![0-9A-Za-z.])\d{12}(?![0-9A-Za-z])(?!\.\d)")
@@ -493,6 +494,18 @@ class Pipeline:
         if left < MIN_CRED_MIN:
             raise Abort("the login session ends in %d min; need at least %d (run aws login again)"
                         % (left, MIN_CRED_MIN))
+        # Run 08 lost its access token 40 s after preflight and Terraform stopped mid-apply. Asking the CLI for
+        # the credentials makes it refresh a stale token; then require a token with at least MIN_TOKEN_MIN left.
+        r = self.sh(["aws", "configure", "export-credentials", "--profile", PROFILE, "--format", "process"],
+                    check=False, quiet=True)
+        try:
+            tok_end = datetime.datetime.fromisoformat(json.loads(r.out)["Expiration"].replace("Z", "+00:00"))
+            tok_left = (tok_end - now()).total_seconds() / 60
+        except (ValueError, KeyError, TypeError):
+            raise Abort("cannot read the access token expiry (run aws login again right before this command)")
+        if tok_left < MIN_TOKEN_MIN:
+            raise Abort("the access token expires in %d min; need at least %d (run aws login again, then start "
+                        "this command within a minute)" % (tok_left, MIN_TOKEN_MIN))
         for label in ("emr", "store", "graph"):
             if label == "graph" and a.skip_graph:
                 continue
