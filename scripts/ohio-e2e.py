@@ -17,7 +17,7 @@ It never uses rm -rf, never prints secrets, and masks 12-digit numbers in its lo
 
 Usage (from the repository root, after `aws login` for the profile, AWS_PROFILE=scholarchain-ohio):
   python3 scripts/ohio-e2e.py --confirm RUN-07 --approve-emr-sha S --approve-store-sha S --approve-graph-sha S
-  [--skip-graph] [--skip-voyage] [--resume] [--teardown-store] [--simulate] [--workdir DIR]
+  [--skip-graph] [--skip-voyage] [--resume] [--simulate] [--workdir DIR]
 """
 import argparse
 import datetime
@@ -43,12 +43,15 @@ GRAPH_NAME = "scholarchain-demo-graph-%s" % RUN
 CLUSTER_NAME = "scholarchain-demo-%s" % RUN
 HARD_STOP_S = 60 * 60
 DEFAULT_TIMEOUT = 1800
+EMR_COMPOSITION = {"aws_vpc_endpoint": (5, 5), "aws_security_group": (1, 1),
+                   "aws_vpc_security_group_ingress_rule": (2, 2), "aws_iam_role_policy": (1, 1),
+                   "aws_emr_cluster": (0, 1)}
 EMR_TYPES = {"aws_vpc_endpoint", "aws_security_group", "aws_vpc_security_group_ingress_rule",
              "aws_iam_role_policy", "aws_emr_cluster"}
 MIN_CRED_MIN = 120
 EMR_USD_H, ENDPOINT_USD_H, NEPTUNE_USD_H = 0.72, 0.05, 0.48
 QUESTION = "researchers with many coauthors"
-MASK = re.compile(r"(?<!\d)(?<!\d\.)\d{12}(?!\d)(?!\.\d)")
+MASK = re.compile(r"(?<![0-9A-Za-z.])\d{12}(?![0-9A-Za-z])(?!\.\d)")
 
 HOME = os.path.expanduser("~")
 DEFAULTS = {
@@ -101,11 +104,11 @@ class RealRunner:
         try:
             p.send_signal(signal.SIGINT)
             p.wait(timeout=120)
-        except Exception:
+        except BaseException:
             try:
                 p.kill()
                 p.wait(timeout=30)
-            except Exception:
+            except BaseException:
                 pass
 
     def interrupt_all(self):
@@ -118,11 +121,22 @@ class RealRunner:
                 except OSError:
                     pass
 
+    def kill_all(self):
+        with self.lock:
+            kids = list(self.children)
+        for p in kids:
+            if p.poll() is None:
+                try:
+                    p.kill()
+                except OSError:
+                    pass
+
     def run(self, argv, env=None, timeout=None, cwd=None):
         e = dict(os.environ)
         e.update(env or {})
         try:
-            p = subprocess.Popen(argv, env=e, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            p = subprocess.Popen(argv, env=e, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                 start_new_session=True)
         except OSError as ex:
             return Result(127, "", str(ex))
         with self.lock:
@@ -149,7 +163,7 @@ class SimRunner:
                  preexisting_cluster=False, preexisting_graph=False, destroy_n=10, evidence_ok=True,
                  step_states=("COMPLETED",) * 3, embed_changes=None, counts_ok=True, rejected=None,
                  runs=("run=abc123",), rest_ok=True, account=ACCOUNT, raise_on=None, embed_results=3,
-                 graph_destroy_n=1):
+                 graph_destroy_n=1, delete_fail=0, drop_cluster=False):
         self.__dict__.update(locals())
         del self.__dict__["self"]
         self.calls = []
@@ -160,6 +174,9 @@ class SimRunner:
 
     def interrupt_all(self):
         self.interrupts += 1
+
+    def kill_all(self):
+        self.kills = getattr(self, "kills", 0) + 1
 
     def count(self, *needles):
         return sum(1 for c in self.calls if all(n in " ".join(c) for n in needles))
@@ -192,8 +209,11 @@ class SimRunner:
             if "show" in argv:
                 if base.startswith("emr-destroy07"):
                     n, act = self.destroy_n, ["delete"]
-                    kinds = sorted(EMR_TYPES)
-                    ch = [{"type": kinds[i % len(kinds)], "change": {"actions": act}} for i in range(n)]
+                    comp = (["aws_vpc_endpoint"] * 5 + ["aws_security_group"] +
+                            ["aws_vpc_security_group_ingress_rule"] * 2 + ["aws_iam_role_policy"] +
+                            ([] if self.drop_cluster else ["aws_emr_cluster"]))
+                    comp = (comp + ["aws_vpc_endpoint"] * n)[:n] if n != len(comp) else comp
+                    ch = [{"type": t, "change": {"actions": act}} for t in comp]
                 elif base.startswith("graph-destroy07"):
                     ch = [{"type": "aws_neptunegraph_graph", "change": {"actions": ["delete"]}}
                           for _ in range(self.graph_destroy_n)]
@@ -239,6 +259,9 @@ class SimRunner:
             self.cluster_polls = 2
             return Result(0, "")
         if "delete-graph" in s:
+            if self.delete_fail > 0:
+                self.delete_fail -= 1
+                return Result(1, "ConflictException: graph is CREATING")
             self.graph_alive = False
             return Result(0, "")
         if "describe-cluster" in s:
@@ -282,7 +305,7 @@ class SimRunner:
 
 
 class Pipeline:
-    def __init__(self, a, runner, sleep=time.sleep, clock=time.time, poll=30):
+    def __init__(self, a, runner, sleep=time.sleep, clock=time.monotonic, poll=30):
         self.a, self.r, self.sleep, self.clock, self.poll = a, runner, sleep, clock, poll
         self.wd = a.workdir
         os.makedirs(self.wd, exist_ok=True)
@@ -293,10 +316,11 @@ class Pipeline:
             with open(self.state_path, encoding="utf-8") as fh:
                 self.state = json.load(fh)
         self.env = {"AWS_PROFILE": PROFILE, "AWS_REGION": REGION, "AWS_DEFAULT_REGION": REGION}
-        self.alive = {"emr_root": False, "graph": False}
+        self.alive = {"emr_root": bool(self.state["facts"].get("emrRootAlive")), "graph": False}
         self._cleaned = False
         self.resumed = any(v == "OK" for k, v in self.state["stages"].items() if k != "preflight")
         self.in_cleanup = False
+        self.account_ok = False
         self.apply_thread = None
         self.wants = {"emr": (a.emr_plan, a.approve_emr_sha), "store": (a.store_plan, a.approve_store_sha),
                       "graph": (a.graph_plan, a.approve_graph_sha)}
@@ -387,6 +411,16 @@ class Pipeline:
         ident = self.aws_json(["sts", "get-caller-identity"])
         if ident.get("Account") != ACCOUNT:
             raise Abort("wrong AWS account")
+        self.account_ok = True
+        for d in (a.emr_dir, a.store_dir) + (() if a.skip_graph else (a.graph_dir,)):
+            tv = os.path.join(d, "demo.auto.tfvars")
+            try:
+                with open(tv, encoding="utf-8") as fh:
+                    ok = re.search(r'^\s*demo_run_id\s*=\s*"%s"' % re.escape(RUN), fh.read(), re.M)
+            except OSError:
+                ok = None
+            if not ok:
+                raise Abort("%s must set demo_run_id = \"%s\"" % (tv, RUN))
         res = self.sh(["aws", "configure", "export-credentials", "--profile", PROFILE, "--format", "process"],
                       quiet=True)
         try:
@@ -454,6 +488,7 @@ class Pipeline:
                 stop.set()
 
         f["emrApplied"] = True
+        f["emrRootAlive"] = True
         self.save()
         self.alive["emr_root"] = True
         th = threading.Thread(target=apply_thread, daemon=True)
@@ -467,16 +502,18 @@ class Pipeline:
             except Abort as e:
                 self.log("cluster poll failed: %s" % e)
                 cl = None
-            if self.clock() - t0 > HARD_STOP_S and cl and not killed:
+            if self.clock() - t0 > HARD_STOP_S and (cl or cl is None) and not killed:
                 self.log("60 minute hard stop: terminating the cluster")
-                self.terminate_cluster()
-                killed = True
+                try:
+                    self.terminate_cluster()
+                    killed = True
+                except Abort as e:
+                    self.log("terminate failed, will retry: %s" % e)
             if stop.is_set() and cl == []:
                 break
             if self.clock() - t0 > HARD_STOP_S + 600:
                 break
-            if not self.poll:
-                self.sleep(0.001)
+            self.sleep(self.poll if stop.is_set() else 0.001)
         th.join(timeout=5)
         if killed:
             raise Abort("EMR hit the 60 minute hard stop and was terminated")
@@ -526,15 +563,23 @@ class Pipeline:
     def destroy_emr_root(self, strict=True):
         d = self.a.emr_dir
         plan = os.path.join(self.wd, "emr-destroy07.tfplan")
-        self.tf(d, "plan", "-destroy", "-input=false", "-out=" + plan)
+        self.tf(d, "plan", "-destroy", "-input=false", "-lock-timeout=120s", "-out=" + plan)
         ch = [c for c in self.plan_changes(d, plan) if c[1] not in (("no-op",), ("read",))]
         bad = [c for c in ch if c[1] != ("delete",) or c[0] not in EMR_TYPES]
-        if bad or len(ch) > 10 or (strict and len(ch) != 10):
-            raise Abort("EMR destroy plan is not the expected deletions (found %d, unexpected %s)" % (len(ch), bad))
+        counts = {t: sum(1 for c in ch if c[0] == t) for t in EMR_COMPOSITION}
+        wrong = [t for t, (lo, hi) in EMR_COMPOSITION.items() if not lo <= counts[t] <= hi]
+        # A TERMINATED cluster may already be dropped from state by the provider refresh: 9 or 10 is the
+        # expected success-path size. Cleanup accepts any subset (at most the maximum per type).
+        over = [t for t, (lo, hi) in EMR_COMPOSITION.items() if counts[t] > hi]
+        if bad or over or (strict and wrong):
+            raise Abort("EMR destroy plan is not the expected deletions (found %d, unexpected %s, counts %s)"
+                        % (len(ch), bad, counts))
         if ch:
             self.tf(d, "apply", "-input=false", "-auto-approve", plan)
         self.alive["emr_root"] = False
+        self.state["facts"]["emrRootAlive"] = False
         self.state["facts"]["emrRootDestroyed"] = True
+        self.save()
 
     # ---- stage 2
     def graph_run_id(self):
@@ -674,20 +719,20 @@ class Pipeline:
         try:
             self.tf(d, "plan", "-destroy", "-input=false", "-out=" + plan)
             ch = self.plan_changes(d, plan)
-            if len(ch) == 1 and ch[0][1] == ("delete",):
+            if len(ch) == 1 and ch[0][1] == ("delete",) and ch[0][0] == "aws_neptunegraph_graph":
                 self.tf(d, "apply", "-input=false", "-auto-approve", plan)
             elif ch:
                 self.log("graph destroy plan is not exactly 1 deletion (found %d); using the CLI" % len(ch))
         except Abort as e:
             self.log("terraform graph teardown failed (%s); falling back to the CLI" % e)
+        t0 = self.clock()
         left = self.graphs_for_run()
-        if left:
+        while left and self.clock() - t0 < 1200:
             for g in left:
                 self.sh(["aws", "neptune-graph", "delete-graph", "--graph-identifier", g["id"],
                          "--skip-snapshot", "--region", REGION], check=False)
-            t0 = self.clock()
-            while self.graphs_for_run() and self.clock() - t0 < 900:
-                self.sleep(20)
+            self.sleep(60)
+            left = self.graphs_for_run()
         if self.graphs_for_run():
             raise Abort("graph still listed after destroy and the CLI fallback")
         self.alive["graph"] = False
@@ -760,14 +805,25 @@ class Pipeline:
         self._cleaned = True
         self.in_cleanup = True
         self.log("CLEANUP (%s)" % why)
+        if not self.account_ok:
+            self.log("account was not verified: no cloud action taken")
+            return
+        killed_apply = False
         try:
             self.r.interrupt_all()
             if self.apply_thread is not None:
                 self.apply_thread.join(timeout=300)
+                if self.apply_thread.is_alive():
+                    self.log("apply still running after 300 s: killing it")
+                    self.r.kill_all()
+                    killed_apply = True
+                    self.apply_thread.join(timeout=60)
         except Exception as e:
             self.log("apply stop failed: %r" % (e,))
         cluster_gone = False
         try:
+            if killed_apply:
+                self.sleep(60)
             self.terminate_cluster()
             cluster_gone = self.wait_cluster_gone()
         except Abort as e:

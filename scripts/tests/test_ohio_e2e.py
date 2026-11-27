@@ -37,6 +37,8 @@ class Base(unittest.TestCase):
             with open(p, "w") as fh:
                 fh.write("plan-" + k)
             self.shas[k] = (p, E.sha256(p))
+        with open(os.path.join(self.tmp.name, "demo.auto.tfvars"), "w") as fh:
+            fh.write('demo_run_id = "%s"\n' % E.RUN)
 
     def args(self, **over):
         d = dict(confirm="RUN-07", approve_emr_sha=self.shas["emr"][1], approve_store_sha=self.shas["store"][1],
@@ -345,6 +347,65 @@ class ReviewFixes(Base):
         sim.run = run
         self.go(sim)
         self.assertNotIn(None, seen)
+
+
+class RoundThree(Base):
+    def test_success_path_accepts_nine_deletions_without_cluster(self):
+        self.assertEqual(self.go(E.SimRunner(drop_cluster=True, destroy_n=9)), 0)
+        self.assertEqual(len(self.applies("emr-destroy07")), 1)
+
+    def test_success_path_refuses_a_missing_endpoint(self):
+        self.go(E.SimRunner(destroy_n=8))
+        self.assertEqual(self.p.state["stages"]["emr"], "FAILED")
+
+    def test_delete_graph_is_retried_until_it_works(self):
+        self.assertEqual(self.go(E.SimRunner(graph_destroy_n=2, delete_fail=2)), 0)
+        self.assertGreaterEqual(self.sim.count("delete-graph"), 3)
+        self.assertFalse(self.sim.graph_alive)
+
+    def test_persisted_root_flag_is_cleaned_after_a_resumed_abort(self):
+        self.go(E.SimRunner(evidence_ok=False))
+        st = json.loads(self.read("state.json"))
+        st["facts"]["emrRootAlive"] = True
+        with open(os.path.join(self.tmp.name, "wd", "state.json"), "w") as fh:
+            json.dump(st, fh)
+        sim2 = E.SimRunner()
+        self.assertEqual(self.go(sim2, resume=True), 1)
+        self.assertEqual(len([c for c in sim2.calls if "apply" in c and "emr-destroy07" in " ".join(c)]), 1)
+
+    def test_tfvars_must_carry_the_run_id(self):
+        with open(os.path.join(self.tmp.name, "demo.auto.tfvars"), "w") as fh:
+            fh.write('demo_run_id = "other-run"\n')
+        self.assertEqual(self.go(), 1)
+        self.assertEqual(self.applies(), [])
+
+    def test_no_cloud_action_when_account_is_wrong(self):
+        self.go(E.SimRunner(account="111111111111"))
+        self.assertEqual(self.sim.count("terminate-clusters"), 0)
+        self.assertEqual(self.sim.count("delete-graph"), 0)
+
+    def test_hex_run_id_with_twelve_digits_is_not_masked(self):
+        self.assertEqual(E.mask("run=ab123456789012cd"), "run=ab123456789012cd")
+        self.assertEqual(E.mask("arn:aws::123456789012:role"), "arn:aws::************:role")
+
+    def test_children_run_in_their_own_session(self):
+        r = E.RealRunner().run([sys.executable, "-c", "import os;print(os.getsid(0)==os.getpid())"])
+        self.assertEqual(r.out.strip(), "True")
+
+    def test_kill_all_kills_a_running_child(self):
+        import threading as T
+        rr, box = E.RealRunner(), {}
+        t = T.Thread(target=lambda: box.update(r=rr.run([sys.executable, "-c", "import time;time.sleep(30)"])))
+        t.start()
+        for _ in range(100):
+            if rr.children:
+                break
+            import time as _t
+            _t.sleep(0.05)
+        rr.kill_all()
+        t.join(timeout=10)
+        self.assertFalse(t.is_alive())
+        self.assertNotEqual(box["r"].rc, 0)
 
 
 class Units(unittest.TestCase):

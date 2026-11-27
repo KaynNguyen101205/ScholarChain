@@ -9,7 +9,7 @@ Terraform roots. It is not a new pipeline.
 | Stage | What happens | What it proves |
 |---|---|---|
 | 0 preflight | account and region, credentials valid at least 120 minutes, 0 NAT, 0 EIP, 0 active clusters of this run, no graph of this run, three plan shas equal your approved values, `VOYAGE_API_KEY` present | nothing runs on a wrong account or an altered plan |
-| 1 emr | saved EMR plan applied, 30 s poll, hard stop at 60 minutes, wait for TERMINATED, three steps COMPLETED, `emr-demo-evidence.sh --expect-hadoop` must print DEMO PROVEN, then the EMR root is destroyed after a plan check of exactly 10 deletions | Hadoop local-runner chain, Spark graph, R4 on real EMR |
+| 1 emr | saved EMR plan applied, 30 s poll while Terraform runs, then every 30 s until the cluster ends, hard stop at 60 minutes, wait for TERMINATED, three steps COMPLETED, `emr-demo-evidence.sh --expect-hadoop` must print DEMO PROVEN, then the EMR root is removed after a plan check of 9 or 10 deletions (the provider may already have dropped the terminated cluster from state) with exactly five endpoints, one security group, two ingress rules and one role policy | Hadoop local-runner chain, Spark graph, R4 on real EMR |
 | 2 fetch+prepare | one `run=...` directory copied from S3, `ohio-store-prepare.py`, rejected must be 0 | the Spark output is loadable |
 | 3 store | saved store plan applied, loader with `--apply`, DynamoDB count equals prepared items, one read-back query | DynamoDB and S3 Vectors hold the graph |
 | 4 embed | embed root planned here and applied only if the plan is exactly two `aws_s3vectors_index` creations, Voyage load, one query with at least 1 result | real semantic vectors (voyage-4-lite, 512) |
@@ -57,12 +57,12 @@ Options: `--skip-graph` (no Neptune), `--skip-voyage`, `--resume` (continue a fa
 - The EMR, store and first graph applies use SAVED plans whose sha256 equals the value you typed; the sha is
   checked in preflight and again right before each apply. The teardown plans and the embed plan are generated
   during the run and guarded by allow-lists instead: EMR teardown = only deletions of the five EMR-root resource
-  types (exactly 10 on success, at most 10 in cleanup), embed = exactly two `aws_s3vectors_index` creations,
+  types (9 or 10 on success with the fixed per-type counts, any subset in cleanup), embed = exactly two `aws_s3vectors_index` creations,
   graph teardown = exactly one deletion, and a resumed graph stage re-plans and accepts exactly one
   `aws_neptunegraph_graph` creation.
 - On failure, Ctrl-C, SIGTERM or SIGHUP the driver sends SIGINT to the running terraform (so it saves its state),
   waits for it, terminates the run's cluster, waits up to 15 minutes until it is gone, then removes the graph
-  (with an `aws neptune-graph delete-graph` fallback if Terraform cannot) and the EMR root. Signals during
+  (with an `aws neptune-graph delete-graph` fallback that is retried every minute for up to 20 minutes if Terraform cannot) and the EMR root. Signals during
   cleanup are ignored. It prints what remains and exits non-zero. It never removes the store or embed indexes.
 - `--resume` always re-runs preflight (account, credentials, plan shas, clean AWS state) and skips only stages
   that finished. Store and embed applies are not repeated. An EMR plan that was already consumed cannot be
@@ -84,3 +84,12 @@ recorded the demo.
 ```
 python3 scripts/tests/test_ohio_e2e.py
 ```
+
+## Preconditions the driver checks
+
+- `demo.auto.tfvars` in the EMR, store and graph directories must set `demo_run_id = "ohio-demo-20261127-07"`.
+- Children run in their own session, so a terminal Ctrl-C reaches only the driver, which then stops them in order.
+- If the apply is still running 300 s after cleanup started it is killed and the driver waits 60 s before looking
+  for a cluster again. A killed apply can leave a resource that is not in Terraform state: the cluster is found by
+  name and the graph by name through the AWS CLI, but a leftover endpoint or security group would need manual
+  removal (`aws ec2 describe-vpc-endpoints`).
