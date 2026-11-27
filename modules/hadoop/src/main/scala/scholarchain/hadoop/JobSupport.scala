@@ -103,22 +103,29 @@ object JobKeys {
 object LocalJobConfig {
   val ScratchDirName = "hadoop-tmp"
 
-  /** System property that selects the MapReduce framework of a run: `local` (the default) or `yarn`. */
+  /** System property that selects the MapReduce framework of a run: `local` (the default) or
+    * `yarn`.
+    */
   val FrameworkProperty = "scholarchain.hadoop.framework"
 
-  /** System property naming the directory that holds `yarn-site.xml` and `mapred-site.xml` of the cluster
-    * (default `/etc/hadoop/conf`). Only read when the framework is `yarn`.
+  /** System property naming the directory that holds `yarn-site.xml` and `mapred-site.xml` of the
+    * cluster (default `/etc/hadoop/conf`). Only read when the framework is `yarn`.
     */
   val ClusterConfDirProperty = "scholarchain.hadoop.cluster.conf.dir"
 
-  /** Environment variable with the same meaning. The runners start their work in a child JVM that inherits the
-    * environment but not `-D` options, so a chain script selects the framework through this variable.
+  /** Environment variable with the same meaning. The runners start their work in a child JVM that
+    * inherits the environment but not `-D` options, so a chain script selects the framework through
+    * this variable.
     */
   val FrameworkEnv = "SCHOLARCHAIN_HADOOP_FRAMEWORK"
 
-  /** `yarn` only when the property or the variable says exactly `yarn`; any other value, or none, keeps the local runner. */
+  /** `yarn` only when the property or the variable says exactly `yarn`; any other value, or none,
+    * keeps the local runner.
+    */
   def yarnRequested: Boolean =
-    Option(System.getProperty(FrameworkProperty)).contains("yarn") || Option(System.getenv(FrameworkEnv)).contains("yarn")
+    Option(System.getProperty(FrameworkProperty)).contains("yarn") || Option(
+      System.getenv(FrameworkEnv)
+    ).contains("yarn")
 
   def forRun(runDir: java.nio.file.Path): Configuration = {
     val scratch = runDir.resolve(ScratchDirName)
@@ -129,7 +136,8 @@ object LocalJobConfig {
       val dir = Option(System.getProperty(ClusterConfDirProperty)).getOrElse("/etc/hadoop/conf")
       Seq("yarn-site.xml", "mapred-site.xml").foreach { name =>
         val f = java.nio.file.Paths.get(dir, name)
-        if (java.nio.file.Files.isRegularFile(f)) conf.addResource(new org.apache.hadoop.fs.Path(f.toUri))
+        if (java.nio.file.Files.isRegularFile(f))
+          conf.addResource(new org.apache.hadoop.fs.Path(f.toUri))
       }
       conf.set("mapreduce.framework.name", "yarn")
       conf.set("yarn.app.mapreduce.am.staging-dir", scratch.resolve("yarn-staging").toString)
