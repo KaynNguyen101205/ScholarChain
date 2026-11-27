@@ -114,11 +114,17 @@ class RealRunner:
 
     @classmethod
     def _stop(cls, p):
-        try:
-            cls._sig(p, signal.SIGINT)
-            p.wait(timeout=120)
-        except BaseException:
-            pass
+        cls._sig(p, signal.SIGINT)
+        end = time.monotonic() + 120
+        while p.poll() is None and time.monotonic() < end:
+            try:
+                p.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                continue
+            except (SystemExit, KeyboardInterrupt):
+                continue  # a second signal must not cut terraform short
+            except BaseException:
+                break
         try:
             cls._sig(p, signal.SIGKILL)  # leftover descendants of a finished leader die too
             p.wait(timeout=30)
@@ -853,15 +859,27 @@ class Pipeline:
             if killed_apply:
                 self.sleep(60)
             if self.owns_emr:
-                self.terminate_cluster()
-                cluster_gone = self.wait_cluster_gone()
+                for attempt in range(4):
+                    try:
+                        self.terminate_cluster()
+                        cluster_gone = self.wait_cluster_gone()
+                        break
+                    except Abort as e:
+                        self.log("cluster stop attempt %d failed: %s" % (attempt + 1, e))
+                        self.sleep(15)
             else:
                 self.log("this process did not start a cluster: none is touched")
         except Abort as e:
             self.log("cluster stop failed: %s" % e)
         try:
-            if self.alive["graph"]:
-                self.destroy_graph()
+            for attempt in range(3):
+                if not self.alive["graph"]:
+                    break
+                try:
+                    self.destroy_graph()
+                except Abort as e:
+                    self.log("graph cleanup attempt %d failed: %s" % (attempt + 1, e))
+                    self.sleep(15)
         except Abort as e:
             self.log("graph cleanup failed: %s" % e)
         try:
@@ -977,7 +995,6 @@ def main(argv=None):
 
         def on_sig(signum, _frame):
             if p.in_cleanup:
-                p.log("signal %d ignored while cleaning up" % signum)
                 return
             raise SystemExit("signal %d" % signum)
 
