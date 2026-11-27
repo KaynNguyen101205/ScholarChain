@@ -1059,7 +1059,11 @@ def parse(argv):
     pre.add_argument("--run-suffix", default="07")
     pre.add_argument("--emr-root-name", default="demo-nonat")
     pre.add_argument("--repo", default=os.getcwd())
+    pre.add_argument("--aws-profile", default=PROFILE)
     known, _ = pre.parse_known_args(argv)
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", known.aws_profile):
+        raise SystemExit("--aws-profile has characters that are not allowed")
+    globals()["PROFILE"] = known.aws_profile
     if not re.fullmatch(r"[0-9]{2}", known.run_suffix):
         raise SystemExit("--run-suffix must be two digits")
     if known.emr_root_name not in ("demo-nonat", "demo-h2s"):
@@ -1068,6 +1072,8 @@ def parse(argv):
     defaults = make_defaults(known.run_suffix, known.emr_root_name, os.path.abspath(known.repo))
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--confirm", required=True, help="type RUN-<run suffix>, for example RUN-07")
+    ap.add_argument("--aws-profile", default=PROFILE,
+                    help="AWS profile to use; a credential_process profile keeps long Terraform applies alive")
     ap.add_argument("--run-suffix", default="07", help="two digits, the run is ohio-demo-20261127-<suffix>")
     ap.add_argument("--emr-root-name", default="demo-nonat",
                     help="demo-nonat (Spark reads pinned inputs) or demo-h2s (Spark reads the Hadoop output)")

@@ -48,7 +48,7 @@ class Base(unittest.TestCase):
     def args(self, **over):
         d = dict(confirm="RUN-07", approve_emr_sha=self.shas["emr"][1], approve_store_sha=self.shas["store"][1],
                  approve_graph_sha=self.shas["graph"][1], login_expires_utc=self.login(300), skip_graph=False, skip_voyage=False, resume=False,
-                 teardown_store=False, simulate=True, verbose=False, min_session_minutes=120, adopt_emr_evidence=None, emr_root_name="demo-nonat", run_suffix="07", emr_dir=self.tmp.name,
+                 teardown_store=False, simulate=True, verbose=False, aws_profile=E.PROFILE, min_session_minutes=120, adopt_emr_evidence=None, emr_root_name="demo-nonat", run_suffix="07", emr_dir=self.tmp.name,
                  emr_plan=self.shas["emr"][0], store_dir=self.tmp.name, store_plan=self.shas["store"][0],
                  graph_dir=self.tmp.name, graph_plan=self.shas["graph"][0], py="python3",
                  workdir=os.path.join(self.tmp.name, "wd"), repo=REPO)
@@ -559,6 +559,23 @@ class H2s(Base):
                 E.parse(["--confirm", "RUN-07", "--approve-emr-sha", "a", "--approve-store-sha", "b",
                          "--approve-graph-sha", "c", "--login-expires-utc", "2030-01-01T00:00:00Z"] + extra)
         E.configure_run("07")
+
+
+class ProfileOption(unittest.TestCase):
+    def test_aws_profile_option_sets_the_profile_for_children(self):
+        old = E.PROFILE
+        try:
+            a = E.parse(["--confirm", "RUN-07", "--aws-profile", "scholarchain-ohio-cp", "--approve-emr-sha", "a",
+                         "--approve-store-sha", "b", "--approve-graph-sha", "c",
+                         "--login-expires-utc", "2030-01-01T00:00:00Z"])
+            self.assertEqual(a.aws_profile, "scholarchain-ohio-cp")
+            self.assertEqual(E.PROFILE, "scholarchain-ohio-cp")
+            with self.assertRaises(SystemExit):
+                E.parse(["--confirm", "RUN-07", "--aws-profile", "bad profile;x", "--approve-emr-sha", "a",
+                         "--approve-store-sha", "b", "--approve-graph-sha", "c",
+                         "--login-expires-utc", "2030-01-01T00:00:00Z"])
+        finally:
+            E.PROFILE = old
 
 
 class TokenCheck(Base):
