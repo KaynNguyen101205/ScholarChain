@@ -12,7 +12,11 @@ import org.apache.spark.storage.StorageLevel
 
 import scholarchain.domain._
 
-/** The Scala 2.12 reader of one published resolution run (`resolution-run-completion-v1`).
+/** The Scala 2.12 reader of one published resolution run, with explicit v1/v2 codec dispatch. V2
+  * uses the separate production acceptance holder `ResolutionAcceptanceV2.ProductionV2`, which
+  * accepts exactly one digest (policy `researcher-resolution-v2`, `bbf358…f739`, owner record
+  * `P5-SCALE-AUTHOR-RESOLUTION-V2-OWNER-ACCEPTANCE-01.json`, for the 10K and 50K runs), and a
+  * per-record policy binding.
   *
   * Authority: policy `researcher-resolution-v1` (accepted `d537eacd…fe53` by the human acceptance
   * record `docs/agent-runs/phase-05/phase-5a/acceptance-researcher-resolution-v1.md`, human order
@@ -167,6 +171,7 @@ object ResolutionReader {
       */
     case object UnlistedEntry extends RefusalCode("UNLISTED_ENTRY", "e")
     case object RecordDecodeFailed extends RefusalCode("RECORD_DECODE_FAILED", "f")
+    case object RecordPolicyLabelMismatch extends RefusalCode("RECORD_POLICY_LABEL_MISMATCH", "f")
 
     /** In (a) and (c), a first attribute read that threw something other than
       * `NoSuchFileException`, or a channel read that threw; in (e), a sidecar type read that threw
@@ -196,6 +201,7 @@ object ResolutionReader {
       UnlistedFile,
       UnlistedEntry,
       RecordDecodeFailed,
+      RecordPolicyLabelMismatch,
       ReadFailed
     )
   }
@@ -218,7 +224,7 @@ object ResolutionReader {
     */
   final class ValidatedResolution private[ResolutionReader] (
       val runDir: String,
-      val completion: ResolutionRunCompletion,
+      val completion: ResolutionCompletion,
       val completionSha256: String,
       val outcome: ResolutionRunOutcome,
       val authorships: RDD[AuthorshipRecord],
@@ -229,6 +235,9 @@ object ResolutionReader {
       val reviewItems: RDD[ReviewQueueItem],
       decoded: RDD[Element]
   ) {
+
+    /** The schema-selected profile; the reader does not perform ER computation. */
+    val rulesProfile: ResolutionRulesProfile = profileOf(completion)
 
     /** Releases the cached records. The handles stay usable and recompute from the files. */
     def unpersist(): Unit = {
@@ -279,9 +288,11 @@ object ResolutionReader {
     Left(Refusal(code, detail))
 
   /** Opens and validates the resolution run at `runDir` for the asked-for `runId` and `snapshot`,
-    * with the production accepted set `ResolutionAcceptance.Production`. Every refusal is the Left.
-    * It throws, failing closed, on a Spark failure, and with `ListedFileRereadException` inside a
-    * failed job when a recompute during validation does not give a listed file's validated bytes.
+    * with the production accepted set selected by the completion schema. V1 uses
+    * `ResolutionAcceptance.Production`; V2 uses `ResolutionAcceptanceV2.ProductionV2`. Every
+    * refusal is the Left. It throws, failing closed, on a Spark failure, and with
+    * `ListedFileRereadException` inside a failed job when a recompute during validation does not
+    * give a listed file's validated bytes.
     */
   def open(
       spark: SparkSession,
@@ -299,7 +310,8 @@ object ResolutionReader {
     )
 
   /** The F-17 seam (human order phase-5a/276 section 1): `open` with another accepted set and other
-    * bounds. Only tests call it, with the Test-classpath set and lowered bounds.
+    * bounds. Only tests call it, with the Test-classpath set and lowered bounds. The supplied
+    * acceptance remains a v1-only seam; it cannot inject acceptance into a v2 completion.
     */
   private[spark] def openWith(
       spark: SparkSession,
@@ -330,7 +342,7 @@ object ResolutionReader {
   private[spark] final case class CheckedRun(
       runDirText: String,
       runDir: Path,
-      completion: ResolutionRunCompletion,
+      completion: ResolutionCompletion,
       outcome: ResolutionRunOutcome,
       completionSha256: String
   )
@@ -359,7 +371,7 @@ object ResolutionReader {
               (completion, completionSha256) = read
               outcome <- readOutcome(handle, runId, snapshot, bounds)
               _ <-
-                if (acceptance.accepts(completion.policySha256)) Right(())
+                if (acceptsCompletion(completion, acceptance)) Right(())
                 else
                   refuse(
                     RefusalCode.PolicyNotAccepted,
@@ -368,6 +380,30 @@ object ResolutionReader {
             } yield CheckedRun(absolute.toString, absolute, completion, outcome, completionSha256)
           finally ResolutionNio.closeQuietly(handle)
       }
+    }
+
+  /** A validated codec schema selects one profile; unsupported values never fall back to v1. */
+  private def profileOf(completion: ResolutionCompletion): ResolutionRulesProfile =
+    completion.schemaVersion match {
+      case "resolution-run-completion-v1" => ResolutionRulesProfile.V1
+      case "resolution-run-completion-v2" => ResolutionRulesProfile.V2
+      case other => throw new IllegalStateException("unsupported completion schema: " + other)
+    }
+
+  /** Keep the legacy acceptance seam confined to v1. Production-v2 is the named object, never a set
+    * selected by a display name or by matching a hash in the v1 registry.
+    */
+  private def acceptsCompletion(
+      completion: ResolutionCompletion,
+      legacyAcceptance: PolicyAcceptance
+  ): Boolean =
+    completion.schemaVersion match {
+      case "resolution-run-completion-v1" =>
+        (legacyAcceptance ne ResolutionAcceptanceV2.ProductionV2) &&
+        legacyAcceptance.accepts(completion.policySha256)
+      case "resolution-run-completion-v2" =>
+        ResolutionAcceptanceV2.ProductionV2.accepts(completion.policySha256)
+      case _ => false
     }
 
   private def failureText(f: ResolutionNio.FileFailure): String = {
@@ -430,11 +466,11 @@ object ResolutionReader {
       runId: RunId,
       snapshot: String,
       bounds: ReaderBounds
-  ): Either[Refusal, (ResolutionRunCompletion, String)] =
+  ): Either[Refusal, (ResolutionCompletion, String)] =
     ResolutionNio.readRegular(handle, CompletionName, bounds.completion) match {
       case Left(f)      => refuse(completionReadCode(f), failureText(f))
       case Right(bytes) =>
-        ResolutionRunCompletion.readBytes(bytes) match {
+        ResolutionRunCompletions.readBytes(bytes) match {
           case Left(errors) =>
             refuse(RefusalCode.MalformedRunCompletion, errors.take(5).mkString("; "))
           case Right(c) =>
@@ -485,7 +521,7 @@ object ResolutionReader {
   )
 
   /** The listed files of `completion`, in `UnsignedUtf8` path order. */
-  private[spark] def listedTasks(completion: ResolutionRunCompletion): Vector[ListedTask] =
+  private[spark] def listedTasks(completion: ResolutionCompletion): Vector[ListedTask] =
     completion.artifacts
       .flatMap(a => a.files.map(f => ListedTask(f.path, a.artifact.wire, f.bytes, f.sha256)))
       .sortWith((x, y) => UnsignedUtf8.compare(x.path, y.path) < 0)
@@ -750,7 +786,7 @@ object ResolutionReader {
     * its last LF.
     */
   private[spark] def lineCountCheck(
-      completion: ResolutionRunCompletion,
+      completion: ResolutionCompletion,
       results: Map[String, FileResult]
   ): Either[Refusal, Unit] = {
     val wrong = completion.artifacts.flatMap { a =>
@@ -952,6 +988,39 @@ object ResolutionReader {
     else Right(())
   }
 
+  /** V2 check (f), after canonical decode. Only a scalar failure count returns to the driver; the
+    * executor closure carries the expected label/hash strings, never CheckedRun or Path.
+    */
+  private def recordPolicyCheck(
+      lines: RDD[Line],
+      completion: ResolutionCompletion
+  ): Either[Refusal, Unit] =
+    if (completion.schemaVersion == ResolutionRunCompletionV2.schemaVersion) {
+      val label = completion.policyVersion
+      val hash = completion.policySha256
+      val failures = lines.filter(line => recordPolicyProblem(line, label, hash)).count()
+      if (failures > 0L)
+        refuse(
+          RefusalCode.RecordPolicyLabelMismatch,
+          failures + " line(s) do not match the v2 completion policy binding"
+        )
+      else Right(())
+    } else Right(())
+
+  private def recordPolicyProblem(line: Line, label: String, hash: String): Boolean = {
+    def mismatches(artifact: ResolutionArtifact, record: Any): Boolean =
+      ResolutionRecordPolicyBinding.validateV2(artifact, record, label, hash).nonEmpty
+    line match {
+      case AuthorshipLine(r)      => mismatches(ResolutionArtifact.Authorships, r)
+      case CountLine(r)           => mismatches(ResolutionArtifact.Counts, r)
+      case DerivedDecisionLine(r) => mismatches(ResolutionArtifact.DerivedDecisions, r)
+      case MembershipLine(r)      => mismatches(ResolutionArtifact.Membership, r)
+      case ResearcherLine(r)      => mismatches(ResolutionArtifact.Researchers, r)
+      case ReviewItemLine(r)      => mismatches(ResolutionArtifact.ReviewItems, r)
+      case _: FailedLine          => true
+    }
+  }
+
   private def readArtifacts(
       sc: SparkContext,
       run: CheckedRun,
@@ -997,6 +1066,7 @@ object ResolutionReader {
       _ <- lineCountCheck(run.completion, results)
       _ <- unlistedCheck(run.runDir, tasks)
       _ <- decodeCheck(lines)
+      _ <- recordPolicyCheck(lines, run.completion)
     } yield new ValidatedResolution(
       run.runDirText,
       run.completion,

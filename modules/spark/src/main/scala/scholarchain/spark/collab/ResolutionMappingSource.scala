@@ -7,7 +7,7 @@ import org.apache.spark.sql.{Dataset, SparkSession}
 
 import scholarchain.domain.{
   AuthorshipRecord,
-  ResolutionRunCompletion,
+  ResolutionCompletion,
   ResolutionUpstreamRole,
   RrcUpstream,
   RunId
@@ -16,13 +16,13 @@ import scholarchain.spark.ResolutionReader
 import scholarchain.spark.ResolutionReader.ValidatedResolution
 
 /** The production `MentionMapping` (gate G1): the `authorship-v1` records of one published
-  * `researcher-resolution-v1` run (J11), as validated by `ResolutionReader`.
+  * version-paired researcher-resolution run (J11), as validated by `ResolutionReader`.
   *
   * SOURCE. Built only from a `ResolutionReader.ValidatedResolution` obtained through
-  * `ResolutionReader.open` (production, `ResolutionAcceptance.Production`) or, in tests only, the
-  * reader's test seam, whose result the test passes to `fromReader`. There is no other parser: the
-  * rows are a narrow `map` over the reader's `authorships` RDD, so every record passed the reader's
-  * checks (a) to (g) and no record returns to the driver.
+  * `ResolutionReader.open` (schema-paired production acceptance) or, in v1 tests only, the reader's
+  * test seam, whose result the test passes to `fromReader`. There is no other parser: the rows are
+  * a narrow `map` over the reader's `authorships` RDD, so every record passed the reader's checks
+  * (a) to (g) and no record returns to the driver.
   *
   * TWO IDENTITIES, never compared with each other:
   *   - opening identity: the J11 run's OWN `runId` and its snapshot (a composite such as
@@ -36,7 +36,7 @@ import scholarchain.spark.ResolutionReader.ValidatedResolution
   *     binding check.
   *
   * PROVENANCE. kind RESOLUTION; label and policyVersion the completion's `policyVersion` (the codec
-  * admits only `researcher-resolution-v1`); `policySha256` the completion's value, which the
+  * explicitly pairs the v1/v2 schema and label); `policySha256` the completion's value, which the
   * reader's check (b) accepted against the set it was given; `evidenceClass` the completion's;
   * `mappingRunId` the J11 runId; `contentOrigin` RESOLUTION_RUN, declared explicitly; no
   * `contentSha256` (no digest of any kind is computed over the run). `CollabGraph.build` still
@@ -282,7 +282,7 @@ object ResolutionMappingSource {
     }
 
   /** The mapping provenance of a validated completion and its DBLP_EXTRACT binding. */
-  def provenanceOf(c: ResolutionRunCompletion, b: ExtractionBinding): MappingProvenance =
+  def provenanceOf(c: ResolutionCompletion, b: ExtractionBinding): MappingProvenance =
     MappingProvenance(
       kind = MentionMapping.KindResolution,
       label = c.policyVersion,

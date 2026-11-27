@@ -309,12 +309,15 @@ class ResolutionAcceptanceSpec extends AnyFunSuite with BeforeAndAfterAll {
   }
 
   test(
-    "F-17: the only main class implementing PolicyAcceptance is ResolutionAcceptance.Production"
+    "F-17: the only main classes implementing PolicyAcceptance are the v1 and v2 production holders"
   ) {
     assert(mainClasses != testClasses)
-    assertResult(Vector("scholarchain.spark.ResolutionAcceptance$Production$"))(
-      implementations(mainClasses)
-    )
+    assertResult(
+      Set(
+        "scholarchain.spark.ResolutionAcceptance$Production$",
+        "scholarchain.spark.ResolutionAcceptanceV2$ProductionV2$"
+      )
+    )(implementations(mainClasses).toSet)
     // The control: the same scan of the test classes finds the test-only set.
     assert(
       implementations(testClasses).contains("scholarchain.spark.SyntheticResolutionAcceptance$")

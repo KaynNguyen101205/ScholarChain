@@ -85,7 +85,7 @@ sealed abstract case class ResolutionRunCompletion(
     jobs: Vector[DcJob],
     upstreams: Vector[RrcUpstream],
     artifacts: Vector[RrcArtifact]
-) {
+) extends ResolutionCompletion {
   def schemaVersion: String = ResolutionRunCompletion.schemaVersion
 }
 

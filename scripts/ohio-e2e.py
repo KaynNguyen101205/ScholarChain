@@ -663,6 +663,7 @@ class Pipeline:
             raise Abort("EMR steps are not %d COMPLETED (bad: %s, count: %d)" % (want_steps, bad, len(steps)))
         ev = self.sh(["bash", "scripts/emr-demo-evidence.sh", "--root", a.emr_root_name, "--cluster-id", cid,
                       "--demo-run-id", RUN]
+                     + (["--spark-jar-sha256", a.spark_jar_sha256] if getattr(a, "spark_jar_sha256", "") else [])
                      + (["--scale-label", scale, "--localize-command-file", locfile] if scale else
                         ["--expect-hadoop", "--hadoop-command-file", cmdfile])
                      + (["--spark-from-hadoop", "--localize-command-file", locfile] if h2s and not scale else [])
@@ -943,13 +944,14 @@ class Pipeline:
                   (("- SPARK-ONLY SCALE RUN (%s): no Hadoop job ran in this run. The Spark steps read the local 10K/50K J09 export and J11 "
                     "resolution run uploaded to S3 beforehand; this shows the Spark graph and R4 on that input size on one node, not "
                     "Hadoop scale, not elasticity, and the graph is sparse." % self.a.scale_label) if getattr(self.a, "scale_label", "") else
-                   ("- Hadoop ran as local runners on the EMR primary node (LocalJobRunner, not YARN). The Spark steps read "
+                   ("- Hadoop stages not listed as YARN stages below ran as local runners on the EMR primary node (LocalJobRunner, "
+                   "not YARN). The Spark steps read "
                    "the Hadoop chain's OWN output of this run (export on S3, resolution run copied to the single "
                    "node), not the pinned J09/J11.") if self.a.emr_root_name == "demo-h2s" else
                   ("- Hadoop ran as local runners on the EMR primary node (LocalJobRunner, not YARN). Its output "
                    "is NOT the input of the Spark step; Spark read the pinned J11 export.")),
                   ("- The J01 job also ran on YARN on the same cluster (application %s): YARN verdict %s, judged "
-                   "separately from the demo verdict; the other six stages stay local runners."
+                   "separately from the demo verdict; chain stages not named below ran as local runners."
                    % (f.get("yarnApplicationId"), f.get("yarnJ01"))) if f.get("yarnJ01") else
                   "- No job ran on YARN in this run.",
                   (("- Chain stages %s were submitted to YARN as MapReduce applications (%s succeeded): YARN-chain verdict %s, "
@@ -959,7 +961,8 @@ class Pipeline:
                   "- No chain stage other than J01 was submitted to YARN.",
                   "- Voyage embeddings are external and billed separately; no bill was read.",
                   "- The REST gateway, graph and store scripts are Python demo tools, not the Scala services.",
-                  "- 10K and 50K were not run on EMR. Cost figures are estimates from stated rates."]
+                  ("- Cost figures are estimates from stated rates." if getattr(self.a, "scale_label", "") else
+                   "- 10K and 50K were not run on EMR in this run. Cost figures are estimates from stated rates.")]
         with open(os.path.join(self.wd, "E2E-REPORT.md"), "w", encoding="utf-8") as fh:
             fh.write(mask("\n".join(lines)) + "\n")
         self.log("report written to %s" % self.wd)
@@ -1121,6 +1124,8 @@ def parse(argv):
     ap.add_argument("--run-suffix", default="07", help="two digits, the run is ohio-demo-20261127-<suffix>")
     ap.add_argument("--emr-root-name", default="demo-nonat",
                     help="demo-nonat (Spark reads pinned inputs) or demo-h2s (Spark reads the Hadoop output)")
+    ap.add_argument("--spark-jar-sha256", default="",
+                    help="sha256 of the Spark assembly jar the plan used (terraform variable spark_jar_sha256); passed to the evidence script")
     ap.add_argument("--scale-label", default="", choices=["", "c10k", "c50k"],
                     help="Spark-only 10K or 50K run of demo-h2s (no Hadoop step): the cluster reads the inputs that scripts/scale-upload.sh "
                          "put under scale-inputs/<label>/ in S3. The demo-h2s Terraform plan must have been made with scale_label set.")

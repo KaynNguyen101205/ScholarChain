@@ -14,7 +14,8 @@ locals {
   cluster_name   = "scholarchain-demo-${var.demo_run_id}"
 
   # ---- Spark job pins -------------------------------------------------------------------------------
-  jar_sha256     = "04f1824430daba2a8ca71f7800f41a12c777e590a96054b96c706a54bbfa82f3"
+  # Default: the pinned Spark jar. var.spark_jar_sha256 selects another (the v2-capable jar of the 10K/50K runs).
+  jar_sha256     = var.spark_jar_sha256 != "" ? var.spark_jar_sha256 : "04f1824430daba2a8ca71f7800f41a12c777e590a96054b96c706a54bbfa82f3"
   jar_key        = "artifacts/${local.jar_sha256}/sparkAnalytics-assembly-0.1.0-SNAPSHOT.jar"
   jar_uri        = "s3://${var.bucket_name}/${local.jar_key}"
   export_run_id  = "run-3eb2dddd506debf1009dd2bdc2d3250b"

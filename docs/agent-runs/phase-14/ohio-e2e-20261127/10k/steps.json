@@ -1,0 +1,76 @@
+{
+    "Steps": [
+        {
+            "Id": "s-04331102XHYQ4SNXF18M",
+            "Name": "demo-r4-verifier",
+            "Config": {
+                "Jar": "command-runner.jar",
+                "Properties": {},
+                "MainClass": "",
+                "Args": [
+                    "bash",
+                    "-c",
+                    "timeout -k 30 600 env LC_ALL=C.UTF-8 LANG=C.UTF-8 spark-submit --deploy-mode cluster --master yarn --conf spark.yarn.appMasterEnv.LC_ALL=C.UTF-8 --conf spark.yarn.appMasterEnv.LANG=C.UTF-8 --conf spark.executorEnv.LC_ALL=C.UTF-8 --conf spark.executorEnv.LANG=C.UTF-8 --class scholarchain.spark.collab.CollabEdgeEvidenceVerifier s3://scholarchain-b2-123456789012-us-east-2/artifacts/352ad47dad3be281cef05e17db4427c8b0e2baf56adadb508c6df40f981d3040/sparkAnalytics-assembly-0.1.0-SNAPSHOT.jar --graph-run s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-18/graph/run=run-300254fe15b25542003fe13fc3972967 --export s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/scale-inputs/c10k/export/snapshot=dblp-20261003-authored-c10k/run=run-480189ae851e0dcc1552f551dfb7eca8/GraphCandidateExportJob/output --resolution-run /mnt/var/tmp/h2s-resolution-ohio-demo-20261127-18 --resolution-run-id run-2b88cebfc12455849c504f4a259c4def --resolution-snapshot scale-c10k-b2-20261122 --out s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-18/r4"
+                ]
+            },
+            "ActionOnFailure": "TERMINATE_CLUSTER",
+            "Status": {
+                "State": "COMPLETED",
+                "FailureDetails": {},
+                "Timeline": {
+                    "CreationDateTime": "2026-11-27T15:56:11.677000-06:00",
+                    "StartDateTime": "2026-11-27T16:04:16.839000-06:00",
+                    "EndDateTime": "2026-11-27T16:06:24.922000-06:00"
+                }
+            }
+        },
+        {
+            "Id": "s-04331111HFXIT7P4NR2A",
+            "Name": "demo-collab-graph",
+            "Config": {
+                "Jar": "command-runner.jar",
+                "Properties": {},
+                "MainClass": "",
+                "Args": [
+                    "bash",
+                    "-c",
+                    "timeout -k 30 900 env LC_ALL=C.UTF-8 LANG=C.UTF-8 spark-submit --deploy-mode cluster --master yarn --conf spark.yarn.appMasterEnv.LC_ALL=C.UTF-8 --conf spark.yarn.appMasterEnv.LANG=C.UTF-8 --conf spark.executorEnv.LC_ALL=C.UTF-8 --conf spark.executorEnv.LANG=C.UTF-8 --class scholarchain.spark.collab.CollabGraphJob s3://scholarchain-b2-123456789012-us-east-2/artifacts/352ad47dad3be281cef05e17db4427c8b0e2baf56adadb508c6df40f981d3040/sparkAnalytics-assembly-0.1.0-SNAPSHOT.jar --export s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/scale-inputs/c10k/export/snapshot=dblp-20261003-authored-c10k/run=run-480189ae851e0dcc1552f551dfb7eca8/GraphCandidateExportJob/output --resolution-run /mnt/var/tmp/h2s-resolution-ohio-demo-20261127-18 --resolution-run-id run-2b88cebfc12455849c504f4a259c4def --resolution-snapshot scale-c10k-b2-20261122 --mapping-kind resolution --windows 1000-9999 --incomplete-work-policy G4-RESOLVED-PAIRS-v0 --graph-run-id run-300254fe15b25542003fe13fc3972967 --lpa-seed 0 --checkpoint-dir s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/checkpoints/ohio-demo-20261127-18/graph --out s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-18/graph"
+                ]
+            },
+            "ActionOnFailure": "TERMINATE_CLUSTER",
+            "Status": {
+                "State": "COMPLETED",
+                "FailureDetails": {},
+                "Timeline": {
+                    "CreationDateTime": "2026-11-27T15:56:11.677000-06:00",
+                    "StartDateTime": "2026-11-27T16:00:32.240000-06:00",
+                    "EndDateTime": "2026-11-27T16:04:16.331000-06:00"
+                }
+            }
+        },
+        {
+            "Id": "s-04331042XFCTQEBMQTUR",
+            "Name": "demo-localize-resolution",
+            "Config": {
+                "Jar": "command-runner.jar",
+                "Properties": {},
+                "MainClass": "",
+                "Args": [
+                    "bash",
+                    "-c",
+                    "timeout -k 30 300 bash -c 'set -euo pipefail; export AWS_DEFAULT_REGION=us-east-2; mkdir -p /mnt/var/tmp/h2s-resolution-ohio-demo-20261127-18; aws s3 cp --recursive --only-show-errors s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/scale-inputs/c10k/resolution/snapshot=scale-c10k-b2-20261122/run=run-2b88cebfc12455849c504f4a259c4def /mnt/var/tmp/h2s-resolution-ohio-demo-20261127-18; test -f /mnt/var/tmp/h2s-resolution-ohio-demo-20261127-18/resolution-run-completion.json'"
+                ]
+            },
+            "ActionOnFailure": "TERMINATE_CLUSTER",
+            "Status": {
+                "State": "COMPLETED",
+                "FailureDetails": {},
+                "Timeline": {
+                    "CreationDateTime": "2026-11-27T15:56:11.677000-06:00",
+                    "StartDateTime": "2026-11-27T16:00:29.463000-06:00",
+                    "EndDateTime": "2026-11-27T16:00:31.731000-06:00"
+                }
+            }
+        }
+    ]
+}

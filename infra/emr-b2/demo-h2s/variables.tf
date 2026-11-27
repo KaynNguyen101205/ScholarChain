@@ -203,6 +203,17 @@ variable "hadoop_inputs_sha256" {
   }
 }
 
+variable "spark_jar_sha256" {
+  description = "Empty (default): the pinned Spark assembly jar. Otherwise the sha256 of a sparkAnalytics-assembly-0.1.0-SNAPSHOT.jar already uploaded to s3://<bucket>/artifacts/<sha256>/ (needed to read resolution-run-completion-v2 runs)."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.spark_jar_sha256 == "" || can(regex("^[0-9a-f]{64}$", var.spark_jar_sha256))
+    error_message = "spark_jar_sha256 must be empty or 64 lower-case hex."
+  }
+}
+
 variable "scale_label" {
   description = "Empty (default): the normal demo. c10k or c50k: SPARK-ONLY scale run. No Hadoop chain; the localize step and the two Spark steps read the 10K or 50K J09 export and J11 resolution run that scripts/scale-upload.sh put under s3://<bucket>/runs/<namespace>/working/scale-inputs/<label>/. Needs enable_hadoop_step = false and enable_yarn_step = false."
   type        = string

@@ -58,7 +58,7 @@ BILL_NOTE="The NAT gateway and EIP keep billing until the owner-typed destroy of
 export BILL_NOTE
 RUN= LAST_STEP=none REASON= CSTATE=UNKNOWN
 EXPECT_HADOOP=false HADOOP_CMD_FILE=
-SPARK_FROM_HADOOP=false LOCALIZE_CMD_FILE= YARN_J01=false YARN_CMD_FILE= SCALE_LABEL=
+SPARK_FROM_HADOOP=false LOCALIZE_CMD_FILE= YARN_J01=false YARN_CMD_FILE= SCALE_LABEL= SPARK_JAR_SHA=
 
 step() { LAST_STEP="$1 $2"; sc_step "$@"; }
 
@@ -103,6 +103,7 @@ while [ $# -gt 0 ]; do
     --hadoop-command-file) HADOOP_CMD_FILE=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --spark-from-hadoop) SPARK_FROM_HADOOP=true; shift ;;
     --scale-label) SCALE_LABEL=$(sc_arg "$1" "${2:-}"); shift 2 ;;
+    --spark-jar-sha256) SPARK_JAR_SHA=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --yarn-j01) YARN_J01=true; shift ;;
     --yarn-command-file) YARN_CMD_FILE=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --localize-command-file) LOCALIZE_CMD_FILE=$(sc_arg "$1" "${2:-}"); shift 2 ;;
@@ -290,7 +291,7 @@ step outputs OK "bytes=$TOTAL files=$(wc -l < "$RUN/outputs.sha256")"
 # ---- 5. verdict (observed values only) --------------------------------------------------------------------
 step verdict START
 set +e
-SCALE_LABEL="$SCALE_LABEL" python3 -I - "$RUN" "$CLUSTER" "$RUNID" "$CSTATE" "$CREASON" "$IDENT_OK" "$NS" "$BUCKET" "$EXPECT_HADOOP" "$HADOOP_CMD_FILE" "$SPARK_FROM_HADOOP" "$LOCALIZE_CMD_FILE" "$YARN_J01" "$YARN_CMD_FILE" <<'PY'
+SCALE_LABEL="$SCALE_LABEL" SPARK_JAR_SHA="${SPARK_JAR_SHA:-}" python3 -I - "$RUN" "$CLUSTER" "$RUNID" "$CSTATE" "$CREASON" "$IDENT_OK" "$NS" "$BUCKET" "$EXPECT_HADOOP" "$HADOOP_CMD_FILE" "$SPARK_FROM_HADOOP" "$LOCALIZE_CMD_FILE" "$YARN_J01" "$YARN_CMD_FILE" <<'PY'
 import datetime as dt, glob, hashlib, json, os, re, shlex, sys
 run, cluster, run_id, cstate, creason, ident_ok, ns, bucket = sys.argv[1:9]
 ident_ok = ident_ok == "true"
@@ -306,7 +307,7 @@ SCALE = {"c10k": ("run-480189ae851e0dcc1552f551dfb7eca8", "dblp-20261003-authore
          "c50k": ("run-96ba0d0a885df5671da7740f4e6714ea", "dblp-20261003-authored-c50k", "run-0b4f601a51b842ea9096390f5ee7c0e2", "scale-c50k-b2-20261122")}
 WINDOWS = "1973-2022"
 # ---- pins: mirror infra/emr-b2/demo-single/locals.tf ----
-JAR_SHA = "04f1824430daba2a8ca71f7800f41a12c777e590a96054b96c706a54bbfa82f3"
+JAR_SHA = os.environ.get("SPARK_JAR_SHA") or "04f1824430daba2a8ca71f7800f41a12c777e590a96054b96c706a54bbfa82f3"
 JAR_URI = "s3://%s/artifacts/%s/sparkAnalytics-assembly-0.1.0-SNAPSHOT.jar" % (bucket, JAR_SHA)
 EXPORT = "s3://%s/runs/ohio-o1-20261121-01/inputs/j09/producer/run-3eb2dddd506debf1009dd2bdc2d3250b" % bucket
 J11_RUN, J11_SNAP = "run-5c8846c077e72153036a3368fc34847d", "ohio10-dec-v1"
@@ -563,14 +564,17 @@ if yarn_j01:
         "yarnStepRanAfterHadoopBeforeSpark": bool(_ty(y, "EndDateTime")) and
             _ty(steps.get("demo-hadoop-chain", {}), "EndDateTime") <= _ty(y, "StartDateTime") and
             _ty(y, "EndDateTime") <= _ty(g, "StartDateTime"),
-        "yarnOneSucceededMapReduceApplication": len(mr) == 1 and mr[0].group(2) == "FINISHED" and mr[0].group(3) == "SUCCEEDED",
+        # With the other chain stages on YARN too, the cluster lists many applications: this step needs at least one, and every
+        # MapReduce application on the cluster must have finished and succeeded.
+        "yarnSucceededMapReduceApplicationNoFailure": len(mr) >= 1
+            and all(m.group(2) == "FINISHED" and m.group(3) == "SUCCEEDED" for m in mr),
         "yarnNoCompletionOrGateFile": not any("completion" in k.lower() for k in sizes if "/yarn-j01/" in k),
         "yarnOutputsEqualLocalChainLines": bool(yarn_sizes) and {k: v for k, v in yarn_sizes.items() if v > 0} == {k: v for k, v in local_sizes.items() if v > 0}
             and all(yarn_sizes.get(k, 0) > 0 for k in ("works", "mentions")),
     }
     yok = all(ycheck.values())
     yarn_ev = {"status": "PROVEN" if yok else "NOT_PROVEN", "checks": ycheck,
-               "applicationId": mr[0].group(1) if len(mr) == 1 else None,
+               "applicationId": mr[0].group(1) if mr else None, "mapReduceApplications": len(mr),
                "yarnOutputLines": yarn_sizes, "localChainOutputLines": local_sizes}
 ev = {
     "schema": "scholarchain-emr-demo-evidence-v1", "status": "PROVEN" if proven else "NOT_PROVEN",

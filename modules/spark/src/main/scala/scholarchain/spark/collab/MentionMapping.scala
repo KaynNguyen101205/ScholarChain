@@ -2,7 +2,7 @@ package scholarchain.spark.collab
 
 import org.apache.spark.sql.{Dataset, SparkSession}
 
-import scholarchain.spark.ResolutionAcceptance
+import scholarchain.spark.{ResolutionAcceptance, ResolutionAcceptanceV2}
 
 /** One mention-to-researcher decision. `researcherId` is present exactly when `resolution` is
   * ACCEPTED, as in `authorship-v1`.
@@ -18,8 +18,9 @@ final case class MappingRow(
   *
   * `kind` is FIXTURE or RESOLUTION. A FIXTURE mapping must carry label and policyVersion
   * `spark-fixture-mapping-v0`, no policy SHA-256, and evidence class SYNTHETIC. A RESOLUTION
-  * mapping must carry label and policyVersion `researcher-resolution-v1` and the accepted policy
-  * SHA-256.
+  * mapping carries the same version-paired resolution label and policyVersion, with a hash in that
+  * version's production accepted set. The v2 set holds the one owner-accepted v2 digest
+  * (`ResolutionAcceptanceV2.ProductionV2`).
   *
   * `contentOrigin` and `contentSha256` bind the mapping's bytes (SP-7, `MappingContent`): a fixture
   * read from a TSV file is `TSV_FILE` with the SHA-256 of exactly the bytes parsed; rows built in
@@ -53,7 +54,7 @@ final case class MappingProvenance(
   * Implementations:
   *   - `FixtureMappingSource` (src/test only): label `spark-fixture-mapping-v0`, SYNTHETIC.
   *   - `ResolutionMappingSource` (gate G1, phase-06 integration-01 SP-G1-1): the `authorship-v1`
-  *     records of one `researcher-resolution-v1` run read through the Phase 5 `ResolutionReader`,
+  *     records of one version-paired resolution run read through the Phase 5 `ResolutionReader`,
   *     contentOrigin RESOLUTION_RUN, bound to the run's DBLP_EXTRACT upstream. Its production
   *     wiring is `CollabGraphJob.ProductionResolver`, which projects it onto the J09 export's DBLP
   *     mentions (`ResolutionMappingProjection`, SP-PROJ-1). A RESOLUTION mapping under the
@@ -74,6 +75,9 @@ object MentionMapping {
 
   /** The accepted Phase 5 policy label. Only a RESOLUTION mapping may carry it. */
   val ProductionPolicyLabel: String = "researcher-resolution-v1"
+
+  /** A distinct successor label; never admitted through the v1 accepted set. */
+  val ProductionPolicyLabelV2: String = "researcher-resolution-v2"
 
   /** What `ProductionPolicySha256` is when the accepted set is empty. It is not in the hash form of
     * policy section 2.1, so `ResolutionAcceptance.Production` (hash-form values only) never accepts
@@ -125,15 +129,29 @@ object MentionMapping {
       "through the J11 snapshot."
 
   /** The label and class checks that need no data. A RESOLUTION mapping's policy SHA-256 must be a
-    * member of `ResolutionAcceptance.Production` (`accepts`).
+    * member of its version-paired production set; the historical v1 registry stays unchanged.
     */
   def labelProblem(p: MappingProvenance): Option[String] =
-    labelProblemUnder(
-      p,
-      ResolutionAcceptance.Production.setName,
-      ResolutionAcceptance.Production.accepts,
-      ProductionAcceptedRendered
-    )
+    if (p.kind == KindResolution && p.label == ProductionPolicyLabelV2) labelProblemV2(p)
+    else
+      labelProblemUnder(
+        p,
+        ResolutionAcceptance.Production.setName,
+        ResolutionAcceptance.Production.accepts,
+        ProductionAcceptedRendered
+      )
+
+  /** V2 has its own exact label/class and its own production acceptance holder. The legacy test
+    * seam below remains v1-only and cannot substitute an accepted set for this branch.
+    */
+  private def labelProblemV2(p: MappingProvenance): Option[String] =
+    if (p.policyVersion != ProductionPolicyLabelV2)
+      Some("a v2 RESOLUTION mapping must carry policyVersion " + ProductionPolicyLabelV2)
+    else if (!p.policySha256.exists(ResolutionAcceptanceV2.ProductionV2.accepts))
+      Some("a v2 RESOLUTION mapping must carry a policy SHA-256 in its own accepted set")
+    else if (p.evidenceClass != "REAL_SAMPLE_DERIVED")
+      Some("a v2 RESOLUTION mapping must carry evidence class REAL_SAMPLE_DERIVED")
+    else None
 
   /** `labelProblem` against a given acceptance: `accepts` decides membership, and `setName` and
     * `acceptedRendered` only name the set in the message. Production passes

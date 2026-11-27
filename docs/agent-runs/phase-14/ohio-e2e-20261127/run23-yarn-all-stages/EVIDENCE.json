@@ -1,0 +1,289 @@
+{
+ "bucket": "scholarchain-b2-123456789012-us-east-2",
+ "checks": {
+  "clusterNameAndTag": true,
+  "clusterTerminated": true,
+  "exactlyFourNamedSteps": true,
+  "graphManifestComplete": true,
+  "graphRunIdMatchesExpected": true,
+  "graphStepArgsPinned": true,
+  "graphStepCompleted": true,
+  "hadoopMapInputRecordsPositive": true,
+  "hadoopSevenCompletionFiles": true,
+  "hadoopSevenStdoutSucceededCommitted": true,
+  "hadoopStepArgsPinned": true,
+  "hadoopStepCompleted": true,
+  "hadoopStepRanFirst": true,
+  "hadoopStepTerminateOnFailure": true,
+  "hadoopSummaryOk": true,
+  "localizeRanBetweenHadoopAndSpark": true,
+  "localizeStepArgsPinned": true,
+  "localizeStepCompleted": true,
+  "localizeStepTerminateOnFailure": true,
+  "r4StepArgsPinned": true,
+  "r4StepCompleted": true,
+  "r4SummaryPass": true,
+  "stepsTerminateOnFailure": true
+ },
+ "clusterId": "j-0489585ZVTTAK0V3I7K",
+ "clusterState": "TERMINATED",
+ "clusterStateChangeReason": "ALL_STEPS_COMPLETED",
+ "dataNamespace": "ohio-o3-20261123-01",
+ "demoProven": true,
+ "demoRunId": "ohio-demo-20261127-23",
+ "expectedGraphRunId": "run-4f04de3dce4f1cbf15c0a60ac900b430",
+ "graphManifestStatus": "COMPLETE",
+ "graphRunDirsFound": [
+  "run=run-4f04de3dce4f1cbf15c0a60ac900b430"
+ ],
+ "hadoop": {
+  "mapInputRecords": {
+   "BlockKeyL0Job": 59,
+   "BlockKeyL1Job": 59,
+   "BlockKeyL2Job": 59,
+   "CandidateCapJob": 83,
+   "CandidateJoinJob": 56,
+   "CoauthorPairExpansionJob": 10,
+   "DblpExtractJob": 10,
+   "ExactIdentifierIndexJob": 142,
+   "ExactIdentifierJoinJob": 74,
+   "GraphCandidateExportJob": 83,
+   "IdentifierAttachJob": 84,
+   "PublicationTeamJob": 10,
+   "SourceNormalizeJob": 5,
+   "SubjectSummaryJob": 93
+  },
+  "mode": "local-runner-on-emr-master",
+  "stages": {
+   "cand": {
+    "completionFileFound": true,
+    "expectedRunId": "run-a7000000000000000000000000000004",
+    "stdoutCommitted": true,
+    "stdoutOutcomeSucceeded": true
+   },
+   "dec": {
+    "completionFileFound": true,
+    "expectedRunId": "run-a7000000000000000000000000000005",
+    "stdoutCommitted": true,
+    "stdoutOutcomeSucceeded": true
+   },
+   "exp": {
+    "completionFileFound": true,
+    "expectedRunId": "run-a7000000000000000000000000000007",
+    "stdoutCommitted": true,
+    "stdoutOutcomeSucceeded": true
+   },
+   "idn": {
+    "completionFileFound": true,
+    "expectedRunId": "run-a7000000000000000000000000000003",
+    "stdoutCommitted": true,
+    "stdoutOutcomeSucceeded": true
+   },
+   "j01": {
+    "completionFileFound": true,
+    "expectedRunId": "run-a7000000000000000000000000000001",
+    "stdoutCommitted": true,
+    "stdoutOutcomeSucceeded": true
+   },
+   "j02": {
+    "completionFileFound": true,
+    "expectedRunId": "run-a7000000000000000000000000000002",
+    "stdoutCommitted": true,
+    "stdoutOutcomeSucceeded": true
+   },
+   "res": {
+    "completionFileFound": true,
+    "expectedRunId": "run-a7000000000000000000000000000006",
+    "stdoutCommitted": true,
+    "stdoutOutcomeSucceeded": true
+   }
+  },
+  "summaryStatus": "OK"
+ },
+ "hadoopMode": "local-runner-on-emr-master",
+ "nodes": [
+  "i-02ae3d833c04f9083"
+ ],
+ "nodesWithoutJ11Receipt": [],
+ "notes": [
+  "Success is claimed only from observed step states, pinned step commands and the downloaded manifest and summary statuses.",
+  "The graph manifest's run id field name is not known to this script; the id is matched as a substring of any string value in the manifest, and (mandatory) by the run=<id> output directory.",
+  "Missing J11 receipts are informational: the receipt prefix is shared with earlier runs.",
+  "The interface VPC endpoints keep billing until the owner-typed destroy of infra/emr-b2/demo-h2s.",
+  "hadoopMode local-runner-on-emr-master: the seven Hadoop runners ran as plain JVMs on the EMR primary node, in LocalJobRunner except the stages named in yarnChain.stages (and the separate yarnJ01 step), whose jobs were submitted to YARN from that JVM. It says nothing about cluster-scale throughput."
+ ],
+ "r4SummaryStatus": "PASS",
+ "schema": "scholarchain-emr-demo-evidence-v1",
+ "status": "PROVEN",
+ "steps": {
+  "demo-collab-graph": {
+   "actionOnFailure": "TERMINATE_CLUSTER",
+   "config": {
+    "Args": [
+     "bash",
+     "-c",
+     "timeout -k 30 900 env LC_ALL=C.UTF-8 LANG=C.UTF-8 spark-submit --deploy-mode cluster --master yarn --conf spark.yarn.appMasterEnv.LC_ALL=C.UTF-8 --conf spark.yarn.appMasterEnv.LANG=C.UTF-8 --conf spark.executorEnv.LC_ALL=C.UTF-8 --conf spark.executorEnv.LANG=C.UTF-8 --class scholarchain.spark.collab.CollabGraphJob s3://scholarchain-b2-123456789012-us-east-2/artifacts/04f1824430daba2a8ca71f7800f41a12c777e590a96054b96c706a54bbfa82f3/sparkAnalytics-assembly-0.1.0-SNAPSHOT.jar --export s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-23/hadoop/stages/export/runs/snapshot=2026-10-03/run=run-a7000000000000000000000000000007/GraphCandidateExportJob/output --resolution-run /mnt/var/tmp/h2s-resolution-ohio-demo-20261127-23 --resolution-run-id run-a7000000000000000000000000000006 --resolution-snapshot 2026-10-03__api-pilot-2026-11-02 --mapping-kind resolution --windows 1973-2022 --incomplete-work-policy G4-RESOLVED-PAIRS-v0 --graph-run-id run-4f04de3dce4f1cbf15c0a60ac900b430 --lpa-seed 0 --checkpoint-dir s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/checkpoints/ohio-demo-20261127-23/graph --out s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-23/graph"
+    ],
+    "Jar": "command-runner.jar",
+    "MainClass": "",
+    "Properties": {}
+   },
+   "failure": null,
+   "id": "s-064564035F31MORDCYL2",
+   "state": "COMPLETED",
+   "timeline": {
+    "CreationDateTime": "2026-11-27T19:56:42.905000-06:00",
+    "EndDateTime": "2026-11-27T20:11:14.810000-06:00",
+    "StartDateTime": "2026-11-27T20:08:38.751000-06:00"
+   }
+  },
+  "demo-hadoop-chain": {
+   "actionOnFailure": "TERMINATE_CLUSTER",
+   "config": {
+    "Args": [
+     "bash",
+     "-c",
+     "timeout -s TERM -k 30 1800 env LC_ALL=C.UTF-8 LANG=C.UTF-8 bash -c 'set -euo pipefail; export AWS_DEFAULT_REGION=us-east-2; aws --region us-east-2 s3 cp --only-show-errors s3://scholarchain-b2-123456789012-us-east-2/artifacts/af73b94a9839128ffa783ddc11b906b410a5b53fd3d0975007aa5d6de7db5af8/emr-hadoop-chain.sh /tmp/emr-hadoop-chain-ohio-demo-20261127-23.sh; sha256sum /tmp/emr-hadoop-chain-ohio-demo-20261127-23.sh | grep -q ^af73b94a9839128ffa783ddc11b906b410a5b53fd3d0975007aa5d6de7db5af8; exec bash /tmp/emr-hadoop-chain-ohio-demo-20261127-23.sh --demo-run-id ohio-demo-20261127-23 --base-commit 0674af9cebfc348ac5f756649fbf16bf736c2027 --fetch-from s3://scholarchain-b2-123456789012-us-east-2/artifacts --sha assembly-jar=a7d03627afbc9413c76eed4513dc8e5ef3f84e34949f75d2b6b2b3d9e45d649a --sha candidate-conf=53135da674db70ed426397e0c21d39ce9108c8ce5da9cfb6f9da2e03a1710f49 --sha dblp-xml=93917f5d48e8355e7e6448ccaf649a227d14e0a7630dffb0053d4466094bc2a4 --sha decision-conf=cf2427ff0c3e027bdc58f8f1b2850eae94f06425c2d990cd3fc1fef18ffbd9ba --sha openalex-jsonl=e42f707710333f3a2ebdeca930b29b93f89952ac59dc153c4d7a21dec3b2df1f --sha resolution-policy=d537eacdb6ce12a20fde78641c1ed4e344361cffc95a3cbdfa6168d78debfe53 --sha scoring-policy=447f264a731075634741b746cd26b10f26cd97710511db639cb043db08905594 --sha tests-jar=6078ac8db8e282ab66c5f016ea315acc2a12e981df743272dc0c8afefc18ba7f --output-uri s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-23/hadoop --yarn-stages j01,j02,idn,cand,dec,res,exp --stage-timeout-seconds 600'"
+    ],
+    "Jar": "command-runner.jar",
+    "MainClass": "",
+    "Properties": {}
+   },
+   "failure": null,
+   "id": "s-06456432CPEQLN2DCH1C",
+   "state": "COMPLETED",
+   "timeline": {
+    "CreationDateTime": "2026-11-27T19:56:42.905000-06:00",
+    "EndDateTime": "2026-11-27T20:07:59.105000-06:00",
+    "StartDateTime": "2026-11-27T20:00:58.920000-06:00"
+   }
+  },
+  "demo-localize-resolution": {
+   "actionOnFailure": "TERMINATE_CLUSTER",
+   "config": {
+    "Args": [
+     "bash",
+     "-c",
+     "timeout -k 30 300 bash -c 'set -euo pipefail; export AWS_DEFAULT_REGION=us-east-2; mkdir -p /mnt/var/tmp/h2s-resolution-ohio-demo-20261127-23; aws s3 cp --recursive --only-show-errors s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-23/hadoop/stages/resolution/runs/snapshot=2026-10-03__api-pilot-2026-11-02/run=run-a7000000000000000000000000000006 /mnt/var/tmp/h2s-resolution-ohio-demo-20261127-23; test -f /mnt/var/tmp/h2s-resolution-ohio-demo-20261127-23/resolution-run-completion.json'"
+    ],
+    "Jar": "command-runner.jar",
+    "MainClass": "",
+    "Properties": {}
+   },
+   "failure": null,
+   "id": "s-0645641EUN68JV1IEKE",
+   "state": "COMPLETED",
+   "timeline": {
+    "CreationDateTime": "2026-11-27T19:56:42.905000-06:00",
+    "EndDateTime": "2026-11-27T20:08:38.244000-06:00",
+    "StartDateTime": "2026-11-27T20:08:36.188000-06:00"
+   }
+  },
+  "demo-r4-verifier": {
+   "actionOnFailure": "TERMINATE_CLUSTER",
+   "config": {
+    "Args": [
+     "bash",
+     "-c",
+     "timeout -k 30 600 env LC_ALL=C.UTF-8 LANG=C.UTF-8 spark-submit --deploy-mode cluster --master yarn --conf spark.yarn.appMasterEnv.LC_ALL=C.UTF-8 --conf spark.yarn.appMasterEnv.LANG=C.UTF-8 --conf spark.executorEnv.LC_ALL=C.UTF-8 --conf spark.executorEnv.LANG=C.UTF-8 --class scholarchain.spark.collab.CollabEdgeEvidenceVerifier s3://scholarchain-b2-123456789012-us-east-2/artifacts/04f1824430daba2a8ca71f7800f41a12c777e590a96054b96c706a54bbfa82f3/sparkAnalytics-assembly-0.1.0-SNAPSHOT.jar --graph-run s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-23/graph/run=run-4f04de3dce4f1cbf15c0a60ac900b430 --export s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-23/hadoop/stages/export/runs/snapshot=2026-10-03/run=run-a7000000000000000000000000000007/GraphCandidateExportJob/output --resolution-run /mnt/var/tmp/h2s-resolution-ohio-demo-20261127-23 --resolution-run-id run-a7000000000000000000000000000006 --resolution-snapshot 2026-10-03__api-pilot-2026-11-02 --out s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-23/r4"
+    ],
+    "Jar": "command-runner.jar",
+    "MainClass": "",
+    "Properties": {}
+   },
+   "failure": null,
+   "id": "s-06456471HY0M2NGFFOWL",
+   "state": "COMPLETED",
+   "timeline": {
+    "CreationDateTime": "2026-11-27T19:56:42.905000-06:00",
+    "EndDateTime": "2026-11-27T20:12:29.377000-06:00",
+    "StartDateTime": "2026-11-27T20:11:15.317000-06:00"
+   }
+  },
+  "demo-yarn-j01": {
+   "actionOnFailure": "CONTINUE",
+   "config": {
+    "Args": [
+     "bash",
+     "-c",
+     "timeout -s TERM -k 30 900 env LC_ALL=C.UTF-8 LANG=C.UTF-8 bash -c 'set -euo pipefail; export AWS_DEFAULT_REGION=us-east-2 AWS_REGION=us-east-2; aws --region us-east-2 s3 cp --only-show-errors s3://scholarchain-b2-123456789012-us-east-2/artifacts/a7d03627afbc9413c76eed4513dc8e5ef3f84e34949f75d2b6b2b3d9e45d649a/hadoop-assembly-0.1.0-SNAPSHOT.jar /tmp/yarn-assembly-ohio-demo-20261127-23.jar; aws --region us-east-2 s3 cp --only-show-errors s3://scholarchain-b2-123456789012-us-east-2/artifacts/6078ac8db8e282ab66c5f016ea315acc2a12e981df743272dc0c8afefc18ba7f/hadoop-tests-0.1.0-SNAPSHOT.jar /tmp/yarn-tests-ohio-demo-20261127-23.jar; sha256sum /tmp/yarn-assembly-ohio-demo-20261127-23.jar | grep -q ^a7d03627afbc9413c76eed4513dc8e5ef3f84e34949f75d2b6b2b3d9e45d649a; sha256sum /tmp/yarn-tests-ohio-demo-20261127-23.jar | grep -q ^6078ac8db8e282ab66c5f016ea315acc2a12e981df743272dc0c8afefc18ba7f; export HADOOP_CLASSPATH=/tmp/yarn-assembly-ohio-demo-20261127-23.jar:/usr/share/aws/aws-java-sdk-v2/*:/usr/share/aws/aws-java-sdk/*:/usr/share/aws/emr/emrfs/conf:/usr/share/aws/emr/emrfs/lib/*:/usr/share/aws/emr/emrfs/auxlib/*:/usr/lib/hadoop/hadoop-aws.jar; timeout -s TERM -k 30 660 hadoop jar /tmp/yarn-tests-ohio-demo-20261127-23.jar scholarchain.hadoop.YarnDblpExtractRunner --framework yarn --input s3://scholarchain-b2-123456789012-us-east-2/artifacts/93917f5d48e8355e7e6448ccaf649a227d14e0a7630dffb0053d4466094bc2a4/dblp-real-sample.xml --output s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-23/yarn-j01 --demo-run-id ohio-demo-20261127-23 --reducers 2 || touch /tmp/yarn-failed-ohio-demo-20261127-23; yarn application -list -appStates RUNNING,ACCEPTED,SUBMITTED 2>/dev/null | grep -o application_[0-9_]* | xargs -r -n1 yarn application -kill || true; yarn application -list -appStates ALL > /tmp/yarn-apps-ohio-demo-20261127-23.txt 2>&1 || true; (echo HADOOP_CLASSPATH=$HADOOP_CLASSPATH; hadoop classpath | tr : ,; ls /usr/share/aws /usr/share/aws/aws-java-sdk-v2 /usr/share/aws/emr/emrfs/lib) > /tmp/yarn-diag-ohio-demo-20261127-23.txt 2>&1 || true; aws --region us-east-2 s3 cp --only-show-errors /tmp/yarn-diag-ohio-demo-20261127-23.txt s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-23/yarn-j01-evidence/classpath-diag.txt || true; aws --region us-east-2 s3 cp --only-show-errors /tmp/yarn-apps-ohio-demo-20261127-23.txt s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-23/yarn-j01-evidence/yarn-application-list.txt; test ! -e /tmp/yarn-failed-ohio-demo-20261127-23'"
+    ],
+    "Jar": "command-runner.jar",
+    "MainClass": "",
+    "Properties": {}
+   },
+   "failure": null,
+   "id": "s-06456422SFHE2B0EWTFR",
+   "state": "COMPLETED",
+   "timeline": {
+    "CreationDateTime": "2026-11-27T19:56:42.905000-06:00",
+    "EndDateTime": "2026-11-27T20:08:35.681000-06:00",
+    "StartDateTime": "2026-11-27T20:07:59.614000-06:00"
+   }
+  }
+ },
+ "writtenAtUtc": "2026-11-28T02:16:11Z",
+ "yarnChain": {
+  "applicationIds": [
+   "application_1795831218148_0006",
+   "application_1795831218148_0005",
+   "application_1795831218148_0008",
+   "application_1795831218148_0007",
+   "application_1795831218148_0002",
+   "application_1795831218148_0001",
+   "application_1795831218148_0004",
+   "application_1795831218148_0003",
+   "application_1795831218148_0014",
+   "application_1795831218148_0013",
+   "application_1795831218148_0016",
+   "application_1795831218148_0015",
+   "application_1795831218148_0010",
+   "application_1795831218148_0009",
+   "application_1795831218148_0012",
+   "application_1795831218148_0011"
+  ],
+  "checks": {
+   "yarnChainApplicationListFound": true,
+   "yarnChainAtLeastOneSucceededApplicationPerStage": true,
+   "yarnChainNoFailedOrKilledApplication": true,
+   "yarnChainStagesAllCompleted": true
+  },
+  "failedOrKilledApplications": 0,
+  "stages": [
+   "j01",
+   "j02",
+   "idn",
+   "cand",
+   "dec",
+   "res",
+   "exp"
+  ],
+  "status": "PROVEN",
+  "succeededMapReduceApplications": 16
+ },
+ "yarnJ01": {
+  "applicationId": null,
+  "checks": {
+   "yarnNoCompletionOrGateFile": true,
+   "yarnOneSucceededMapReduceApplication": false,
+   "yarnOutputsEqualLocalChainLines": true,
+   "yarnStepCommandEqualsTerraformOutput": true,
+   "yarnStepCompleted": true,
+   "yarnStepContinueOnFailure": true,
+   "yarnStepRanAfterHadoopBeforeSpark": true
+  },
+  "localChainOutputLines": {
+   "mentions": 25,
+   "stats": 12,
+   "venues": 2,
+   "works": 10
+  },
+  "status": "NOT_PROVEN",
+  "yarnOutputLines": {
+   "mentions": 25,
+   "stats": 12,
+   "venues": 2,
+   "works": 10
+  }
+ }
+}
