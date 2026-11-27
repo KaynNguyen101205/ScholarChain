@@ -1813,8 +1813,9 @@ datasets:
       declared: BLOCKED
     validation_commands:
       - {command: "sha256sum -c openalex-manifest-2026-10-14.json.sha256", applies_to: "retained manifest copy", run_status: NOT_YET_RUN, next_step: "Run after an approved retrieval of the manifest."}
-      - {command: "gzip -t <retained-subset-file>", applies_to: "retained JSONL subset", run_status: NOT_YET_RUN, next_step: "Run after an approved subset exists."}
-      - {command: "sha256sum -c <capture-batch>.sha256", applies_to: "API capture batch", run_status: NOT_YET_RUN, next_step: "Run after an approved capture batch exists."}
+      - {command: "gzip -t retained-subset.jsonl.gz", applies_to: "retained JSONL subset", run_status: NOT_YET_RUN, next_step: "Run after an approved subset exists."}
+      - {command: "sha256sum -c capture-batch.sha256", applies_to: "API capture batch", run_status: NOT_YET_RUN, next_step: "Run after an approved capture batch exists."}
+      - {command: "python3 -I datasets/scripts/verify_retained_samples.py", applies_to: "retained OpenAlex api-pilot sample (sha256 of the .jsonl against its .meta.json)", run_status: OBSERVED_SAMPLE_ONLY, observed_in: "datasets/VALIDATION-OBSERVED.md (run on 2026-11-27: checked 6 retained samples, mismatches 0)"}
 
   crossref:
     name: "Crossref"
@@ -1993,8 +1994,9 @@ datasets:
     acquisition_readiness:
       declared: BLOCKED
     validation_commands:
-      - {command: "sha256sum -c <capture-batch>.sha256", applies_to: "API capture batch", run_status: NOT_YET_RUN, next_step: "Run after an approved capture batch exists."}
-      - {command: "sha256sum -c <crossref-file>.sha256", applies_to: "2026 annual file, if that route is approved", run_status: NOT_YET_RUN, next_step: "Run after an approved transfer."}
+      - {command: "sha256sum -c capture-batch.sha256", applies_to: "API capture batch", run_status: NOT_YET_RUN, next_step: "Run after an approved capture batch exists."}
+      - {command: "sha256sum -c crossref-annual-file.sha256", applies_to: "2026 annual file, if that route is approved", run_status: NOT_YET_RUN, next_step: "Run after an approved transfer."}
+      - {command: "python3 -I datasets/scripts/verify_retained_samples.py", applies_to: "retained Crossref api-pilot sample and DOI cohort part and provenance (sha256 against their .meta.json)", run_status: OBSERVED_SAMPLE_ONLY, observed_in: "datasets/VALIDATION-OBSERVED.md (run on 2026-11-27: checked 6 retained samples, mismatches 0)"}
 
   orcid:
     name: "ORCID"
@@ -2206,6 +2208,7 @@ datasets:
     acquisition_readiness:
       declared: BLOCKED
     validation_commands:
-      - {command: "md5sum -c <orcid-file>.md5", applies_to: "ORCID file, if the file route is selected", run_status: NOT_YET_RUN, next_step: "Run after an approved transfer."}
-      - {command: "sha256sum -c <orcid-file>.sha256", applies_to: "ORCID file, if the file route is selected", run_status: NOT_YET_RUN, next_step: "Run after an approved transfer."}
-      - {command: "sha256sum -c <capture-batch>.sha256", applies_to: "API capture batch, if the API route is selected", run_status: NOT_YET_RUN, next_step: "Run after an approved capture batch exists."}
+      - {command: "md5sum -c orcid-file.md5", applies_to: "ORCID file, if the file route is selected", run_status: NOT_YET_RUN, next_step: "Run after an approved transfer."}
+      - {command: "sha256sum -c orcid-file.sha256", applies_to: "ORCID file, if the file route is selected", run_status: NOT_YET_RUN, next_step: "Run after an approved transfer."}
+      - {command: "sha256sum -c capture-batch.sha256", applies_to: "API capture batch, if the API route is selected", run_status: NOT_YET_RUN, next_step: "Run after an approved capture batch exists."}
+      - {command: "python3 -I datasets/scripts/verify_retained_samples.py", applies_to: "retained ORCID csv lookup sample (sha256 against its .meta.json)", run_status: OBSERVED_SAMPLE_ONLY, observed_in: "datasets/VALIDATION-OBSERVED.md (run on 2026-11-27: checked 6 retained samples, mismatches 0)"}

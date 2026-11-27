@@ -2578,6 +2578,10 @@ class _Checker:
             if run_status == "NOT_YET_RUN":
                 if not _nonblank(item.get("next_step")):
                     self.add("MISSING_NEXT_STEP", path, "a pending command needs a next_step")
+            elif run_status == "OBSERVED_SAMPLE_ONLY":
+                # Run only on the retained samples (never on a bulk dump); it must cite the evidence file that records the run.
+                if not _nonblank(item.get("observed_in")):
+                    self.add("UNRUN_COMMAND_CLAIMED", path, "OBSERVED_SAMPLE_ONLY needs an observed_in citation")
             elif not artifacts or "evidence" not in item:
                 self.add("UNRUN_COMMAND_CLAIMED", path, "a pending artifact's command must be NOT_YET_RUN")
 

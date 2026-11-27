@@ -55,7 +55,9 @@ class RealManifest(unittest.TestCase):
         doc = manifest()
         for source in support.SOURCES:
             for command in doc["datasets"][source]["validation_commands"]:
-                self.assertEqual("NOT_YET_RUN", command["run_status"], command["command"])
+                self.assertIn(command["run_status"], ("NOT_YET_RUN", "OBSERVED_SAMPLE_ONLY"), command["command"])
+                if command["run_status"] == "OBSERVED_SAMPLE_ONLY":
+                    self.assertTrue(command.get("observed_in"), command["command"])
 
     def test_inherited_values_appear_verbatim_in_their_cited_evidence(self):
         """Covers byte sizes, digests, quote fields, and double-quoted text in statement or scope.

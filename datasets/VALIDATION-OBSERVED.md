@@ -1,6 +1,6 @@
 # Observed validation of the retained dataset samples
 
-The manifest (`dataset-manifest.yaml`) keeps every bulk-file validation command at `NOT_YET_RUN`, because no bulk dump
+The manifest (`dataset-manifest.yaml`) keeps every bulk-file validation command at `NOT_YET_RUN` (the sample-only run below is recorded in the manifest as `OBSERVED_SAMPLE_ONLY`, with `observed_in` pointing here), because no bulk dump
 is retained in the submission and the manifest validator requires that status for a pending artifact. This file records
 what was actually run on what is retained.
 

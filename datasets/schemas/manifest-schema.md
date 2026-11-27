@@ -676,3 +676,9 @@ id and sha256. Checked by `check_private_derived_artifacts`:
   sample path; their sha256 values are checked for form only, because the validator never reads the cache. The producer
   script, the policy and the authority records are tracked files and are verified by sha256.
 - Ids are unique. A private derived artifact is never a real sample, never counted in sample limits, and never tracked.
+
+## Validation command status `OBSERVED_SAMPLE_ONLY`
+
+A validation command normally stays `NOT_YET_RUN` until the artifact it checks exists. A command that was actually run, but only on the retained
+sample files (never on a bulk dump), may carry `run_status: OBSERVED_SAMPLE_ONLY` and an `observed_in` citation of the file that records the run
+(for example `datasets/VALIDATION-OBSERVED.md`). It does not clear any readiness blocker and does not mark a bulk artifact acquired.
