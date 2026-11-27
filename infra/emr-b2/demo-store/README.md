@@ -49,7 +49,9 @@ Run from the repository root with `AWS_PROFILE=scholarchain-ohio AWS_REGION=us-e
 well under 1 US dollar in total (73 small on-demand writes, 17 vectors, a few reads); nothing bills
 while empty.
 
-1. One time: `python3 -m venv ~/venv-ohio-store && ~/venv-ohio-store/bin/pip install pyarrow boto3`
+1. One time: `python3 -m venv ~/venv-ohio-store && ~/venv-ohio-store/bin/pip install pyarrow boto3 'botocore[crt]'`
+   (`botocore[crt]` is required when the AWS profile uses `aws login` credentials: without it boto3 stops with
+   `MissingDependencyException ... login credential provider ... botocore[crt]` before any AWS resource call; observed on the first load attempt, nothing was written)
 2. Download (read-only): `aws s3 cp --recursive s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-06/graph/run=run-941471ea7036c3e89b70294d35e29fe3 ~/graph06 --profile scholarchain-ohio --region us-east-2`
 3. Prepare (offline): `~/venv-ohio-store/bin/python scripts/ohio-store-prepare.py --graph-dir ~/graph06 --out-dir ~/store06`
    Expect 73 items, 12 and 5 vectors, 0 rejected (observed by the author on the run-06 tables; a Parquet column of decimal, timestamp or binary type would make that table's rows rejected, and prepare then exits non-zero, which fails safe). `texts.ndjson` is written to `~/store06`.
