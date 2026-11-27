@@ -26,7 +26,7 @@ data "aws_iam_policy_document" "ec2_demo" {
         "${local.inputs_prefix}*",
         "runs/${local.data_namespace}",
         "runs/${local.data_namespace}/*",
-      ], local.hadoop_list_prefixes)
+      ], local.hadoop_list_prefixes, local.yarn_list_prefixes)
     }
   }
 
@@ -40,6 +40,17 @@ data "aws_iam_policy_document" "ec2_demo" {
       effect    = "Allow"
       actions   = ["s3:GetObject"]
       resources = [for k in local.hadoop_object_keys : "${local.bucket_arn}/${k}"]
+    }
+  }
+
+  # Optional (var.enable_yarn_step): read-only on the one extra jar (the tests jar that holds the YARN runner).
+  dynamic "statement" {
+    for_each = var.enable_yarn_step ? [1] : []
+    content {
+      sid       = "ReadOnlyPinnedYarnRunnerJar"
+      effect    = "Allow"
+      actions   = ["s3:GetObject"]
+      resources = [for k in local.yarn_object_keys : "${local.bucket_arn}/${k}"]
     }
   }
 

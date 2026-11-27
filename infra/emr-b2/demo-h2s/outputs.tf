@@ -79,3 +79,8 @@ output "localize_step_command" {
   description = "Exact command of the demo-localize-resolution step; scripts/emr-demo-evidence.sh --spark-from-hadoop compares the recorded step with it."
   value       = local.localize_step_command
 }
+
+output "yarn_step_command" {
+  description = "Null unless enable_yarn_step. The exact command string of step demo-yarn-j01; `terraform output -raw yarn_step_command > FILE` feeds scripts/emr-demo-evidence.sh --yarn-j01 --yarn-command-file FILE."
+  value       = var.enable_yarn_step ? local.yarn_step_command : null
+}

@@ -48,7 +48,7 @@ class Base(unittest.TestCase):
     def args(self, **over):
         d = dict(confirm="RUN-07", approve_emr_sha=self.shas["emr"][1], approve_store_sha=self.shas["store"][1],
                  approve_graph_sha=self.shas["graph"][1], login_expires_utc=self.login(300), skip_graph=False, skip_voyage=False, resume=False,
-                 teardown_store=False, simulate=True, verbose=False, aws_profile=E.PROFILE, min_session_minutes=120, adopt_emr_evidence=None, emr_root_name="demo-nonat", run_suffix="07", emr_dir=self.tmp.name,
+                 teardown_store=False, simulate=True, verbose=False, yarn_j01=False, aws_profile=E.PROFILE, min_session_minutes=120, adopt_emr_evidence=None, emr_root_name="demo-nonat", run_suffix="07", emr_dir=self.tmp.name,
                  emr_plan=self.shas["emr"][0], store_dir=self.tmp.name, store_plan=self.shas["store"][0],
                  graph_dir=self.tmp.name, graph_plan=self.shas["graph"][0], py="python3",
                  workdir=os.path.join(self.tmp.name, "wd"), repo=REPO)
@@ -576,6 +576,19 @@ class ProfileOption(unittest.TestCase):
                          "--login-expires-utc", "2030-01-01T00:00:00Z"])
         finally:
             E.PROFILE = old
+
+
+class YarnJ01(Base):
+    def test_yarn_run_expects_five_steps_and_passes_the_flags(self):
+        sim = E.SimRunner(step_states=("COMPLETED",) * 5)
+        self.assertEqual(self.go(sim, emr_root_name="demo-h2s", yarn_j01=True, skip_graph=True), 0)
+        ev = [" ".join(c) for c in sim.calls if "emr-demo-evidence.sh" in " ".join(c)][0]
+        self.assertIn("--yarn-j01 --yarn-command-file", ev)
+        self.assertIn("also ran on YARN", self.read("E2E-REPORT.md"))
+
+    def test_yarn_flag_without_h2s_is_refused(self):
+        self.assertEqual(self.go(yarn_j01=True, skip_graph=True), 1)
+        self.assertEqual(self.sim.count("ohio-store-prepare.py"), 0)
 
 
 class TokenCheck(Base):

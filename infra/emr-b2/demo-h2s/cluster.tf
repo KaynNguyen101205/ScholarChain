@@ -99,6 +99,21 @@ resource "aws_emr_cluster" "demo" {
     }
   }
 
+  # Optional (var.enable_yarn_step): the J01 job on YARN, after the Hadoop chain. CONTINUE: a failed YARN job
+  # must not stop the Hadoop to Spark run; scripts/emr-demo-evidence.sh reports it separately.
+  dynamic "step" {
+    for_each = var.enable_yarn_step ? [1] : []
+    content {
+      name              = "demo-yarn-j01"
+      action_on_failure = "CONTINUE"
+
+      hadoop_jar_step {
+        jar  = "command-runner.jar"
+        args = ["bash", "-c", local.yarn_step_command]
+      }
+    }
+  }
+
   step {
     name              = "demo-localize-resolution"
     action_on_failure = "TERMINATE_CLUSTER"

@@ -212,3 +212,31 @@ variable "hadoop_step_timeout_seconds" {
     error_message = "hadoop_step_timeout_seconds must be 120..1800."
   }
 }
+
+variable "enable_yarn_step" {
+  description = "Adds ONE step demo-yarn-j01 right after the Hadoop chain: the J01 job (DblpExtractJob) submitted to YARN on this cluster, reading the DBLP sample from S3 and writing under outputs/<run>/yarn-j01. It writes no completion or gate file, so nothing downstream consumes it. ActionOnFailure is CONTINUE: a failed YARN job does not stop the Hadoop to Spark run. Needs enable_hadoop_step and yarn_tests_jar_sha256."
+  type        = bool
+  default     = false
+  nullable    = false
+}
+
+variable "yarn_tests_jar_sha256" {
+  description = "sha256 of hadoop-tests-0.1.0-SNAPSHOT.jar rebuilt with `sbt hadoop/Test/packageBin` so that it holds scholarchain.hadoop.YarnDblpExtractRunner, uploaded to s3://<bucket>/artifacts/<sha256>/hadoop-tests-0.1.0-SNAPSHOT.jar by the owner. Separate from hadoop_tests_jar_sha256, which the local-runner chain keeps."
+  type        = string
+  default     = ""
+  nullable    = false
+  validation {
+    condition     = !var.enable_yarn_step || (var.enable_hadoop_step && can(regex("^[0-9a-f]{64}$", var.yarn_tests_jar_sha256)))
+    error_message = "enable_yarn_step needs enable_hadoop_step and yarn_tests_jar_sha256 as 64 lower-case hex."
+  }
+}
+
+variable "yarn_step_timeout_seconds" {
+  description = "Wall-clock cap for the YARN step (the timeout wrapper)."
+  type        = number
+  default     = 900
+  validation {
+    condition     = var.yarn_step_timeout_seconds >= 120 && var.yarn_step_timeout_seconds <= 1800
+    error_message = "yarn_step_timeout_seconds must be 120..1800."
+  }
+}

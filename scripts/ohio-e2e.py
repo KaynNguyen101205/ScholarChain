@@ -642,17 +642,31 @@ class Pipeline:
             raise Abort("cluster final state is %s, not TERMINATED" % st)
         steps = self.aws_json(["emr", "list-steps", "--cluster-id", cid]).get("Steps", [])
         bad = [s["Name"] for s in steps if s["Status"]["State"] != "COMPLETED"]
-        want_steps = 4 if h2s else 3
+        yarn = bool(a.yarn_j01)
+        if yarn and not h2s:
+            raise Abort("--yarn-j01 needs --emr-root-name demo-h2s")
+        yfile = os.path.join(self.wd, "yarn-step-command.txt")
+        if yarn:
+            with open(yfile, "w", encoding="utf-8") as fh:
+                fh.write(self.tf(d, "output", "-raw", "yarn_step_command", quiet=True).out)
+            # the YARN step is optional evidence (ActionOnFailure CONTINUE): its state is judged by the evidence script
+            bad = [n for n in bad if n != "demo-yarn-j01"]
+        want_steps = (4 if h2s else 3) + (1 if yarn else 0)
         if len(steps) != want_steps or bad:
             raise Abort("EMR steps are not %d COMPLETED (bad: %s, count: %d)" % (want_steps, bad, len(steps)))
         ev = self.sh(["bash", "scripts/emr-demo-evidence.sh", "--root", a.emr_root_name, "--cluster-id", cid,
                       "--demo-run-id", RUN, "--expect-hadoop", "--hadoop-command-file", cmdfile]
-                     + (["--spark-from-hadoop", "--localize-command-file", locfile] if h2s else []), check=False)
+                     + (["--spark-from-hadoop", "--localize-command-file", locfile] if h2s else [])
+                     + (["--yarn-j01", "--yarn-command-file", yfile] if yarn else []), check=False)
         proven = ev.rc == 0 and "DEMO PROVEN" in ev.out
         f["evidenceStatus"] = "PROVEN" if proven else "NOT_PROVEN"
         m = re.findall(r"evidence: (\S+)/EVIDENCE\.json", ev.out)
         if m:
             f["evidenceDir"] = m[-1]
+        if yarn:
+            m2 = re.findall(r"YARN J01: (\w+) application=(\S+)", ev.out)
+            f["yarnJ01"] = m2[-1][0] if m2 else "UNKNOWN"
+            f["yarnApplicationId"] = m2[-1][1] if m2 else None
         if not proven:
             raise Abort("emr-demo-evidence.sh did not print DEMO PROVEN")
         self.destroy_emr_root()
@@ -914,6 +928,10 @@ class Pipeline:
                    "node), not the pinned J09/J11.") if self.a.emr_root_name == "demo-h2s" else
                   ("- Hadoop ran as local runners on the EMR primary node (LocalJobRunner, not YARN). Its output "
                    "is NOT the input of the Spark step; Spark read the pinned J11 export.")),
+                  ("- The J01 job also ran on YARN on the same cluster (application %s): YARN verdict %s, judged "
+                   "separately from the demo verdict; the other six stages stay local runners."
+                   % (f.get("yarnApplicationId"), f.get("yarnJ01"))) if f.get("yarnJ01") else
+                  "- No job ran on YARN in this run.",
                   "- Voyage embeddings are external and billed separately; no bill was read.",
                   "- The REST gateway, graph and store scripts are Python demo tools, not the Scala services.",
                   "- 10K and 50K were not run on EMR. Cost figures are estimates from stated rates."]
@@ -1081,6 +1099,8 @@ def parse(argv):
                     help="EVIDENCE.json of an EMR run that already finished and was proven: skip the EMR stage")
     ap.add_argument("--login-expires-utc", required=True,
                     help="end of your aws login session, ISO UTC, at least 120 minutes away")
+    ap.add_argument("--yarn-j01", action="store_true",
+                    help="the EMR root has enable_yarn_step: expect a fifth step (J01 on YARN) and a separate YARN verdict")
     ap.add_argument("--min-session-minutes", type=int, default=MIN_CRED_MIN,
                     help="refuse when the login session has less than this left (default 120; never below 60)")
     ap.add_argument("--approve-emr-sha", required=True)

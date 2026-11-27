@@ -170,6 +170,15 @@ locals {
       }
     },
     {
+      # YARN task JVMs get the same UTF-8 locale as the Spark steps (needed only by the optional YARN step).
+      Classification = "mapred-site"
+      Properties = {
+        "mapreduce.map.env"         = "LC_ALL=C.UTF-8,LANG=C.UTF-8"
+        "mapreduce.reduce.env"      = "LC_ALL=C.UTF-8,LANG=C.UTF-8"
+        "yarn.app.mapreduce.am.env" = "LC_ALL=C.UTF-8,LANG=C.UTF-8"
+      }
+    },
+    {
       Classification = "core-site"
       Properties = {
         "mapreduce.outputcommitter.factory.scheme.s3a" = "org.apache.hadoop.fs.s3a.commit.S3ACommitterFactory"

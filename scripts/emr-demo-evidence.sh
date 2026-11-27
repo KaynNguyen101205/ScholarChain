@@ -58,7 +58,7 @@ BILL_NOTE="The NAT gateway and EIP keep billing until the owner-typed destroy of
 export BILL_NOTE
 RUN= LAST_STEP=none REASON= CSTATE=UNKNOWN
 EXPECT_HADOOP=false HADOOP_CMD_FILE=
-SPARK_FROM_HADOOP=false LOCALIZE_CMD_FILE=
+SPARK_FROM_HADOOP=false LOCALIZE_CMD_FILE= YARN_J01=false YARN_CMD_FILE=
 
 step() { LAST_STEP="$1 $2"; sc_step "$@"; }
 
@@ -102,6 +102,8 @@ while [ $# -gt 0 ]; do
     --expect-hadoop) EXPECT_HADOOP=true; shift ;;
     --hadoop-command-file) HADOOP_CMD_FILE=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --spark-from-hadoop) SPARK_FROM_HADOOP=true; shift ;;
+    --yarn-j01) YARN_J01=true; shift ;;
+    --yarn-command-file) YARN_CMD_FILE=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --localize-command-file) LOCALIZE_CMD_FILE=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --help|-h) sed -n '2,49p' "$0"; printf '%s\n' 'Extra: --root demo-h2s with --spark-from-hadoop --localize-command-file FILE checks the four-step demo-h2s run where Spark reads the Hadoop output.'; exit 0 ;;
     *) sc_die $SC_EX_USAGE "unknown argument $1" ;;
@@ -123,6 +125,12 @@ if $SPARK_FROM_HADOOP; then
   [ -s "$LOCALIZE_CMD_FILE" ] || sc_die $SC_EX_USAGE "--spark-from-hadoop needs --localize-command-file FILE (terraform output -raw localize_step_command)"
 elif [ -n "$LOCALIZE_CMD_FILE" ]; then
   sc_die $SC_EX_USAGE "--localize-command-file only with --spark-from-hadoop"
+fi
+if $YARN_J01; then
+  $SPARK_FROM_HADOOP || sc_die $SC_EX_USAGE "--yarn-j01 needs --spark-from-hadoop (the demo-h2s root)"
+  [ -s "$YARN_CMD_FILE" ] || sc_die $SC_EX_USAGE "--yarn-j01 needs --yarn-command-file FILE (terraform output -raw yarn_step_command)"
+elif [ -n "$YARN_CMD_FILE" ]; then
+  sc_die $SC_EX_USAGE "--yarn-command-file only with --yarn-j01"
 fi
 [ -n "$EVID_ROOT" ] || EVID_ROOT=$SC_ROOT/infra/emr-b2/$ROOT_NAME/evidence
 if $EXPECT_HADOOP; then
@@ -175,6 +183,8 @@ GRAPH_PFX="runs/${NS}/working/outputs/${RUNID}/graph/"
 R4_PFX="runs/${NS}/working/outputs/${RUNID}/r4/"
 CKPT_PFX="runs/${NS}/checkpoints/${RUNID}/"
 HADOOP_PFX="runs/${NS}/working/outputs/${RUNID}/hadoop/"
+YARN_PFX="runs/${NS}/working/outputs/${RUNID}/yarn-j01/"
+YARN_EV_PFX="runs/${NS}/working/outputs/${RUNID}/yarn-j01-evidence/"
 RECEIPTS_PFX="runs/${NS}/receipts/j11-localization/"
 
 # ---- 1. cluster -------------------------------------------------------------------------------------
@@ -229,6 +239,7 @@ step outputs START
 : > "$RUN/outputs-listing.tsv"
 PFXS=("$GRAPH_PFX" "$R4_PFX" "$CKPT_PFX")
 if $EXPECT_HADOOP; then PFXS+=("$HADOOP_PFX"); fi
+if $YARN_J01; then PFXS+=("$YARN_PFX" "$YARN_EV_PFX"); fi
 for pfx in "${PFXS[@]}"; do
   "${AWS[@]}" s3api list-objects-v2 --bucket "$BUCKET" --prefix "$pfx" > "$RUN/listing.tmp.json" \
     || fail "cannot list $pfx (a list error is not an empty prefix)"
@@ -255,6 +266,13 @@ if $EXPECT_HADOOP; then
   "${AWS[@]}" s3 cp --recursive --only-show-errors "s3://${BUCKET}/${HADOOP_PFX}" "$RUN/out/hadoop/" 2> "$RUN/download-hadoop.stderr" \
     || fail "download of the Hadoop output failed (see $RUN/download-hadoop.stderr)"
 fi
+if $YARN_J01; then
+  mkdir -p "$RUN/out/yarn-j01" "$RUN/out/yarn-j01-evidence"
+  "${AWS[@]}" s3 cp --recursive --only-show-errors "s3://${BUCKET}/${YARN_PFX}" "$RUN/out/yarn-j01/" 2> "$RUN/download-yarn.stderr" \
+    || fail "download of the YARN J01 output failed (see $RUN/download-yarn.stderr)"
+  "${AWS[@]}" s3 cp --recursive --only-show-errors "s3://${BUCKET}/${YARN_EV_PFX}" "$RUN/out/yarn-j01-evidence/" 2>> "$RUN/download-yarn.stderr" \
+    || fail "download of the YARN evidence failed (see $RUN/download-yarn.stderr)"
+fi
 ( cd "$RUN" && find out -type f -print0 | sort -z | xargs -0 -r sha256sum ) > "$RUN/outputs.sha256" \
   || fail "cannot hash the downloaded outputs"
 step outputs OK "bytes=$TOTAL files=$(wc -l < "$RUN/outputs.sha256")"
@@ -262,7 +280,7 @@ step outputs OK "bytes=$TOTAL files=$(wc -l < "$RUN/outputs.sha256")"
 # ---- 5. verdict (observed values only) --------------------------------------------------------------------
 step verdict START
 set +e
-python3 -I - "$RUN" "$CLUSTER" "$RUNID" "$CSTATE" "$CREASON" "$IDENT_OK" "$NS" "$BUCKET" "$EXPECT_HADOOP" "$HADOOP_CMD_FILE" "$SPARK_FROM_HADOOP" "$LOCALIZE_CMD_FILE" <<'PY'
+python3 -I - "$RUN" "$CLUSTER" "$RUNID" "$CSTATE" "$CREASON" "$IDENT_OK" "$NS" "$BUCKET" "$EXPECT_HADOOP" "$HADOOP_CMD_FILE" "$SPARK_FROM_HADOOP" "$LOCALIZE_CMD_FILE" "$YARN_J01" "$YARN_CMD_FILE" <<'PY'
 import datetime as dt, glob, hashlib, json, os, re, shlex, sys
 run, cluster, run_id, cstate, creason, ident_ok, ns, bucket = sys.argv[1:9]
 ident_ok = ident_ok == "true"
@@ -270,6 +288,8 @@ expect_hadoop = sys.argv[9] == "true"
 hadoop_cmd_file = sys.argv[10]
 spark_from_hadoop = sys.argv[11] == "true"
 localize_cmd_file = sys.argv[12]
+yarn_j01 = sys.argv[13] == "true"
+yarn_cmd_file = sys.argv[14]
 
 # ---- pins: mirror infra/emr-b2/demo-single/locals.tf ----
 JAR_SHA = "04f1824430daba2a8ca71f7800f41a12c777e590a96054b96c706a54bbfa82f3"
@@ -382,8 +402,9 @@ if expect_hadoop:
     names = sorted(s["Name"] for s in listed)
     if spark_from_hadoop:
         loc = steps.get("demo-localize-resolution", {})
-        checks["exactlyFourNamedSteps"] = names == ["demo-collab-graph", "demo-hadoop-chain",
-                                                    "demo-localize-resolution", "demo-r4-verifier"]
+        checks["exactlyFourNamedSteps"] = names == sorted(["demo-collab-graph", "demo-hadoop-chain",
+                                                           "demo-localize-resolution", "demo-r4-verifier"]
+                                                          + (["demo-yarn-j01"] if yarn_j01 else []))
         checks["localizeStepCompleted"] = loc.get("state") == "COMPLETED"
         checks["localizeStepTerminateOnFailure"] = loc.get("actionOnFailure") == "TERMINATE_CLUSTER"
         checks["localizeStepArgsPinned"] = pinned(loc, ["bash", "-c", LOCALIZE_SCRIPT], 600) and \
@@ -447,6 +468,50 @@ if expect_hadoop:
     hadoop_ev = {"mode": "local-runner-on-emr-master", "stages": stage_ev, "mapInputRecords": mir,
                  "summaryStatus": summ.get("status") if isinstance(summ, dict) else summ}
 proven = all(checks.values())
+
+# ---- optional, separate verdict: the J01 job on YARN (does not change demoProven) ------------------------------
+yarn_ev = None
+if yarn_j01:
+    y = steps.get("demo-yarn-j01", {})
+    ycfg = (y.get("config") or {})
+    yargs = ycfg.get("Args") or []
+    want_y = open(yarn_cmd_file, encoding="utf-8").read().rstrip("\n")
+    _ty = lambda st, k: ((st.get("timeline") or {}).get(k)) or ""
+    sizes = {}
+    for line in open(os.path.join(run, "outputs-listing.tsv"), encoding="utf-8"):
+        k, _, n = line.rstrip("\n").partition("\t")
+        if n.isdigit():
+            sizes[k] = int(n)
+    base = "runs/%s/working/outputs/%s/" % (ns, run_id)
+    def parts(prefix_re):
+        tot = {}
+        for k, n in sizes.items():
+            m = re.match(prefix_re, k)
+            if m and os.path.basename(k).startswith("part-"):
+                tot[m.group(1)] = tot.get(m.group(1), 0) + n
+        return tot
+    yarn_sizes = parts("^" + re.escape(base) + r"yarn-j01/([a-z0-9_-]+)/")
+    local_sizes = parts("^" + re.escape(base) + r"hadoop/stages/dblp/runs/[^/]+/[^/]+/DblpExtractJob/output/([a-z0-9_-]+)/")
+    apps_path = os.path.join(run, "out", "yarn-j01-evidence", "yarn-application-list.txt")
+    apps = open(apps_path, encoding="utf-8", errors="replace").read() if os.path.exists(apps_path) else ""
+    mr = [m for m in re.finditer(r"^(application_\d+_\d+)\s.*\sMAPREDUCE\s+\S+\s+\S+\s+(\w+)\s+(\w+)", apps, re.M)]
+    ycheck = {
+        "yarnStepCompleted": y.get("state") == "COMPLETED",
+        "yarnStepContinueOnFailure": y.get("actionOnFailure") == "CONTINUE",
+        "yarnStepCommandEqualsTerraformOutput": ycfg.get("Jar") == "command-runner.jar" and yargs == ["bash", "-c", want_y]
+            and want_y.startswith("timeout -s TERM -k 30 "),
+        "yarnStepRanAfterHadoopBeforeSpark": bool(_ty(y, "EndDateTime")) and
+            _ty(steps.get("demo-hadoop-chain", {}), "EndDateTime") <= _ty(y, "StartDateTime") and
+            _ty(y, "EndDateTime") <= _ty(g, "StartDateTime"),
+        "yarnOneSucceededMapReduceApplication": len(mr) == 1 and mr[0].group(2) == "FINISHED" and mr[0].group(3) == "SUCCEEDED",
+        "yarnNoCompletionOrGateFile": not any("completion" in k.lower() for k in sizes if "/yarn-j01/" in k),
+        "yarnOutputsEqualLocalChainBytes": bool(yarn_sizes) and {k: v for k, v in yarn_sizes.items() if v > 0} == {k: v for k, v in local_sizes.items() if v > 0}
+            and all(yarn_sizes.get(k, 0) > 0 for k in ("works", "mentions")),
+    }
+    yok = all(ycheck.values())
+    yarn_ev = {"status": "PROVEN" if yok else "NOT_PROVEN", "checks": ycheck,
+               "applicationId": mr[0].group(1) if len(mr) == 1 else None,
+               "yarnOutputBytes": yarn_sizes, "localChainOutputBytes": local_sizes}
 ev = {
     "schema": "scholarchain-emr-demo-evidence-v1", "status": "PROVEN" if proven else "NOT_PROVEN",
     "writtenAtUtc": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -461,6 +526,8 @@ ev = {
               "Missing J11 receipts are informational: the receipt prefix is shared with earlier runs.",
               os.environ["BILL_NOTE"]],
 }
+if yarn_ev is not None:
+    ev["yarnJ01"] = yarn_ev
 if expect_hadoop:
     ev["hadoopMode"] = "local-runner-on-emr-master"
     ev["hadoop"] = hadoop_ev
@@ -472,6 +539,10 @@ print("r4      : step=%s summary=%s" % (r.get("state", "MISSING"), r4_status))
 print("nodes   : %d, without J11 receipt: %d" % (len(ids), len(missing)))
 for k, v in sorted(checks.items()):
     print("check %-28s %s" % (k, "OK" if v else "FAIL"))
+if yarn_ev is not None:
+    for k, v in sorted(yarn_ev["checks"].items()):
+        print("yarn-check %-38s %s" % (k, "OK" if v else "FAIL"))
+    print("YARN J01: %s application=%s (separate from the demo verdict)" % (yarn_ev["status"], yarn_ev["applicationId"]))
 if cstate != "TERMINATED":
     print("WARNING: cluster is %s, not TERMINATED; if the hard deadline has passed the owner stops it (README)." % cstate)
 print("DEMO PROVEN" if proven else "DEMO NOT PROVEN")
