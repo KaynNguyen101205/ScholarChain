@@ -115,9 +115,10 @@ object LocalJobConfig {
 
   /** Environment variable with the same meaning. The runners start their work in a child JVM that
     * inherits the environment but not `-D` options, so a chain script selects the framework through
-    * this variable.
+    * this variable. The name deliberately does NOT start with `SCHOLARCHAIN_`: the configuration
+    * loader refuses every `SCHOLARCHAIN_` variable it does not document (run 20, stage `cand`).
     */
-  val FrameworkEnv = "SCHOLARCHAIN_HADOOP_FRAMEWORK"
+  val FrameworkEnv = "SC_HADOOP_FRAMEWORK"
 
   /** `yarn` only when the property or the variable says exactly `yarn`; any other value, or none,
     * keeps the local runner.
@@ -126,6 +127,22 @@ object LocalJobConfig {
     Option(System.getProperty(FrameworkProperty)).contains("yarn") || Option(
       System.getenv(FrameworkEnv)
     ).contains("yarn")
+
+  /** The `hdfs://<name node>` URI (no trailing slash) when `<dir>/core-site.xml` names an HDFS
+    * default file system, otherwise `None` (the caller keeps the local default file system and a
+    * staging directory under the run directory).
+    */
+  private[hadoop] def clusterHdfs(dir: String): Option[String] = {
+    val f = java.nio.file.Paths.get(dir, "core-site.xml")
+    if (!java.nio.file.Files.isRegularFile(f)) None
+    else {
+      val probe = new Configuration(false)
+      probe.addResource(new org.apache.hadoop.fs.Path(f.toUri))
+      Option(probe.get("fs.defaultFS"))
+        .map(_.trim.stripSuffix("/"))
+        .filter(u => u.startsWith("hdfs://") && u.length > "hdfs://".length)
+    }
+  }
 
   def forRun(runDir: java.nio.file.Path): Configuration = {
     val scratch = runDir.resolve(ScratchDirName)
@@ -140,11 +157,29 @@ object LocalJobConfig {
           conf.addResource(new org.apache.hadoop.fs.Path(f.toUri))
       }
       conf.set("mapreduce.framework.name", "yarn")
-      conf.set("yarn.app.mapreduce.am.staging-dir", scratch.resolve("yarn-staging").toString)
+      // The job's staging area (job.xml, split meta info, jar) is read by the NodeManager localizer, which is another
+      // user than the submitter. On the node's local disk it is private to the submitter (run 12 and 15:
+      // "job.splitmetainfo does not exist"), so it goes to the cluster's HDFS when core-site.xml names one. The URI of
+      // that HDFS is also the default file system: the YARN client checks every staging path against it (a local default
+      // with an HDFS staging path fails with "Wrong FS"). Every data path of the runners is a fully qualified file: URI,
+      // so job inputs and outputs stay on the local disk.
+      val hdfs = clusterHdfs(dir)
+      conf.set("fs.defaultFS", hdfs.getOrElse("file:///"))
+      conf.set(
+        "yarn.app.mapreduce.am.staging-dir",
+        hdfs.map(_ + "/tmp/hadoop-yarn/staging").getOrElse(scratch.resolve("yarn-staging").toString)
+      )
+      // The local runner never retries; a YARN task or application master would. A bound or integrity refusal must end the job.
+      conf.setInt("mapreduce.map.maxattempts", 1)
+      conf.setInt("mapreduce.reduce.maxattempts", 1)
+      conf.setInt("mapreduce.am.max-attempts", 1)
+      conf.setBoolean("mapreduce.job.ubertask.enable", false)
+      // Containers write into run directories on the local disk that the submitter created: open the mode mask.
+      conf.set("fs.permissions.umask-mode", "000")
     } else {
       conf.set("mapreduce.framework.name", "local")
     }
-    conf.set("fs.defaultFS", "file:///")
+    if (!yarnRequested) conf.set("fs.defaultFS", "file:///")
     conf.set("hadoop.tmp.dir", scratch.toString)
     conf.set("mapreduce.cluster.local.dir", scratch.resolve("local").toString)
     conf.set("mapreduce.jobtracker.staging.root.dir", scratch.resolve("staging").toString)

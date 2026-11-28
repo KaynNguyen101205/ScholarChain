@@ -84,7 +84,7 @@ recorded the demo.
 Run 11 proved the J01 job as one MapReduce application on YARN (a separate `demo-yarn-j01` step). The chain step can also submit the jobs of
 chosen stages to YARN: Terraform variable `hadoop_yarn_stages`, a comma list of `j01,j02,idn,cand,dec,res,exp` (empty by default, so the step
 command and every earlier plan stay unchanged). It adds `--yarn-stages <list> --stage-timeout-seconds 600` to `scripts/emr-hadoop-chain.sh`, which
-starts each listed runner with `SCHOLARCHAIN_HADOOP_FRAMEWORK=yarn` (the child JVM inherits it), opens the file mode mask (`umask 000`, because the
+starts each listed runner with `SC_HADOOP_FRAMEWORK=yarn` (the child JVM inherits it), opens the file mode mask (`umask 000`, because the
 containers write into run directories that live on the node's local disk) and writes `yarn-applications.txt` next to the stage outputs. The code switch
 is `LocalJobConfig.forRun` (reads the cluster's `yarn-site.xml` and `mapred-site.xml`, keeps the local default file system and staging under the run
 directory) plus `setJarByClass` in `applyCommon`; unit tests: `LocalJobConfigFrameworkSpec`.

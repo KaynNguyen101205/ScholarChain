@@ -117,9 +117,11 @@ done
 [[ "$RUNID" =~ ^[a-z0-9][a-z0-9-]{6,38}[a-z0-9]$ ]] || fail "--demo-run-id must match ^[a-z0-9-]{8,40}$"
 [[ "$BASE" =~ ^[0-9a-f]{40}$ ]] || fail "--base-commit must be 40 lower-case hex (the Hadoop drivers refuse anything else)"
 [[ "$STAGE_TO" =~ ^[0-9]{2,4}$ ]] || fail "--stage-timeout-seconds must be a number"
-# Stages named here run their MapReduce jobs as YARN applications (SCHOLARCHAIN_HADOOP_FRAMEWORK=yarn reaches the runner
+# Stages named here run their MapReduce jobs as YARN applications (SC_HADOOP_FRAMEWORK=yarn reaches the runner
 # and the child JVM it starts); the others stay local runners. The run directories stay on this node's local disk, and the YARN
 # containers write into them as another user, so the file mode mask is opened (a throw-away demo node holds no secret here).
+# A YARN job on one node needs time for submission and container start: the stage cap is at least 600 s with --yarn-stages.
+if [ -n "$YARN_STAGES" ] && [ "$STAGE_TO" -lt 600 ]; then STAGE_TO=600; fi
 if [ -n "$YARN_STAGES" ]; then
   [[ "$YARN_STAGES" =~ ^(j01|j02|idn|cand|dec|res|exp)(,(j01|j02|idn|cand|dec|res|exp))*$ ]] \
     || fail "--yarn-stages must be a comma list of j01,j02,idn,cand,dec,res,exp"
@@ -218,12 +220,18 @@ run_stage() { # run_stage <name> <main class> <args...>
   # Same command as the proven local chain (demo-run.sh function H); the timeout is an outer cap only.
   # The variable is set ONLY for a YARN stage. A stage on the local runner must not see it: the runners that load a
   # configuration file (cand and later) refuse any SCHOLARCHAIN_ variable that is not documented (run 20: CONFIG_REFUSED).
-  local fwenv=(); case ",$YARN_STAGES," in *",$n,"*) fwenv=(SCHOLARCHAIN_HADOOP_FRAMEWORK=yarn) ;; esac
+  local fwenv=(); case ",$YARN_STAGES," in *",$n,"*) fwenv=(SC_HADOOP_FRAMEWORK=yarn) ;; esac
   timeout -k 20 "$STAGE_TO" env ${fwenv[@]+"${fwenv[@]}"} "$JAVA" -XX:-UsePerfData -cp "$CP" "scholarchain.hadoop.$cls" "$@" \
     > "$LOGS/$n.out" 2> "$LOGS/$n.err" &
   CHILD=$!
   wait "$CHILD" || rc=$?
   CHILD=
+  if [ -n "$YARN_STAGES" ]; then
+    # A timeout or a kill of the runner does not stop a YARN application: kill whatever the stage left, and let the next
+    # stage's containers read what this one wrote.
+    yarn application -list -appStates RUNNING,ACCEPTED,SUBMITTED 2>/dev/null | grep -o 'application_[0-9_]*' | xargs -r -n1 yarn application -kill >/dev/null 2>&1 || true
+    chmod -R a+rX "$WORKD" 2>/dev/null || true
+  fi
   STAGES+=("$n:$rc")
   printf '::step:: %s %s %s exit=%s wall=%ss %s\n' "$SELF" "$n" "$([ "$rc" = 0 ] && echo OK || echo FAIL)" "$rc" "$(( $(date +%s)-s ))" \
     "$(grep -m1 -E '^(RESULT )?outcome=' "$LOGS/$n.out" 2>/dev/null || true)"

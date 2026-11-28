@@ -8,7 +8,7 @@ import org.scalatest.funsuite.AnyFunSuite
 
 // The MapReduce framework switch of LocalJobConfig. The default stays the local runner; `yarn` is selected only by the
 // exact value "yarn" of the system property, reads the cluster's yarn-site.xml and mapred-site.xml from a directory
-// (never core-site.xml), keeps the local default file system, and every job ships the assembly jar through
+// (core-site.xml only for the HDFS staging path), keeps the local default file system, and every job ships the assembly jar through
 // applyCommon. SYNTHETIC configuration files under a temporary directory; no cluster is contacted.
 class LocalJobConfigFrameworkSpec extends AnyFunSuite {
   private val Prop = LocalJobConfig.FrameworkProperty
@@ -42,7 +42,9 @@ class LocalJobConfigFrameworkSpec extends AnyFunSuite {
     }
   }
 
-  test("yarn: framework, staging under the run directory, cluster files read, core-site ignored") {
+  test(
+    "yarn: framework, staging and default file system on the cluster HDFS, cluster files read, no retries"
+  ) {
     val cluster = tmp()
     Files.write(
       cluster.resolve("yarn-site.xml"),
@@ -59,9 +61,59 @@ class LocalJobConfigFrameworkSpec extends AnyFunSuite {
       val conf = LocalJobConfig.forRun(run)
       assert(conf.get("mapreduce.framework.name") == "yarn")
       assert(conf.get("yarn.resourcemanager.address") == "rm.example:8032")
-      assert(conf.get("fs.defaultFS") == "file:///")
-      assert(conf.get("yarn.app.mapreduce.am.staging-dir").startsWith(run.toString))
+      // core-site.xml names HDFS: the staging area and the default file system (the YARN client checks staging paths
+      // against it) are the cluster's HDFS; data paths stay fully qualified file: URIs.
+      assert(conf.get("fs.defaultFS") == "hdfs://nn.example:8020")
+      assert(conf.getInt("mapreduce.map.maxattempts", -1) == 1)
+      assert(conf.getInt("mapreduce.reduce.maxattempts", -1) == 1)
+      assert(conf.getInt("mapreduce.am.max-attempts", -1) == 1)
+      assert(!conf.getBoolean("mapreduce.job.ubertask.enable", true))
+      assert(
+        conf.get(
+          "yarn.app.mapreduce.am.staging-dir"
+        ) == "hdfs://nn.example:8020/tmp/hadoop-yarn/staging"
+      )
+      assert(conf.get("fs.permissions.umask-mode") == "000")
     }
+  }
+
+  test("yarn without an HDFS core-site.xml keeps the staging directory under the run directory") {
+    val cluster = tmp()
+    Files.write(
+      cluster.resolve("core-site.xml"),
+      "<configuration><property><name>fs.defaultFS</name><value>file:///</value></property></configuration>"
+        .getBytes(StandardCharsets.UTF_8)
+    )
+    for (dirWithCore <- Seq(cluster, tmp())) {
+      val run = tmp()
+      withProps(Prop -> Some("yarn"), DirProp -> Some(dirWithCore.toString)) {
+        val conf = LocalJobConfig.forRun(run)
+        assert(conf.get("yarn.app.mapreduce.am.staging-dir").startsWith(run.toString))
+        assert(conf.get("fs.defaultFS") == "file:///")
+      }
+    }
+  }
+
+  test("the local runner never gets an HDFS staging path or an opened mode mask") {
+    withProps(Prop -> None) {
+      val conf = LocalJobConfig.forRun(tmp())
+      assert(
+        conf.get("yarn.app.mapreduce.am.staging-dir") == null || !conf
+          .get("yarn.app.mapreduce.am.staging-dir")
+          .startsWith("hdfs://")
+      )
+      assert(
+        conf.get("fs.permissions.umask-mode") == null || conf.get(
+          "fs.permissions.umask-mode"
+        ) != "000"
+      )
+    }
+  }
+
+  test(
+    "the framework variable does not start with SCHOLARCHAIN_ (the configuration loader refuses those)"
+  ) {
+    assert(!LocalJobConfig.FrameworkEnv.startsWith("SCHOLARCHAIN_"))
   }
 
   test("yarn with a missing cluster directory still builds a configuration") {
