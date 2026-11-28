@@ -8,6 +8,10 @@ Figures come from `experiments/d03_evidence_tables.py` (counting rules are print
 "Tôi trực tiếp rà soát kết quả, yêu cầu sửa khi phát hiện vấn đề và quyết định ưu tiên giữa Hadoop 10K, ba video demo và bản nộp. Tôi yêu cầu giữ bằng chứng chạy thật, sửa sai lệch trong hồ sơ và hạn chế thay đổi ngoài phạm vi. Agent thực hiện các chỉnh sửa mã và tài liệu theo phản hồi của tôi."
 In English: the owner reviews results directly, asks for fixes when they find problems, and decides priorities among Hadoop 10K, the three demo videos and the submission; they ask for real-run evidence to be kept, record discrepancies to be corrected, and changes outside scope to be limited; agents make the code and document edits in response to their feedback. The owner also asked that edit locations not be invented, and none are listed here.
 
+## Parts where the owner says they already made their own edits (statement of 2026-11-28)
+
+The owner listed these kinds of parts as ones they have already edited themselves (past edits, not planned ones): README (introduction, how to start, current limits); API reference (request/response examples, parameter explanations, common errors); video script (opening, scene changes, explanation of real on-screen results); final report (lessons, reasons for the architecture, unfinished points); runbook (real problems met, such as expired credentials, wrong terminal, missing environment variable, and how each was solved); results tables (titles, units, notes, local versus EMR, measured versus estimated); benchmark (extra questions and expected answers from the data); API error messages (wording, with status codes and logic unchanged); handoff list (video paths, file names, patch order, items they checked). This is the owner's statement about kinds of parts. It names no file version, line or commit, none is inferred here, and the repository history does not separate these edits from agent edits.
+
 ## Classes used (each defined by what a record shows)
 
 | Class | Shown by | Not shown by |
@@ -15,7 +19,7 @@ In English: the owner reviews results directly, asks for fixes when they find pr
 | Agent output reviewed | a numbered reviewer record with APPROVE | an approval says nothing about who edited the files afterwards |
 | Repaired after review | a numbered reviewer record with REQUEST_CHANGES, then a later repair record | the absence of such a record means "no repair recorded", which is not "no repair" |
 | Human-directed | a record named as a human order, decision or acceptance (`human`/`owner` in the name) | whether the human also edited files |
-| Hand-edited by the owner | **nothing in the records** | the owner says there were many hand edits in unremembered places; locations are unknown |
+| Hand-edited by the owner | **the owner's own statement only** (below); nothing in the records locates an edit | files, lines and commits: the owner says there were many hand edits in unremembered places |
 
 ## Per phase (figures from the generated tables; "unknown" where a column cannot be filled)
 
