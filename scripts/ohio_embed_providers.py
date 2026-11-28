@@ -28,7 +28,8 @@ import urllib.request
 VOYAGE_URL = "https://api.voyageai.com/v1/embeddings"
 VOYAGE_DEFAULT_MODEL = "voyage-4-lite"
 VOYAGE_DIMENSIONS = (256, 512, 1024, 2048)        # official docs: output_dimension values
-VOYAGE_BATCH = 128                                  # docs: at most 1,000 texts per request
+VOYAGE_BATCH = 12                                   # texts per request; the service allows 1,000, but a key without a payment method is limited to 3 requests and 10,000 tokens a minute (run 29: 53 texts in one request, about 16,000 tokens, got HTTP 429 five times)
+VOYAGE_GAP_S = 25                                   # pause between requests so that 12 texts of about 300 tokens stay under 10,000 tokens a minute
 VOYAGE_PRICE_PER_MILLION_USD = 0.02                 # voyage-4-lite list price; first 200M tokens free
 TITAN_MODEL = "amazon.titan-embed-text-v2:0"
 TITAN_DIMENSIONS = (256, 512, 1024)
@@ -228,6 +229,8 @@ class VoyageProvider(Provider):
         out = []
         for n in range(0, len(texts), VOYAGE_BATCH):
             batch = texts[n:n + VOYAGE_BATCH]
+            if n:
+                self._sleep(VOYAGE_GAP_S)
             raw = self._request(batch, input_type)
             self.calls += 1
             try:

@@ -216,21 +216,23 @@ class VoyageTests(unittest.TestCase):
         with self.assertRaises(P.EmbedError):
             P.VoyageProvider(dimension=300, env={"VOYAGE_API_KEY": KEY})
 
-    def test_batches_split_at_128_and_tokens_estimated_when_usage_missing(self):
-        sizes = []
+    def test_batches_split_at_the_batch_size_pace_requests_and_estimate_tokens_when_usage_missing(self):
+        sizes, gaps = [], []
 
         def post(url, headers, body, timeout):
             batch = json.loads(body)["input"]
             sizes.append(len(batch))
             return 200, json.dumps({"data": [{"embedding": [1.0] + [0.0] * 511, "index": i}
                                              for i in range(len(batch))]}).encode()
-        p = P.VoyageProvider(dimension=512, env={"VOYAGE_API_KEY": KEY}, post=post, sleep=lambda s: None)
+        p = P.VoyageProvider(dimension=512, env={"VOYAGE_API_KEY": KEY}, post=post, sleep=gaps.append)
         out = p.embed(["t%d" % i for i in range(300)])
-        self.assertEqual(sizes, [128, 128, 44])
+        b = P.VOYAGE_BATCH
+        self.assertEqual(sizes, [b] * (300 // b) + ([300 % b] if 300 % b else []))
+        self.assertEqual(gaps, [P.VOYAGE_GAP_S] * (len(sizes) - 1))  # one pause between requests, none before the first or after the last
         self.assertEqual(len(out), 300)
         rec = p.cost_record()
         self.assertTrue(rec["tokensEstimated"])
-        self.assertEqual(rec["calls"], 3)
+        self.assertEqual(rec["calls"], len(sizes))
 
     def test_wrong_count_dimension_or_nonfinite_is_refused(self):
         def short(url, headers, body, timeout):

@@ -33,6 +33,14 @@ data action was needed.
 - **Repair:** one condition changed (`&& [ -z "$SCALE_LABEL" ]`), commit `e58b802`; by hand, a call with the label passes the argument check and a call without it is still refused.
 - **Re-check after the run (not part of the driver report, which stays FAILED):** the read-only evidence script was run again on the terminated cluster with the repaired script and printed `DEMO PROVEN` (15 checks OK; graph manifest COMPLETE; R4 PASS). This is a later check of the same retained evidence. It does not turn run 26 into a PIPELINE OK run.
 
+## Run 29 (about 10K with every stage after the Spark graph), 2026-11-28
+
+- **Login lost during the EMR stage.** From 23:22 UTC the AWS CLI could not read the login's credentials (`AWS_ERROR_CAL_UNSUPPORTED_KEY_FORMAT`) and every cluster poll failed. The owner logged in again in a second terminal without stopping the driver; the polls recovered and the EMR stage ended `emr-demo-evidence.sh` rc=0 at 23:37 UTC, with the EMR root destroyed from its saved plan at 23:40.
+- **Stages after EMR on the 10K graph:** `fetch_prepare` and `store` (138 DynamoDB items, 34 researcher and 19 community vectors prepared; read-back rc=0) succeeded for the first time at this scale.
+- **`embed` failed:** `ohio-embed-load.py` stopped with `voyage request failed after 5 attempts (HTTP 429)` at 23:45 UTC. The 53 texts went out as one request (the client sent up to 128 per request) and no wait of the 1 to 8 s backoff can help a request that is itself over a rate limit. Reading of the cause, not verified with the provider: run 25 sent 17 texts for 5,197 tokens, so 53 texts are about 16,000 tokens, above the 10,000 tokens a minute that an account without a payment method is allowed; the key's actual plan was not inspected.
+- **Driver cleanup:** the failure path ran; the store and embed indexes stay by design (owner-typed destroy). No Neptune graph had been created yet.
+- **Repair:** the Voyage client now sends 12 texts per request with a 25 s pause between requests (`VOYAGE_BATCH`, `VOYAGE_GAP_S` in `scripts/ohio_embed_providers.py`); the batching test was changed to the new size and to check the pause; 205 script tests pass. The run is resumed with `--resume` so that the finished EMR, fetch and store stages are not repeated.
+
 ## Planned cleanup (D20)
 
 - Last live AWS work: 2026-11-29 15:00 CST. Before it: a read-only inventory, owner-typed teardown of the remaining DynamoDB stores and S3 Vectors indexes of runs 21 and 23, a second inventory, and an explanation of the retained state (platform buckets, Terraform state, S3 evidence prefixes).
