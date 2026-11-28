@@ -383,6 +383,12 @@ Everything below was read from the committed record of the owner's run 11, [docs
   (`docs/agent-runs/phase-14/ohio-e2e-20261127/run23-yarn-all-stages`, added by the v2 patch). It is one node, so this is YARN scheduling, not a multi-node
   distributed run. Earlier attempts failed and are recorded in `docs/incidents/ohio-run-failures-2026-11.md` (runs 12, 15, 20). The 10K and 50K
   Hadoop stages of the private scale line (`scale/`) ran locally, not on EMR; see `scale/README.md`.
+  **Update (runs 25, 27 and 28, 2026-11-28):** run 25 (`ohio-demo-20261127-25`, all seven stages through `scripts/ohio-e2e.py`, `PIPELINE OK` 16:59 UTC) repeated the
+  YARN chain with the relaxed J01 evidence check and its EMR evidence was PROVEN (`docs/evidence/` holds the run 28 and run 27 records; the run 25 report and
+  log are kept outside the repository with the video sources). Run 28 (`ohio-demo-20261127-28`, about 10K, `PIPELINE OK` 17:55 UTC) ran the 10K Hadoop stages `j03-j04`,
+  `j05-j06`, `j10` and `j11` (44, 123, 34 and 70 s, 89 hashed output files) as the extra EMR step `demo-scale-hadoop` in LocalJobRunner on the EMR node, **not on YARN**,
+  followed by the Spark graph and R4 (`docs/evidence/run28-c10k-hadoop-on-emr/`). Run 26 of the same step failed at the driver's argument check and is recorded in
+  `docs/incidents/ohio-run-failures-2026-11.md`. Run 27 (about 50K) ran only Spark and R4 on EMR (`docs/evidence/run27-c50k-spark-r4-on-emr/`); Hadoop at 50K stays local.
 
 ## J02 SourceNormalizeJob (Phase 4C, OpenAlex; Phase 4G, Crossref; Phase 4K, ORCID)
 
