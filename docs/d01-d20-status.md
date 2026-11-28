@@ -33,6 +33,9 @@ all nine projects passing (record: [docs/evidence/sbt-clean-check-20261128.md](e
 | D19 | Demonstration video | 22 listed items, live | videos exist for local runs; three AWS videos (small Ohio, ~10K, ~50K) are being recorded | MISSING until the links are verified | links and scripts are added to `docs/demo-script.md` only after each recording is checked; items on elasticity (scale-out/in) and a recovery example are not available |
 | D20 | Cleanup evidence | inventory before and after, retained-state explanation | `docs/incidents/ohio-run-failures-2026-11.md` (planned cleanup); post-run checks in run READMEs | PARTIAL | a read-only inventory script exists (`scripts/ohio-inventory.sh`) and the **before** inventory is recorded (`docs/evidence/ohio-inventory-before-20261128.txt`, taken before run 25: 0 EMR clusters, 0 NAT gateways, 0 Elastic IPs, 0 graphs; the demo stores of seven earlier runs and two shared S3 buckets present); **no after-cleanup inventory yet**, and a before inventory is not cleanup evidence; stores of runs 21 and 23 still exist until the owner removes them; `scripts/cleanup.sh` has no delete command |
 
+AI judges (V2 dataset, Hadoop, Spark; V3 factory), run 2026-11-28 on the merged tree with the owner's approval: dataset 6 met 2 partial, Hadoop 10 met 2 partial, Spark 11 met, factory 9 met 1 partial; judges opened only 2% to 40% of their evidence packs. Details and quoted reasons: [docs/evidence/autograder/ai-judges-20261128.md](evidence/autograder/ai-judges-20261128.md). Advisory, not a grade.
+
+
 ## What cannot be fixed before the last live AWS day (2026-11-29 15:00 CST)
 
 A tag or commit made before the original deadline; one-phase-per-commit messages (the original Phase 0 messages were recovered on 2026-11-28, see D03; they show no independent ratification); any multi-node, elasticity or
