@@ -30,7 +30,7 @@ locals {
       "--bundle-sha256 ${var.scale_hadoop_bundle_sha256}",
       "--work-dir ${local.scale_hadoop_dir}/work",
       "--java /usr/lib/jvm/jre-17/bin/java",
-      "--stage-timeout-seconds 600",
+      "--stage-timeout-seconds 400",
       "--output-uri ${local.scale_hadoop_output_uri}",
     ]),
   ])

@@ -47,6 +47,11 @@ def maven_path(lock_path, cache):
     return Path(cache).joinpath(*rel.parts)
 
 
+def check_layout(run):
+    if run.name[:4] != "run=" or run.parent.name[:9] != "snapshot=":
+        raise BundleError("run directory must look like snapshot=X/run=Y: " + str(run))
+
+
 def tree_files(root):
     root = Path(root)
     out = []
@@ -76,8 +81,12 @@ def main(argv):
         return 2
     try:
         lock = json.loads((HERE / "provenance/INPUTS.json").read_text())
+        for run in (a.j01_run, a.j02_run):
+            check_layout(Path(run))
         members = []  # (source path, member name)
         jar = Path(a.scale_jar)
+        if jar.is_symlink() or not jar.is_file():
+            raise BundleError("the scale jar must be a regular file")
         members.append((jar, "bundle/jars/scholarchain-scale.jar"))
         for i, name in enumerate(lock["runtime"]):
             src = maven_path(name, a.maven_cache)
@@ -87,8 +96,7 @@ def main(argv):
             members.append((src, "bundle/jars/runtime/%02d-%s" % (i, src.name)))
         for tag, run in (("dblp", a.j01_run), ("openalex", a.j02_run)):
             run = Path(run)
-            if run.name[:4] != "run=" or run.parent.name[:9] != "snapshot=":
-                raise BundleError("run directory must look like snapshot=X/run=Y: " + str(run))
+            check_layout(run)
             for src, rel in tree_files(run):
                 members.append((src, "bundle/upstream/%s/%s/%s/%s" % (tag, run.parent.name, run.name, rel)))
         for name in CONFIG_FILES:

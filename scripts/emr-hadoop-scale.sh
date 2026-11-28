@@ -20,7 +20,7 @@ SELF=emr-hadoop-scale
 step() { printf '::step:: %s %s %s%s\n' "$SELF" "$1" "$2" "${3:+ $3}"; }
 fail() { printf '::step:: %s fatal FAIL %s\n' "$SELF" "$*" >&2; exit 1; }
 
-BUNDLE= BSHA= WORK= JAVA=java TMO=900 OUTURI= UPLOAD=1
+BUNDLE= BSHA= WORK= JAVA=java TMO=400 OUTURI= UPLOAD=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --bundle) BUNDLE=$2; shift 2;;
@@ -43,7 +43,8 @@ done
 step bundle START
 got=$(sha256sum "$BUNDLE" | cut -d' ' -f1)
 [ "$got" = "$BSHA" ] || fail "bundle sha256 mismatch: $got"
-if tar -tf "$BUNDLE" | grep -Eq '(^/|(^|/)\.\.(/|$))'; then fail "bundle has an absolute or parent-relative member"; fi
+tar -tf "$BUNDLE" > "$BUNDLE.list" || fail "cannot list the bundle"
+if grep -Eq '(^/|(^|/)\.\.(/|$))' "$BUNDLE.list"; then fail "bundle has an absolute or parent-relative member"; fi
 mkdir -p "$WORK"
 tar -xf "$BUNDLE" --no-same-owner --no-same-permissions -C "$WORK"
 B=$WORK/bundle
@@ -76,7 +77,8 @@ sed -e "s|$O/scholarchain-p5-scale-er-20261122-02/stages/c10k-decision-01/job|$S
     -e "s|$O/ScholarChain-p4-ordinary-scale-20261122-01/jobs/c10k-j01|$B/upstream/dblp|" \
     -e "s|$O/scholarchain-p5-scale-er-20261122-02/jobs/shared-b2-j02-02|$B/upstream/openalex|" \
     "$CFG/c10k-resolution-01.json" > "$WORK/c10k-resolution-local.json"
-if grep -Eq "scholarchain-p5-scale-er-20261122-02|ScholarChain-p4-ordinary-scale" "$WORK/c10k-resolution-local.json"; then fail "j11 config still names an original path"; fi
+# every absolute path left in the regenerated configuration must be inside WORK
+if grep -o '"/[^"]*"' "$WORK/c10k-resolution-local.json" | grep -v "^\"$WORK/" | grep -q .; then fail "j11 config names a path outside the work dir"; fi
 RCFG_SHA=$(sha256sum "$WORK/c10k-resolution-local.json" | cut -d' ' -f1)
 
 CP="$B/jars/scholarchain-scale.jar"
@@ -85,6 +87,15 @@ JAR_SHA=$(sha256sum "$B/jars/scholarchain-scale.jar" | cut -d' ' -f1)
 TREE="c10k scale stages run by scripts/emr-hadoop-scale.sh with the capacity-05 scale jar sha256 $JAR_SHA; LocalJobRunner; no clean-tree claim"
 SUMMARY=$WORK/scale-summary.jsonl
 : > "$SUMMARY"
+upload_partial() { # on any failure after the unpack: keep the logs and the partial summary (small) for the evidence
+  local rc=$?
+  if [ "$rc" != 0 ] && [ "$UPLOAD" = 1 ]; then
+    aws --region us-east-2 s3 cp --recursive "$WORK/logs" "$OUTURI/failed/logs" >/dev/null 2>&1 || true
+    aws --region us-east-2 s3 cp "$SUMMARY" "$OUTURI/failed/scale-summary.jsonl" >/dev/null 2>&1 || true
+  fi
+}
+trap upload_partial EXIT
+trap 'fail "terminated"' TERM
 
 run_stage() { # name completion-file args...
   local name=$1 done_file=$2; shift 2

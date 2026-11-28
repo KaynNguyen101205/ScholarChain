@@ -139,6 +139,8 @@ fi
 if $SPARK_FROM_HADOOP; then
   $EXPECT_HADOOP || sc_die $SC_EX_USAGE "--spark-from-hadoop needs --expect-hadoop"
   [ -s "$LOCALIZE_CMD_FILE" ] || sc_die $SC_EX_USAGE "--spark-from-hadoop needs --localize-command-file FILE (terraform output -raw localize_step_command)"
+elif [ -n "$SCALE_HADOOP_CMD_FILE" ]; then
+  sc_die $SC_EX_USAGE "--scale-hadoop-command-file needs --scale-label c10k"
 elif [ -n "$LOCALIZE_CMD_FILE" ] && [ -z "$SCALE_LABEL" ]; then
   sc_die $SC_EX_USAGE "--localize-command-file only with --spark-from-hadoop or --scale-label"
 fi
@@ -461,7 +463,7 @@ if scale_hadoop_cmd_file:
         "stepArgsPinned": len(_args) == 3 and _args[:2] == ["bash", "-c"] and _args[2] == _want
                           and _want.startswith("timeout -s TERM -k 30 ") and ("--output-uri s3://%s/runs/%s/working/outputs/%s/hadoop-scale" % (bucket, ns, run_id)) in _want,
         "fourStagesOk": [r.get("stage") for r in _rows] == ["j03-j04", "j05-j06", "j10", "j11"] and all(r.get("ok") is True and r.get("exit") == 0 for r in _rows),
-        "outputHashManifestPresent": len(_hashes) > 0,
+        "outputHashManifestPresent": len(_hashes) >= 80,
     }
     scale_hadoop_ev = {"status": "PROVEN" if all(_chk.values()) else "NOT_PROVEN", "mode": "local-runner-on-emr-master (LocalJobRunner, NOT YARN)",
                        "checks": _chk, "stages": _rows, "outputFiles": len(_hashes)}

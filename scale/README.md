@@ -102,21 +102,12 @@ original build, and it was not tested here). A byte-identical rebuild of the rec
 Reproducing the recorded hash would need the original build directory name and the original capacity-script timestamps; neither is
 available. A new scale run should record the hash of the jar it actually uses.
 
-## What a scale run on EMR would still need (nothing of this exists yet)
-
-- the upstream runs: the 10K J01 output (run `run-3a1d5a027152ed8e1f5358516ac487bf`, 48 files, 18 listed output files verified against their recorded
-  sha256 on 2026-11-28) and the shared OpenAlex J02 output (run `run-8724b7ee2650543bbc7135f1d00c9322`), both local and private, not in the repository;
-- a script that runs the four stages `j03-j04`, `j05-j06`, `j10`, `j11` of the entry with those upstreams and the pinned policies;
-- hash pinning, Terraform wiring and a driver step; the jar has no YARN switch, so on a node it would run as `LocalJobRunner` (a plain
-  JVM per stage), which is a different thing from MapReduce on YARN (see `docs/ohio-e2e-runbook.md` for the YARN runs of the pilot chain);
-- measured time and cost on the cluster (only local timings exist).
-
 ## The c10k Hadoop stages as an EMR step (added after the rebuild; LocalJobRunner, not YARN)
 
 What was built, all offline and rehearsed locally before any AWS call:
 
 - `scale/make_c10k_bundle.py` packs one deterministic tar (`scale-c10k-bundle.tar`, about 278 MB, 92 members): the capacity-05 scale jar, the 16 pinned runtime
-  jars (each checked against `provenance/INPUTS.json`), the verified J01 and J02 upstream runs (70 files) and the five configuration and policy files
+  jars (each checked against `provenance/INPUTS.json`), the J01 and J02 upstream runs (70 files; the J01 output files were checked against their recorded sha256 on 2026-11-28, the builder only copies files) and the five configuration and policy files
   (three of them hash-checked). It records the tar hash in `BUNDLE-RECORD.json` and every member hash in `MANIFEST.sha256`.
 - `scripts/emr-hadoop-scale.sh` unpacks the tar under a new work directory, regenerates the j11 configuration for that directory (the original names its
   upstream runs by absolute path of the author's machine) and runs `j03-j04`, `j05-j06`, `j10`, `j11` of `ScaleRawErMain` one after the other as plain JVMs.
@@ -131,7 +122,7 @@ Local rehearsal (2026-11-28, JDK 17.0.21.1, 16 cores, no AWS), two runs at new w
 (about 3 minutes in total). Against the Phase 5 c10k stage outputs, file by file: identifier 16 of 19 files byte-identical, candidate 42 of 45, decision 5 of 8,
 resolution 12 of 17. Every differing file is a manifest, outcome or completion file, or the `counts` file that embeds an upstream completion digest; these carry
 the tree statement, the work path and the jar identity. All data files of the four stages are identical, including the researcher resolution tables. This is a
-comparison of one rehearsal with the recorded run, not a proof of equivalence of the jars: the Phase 5 stages ran on capacity builds 01 and 02, the rehearsal on build 05.
+comparison of one rehearsal with the recorded run (`scale/receipts/c10k-local-rehearsal-20261128.json`, per stage: file counts, identical counts and the names of the differing files), not a proof of equivalence of the jars: the Phase 5 stages ran on capacity builds 01 and 02, the rehearsal on build 05.
 
 The rehearsal is not an EMR result. An EMR run of this step would show the same stages as plain JVMs on one EMR node (LocalJobRunner), with measured time and
 the output hashes in S3; it would not be MapReduce on YARN and not multi-node.

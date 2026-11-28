@@ -39,15 +39,31 @@ class Tests(unittest.TestCase):
             self.assertEqual(m.main(["--output", d, "--scale-jar", "x", "--j01-run", "x", "--j02-run", "x", "--config-dir", "x"]), 2)
         self.assertEqual(m.main(["--output", "rel", "--scale-jar", "x", "--j01-run", "x", "--j02-run", "x", "--config-dir", "x"]), 2)
 
-    def test_refuses_run_dir_without_snapshot_layout(self):
+    def test_layout_check_is_what_refuses_a_plain_directory(self):
+        with tempfile.TemporaryDirectory() as d:
+            plain = Path(d) / "notarun"
+            plain.mkdir()
+            with self.assertRaises(m.BundleError):
+                m.check_layout(plain)
+            ok = Path(d) / "snapshot=s" / "run=r"
+            ok.mkdir(parents=True)
+            m.check_layout(ok)  # no exception
+
+    def test_main_refuses_before_reading_jars_when_layout_is_wrong(self):
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "new"
+            jar = Path(d) / "x.jar"
+            jar.write_bytes(b"x")
             bad = Path(d) / "notarun"
             bad.mkdir()
-            rc = m.main(["--output", str(out), "--scale-jar", str(bad), "--j01-run", str(bad), "--j02-run", str(bad),
+            err = []
+            rc = m.main(["--output", str(out), "--scale-jar", str(jar), "--j01-run", str(bad), "--j02-run", str(bad),
                          "--config-dir", str(bad), "--maven-cache", str(bad)])
             self.assertEqual(rc, 3)
             self.assertFalse(out.exists())
+
+    def test_expected_config_hashes_are_pinned(self):
+        self.assertEqual(set(m.EXPECT), {"candidate-local-profile-v1.conf", "decision-local-profile-v1.conf", "researcher-resolution-v2.md"})
 
 
 if __name__ == "__main__":

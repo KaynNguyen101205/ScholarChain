@@ -314,9 +314,9 @@ variable "scale_hadoop_bundle_sha256" {
 }
 
 variable "scale_hadoop_step_timeout_seconds" {
-  description = "Wall-clock cap for the scale Hadoop step. Four stages; the local rehearsal took about 3 minutes, each stage is capped at 600 s by the script."
+  description = "Wall-clock cap for the scale Hadoop step. Four stages; the local rehearsal took about 3 minutes, each stage is capped at 400 s by the script (4 x 400 s plus the fetch fit inside the 1800 s default)."
   type        = number
-  default     = 1500
+  default     = 1800
   validation {
     condition     = var.scale_hadoop_step_timeout_seconds >= 300 && var.scale_hadoop_step_timeout_seconds <= 1800
     error_message = "scale_hadoop_step_timeout_seconds must be 300..1800."
