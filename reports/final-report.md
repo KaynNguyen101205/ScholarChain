@@ -396,6 +396,8 @@ Threat documents: [docs/threat-model.md](../docs/threat-model.md), [docs/phase-0
 
 ## 17. Elasticity experiments
 
+**Update 2026-11-28 (supersedes the PENDING cells below where they differ).** Small real Ohio runs completed on 2026-11-27 and 28 (runs 10, 11, 21 and 23); run 23 ran all seven Hadoop stages as 16 YARN applications on one EMR node, with DynamoDB, S3 Vectors, Voyage embeddings and a Neptune Analytics graph (counts checked, then removed) and a REST demo; evidence PROVEN (`docs/agent-runs/phase-14/ohio-e2e-20261127/`, `docs/evidence/`). The Spark graph and R4 ran on EMR for the 10K and 50K inputs (R4 21/21 and 171/171 edges). Step durations are in [experiments/RESULTS-ohio-single-node.md](../experiments/RESULTS-ohio-single-node.md). Hadoop at 10K and 50K ran locally; a default-off EMR step for the 10K stages exists in `scale/`. The recordings of the three demonstrations are not yet verified, so their links stay PENDING. Everything below about elasticity stays true: one fixed node, no scale-out, no scale-in, no failure injection.
+
 Professor Grechanik's personal November 19 accommodation requires a small real integrated AWS pipeline first, followed by complete runs at approximately 10,000 and 50,000 real DBLP works with the required AWS components used at both scales. Actual vector count must be reported independently of work count: target up to 10,000 meaningful real vectors, with any shortfall explained by data characteristics or documented resource constraints. Representative ingestion and retrieval remain required. Bounded elasticity remains required; two fixed resource configurations alone do not demonstrate automatic elasticity. A configuration comparison must hold input and processing logic fixed.
 
 | Final demonstration | Actual integrated AWS result | Measurements and evidence to insert from that same run |
@@ -412,6 +414,8 @@ For actual runtime measurements, task CPU seconds, peak task execution memory in
 
 ## 18. Retrieval and answer evaluation
 
+**Update 2026-11-28.** A 30-question benchmark of the Ohio demo gateway (a rule-based service with no language model) now exists with raw results, run offline on the 73 items run 23 stored: 30 of 30 matched values computed independently from those items, and two negative controls (a removed adjacency item, a changed weight) were detected ([experiments/benchmark/README.md](../experiments/benchmark/README.md)). This checks fidelity of the gateway to its stored data. It is not a retrieval-quality or groundedness evaluation of the `modules/rag` runtime and not a measurement against a real model; those remain not done.
+
 Retrieval quality, official benchmark outcomes, system performance and integrity checks are separate evaluation dimensions. Historical candidate-decision correspondence, synthetic fixtures, test counts and grading-agent CSVs do not establish precision/recall or real end-to-end quality. V1 assessed isolated no-history G; V2/V3 assessed r2, with Spark skipped at its detected Phase 5. Their authentic verdicts remain unchanged by this narrative.
 
 **No retrieval or answer evaluation was performed on a real system.** The course asks for at least 30 benchmark questions and groundedness measurements; none are retained with raw results. The entity-resolution evaluation in Section 8 is the only quantitative evaluation with a published report. The local replay query runs on synthetic fixture data and is a functional demonstration of the local service only.
@@ -422,9 +426,13 @@ Observed facts only. The agent-system validator reports 18 agents with 0 finding
 
 ## 20. Cost analysis
 
+**Update 2026-11-28.** Still no bill was read. The driver's own estimate for run 23 was 0.26 USD (EMR hours at the stated rate plus graph hours; an estimate, not a bill), and the small Voyage embedding call cost an estimated 0.0001 USD at list price. The owner's AWS console is the only source of the real figure.
+
 **No actual bill exists.** The owner's cap is $25 gross AWS usage plus external API charges; reservations (including further owner reservations for the O9 and O10 attempts; cumulative booked ceilings 38.10 USD of 60 gross / 48 stop) and source-operation ceilings are caps, not costs. The operator closeout for O6 records `actualBillUSD: null`. Details and limits: [docs/cost-and-limits.md](../docs/cost-and-limits.md) and [docs/attempt-history.md](../docs/attempt-history.md). The local and emulator runs incurred no AWS charge by construction (no AWS service was called). No cost per query, per work or per run can be computed from retained evidence.
 
 ## 21. Failures and incident analysis
+
+**Update 2026-11-28.** The failures of the Ohio runs (stage failures, a permission block on NAT creation, a wrong-bucket upload, a YARN configuration problem, test timing) are written up with cause, evidence and fix in [docs/incidents/ohio-run-failures-2026-11.md](../docs/incidents/ohio-run-failures-2026-11.md) (8 incidents, I-1 to I-8). No failure was injected on purpose.
 
 | Event | What happened (measured) | Evidence |
 |---|---|---|
@@ -480,6 +488,8 @@ This section is the author's interpretation of the attempt evidence in Section 2
 5. A local, evidence-checked replay (Sections 1 and 9) gives a verifiable fallback, but it cannot substitute for the AWS demonstration the course requires.
 
 ## 25. Reproduction and cleanup instructions
+
+**Update 2026-11-28.** A read-only inventory script, `scripts/ohio-inventory.sh`, lists EMR clusters, NAT gateways, Elastic IPs, DynamoDB tables, S3 Vectors buckets, graphs and ECS or OpenSearch resources; the owner runs it before the demo runs and after the teardown, and the two outputs are committed under `docs/evidence/`. Teardown is owner-typed from saved destroy plans; what is retained on purpose is listed in [docs/cost-and-limits.md](../docs/cost-and-limits.md). The inventory files are not yet in the repository.
 
 Reproduction commands are in [README.md](../README.md), "Reproducing the agentic workflow", "Build commands" and "Terraform", and in [docs/reproducing-agentic-workflow.md](../docs/reproducing-agentic-workflow.md) and [docs/runbook.md](../docs/runbook.md). Verified by replay on 2026-11-24 from the repository root: `bash .claude/hooks/validate-agent-files.sh` (exit 0), `bash .claude/hooks/test-guard.sh` (exit 0, 2433 passed, 0 failed) and the two `terraform fmt -check` commands in Section 14 (exit 0). Not replayed: `sbt check`, packaging, any `terraform init`, `validate` or `plan`, the scripts in `scripts/`, and any fresh-clone run.
 
