@@ -1,8 +1,15 @@
 # `scale/`: the scale source set, its lock and a rebuild script
 
-This directory lets someone else rebuild the jar that the private 10K and 50K scale runs of the project used
-(`scholarchain-scale.jar`, sha256 `db5018d24b283e74d3446da40c23043d5eec82c082f87466b37d14297443fca4`), and shows exactly
+This directory lets someone else rebuild a later build of the jar family that the private 10K and 50K scale runs of the project
+used (`scholarchain-scale.jar`, capacity build 05, sha256 `db5018d24b283e74d3446da40c23043d5eec82c082f87466b37d14297443fca4`), and shows exactly
 how its sources differ from the code in `modules/`. It holds no dataset, no credential and no run output.
+
+**Which jar produced the 10K outputs.** Not this one. The 10K stages that completed in Phase 5 ran on two earlier capacity builds:
+`j03-j04` on build 01 (jar sha256 `794bd8f546e714a633f5d805edfaf115f5db39b91b05faadc3cb405c532c12af`, build record `7f8be455...`) and
+`j05-j06` (second attempt), `j10` and `j11` on build 02 (jar sha256 `46ac2a7d72a3fc4d76e4545e1452af70b75877c0544f47bbff3e3bcd56647693`,
+build record `16a201ab...`). Build 05 differs from build 02 in the capacity entry: it adds `--deadline-seconds` and raises the pair and
+work-directory ceilings (15,604 pairs and 2 GiB, then 288,983 pairs and 13.2 GB). The 05 archive and entry are what this directory packages.
+No jar of the three has been shown to give the same outputs as another. The two earlier jars are not rebuilt here.
 
 ## What this is and is not
 
