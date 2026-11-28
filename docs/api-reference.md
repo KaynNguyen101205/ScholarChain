@@ -74,3 +74,5 @@ are deterministic fixtures, so `SIMILAR_RESEARCHERS` shows only that the vector 
 [embedding providers](ohio-embedding-providers.md)). The gateway uses no language model, so it performs no claim verification.
 
 A recorded session against the real stores: `docs/evidence/ohio-e2e-run11/rest-demo.txt`.
+
+**Machine-readable description (2026-11-28).** The Ohio gateway routes, parameters and error codes are also in [api/openapi-ohio-gateway.json](api/openapi-ohio-gateway.json) (OpenAPI 3.0.3, top-level response shapes only), checked against `scripts/ohio_api.py` by `experiments/check_openapi_against_source.py`. There is no such file for the Scala services.
