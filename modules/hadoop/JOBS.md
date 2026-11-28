@@ -376,7 +376,13 @@ Everything below was read from the committed record of the owner's run 11, [docs
 - **J01 as a real YARN application.** `scholarchain.hadoop.YarnDblpExtractRunner` submitted the J01 extract to YARN on the same cluster:
   `application_1795773032049_0001`, type MAPREDUCE, `FINISHED` / `SUCCEEDED`. Output line counts equal the local runner's (mentions 25, stats 12, venues 2,
   works 10; line counts only, not a byte comparison). The other six stages ran in `LocalJobRunner` on the primary node. A flag-gated way to submit more stages to
-  YARN (`LocalJobConfig` reads `SCHOLARCHAIN_HADOOP_FRAMEWORK=yarn`) is written and unit tested (`LocalJobConfigFrameworkSpec`) but has not been run on a cluster.
+  YARN was written and unit tested (`LocalJobConfigFrameworkSpec`) after run 11. **Update (run 23, 2026-11-28, ohio-demo-20261127-23):** with the changes of
+  commit `e6e12b8` (the cluster's HDFS as default file system and staging directory, no task or application-master retries, ubertask off, umask 000,
+  the environment variable `SC_HADOOP_FRAMEWORK`, a stage cap of at least 600 s, a kill of leftover applications) all seven stages `j01, j02, idn, cand, dec, res, exp`
+  ran as MapReduce applications on the one EMR node: 16 applications, all `FINISHED` / `SUCCEEDED`, `yarnChain` verdict PROVEN, evidence PROVEN
+  (`docs/agent-runs/phase-14/ohio-e2e-20261127/run23-yarn-all-stages`, added by the v2 patch). It is one node, so this is YARN scheduling, not a multi-node
+  distributed run. Earlier attempts failed and are recorded in `docs/incidents/ohio-run-failures-2026-11.md` (runs 12, 15, 20). The 10K and 50K
+  Hadoop stages of the private scale line (`scale/`) ran locally, not on EMR; see `scale/README.md`.
 
 ## J02 SourceNormalizeJob (Phase 4C, OpenAlex; Phase 4G, Crossref; Phase 4K, ORCID)
 
