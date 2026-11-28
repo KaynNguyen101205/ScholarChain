@@ -62,6 +62,36 @@
     {
       "run": "RUN-18 (10K) and RUN-19 (50K)",
       "note": "Spark graph and R4 on EMR over the local resolution runs; evidence in docs/agent-runs/phase-14/ohio-e2e-20261127/"
+    },
+    {
+      "run": "ohio-demo-20261127-25",
+      "cluster": "j-01298011C4JTT7DMIV8B",
+      "graphRunId": "run-3e6c211947302b25449bee8be153a9bd",
+      "estimatedUsd": 0.27,
+      "note": "full small run, seven stages, YARN J01 with the relaxed evidence check; PIPELINE OK",
+      "evidence": "docs/evidence/run25-full-small-ohio/"
+    },
+    {
+      "run": "ohio-demo-20261127-27",
+      "cluster": "j-04888982L9TOY44AJXPE",
+      "graphRunId": "run-0a56681235ff88aea94c3d304a72dc7c",
+      "estimatedUsd": 0.18,
+      "note": "about 50K, Spark and R4 on EMR only; PIPELINE OK",
+      "evidence": "docs/evidence/run27-c50k-spark-r4-on-emr/"
+    },
+    {
+      "run": "ohio-demo-20261127-28",
+      "cluster": "j-01049941Q76TKG0QAUK8",
+      "graphRunId": "run-762ed4a782eac3be990dfb7755fe5699",
+      "estimatedUsd": 0.21,
+      "note": "about 10K, 10K Hadoop stages on the EMR node (LocalJobRunner, not YARN) plus Spark and R4; PIPELINE OK",
+      "evidence": "docs/evidence/run28-c10k-hadoop-on-emr/"
+    },
+    {
+      "run": "ohio-demo-20261127-26",
+      "cluster": "j-048811111SHPSNWM1AXG",
+      "status": "FAILED at the driver's argument check (EMR steps all completed; re-check after the run printed DEMO PROVEN, kept separate)",
+      "evidence": "docs/incidents/ohio-run-failures-2026-11.md"
     }
   ],
   "testCounts": {
@@ -82,8 +112,24 @@
       "sparkAnalytics": 574,
       "storage": 735
     },
-    "record": "docs/evidence/sbt-clean-check-20261128.md"
+    "record": "docs/evidence/sbt-clean-check-20261128.md",
+    "note": "Code directories (modules, project, build.sbt, tests, .scalafmt.conf) of the three-patch tree equal those of the checked tree, so the run above covers them; later commits are docs, experiments, scripts and scale files. Re-state if code changes."
   },
   "rollback": "no application deployment, so no application rollback; stacks were removed by owner-typed destroy of saved plans (docs/incidents/ohio-run-failures-2026-11.md)",
-  "costNote": "estimates from the driver formula, no bill read"
+  "costNote": "estimates from the driver formula, no bill read",
+  "videos": {
+    "status": "silent videos rebuilt from each run's own log; the owner records the voice, links stay PENDING until the merged files are verified",
+    "candidates": {
+      "run25": "sha256 53f9cab386f144ac87957369cae57650693204fee58a2a5038f780c3a61ea0a9",
+      "run28 (10K)": "sha256 5b365a536e5a68284d0a9922673f9bb86472a1f9c80456a85500f1b82a8810a1",
+      "run27 (50K)": "sha256 97d7b2836b11ffbcb707670ae59e2dd222d295a4527a407315ced034bba809f6"
+    }
+  },
+  "scans": {
+    "checkov": "docs/evidence/terraform-security-scan-20261128.md (81 resources, 168 passed, 16 failed, none fixed)",
+    "datasetTests": "docs/evidence/dataset-tests-merged-tree-20261128.md (1781 run, 4 failed)",
+    "autograderV1": "docs/evidence/autograder/v1-selfcheck-patch32-20261128.md",
+    "aiJudges": "docs/evidence/autograder/ai-judges-20261128.md"
+  },
+  "patchSet": "see PATCH-NOTES-29.md in the owner's working folder for the order and sha256 of the final export; this manifest stays DRAFT_UNTIL_FINAL_TREE"
 }
