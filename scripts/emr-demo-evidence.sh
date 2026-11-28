@@ -139,7 +139,7 @@ fi
 if $SPARK_FROM_HADOOP; then
   $EXPECT_HADOOP || sc_die $SC_EX_USAGE "--spark-from-hadoop needs --expect-hadoop"
   [ -s "$LOCALIZE_CMD_FILE" ] || sc_die $SC_EX_USAGE "--spark-from-hadoop needs --localize-command-file FILE (terraform output -raw localize_step_command)"
-elif [ -n "$SCALE_HADOOP_CMD_FILE" ]; then
+elif [ -n "$SCALE_HADOOP_CMD_FILE" ] && [ -z "$SCALE_LABEL" ]; then
   sc_die $SC_EX_USAGE "--scale-hadoop-command-file needs --scale-label c10k"
 elif [ -n "$LOCALIZE_CMD_FILE" ] && [ -z "$SCALE_LABEL" ]; then
   sc_die $SC_EX_USAGE "--localize-command-file only with --spark-from-hadoop or --scale-label"
