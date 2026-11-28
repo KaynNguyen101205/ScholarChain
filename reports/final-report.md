@@ -500,7 +500,7 @@ Marks: DONE, PARTIAL, MISSING. No item is marked DONE because none has an observ
 | D01 | Private Git repository | PARTIAL (history exists; no tag; access and privacy not verified) | repo root, [README.md](../README.md) |
 | D02 | Agentic constitution | PARTIAL (all files present, validator 0 findings; ratification of working-tree edits and tool-version record not verified) | [CLAUDE.md](../CLAUDE.md), [docs/agents.md](../docs/agents.md), `.claude/` |
 | D03 | Agent run evidence | PARTIAL (`phase-00` to `phase-14` present) | `docs/agent-runs/` |
-| D04 | Deterministic build | PARTIAL (defined; `sbt check` for the merged tree: [SBT CHECK RESULT FOR FINAL TREE TO BE FILLED]) | [build.sbt](../build.sbt), `project/versions.properties` |
+| D04 | Deterministic build | PARTIAL (defined and pinned; last observed passing `sbt check`: 2026-11-27 on commit `7c8eff2`, log outside the repository, `CHECK-EXIT=0`; `e6e12b8` later changed `JobSupport.scala` and a test, so HEAD has no observed pass until the final run on the merged tree is recorded; no log of the literal command `sbt clean check` exists) | [build.sbt](../build.sbt), `project/versions.properties` |
 | D05 | Dataset package | PARTIAL | `datasets/` |
 | D06 | Hadoop package | PARTIAL (local runs; the local-runner chain also ran once on the EMR primary node, run 6, not YARN-distributed) | `modules/hadoop/`, [phase-04 report](../docs/phase-04-hadoop-report.md) |
 | D07 | Entity-resolution package | PARTIAL (frozen held-out evaluation exists; release-bound scores pending) | [D07](../docs/phase-05-entity-resolution-D07.md), Section 8 |

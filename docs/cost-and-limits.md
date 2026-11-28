@@ -19,7 +19,7 @@ Status words mean what was inspected in the repository, not that a control was o
 
 | Rubric control | Status |
 |---|---|
-| Bounded EMR defaults; terminate ephemeral clusters | Designed in `infra/emr-b2` (watchdog and per-attempt arm declarations). No cluster was ever created, so termination was never exercised. Declarations are not proof of enforcement (`infra/emr-b2/README.md`). |
+| Bounded EMR defaults; terminate ephemeral clusters | Designed in `infra/emr-b2` (watchdog and per-attempt arm declarations). Ephemeral single-node EMR clusters were created and terminated in Ohio on 2026-11-26 to 2026-11-28 (runs 10, 11, 21, 23 and the 10K/50K Spark runs; each terminated, with a post-run check of 0 active clusters and 0 NAT gateways), so termination after a run was exercised on the demo roots; the watchdog and per-attempt arm declarations in `infra/emr-b2` were not themselves exercised. Declarations are not proof of enforcement (`infra/emr-b2/README.md`). |
 | No always-on OpenSearch | Optional OpenSearch tier not implemented. |
 | S3 lifecycle policies for intermediate data | Not present: `infra/terraform/main.tf` states versioning with no lifecycle expiry. |
 | DynamoDB on-demand, ECS maximums, SQS worker maximums | No DynamoDB, ECS or SQS definitions found under `infra/`. Not implemented. |
