@@ -54,6 +54,17 @@ data "aws_iam_policy_document" "ec2_demo" {
     }
   }
 
+  # Optional (var.enable_scale_hadoop_step): read-only on the two exact keys (the runner script and the bundle tar).
+  dynamic "statement" {
+    for_each = var.enable_scale_hadoop_step ? [1] : []
+    content {
+      sid       = "ReadOnlyPinnedScaleHadoopObjects"
+      effect    = "Allow"
+      actions   = ["s3:GetObject"]
+      resources = [for k in local.scale_hadoop_object_keys : "${local.bucket_arn}/${k}"]
+    }
+  }
+
   # Optional (var.scale_label): read-only on the uploaded 10K or 50K Spark inputs of that one label. Listing is already
   # inside runs/<namespace>/* above.
   dynamic "statement" {

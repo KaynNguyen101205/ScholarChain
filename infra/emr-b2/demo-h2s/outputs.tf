@@ -84,3 +84,8 @@ output "yarn_step_command" {
   description = "Null unless enable_yarn_step. The exact command string of step demo-yarn-j01; `terraform output -raw yarn_step_command > FILE` feeds scripts/emr-demo-evidence.sh --yarn-j01 --yarn-command-file FILE."
   value       = var.enable_yarn_step ? local.yarn_step_command : null
 }
+
+output "scale_hadoop_step_command" {
+  description = "Null unless enable_scale_hadoop_step. The exact command string of step demo-scale-hadoop; `terraform output -raw scale_hadoop_step_command > FILE` feeds scripts/emr-demo-evidence.sh --scale-hadoop-command-file FILE."
+  value       = var.enable_scale_hadoop_step ? local.scale_hadoop_step_command : null
+}

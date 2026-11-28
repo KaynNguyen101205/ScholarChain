@@ -58,7 +58,7 @@ BILL_NOTE="The NAT gateway and EIP keep billing until the owner-typed destroy of
 export BILL_NOTE
 RUN= LAST_STEP=none REASON= CSTATE=UNKNOWN
 EXPECT_HADOOP=false HADOOP_CMD_FILE=
-SPARK_FROM_HADOOP=false LOCALIZE_CMD_FILE= YARN_J01=false YARN_CMD_FILE= SCALE_LABEL= SPARK_JAR_SHA=
+SPARK_FROM_HADOOP=false LOCALIZE_CMD_FILE= YARN_J01=false YARN_CMD_FILE= SCALE_HADOOP_CMD_FILE= SCALE_LABEL= SPARK_JAR_SHA=
 
 step() { LAST_STEP="$1 $2"; sc_step "$@"; }
 
@@ -104,6 +104,7 @@ while [ $# -gt 0 ]; do
     --spark-from-hadoop) SPARK_FROM_HADOOP=true; shift ;;
     --scale-label) SCALE_LABEL=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --spark-jar-sha256) SPARK_JAR_SHA=$(sc_arg "$1" "${2:-}"); shift 2 ;;
+    --scale-hadoop-command-file) SCALE_HADOOP_CMD_FILE=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --yarn-j01) YARN_J01=true; shift ;;
     --yarn-command-file) YARN_CMD_FILE=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --localize-command-file) LOCALIZE_CMD_FILE=$(sc_arg "$1" "${2:-}"); shift 2 ;;
@@ -130,6 +131,10 @@ if [ -n "$SCALE_LABEL" ]; then
   $SPARK_FROM_HADOOP && sc_die $SC_EX_USAGE "--scale-label and --spark-from-hadoop exclude each other"
   $YARN_J01 && sc_die $SC_EX_USAGE "--scale-label is not combined with --yarn-j01"
   [ -s "$LOCALIZE_CMD_FILE" ] || sc_die $SC_EX_USAGE "--scale-label needs --localize-command-file FILE (terraform output -raw localize_step_command)"
+  if [ -n "$SCALE_HADOOP_CMD_FILE" ]; then
+    [ "$SCALE_LABEL" = c10k ] || sc_die $SC_EX_USAGE "--scale-hadoop-command-file needs --scale-label c10k"
+    [ -s "$SCALE_HADOOP_CMD_FILE" ] || sc_die $SC_EX_USAGE "--scale-hadoop-command-file FILE is empty (terraform output -raw scale_hadoop_step_command)"
+  fi
 fi
 if $SPARK_FROM_HADOOP; then
   $EXPECT_HADOOP || sc_die $SC_EX_USAGE "--spark-from-hadoop needs --expect-hadoop"
@@ -196,6 +201,7 @@ CKPT_PFX="runs/${NS}/checkpoints/${RUNID}/"
 HADOOP_PFX="runs/${NS}/working/outputs/${RUNID}/hadoop/"
 YARN_PFX="runs/${NS}/working/outputs/${RUNID}/yarn-j01/"
 YARN_EV_PFX="runs/${NS}/working/outputs/${RUNID}/yarn-j01-evidence/"
+SCALE_HADOOP_PFX="runs/${NS}/working/outputs/${RUNID}/hadoop-scale/"
 RECEIPTS_PFX="runs/${NS}/receipts/j11-localization/"
 
 # ---- 1. cluster -------------------------------------------------------------------------------------
@@ -251,6 +257,7 @@ step outputs START
 PFXS=("$GRAPH_PFX" "$R4_PFX" "$CKPT_PFX")
 if $EXPECT_HADOOP; then PFXS+=("$HADOOP_PFX"); fi
 if $YARN_J01; then PFXS+=("$YARN_PFX" "$YARN_EV_PFX"); fi
+if [ -n "$SCALE_HADOOP_CMD_FILE" ]; then PFXS+=("$SCALE_HADOOP_PFX"); fi
 for pfx in "${PFXS[@]}"; do
   "${AWS[@]}" s3api list-objects-v2 --bucket "$BUCKET" --prefix "$pfx" > "$RUN/listing.tmp.json" \
     || fail "cannot list $pfx (a list error is not an empty prefix)"
@@ -277,6 +284,11 @@ if $EXPECT_HADOOP; then
   "${AWS[@]}" s3 cp --recursive --only-show-errors "s3://${BUCKET}/${HADOOP_PFX}" "$RUN/out/hadoop/" 2> "$RUN/download-hadoop.stderr" \
     || fail "download of the Hadoop output failed (see $RUN/download-hadoop.stderr)"
 fi
+if [ -n "$SCALE_HADOOP_CMD_FILE" ]; then
+  mkdir -p "$RUN/out/hadoop-scale"
+  "${AWS[@]}" s3 cp --recursive --only-show-errors "s3://${BUCKET}/${SCALE_HADOOP_PFX}" "$RUN/out/hadoop-scale/" 2> "$RUN/download-hadoop-scale.stderr" \
+    || fail "download of the scale Hadoop output failed (see $RUN/download-hadoop-scale.stderr)"
+fi
 if $YARN_J01; then
   mkdir -p "$RUN/out/yarn-j01" "$RUN/out/yarn-j01-evidence"
   "${AWS[@]}" s3 cp --recursive --only-show-errors "s3://${BUCKET}/${YARN_PFX}" "$RUN/out/yarn-j01/" 2> "$RUN/download-yarn.stderr" \
@@ -291,7 +303,7 @@ step outputs OK "bytes=$TOTAL files=$(wc -l < "$RUN/outputs.sha256")"
 # ---- 5. verdict (observed values only) --------------------------------------------------------------------
 step verdict START
 set +e
-SCALE_LABEL="$SCALE_LABEL" SPARK_JAR_SHA="${SPARK_JAR_SHA:-}" python3 -I - "$RUN" "$CLUSTER" "$RUNID" "$CSTATE" "$CREASON" "$IDENT_OK" "$NS" "$BUCKET" "$EXPECT_HADOOP" "$HADOOP_CMD_FILE" "$SPARK_FROM_HADOOP" "$LOCALIZE_CMD_FILE" "$YARN_J01" "$YARN_CMD_FILE" <<'PY'
+SCALE_LABEL="$SCALE_LABEL" SPARK_JAR_SHA="${SPARK_JAR_SHA:-}" python3 -I - "$RUN" "$CLUSTER" "$RUNID" "$CSTATE" "$CREASON" "$IDENT_OK" "$NS" "$BUCKET" "$EXPECT_HADOOP" "$HADOOP_CMD_FILE" "$SPARK_FROM_HADOOP" "$LOCALIZE_CMD_FILE" "$YARN_J01" "$YARN_CMD_FILE" "$SCALE_HADOOP_CMD_FILE" <<'PY'
 import datetime as dt, glob, hashlib, json, os, re, shlex, sys
 run, cluster, run_id, cstate, creason, ident_ok, ns, bucket = sys.argv[1:9]
 ident_ok = ident_ok == "true"
@@ -301,6 +313,7 @@ spark_from_hadoop = sys.argv[11] == "true"
 localize_cmd_file = sys.argv[12]
 yarn_j01 = sys.argv[13] == "true"
 yarn_cmd_file = sys.argv[14]
+scale_hadoop_cmd_file = sys.argv[15]
 
 scale_label = os.environ.get("SCALE_LABEL", "")
 SCALE = {"c10k": ("run-480189ae851e0dcc1552f551dfb7eca8", "dblp-20261003-authored-c10k", "run-2b88cebfc12455849c504f4a259c4def", "scale-c10k-b2-20261122"),
@@ -423,11 +436,41 @@ checks = {
 }
 hadoop_ev = None
 yarn_chain = None
+scale_hadoop_ev = None
+if scale_hadoop_cmd_file:
+    # Reported separately (ActionOnFailure CONTINUE): it never decides demoProven, which stays the Spark/R4 verdict.
+    _sh = steps.get("demo-scale-hadoop", {})
+    _want = open(scale_hadoop_cmd_file, encoding="utf-8").read().rstrip("\n")
+    _args = (_sh.get("config") or {}).get("Args") or []
+    _sdir = os.path.join(run, "out", "hadoop-scale")
+    _rows = []
+    try:
+        _rows = [json.loads(l) for l in open(os.path.join(_sdir, "scale-summary.jsonl"), encoding="utf-8") if l.strip()]
+    except (OSError, ValueError):
+        pass
+    _hashes = {}
+    try:
+        for l in open(os.path.join(_sdir, "outputs.sha256"), encoding="utf-8"):
+            h, _, p = l.rstrip("\n").partition("  ")
+            _hashes[p] = h
+    except OSError:
+        pass
+    _chk = {
+        "stepCompleted": _sh.get("state") == "COMPLETED",
+        "stepContinueOnFailure": _sh.get("actionOnFailure") == "CONTINUE",
+        "stepArgsPinned": len(_args) == 3 and _args[:2] == ["bash", "-c"] and _args[2] == _want
+                          and _want.startswith("timeout -s TERM -k 30 ") and ("--output-uri s3://%s/runs/%s/working/outputs/%s/hadoop-scale" % (bucket, ns, run_id)) in _want,
+        "fourStagesOk": [r.get("stage") for r in _rows] == ["j03-j04", "j05-j06", "j10", "j11"] and all(r.get("ok") is True and r.get("exit") == 0 for r in _rows),
+        "outputHashManifestPresent": len(_hashes) > 0,
+    }
+    scale_hadoop_ev = {"status": "PROVEN" if all(_chk.values()) else "NOT_PROVEN", "mode": "local-runner-on-emr-master (LocalJobRunner, NOT YARN)",
+                       "checks": _chk, "stages": _rows, "outputFiles": len(_hashes)}
 if scale_label:
     # Three-step check: localize, graph, R4 (no Hadoop step). Every other Spark check above is unchanged.
     del checks["exactlyTwoNamedSteps"]
     loc = steps.get("demo-localize-resolution", {})
-    checks["exactlyThreeNamedStepsScale"] = sorted(s["Name"] for s in listed) == ["demo-collab-graph", "demo-localize-resolution", "demo-r4-verifier"]
+    checks["exactlyThreeNamedStepsScale"] = sorted(s["Name"] for s in listed) == sorted(
+        ["demo-collab-graph", "demo-localize-resolution", "demo-r4-verifier"] + (["demo-scale-hadoop"] if scale_hadoop_cmd_file else []))
     checks["localizeStepCompleted"] = loc.get("state") == "COMPLETED"
     checks["localizeStepTerminateOnFailure"] = loc.get("actionOnFailure") == "TERMINATE_CLUSTER"
     checks["localizeStepArgsPinned"] = pinned(loc, ["bash", "-c", LOCALIZE_SCRIPT], 600) and \
@@ -594,6 +637,8 @@ if yarn_ev is not None:
     ev["yarnJ01"] = yarn_ev
 if yarn_chain is not None:
     ev["yarnChain"] = yarn_chain
+if scale_hadoop_ev is not None:
+    ev["scaleHadoop"] = scale_hadoop_ev
 if expect_hadoop:
     ev["hadoopMode"] = "local-runner-on-emr-master"
     ev["hadoop"] = hadoop_ev

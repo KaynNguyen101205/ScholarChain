@@ -111,6 +111,31 @@ available. A new scale run should record the hash of the jar it actually uses.
   JVM per stage), which is a different thing from MapReduce on YARN (see `docs/ohio-e2e-runbook.md` for the YARN runs of the pilot chain);
 - measured time and cost on the cluster (only local timings exist).
 
+## The c10k Hadoop stages as an EMR step (added after the rebuild; LocalJobRunner, not YARN)
+
+What was built, all offline and rehearsed locally before any AWS call:
+
+- `scale/make_c10k_bundle.py` packs one deterministic tar (`scale-c10k-bundle.tar`, about 278 MB, 92 members): the capacity-05 scale jar, the 16 pinned runtime
+  jars (each checked against `provenance/INPUTS.json`), the verified J01 and J02 upstream runs (70 files) and the five configuration and policy files
+  (three of them hash-checked). It records the tar hash in `BUNDLE-RECORD.json` and every member hash in `MANIFEST.sha256`.
+- `scripts/emr-hadoop-scale.sh` unpacks the tar under a new work directory, regenerates the j11 configuration for that directory (the original names its
+  upstream runs by absolute path of the author's machine) and runs `j03-j04`, `j05-j06`, `j10`, `j11` of `ScaleRawErMain` one after the other as plain JVMs.
+  No root and no machine-specific path are needed. It writes `outputs.sha256` (one hash per output file) and a per-stage summary.
+- `infra/emr-b2/demo-h2s` has a new, default-off variable `enable_scale_hadoop_step` (needs `scale_label = "c10k"`): one extra step `demo-scale-hadoop`,
+  ActionOnFailure CONTINUE, before the localize step. `scripts/emr-demo-evidence.sh --scale-hadoop-command-file` and `scripts/ohio-e2e.py --scale-hadoop`
+  check and report it separately; it never decides `demoProven`, which stays the Spark and R4 verdict. The Spark steps still read the uploaded
+  `scale-inputs/c10k` resolution run, **not** this step's output.
+- `scripts/scale-hadoop-upload.sh` prints the two owner-typed `put-object` commands and the Terraform variable lines.
+
+Local rehearsal (2026-11-28, JDK 17.0.21.1, 16 cores, no AWS), two runs at new work directories under `/home/namkhanh/work`: all four stages exited 0
+(about 3 minutes in total). Against the Phase 5 c10k stage outputs, file by file: identifier 16 of 19 files byte-identical, candidate 42 of 45, decision 5 of 8,
+resolution 12 of 17. Every differing file is a manifest, outcome or completion file, or the `counts` file that embeds an upstream completion digest; these carry
+the tree statement, the work path and the jar identity. All data files of the four stages are identical, including the researcher resolution tables. This is a
+comparison of one rehearsal with the recorded run, not a proof of equivalence of the jars: the Phase 5 stages ran on capacity builds 01 and 02, the rehearsal on build 05.
+
+The rehearsal is not an EMR result. An EMR run of this step would show the same stages as plain JVMs on one EMR node (LocalJobRunner), with measured time and
+the output hashes in S3; it would not be MapReduce on YARN and not multi-node.
+
 ## Differences from the submission tree
 
 `DIFFERENCES.tsv` has one row per archive member. Against the submission tree at commit `e6e12b81` (before this directory was added): 98 same, 15

@@ -114,6 +114,20 @@ resource "aws_emr_cluster" "demo" {
     }
   }
 
+  # Optional (var.enable_scale_hadoop_step): the four c10k scale stages as plain JVMs on the node (LocalJobRunner, not YARN).
+  dynamic "step" {
+    for_each = var.enable_scale_hadoop_step ? [1] : []
+    content {
+      name              = "demo-scale-hadoop"
+      action_on_failure = "CONTINUE"
+
+      hadoop_jar_step {
+        jar  = "command-runner.jar"
+        args = ["bash", "-c", local.scale_hadoop_step_command]
+      }
+    }
+  }
+
   step {
     name              = "demo-localize-resolution"
     action_on_failure = "TERMINATE_CLUSTER"

@@ -278,3 +278,47 @@ variable "yarn_step_timeout_seconds" {
     error_message = "yarn_step_timeout_seconds must be 360..1800 (the job gets this minus 240 s)."
   }
 }
+
+variable "enable_scale_hadoop_step" {
+  description = "Adds ONE step demo-scale-hadoop before the localize step: the four c10k stages of the private scale entry run as plain JVMs (LocalJobRunner, NOT YARN) on the primary node. Needs scale_label = c10k. CONTINUE on failure, so the Spark steps still run; scripts/emr-demo-evidence.sh reports it separately."
+  type        = bool
+  default     = false
+  nullable    = false
+
+  validation {
+    condition     = !var.enable_scale_hadoop_step || var.scale_label == "c10k"
+    error_message = "enable_scale_hadoop_step needs scale_label = c10k."
+  }
+}
+
+variable "scale_hadoop_script_sha256" {
+  description = "sha256 of scripts/emr-hadoop-scale.sh as uploaded to artifacts/<sha256>/. Required when enable_scale_hadoop_step is true."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = !var.enable_scale_hadoop_step || can(regex("^[0-9a-f]{64}$", var.scale_hadoop_script_sha256))
+    error_message = "scale_hadoop_script_sha256 must be 64 lower-case hex when enable_scale_hadoop_step is true."
+  }
+}
+
+variable "scale_hadoop_bundle_sha256" {
+  description = "sha256 of scale-c10k-bundle.tar (scale/make_c10k_bundle.py) as uploaded to artifacts/<sha256>/. Required when enable_scale_hadoop_step is true."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = !var.enable_scale_hadoop_step || can(regex("^[0-9a-f]{64}$", var.scale_hadoop_bundle_sha256))
+    error_message = "scale_hadoop_bundle_sha256 must be 64 lower-case hex when enable_scale_hadoop_step is true."
+  }
+}
+
+variable "scale_hadoop_step_timeout_seconds" {
+  description = "Wall-clock cap for the scale Hadoop step. Four stages; the local rehearsal took about 3 minutes, each stage is capped at 600 s by the script."
+  type        = number
+  default     = 1500
+  validation {
+    condition     = var.scale_hadoop_step_timeout_seconds >= 300 && var.scale_hadoop_step_timeout_seconds <= 1800
+    error_message = "scale_hadoop_step_timeout_seconds must be 300..1800."
+  }
+}
