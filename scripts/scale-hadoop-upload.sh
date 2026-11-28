@@ -10,6 +10,8 @@ SELF=scale-hadoop-upload
 fail() { printf '::step:: %s fatal FAIL %s\n' "$SELF" "$*" >&2; exit 1; }
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 BUNDLE=
+# NOTE: the account number in this bucket name is the masked placeholder used throughout the repository; replace it with your real
+# account (the bucket is scholarchain-b2-<account>-us-east-2) before typing a printed command.
 BUCKET=scholarchain-b2-123456789012-us-east-2 PROFILE=scholarchain-ohio REGION=us-east-2
 while [ $# -gt 0 ]; do
   case "$1" in
