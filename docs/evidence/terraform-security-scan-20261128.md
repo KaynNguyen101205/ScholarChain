@@ -13,3 +13,7 @@ Tool: Checkov 3.4.11, installed on 2026-11-28 with the owner's permission into a
 | CKV_AWS_145, CKV2_AWS_61, CKV2_AWS_62, CKV_AWS_144, CKV_AWS_18 | `aws_s3_bucket.semantic_context` | `terraform/main.tf` | bucket without KMS default encryption, lifecycle, event notifications, cross-region replication or access logging; platform root, not remediated |
 
 Nothing in the Terraform was changed after the scan, and no finding is marked fixed. The findings are a to-do list for a security review (`infra-engineer` proposes, `code-reviewer` reviews, a human approves, per `docs/agents.md`); D12 stays PARTIAL.
+
+## Reading of the three EMR security-group findings (added later on 2026-11-28; an author's reading, not a review)
+
+In `infra/emr-b2/demo-h2s` the cluster's primary, core and service-access security groups are not created by the root: they are looked up by id (`data.aws_security_group.primary`, `core`, `service_access`, ids passed as variables). The root's own group (`aws_security_group.endpoints`) has ingress rules only, each referencing the cluster groups, and no `0.0.0.0/0` ingress is written anywhere in it; the only `0.0.0.0/0` text is a plan-time check of whether the platform groups already allow tcp 443 egress. So the three CKV2_AWS_7 reports most likely come from Checkov not seeing the rules of groups that exist outside the root. This is a reading of the HCL, not an inspection of the groups in the account, and a `code-reviewer` read and the owner remain required before any claim that the clusters were not exposed.
