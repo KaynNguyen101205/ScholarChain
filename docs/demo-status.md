@@ -1,5 +1,14 @@
 # Demo status, as of 2026-11-23
 
+**Update 2026-11-28 (supersedes the dated table below where they differ).** The table and the statements below were written on 2026-11-23, before any
+AWS run. Since then: a small real Ohio pipeline ran end to end on AWS (runs 10, 11, 21, 23; run 23 carried all seven Hadoop stages as 16 YARN
+applications on one EMR node, evidence PROVEN, DynamoDB 73 items, Voyage embeddings, Neptune Analytics counts OK and removed, REST demo); the Spark graph and R4
+ran on EMR for the 10K and 50K inputs (RUN-18 and RUN-19, R4 21/21 and 171/171). Evidence: `docs/agent-runs/phase-14/ohio-e2e-20261127/` and
+`docs/evidence/`. Still true: the three recordings are not verified (links stay PENDING until each recording is checked), one EMR node only, no
+elasticity or scale-out measurement, Hadoop at 10K and 50K ran locally (a default-off EMR step for the 10K stages was added in `scale/` and has not run on AWS
+at the time of writing), and the REST gateway is the Python demo over the real stores, not the Scala services.
+
+
 The owner-requested demonstrations are a small real Ohio run, an approximately 10K-work run and an approximately 50K-work run, each on AWS with an HTTP query and a screen recording (source: [final report, Section 5](../reports/final-report.md)). **0 of 3 meet every evidence item; the small Ohio demonstration is PARTIAL** (run 3, below). A table row changes from PENDING only when every evidence item in its row exists and is linked here. Source readiness, local runs and attempt recordings do not change it.
 
 | Demo | Status | Evidence required before it may be marked complete | Evidence present now |

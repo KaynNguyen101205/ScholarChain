@@ -1,5 +1,11 @@
 # Evaluation and evidence scope
 
+**Update 2026-11-28.** The statements below that integrated AWS measurements are NOT AVAILABLE were written before the Ohio runs. What exists now:
+step durations and counts of real single-node EMR runs (run 23: Hadoop chain about 7 minutes as 16 YARN applications, Spark graph about 2.5 minutes, R4 about 1 minute; 10K
+and 50K Spark and R4 on EMR with R4 21/21 and 171/171, see `docs/agent-runs/phase-14/ohio-e2e-20261127/`). Still NOT AVAILABLE: retrieval and answer-quality
+evaluation on a real system, elasticity (one fixed node), concurrency load results, and new held-out entity-resolution scores.
+
+
 Local release candidate using retained aggregate evidence only. No scoring, protected-row read, grader invocation or new experiment was performed. Tests, data-integrity checks, match quality, system performance and course grading are separate measurements.
 
 ## Entity-resolution cohort and protocol
