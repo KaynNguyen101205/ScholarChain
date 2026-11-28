@@ -26,3 +26,7 @@ Every other hash quoted in phase records (for example in `phase-04/phase-4-closu
 `git log --oneline` and the phase and subject wording.
 
 The original phase-0 evidence is not part of this repository; that gap is stated in `docs/P1-r2-factory-catalog-remediation-v1.md`.
+
+## Recovery note dated 2026-11-28 (Phase 0)
+
+The statement above that the original Phase 0 evidence is not part of this repository stays as written for the repository at that time. On 2026-11-28 four original Phase 0 messages were located in a Claude Code transcript outside the repository, verified, and added under [phase-00/recovered-20261128](phase-00/recovered-20261128/README-RECOVERY.md). They show the original prompt, the repair request and the agent's responses; they do not show an independent Phase 0 ratification or a test run. The commit reconciliation for the other phases is in [D03-COMMIT-RECONCILIATION.md](D03-COMMIT-RECONCILIATION.md).
