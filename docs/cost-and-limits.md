@@ -22,15 +22,21 @@ Status words mean what was inspected in the repository, not that a control was o
 | Bounded EMR defaults; terminate ephemeral clusters | Designed in `infra/emr-b2` (watchdog and per-attempt arm declarations). Ephemeral single-node EMR clusters were created and terminated in Ohio on 2026-11-26 to 2026-11-28 (runs 10, 11, 21, 23 and the 10K/50K Spark runs; each terminated, with a post-run check of 0 active clusters and 0 NAT gateways), so termination after a run was exercised on the demo roots; the watchdog and per-attempt arm declarations in `infra/emr-b2` were not themselves exercised. Declarations are not proof of enforcement (`infra/emr-b2/README.md`). |
 | No always-on OpenSearch | Optional OpenSearch tier not implemented. |
 | S3 lifecycle policies for intermediate data | Not present: `infra/terraform/main.tf` states versioning with no lifecycle expiry. |
-| DynamoDB on-demand, ECS maximums, SQS worker maximums | No DynamoDB, ECS or SQS definitions found under `infra/`. Not implemented. |
+| DynamoDB on-demand, ECS maximums, SQS worker maximums | DynamoDB, SQS and ECS are defined in `infra/terraform/runtime/main.tf` (authored and reviewed statically, never applied, no provider-backed plan). The demo store root `infra/emr-b2/demo-store/main.tf` defines the DynamoDB table that the runs actually created; it is created per run and destroyed by hand. No SQS queue or ECS service ever ran. |
 | Model-call concurrency and token budgets | Not documented from observed evidence here. See [service limits](service-limits.md) for the 15,000 ms request budget only. |
 | Resource tags | Both roots carry default or local tags (`providers.tf.json`, `local.tags`); the expiration-date tag was not verified. |
-| Cost alarms or budget notifications | Not located. |
-| Cleanup script and resource inventory | Not in the repository (`scripts/` is empty). Operator restoration evidence is outside the repository. |
+| Cost alarms or budget notifications | A budget and CloudWatch alarms are defined in `infra/terraform/runtime/monitoring.tf` (never applied), and watchdog alarms in `infra/emr-b2/watchdog.tf.json` (not exercised). No alarm or budget notification was observed to fire. |
+| Cleanup script and resource inventory | The cleanup script in `scripts/` has no delete command (see D20 in `docs/d01-d20-status.md`). `scripts/ohio-inventory.sh` is a read-only inventory to run before and after clean-up; its output is committed under `docs/evidence/` once the owner has run it. Teardown itself is owner-typed from saved destroy plans. |
 
 ## Largest cost drivers (design expectation, not measured)
 
 EMR cluster hours, NAT and network resources, and Bedrock embedding or generation calls would dominate; this is an expectation from the architecture, not an observation. The 10K and 50K runs would be the first measured data.
+
+## State retained on purpose after the demo runs (2026-11-28)
+
+The EMR cluster and the Neptune Analytics graph of each run are destroyed by the driver at the end of the run, and the driver prints the check. What stays until the owner tears it down: the store of a run
+(one DynamoDB table and one S3 Vectors bucket with its indexes, kept so a recording can be reproduced) and the S3 objects under the run bucket (Hadoop and Spark outputs, the uploaded 10K and 50K inputs of about 1.6 GB,
+the 10K Hadoop bundle). The S3 objects stay until after grading as evidence. What to remove, and the before and after inventory files, are recorded in `docs/incidents/ohio-run-failures-2026-11.md` and `docs/evidence/`.
 
 ## Limits
 
