@@ -1,0 +1,35 @@
+{
+  "schema": "scholarchain-release-manifest-v1",
+  "status": "DRAFT_UNTIL_FINAL_TREE",
+  "note": "Facts read from run reports on 2026-11-28. The commit and tree of the final submission, the final sbt check result and the video links are filled in by the owner's last step; nothing here is claimed for a tree that was not checked.",
+  "commit": {"submissionFinalHead": "see git log of the pushed tag", "githubMainBase": "82cb150e1e97450593aaa360a6c337f6c0a22997"},
+  "containerImages": "not applicable: no container image was built or deployed (the Scala services run in fixture mode only)",
+  "terraformPlans": {
+    "demoPlans2026-11-27": {"summary": "Plan: 10 to add, 0 to change, 0 to destroy (EMR demo root, six saved plans, transcripts outside the repository)"},
+    "note": "plan checksums per run are in docs/agent-runs/phase-14/ohio-e2e-20261127/ and docs/evidence/*/README.md"
+  },
+  "artifacts": {
+    "emr-hadoop-chain.sh": "af73b94a9839128ffa783ddc11b906b410a5b53fd3d0975007aa5d6de7db5af8",
+    "hadoop-assembly-0.1.0-SNAPSHOT.jar": "a7d03627afbc9413c76eed4513dc8e5ef3f84e34949f75d2b6b2b3d9e45d649a",
+    "hadoop-tests-0.1.0-SNAPSHOT.jar": "6078ac8db8e282ab66c5f016ea315acc2a12e981df743272dc0c8afefc18ba7f",
+    "spark jar (v1 resolution, small Ohio)": "04f1824430daba2a8ca71f7800f41a12c777e590a96054b96c706a54bbfa82f",
+    "spark jar (v2 resolution, 10K and 50K)": "352ad47dad3be281cef05e17db4427c8b0e2baf56adadb508c6df40f981d3040",
+    "scholarchain-scale.jar (capacity build 05, scale/)": "db5018d24b283e74d3446da40c23043d5eec82c082f87466b37d14297443fca4"
+  },
+  "datasetSnapshots": {
+    "dblp": "dump 2026-10-03 (gzip sha256 20e45961..., see datasets/dataset-manifest.yaml)",
+    "openalex, crossref, orcid": "retained samples only (datasets/dataset-manifest.yaml)"
+  },
+  "models": {"embedding": "voyage-4-lite, 512 dimensions (external service)", "languageModel": "none used at runtime; the Python gateway has no model; the Scala runtime uses fixtures"},
+  "policies": {"researcher-resolution-v2": "bbf358124370bf629ffae4ecdabb6b20a0a620d2bf2e5b158b16fd555d93f739", "match-scoring-v1": "447f264a731075634741b746cd26b10f26cd97710511db639cb043db08905594"},
+  "awsRuns": [
+    {"run": "ohio-demo-20261127-10", "cluster": "j-04851332FC7CAQKVX49T", "graphRunId": "run-c022368a3d67b7185f882a9551083725", "estimatedUsd": 0.19},
+    {"run": "ohio-demo-20261127-11", "cluster": "j-012689223B2CDGOR7942", "graphRunId": "run-8d2b84cc2d93aa07e920c7ab989a655d", "estimatedUsd": 0.16},
+    {"run": "ohio-demo-20261127-21", "cluster": "j-01002502KGLYZ71UXI1B", "graphRunId": "run-4b52fc477def34c00ce4e40e7e289f68", "estimatedUsd": 0.19},
+    {"run": "ohio-demo-20261127-23", "cluster": "j-0489585ZVTTAK0V3I7K", "graphRunId": "run-4f04de3dce4f1cbf15c0a60ac900b430", "estimatedUsd": 0.26, "note": "all seven Hadoop stages as 16 YARN applications, evidence PROVEN"},
+    {"run": "RUN-18 (10K) and RUN-19 (50K)", "note": "Spark graph and R4 on EMR over the local resolution runs; evidence in docs/agent-runs/phase-14/ohio-e2e-20261127/"}
+  ],
+  "testCounts": "last full pass: sbt check on commit 7c8eff2 (2026-11-27); rag 879, services 160, sparkAnalytics 567 to 571, storage 735, hadoop 2436 in that family of logs; final-tree pass pending",
+  "rollback": "no application deployment, so no application rollback; stacks were removed by owner-typed destroy of saved plans (docs/incidents/ohio-run-failures-2026-11.md)",
+  "costNote": "estimates from the driver formula, no bill read"
+}
