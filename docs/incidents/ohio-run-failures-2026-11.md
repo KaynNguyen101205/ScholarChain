@@ -26,6 +26,13 @@ data action was needed.
 - Failures were found by the driver's own evidence checks, not by inspecting the console; a run only counts as PROVEN when the evidence script says so.
 - Credential expiry and organisation policy changes are outside the project's control; the project's rule is to stop and report, not to bypass.
 
+## Run 26 (about 10K with the Hadoop step on the EMR node), 2026-11-28
+
+- **Result recorded by the driver: FAILED.** All three Spark steps and the extra Hadoop step (`demo-scale-hadoop`, COMPLETED, 4 min 47 s) finished on the cluster. The driver then stopped at its evidence check: `emr-demo-evidence.sh` returned rc=2 with `--scale-hadoop-command-file needs --scale-label c10k` although `--scale-label c10k` was passed. Cause: an `elif` in the argument check applied also when a scale label was present. The fault was in the new 10K step code (patch 3) and had not run live before.
+- **Cleanup:** the driver's failure path destroyed the EMR root from its saved plan. After it, the account showed 0 active EMR clusters and 0 available NAT gateways; the run's DynamoDB table and vector index stay until the owner-typed destroy of `e2e26/store`.
+- **Repair:** one condition changed (`&& [ -z "$SCALE_LABEL" ]`), commit `e58b802`; by hand, a call with the label passes the argument check and a call without it is still refused.
+- **Re-check after the run (not part of the driver report, which stays FAILED):** the read-only evidence script was run again on the terminated cluster with the repaired script and printed `DEMO PROVEN` (15 checks OK; graph manifest COMPLETE; R4 PASS). This is a later check of the same retained evidence. It does not turn run 26 into a PIPELINE OK run.
+
 ## Planned cleanup (D20)
 
 - Last live AWS work: 2026-11-29 15:00 CST. Before it: a read-only inventory, owner-typed teardown of the remaining DynamoDB stores and S3 Vectors indexes of runs 21 and 23, a second inventory, and an explanation of the retained state (platform buckets, Terraform state, S3 evidence prefixes).
