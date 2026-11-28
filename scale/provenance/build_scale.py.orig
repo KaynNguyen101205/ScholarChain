@@ -1,0 +1,152 @@
+"""Compile and package production code on the registered Linux host. No dataset is opened."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path, PurePosixPath
+import shutil
+import subprocess
+import tarfile
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+
+
+HERE = Path(__file__).resolve().parent
+JAVA = "/usr/lib/jvm/java-17-openjdk-amd64/bin/java"
+ORDINARY = {"J01StreamingHandoff.scala", "GraphExportLocalMain.scala", "ScalePreparationHandoffMain.scala"}
+PUBLIC = ["DblpLocalMain", "GraphExportLocalMain", "ScalePreparationHandoffMain"]
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with path.open("rb") as stream:
+        while block := stream.read(1024 * 1024):
+            h.update(block)
+    return h.hexdigest()
+
+
+def verified(path, expected):
+    path = Path(path)
+    if digest(path) != expected:
+        raise ValueError("digest differs: " + str(path))
+    return path
+
+
+def relative(name):
+    path = PurePosixPath(name)
+    if path.is_absolute() or any(s in (".", "..", "") for s in name.split("/")):
+        raise ValueError("unexpected archive path")
+    return path
+
+
+def write_member(root, name, stream):
+    dest = root / relative(name)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with dest.open("xb") as out:
+        shutil.copyfileobj(stream, out)
+    return dest
+
+
+def dump(path, obj):
+    with path.open("x", encoding="utf-8") as stream:
+        json.dump(obj, stream, indent=2, sort_keys=True)
+        stream.write("\n")
+        stream.flush()
+        os.fsync(stream.fileno())
+
+
+def build(mode, target):
+    os.umask(0o077)
+    if not target.is_absolute():
+        raise ValueError("output directory must be an absolute private path")
+    lock_file = HERE / "INPUTS.json"
+    lock = json.loads(lock_file.read_bytes())
+    archive = verified(HERE / "production-sources.zip", lock["sourceZipSha256"])
+    for name, pin in lock["jdk"].items():
+        verified(name, pin)
+    if not Path("/usr/lib/jvm/java-17-openjdk-amd64/release").read_text().split('JAVA_VERSION="')[1].startswith("17."):
+        raise ValueError("JDK 17 required")
+    for name, row in lock["jars"].items():
+        verified(name, row["sha256"])
+    target.mkdir(mode=0o700)
+    src = target / "src"
+    classes = target / "classes"
+    classes.mkdir()
+    classpath = list(lock["runtime"])
+    sources = []
+    resources = []
+    with ZipFile(archive) as z:
+        if sorted(z.namelist()) != sorted(lock["sources"]):
+            raise ValueError("source archive membership differs")
+        for name in z.namelist():
+            if mode == "ordinary" and PurePosixPath(name).name not in ORDINARY:
+                continue
+            with z.open(name) as incoming:
+                file = write_member(src, name, incoming)
+            verified(file, lock["sources"][name]["sha256"])
+            if name.endswith(".scala"):
+                sources.append(str(file))
+            else:
+                resources.append((file, name.split("/src/main/resources/", 1)[1]))
+    bases = []
+    if mode == "ordinary":
+        if len(sources) != len(ORDINARY):
+            raise ValueError("incomplete ordinary source set")
+        for idx, row in enumerate(lock["ordinaryArchives"]):
+            root = target / ("ordinary-base-" + str(idx))
+            root.mkdir()
+            with tarfile.open(verified(row["path"], row["sha256"]), "r:") as tar:
+                for member in tar:
+                    if member.isdir():
+                        continue
+                    if not member.isfile():
+                        raise ValueError("unsupported class archive entry: " + member.name)
+                    with tar.extractfile(member) as incoming:
+                        write_member(root, member.name, incoming)
+            bases.append(root)
+        classpath = [str(p) for p in bases] + classpath
+    command = [JAVA, "-Xmx2304m", "-XX:ActiveProcessorCount=4", "-Dfile.encoding=UTF-8",
+               "-cp", os.pathsep.join(lock["compiler"]), "dotty.tools.dotc.Main", "-release", "17",
+               "-encoding", "UTF-8", "-classpath", os.pathsep.join(classpath), "-d", str(classes), *sorted(sources)]
+    with (target / "compiler.log").open("xb") as log:
+        result = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT,
+                                env={"PATH":"/usr/bin:/bin", "LANG":"C.UTF-8", "HOME":str(target)}, check=False)
+    dump(target / "COMPILER-EXIT.json", {"exit": result.returncode, "mode": mode, "sourceFiles": len(sources)})
+    if result.returncode:
+        return result.returncode
+    for source, name in resources:
+        with source.open("rb") as incoming:
+            write_member(classes, name, incoming)
+    names = {}
+    for base in [classes, *bases]:
+        for path in sorted(base.rglob("*")):
+            if not path.is_file():
+                continue
+            name = path.relative_to(base).as_posix()
+            if name in names:
+                if digest(names[name]) == digest(path):
+                    continue
+                raise ValueError("conflicting packaged path: " + name)
+            names[name] = path
+    entries = PUBLIC + (["ScaleRawErMain"] if mode == "full" else [])
+    for entry in entries:
+        if "scholarchain/hadoop/" + entry + ".class" not in names:
+            raise ValueError("compiled entry missing: " + entry)
+    jar = target / "scholarchain-scale.jar"
+    with ZipFile(jar, "x", ZIP_DEFLATED) as z:
+        for name, path in sorted(names.items()):
+            info = ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+            info.external_attr = 0o100644 << 16
+            info.create_system = 3
+            z.writestr(info, path.read_bytes(), compress_type=ZIP_DEFLATED)
+    dump(target / "BUILD.json", {"mode":mode, "inputsSha256":digest(lock_file),
+         "jarSha256":digest(jar), "entries":entries, "sourceFiles":len(sources), "compilerExit":0})
+    print("BUILD_SHA256=" + digest(target / "BUILD.json"))
+    return 0
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=("ordinary", "full"))
+    parser.add_argument("output", type=Path)
+    args = parser.parse_args()
+    raise SystemExit(build(args.mode, args.output))

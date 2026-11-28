@@ -1,0 +1,46 @@
+import hashlib,json,os,subprocess,sys,time
+from pathlib import Path
+from zipfile import ZipFile,ZIP_DEFLATED
+HERE=Path(__file__).resolve().parent
+BASE=Path('/home/namkhanh/ScholarChain-p4-scale-production-build-20261122-03')
+PKG=HERE.parent/'p4-scale-production-build-03'
+OUT=Path('/home/namkhanh/ScholarChain-p5-scale-capacity-build-20261122-05')
+def digest(p):
+    h=hashlib.sha256()
+    with p.open('rb') as f:
+        for b in iter(lambda:f.read(1048576),b''):h.update(b)
+    return h.hexdigest()
+def verify(p,h):
+    assert digest(p)==h,str(p)
+    return p
+def main():
+    os.umask(0o077)
+    verify(BASE/'BUILD.json','7a3cf64ca015d5d58955b2d14dd6e6668ac7a9a7f71f81bc9b9df95ca48dd593')
+    old=json.loads((BASE/'BUILD.json').read_bytes())
+    jar=verify(BASE/'scholarchain-scale.jar',old['jarSha256'])
+    lock=json.loads(verify(PKG/'INPUTS.json',old['inputsSha256']).read_bytes())
+    source=verify(HERE/'ScaleRawErMain.scala','c4cd65fe3b0f2bc0cf423394b50652234a9730bea7e70a68f73cf6a5b4482beb')
+    for p,h in lock['jdk'].items():verify(Path(p),h)
+    for p in set(lock['compiler']+lock['runtime']):verify(Path(p),lock['jars'][p]['sha256'])
+    OUT.mkdir(mode=0o700,exist_ok=False)
+    classes=OUT/'classes';classes.mkdir()
+    cmd=['/usr/lib/jvm/java-17-openjdk-amd64/bin/java','-Xmx1536m','-XX:ActiveProcessorCount=2','-Djava.io.tmpdir='+str(OUT),'-cp',os.pathsep.join(lock['compiler']),'dotty.tools.dotc.Main','-release','17','-encoding','UTF-8','-classpath',os.pathsep.join([str(jar),*lock['runtime']]),'-d',str(classes),str(source)]
+    (OUT/'COMMAND.json').write_text(json.dumps(cmd,indent=2)+'\n')
+    started=time.monotonic()
+    with (OUT/'compiler.log').open('xb') as log:
+        p=subprocess.run(cmd,stdin=subprocess.DEVNULL,stdout=log,stderr=subprocess.STDOUT,env={'HOME':str(OUT),'PATH':'/usr/bin:/bin','LANG':'C.UTF-8'},timeout=180)
+    (OUT/'COMPILER-EXIT.json').write_text(json.dumps({'exit':p.returncode,'seconds':round(time.monotonic()-started,3),'sourceFiles':1,'tests':False})+'\n')
+    if p.returncode:return p.returncode
+    additions={p.relative_to(classes).as_posix():p for p in classes.rglob('*') if p.is_file()}
+    assert additions and all(n.startswith('scholarchain/hadoop/ScaleRawErMain') for n in additions)
+    final=OUT/'scholarchain-scale.jar'
+    with ZipFile(jar) as zin,ZipFile(final,'x',ZIP_DEFLATED) as zout:
+        for info in zin.infolist():
+            if info.filename not in additions:zout.writestr(info,zin.read(info.filename))
+        for n,p in sorted(additions.items()):zout.writestr(n,p.read_bytes())
+    record=dict(old)
+    record.update({'mode':'full03-with-capacity-entry','jarSha256':digest(final),'compilerExit':0,'baseBuildSha256':digest(BASE/'BUILD.json'),'baseJarSha256':old['jarSha256'],'capacitySourceSha256':digest(source),'capacitySourcePath':str(source),'capacityBuildScriptSha256':digest(Path(__file__)),'replacedEntries':sorted(additions),'sourceFiles':153,'changedSourceFiles':1})
+    (OUT/'BUILD.json').write_text(json.dumps(record,indent=2)+'\n')
+    print('BUILD_SHA256='+digest(OUT/'BUILD.json'))
+    return 0
+if __name__=='__main__':raise SystemExit(main())
