@@ -1,5 +1,18 @@
 # Demo script: retained local evidence
 
+## AWS demonstration videos (status 2026-11-28)
+
+The three demonstrations the course asks for, each rebuilt from the real log of one Ohio run and read over by the owner. A link and a narration file are listed here only after the recording has been played and checked; until then the cell says PENDING. Narration files are generated from the run's own report (`NARRATION.vi.md`, `NARRATION.en.md`), so the numbers a presenter reads are that run's numbers.
+
+| Demonstration | Run | Video | Narration | Status |
+|---|---|---|---|---|
+| Small real Ohio, full pipeline with the Hadoop chain on YARN | ohio-demo-20261127-25 | PENDING | PENDING | not yet run |
+| About 10K works, Spark and R4 (and the Hadoop 10K step if it succeeds) | ohio-demo-20261127-26 | PENDING | PENDING | not yet run |
+| About 50K works, Spark and R4 | ohio-demo-20261127-27 | PENDING | PENDING | not yet run |
+
+What each video shows and what it does not: the driver stages in order, the EMR steps and their results, the readback checks and the REST demo (small run only), and the teardown check. It does not show elasticity (one fixed node), a model-generated answer (the gateway uses fixed rules), or a recovery example. The Hadoop stages at 10K run as one local runner on the EMR node, not as YARN, and at 50K Hadoop ran locally outside AWS; the narration says which. The video is rebuilt from the log, with waits over 8 seconds shortened and flagged on screen; a live screen recording made while the driver runs is an equally valid source and does not exclude this one.
+
+
 Local documentation candidate. This script presents existing artifacts and the existing recording. It authorizes no fresh run, upload or deployment. The primary course requirement for an integrated AWS demonstration remains unfulfilled by this local evidence sequence.
 
 ## Preparation without execution
