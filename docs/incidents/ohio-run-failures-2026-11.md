@@ -1,4 +1,4 @@
-# Incident record: failed Ohio runs, 2026-11-26 to 2026-11-28
+# Incident record: failed Ohio runs, 2026-11-26 to 2026-11-29
 
 Scope: real failures of the Ohio (us-east-2) demo runs. They were not staged exercises. Whether the course accepts them as the required
 incident exercise is the instructor's decision; this file records what happened, how each was diagnosed and what was changed. Sources are
@@ -19,6 +19,9 @@ data action was needed.
 | I-6 | 2026-11-27 | run 16 (10K) | Spark refused the resolution run | `resolution-run-completion-v2` is unknown to the pinned Spark jar (v1 only) | v2 completion reader ported and tested in a separate clone (commit `8bb1c4f`), new jar pinned | runs 18 (10K) and 19 (50K) PROVEN |
 | I-7 | 2026-11-27 | runs 15 and 20 | YARN stages failed | run 15: staging on the local file system was not readable by the NodeManager; run 20: `CONFIG_REFUSED` for the undocumented environment variable `SCHOLARCHAIN_HADOOP_FRAMEWORK` | HDFS default file system and staging from `core-site.xml`, no task retries, `SC_HADOOP_FRAMEWORK`, leftover-application kill (commit `e6e12b8`) | run 23 PROVEN, 16 applications SUCCEEDED |
 | I-8 | 2026-11-28 | run 22 | the driver aborted on the step count (5 found, 4 expected) | the J01-on-YARN step always exists in the Terraform plan; the driver expected it only with `--yarn-j01` | pass `--yarn-j01` | nothing beyond the plan had been created; run 23 followed |
+| I-9 | 2026-11-29 | run 36, first attempts | the driver refused at preflight ("account was not verified: no cloud action taken") | the submission copy of the driver and the Terraform defaults carry a placeholder account number; the real values were not set (one refused attempt is preserved in the run notes; the owner's notes say the preflight failed more than once) | real account and bucket supplied locally in the scratch copy and through `TF_VAR_account_id` (the edit is not committed) | nothing created on AWS |
+| I-10 | 2026-11-29 | run 36 | the EMR cluster went to BOOTSTRAP_FAILURE about four minutes after the apply ("Master instance failed attempting to download bootstrap action 1 file from S3") | `bucket_name` in `demo-h2s/variables.tf` also had a placeholder default and `TF_VAR_bucket_name` was not set, so the saved plan pointed at a bucket that does not exist; the plan reviewed by the orchestrator had its digits masked, which hid it | `TF_VAR_bucket_name` set, and the three saved plans checked for the placeholder (must be 0 occurrences) before any driver command | driver cleanup ran by itself (destroy rc 0, "remaining: none"); no store or graph was created; run 37 PROVEN |
+| I-11 | 2026-11-29 | run 38 (preparation only) | plan creation stopped with "Invalid value for variable" and the login command was refused | the owner's shell had `AWS_PROFILE` set to the credential-process profile, so the login targeted that profile and failed; the session had expired and the account variable came back empty | login on the base profile; run suffix 39 used instead of 38; a check requires a 12-digit account before planning | no driver command was run, nothing applied; run 39 PROVEN |
 
 ## Lessons recorded
 
