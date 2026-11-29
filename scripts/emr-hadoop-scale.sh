@@ -9,7 +9,7 @@
 #
 # Usage:
 #   emr-hadoop-scale.sh --bundle TAR --bundle-sha256 HEX --work-dir NEWDIR [--java PATH] [--stage-timeout-seconds 900]
-#                       [--output-uri s3://BUCKET/runs/NS/working/outputs/ID/hadoop-scale] [--no-upload] [--with-export]
+#                       [--output-uri s3://BUCKET/runs/NS/working/outputs/ID/hadoop-scale] [--no-upload] [--with-export] [--yarn]
 # --with-export (chain mode): after j11 also run the J09 graph export (GraphExportLocalMain, same jar, upstream = the bundle's J01 run,
 # the Phase 4 run id) and, with the upload, copy the export output and the resolution run (without .crc and hadoop-tmp) under
 # OUTURI/chain/ in the layout Spark reads, so that Spark can use the Hadoop output of THIS run instead of the pinned scale-inputs.
@@ -23,7 +23,7 @@ SELF=emr-hadoop-scale
 step() { printf '::step:: %s %s %s%s\n' "$SELF" "$1" "$2" "${3:+ $3}"; }
 fail() { printf '::step:: %s fatal FAIL %s\n' "$SELF" "$*" >&2; exit 1; }
 
-BUNDLE= BSHA= WORK= JAVA=java TMO=400 OUTURI= UPLOAD=1 EXPORT=0
+BUNDLE= BSHA= WORK= JAVA=java TMO=400 OUTURI= UPLOAD=1 EXPORT=0 YARN=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --bundle) BUNDLE=$2; shift 2;;
@@ -34,6 +34,7 @@ while [ $# -gt 0 ]; do
     --output-uri) OUTURI=$2; shift 2;;
     --no-upload) UPLOAD=0; shift;;
     --with-export) EXPORT=1; shift;;
+    --yarn) YARN=1; shift;;
     *) fail "unknown argument $1";;
   esac
 done
@@ -42,6 +43,11 @@ done
 [[ $WORK == /* && $WORK != *..* && $WORK =~ ^[A-Za-z0-9_./=:+,@-]+$ ]] || fail "--work-dir must be a plain absolute path"
 [ -f "$BUNDLE" ] || fail "bundle not found"
 [ ! -e "$WORK" ] || fail "work dir exists; use a new one"
+if [ "$YARN" = 1 ]; then
+  [ "$TMO" -ge 600 ] || fail "--yarn needs --stage-timeout-seconds >= 600 (job submission and container start on one node take time)"
+  command -v yarn >/dev/null || fail "--yarn: no yarn command on this host (EMR primary node only)"
+  [ -f /etc/hadoop/conf/yarn-site.xml ] || fail "--yarn: /etc/hadoop/conf/yarn-site.xml not found"
+fi
 [ "$UPLOAD" = 0 ] || [[ $OUTURI == s3://* ]] || fail "--output-uri s3://... or --no-upload required"
 
 step bundle START
@@ -104,13 +110,14 @@ upload_partial() { # on any failure after the unpack: keep the logs and the part
 trap upload_partial EXIT
 trap 'fail "terminated"' TERM
 
+YARN_ENV=(); [ "$YARN" = 1 ] && YARN_ENV=(SC_HADOOP_FRAMEWORK=yarn)
 run_stage() { # name completion-file args...   (MAIN selects the entry point; default ScaleRawErMain, which takes the stage name first)
   local name=$1 done_file=$2; shift 2
   local main=${MAIN:-scholarchain.hadoop.ScaleRawErMain}
   step "$name" START
   local t0 t1 rc=0
   t0=$(date +%s)
-  env -u JAVA_TOOL_OPTIONS -u JDK_JAVA_OPTIONS -u _JAVA_OPTIONS -u CLASSPATH TMPDIR="$WORK/tmp" \
+  env -u JAVA_TOOL_OPTIONS -u JDK_JAVA_OPTIONS -u _JAVA_OPTIONS -u CLASSPATH TMPDIR="$WORK/tmp" ${YARN_ENV[@]+"${YARN_ENV[@]}"} \
     timeout -s TERM -k 30 "$TMO" "$JAVA" -Xmx3g -Dfile.encoding=UTF-8 -XX:-UsePerfData -cp "$CP" \
     "$main" "$@" > "$WORK/logs/$name.log" 2>&1 || rc=$?
   t1=$(date +%s)
@@ -155,8 +162,16 @@ if [ "$EXPORT" = 1 ]; then
     --reducers 2 --split-bytes 8388608   # 2 reducers like Phase 4, so the part files line up with the pinned export
 fi
 
-printf '{"bundleSha256":"%s","scaleJarSha256":"%s","j11ConfigSha256":"%s","resolutionRunDir":"%s"}\n' \
-  "$got" "$JAR_SHA" "$RCFG_SHA" "${RE_DIR#"$WORK"/}" > "$WORK/scale-summary.json"
+YARN_APPS=0
+if [ "$YARN" = 1 ]; then
+  # The cluster's own list of applications is the evidence that the jobs ran on YARN; no application means this was not YARN.
+  yarn application -list -appStates ALL > "$WORK/logs/yarn-applications.txt" 2>&1 || true
+  YARN_APPS=$(grep -c 'MAPREDUCE' "$WORK/logs/yarn-applications.txt" || true)
+  [ "${YARN_APPS:-0}" -gt 0 ] || fail "--yarn: the YARN application list shows no MAPREDUCE application"
+  step yarn OK "mapreduce_applications=$YARN_APPS"
+fi
+printf '{"bundleSha256":"%s","scaleJarSha256":"%s","j11ConfigSha256":"%s","resolutionRunDir":"%s","yarn":%s,"yarnMapReduceApplications":%s}\n' \
+  "$got" "$JAR_SHA" "$RCFG_SHA" "${RE_DIR#"$WORK"/}" "$([ "$YARN" = 1 ] && echo true || echo false)" "$YARN_APPS" > "$WORK/scale-summary.json"
 # One hash per output file (the stage outputs are about 0.76 GB, too large to copy back): the data files can be compared
 # with the Phase 5 run offline by relative path.
 ( cd "$ST" && find . -type f -not -path '*/hadoop-tmp/*' -print0 | sort -z | xargs -0 -r sha256sum ) > "$WORK/outputs.sha256"

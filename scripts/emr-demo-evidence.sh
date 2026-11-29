@@ -58,7 +58,7 @@ BILL_NOTE="The NAT gateway and EIP keep billing until the owner-typed destroy of
 export BILL_NOTE
 RUN= LAST_STEP=none REASON= CSTATE=UNKNOWN
 EXPECT_HADOOP=false HADOOP_CMD_FILE=
-SPARK_FROM_HADOOP=false LOCALIZE_CMD_FILE= YARN_J01=false YARN_CMD_FILE= SCALE_HADOOP_CMD_FILE= SCALE_LABEL= SPARK_JAR_SHA= SCALE_CHAIN=false
+SPARK_FROM_HADOOP=false LOCALIZE_CMD_FILE= YARN_J01=false YARN_CMD_FILE= SCALE_HADOOP_CMD_FILE= SCALE_LABEL= SPARK_JAR_SHA= SCALE_CHAIN=false SCALE_YARN=false
 
 step() { LAST_STEP="$1 $2"; sc_step "$@"; }
 
@@ -104,6 +104,7 @@ while [ $# -gt 0 ]; do
     --spark-from-hadoop) SPARK_FROM_HADOOP=true; shift ;;
     --scale-label) SCALE_LABEL=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --scale-chain) SCALE_CHAIN=true; shift ;;
+    --scale-yarn) SCALE_YARN=true; shift ;;
     --spark-jar-sha256) SPARK_JAR_SHA=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --scale-hadoop-command-file) SCALE_HADOOP_CMD_FILE=$(sc_arg "$1" "${2:-}"); shift 2 ;;
     --yarn-j01) YARN_J01=true; shift ;;
@@ -132,6 +133,9 @@ if [ -n "$SCALE_LABEL" ]; then
   $SPARK_FROM_HADOOP && sc_die $SC_EX_USAGE "--scale-label and --spark-from-hadoop exclude each other"
   $YARN_J01 && sc_die $SC_EX_USAGE "--scale-label is not combined with --yarn-j01"
   [ -s "$LOCALIZE_CMD_FILE" ] || sc_die $SC_EX_USAGE "--scale-label needs --localize-command-file FILE (terraform output -raw localize_step_command)"
+  if $SCALE_YARN; then
+    $SCALE_CHAIN || sc_die $SC_EX_USAGE "--scale-yarn needs --scale-chain (the step must decide demoProven)"
+  fi
   if $SCALE_CHAIN; then
     # Chain mode: Spark reads the Hadoop output of THIS run (the scale Hadoop step with --with-export), not the pinned scale-inputs.
     [ "$SCALE_LABEL" = c10k ] && [ -n "$SCALE_HADOOP_CMD_FILE" ] || sc_die $SC_EX_USAGE "--scale-chain needs --scale-label c10k and --scale-hadoop-command-file"
@@ -312,7 +316,7 @@ step outputs OK "bytes=$TOTAL files=$(wc -l < "$RUN/outputs.sha256")"
 # ---- 5. verdict (observed values only) --------------------------------------------------------------------
 step verdict START
 set +e
-SCALE_LABEL="$SCALE_LABEL" SCALE_CHAIN="$SCALE_CHAIN" SPARK_JAR_SHA="${SPARK_JAR_SHA:-}" python3 -I - "$RUN" "$CLUSTER" "$RUNID" "$CSTATE" "$CREASON" "$IDENT_OK" "$NS" "$BUCKET" "$EXPECT_HADOOP" "$HADOOP_CMD_FILE" "$SPARK_FROM_HADOOP" "$LOCALIZE_CMD_FILE" "$YARN_J01" "$YARN_CMD_FILE" "$SCALE_HADOOP_CMD_FILE" <<'PY'
+SCALE_LABEL="$SCALE_LABEL" SCALE_CHAIN="$SCALE_CHAIN" SCALE_YARN="$SCALE_YARN" SPARK_JAR_SHA="${SPARK_JAR_SHA:-}" python3 -I - "$RUN" "$CLUSTER" "$RUNID" "$CSTATE" "$CREASON" "$IDENT_OK" "$NS" "$BUCKET" "$EXPECT_HADOOP" "$HADOOP_CMD_FILE" "$SPARK_FROM_HADOOP" "$LOCALIZE_CMD_FILE" "$YARN_J01" "$YARN_CMD_FILE" "$SCALE_HADOOP_CMD_FILE" <<'PY'
 import datetime as dt, glob, hashlib, json, os, re, shlex, sys
 run, cluster, run_id, cstate, creason, ident_ok, ns, bucket = sys.argv[1:9]
 ident_ok = ident_ok == "true"
@@ -326,6 +330,7 @@ scale_hadoop_cmd_file = sys.argv[15]
 
 scale_label = os.environ.get("SCALE_LABEL", "")
 scale_chain = os.environ.get("SCALE_CHAIN", "") == "true"
+scale_yarn = os.environ.get("SCALE_YARN", "") == "true"
 SCALE = {"c10k": ("run-480189ae851e0dcc1552f551dfb7eca8", "dblp-20261003-authored-c10k", "run-2b88cebfc12455849c504f4a259c4def", "scale-c10k-b2-20261122"),
          "c50k": ("run-96ba0d0a885df5671da7740f4e6714ea", "dblp-20261003-authored-c50k", "run-0b4f601a51b842ea9096390f5ee7c0e2", "scale-c50k-b2-20261122")}
 WINDOWS = "1973-2022"
@@ -482,7 +487,26 @@ if scale_hadoop_cmd_file:
         _chk["chainExportInHashManifest"] = sum(1 for p in _hashes if p.startswith("./export/job/")) >= 500
         _chk["chainUploadedInputsDownloaded"] = os.path.isfile(os.path.join(_sdir, "chain", "resolution", "snapshot=%s" % SCALE[scale_label][3], "run=%s" % SCALE[scale_label][2], "resolution-run-completion.json")) \
             and os.path.isfile(os.path.join(_sdir, "chain", "export", "snapshot=%s" % SCALE[scale_label][1], "run=%s" % SCALE[scale_label][0], "GraphCandidateExportJob", "output", "graph-export-manifest.json"))
-    scale_hadoop_ev = {"status": "PROVEN" if all(_chk.values()) else "NOT_PROVEN", "mode": "local-runner-on-emr-master (LocalJobRunner, NOT YARN)",
+    _yarn_apps = {}
+    if scale_yarn:
+        # YARN mode: the script's own summary says yarn, and the cluster's application list (written by the script after the
+        # stages) shows MapReduce applications, every one of them SUCCEEDED.
+        _chk["yarnFlagInStepCommand"] = " --yarn" in _want
+        try:
+            _ss = json.load(open(os.path.join(_sdir, "scale-summary.json"), encoding="utf-8"))
+        except (OSError, ValueError):
+            _ss = {}
+        try:
+            _lines = [l for l in open(os.path.join(_sdir, "logs", "yarn-applications.txt"), encoding="utf-8", errors="replace") if "MAPREDUCE" in l]
+        except OSError:
+            _lines = []
+        _ok = [l for l in _lines if " SUCCEEDED" in l]
+        _yarn_apps = {"mapReduceApplications": len(_lines), "succeeded": len(_ok), "summaryCount": _ss.get("yarnMapReduceApplications")}
+        _chk["yarnSummaryTrue"] = _ss.get("yarn") is True and _ss.get("yarnMapReduceApplications") == len(_lines) and len(_lines) > 0
+        _chk["yarnApplicationsAllSucceeded"] = len(_lines) > 0 and len(_ok) == len(_lines)
+    scale_hadoop_ev = {"status": "PROVEN" if all(_chk.values()) else "NOT_PROVEN",
+                       "mode": ("MapReduce on YARN, single primary node (NOT multi-node)" if scale_yarn else "local-runner-on-emr-master (LocalJobRunner, NOT YARN)"),
+                       "yarn": scale_yarn, "yarnApplications": _yarn_apps,
                        "checks": _chk, "stages": _rows, "outputFiles": len(_hashes), "chain": scale_chain}
     if scale_chain:
         for _k, _v in _chk.items():

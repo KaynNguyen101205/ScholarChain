@@ -569,6 +569,17 @@ class H2s(Base):
         self.assertIn("--scale-hadoop-command-file", ev[0])
         self.assertIn("--scale-chain --max-download-mib 768", ev[0])
 
+    def test_scale_yarn_passes_its_flag_only_when_asked(self):
+        sim = E.SimRunner(step_states=("COMPLETED",) * 4)
+        self.assertEqual(self.go(sim, emr_root_name="demo-h2s", scale_label="c10k", scale_hadoop=True, scale_chain=True, scale_yarn=True,
+                                 skip_graph=True, emr_only=True), 0)
+        ev = [" ".join(c) for c in sim.calls if "emr-demo-evidence.sh" in " ".join(c)]
+        self.assertIn("--scale-chain --max-download-mib 768 --scale-yarn", ev[0])
+
+    def test_scale_yarn_without_chain_is_refused(self):
+        self.assertEqual(self.go(E.SimRunner(step_states=("COMPLETED",) * 4), emr_root_name="demo-h2s", scale_label="c10k",
+                                 scale_hadoop=True, scale_yarn=True, skip_graph=True, emr_only=True), 1)
+
     def test_scale_hadoop_without_chain_keeps_the_old_command_line(self):
         sim = E.SimRunner(step_states=("COMPLETED",) * 4)
         self.assertEqual(self.go(sim, emr_root_name="demo-h2s", scale_label="c10k", scale_hadoop=True,

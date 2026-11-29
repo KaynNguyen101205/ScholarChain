@@ -303,6 +303,32 @@ variable "scale_chain_spark_from_hadoop" {
   }
 }
 
+variable "scale_hadoop_yarn" {
+  description = "Default off. With enable_scale_hadoop_step the stages run their MapReduce jobs as YARN applications (SC_HADOOP_FRAMEWORK=yarn) on the one primary node; needs the YARN variant bundle (scale/build_scale_yarn_variant.py), and the script then checks the cluster's YARN application list. Not a multi-node cluster."
+  type        = bool
+  default     = false
+  nullable    = false
+
+  validation {
+    condition     = !var.scale_hadoop_yarn || var.enable_scale_hadoop_step
+    error_message = "scale_hadoop_yarn needs enable_scale_hadoop_step = true."
+  }
+}
+
+variable "scale_hadoop_stage_timeout_seconds" {
+  description = "Per-stage cap passed to the scale script. The script's own default is 400 s; YARN stages need at least 600 s."
+  type        = number
+  default     = 400
+  validation {
+    condition     = var.scale_hadoop_stage_timeout_seconds >= 400 && var.scale_hadoop_stage_timeout_seconds <= 1200
+    error_message = "scale_hadoop_stage_timeout_seconds must be 400..1200."
+  }
+  validation {
+    condition     = !var.scale_hadoop_yarn || var.scale_hadoop_stage_timeout_seconds >= 600
+    error_message = "with scale_hadoop_yarn the stage timeout must be at least 600."
+  }
+}
+
 variable "scale_hadoop_script_sha256" {
   description = "sha256 of scripts/emr-hadoop-scale.sh as uploaded to artifacts/<sha256>/. Required when enable_scale_hadoop_step is true."
   type        = string
@@ -330,7 +356,7 @@ variable "scale_hadoop_step_timeout_seconds" {
   type        = number
   default     = 1800
   validation {
-    condition     = var.scale_hadoop_step_timeout_seconds >= 300 && var.scale_hadoop_step_timeout_seconds <= 1800
-    error_message = "scale_hadoop_step_timeout_seconds must be 300..1800."
+    condition     = var.scale_hadoop_step_timeout_seconds >= 300 && var.scale_hadoop_step_timeout_seconds <= 3600
+    error_message = "scale_hadoop_step_timeout_seconds must be 300..3600."
   }
 }

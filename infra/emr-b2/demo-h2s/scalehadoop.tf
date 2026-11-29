@@ -32,9 +32,10 @@ locals {
       "--bundle-sha256 ${var.scale_hadoop_bundle_sha256}",
       "--work-dir ${local.scale_hadoop_dir}/work",
       "--java /usr/lib/jvm/jre-17/bin/java",
-      "--stage-timeout-seconds 400",
+      "--stage-timeout-seconds ${var.scale_hadoop_stage_timeout_seconds}",
       "--output-uri ${local.scale_hadoop_output_uri}",
       var.scale_chain_spark_from_hadoop ? "--with-export" : "",
+      var.scale_hadoop_yarn ? "--yarn" : "",
     ])),
   ])
 

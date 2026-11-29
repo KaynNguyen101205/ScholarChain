@@ -660,6 +660,8 @@ class Pipeline:
             bad = [n for n in bad if n != "demo-yarn-j01"]
         sfile = os.path.join(self.wd, "scale-hadoop-step-command.txt")
         scale_hadoop = bool(getattr(a, "scale_hadoop", False))
+        if getattr(a, "scale_yarn", False) and not getattr(a, "scale_chain", False):
+            raise Abort("--scale-yarn needs --scale-chain")
         if getattr(a, "scale_chain", False) and not scale_hadoop:
             raise Abort("--scale-chain needs --scale-hadoop (and --scale-label c10k)")
         if scale_hadoop:
@@ -683,7 +685,8 @@ class Pipeline:
                      + (["--scale-hadoop-command-file", sfile] if scale_hadoop else [])
                      # chain mode: Spark read the Hadoop output of this run; the step must be COMPLETED and the evidence downloads
                      # the uploaded export and resolution run too (about 190 MB), above the script's default 256 MiB cap in total
-                     + (["--scale-chain", "--max-download-mib", "768"] if getattr(a, "scale_chain", False) else []), check=False)
+                     + (["--scale-chain", "--max-download-mib", "768"] if getattr(a, "scale_chain", False) else [])
+                     + (["--scale-yarn"] if getattr(a, "scale_yarn", False) else []), check=False)
         proven = ev.rc == 0 and "DEMO PROVEN" in ev.out
         f["evidenceStatus"] = "PROVEN" if proven else "NOT_PROVEN"
         m = re.findall(r"evidence: (\S+)/EVIDENCE\.json", ev.out)
@@ -1173,6 +1176,9 @@ def parse(argv):
                     help="EVIDENCE.json of an EMR run that already finished and was proven: skip the EMR stage")
     ap.add_argument("--login-expires-utc", required=True,
                     help="end of your aws login session, ISO UTC, at least 120 minutes away")
+    ap.add_argument("--scale-yarn", action="store_true",
+                    help="With --scale-chain: the plan was made with scale_hadoop_yarn, so the scale Hadoop stages ran as YARN applications on the "
+                         "single primary node (YARN variant bundle). The evidence also checks the cluster's application list. Not a multi-node cluster.")
     ap.add_argument("--scale-chain", action="store_true",
                     help="With --scale-hadoop: the plan was made with scale_chain_spark_from_hadoop, so Spark reads the Hadoop output of this "
                          "run (J09 export and J11 resolution run uploaded by the scale Hadoop step) instead of the pinned scale-inputs. "
