@@ -6,6 +6,8 @@ This map is the authoritative ownership record. It transcribes the "Agent author
 
 The main session is the orchestrator and is not a subagent. Subagents do not invoke one another, and all routing passes through the orchestrator. A subagent receives its role file, this project memory, its work order, and any prior reports pasted into that work order.
 
+Practice: one fresh orchestrator session per phase. A phase ends with a handoff record under `docs/agent-runs/phase-NN/` that the human or the orchestrator stores. It names the phase, the accepted commit or the statement that none exists, the open decisions, and the next gate. The next phase's orchestrator starts a new session from that record and the repository, and does not rely on an earlier session's memory. A handoff record is evidence and is not a ratification.
+
 ## Artifact ownership
 
 | Agent | Creates and owns | Must not do | Primary gate |

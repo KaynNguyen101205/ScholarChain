@@ -700,3 +700,15 @@ block	Edit	spark-engineer	@infra/emr-b2/variables.tf	-	-	-	this path is outside 
 allow	Edit	infra-engineer	@infra/terraform/variables.tf
 allow	Write	infra-engineer	@scripts/p12-example.sh
 allow	Edit	infra-engineer	@.github/workflows/p12-example.yml
+
+# R03: explicit Neptune and S3 Vectors deletion rules, with read-only forms that must stay allowed.
+block	Bash	-	aws neptune delete-db-cluster-snapshot --db-cluster-snapshot-identifier s
+block	Bash	-	aws neptune-graph delete-graph-snapshot --snapshot-identifier s
+block	Bash	-	aws --region us-east-1 s3vectors delete-vectors --vector-bucket-name v --index-name i --keys k
+allow	Bash	-	aws neptune describe-db-clusters
+allow	Bash	-	aws neptune list-tags-for-resource --resource-name r
+allow	Bash	-	aws neptune-graph get-graph --graph-identifier g
+allow	Bash	-	aws neptune-graph list-graphs
+allow	Bash	-	aws s3vectors list-indexes --vector-bucket-name v
+allow	Bash	-	aws s3vectors get-index --vector-bucket-name v --index-name i
+allow	Bash	-	aws s3vectors list-vectors --vector-bucket-name v --index-name i

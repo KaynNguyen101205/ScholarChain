@@ -231,6 +231,8 @@ check_command() {
   rule "${AWS} kms ${S}(schedule-key-deletion|disable-key|disable-key-rotation)${E}" "KMS key deletion or disabling" "$awswhy" "$human"
   rule "${AWS} (batch-)?(delete|terminate|destroy|purge|remove|deregister)-[a-z]" "a destructive AWS operation" "$awswhy" "$human"
   rule "${AWS} dynamodb ${S}batch-write-item" "a DynamoDB batch write" "batch writes can delete items outside review" "$human"
+  rule "${AWS} neptune(-graph)? ${S}(delete-db-cluster|delete-db-instance|delete-db-cluster-snapshot|delete-graph|delete-graph-snapshot|delete-db-cluster-endpoint)${E}" "a Neptune deletion" "graph data and snapshots are not recoverable once deleted" "$human"
+  rule "${AWS} s3vectors ${S}(delete-vector-bucket|delete-index|delete-vectors|delete-vector-bucket-policy)${E}" "an S3 Vectors vector index or bucket deletion" "vector indexes are rebuilt only through reviewed Terraform and approved scripts" "$human"
   rule "${AWS} emr ${S}(create-cluster|run-job-flow|modify-cluster|modify-instance-groups|modify-instance-fleet|add-instance-groups|add-instance-fleet|put-managed-scaling-policy|put-auto-scaling-policy|set-termination-protection)${E}" "an EMR lifecycle or scale-out change" "EMR capacity changes are cost gated" "an approved script, or $human"
   rule "${AWS} (secretsmanager ${S}(batch-)?get-secret-value|ssm ${S}--with-decryption|configure export-credentials)|${B}gh auth token" "reading a secret value" "secret values must never reach an agent" "$human"
 
