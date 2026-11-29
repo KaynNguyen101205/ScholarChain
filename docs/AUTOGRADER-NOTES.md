@@ -68,3 +68,9 @@ git clone <repo> r && cd <autograder>/V1 && ./selfcheck.sh /path/to/r > v1.txt
 The 67 files are the ones the checker's own matcher selects; the list is in the V1 output (`G02` lines) and can be printed with `evidence_files(repo, phase_dir, 'commit.txt')` from `autograder/evidence.py`.
 
 The instructor stated on Teams that documented defensive choices and false positives with evidence are reviewed; this section is that evidence. R03 is a separate item (see above).
+
+## Additions of 2026-11-29
+
+- FACTORY-07 (phase evidence): the phase 06 records, their reviews, owner decisions and commits are indexed in [agent-runs/phase-06/INDEX.md](agent-runs/phase-06/INDEX.md), with a check of the three commits against the accepted source hashes. The accepted commits of phases 03 and 04 are named in `agent-runs/phase-03/commit.txt` and `agent-runs/phase-04/commit.txt`.
+- HADOOP-10 (tests): [evidence/hadoop-test-evidence-20261129.md](evidence/hadoop-test-evidence-20261129.md) maps requirements to test cases, source lines and the lines of a passing full `sbt check` log (revision `07e644d`).
+- E03 and G02: [agent-runs/D03-RESIDUAL-FINDINGS-20261129.md](agent-runs/D03-RESIDUAL-FINDINGS-20261129.md) classifies each remaining finding and says which ones stay unresolved. P01 for phases 15 to 17 stays partial.

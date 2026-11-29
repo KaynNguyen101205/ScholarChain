@@ -343,6 +343,10 @@ A failed run may hold temporary or partial physical files, including complete pa
 
 Spark cannot use this Hadoop-local gate. For the J09 graph export (Phase 4J) the gap is narrowed by the core contract `graph-export-manifest-v1` (`modules/core`, compiled in `core` and `core212`): a Spark reader checks the manifest, the per-file SHA-256 values, the rows and the counts, without this gate (see the J09 section). For J01, J07 and J08 output no core contract exists, and the gap stays for Phase 6.
 
+## Tests that cover these contracts
+
+A table of test cases (parser, pair generation for teams of 0 to 8, key functions, normalization, determinism, local job entry points) with source lines and the lines of a passing full `sbt check` log is in [docs/evidence/hadoop-test-evidence-20261129.md](../../docs/evidence/hadoop-test-evidence-20261129.md).
+
 ## Running locally
 
 From the repository root, on Java 17, through the offline wrapper:
