@@ -43,6 +43,7 @@ data action was needed.
 - **Resumed (23:54 UTC):** `embed` passed (`ohio-embed-load.py` rc=0, read-back rc=0), then `graph` (Neptune Analytics created, loaded, four queries rc=0, destroyed by the saved plan at 00:02) passed on the 10K graph.
 - **`rest` failed (00:03 UTC):** `scripts/ohio-api-demo.sh` stopped with an `IndexError` after `POST /v1/query` answered `abstained=True ... NO_WINDOW_DATA`. Cause (read from the stored items, not assumed): the 10K graph's items carry the window `1000-9999` (sort key `METRICS#1000-9999`), and the gateway answers for its default window `1973-2022`; the demo script had no way to pass another window. The run-25 graph used the default window, which hid this.
 - **Repair (in the patch-3 tree, commit 3b8d42e):** the driver reads the window from the stored items (`store_window`) and passes it as `WINDOW`; the demo script forwards it as `--window`; two unit tests; 207 script tests pass. Only the `rest` stage is repeated with `--resume`.
+- **The first repair did nothing (second `rest` attempt, 00:31 UTC, same `NO_WINDOW_DATA`).** `store_window` expected plain strings, but the stored file `dynamodb-items.ndjson` is DynamoDB JSON (`{"S": "METRICS#1000-9999"}`), so it returned nothing and the gateway kept its default window. My unit test used plain strings and so passed; it did not use the real file format. Second repair (patch-3 commit b847c5d): the function reads the `{"S": ...}` form, and the test now includes it; run against the real run 29 file it detects `1000-9999`.
 
 ## Planned cleanup (D20)
 
