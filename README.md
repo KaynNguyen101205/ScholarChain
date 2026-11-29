@@ -45,6 +45,10 @@ Linux or WSL with Bash, Git, Python 3, JDK 17, an sbt launcher, and (only for Cl
 
 Follow [docs/reproducing-agentic-workflow.md](docs/reproducing-agentic-workflow.md). It gives the eleven project-specific steps and one bounded exercise. It is written against the commit `987949fc7e7ef386b731359d0007ed3d64398bfe` on branch `hadoop-runner-r2-local`, not against the submission tree. It is proposed and the recipe has not been executed from a fresh clone (only `sbt check` has been, see above).
 
+**Version record (observed 2026-11-29 on the author's machine, WSL2 Ubuntu).** Claude Code client `2.1.332 (Claude Code)`; model for the grader runs and for this orchestration `claude-sonnet-5-5` (agent model settings are in each `.claude/agents/*.md`); JVM for the build OpenJDK 17 (`-J-Xmx6g -J-Xss4M`; the default `java` on the machine is 21 and is not used for the build); sbt `1.13.1` (`project/build.properties`, mirror of the ledger); Scala `3.3.9` for the application modules and `2.12.18` for the Spark jobs (`project/versions.properties`); scalafmt `3.11.5`; Terraform `v1.11.1`; AWS CLI `aws-cli/2.39.2 Python/3.14.8`. Python 3 runs the script tests. Environment variables and tools an agent needs are named in the recipe above and checked there: `AWS_PROFILE`/`AWS_REGION` only for live runs, `VOYAGE_API_KEY` only for the embedding step (never stored), the four project MCP servers are disabled in `.claude/settings.json`.
+
+**Fresh-clone result of 2026-11-29.** The submission patches were applied to a fresh clone of GitHub `main` (`82cb150e`) and `sbt clean check` on that tree finished with `[success]`, 0 errors (3075 s, JDK 17); the script tests, guard fixtures (`.claude/hooks/test-guard.sh`), `validate-agent-files.sh` and the link check were run on the same tree. The agentic-workflow recipe itself (the eleven steps with Claude Code) was not replayed from that clone.
+
 Agent-system validation (read-only, no AWS, no sbt):
 
 ```bash
