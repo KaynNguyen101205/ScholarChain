@@ -1,0 +1,110 @@
+{
+ "bucket": "scholarchain-b2-123456789012-us-east-2",
+ "checks": {
+  "clusterNameAndTag": true,
+  "clusterTerminated": true,
+  "exactlyThreeNamedStepsScale": true,
+  "graphManifestComplete": true,
+  "graphRunIdMatchesExpected": true,
+  "graphStepArgsPinned": true,
+  "graphStepCompleted": true,
+  "localizeRanBeforeSpark": true,
+  "localizeStepArgsPinned": true,
+  "localizeStepCompleted": true,
+  "localizeStepTerminateOnFailure": true,
+  "r4StepArgsPinned": true,
+  "r4StepCompleted": true,
+  "r4SummaryPass": true,
+  "stepsTerminateOnFailure": true
+ },
+ "clusterId": "j-00972732UW54LSG2ZPYY",
+ "clusterState": "TERMINATED",
+ "clusterStateChangeReason": "ALL_STEPS_COMPLETED",
+ "dataNamespace": "ohio-o3-20261123-01",
+ "demoProven": true,
+ "demoRunId": "ohio-demo-20261127-30",
+ "expectedGraphRunId": "run-1cd7f6729087c359ac8af5a6788aae64",
+ "graphManifestStatus": "COMPLETE",
+ "graphRunDirsFound": [
+  "run=run-1cd7f6729087c359ac8af5a6788aae64"
+ ],
+ "nodes": [
+  "i-072a49bb36854a5fa"
+ ],
+ "nodesWithoutJ11Receipt": [],
+ "notes": [
+  "Success is claimed only from observed step states, pinned step commands and the downloaded manifest and summary statuses.",
+  "The graph manifest's run id field name is not known to this script; the id is matched as a substring of any string value in the manifest, and (mandatory) by the run=<id> output directory.",
+  "Missing J11 receipts are informational: the receipt prefix is shared with earlier runs.",
+  "The interface VPC endpoints keep billing until the owner-typed destroy of infra/emr-b2/demo-h2s."
+ ],
+ "r4SummaryStatus": "PASS",
+ "schema": "scholarchain-emr-demo-evidence-v1",
+ "status": "PROVEN",
+ "steps": {
+  "demo-collab-graph": {
+   "actionOnFailure": "TERMINATE_CLUSTER",
+   "config": {
+    "Args": [
+     "bash",
+     "-c",
+     "timeout -k 30 900 env LC_ALL=C.UTF-8 LANG=C.UTF-8 spark-submit --deploy-mode cluster --master yarn --conf spark.yarn.appMasterEnv.LC_ALL=C.UTF-8 --conf spark.yarn.appMasterEnv.LANG=C.UTF-8 --conf spark.executorEnv.LC_ALL=C.UTF-8 --conf spark.executorEnv.LANG=C.UTF-8 --class scholarchain.spark.collab.CollabGraphJob s3://scholarchain-b2-123456789012-us-east-2/artifacts/352ad47dad3be281cef05e17db4427c8b0e2baf56adadb508c6df40f981d3040/sparkAnalytics-assembly-0.1.0-SNAPSHOT.jar --export s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/scale-inputs/c50k/export/snapshot=dblp-20261003-authored-c50k/run=run-96ba0d0a885df5671da7740f4e6714ea/GraphCandidateExportJob/output --resolution-run /mnt/var/tmp/h2s-resolution-ohio-demo-20261127-30 --resolution-run-id run-0b4f601a51b842ea9096390f5ee7c0e2 --resolution-snapshot scale-c50k-b2-20261122 --mapping-kind resolution --windows 1000-9999 --incomplete-work-policy G4-RESOLVED-PAIRS-v0 --graph-run-id run-1cd7f6729087c359ac8af5a6788aae64 --lpa-seed 0 --checkpoint-dir s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/checkpoints/ohio-demo-20261127-30/graph --out s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-30/graph"
+    ],
+    "Jar": "command-runner.jar",
+    "MainClass": "",
+    "Properties": {}
+   },
+   "failure": null,
+   "id": "s-02203053TTU2ILDI863Q",
+   "state": "COMPLETED",
+   "timeline": {
+    "CreationDateTime": "2026-11-28T19:26:08.450000-06:00",
+    "EndDateTime": "2026-11-28T19:35:17.157000-06:00",
+    "StartDateTime": "2026-11-28T19:30:29.013000-06:00"
+   }
+  },
+  "demo-localize-resolution": {
+   "actionOnFailure": "TERMINATE_CLUSTER",
+   "config": {
+    "Args": [
+     "bash",
+     "-c",
+     "timeout -k 30 300 bash -c 'set -euo pipefail; export AWS_DEFAULT_REGION=us-east-2; mkdir -p /mnt/var/tmp/h2s-resolution-ohio-demo-20261127-30; aws s3 cp --recursive --only-show-errors s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/scale-inputs/c50k/resolution/snapshot=scale-c50k-b2-20261122/run=run-0b4f601a51b842ea9096390f5ee7c0e2 /mnt/var/tmp/h2s-resolution-ohio-demo-20261127-30; test -f /mnt/var/tmp/h2s-resolution-ohio-demo-20261127-30/resolution-run-completion.json'"
+    ],
+    "Jar": "command-runner.jar",
+    "MainClass": "",
+    "Properties": {}
+   },
+   "failure": null,
+   "id": "s-022030613ESHLH4YDEFL",
+   "state": "COMPLETED",
+   "timeline": {
+    "CreationDateTime": "2026-11-28T19:26:08.450000-06:00",
+    "EndDateTime": "2026-11-28T19:30:28.502000-06:00",
+    "StartDateTime": "2026-11-28T19:30:24.176000-06:00"
+   }
+  },
+  "demo-r4-verifier": {
+   "actionOnFailure": "TERMINATE_CLUSTER",
+   "config": {
+    "Args": [
+     "bash",
+     "-c",
+     "timeout -k 30 600 env LC_ALL=C.UTF-8 LANG=C.UTF-8 spark-submit --deploy-mode cluster --master yarn --conf spark.yarn.appMasterEnv.LC_ALL=C.UTF-8 --conf spark.yarn.appMasterEnv.LANG=C.UTF-8 --conf spark.executorEnv.LC_ALL=C.UTF-8 --conf spark.executorEnv.LANG=C.UTF-8 --class scholarchain.spark.collab.CollabEdgeEvidenceVerifier s3://scholarchain-b2-123456789012-us-east-2/artifacts/352ad47dad3be281cef05e17db4427c8b0e2baf56adadb508c6df40f981d3040/sparkAnalytics-assembly-0.1.0-SNAPSHOT.jar --graph-run s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-30/graph/run=run-1cd7f6729087c359ac8af5a6788aae64 --export s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/scale-inputs/c50k/export/snapshot=dblp-20261003-authored-c50k/run=run-96ba0d0a885df5671da7740f4e6714ea/GraphCandidateExportJob/output --resolution-run /mnt/var/tmp/h2s-resolution-ohio-demo-20261127-30 --resolution-run-id run-0b4f601a51b842ea9096390f5ee7c0e2 --resolution-snapshot scale-c50k-b2-20261122 --out s3://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-30/r4"
+    ],
+    "Jar": "command-runner.jar",
+    "MainClass": "",
+    "Properties": {}
+   },
+   "failure": null,
+   "id": "s-02203041RAOT2QJFWN1X",
+   "state": "COMPLETED",
+   "timeline": {
+    "CreationDateTime": "2026-11-28T19:26:08.450000-06:00",
+    "EndDateTime": "2026-11-28T19:37:45.762000-06:00",
+    "StartDateTime": "2026-11-28T19:35:17.667000-06:00"
+   }
+  }
+ },
+ "writtenAtUtc": "2026-11-29T01:41:18Z"
+}
