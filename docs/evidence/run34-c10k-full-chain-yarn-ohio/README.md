@@ -1,0 +1,15 @@
+# Run 34 (ohio-demo-20261127-34): full 10K pipeline, Hadoop chain on YARN, 2026-11-29
+
+First run in which one driver command (`scripts/ohio-e2e.py --scale-label c10k --scale-hadoop --scale-chain --scale-yarn`, owner-typed with the three plan-checksum approvals) took the 10K input through every stage: EMR (Hadoop j03-j04, j05-j06, j10, j11 and the J09 export as YARN applications, then Spark graph and R4 reading that Hadoop output), fetch and prepare, DynamoDB and S3 Vectors store, Voyage embedding, Neptune Analytics graph (queried, then destroyed), REST demo.
+
+Observed (files in this folder, read on 2026-11-29):
+
+- `E2E-REPORT.md`: stages preflight, emr, fetch_prepare, store, embed, graph, rest all OK; `PIPELINE OK`; 138 items stored; graph counts OK (sample, coauthors, neighbors, evidence); Voyage 3 results (voyage-4-lite, 512 dimensions, 15190 tokens); estimated AWS cost about 0.36 USD (an estimate, not a bill).
+- `EVIDENCE.json`: `status` PROVEN, `demoProven` true, 28 of 28 checks true, including the chain checks (`chainExportInHashManifest`, `chainFlagInStepCommand`, `chainUploadedInputsDownloaded`) and the YARN checks (`yarnFlagInStepCommand`, `yarnSummaryTrue`, `yarnApplicationsAllSucceeded`, `yarnAtLeastOneApplicationPerStage`); graph manifest COMPLETE; R4 PASS; cluster TERMINATED, ALL_STEPS_COMPLETED.
+- `yarn-applications.txt` and `scale-summary.json`: 12 MapReduce applications, all SUCCEEDED; mode text "MapReduce on YARN, single primary node (NOT multi-node)"; 1129 output files.
+- `rest-demo.txt` and `embed-report-voyage4lite.json`: the REST demo and the embedding report of the run.
+- EMR root and Neptune graph destroyed by the run; the store (DynamoDB, S3 Vectors) and the embed index stay until the owner tears them down.
+
+**The "HONEST LIMITS" section of the stored `E2E-REPORT.md` is out of date for this run.** It was written by the driver version used for the run, which printed "SPARK-ONLY SCALE RUN: no Hadoop job ran" and "No job ran on YARN" for every scale-label run. For run 34 both statements are wrong, as `EVIDENCE.json` and `yarn-applications.txt` show. The driver text is corrected in the same patch (`scripts/ohio-e2e.py`, test `test_report_limits_match_chain_and_yarn_flags`); the stored report is kept unchanged as it was produced. The same stale text is in the stored reports of runs 29 to 33 where those runs used the flags; read the limits for those runs in their own README files.
+
+Limits that do hold: ONE EMR node (YARN with the ResourceManager and NodeManager on the primary node), no scale-out or scale-in, no CloudWatch elasticity measurement; 10K input, below the course's suggested 100,000; the graph is sparse; Voyage cost is separate and no bill was read; the REST gateway, graph and store scripts are Python demo tools, not the Scala services; the "similar researchers" REST answer uses fixture vectors, not the Voyage embedding; Hadoop 50K has not run on EMR. J11 equality against the pinned run was not re-compared for run 34 (it was for runs 32 and 33). The account number in these files is replaced by a placeholder (a masked copy).
