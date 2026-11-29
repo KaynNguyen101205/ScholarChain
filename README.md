@@ -279,6 +279,7 @@ Specs under `modules/hadoop/src/test/scala/scholarchain/hadoop/`; each asserts s
 - Pair generation: `PairGenerationSpec` asserts that teams of 0 and 1 give no pairs, teams of 2, 3, 5 and 8 give n(n-1)/2 unordered pairs each once and no self-pair, that the map key is `workId|mentionIdA|mentionIdB`, that the pair set does not depend on author order, that output is identical and ordered on every run, and that the per-task pair bound fails the job instead of dropping a pair. `PairBudgetSpec` covers the pair budget.
 - Key functions: `IdentifierKeySpec`.
 - Determinism: `CandidateDeterminismSpec`, `IdentifierDeterminismSpec`, `CrossrefDeterminismSpec`, `GraphExportDeterminismSpec`.
+- Job contracts and output paths (HADOOP-09, HADOOP-11): `modules/hadoop/JOBS.md` has a "Common to every job" table (combiner, partitioner, reducer value order, reducer count, idempotency rule), then one section per job (J01 `DblpExtractJob`, J02 `SourceNormalizeJob`, J07 `PublicationTeamJob`, J08 `CoauthorPairExpansionJob` and the later jobs) with input format, reject reasons, counters, bounds and completion schemas, and "Observed on EMR: run ids, output paths, counters" sections for the real runs.
 - Local job run: `BoundOverrideEntryPointSpec` runs the candidate job through `LocalCandidateRunner`; the Ohio runs in the evidence directories are the cluster-side runs.
 
 ## Build commands
