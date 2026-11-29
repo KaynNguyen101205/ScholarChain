@@ -1,0 +1,151 @@
+23:17:12Z === stage preflight ===
+23:17:15Z account ok, credentials ok, plan shas equal the approved values
+23:17:23Z AWS clean: 0 NAT, 0 EIP, 0 active clusters of this run, no graph of this run
+23:17:23Z === stage emr ===
+23:22:08Z cluster poll failed: aws failed after 3 tries: emr list-clusters --active
+23:22:55Z $ terraform -chdir=/home/namkhanh/work/p3-live/infra/emr-b2/demo-h2s apply -input=false -auto-approve /home/namkhanh/work/p3-live/infra/emr-b2/demo-h2s/demo29.tfplan -> rc=0
+23:22:56Z cluster poll failed: aws failed after 3 tries: emr list-clusters --active
+23:23:41Z cluster poll failed: aws failed after 3 tries: emr list-clusters --active
+23:24:25Z cluster poll failed: aws failed after 3 tries: emr list-clusters --active
+23:25:10Z cluster poll failed: aws failed after 3 tries: emr list-clusters --active
+23:25:58Z cluster poll failed: aws failed after 3 tries: emr list-clusters --active
+23:26:43Z cluster poll failed: aws failed after 3 tries: emr list-clusters --active
+23:27:28Z cluster poll failed: aws failed after 3 tries: emr list-clusters --active
+23:28:16Z cluster poll failed: aws failed after 3 tries: emr list-clusters --active
+23:29:01Z cluster poll failed: aws failed after 3 tries: emr list-clusters --active
+23:29:47Z cluster poll failed: aws failed after 3 tries: emr list-clusters --active
+23:30:35Z cluster poll failed: aws failed after 3 tries: emr list-clusters --active
+23:31:20Z cluster poll failed: aws failed after 3 tries: emr list-clusters --active
+23:37:15Z $ bash scripts/emr-demo-evidence.sh --root demo-h2s --cluster-id j-00285142YLISRHM298VZ -> rc=0
+23:37:24Z $ terraform -chdir=/home/namkhanh/work/p3-live/infra/emr-b2/demo-h2s plan -destroy -input=false -lock-timeout=120s -> rc=0
+23:40:53Z $ terraform -chdir=/home/namkhanh/work/p3-live/infra/emr-b2/demo-h2s apply -input=false -auto-approve /home/namkhanh/work/e2e29/run/emr-destroy07.tfplan -> rc=0
+23:40:53Z === stage fetch_prepare ===
+23:41:19Z $ aws s3 cp --recursive s3://scholarchain-b2-************-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-29/graph/run=run-1fcf71fd9a89c6d2c3272ef13af34764/ /home/namkhanh/work/e2e29/run/graph07 -> rc=0
+23:41:20Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-store-prepare.py --graph-dir /home/namkhanh/work/e2e29/run/graph07 --out-dir /home/namkhanh/work/e2e29/run/store07-data -> rc=0
+23:41:20Z === stage store ===
+23:41:35Z $ terraform -chdir=/home/namkhanh/work/e2e29/store apply -input=false -auto-approve /home/namkhanh/work/e2e29/store/store29.tfplan -> rc=0
+23:44:18Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-store-load.py --data-dir /home/namkhanh/work/e2e29/run/store07-data --table scholarchain-demo-store-ohio-demo-20261127-29 -> rc=0
+23:44:23Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-store-query.py --table scholarchain-demo-store-ohio-demo-20261127-29 --vector-bucket scholarchain-demo-store-ohio-demo-20261127-29 -> rc=0
+23:44:23Z === stage embed ===
+23:44:41Z $ terraform -chdir=/home/namkhanh/work/e2e29/run/embed init -input=false -> rc=0
+23:44:46Z $ terraform -chdir=/home/namkhanh/work/e2e29/run/embed plan -input=false -out=/home/namkhanh/work/e2e29/run/embed/embed07.tfplan -> rc=0
+23:44:53Z $ terraform -chdir=/home/namkhanh/work/e2e29/run/embed apply -input=false -auto-approve /home/namkhanh/work/e2e29/run/embed/embed07.tfplan -> rc=0
+23:45:15Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-embed-load.py --data-dir /home/namkhanh/work/e2e29/run/store07-data --vector-bucket scholarchain-demo-store-ohio-demo-20261127-29 -> rc=1
+23:45:15Z {
+  "dimension": 512,
+  "external": "texts are sent to api.voyageai.com",
+  "graphRunId": "run-1fcf71fd9a89c6d2c3272ef13af34764",
+  "indexes": [
+    "researcher-profile-voyage4lite-v1",
+    "collaboration-community-voyage4lite-v1"
+  ],
+  "mode": "APPLY",
+  "model": "voyage-4-lite",
+  "provider": "voyage",
+  "texts": 53,
+  "textsNote": "numeric graph summaries only: no titles or names",
+  "vectorBucket": "scholarchain-demo-store-ohio-demo-20261127-29"
+}
+embedding failed: voyage request failed after 5 attempts (HTTP 429)
+23:45:15Z ABORT: command failed (rc=1): /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-embed-load.py --data-dir /home/namkhanh/work/e2e29/run/store07-data --vector-bucket
+23:45:15Z CLEANUP (failure)
+23:45:23Z remaining: none (the store and embed indexes are kept)
+23:45:27Z report written to /home/namkhanh/work/e2e29/run
+23:45:27Z PIPELINE FAILED; see e2e.log. Store teardown is owner-typed: terraform -chdir=/home/namkhanh/work/e2e29/store destroy
+23:54:14Z === stage preflight ===
+23:54:18Z account ok, credentials ok, plan shas equal the approved values
+23:54:26Z AWS clean: 0 NAT, 0 EIP, 0 active clusters of this run, no graph of this run
+23:54:26Z stage emr already OK (resume), skipped
+23:54:26Z stage fetch_prepare already OK (resume), skipped
+23:54:26Z stage store already OK (resume), skipped
+23:54:26Z === stage embed ===
+23:56:23Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-embed-load.py --data-dir /home/namkhanh/work/e2e29/run/store07-data --vector-bucket scholarchain-demo-store-ohio-demo-20261127-29 -> rc=0
+23:56:29Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-embed-query.py --vector-bucket scholarchain-demo-store-ohio-demo-20261127-29 --run-id run-1fcf71fd9a89c6d2c3272ef13af34764 -> rc=0
+23:56:29Z === stage graph ===
+23:59:54Z $ terraform -chdir=/home/namkhanh/work/e2e29/graph apply -input=false -auto-approve /home/namkhanh/work/e2e29/graph/graph29.tfplan -> rc=0
+00:00:09Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-graph-load.py --data-dir /home/namkhanh/work/e2e29/run/store07-data --graph-name scholarchain-demo-graph-ohio-demo-20261127-29 -> rc=0
+00:00:12Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-graph-query.py --run-id ohio-demo-20261127-29 --graph-run run-1fcf71fd9a89c6d2c3272ef13af34764 -> rc=0
+00:00:16Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-graph-query.py --run-id ohio-demo-20261127-29 --graph-run run-1fcf71fd9a89c6d2c3272ef13af34764 -> rc=0
+00:00:19Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-graph-query.py --run-id ohio-demo-20261127-29 --graph-run run-1fcf71fd9a89c6d2c3272ef13af34764 -> rc=0
+00:00:22Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-graph-query.py --run-id ohio-demo-20261127-29 --graph-run run-1fcf71fd9a89c6d2c3272ef13af34764 -> rc=0
+00:00:31Z $ terraform -chdir=/home/namkhanh/work/e2e29/graph plan -destroy -input=false -out=/home/namkhanh/work/e2e29/run/graph-destroy07.tfplan -> rc=0
+00:02:53Z $ terraform -chdir=/home/namkhanh/work/e2e29/graph apply -input=false -auto-approve /home/namkhanh/work/e2e29/run/graph-destroy07.tfplan -> rc=0
+00:02:57Z === stage rest ===
+00:03:00Z $ bash scripts/ohio-api-demo.sh -> rc=1
+00:03:00Z Ohio REST gateway demo (separate Python gateway over the REAL AWS stores, READ-ONLY;
+not the Scala modules/services, which stays fixture-only)
+profile=scholarchain-ohio-cp region=us-east-2 run=run-1fcf71fd9a89c6d2c3272ef13af34764
+1. GET /health (no token needed)
+  GET /health -> HTTP 200
+    status=UP api=ohio-api-v1 dataMode=AWS_STORES_READ_ONLY
+    backend: dynamodb=scholarchain-demo-store-ohio-demo-20261127-29 s3vectors=scholarchain-demo-store-ohio-demo-20261127-29 access=read-only
+2. negative control: POST /v1/query without a token
+  POST /v1/query (no token) -> HTTP 401
+    error=UNAUTHORIZED
+3. POST /v1/query: broadest collaboration networks
+  POST /v1/query -> HTTP 200
+    kind=BROADEST_NETWORKS queryId=qry-C0D8Y77NEJW6ZP29GRHS6ETSMM abstained=True
+    summary: no answer: NO_WINDOW_DATA
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "<string>", line 1, in <module>
+IndexError: list index out of range
+00:03:00Z ABORT: REST demo failed or lacks expected status lines: ['HTTP 422']
+00:03:00Z CLEANUP (failure)
+00:03:00Z this process did not start a cluster: none is touched
+00:03:04Z remaining: none (the store and embed indexes are kept)
+00:03:08Z report written to /home/namkhanh/work/e2e29/run
+00:03:08Z PIPELINE FAILED; see e2e.log. Store teardown is owner-typed: terraform -chdir=/home/namkhanh/work/e2e29/store destroy
+00:31:40Z === stage preflight ===
+00:31:43Z account ok, credentials ok, plan shas equal the approved values
+00:31:51Z AWS clean: 0 NAT, 0 EIP, 0 active clusters of this run, no graph of this run
+00:31:51Z stage emr already OK (resume), skipped
+00:31:51Z stage fetch_prepare already OK (resume), skipped
+00:31:51Z stage store already OK (resume), skipped
+00:31:51Z stage embed already OK (resume), skipped
+00:31:51Z stage graph already OK (resume), skipped
+00:31:51Z === stage rest ===
+00:31:56Z $ bash scripts/ohio-api-demo.sh -> rc=1
+00:31:56Z Ohio REST gateway demo (separate Python gateway over the REAL AWS stores, READ-ONLY;
+not the Scala modules/services, which stays fixture-only)
+profile=scholarchain-ohio-cp region=us-east-2 run=run-1fcf71fd9a89c6d2c3272ef13af34764
+1. GET /health (no token needed)
+  GET /health -> HTTP 200
+    status=UP api=ohio-api-v1 dataMode=AWS_STORES_READ_ONLY
+    backend: dynamodb=scholarchain-demo-store-ohio-demo-20261127-29 s3vectors=scholarchain-demo-store-ohio-demo-20261127-29 access=read-only
+2. negative control: POST /v1/query without a token
+  POST /v1/query (no token) -> HTTP 401
+    error=UNAUTHORIZED
+3. POST /v1/query: broadest collaboration networks
+  POST /v1/query -> HTTP 200
+    kind=BROADEST_NETWORKS queryId=qry-411XQE45Y4W35ZKDXTFPSPTEC7 abstained=True
+    summary: no answer: NO_WINDOW_DATA
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+  File "<string>", line 1, in <module>
+IndexError: list index out of range
+00:31:56Z ABORT: REST demo failed or lacks expected status lines: ['HTTP 422']
+00:31:56Z CLEANUP (failure)
+00:31:56Z this process did not start a cluster: none is touched
+00:32:00Z remaining: none (the store and embed indexes are kept)
+00:32:04Z report written to /home/namkhanh/work/e2e29/run
+00:32:04Z PIPELINE FAILED; see e2e.log. Store teardown is owner-typed: terraform -chdir=/home/namkhanh/work/e2e29/store destroy
+00:47:50Z === stage preflight ===
+00:47:54Z ABORT: the access token expires in 9 min; need at least 10 (run aws login again, then start this command within a minute)
+00:47:54Z CLEANUP (failure)
+00:47:54Z this process did not start a cluster: none is touched
+00:47:57Z remaining: none (the store and embed indexes are kept)
+00:48:01Z report written to /home/namkhanh/work/e2e29/run
+00:48:01Z PIPELINE FAILED; see e2e.log. Store teardown is owner-typed: terraform -chdir=/home/namkhanh/work/e2e29/store destroy
+01:06:26Z === stage preflight ===
+01:06:30Z account ok, credentials ok, plan shas equal the approved values
+01:06:37Z AWS clean: 0 NAT, 0 EIP, 0 active clusters of this run, no graph of this run
+01:06:37Z stage emr already OK (resume), skipped
+01:06:37Z stage fetch_prepare already OK (resume), skipped
+01:06:37Z stage store already OK (resume), skipped
+01:06:37Z stage embed already OK (resume), skipped
+01:06:37Z stage graph already OK (resume), skipped
+01:06:37Z === stage rest ===
+01:06:58Z $ bash scripts/ohio-api-demo.sh -> rc=0
+01:07:02Z report written to /home/namkhanh/work/e2e29/run
+01:07:02Z PIPELINE OK. The store and embed indexes stay until you tear them down (owner-typed).
