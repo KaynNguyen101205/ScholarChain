@@ -543,6 +543,16 @@ class H2s(Base):
         self.assertNotIn("--spark-from-hadoop", ev[0])
         self.assertIn("SPARK-ONLY SCALE RUN (c50k)", self.read("E2E-REPORT.md"))
 
+    def test_report_limits_match_chain_and_yarn_flags(self):
+        sim = E.SimRunner(step_states=("COMPLETED",) * 4)
+        self.assertEqual(self.go(sim, emr_root_name="demo-h2s", scale_label="c10k", scale_hadoop=True, scale_chain=True,
+                                 scale_yarn=True, skip_graph=True), 0)
+        md = self.read("E2E-REPORT.md")
+        self.assertIn("CHAIN RUN (c10k)", md)
+        self.assertNotIn("no Hadoop job ran in this run", md)
+        self.assertNotIn("No job ran on YARN in this run", md)
+        self.assertIn("not a multi-node cluster", md)
+
     def test_scale_label_run_can_continue_to_store_embed_graph_and_rest(self):
         # a Spark-only scale run followed by every later stage (the "full 10K" shape); simulator only, nothing live
         sim = E.SimRunner(step_states=("COMPLETED",) * 3)

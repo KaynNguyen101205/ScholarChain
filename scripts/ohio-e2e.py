@@ -981,7 +981,10 @@ class Pipeline:
                   "Estimated AWS cost: about %.2f USD (%s)" % (est, formula),
                   "Still alive: %s" % (", ".join(remaining) or "nothing except the store and embed indexes"),
                   "", "## HONEST LIMITS",
-                  (("- SPARK-ONLY SCALE RUN (%s): no Hadoop job ran in this run. The Spark steps read the local 10K/50K J09 export and J11 "
+                  (("- CHAIN RUN (%s): the scale Hadoop step (j03-j04, j05-j06, j10, j11 and the J09 export) ran on the EMR cluster of this run and "
+                    "Spark and R4 read its output of this run, not the pinned export. ONE primary node, no scale-out or scale-in, no elasticity "
+                    "measurement; the graph is sparse." % self.a.scale_label) if getattr(self.a, "scale_label", "") and getattr(self.a, "scale_chain", False) else
+                  ("- SPARK-ONLY SCALE RUN (%s): no Hadoop job ran in this run. The Spark steps read the local 10K/50K J09 export and J11 "
                     "resolution run uploaded to S3 beforehand; this shows the Spark graph and R4 on that input size on one node, not "
                     "Hadoop scale, not elasticity, and the graph is sparse." % self.a.scale_label) if getattr(self.a, "scale_label", "") else
                    ("- Hadoop stages not listed as YARN stages below ran as local runners on the EMR primary node (LocalJobRunner, "
@@ -993,12 +996,15 @@ class Pipeline:
                   ("- The J01 job also ran on YARN on the same cluster (application %s): YARN verdict %s, judged "
                    "separately from the demo verdict; chain stages not named below ran as local runners."
                    % (f.get("yarnApplicationId"), f.get("yarnJ01"))) if f.get("yarnJ01") else
+                  ("- The scale Hadoop step ran as YARN MapReduce applications (SC_HADOOP_FRAMEWORK=yarn) on ONE primary node: YARN with the "
+                   "ResourceManager and the NodeManager on the same node, not a multi-node cluster.") if getattr(self.a, "scale_yarn", False) else
                   "- No job ran on YARN in this run.",
                   (("- Chain stages %s were submitted to YARN as MapReduce applications (%s succeeded): YARN-chain verdict %s, "
                     "judged separately from the demo verdict; this replaces the 'not YARN' wording above for those stages, the "
                     "others stay local runners.") % (",".join(f["yarnChain"]["stages"]), f["yarnChain"]["applications"],
                                                       f["yarnChain"]["status"])) if f.get("yarnChain") else
-                  "- No chain stage other than J01 was submitted to YARN.",
+                  ("- See the line above for the YARN stages of the scale step." if getattr(self.a, "scale_yarn", False) else
+                   "- No chain stage other than J01 was submitted to YARN."),
                   "- Voyage embeddings are external and billed separately; no bill was read.",
                   "- The REST gateway, graph and store scripts are Python demo tools, not the Scala services.",
                   ("- Cost figures are estimates from stated rates." if getattr(self.a, "scale_label", "") else
