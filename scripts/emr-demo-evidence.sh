@@ -504,6 +504,8 @@ if scale_hadoop_cmd_file:
         _yarn_apps = {"mapReduceApplications": len(_lines), "succeeded": len(_ok), "summaryCount": _ss.get("yarnMapReduceApplications")}
         _chk["yarnSummaryTrue"] = _ss.get("yarn") is True and _ss.get("yarnMapReduceApplications") == len(_lines) and len(_lines) > 0
         _chk["yarnApplicationsAllSucceeded"] = len(_lines) > 0 and len(_ok) == len(_lines)
+        # the script listed only applications created after its own baseline (taken before the first stage); one per stage at least
+        _chk["yarnAtLeastOneApplicationPerStage"] = len(_lines) >= len(_rows) > 0
     scale_hadoop_ev = {"status": "PROVEN" if all(_chk.values()) else "NOT_PROVEN",
                        "mode": ("MapReduce on YARN, single primary node (NOT multi-node)" if scale_yarn else "local-runner-on-emr-master (LocalJobRunner, NOT YARN)"),
                        "yarn": scale_yarn, "yarnApplications": _yarn_apps,

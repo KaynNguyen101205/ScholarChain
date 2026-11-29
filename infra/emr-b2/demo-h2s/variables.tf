@@ -310,8 +310,8 @@ variable "scale_hadoop_yarn" {
   nullable    = false
 
   validation {
-    condition     = !var.scale_hadoop_yarn || var.enable_scale_hadoop_step
-    error_message = "scale_hadoop_yarn needs enable_scale_hadoop_step = true."
+    condition     = !var.scale_hadoop_yarn || (var.enable_scale_hadoop_step && var.scale_chain_spark_from_hadoop)
+    error_message = "scale_hadoop_yarn needs enable_scale_hadoop_step = true and scale_chain_spark_from_hadoop = true (the tooling's --scale-yarn needs --scale-chain)."
   }
 }
 
@@ -352,11 +352,15 @@ variable "scale_hadoop_bundle_sha256" {
 }
 
 variable "scale_hadoop_step_timeout_seconds" {
-  description = "Wall-clock cap for the scale Hadoop step. Four stages; the local rehearsal took about 3 minutes, each stage is capped at 400 s by the script (4 x 400 s plus the fetch fit inside the 1800 s default)."
+  description = "Wall-clock cap for the scale Hadoop step. Default 1800 s fits four local stages (the rehearsal took about 3 minutes; each stage is capped by scale_hadoop_stage_timeout_seconds). Chain mode adds J09 (five stages); with scale_hadoop_yarn the cap must be at least 5 x the stage cap (up to 3600)"
   type        = number
   default     = 1800
   validation {
     condition     = var.scale_hadoop_step_timeout_seconds >= 300 && var.scale_hadoop_step_timeout_seconds <= 3600
     error_message = "scale_hadoop_step_timeout_seconds must be 300..3600."
+  }
+  validation {
+    condition     = !var.scale_hadoop_yarn || var.scale_hadoop_step_timeout_seconds >= 5 * var.scale_hadoop_stage_timeout_seconds
+    error_message = "with scale_hadoop_yarn the step timeout must cover five stages: at least 5 x scale_hadoop_stage_timeout_seconds."
   }
 }

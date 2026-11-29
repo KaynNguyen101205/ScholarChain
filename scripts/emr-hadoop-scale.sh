@@ -3,7 +3,7 @@
 # j05-j06 candidate, j10 decision, j11 resolution), run as plain JVM processes on one host. Owner: infra-engineer.
 #
 # SCOPE (honest): LocalJobRunner (mapreduce.framework.name=local on file:///, hard-wired in the scale source set's JobSupport),
-# NOT MapReduce on YARN, on ONE node. It is a different source set and jar from modules/ (see scale/README.md). The jar here is
+# NOT MapReduce on YARN (unless --yarn, see below), on ONE node. It is a different source set and jar from modules/ (see scale/README.md). The jar here is
 # the capacity build 05 jar, which is not the jar that produced the Phase 5 c10k outputs (builds 01 and 02); do not call the
 # result a reproduction of that run, compare completion digests instead (the summary prints them).
 #
@@ -47,6 +47,9 @@ if [ "$YARN" = 1 ]; then
   [ "$TMO" -ge 600 ] || fail "--yarn needs --stage-timeout-seconds >= 600 (job submission and container start on one node take time)"
   command -v yarn >/dev/null || fail "--yarn: no yarn command on this host (EMR primary node only)"
   [ -f /etc/hadoop/conf/yarn-site.xml ] || fail "--yarn: /etc/hadoop/conf/yarn-site.xml not found"
+  # The YARN containers run as another user and read and write the run directories on this node's local disk (run 23 did the same in
+  # emr-hadoop-chain.sh): open the file mode mask before anything is created, and open the tree after every stage. A throw-away demo node.
+  umask 000
 fi
 [ "$UPLOAD" = 0 ] || [[ $OUTURI == s3://* ]] || fail "--output-uri s3://... or --no-upload required"
 
@@ -97,7 +100,7 @@ RCFG_SHA=$(sha256sum "$WORK/c10k-resolution-local.json" | cut -d' ' -f1)
 CP="$B/jars/scholarchain-scale.jar"
 for j in "$B"/jars/runtime/*.jar; do CP="$CP:$j"; done
 JAR_SHA=$(sha256sum "$B/jars/scholarchain-scale.jar" | cut -d' ' -f1)
-TREE="c10k scale stages run by scripts/emr-hadoop-scale.sh with the capacity-05 scale jar sha256 $JAR_SHA; LocalJobRunner; no clean-tree claim"
+TREE="c10k scale stages run by scripts/emr-hadoop-scale.sh with the capacity-05 scale jar sha256 $JAR_SHA; $([ "$YARN" = 1 ] && echo "MapReduce on YARN, single node" || echo LocalJobRunner); no clean-tree claim"
 SUMMARY=$WORK/scale-summary.jsonl
 : > "$SUMMARY"
 upload_partial() { # on any failure after the unpack: keep the logs and the partial summary (small) for the evidence
@@ -111,6 +114,9 @@ trap upload_partial EXIT
 trap 'fail "terminated"' TERM
 
 YARN_ENV=(); [ "$YARN" = 1 ] && YARN_ENV=(SC_HADOOP_FRAMEWORK=yarn)
+if [ "$YARN" = 1 ]; then  # applications that exist before the first stage are not ours
+  yarn application -list -appStates ALL 2>/dev/null | grep -o 'application_[0-9_]*' | sort -u > "$WORK/logs/yarn-baseline.txt" || true
+fi
 run_stage() { # name completion-file args...   (MAIN selects the entry point; default ScaleRawErMain, which takes the stage name first)
   local name=$1 done_file=$2; shift 2
   local main=${MAIN:-scholarchain.hadoop.ScaleRawErMain}
@@ -121,6 +127,11 @@ run_stage() { # name completion-file args...   (MAIN selects the entry point; de
     timeout -s TERM -k 30 "$TMO" "$JAVA" -Xmx3g -Dfile.encoding=UTF-8 -XX:-UsePerfData -cp "$CP" \
     "$main" "$@" > "$WORK/logs/$name.log" 2>&1 || rc=$?
   t1=$(date +%s)
+  if [ "$YARN" = 1 ]; then
+    # A timeout does not stop a YARN application: kill what the stage left, and open the tree for the next stage's containers.
+    yarn application -list -appStates RUNNING,ACCEPTED,SUBMITTED 2>/dev/null | grep -o 'application_[0-9_]*' | xargs -r -n1 yarn application -kill >/dev/null 2>&1 || true
+    chmod -R a+rX "$WORK" 2>/dev/null || true
+  fi
   local ok=true
   [ "$rc" = 0 ] || ok=false
   grep -q 'outcome=SUCCEEDED' "$WORK/logs/$name.log" || ok=false
@@ -165,9 +176,12 @@ fi
 YARN_APPS=0
 if [ "$YARN" = 1 ]; then
   # The cluster's own list of applications is the evidence that the jobs ran on YARN; no application means this was not YARN.
-  yarn application -list -appStates ALL > "$WORK/logs/yarn-applications.txt" 2>&1 || true
+  yarn application -list -appStates ALL > "$WORK/logs/yarn-applications-all.txt" 2>&1 || true
+  # Only applications that did not exist before the first stage count (the baseline was taken before it).
+  grep 'MAPREDUCE' "$WORK/logs/yarn-applications-all.txt" | grep -v -F -f "$WORK/logs/yarn-baseline.txt" > "$WORK/logs/yarn-applications.txt" 2>/dev/null || true
+  [ -s "$WORK/logs/yarn-baseline.txt" ] || grep 'MAPREDUCE' "$WORK/logs/yarn-applications-all.txt" > "$WORK/logs/yarn-applications.txt" || true
   YARN_APPS=$(grep -c 'MAPREDUCE' "$WORK/logs/yarn-applications.txt" || true)
-  [ "${YARN_APPS:-0}" -gt 0 ] || fail "--yarn: the YARN application list shows no MAPREDUCE application"
+  [ "${YARN_APPS:-0}" -gt 0 ] || fail "--yarn: no new MAPREDUCE application on the cluster since before the first stage"
   step yarn OK "mapreduce_applications=$YARN_APPS"
 fi
 printf '{"bundleSha256":"%s","scaleJarSha256":"%s","j11ConfigSha256":"%s","resolutionRunDir":"%s","yarn":%s,"yarnMapReduceApplications":%s}\n' \
