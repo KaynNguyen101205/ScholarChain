@@ -1,6 +1,6 @@
 # Cost and limits
 
-Rubric source: "Cost controls" and "Final report structure" in `~/cs441-reference/course-project/README.md`. The rubric asks for an estimate of cost by major experiment. **No actual bill exists for this project, so no cost-by-experiment table can be filled in.** Numbers below are caps and reservations, which are not bills.
+Rubric source: "Cost controls" and "Final report structure" in `~/cs441-reference/course-project/README.md`. The rubric asks for an estimate of cost by major experiment. **No cost-by-experiment table can be filled in.** Update 2026-11-29: an account-level Cost Explorer export now exists (5.3472 USD for November; see the section "AWS Cost Explorer export" below), and it cannot be split by experiment. The other numbers on this page are caps and reservations, which are not bills.
 
 ## Measured and recorded facts
 
@@ -8,7 +8,7 @@ Rubric source: "Cost controls" and "Final report structure" in `~/cs441-referenc
 |---|---|---|
 | Course budget cap | $25 gross AWS usage before credits, plus external API charges | [final report](../reports/final-report.md), Section 5 |
 | 50K scope reservation | USD 7.25, unbooked (no allocation issued) | HQ pause handoff of 2026-11-23 |
-| Actual bill, all attempts | Unknown (`actualBillUSD: null` in the O6 closeout) | [attempt history](attempt-history.md) |
+| Actual cost, all attempts | 5.3472 USD for November in the Cost Explorer export of 2026-11-29 (account level, not per experiment); the O6 closeout of 2026-11-23 had `actualBillUSD: null` | [attempt history](attempt-history.md) |
 | Foundation apply duration | 39.147 s for 38 managed resource addresses, matching the saved plan | final report, Section 5 |
 | Managed resources during Ohio attempts | 51 | final report, Status note |
 | Local J09 baselines (not AWS) | 10K: 26.017 s, max RSS 812,724 KiB. 50K: 89.060 s, max RSS 2,000,424 KiB | final report, Section 5 |
@@ -37,6 +37,26 @@ EMR cluster hours, NAT and network resources, and Bedrock embedding or generatio
 The EMR cluster and the Neptune Analytics graph of each run are destroyed by the driver at the end of the run, and the driver prints the check. What stays until the owner tears it down: the store of a run
 (one DynamoDB table and one S3 Vectors bucket with its indexes, kept so a recording can be reproduced) and the S3 objects under the run bucket (Hadoop and Spark outputs, the uploaded 10K and 50K inputs of about 1.6 GB,
 the 10K Hadoop bundle). The S3 objects stay until after grading as evidence. What to remove, and the before and after inventory files, are recorded in `docs/incidents/ohio-run-failures-2026-11.md` and `docs/evidence/`.
+
+## AWS Cost Explorer export (received 2026-11-29)
+
+The owner exported a Cost Explorer table at monthly granularity: [aws-cost-explorer-export-2026-11.csv](evidence/aws-cost-explorer-export-2026-11.csv). The stored copy has the same figures as the file received (sha256 of the received file `a28e83e68accbc91aeb67f5bf8cf1ce418266cbd8ae270d62cd08d8d86b9d6f5`, 697 bytes); it differs only in that the UTF-8 byte-order mark at the start was removed and a final newline added (695 bytes). The file was received at 15:23 local time on 2026-11-29; the export time is not inside it. It has one period, 2026-11-01, so it covers November up to the export and not one experiment. **Total: 5.3472 USD** (the service columns sum to the same figure).
+
+| Service | USD |
+|---|---|
+| EC2 instances | 2.6413 |
+| EC2 other | 1.2735 |
+| VPC | 0.4513 |
+| S3 | 0.4474 |
+| Elastic MapReduce | 0.3929 |
+| Neptune | 0.0892 |
+| Cost Explorer | 0.0500 |
+| DynamoDB | 0.0017 |
+| Secrets Manager | 0.000025 |
+| CloudShell | 0.00000003 |
+| CloudFormation, Glue, KMS, Lambda, SNS, SQS, CloudWatch, CloudWatch Events | 0 |
+
+What this shows and does not show. It is the first actual figure for the project: 5.35 USD against the owner's cap of 25 USD gross AWS usage. The file does not say whether the figures are before or after credits, or whether they are unblended. Cost Explorer data can lag by up to a day, so the last runs may be incomplete. It cannot be split by run, so the per-run figures below (runs 37 and 39) remain driver estimates. It excludes external charges such as Voyage. The file does not itemize what sits inside "EC2 other" or "VPC". The zero for CloudWatch agrees with the absence of an elasticity dashboard.
 
 ## Runs 37 and 39 (2026-11-29, estimates)
 
