@@ -2,8 +2,9 @@
 #
 # One extra step demo-scale-hadoop, right before the localize step: the four c10k stages of the private scale entry
 # (j03-j04, j05-j06, j10, j11) run as plain JVMs on the primary node by scripts/emr-hadoop-scale.sh. LocalJobRunner on
-# ONE node, not MapReduce on YARN. The Spark steps keep reading the uploaded scale-inputs of the label; this step's output
-# (outputs/<run>/hadoop-scale) is evidence that the stages run on EMR, compared offline with the Phase 5 run.
+# ONE node, not MapReduce on YARN. Without scale_chain_spark_from_hadoop the Spark steps keep reading the uploaded scale-inputs of the label and this step's
+# output (outputs/<run>/hadoop-scale) is evidence only. With it (default off) the step also runs J09, uploads the export and the
+# resolution run under hadoop-scale/chain/, Spark reads those, and the step is TERMINATE_CLUSTER and decides demoProven.
 # The inner command holds no single quote and no `$` (same quoting rule as hadoop.tf).
 locals {
   scale_hadoop_script_uri   = "s3://${var.bucket_name}/artifacts/${var.scale_hadoop_script_sha256}/emr-hadoop-scale.sh"

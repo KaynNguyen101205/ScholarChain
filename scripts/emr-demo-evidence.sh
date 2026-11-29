@@ -451,7 +451,7 @@ hadoop_ev = None
 yarn_chain = None
 scale_hadoop_ev = None
 if scale_hadoop_cmd_file:
-    # Reported separately (ActionOnFailure CONTINUE): it never decides demoProven, which stays the Spark/R4 verdict.
+    # Reported separately (ActionOnFailure CONTINUE): it does not decide demoProven, which stays the Spark/R4 verdict (except with --scale-chain, where the step must be COMPLETED and its checks join demoProven).
     _sh = steps.get("demo-scale-hadoop", {})
     _want = open(scale_hadoop_cmd_file, encoding="utf-8").read().rstrip("\n")
     _args = (_sh.get("config") or {}).get("Args") or []

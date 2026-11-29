@@ -66,6 +66,7 @@ RE_RUN=run-2b88cebfc12455849c504f4a259c4def
 EX_RUN=run-480189ae851e0dcc1552f551dfb7eca8   # the Phase 4 J09 run id, so the output can be compared with the pinned export
 DBLP_ID=${DBLP_RUN##*run=}; DBLP_SNAP=$(basename "$(dirname "$DBLP_RUN")"); DBLP_SNAP=${DBLP_SNAP#snapshot=}
 OA_ID=${OA_RUN##*run=};     OA_SNAP=$(basename "$(dirname "$OA_RUN")");     OA_SNAP=${OA_SNAP#snapshot=}
+[ "$DBLP_SNAP" = dblp-20261003-authored-c10k ] || { echo "FAIL: bundle snapshot $DBLP_SNAP is not dblp-20261003-authored-c10k (Terraform and the evidence script hard-code it)" >&2; exit 1; }
 ST=$WORK/stages
 mkdir -p "$ST/identifier/job" "$ST/candidate/job" "$ST/decision/job" "$ST/resolution/job" "$WORK/logs" "$WORK/tmp"
 ID_DIR=$ST/identifier/job/snapshot=$SNAP/run=$ID_RUN
