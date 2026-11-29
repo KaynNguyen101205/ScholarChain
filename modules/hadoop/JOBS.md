@@ -389,6 +389,7 @@ Everything below was read from the committed record of the owner's run 11, [docs
   `j05-j06`, `j10` and `j11` (44, 123, 34 and 70 s, 89 hashed output files) as the extra EMR step `demo-scale-hadoop` in LocalJobRunner on the EMR node, **not on YARN**,
   followed by the Spark graph and R4 (`docs/evidence/run28-c10k-hadoop-on-emr/`). Run 26 of the same step failed at the driver's argument check and is recorded in
   `docs/incidents/ohio-run-failures-2026-11.md`. Run 27 (about 50K) ran only Spark and R4 on EMR (`docs/evidence/run27-c50k-spark-r4-on-emr/`); Hadoop at 50K stays local.
+  **Update (runs 29 and 30, 2026-11-29):** run 29 repeated the 10K Hadoop step on EMR and went on through store, embed, Neptune Analytics and REST (`docs/evidence/run29-c10k-full-ohio/`, `PIPELINE OK`, five attempts); run 30 did the 50K Spark and R4 with the same later stages (`docs/evidence/run30-c50k-full-ohio/`, first pass). Hadoop at 50K still ran only locally. The comparison of the EMR J11 rerun and the J09 export with the pinned inputs is in `docs/evidence/hadoop-10k-j09-j11-input-check-20261129.md`.
 
 ## J02 SourceNormalizeJob (Phase 4C, OpenAlex; Phase 4G, Crossref; Phase 4K, ORCID)
 

@@ -92,6 +92,22 @@
       "cluster": "j-048811111SHPSNWM1AXG",
       "status": "FAILED at the driver's argument check (EMR steps all completed; re-check after the run printed DEMO PROVEN, kept separate)",
       "evidence": "docs/incidents/ohio-run-failures-2026-11.md"
+    },
+    {
+      "run": "ohio-demo-20261127-29",
+      "cluster": "j-00285142YLISRHM298VZ",
+      "graphRunId": "run-1fcf71fd9a89c6d2c3272ef13af34764",
+      "estimatedUsd": 0.25,
+      "note": "about 10K, all stages on the 10K graph: 10K Hadoop stages on the EMR node (LocalJobRunner, not YARN), Spark and R4, DynamoDB 138 items, S3 Vectors, Voyage (53 texts, 15122 tokens), Neptune Analytics, REST; PIPELINE OK after five attempts of one run id (login lost, Voyage HTTP 429, two REST attempts with NO_WINDOW_DATA, one stop at preflight); Spark read the pinned local Hadoop outputs, not this run's Hadoop step",
+      "evidence": "docs/evidence/run29-c10k-full-ohio/"
+    },
+    {
+      "run": "ohio-demo-20261127-30",
+      "cluster": "j-00972732UW54LSG2ZPYY",
+      "graphRunId": "run-1cd7f6729087c359ac8af5a6788aae64",
+      "estimatedUsd": 0.22,
+      "note": "about 50K, all stages on the 50K graph: Spark and R4 on EMR (Hadoop 50K ran locally earlier, not in this run), DynamoDB 1121 items, S3 Vectors, Voyage (371 texts, 105366 tokens), Neptune Analytics, REST; PIPELINE OK on the first pass",
+      "evidence": "docs/evidence/run30-c50k-full-ohio/"
     }
   ],
   "testCounts": {
@@ -118,11 +134,13 @@
   "rollback": "no application deployment, so no application rollback; stacks were removed by owner-typed destroy of saved plans (docs/incidents/ohio-run-failures-2026-11.md)",
   "costNote": "estimates from the driver formula, no bill read",
   "videos": {
-    "status": "silent videos rebuilt from each run's own log; the owner records the voice, links stay PENDING until the merged files are verified",
+    "status": "silent videos rebuilt from each run's own log (run25, run29, run30 are the planned three; run28 and run27 are older, shorter candidates); the owner records the voice, links stay PENDING until the merged files are verified",
     "candidates": {
       "run25": "sha256 53f9cab386f144ac87957369cae57650693204fee58a2a5038f780c3a61ea0a9",
       "run28 (10K)": "sha256 5b365a536e5a68284d0a9922673f9bb86472a1f9c80456a85500f1b82a8810a1",
-      "run27 (50K)": "sha256 97d7b2836b11ffbcb707670ae59e2dd222d295a4527a407315ced034bba809f6"
+      "run27 (50K)": "sha256 97d7b2836b11ffbcb707670ae59e2dd222d295a4527a407315ced034bba809f6",
+      "run29 (10K, all stages)": "sha256 bb622d7b9eec28be9bc9d55b91d9f37f1646f85af2bf2b298f660f04bce5f4ef",
+      "run30 (50K, all stages)": "sha256 a2ce5dafbabea84de1a7f021d76bc6ef900ba547d5388173db0a4c9f7fdced75"
     }
   },
   "scans": {
