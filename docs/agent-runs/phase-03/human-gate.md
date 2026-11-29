@@ -57,3 +57,12 @@ Changes after the reviewed candidate, recorded so they are not mistaken for drif
 ## 7. Not authorized by this gate
 
 Staging, committing or pushing; any network request, acquisition, sampling or cache read; Terraform, AWS, installation or MCP use; any change to hooks or the generated test marker; any Phase 4 work. A commit needs a separate decision on the proposed scope reported with this record.
+
+
+## Update note, 2026-11-29 (appended; the record above is unchanged)
+
+The record above says "no accepted commit" at the time of the decision. The commit that later carried this work is `fcdd3cfd5c7707cbef32b6f2dc4324430a4d194d` ("phase-03: complete accepted contracts, configuration and dataset foundation"); it exists in this history (`git cat-file -t` says commit) and is listed in [../D03-COMMIT-RECONCILIATION.md](../D03-COMMIT-RECONCILIATION.md) section 3.
+
+**Check made on 2026-11-29** (read-only; each file of the reviewed inventory `phase-3-acceptance/supplement-1/07-current-candidate-inventory.sha256` was read from that commit with `git show` and hashed with SHA-256): of the 482 files of the candidate the human accepted, **481 are byte-identical** in `fcdd3cfd` and none is missing. The one that differs is `docs/agent-runs/phase-03/README.md`, which is the file this gate says changed after the reviewed candidate (the one-paragraph update that points to this gate); this check did not diff its contents against that description.
+
+What this shows: the content the human accepted is the content of that commit, with that one stated exception. What it does not show: that the owner reviewed or approved the commit object itself at the time (no record of that was found), or why the commit was made after the gate.
