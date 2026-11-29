@@ -21,6 +21,8 @@ EMR publishes cluster metrics every five minutes, so each state (1 task node, 3 
 7. Run `collect-evidence.sh` (read-only) with START and END; it writes the metric series, instance groups, instances and steps to a new directory. Open the dashboard in the console for the screenshot.
 8. If the idle timeout ended the cluster before the teardown, the destroy plan will show the cluster already terminated; read it and send the summary if it shows anything else. Tear down this root with the owner-typed destroy (plan first, then apply of the saved destroy plan), then take an inventory with `scripts/ohio-inventory.sh`.
 
+`summarize-evidence.py EVIDENCE_DIR` prints, offline, the minimum and maximum of each node metric in each phase window and whether scale-out and scale-in are visible in the metric itself. It was tested only on synthetic data kept outside the repository; its output on real data has not been seen.
+
 ## What counts as evidence, and what does not
 
 Evidence: metric files with data points that rise from 1 to 3 task nodes and fall back (`TaskNodesRunning`, `MRTotalNodes`), instance records with start and end times, the dashboard screenshot, the step records. A resize typed by the owner is manual scaling, and it must be called that: it shows that the cluster scales out and in and that the metrics follow, not that an automatic policy exists. This root defines no managed scaling or autoscaling policy.
