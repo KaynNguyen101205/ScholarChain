@@ -23,9 +23,25 @@ Observed output (exit code 0):
 
 `checked 6, mismatches 0`.
 
+## The real DBLP dump, validated on the author's machine (observed 2026-11-29)
+
+The dump `dblp-2026-10-03.xml.gz` (1,107,081,001 bytes) is not part of this repository, but it exists in the author's working copy
+(`datasets/cache/dblp/2026-10-03/`, git-ignored). The three bulk validation commands that the manifest still lists as `NOT_YET_RUN` were
+run there, read-only, from that directory:
+
+| Command | Observed result |
+|---|---|
+| `gzip -t dblp-2026-10-03.xml.gz` | exit code 0, 22.7 s |
+| `md5sum -c dblp-2026-10-03.xml.gz.md5` | `dblp-2026-10-03.xml.gz: OK`, exit code 0 |
+| `sha256sum dblp-2026-10-03.xml.gz` | `20e45961bec5610dc07b8e932ccd27a2387534cfa12c92a24289fe873aebe969`, equal to `file_sha256` in the manifest (no `.sha256` sidecar exists, as the manifest says) |
+
+The manifest keeps `NOT_YET_RUN` for these commands on purpose: the manifest is the frozen Phase 3 record, its tests require that status for a
+bulk artifact that is not retained here, and this run was made after that freeze. A reader who has the dump can repeat the three commands.
+The same dump file was the input of the Phase 4 Hadoop runs (its sha256 appears in the run records).
+
 ## What is not validated here
 - The DBLP dump `dblp-2026-10-03.xml.gz`, the OpenAlex manifest copy and any full ORCID or Crossref file are not part of this repository, so their
-  `gzip -t`, `md5sum -c` and `sha256sum -c` commands were not run for this submission and stay `NOT_YET_RUN` in the manifest.
+  `gzip -t`, `md5sum -c` and `sha256sum -c` commands cannot be rerun from this repository (the DBLP dump was run on the author's machine, see the section above) and stay `NOT_YET_RUN` in the manifest.
 - The retrieval scripts refuse to run again for a consumed acquisition order (no overwrite). That is a refusal, not a verify-and-skip mode,
   and there is no full-corpus mode; every script keeps hard request and byte ceilings.
 
