@@ -1,0 +1,34 @@
+17:49:14Z === stage preflight ===
+17:49:18Z account ok, credentials ok, plan shas equal the approved values
+17:49:27Z AWS clean: 0 NAT, 0 EIP, 0 active clusters of this run, no graph of this run
+17:49:27Z === stage emr ===
+17:55:09Z $ terraform -chdir=/home/namkhanh/work/p3-live/infra/emr-b2/demo-h2s apply -input=false -auto-approve /home/namkhanh/work/p3-live/infra/emr-b2/demo-h2s/demo39.tfplan -> rc=0
+18:45:09Z $ bash scripts/emr-demo-evidence.sh --root demo-h2s --cluster-id j-00283463RYQYPRMERZCF -> rc=0
+18:45:17Z $ terraform -chdir=/home/namkhanh/work/p3-live/infra/emr-b2/demo-h2s plan -destroy -input=false -lock-timeout=120s -> rc=0
+18:48:01Z $ terraform -chdir=/home/namkhanh/work/p3-live/infra/emr-b2/demo-h2s apply -input=false -auto-approve /home/namkhanh/work/e2e39/run/emr-destroy07.tfplan -> rc=0
+18:48:01Z === stage fetch_prepare ===
+18:48:27Z $ aws s3 cp --recursive s3://scholarchain-b2-************-us-east-2/runs/ohio-o3-20261123-01/working/outputs/ohio-demo-20261127-39/graph/run=run-edfbea4014d664c48851ad4657c383a2/ /home/namkhanh/work/e2e39/run/graph07 -> rc=0
+18:48:28Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-store-prepare.py --graph-dir /home/namkhanh/work/e2e39/run/graph07 --out-dir /home/namkhanh/work/e2e39/run/store07-data -> rc=0
+18:48:28Z === stage store ===
+18:48:44Z $ terraform -chdir=/home/namkhanh/work/e2e39/store apply -input=false -auto-approve /home/namkhanh/work/e2e39/store/store39.tfplan -> rc=0
+19:09:41Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-store-load.py --data-dir /home/namkhanh/work/e2e39/run/store07-data --table scholarchain-demo-store-ohio-demo-20261127-39 -> rc=0
+19:09:48Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-store-query.py --table scholarchain-demo-store-ohio-demo-20261127-39 --vector-bucket scholarchain-demo-store-ohio-demo-20261127-39 -> rc=0
+19:09:48Z === stage embed ===
+19:10:01Z $ terraform -chdir=/home/namkhanh/work/e2e39/run/embed init -input=false -> rc=0
+19:10:06Z $ terraform -chdir=/home/namkhanh/work/e2e39/run/embed plan -input=false -out=/home/namkhanh/work/e2e39/run/embed/embed07.tfplan -> rc=0
+19:10:17Z $ terraform -chdir=/home/namkhanh/work/e2e39/run/embed apply -input=false -auto-approve /home/namkhanh/work/e2e39/run/embed/embed07.tfplan -> rc=0
+19:24:17Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-embed-load.py --data-dir /home/namkhanh/work/e2e39/run/store07-data --vector-bucket scholarchain-demo-store-ohio-demo-20261127-39 -> rc=0
+19:24:23Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-embed-query.py --vector-bucket scholarchain-demo-store-ohio-demo-20261127-39 --run-id run-edfbea4014d664c48851ad4657c383a2 -> rc=0
+19:24:23Z === stage graph ===
+19:27:49Z $ terraform -chdir=/home/namkhanh/work/e2e39/graph apply -input=false -auto-approve /home/namkhanh/work/e2e39/graph/graph39.tfplan -> rc=0
+19:28:42Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-graph-load.py --data-dir /home/namkhanh/work/e2e39/run/store07-data --graph-name scholarchain-demo-graph-ohio-demo-20261127-39 -> rc=0
+19:28:46Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-graph-query.py --run-id ohio-demo-20261127-39 --graph-run run-edfbea4014d664c48851ad4657c383a2 -> rc=0
+19:28:49Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-graph-query.py --run-id ohio-demo-20261127-39 --graph-run run-edfbea4014d664c48851ad4657c383a2 -> rc=0
+19:28:52Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-graph-query.py --run-id ohio-demo-20261127-39 --graph-run run-edfbea4014d664c48851ad4657c383a2 -> rc=0
+19:28:55Z $ /home/namkhanh/work/ohio-store/venv/bin/python scripts/ohio-graph-query.py --run-id ohio-demo-20261127-39 --graph-run run-edfbea4014d664c48851ad4657c383a2 -> rc=0
+19:29:02Z $ terraform -chdir=/home/namkhanh/work/e2e39/graph plan -destroy -input=false -out=/home/namkhanh/work/e2e39/run/graph-destroy07.tfplan -> rc=0
+19:31:30Z $ terraform -chdir=/home/namkhanh/work/e2e39/graph apply -input=false -auto-approve /home/namkhanh/work/e2e39/run/graph-destroy07.tfplan -> rc=0
+19:31:34Z === stage rest ===
+19:31:53Z $ bash scripts/ohio-api-demo.sh -> rc=0
+19:31:58Z report written to /home/namkhanh/work/e2e39/run
+19:31:58Z PIPELINE OK. The store and embed indexes stay until you tear them down (owner-typed).
