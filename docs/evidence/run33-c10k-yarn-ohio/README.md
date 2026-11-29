@@ -9,4 +9,4 @@ Checked by hand afterwards: the 520 export files in the evidence download equal,
 same script on the same bundle; a local rehearsal of the YARN variant bundle matched the pinned-jar run in every data file (16 manifest, outcome and
 completion files and one `counts` file embedding an upstream digest differ, as they do between any two runs).
 Limits: ONE EMR node (YARN with the ResourceManager and the NodeManager on the primary node), no multi-node cluster, no scale-out or scale-in; EMR only (no store,
-embed, Neptune or REST); no field-level comparison of the J11 run with the pinned one. The EVIDENCE.json is a masked copy (account number replaced).
+embed, Neptune or REST); J11 against the pinned run: the same 7 identical files and 5 files differing in the same fields as run 32 (digests of upstream completion files, run directories, configuration path and hash, times, job id, peak work directory size, tree statement). The EVIDENCE.json is a masked copy (account number replaced).
