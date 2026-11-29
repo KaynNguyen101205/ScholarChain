@@ -1,0 +1,48 @@
+Ohio REST gateway demo (separate Python gateway over the REAL AWS stores, READ-ONLY;
+not the Scala modules/services, which stays fixture-only)
+profile=scholarchain-ohio-cp region=us-east-2 run=run-f1619a6d15b8fddfde0210372e6ffe37
+1. GET /health (no token needed)
+  GET /health -> HTTP 200
+    status=UP api=ohio-api-v1 dataMode=AWS_STORES_READ_ONLY
+    backend: dynamodb=scholarchain-demo-store-ohio-demo-20261127-37 s3vectors=scholarchain-demo-store-ohio-demo-20261127-37 access=read-only
+2. negative control: POST /v1/query without a token
+  POST /v1/query (no token) -> HTTP 401
+    error=UNAUTHORIZED
+3. POST /v1/query: broadest collaboration networks
+  POST /v1/query -> HTTP 200
+    kind=BROADEST_NETWORKS queryId=qry-H3NFJ9AEHWQF0CRVAJAS2E7AQ6 abstained=False
+    summary: top 5 researchers by distinct coauthors and by largest author team in window 1000-9999 (tiny real sample, 236 researchers)
+    top: scr1:ebdb9fa120bdb1145c279f1cd24ff171 distinctCoauthors=6
+    provenance: graphRunId=['run-f1619a6d15b8fddfde0210372e6ffe37'] mappingPolicyVersion=['researcher-resolution-v2'] evidenceClass=['REAL_SAMPLE_DERIVED']
+    backend: dynamodb=scholarchain-demo-store-ohio-demo-20261127-37 s3vectors=scholarchain-demo-store-ohio-demo-20261127-37 access=read-only
+4. GET /v1/researchers/<top researcher>
+  GET /v1/researchers/scr1:ebdb9fa120bdb1145c279f1cd24ff171 -> HTTP 200
+    works=4 distinctCoauthors=6 community=scr1:2b5162b8d932250080a49e4d766fdd06 coauthors=6
+    provenance: graphRunId=['run-f1619a6d15b8fddfde0210372e6ffe37'] mappingPolicyVersion=['researcher-resolution-v2'] evidenceClass=['REAL_SAMPLE_DERIVED']
+5. GET /v1/evidence/<edge>
+  GET /v1/evidence/ce1:6dcda5ef07441bbd1e9be356eecdebad -> HTTP 200
+    edge weight=1 years=2022-2022 evidence rows=1
+    provenance: graphRunId=['run-f1619a6d15b8fddfde0210372e6ffe37'] mappingPolicyVersion=['researcher-resolution-v2'] evidenceClass=['REAL_SAMPLE_DERIVED']
+6. GET /v1/graph/nodes/<id>/neighbors
+  GET neighbors -> HTTP 200
+    neighbors=6 first=scr1:03667b041f87dd88dad8f4e14764c57c jointPublications=1
+7. POST /v1/query: coauthors of the top researcher
+  POST /v1/query -> HTTP 200
+    kind=COAUTHORS_OF: scr1:ebdb9fa120bdb1145c279f1cd24ff171 has 6 coauthor(s) in window 1000-9999
+    provenance: graphRunId=['run-f1619a6d15b8fddfde0210372e6ffe37'] mappingPolicyVersion=['researcher-resolution-v2'] evidenceClass=['REAL_SAMPLE_DERIVED']
+8. POST /v1/query: collaboration evidence between the pair
+  POST /v1/query -> HTTP 200
+    kind=PAIR_EVIDENCE: scr1:ebdb9fa120bdb1145c279f1cd24ff171 and scr1:03667b041f87dd88dad8f4e14764c57c share edge ce1:6dcda5ef07441bbd1e9be356eecdebad: weight 1, 1 evidence row(s) in window 1000-9999
+    provenance: graphRunId=['run-f1619a6d15b8fddfde0210372e6ffe37'] mappingPolicyVersion=['researcher-resolution-v2'] evidenceClass=['REAL_SAMPLE_DERIVED']
+9. POST /v1/query: similar researchers (S3 Vectors, deterministic fixture vectors, NOT semantic)
+  POST /v1/query -> HTTP 200
+    kind=SIMILAR_RESEARCHERS: nearest researchers by deterministic fixture vector (NOT semantic) to scr1:ebdb9fa120bdb1145c279f1cd24ff171 in window 1000-9999
+    nearest: scr1:4b4dd050560d5fdc27ea9e2511a5610e d=0.8843, scr1:c791b538d137c4e7df9258cfdebc7b7a d=0.8958, scr1:faa0cde7de2d1459626c85cfd96ede89 d=0.9020
+    backend: dynamodb=scholarchain-demo-store-ohio-demo-20261127-37 s3vectors=scholarchain-demo-store-ohio-demo-20261127-37 access=read-only
+10. GET /v1/explain/<queryId>
+  GET /v1/explain/qry-7EAWWTXGE9DBV5JZGRHKA1QJZG -> HTTP 200
+    plan kind=SIMILAR_RESEARCHERS operations=['s3vectors.get_vectors researcher/run-f1619a6d15b8fddfde0210372e6ffe37/scr1:ebdb9fa120bdb1145c279f1cd24ff171/1000-9999', 's3vectors.query_vectors researcher-profile-v1 topK=6', 'dynamodb.query RESEARCHER# (per result)']
+11. negative control: unsupported question
+  POST /v1/query -> HTTP 422
+    error=UNSUPPORTED_PLAN planErrorCode=UNSUPPORTED_QUESTION
+Done. The gateway only issued DynamoDB Query/Scan and S3 Vectors GetVectors/QueryVectors.

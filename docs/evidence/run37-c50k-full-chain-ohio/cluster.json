@@ -1,0 +1,235 @@
+{
+    "Cluster": {
+        "Id": "j-00285833FHBEXD8XTGBO",
+        "Name": "scholarchain-demo-ohio-demo-20261127-37",
+        "Status": {
+            "State": "TERMINATED",
+            "StateChangeReason": {
+                "Code": "ALL_STEPS_COMPLETED",
+                "Message": "Steps completed"
+            },
+            "Timeline": {
+                "CreationDateTime": "2026-11-29T08:34:40.323000-06:00",
+                "ReadyDateTime": "2026-11-29T08:39:54.383000-06:00",
+                "EndDateTime": "2026-11-29T09:15:19.982000-06:00"
+            }
+        },
+        "Ec2InstanceAttributes": {
+            "Ec2KeyName": "",
+            "Ec2SubnetId": "subnet-07e8b3d0d1a879087",
+            "RequestedEc2SubnetIds": [
+                "subnet-07e8b3d0d1a879087"
+            ],
+            "Ec2AvailabilityZone": "us-east-2a",
+            "RequestedEc2AvailabilityZones": [],
+            "IamInstanceProfile": "arn:aws:iam::123456789012:instance-profile/scholarchain-b2-emr-ec2",
+            "EmrManagedMasterSecurityGroup": "sg-01464083465ac89d1",
+            "EmrManagedSlaveSecurityGroup": "sg-03d110dfaa6f19b0f",
+            "ServiceAccessSecurityGroup": "sg-0827b77b8b75922da",
+            "AdditionalMasterSecurityGroups": [
+                ""
+            ],
+            "AdditionalSlaveSecurityGroups": [
+                ""
+            ]
+        },
+        "InstanceCollectionType": "INSTANCE_GROUP",
+        "LogUri": "s3n://scholarchain-b2-123456789012-us-east-2/runs/ohio-o3-20261123-01/working/emr-logs/ohio-demo-20261127-37/",
+        "ReleaseLabel": "emr-7.14.0",
+        "AutoTerminate": true,
+        "TerminationProtected": false,
+        "UnhealthyNodeReplacement": false,
+        "VisibleToAllUsers": true,
+        "Applications": [
+            {
+                "Name": "Hadoop",
+                "Version": "3.4.2"
+            },
+            {
+                "Name": "Spark",
+                "Version": "3.5.8"
+            }
+        ],
+        "Tags": [
+            {
+                "Key": "scholarchain:b2-root",
+                "Value": "infra/emr-b2/demo-h2s"
+            },
+            {
+                "Key": "scholarchain:managed-by",
+                "Value": "terraform"
+            },
+            {
+                "Key": "for-use-with-amazon-emr-managed-policies",
+                "Value": "true"
+            },
+            {
+                "Key": "scholarchain:project",
+                "Value": "scholarchain"
+            },
+            {
+                "Key": "Name",
+                "Value": "scholarchain-demo-ohio-demo-20261127-37"
+            },
+            {
+                "Key": "scholarchain:demo-run-id",
+                "Value": "ohio-demo-20261127-37"
+            }
+        ],
+        "ServiceRole": "arn:aws:iam::123456789012:role/scholarchain-b2-emr-service",
+        "NormalizedInstanceHours": 16,
+        "MasterPublicDnsName": "ip-10-42-15-230.us-east-2.compute.internal",
+        "Configurations": [
+            {
+                "Classification": "spark",
+                "Properties": {
+                    "maximizeResourceAllocation": "false"
+                }
+            },
+            {
+                "Classification": "spark-defaults",
+                "Properties": {
+                    "spark.default.parallelism": "8",
+                    "spark.driver.cores": "1",
+                    "spark.driver.memory": "2g",
+                    "spark.driver.memoryOverhead": "512m",
+                    "spark.dynamicAllocation.enabled": "false",
+                    "spark.eventLog.enabled": "false",
+                    "spark.executor.cores": "2",
+                    "spark.executor.instances": "2",
+                    "spark.executor.memory": "6g",
+                    "spark.executor.memoryOverhead": "1024m",
+                    "spark.executorEnv.AWS_DEFAULT_REGION": "us-east-2",
+                    "spark.executorEnv.AWS_REGION": "us-east-2",
+                    "spark.hadoop.mapreduce.fileoutputcommitter.marksuccessfuljobs": "true",
+                    "spark.master": "yarn",
+                    "spark.memory.offHeap.enabled": "false",
+                    "spark.sql.adaptive.enabled": "false",
+                    "spark.sql.execution.datasources.SQLEmrOptimizedCommitProtocol.leverageMagicCommitProtocol": "true",
+                    "spark.sql.shuffle.partitions": "8",
+                    "spark.submit.deployMode": "cluster",
+                    "spark.yarn.appMasterEnv.AWS_DEFAULT_REGION": "us-east-2",
+                    "spark.yarn.appMasterEnv.AWS_REGION": "us-east-2"
+                }
+            },
+            {
+                "Classification": "yarn-site",
+                "Properties": {
+                    "yarn.nodemanager.resource.cpu-vcores": "8",
+                    "yarn.nodemanager.resource.memory-mb": "26624",
+                    "yarn.scheduler.increment-allocation-mb": "256",
+                    "yarn.scheduler.maximum-allocation-mb": "26624",
+                    "yarn.scheduler.minimum-allocation-mb": "256"
+                }
+            },
+            {
+                "Classification": "core-site",
+                "Properties": {
+                    "fs.s3a.committer.magic.enabled": "true",
+                    "fs.s3a.committer.magic.track.commits.in.memory.enabled": "true",
+                    "fs.s3a.committer.name": "magicv2",
+                    "fs.s3a.endpoint.region": "us-east-2",
+                    "mapreduce.outputcommitter.factory.scheme.s3a": "org.apache.hadoop.fs.s3a.commit.S3ACommitterFactory"
+                }
+            }
+        ],
+        "ScaleDownBehavior": "TERMINATE_AT_TASK_COMPLETION",
+        "EbsRootVolumeSize": 32,
+        "KerberosAttributes": {},
+        "ClusterArn": "arn:aws:elasticmapreduce:us-east-2:123456789012:cluster/j-00285833FHBEXD8XTGBO",
+        "StepConcurrencyLevel": 1,
+        "PlacementGroups": [],
+        "OSReleaseLabel": "2023.12.20261117.0",
+        "SessionEnabled": false,
+        "BootstrapActions": [
+            {
+                "Name": "demo-version-bound-j11-clock",
+                "ScriptPath": "s3://scholarchain-b2-123456789012-us-east-2/artifacts/08e5e4e1857c00d496cc1a2f183c5e4a7a785152f6dd2b2bbcd663cd6c7d699a/ohio-j11-clock-bootstrap.py",
+                "Args": [
+                    "08e5e4e1857c00d496cc1a2f183c5e4a7a785152f6dd2b2bbcd663cd6c7d699a",
+                    "--bucket",
+                    "scholarchain-b2-123456789012-us-east-2",
+                    "--key",
+                    "artifacts/2475da4bc590667f9ad50fa2577a699578db7a9b5cd388e7d473908b0b885dc2/j11-localization-bootstrap.sh",
+                    "--version-id",
+                    "sVdbmC5Kzkh5QAXsUrEboJhusH2Y8D_S",
+                    "--sha256",
+                    "2475da4bc590667f9ad50fa2577a699578db7a9b5cd388e7d473908b0b885dc2",
+                    "--size",
+                    "331140",
+                    "--account-id",
+                    "123456789012",
+                    "--region",
+                    "us-east-2",
+                    "--aws",
+                    "/usr/bin/aws",
+                    "--",
+                    "--attempt-id",
+                    "ohio-o3-20261123-01",
+                    "--account-id",
+                    "123456789012",
+                    "--region",
+                    "us-east-2",
+                    "--input-inventory-bucket",
+                    "scholarchain-b2-123456789012-us-east-2",
+                    "--input-inventory-key",
+                    "runs/ohio-o1-20261121-01/inputs/j11/producer-inventory.json",
+                    "--input-inventory-version-id",
+                    "DwQCG_wLgU0GR3P..b4FvoZAnAb_boPr",
+                    "--input-inventory-sha256",
+                    "a00f4c1926fec0783d2a6d21fc3edb01ca4d62d7b727ffb902de53984f398026",
+                    "--destination",
+                    "/mnt/var/tmp/scholarchain-b2/ohio-o3-20261123-01/j11",
+                    "--receipts-bucket",
+                    "scholarchain-b2-123456789012-us-east-2",
+                    "--receipts-prefix",
+                    "runs/ohio-o3-20261123-01/receipts/j11-localization/",
+                    "--java",
+                    "/usr/lib/jvm/jre-17/bin/java",
+                    "--aws",
+                    "/usr/bin/aws",
+                    "--create-parents"
+                ]
+            }
+        ],
+        "InstanceGroups": [
+            {
+                "Id": "ig-0116160ON4Z9S1B9TF4",
+                "Name": "demo-primary",
+                "Market": "ON_DEMAND",
+                "InstanceGroupType": "MASTER",
+                "InstanceType": "m5.2xlarge",
+                "RequestedInstanceCount": 1,
+                "RunningInstanceCount": 0,
+                "Status": {
+                    "State": "TERMINATED",
+                    "StateChangeReason": {
+                        "Code": "CLUSTER_TERMINATED",
+                        "Message": "Job flow terminated"
+                    },
+                    "Timeline": {
+                        "CreationDateTime": "2026-11-29T08:34:40.339000-06:00",
+                        "ReadyDateTime": "2026-11-29T08:39:28.344000-06:00",
+                        "EndDateTime": "2026-11-29T09:14:17.284000-06:00"
+                    }
+                },
+                "Configurations": [],
+                "ConfigurationsVersion": 0,
+                "LastSuccessfullyAppliedConfigurations": [],
+                "LastSuccessfullyAppliedConfigurationsVersion": 0,
+                "EbsBlockDevices": [
+                    {
+                        "VolumeSpecification": {
+                            "VolumeType": "gp3",
+                            "Iops": 3000,
+                            "SizeInGB": 64,
+                            "Throughput": 125
+                        },
+                        "Device": "/dev/sdb"
+                    }
+                ],
+                "ShrinkPolicy": {}
+            }
+        ]
+    }
+}
