@@ -337,6 +337,9 @@ Secret values never go in the repository. AWS access uses the operator's own aut
 | `guard-probes-local-20261123-voiced.mp4` | Dangerous-command guard probes; payloads simulated, nothing executed against AWS or Terraform; real guard exit codes and `test-guard.sh` totals | `d1f8c0d2bc196c42b2c294d9b09b067587fde123192901030804dccfc3f9f671` | https://youtu.be/5fvxthZ88CA |
 | `scale-local-demo-20261124-voiced.mp4` | Local 10K and 50K Spark graph runs (below) | `6e4d7327f549faf0e4a7136a49147df2a4bc3ea2fd2814efd1c97157cb2614f7` | https://youtu.be/xcaem-g0Dvs |
 | `emulator-demo-voiced.mp4` | Optional bonus: AWS Emulator 1.0.596 on 127.0.0.1 with the S3 and S3 Vectors adapters | `8e0adc0a9220684af29aae5e6f00c22f127e372a8ab0d7790c68c39d44678c95` | https://youtu.be/ZTd_G2fZXbA |
+| `run25.with-audio.mp4` | Real Ohio run 25 (small): the seven driver stages, rebuilt from the run's own log (waits shortened) with the owner's English voice; **not a screen recording** | `48bdd4d60ea66f6900388f7078c8eaca27666cc83cdfbe6d3feebc19a81056c5` | https://youtu.be/Rwohq0a86g4 |
+| `run29.with-audio.mp4` | Real Ohio run 29 (about 10K, all stages); same construction, **not a screen recording** | `07f5a8edce8dc2637694d27d65b5011d2ce46c45fb7c200d542d8ed0cfe9e4bf` | https://youtu.be/MuzvsscIpzc |
+| `run30.with-audio.mp4` | Real Ohio run 30 (about 50K: Spark graph and R4 on EMR with pinned inputs, then store, embed, graph, REST); same construction, **not a screen recording** | `47ed86167050c0f5b11063443d678bd87b4582faaa88e0fcf9f81f94745da538` | https://youtu.be/dNVW-Ktt2lE |
 
 The voiced-video hashes were computed on 2026-11-24 from the files in the HQ directory; the original unvoiced files carry the hashes in their manifests.
 
@@ -350,7 +353,7 @@ Local scale graph runs (local only, evidence class `REAL_SAMPLE_DERIVED`, gates 
 | About 10K real works | PENDING (not started) | PENDING | Same, plus actual work and vector counts and bounded elasticity evidence |
 | About 50K real works | PENDING (source preparation only) | PENDING | Same, plus a supported comparison with 10K |
 
-The video link column above reads PENDING for every AWS row. No AWS cluster demo video exists (see Known limitations). Detail per row: [docs/demo-status.md](docs/demo-status.md). Attempts, including failures: [docs/attempt-history.md](docs/attempt-history.md).
+The video link column above reads PENDING for every AWS row. Videos for the real Ohio runs 25, 29 and 30 were uploaded on 2026-11-29 and are listed in the video table above (rebuilt from the run logs with the owner's voice, not screen recordings); they were not added to this table because the table rows describe the earlier demo attempts. No AWS cluster demo video exists (see Known limitations). Detail per row: [docs/demo-status.md](docs/demo-status.md). Attempts, including failures: [docs/attempt-history.md](docs/attempt-history.md).
 - Archived experiment results: none (`reports/experiments/` is empty).
 - Resource inventory and cleanup evidence: partial and operator-held; see the checklist (D20).
 
