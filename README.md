@@ -271,6 +271,16 @@ Path legend for phase reports 03 to 06. Some of their claimed paths use evidence
 
 AWS demos meeting every evidence item in [docs/demo-status.md](docs/demo-status.md): **0 of 3** (that list includes an actual AWS bill and a live screen recording, which this repository does not contain). Small Ohio is **PARTIAL** against that list. As of 2026-11-29 the runs 25, 29, 30 and 34 each ended `PIPELINE OK` with evidence `PROVEN` (see the status line at the top and their evidence directories); before them, run 3 completed the Spark graph and R4 on EMR (see "Single-run EMR demonstration, Ohio runs 3, 5 and 6"). The O15 attempt reached ack admission and egress but not cluster creation (reported by the orchestrator; no O15 record is in this repository, so it is **unverified here**). Before O24 no EMR cluster had been created; O24, O27, O30 and O32 did create one ("EMR cluster attempts O24 and O27", "EMR cluster attempts O28 to O33"); O33 was blocked by an organization policy before any cluster. Per-attempt detail for O4 to O11 only (O12 to O15 have no record here) is in [docs/attempt-history.md](docs/attempt-history.md) and [docs/demo-status.md](docs/demo-status.md). Local and AWS-based videos exist; their links and hashes are in "Final report, video, experiments".
 
+## Hadoop test map (HADOOP-10)
+
+Specs under `modules/hadoop/src/test/scala/scholarchain/hadoop/`; each asserts specific expected values, run by `sbt hadoop/test` (part of `sbt check`):
+
+- Parser: `DblpRecordParserSpec` (DBLP record parsing) and `SourceNormalizeJobSpec` (normalization job).
+- Pair generation: `PairGenerationSpec` asserts that teams of 0 and 1 give no pairs, teams of 2, 3, 5 and 8 give n(n-1)/2 unordered pairs each once and no self-pair, that the map key is `workId|mentionIdA|mentionIdB`, that the pair set does not depend on author order, that output is identical and ordered on every run, and that the per-task pair bound fails the job instead of dropping a pair. `PairBudgetSpec` covers the pair budget.
+- Key functions: `IdentifierKeySpec`.
+- Determinism: `CandidateDeterminismSpec`, `IdentifierDeterminismSpec`, `CrossrefDeterminismSpec`, `GraphExportDeterminismSpec`.
+- Local job run: `BoundOverrideEntryPointSpec` runs the candidate job through `LocalCandidateRunner`; the Ohio runs in the evidence directories are the cluster-side runs.
+
 ## Build commands
 
 Defined as sbt aliases in [build.sbt](build.sbt): `fmt`, `check`, `packageJobs`, `dockerLocal`. Per the build header, pass the JDK explicitly:
