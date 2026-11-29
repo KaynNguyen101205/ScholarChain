@@ -119,7 +119,7 @@ resource "aws_emr_cluster" "demo" {
     for_each = var.enable_scale_hadoop_step ? [1] : []
     content {
       name              = "demo-scale-hadoop"
-      action_on_failure = "CONTINUE"
+      action_on_failure = var.scale_chain_spark_from_hadoop ? "TERMINATE_CLUSTER" : "CONTINUE"
 
       hadoop_jar_step {
         jar  = "command-runner.jar"

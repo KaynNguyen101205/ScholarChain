@@ -291,6 +291,18 @@ variable "enable_scale_hadoop_step" {
   }
 }
 
+variable "scale_chain_spark_from_hadoop" {
+  description = "Chain mode, default off. With enable_scale_hadoop_step: the scale Hadoop step also runs the J09 export (--with-export) and uploads the export and the J11 resolution run under outputs/<run>/hadoop-scale/chain/; the localize step and the two Spark steps then read THOSE (the Hadoop output of this run) instead of the pinned scale-inputs. The Hadoop step becomes TERMINATE_CLUSTER on failure (Spark has nothing to read without it). LocalJobRunner on one node, NOT YARN."
+  type        = bool
+  default     = false
+  nullable    = false
+
+  validation {
+    condition     = !var.scale_chain_spark_from_hadoop || var.enable_scale_hadoop_step
+    error_message = "scale_chain_spark_from_hadoop needs enable_scale_hadoop_step = true (and so scale_label = c10k)."
+  }
+}
+
 variable "scale_hadoop_script_sha256" {
   description = "sha256 of scripts/emr-hadoop-scale.sh as uploaded to artifacts/<sha256>/. Required when enable_scale_hadoop_step is true."
   type        = string

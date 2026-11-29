@@ -11,6 +11,7 @@ locals {
   scale_hadoop_script_local = "/tmp/emr-hadoop-scale-${var.demo_run_id}.sh"
   scale_hadoop_dir          = "/mnt/var/tmp/scale-${var.demo_run_id}"
   scale_hadoop_output_uri   = "s3://${var.bucket_name}/${local.outputs_run_prefix}hadoop-scale"
+  scale_chain_uri           = "${local.scale_hadoop_output_uri}/chain/" # (trailing slash like scale_prefix) where the script puts the export and the resolution run in chain mode
 
   scale_hadoop_object_keys = var.enable_scale_hadoop_step ? [
     "artifacts/${var.scale_hadoop_script_sha256}/emr-hadoop-scale.sh",
@@ -24,7 +25,7 @@ locals {
     "aws --region ${var.region} s3 cp --only-show-errors ${local.scale_hadoop_script_uri} ${local.scale_hadoop_script_local}",
     "sha256sum ${local.scale_hadoop_script_local} | grep -q ^${var.scale_hadoop_script_sha256}",
     "aws --region ${var.region} s3 cp --only-show-errors ${local.scale_hadoop_bundle_uri} ${local.scale_hadoop_dir}/bundle.tar",
-    join(" ", [
+    join(" ", compact([
       "exec bash ${local.scale_hadoop_script_local}",
       "--bundle ${local.scale_hadoop_dir}/bundle.tar",
       "--bundle-sha256 ${var.scale_hadoop_bundle_sha256}",
@@ -32,7 +33,8 @@ locals {
       "--java /usr/lib/jvm/jre-17/bin/java",
       "--stage-timeout-seconds 400",
       "--output-uri ${local.scale_hadoop_output_uri}",
-    ]),
+      var.scale_chain_spark_from_hadoop ? "--with-export" : "",
+    ])),
   ])
 
   scale_hadoop_step_command = "timeout -s TERM -k 30 ${var.scale_hadoop_step_timeout_seconds} env ${local.locale_env} bash -c '${local.scale_hadoop_inner_command}'"

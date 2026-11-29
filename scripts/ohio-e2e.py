@@ -660,13 +660,16 @@ class Pipeline:
             bad = [n for n in bad if n != "demo-yarn-j01"]
         sfile = os.path.join(self.wd, "scale-hadoop-step-command.txt")
         scale_hadoop = bool(getattr(a, "scale_hadoop", False))
+        if getattr(a, "scale_chain", False) and not scale_hadoop:
+            raise Abort("--scale-chain needs --scale-hadoop (and --scale-label c10k)")
         if scale_hadoop:
             if scale != "c10k":
                 raise Abort("--scale-hadoop needs --scale-label c10k")
             with open(sfile, "w", encoding="utf-8") as fh:
                 fh.write(self.tf(d, "output", "-raw", "scale_hadoop_step_command", quiet=True).out)
-            # optional evidence (ActionOnFailure CONTINUE): judged separately by the evidence script, never part of demoProven
-            bad = [n for n in bad if n != "demo-scale-hadoop"]
+            if not getattr(a, "scale_chain", False):
+                # optional evidence (ActionOnFailure CONTINUE): judged separately by the evidence script, never part of demoProven
+                bad = [n for n in bad if n != "demo-scale-hadoop"]
         want_steps = (3 if scale else (4 if h2s else 3)) + (1 if yarn else 0) + (1 if scale_hadoop else 0)
         if len(steps) != want_steps or bad:
             raise Abort("EMR steps are not %d COMPLETED (bad: %s, count: %d)" % (want_steps, bad, len(steps)))
@@ -677,7 +680,10 @@ class Pipeline:
                         ["--expect-hadoop", "--hadoop-command-file", cmdfile])
                      + (["--spark-from-hadoop", "--localize-command-file", locfile] if h2s and not scale else [])
                      + (["--yarn-j01", "--yarn-command-file", yfile] if yarn else [])
-                     + (["--scale-hadoop-command-file", sfile] if scale_hadoop else []), check=False)
+                     + (["--scale-hadoop-command-file", sfile] if scale_hadoop else [])
+                     # chain mode: Spark read the Hadoop output of this run; the step must be COMPLETED and the evidence downloads
+                     # the uploaded export and resolution run too (about 190 MB), above the script's default 256 MiB cap in total
+                     + (["--scale-chain", "--max-download-mib", "768"] if getattr(a, "scale_chain", False) else []), check=False)
         proven = ev.rc == 0 and "DEMO PROVEN" in ev.out
         f["evidenceStatus"] = "PROVEN" if proven else "NOT_PROVEN"
         m = re.findall(r"evidence: (\S+)/EVIDENCE\.json", ev.out)
@@ -1167,6 +1173,10 @@ def parse(argv):
                     help="EVIDENCE.json of an EMR run that already finished and was proven: skip the EMR stage")
     ap.add_argument("--login-expires-utc", required=True,
                     help="end of your aws login session, ISO UTC, at least 120 minutes away")
+    ap.add_argument("--scale-chain", action="store_true",
+                    help="With --scale-hadoop: the plan was made with scale_chain_spark_from_hadoop, so Spark reads the Hadoop output of this "
+                         "run (J09 export and J11 resolution run uploaded by the scale Hadoop step) instead of the pinned scale-inputs. "
+                         "The Hadoop step must be COMPLETED and decides demoProven. Still LocalJobRunner on one node, NOT YARN.")
     ap.add_argument("--scale-hadoop", action="store_true",
                     help="With --scale-label c10k: the demo-h2s plan was made with enable_scale_hadoop_step, so the cluster has one extra step "
                          "demo-scale-hadoop (the four c10k Hadoop stages as plain JVMs, LocalJobRunner, NOT YARN). Reported separately in the evidence.")

@@ -67,8 +67,9 @@ locals {
   h2s_resolution_run_id   = local.scale_on ? local.scale_cfg.resolution_run_id : format("run-%s%030d", local.h2s_tag, 6)
   h2s_resolution_snapshot = local.scale_on ? local.scale_cfg.resolution_snap : "2026-10-03__api-pilot-2026-11-02"
   hadoop_stages_uri       = "s3://${var.bucket_name}/${local.outputs_run_prefix}hadoop/stages"
-  h2s_export_root         = local.scale_on ? "s3://${var.bucket_name}/${local.scale_prefix}export/snapshot=${local.h2s_export_snapshot}/run=${local.h2s_export_run_id}/GraphCandidateExportJob/output" : "${local.hadoop_stages_uri}/export/runs/snapshot=${local.h2s_export_snapshot}/run=${local.h2s_export_run_id}/GraphCandidateExportJob/output"
-  h2s_resolution_s3       = local.scale_on ? "s3://${var.bucket_name}/${local.scale_prefix}resolution/snapshot=${local.h2s_resolution_snapshot}/run=${local.h2s_resolution_run_id}" : "${local.hadoop_stages_uri}/resolution/runs/snapshot=${local.h2s_resolution_snapshot}/run=${local.h2s_resolution_run_id}"
+  scale_inputs_uri        = var.scale_chain_spark_from_hadoop ? local.scale_chain_uri : "s3://${var.bucket_name}/${local.scale_prefix}" # both end with a slash
+  h2s_export_root         = local.scale_on ? "${local.scale_inputs_uri}export/snapshot=${local.h2s_export_snapshot}/run=${local.h2s_export_run_id}/GraphCandidateExportJob/output" : "${local.hadoop_stages_uri}/export/runs/snapshot=${local.h2s_export_snapshot}/run=${local.h2s_export_run_id}/GraphCandidateExportJob/output"
+  h2s_resolution_s3       = local.scale_on ? "${local.scale_inputs_uri}resolution/snapshot=${local.h2s_resolution_snapshot}/run=${local.h2s_resolution_run_id}" : "${local.hadoop_stages_uri}/resolution/runs/snapshot=${local.h2s_resolution_snapshot}/run=${local.h2s_resolution_run_id}"
   # Spark reads the resolution run from a LOCAL path on whichever node runs the driver and the executors,
   # so the cluster has ONE node (the primary) and this step copies the run there before Spark starts.
   # Under /mnt/var/tmp directly (the hadoop user can create it; the J11 bootstrap parents are root-owned 0755).

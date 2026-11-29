@@ -9,7 +9,10 @@
 #
 # Usage:
 #   emr-hadoop-scale.sh --bundle TAR --bundle-sha256 HEX --work-dir NEWDIR [--java PATH] [--stage-timeout-seconds 900]
-#                       [--output-uri s3://BUCKET/runs/NS/working/outputs/ID/hadoop-scale] [--no-upload]
+#                       [--output-uri s3://BUCKET/runs/NS/working/outputs/ID/hadoop-scale] [--no-upload] [--with-export]
+# --with-export (chain mode): after j11 also run the J09 graph export (GraphExportLocalMain, same jar, upstream = the bundle's J01 run,
+# the Phase 4 run id) and, with the upload, copy the export output and the resolution run (without .crc and hadoop-tmp) under
+# OUTURI/chain/ in the layout Spark reads, so that Spark can use the Hadoop output of THIS run instead of the pinned scale-inputs.
 # TAR is scale-c10k-bundle.tar made by scale/make_c10k_bundle.py. Everything is unpacked under WORK; no absolute path of the
 # machine that produced the upstream runs is needed (the j11 configuration is regenerated for WORK and its hash recorded).
 # The last line is `SCALE-HADOOP OK` only if every stage exited 0 and printed outcome=SUCCEEDED and its completion file exists.
@@ -20,7 +23,7 @@ SELF=emr-hadoop-scale
 step() { printf '::step:: %s %s %s%s\n' "$SELF" "$1" "$2" "${3:+ $3}"; }
 fail() { printf '::step:: %s fatal FAIL %s\n' "$SELF" "$*" >&2; exit 1; }
 
-BUNDLE= BSHA= WORK= JAVA=java TMO=400 OUTURI= UPLOAD=1
+BUNDLE= BSHA= WORK= JAVA=java TMO=400 OUTURI= UPLOAD=1 EXPORT=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --bundle) BUNDLE=$2; shift 2;;
@@ -30,6 +33,7 @@ while [ $# -gt 0 ]; do
     --stage-timeout-seconds) TMO=$2; shift 2;;
     --output-uri) OUTURI=$2; shift 2;;
     --no-upload) UPLOAD=0; shift;;
+    --with-export) EXPORT=1; shift;;
     *) fail "unknown argument $1";;
   esac
 done
@@ -59,6 +63,7 @@ ID_RUN=run-139ed12ad7c05358a3615972d1a15c7a
 CA_RUN=run-ab65df444eaa598bb6ce82a1e108ae3e
 DE_RUN=run-42b89e8e2d7052328015bcd592d55916
 RE_RUN=run-2b88cebfc12455849c504f4a259c4def
+EX_RUN=run-480189ae851e0dcc1552f551dfb7eca8   # the Phase 4 J09 run id, so the output can be compared with the pinned export
 DBLP_ID=${DBLP_RUN##*run=}; DBLP_SNAP=$(basename "$(dirname "$DBLP_RUN")"); DBLP_SNAP=${DBLP_SNAP#snapshot=}
 OA_ID=${OA_RUN##*run=};     OA_SNAP=$(basename "$(dirname "$OA_RUN")");     OA_SNAP=${OA_SNAP#snapshot=}
 ST=$WORK/stages
@@ -67,6 +72,7 @@ ID_DIR=$ST/identifier/job/snapshot=$SNAP/run=$ID_RUN
 CA_DIR=$ST/candidate/job/snapshot=$SNAP/run=$CA_RUN
 DE_DIR=$ST/decision/job/snapshot=$SNAP/run=$DE_RUN
 RE_DIR=$ST/resolution/job/snapshot=$SNAP/run=$RE_RUN
+EX_DIR=$ST/export/job/snapshot=$DBLP_SNAP/run=$EX_RUN
 CFG=$B/config
 
 # The j11 configuration names its upstream runs by absolute path: regenerate it for this WORK and record the new hash.
@@ -97,14 +103,15 @@ upload_partial() { # on any failure after the unpack: keep the logs and the part
 trap upload_partial EXIT
 trap 'fail "terminated"' TERM
 
-run_stage() { # name completion-file args...
+run_stage() { # name completion-file args...   (MAIN selects the entry point; default ScaleRawErMain, which takes the stage name first)
   local name=$1 done_file=$2; shift 2
+  local main=${MAIN:-scholarchain.hadoop.ScaleRawErMain}
   step "$name" START
   local t0 t1 rc=0
   t0=$(date +%s)
   env -u JAVA_TOOL_OPTIONS -u JDK_JAVA_OPTIONS -u _JAVA_OPTIONS -u CLASSPATH TMPDIR="$WORK/tmp" \
     timeout -s TERM -k 30 "$TMO" "$JAVA" -Xmx3g -Dfile.encoding=UTF-8 -XX:-UsePerfData -cp "$CP" \
-    scholarchain.hadoop.ScaleRawErMain "$@" > "$WORK/logs/$name.log" 2>&1 || rc=$?
+    "$main" "$@" > "$WORK/logs/$name.log" 2>&1 || rc=$?
   t1=$(date +%s)
   local ok=true
   [ "$rc" = 0 ] || ok=false
@@ -139,6 +146,13 @@ run_stage j11 "$RE_DIR/resolution-run-completion.json" j11 --run-id "$RE_RUN" --
   "${COMMON[@]}" --split-bytes 8388608 \
   --policy "$CFG/researcher-resolution-v2.md" \
   --config "$WORK/c10k-resolution-local.json" --config-sha256 "$RCFG_SHA"
+if [ "$EXPORT" = 1 ]; then
+  mkdir -p "$ST/export/job"
+  MAIN=scholarchain.hadoop.GraphExportLocalMain run_stage j09 "$EX_DIR/run-outcome.json" \
+    --upstream-run-dir "$DBLP_RUN" --upstream-run-id "$DBLP_ID" --snapshot "$DBLP_SNAP" \
+    --base-commit "$BASE" --tree-statement "$TREE" --run-root "$ST/export/job" --run-id "$EX_RUN" \
+    --reducers 2 --split-bytes 8388608   # 2 reducers like Phase 4, so the part files line up with the pinned export
+fi
 
 printf '{"bundleSha256":"%s","scaleJarSha256":"%s","j11ConfigSha256":"%s","resolutionRunDir":"%s"}\n' \
   "$got" "$JAR_SHA" "$RCFG_SHA" "${RE_DIR#"$WORK"/}" > "$WORK/scale-summary.json"
@@ -153,6 +167,13 @@ if [ "$UPLOAD" = 1 ]; then
   aws --region us-east-2 s3 cp "$WORK/outputs.sha256" "$OUTURI/outputs.sha256" >/dev/null
   aws --region us-east-2 s3 cp "$SUMMARY" "$OUTURI/scale-summary.jsonl" >/dev/null
   aws --region us-east-2 s3 cp "$WORK/scale-summary.json" "$OUTURI/scale-summary.json" >/dev/null
+  if [ "$EXPORT" = 1 ]; then
+    # The Spark steps of the chain read exactly these two prefixes (same layout as scripts/scale-upload.sh).
+    aws --region us-east-2 s3 cp --recursive --only-show-errors --exclude '*.crc' --exclude 'hadoop-tmp/*' --exclude '*/hadoop-tmp/*' \
+      "$EX_DIR/GraphCandidateExportJob" "$OUTURI/chain/export/snapshot=$DBLP_SNAP/run=$EX_RUN/GraphCandidateExportJob" >/dev/null
+    aws --region us-east-2 s3 cp --recursive --only-show-errors --exclude '*.crc' --exclude 'hadoop-tmp/*' --exclude '*/hadoop-tmp/*' \
+      "$RE_DIR" "$OUTURI/chain/resolution/snapshot=$SNAP/run=$RE_RUN" >/dev/null
+  fi
   step upload OK
 fi
 echo "SCALE-HADOOP OK"
