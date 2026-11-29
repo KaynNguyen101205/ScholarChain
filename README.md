@@ -342,7 +342,7 @@ Secret values never go in the repository. AWS access uses the operator's own aut
 ## Final report, video, experiments
 
 - Final report: [reports/final-report.md](reports/final-report.md).
-- AWS demonstration videos (Ohio small, 10K, 50K): **none recorded or verified**. The small Ohio EMR run (run 3) has evidence files in [docs/evidence/ohio-emr-demo-run3/](docs/evidence/ohio-emr-demo-run3/README.md) but no screen recording; 10K and 50K are PENDING. An attempt recording of the stopped O6 run exists locally and is not a demonstration. The O9, O10 and O11 attempts are summarized in "Known limitations" below; neither produced a demonstration.
+- AWS demonstration videos (Ohio small, 10K, 50K): **none recorded or verified**. The small Ohio EMR run (run 3) has evidence files in [docs/evidence/ohio-emr-demo-run3/](docs/evidence/ohio-emr-demo-run3/README.md) but no screen recording; the 50K pipeline has run end to end on AWS twice as a driver run without a screen recording ([run 37](docs/evidence/run37-c50k-full-chain-ohio/README.md) and [run 39](docs/evidence/run39-c50k-full-chain-yarn-ohio/README.md)); a screen-recorded 50K demonstration is PENDING. An attempt recording of the stopped O6 run exists locally and is not a demonstration. The O9, O10 and O11 attempts are summarized in "Known limitations" below; neither produced a demonstration.
 - Local and emulator evidence, **none of it an AWS demonstration**. The files are outside this repository, in the HQ coordination directory, and are referenced by name and SHA-256 (full details in [reports/final-report.md](reports/final-report.md), "Status as of 2026-11-24"). Every URL below must be added by the human after upload.
 
 | Recording | What it shows | SHA-256 | Link |

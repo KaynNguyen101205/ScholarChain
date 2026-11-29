@@ -38,6 +38,10 @@ The EMR cluster and the Neptune Analytics graph of each run are destroyed by the
 (one DynamoDB table and one S3 Vectors bucket with its indexes, kept so a recording can be reproduced) and the S3 objects under the run bucket (Hadoop and Spark outputs, the uploaded 10K and 50K inputs of about 1.6 GB,
 the 10K Hadoop bundle). The S3 objects stay until after grading as evidence. What to remove, and the before and after inventory files, are recorded in `docs/incidents/ohio-run-failures-2026-11.md` and `docs/evidence/`.
 
+## Runs 37 and 39 (2026-11-29, estimates)
+
+Full 50K pipelines, one EMR node: run 37 about 0.56 USD (emr stage 2741.9 s), run 39 about 0.71 USD (emr stage 3435.0 s; Hadoop as YARN applications). The driver computes them as EMR hours times (0.72 cluster plus 0.05 endpoints) plus Neptune graph hours times 0.48. These are estimates from stated rates and not a bill. Embedding of run 39: 105,130 tokens, about 0.0021 USD at list price. Evidence: [run 37](evidence/run37-c50k-full-chain-ohio/README.md), [run 39](evidence/run39-c50k-full-chain-yarn-ohio/README.md).
+
 ## Limits
 
 Request-time limits and service boundaries are in [service-limits.md](service-limits.md). Scale limit: the rubric recommends at least 100,000 DBLP works, 1,000,000 graph edges and 10,000 embedded chunks; the owner-approved accommodation of 2026-11-19 (quoted in the final report, Section 5) uses about 10K and 50K works. Its original message was not located in the repository.
