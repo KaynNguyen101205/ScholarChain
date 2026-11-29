@@ -645,6 +645,8 @@ class Units(unittest.TestCase):
                 {"pk": "RESEARCHER#r", "sk": "METRICS#1000-9999"}]
         self.assertEqual(self._window_of(rows), "1000-9999")
         self.assertEqual(self._window_of([{"pk": "RESEARCHER#r", "sk": "METRICS#1973-2022"}]), "1973-2022")
+        # the stored file is DynamoDB JSON, which is what run 29 really had (the first fix missed this)
+        self.assertEqual(self._window_of([{"pk": {"S": "R"}, "sk": {"S": "METRICS#1000-9999"}}]), "1000-9999")
 
     def test_store_window_is_none_when_there_is_no_usable_metrics_item(self):
         self.assertIsNone(self._window_of([{"pk": "EDGE#x", "sk": "SUMMARY#1000-9999"}]))

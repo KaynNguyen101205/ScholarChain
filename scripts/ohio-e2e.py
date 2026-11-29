@@ -910,6 +910,8 @@ class Pipeline:
             with open(path, encoding="utf-8") as fh:
                 for line in fh:
                     sk = json.loads(line).get("sk", "")
+                    if isinstance(sk, dict):  # the items are in DynamoDB JSON: {"S": "..."}
+                        sk = sk.get("S", "")
                     if isinstance(sk, str) and sk.startswith("METRICS#"):
                         w = sk.split("#", 1)[1]
                         if re.fullmatch(r"\d{4}-\d{4}", w):
