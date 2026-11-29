@@ -1,0 +1,17 @@
+04:35:02Z === stage preflight ===
+04:35:08Z ABORT: the access token expires in 9 min; need at least 10 (run aws login again, then start this command within a minute)
+04:35:08Z CLEANUP (failure)
+04:35:08Z this process did not start a cluster: none is touched
+04:35:12Z remaining: none (the store and embed indexes are kept)
+04:35:16Z report written to /home/namkhanh/work/e2e32/run
+04:35:16Z PIPELINE FAILED; see e2e.log. Store teardown is owner-typed: terraform -chdir=/home/namkhanh/work/e2e32/store destroy
+04:35:35Z === stage preflight ===
+04:35:39Z account ok, credentials ok, plan shas equal the approved values
+04:35:49Z AWS clean: 0 NAT, 0 EIP, 0 active clusters of this run, no graph of this run
+04:35:49Z === stage emr ===
+04:40:56Z $ terraform -chdir=/home/namkhanh/work/p3-live/infra/emr-b2/demo-h2s apply -input=false -auto-approve /home/namkhanh/work/p3-live/infra/emr-b2/demo-h2s/demo32.tfplan -> rc=0
+04:55:54Z $ bash scripts/emr-demo-evidence.sh --root demo-h2s --cluster-id j-0107624315YVE59AEPIN -> rc=0
+04:56:02Z $ terraform -chdir=/home/namkhanh/work/p3-live/infra/emr-b2/demo-h2s plan -destroy -input=false -lock-timeout=120s -> rc=0
+04:59:06Z $ terraform -chdir=/home/namkhanh/work/p3-live/infra/emr-b2/demo-h2s apply -input=false -auto-approve /home/namkhanh/work/e2e32/run/emr-destroy07.tfplan -> rc=0
+04:59:10Z report written to /home/namkhanh/work/e2e32/run
+04:59:10Z PIPELINE OK. The store and embed indexes stay until you tear them down (owner-typed).
