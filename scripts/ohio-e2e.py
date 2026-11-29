@@ -901,11 +901,30 @@ class Pipeline:
         self.state["facts"]["graphDestroyed"] = True
 
     # ---- stage 6
+    def store_window(self):
+        """The window the stored graph was built for (the sort key of a researcher metrics item), or None.
+        The gateway defaults to 1973-2022; a graph built over another window (the 10K graph uses
+        1000-9999) answers NO_WINDOW_DATA to that default."""
+        path = os.path.join(self.wd, "store07-data", "dynamodb-items.ndjson")
+        try:
+            with open(path, encoding="utf-8") as fh:
+                for line in fh:
+                    sk = json.loads(line).get("sk", "")
+                    if isinstance(sk, str) and sk.startswith("METRICS#"):
+                        w = sk.split("#", 1)[1]
+                        if re.fullmatch(r"\d{4}-\d{4}", w):
+                            return w
+        except (OSError, ValueError, AttributeError):
+            pass
+        return None
+
     def rest(self):
         f = self.state["facts"]
-        res = self.sh(["bash", "scripts/ohio-api-demo.sh"], check=False,
-                      extra_env={"PY": self.a.py, "TABLE": STORE, "BUCKET": STORE, "RUN_ID": f["graphRunId"],
-                                 "PORT": "18091"})
+        env = {"PY": self.a.py, "TABLE": STORE, "BUCKET": STORE, "RUN_ID": f["graphRunId"], "PORT": "18091"}
+        window = self.store_window()
+        if window:
+            env["WINDOW"] = window
+        res = self.sh(["bash", "scripts/ohio-api-demo.sh"], check=False, extra_env=env)
         with open(os.path.join(self.wd, "rest-demo.txt"), "w", encoding="utf-8") as fh:
             fh.write(mask(res.out))
         want = ["GET /health -> HTTP 200", "POST /v1/query (no token) -> HTTP 401", "HTTP 422",

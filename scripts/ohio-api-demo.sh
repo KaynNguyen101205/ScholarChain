@@ -8,7 +8,7 @@
 #
 # Run from the repository root, with a valid `aws login` / SSO session for the profile:
 #   scripts/ohio-api-demo.sh
-# Optional overrides: PY, AWS_PROFILE, AWS_REGION, TABLE, BUCKET, RUN_ID, PORT.
+# Optional overrides: PY, AWS_PROFILE, AWS_REGION, TABLE, BUCKET, RUN_ID, PORT, WINDOW (default of the gateway: 1973-2022).
 set -euo pipefail
 
 if [ -z "${OHIO_DEMO_INNER:-}" ]; then
@@ -60,7 +60,7 @@ echo "not the Scala modules/services, which stays fixture-only)"
 echo "profile=$AWS_PROFILE region=$AWS_REGION run=$RUN_ID"
 
 "$PY" scripts/ohio_api.py --table "$TABLE" --vector-bucket "$BUCKET" --run-id "$RUN_ID" \
-  --port "$PORT" 2> "$WORK/server.log" &
+  --port "$PORT" ${WINDOW:+--window "$WINDOW"} 2> "$WORK/server.log" &
 SRV=$!
 for _ in $(seq 1 60); do
   if curl -s -m 2 -o /dev/null "$BASE/health"; then break; fi

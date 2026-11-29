@@ -631,6 +631,25 @@ class TokenCheck(Base):
 
 
 class Units(unittest.TestCase):
+    def _window_of(self, rows):
+        import tempfile, types
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "store07-data"))
+            with open(os.path.join(d, "store07-data", "dynamodb-items.ndjson"), "w", encoding="utf-8") as fh:
+                for r in rows:
+                    fh.write(json.dumps(r) + "\n")
+            return E.Pipeline.store_window(types.SimpleNamespace(wd=d))
+
+    def test_store_window_is_read_from_the_metrics_sort_key(self):
+        rows = [{"pk": "EDGE#x", "sk": "SUMMARY#1000-9999"}, {"pk": "RESEARCHER#r", "sk": "COAUTHOR#1000-9999#a"},
+                {"pk": "RESEARCHER#r", "sk": "METRICS#1000-9999"}]
+        self.assertEqual(self._window_of(rows), "1000-9999")
+        self.assertEqual(self._window_of([{"pk": "RESEARCHER#r", "sk": "METRICS#1973-2022"}]), "1973-2022")
+
+    def test_store_window_is_none_when_there_is_no_usable_metrics_item(self):
+        self.assertIsNone(self._window_of([{"pk": "EDGE#x", "sk": "SUMMARY#1000-9999"}]))
+        self.assertIsNone(self._window_of([{"pk": "R", "sk": "METRICS#bad"}]))
+
     def test_mask_12_digits(self):
         self.assertEqual(E.mask("acct 123456789012 x"), "acct ************ x")
 
