@@ -34,6 +34,7 @@ Each point is the 5-minute window that starts at the time shown. From `raw-late/
 - **Scale-in is visible in `TaskNodesRunning` and `MRActiveNodes`** from the 03:01 point. `MRTotalNodes` stayed at 3 until the 03:11 point and then fell to 2, about 8 to 13 minutes after the resize. Why it lags is **not established** here.
 - Phase C in the first collection (`raw-first/`, window ending at `END.txt`) has only one point; the later points are in `raw-late/`. Both folders are kept and neither was edited. The offline summary of `raw-first/` made by `infra/emr-b2/elasticity-exp/summarize-evidence.py` reports: TaskNodesRunning A=1, B=2, C=1, scale-out and scale-in visible; MRTotalNodes A=2, B=3, C=3, scale-in not visible in that window.
 - The point labelled 02:16 is the first one after the cluster existed; `MRTotalNodes` there (1) and `MRActiveNodes` (2) differ, which was not investigated.
+- Correction (added 2026-11-30 after the failure run, see `docs/evidence/failure-20261130/README.md`): the `Maximum` statistic of these EMR metrics behaves like one sample per 5-minute window, not like the largest value seen inside it, so a change inside a window can appear one point late or be missed. The raw files are unchanged.
 - A point is the maximum over a 5-minute window, so a resize that happens inside a window appears one point late. The phase windows of the summary use the point's start time, so the window of phase B starts one point after `B-start`.
 
 ## What the experiment does not show
