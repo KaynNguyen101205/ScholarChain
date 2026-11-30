@@ -17,6 +17,7 @@ CS 441 course project (AWS cloud computing, Hadoop/Spark, Graph-RAG, Terraform, 
 | Agentic workflow and replay | [CLAUDE.md](CLAUDE.md), [docs/agents.md](docs/agents.md), [docs/reproducing-agentic-workflow.md](docs/reproducing-agentic-workflow.md), phase records under [docs/agent-runs/](docs/agent-runs/) |
 | Deliverable status D01 to D20 (what is done and what is not) | [docs/d01-d20-status.md](docs/d01-d20-status.md) |
 | Runbook, limits and threat model | [docs/runbook.md](docs/runbook.md), [docs/service-limits.md](docs/service-limits.md), [docs/threat-model.md](docs/threat-model.md), [docs/architecture.md](docs/architecture.md) |
+| License | [Apache License 2.0](LICENSE) for the code and documents of this project, copyright 2026 Kayane Nguyen ([NOTICE](NOTICE)); the datasets and third-party software keep their own licenses |
 
 ## Submission tree composition
 
@@ -441,3 +442,7 @@ Sources: HQ coordination log `phase-routing.md` (entries to 2026-11-24 15:50Z; p
 | D18 | Final report | PARTIAL | [reports/final-report.md](reports/final-report.md) |
 | D19 | Demonstration video | PARTIAL (local only; AWS MISSING) | Section "Final report, video, experiments" |
 | D20 | Cleanup evidence | PARTIAL | [docs/attempt-history.md](docs/attempt-history.md) |
+
+## License
+
+The code and documents written for this project are licensed under the Apache License, Version 2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE). Copyright 2026 Kayane Nguyen. The datasets that the pipeline reads (DBLP and the other sources in [datasets/dataset-manifest.yaml](datasets/dataset-manifest.yaml)) keep their own licenses and reuse terms, recorded in [datasets/LICENSES.md](datasets/LICENSES.md); third-party libraries keep theirs.
