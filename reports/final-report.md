@@ -32,6 +32,8 @@ Interpretation: the graphs are very sparse because only pairs with two accepted 
 
 - **Cost:** a Cost Explorer export of 2026-11-29 shows 5.3472 USD for all of November (account level, not per experiment; the earlier closeouts recorded no bill); see [docs/cost-and-limits.md](../docs/cost-and-limits.md). **Demo status table:** [docs/demo-status.md](../docs/demo-status.md). **Deliverable status:** [docs/submission-checklist.md](../docs/submission-checklist.md) and Appendix B.
 
+Failure-run video (added 2026-11-30, about 9 minutes, unlisted): https://youtu.be/FuPiRCFnPmE . A screen recording of the failure run `failure-20261130-01` (task node terminated under load, replacement created by EMR) with voice-over; it is trimmed, partly sped up 12 times, and the account number is covered. It shows the one stored run, not a repetition.
+
 Main demonstration video (added 2026-11-30): https://youtu.be/V3u_WQumSrY (unlisted). It is a narrated screen recording of about 17 minutes. It was recorded in separate clips and joined: the agent files and guard, the dataset, the Hadoop and Spark evidence of run 39 (read from the stored run files, not rerun in the video), a live read-only query of the run 39 stores, and the cleanup with a resource inventory. It is not a fresh live run of the pipeline, and it contains no elasticity measurement. Production record and file hash: [docs/evidence/demo-video-record-20261130.md](../docs/evidence/demo-video-record-20261130.md).
 
 Video links. Local and emulator entries link the owner-provided unlisted YouTube videos. The AWS rows have no video because no AWS demonstration was completed.
