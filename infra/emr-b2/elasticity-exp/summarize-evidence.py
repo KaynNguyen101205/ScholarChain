@@ -4,9 +4,9 @@
     python3 -I summarize-evidence.py EVIDENCE_DIR
 
 Reads only files in EVIDENCE_DIR (no AWS call). It prints a Markdown table of the minimum and maximum of each node metric in
-each phase window (A: before the resize, B: after the scale-out, C: after the scale-in) and states, per check, whether the
+each phase window (A: before the change, B: after the scale-out, F: after the failure, C: after the scale-in; only the markers that exist are used) and states, per check, whether the
 data shows it. A metric with no data points in a window is reported as "no data", never as zero. The phase times come from
-the marker files the runbook writes (A-start.txt, B-start.txt, C-start.txt, END.txt), one ISO-8601 UTC time each.
+the marker files the runbook writes (A-start.txt, END.txt and optionally B-start.txt, F-start.txt, C-start.txt), one ISO-8601 UTC time each.
 """
 import datetime as dt
 import json
@@ -44,11 +44,18 @@ def main(argv):
         print(__doc__)
         return 2
     d = pathlib.Path(argv[1])
-    a, b, c, end = (when(d / n) for n in ("A-start.txt", "B-start.txt", "C-start.txt", "END.txt"))
-    if not (a < b < c < end):
-        print("phase markers are not in order A < B < C < END; check the marker files")
+    # Markers present in the folder, in time order. The elasticity run has A, B, C and END; the failure run has A, F and END.
+    names = [("A", "A-start.txt"), ("B", "B-start.txt"), ("F", "F-start.txt"), ("C", "C-start.txt"), ("END", "END.txt")]
+    found = [(k, when(d / fn)) for k, fn in names if (d / fn).exists()]
+    keys = [k for k, _ in found]
+    if "A" not in keys or "END" not in keys:
+        print("A-start.txt and END.txt are required")
         return 1
-    phases = [("A (1 task node)", a, b), ("B (scaled out)", b, c), ("C (scaled in)", c, end)]
+    if any(not (found[i][1] < found[i + 1][1]) for i in range(len(found) - 1)):
+        print("phase markers are not in time order; check the marker files")
+        return 1
+    labels = {"A": "A (1 task node)", "B": "B (scaled out)", "F": "F (after the failure)", "C": "C (scaled in)"}
+    phases = [(labels[found[i][0]], found[i][1], found[i + 1][1]) for i in range(len(found) - 1)]
     print("| metric | " + " | ".join(p[0] for p in phases) + " |")
     print("|---|" + "---|" * len(phases))
     data = {}
@@ -61,6 +68,9 @@ def main(argv):
             row.append(f"{min(w):g} to {max(w):g} ({len(w)} points)" if w else "no data")
         print(f"| {m} | " + " | ".join(row) + " |")
     print()
+    if not (len(phases) == 3 and keys[:3] == ["A", "B", "C"]):
+        print("Checks: only the per-window table is printed for this marker layout; judge recovery from the poll log and the raw files.")
+        return 0
     task = {lo: data[("TaskNodesRunning", lo)] for _, lo, _ in phases}
     mr = {lo: data[("MRTotalNodes", lo)] for _, lo, _ in phases}
 

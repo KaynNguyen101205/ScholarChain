@@ -1,0 +1,38 @@
+# Experiment manifest, written BEFORE the run (committed and pushed first, then executed). Course Phase 15, experiment F (failure and recovery), small version.
+# Follows the elasticity run of 2026-11-29 (docs/evidence/elasticity-20261130/), where phase F was not run because the task group was suspended by the vCPU quota.
+# If a field below turns out to be wrong during the run, the run is reported as it happened and this file is not edited afterwards; deviations go into the results file.
+id: failure-f-20261130
+status: PLANNED            # becomes EXECUTED or ABORTED only in the results file, never here
+author_note: Written by the orchestrator with the owner on 2026-11-29 (Chicago time), before any resource of this run existed.
+repository_commit_at_writing: da9b873d11909e43a9a557b4bf5f9d1add4d7294
+terraform_root: infra/emr-b2/elasticity-exp          # copied to a NEW working directory with a NEW demo_run_id; expected plan: 11 to add, 0 to change, 0 to destroy
+region: us-east-2
+run_id: failure-20261130-01
+platform: {emr_release: emr-7.14.0, applications: [Hadoop], instance_type: m5.xlarge, network: "private subnet, no NAT, S3 gateway endpoint and five interface endpoints"}
+initial_capacity: {primary: 1, core: 1, task: 1}
+quota_note: "EC2 limit for this account is 16 vCPU (Running On-Demand Standard instances). Four m5.xlarge nodes use all of it. This run keeps THREE nodes (12 vCPU), so a replacement node has headroom. No resize and no quota increase."
+bounds: {task_nodes: 1, idle_timeout_seconds: 1800, hard_stop_minutes: 90, estimated_cost_cap_usd: 4}
+workload:
+  generator: load-tests/emr-yarn-load-step.json
+  description: "Hadoop MapReduce example job (pi, 64 maps, 20,000,000 samples) in a loop, bounded by timeout 2700 s, submitted as one EMR step"
+  not_a_production_algorithm: true
+phases:
+  - {id: A, name: baseline, task_nodes: 1, load: running, hold_minutes: 10}
+  - {id: F, name: failure, action: "terminate the ONE task instance of this experiment cluster (owner-typed, by its EC2 instance id), load still running", observe_minutes: 20, poll_seconds: 20}
+  - {id: C, name: cleanup, action: "cancel the load step; teardown by saved destroy plan", hold_minutes: 0}
+hypotheses:
+  H3_recovery: "After the task instance is terminated, EMR provisions a replacement so that the TASK instances in state RUNNING return to 1 within 20 minutes. Not known beforehand: the cluster sets unhealthy-node replacement to false, and the behavior for a terminated task instance of an instance group is expected but not verified."
+  H4_load_survives: "The load step is still RUNNING after the task node is lost and after any replacement, because its loop restarts failed MapReduce jobs on the remaining nodes. Not known beforehand."
+  H5_metric_follows: "TaskNodesRunning in CloudWatch drops below 1 or the group state changes during the failure window and returns to 1 after replacement, at 5-minute granularity."
+metrics: {namespace: AWS/ElasticMapReduce, dimension: JobFlowId, period_seconds: 300, names: [MRTotalNodes, MRActiveNodes, CoreNodesRunning, TaskNodesRunning, YARNMemoryAvailablePercentage, ContainerAllocated, ContainerPending, AppsRunning, AppsPending, IsIdle]}
+raw_records: [cluster.json, instances.json, steps.json, list-metrics.json, "metric-*.json", "F-poll.log (one line every 20 s: UTC time, TASK RUNNING count, instance states)", "marker files START A-start F-start END (the recovery time is read from F-poll.log, there is no separate recovered marker)", F-target.txt, F-final-instances.txt, apply.log]
+immutability: "After collection, sha256 of every raw file is written to SHA256SUMS.txt and the folder is not edited. A later supplementary collection goes into a second folder; both are kept."
+derivation: "python3 -I infra/emr-b2/elasticity-exp/summarize-evidence.py <evidence folder> and plot-evidence.py (offline, read only the folder)"
+refutation_rules:
+  - "A hypothesis whose data show no replacement, or no data points in the window, is REPORTED AS NOT SHOWN, not as success and not as zero."
+  - "A denied terminate call, a failed apply, a cluster that does not reach WAITING within 20 minutes, a policy denial or a suspended group is a result and is recorded; the run is not retuned and repeated under the same id."
+  - "No parameter above is changed during the run."
+abort_conditions: ["cluster not WAITING after 20 minutes", "elapsed time above hard_stop_minutes", "any unexpected resource outside the 11 planned", "credentials expire (then log in again first; teardown first if impossible)"]
+teardown: "Owner-typed destroy of the saved destroy plan after reading its list of resources, then ohio-inventory.sh; every resource of the root must be gone."
+costs: "Estimate only (three m5.xlarge nodes for about 70 minutes plus five interface endpoints). The real figure comes from the Cost Explorer export, not from this file."
+limitations: ["one failure type only (loss of the task node); no network fault, no data fault, no core or primary loss", "one run, no repetitions", "EMR metrics have 5-minute granularity, so the poll log (20 s) is the finer record", "does not test retry or dead-letter queues, idempotency of a data pipeline or recovery of stores (Step Functions and SQS are not deployed)"]

@@ -62,5 +62,6 @@ The destroy plan listed exactly the 11 resources (dashboard, EMR cluster, task g
 - `raw-first/`: first collection (`cluster.json`, `instances.json`, `steps.json`, `list-metrics.json`, ten `metric-*.json`, marker files, `apply.log`, `SHA256SUMS.txt`). Account numbers were masked by the collector.
 - `raw-late/`: supplementary collection, same layout, plus `LATE-collect.txt`.
 - `dashboard-screenshot-20261130-0319Z.png`: the CloudWatch dashboard `scholarchain-elasticity-elasticity-20261130-01`, UTC, range 01:45 to 03:15, taken at 21:19 local time (before teardown, which deletes the dashboard). It is a picture; the numbers above come from the JSON files.
+- `elasticity-plot.svg`: the two panels (nodes; containers and applications) drawn offline from the 13 points of `raw-late/` and the marker files of `raw-first/` by [plot-evidence.py](../../../infra/emr-b2/elasticity-exp/plot-evidence.py) (`python3 -I plot-evidence.py raw-late raw-first elasticity-plot.svg`). It adds no data: each point is the CloudWatch maximum of a 5-minute window, drawn at its start; dashed lines are the marker files.
 - `ohio-inventory-after-elasticity-20261130.txt`: inventory after teardown, account numbers masked.
 - `SUMMARY.md`: output of `summarize-evidence.py` on `raw-first/`.
