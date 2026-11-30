@@ -1,0 +1,38 @@
+# Experiment manifest, written BEFORE the run (committed first, then executed). Course Phase 15, experiments B (burst, manual scaling) and F (failure and recovery).
+# If a field below turns out to be wrong during the run, the run is reported as it happened and this file is not edited afterwards; deviations go into the results file.
+id: elasticity-b-20261130
+status: PLANNED            # becomes EXECUTED or ABORTED only in the results file, never here
+author_note: Written by the orchestrator and owner on 2026-11-29 (CST) before any resource of this experiment existed.
+repository_commit_at_writing: b559bb0182d562f2c2234d83bbf84a4970c2eae1
+terraform_root: infra/emr-b2/elasticity-exp          # plan of 2026-11-29: 11 to add, 0 to change, 0 to destroy
+region: us-east-2
+run_id: elasticity-20261130-01
+platform: {emr_release: emr-7.14.0, applications: [Hadoop], instance_type: m5.xlarge, network: "private subnet, no NAT, S3 gateway endpoint and five interface endpoints"}
+initial_capacity: {primary: 1, core: 1, task: 1}
+bounds: {task_nodes_min: 1, task_nodes_max: 3, idle_timeout_seconds: 1800, hard_stop_minutes: 150, estimated_cost_cap_usd: 6}
+scaling_policy: "MANUAL. The owner resizes the task group by hand. No managed scaling or autoscaling policy exists in this experiment, so it measures whether capacity changes and the metrics follow, not an automatic policy."
+workload:
+  generator: load-tests/emr-yarn-load-step.json
+  description: "Hadoop MapReduce example job (pi, 64 maps, 20,000,000 samples) in a loop, bounded by timeout 2700 s, submitted as one EMR step"
+  not_a_production_algorithm: true
+phases:
+  - {id: A, name: baseline, task_nodes: 1, load: running, hold_minutes: 15}
+  - {id: B, name: scale-out, task_nodes: 3, load: running, hold_minutes: 15}
+  - {id: F, name: failure, action: "terminate ONE running task instance of the experiment cluster (owner-typed), load still running", observe_minutes: 15}
+  - {id: C, name: scale-in, task_nodes: 1, load: stopped_before_resize, hold_minutes: 15}
+hypotheses:
+  H1_scale_out: "After the resize to 3 task nodes, TaskNodesRunning reaches 3 and MRTotalNodes rises by 2 compared with phase A (maximum per 5-minute point)."
+  H2_scale_in: "After the load is stopped and the group is resized to 1, TaskNodesRunning returns to 1 and MRTotalNodes returns to its phase A value, possibly later than 15 minutes if YARN decommission waits for containers."
+  H3_failure_recovery: "After one task instance is terminated, EMR provisions a replacement so that RunningInstanceCount of the task group returns to 3, and the load step is not lost. Not known beforehand: this cluster sets unhealthy-node replacement to false, and the behavior for a terminated task instance is expected but not verified."
+metrics: {namespace: AWS/ElasticMapReduce, dimension: JobFlowId, period_seconds: 300, names: [MRTotalNodes, MRActiveNodes, CoreNodesRunning, TaskNodesRunning, YARNMemoryAvailablePercentage, ContainerAllocated, ContainerPending, AppsRunning, AppsPending, IsIdle]}
+raw_records: [cluster.json, instance-groups.json, instances.json, steps.json, list-metrics.json, "metric-*.json", "marker files A-start B-start B-reached3 F-start F-recovered C-start C-reached1 END"]
+immutability: "After collection, sha256 of every raw file is written to SHA256SUMS.txt and the folder is not edited."
+derivation: "python3 -I infra/emr-b2/elasticity-exp/summarize-evidence.py <evidence folder> (offline, reads only the folder)"
+refutation_rules:
+  - "A hypothesis whose metric shows no change, or has no data points in the window, is REPORTED AS NOT SHOWN, not as zero and not as success."
+  - "A failed apply, a cluster that does not reach WAITING within 20 minutes, a policy denial or a stuck decommission is a result and is recorded; the experiment is not retuned and repeated under the same id."
+  - "No parameter above is changed during the run."
+abort_conditions: ["cluster not WAITING after 20 minutes", "elapsed time above hard_stop_minutes", "any unexpected resource outside the 11 planned", "credentials expire (then teardown first)"]
+teardown: "Owner-typed destroy of the saved destroy plan, then ohio-inventory.sh; every resource of the root must be gone."
+costs: "Estimate only (about 3 to 5 m5.xlarge nodes for about 90 minutes plus five interface endpoints). The real figure comes from the Cost Explorer export, not from this file."
+limitations: ["manual scaling only", "one fixed workload", "EMR metrics have 5-minute granularity", "single run, no repetitions", "does not test SQS-driven workers, ECS services or query load (experiments C, D, E are not run)"]
