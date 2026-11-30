@@ -17,7 +17,7 @@ CS 441 course project (AWS cloud computing, Hadoop/Spark, Graph-RAG, Terraform, 
 | Agentic workflow and replay | [CLAUDE.md](CLAUDE.md), [docs/agents.md](docs/agents.md), [docs/reproducing-agentic-workflow.md](docs/reproducing-agentic-workflow.md), phase records under [docs/agent-runs/](docs/agent-runs/) |
 | Deliverable status D01 to D20 (what is done and what is not) | [docs/d01-d20-status.md](docs/d01-d20-status.md) |
 | Runbook, limits and threat model | [docs/runbook.md](docs/runbook.md), [docs/service-limits.md](docs/service-limits.md), [docs/threat-model.md](docs/threat-model.md), [docs/architecture.md](docs/architecture.md) |
-| License | [Apache License 2.0](LICENSE) for the code and documents of this project, copyright 2026 Kayane Nguyen ([NOTICE](NOTICE)); the datasets and third-party software keep their own licenses |
+| License | [Apache License 2.0](LICENSE) for the code and documents of this project, copyright 2026 Nam Khanh (Kayane) Nguyen ([NOTICE](NOTICE)); the datasets and third-party software keep their own licenses |
 
 ## Submission tree composition
 
@@ -39,7 +39,7 @@ Measured by file count in that tree (not by running anything): main Scala source
 
 - Student (individual project, no teammates): Nam Khanh Nguyen, nnguy102@uic.edu. The exact university-registered spelling of the name was not checked against a registrar record by this document; the owner should confirm it before submission.
 - Instructor GitHub account: `0x1DOCD00D`. Teaching assistant GitHub account: `rvarde2`. Repository access for both is a human action and is **not verified** (see the checklist).
-- Repository: private GitHub repository, remote `origin`, owner `KaynNguyen101205`. Privacy and collaborator access were not checked by this document.
+- Repository: GitHub repository, remote `origin`, owner `KaynNguyen101205`. It was private during development and the owner changed it to public on 2026-11-29 (CST), saying that the instructor had allowed publication; the orchestrator has not seen that permission in writing and did not verify the repository's visibility or the collaborators' access.
 
 ## Problem statement
 
@@ -445,4 +445,4 @@ Sources: HQ coordination log `phase-routing.md` (entries to 2026-11-24 15:50Z; p
 
 ## License
 
-The code and documents written for this project are licensed under the Apache License, Version 2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE). Copyright 2026 Kayane Nguyen. The datasets that the pipeline reads (DBLP and the other sources in [datasets/dataset-manifest.yaml](datasets/dataset-manifest.yaml)) keep their own licenses and reuse terms, recorded in [datasets/LICENSES.md](datasets/LICENSES.md); third-party libraries keep theirs.
+The code and documents written for this project are licensed under the Apache License, Version 2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE). Copyright 2026 Nam Khanh (Kayane) Nguyen. The datasets that the pipeline reads (DBLP and the other sources in [datasets/dataset-manifest.yaml](datasets/dataset-manifest.yaml)) keep their own licenses and reuse terms, recorded in [datasets/LICENSES.md](datasets/LICENSES.md); third-party libraries keep theirs.
