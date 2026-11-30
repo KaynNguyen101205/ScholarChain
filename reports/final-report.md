@@ -32,6 +32,8 @@ Interpretation: the graphs are very sparse because only pairs with two accepted 
 
 - **Cost:** a Cost Explorer export of 2026-11-29 shows 5.3472 USD for all of November (account level, not per experiment; the earlier closeouts recorded no bill); see [docs/cost-and-limits.md](../docs/cost-and-limits.md). **Demo status table:** [docs/demo-status.md](../docs/demo-status.md). **Deliverable status:** [docs/submission-checklist.md](../docs/submission-checklist.md) and Appendix B.
 
+Main demonstration video (added 2026-11-30): https://youtu.be/V3u_WQumSrY (unlisted). It is a narrated screen recording of about 17 minutes. It was recorded in separate clips and joined: the agent files and guard, the dataset, the Hadoop and Spark evidence of run 39 (read from the stored run files, not rerun in the video), a live read-only query of the run 39 stores, and the cleanup with a resource inventory. It is not a fresh live run of the pipeline, and it contains no elasticity measurement. Production record and file hash: [docs/evidence/demo-video-record-20261130.md](../docs/evidence/demo-video-record-20261130.md).
+
 Video links. Local and emulator entries link the owner-provided unlisted YouTube videos. The AWS rows have no video because no AWS demonstration was completed.
 
 | Video | Link | Nature |
@@ -543,7 +545,7 @@ Marks: DONE, PARTIAL, MISSING. No item is marked DONE because none has an observ
 | D16 | Evaluation package | PARTIAL (entity evaluation only) | Section 8, [evaluation.md](../docs/evaluation.md) |
 | D17 | Documentation package | PARTIAL (drafts; no API reference) | [README.md](../README.md), `docs/` |
 | D18 | Final report | PARTIAL (25-section structure in place; many sections state missing evidence) | this file |
-| D19 | Demonstration video | PARTIAL (narrated local videos exist, URLs not added; AWS demonstration MISSING) | Section 1 status block |
+| D19 | Demonstration video | PARTIAL (main 50K video uploaded: https://youtu.be/V3u_WQumSrY; it is a screen recording that reads stored run evidence and shows a live query and cleanup, not a fresh pipeline run; no elasticity) | Section 1 status block |
 | D20 | Cleanup evidence | PARTIAL (operator-held restoration closeouts; no before and after inventory in the repository) | [docs/attempt-history.md](../docs/attempt-history.md) |
 
 ## Appendix C. Agent-run evidence index and open items

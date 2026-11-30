@@ -1,5 +1,11 @@
 # Demo script: retained local evidence
 
+## Main demonstration video (added 2026-11-30)
+
+https://youtu.be/V3u_WQumSrY
+
+a narrated screen recording of about 17 minutes. It was recorded in separate clips and joined: the agent files and guard, the dataset, the Hadoop and Spark evidence of run 39 (read from the stored run files, not rerun in the video), a live read-only query of the run 39 stores, and the cleanup with a resource inventory. It is not a fresh live run of the pipeline, and it contains no elasticity measurement. Production record and file hash: [evidence/demo-video-record-20261130.md](evidence/demo-video-record-20261130.md).
+
 ## AWS demonstration videos (status 2026-11-28)
 
 The three demonstrations the course asks for, each rebuilt from the real log of one Ohio run and read over by the owner. A link and a narration file are listed here only after the recording has been played and checked; until then the cell says PENDING. Narration files are generated from the run's own report (`NARRATION.vi.md`, `NARRATION.en.md`), so the numbers a presenter reads are that run's numbers.
