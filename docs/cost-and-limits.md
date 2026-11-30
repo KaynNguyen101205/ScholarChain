@@ -1,6 +1,6 @@
 # Cost and limits
 
-Rubric source: "Cost controls" and "Final report structure" in `~/cs441-reference/course-project/README.md`. The rubric asks for an estimate of cost by major experiment. **No cost-by-experiment table can be filled in.** Update 2026-11-29: an account-level Cost Explorer export now exists (5.3472 USD for November; see the section "AWS Cost Explorer export" below), and it cannot be split by experiment. The other numbers on this page are caps and reservations, which are not bills.
+Rubric source: "Cost controls" and "Final report structure" in `~/cs441-reference/course-project/README.md`. The rubric asks for an estimate of cost by major experiment. **No cost-by-experiment table can be filled in.** Update 2026-11-30: account-level Cost Explorer exports and a Budgets page now exist (5.3472 USD in the export of 2026-11-29; **6.2823 USD gross through 2026-11-29** in the daily export of 2026-11-30, see the section on the daily exports below), and none of them can be split by experiment. The other numbers on this page are caps and reservations, which are not bills.
 
 ## Measured and recorded facts
 
@@ -8,7 +8,7 @@ Rubric source: "Cost controls" and "Final report structure" in `~/cs441-referenc
 |---|---|---|
 | Course budget cap | $25 gross AWS usage before credits, plus external API charges | [final report](../reports/final-report.md), Section 5 |
 | 50K scope reservation | USD 7.25, unbooked (no allocation issued) | HQ pause handoff of 2026-11-23 |
-| Actual cost, all attempts | 5.3472 USD for November in the Cost Explorer export of 2026-11-29 (account level, not per experiment); the O6 closeout of 2026-11-23 had `actualBillUSD: null` | [attempt history](attempt-history.md) |
+| Actual cost, all attempts | **6.2823 USD gross for November through 2026-11-29** (daily Cost Explorer export of 2026-11-30, matches the Budgets page, 6.28 USD; account level, not per experiment, 2026-11-30 not yet reported); 5.3472 USD in the earlier export of 2026-11-29; the O6 closeout of 2026-11-23 had `actualBillUSD: null` | [attempt history](attempt-history.md) |
 | Foundation apply duration | 39.147 s for 38 managed resource addresses, matching the saved plan | final report, Section 5 |
 | Managed resources during Ohio attempts | 51 | final report, Status note |
 | Local J09 baselines (not AWS) | 10K: 26.017 s, max RSS 812,724 KiB. 50K: 89.060 s, max RSS 2,000,424 KiB | final report, Section 5 |
@@ -57,6 +57,18 @@ The owner exported a Cost Explorer table at monthly granularity: [aws-cost-explo
 | CloudFormation, Glue, KMS, Lambda, SNS, SQS, CloudWatch, CloudWatch Events | 0 |
 
 What this shows and does not show. It is the first actual figure for the project: 5.35 USD against the owner's cap of 25 USD gross AWS usage. The file does not say whether the figures are before or after credits, or whether they are unblended. Cost Explorer data can lag by up to a day, so the last runs may be incomplete. It cannot be split by run, so the per-run figures below (runs 37 and 39) remain driver estimates. It excludes external charges such as Voyage. The file does not itemize what sits inside "EC2 other" or "VPC". The zero for CloudWatch agrees with the absence of an elasticity dashboard.
+
+## Daily exports and the Budgets page (received 2026-11-30, early morning Chicago time)
+
+Three further sources, all from the owner's console, all kept unchanged:
+
+1. **Gross daily export by service:** [aws-cost-explorer-export-daily-gross-2026-11-30.csv](evidence/aws-cost-explorer-export-daily-gross-2026-11-30.csv) (sha256 `cf906793f0ea7805e19c9ba8309df2e58f5d7b32831a231f2b78066f378a2e2c`; 2026-11-01 to 2026-11-30, UTC, unblended). The daily values add up to the total row. **Total 6.2823 USD**: EC2 instances 3.2498, EC2 other 1.2815, VPC 0.5513, Elastic MapReduce 0.5229, S3 0.5075, Neptune 0.1158, Cost Explorer 0.05, DynamoDB 0.0036, the rest 0. Costs are visible from 2026-11-24; the largest days are 2026-11-29 (1.70 USD) and 2026-11-27 (1.52 USD). **2026-11-30 is empty**: the lag of Cost Explorer is up to a day, so the elasticity run and the failure run (both on 2026-11-30 UTC) are **not included**.
+2. **Budgets page, "Monthly costs history":** [budgets-monthly-costs-20261130.png](evidence/budgets-monthly-costs-20261130.png) shows November 2026 (month to date) actual **6.28 USD** against a budgeted 60 USD (variance 53.72 USD, 89.53 percent); every earlier month 0. The budget's name and the time of the screenshot are not in the picture.
+3. **Net daily export by service:** [aws-cost-explorer-export-daily-net-zero-2026-11-30.csv](evidence/aws-cost-explorer-export-daily-net-zero-2026-11-30.csv) (sha256 `680865d3e7c76571ffdc7b64acc2dfc30714689b38bda088f8f5db7c63508737`; 2026-10-01 to 2026-11-30). Every value is 0 or a rounding residue (total -0.0000000097 USD), although it lists the same services on the same days as the gross export.
+
+**How the sources relate.** The earlier export of 2026-11-29 (5.3472 USD, taken at 15:23 local time when 2026-11-29 was only partly reported) and the gross export (6.2823 USD) agree on the shape; the difference of about 0.94 USD is the rest of 2026-11-29. The gross export and the Budgets page agree (6.28 USD). The net export shows zero for the same period. **The reason is not established.** The most likely reading is that credits offset the charges in the net view (the tiny negative residues fit that) while the gross export and the budget do not subtract them. It was **not verified**: none of the files states its charge-type filter, and the owner did not record which settings produced each file. So these figures are the charges before any credits; **what was actually paid out of pocket is not known from this evidence and may be 0**.
+
+What the figures do not give. No split by experiment: the per-run figures (runs 37 and 39) and the figures of the elasticity and failure runs stay estimates, the last two with no daily data yet. The gross figure of 6.28 USD through 2026-11-29 is below both the 25 USD owner cap and the 60 USD gross cap; 2026-11-30 is not in it.
 
 ## Runs 37 and 39 (2026-11-29, estimates)
 
