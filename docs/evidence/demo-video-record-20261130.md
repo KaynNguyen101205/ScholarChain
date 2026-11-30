@@ -8,7 +8,7 @@ The video file is not stored in the repository (about 104 MB). This record gives
 | sha256 | `6edd267f05d362c0682387ba10bf86553c0d06292c6f3c5ba6eefbffeb9f6948` |
 | Duration | 17 min 9 s (1029.3 s) |
 | Format | H.264 2560x1440 30 fps, AAC mono 48 kHz, 103,810,643 bytes |
-| YouTube link | https://youtu.be/V3u_WQumSrY (unlisted; supplied by the owner; not opened by the orchestrator) |
+| YouTube link | https://youtu.be/V3u_WQumSrY (unlisted; supplied by the owner, who reported on 2026-11-29 that it plays; the orchestrator did not open it) |
 
 How it was made. The owner recorded 12 screen captures (clips 01 to 11, with clip 10 recorded in two parts) from a terminal, following `VIDEO-SCRIPT-v2` (an operator script kept outside the repository). The orchestrator joined them with ffmpeg: each clip was scaled to fit 2560x1440 with black padding (no stretching) and re-encoded, a 2-second title card was put before each numbered clip, and the segments were concatenated in order 01 to 11. The original clips were not modified.
 
