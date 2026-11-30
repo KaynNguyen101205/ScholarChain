@@ -27,9 +27,11 @@ def points(d, name):
         return []
     out = []
     for p in json.loads(f.read_text()):
-        ts = p["Timestamp"].replace("+00:00", "Z")
-        ts = ts.split(".")[0].rstrip("Z") + "Z"
-        out.append((dt.datetime.strptime(ts, FMT), p.get("Maximum")))
+        # the AWS CLI prints local time with an offset (for example 2026-11-29T20:16:00-06:00); convert to naive UTC
+        t = dt.datetime.fromisoformat(p["Timestamp"].replace("Z", "+00:00"))
+        if t.tzinfo is not None:
+            t = t.astimezone(dt.timezone.utc).replace(tzinfo=None)
+        out.append((t, p.get("Maximum")))
     return out
 
 

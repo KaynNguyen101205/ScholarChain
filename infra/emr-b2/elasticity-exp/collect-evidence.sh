@@ -13,7 +13,7 @@ mkdir -p "$OUT"
 ACCT=$(aws --region "$AWS_REGION" sts get-caller-identity --query Account --output text)
 mask() { sed "s/${ACCT}/<acct>/g"; }
 aws --region "$AWS_REGION" emr describe-cluster --cluster-id "$CID" | mask > "$OUT/cluster.json"
-aws --region "$AWS_REGION" emr list-instance-groups --cluster-id "$CID" | mask > "$OUT/instance-groups.json"
+# no instance-groups file: the AWS CLI has no list-instance-groups command (found in the live run); instances.json carries InstanceGroupId per node
 aws --region "$AWS_REGION" emr list-instances --cluster-id "$CID" | mask > "$OUT/instances.json"
 aws --region "$AWS_REGION" emr list-steps --cluster-id "$CID" | mask > "$OUT/steps.json"
 for M in MRTotalNodes MRActiveNodes CoreNodesRunning TaskNodesRunning YARNMemoryAvailablePercentage \
