@@ -26,7 +26,7 @@ Status words mean what was inspected in the repository, not that a control was o
 | Model-call concurrency and token budgets | Not documented from observed evidence here. See [service limits](service-limits.md) for the 15,000 ms request budget only. |
 | Resource tags | Both roots carry default or local tags (`providers.tf.json`, `local.tags`); the expiration-date tag was not verified. |
 | Cost alarms or budget notifications | A budget and CloudWatch alarms are defined in `infra/terraform/runtime/monitoring.tf` (never applied), and watchdog alarms in `infra/emr-b2/watchdog.tf.json` (not exercised). No alarm or budget notification was observed to fire. |
-| Cleanup script and resource inventory | The cleanup script in `scripts/` has no delete command (see D20 in `docs/d01-d20-status.md`). `scripts/ohio-inventory.sh` is a read-only inventory to run before and after clean-up; its output is committed under `docs/evidence/` once the owner has run it. Teardown itself is owner-typed from saved destroy plans. |
+| Cleanup script and resource inventory | The cleanup script in `scripts/` has no delete command (see D20 in `docs/d01-d20-status.md`). `scripts/ohio-inventory.sh` is a read-only inventory to run before and after clean-up; its before and after outputs are committed under `docs/evidence/` (2026-11-29 and 2026-11-30). Teardown itself is owner-typed from saved destroy plans. |
 
 ## Largest cost drivers (design expectation, not measured)
 
