@@ -1,0 +1,31 @@
+Cleanup of the stores of runs 30 and 34, 2026-11-29 (about 00:20 UTC on 2026-11-30), typed by the owner from the saved destroy plans.
+Source: the terminal output pasted by the owner into the session; not produced by the orchestrator. The account number does not appear in the apply output.
+Before: the inventory docs/evidence/ohio-inventory-before-cleanup-20261129.txt (2026-11-29T22:01:08Z) listed both stores.
+Each destroy plan was read first and showed only the DynamoDB table, the S3 Vectors bucket and its two indexes of that run:
+  run 30 plan: 0 to add, 0 to change, 4 to destroy (every resource named ...-20261127-30)
+  run 34 plan: 0 to add, 0 to change, 4 to destroy (every resource named ...-20261127-34)
+A first attempt at the run 34 plan pointed by mistake at the run 30 root (a typing error in the directory); it was not applied and the file was overwritten by the correct plan before any apply.
+
+Apply output, run 30:
+aws_s3vectors_index.store["researcher"]: Destroying...
+aws_s3vectors_index.store["community"]: Destroying...
+aws_dynamodb_table.store: Destroying... [id=scholarchain-demo-store-ohio-demo-20261127-30]
+aws_s3vectors_index.store["community"]: Destruction complete after 0s
+aws_s3vectors_index.store["researcher"]: Destruction complete after 0s
+aws_s3vectors_vector_bucket.store: Destroying... [tags.Name=scholarchain-demo-store-ohio-demo-20261127-30]
+aws_s3vectors_vector_bucket.store: Destruction complete after 0s
+aws_dynamodb_table.store: Destruction complete after 8s
+Apply complete! Resources: 0 added, 0 changed, 4 destroyed.
+
+Apply output, run 34:
+aws_s3vectors_index.store["community"]: Destroying...
+aws_s3vectors_index.store["researcher"]: Destroying...
+aws_dynamodb_table.store: Destroying... [id=scholarchain-demo-store-ohio-demo-20261127-34]
+aws_s3vectors_index.store["researcher"]: Destruction complete after 0s
+aws_s3vectors_index.store["community"]: Destruction complete after 0s
+aws_s3vectors_vector_bucket.store: Destroying... [tags.Name=scholarchain-demo-store-ohio-demo-20261127-34]
+aws_s3vectors_vector_bucket.store: Destruction complete after 0s
+aws_dynamodb_table.store: Destruction complete after 6s
+Apply complete! Resources: 0 added, 0 changed, 4 destroyed.
+
+After: not yet inventoried. The after-cleanup inventory (planned for the end of the video recording, after the stores of runs 39 and 37 are removed) will show whether both stores are gone; until then this file records only that Terraform reported both destroys complete.
