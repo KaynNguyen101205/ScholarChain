@@ -35,6 +35,8 @@ This file explains results that a static check reports for this repository, so a
 
 ## G02 and E03: reported as candidate checker false positives
 
+Latest run on the final tree (2026-11-30, V1 to V4): [docs/evidence/autograder-final-20261130/README.md](evidence/autograder-final-20261130/README.md).
+
 Autograder V1 1.0.8 still reports FAIL on G02 and E03 for this repository. We did not "fix" them, because the only changes that would silence the checks falsify or break the evidence. We report both for instructor review.
 
 ### G02: which files V1 reads as `commit.txt`
